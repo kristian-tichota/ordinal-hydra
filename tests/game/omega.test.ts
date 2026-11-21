@@ -1,7 +1,7 @@
 import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
-import { buyIncrementy, canBoost, canEnter, collapse } from "../../src/game/actions";
-import { enterOmega, exitOmega, respecFunctions } from "../../src/game/omega";
+import { buyIncrementy, buyUpgrade, canBoost, canEnter, collapse } from "../../src/game/actions";
+import { enterOmega, exitOmega, omegaUnlocked, respecFunctions } from "../../src/game/omega";
 import { baselessLevel, boosters, double, inChal, omegaComp, shiftCost, singLevel, upgradeCost } from "../../src/game/rules";
 import { State, fresh } from "../../src/game/state";
 import { tick } from "../../src/game/tick";
@@ -18,6 +18,17 @@ function omega(): State {
 }
 
 describe("omega challenges", () => {
+  it("unlocks through Booster upgrade 24, which costs nothing", () => {
+    const s = omega();
+    s.upgrades = [4, 8, 12, 16, 20];
+    s.boosts = 5e10;
+    s.completions = [3, 3, 3, 3, 3, 3, 3, 15];
+    expect(buyUpgrade(s, 24)).toBe(false);
+    s.completions[7] = 16;
+    const left = boosters(s);
+    expect([buyUpgrade(s, 24), omegaUnlocked(s), boosters(s)]).toEqual([true, true, left]);
+  });
+
   it("enters with a reset, wipes Functions, and stashes Incrementy production", () => {
     const s = omega();
     s.iups[1] = 7;

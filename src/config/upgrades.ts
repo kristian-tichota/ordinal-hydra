@@ -42,7 +42,7 @@ export const UPGRADES: readonly UpgradeSpec[] = [
   { cost: Infinity, text: "?", locked: true },
   { cost: Infinity, text: "?", locked: true },
   { cost: 2e19, text: "Base 6 is base 5" },
-  { cost: 1e21, text: "Omega Challenges", free: true, locked: true, completions: 37 },
+  { cost: 1e21, text: "Omega Challenges", free: true, completions: 37 },
 ];
 
 export const CHALLENGES: readonly { rule: string; reward: string }[] = [
