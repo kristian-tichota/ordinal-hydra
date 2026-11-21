@@ -84,9 +84,7 @@ export interface Textures {
   sparkle: Texture;
   ring: Texture;
   pill: Texture;
-  wand: Texture;
   glow: Texture;
-  face: Texture;
   emblems: Texture[];
 }
 
@@ -195,26 +193,6 @@ export function createTextures(): Textures {
       g.arc(128, 128, 124, 0, Math.PI * 2);
       g.fill();
     }),
-    face: make(256, 256, (g) => {
-      g.fillStyle = white;
-      for (const x of [86, 170]) {
-        g.beginPath();
-        g.ellipse(x, 112, 27, 31, 0, 0, Math.PI * 2);
-        g.fill();
-      }
-      g.fillStyle = "#002b36";
-      for (const x of [90, 166]) {
-        g.beginPath();
-        g.arc(x, 116, 14, 0, Math.PI * 2);
-        g.fill();
-      }
-      g.strokeStyle = "rgba(0,43,54,0.75)";
-      g.lineWidth = 9;
-      g.lineCap = "round";
-      g.beginPath();
-      g.arc(128, 150, 24, Math.PI * 0.2, Math.PI * 0.8);
-      g.stroke();
-    }),
     sleepy: make(256, 256, (g) => {
       g.strokeStyle = "rgba(0,43,54,0.7)";
       g.lineWidth = 10;
@@ -267,11 +245,6 @@ export function createTextures(): Textures {
       g.fillStyle = white;
       g.beginPath();
       g.roundRect(0, 0, 48, 32, 16);
-      g.fill();
-    }),
-    wand: make(128, 128, (g) => {
-      g.fillStyle = white;
-      star(g, 64, 64, 60, 26, 5);
       g.fill();
     }),
     glow: make(256, 256, (g) => {

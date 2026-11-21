@@ -15,6 +15,8 @@
 
 A duel shows up to three real battle steps, then pops every head and prints the final count. The game continues during the animation.
 
+Each opponent is a token in its own color that carries its tool as a glyph: club, note, flame, drop, or arrow. For every blow the tool leaves the token and strikes the head that the style cuts. The hydra moves aside to clear the counter and the token, and its heads track the tool.
+
 ## Theme
 
 The palette is Solarized. The light theme is the default and `T` switches to the dark theme.

@@ -2,7 +2,6 @@
 
 ## Open Items
 
-- Arena opponents are plain discs with an emblem.
 - Beyond `ε₀` the labels follow the Ordinal Markup scale. Growth is not a hydra operation there and no Buchholz battle is modelled.
 - Slow-growing counts beyond `ε₀` are coarse estimates of the fast-growing level.
 - The Challenges have no bot coverage in the pacing sim, and Challenges 6 to 8 are untested in play.

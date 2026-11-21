@@ -1,4 +1,4 @@
-import { Container, Sprite } from "pixi.js";
+import { Container, Sprite, Texture } from "pixi.js";
 import { OPPONENTS, REGROWTH, SOLARIZED, VIEW } from "../config";
 import { DuelResult, fighter, hydraOrd } from "../game/arena";
 import { psiMode } from "../game/rules";
@@ -10,7 +10,7 @@ import { psiTree } from "../math/psi";
 import type { Ui } from "../ui/ui";
 import type { Fx } from "./fx";
 import type { HydraView } from "./hydra";
-import type { Textures } from "./textures";
+import { Textures, mix } from "./textures";
 import { TreeBuf, buildOrd, buildPsi } from "./tree";
 
 interface Frame {
@@ -29,6 +29,9 @@ const TINT: Record<Style, number> = {
 
 const COPY_CAP = 5;
 const HOLD_MS = 1500;
+const TOKEN = 32;
+const DISC = 124;
+const AIMED: Record<Style, boolean> = { hercules: true, orpheus: false, iolaus: false, medea: false, apollo: true };
 
 function copies(r: Regrowth, n: number): number {
   return r.kind === "const" ? r.c : r.kind === "lin" ? n : Math.pow(2, Math.min(n, 40));
@@ -51,9 +54,9 @@ export class DuelShow {
   active = false;
   private readonly layer = new Container();
   private readonly foe = new Container();
-  private readonly foeDisc: Sprite;
-  private readonly foeEmblem: Sprite;
-  private readonly wand: Sprite;
+  private readonly token: Sprite;
+  private readonly glyph: Sprite;
+  private readonly tool: Sprite;
   private readonly buf = new TreeBuf();
   private readonly badge = document.createElement("div");
   private frames: Frame[] = [];
@@ -68,8 +71,10 @@ export class DuelShow {
   private popped = 0;
   private finalHtml = "";
   private verdict = "";
-  private wandX = 0;
-  private wandY = 0;
+  private toolX = 0;
+  private toolY = 0;
+  private punch = 0;
+  private bg: number = SOLARIZED.base3;
   private homeX = 0;
   private homeY = 0;
   private tint = 0xffffff;
@@ -82,15 +87,12 @@ export class DuelShow {
     private readonly ui: Ui,
     parent: Container,
   ) {
-    this.foeDisc = this.sprite(tex.disc, this.foe);
-    const face = this.sprite(tex.face, this.foe);
-    this.foeEmblem = this.sprite(tex.emblems[0], this.foe);
-    this.foeDisc.scale.set(34 / 124);
-    face.scale.set(34 / 128);
-    this.foeEmblem.scale.set(0.3);
-    this.foeEmblem.position.set(30, -30);
-    this.wand = this.sprite(tex.wand, this.layer);
+    this.token = this.sprite(tex.disc, this.foe);
+    this.glyph = this.sprite(tex.emblems[0], this.foe);
+    this.token.scale.set(TOKEN / DISC);
+    this.glyph.scale.set((TOKEN * 1.45) / 128);
     this.layer.addChild(this.foe);
+    this.tool = this.sprite(tex.emblems[0], this.layer);
     this.layer.visible = false;
     parent.addChild(this.layer);
     this.badge.className = "badge";
@@ -98,7 +100,20 @@ export class DuelShow {
     document.body.append(this.badge);
   }
 
-  private sprite(texture: Textures["disc"], parent: Container): Sprite {
+  get lookX(): number {
+    return this.toolX;
+  }
+
+  get lookY(): number {
+    return this.toolY;
+  }
+
+  setTheme(dark: boolean): void {
+    this.bg = dark ? SOLARIZED.base03 : SOLARIZED.base3;
+    this.glyph.tint = this.bg;
+  }
+
+  private sprite(texture: Texture, parent: Container): Sprite {
     const s = new Sprite(texture);
     s.anchor.set(0.5);
     parent.addChild(s);
@@ -131,15 +146,15 @@ export class DuelShow {
     const perks = result.perks.length ? ` · perk unlocked` : "";
     this.verdict = won > 0 ? `Tier ${result.after} reached · +${result.laurels} Laurel${result.laurels === 1 ? "" : "s"}${perks}` : "No new tier";
     this.tint = TINT[this.style];
-    this.foeDisc.tint = this.tint;
-    this.foeEmblem.texture = this.tex.emblems[OPPONENTS.indexOf(spec)];
-    this.foeEmblem.tint = SOLARIZED.base02;
-    this.wand.tint = this.tint;
+    this.token.tint = this.tint;
+    this.glyph.texture = this.tool.texture = this.tex.emblems[OPPONENTS.indexOf(spec)];
+    this.glyph.tint = this.bg;
     const vp = this.ui.viewport();
     this.homeX = vp.x + vp.w - 70;
     this.homeY = vp.y + vp.h * 0.42;
-    this.wandX = this.homeX - 40;
-    this.wandY = this.homeY;
+    this.toolX = this.homeX;
+    this.toolY = this.homeY;
+    this.punch = 0;
     this.layer.visible = true;
     this.active = true;
     this.ui.duel.root.hidden = false;
@@ -167,8 +182,10 @@ export class DuelShow {
     if (!this.active) return;
     this.clock += dt * 1000;
     this.foe.position.set(this.homeX, this.homeY + Math.sin(time * 3) * 6);
-    let goalX = this.homeX - 46;
-    let goalY = this.homeY + 8;
+    this.punch = Math.max(0, this.punch - dt * 4);
+    const bob = Math.sin(time * 3) * 6;
+    let goalX = this.homeX;
+    let goalY = this.homeY + bob;
     const countRect = this.ui.duel.count.getBoundingClientRect();
     const cx = countRect.left + countRect.width / 2;
     const cy = countRect.top + countRect.height / 2;
@@ -181,6 +198,7 @@ export class DuelShow {
       }
       if (!this.struck && this.clock >= VIEW.duelStepMs * 0.55) {
         this.struck = true;
+        this.punch = 1;
         const next = this.frames[this.step + 1];
         if (focus > 0) this.fx.pop(this.view.screenX(focus), this.view.screenY(focus), 30, this.tint, cx, cy, 5);
         this.view.kick(1.4);
@@ -228,11 +246,20 @@ export class DuelShow {
       this.end();
       return;
     }
-    const ease = 1 - Math.exp(-dt * 16);
-    this.wandX += (goalX - this.wandX) * ease;
-    this.wandY += (goalY - this.wandY) * ease;
-    this.wand.position.set(this.wandX, this.wandY);
-    this.wand.rotation = time * 2.4;
-    this.wand.scale.set(0.2 + (this.struck ? 0.05 : 0));
+    const ease = 1 - Math.exp(-dt * 14);
+    const dx = goalX - this.toolX;
+    const dy = goalY - this.toolY;
+    this.toolX += dx * ease;
+    this.toolY += dy * ease;
+    const hx = this.toolX - this.homeX;
+    const hy = this.toolY - this.homeY - bob;
+    const away = Math.min(1, Math.sqrt(hx * hx + hy * hy) / (TOKEN * 1.5));
+    this.glyph.alpha = 1 - 0.7 * away;
+    this.tool.visible = away > 0.02;
+    this.tool.position.set(this.toolX, this.toolY);
+    this.tool.tint = mix(this.bg, this.tint, away);
+    this.tool.scale.set(((TOKEN * 1.45) / 128) * (1 - 0.25 * away + 0.35 * this.punch));
+    const aim = (Math.atan2(hy, hx) + Math.PI / 4) * away;
+    this.tool.rotation = AIMED[this.style] ? aim - this.punch * 0.9 : Math.sin(time * 9) * 0.25 * away;
   }
 }

@@ -52,6 +52,7 @@ async function boot(): Promise<void> {
   const applyTheme = (): void => {
     document.documentElement.dataset.theme = s.settings.dark ? "dark" : "light";
     view.setTheme(s.settings.dark);
+    duel?.setTheme(s.settings.dark);
   };
 
   const popHydra = (): void => {
@@ -117,7 +118,13 @@ async function boot(): Promise<void> {
       if (!result) return;
       lastStyle = style;
       for (const p of result.perks) ui.toast(`Perk unlocked: ${PERKS[p].name}`);
-      if (s.settings.duelAnimation && duel) duel.start(s, result, () => (dirty = true));
+      if (s.settings.duelAnimation && duel) {
+        duel.start(s, result, () => {
+          dirty = true;
+          fit();
+        });
+        fit();
+      }
       else ui.toast(result.after > result.before ? `Tier ${result.after} reached, +${result.laurels} Laurel${result.laurels === 1 ? "" : "s"}` : "No new tier");
     },
     buyRegrowth: () => void arena.buyRegrowth(s),
@@ -208,7 +215,9 @@ async function boot(): Promise<void> {
 
   const fit = (): void => {
     const v = ui.viewport();
-    view.setViewport(v.x, v.y, v.w, v.h);
+    if (!duel?.active) return view.setViewport(v.x, v.y, v.w, v.h);
+    const top = Math.min(v.y + v.h * 0.5, Math.max(v.y, ui.duel.root.getBoundingClientRect().bottom));
+    view.setViewport(v.x, top, v.w - 150, v.y + v.h - top);
   };
   window.addEventListener("resize", fit);
   window.addEventListener("beforeunload", () => save(s));
@@ -262,7 +271,7 @@ async function boot(): Promise<void> {
       rebuildCarry = 0;
     }
 
-    view.update(dt, time, pointerX, pointerY);
+    view.update(dt, time, duel!.active ? duel!.lookX : pointerX, duel!.active ? duel!.lookY : pointerY);
     duel!.update(dt, time);
     fx.update(dt);
 

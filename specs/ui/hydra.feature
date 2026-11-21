@@ -11,6 +11,11 @@ Feature: Hydra view
     Then they pop like bubbles into sparkles
     And nothing gory is shown
 
+  Scenario: Opponents
+    Then each opponent is a flat token that carries its tool as a glyph
+    And the tool flies to every head that the opponent cuts
+    And the heads track the tool
+
   Scenario: Look
     Then the hydra is a flat teal node-link tree rooted in its body
     And each head is an arrowhead with slit eyes that points along its neck
