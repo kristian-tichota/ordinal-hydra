@@ -229,6 +229,7 @@ export const SOLARIZED = {
 
 export const VIEW = {
   maxNodes: 300,
+  headCap: 28,
   simHz: 60,
   hudHz: 12,
   rebuildHz: 30,

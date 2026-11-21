@@ -1,6 +1,6 @@
 import { Container, Mesh, MeshGeometry, Sprite, Texture } from "pixi.js";
 import { SOLARIZED, VIEW } from "../config";
-import { CHIN_Y, HEAD_H, HEAD_W, Textures } from "./textures";
+import { BODY, HEAD, HydraAtlas, Textures, mix } from "./textures";
 import type { TreeBuf } from "./tree";
 
 const SLOTS = VIEW.maxNodes + 260;
@@ -18,17 +18,12 @@ const ROSE = SHADES + 1;
 const COLORS = 16;
 const ROWS = 16;
 const EDGE = 0.5 / ROWS;
-const HEAD_SCALE = 2.5 / HEAD_W;
 const POPS = 96;
-
-function mix(a: number, b: number, t: number): number {
-  const ch = (shift: number): number => {
-    const x = (a >> shift) & 255;
-    const y = (b >> shift) & 255;
-    return Math.round(x + (y - x) * t) << shift;
-  };
-  return ch(16) | ch(8) | ch(0);
-}
+const BODY_SCALE = 5 / 576;
+const ATTACH = 1.25;
+const FULL = 14;
+const SLIM = 5;
+const TONE = [0, 1, 2, 3, 4, 4, 4, 4, 5, 6];
 
 export class HydraView {
   readonly world = new Container();
@@ -40,10 +35,11 @@ export class HydraView {
   private readonly heads = new Container();
   private readonly shadow: Sprite;
   private readonly sleepy: Sprite;
+  private readonly body: Sprite;
+  private readonly atlas = new HydraAtlas();
   private readonly joint: Sprite[] = [];
-  private readonly hood: Sprite[] = [];
-  private readonly teeth: Sprite[] = [];
-  private readonly eyes: Sprite[] = [];
+  private readonly ghost: Sprite[] = [];
+  private readonly skull: Sprite[] = [];
   private readonly pupil: Sprite[] = [];
   private readonly crown: Sprite[] = [];
 
@@ -66,6 +62,7 @@ export class HydraView {
   private readonly restL = new Float32Array(SLOTS);
   private readonly restR = new Float32Array(SLOTS);
   private readonly thick = new Float32Array(SLOTS);
+  private readonly many = new Float32Array(SLOTS);
   private readonly a = new Float32Array(SLOTS);
   private readonly av = new Float32Array(SLOTS);
   private readonly l = new Float32Array(SLOTS);
@@ -80,6 +77,11 @@ export class HydraView {
   private readonly width = new Float32Array(SLOTS);
   private readonly phase = new Float32Array(SLOTS);
   private readonly blink = new Float32Array(SLOTS);
+  private readonly tone = new Uint8Array(SLOTS);
+  private readonly bx = new Float32Array(SLOTS);
+  private readonly by = new Float32Array(SLOTS);
+  private readonly hx = new Float32Array(SLOTS);
+  private readonly hy = new Float32Array(SLOTS);
 
   private readonly free = new Int16Array(SLOTS);
   private freeTop = 0;
@@ -122,20 +124,21 @@ export class HydraView {
     this.geometry = new MeshGeometry({ positions: this.positions, uvs: this.uvs, indices });
     const necks = new Mesh({ geometry: this.geometry, texture: this.paletteTexture });
     this.shadow = this.sprite(tex.glow, this.world);
-    this.world.addChild(necks, this.heads);
+    this.world.addChild(necks);
+    this.body = this.sprite(this.atlas.body, this.world);
+    this.body.anchor.set(BODY.anchorX / BODY.w, BODY.anchorY / BODY.h);
+    this.world.addChild(this.heads);
     for (let i = 0; i < SLOTS; i++) {
       this.joint.push(this.sprite(tex.disc, this.heads));
-      const anchor = CHIN_Y / HEAD_H;
       for (const [list, texture] of [
-        [this.teeth, tex.teeth],
-        [this.hood, tex.hood],
-        [this.eyes, tex.eyes],
-        [this.pupil, tex.pupils],
+        [this.ghost, this.atlas.ghost[0]],
+        [this.skull, this.atlas.open[0]],
       ] as const) {
         const sprite = this.sprite(texture, this.heads);
-        sprite.anchor.set(0.5, anchor);
+        sprite.anchor.set(0.5, HEAD.socketY / HEAD.h);
         list.push(sprite);
       }
+      this.pupil.push(this.sprite(this.atlas.pupils, this.heads));
       const crown = this.sprite(tex.crown, this.heads);
       crown.anchor.set(0.5, 1);
       this.crown.push(crown);
@@ -168,10 +171,12 @@ export class HydraView {
       g.fillRect(i, 1, 1, ROWS - 2);
     }
     this.paletteTexture.source.update();
+    this.atlas.paint(
+      [0, 1, 2, 3, 4, GOLD, ROSE].map((i) => this.palette[i]),
+      this.palette[1],
+    );
     this.shadow.tint = dark ? SOLARIZED.base03 : SOLARIZED.base01;
-    const tooth = dark ? SOLARIZED.base2 : SOLARIZED.base3;
     for (let s = 0; s < SLOTS; s++) {
-      this.teeth[s].tint = tooth;
       this.color[s] = 255;
       if (this.state[s] !== FREE) this.paint(s);
     }
@@ -183,8 +188,9 @@ export class HydraView {
     if (this.color[s] === index) return;
     this.color[s] = index;
     const c = this.palette[index];
-    this.joint[s].tint = c;
-    this.hood[s].tint = c;
+    this.joint[s].tint = mix(c, SOLARIZED.base03, 0.22);
+    this.tone[s] = TONE[index];
+    this.ghost[s].texture = this.atlas.ghost[TONE[index]];
     this.crown[s].tint = k === 2 ? SOLARIZED.violet : SOLARIZED.orange;
     this.crown[s].texture = k === 2 ? this.tex.gem : this.tex.crown;
     const u = (index + 0.5) / COLORS;
@@ -209,9 +215,8 @@ export class HydraView {
   private release(s: number): void {
     this.state[s] = FREE;
     this.joint[s].visible = false;
-    this.hood[s].visible = false;
-    this.teeth[s].visible = false;
-    this.eyes[s].visible = false;
+    this.ghost[s].visible = false;
+    this.skull[s].visible = false;
     this.pupil[s].visible = false;
     this.crown[s].visible = false;
     this.positions.fill(0, s * RING * 2, (s + 1) * RING * 2);
@@ -253,6 +258,10 @@ export class HydraView {
       this.restL[s] = buf.length[i];
       this.restR[s] = buf.radius[i];
       this.thick[s] = buf.thick[i];
+      this.many[s] = buf.heads[i];
+      const n = p === 0 ? Math.max(-1, Math.min(1, buf.angle[i] / ATTACH)) : 0;
+      this.bx[s] = n * VIEW.bodyRadius * 1.6;
+      this.by[s] = p === 0 ? VIEW.bodyRadius * (-0.3 + 0.55 * n * n) : 0;
       this.paint(s);
     }
     this.bare = buf.count <= 1 ? 1 : 0;
@@ -280,8 +289,8 @@ export class HydraView {
   }
 
   private measure(): void {
-    let minX = -VIEW.bodyRadius * 1.4;
-    let maxX = VIEW.bodyRadius * 1.4;
+    let minX = -VIEW.bodyRadius * 2.5;
+    let maxX = VIEW.bodyRadius * 3.6;
     let minY = -VIEW.bodyRadius;
     for (let n = 0; n < this.orderCount; n++) {
       const s = this.order[n];
@@ -295,12 +304,12 @@ export class HydraView {
       }
       const ang = this.wa[p] + this.restA[s];
       this.wa[s] = ang;
-      this.wx[s] = this.wx[p] + Math.cos(ang) * this.restL[s];
-      this.wy[s] = this.wy[p] + Math.sin(ang) * this.restL[s];
-      const r = this.restR[s] * 1.5;
+      this.wx[s] = this.wx[p] + this.bx[s] + Math.cos(ang) * this.restL[s];
+      this.wy[s] = this.wy[p] + this.by[s] + Math.sin(ang) * this.restL[s];
+      const r = this.restR[s] * (this.leaf[s] ? 1.7 : 1.5);
       if (this.wx[s] - r < minX) minX = this.wx[s] - r;
       if (this.wx[s] + r > maxX) maxX = this.wx[s] + r;
-      if (this.wy[s] - r * 1.4 < minY) minY = this.wy[s] - r * 1.4;
+      if (this.wy[s] - r < minY) minY = this.wy[s] - r;
     }
     this.minX = minX;
     this.maxX = maxX;
@@ -318,7 +327,7 @@ export class HydraView {
 
   private aim(): void {
     const pad = 30;
-    const maxY = VIEW.bodyRadius + 16;
+    const maxY = (BODY.bottomY - BODY.anchorY) * BODY_SCALE * VIEW.bodyRadius + 10;
     const w = this.maxX - this.minX + pad * 2;
     const h = maxY - this.minY + pad * 2;
     this.goalS = Math.min(1.7, this.viewW / w, this.viewH / h);
@@ -336,18 +345,17 @@ export class HydraView {
     for (let n = 0; n < this.orderCount; n++) {
       const s = this.order[n];
       if (this.par[s] >= 0) this.av[s] += strength * Math.sin(this.phase[s] * 3) * (1 + 0.3 * Math.min(6, this.depth[s]));
-      else this.rv[s] += strength * 90;
     }
   }
 
   screenX(index: number): number {
     const s = this.slotOf[index];
-    return s < 0 ? this.camX : this.camX + this.wx[s] * this.camS;
+    return s < 0 ? this.camX : this.camX + this.hx[s] * this.camS;
   }
 
   screenY(index: number): number {
     const s = this.slotOf[index];
-    return s < 0 ? this.camY : this.camY + (this.wy[s] - this.r[s] * 0.7) * this.camS;
+    return s < 0 ? this.camY : this.camY + this.hy[s] * this.camS;
   }
 
   /** Records screen positions of up to 96 live heads for pop effects. */
@@ -360,8 +368,8 @@ export class HydraView {
     for (let s = 0; s < SLOTS && n < POPS; s++) {
       if (this.state[s] !== LIVE || !this.leaf[s]) continue;
       if (seen++ % stride !== 0) continue;
-      this.popX[n] = this.camX + this.wx[s] * this.camS;
-      this.popY[n] = this.camY + (this.wy[s] - this.r[s] * 0.7) * this.camS;
+      this.popX[n] = this.camX + this.hx[s] * this.camS;
+      this.popY[n] = this.camY + this.hy[s] * this.camS;
       this.popTint[n] = this.palette[this.color[s] & 15];
       n++;
     }
@@ -388,6 +396,17 @@ export class HydraView {
     }
   }
 
+  private posture(): void {
+    const k = VIEW.bodyRadius * BODY_SCALE;
+    this.body.visible = true;
+    this.body.scale.set(k);
+    this.shadow.position.set(0, (BODY.bottomY - BODY.anchorY) * k);
+    this.shadow.scale.set((VIEW.bodyRadius * 5.6) / 256, (VIEW.bodyRadius * 0.7) / 256);
+    this.sleepy.visible = this.bareShown > 0.03;
+    this.sleepy.position.set(0, (150 - BODY.anchorY) * k);
+    this.sleepy.scale.set(this.bareShown * 0.42);
+  }
+
   update(dt: number, time: number, pointerX: number, pointerY: number): void {
     const step = Math.min(dt, 0.05);
     const cam = 1 - Math.exp(-dt * 7);
@@ -401,7 +420,6 @@ export class HydraView {
     const k = VIEW.spring;
     const damp = 2 * Math.sqrt(k);
     const soft = 1.1 * Math.sqrt(k * 2.2);
-    const breath = 1 + 0.025 * Math.sin(time * 1.9);
     this.bareShown += (this.bare - this.bareShown) * (1 - Math.exp(-dt * 9));
 
     for (let n = 0; n < this.orderCount; n++) {
@@ -425,32 +443,25 @@ export class HydraView {
         continue;
       }
       const joint = this.joint[s];
-      let r = Math.max(0, this.r[s]);
+      const r = Math.max(0, this.r[s]);
       if (p < 0) {
         this.wa[s] = UP;
         this.wx[s] = 0;
         this.wy[s] = 0;
+        this.hx[s] = 0;
+        this.hy[s] = 0;
         this.tx[s] = 0;
         this.ty[s] = -1;
-        this.width[s] = r * 1.5;
-        r *= breath;
-        joint.visible = true;
-        joint.position.set(0, r * 0.2);
-        joint.scale.set((r * 1.3) / 124, (r * 1.02) / 124);
-        this.shadow.position.set(0, r * 1.08);
-        this.shadow.scale.set((r * 5.2) / 256, (r * 0.9) / 256);
-        const face = this.bareShown * (r / 128);
-        this.sleepy.visible = this.bareShown > 0.03;
-        this.sleepy.position.set(0, r * 0.2);
-        this.sleepy.scale.set(face * 1.15);
+        this.width[s] = r * 1.05;
+        this.posture();
         continue;
       }
       const d = Math.min(6, this.depth[s]);
       const sway = VIEW.swayAmp * (0.55 + 0.22 * d) * Math.sin(time * 6.2832 * VIEW.swayHz * (0.8 + 0.07 * (this.phase[s] % 5)) + this.phase[s]);
       const ang = this.wa[p] + this.a[s] + sway;
       const len = Math.max(0, this.l[s]);
-      const x0 = this.wx[p];
-      const y0 = this.wy[p];
+      const x0 = this.wx[p] + this.bx[s];
+      const y0 = this.wy[p] + this.by[s];
       const x = x0 + Math.cos(ang) * len;
       const y = y0 + Math.sin(ang) * len;
       this.wa[s] = ang;
@@ -465,73 +476,80 @@ export class HydraView {
       ey /= el;
       this.tx[s] = ex;
       this.ty[s] = ey;
+      const sr = r * this.camS;
+      const dn = Math.min(1, Math.max(0, (FULL - sr) / (FULL - SLIM)));
       const grown = this.restR[s] > 0 ? Math.min(1, r / this.restR[s]) : Math.min(1, r / 6);
-      const w1 = this.thick[s] * grown;
+      const w1 = this.thick[s] * grown * (this.leaf[s] ? 1 - 0.35 * dn : 1);
       const w0 = Math.min(this.width[p], w1 * 1.7 + 2);
       this.width[s] = w1;
       this.ribbon(s, x0, y0, cx, cy, x, y, w0, w1);
 
-      const hood = this.hood[s];
-      const teeth = this.teeth[s];
-      const eyes = this.eyes[s];
+      const skull = this.skull[s];
+      const ghost = this.ghost[s];
       const pupil = this.pupil[s];
       const crown = this.crown[s];
-      const tilt = Math.atan2(ey, ex) - UP;
+      const crowned = this.kind[s] !== 0;
+      crown.visible = crowned;
       if (this.leaf[s] === 0) {
-        hood.visible = false;
-        teeth.visible = false;
-        eyes.visible = false;
+        skull.visible = false;
+        ghost.visible = false;
         pupil.visible = false;
         joint.visible = true;
         joint.position.set(x, y);
-        joint.scale.set(Math.max(w1 * 0.52, r) / 124);
-      } else {
-        joint.visible = false;
-        const hs = r * HEAD_SCALE;
-        const lean = tilt * 0.55;
-        hood.visible = true;
-        hood.position.set(x, y);
-        hood.rotation = lean;
-        hood.scale.set(hs);
-        const detailed = r * this.camS > 5;
-        teeth.visible = detailed;
-        eyes.visible = detailed;
-        pupil.visible = false;
-        if (detailed) {
-          teeth.position.set(x, y);
-          teeth.rotation = lean;
-          teeth.scale.set(hs);
-          this.blink[s] -= step;
-          if (this.blink[s] < -0.13) this.blink[s] = VIEW.blinkEvery * (0.5 + Math.random());
-          const closed = this.blink[s] < 0;
-          const ux = Math.sin(lean);
-          const uy = -Math.cos(lean);
-          const lift = closed ? r * 0.42 : 0;
-          eyes.position.set(x + ux * lift, y + uy * lift);
-          eyes.rotation = lean;
-          eyes.scale.set(hs, closed ? hs * 0.3 : hs);
-          if (!closed) {
-            const hx = x + ux * r * 0.7;
-            const hy = y + uy * r * 0.7;
-            const dx = px - hx;
-            const dy = py - hy;
-            const dist = Math.sqrt(dx * dx + dy * dy) + 1e-3;
-            const reach = Math.min(1, dist / (r * 6)) * r * 0.11;
-            pupil.visible = true;
-            pupil.position.set(x + (dx / dist) * reach, y + (dy / dist) * reach);
-            pupil.rotation = lean;
-            pupil.scale.set(hs);
-          }
+        joint.scale.set((w1 * 0.62) / 124);
+        this.hx[s] = x;
+        this.hy[s] = y;
+        if (crowned) {
+          const tilt = Math.atan2(ey, ex) - UP;
+          const rise = Math.max(w1 * 0.5, r) * 0.9;
+          crown.position.set(x + Math.sin(tilt) * rise, y - Math.cos(tilt) * rise);
+          crown.rotation = tilt;
+          crown.scale.set((Math.max(r, w1 * 0.6) * 1.35) / 128);
         }
+        continue;
       }
-      const crowned = this.kind[s] !== 0;
-      crown.visible = crowned;
+      joint.visible = false;
+      const lean = (Math.atan2(ey, ex) - UP) * 0.55;
+      const cos = Math.cos(lean);
+      const sin = Math.sin(lean);
+      const sy = r / HEAD.unit;
+      const sx = sy * (1 - 0.35 * dn);
+      this.blink[s] -= step;
+      if (this.blink[s] < -0.13) this.blink[s] = VIEW.blinkEvery * (0.5 + Math.random());
+      const closed = this.blink[s] < 0;
+      skull.texture = closed ? this.atlas.closed[this.tone[s]] : this.atlas.open[this.tone[s]];
+      skull.visible = true;
+      skull.position.set(x, y);
+      skull.rotation = lean;
+      skull.scale.set(sx, sy);
+      ghost.visible = this.many[s] > 1;
+      if (ghost.visible) {
+        const lift = r * 0.45;
+        ghost.position.set(x + sin * lift, y - cos * lift);
+        ghost.rotation = lean;
+        ghost.scale.set(sx, sy);
+      }
+      let ly = (HEAD.midY - HEAD.socketY) * sy;
+      this.hx[s] = x - sin * ly;
+      this.hy[s] = y + cos * ly;
+      pupil.visible = !closed && sr > 3;
+      if (pupil.visible) {
+        ly = (HEAD.eyeY - HEAD.socketY) * sy;
+        const qx = x - sin * ly;
+        const qy = y + cos * ly;
+        const dx = px - qx;
+        const dy = py - qy;
+        const dist = Math.sqrt(dx * dx + dy * dy) + 1e-3;
+        const reach = Math.min(1, dist / (r * 6)) * 6 * sx;
+        pupil.position.set(qx + (dx / dist) * reach, qy + (dy / dist) * reach);
+        pupil.rotation = lean;
+        pupil.scale.set(sx, sy);
+      }
       if (crowned) {
-        const lean = this.leaf[s] ? tilt * 0.55 : tilt;
-        const rise = this.leaf[s] ? r * 1.72 : Math.max(w1 * 0.5, r) * 0.9;
-        crown.position.set(x + Math.sin(lean) * rise, y - Math.cos(lean) * rise);
+        ly = (HEAD.topY - HEAD.socketY) * sy;
+        crown.position.set(x - sin * ly, y + cos * ly);
         crown.rotation = lean;
-        crown.scale.set((Math.max(r, w1 * 0.6) * 1.35) / 128);
+        crown.scale.set((r * 1.1) / 128);
       }
     }
     this.geometry.buffers[0].update();
