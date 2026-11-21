@@ -1,5 +1,5 @@
 import { Mag, addMag, cmpMag, mag, magText, mulMag, norm, powMag } from "./magnitude";
-import { Ord, Term, ZERO, add, cmp, finiteValue, fund, isSucc, isZero, mulNat, nat, omegaPow, pred, toHtml, toText } from "./ordinal";
+import { Ord, Term, ZERO, add, cmp, finiteValue, fund, isSucc, isZero, mulNat, nat, natSum, omegaPow, pred, toHtml, toText } from "./ordinal";
 import { psiHtml, slowIndex } from "./psi";
 
 export type Regrowth = { kind: "const"; c: number } | { kind: "lin" } | { kind: "exp" };
@@ -221,4 +221,68 @@ export function strengthText(s: Strength): string {
   if (s.kind === "psi") return `f_psi(${s.ord.toExponential(3)})`;
   const delta = single(s.index);
   return `${delta ? `f_${toText(delta)}` : `H_${toText(s.index)}`}(${magText(s.arg)})`;
+}
+
+export interface Frame {
+  ord: Ord;
+  n: number;
+  regrew: number;
+}
+
+export interface Battle extends Frame {
+  gain: number;
+  mark: Ord | null;
+}
+
+function regrown(r: Regrowth, n: number): number {
+  return r.kind === "const" ? r.c : r.kind === "lin" ? n : Math.pow(2, Math.min(n, 40));
+}
+
+/** Applies one blow of the opponent's style to the ordinal for display. */
+export function visualStep(ord: Ord, n: number, style: Style, regrowth: Regrowth): Frame {
+  const i = style === "apollo" ? 0 : ord.length - 1;
+  const t = ord[i];
+  const rest = ord.slice();
+  if (t.coef > 1) rest[i] = { exp: t.exp, coef: t.coef - 1 };
+  else rest.splice(i, 1);
+  if (isZero(t.exp)) return { ord: rest, n: n + 1, regrew: 0 };
+  if (style === "iolaus" && isSucc(t.exp)) return { ord: natSum(rest, [{ exp: pred(t.exp), coef: 1 }]), n: n + 1, regrew: 0 };
+  const r = regrown(regrowth, n);
+  return { ord: natSum(rest, fund([{ exp: t.exp, coef: 1 }], r)), n, regrew: r };
+}
+
+function dropOne(ord: Ord, i: number): Ord {
+  const rest = ord.slice();
+  if (rest[i].coef > 1) rest[i] = { exp: rest[i].exp, coef: rest[i].coef - 1 };
+  else rest.splice(i, 1);
+  return rest;
+}
+
+/** Applies up to many blows, cutting a run of root heads at once; Orpheus resets n after each root copy. */
+export function strike(b: Battle, style: Style, regrowth: Regrowth, n0: number, many: number): Battle {
+  const i = style === "apollo" ? 0 : b.ord.length - 1;
+  const t = b.ord[i];
+  const orpheus = style === "orpheus";
+  if (isZero(t.exp)) {
+    const k = Math.min(many, t.coef);
+    const rest = b.ord.slice();
+    if (t.coef > k) rest[i] = { exp: t.exp, coef: t.coef - k };
+    else rest.splice(i, 1);
+    if (orpheus && !b.mark) return { ord: rest, n: n0, regrew: 0, gain: b.gain + k, mark: null };
+    const next: Battle = { ord: rest, n: b.n + k, regrew: 0, gain: b.gain, mark: b.mark };
+    return orpheus ? settle(next, n0) : next;
+  }
+  const mark = orpheus && !b.mark ? dropOne(b.ord, i) : b.mark;
+  const v = visualStep(b.ord, orpheus && !b.mark ? n0 : b.n, style, regrowth);
+  const next: Battle = { ord: v.ord, n: v.n, regrew: v.regrew, gain: b.gain, mark };
+  return orpheus ? settle(next, n0) : next;
+}
+
+function settle(b: Battle, n0: number): Battle {
+  if (!b.mark || cmp(b.ord, b.mark) !== 0) return b;
+  return { ord: b.ord, n: n0, regrew: b.regrew, gain: b.gain + b.n - n0, mark: null };
+}
+
+export function shown(b: Battle, style: Style, n0: number): number {
+  return style === "orpheus" ? n0 + b.gain + (b.mark ? b.n - n0 : 0) : b.n;
 }

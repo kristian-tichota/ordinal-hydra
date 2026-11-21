@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Fighter, Regrowth, cmpStrength, duel, hardy, slow, strengthText } from "../../src/math/battle";
+import { Battle, Fighter, Regrowth, Style, cmpStrength, duel, hardy, shown, slow, strengthText, strike } from "../../src/math/battle";
 import { cmpMag, mag, magText, mulMag, norm, powMag } from "../../src/math/magnitude";
 import { OMEGA, ONE, Ord, add, evalAt, fromInt, hydraStep, isZero, nat, omegaPow } from "../../src/math/ordinal";
 
@@ -95,5 +95,25 @@ describe("opponent styles", () => {
     const lin = duel("hercules", fighter(w(nat(2)), 5, { kind: "lin" }), LADDER);
     const exp = duel("hercules", fighter(w(nat(2)), 5, { kind: "exp" }), LADDER);
     expect(cmpStrength(lin, exp)).toBeLessThan(0);
+  });
+});
+
+describe("battle playback", () => {
+  const styles: Style[] = ["hercules", "orpheus", "iolaus", "apollo"];
+  const regrowths: Regrowth[] = [{ kind: "const", c: 2 }, { kind: "const", c: 3 }, { kind: "lin" }];
+  it("ends at the evaluated count for every style", () => {
+    for (const style of styles) {
+      for (const regrowth of regrowths) {
+        for (const [n, base] of [[23, 10], [111, 10], [100, 10], [120, 10]]) {
+          const ord = fromInt(n, base);
+          const n0 = 3;
+          const r = duel(style, { ord, psi: 0, n0, regrowth }, []);
+          let b: Battle = { ord, n: n0, regrew: 0, gain: 0, mark: null };
+          for (let i = 0; i < 1e5 && b.ord.length > 0; i++) b = strike(b, style, regrowth, n0, i % 3 === 0 ? 1 : 7);
+          expect(b.ord.length).toBe(0);
+          expect(r.kind === "num" ? r.mag.x : NaN).toBe(shown(b, style, n0));
+        }
+      }
+    }
   });
 });

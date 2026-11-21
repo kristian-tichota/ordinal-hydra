@@ -6,6 +6,7 @@ Feature: Arena
     When the player duels
     Then a copy of the current hydra is slain by the opponent's style
     And the result is the number of blows withstood
+    And early battles play out blow by blow to the end
 
   Scenario: Laurels pay for records only
     When a result passes a new stamina tier

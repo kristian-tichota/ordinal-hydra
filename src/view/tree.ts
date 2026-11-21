@@ -200,7 +200,10 @@ export class TreeBuf {
       this.next[i] = -1;
       this.weight[i] = i > 0 && this.kids[i] === 0 ? this.times[i] : 0;
       this.share[i] = 0;
+      this.leaves[i] = 0;
+      this.run[i] = 0;
     }
+    for (let i = 1; i < n; i++) if (this.kids[i] === 0) this.leaves[this.parent[i]]++;
     for (let i = n - 1; i > 0; i--) {
       const p = this.parent[i];
       if (this.kids[i] > 0) this.weight[i] *= this.times[i];
@@ -214,29 +217,48 @@ export class TreeBuf {
       const w = Math.log2(this.weight[i]);
       this.radius[i] = this.kids[i] === 0 ? VIEW.headRadius * (this.times[i] > 1 ? 1.1 : 1) : VIEW.knotRadius * Math.min(1.6, 1 + 0.12 * w);
       this.thick[i] = VIEW.neckWidth * Math.min(2.6, 1 + 0.32 * w);
-      this.cursor[i] = Math.max((2 * this.radius[i] + VIEW.gap) / RINGS[this.depth[i]], this.share[i]);
+      const rows = this.kids[i] === 0 && this.leaves[this.parent[i]] >= VIEW.staggerFrom ? VIEW.staggerRows : 1;
+      const own = (2 * this.radius[i] + VIEW.gap) / RINGS[this.depth[i]];
+      if (rows > 1) this.run[this.parent[i]] = Math.max(this.run[this.parent[i]], own * (1 - 1 / rows));
+      this.share[i] += this.run[i];
+      this.cursor[i] = Math.max(own / rows, this.share[i]);
       this.share[this.parent[i]] += this.cursor[i];
     }
-    const scale = Math.max(1, this.share[0] / (2 * VIEW.fan));
+    this.share[0] += this.run[0];
+    const need = this.share[0] / (2 * VIEW.fan);
+    const size = need > 1 ? Math.max(VIEW.headMin, need ** -VIEW.headShare) : 1;
+    const scale = Math.max(1, need * size);
+    for (let i = 0; i < n; i++) {
+      this.cursor[i] *= size;
+      this.share[i] *= size;
+      this.run[i] *= size;
+      if (i === 0) continue;
+      this.radius[i] *= size;
+      this.thick[i] *= Math.sqrt(size);
+    }
     this.cursor[0] = 2 * VIEW.fan * scale;
     this.angle[0] = 0;
     this.x[0] = 0;
     this.y[0] = 0;
+    for (let i = 0; i < n; i++) this.leaves[i] = this.leaves[i] >= VIEW.staggerFrom ? 1 : 0;
     for (let i = 0; i < n; i++) {
       if (i > 0) {
-        const r = RINGS[this.depth[i]] * scale;
+        const r = RINGS[this.depth[i]] * scale + this.weight[i];
         this.x[i] = Math.sin(this.angle[i]) * r;
         this.y[i] = -Math.cos(this.angle[i]) * r;
       }
       const total = this.share[i];
       if (total <= 0) continue;
       const spread = Math.min(this.cursor[i], total * (i === 0 ? VIEW.looseRoot : VIEW.loose));
-      let at = this.angle[i] - spread / (2 * scale);
+      let at = this.angle[i] - spread / (2 * scale) + (this.run[i] * spread) / total / scale / 2;
+      let row = 0;
       for (let c = this.first[i]; c >= 0; c = this.next[c]) {
         const a = (this.cursor[c] * spread) / total / scale;
         this.angle[c] = at + a / 2;
         at += a;
         this.cursor[c] = a * scale;
+        const staggered = this.leaves[i] === 1 && this.kids[c] === 0;
+        this.weight[c] = staggered ? (row++ % VIEW.staggerRows) * VIEW.staggerStep * this.radius[c] : 0;
       }
     }
   }

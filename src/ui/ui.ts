@@ -722,7 +722,7 @@ export function buildUi(game: Game): Ui {
     const keys = section(optionsPage, "Keys");
     const list = h("p", "note keys");
     list.innerHTML =
-      "<kbd>Space</kbd> Successor · <kbd>F</kbd> Maximize · <kbd>Enter</kbd> Markup · <kbd>M</kbd> Max All · <kbd>S</kbd> Factor Shift · <kbd>B</kbd> Factor Boost · <kbd>R</kbd> Refund · <kbd>I</kbd> Incrementy · <kbd>D</kbd> Duel · <kbd>T</kbd> Theme · <kbd>1</kbd>–<kbd>5</kbd> Tabs · <kbd>F3</kbd> Frames";
+      "<kbd>Space</kbd> Successor · <kbd>F</kbd> Maximize · <kbd>Enter</kbd> Markup · <kbd>M</kbd> Max All · <kbd>S</kbd> Factor Shift · <kbd>B</kbd> Factor Boost · <kbd>R</kbd> Refund · <kbd>I</kbd> Incrementy · <kbd>D</kbd> Duel · <kbd>Esc</kbd> Skip duel · <kbd>T</kbd> Theme · <kbd>1</kbd>–<kbd>5</kbd> Tabs · <kbd>F3</kbd> Frames";
     keys.box.append(list);
     each(() => setText(bTheme, game.s.settings.dark ? "Dark" : "Light"));
   }

@@ -3,21 +3,15 @@ import { OPPONENTS, REGROWTH, SOLARIZED, VIEW } from "../config";
 import { DuelResult, fighter, hydraOrd } from "../game/arena";
 import { psiMode } from "../game/rules";
 import type { State } from "../game/state";
-import { Regrowth, Style, strengthHtml, weaken } from "../math/battle";
+import { Battle, Regrowth, Style, shown, strengthHtml, strike, weaken } from "../math/battle";
 import { numText } from "../math/magnitude";
-import { Ord, fund, isSucc, isZero, natSum, pred } from "../math/ordinal";
+import { isZero } from "../math/ordinal";
 import { psiTree } from "../math/psi";
 import type { Ui } from "../ui/ui";
 import type { Fx } from "./fx";
 import type { HydraView } from "./hydra";
 import { Textures, mix } from "./textures";
 import { TreeBuf, buildOrd, buildPsi } from "./tree";
-
-interface Frame {
-  ord: Ord;
-  n: number;
-  regrew: number;
-}
 
 const TINT: Record<Style, number> = {
   hercules: SOLARIZED.red,
@@ -27,28 +21,11 @@ const TINT: Record<Style, number> = {
   apollo: SOLARIZED.yellow,
 };
 
-const COPY_CAP = 5;
+const COPY_CAP = 12;
 const HOLD_MS = 1500;
 const TOKEN = 32;
 const DISC = 124;
 const AIMED: Record<Style, boolean> = { hercules: true, orpheus: false, iolaus: false, medea: false, apollo: true };
-
-function copies(r: Regrowth, n: number): number {
-  return r.kind === "const" ? r.c : r.kind === "lin" ? n : Math.pow(2, Math.min(n, 40));
-}
-
-/** Applies one blow of the opponent's style to the ordinal for display. */
-export function visualStep(ord: Ord, n: number, style: Style, regrowth: Regrowth): Frame {
-  const i = style === "apollo" ? 0 : ord.length - 1;
-  const t = ord[i];
-  const rest = ord.slice();
-  if (t.coef > 1) rest[i] = { exp: t.exp, coef: t.coef - 1 };
-  else rest.splice(i, 1);
-  if (isZero(t.exp)) return { ord: rest, n: n + 1, regrew: 0 };
-  if (style === "iolaus" && isSucc(t.exp)) return { ord: natSum(rest, [{ exp: pred(t.exp), coef: 1 }]), n: n + 1, regrew: 0 };
-  const r = copies(regrowth, n);
-  return { ord: natSum(rest, fund([{ exp: t.exp, coef: 1 }], r)), n, regrew: r };
-}
 
 export class DuelShow {
   active = false;
@@ -59,12 +36,19 @@ export class DuelShow {
   private readonly tool: Sprite;
   private readonly buf = new TreeBuf();
   private readonly badge = document.createElement("div");
-  private frames: Frame[] = [];
+  private battle: Battle = { ord: [], n: 0, regrew: 0, gain: 0, mark: null };
+  private n0 = 0;
+  private elapsed = 0;
+  private gap: number = VIEW.duelStepMs;
+  private batch = 1;
+  private budget = 0;
+  private goals: number[] = [];
+  private won: boolean[] = [];
+  private goalAt = 0;
   private style: Style = "hercules";
   private regrowth: Regrowth = { kind: "lin" };
   private psi = false;
   private psiOrd = 0;
-  private step = 0;
   private clock = 0;
   private phase: "steps" | "finish" | "hold" = "steps";
   private struck = false;
@@ -127,17 +111,25 @@ export class DuelShow {
     this.regrowth = result.style === "medea" ? weaken(f.regrowth, REGROWTH.map((r) => r.value)) : f.regrowth;
     this.psi = psiMode(s);
     this.psiOrd = s.ord;
-    this.frames = [{ ord: this.psi ? [] : hydraOrd(s), n: f.n0, regrew: 0 }];
-    if (!this.psi) {
-      for (let i = 0; i < VIEW.duelSteps; i++) {
-        const last = this.frames[this.frames.length - 1];
-        if (isZero(last.ord)) break;
-        this.frames.push(visualStep(last.ord, last.n, this.style, this.regrowth));
-      }
-    }
-    this.step = 0;
+    this.n0 = f.n0;
+    this.battle = { ord: this.psi ? [] : hydraOrd(s), n: f.n0, regrew: 0, gain: 0, mark: null };
+    let learned = 0;
+    for (const o of OPPONENTS) learned += s.arena.tiers[o.id];
+    const [short, long] = VIEW.duelBudgetMs;
+    this.budget = short + (long - short) * Math.max(0, 1 - learned / VIEW.duelLearnTiers);
+    this.goals = [];
+    this.won = [];
+    spec.tiers.forEach((tier, i) => {
+      if (typeof tier.goal !== "number" || tier.goal <= f.n0) return;
+      this.goals.push(tier.goal);
+      this.won.push(i >= result.before && i < result.after);
+    });
+    this.goalAt = 0;
+    this.elapsed = 0;
+    this.gap = VIEW.duelStepMs;
+    this.batch = 1;
     this.clock = 0;
-    this.phase = this.frames.length > 1 ? "steps" : "finish";
+    this.phase = isZero(this.battle.ord) ? "finish" : "steps";
     this.struck = false;
     this.popped = 0;
     this.onDone = onDone;
@@ -160,13 +152,45 @@ export class DuelShow {
     this.ui.duel.who.textContent = `${spec.name} · r(n) = ${REGROWTH.find((r) => r.value === f.regrowth)?.label ?? ""}`;
     this.ui.duel.count.textContent = numText(f.n0);
     this.ui.duel.verdict.textContent = "";
-    this.show(0);
+    this.show();
   }
 
-  private show(i: number): void {
+  /** Speeds the remaining battle up. */
+  hurry(): void {
+    if (this.phase !== "steps") return;
+    this.budget = Math.min(this.budget, this.elapsed + VIEW.duelHurryMs);
+    this.batch = Math.max(this.batch, 4);
+  }
+
+  /** Jumps to the result, or closes the result. */
+  skip(): void {
+    if (this.phase === "steps") this.finish();
+    else if (this.phase === "hold") this.clock = HOLD_MS;
+  }
+
+  private finish(): void {
+    this.phase = "finish";
+    this.badge.hidden = true;
+    this.clock = isZero(this.battle.ord) ? VIEW.duelFinishMs : 0;
+    this.view.collectHeads();
+  }
+
+  private show(): void {
     if (this.psi) buildPsi(this.buf, psiTree(this.psiOrd));
-    else buildOrd(this.buf, this.frames[i].ord, COPY_CAP, this.style === "apollo");
+    else buildOrd(this.buf, this.battle.ord, COPY_CAP, this.style === "apollo");
     this.view.apply(this.buf);
+  }
+
+  private count(cx: number, cy: number): void {
+    const c = shown(this.battle, this.style, this.n0);
+    this.ui.duel.count.textContent = numText(c);
+    let passed = false;
+    for (; this.goalAt < this.goals.length && c >= this.goals[this.goalAt]; this.goalAt++) {
+      const fresh = this.won[this.goalAt];
+      this.fx.ring(cx, cy, fresh ? 130 : 70, fresh ? SOLARIZED.green : this.tint);
+      passed = true;
+    }
+    if (passed) this.ui.duel.count.animate([{ transform: "scale(1.3)" }, { transform: "scale(1)" }], 280);
   }
 
   private end(): void {
@@ -190,35 +214,39 @@ export class DuelShow {
     const cy = countRect.top + countRect.height / 2;
 
     if (this.phase === "steps") {
+      this.elapsed += dt * 1000;
+      const quick = this.gap < 200;
       const focus = this.buf.focus;
-      if (focus > 0 && !this.struck) {
+      if (focus > 0 && (!this.struck || quick)) {
         goalX = this.view.screenX(focus);
         goalY = this.view.screenY(focus);
       }
-      if (!this.struck && this.clock >= VIEW.duelStepMs * 0.55) {
+      if (!this.struck && this.clock >= this.gap * 0.55) {
         this.struck = true;
         this.punch = 1;
-        const next = this.frames[this.step + 1];
-        if (focus > 0) this.fx.pop(this.view.screenX(focus), this.view.screenY(focus), 30, this.tint, cx, cy, 5);
-        this.view.kick(1.4);
-        this.show(this.step + 1);
-        this.ui.duel.count.textContent = numText(next.n);
-        this.badge.hidden = next.regrew <= 1;
-        if (next.regrew > 1) {
-          this.badge.textContent = `×${numText(next.regrew)}`;
+        if (focus > 0) this.fx.pop(this.view.screenX(focus), this.view.screenY(focus), 30, this.tint, cx, cy, quick ? 1 : 5);
+        for (let left = this.batch, work = VIEW.duelWork; left > 0 && work > 0 && !isZero(this.battle.ord); work--) {
+          const before = shown(this.battle, this.style, this.n0);
+          this.battle = strike(this.battle, this.style, this.regrowth, this.n0, Math.max(1, Math.floor(left)));
+          left -= Math.max(1, shown(this.battle, this.style, this.n0) - before);
+        }
+        this.view.kick(quick ? 0.5 : 1.4);
+        this.show();
+        this.count(cx, cy);
+        const regrew = this.battle.regrew;
+        this.badge.hidden = quick || regrew <= 1;
+        if (!this.badge.hidden) {
+          this.badge.textContent = `×${numText(regrew)}`;
           this.badge.style.left = `${goalX}px`;
           this.badge.style.top = `${goalY}px`;
         }
       }
-      if (this.clock >= VIEW.duelStepMs) {
+      if (this.clock >= this.gap) {
         this.clock = 0;
         this.struck = false;
-        this.step++;
-        if (this.step >= this.frames.length - 1) {
-          this.phase = "finish";
-          this.badge.hidden = true;
-          this.view.collectHeads();
-        }
+        this.gap = Math.max(VIEW.duelMinMs, this.gap * VIEW.duelDecay);
+        if (this.elapsed > this.budget * VIEW.duelRush) this.batch *= VIEW.duelBatchGrow;
+        if (isZero(this.battle.ord) || this.elapsed >= this.budget) this.finish();
       }
     } else if (this.phase === "finish") {
       if (this.clock === dt * 1000 && this.view.popCount === 0) this.view.collectHeads();

@@ -173,7 +173,7 @@ async function boot(): Promise<void> {
     pointerX = e.clientX;
     pointerY = e.clientY;
   });
-  app.canvas.addEventListener("pointerdown", () => game.successor());
+  app.canvas.addEventListener("pointerdown", () => (duel!.active ? duel!.hurry() : game.successor()));
   document.addEventListener("pointerup", (e) => {
     if (e.target instanceof HTMLButtonElement) e.target.blur();
   });
@@ -201,6 +201,7 @@ async function boot(): Promise<void> {
     KeyI: game.maxIncrementy,
     KeyD: () => game.duel(lastStyle),
     KeyT: game.toggleTheme,
+    Escape: () => duel!.skip(),
     F3: () => perf.toggle(),
   };
   window.addEventListener("keydown", (e) => {

@@ -28,6 +28,7 @@ Feature: Hydra view
     Then the shape of one copy is shown before its repeats
     And a folded branch or head carries a ×n badge
     And the visible ends stay within the cap
+    And crowded heads shrink and stagger instead of lengthening the necks
 
   Scenario: Quiet start
     Given a new game
