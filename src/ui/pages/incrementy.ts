@@ -1,6 +1,6 @@
 import { INCREMENTY_UPGRADES } from "../../config";
 import { canManifold, incrementyAvailable } from "../../game/actions";
-import { has, incrementyCost, incrementyMult, incrementyRate, manifoldEffect, manifoldGoal } from "../../game/rules";
+import { incrementyCost, incrementyExtended, incrementyMult, incrementyRate, manifoldEffect, manifoldGoal } from "../../game/rules";
 import type { State } from "../../game/state";
 import type { Game } from "../contract";
 import { button, h, setHtmlOf, setOff, setShown } from "../dom";
@@ -9,7 +9,6 @@ import { hint } from "../keys";
 import { type View, amountRate, grid, line, setLevel, setUpgrade, tags, upgrade } from "../kit";
 
 const BASIC_UPGRADES = 3;
-const EXTEND_UPGRADE = 12;
 
 const multText = (x: number): string => `Tier 2 ${times(x)}`;
 const effectText = (x: number): string => `Dynamic Factor ${times(x)}`;
@@ -29,7 +28,7 @@ export function incrementyView(game: Game): View {
   const [effectTag] = tags(manifoldBox, 1);
 
   const updateCells = (s: State): boolean => {
-    const extended = has(s, EXTEND_UPGRADE);
+    const extended = incrementyExtended(s);
     let any = false;
     for (let i = 0; i < ups.length; i++) {
       const u = ups[i];
@@ -51,7 +50,7 @@ export function incrementyView(game: Game): View {
       setHtmlOf(rate, incrementyRate(s), gainHtml);
       setHtmlOf(multTag, incrementyMult(s), multText);
       setOff(maxAll, !updateCells(s));
-      setShown(manifoldBox, has(s, EXTEND_UPGRADE));
+      setShown(manifoldBox, incrementyExtended(s));
       setHtmlOf(manifolds.value, s.manifolds, boldHtml);
       setHtmlOf(effectTag, manifoldEffect(s), effectText);
       setHtmlOf(manifoldButton, manifoldGoal(s), timesHtml);

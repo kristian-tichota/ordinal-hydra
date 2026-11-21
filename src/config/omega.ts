@@ -1,6 +1,8 @@
 export const OMEGA = {
   goals: [1e16, 1e55, 1e75, 1e93, 1e50, 1e85],
   secondSetFbps: 5e8,
+  pairChallenge: 1,
+  pairMax: 8,
   fourthShiftCosts: [5e106, 5e146, 1e250, 1e136, 1e135, 1e234, 1e250, 1.095e272, Infinity],
   alephStuck: 1e-4,
   firstReward: 1.4,

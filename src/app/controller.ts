@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { PERKS } from "../config";
+import { CORE, KEY_UPGRADES, PERKS } from "../config";
 import * as act from "../game/actions";
 import * as arena from "../game/arena";
 import * as col from "../game/collapse";
@@ -15,8 +15,6 @@ import type { DuelShow } from "../view/duel";
 import type { Fx } from "../view/fx";
 import type { HydraView } from "../view/hydra";
 
-const COLLAPSE_UPGRADE = 16;
-const MAX_COMPLETIONS = 3;
 
 /** Applies player commands to the state and triggers their visual feedback. */
 export class Controller implements Game {
@@ -115,7 +113,7 @@ export class Controller implements Game {
   };
 
   buyUpgrade = (u: number): void => {
-    if (u !== COLLAPSE_UPGRADE || this.s.collapse.unlocked) return void act.buyUpgrade(this.s, u);
+    if (u !== KEY_UPGRADES.collapse || this.s.collapse.unlocked) return void act.buyUpgrade(this.s, u);
     if (act.upgradeAvailable(this.s, u) && this.collapsed(() => act.buyUpgrade(this.s, u))) this.ui.showTab(TAB.collapse);
   };
 
@@ -133,7 +131,7 @@ export class Controller implements Game {
     const c = this.s.challenge;
     if (!act.completeChallenge(this.s)) return;
     const done = this.s.completions[c - 1];
-    this.ui.toast(`Challenge ${c} · ${done > MAX_COMPLETIONS ? done : `${done}/${MAX_COMPLETIONS}`}`);
+    this.ui.toast(`Challenge ${c} · ${done > CORE.completions ? done : `${done}/${CORE.completions}`}`);
   };
 
   enterOmega = (n: number, pair: readonly number[]): void => this.redraw(omega.enterOmega(this.s, n, pair));
@@ -178,7 +176,7 @@ export class Controller implements Game {
 
   setAutoLimit = (key: AutoLimit, value: number): void => {
     const whole = Math.max(0, Math.floor(value));
-    this.s.collapse.qol[key] = key === "completeAt" ? Math.min(MAX_COMPLETIONS, whole) : whole;
+    this.s.collapse.qol[key] = key === "completeAt" ? Math.min(CORE.completions, whole) : whole;
   };
 
   buyDark = (i: number): void => void sing.buyDark(this.s, i);

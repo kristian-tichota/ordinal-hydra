@@ -24,6 +24,9 @@ export const COLLAPSE = {
   opBoostLog: 280,
 } as const;
 
+/** Aleph upgrades that open a page. */
+export const KEY_ALEPHS = { dark: 3, nine: 10 } as const;
+
 export const ALEPH_UPGRADES: readonly { cost: number; text: string; locked?: boolean; sluggish?: number }[] = [
   { cost: 1, text: "Manifolds boost Tier 2" },
   { cost: 2, text: "Tier 1 autoclickers boost each other" },

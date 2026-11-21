@@ -1,11 +1,10 @@
 import Decimal from "break_eternity.js";
-import { BASELESS, COLLAPSE, CORE, INCREMENTY_UPGRADES, UPGRADES } from "../config";
+import { BASELESS, COLLAPSE, CORE, INCREMENTY_UPGRADES, KEY_ALEPHS, KEY_UPGRADES, OMEGA, UPGRADES } from "../config";
 import { hasPerk } from "./arena";
-import { NINE, austere, autoCost, base, boostBulk, boosters, canMarkup, cardinalGain, challengeGoal, completionSum, factorCost, baselessLevel, boostMult, hadFunction, has, hasAleph, inAnyChal, inChal, inVerse, omegaComp, ordCap, upgradeCost, incrementyCost, incrementyMult, manifoldGoal, markupGain, milestone, ordPoints, shiftAllowed, shiftCost } from "./rules";
+import { NINE, austere, challengesUnlocked, incrementyExtended, incrementyUnlocked, autoCost, base, boostBulk, boosters, canMarkup, cardinalGain, challengeGoal, completionSum, factorCost, baselessLevel, boostMult, hadFunction, has, hasAleph, inAnyChal, inChal, inVerse, omegaComp, ordCap, upgradeCost, incrementyCost, incrementyMult, manifoldGoal, markupGain, milestone, ordPoints, shiftAllowed, shiftCost } from "./rules";
 import type { State } from "./state";
 
 const MAX_ROUNDS = 1000;
-const ALEPH_NINE = 10;
 
 export function successor(s: State, manual = false): boolean {
   if (inVerse(s)) return false;
@@ -260,7 +259,7 @@ export function upgradeAvailable(s: State, u: number): boolean {
 
 export function buyUpgrade(s: State, u: number): boolean {
   if (!upgradeAvailable(s, u)) return false;
-  if (u === 16 && !s.collapse.unlocked) {
+  if (u === KEY_UPGRADES.collapse && !s.collapse.unlocked) {
     firstCollapse(s);
     return true;
   }
@@ -274,10 +273,10 @@ export function buyUpgrade(s: State, u: number): boolean {
 
 export function canEnter(s: State, c: number): boolean {
   const o = s.omega.active;
-  if (s.challenge !== 0 || o === 1 || o === 6 || (o === 2 && c % 2 === 0) || inVerse(s)) return false;
-  if (c === NINE) return hasAleph(s, ALEPH_NINE) && o === 0;
-  const open = s.completions[c - 1] < 3 || (c === 8 && milestone(s, 1.5)) || hadFunction(s, BASELESS.unlockFunction);
-  return has(s, 4) && open;
+  if (s.challenge !== 0 || o === OMEGA.pairChallenge || o === 6 || (o === 2 && c % 2 === 0) || inVerse(s)) return false;
+  if (c === NINE) return hasAleph(s, KEY_ALEPHS.nine) && o === 0;
+  const open = s.completions[c - 1] < CORE.completions || (c === 8 && milestone(s, 1.5)) || hadFunction(s, BASELESS.unlockFunction);
+  return challengesUnlocked(s) && open;
 }
 
 function autoRefund(s: State): void {
@@ -316,7 +315,7 @@ export function completeChallenge(s: State): boolean {
 }
 
 export function incrementyAvailable(s: State, i: number): boolean {
-  if (!has(s, i < 3 ? 8 : 12) || inVerse(s)) return false;
+  if (!(i < 3 ? incrementyUnlocked(s) : incrementyExtended(s)) || inVerse(s)) return false;
   if (!INCREMENTY_UPGRADES[i].repeat && s.iups[i] > 0) return false;
   return s.incrementy.gte(incrementyCost(s, i));
 }
@@ -337,7 +336,7 @@ export function maxIncrementy(s: State): void {
 }
 
 export function canManifold(s: State): boolean {
-  return has(s, 12) && !inVerse(s) && incrementyMult(s) >= manifoldGoal(s);
+  return incrementyExtended(s) && !inVerse(s) && incrementyMult(s) >= manifoldGoal(s);
 }
 
 export function manifold(s: State): boolean {

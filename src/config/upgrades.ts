@@ -1,3 +1,6 @@
+/** Booster upgrades that open a page or a layer. */
+export const KEY_UPGRADES = { challenges: 4, incrementy: 8, extend: 12, collapse: 16, singularity: 20, omega: 24 } as const;
+
 export const INCREMENTY_UPGRADES: readonly { cost: number; text: string; repeat?: boolean }[] = [
   { cost: 1e5, text: "Incrementy multiplier ^1.05", repeat: true },
   { cost: 1e3, text: "Incrementy production ×2", repeat: true },

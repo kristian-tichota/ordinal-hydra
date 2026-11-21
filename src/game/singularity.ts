@@ -1,17 +1,15 @@
 import Decimal from "break_eternity.js";
-import { BASELESS, DARK, DARK_UPGRADES, FUNCTIONS, type FunctionSpec, SINGULARITY, VERSE } from "../config";
+import { BASELESS, DARK, DARK_UPGRADES, FUNCTIONS, type FunctionSpec, KEY_ALEPHS, KEY_UPGRADES, SINGULARITY, VERSE } from "../config";
 import { baselessLevel, completionSum, darkSacrifice, functionCount, hadFunction, has, hasAleph, hasFunction, inVerse, singLevel } from "./rules";
 import type { State } from "./state";
 import { canBuyVerseFunction, isVerseFunction } from "./verse/rules";
 
 export type Lever = "dm" | "m" | "nw";
 
-const DARK_ALEPH = 3;
-const SINGULARITY_UPGRADE = 20;
 const FIRST_FUNCTION = 11;
 
 export function darkUnlocked(s: State): boolean {
-  return hasAleph(s, DARK_ALEPH);
+  return hasAleph(s, KEY_ALEPHS.dark);
 }
 
 /** Returns the decrementy exponent the next level of a Dark Upgrade needs. */
@@ -51,7 +49,7 @@ export function getDarkManifolds(s: State): boolean {
 }
 
 export function singularityUnlocked(s: State): boolean {
-  return has(s, SINGULARITY_UPGRADE);
+  return has(s, KEY_UPGRADES.singularity);
 }
 
 /** Returns what the next level costs: Dark Manifolds to hold, Manifolds to hold, or ℵω to spend. */

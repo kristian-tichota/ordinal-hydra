@@ -2,7 +2,7 @@ import type Decimal from "break_eternity.js";
 import { VERSE } from "../../config";
 import { canCollapse } from "../../game/actions";
 import { canDistribute } from "../../game/collapse";
-import { inVerse, milestone } from "../../game/rules";
+import { hadFunction, inVerse, milestone } from "../../game/rules";
 import { functionsUnlocked, singularityUnlocked } from "../../game/singularity";
 import type { State } from "../../game/state";
 import type { Confirm } from "../confirm";
@@ -45,7 +45,7 @@ export function collapsePage(game: Game, confirm: Confirm, tabs: Tabs): Collapse
       { name: "Auto", view: autoprestigersView(game), visible: (s) => milestone(s, TIER_3) && outside(s) },
       { name: "Singularity", view: singularityView(game, confirm), visible: singularityUnlocked },
       { name: "Functions", view: functionsView(game, confirm), visible: functionsUnlocked },
-      { name: "Portal", view: portalView(game, confirm), visible: (s) => s.sing.ever.includes(VERSE.portalFunction) && outside(s) },
+      { name: "Portal", view: portalView(game, confirm), visible: (s) => hadFunction(s, VERSE.portalFunction) && outside(s) },
     ],
     (root) => {
       const distribute = button("Distribute", () => game.distribute());

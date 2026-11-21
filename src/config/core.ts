@@ -28,6 +28,7 @@ export const CORE = {
   shiftCosts: [200, 1000, 1e4, 3.5e5, 1e12, 1e21, 1e100, 1.095e272, Infinity],
   factorCostExp: [2, 2, 2, 3, 3, 6, 30, 100],
   factorMax: [9, 8, 7, 4, 4, 3, 2],
+  completions: 3,
   challengeCurve: [0, 0.5, 0.75, 1],
   challengeGoals: [
     [1e32, 1e223, 5e270],

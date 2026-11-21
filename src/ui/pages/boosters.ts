@@ -1,6 +1,6 @@
-import { UPGRADES, type UpgradeSpec } from "../../config";
+import { KEY_UPGRADES, UPGRADES, type UpgradeSpec } from "../../config";
 import { canBoost, upgradeAvailable, upgradeVisible } from "../../game/actions";
-import { boostBulk, boostCost, boostMult, boosters, has, singLevel, spentBoosters, tier2Speed, upgradeCost } from "../../game/rules";
+import { boostBulk, boostCost, boostMult, boosters, has, incrementyUnlocked, singLevel, spentBoosters, tier2Speed, upgradeCost } from "../../game/rules";
 import type { State } from "../../game/state";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
@@ -13,8 +13,7 @@ import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
 import { incrementyView } from "./incrementy";
 
-const INCREMENTY_UPGRADE = 8;
-const COLLAPSE_UPGRADE = 16;
+const COLLAPSE_UPGRADE = KEY_UPGRADES.collapse;
 
 const refundHtml = (spent: number): string => `Refund · ${spent}`;
 const boostsHtml = (n: number): string => `Factor Boost <span class="faint">${n}</span>`;
@@ -95,7 +94,7 @@ export function boostersPage(game: Game, confirm: Confirm, tabs: Tabs): Boosters
     TAB.boosters,
     [
       { name: "Upgrades", view: upgradesView(game, confirm) },
-      { name: "Incrementy", view: incrementyView(game), visible: (s) => has(s, INCREMENTY_UPGRADE) },
+      { name: "Incrementy", view: incrementyView(game), visible: incrementyUnlocked },
     ],
     (root) => {
       const count = line(root, "Boosters", refund.el);

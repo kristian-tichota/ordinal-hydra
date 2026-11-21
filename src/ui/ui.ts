@@ -1,4 +1,4 @@
-import { has, inVerse } from "../game/rules";
+import { challengesUnlocked, inVerse } from "../game/rules";
 import { recordAnnouncer } from "./announcer";
 import { Confirm } from "./confirm";
 import type { Game, Ui } from "./contract";
@@ -25,7 +25,6 @@ export { HOTKEYS, type Hotkey, keyCode } from "./keys";
 export { TAB } from "./tabs";
 
 const SIDE_PANEL_MIN_PX = 860;
-const CHALLENGES_UPGRADE = 4;
 
 /** Builds the DOM interface into #app and returns its handles. */
 export function buildUi(game: Game): Ui {
@@ -42,7 +41,7 @@ export function buildUi(game: Game): Ui {
   const collapse = collapsePage(game, confirm, tabs);
   tabs.add("Markup", (s) => begun(s) && !inVerse(s), markupPage(game, tabs));
   tabs.add("Boosters", (s) => s.boostUnlocked && !inVerse(s), boosters);
-  tabs.add("Challenges", (s) => has(s, CHALLENGES_UPGRADE) && !inVerse(s), challengesPage(game, confirm, tabs));
+  tabs.add("Challenges", (s) => challengesUnlocked(s) && !inVerse(s), challengesPage(game, confirm, tabs));
   tabs.add("Collapse", (s) => s.collapse.unlocked, collapse);
   tabs.add("Incrementyverse", inVerse, versePage(game, confirm, tabs));
   tabs.add("Arena", (s) => begun(s) || s.best.markups > 0, arenaPage(game));

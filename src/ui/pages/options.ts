@@ -1,6 +1,6 @@
 import { PERKS } from "../../config";
 import { hasPerk } from "../../game/arena";
-import { has } from "../../game/rules";
+import { challengesUnlocked } from "../../game/rules";
 import type { State } from "../../game/state";
 import type { Confirm } from "../confirm";
 import type { Game, SettingKey } from "../contract";
@@ -12,14 +12,13 @@ import { type Page, TAB, type Tabs } from "../tabs";
 import { achievementsView } from "./achievements";
 import { statisticsView } from "./statistics";
 
-const CHALLENGES_UPGRADE = 4;
 
 const SETTINGS: readonly { label: string; key: SettingKey; visible?: (s: State) => boolean }[] = [
   { label: "Duel animation", key: "duelAnimation" },
   { label: "Offline Progress", key: "offline" },
   { label: "Bulk Boosting", key: "bulkBoost", visible: (s) => s.boostUnlocked },
   { label: "Boost before Refund", key: "boostOnRefund", visible: (s) => s.boostUnlocked },
-  { label: "Boost before Challenge", key: "boostOnChallenge", visible: (s) => has(s, CHALLENGES_UPGRADE) },
+  { label: "Boost before Challenge", key: "boostOnChallenge", visible: challengesUnlocked },
   { label: PERKS.smartMax.name, key: "perkSmartMax", visible: (s) => hasPerk(s, "smartMax") },
   { label: PERKS.autoMarkup.name, key: "perkAutoMarkup", visible: (s) => hasPerk(s, "autoMarkup") },
   { label: PERKS.autoShift.name, key: "perkAutoShift", visible: (s) => hasPerk(s, "autoShift") },

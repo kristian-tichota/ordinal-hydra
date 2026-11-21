@@ -3,7 +3,7 @@ import { CORE, DARK, INCREMENTY, INCREMENTY_UPGRADES, OMEGA } from "../../config
 import { log10Of, powBig } from "../../math/magnitude";
 import { BHO, realLog } from "../../math/psi";
 import type { State } from "../state";
-import { double, has, hasAleph, hasFunction, inChal, milestone, oddChallenge, omegaComp } from "./status";
+import { double, has, hasAleph, hasFunction, inChal, incrementyUnlocked, milestone, oddChallenge, omegaComp } from "./status";
 
 /** Returns the Dark Manifolds that earlier Dark Manifold levels consumed. */
 export function darkSacrifice(s: State): number {
@@ -66,7 +66,7 @@ function eightIncrementyCurve(s: State): number {
 
 /** Returns log10 of Incrementy gained per second, or -Infinity. */
 export function incrementyRateLog(s: State): number {
-  if (!has(s, 8) || s.ord < INCREMENTY.startOrd) return -Infinity;
+  if (!incrementyUnlocked(s) || s.ord < INCREMENTY.startOrd) return -Infinity;
   const ordLog = s.ord <= BHO ? Math.log10(s.ord / INCREMENTY.startOrd) : realLog(s.ord) - Math.log10(INCREMENTY.startOrd);
   const e = Math.max(1, Math.sqrt(Math.min(omegaComp(s, 6), OMEGA.incrementyCap)));
   const half = Math.log10(OMEGA.halfTickMs / 1000);

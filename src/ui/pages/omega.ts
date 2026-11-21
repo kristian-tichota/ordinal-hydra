@@ -10,8 +10,6 @@ import { button, h, setClass, setHtmlOf, setOff, setShown, setText } from "../do
 import { fmt, incrementyCost, shortHtml, times } from "../format";
 import { type View, challengeCard, line, setPicked, setToggle, tags, toggle } from "../kit";
 
-const PAIR_OMEGA = 1;
-const PAIR_CHOICES = 8;
 
 const totalHtml = (sum: number): string => `<b>${sum.toFixed(2)}</b>`;
 const multHtml = (sum: number): string => `OP and milestone Boosters ${times(Math.max(sum, 1), 2)}`;
@@ -27,7 +25,7 @@ interface Picker {
 function pairPicker(): Picker {
   const root = h("div", "picks");
   const chosen: number[] = [];
-  const chips = Array.from({ length: PAIR_CHOICES }, (_, i) => {
+  const chips = Array.from({ length: OMEGA.pairMax }, (_, i) => {
     const c = i + 1;
     const b = button(String(c), () => {
       const at = chosen.indexOf(c);
@@ -42,7 +40,7 @@ function pairPicker(): Picker {
     chosen,
     update: (s) => {
       const o = s.omega;
-      const running = o.active === PAIR_OMEGA;
+      const running = o.active === OMEGA.pairChallenge;
       for (let i = 0; i < chips.length; i++) {
         const c = i + 1;
         setPicked(chips[i], running ? o.pair[0] === c || o.pair[1] === c : chosen.includes(c));
@@ -62,7 +60,7 @@ export function omegaView(game: Game, confirm: Confirm): View {
 
   const cards = OMEGA_CHALLENGES.map((spec, i) => {
     const n = i + 1;
-    const picker = n === PAIR_OMEGA ? pairPicker() : null;
+    const picker = n === OMEGA.pairChallenge ? pairPicker() : null;
     const chosen = picker ? picker.chosen : [];
     const go = confirm.button("Enter", {
       name: omegaName(n),

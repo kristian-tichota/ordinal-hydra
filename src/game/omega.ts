@@ -1,15 +1,11 @@
-import { BASELESS, DARK_UPGRADES, FUNCTIONS, INCREMENTY_UPGRADES, OMEGA } from "../config";
+import { BASELESS, DARK_UPGRADES, FUNCTIONS, INCREMENTY_UPGRADES, KEY_UPGRADES, OMEGA } from "../config";
 import { buyIncrementy, collapse, manifold, resetCollapse } from "./actions";
 import { base, baselessLevel, has, hasFunction, inChal, inVerse, incrementyMult, manifoldGoal, omegaComp, singLevel } from "./rules";
 import { buyDark, buyFunction, getDarkManifolds, raiseSingularity } from "./singularity";
 import type { State } from "./state";
 
-const OMEGA_UPGRADE = 24;
-const FIRST_PAIR = 1;
-const PAIR_MAX = 8;
-
 export function omegaUnlocked(s: State): boolean {
-  return has(s, OMEGA_UPGRADE);
+  return has(s, KEY_UPGRADES.omega);
 }
 
 /** Whether Omega Challenge n is shown and enterable: 4 to 6 need 5e8 Factor Boosts per second at best. */
@@ -20,7 +16,7 @@ export function omegaOpen(s: State, n: number): boolean {
 /** Enters Omega Challenge n; Omega Challenge 1 takes two distinct Challenges from 1 to 8. */
 export function canEnterOmega(s: State, n: number, pair: readonly number[] = [0, 0]): boolean {
   if (inVerse(s) || s.omega.active !== 0 || !omegaOpen(s, n)) return false;
-  return n !== FIRST_PAIR || (pair[0] >= 1 && pair[0] <= PAIR_MAX && pair[1] >= 1 && pair[1] <= PAIR_MAX && pair[0] !== pair[1]);
+  return n !== OMEGA.pairChallenge || (pair[0] >= 1 && pair[0] <= OMEGA.pairMax && pair[1] >= 1 && pair[1] <= OMEGA.pairMax && pair[0] !== pair[1]);
 }
 
 export function enterOmega(s: State, n: number, pair: readonly number[] = [0, 0]): boolean {
@@ -33,7 +29,7 @@ export function enterOmega(s: State, n: number, pair: readonly number[] = [0, 0]
   resetCollapse(s);
   s.boosts = 0;
   s.omega.active = n;
-  s.omega.pair = n === FIRST_PAIR ? [pair[0], pair[1]] : [0, 0];
+  s.omega.pair = n === OMEGA.pairChallenge ? [pair[0], pair[1]] : [0, 0];
   return true;
 }
 

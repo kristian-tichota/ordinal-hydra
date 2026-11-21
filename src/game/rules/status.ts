@@ -1,10 +1,23 @@
-import { BASELESS, COLLAPSE, OMEGA, SINGULARITY } from "../../config";
+import { BASELESS, COLLAPSE, KEY_UPGRADES, OMEGA, SINGULARITY } from "../../config";
 import { log10Of } from "../../math/magnitude";
 import { BHO } from "../../math/psi";
 import type { State } from "../state";
 
 export function has(s: State, upgrade: number): boolean {
   return s.upgrades.includes(upgrade);
+}
+
+export function challengesUnlocked(s: State): boolean {
+  return has(s, KEY_UPGRADES.challenges);
+}
+
+export function incrementyUnlocked(s: State): boolean {
+  return has(s, KEY_UPGRADES.incrementy);
+}
+
+/** True once Incrementy has six more upgrades and Manifolds. */
+export function incrementyExtended(s: State): boolean {
+  return has(s, KEY_UPGRADES.extend);
 }
 
 export const NINE = 9;
@@ -57,17 +70,18 @@ export function sluggish(s: State): number {
   return k;
 }
 
-function picked(s: State, x: number): boolean {
-  return s.challenge === x || (s.omega.active === 1 && (s.omega.pair[0] === x || s.omega.pair[1] === x));
+/** True when Challenge x was entered directly or paired by Omega Challenge 1. */
+export function entered(s: State, x: number): boolean {
+  return s.challenge === x || (s.omega.active === OMEGA.pairChallenge && (s.omega.pair[0] === x || s.omega.pair[1] === x));
 }
 
 export function inChal(s: State, x: number): boolean {
-  return picked(s, x) || (x <= 6 && picked(s, 7));
+  return entered(s, x) || (x <= 6 && entered(s, 7));
 }
 
 /** True inside a Challenge or Omega Challenge 1, which blocks Factor Boosts. */
 export function inAnyChal(s: State): boolean {
-  return s.challenge > 0 || s.omega.active === 1;
+  return s.challenge > 0 || s.omega.active === OMEGA.pairChallenge;
 }
 
 const GOAL_LOGS = OMEGA.goals.map((goal) => Math.log10(goal));

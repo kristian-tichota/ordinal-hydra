@@ -1,6 +1,6 @@
-import { CORE, INCREMENTY_UPGRADES } from "../config";
+import { BASELESS, CORE, INCREMENTY_UPGRADES } from "../config";
 import { canManifold, incrementyAvailable } from "../game/actions";
-import { base, boostCost, canMarkup, challengeGoal, has, markupGain, markupMult, passiveOp, shiftAllowed, shiftCost, tier2Speed } from "../game/rules";
+import { base, boostCost, canMarkup, challengeGoal, hadFunction, has, incrementyUnlocked, markupGain, markupMult, passiveOp, shiftAllowed, shiftCost, tier2Speed } from "../game/rules";
 import type { State } from "../game/state";
 import { ceilOrd, toHtml } from "../math/ordinal";
 import { PSI_START, PSI_UNIT, psiHtml } from "../math/psi";
@@ -54,20 +54,17 @@ export function eta(s: State, cost: number): number {
 
 /** Whether Incrementy can buy an upgrade or a Manifold. */
 export function incrementyReady(s: State): boolean {
-  if (s.incrementy.lte(0) || !has(s, 8)) return false;
+  if (s.incrementy.lte(0) || !incrementyUnlocked(s)) return false;
   for (let i = 0; i < INCREMENTY_UPGRADES.length; i++) if (incrementyAvailable(s, i)) return true;
   return canManifold(s);
 }
 
-const REFUND_FUNCTION = 11;
-const BASELESS_FUNCTION = 51;
-
 /** Whether Refund Points exist: Function 11 was ever owned. */
 export function refundUnlocked(s: State): boolean {
-  return s.sing.ever.includes(REFUND_FUNCTION);
+  return hadFunction(s, BASELESS.refundFunction);
 }
 
 /** Whether Baseless Milestones and Challenge re-entry exist: Function 51 was ever owned. */
 export function baselessUnlocked(s: State): boolean {
-  return s.sing.ever.includes(BASELESS_FUNCTION);
+  return hadFunction(s, BASELESS.unlockFunction);
 }

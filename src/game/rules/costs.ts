@@ -80,10 +80,10 @@ export function challengeGoal(s: State, c = s.challenge): number {
   if (c === NINE) return Infinity;
   const done = s.completions[c - 1];
   if (c === 8) {
-    if (done >= 3 && !milestone(s, 1.5)) return Infinity;
+    if (done >= CORE.completions && !milestone(s, 1.5)) return Infinity;
     return eightGoal(s, done);
   }
-  if (done >= 3) return Infinity;
+  if (done >= CORE.completions) return Infinity;
   return CORE.challengeGoals[c - 1][done];
 }
 
