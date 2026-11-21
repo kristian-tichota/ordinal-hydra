@@ -79,7 +79,7 @@ describe("frozen main game", () => {
     maxAll(s);
     expect(serialize(s)).toBe(before);
     tick(s, 1000);
-    expect([s.op, s.ord, s.upgrades.length, s.incrementy.eq(0), s.playedMs, s.baseless.points]).toEqual([1e300, 0, 6, true, 1000, 1]);
+    expect([s.op, s.ord, s.upgrades.length, s.incrementy.eq(0), s.gameMs, s.baseless.points]).toEqual([1e300, 0, 6, true, 1000, 1]);
     expect(s.verse.ord.eq(1296)).toBe(true);
   });
 });

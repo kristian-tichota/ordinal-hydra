@@ -1,7 +1,12 @@
-import { BASELESS, COLLAPSE, KEY_UPGRADES, OMEGA, SINGULARITY } from "../../config";
+import { BASELESS, BOON, BOON_EFFECT, CLOCK_BASE, COLLAPSE, KEY_UPGRADES, OMEGA, SANDALS, SINGULARITY } from "../../config";
 import { log10Of } from "../../math/magnitude";
 import { BHO } from "../../math/psi";
 import type { State } from "../state";
+
+/** Returns game seconds per real second: the base clock raised by Sandals and Chariot. */
+export function clockSpeed(s: State): number {
+  return CLOCK_BASE * SANDALS[s.arena.sandals].value * Math.pow(BOON_EFFECT.chariot, s.arena.boons[BOON.chariot]);
+}
 
 export function has(s: State, upgrade: number): boolean {
   return s.upgrades.includes(upgrade);

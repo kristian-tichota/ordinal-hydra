@@ -1,10 +1,11 @@
-import { BOONS, CHARMS, CHARM_COST_TEXT, GROWING, OPPONENTS, type OpponentSpec, PERKS, RAGE, REGROWTH, RULE_TEXT, type RuleId, STEADY, type Style } from "../../config";
+import { BOONS, CHARMS, CHARM_COST_TEXT, GROWING, OPPONENTS, type OpponentSpec, PERKS, RAGE, REGROWTH, RULE_TEXT, type RuleId, SANDALS, STEADY, type Style } from "../../config";
 import { PERK_IDS, apples, applesEarned, boonOpen, gateMet, goalStrength, hasPerk, laurels, ownsRung, restLeft } from "../../game/arena";
+import { clockSpeed } from "../../game/rules";
 import type { State } from "../../game/state";
 import { strengthHtml } from "../../math/battle";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setTextOf } from "../dom";
-import { ICON, appleCost, laurelCost, prose } from "../format";
+import { ICON, appleCost, laurelCost, prose, times } from "../format";
 import { hint } from "../keys";
 import { type View, card, faint, line, section, setPicked, setToggle, tags, toggle } from "../kit";
 import { tabbedPage } from "../subtabs";
@@ -13,6 +14,8 @@ import { type Page, TAB, type Tabs } from "../tabs";
 const regrowthHtml = (pick: number): string => `r(n) = ${REGROWTH[pick].label}`;
 const rageText = (rank: number): string => `n₀ = base ${RAGE[rank].label}`;
 const rageStepHtml = (rank: number): string => `${RAGE[rank].label} · ${laurelCost(RAGE[rank].cost)}`;
+const sandalsStepHtml = (rank: number): string => `${SANDALS[rank].label} · ${laurelCost(SANDALS[rank].cost)}`;
+const clockText = (centi: number): string => `clock ${times(centi / 100, 2)}`;
 const appleHtml = (n: number): string => appleCost(n);
 const restText = (sec: number): string => (sec > 0 ? `${sec} s` : "Duel");
 
@@ -99,6 +102,8 @@ function duelsView(game: Game): View {
   });
   const rageButton = button("", () => game.buyRage());
   const rage = line(root, "Rage", rageButton);
+  const sandalsButton = button("", () => game.buySandals());
+  const sandals = line(root, "Sandals", sandalsButton);
   const foes = h("div", "sec");
   root.append(foes);
   const cards = OPPONENTS.map((spec) => {
@@ -171,6 +176,16 @@ function duelsView(game: Game): View {
     setOff(rageButton, !up || !open || have < up.cost);
   };
 
+  const updateSandals = (s: State, have: number): void => {
+    const rank = s.arena.sandals;
+    const up = SANDALS[rank + 1];
+    const open = !!up && gateMet(s, up.gate);
+    setTextOf(sandals.value, Math.round(clockSpeed(s) * 100), clockText);
+    setShown(sandalsButton, open);
+    if (up) setHtmlOf(sandalsButton, rank + 1, sandalsStepHtml);
+    setOff(sandalsButton, !up || !open || have < up.cost);
+  };
+
   const updateFoes = (s: State): void => {
     const dueling = game.dueling();
     for (const { spec, c, dots, next, duel, recordText, nextHtml } of cards) {
@@ -206,6 +221,7 @@ function duelsView(game: Game): View {
       setShown(growingRow, updateRungs(s, growing, s.arena.growing, have));
       updateCharms(s, have);
       updateRage(s, have);
+      updateSandals(s, have);
       updateFoes(s);
       updatePerks(s);
     },

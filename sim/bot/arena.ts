@@ -1,10 +1,10 @@
 import { BOON, BOONS, CHARMS, GROWING, OPPONENTS, RAGE, REGROWTH, STEADY } from "../../src/config";
-import { buyGrowing, buyRage, buySteady, canDuel, fight, gateMet, goalStrength, lowerBoon, ownsRung, pickRegrowth, raiseBoon, strengthVs, useCharm } from "../../src/game/arena";
+import { buyGrowing, buyRage, buySandals, buySteady, canDuel, fight, gateMet, goalStrength, lowerBoon, ownsRung, pickRegrowth, raiseBoon, strengthVs, useCharm } from "../../src/game/arena";
 import type { State } from "../../src/game/state";
 import { type Strength, cmpStrength, strengthText } from "../../src/math/battle";
 import type { Journal } from "./journal";
 
-const PRIORITY = [BOON.thread, BOON.vigor, BOON.fleece, BOON.ambrosia, BOON.crown];
+const PRIORITY = [BOON.chariot, BOON.thread, BOON.vigor, BOON.fleece, BOON.ambrosia, BOON.crown];
 
 /** Tries every owned rung and charm set and leaves the strongest loadout against an opponent equipped. */
 function equipBest(s: State, id: (typeof OPPONENTS)[number]["id"]): Strength {
@@ -30,14 +30,23 @@ function equipBest(s: State, id: (typeof OPPONENTS)[number]["id"]): Strength {
   return best!;
 }
 
-/** Duels each opponent with its best loadout when that loadout wins a tier, then spends Laurels. */
-export function duelAll(s: State, journal: Journal): void {
+/** Equips the top owned rung without charms. */
+function equipTop(s: State, id: (typeof OPPONENTS)[number]["id"]): Strength {
+  let top = 0;
+  for (let r = 0; r < REGROWTH.length; r++) if (ownsRung(s, r)) top = r;
+  s.arena.pick = top;
+  s.arena.worn = CHARMS.map(() => false);
+  return strengthVs(s, id);
+}
+
+/** Duels each opponent when its loadout wins a tier, then spends Laurels. */
+export function duelAll(s: State, journal: Journal, tuned = true): void {
   const pick = s.arena.pick;
   const worn = s.arena.worn.slice();
   for (const o of OPPONENTS) {
     if (!canDuel(s, o.id)) continue;
     const goal = o.tiers[s.arena.tiers[o.id]];
-    if (!goal || cmpStrength(equipBest(s, o.id), goalStrength(goal.goal)) < 0) continue;
+    if (!goal || cmpStrength((tuned ? equipBest : equipTop)(s, o.id), goalStrength(goal.goal)) < 0) continue;
     const r = fight(s, o.id)!;
     const charms = CHARMS.filter((_, i) => s.arena.worn[i]).map((c) => c.name);
     const perks = r.perks.length ? ` · ${r.perks.join(" ")}` : "";
@@ -71,6 +80,7 @@ function assignBoons(s: State): void {
 }
 
 function spend(s: State, journal: Journal): void {
+  while (buySandals(s)) journal.note(s.playedMs, "ability", `sandals ${s.arena.sandals}`);
   for (let next = cheapest(s); next && next(); next = cheapest(s)) journal.note(s.playedMs, "ability", `steady ${STEADY[s.arena.steady].label}, growing ${s.arena.growing}, rage ${s.arena.rage}, charms ${s.arena.charms.map(Number).join("")}`);
   assignBoons(s);
   pickRegrowth(s, s.arena.pick);

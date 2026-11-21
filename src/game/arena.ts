@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { BOONS, type BoonGate, CHARMS, type Gate, GROWING, OPPONENTS, type OpponentSpec, PERKS, type PerkId, RAGE, REGROWTH, REST_MS, STEADY, type Style, type TierGoal } from "../config";
+import { BOONS, type BoonGate, CHARMS, type Gate, GROWING, OPPONENTS, type OpponentSpec, PERKS, type PerkId, RAGE, REGROWTH, REST_MS, SANDALS, STEADY, type Style, type TierGoal } from "../config";
 import { type Fighter, type Regrowth, type Rules, type Strength, cmpStrength, evaluate, hardy, prepare, weaken } from "../math/battle";
 import { OMEGA, type Ord, add, fromInt, nat, omegaPow } from "../math/ordinal";
 import { PSI_START } from "../math/psi";
@@ -161,10 +161,10 @@ export function applesEarned(s: State): number {
   return earned(s, "apples");
 }
 
-/** Returns the Laurels not spent on rungs, charms, and Rage. */
+/** Returns the Laurels not spent on rungs, charms, Rage, and Sandals. */
 export function laurels(s: State): number {
   const a = s.arena;
-  let spent = sumCost(STEADY, a.steady) + sumCost(RAGE, a.rage);
+  let spent = sumCost(STEADY, a.steady) + sumCost(RAGE, a.rage) + sumCost(SANDALS, a.sandals);
   for (let i = 0; i < a.growing; i++) spent += GROWING[i].cost;
   CHARMS.forEach((c, i) => (spent += a.charms[i] ? c.cost : 0));
   return laurelsEarned(s) - spent;
@@ -252,6 +252,12 @@ export function useCharm(s: State, i: number): boolean {
 export function buyRage(s: State): boolean {
   if (!affordable(s, RAGE[s.arena.rage + 1])) return false;
   s.arena.rage++;
+  return true;
+}
+
+export function buySandals(s: State): boolean {
+  if (!affordable(s, SANDALS[s.arena.sandals + 1])) return false;
+  s.arena.sandals++;
   return true;
 }
 

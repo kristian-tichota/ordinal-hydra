@@ -49,9 +49,9 @@ export class IncrementyPolicy {
   }
 
   private toggle(s: State, farm: boolean): void {
-    if (farm === this.farming || s.playedMs - this.since < DWELL_MS) return;
+    if (farm === this.farming || s.gameMs - this.since < DWELL_MS) return;
     this.farming = farm;
-    this.since = s.playedMs;
+    this.since = s.gameMs;
     s.autoMarkup = !farm;
     this.journal.note(s.playedMs, farm ? "farm" : "unfarm", `Incrementy ${s.incrementy}`);
   }

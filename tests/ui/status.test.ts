@@ -34,9 +34,9 @@ describe("goal metrics", () => {
     expect(progress(state({ op: 300 }), 200)).toBe(1);
   });
 
-  it("estimates time from passive OP", () => {
+  it("estimates real time from passive OP through the game clock", () => {
     expect(eta(fresh(), 200)).toBe(Infinity);
-    expect(eta(state({ upgrades: [7] }), 2e4)).toBe(1000);
+    expect(eta(state({ upgrades: [7] }), 2e4)).toBe(5000);
     expect(eta(state({ op: 300 }), 200)).toBe(0);
   });
 });

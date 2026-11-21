@@ -6,7 +6,7 @@ import { stage } from "../../sim/bot/stages";
 const minutes = (ms: number | undefined) => (ms ?? Infinity) / 60_000;
 
 describe("pacing bot", () => {
-  it("plays the opening at Ordinal Markup speed", () => {
+  it("plays the opening near Ordinal Markup speed with the Arena", () => {
     const p = new Player().run(1);
     expect(minutes(p.journal.at("markup"))).toBeLessThan(0.5);
     expect(minutes(p.journal.at("shift 1"))).toBeLessThan(3);

@@ -2,7 +2,7 @@ import type { Application, Ticker } from "pixi.js";
 import { VIEW } from "../config";
 import { base, psiMode } from "../game/rules";
 import { save } from "../game/state";
-import { offline, tick } from "../game/tick";
+import { offline, play } from "../game/tick";
 import { psiTree } from "../math/psi";
 import type { Fx } from "../view/fx";
 import type { HydraView } from "../view/hydra";
@@ -50,7 +50,7 @@ export function startLoop(app: Application, game: Controller, { view, fx, perf, 
     }
     simCarry += elapsed;
     for (let steps = 0; simCarry >= SIM_MS && steps < MAX_SIM_STEPS; steps++) {
-      tick(s, SIM_MS);
+      play(s, SIM_MS);
       simCarry -= SIM_MS;
     }
     if (simCarry >= SIM_MS) simCarry = 0;

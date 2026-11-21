@@ -1,6 +1,6 @@
 # Arena
 
-The Arena is a second game beside the main loop. A copy of the current hydra duels an opponent, and the main state does not change. The result is the counter at the end of the battle. A result that exceeds a stamina tier pays once: early tiers pay Laurels, later tiers pay Golden Apples. A duel that wins no tier rests the opponent for 30 s. The game shows no count before a duel.
+The Arena is a second game beside the main loop, and its rewards raise the main game clock. A copy of the current hydra duels an opponent, and the main state does not change. The result is the counter at the end of the battle. A result that exceeds a stamina tier pays once: early tiers pay Laurels, later tiers pay Golden Apples. A duel that wins no tier rests the opponent for 30 s. The game shows no count before a duel.
 
 ## Battle Rule
 
@@ -26,9 +26,14 @@ The state is `(α, n)`. A head at the root is cut and `n` increases by 1. Any ot
 
 Constant regrowth ignores Lull and Volley. The best loadout changes as rungs unlock, as Factor Shifts lower the base, and as the hydra grows; any loadout wins every tier of Orpheus, Iolaus, Medea, and Geryon on the `ψ` scale.
 
+## Game Clock
+
+The main game runs on a clock at 0.2 of real time: production, autobuyers, Challenge timers, records, and offline progress all advance by game time. Sandals and Chariot raise the clock to at most 1.61. Real time drives Arena rest, the time played, and the offline limit; time estimates show real time.
+
 ## Laurels
 
-- Laurels buy regrowth rungs, charms, and Rage. Each requires main-game progress: Markups, Factor Shifts, or Factor Boosts.
+- Laurels buy regrowth rungs, charms, Rage, and Sandals. Each requires main-game progress: Markups, Factor Shifts, or Factor Boosts.
+- Sandals multiply the clock by 2, 3, 4, and 5 after the first Markup and after Factor Shifts 1, 2, and 3.
 - Charms: Pitch ignores Torch, Lyre ignores Lull, Aegis ignores Volley. A worn charm that cancels a rule weakens regrowth one rung.
 - Rage adds to the starting counter `n₀ = b + rage`.
 - Tiers unlock perks: hold-to-repeat, automatic Maximize, target ordinal, progress bar, time estimate, run-rate meter, head start, automatic Markup, automatic Factor Shift, and Challenge targets.
@@ -44,7 +49,8 @@ Golden Apples are held in boons, main-game bonuses that open with progress. Appl
 | Ambrosia | Incrementy | Incrementy ×3 | 3 |
 | Thread | Challenges | Challenge goals below the `ψ` scale ÷10 | 3 |
 | Crown | Collapse | Cardinals +25% | 4 |
+| Chariot | Start | Clock ×1.1 | 5 |
 
 ## Evaluation
 
-Counts are exact up to `1e300`, then towers `10↑↑h`, then symbols `H_α(m)`. Beyond `ε₀` the slow-growing count is approximated by its fast-growing index. `npm run sim` duels with the strongest loadout of every owned rung and charm.
+Counts are exact up to `1e300`, then towers `10↑↑h`, then symbols `H_α(m)`. Beyond `ε₀` the slow-growing count is approximated by its fast-growing index.

@@ -67,7 +67,7 @@ export class Challenges {
       this.loadout.equip(s, c);
       if (!this.loadout.ready(s, c)) continue;
       enterChallenge(s, c);
-      this.attempt = { c, start: s.playedMs, sampled: s.playedMs, best: [Math.log10(Math.max(s.op, 1))] };
+      this.attempt = { c, start: s.gameMs, sampled: s.gameMs, best: [Math.log10(Math.max(s.op, 1))] };
       this.journal.note(s.playedMs, "enter", `Challenge ${c}`);
       return;
     }
@@ -102,11 +102,11 @@ export class Challenges {
     }
     const last = a.best[a.best.length - 1];
     a.best[a.best.length - 1] = Math.max(last, Math.log10(Math.max(s.op, 1)));
-    if (s.playedMs - a.sampled >= SAMPLE_MS) {
-      a.sampled = s.playedMs;
+    if (s.gameMs - a.sampled >= SAMPLE_MS) {
+      a.sampled = s.gameMs;
       a.best.push(a.best[a.best.length - 1]);
     }
-    const elapsed = s.playedMs - a.start;
+    const elapsed = s.gameMs - a.start;
     if (elapsed < Math.min(MIN_TRY_MS, this.budget)) return false;
     if (elapsed < 2 * this.budget && this.projection(s, a) < this.budget) return false;
     this.journal.note(s.playedMs, "abandon", `Challenge ${a.c} at 10^${last.toFixed(1)} of 10^${Math.log10(challengeGoal(s)).toFixed(1)}`);

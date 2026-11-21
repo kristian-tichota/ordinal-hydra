@@ -43,7 +43,7 @@ export class SingularityPolicy {
 
   private farm(s: State): void {
     if (this.farming) {
-      if (s.challenge === EIGHT && !canRaise(s, "dm") && s.playedMs - this.farmSince < FARM_MS) {
+      if (s.challenge === EIGHT && !canRaise(s, "dm") && s.gameMs - this.farmSince < FARM_MS) {
         const b = base(s);
         const capped = s.ord >= b ** (3 * b);
         if (!capped && s.decrementy > STALLED && canMarkup(s)) markup(s);
@@ -53,14 +53,14 @@ export class SingularityPolicy {
       if (s.challenge === EIGHT) exitChallenge(s);
       this.journal.note(s.playedMs, "unfarm", `${s.dark.manifolds} Dark Manifolds`);
       this.farmSince = -1;
-      this.restUntil = s.playedMs + REST_MS;
+      this.restUntil = s.gameMs + REST_MS;
       s.collapse.qol.autoComplete = true;
       return;
     }
-    if (!darkUnlocked(s) || s.challenge !== 0 || s.playedMs < this.restUntil || !canEnter(s, EIGHT)) return;
+    if (!darkUnlocked(s) || s.challenge !== 0 || s.gameMs < this.restUntil || !canEnter(s, EIGHT)) return;
     s.collapse.qol.autoComplete = false;
     enterChallenge(s, EIGHT);
-    this.farmSince = s.playedMs;
+    this.farmSince = s.gameMs;
     this.journal.note(s.playedMs, "farm", "decrementy in Challenge 8");
   }
 }

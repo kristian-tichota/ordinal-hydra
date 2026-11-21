@@ -42,20 +42,20 @@ export class CollapsePolicy {
     const c = s.collapse;
     if (!canCollapse(s) || (s.challenge > 0 && !milestone(s, 1.5))) {
       this.bestRate = 0;
-      this.grewAt = s.playedMs;
+      this.grewAt = s.gameMs;
       this.lastCard = 0;
       return false;
     }
     const card = c.maxCard.toNumber();
     if (card > this.lastCard) {
       this.lastCard = card;
-      this.grewAt = s.playedMs;
+      this.grewAt = s.gameMs;
     }
     const rate = card / Math.max(c.seconds, 1);
     this.bestRate = Math.max(this.bestRate, rate);
     const nextMilestone = COLLAPSE.sluggish[sluggish(s)];
     const secure = s.boosts <= nextMilestone;
-    const fading = card >= 1 && c.seconds >= MIN_SECONDS && (rate < RATE_DROP * this.bestRate || s.playedMs - this.grewAt > STALE_MS);
+    const fading = card >= 1 && c.seconds >= MIN_SECONDS && (rate < RATE_DROP * this.bestRate || s.gameMs - this.grewAt > STALE_MS);
     if (!secure && !fading) return false;
     const boosts = s.boosts;
     const before = sluggish(s);

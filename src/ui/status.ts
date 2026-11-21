@@ -1,6 +1,6 @@
 import { BASELESS, CORE, INCREMENTY_UPGRADES } from "../config";
 import { canManifold, incrementyAvailable } from "../game/actions";
-import { base, boostCost, canMarkup, challengeGoal, hadFunction, has, incrementyUnlocked, markupGain, markupMult, passiveOp, shiftAllowed, shiftCost, tier2Speed } from "../game/rules";
+import { base, boostCost, canMarkup, challengeGoal, clockSpeed, hadFunction, has, incrementyUnlocked, markupGain, markupMult, passiveOp, shiftAllowed, shiftCost, tier2Speed } from "../game/rules";
 import type { State } from "../game/state";
 import { ceilOrd, toHtml } from "../math/ordinal";
 import { PSI_START, PSI_UNIT, psiHtml } from "../math/psi";
@@ -44,11 +44,11 @@ export function progress(s: State, cost: number): number {
   return Math.max(0, Math.log10(have + 1) / Math.log10(cost + 1));
 }
 
-/** Estimates seconds until OP reaches cost at the current rate. */
+/** Estimates real seconds until OP reaches cost at the current rate. */
 export function eta(s: State, cost: number): number {
   if (s.op >= cost) return 0;
-  if (s.op >= CORE.overflowOp && has(s, 2) && has(s, 3) && s.autoMax && s.autoMarkup) return (cost - s.op) / (tier2Speed(s) * PSI_UNIT);
-  const rate = Math.max(passiveOp(s), s.run.ms > 500 ? markupGain(s) / (s.run.ms / 1000) : 0);
+  if (s.op >= CORE.overflowOp && has(s, 2) && has(s, 3) && s.autoMax && s.autoMarkup) return (cost - s.op) / (tier2Speed(s) * PSI_UNIT * clockSpeed(s));
+  const rate = Math.max(passiveOp(s), s.run.ms > 500 ? markupGain(s) / (s.run.ms / 1000) : 0) * clockSpeed(s);
   return rate > 0 ? (cost - s.op) / rate : Infinity;
 }
 

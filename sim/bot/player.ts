@@ -2,7 +2,7 @@ import { CORE } from "../../src/config";
 import { canBoost, canMaximize, factorBoost, factorShift, markup, maxAll, maximize, successor } from "../../src/game/actions";
 import { austere, canMarkup, markupGain, shiftAllowed, shiftCost, tier1Mult } from "../../src/game/rules";
 import { type State, fresh } from "../../src/game/state";
-import { offline, tick } from "../../src/game/tick";
+import { offline, play } from "../../src/game/tick";
 import { duelAll } from "./arena";
 import { Challenges } from "./challenges";
 import { CollapsePolicy } from "./collapse";
@@ -47,6 +47,8 @@ export class Player {
     start: State = fresh(),
   ) {
     this.s = start;
+    start.settings.perkAutoMarkup = false;
+    start.settings.perkAutoShift = false;
     this.seenBoosts = start.boosts;
     this.seenShifts = start.best.shifts;
     this.journal = new Journal(echo);
@@ -68,7 +70,7 @@ export class Player {
   private step(): void {
     const s = this.s;
     if (s.playedMs >= this.awakeUntil) this.sleep();
-    tick(s, DT);
+    play(s, DT);
     this.wall += DT;
     s.lastTick = this.wall;
     this.click();
@@ -104,8 +106,8 @@ export class Player {
     this.seenShifts = s.shifts;
     if (s.boosts > this.seenBoosts) {
       if (s.boosts <= NOTED_BOOSTS) this.journal.first(s.playedMs, `boost ${s.boosts}`);
-      this.challenges.pace(s.playedMs - this.boostedAt, s.collapse.unlocked);
-      this.boostedAt = s.playedMs;
+      this.challenges.pace(s.gameMs - this.boostedAt, s.collapse.unlocked);
+      this.boostedAt = s.gameMs;
       if (!this.challenges.active && s.challenge === 0) this.challenges.next(s);
     }
     this.seenBoosts = s.boosts;
@@ -113,6 +115,10 @@ export class Player {
 
   private decide(): void {
     const s = this.s;
+    if (s.playedMs >= this.nextDuel) {
+      this.nextDuel = s.playedMs + this.habits.duelEveryMs;
+      this.duel();
+    }
     this.incrementy.step(s);
     this.singularity.step(s);
     if (this.verse.step(s) || this.singularity.farming) return;
@@ -128,7 +134,7 @@ export class Player {
     if (this.challenges.step(s)) return;
     if (s.boostUnlocked) this.loadout.buy(s);
     if (canBoost(s)) {
-      duelAll(s, this.journal);
+      this.duel();
       factorBoost(s);
       return;
     }
@@ -137,11 +143,11 @@ export class Player {
       return;
     }
     maxAll(s);
-    if (s.playedMs >= this.nextDuel) {
-      this.nextDuel = s.playedMs + this.habits.duelEveryMs;
-      duelAll(s, this.journal);
-    }
     this.markup();
+  }
+
+  private duel(): void {
+    if (this.habits.arena) duelAll(this.s, this.journal, this.habits.tuned);
   }
 
   private restart(): void {
@@ -157,15 +163,15 @@ export class Player {
     const p = this.plateau;
     if (gain > p.gain * 1.01) {
       p.gain = gain;
-      p.since = s.playedMs;
+      p.since = s.gameMs;
     }
-    const flat = s.playedMs - p.since > FLAT_MS && gain > p.last;
+    const flat = s.gameMs - p.since > FLAT_MS && gain > p.last;
     const ready = austere(s) ? gain >= Math.max(MIN_GAIN, 2 * p.last) || flat : gain + s.op >= shiftCost(s) || gain >= Math.max(MIN_GAIN, s.op);
     if (!ready && s.op < CORE.overflowOp) return;
     p.gain = 0;
-    p.since = s.playedMs;
+    p.since = s.gameMs;
     p.last = gain;
-    if (s.op < CORE.overflowOp) duelAll(s, this.journal);
+    if (s.op < CORE.overflowOp) this.duel();
     markup(s);
     this.journal.first(s.playedMs, "markup");
   }

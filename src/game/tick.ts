@@ -7,7 +7,7 @@ import { hasPerk } from "./arena";
 import { stepCollapse } from "./collapse";
 import { stepOmega } from "./omega";
 import { stepRecords } from "./records";
-import { NINE, base, canMarkup, double, inAnyChal, challengeGoal, has, hasAleph, functionCount, hasFunction, inChal, inVerse, incrementyRateLog, manifoldEffect, markupGain, milestone, ordCap, singLevel, dynamicCap, ordPoints, passiveOp, rawDynamicCap, shiftAllowed, shiftCost, tier1Mult, tier2Speed } from "./rules";
+import { NINE, base, canMarkup, clockSpeed, double, inAnyChal, challengeGoal, has, hasAleph, functionCount, hasFunction, inChal, inVerse, incrementyRateLog, manifoldEffect, markupGain, milestone, ordCap, singLevel, dynamicCap, ordPoints, passiveOp, rawDynamicCap, shiftAllowed, shiftCost, tier1Mult, tier2Speed } from "./rules";
 import type { State } from "./state";
 import { stepVerse } from "./verse";
 
@@ -146,17 +146,29 @@ function growIncrementy(s: State, ms: number): void {
   if (s.incrementy.gt(s.bestIncrementy)) s.bestIncrementy.fromDecimal(s.incrementy);
 }
 
+/** Advances the game by real milliseconds through the clock, splitting steps that decrementy caps. */
+export function play(s: State, real: number, away = false): void {
+  if (!(real > 0)) return;
+  s.playedMs += real;
+  let ms = real * clockSpeed(s);
+  while (ms > CORE.decrementyStepMs && inChal(s, 8) && s.decrementy < CORE.decrementyStepUntil) {
+    tick(s, CORE.decrementyStepMs, away);
+    ms -= CORE.decrementyStepMs;
+  }
+  tick(s, ms, away);
+}
+
+/** Advances the game by game milliseconds. */
 export function tick(s: State, ms: number, away = false): void {
   if (!(ms > 0)) return;
+  s.gameMs += ms;
   if (inVerse(s)) {
-    s.playedMs += ms;
     stepVerse(s, ms);
     stepRecords(s, ms);
     return;
   }
   if (inChal(s, 8) && s.decrementy < CORE.decrementyStepUntil) ms = Math.min(ms, CORE.decrementyStepMs);
   if (s.challenge === NINE) ms /= CORE.nineSlowdown;
-  s.playedMs += ms;
   s.run.ms += ms;
   const b = base(s);
   if (b <= 4) s.dynamicUnlocked = true;
@@ -194,6 +206,6 @@ export function offline(s: State, now: number): number {
   s.lastTick = now;
   if (elapsed < 1000 || !s.settings.offline) return 0;
   const step = elapsed / CORE.offlineSteps;
-  for (let i = 0; i < CORE.offlineSteps; i++) tick(s, step, true);
+  for (let i = 0; i < CORE.offlineSteps; i++) play(s, step, true);
   return elapsed;
 }
