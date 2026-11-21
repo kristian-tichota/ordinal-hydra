@@ -164,10 +164,11 @@ export function tick(s: State, ms: number, away = false): void {
   inflow(s, ms);
   if (inChal(s, 8)) s.decrementy += decrementyRate(s, b) * ms;
   if (s.boostUnlocked && s.limAuto === 0) s.limAuto = 1;
-  const tipped = s.ord >= b ** (3 * b + (b === SINGULARITY.cappedEight && hasFunction(s, 61) ? b : 0));
-  tierOne(s, ms, b);
   const wide = b === SINGULARITY.cappedEight && hasFunction(s, 61);
-  if (inChal(s, 8) && !tipped && ordPoints(s.ord, b, s.over) >= CORE.challengeEightCapOp * (wide ? 1e10 : 1)) s.ord = b ** (3 * b + (wide ? b : 0));
+  const eightCap = b ** (3 * b + (wide ? b : 0));
+  const tipped = s.ord >= eightCap;
+  tierOne(s, ms, b);
+  if (inChal(s, 8) && !tipped && ordPoints(s.ord, b, s.over) >= CORE.challengeEightCapOp * (wide ? SINGULARITY.wideEightOp : 1)) s.ord = eightCap;
   tierTwo(s, ms);
   const passive = passiveOp(s);
   if (passive > 0) {

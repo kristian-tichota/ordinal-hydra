@@ -33,6 +33,7 @@ export const SINGULARITY = {
   fourthShiftRoot: 0.5,
   fourthShiftFbps: 5e8,
   cappedEight: 5,
+  wideEightOp: 1e10,
 } as const;
 
 export interface FunctionSpec {
