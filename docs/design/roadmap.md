@@ -4,13 +4,14 @@
 
 - Beyond `ε₀` the labels follow the Ordinal Markup scale. Growth is not a hydra operation there and no Buchholz battle is modelled.
 - Slow-growing counts beyond `ε₀` are coarse estimates of the fast-growing level.
-- The pacing bot completes Challenges 1 to 4 only. Challenges 5 to 8 are untested in play.
+- The pacing bot reaches boost 20 by 600 h without Collapse; later layers are played from prepared saves (`--from`).
 - Arena tiers are tuned only up to the first Factor Boosts.
 
 ## Next Layers
 
-1. Dark Upgrades and Dark Manifolds (Aleph upgrade 3) and Challenge 9 (Aleph upgrade 10).
-2. Singularity (Booster upgrade 20) and Omega Challenges (Booster upgrade 24).
+1. Omega Challenges (Booster upgrade 24) and Challenge 9 (Aleph upgrade 10).
+2. Baseless Milestones and Refund Points (Singularity Functions 51 and 11).
+3. The Incrementyverse (Singularity Function 41).
 
 ## Hydra Beyond the Bachmann–Howard Ordinal
 

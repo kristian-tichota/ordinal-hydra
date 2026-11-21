@@ -37,6 +37,12 @@ Feature: Ordinal loop
     And Cardinals assigned to ℵ₀, ℵ₁, and ℵ₂ boost Tier 1, Tier 2, and OP
     And a Collapse with few Factor Boosts unlocks Sluggish Milestones
 
+  Scenario: Singularity
+    Given Booster upgrade 20
+    When the player raises the Singularity with Dark Manifolds, Manifolds, or ℵω
+    Then the ordinal cap and the Factor Boost gain grow with the level
+    And Singularity Functions unlock at level 20
+
   Scenario: Original pacing
     Then the cost tables and time walls match Ordinal Markup
     And offline time is applied on load
