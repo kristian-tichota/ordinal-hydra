@@ -29,6 +29,17 @@ Feature: Hydra view
     And a folded branch or head carries a ×n badge
     And the visible ends stay within the cap
 
+  Scenario: Quiet start
+    Given a new game
+    Then only the ordinal, Successor, Maximize, Markup, and an options icon are visible
+    And each tab, section, ability step, and opponent appears once it becomes relevant
+    And a newly revealed tab carries a dot until it is opened
+
+  Scenario: Terse interface
+    Then labels are names, numbers, and icons, and no text explains a mechanic
+    And upgrades, Challenge rules and rewards, perks, and ability steps state their effect in one line
+    And Refund, Factor Boost, Challenge entry, and hard reset act only on a second press
+
   Scenario: Access
     Then every action has a native button and a key
     And F3 shows a frame-time graph
