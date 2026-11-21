@@ -7,7 +7,7 @@ import { State, exportSave, fresh, importSave, load, save } from "./game/state";
 import { offline, tick } from "./game/tick";
 import type { Style } from "./math/battle";
 import { psiTree } from "./math/psi";
-import { Game, buildUi } from "./ui/ui";
+import { Game, TAB, buildUi, duration } from "./ui/ui";
 import "./ui/style.css";
 import { DuelShow } from "./view/duel";
 import { Fx } from "./view/fx";
@@ -81,10 +81,7 @@ async function boot(): Promise<void> {
       if (!duel?.active) popHydra();
       act.markup(s);
       dirty = true;
-      if (first) {
-        ui.toast("Ordinal Points buy autoclickers in the Markup tab");
-        ui.showTab(0);
-      }
+      if (first) ui.showTab(TAB.markup);
     },
     maxAll: () => act.maxAll(s),
     buySucc: () => void act.buySucc(s),
@@ -94,8 +91,8 @@ async function boot(): Promise<void> {
       const boosted = s.boostUnlocked;
       if (!act.factorShift(s)) return;
       dirty = true;
-      ui.toast(!boosted && s.boostUnlocked ? "First Factor Boost: 1 Booster" : `Factor Shift ${s.shifts}: base ${base(s)}`);
-      if (!boosted && s.boostUnlocked) ui.showTab(1);
+      ui.toast(!boosted && s.boostUnlocked ? "Factor Boost 1" : `Factor Shift ${s.shifts}`);
+      if (!boosted && s.boostUnlocked) ui.showTab(TAB.boosters);
     },
     boost: () => {
       if (!act.factorBoost(s)) return;
@@ -110,22 +107,25 @@ async function boot(): Promise<void> {
     exit: () => void act.exitChallenge(s),
     complete: () => {
       const c = s.challenge;
-      if (act.completeChallenge(s)) ui.toast(`Challenge ${c} completed`);
+      if (act.completeChallenge(s)) ui.toast(`Challenge ${c} · ${s.completions[c - 1]}/3`);
     },
     duel: (style) => {
       if (duel?.active) return;
       const result = arena.fight(s, style);
       if (!result) return;
       lastStyle = style;
-      for (const p of result.perks) ui.toast(`Perk unlocked: ${PERKS[p].name}`);
+      for (const p of result.perks) ui.toast(`◆ ${PERKS[p].name}`);
       if (s.settings.duelAnimation && duel) {
         duel.start(s, result, () => {
           dirty = true;
           fit();
         });
         fit();
+        return;
       }
-      else ui.toast(result.after > result.before ? `Tier ${result.after} reached, +${result.laurels} Laurel${result.laurels === 1 ? "" : "s"}` : "No new tier");
+      const foe = arena.opponent(style);
+      const won = result.after > result.before ? ` · +${result.laurels} Laurel${result.laurels === 1 ? "" : "s"}` : "";
+      ui.toast(`${foe.name} ${result.after}/${foe.tiers.length}${won}`);
     },
     buyRegrowth: () => void arena.buyRegrowth(s),
     pickRegrowth: (rank) => void arena.pickRegrowth(s, rank),
@@ -160,7 +160,7 @@ async function boot(): Promise<void> {
   const ui = buildUi(game);
   duel = new DuelShow(view, fx, tex, ui, app.stage);
   applyTheme();
-  if (s.markupUnlocked) ui.showTab(0);
+  if (s.markupUnlocked) ui.showTab(TAB.markup);
 
   let pointerX = window.innerWidth / 2;
   let pointerY = 0;
@@ -191,8 +191,8 @@ async function boot(): Promise<void> {
     Enter: game.markup,
     KeyM: game.maxAll,
     KeyS: game.shift,
-    KeyB: game.boost,
-    KeyR: game.refund,
+    KeyB: ui.press.boost,
+    KeyR: ui.press.refund,
     KeyD: () => game.duel(lastStyle),
     KeyT: game.toggleTheme,
     F3: () => perf.toggle(),
@@ -201,7 +201,7 @@ async function boot(): Promise<void> {
     if (e.target instanceof HTMLTextAreaElement || e.ctrlKey || e.metaKey || e.altKey) return;
     const focused = document.activeElement instanceof HTMLButtonElement;
     if (focused && (e.code === "Space" || e.code === "Enter")) return;
-    if (e.code.startsWith("Digit")) return ui.showTab(Number(e.code.slice(5)) - 1);
+    if (e.code.startsWith("Digit")) return ui.tabKey(Number(e.code.slice(5)));
     const action = keys[e.code];
     if (!action) return;
     e.preventDefault();
@@ -233,7 +233,7 @@ async function boot(): Promise<void> {
   let time = 0;
   let key = "";
 
-  if (away > 0) ui.toast("Offline progress applied");
+  if (away > 0) ui.toast(`Offline · ${duration(away / 1000)}`);
 
   app.ticker.add((ticker) => {
     const started = performance.now();
@@ -281,7 +281,7 @@ async function boot(): Promise<void> {
       ui.update();
       fit();
       s.lastTick = now;
-      if (s.ended && !ended) ui.toast("The hydra reached the Bachmann–Howard ordinal, the end of the current content");
+      if (s.ended && !ended) ui.toast("Bachmann–Howard ordinal · end of content");
       ended = s.ended;
     }
     saveCarry += ticker.deltaMS;
@@ -292,7 +292,7 @@ async function boot(): Promise<void> {
     perf.record(ticker.deltaMS, performance.now() - started);
   });
 
-  Object.assign(window, { hydra: { game, perf, view } });
+  Object.assign(window, { hydra: { game, perf, view, ui } });
 }
 
 void boot();

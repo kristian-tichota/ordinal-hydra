@@ -49,38 +49,38 @@ export interface UpgradeSpec {
 }
 
 export const UPGRADES: readonly UpgradeSpec[] = [
-  { cost: 1, text: "Each Factor is twice as powerful" },
-  { cost: 1, text: "Unlock the Max All autobuyer" },
-  { cost: 1, text: "Unlock the Markup autobuyer" },
-  { cost: 12, text: "Unlock Challenges", free: true },
-  { cost: 5, text: "Gain 5× as much OP" },
-  { cost: 4, text: "Boosters boost Tier 1 and Tier 2 automation" },
-  { cost: 8, text: "Gain 20 OP per second" },
-  { cost: 36, text: "Unlock Incrementy", free: true, locked: true },
-  { cost: 72, text: "The base is reduced by 4 if it is over 7. Resets the ordinal" },
-  { cost: 73, text: "The base is always 5 below 1e270 OP. Resets the ordinal" },
-  { cost: 16, text: "Each Factor gets 3 free levels" },
+  { cost: 1, text: "Factors ×2" },
+  { cost: 1, text: "Max All autobuyer" },
+  { cost: 1, text: "Markup autobuyer" },
+  { cost: 12, text: "Challenges", free: true },
+  { cost: 5, text: "OP ×5" },
+  { cost: 4, text: "Boosters boost Tier 1 and 2" },
+  { cost: 8, text: "+20 OP/s" },
+  { cost: 36, text: "Incrementy", free: true, locked: true },
+  { cost: 72, text: "Base −4 if over 7 · resets the ordinal" },
+  { cost: 73, text: "Base 5 below 1e270 OP · resets the ordinal" },
+  { cost: 16, text: "Factors +3 free levels" },
   { cost: 108, text: "Extend Incrementy", free: true, locked: true, completions: 7 },
-  { cost: 53, text: "In odd-numbered Challenges the Dynamic Factor is squared" },
-  { cost: 74, text: "The Dynamic Factor decreases 1e299 times slower" },
-  { cost: 66, text: "Markup gives 666666× OP if the base is below 6" },
-  { cost: 324, text: "Unlock the next layer", free: true, locked: true, completions: 22 },
+  { cost: 53, text: "Dynamic Factor² in odd Challenges" },
+  { cost: 74, text: "Dynamic Factor drain ÷1e299" },
+  { cost: 66, text: "Markup OP ×666,666 below base 6" },
+  { cost: 324, text: "Next layer", free: true, locked: true, completions: 22 },
 ];
 
 export const CHALLENGES: readonly { rule: string; reward: string }[] = [
-  { rule: "Autoclicker costs scale far worse. With the 5× OP upgrade, passive OP is 125× higher.", reward: "Factor 1 boosts Tier 1 and 2" },
-  { rule: "Factors cannot be bought. The Challenge 1 reward is disabled.", reward: "Factor 2 boosts Tier 1 and 2" },
-  { rule: "The base is 5 higher. Free Factor levels are doubled.", reward: "Factor 3 boosts Tier 1 and 2" },
-  { rule: "Factor Shifts do not reduce the base.", reward: "Factor 4 boosts Tier 1 and 2" },
-  { rule: "At most 2 Factor Shifts.", reward: "Factor 5 boosts Tier 1 and 2" },
+  { rule: "1 autoclicker each at 1e6 OP · passive OP ×125 with OP ×5", reward: "Factor 1 boosts Tier 1 and 2" },
+  { rule: "No Factors · no Challenge 1 reward", reward: "Factor 2 boosts Tier 1 and 2" },
+  { rule: "Base +5 · free Factor levels ×2", reward: "Factor 3 boosts Tier 1 and 2" },
+  { rule: "Factor Shifts keep the base", reward: "Factor 4 boosts Tier 1 and 2" },
+  { rule: "At most 2 Factor Shifts", reward: "Factor 5 boosts Tier 1 and 2" },
   {
-    rule: "The Dynamic Factor drains rapidly, Markup keeps no OP, no Booster upgrades can be bought, at most 1000 manual Successor clicks per Markup, and the Quadrupler is disabled.",
+    rule: "Dynamic Factor drains fast · Markup keeps no OP · no Booster upgrades · 1000 Successor clicks per Markup · no Quadrupler",
     reward: "Factor 6 boosts Tier 1 and 2",
   },
-  { rule: "All previous Challenges at once. Challenge 6 completions multiply Markup OP.", reward: "Factor 7 boosts Tier 1 and 2" },
+  { rule: "Challenges 1–6 at once · Challenge 6 completions multiply Markup OP", reward: "Factor 7 boosts Tier 1 and 2" },
   {
-    rule: "Rising decrementy divides Tier 1, Booster upgrades are refunded, Challenge rewards are disabled, Challenge 7 completions multiply OP, Markup keeps no OP, at most 1000 manual Successor clicks per Markup, no Quadrupler, and the ordinal is capped at ω^(ω3).",
-    reward: "The Dynamic Factor cap boosts Tier 1 and 2",
+    rule: "Rising decrementy divides Tier 1 · Booster upgrades refunded · no Challenge rewards · Challenge 7 completions multiply OP · Markup keeps no OP · 1000 Successor clicks per Markup · no Quadrupler · ordinal ≤ ω^(ω3)",
+    reward: "Dynamic Factor cap boosts Tier 1 and 2",
   },
 ];
 
@@ -127,16 +127,16 @@ export type PerkId =
   | "challengeTarget";
 
 export const PERKS: Record<PerkId, { name: string; text: string }> = {
-  holdRepeat: { name: "Steady hand", text: "Holding Successor or Maximize repeats the click 8 times per second." },
-  smartMax: { name: "Reflex", text: "A manual Successor click maximizes automatically when the last digit is full." },
-  target: { name: "Surveyor", text: "Shows the ordinal that the next Factor Shift or Factor Boost requires." },
-  bar: { name: "Gauge", text: "Shows a progress bar toward the next Factor Shift or Factor Boost." },
-  eta: { name: "Almanac", text: "Shows an estimated time until the next Factor Shift or Factor Boost." },
-  headStart: { name: "Head start", text: "A Factor Shift leaves one Successor and one Maximize autoclicker." },
-  markupMeter: { name: "Scales", text: "Shows OP per second of the current run and the best rate seen in it." },
-  autoMarkup: { name: "Tidy garden", text: "Below 1e265 OP, performs a Markup every 5 seconds when it at least doubles the OP." },
-  autoShift: { name: "Second nature", text: "Performs a Factor Shift as soon as it is affordable." },
-  challengeTarget: { name: "Cartographer", text: "Shows Challenge goals as ordinals in the current base." },
+  holdRepeat: { name: "Steady hand", text: "Hold Successor or Maximize: 8 clicks/s" },
+  smartMax: { name: "Reflex", text: "Manual Successor maximizes a full last digit" },
+  target: { name: "Surveyor", text: "Next Factor Shift or Boost as an ordinal" },
+  bar: { name: "Gauge", text: "Progress bar to the next Factor Shift or Boost" },
+  eta: { name: "Almanac", text: "Time to the next Factor Shift or Boost" },
+  headStart: { name: "Head start", text: "Factor Shift keeps 1 Successor and 1 Maximize autoclicker" },
+  markupMeter: { name: "Scales", text: "OP/s of the run and its best" },
+  autoMarkup: { name: "Tidy garden", text: "Below 1e265 OP: Markup every 5 s if it doubles OP" },
+  autoShift: { name: "Second nature", text: "Factor Shift when affordable" },
+  challengeTarget: { name: "Cartographer", text: "Challenge goals as ordinals" },
 };
 
 export type TierGoal = number | { tower: number } | { fgh: string } | { mark: number };
@@ -150,8 +150,6 @@ export interface TierSpec {
 export interface OpponentSpec {
   id: Style;
   name: string;
-  style: string;
-  math: string;
   gate: Gate;
   tiers: readonly TierSpec[];
 }
@@ -166,8 +164,6 @@ export const OPPONENTS: readonly OpponentSpec[] = [
   {
     id: "hercules",
     name: "Hercules",
-    style: "Cuts the smallest head first. Every head cut at the root raises the regrowth counter.",
-    math: "With regrowth n the count is the Hardy function H_α(n₀), the number shown above the hydra.",
     gate: {},
     tiers: tiers(
       [20, 50, 200, 5000, 1e10, 1e100, { tower: 5 }, { fgh: "4" }, { fgh: "w" }, { fgh: "w+1" }, { fgh: "w2" }, { fgh: "w^2" }, { mark: 0 }, { mark: 3 }, { mark: 12 }, { mark: 25 }, { mark: 38 }],
@@ -177,32 +173,24 @@ export const OPPONENTS: readonly OpponentSpec[] = [
   {
     id: "orpheus",
     name: "Orpheus",
-    style: "A lullaby resets the regrowth counter after every root neck.",
-    math: "Composition becomes a sum: Σ kᵢ·(H_{ω^γᵢ}(n₀) − n₀). Only the leading neck matters.",
     gate: { markups: 1 },
     tiers: tiers([40, 240, 1000, 1e5, { tower: 4 }, { fgh: "4" }, { fgh: "w" }, { fgh: "w2" }, { fgh: "w^2" }, { mark: 3 }], { 1: "smartMax", 3: "bar" }),
   },
   {
     id: "iolaus",
     name: "Iolaus",
-    style: "A torch cauterizes every stump at the root, so root necks never regrow.",
-    math: "One tower level is stripped: a neck ω^γ withstands H_γ(n) + 1 blows.",
     gate: { shifts: 1 },
     tiers: tiers([50, 400, 1e4, 1e9, 1e20, { tower: 3 }, { tower: 6 }, { mark: 0 }], { 1: "markupMeter", 3: "headStart" }),
   },
   {
     id: "medea",
     name: "Medea",
-    style: "A potion pushes the chosen regrowth one rung down its ladder.",
-    math: "The duel is fought with the previous regrowth function: 2ⁿ becomes n, n becomes 10, 2 becomes 1.",
     gate: { shifts: 2 },
     tiers: tiers([25, 150, 5000, 1e12, 1e20, 1e100, { tower: 5 }, { fgh: "w" }, { fgh: "w^2" }, { mark: 0 }, { mark: 12 }], { 2: "challengeTarget" }),
   },
   {
     id: "apollo",
     name: "Apollo",
-    style: "Shoots the largest neck first, so the counter never rises while necks unfold.",
-    math: "The fast-growing count collapses to the slow-growing G_α(r(n₀)); with regrowth 10 it equals the OP value.",
     gate: { shifts: 3 },
     tiers: tiers([2000, 1e6, 1e12, 1e21, 1e100, { tower: 4 }, { tower: 8 }, { fgh: "4" }, { fgh: "w" }, { fgh: "w2" }, { fgh: "w^2" }], { 2: "eta" }),
   },

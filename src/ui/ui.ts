@@ -1,6 +1,6 @@
 import { CHALLENGES, CORE, OPPONENTS, PERKS, PerkId, RAGE, REGROWTH, UPGRADES, VIGOR } from "../config";
 import { canBoost, canComplete, canEnter, canMaximize, upgradeAvailable } from "../game/actions";
-import { PERK_IDS, gateMet, gateText, goalStrength, hasPerk, hydraNumber, hydraOrd, laurels, perkSource, vigorCost } from "../game/arena";
+import { PERK_IDS, gateMet, goalStrength, hasPerk, hydraNumber, hydraOrd, laurels, laurelsEarned, vigorCost } from "../game/arena";
 import {
   autoCost,
   base,
@@ -10,7 +10,6 @@ import {
   canMarkup,
   challengeGoal,
   challengeReward,
-  completionSum,
   dynamicValue,
   factorCost,
   factorLevelMult,
@@ -71,23 +70,37 @@ export interface Ui {
   viewport(): { x: number; y: number; w: number; h: number };
   opTarget(): { x: number; y: number };
   showTab(index: number): void;
+  tabKey(n: number): void;
+  press: { boost(): void; refund(): void };
   holdTargets: { successor: HTMLButtonElement; maximize: HTMLButtonElement };
   duel: { root: HTMLElement; who: HTMLElement; count: HTMLElement; verdict: HTMLElement };
 }
 
-const fmt = (x: number): string => numText(x, true);
-const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
+export const TAB = { markup: 0, boosters: 1, challenges: 2, arena: 3, options: 4 } as const;
 
-function duration(sec: number): string {
+const ARM_MS = 2500;
+const ARM_GAP_MS = 300;
+const GEAR =
+  '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="3.6" stroke-dasharray="3.22 3.22"/><circle cx="12" cy="12" r="5.6" fill="none" stroke="currentColor" stroke-width="2.6"/></svg>';
+const LEAF = '<i class="dot laurel"></i>';
+const BOOSTER = '<i class="dot booster"></i>';
+
+const fmt = (x: number): string => numText(x, true);
+const esc = (t: string): string => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const prose = (t: string): string => esc(t).replace(/\b\d+(?:\.\d+)?e\d+\b/g, (m) => numText(Number(m), true));
+
+/** Formats seconds as a short duration with one unit. */
+export function duration(sec: number): string {
   if (!Number.isFinite(sec)) return "∞";
   if (sec < 90) return `${Math.ceil(sec)} s`;
   if (sec < 5400) return `${Math.round(sec / 60)} min`;
   if (sec < 172800) return `${(sec / 3600).toFixed(1)} h`;
-  return `${(sec / 86400).toFixed(1)} d`;
+  if (sec < 3.16e7) return `${(sec / 86400).toFixed(1)} d`;
+  return `${fmt(sec / 3.156e7)} y`;
 }
 
 function targetHtml(s: State, cost: number): string {
-  if (s.op >= cost) return "ready";
+  if (s.op >= cost) return "✓";
   if (cost >= CORE.overflowOp) return psiHtml(cost);
   const needed = Math.max(1, (cost - s.op) / markupMult(s));
   return toHtml(ceilOrd(needed, base(s)), 1, 3);
@@ -119,13 +132,68 @@ export function buildUi(game: Game): Ui {
   const updaters: (() => void)[] = [];
   const each = (fn: () => void): void => void updaters.push(fn);
 
+  const toasts = h("div", "toasts");
+  const toast = (text: string): void => {
+    const t = h("div", "toast", text);
+    toasts.append(t);
+    while (toasts.childElementCount > 4) toasts.firstElementChild!.remove();
+    setTimeout(() => t.remove(), 4000);
+  };
+
+  let armed: HTMLButtonElement | null = null;
+  let armedAt = 0;
+  const disarm = (): void => {
+    armed?.classList.remove("arm");
+    armed = null;
+  };
+  const guarded = (label: string, cls: string, name: string, act: () => void): { b: HTMLButtonElement; press: () => void } => {
+    const press = (): void => {
+      if (b.disabled) return;
+      const now = performance.now();
+      if (armed === b) {
+        if (now - armedAt < ARM_GAP_MS) return;
+        disarm();
+        return act();
+      }
+      disarm();
+      armed = b;
+      armedAt = now;
+      b.classList.add("arm");
+      if (!b.offsetParent) toast(`${name}?`);
+    };
+    const b = button(label, press, cls);
+    return { b, press };
+  };
+  each(() => {
+    if (armed && (armed.disabled || performance.now() - armedAt > ARM_MS)) disarm();
+  });
+
+  const section = (parent: HTMLElement, title: string, extra?: HTMLElement): { box: HTMLElement; value: HTMLElement } => {
+    const box = h("div", "sec");
+    const head = h("h3");
+    const value = h("span", "val");
+    put(head, h("span", "", title), value);
+    if (extra) head.append(extra);
+    box.append(head);
+    parent.append(box);
+    return { box, value };
+  };
+  const line = (parent: HTMLElement, name: string, action?: HTMLButtonElement): { el: HTMLElement; label: HTMLElement; value: HTMLElement } => {
+    const el = h("div", "row");
+    const label = h("span", "name", name);
+    const value = h("span", "grow");
+    put(el, label, value);
+    if (action) el.append(action);
+    parent.append(el);
+    return { el, label, value };
+  };
+
   const hud = h("header", "hud");
   const hardy = h("div", "hardy");
   const chips = h("div", "chips");
   const opChip = h("span", "chip");
-  const baseChip = h("span", "chip");
-  const laurelChip = h("span", "chip laurel");
-  const challengeChip = h("span", "chip");
+  const laurelChip = h("span", "chip");
+  const challengeChip = h("span", "chip warn");
   const metric = h("div", "metric");
   const metricText = h("div");
   const metricBar = h("div", "bar");
@@ -133,16 +201,23 @@ export function buildUi(game: Game): Ui {
   const meter = h("div", "note");
   put(metricBar, metricFill);
   put(metric, metricText, metricBar, meter);
-  put(chips, opChip, baseChip, laurelChip, challengeChip);
+  put(chips, opChip, laurelChip, challengeChip);
   put(hud, hardy, chips, metric);
 
   let cacheKey = "";
   let cacheHtml = "";
+  let fitWidth = 0;
+  const fitHardy = (): void => {
+    hardy.style.setProperty("--fit", "1");
+    const over = hardy.scrollWidth / Math.max(1, hardy.clientWidth);
+    if (over > 1.001) hardy.style.setProperty("--fit", Math.max(0.4, 0.98 / over).toFixed(3));
+  };
   each(() => {
     const s = game.s;
     const b = base(s);
     const key = `${s.ord}|${s.over}|${b}`;
-    if (key !== cacheKey) {
+    const changed = key !== cacheKey;
+    if (changed) {
       cacheKey = key;
       const psi = psiMode(s);
       const label = psi ? psiHtml(s.ord) : toHtml(hydraOrd(s), 4);
@@ -150,11 +225,16 @@ export function buildUi(game: Game): Ui {
       cacheHtml = `H<sub>${label}</sub>(${b})${number}`;
     }
     setHtml(hardy, cacheHtml);
+    if (changed || hardy.clientWidth !== fitWidth) {
+      fitHardy();
+      fitWidth = hardy.clientWidth;
+    }
+    setShown(opChip, s.markupUnlocked || s.boostUnlocked || s.shifts > 0 || canMarkup(s));
     setHtml(opChip, `<i class="dot op"></i>${fmt(s.op)} OP`);
-    setText(baseChip, `Base ${b}`);
-    setHtml(laurelChip, `<i class="dot laurel"></i>${plural(laurels(s), "Laurel")}`);
+    setShown(laurelChip, laurelsEarned(s) > 0);
+    setHtml(laurelChip, `${LEAF}${laurels(s)}`);
     setShown(challengeChip, s.challenge > 0);
-    setText(challengeChip, `In Challenge ${s.challenge}`);
+    setText(challengeChip, `Challenge ${s.challenge}`);
     const goal = nextGoal(s);
     const showTarget = !!goal && (s.challenge > 0 ? hasPerk(s, "challengeTarget") : hasPerk(s, "target"));
     const showBar = !!goal && hasPerk(s, "bar");
@@ -162,333 +242,393 @@ export function buildUi(game: Game): Ui {
     setShown(metricText, showTarget || showEta);
     setShown(metricBar, showBar);
     if (goal) {
-      const parts: string[] = [];
-      const target = targetHtml(s, goal.cost);
-      if (showTarget) parts.push(`${goal.name} ${target === "ready" ? "is" : "at"} <span class="label strong">${target}</span>`);
-      if (showEta) parts.push(`${showTarget ? "" : `${goal.name} `}in about ${duration(eta(s, goal.cost))}`);
-      setHtml(metricText, parts.join(" · "));
+      let text = showTarget ? `${goal.name} <span class="label strong">${targetHtml(s, goal.cost)}</span>` : "";
+      if (showEta) text += `${showTarget ? " · " : `${goal.name} `}≈ ${duration(eta(s, goal.cost))}`;
+      setHtml(metricText, text);
       if (showBar) metricFill.style.width = `${(progress(s, goal.cost) * 100).toFixed(1)}%`;
     }
     const metered = hasPerk(s, "markupMeter") && s.op < CORE.overflowOp && s.run.ms > 1000;
     setShown(meter, metered);
-    if (metered) setHtml(meter, `Run rate ${fmt(markupGain(s) / (s.run.ms / 1000))} OP/s · best ${fmt(s.run.bestRate)} OP/s`);
+    if (metered) setHtml(meter, `${fmt(markupGain(s) / (s.run.ms / 1000))} OP/s · best ${fmt(s.run.bestRate)}`);
   });
 
   const actions = h("div", "actions");
-  const bSucc = button("", () => game.successor(), "big");
-  const bMax = button("", () => game.maximize(), "big");
-  const bMarkup = button("", () => game.markup(), "big primary");
-  bMax.innerHTML = "Maximize <small>Fuse heads, same number · F</small>";
+  const succSmall = h("small");
+  const markupSmall = h("small");
+  const bSucc = button("Successor", () => game.successor(), "big");
+  const bMax = button("Maximize", () => game.maximize(), "big");
+  const bMarkup = button("Markup", () => game.markup(), "big primary");
+  bSucc.title = "Space";
+  bMax.title = "F";
+  bMarkup.title = "Enter";
+  bSucc.append(succSmall);
+  bMarkup.append(markupSmall);
   put(actions, bSucc, bMax, bMarkup);
   each(() => {
     const s = game.s;
     const limited = inChal(s, 6) || s.challenge === 8;
-    setHtml(bSucc, `Successor <small>${limited ? `${Math.max(0, Math.round(s.clicksLeft))} clicks left` : "Add one head · Space"}</small>`);
+    setShown(succSmall, limited);
+    if (limited) setText(succSmall, numText(Math.max(0, Math.round(s.clicksLeft))));
     setOff(bSucc, s.clicksLeft < 0.5);
     setOff(bMax, !canMaximize(s));
     const can = canMarkup(s);
     setOff(bMarkup, !can);
-    setHtml(bMarkup, can ? `Markup <small>+${fmt(Math.max(0, s.op >= CORE.overflowOp ? markupGain(s) - s.op : markupGain(s)))} OP · Enter</small>` : `Markup <small>Reach ${CORE.markupNumber.toLocaleString("en-US")}</small>`);
+    setHtml(markupSmall, can ? `+${fmt(Math.max(0, s.op >= CORE.overflowOp ? markupGain(s) - s.op : markupGain(s)))} OP` : fmt(CORE.markupNumber));
   });
 
   const panel = h("aside", "panel");
   const tabs = h("nav", "tabs");
   const pages: HTMLElement[] = [];
   const tabButtons: HTMLButtonElement[] = [];
-  let current = 0;
+  let current: number = TAB.options;
+  let folded = true;
+  let primed = false;
+  const fold = (on: boolean): void => {
+    folded = on;
+    setClass(app, "fold", on);
+    pages.forEach((p, j) => setShown(p, !on && j === current));
+    tabButtons.forEach((t, j) => setClass(t, "on", !on && j === current));
+  };
   const showTab = (i: number): void => {
-    if (tabButtons[i].hidden) return;
+    if (!tabButtons[i] || tabButtons[i].hidden) return;
     current = i;
-    pages.forEach((p, j) => (p.hidden = j !== i));
-    tabButtons.forEach((t, j) => t.classList.toggle("on", j === i));
+    setClass(tabButtons[i], "new", false);
+    fold(false);
   };
   const page = (name: string, visible: (s: State) => boolean): HTMLElement => {
     const i = pages.length;
     const p = h("section", "page");
-    const t = button(name, () => showTab(i));
+    const t = button(name, () => (i === current && !folded ? fold(true) : showTab(i)));
     pages.push(p);
     tabButtons.push(t);
     tabs.append(t);
     each(() => {
-      setShown(t, visible(game.s));
-      if (t.hidden && current === i) showTab(pages.length - 2);
+      const on = visible(game.s);
+      if (on && t.hidden && primed) setClass(t, "new", true);
+      setShown(t, on);
+      if (!on && current === i) {
+        current = TAB.options;
+        fold(true);
+      }
     });
     return p;
   };
   put(panel, tabs);
 
-  const row = (parent: HTMLElement, action: HTMLButtonElement): HTMLElement => {
-    const line = h("div", "row");
-    const text = h("div", "grow");
-    put(line, text, action);
-    parent.append(line);
-    return text;
-  };
-
   const markupPage = page("Markup", (s) => s.markupUnlocked || s.boostUnlocked || s.shifts > 0);
   {
-    put(markupPage, h("h3", "", "Tier 1 automation"));
+    const bAll = button("Max All", () => game.maxAll(), "small green");
+    bAll.title = "M";
+    const tier1 = section(markupPage, "Tier 1", bAll);
     const bS = button("", () => game.buySucc());
-    const tS = row(markupPage, bS);
     const bL = button("", () => game.buyLim());
-    const tL = row(markupPage, bL);
-    const bAll = button("Max All (M)", () => game.maxAll(), "green");
-    const tAll = row(markupPage, bAll);
-    put(markupPage, h("h3", "", "Factors"));
-    const factorBox = h("div");
-    const factorRows: { text: HTMLElement; buy: HTMLButtonElement }[] = [];
-    for (let i = 0; i < 7; i++) {
+    const succ = line(tier1.box, "Successor", bS);
+    const lim = line(tier1.box, "Maximize", bL);
+    const factors = section(markupPage, "Factors");
+    const factorRows = Array.from({ length: 7 }, (_, i) => {
       const buy = button("", () => game.buyFactor(i));
-      const text = row(factorBox, buy);
-      factorRows.push({ text, buy });
-    }
-    const factorNote = h("p", "note");
-    const dynamicNote = h("p", "note");
-    put(markupPage, factorBox, factorNote, dynamicNote, h("h3", "", "Factor Shift"));
+      return { ...line(factors.box, `Factor ${i + 1}`, buy), buy };
+    });
+    const extras = h("div", "tags");
+    const quadTag = h("span", "tag");
+    const dynTag = h("span", "tag");
+    const vigorTag = h("span", "tag");
+    put(extras, quadTag, dynTag, vigorTag);
+    factors.box.append(extras);
     const bShift = button("", () => game.shift(), "gold");
-    const tShift = row(markupPage, bShift);
+    bShift.title = "S";
+    const shiftBox = h("div", "sec");
+    markupPage.append(shiftBox);
+    const shift = line(shiftBox, "Factor Shift", bShift);
     each(() => {
       const s = game.s;
       const mult = tier1Mult(s);
       const rate = (n: number): string => (n >= CORE.overflowOp ? "∞" : fmt(n * mult));
-      setHtml(tS, `<span class="strong">${fmt(s.succAuto)}</span> Successor autoclickers · ${rate(s.succAuto)}/s`);
-      setHtml(tL, `<span class="strong">${fmt(s.limAuto)}</span> Maximize autoclickers · ${rate(s.limAuto)}/s`);
+      setHtml(tier1.value, `×${fmt(mult)}`);
+      setHtml(succ.value, `<b>${fmt(s.succAuto)}</b><span class="faint"> · ${rate(s.succAuto)}/s</span>`);
+      setHtml(lim.value, `<b>${fmt(s.limAuto)}</b><span class="faint"> · ${rate(s.limAuto)}/s</span>`);
       const over = s.op > CORE.overflowOp && !inChal(s, 1);
       const costS = autoCost(s, s.succAuto);
       const costL = autoCost(s, s.limAuto);
-      setHtml(bS, over ? "Buy all" : `Buy · ${fmt(costS)} OP`);
-      setHtml(bL, over ? "Buy all" : `Buy · ${fmt(costL)} OP`);
+      setHtml(bS, over ? "Max" : `${fmt(costS)} OP`);
+      setHtml(bL, over ? "Max" : `${fmt(costL)} OP`);
       setOff(bS, !over && s.op < costS);
       setOff(bL, !over && s.op < costL);
-      setText(tAll, "Buys factors, then autoclickers.");
+      setShown(factors.box, s.factors.length > 0);
+      setHtml(factors.value, `×${fmt(factorMult(s))}`);
       for (let i = 0; i < 7; i++) {
-        const { text, buy } = factorRows[i];
+        const r = factorRows[i];
         const owned = i < s.factors.length;
-        setShown(text.parentElement!, owned);
+        setShown(r.el, owned);
         if (!owned) continue;
         const cost = factorCost(i, s.factors[i]);
-        setHtml(text, `Factor ${i + 1} <span class="strong">×${fmt(factorLevelMult(s, i))}</span>`);
-        setHtml(buy, Number.isFinite(cost) ? `${fmt(cost)} OP` : "Maxed");
-        setOff(buy, s.op < cost || inChal(s, 2));
+        setHtml(r.value, `<b>×${fmt(factorLevelMult(s, i))}</b>`);
+        setHtml(r.buy, Number.isFinite(cost) ? `${fmt(cost)} OP` : "✓");
+        setOff(r.buy, s.op < cost || inChal(s, 2));
       }
-      const quad = quadrupler(s) > 1 ? ` The Quadrupler multiplies by ${quadrupler(s)}.` : "";
-      const vigor = s.arena.vigor > 0 ? ` Vigor multiplies by ${vigorMult(s).toFixed(2)}.` : "";
-      setText(factorNote, s.factors.length === 0 ? `A Factor Shift grants the first Factor.${quad}${vigor}` : `Factors multiply Tier 1 by ${numText(factorMult(s))}.${quad}${vigor}`);
-      setShown(dynamicNote, s.dynamicUnlocked);
-      setText(dynamicNote, `Dynamic Factor ×${dynamicValue(s).toFixed(3)}. It rises by 0.002 per second and resets on Markup.`);
+      const quad = quadrupler(s);
+      setShown(quadTag, quad > 1);
+      setText(quadTag, `Quadrupler ×${quad}`);
+      setShown(dynTag, s.dynamicUnlocked);
+      setText(dynTag, `Dynamic Factor ×${dynamicValue(s).toFixed(3)}`);
+      setShown(vigorTag, s.arena.vigor > 0);
+      setText(vigorTag, `Vigor ×${vigorMult(s).toFixed(2)}`);
+      setShown(extras, quad > 1 || s.dynamicUnlocked || s.arena.vigor > 0);
       const cost = shiftCost(s);
-      const first = s.shifts === 7;
-      setHtml(tShift, first ? (s.boostUnlocked ? "All Factor Shifts are done." : "The eighth shift becomes the first Factor Boost.") : `Shift ${s.shifts + 1}: gain a Factor, base ${base(s)} → ${base(s) - (inChal(s, 4) ? 0 : 1)}. Resets OP and automation.`);
-      setHtml(bShift, Number.isFinite(cost) && shiftAllowed(s) ? `${first ? "Boost" : "Shift"} · ${fmt(cost)} OP (S)` : "Unavailable");
+      setShown(shiftBox, !(s.boostUnlocked && s.shifts >= 7));
+      setText(shift.value, String(s.shifts));
+      setHtml(bShift, Number.isFinite(cost) && shiftAllowed(s) ? `${fmt(cost)} OP` : "∞");
       setOff(bShift, s.op < cost || !shiftAllowed(s));
     });
   }
 
   const boostPage = page("Boosters", (s) => s.boostUnlocked);
+  const pressBoost = guarded("", "gold", "Factor Boost", () => game.boost());
+  const pressRefund = guarded("", "", "Refund", () => game.refund());
   {
-    const bBoost = button("", () => game.boost(), "gold");
-    const tBoost = row(boostPage, bBoost);
-    const bRefund = button("Refund (R)", () => game.refund());
-    const tRefund = row(boostPage, bRefund);
-    put(boostPage, h("h3", "", "Booster upgrades"));
+    pressBoost.b.title = "B";
+    pressRefund.b.title = "R";
+    const count = line(boostPage, "Boosters", pressRefund.b);
+    const boost = line(boostPage, "Factor Boost", pressBoost.b);
     const grid = h("div", "grid4");
     const ups = UPGRADES.map((spec, i) => {
       const b = button("", () => game.upgrade(i + 1), "up");
-      b.innerHTML = `${spec.text}<b>${spec.locked ? "Not grown yet" : spec.free ? `Need ${spec.cost}` : `${plural(spec.cost, "Booster")}`}</b>`;
+      const cost = spec.locked ? "—" : spec.free ? `≥ ${spec.cost}` : `${BOOSTER}${spec.cost}`;
+      b.innerHTML = `${prose(spec.text)}<b>${cost}</b>`;
       grid.append(b);
       return b;
     });
-    put(boostPage, grid, h("p", "note", "The right column does not consume Boosters. A refund returns all spent Boosters and restarts the current Factor Boost."));
-    put(boostPage, h("h3", "", "Tier 2 automation"));
-    const bAutoMax = button("", () => (game.s.autoMax = !game.s.autoMax));
-    const tAutoMax = row(boostPage, bAutoMax);
-    const bAutoMarkup = button("", () => (game.s.autoMarkup = !game.s.autoMarkup));
-    const tAutoMarkup = row(boostPage, bAutoMarkup);
+    boostPage.append(grid);
+    const tier2 = section(boostPage, "Tier 2");
+    const bAutoMax = button("", () => (game.s.autoMax = !game.s.autoMax), "toggle");
+    const bAutoMarkup = button("", () => (game.s.autoMarkup = !game.s.autoMarkup), "toggle");
+    const autoMax = line(tier2.box, "Max All", bAutoMax);
+    const autoMarkup = line(tier2.box, "Markup", bAutoMarkup);
     each(() => {
       const s = game.s;
+      const spent = spentBoosters(s);
+      setHtml(count.value, `<b>${boosters(s)}</b>`);
+      setHtml(pressRefund.b, `Refund · ${spent}`);
+      setOff(pressRefund.b, spent === 0);
       const bulk = boostBulk(s);
       const gain = ((s.boosts + bulk) * (s.boosts + bulk + 1)) / 2 - (s.boosts * (s.boosts + 1)) / 2;
-      setHtml(tBoost, `<span class="strong">${boosters(s)}</span> Booster${boosters(s) === 1 ? "" : "s"} (${spentBoosters(s)} spent). Factor Boost ${s.boosts + 1} needs <span class="label strong">${psiHtml(boostCost(s))}</span>.`);
-      setHtml(bBoost, s.challenge > 0 ? "In a Challenge" : bulk > 0 ? `Boost · +${gain} (B)` : "Factor Boost (B)");
-      setOff(bBoost, !canBoost(s));
-      setText(tRefund, "Take back every paid upgrade.");
-      setOff(bRefund, spentBoosters(s) === 0);
+      setHtml(boost.label, `Factor Boost <span class="faint">${s.boosts}</span>`);
+      setHtml(boost.value, `<span class="label strong">${psiHtml(boostCost(s))}</span>`);
+      setHtml(pressBoost.b, `+${bulk > 0 ? gain : s.boosts + 1}`);
+      setOff(pressBoost.b, !canBoost(s));
       UPGRADES.forEach((spec, i) => {
         const owned = has(s, i + 1);
         setClass(ups[i], "bought", owned);
         setClass(ups[i], "locked", !!spec.locked);
         setOff(ups[i], owned || !upgradeAvailable(s, i + 1));
       });
-      const speed = tier2Speed(s);
-      setShown(tAutoMax.parentElement!, has(s, 2));
-      setShown(tAutoMarkup.parentElement!, has(s, 3));
-      setHtml(tAutoMax, `Max All autobuyer · ${fmt(speed)}/s`);
-      setHtml(tAutoMarkup, `Markup autobuyer · ${fmt(speed)}/s above 1e265 OP`);
+      const speed = fmt(tier2Speed(s));
+      setShown(tier2.box, has(s, 2) || has(s, 3));
+      setShown(autoMax.el, has(s, 2));
+      setShown(autoMarkup.el, has(s, 3));
+      setHtml(autoMax.value, `<span class="faint">${speed}/s</span>`);
+      setHtml(autoMarkup.value, `<span class="faint">${speed}/s</span>`);
       setText(bAutoMax, s.autoMax ? "On" : "Off");
       setText(bAutoMarkup, s.autoMarkup ? "On" : "Off");
+      setClass(bAutoMax, "off", !s.autoMax);
+      setClass(bAutoMarkup, "off", !s.autoMarkup);
     });
   }
 
   const challengePage = page("Challenges", (s) => has(s, 4));
   {
-    const head = h("p", "note");
-    const bExit = button("Exit Challenge", () => game.exit());
+    const bExit = button("Exit", () => game.exit());
     const bDone = button("Complete", () => game.complete(), "green");
-    const control = h("div", "row");
+    const control = h("div", "row control");
     put(control, bExit, bDone);
-    put(challengePage, head, control);
+    challengePage.append(control);
     const cards = CHALLENGES.map((spec, i) => {
       const card = h("div", "card");
       const title = h("div", "title");
-      const name = h("span", "", `Challenge ${i + 1}`);
-      const state = h("span");
-      const goal = h("p", "note");
-      const go = button("Enter", () => game.enter(i + 1));
-      put(title, name, state);
-      put(card, title, h("p", "note", spec.rule), goal, go);
+      const pips = h("span", "pips");
+      const dots = [0, 1, 2].map(() => pips.appendChild(h("i")));
+      const mult = h("span", "mult");
+      const right = h("span", "right");
+      put(right, pips, mult);
+      put(title, h("span", "", `Challenge ${i + 1}`), right);
+      const rule = h("div", "tags");
+      rule.innerHTML = spec.rule
+        .split(" · ")
+        .map((r) => `<span class="tag">${prose(r)}</span>`)
+        .join("");
+      const reward = h("div", "reward");
+      reward.innerHTML = prose(spec.reward);
+      const go = guarded("Enter", "", `Challenge ${i + 1}`, () => game.enter(i + 1));
+      const goal = h("span", "grow goal");
+      const foot = h("div", "row");
+      put(foot, go.b, goal);
+      put(card, title, rule, reward, foot);
       challengePage.append(card);
-      return { card, state, goal, go, reward: spec.reward };
+      return { card, dots, mult, goal, go: go.b, foot };
     });
     each(() => {
       const s = game.s;
-      setText(head, `Each Challenge can be completed 3 times. The ${completionSum(s)} completions multiply Tier 1 and Tier 2.`);
       setShown(control, s.challenge > 0);
       setOff(bDone, !canComplete(s));
       cards.forEach((c, i) => {
         const done = s.completions[i];
         setClass(c.card, "active", s.challenge === i + 1);
-        setText(c.state, `${done}/3 · ×${challengeReward(s, i).toFixed(2)}`);
+        c.dots.forEach((d, j) => setClass(d, "won", j < done));
+        setText(c.mult, `×${challengeReward(s, i).toFixed(2)}`);
         const goal = challengeGoal(s, i + 1);
-        setHtml(c.goal, `Goal: ${Number.isFinite(goal) ? `${fmt(goal)} OP` : "done"}. Reward: ${c.reward}.`);
+        setShown(c.foot, Number.isFinite(goal));
+        setHtml(c.goal, `${fmt(goal)} OP`);
         setOff(c.go, !canEnter(s, i + 1));
       });
     });
   }
 
-  const arenaPage = page("Arena", () => true);
+  const arenaPage = page("Arena", (s) => s.markupUnlocked || s.boostUnlocked || s.shifts > 0 || s.best.markups > 0);
   {
-    const intro = h("p", "note", "A copy of the current hydra duels an opponent. The duel counts the blows it withstands. Each new tier pays Laurels once.");
-    put(arenaPage, intro, h("h3", "", "Hydra abilities"));
-    const regrowText = h("p", "note");
+    const regrow = section(arenaPage, "Regrowth");
     const ladder = h("div", "ladder");
     const rungs = REGROWTH.map((step, i) => {
-      const b = button(step.label, () => (i <= game.s.arena.regrowth ? game.pickRegrowth(i) : game.buyRegrowth()));
+      const b = button("", () => (i <= game.s.arena.regrowth ? game.pickRegrowth(i) : game.buyRegrowth()));
+      b.innerHTML = step.label;
       ladder.append(b);
       return b;
     });
+    regrow.box.append(ladder);
     const bRage = button("", () => game.buyRage());
     const bVigor = button("", () => game.buyVigor());
-    put(arenaPage, regrowText, ladder);
-    const tRage = row(arenaPage, bRage);
-    const tVigor = row(arenaPage, bVigor);
-    put(arenaPage, h("h3", "", "Opponents"));
+    const rage = line(arenaPage, "Rage", bRage);
+    const vigor = line(arenaPage, "Vigor", bVigor);
+    const foes = h("div", "sec");
+    arenaPage.append(foes);
     const cards = OPPONENTS.map((spec) => {
-      const card = h("div", "card");
+      const card = h("div", "card foe");
       const title = h("div", "title");
       const state = h("span");
       const pips = h("div", "pips");
       const dots = spec.tiers.map((t) => {
-        const dot = h("i", t.perk ? "perk" : "");
+        const dot = h("i", t.perk ? "gem" : "");
         dot.title = t.perk ? PERKS[t.perk].name : "";
         pips.append(dot);
         return dot;
       });
-      const next = h("p", "note");
+      const next = h("span", "grow");
       const go = button("Duel", () => game.duel(spec.id), "primary");
-      put(title, h("span", "", spec.name), state);
-      put(card, title, h("p", "note", spec.style), h("p", "note", spec.math), pips, next, go);
-      arenaPage.append(card);
-      return { spec, state, dots, next, go };
+      go.title = "D";
+      const foot = h("div", "row");
+      put(foot, next, go);
+      const name = h("span");
+      name.innerHTML = `<i class="disc ${spec.id}"></i>${spec.name}`;
+      put(title, name, state);
+      put(card, title, pips, foot);
+      foes.append(card);
+      return { spec, card, state, dots, next, go };
     });
-    put(arenaPage, h("h3", "", "Perks"));
+    const perks = section(arenaPage, "Perks");
     const perkRows = PERK_IDS.map((id: PerkId) => {
-      const line = h("div", "perk");
-      const name = h("b", "", PERKS[id].name);
+      const row = h("div", "perk");
       const text = h("span");
-      put(line, name, text);
-      arenaPage.append(line);
-      return { id, line, text };
+      text.innerHTML = prose(PERKS[id].text);
+      put(row, h("b", "", PERKS[id].name), text);
+      perks.box.append(row);
+      return { id, row };
     });
     each(() => {
       const s = game.s;
       const owned = s.arena.regrowth;
-      const upcoming = REGROWTH[owned + 1];
       const pick = Math.min(s.arena.pick, owned);
-      const hint = upcoming ? (gateMet(s, upcoming.gate) ? ` Next rung costs ${plural(upcoming.cost, "Laurel")}.` : ` Next rung needs ${gateText(upcoming.gate)}.`) : "";
-      setText(regrowText, `Regrowth: each cut regrows ${REGROWTH[pick].label} copies, where n is the counter.${hint}`);
+      const have = laurels(s);
+      setHtml(regrow.value, `r(n) = ${REGROWTH[pick].label}`);
       rungs.forEach((b, i) => {
+        const step = REGROWTH[i];
+        const next = i === owned + 1;
+        setShown(b, i <= owned || (next && gateMet(s, step.gate)));
         setClass(b, "owned", i <= owned);
         setClass(b, "picked", i === pick);
-        setOff(b, i > owned + 1 || (i === owned + 1 && (laurels(s) < REGROWTH[i].cost || !gateMet(s, REGROWTH[i].gate))));
+        setHtml(b, next ? `${step.label}<small>${LEAF}${step.cost}</small>` : step.label);
+        setOff(b, next && have < step.cost);
       });
-      const rage = RAGE[s.arena.rage + 1];
-      setText(tRage, `Rage: the counter starts at base ${RAGE[s.arena.rage].label}.`);
-      setText(bRage, !rage ? "Maxed" : gateMet(s, rage.gate) ? `${rage.label} · ${plural(rage.cost, "Laurel")}` : `Needs ${gateText(rage.gate)}`);
-      setOff(bRage, !rage || laurels(s) < rage.cost || !gateMet(s, rage.gate));
-      const maxed = s.arena.vigor >= VIGOR.max;
-      setText(tVigor, `Vigor ${s.arena.vigor}/${VIGOR.max}: Tier 1 and Tier 2 run ×${vigorMult(s).toFixed(2)}.`);
-      setText(bVigor, maxed ? "Maxed" : `+5% · ${plural(vigorCost(s.arena.vigor), "Laurel")}`);
-      setOff(bVigor, maxed || laurels(s) < vigorCost(s.arena.vigor));
+      const r = s.arena.rage;
+      const up = RAGE[r + 1];
+      const upOpen = !!up && gateMet(s, up.gate);
+      setShown(rage.el, r > 0 || upOpen);
+      setText(rage.value, `n₀ = base ${RAGE[r].label}`);
+      setShown(bRage, upOpen);
+      if (up) setHtml(bRage, `${up.label} · ${LEAF}${up.cost}`);
+      setOff(bRage, !up || !upOpen || have < up.cost);
+      const v = s.arena.vigor;
+      const maxed = v >= VIGOR.max;
+      setShown(vigor.el, laurelsEarned(s) > 0 || v > 0);
+      setHtml(vigor.value, `${v}/${VIGOR.max}<span class="faint"> · ×${vigorMult(s).toFixed(2)}</span>`);
+      setShown(bVigor, !maxed);
+      setHtml(bVigor, `×${VIGOR.mult} · ${LEAF}${vigorCost(v)}`);
+      setOff(bVigor, maxed || have < vigorCost(v));
       for (const c of cards) {
         const open = gateMet(s, c.spec.gate);
+        setShown(c.card, open);
+        if (!open) continue;
         const tier = s.arena.tiers[c.spec.id];
-        setText(c.state, open ? `Tier ${tier}/${c.spec.tiers.length}` : `Needs ${gateText(c.spec.gate)}`);
+        setText(c.state, `${tier}/${c.spec.tiers.length}`);
         c.dots.forEach((d, i) => setClass(d, "won", i < tier));
         const goal = c.spec.tiers[tier];
-        setHtml(c.next, goal ? `Next tier: withstand <span class="label strong">${strengthHtml(goalStrength(goal.goal), 10)}</span> blows · ${plural(goal.laurels, "Laurel")}${goal.perk ? ` · perk ${PERKS[goal.perk].name}` : ""}` : "Every tier is beaten.");
-        setOff(c.go, !open || game.dueling());
+        setHtml(c.next, goal ? `≥ <span class="label strong">${strengthHtml(goalStrength(goal.goal), 10)}</span> · +${LEAF}${goal.laurels}${goal.perk ? ` · <i class="dot gem"></i>${PERKS[goal.perk].name}` : ""}` : "✓");
+        setOff(c.go, game.dueling());
       }
+      let any = false;
       for (const p of perkRows) {
         const on = hasPerk(s, p.id);
-        setClass(p.line, "on", on);
-        setText(p.text, on ? PERKS[p.id].text : `Locked · ${perkSource(p.id)}`);
+        any ||= on;
+        setShown(p.row, on);
       }
+      setShown(perks.box, any);
     });
   }
 
-  const optionsPage = page("Options", () => true);
+  const optionsPage = page("", () => true);
   {
-    const bTheme = button("", () => game.toggleTheme());
-    row(optionsPage, bTheme).textContent = "Solarized theme";
+    tabButtons[TAB.options].innerHTML = GEAR;
+    tabButtons[TAB.options].classList.add("gear");
+    tabButtons[TAB.options].setAttribute("aria-label", "Options");
+    const bTheme = button("", () => game.toggleTheme(), "toggle");
+    bTheme.title = "T";
+    line(optionsPage, "Theme", bTheme);
     const toggle = (label: string, key: keyof State["settings"], perk?: PerkId): void => {
-      const b = button("", () => ((game.s.settings[key] as boolean) = !game.s.settings[key]));
-      const text = row(optionsPage, b);
-      text.textContent = label;
+      const b = button("", () => ((game.s.settings[key] as boolean) = !game.s.settings[key]), "toggle");
+      const row = line(optionsPage, label, b);
       each(() => {
         setText(b, game.s.settings[key] ? "On" : "Off");
-        if (perk) setShown(text.parentElement!, hasPerk(game.s, perk));
+        setClass(b, "off", !game.s.settings[key]);
+        if (perk) setShown(row.el, hasPerk(game.s, perk));
       });
     };
     toggle("Duel animation", "duelAnimation");
-    toggle("Perk: maximize on manual Successor", "perkSmartMax", "smartMax");
-    toggle("Perk: automatic Markup", "perkAutoMarkup", "autoMarkup");
-    toggle("Perk: automatic Factor Shift", "perkAutoShift", "autoShift");
-    put(optionsPage, h("h3", "", "Save"));
+    toggle(PERKS.smartMax.name, "perkSmartMax", "smartMax");
+    toggle(PERKS.autoMarkup.name, "perkAutoMarkup", "autoMarkup");
+    toggle(PERKS.autoShift.name, "perkAutoShift", "autoShift");
+    const save = section(optionsPage, "Save");
     const area = h("textarea");
-    area.placeholder = "Exported save text";
-    const line = h("div", "row");
+    area.spellcheck = false;
+    const row = h("div", "row");
+    const reset = guarded("Hard reset", "danger", "Hard reset", () => game.hardReset());
     put(
-      line,
+      row,
       button("Export", () => {
         area.value = game.exportSave();
         area.select();
       }),
-      button("Import", () => game.toast(game.importSave(area.value) ? "Save imported" : "The save text is not valid")),
-      button("Hard reset", () => {
-        if (confirm("Erase all progress?")) game.hardReset();
-      }),
+      button("Import", () => game.toast(game.importSave(area.value) ? "✓" : "✗")),
+      h("span", "grow"),
+      reset.b,
     );
-    put(optionsPage, area, line, h("p", "note", "The game saves every 10 seconds and applies offline time on load."));
-    put(optionsPage, h("h3", "", "Keys"));
-    const keys = h("p", "note");
-    keys.innerHTML =
-      "<kbd>Space</kbd> Successor · <kbd>F</kbd> Maximize · <kbd>Enter</kbd> Markup · <kbd>M</kbd> Max All · <kbd>S</kbd> Factor Shift · <kbd>B</kbd> Factor Boost · <kbd>R</kbd> Refund · <kbd>D</kbd> Duel again · <kbd>T</kbd> Theme · <kbd>1</kbd>–<kbd>5</kbd> Tabs · <kbd>F3</kbd> Frame graph";
-    optionsPage.append(keys);
+    put(save.box, area, row);
+    const keys = section(optionsPage, "Keys");
+    const list = h("p", "note keys");
+    list.innerHTML =
+      "<kbd>Space</kbd> Successor · <kbd>F</kbd> Maximize · <kbd>Enter</kbd> Markup · <kbd>M</kbd> Max All · <kbd>S</kbd> Factor Shift · <kbd>B</kbd> Factor Boost · <kbd>R</kbd> Refund · <kbd>D</kbd> Duel · <kbd>T</kbd> Theme · <kbd>1</kbd>–<kbd>5</kbd> Tabs · <kbd>F3</kbd> Frames";
+    keys.box.append(list);
     each(() => setText(bTheme, game.s.settings.dark ? "Dark" : "Light"));
   }
 
   pages.forEach((p) => panel.append(p));
-  const toasts = h("div", "toasts");
   const duel = h("div", "duel");
   const who = h("div", "who");
   const count = h("div", "count");
@@ -497,29 +637,30 @@ export function buildUi(game: Game): Ui {
   put(duel, who, count, verdict);
   put(app, hud, actions, panel);
   document.body.append(toasts, duel);
-  showTab(3);
+  fold(true);
 
   return {
     update: () => {
       for (const fn of updaters) fn();
+      primed = true;
     },
-    toast: (text: string) => {
-      const t = h("div", "toast", text);
-      toasts.append(t);
-      while (toasts.childElementCount > 4) toasts.firstElementChild!.remove();
-      setTimeout(() => t.remove(), 4000);
-    },
+    toast,
     viewport: () => {
       const top = hud.getBoundingClientRect().bottom;
       const bottom = actions.getBoundingClientRect().top;
-      const right = window.innerWidth > 860 ? panel.getBoundingClientRect().left : window.innerWidth;
+      const right = window.innerWidth > 860 && !folded ? panel.getBoundingClientRect().left : window.innerWidth;
       return { x: 0, y: top, w: right, h: Math.max(120, bottom - top) };
     },
     opTarget: () => {
-      const r = opChip.getBoundingClientRect();
+      const r = (opChip.hidden ? hardy : opChip).getBoundingClientRect();
       return { x: r.left + 16, y: r.top + r.height / 2 };
     },
     showTab,
+    tabKey: (n: number) => {
+      let k = 0;
+      for (let i = 0; i < tabButtons.length; i++) if (!tabButtons[i].hidden && ++k === n) return showTab(i);
+    },
+    press: { boost: pressBoost.press, refund: pressRefund.press },
     holdTargets: { successor: bSucc, maximize: bMax },
     duel: { root: duel, who, count, verdict },
   };
