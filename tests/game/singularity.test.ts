@@ -1,6 +1,6 @@
 import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
-import { factorBoost } from "../../src/game/actions";
+import { factorBoost, markup } from "../../src/game/actions";
 import { boostCost, boostMult, darkManifoldEffect, functionCount, manifoldEffect, ordCap, rawDynamicCap, singLevel } from "../../src/game/rules";
 import { buyDark, buyFunction, canBuyFunction, getDarkManifolds, lowerSingularity, raiseSingularity } from "../../src/game/singularity";
 import { State, fresh } from "../../src/game/state";
@@ -52,6 +52,17 @@ describe("singularity", () => {
     expect(boostCost(s)).toBe(2 * BHO);
     s.op = 2 * BHO;
     expect(factorBoost(s) && s.boosts).toBe(27);
+  });
+
+  it("keeps OP past the BHO on Markup up to the raised cap", () => {
+    const s = late();
+    s.sing.nw = 2;
+    s.op = 2.5 * BHO;
+    s.ord = 2 * BHO;
+    expect(markup(s) && s.op / BHO).toBe(2.5);
+    s.op = 3.5 * BHO;
+    s.ord = 4 * BHO;
+    expect(markup(s) && s.op / BHO).toBe(3);
   });
 
   it("trades levels for Manifold power", () => {

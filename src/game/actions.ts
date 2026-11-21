@@ -1,8 +1,7 @@
 import Decimal from "break_eternity.js";
 import { BASELESS, COLLAPSE, CORE, INCREMENTY_UPGRADES, UPGRADES } from "../config";
-import { BHO } from "../math/psi";
 import { hasPerk } from "./arena";
-import { NINE, austere, autoCost, base, boostBulk, boosters, canMarkup, challengeGoal, completionSum, factorCost, baselessLevel, boostMult, hadFunction, has, hasAleph, inAnyChal, inChal, inVerse, omegaComp, upgradeCost, incrementyCost, incrementyMult, manifoldGoal, markupGain, milestone, ordPoints, shiftAllowed, shiftCost } from "./rules";
+import { NINE, austere, autoCost, base, boostBulk, boosters, canMarkup, challengeGoal, completionSum, factorCost, baselessLevel, boostMult, hadFunction, has, hasAleph, inAnyChal, inChal, inVerse, omegaComp, ordCap, upgradeCost, incrementyCost, incrementyMult, manifoldGoal, markupGain, milestone, ordPoints, shiftAllowed, shiftCost } from "./rules";
 import type { State } from "./state";
 
 const MAX_ROUNDS = 1000;
@@ -133,7 +132,7 @@ export function markup(s: State): boolean {
     if (austere(s)) s.op = 0;
     s.op += markupGain(s);
   }
-  s.op = Math.min(s.op, BHO);
+  s.op = Math.min(s.op, ordCap(s));
   clearOrdinal(s);
   s.markupUnlocked = true;
   s.best.markups++;
