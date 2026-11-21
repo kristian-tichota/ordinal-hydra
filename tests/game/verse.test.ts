@@ -4,7 +4,7 @@ import { canBoost, canEnter, canManifold, collapse, enterChallenge, factorBoost,
 import { respecFunctions } from "../../src/game/omega";
 import { ordinalLevel, stepRecords } from "../../src/game/records";
 import { buyFunction, canBuyFunction, functionVisible } from "../../src/game/singularity";
-import { State, deserialize, fresh, serialize } from "../../src/game/state";
+import { type State, deserialize, fresh, serialize } from "../../src/game/state";
 import { tick } from "../../src/game/tick";
 import * as V from "../../src/game/verse";
 import { OmegaNum, arrowIncrease, hugeText } from "../../src/math/hyper";

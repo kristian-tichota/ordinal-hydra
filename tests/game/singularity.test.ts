@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { factorBoost, markup } from "../../src/game/actions";
 import { boostCost, boostMult, darkManifoldEffect, functionCount, manifoldEffect, ordCap, rawDynamicCap, singLevel } from "../../src/game/rules";
 import { buyDark, buyFunction, canBuyFunction, darkHeld, functionVisible, getDarkManifolds, lowerSingularity, raiseSingularity, singularityCost } from "../../src/game/singularity";
-import { State, fresh } from "../../src/game/state";
+import { type State, fresh } from "../../src/game/state";
 import { tick } from "../../src/game/tick";
 import { BHO, addStored, realLog, storedOf } from "../../src/math/psi";
 

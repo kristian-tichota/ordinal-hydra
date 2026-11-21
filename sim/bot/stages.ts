@@ -1,6 +1,6 @@
 import Decimal from "break_eternity.js";
 import { CORE } from "../../src/config";
-import { State, fresh } from "../../src/game/state";
+import { type State, fresh } from "../../src/game/state";
 
 export const STAGES = ["start", "boosts", "collapse", "singularity", "omega", "verse"] as const;
 export type Stage = (typeof STAGES)[number];

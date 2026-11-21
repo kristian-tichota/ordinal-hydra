@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CORE } from "../../src/config";
 import { buyIncrementy, buyUpgrade, canBoost, canManifold, completeChallenge, enterChallenge, factorBoost, factorShift, manifold, markup, maxAll, maximize, refund, successor } from "../../src/game/actions";
 import { base, boostCost, boosters, canMarkup, challengeMult, dynamicValue, factorCost, incrementyMult, markupMult, ordPoints, smallNumber, tier2Speed } from "../../src/game/rules";
-import { State, deserialize, fresh, serialize } from "../../src/game/state";
+import { type State, deserialize, fresh, serialize } from "../../src/game/state";
 import { offline, tick } from "../../src/game/tick";
 import { ceilOrd, evalAt, fromInt, toText } from "../../src/math/ordinal";
 import { PSI_START, markValue } from "../../src/math/psi";

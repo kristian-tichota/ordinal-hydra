@@ -1,6 +1,6 @@
 import { ACTIVE, DAILY } from "./bot/habits";
 import { Player } from "./bot/player";
-import { STAGES, Stage, stage } from "./bot/stages";
+import { STAGES, type Stage, stage } from "./bot/stages";
 
 const args = process.argv.slice(2);
 const hours = Number(args.find((a) => /^\d/.test(a)) ?? 72);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cmp } from "../../src/math/ordinal";
-import { BHO, MARKS, PNode, PSI_START, markValue, psiHtml, psiTree, slowIndex } from "../../src/math/psi";
+import { BHO, MARKS, type PNode, PSI_START, markValue, psiHtml, psiTree, slowIndex } from "../../src/math/psi";
 
 const strip = (s: string) => s.replace(/<sup>/g, "^(").replace(/<\/sup>/g, ")").replace(/<[^>]+>/g, "");
 const shape = (n: PNode): string => `${"0Ωε"[n.label]}[${n.kids.map(shape).join("")}]`;

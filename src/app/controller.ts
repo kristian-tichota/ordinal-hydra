@@ -6,11 +6,11 @@ import * as col from "../game/collapse";
 import * as omega from "../game/omega";
 import { canMarkup, singLevel, spentBoosters } from "../game/rules";
 import * as sing from "../game/singularity";
-import { State, exportSave, fresh, importSave, save } from "../game/state";
+import { type State, exportSave, fresh, importSave, save } from "../game/state";
 import * as verse from "../game/verse";
 import type { Style } from "../math/battle";
 import { bigText } from "../math/magnitude";
-import { type AutoLimit, type Autoprestiger, Game, type SettingKey, type Switch, TAB, Ui } from "../ui/ui";
+import { type AutoLimit, type Autoprestiger, type Game, type SettingKey, type Switch, TAB, type Ui } from "../ui/ui";
 import type { DuelShow } from "../view/duel";
 import type { Fx } from "../view/fx";
 import type { HydraView } from "../view/hydra";
@@ -32,7 +32,7 @@ export class Controller implements Game {
   ) {}
 
   applyTheme = (): void => {
-    document.documentElement.dataset.theme = this.s.settings.dark ? "dark" : "light";
+    document.documentElement.dataset["theme"] = this.s.settings.dark ? "dark" : "light";
     this.view.setTheme(this.s.settings.dark);
     this.duelShow.setTheme(this.s.settings.dark);
   };

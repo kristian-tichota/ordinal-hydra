@@ -2,7 +2,7 @@ import { BitmapText, Container, NineSliceSprite } from "pixi.js";
 import { VIEW } from "../config";
 import type { Camera } from "./camera";
 import { LIVE, SLOTS, Slots } from "./slots";
-import { PILL_RADIUS, Textures } from "./textures";
+import { PILL_RADIUS, type Textures } from "./textures";
 
 const TAGS = 40;
 const PILL_SCALE = 0.5;

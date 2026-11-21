@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OMEGA, ONE, Ord, Tree, ZERO, add, chop, cmp, evalAt, fromInt, fromTree, fund, hydraStep, nat, omegaPow, toText, toTree } from "../../src/math/ordinal";
+import { OMEGA, ONE, type Ord, type Tree, ZERO, add, chop, cmp, evalAt, fromInt, fromTree, fund, hydraStep, nat, omegaPow, toText, toTree } from "../../src/math/ordinal";
 
 const path = (n: number): Tree => (n === 0 ? [] : [path(n - 1)]);
 const leaves = (k: number): Tree => Array.from({ length: k }, () => []);

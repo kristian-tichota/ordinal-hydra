@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { Battle, Fighter, Regrowth, Style, cmpStrength, duel, hardy, shown, slow, strengthText, strike } from "../../src/math/battle";
+import { type Battle, type Fighter, type Regrowth, type Style, cmpStrength, duel, hardy, shown, slow, strengthText, strike } from "../../src/math/battle";
 import Decimal from "break_eternity.js";
 import { bigText } from "../../src/math/magnitude";
-import { OMEGA, ONE, Ord, add, evalAt, fromInt, hydraStep, isZero, nat, omegaPow } from "../../src/math/ordinal";
+import { OMEGA, ONE, type Ord, add, evalAt, fromInt, hydraStep, isZero, nat, omegaPow } from "../../src/math/ordinal";
 
 const LADDER: Regrowth[] = [{ kind: "const", c: 2 }, { kind: "const", c: 10 }, { kind: "lin" }, { kind: "exp" }];
 const H = (a: Ord, n: number) => strengthText(hardy(a, new Decimal(n)));

@@ -2,7 +2,7 @@ import type { Sprite } from "pixi.js";
 import { VIEW } from "../config";
 import type { Palette } from "./palette";
 import { DEPTHS } from "./slots";
-import { DISC_RADIUS, GLOW_SIZE, SLEEPY_SIZE, Textures, centered } from "./textures";
+import { DISC_RADIUS, GLOW_SIZE, SLEEPY_SIZE, type Textures, centered } from "./textures";
 
 const SHADOW_ALPHA = 0.2;
 

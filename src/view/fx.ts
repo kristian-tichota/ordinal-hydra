@@ -1,6 +1,6 @@
 import { Container, Sprite } from "pixi.js";
 import { VIEW } from "../config";
-import { RING_RADIUS, SPARKLE_RADIUS, Textures, centered } from "./textures";
+import { RING_RADIUS, SPARKLE_RADIUS, type Textures, centered } from "./textures";
 
 const N = VIEW.sparkles;
 const NONE = 0;

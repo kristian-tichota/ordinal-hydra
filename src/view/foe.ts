@@ -1,6 +1,6 @@
 import { Container, Sprite, Texture } from "pixi.js";
 import { SOLARIZED } from "../config";
-import { DISC_RADIUS, EMBLEM_SIZE, Textures, centered, mix } from "./textures";
+import { DISC_RADIUS, EMBLEM_SIZE, type Textures, centered, mix } from "./textures";
 
 const TOKEN = 32;
 const TOOL_SCALE = (TOKEN * 1.45) / EMBLEM_SIZE;

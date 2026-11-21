@@ -3,7 +3,7 @@ import { SOLARIZED, VIEW } from "../config";
 import type { Heartbeat } from "./body";
 import type { Palette } from "./palette";
 import { FREE, SLOTS, Slots } from "./slots";
-import { CROWN_WIDTH, DISC_RADIUS, HEAD, HydraAtlas, Textures, centered } from "./textures";
+import { CROWN_WIDTH, DISC_RADIUS, HEAD, HydraAtlas, type Textures, centered } from "./textures";
 import { BHO, PLAIN } from "./tree";
 
 const TAU = Math.PI * 2;

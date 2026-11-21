@@ -1,9 +1,9 @@
 import type { Container } from "pixi.js";
 import { OPPONENTS, REGROWTH, SOLARIZED, VIEW } from "../config";
-import { DuelResult, fighter, hydraOrd } from "../game/arena";
+import { type DuelResult, fighter, hydraOrd } from "../game/arena";
 import { psiMode } from "../game/rules";
 import type { State } from "../game/state";
-import { Battle, Regrowth, Style, shown, strengthHtml, strike, weaken } from "../math/battle";
+import { type Battle, type Regrowth, type Style, shown, strengthHtml, strike, weaken } from "../math/battle";
 import { numText } from "../math/magnitude";
 import { isZero } from "../math/ordinal";
 import { psiTree } from "../math/psi";

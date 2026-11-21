@@ -4,7 +4,7 @@ import { buyUpgrade, canComplete, canEnter, collapse, enterChallenge, restartCol
 import { tick } from "../../src/game/tick";
 import { alephVisible, assign, buyAleph, buyOmega, distribute, maxAutoprestigers, stepCollapse } from "../../src/game/collapse";
 import { boosters, canMarkup, cardExponent, cardinalGain, markupNumber, sluggish, tier1Mult } from "../../src/game/rules";
-import { State, deserialize, fresh, serialize } from "../../src/game/state";
+import { type State, deserialize, fresh, serialize } from "../../src/game/state";
 import { BHO } from "../../src/math/psi";
 
 function ready(boosts: number): State {

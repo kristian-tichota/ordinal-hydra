@@ -1,4 +1,4 @@
-import { OMEGA, ONE, Ord, add, isOne, mulNat, nat, omegaPow, toHtml } from "./ordinal";
+import { OMEGA, ONE, type Ord, add, isOne, mulNat, nat, omegaPow, toHtml } from "./ordinal";
 
 export const PSI_UNIT = 1e270;
 export const PSI_START = 4e270;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { boostCost, challengeGoal } from "../../src/game/rules";
-import { State, fresh } from "../../src/game/state";
+import { type State, fresh } from "../../src/game/state";
 import { begun, eta, incrementyReady, nextGoal, progress, targetHtml } from "../../src/ui/status";
 
 function state(patch: Partial<State>): State {

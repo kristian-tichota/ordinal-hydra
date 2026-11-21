@@ -5,7 +5,7 @@ import { boostTime } from "../../src/game/collapse";
 import { buyMaxFunctions, enterOmega, exitOmega, maximizeSingularity, omegaUnlocked, respecFunctions, setManifoldLevel, singularityToOne, stepOmega } from "../../src/game/omega";
 import { stepRecords } from "../../src/game/records";
 import { baselessLevel, boosters, double, hasFunction, inChal, incrementyCost, omegaComp, shiftCost, singLevel, upgradeCost } from "../../src/game/rules";
-import { State, fresh } from "../../src/game/state";
+import { type State, fresh } from "../../src/game/state";
 import { tick } from "../../src/game/tick";
 import { BHO } from "../../src/math/psi";
 

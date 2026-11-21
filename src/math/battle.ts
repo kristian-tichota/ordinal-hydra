@@ -1,6 +1,6 @@
 import Decimal from "break_eternity.js";
 import { bigText, powBig } from "./magnitude";
-import { Ord, Term, ZERO, add, cmp, finiteValue, fund, isSucc, isZero, mulNat, nat, natSum, omegaPow, pred, toHtml, toText } from "./ordinal";
+import { type Ord, type Term, ZERO, add, cmp, finiteValue, fund, isSucc, isZero, mulNat, nat, natSum, omegaPow, pred, toHtml, toText } from "./ordinal";
 import { psiHtml, slowIndex } from "./psi";
 
 export type Regrowth = { kind: "const"; c: number } | { kind: "lin" } | { kind: "exp" };

@@ -1,12 +1,12 @@
 import { CORE } from "../../src/config";
 import { canBoost, canMaximize, factorBoost, factorShift, markup, maxAll, maximize, successor } from "../../src/game/actions";
 import { austere, canMarkup, markupGain, shiftAllowed, shiftCost, tier1Mult } from "../../src/game/rules";
-import { State, fresh } from "../../src/game/state";
+import { type State, fresh } from "../../src/game/state";
 import { offline, tick } from "../../src/game/tick";
 import { duelAll } from "./arena";
 import { Challenges } from "./challenges";
 import { CollapsePolicy } from "./collapse";
-import { ACTIVE, Habits } from "./habits";
+import { ACTIVE, type Habits } from "./habits";
 import { IncrementyPolicy } from "./incrementy";
 import { OmegaPolicy } from "./omega";
 import { SingularityPolicy } from "./singularity";

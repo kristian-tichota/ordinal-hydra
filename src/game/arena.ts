@@ -1,7 +1,7 @@
-import { Gate, OPPONENTS, OpponentSpec, PERKS, PerkId, RAGE, REGROWTH, TierGoal, VIGOR } from "../config";
-import { Fighter, Regrowth, Strength, Style, cmpStrength, duel, hardy } from "../math/battle";
+import { type Gate, OPPONENTS, type OpponentSpec, PERKS, type PerkId, RAGE, REGROWTH, type TierGoal, VIGOR } from "../config";
+import { type Fighter, type Regrowth, type Strength, type Style, cmpStrength, duel, hardy } from "../math/battle";
 import Decimal from "break_eternity.js";
-import { OMEGA, Ord, add, fromInt, nat, omegaPow } from "../math/ordinal";
+import { OMEGA, type Ord, add, fromInt, nat, omegaPow } from "../math/ordinal";
 import { PSI_START } from "../math/psi";
 import { base, psiMode } from "./rules";
 import type { State } from "./state";

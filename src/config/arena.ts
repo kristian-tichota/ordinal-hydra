@@ -73,7 +73,11 @@ export interface OpponentSpec {
 const LAUREL_CURVE = [1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 5, 5];
 
 function tiers(goals: readonly TierGoal[], perks: Partial<Record<number, PerkId>>): TierSpec[] {
-  return goals.map((goal, i) => ({ goal, laurels: LAUREL_CURVE[Math.min(i, LAUREL_CURVE.length - 1)], perk: perks[i + 1] }));
+  return goals.map((goal, i) => {
+    const perk = perks[i + 1];
+    const laurels = LAUREL_CURVE[Math.min(i, LAUREL_CURVE.length - 1)];
+    return perk ? { goal, laurels, perk } : { goal, laurels };
+  });
 }
 
 export const OPPONENTS: readonly OpponentSpec[] = [

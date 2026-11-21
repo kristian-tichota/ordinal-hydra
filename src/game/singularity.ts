@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { BASELESS, DARK, DARK_UPGRADES, FUNCTIONS, FunctionSpec, SINGULARITY, VERSE } from "../config";
+import { BASELESS, DARK, DARK_UPGRADES, FUNCTIONS, type FunctionSpec, SINGULARITY, VERSE } from "../config";
 import { baselessLevel, completionSum, darkSacrifice, functionCount, hadFunction, has, hasAleph, hasFunction, inVerse, singLevel } from "./rules";
 import type { State } from "./state";
 import { canBuyVerseFunction, isVerseFunction } from "./verse/rules";
