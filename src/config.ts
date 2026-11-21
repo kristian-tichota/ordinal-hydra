@@ -58,12 +58,12 @@ export const INCREMENTY_UPGRADES: readonly { cost: number; text: string; repeat?
   { cost: 1e5, text: "Incrementy multiplier ^1.05", repeat: true },
   { cost: 1e3, text: "Incrementy production ×2", repeat: true },
   { cost: 1e9, text: "Incrementy multiplier ×1.2", repeat: true },
-  { cost: 5e15, text: "Manifolds ×3 · +5e8 Tier 2/s" },
-  { cost: 2e22, text: "Manifolds ×1.26" },
+  { cost: 5e15, text: "Manifold effect ×3 · Tier 2 +5e8/s" },
+  { cost: 2e22, text: "Manifold effect ×1.26" },
   { cost: 4e23, text: "Manifold scaling 3 → 2" },
   { cost: 1e19, text: "Dynamic Factor rises ×100" },
   { cost: 1e25, text: "Dynamic Factor cap boosts Incrementy" },
-  { cost: 1e27, text: "Markup OP ×2 · +1e15 Tier 2/s" },
+  { cost: 1e27, text: "Markup OP ×2 · Tier 2 +1e15/s" },
 ];
 
 export interface UpgradeSpec {

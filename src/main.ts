@@ -103,6 +103,11 @@ async function boot(): Promise<void> {
       if (spentBoosters(s) > 0) act.refund(s);
     },
     upgrade: (u) => void act.buyUpgrade(s, u),
+    buyIncrementy: (i) => void act.buyIncrementy(s, i),
+    maxIncrementy: () => act.maxIncrementy(s),
+    manifold: () => {
+      if (act.manifold(s)) ui.toast(`Manifold ${s.manifolds}`);
+    },
     enter: (c) => void act.enterChallenge(s, c),
     exit: () => void act.exitChallenge(s),
     complete: () => {
@@ -193,6 +198,7 @@ async function boot(): Promise<void> {
     KeyS: game.shift,
     KeyB: ui.press.boost,
     KeyR: ui.press.refund,
+    KeyI: game.maxIncrementy,
     KeyD: () => game.duel(lastStyle),
     KeyT: game.toggleTheme,
     F3: () => perf.toggle(),

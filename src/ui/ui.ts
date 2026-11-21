@@ -1,5 +1,5 @@
-import { CHALLENGES, CORE, OPPONENTS, PERKS, PerkId, RAGE, REGROWTH, UPGRADES, VIGOR } from "../config";
-import { canBoost, canComplete, canEnter, canMaximize, upgradeAvailable } from "../game/actions";
+import { CHALLENGES, CORE, INCREMENTY_UPGRADES, OPPONENTS, PERKS, PerkId, RAGE, REGROWTH, UPGRADES, VIGOR } from "../config";
+import { canBoost, canComplete, canEnter, canManifold, canMaximize, incrementyAvailable, upgradeAvailable } from "../game/actions";
 import { PERK_IDS, gateMet, goalStrength, hasPerk, hydraNumber, hydraOrd, laurels, laurelsEarned, vigorCost } from "../game/arena";
 import {
   autoCost,
@@ -16,6 +16,11 @@ import {
   factorMult,
   has,
   inChal,
+  incrementyCost,
+  incrementyMult,
+  incrementyRate,
+  manifoldEffect,
+  manifoldGoal,
   markupGain,
   markupMult,
   passiveOp,
@@ -48,6 +53,9 @@ export interface Game {
   boost(): void;
   refund(): void;
   upgrade(u: number): void;
+  buyIncrementy(i: number): void;
+  maxIncrementy(): void;
+  manifold(): void;
   enter(c: number): void;
   exit(): void;
   complete(): void;
@@ -84,6 +92,8 @@ const GEAR =
   '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="3.6" stroke-dasharray="3.22 3.22"/><circle cx="12" cy="12" r="5.6" fill="none" stroke="currentColor" stroke-width="2.6"/></svg>';
 const LEAF = '<i class="dot laurel"></i>';
 const BOOSTER = '<i class="dot booster"></i>';
+const INC = '<i class="dot inc"></i>';
+const PIP = '<i class="dot pip"></i>';
 
 const fmt = (x: number): string => numText(x, true);
 const esc = (t: string): string => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -97,6 +107,12 @@ export function duration(sec: number): string {
   if (sec < 172800) return `${(sec / 3600).toFixed(1)} h`;
   if (sec < 3.16e7) return `${(sec / 86400).toFixed(1)} d`;
   return `${fmt(sec / 3.156e7)} y`;
+}
+
+function incrementyReady(s: State): boolean {
+  if (s.incrementy <= 0 || !has(s, 8)) return false;
+  for (let i = 0; i < INCREMENTY_UPGRADES.length; i++) if (incrementyAvailable(s, i)) return true;
+  return canManifold(s);
 }
 
 function targetHtml(s: State, cost: number): string {
@@ -389,21 +405,37 @@ export function buildUi(game: Game): Ui {
   const boostPage = page("Boosters", (s) => s.boostUnlocked);
   const pressBoost = guarded("", "gold", "Factor Boost", () => game.boost());
   const pressRefund = guarded("", "", "Refund", () => game.refund());
+  const upBox = h("div");
+  const incBox = h("div");
   {
     pressBoost.b.title = "B";
     pressRefund.b.title = "R";
     const count = line(boostPage, "Boosters", pressRefund.b);
     const boost = line(boostPage, "Factor Boost", pressBoost.b);
+    const nav = h("nav", "subtabs");
+    const bUp = button("Upgrades", () => showSub(false));
+    const bInc = button("Incrementy", () => showSub(true));
+    const showSub = (inc: boolean): void => {
+      setShown(upBox, !inc);
+      setShown(incBox, inc);
+      setClass(bUp, "on", !inc);
+      setClass(bInc, "on", inc);
+      if (inc) setClass(bInc, "new", false);
+    };
+    put(nav, bUp, bInc);
+    put(boostPage, nav, upBox, incBox);
+    showSub(false);
     const grid = h("div", "grid4");
     const ups = UPGRADES.map((spec, i) => {
       const b = button("", () => game.upgrade(i + 1), "up");
-      const cost = spec.locked ? "—" : spec.free ? `≥ ${spec.cost}` : `${BOOSTER}${spec.cost}`;
+      const need = spec.completions ? ` · ${PIP}${spec.completions}` : "";
+      const cost = spec.locked ? "—" : spec.free ? `≥ ${spec.cost}${need}` : `${BOOSTER}${spec.cost}`;
       b.innerHTML = `${prose(spec.text)}<b>${cost}</b>`;
       grid.append(b);
       return b;
     });
-    boostPage.append(grid);
-    const tier2 = section(boostPage, "Tier 2");
+    upBox.append(grid);
+    const tier2 = section(upBox, "Tier 2");
     const bAutoMax = button("", () => (game.s.autoMax = !game.s.autoMax), "toggle");
     const bAutoMarkup = button("", () => (game.s.autoMarkup = !game.s.autoMarkup), "toggle");
     const autoMax = line(tier2.box, "Max All", bAutoMax);
@@ -420,6 +452,14 @@ export function buildUi(game: Game): Ui {
       setHtml(boost.value, `<span class="label strong">${psiHtml(boostCost(s))}</span>`);
       setHtml(pressBoost.b, `+${bulk > 0 ? gain : s.boosts + 1}`);
       setOff(pressBoost.b, !canBoost(s));
+      setClass(pressBoost.b, "spill", canBoost(s) && incrementyReady(s));
+      const inc = has(s, 8);
+      if (inc && nav.hidden && primed) {
+        setClass(bInc, "new", true);
+        if (folded || current !== TAB.boosters) setClass(tabButtons[TAB.boosters], "new", true);
+      }
+      setShown(nav, inc);
+      if (!inc && upBox.hidden) showSub(false);
       UPGRADES.forEach((spec, i) => {
         const owned = has(s, i + 1);
         setClass(ups[i], "bought", owned);
@@ -484,6 +524,61 @@ export function buildUi(game: Game): Ui {
         setHtml(c.goal, `${fmt(goal)} OP`);
         setOff(c.go, !canEnter(s, i + 1));
       });
+    });
+  }
+
+  {
+    const bMax = button("Max", () => game.maxIncrementy(), "green");
+    bMax.title = "I";
+    const amount = line(incBox, "Incrementy", bMax);
+    const tags = h("div", "tags");
+    const multTag = h("span", "tag");
+    tags.append(multTag);
+    incBox.append(tags);
+    const grid = h("div", "grid3");
+    const cells = INCREMENTY_UPGRADES.map((spec, i) => {
+      const b = button("", () => game.buyIncrementy(i), "up");
+      const text = h("span");
+      text.innerHTML = prose(spec.text);
+      const cost = h("b");
+      const lv = h("span", "lv");
+      put(b, text, cost, lv);
+      grid.append(b);
+      return { b, cost, lv };
+    });
+    incBox.append(grid);
+    const maniBox = h("div", "sec");
+    const bManifold = button("", () => game.manifold(), "gold");
+    const manifolds = line(maniBox, "Manifolds", bManifold);
+    const maniTags = h("div", "tags");
+    const maniTag = h("span", "tag");
+    maniTags.append(maniTag);
+    maniBox.append(maniTags);
+    incBox.append(maniBox);
+    each(() => {
+      const s = game.s;
+      const extended = has(s, 12);
+      let any = false;
+      setHtml(amount.value, `<b>${fmt(s.incrementy)}</b><span class="faint"> · +${fmt(incrementyRate(s))}/s</span>`);
+      setText(multTag, `Tier 2 ×${numText(incrementyMult(s))}`);
+      cells.forEach((c, i) => {
+        const spec = INCREMENTY_UPGRADES[i];
+        const level = s.iups[i];
+        const open = incrementyAvailable(s, i);
+        any ||= open;
+        setShown(c.b, i < 3 || extended);
+        setClass(c.b, "bought", !spec.repeat && level > 0);
+        setHtml(c.cost, `${INC}${fmt(incrementyCost(s, i))}`);
+        setShown(c.lv, !!spec.repeat && level > 0);
+        setText(c.lv, String(level));
+        setOff(c.b, !open);
+      });
+      setOff(bMax, !any);
+      setShown(maniBox, extended);
+      setHtml(manifolds.value, `<b>${s.manifolds}</b>`);
+      setText(maniTag, `Dynamic Factor ×${numText(manifoldEffect(s))}`);
+      setText(bManifold, `×${numText(manifoldGoal(s))}`);
+      setOff(bManifold, !canManifold(s));
     });
   }
 
@@ -627,7 +722,7 @@ export function buildUi(game: Game): Ui {
     const keys = section(optionsPage, "Keys");
     const list = h("p", "note keys");
     list.innerHTML =
-      "<kbd>Space</kbd> Successor · <kbd>F</kbd> Maximize · <kbd>Enter</kbd> Markup · <kbd>M</kbd> Max All · <kbd>S</kbd> Factor Shift · <kbd>B</kbd> Factor Boost · <kbd>R</kbd> Refund · <kbd>D</kbd> Duel · <kbd>T</kbd> Theme · <kbd>1</kbd>–<kbd>5</kbd> Tabs · <kbd>F3</kbd> Frames";
+      "<kbd>Space</kbd> Successor · <kbd>F</kbd> Maximize · <kbd>Enter</kbd> Markup · <kbd>M</kbd> Max All · <kbd>S</kbd> Factor Shift · <kbd>B</kbd> Factor Boost · <kbd>R</kbd> Refund · <kbd>I</kbd> Incrementy · <kbd>D</kbd> Duel · <kbd>T</kbd> Theme · <kbd>1</kbd>–<kbd>5</kbd> Tabs · <kbd>F3</kbd> Frames";
     keys.box.append(list);
     each(() => setText(bTheme, game.s.settings.dark ? "Dark" : "Light"));
   }
