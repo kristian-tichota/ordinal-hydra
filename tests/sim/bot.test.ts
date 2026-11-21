@@ -43,4 +43,10 @@ describe("pacing bot", () => {
     const p = new Player(ACTIVE, false, stage("omega")).run(8.1);
     expect(p.s.omega.active).toBe(1);
   });
+
+  it("enters the Incrementyverse and spends there", () => {
+    const p = new Player(ACTIVE, false, stage("verse")).run(0.05);
+    expect(p.s.verse.active).toBe(true);
+    expect(p.s.sing.bought).toContain(81);
+  });
 });
