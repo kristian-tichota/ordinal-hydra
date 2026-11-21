@@ -1,17 +1,13 @@
 import { CORE, INCREMENTY_UPGRADES, UPGRADES } from "../config";
 import { BHO } from "../math/psi";
 import { hasPerk } from "./arena";
-import { autoCost, base, boostBulk, boosters, canMarkup, challengeGoal, completionSum, factorCost, has, inChal, incrementyCost, incrementyMult, manifoldGoal, markupGain, ordPoints, shiftAllowed, shiftCost } from "./rules";
+import { austere, autoCost, base, boostBulk, boosters, canMarkup, challengeGoal, completionSum, factorCost, has, inChal, incrementyCost, incrementyMult, manifoldGoal, markupGain, ordPoints, shiftAllowed, shiftCost } from "./rules";
 import type { State } from "./state";
-
-function limitsClicks(s: State): boolean {
-  return inChal(s, 6) || s.challenge === 8;
-}
 
 export function successor(s: State, manual = false): boolean {
   if (manual) {
     if (s.clicksLeft < 0.5) return false;
-    if (limitsClicks(s)) s.clicksLeft--;
+    if (austere(s)) s.clicksLeft--;
   }
   const b = base(s);
   if (s.ord % b === b - 1) {
@@ -43,21 +39,25 @@ export function maximize(s: State): boolean {
   return true;
 }
 
-function resetRun(s: State): void {
+function clearOrdinal(s: State): void {
   s.ord = 0;
   s.over = 0;
+  s.dynamic = 1;
+  s.decrementy = 0;
+  s.acc.succ = 0;
+  s.acc.lim = 0;
+  s.clicksLeft = CORE.manualClicks;
+  s.run.ms = 0;
+  s.run.bestRate = 0;
+}
+
+function resetRun(s: State): void {
+  clearOrdinal(s);
   s.op = 0;
   s.succAuto = 0;
   s.limAuto = 0;
-  s.acc.succ = 0;
-  s.acc.lim = 0;
   s.acc.max = 0;
   s.acc.markup = 0;
-  s.clicksLeft = CORE.manualClicks;
-  s.dynamic = 1;
-  s.decrementy = 0;
-  s.run.ms = 0;
-  s.run.bestRate = 0;
 }
 
 function resetBoost(s: State): void {
@@ -74,20 +74,12 @@ export function markup(s: State): boolean {
   if (pending >= CORE.overflowOp) {
     s.op = Math.max(s.op, pending);
   } else {
-    if (limitsClicks(s)) s.op = 0;
+    if (austere(s)) s.op = 0;
     s.op += markupGain(s);
   }
   s.op = Math.min(s.op, BHO);
-  s.ord = 0;
-  s.over = 0;
+  clearOrdinal(s);
   s.markupUnlocked = true;
-  s.dynamic = 1;
-  s.decrementy = 0;
-  s.acc.succ = 0;
-  s.acc.lim = 0;
-  s.clicksLeft = CORE.manualClicks;
-  s.run.ms = 0;
-  s.run.bestRate = 0;
   s.best.markups++;
   return true;
 }
@@ -190,7 +182,7 @@ export function refund(s: State): void {
 export function upgradeAvailable(s: State, u: number): boolean {
   const spec = UPGRADES[u - 1];
   if (has(s, u) || spec.locked || boosters(s) < spec.cost) return false;
-  if (inChal(s, 6) || s.challenge === 8) return false;
+  if (austere(s)) return false;
   if (spec.completions && completionSum(s) < spec.completions) return false;
   return u <= 4 || has(s, u - 4);
 }

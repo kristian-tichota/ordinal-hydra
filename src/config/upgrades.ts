@@ -1,0 +1,55 @@
+export const INCREMENTY_UPGRADES: readonly { cost: number; text: string; repeat?: boolean }[] = [
+  { cost: 1e5, text: "Incrementy multiplier ^1.05", repeat: true },
+  { cost: 1e3, text: "Incrementy production ×2", repeat: true },
+  { cost: 1e9, text: "Incrementy multiplier ×1.2", repeat: true },
+  { cost: 5e15, text: "Manifold effect ×3 · Tier 2 +5e8/s" },
+  { cost: 2e22, text: "Manifold effect ×1.26" },
+  { cost: 4e23, text: "Manifold scaling 3 → 2" },
+  { cost: 1e19, text: "Dynamic Factor rises ×100" },
+  { cost: 1e25, text: "Dynamic Factor cap boosts Incrementy" },
+  { cost: 1e27, text: "Markup OP ×2 · Tier 2 +1e15/s" },
+];
+
+export interface UpgradeSpec {
+  cost: number;
+  text: string;
+  free?: boolean;
+  locked?: boolean;
+  completions?: number;
+}
+
+export const UPGRADES: readonly UpgradeSpec[] = [
+  { cost: 1, text: "Factors ×2" },
+  { cost: 1, text: "Max All autobuyer" },
+  { cost: 1, text: "Markup autobuyer" },
+  { cost: 12, text: "Challenges", free: true },
+  { cost: 5, text: "OP ×5" },
+  { cost: 4, text: "Boosters boost Tier 1 and 2" },
+  { cost: 8, text: "+20 OP/s" },
+  { cost: 36, text: "Incrementy", free: true },
+  { cost: 72, text: "Base −4 if over 7 · resets the ordinal" },
+  { cost: 73, text: "Base 5 below 1e270 OP · resets the ordinal" },
+  { cost: 16, text: "Factors +3 free levels" },
+  { cost: 108, text: "Extend Incrementy", free: true, completions: 7 },
+  { cost: 53, text: "Dynamic Factor² in odd Challenges" },
+  { cost: 74, text: "Dynamic Factor drain ÷1e299" },
+  { cost: 66, text: "Markup OP ×666,666 below base 6" },
+  { cost: 324, text: "Next layer", free: true, locked: true, completions: 22 },
+];
+
+export const CHALLENGES: readonly { rule: string; reward: string }[] = [
+  { rule: "1 autoclicker each at 1e6 OP · passive OP ×125 with OP ×5", reward: "Factor 1 boosts Tier 1 and 2" },
+  { rule: "No Factors · no Challenge 1 reward", reward: "Factor 2 boosts Tier 1 and 2" },
+  { rule: "Base +5 · free Factor levels ×2", reward: "Factor 3 boosts Tier 1 and 2" },
+  { rule: "Factor Shifts keep the base", reward: "Factor 4 boosts Tier 1 and 2" },
+  { rule: "At most 2 Factor Shifts", reward: "Factor 5 boosts Tier 1 and 2" },
+  {
+    rule: "Dynamic Factor drains fast · Markup keeps no OP · no Booster upgrades · 1000 Successor clicks per Markup · no Quadrupler",
+    reward: "Factor 6 boosts Tier 1 and 2",
+  },
+  { rule: "Challenges 1–6 at once · Challenge 6 completions multiply Markup OP", reward: "Factor 7 boosts Tier 1 and 2" },
+  {
+    rule: "Rising decrementy divides Tier 1 · Booster upgrades refunded · no Challenge rewards · Challenge 7 completions multiply OP · Markup keeps no OP · 1000 Successor clicks per Markup · no Quadrupler · ordinal ≤ ω^(ω3)",
+    reward: "Dynamic Factor cap boosts Tier 1 and 2",
+  },
+];

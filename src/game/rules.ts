@@ -10,6 +10,11 @@ export function inChal(s: State, x: number): boolean {
   return s.challenge === x || (x <= 6 && s.challenge === 7);
 }
 
+/** Challenges 6 to 8 reset OP on Markup, cap clicks, and lock the Quadrupler and upgrades. */
+export function austere(s: State): boolean {
+  return inChal(s, 6) || s.challenge === 8;
+}
+
 function oddChallenge(s: State): boolean {
   return s.challenge === 1 || s.challenge === 3 || s.challenge === 5 || s.challenge === 7;
 }
@@ -78,7 +83,7 @@ export function boosterBoost(s: State): number {
 }
 
 export function quadrupler(s: State): number {
-  return (s.boostUnlocked || s.shifts === 7) && !inChal(s, 6) && s.challenge !== 8 ? CORE.quadrupler : 1;
+  return (s.boostUnlocked || s.shifts === 7) && !austere(s) ? CORE.quadrupler : 1;
 }
 
 export function factorLevelMult(s: State, i: number): number {

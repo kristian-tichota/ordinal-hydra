@@ -1,7 +1,7 @@
 import { OPPONENTS, REGROWTH } from "../src/config";
 import { buyUpgrade, canBoost, canManifold, manifold, maxIncrementy, canComplete, canEnter, canMaximize, completeChallenge, enterChallenge, exitChallenge, factorBoost, factorShift, markup, maxAll, maximize, refund, successor } from "../src/game/actions";
 import { buyRage, buyRegrowth, buyVigor, fight, hydraNumber, hydraOrd, pickRegrowth, strengthVs } from "../src/game/arena";
-import { base, boosters, canMarkup, challengeGoal, has, inChal, markupGain, psiMode, shiftAllowed, shiftCost, tier1Mult } from "../src/game/rules";
+import { austere, base, boosters, canMarkup, challengeGoal, has, markupGain, psiMode, shiftAllowed, shiftCost, tier1Mult } from "../src/game/rules";
 import { State, fresh } from "../src/game/state";
 import { tick } from "../src/game/tick";
 import { strengthText } from "../src/math/battle";
@@ -129,7 +129,7 @@ function act(s: State, clicks: number): void {
   if (s.playedMs % 20000 < DT) duelAll(s);
   if (canMarkup(s)) {
     const gain = markupGain(s);
-    const keeps = !inChal(s, 6) && s.challenge !== 8;
+    const keeps = !austere(s);
     if (gain > plateau.gain * 1.01) Object.assign(plateau, { gain, since: s.playedMs });
     const flat = s.playedMs - plateau.since > 5000 && gain > plateau.last;
     const ready = keeps ? gain + s.op >= shiftCost(s) || gain >= Math.max(100, s.op) : gain >= Math.max(100, 2 * plateau.last) || flat;
