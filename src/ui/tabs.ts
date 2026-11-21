@@ -24,6 +24,23 @@ export function select(b: HTMLButtonElement, on: boolean): void {
   b.setAttribute("aria-selected", on ? "true" : "false");
 }
 
+const STEP: Readonly<Record<string, number>> = { ArrowLeft: -1, ArrowRight: 1, Home: -Infinity, End: Infinity };
+
+/** Moves focus and selection along a tab strip with the arrow, Home, and End keys. */
+export function arrowKeys(nav: HTMLElement): void {
+  nav.addEventListener("keydown", (e) => {
+    const step = STEP[e.key];
+    if (step === undefined || !(e.target instanceof HTMLButtonElement)) return;
+    const shown = [...nav.querySelectorAll<HTMLButtonElement>("button:not([hidden])")];
+    const at = shown.indexOf(e.target);
+    const next = Number.isFinite(step) ? shown[(at + step + shown.length) % shown.length] : shown[step > 0 ? shown.length - 1 : 0];
+    e.preventDefault();
+    if (!next || next === e.target) return;
+    next.focus();
+    next.click();
+  });
+}
+
 /** Side panel with revealed tabs, folded to its tab strip when no tab is open. */
 export class Tabs {
   readonly panel = h("aside", "panel");
@@ -38,6 +55,7 @@ export class Tabs {
     readonly state: () => State,
   ) {
     this.strip.setAttribute("role", "tablist");
+    arrowKeys(this.strip);
     put(this.panel, this.strip);
   }
 

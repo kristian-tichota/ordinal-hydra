@@ -1,7 +1,7 @@
 import type { State } from "../game/state";
 import { button, h, setClass, setShown } from "./dom";
 import type { View } from "./kit";
-import { type Page, type Tabs, select } from "./tabs";
+import { type Page, type Tabs, arrowKeys, select } from "./tabs";
 
 export interface Subtab {
   name: string;
@@ -22,6 +22,7 @@ class Subtabs {
     private readonly tab: number,
   ) {
     this.nav.setAttribute("role", "tablist");
+    arrowKeys(this.nav);
     this.buttons = entries.map((e, i) => {
       const b = this.nav.appendChild(button(e.name, () => this.open(i)));
       b.setAttribute("role", "tab");
