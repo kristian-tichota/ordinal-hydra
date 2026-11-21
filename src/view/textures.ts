@@ -1,18 +1,86 @@
-import { Rectangle, Texture } from "pixi.js";
+import { Container, Rectangle, Sprite, Texture } from "pixi.js";
 
-type Draw = (g: CanvasRenderingContext2D, w: number, h: number) => void;
+type Draw = (g: CanvasRenderingContext2D) => void;
+
+export const DISC_RADIUS = 124;
+export const RING_RADIUS = 114;
+export const SPARKLE_RADIUS = 46;
+export const GLOW_SIZE = 256;
+export const SLEEPY_SIZE = 256;
+export const CROWN_WIDTH = 128;
+export const EMBLEM_SIZE = 128;
+export const PILL_RADIUS = 16;
+
+const WHITE = "#ffffff";
+
+/** Arrowhead frame in texture pixels; node at (w / 2, midY), tip at tipY. */
+export const HEAD = {
+  w: 256,
+  h: 240,
+  unit: 88,
+  midY: 136,
+  tipY: 22,
+} as const;
+
+export const HEAD_TONES = 7;
+const PAD = 16;
+const CELL_W = HEAD.w + PAD;
+const CELL_H = HEAD.h + PAD;
+const PER_ROW = 7;
+
+export interface Textures {
+  disc: Texture;
+  sleepy: Texture;
+  crown: Texture;
+  gem: Texture;
+  sparkle: Texture;
+  ring: Texture;
+  pill: Texture;
+  glow: Texture;
+  emblems: Texture[];
+}
+
+function channel(a: number, b: number, t: number, shift: number): number {
+  const x = (a >> shift) & 255;
+  const y = (b >> shift) & 255;
+  return Math.round(x + (y - x) * t) << shift;
+}
+
+/** Blends two 0xRRGGBB colors; t = 0 gives a, t = 1 gives b. */
+export function mix(a: number, b: number, t: number): number {
+  return channel(a, b, t, 16) | channel(a, b, t, 8) | channel(a, b, t, 0);
+}
+
+/** Formats a 0xRRGGBB color as a CSS hex string. */
+export function css(color: number): string {
+  return `#${color.toString(16).padStart(6, "0")}`;
+}
+
+/** Creates a sprite anchored at its center, optionally inside parent. */
+export function centered(texture: Texture, parent?: Container): Sprite {
+  const s = new Sprite(texture);
+  s.anchor.set(0.5);
+  parent?.addChild(s);
+  return s;
+}
 
 function make(w: number, h: number, draw: Draw): Texture {
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
-  const g = canvas.getContext("2d")!;
-  draw(g, w, h);
+  draw(canvas.getContext("2d")!);
   const texture = Texture.from(canvas);
   texture.source.autoGenerateMipmaps = true;
   texture.source.scaleMode = "linear";
   texture.source.update();
   return texture;
+}
+
+function polygon(g: CanvasRenderingContext2D, points: readonly number[]): void {
+  g.beginPath();
+  g.moveTo(points[0], points[1]);
+  for (let i = 2; i < points.length; i += 2) g.lineTo(points[i], points[i + 1]);
+  g.closePath();
 }
 
 function star(g: CanvasRenderingContext2D, cx: number, cy: number, outer: number, inner: number, points: number): void {
@@ -68,53 +136,13 @@ function arrow(g: CanvasRenderingContext2D): void {
   g.moveTo(22, 106);
   g.lineTo(98, 30);
   g.stroke();
-  g.beginPath();
-  g.moveTo(108, 20);
-  g.lineTo(104, 62);
-  g.lineTo(66, 24);
-  g.closePath();
+  polygon(g, [108, 20, 104, 62, 66, 24]);
   g.fill();
 }
 
-export interface Textures {
-  disc: Texture;
-  sleepy: Texture;
-  crown: Texture;
-  gem: Texture;
-  sparkle: Texture;
-  ring: Texture;
-  pill: Texture;
-  glow: Texture;
-  emblems: Texture[];
-}
+type Eyes = "open" | "closed" | "none";
 
-export function mix(a: number, b: number, t: number): number {
-  const ch = (shift: number): number => {
-    const x = (a >> shift) & 255;
-    const y = (b >> shift) & 255;
-    return Math.round(x + (y - x) * t) << shift;
-  };
-  return ch(16) | ch(8) | ch(0);
-}
-
-const css = (c: number): string => `#${c.toString(16).padStart(6, "0")}`;
-
-/** Arrowhead frame in texture pixels; the node sits at (w / 2, midY), the tip at tipY. */
-export const HEAD = {
-  w: 256,
-  h: 240,
-  unit: 88,
-  midY: 136,
-  tipY: 22,
-} as const;
-
-const PAD = 16;
-const CELL_W = HEAD.w + PAD;
-const CELL_H = HEAD.h + PAD;
-const PER_ROW = 7;
-export const HEAD_TONES = 7;
-
-function head(g: CanvasRenderingContext2D, color: number, eye: number, eyes: "open" | "closed" | "none"): void {
+function head(g: CanvasRenderingContext2D, color: number, eye: number, eyes: Eyes): void {
   const u = HEAD.unit;
   const x = HEAD.w / 2;
   const y = HEAD.midY;
@@ -143,7 +171,8 @@ export class HydraAtlas {
   readonly open: Texture[] = [];
   readonly closed: Texture[] = [];
   readonly ghost: Texture[] = [];
-  private readonly base = Texture.from(Object.assign(document.createElement("canvas"), { width: 2048, height: 1024 }));
+  private readonly canvas = Object.assign(document.createElement("canvas"), { width: 2048, height: 1024 });
+  private readonly base = Texture.from(this.canvas);
 
   constructor() {
     this.base.source.autoGenerateMipmaps = true;
@@ -156,44 +185,39 @@ export class HydraAtlas {
   }
 
   private cell(n: number): Texture {
-    return this.frame((n % PER_ROW) * CELL_W + PAD / 2, Math.floor(n / PER_ROW) * CELL_H + PAD / 2, HEAD.w, HEAD.h);
+    const frame = new Rectangle((n % PER_ROW) * CELL_W + PAD / 2, Math.floor(n / PER_ROW) * CELL_H + PAD / 2, HEAD.w, HEAD.h);
+    return new Texture({ source: this.base.source, frame });
   }
 
-  private frame(x: number, y: number, w: number, h: number): Texture {
-    return new Texture({ source: this.base.source, frame: new Rectangle(x, y, w, h) });
-  }
-
-  private draw(t: Texture, paint: (g: CanvasRenderingContext2D) => void): void {
-    const g = (this.base.source.resource as HTMLCanvasElement).getContext("2d")!;
+  private draw(g: CanvasRenderingContext2D, cell: Texture, color: number, eye: number, eyes: Eyes): void {
     g.save();
-    g.translate(t.frame.x, t.frame.y);
-    paint(g);
+    g.translate(cell.frame.x, cell.frame.y);
+    head(g, color, eye, eyes);
     g.restore();
   }
 
   /** Repaints every head; tone i takes colors[i], its ghost takes ghosts[i]. */
   paint(colors: ArrayLike<number>, ghosts: ArrayLike<number>, eye: number): void {
-    const canvas = this.base.source.resource as HTMLCanvasElement;
-    canvas.getContext("2d")!.clearRect(0, 0, canvas.width, canvas.height);
+    const g = this.canvas.getContext("2d")!;
+    g.clearRect(0, 0, this.canvas.width, this.canvas.height);
     for (let i = 0; i < HEAD_TONES; i++) {
-      this.draw(this.open[i], (g) => head(g, colors[i], eye, "open"));
-      this.draw(this.closed[i], (g) => head(g, colors[i], eye, "closed"));
-      this.draw(this.ghost[i], (g) => head(g, ghosts[i], eye, "none"));
+      this.draw(g, this.open[i], colors[i], eye, "open");
+      this.draw(g, this.closed[i], colors[i], eye, "closed");
+      this.draw(g, this.ghost[i], ghosts[i], eye, "none");
     }
     this.base.source.update();
   }
 }
 
 export function createTextures(): Textures {
-  const white = "#ffffff";
   return {
     disc: make(256, 256, (g) => {
-      g.fillStyle = white;
+      g.fillStyle = WHITE;
       g.beginPath();
-      g.arc(128, 128, 124, 0, Math.PI * 2);
+      g.arc(128, 128, DISC_RADIUS, 0, Math.PI * 2);
       g.fill();
     }),
-    sleepy: make(256, 256, (g) => {
+    sleepy: make(SLEEPY_SIZE, SLEEPY_SIZE, (g) => {
       g.strokeStyle = "rgba(0,43,54,0.7)";
       g.lineWidth = 10;
       g.lineCap = "round";
@@ -206,58 +230,46 @@ export function createTextures(): Textures {
       g.arc(128, 150, 16, Math.PI * 0.15, Math.PI * 0.85);
       g.stroke();
     }),
-    crown: make(128, 96, (g) => {
-      g.fillStyle = white;
-      g.beginPath();
-      g.moveTo(10, 88);
-      g.lineTo(4, 26);
-      g.lineTo(38, 54);
-      g.lineTo(64, 8);
-      g.lineTo(90, 54);
-      g.lineTo(124, 26);
-      g.lineTo(118, 88);
-      g.closePath();
+    crown: make(CROWN_WIDTH, 96, (g) => {
+      g.fillStyle = WHITE;
+      polygon(g, [10, 88, 4, 26, 38, 54, 64, 8, 90, 54, 124, 26, 118, 88]);
       g.fill();
     }),
     gem: make(96, 96, (g) => {
-      g.fillStyle = white;
-      g.beginPath();
-      g.moveTo(48, 4);
-      g.lineTo(92, 48);
-      g.lineTo(48, 92);
-      g.lineTo(4, 48);
-      g.closePath();
+      g.fillStyle = WHITE;
+      polygon(g, [48, 4, 92, 48, 48, 92, 4, 48]);
       g.fill();
     }),
     sparkle: make(96, 96, (g) => {
-      g.fillStyle = white;
-      star(g, 48, 48, 46, 14, 4);
+      g.fillStyle = WHITE;
+      star(g, 48, 48, SPARKLE_RADIUS, 14, 4);
       g.fill();
     }),
     ring: make(256, 256, (g) => {
-      g.strokeStyle = white;
+      g.strokeStyle = WHITE;
       g.lineWidth = 16;
       g.beginPath();
-      g.arc(128, 128, 114, 0, Math.PI * 2);
+      g.arc(128, 128, RING_RADIUS, 0, Math.PI * 2);
       g.stroke();
     }),
-    pill: make(48, 32, (g) => {
-      g.fillStyle = white;
+    pill: make(PILL_RADIUS * 3, PILL_RADIUS * 2, (g) => {
+      g.fillStyle = WHITE;
       g.beginPath();
-      g.roundRect(0, 0, 48, 32, 16);
+      g.roundRect(0, 0, PILL_RADIUS * 3, PILL_RADIUS * 2, PILL_RADIUS);
       g.fill();
     }),
-    glow: make(256, 256, (g) => {
-      const grad = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+    glow: make(GLOW_SIZE, GLOW_SIZE, (g) => {
+      const c = GLOW_SIZE / 2;
+      const grad = g.createRadialGradient(c, c, 0, c, c, c);
       grad.addColorStop(0, "rgba(255,255,255,0.9)");
       grad.addColorStop(1, "rgba(255,255,255,0)");
       g.fillStyle = grad;
-      g.fillRect(0, 0, 256, 256);
+      g.fillRect(0, 0, GLOW_SIZE, GLOW_SIZE);
     }),
     emblems: [club, note, flame, drop, arrow].map((draw) =>
-      make(128, 128, (g) => {
-        g.fillStyle = white;
-        g.strokeStyle = white;
+      make(EMBLEM_SIZE, EMBLEM_SIZE, (g) => {
+        g.fillStyle = WHITE;
+        g.strokeStyle = WHITE;
         g.lineWidth = 12;
         g.lineCap = "round";
         g.lineJoin = "round";
