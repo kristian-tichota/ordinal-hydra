@@ -3,8 +3,11 @@
 ## Open Items
 
 - The heads read as round blobs. They need a dragon silhouette: snout, jaw, horns, and a visible neck joint.
+- Beyond `ε₀` the labels follow the Ordinal Markup scale. Growth is not a hydra operation there and no Buchholz battle is modelled.
+- Slow-growing counts beyond `ε₀` are coarse estimates of the fast-growing level.
 - Deep hydras beyond `ε₀` are thin. The layout needs thicker necks for chains.
-- The Challenges have no bot coverage in the pacing sim.
+- The Challenges have no bot coverage in the pacing sim, and Challenges 6 to 8 are untested in play.
+- Arena tiers are tuned only up to the first Factor Boosts.
 
 ## Next Layers
 
