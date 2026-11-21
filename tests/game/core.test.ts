@@ -1,3 +1,4 @@
+import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
 import { CORE } from "../../src/config";
 import { buyIncrementy, buyUpgrade, canBoost, canManifold, completeChallenge, enterChallenge, factorBoost, factorShift, manifold, markup, maxAll, maximize, refund, successor } from "../../src/game/actions";
@@ -160,21 +161,21 @@ describe("incrementy", () => {
     const s = boosted(8, [4, 8]);
     s.ord = 1e270 * 10;
     tick(s, 1000);
-    expect(s.incrementy).toBeCloseTo(10, 6);
-    s.incrementy = 990;
+    expect(s.incrementy.toNumber()).toBeCloseTo(10, 6);
+    s.incrementy = new Decimal(990);
     expect(incrementyMult(s)).toBeCloseTo(3.6);
     expect(tier2Speed(s)).toBeCloseTo(2 * 3.6);
     s.op = markValue(11);
     factorBoost(s);
-    expect(s.incrementy).toBe(0);
+    expect(s.incrementy.toNumber()).toBe(0);
   });
 
   it("prices repeatable and one-time upgrades", () => {
     const s = boosted(8, [4, 8]);
-    s.incrementy = 1e6 + 1e3;
+    s.incrementy = new Decimal(1e6 + 1e3);
     expect(buyIncrementy(s, 1) && buyIncrementy(s, 1)).toBe(true);
-    expect([s.iups[1], s.incrementy]).toEqual([2, 0]);
-    s.incrementy = 1e30;
+    expect([s.iups[1], s.incrementy.toNumber()]).toEqual([2, 0]);
+    s.incrementy = new Decimal(1e30);
     expect(buyIncrementy(s, 8)).toBe(false);
     s.upgrades.push(12);
     expect(buyIncrementy(s, 8) && !buyIncrementy(s, 8)).toBe(true);
@@ -184,11 +185,11 @@ describe("incrementy", () => {
 
   it("trades Incrementy for Manifolds that boost the Dynamic Factor", () => {
     const s = boosted(8, [4, 8, 12]);
-    s.incrementy = 980;
+    s.incrementy = new Decimal(980);
     expect(canManifold(s)).toBe(false);
-    s.incrementy = 990;
+    s.incrementy = new Decimal(990);
     expect(manifold(s)).toBe(true);
-    expect([s.incrementy, s.manifolds]).toEqual([0, 1]);
+    expect([s.incrementy.toNumber(), s.manifolds]).toEqual([0, 1]);
     expect(dynamicValue(s)).toBeCloseTo(Math.SQRT2);
   });
 });

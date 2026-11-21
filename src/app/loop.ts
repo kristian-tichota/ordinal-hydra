@@ -37,7 +37,6 @@ export function startLoop(app: Application, game: Controller, { view, fx, perf, 
   let shownOrd = -1;
   let shownOver = -1;
   let shownBase = -1;
-  let ended = game.s.ended;
 
   const simulate = (now: number): void => {
     const s = game.s;
@@ -75,8 +74,6 @@ export function startLoop(app: Application, game: Controller, { view, fx, perf, 
     game.ui.update();
     game.fit();
     s.lastTick = now;
-    if (s.ended && !ended) game.ui.toast("Bachmann–Howard ordinal · end of content");
-    ended = s.ended;
   };
 
   app.ticker.add((ticker: Ticker) => {

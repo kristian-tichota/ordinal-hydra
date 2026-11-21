@@ -152,7 +152,7 @@ function act(s: State, clicks: number): void {
 const s = fresh();
 let carry = 0;
 let lastBoosts = 0;
-while (s.playedMs < LIMIT_HOURS * 3600e3 && !s.ended) {
+while (s.playedMs < LIMIT_HOURS * 3600e3) {
   tick(s, DT);
   carry += (DT / 1000) * CLICKS_PER_SECOND;
   const clicks = Math.floor(carry);
@@ -163,4 +163,4 @@ while (s.playedMs < LIMIT_HOURS * 3600e3 && !s.ended) {
     console.log(`${clock(s.playedMs)}  boosts ${s.boosts}, boosters ${boosters(s)}, upgrades [${s.upgrades.join(",")}], manifolds ${s.manifolds}, iups [${s.iups.join(",")}]`);
   }
 }
-console.log(`${clock(s.playedMs)}  end: boosts ${s.boosts}, op ${s.op.toExponential(3)}, completions [${s.completions.join(",")}], ended ${s.ended}`);
+console.log(`${clock(s.playedMs)}  end: boosts ${s.boosts}, op ${s.op.toExponential(3)}, completions [${s.completions.join(",")}]`);

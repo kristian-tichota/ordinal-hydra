@@ -1,7 +1,8 @@
-import { CORE, INCREMENTY_UPGRADES, UPGRADES } from "../config";
+import Decimal from "break_eternity.js";
+import { COLLAPSE, CORE, INCREMENTY_UPGRADES, UPGRADES } from "../config";
 import { BHO } from "../math/psi";
 import { hasPerk } from "./arena";
-import { austere, autoCost, base, boostBulk, boosters, canMarkup, challengeGoal, completionSum, factorCost, has, inChal, incrementyCost, incrementyMult, manifoldGoal, markupGain, ordPoints, shiftAllowed, shiftCost } from "./rules";
+import { austere, autoCost, base, boostBulk, boosters, canMarkup, challengeGoal, completionSum, factorCost, has, hasAleph, inChal, incrementyCost, incrementyMult, manifoldGoal, markupGain, milestone, ordPoints, shiftAllowed, shiftCost } from "./rules";
 import type { State } from "./state";
 
 export function successor(s: State, manual = false): boolean {
@@ -65,7 +66,53 @@ function resetBoost(s: State): void {
   s.shifts = 0;
   s.factors = [];
   s.challenge = 0;
-  s.incrementy = 0;
+  s.incrementy = new Decimal(0);
+}
+
+function resetCollapse(s: State): void {
+  const c = s.collapse;
+  resetBoost(s);
+  s.upgrades = s.upgrades.filter((u) => u % 4 === 0);
+  s.boosts = hasAleph(s, 9) ? Math.floor(s.boosts * COLLAPSE.keepBoosts) : 0;
+  s.completions = [0, 0, 0, 0, 0, 0, 0, 0];
+  c.seconds = 0;
+  c.peak = false;
+  c.maxCard = new Decimal(0);
+  if (milestone(s, 1.5)) return;
+  s.manifolds = 0;
+  s.iups = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+}
+
+function bank(s: State, cards: Decimal): void {
+  const c = s.collapse;
+  c.cardinals = c.cardinals.add(cards);
+  if (cards.gte(c.mostOnce)) c.mostOnce = cards;
+  c.least = Math.min(c.least, s.boosts);
+  resetCollapse(s);
+}
+
+function firstCollapse(s: State): void {
+  s.collapse.unlocked = true;
+  s.upgrades = [4, 8, 12, 16];
+  bank(s, new Decimal(Math.floor(Math.sqrt(Math.max(s.boosts - COLLAPSE.cardOffset, COLLAPSE.firstCardMin)))));
+}
+
+export function canCollapse(s: State): boolean {
+  return s.collapse.unlocked && s.collapse.peak;
+}
+
+/** Trades the run for its peak Cardinal count. */
+export function collapse(s: State): boolean {
+  if (!canCollapse(s)) return false;
+  bank(s, s.collapse.maxCard);
+  return true;
+}
+
+/** Restarts the current Collapse without Cardinals. */
+export function restartCollapse(s: State): boolean {
+  if (!s.collapse.unlocked) return false;
+  resetCollapse(s);
+  return true;
 }
 
 export function markup(s: State): boolean {
@@ -179,16 +226,24 @@ export function refund(s: State): void {
   resetBoost(s);
 }
 
+export function upgradeVisible(s: State, u: number): boolean {
+  return u <= 16 || milestone(s, 1.5);
+}
+
 export function upgradeAvailable(s: State, u: number): boolean {
   const spec = UPGRADES[u - 1];
-  if (has(s, u) || spec.locked || boosters(s) < spec.cost) return false;
-  if (austere(s)) return false;
+  if (has(s, u) || spec.locked || !upgradeVisible(s, u) || boosters(s) < spec.cost) return false;
+  if (s.challenge === 8 || (inChal(s, 6) && !milestone(s, 1.5))) return false;
   if (spec.completions && completionSum(s) < spec.completions) return false;
   return u <= 4 || has(s, u - 4);
 }
 
 export function buyUpgrade(s: State, u: number): boolean {
   if (!upgradeAvailable(s, u)) return false;
+  if (u === 16 && !s.collapse.unlocked) {
+    firstCollapse(s);
+    return true;
+  }
   s.upgrades.push(u);
   if (u === 9 || u === 10) {
     s.ord = 0;
@@ -198,12 +253,17 @@ export function buyUpgrade(s: State, u: number): boolean {
 }
 
 export function canEnter(s: State, c: number): boolean {
-  return has(s, 4) && s.challenge === 0 && s.completions[c - 1] < 3;
+  return has(s, 4) && s.challenge === 0 && (s.completions[c - 1] < 3 || (c === 8 && milestone(s, 1.5)));
+}
+
+function autoRefund(s: State): void {
+  if (milestone(s, 1.5) && s.collapse.qol.autoBuy) stripUpgrades(s);
 }
 
 export function enterChallenge(s: State, c: number): boolean {
   if (!canEnter(s, c)) return false;
   if (c === 8) stripUpgrades(s);
+  else autoRefund(s);
   resetBoost(s);
   s.challenge = c;
   return true;
@@ -211,6 +271,7 @@ export function enterChallenge(s: State, c: number): boolean {
 
 export function exitChallenge(s: State): boolean {
   if (s.challenge === 0) return false;
+  autoRefund(s);
   resetBoost(s);
   return true;
 }
@@ -221,27 +282,32 @@ export function canComplete(s: State): boolean {
 
 export function completeChallenge(s: State): boolean {
   if (!canComplete(s)) return false;
-  s.completions[s.challenge - 1]++;
+  const i = s.challenge - 1;
+  s.completions[i]++;
+  if (milestone(s, 15)) while (s.op >= challengeGoal(s)) s.completions[i]++;
+  autoRefund(s);
   resetBoost(s);
   return true;
 }
 
+const MAX_ROUNDS = 1000;
+
 export function incrementyAvailable(s: State, i: number): boolean {
   if (!has(s, i < 3 ? 8 : 12)) return false;
   if (!INCREMENTY_UPGRADES[i].repeat && s.iups[i] > 0) return false;
-  return s.incrementy >= incrementyCost(s, i);
+  return s.incrementy.gte(incrementyCost(s, i));
 }
 
 export function buyIncrementy(s: State, i: number): boolean {
   if (!incrementyAvailable(s, i)) return false;
-  s.incrementy -= incrementyCost(s, i);
+  s.incrementy = s.incrementy.sub(incrementyCost(s, i));
   s.iups[i]++;
   return true;
 }
 
 export function maxIncrementy(s: State): void {
   let bought = true;
-  while (bought) {
+  for (let round = 0; bought && round < MAX_ROUNDS; round++) {
     bought = false;
     for (let i = 0; i < INCREMENTY_UPGRADES.length; i++) bought = buyIncrementy(s, i) || bought;
   }
@@ -253,7 +319,7 @@ export function canManifold(s: State): boolean {
 
 export function manifold(s: State): boolean {
   if (!canManifold(s)) return false;
-  s.incrementy = 0;
+  s.incrementy = new Decimal(0);
   s.manifolds++;
   return true;
 }

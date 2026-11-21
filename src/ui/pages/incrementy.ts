@@ -1,3 +1,4 @@
+import type Decimal from "break_eternity.js";
 import { INCREMENTY_UPGRADES } from "../../config";
 import { canManifold, incrementyAvailable } from "../../game/actions";
 import { has, incrementyCost, incrementyMult, incrementyRate, manifoldEffect, manifoldGoal } from "../../game/rules";
@@ -12,7 +13,7 @@ const BASIC_UPGRADES = 3;
 const EXTEND_UPGRADE = 12;
 
 const multText = (x: number): string => `Tier 2 ×${numText(x)}`;
-const costHtml = (x: number): string => ICON.incrementy + fmt(x);
+const costHtml = (x: Decimal): string => ICON.incrementy + fmt(x);
 const effectText = (x: number): string => `Dynamic Factor ×${numText(x)}`;
 const goalText = (x: number): string => `×${numText(x)}`;
 
@@ -51,7 +52,7 @@ export function incrementyView(game: Game): View {
       any ||= open;
       setShown(b, i < BASIC_UPGRADES || extended);
       setClass(b, "bought", !repeat && bought > 0);
-      setHtmlOf(cost, incrementyCost(s, i), costHtml);
+      setHtml(cost, costHtml(incrementyCost(s, i)));
       setShown(level, repeat && bought > 0);
       setTextOf(level, bought, String);
       setOff(b, !open);

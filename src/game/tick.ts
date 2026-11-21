@@ -1,8 +1,11 @@
-import { CORE, INCREMENTY } from "../config";
+import Decimal from "break_eternity.js";
+import { COLLAPSE, CORE, INCREMENTY } from "../config";
+import { addInPlace, log10Of } from "../math/magnitude";
 import { BHO, PSI_START, PSI_UNIT } from "../math/psi";
 import { factorShift, markup, maxAll, maximize, successor } from "./actions";
 import { hasPerk } from "./arena";
-import { base, canMarkup, challengeGoal, has, inChal, incrementyRate, manifoldEffect, markupGain, ordPoints, passiveOp, shiftAllowed, shiftCost, tier1Mult, tier2Speed } from "./rules";
+import { stepCollapse } from "./collapse";
+import { base, canMarkup, challengeGoal, has, hasAleph, inChal, incrementyRateLog, manifoldEffect, markupGain, milestone, ordPoints, passiveOp, rawDynamicCap, shiftAllowed, shiftCost, tier1Mult, tier2Speed } from "./rules";
 import type { State } from "./state";
 
 const MAX_RATE = 1e300;
@@ -11,7 +14,7 @@ const RATE_MS = 100;
 function stepDynamic(s: State, ms: number): void {
   if (s.dynamicUnlocked) s.dynamic += ms * CORE.dynamicPerMs * (s.iups[6] ? INCREMENTY.dynamicSpeedup : 1);
   if (inChal(s, 6)) s.dynamic -= (CORE.dynamicDrainPerMs / (has(s, 14) ? CORE.dynamicDrainSlow : 1) / manifoldEffect(s)) * ms;
-  s.dynamic = Math.max(0, Math.min(CORE.dynamicCap, s.dynamic));
+  s.dynamic = Math.max(0, Math.min(rawDynamicCap(s), s.dynamic));
 }
 
 function psiJump(s: State, b: number): boolean {
@@ -30,8 +33,9 @@ function tierOne(s: State, ms: number, b: number): void {
 
 function autoclick(s: State, ms: number, b: number): void {
   const mult = tier1Mult(s);
-  const rs = Math.min(MAX_RATE, s.succAuto * mult);
-  const rl = Math.min(MAX_RATE, s.limAuto * mult);
+  const mutual = hasAleph(s, 2);
+  const rs = Math.min(MAX_RATE, s.succAuto * mult * (mutual ? Math.max(Math.sqrt(s.limAuto), 1) : 1));
+  const rl = Math.min(MAX_RATE, s.limAuto * mult * (mutual ? Math.max(Math.sqrt(s.succAuto), 1) : 1));
   const ps = 1000 / rs;
   const pl = 1000 / rl;
   if (rs > 0) {
@@ -71,8 +75,9 @@ function bulkTierTwo(s: State, count: number): void {
 
 function tierTwo(s: State, ms: number): void {
   const period = 1000 / Math.min(MAX_RATE, tier2Speed(s));
-  const runMax = has(s, 2) && s.autoMax;
+  const runMax = (has(s, 2) || milestone(s, 1.5)) && s.autoMax;
   const runMarkup = has(s, 3) && s.autoMarkup;
+  const free = milestone(s, 1e10);
   if (runMax) {
     s.acc.max += ms;
     if (s.acc.max >= period) {
@@ -87,10 +92,11 @@ function tierTwo(s: State, ms: number): void {
     if (s.acc.markup >= period) {
       s.acc.markup -= period;
       if (s.op + s.ord >= CORE.overflowOp && !inChal(s, 1)) markup(s);
+      else if (s.op + s.ord <= CORE.overflowOp && milestone(s, 1.5) && tier1Mult(s) <= COLLAPSE.idleTier1) markup(s);
     }
   }
-  if (runMax && runMarkup && s.acc.max >= period && s.acc.markup >= period) {
-    const count = Math.min(s.acc.max / period, s.acc.markup / period);
+  if (runMax && s.acc.max >= period && (free || (runMarkup && s.acc.markup >= period))) {
+    const count = Math.min(s.acc.max / period, free ? Infinity : s.acc.markup / period);
     s.acc.max %= period;
     s.acc.markup %= period;
     bulkTierTwo(s, count);
@@ -109,7 +115,23 @@ function perks(s: State, ms: number): void {
   if (canMarkup(s) && markupGain(s) >= Math.max(s.op, 1)) markup(s);
 }
 
-export function tick(s: State, ms: number): void {
+function inflow(s: State, ms: number): void {
+  if (!milestone(s, 1e10)) return;
+  const gain = markupGain(s);
+  if (s.op >= gain) return;
+  s.op = Math.min(gain, gain >= PSI_UNIT ? Infinity : s.op + (gain / 1e5) * ms);
+}
+
+function growIncrementy(s: State, ms: number): void {
+  const rate = incrementyRateLog(s);
+  if (rate === -Infinity) return;
+  const lg = rate + Math.log10(ms / 1000);
+  s.incrementy = lg < 300 ? addInPlace(s.incrementy, Math.pow(10, lg)) : s.incrementy.add(Decimal.pow10(lg));
+  const tracked = s.challenge === 0 || inChal(s, 2) || inChal(s, 4) || inChal(s, 6) || s.challenge === 8;
+  if (tracked && rate > log10Of(s.maxIncrementyRate)) s.maxIncrementyRate = rate < 300 ? s.maxIncrementyRate.fromNumber(Math.pow(10, rate)) : Decimal.pow10(rate);
+}
+
+export function tick(s: State, ms: number, away = false): void {
   if (!(ms > 0)) return;
   if (s.challenge === 8 && s.decrementy < CORE.decrementyStepUntil) ms = Math.min(ms, CORE.decrementyStepMs);
   s.playedMs += ms;
@@ -117,6 +139,7 @@ export function tick(s: State, ms: number): void {
   const b = base(s);
   if (b <= 4) s.dynamicUnlocked = true;
   stepDynamic(s, ms);
+  inflow(s, ms);
   if (s.challenge === 8) s.decrementy += CORE.decrementyPerMs * ms * Math.pow(ordPoints(s.ord, b, s.over), 0.2);
   if (s.boostUnlocked && s.limAuto === 0) s.limAuto = 1;
   const tipped = s.ord >= b ** (3 * b);
@@ -130,12 +153,12 @@ export function tick(s: State, ms: number): void {
     s.op += whole;
     s.acc.passive -= whole;
   }
-  s.incrementy += (incrementyRate(s) * ms) / 1000;
+  growIncrementy(s, ms);
   s.op = Math.min(s.op, BHO);
   s.ord = Math.min(s.ord, BHO);
   perks(s, ms);
   if (s.run.ms > 1000 && Math.floor(s.run.ms / RATE_MS) !== Math.floor((s.run.ms - ms) / RATE_MS)) s.run.bestRate = Math.max(s.run.bestRate, markupGain(s) / (s.run.ms / 1000));
-  if (s.op >= BHO || s.boosts >= CORE.endBoosts) s.ended = true;
+  stepCollapse(s, ms, away);
 }
 
 export function offline(s: State, now: number): number {
@@ -143,6 +166,6 @@ export function offline(s: State, now: number): number {
   s.lastTick = now;
   if (elapsed < 1000) return 0;
   const step = elapsed / CORE.offlineSteps;
-  for (let i = 0; i < CORE.offlineSteps; i++) tick(s, step);
+  for (let i = 0; i < CORE.offlineSteps; i++) tick(s, step, true);
   return elapsed;
 }

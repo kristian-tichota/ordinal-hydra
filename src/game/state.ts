@@ -1,4 +1,5 @@
-import { CORE, OPPONENTS, SAVE_KEY, SAVE_VERSION } from "../config";
+import Decimal from "break_eternity.js";
+import { COLLAPSE, CORE, OPPONENTS, SAVE_KEY, SAVE_VERSION } from "../config";
 import type { Style } from "../math/battle";
 
 export interface State {
@@ -19,7 +20,8 @@ export interface State {
   challenge: number;
   completions: number[];
   decrementy: number;
-  incrementy: number;
+  incrementy: Decimal;
+  maxIncrementyRate: Decimal;
   iups: number[];
   manifolds: number;
   clicksLeft: number;
@@ -30,9 +32,54 @@ export interface State {
   best: { shifts: number; markups: number };
   run: { ms: number; bestRate: number };
   settings: { dark: boolean; duelAnimation: boolean; perkAutoMarkup: boolean; perkAutoShift: boolean; perkSmartMax: boolean };
+  collapse: Collapse;
   playedMs: number;
-  ended: boolean;
   lastTick: number;
+}
+
+export interface Collapse {
+  unlocked: boolean;
+  cardinals: Decimal;
+  points: Decimal[];
+  power: Decimal[];
+  mult: number[];
+  omega: Decimal;
+  aups: number[];
+  seconds: number;
+  peak: boolean;
+  least: number;
+  mostOnce: Decimal;
+  maxCard: Decimal;
+  shiftAuto: number;
+  boostAuto: number;
+  autoShift: boolean;
+  autoBoost: boolean;
+  acc: { window: number; shift: number; boost: number; bulk: number; cards: number };
+  qol: { autoBuy: boolean; autoComplete: boolean; completeAt: number; eightAt: number; autoCollapse: boolean; collapseAfter: number };
+}
+
+function freshCollapse(): Collapse {
+  const zeros = (): Decimal[] => [new Decimal(0), new Decimal(0), new Decimal(0)];
+  return {
+    unlocked: false,
+    cardinals: new Decimal(0),
+    points: zeros(),
+    power: zeros(),
+    mult: [1, 1, 1],
+    omega: new Decimal(0),
+    aups: [],
+    seconds: 0,
+    peak: false,
+    least: Infinity,
+    mostOnce: new Decimal(0),
+    maxCard: new Decimal(0),
+    shiftAuto: 1,
+    boostAuto: 1,
+    autoShift: true,
+    autoBoost: true,
+    acc: { window: 0, shift: 0, boost: 0, bulk: 0, cards: 0 },
+    qol: { autoBuy: true, autoComplete: true, completeAt: 0, eightAt: 0, autoCollapse: false, collapseAfter: COLLAPSE.autoCollapseAfter },
+  };
 }
 
 export function fresh(): State {
@@ -56,7 +103,8 @@ export function fresh(): State {
     challenge: 0,
     completions: [0, 0, 0, 0, 0, 0, 0, 0],
     decrementy: 0,
-    incrementy: 0,
+    incrementy: new Decimal(0),
+    maxIncrementyRate: new Decimal(0),
     iups: [0, 0, 0, 0, 0, 0, 0, 0, 0],
     manifolds: 0,
     clicksLeft: CORE.manualClicks,
@@ -67,14 +115,18 @@ export function fresh(): State {
     best: { shifts: 0, markups: 0 },
     run: { ms: 0, bestRate: 0 },
     settings: { dark: false, duelAnimation: true, perkAutoMarkup: true, perkAutoShift: true, perkSmartMax: true },
+    collapse: freshCollapse(),
     playedMs: 0,
-    ended: false,
     lastTick: Date.now(),
   };
 }
 
 function merge<T>(base: T, saved: unknown): T {
-  if (Array.isArray(base)) return (Array.isArray(saved) ? saved : base) as T;
+  if (base instanceof Decimal) return (typeof saved === "string" || typeof saved === "number" ? new Decimal(saved) : base) as T;
+  if (Array.isArray(base)) {
+    if (!Array.isArray(saved)) return base;
+    return (base.length > 0 && base[0] instanceof Decimal ? base.map((b, i) => merge(b, saved[i])) : saved) as T;
+  }
   if (base === null || typeof base !== "object") return (typeof saved === typeof base ? saved : base) as T;
   const out = { ...base } as Record<string, unknown>;
   const src = (saved && typeof saved === "object" ? saved : {}) as Record<string, unknown>;

@@ -51,7 +51,7 @@ export function eta(s: State, cost: number): number {
 
 /** Whether Incrementy can buy an upgrade or a Manifold. */
 export function incrementyReady(s: State): boolean {
-  if (s.incrementy <= 0 || !has(s, 8)) return false;
+  if (s.incrementy.lte(0) || !has(s, 8)) return false;
   for (let i = 0; i < INCREMENTY_UPGRADES.length; i++) if (incrementyAvailable(s, i)) return true;
   return canManifold(s);
 }

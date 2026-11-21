@@ -34,7 +34,15 @@ export const UPGRADES: readonly UpgradeSpec[] = [
   { cost: 53, text: "Dynamic Factor² in odd Challenges" },
   { cost: 74, text: "Dynamic Factor drain ÷1e299" },
   { cost: 66, text: "Markup OP ×666,666 below base 6" },
-  { cost: 324, text: "Next layer", free: true, locked: true, completions: 22 },
+  { cost: 324, text: "Collapse", free: true, completions: 22 },
+  { cost: Infinity, text: "Challenges past 3 completions", locked: true },
+  { cost: Infinity, text: "?", locked: true },
+  { cost: 8e8, text: "Passive OP ×666,666 below base 6" },
+  { cost: 1e11, text: "Singularity", free: true, locked: true, completions: 33 },
+  { cost: Infinity, text: "?", locked: true },
+  { cost: Infinity, text: "?", locked: true },
+  { cost: 2e19, text: "Base 6 is base 5" },
+  { cost: 1e21, text: "Omega Challenges", free: true, locked: true, completions: 37 },
 ];
 
 export const CHALLENGES: readonly { rule: string; reward: string }[] = [

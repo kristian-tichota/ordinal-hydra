@@ -1,4 +1,5 @@
-import { numText } from "../math/magnitude";
+import Decimal from "break_eternity.js";
+import { bigText, numText } from "../math/magnitude";
 
 export const ICON = {
   op: '<i class="dot op"></i>',
@@ -10,9 +11,9 @@ export const ICON = {
   gear: '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="3.6" stroke-dasharray="3.22 3.22"/><circle cx="12" cy="12" r="5.6" fill="none" stroke="currentColor" stroke-width="2.6"/></svg>',
 } as const;
 
-/** Formats a number as html. */
-export function fmt(x: number): string {
-  return numText(x, true);
+/** Formats a number or Decimal as html. */
+export function fmt(x: number | Decimal): string {
+  return typeof x === "number" ? numText(x, true) : bigText(x, true);
 }
 
 /** Escapes text for html and formats its e-notation numbers. */

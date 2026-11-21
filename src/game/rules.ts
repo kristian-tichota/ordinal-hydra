@@ -1,9 +1,26 @@
-import { CORE, INCREMENTY, INCREMENTY_UPGRADES, UPGRADES, VIGOR } from "../config";
-import { BHO_MARK, PSI_UNIT, markValue } from "../math/psi";
+import Decimal from "break_eternity.js";
+import { COLLAPSE, CORE, INCREMENTY, INCREMENTY_UPGRADES, UPGRADES, VIGOR } from "../config";
+import { log10Of, powBig } from "../math/magnitude";
+import { BHO, BHO_MARK, PSI_UNIT, markValue } from "../math/psi";
 import type { State } from "./state";
 
 export function has(s: State, upgrade: number): boolean {
   return s.upgrades.includes(upgrade);
+}
+
+export function hasAleph(s: State, upgrade: number): boolean {
+  return s.collapse.aups.includes(upgrade);
+}
+
+/** True when some Collapse happened with at most the given number of Factor Boosts. */
+export function milestone(s: State, boosts: number): boolean {
+  return s.collapse.least <= boosts;
+}
+
+export function sluggish(s: State): number {
+  let k = 0;
+  while (s.collapse.least <= COLLAPSE.sluggish[k]) k++;
+  return k;
 }
 
 export function inChal(s: State, x: number): boolean {
@@ -19,11 +36,16 @@ function oddChallenge(s: State): boolean {
   return s.challenge === 1 || s.challenge === 3 || s.challenge === 5 || s.challenge === 7;
 }
 
-export function base(s: State): number {
-  let b = CORE.startBase - s.shifts + (inChal(s, 3) ? 5 : 0) + (inChal(s, 4) ? s.shifts : 0);
+export function baseAt(s: State, shifts: number): number {
+  let b = CORE.startBase - shifts + (inChal(s, 3) ? 5 : 0) + (inChal(s, 4) ? shifts : 0);
   if (b >= 8 && has(s, 9)) b -= 4;
   if (has(s, 10) && s.op <= PSI_UNIT) b = 5;
+  if (has(s, 23) && b === 6) b = 5;
   return b;
+}
+
+export function base(s: State): number {
+  return baseAt(s, s.shifts);
 }
 
 export function spentBoosters(s: State): number {
@@ -33,7 +55,7 @@ export function spentBoosters(s: State): number {
 }
 
 export function boosters(s: State): number {
-  return (s.boosts * (s.boosts + 1)) / 2 - spentBoosters(s);
+  return (s.boosts * (s.boosts + 1)) / 2 + sluggish(s) - spentBoosters(s);
 }
 
 export function completionSum(s: State): number {
@@ -50,27 +72,53 @@ export function manifoldEffect(s: State): number {
   return Math.pow(Math.max(1, s.manifolds + 1), INCREMENTY.manifoldPower) * (s.iups[3] ? 3 : 1) * (s.iups[4] ? 1.26 : 1);
 }
 
+export function rawDynamicCap(s: State): number {
+  return CORE.dynamicCap * (hasAleph(s, 6) ? s.collapse.mult[1] : 1);
+}
+
 export function dynamicCap(s: State): number {
-  return Math.pow(CORE.dynamicCap * manifoldEffect(s), dynamicPower(s));
+  return Math.pow(rawDynamicCap(s) * manifoldEffect(s), dynamicPower(s));
 }
 
 export function dynamicValue(s: State): number {
   return Math.pow(s.dynamic * manifoldEffect(s), dynamicPower(s));
 }
 
-export function incrementyMult(s: State): number {
-  const m = Math.pow(Math.log10(s.incrementy + 10), Math.pow(INCREMENTY.powerStep, s.iups[0])) * Math.pow(1.2, s.iups[2]) * INCREMENTY.multBase;
+/** Returns the Tier 2 multiplier for an Incrementy amount given as log10(amount + 10). */
+export function incrementyMultAt(s: State, log: number): number {
+  const m = Math.pow(log, Math.pow(INCREMENTY.powerStep, s.iups[0])) * Math.pow(1.2, s.iups[2]) * INCREMENTY.multBase;
   return Math.min(INCREMENTY.multCap, m);
 }
 
-export function incrementyRate(s: State): number {
-  if (!has(s, 8) || s.ord < INCREMENTY.startOrd) return 0;
-  return (s.ord / INCREMENTY.startOrd) * Math.pow(2, s.iups[1]) * (s.iups[7] ? dynamicCap(s) : 1);
+export function incrementyMult(s: State): number {
+  const x = s.incrementy;
+  return incrementyMultAt(s, x.layer === 0 ? Math.log10(x.mag + 10) : log10Of(x));
 }
 
-export function incrementyCost(s: State, i: number): number {
+function eightIncrementyCurve(s: State): number {
+  const n = s.completions[7];
+  if (n <= 3 || s.challenge === 8) return 0;
+  return Math.min(0.5 * n, 0.25 + 0.25 * n, 0.625 + 0.125 * n, 1.0625 + 0.0625 * n, 1.53125 + 0.03125 * n) - 1;
+}
+
+/** Returns log10 of Incrementy gained per second, or -Infinity. */
+export function incrementyRateLog(s: State): number {
+  if (!has(s, 8) || s.ord < INCREMENTY.startOrd) return -Infinity;
+  let lg = Math.log10(s.ord / INCREMENTY.startOrd) + s.iups[1] * Math.LOG10E * Math.LN2;
+  if (s.iups[7]) lg += Math.log10(dynamicCap(s));
+  if (hasAleph(s, 5)) lg += Math.log10(s.collapse.mult[2]);
+  if (milestone(s, 1.5)) lg += Math.log10(dynamicCap(s)) * eightIncrementyCurve(s);
+  return lg;
+}
+
+export function incrementyRate(s: State): Decimal {
+  const lg = incrementyRateLog(s);
+  return lg === -Infinity ? new Decimal(0) : Decimal.pow10(lg);
+}
+
+export function incrementyCost(s: State, i: number): Decimal {
   const cost = INCREMENTY_UPGRADES[i].cost;
-  return INCREMENTY_UPGRADES[i].repeat ? Math.pow(cost, s.iups[i] + 1) : cost;
+  return INCREMENTY_UPGRADES[i].repeat ? powBig(cost, s.iups[i] + 1) : new Decimal(cost);
 }
 
 export function manifoldGoal(s: State): number {
@@ -79,7 +127,9 @@ export function manifoldGoal(s: State): number {
 }
 
 function boosterBoost(s: State): number {
-  return has(s, 6) ? 10 + Math.pow(Math.max(boosters(s), 0), 0.9) : 1;
+  if (!has(s, 6)) return 1;
+  const b = Math.max(boosters(s), 0);
+  return Math.max(milestone(s, 12) ? 10 + COLLAPSE.boosterRoot * Math.sqrt(b) : 0, 10 + Math.pow(b, 0.9));
 }
 
 export function quadrupler(s: State): number {
@@ -102,7 +152,9 @@ export function challengeReward(s: State, i: number): number {
   if (i === 7) return Math.pow(dynamicCap(s), CORE.challengeCurve[Math.min(3, s.completions[7])]);
   const owned = i < s.factors.length;
   const level = 1 + (owned ? s.factors[i] + (has(s, 11) ? 3 : 0) : 0);
-  return Math.pow(level * (owned && has(s, 1) ? 2 : 1), CORE.challengeCurve[s.completions[i]]);
+  const done = s.completions[i];
+  const curve = milestone(s, 20) && done === 0 ? 0.25 : CORE.challengeCurve[done];
+  return Math.pow(level * (owned && has(s, 1) ? 2 : 1), curve);
 }
 
 export function challengeMult(s: State): number {
@@ -117,14 +169,28 @@ export function vigorMult(s: State): number {
   return VIGOR_MULTS[s.arena.vigor];
 }
 
-export function tier1Mult(s: State): number {
+function opBoost(s: State): number {
+  return hasAleph(s, 4) ? Math.log10(Math.log10(1e10 + s.op)) : 1;
+}
+
+/** Returns the Tier 1 multiplier without Factors. */
+export function tier1Base(s: State): number {
   const drain = s.challenge === 8 ? Math.pow(10, s.decrementy) : 1;
-  return (factorMult(s) * boosterBoost(s) * challengeMult(s) * dynamicValue(s) * quadrupler(s) * vigorMult(s)) / drain;
+  return (boosterBoost(s) * challengeMult(s) * dynamicValue(s) * quadrupler(s) * vigorMult(s) * s.collapse.mult[0] * opBoost(s)) / drain;
+}
+
+export function tier1Mult(s: State): number {
+  return factorMult(s) * tier1Base(s);
+}
+
+/** Returns the Tier 2 multiplier without Challenge rewards and Incrementy. */
+export function tier2Base(s: State): number {
+  return 2 * boosterBoost(s) * s.collapse.mult[1] * (hasAleph(s, 1) ? Math.max(manifoldEffect(s), 1) : 1);
 }
 
 export function tier2Speed(s: State): number {
   const flat = (s.iups[3] ? INCREMENTY.tier2Flat[0] : 0) + (s.iups[8] ? INCREMENTY.tier2Flat[1] : 0);
-  return 2 * incrementyMult(s) * challengeMult(s) * boosterBoost(s) * vigorMult(s) + flat;
+  return tier2Base(s) * incrementyMult(s) * challengeMult(s) * vigorMult(s) * opBoost(s) + flat;
 }
 
 const SCALE_SIZE = 1100;
@@ -176,7 +242,8 @@ export function markupMult(s: State): number {
     (has(s, 15) && base(s) < 6 ? 666666 : 1) *
     (s.challenge === 7 ? Math.max(s.completions[5], 1) : 1) *
     (s.challenge === 8 ? Math.max(s.completions[6], 1) : 1) *
-    (s.iups[8] ? 2 : 1)
+    (s.iups[8] ? 2 : 1) *
+    s.collapse.mult[2]
   );
 }
 
@@ -196,9 +263,14 @@ export function smallNumber(ord: number, over: number, b: number): number {
   return tetrate(((ord % b ** 3) + 0.1) / b ** 2, Math.pow(2, Math.floor(((ord % b ** 2) + 0.1) / b)) * (b + over + (ord % b)));
 }
 
+export function markupNumber(s: State): number {
+  if (milestone(s, 1.5)) return COLLAPSE.markupNumbers[1.5];
+  return milestone(s, 15) ? COLLAPSE.markupNumbers[15] : CORE.markupNumber;
+}
+
 export function canMarkup(s: State): boolean {
   const b = base(s);
-  return s.ord >= b ** 3 || smallNumber(s.ord, s.over, b) >= CORE.markupNumber;
+  return s.ord >= b ** 3 || smallNumber(s.ord, s.over, b) >= markupNumber(s);
 }
 
 export function autoCost(s: State, owned: number): number {
@@ -226,6 +298,7 @@ export function boostCost(s: State): number {
 }
 
 export function boostBulk(s: State): number {
+  if (s.boosts + 3 > BHO_MARK) return s.op >= BHO ? 1 : 0;
   let n = 0;
   while (s.boosts + 3 + n <= BHO_MARK && s.op >= markValue(s.boosts + 3 + n)) n++;
   return n;
@@ -233,13 +306,37 @@ export function boostBulk(s: State): number {
 
 export function challengeGoal(s: State, c = s.challenge): number {
   const done = s.completions[c - 1];
+  if (c === 8) return done >= 3 && !milestone(s, 1.5) ? Infinity : Math.pow(2, (done * (done + 1)) / 2) * CORE.challengeEightGoal;
   if (done >= 3) return Infinity;
-  if (c === 8) return Math.pow(2, (done * (done + 1)) / 2) * CORE.challengeEightGoal;
   return CORE.challengeGoals[c - 1][done];
 }
 
-export function passiveOp(s: State): number {
-  return has(s, 7) ? CORE.passiveOp * (has(s, 5) ? Math.pow(5, inChal(s, 1) ? 4 : 1) : 1) : 0;
+export function passiveOp(s: State, shifts = s.shifts): number {
+  const flat = (has(s, 7) ? CORE.passiveOp : 0) + (milestone(s, 15) ? COLLAPSE.passiveOp : 0);
+  if (flat === 0) return 0;
+  const five = has(s, 5) ? Math.pow(5, inChal(s, 1) ? 4 : 1) : 1;
+  return five * s.collapse.mult[2] * flat * (has(s, 19) && baseAt(s, shifts) <= 5.5 ? 666666 : 1);
+}
+
+export function atPeak(s: State): boolean {
+  return s.op >= BHO || s.ord >= BHO || s.boosts >= COLLAPSE.bhoBoosts;
+}
+
+function validInBase(x: number, b: number): boolean {
+  for (const d of x.toString()) if (!(Number(d) < b - 0.5 || d === "e" || d === ".")) return false;
+  return true;
+}
+
+/** Converts an OP amount to the ordinal that pays it in base b, as in Ordinal Markup. */
+export function opToOrd(x: number, b: number, trim = 0): number {
+  if (x <= 1e-12 || trim >= 12) return 0;
+  if (x === 5e270 && b === 3) return 3 ** 27;
+  if (x >= PSI_UNIT && b === 3) return x;
+  const exp = Math.floor(Math.log10(x) + 1e-12);
+  if (!validInBase(exp, b)) return b ** opToOrd(exp, b, trim + 1);
+  const coef = Math.floor(x / 10 ** exp + 1e-12);
+  if (coef >= b) return b ** (opToOrd(exp, b, trim + 1) + 1);
+  return b ** opToOrd(exp, b, trim + 1) * coef + opToOrd(x - coef * 10 ** exp, b, trim + 1);
 }
 
 export function psiMode(s: State): boolean {
