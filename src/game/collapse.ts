@@ -2,19 +2,9 @@ import Decimal from "break_eternity.js";
 import { ALEPH_UPGRADES, BASELESS, COLLAPSE, CORE, OMEGA, SINGULARITY, UPGRADES } from "../config";
 import { addInPlace, log10Of } from "../math/magnitude";
 import { BHO, PSI_UNIT } from "../math/psi";
-import { buyUpgrade, collapse, completeChallenge, factorBoost, factorShift } from "./actions";
+import { buyUpgrade, collapse, completeChallenge, factorBoost, factorShift, ratchetCardinals } from "./actions";
 import { NINE, atPeak, baseAt, double, eightGoal, boostMult, dynamicCap, functionCount, has, hasAleph, hasFunction, inAnyChal, inChal, inVerse, incrementyMultAt, omegaComp, milestone, opToOrd, passiveOp, shiftCostAt, singLevel, tier1Base, tier2Base } from "./rules";
 import type { State } from "./state";
-
-export function cardExponent(seconds: number): number {
-  const lg = Math.min(Math.log10(Math.max(COLLAPSE.cardTimeMin, seconds)), COLLAPSE.cardTimeLog);
-  return 0.5 + 0.8 * Math.pow(COLLAPSE.cardTimeLog - lg, 1.5);
-}
-
-/** Returns the Cardinals the current boosts and Collapse time are worth now. */
-export function cardinalGain(s: State): number {
-  return Math.floor(Math.pow(Math.max(s.boosts - COLLAPSE.cardOffset, 1), cardExponent(s.collapse.seconds)));
-}
 
 export function assign(s: State, i: number, all: boolean): boolean {
   if (inVerse(s)) return false;
@@ -181,9 +171,7 @@ function earnCardinals(s: State, ms: number): void {
       }
     } else c.cardinals = c.cardinals.add(c.mostOnce.mul(ms * COLLAPSE.cardinalsPerMs));
   }
-  if (!c.peak) return;
-  const gain = cardinalGain(s);
-  if (gain > c.maxCard.toNumber()) c.maxCard = new Decimal(gain);
+  if (c.peak) ratchetCardinals(s);
 }
 
 /** Returns the OP at which auto-complete finishes the current Challenge. */

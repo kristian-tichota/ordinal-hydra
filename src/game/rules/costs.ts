@@ -1,4 +1,4 @@
-import { CORE, OMEGA, SINGULARITY, UPGRADES } from "../../config";
+import { COLLAPSE, CORE, OMEGA, SINGULARITY, UPGRADES } from "../../config";
 import { BHO, BHO_MARK, markValue } from "../../math/psi";
 import type { State } from "../state";
 import { NINE, baselessLevel, hasFunction, inChal, milestone, omegaComp, omegaSum, ordCap, sluggish } from "./status";
@@ -75,4 +75,14 @@ export function challengeGoal(s: State, c = s.challenge): number {
   }
   if (done >= 3) return Infinity;
   return CORE.challengeGoals[c - 1][done];
+}
+
+export function cardExponent(seconds: number): number {
+  const lg = Math.min(Math.log10(Math.max(COLLAPSE.cardTimeMin, seconds)), COLLAPSE.cardTimeLog);
+  return 0.5 + 0.8 * Math.pow(COLLAPSE.cardTimeLog - lg, 1.5);
+}
+
+/** Returns the Cardinals the current boosts and Collapse time are worth now. */
+export function cardinalGain(s: State): number {
+  return Math.floor(Math.pow(Math.max(s.boosts - COLLAPSE.cardOffset, 1), cardExponent(s.collapse.seconds)));
 }

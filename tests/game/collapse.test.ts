@@ -2,8 +2,8 @@ import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
 import { buyUpgrade, canComplete, canEnter, collapse, enterChallenge, restartCollapse } from "../../src/game/actions";
 import { tick } from "../../src/game/tick";
-import { assign, buyAleph, buyOmega, cardExponent, distribute, stepCollapse } from "../../src/game/collapse";
-import { boosters, canMarkup, markupNumber, sluggish, tier1Mult } from "../../src/game/rules";
+import { assign, buyAleph, buyOmega, distribute, stepCollapse } from "../../src/game/collapse";
+import { boosters, canMarkup, cardExponent, cardinalGain, markupNumber, sluggish, tier1Mult } from "../../src/game/rules";
 import { State, deserialize, fresh, serialize } from "../../src/game/state";
 import { BHO } from "../../src/math/psi";
 
@@ -49,6 +49,15 @@ describe("collapse", () => {
     expect([s.collapse.cardinals.toNumber(), s.collapse.mostOnce.toNumber(), s.collapse.least, s.collapse.peak]).toEqual([6, 6, 26, false]);
     expect(collapse(s)).toBe(false);
     expect(restartCollapse(s)).toBe(true);
+  });
+
+  it("pays what the run is worth at the moment of the Collapse", () => {
+    const s = collapsed(30);
+    s.boosts = 40;
+    s.collapse.seconds = 10;
+    s.collapse.peak = true;
+    const gain = cardinalGain(s);
+    expect([gain > 0, collapse(s), s.collapse.cardinals.toNumber() === gain]).toEqual([true, true, true]);
   });
 
   it("assigns Cardinals, grows ℵ power, and buys ℵω and Aleph upgrades", () => {

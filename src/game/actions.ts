@@ -1,7 +1,7 @@
 import Decimal from "break_eternity.js";
 import { BASELESS, COLLAPSE, CORE, INCREMENTY_UPGRADES, UPGRADES } from "../config";
 import { hasPerk } from "./arena";
-import { NINE, austere, autoCost, base, boostBulk, boosters, canMarkup, challengeGoal, completionSum, factorCost, baselessLevel, boostMult, hadFunction, has, hasAleph, inAnyChal, inChal, inVerse, omegaComp, ordCap, upgradeCost, incrementyCost, incrementyMult, manifoldGoal, markupGain, milestone, ordPoints, shiftAllowed, shiftCost } from "./rules";
+import { NINE, austere, autoCost, base, boostBulk, boosters, canMarkup, cardinalGain, challengeGoal, completionSum, factorCost, baselessLevel, boostMult, hadFunction, has, hasAleph, inAnyChal, inChal, inVerse, omegaComp, ordCap, upgradeCost, incrementyCost, incrementyMult, manifoldGoal, markupGain, milestone, ordPoints, shiftAllowed, shiftCost } from "./rules";
 import type { State } from "./state";
 
 const MAX_ROUNDS = 1000;
@@ -109,9 +109,16 @@ export function canCollapse(s: State): boolean {
   return s.collapse.unlocked && s.collapse.peak && !inVerse(s);
 }
 
+/** Raises the run's best Cardinal value to what the run is worth now. */
+export function ratchetCardinals(s: State): void {
+  const gain = cardinalGain(s);
+  if (gain > s.collapse.maxCard.toNumber()) s.collapse.maxCard = new Decimal(gain);
+}
+
 /** Trades the run for its peak Cardinal count. */
 export function collapse(s: State): boolean {
   if (!canCollapse(s)) return false;
+  ratchetCardinals(s);
   bank(s, s.collapse.maxCard);
   return true;
 }
