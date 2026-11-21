@@ -142,9 +142,8 @@ export class DuelShow {
     this.popped = 0;
     this.onDone = onDone;
     this.finalHtml = strengthHtml(result.strength, f.n0);
-    const won = result.after - result.before;
-    const perks = result.perks.length ? ` · perk unlocked` : "";
-    this.verdict = won > 0 ? `Tier ${result.after} reached · +${result.laurels} Laurel${result.laurels === 1 ? "" : "s"}${perks}` : "No new tier";
+    const won = result.after > result.before ? ` · +${result.laurels} Laurel${result.laurels === 1 ? "" : "s"}` : "";
+    this.verdict = `${result.after}/${spec.tiers.length}${won}${result.perks.length ? " · ◆" : ""}`;
     this.tint = TINT[this.style];
     this.token.tint = this.tint;
     this.glyph.texture = this.tool.texture = this.tex.emblems[OPPONENTS.indexOf(spec)];
@@ -158,7 +157,7 @@ export class DuelShow {
     this.layer.visible = true;
     this.active = true;
     this.ui.duel.root.hidden = false;
-    this.ui.duel.who.textContent = `${spec.name} · regrowth ${REGROWTH.find((r) => r.value === f.regrowth)?.label ?? ""}`;
+    this.ui.duel.who.textContent = `${spec.name} · r(n) = ${REGROWTH.find((r) => r.value === f.regrowth)?.label ?? ""}`;
     this.ui.duel.count.textContent = numText(f.n0);
     this.ui.duel.verdict.textContent = "";
     this.show(0);
