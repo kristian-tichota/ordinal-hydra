@@ -185,19 +185,39 @@ export function fresh(): State {
   };
 }
 
-function hugeSaved(saved: unknown): saved is string | { array: number[]; sign: number } {
-  return typeof saved === "string" || (typeof saved === "object" && saved !== null && Array.isArray((saved as { array?: unknown }).array));
+function bigSaved(saved: unknown): saved is string | number {
+  return typeof saved === "string" || typeof saved === "number";
+}
+
+function hugeSaved(saved: unknown): saved is string | number | { array: number[]; sign: number } {
+  return bigSaved(saved) || (typeof saved === "object" && saved !== null && Array.isArray((saved as { array?: unknown }).array));
+}
+
+/** Keeps saved entries that match the fresh entry's type and pads short tuples. */
+function mergeValues(base: unknown[], saved: unknown[]): unknown[] {
+  const out = saved.map((x, i) => {
+    const fallback = i < base.length ? base[i] : base[0];
+    return typeof x === typeof fallback ? x : fallback;
+  });
+  for (let i = saved.length; i < base.length; i++) out.push(base[i]);
+  return out;
 }
 
 function merge<T>(base: T, saved: unknown): T {
-  if (base instanceof Decimal) return (typeof saved === "string" || typeof saved === "number" ? new Decimal(saved) : base) as T;
-  if (base instanceof OmegaNum) return (hugeSaved(saved) ? new OmegaNum(saved) : base) as T;
+  if (base instanceof Decimal) {
+    const value = bigSaved(saved) ? new Decimal(saved) : base;
+    return (value.isNan() ? base : value) as T;
+  }
+  if (base instanceof OmegaNum) {
+    const value = hugeSaved(saved) ? new OmegaNum(saved) : base;
+    return (value.isNaN() ? base : value) as T;
+  }
   if (Array.isArray(base)) {
     if (!Array.isArray(saved)) return base;
     const first: unknown = base[0];
     if (first instanceof Decimal || first instanceof OmegaNum) return base.map((b, i) => merge(b, saved[i])) as T;
     if (first !== null && typeof first === "object") return (saved.length > 0 ? saved.map((x) => merge(first, x)) : base) as T;
-    return saved as T;
+    return (base.length > 0 ? mergeValues(base, saved) : saved) as T;
   }
   if (base === null || typeof base !== "object") return (typeof saved === typeof base ? saved : base) as T;
   const out = { ...base } as Record<string, unknown>;

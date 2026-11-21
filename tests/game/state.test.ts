@@ -1,0 +1,41 @@
+import Decimal from "break_eternity.js";
+import { describe, expect, it } from "vitest";
+import { deserialize, exportSave, fresh, importSave, serialize } from "../../src/game/state";
+import { OmegaNum } from "../../src/math/hyper";
+
+describe("saves", () => {
+  it("round-trips Decimal and OmegaNum fields, infinities included", () => {
+    const s = fresh();
+    s.collapse.cardinals = new Decimal(Infinity);
+    s.omega.best[2] = new Decimal("1e400");
+    s.verse.ord = new OmegaNum(Infinity);
+    s.verse.incrementy = new OmegaNum("10^^^5");
+    s.verse.engine.push({ level: 2, own: new OmegaNum(1e20), charge: new OmegaNum(3) });
+    const t = importSave(exportSave(s));
+    expect([t.collapse.cardinals.toString(), t.omega.best[2].toString(), t.collapse.least]).toEqual(["Infinity", "1e400", Infinity]);
+    expect([t.verse.ord.isFinite(), t.verse.incrementy.eq(s.verse.incrementy), t.verse.engine[1].own.eq(1e20), t.verse.engine[1].level]).toEqual([false, true, true, 2]);
+    expect(serialize(t)).toBe(serialize(s));
+  });
+
+  it("fills layers an old save lacks and drops unknown fields", () => {
+    const t = deserialize(JSON.stringify({ ord: 12, op: 5, boosts: 3, gone: 1, collapse: { unlocked: true, retired: 2 } }));
+    expect([t.ord, t.op, t.boosts, t.collapse.unlocked, t.sing.dm, t.verse.active]).toEqual([12, 5, 3, true, 0, false]);
+    expect([t.omega.best.length, t.verse.engine.length, "gone" in t, "retired" in t.collapse]).toEqual([6, 1, false, false]);
+  });
+
+  it("pads short tuples and replaces entries of the wrong type", () => {
+    const t = deserialize(JSON.stringify({ completions: [3, 3, 3, 3, 3, 3, 3], dark: { ups: [1, "x"] }, verse: { orbs: [true, 1] }, records: { rows: [1, 3, 5] } }));
+    expect([t.completions, t.dark.ups, t.verse.orbs, t.records.rows]).toEqual([[3, 3, 3, 3, 3, 3, 3, 0], [1, 0, 0], [true, false, false], [1, 3, 5]]);
+  });
+
+  it("rejects NaN and accepts plain numbers for huge values", () => {
+    const t = deserialize(JSON.stringify({ incrementy: "NaN", collapse: { omega: "1e30" }, verse: { ord: 7, incrementy: "NaN" } }));
+    expect([t.incrementy.eq(0), t.collapse.omega.eq(1e30), t.verse.ord.eq(7), t.verse.incrementy.eq(0)]).toEqual([true, true, true, true]);
+  });
+
+  it("keeps fresh Decimals independent between fields", () => {
+    const t = deserialize("{}");
+    t.omega.best[0].fromNumber(5);
+    expect([t.omega.best[1].eq(0), fresh().omega.best[0].eq(0)]).toEqual([true, true]);
+  });
+});
