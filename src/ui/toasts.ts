@@ -2,6 +2,7 @@ import { h } from "./dom";
 
 const MAX_TOASTS = 3;
 const TOAST_MS = 4000;
+export const PROMPT = "confirm";
 
 export interface Toasts {
   readonly root: HTMLElement;
@@ -9,8 +10,8 @@ export interface Toasts {
   show(text: string, key?: string): void;
 }
 
-/** Creates the toast stack, which keeps the newest few messages. */
-export function toastStack(): Toasts {
+/** Creates the toast stack, which keeps the newest few messages; onShow sees each new unkeyed or non-prompt toast. */
+export function toastStack(onShow: (toast: HTMLElement) => void): Toasts {
   const root = h("div", "toasts");
   root.setAttribute("role", "status");
   const keyed = new Map<string, HTMLElement>();
@@ -29,6 +30,7 @@ export function toastStack(): Toasts {
     }
     root.append(t);
     while (root.childElementCount > MAX_TOASTS) drop(root.firstElementChild as HTMLElement);
+    if (key !== PROMPT) onShow(t);
     setTimeout(() => drop(t), TOAST_MS);
   };
   return { root, show };

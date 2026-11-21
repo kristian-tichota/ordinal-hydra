@@ -9,6 +9,7 @@ import { cappedTree } from "../math/psi";
 import { rewardText } from "../ui/format";
 import type { Ui } from "../ui/ui";
 import { FoeToken } from "./foe";
+import { EXCITED, SAD } from "./mood";
 import { Spring } from "./spring";
 import type { Fx } from "./fx";
 import type { HydraView } from "./hydra";
@@ -57,6 +58,7 @@ export class DuelShow {
   private regrowth: Regrowth = { kind: "lin" };
   private popped = 0;
   private collectPending = false;
+  private gained = false;
   private waiting = false;
   private finalHtml = "";
   private verdict = "";
@@ -87,14 +89,6 @@ export class DuelShow {
     this.badge.className = "badge";
     this.badge.hidden = true;
     document.body.append(this.badge);
-  }
-
-  get lookX(): number {
-    return this.token.x;
-  }
-
-  get lookY(): number {
-    return this.token.y;
   }
 
   setTheme(dark: boolean): void {
@@ -130,6 +124,7 @@ export class DuelShow {
     this.rimSet = false;
     this.finalHtml = strengthHtml(result.strength);
     const gained = result.after > result.before || result.psiAfter > result.psiBefore;
+    this.gained = gained;
     const reward = gained ? ` · ${rewardText(result.laurels, result.apples)}` : "";
     const record = f.term ? `ψ ${result.psiAfter}/${spec.psiTiers.length}` : `${result.after}/${spec.tiers.length}`;
     this.verdict = `${record}${reward}${result.perks.length ? " · ◆" : ""}`;
@@ -174,6 +169,7 @@ export class DuelShow {
     const quick = play.quick;
     const focus = this.buf.focus;
     if (focus > 0) this.aim(focus);
+    this.view.threaten(this.token.x, this.token.y, focus);
     if (play.strikes()) this.land(quick, focus);
     if (play.blowOver() && (this.slain() || play.outOfTime || this.tooDeep())) this.finish();
   }
@@ -183,6 +179,7 @@ export class DuelShow {
     this.measureCounter();
     this.token.strike();
     if (focus > 0) this.cut(focus, quick);
+    if (focus > 0 && !quick) this.view.hit(focus);
     for (let left = this.play.batch, work = VIEW.duelWork; left > 0 && work > 0 && !this.slain(); work--) {
       const before = this.counter();
       const many = Math.max(1, Math.floor(left));
@@ -260,6 +257,7 @@ export class DuelShow {
       this.ui.duel.count.innerHTML = this.finalHtml;
       this.ui.duel.verdict.textContent = this.verdict;
       this.fx.ring(this.counterX, this.counterY, 90, this.tint);
+      this.view.feel(this.gained ? EXCITED : SAD, 1.1, this.counterX, this.counterY, 3.5);
     } else if (!this.waiting) {
       this.waiting = true;
       this.ui.duel.count.textContent = "…";
@@ -317,6 +315,9 @@ export class DuelShow {
       this.fx.ring(this.counterX, this.counterY, fresh ? 130 : 70, fresh ? SOLARIZED.green : this.tint);
       passed = true;
     }
-    if (passed) this.ui.duel.count.animate(BUMP, BUMP_MS);
+    if (passed) {
+      this.ui.duel.count.animate(BUMP, BUMP_MS);
+      this.view.feel(EXCITED, 0.9, this.counterX, this.counterY, 1.2);
+    }
   }
 }

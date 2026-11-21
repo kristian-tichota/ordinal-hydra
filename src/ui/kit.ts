@@ -93,6 +93,7 @@ export function challengeCard(parent: HTMLElement, name: string, rule: string, r
     effect.innerHTML = prose(reward);
     c.el.append(effect);
   }
+  entry.el.dataset["mood"] = "fight";
   const goal = h("span", "grow goal");
   const foot = put(h("div", "row"), entry.el, goal);
   c.el.append(foot);

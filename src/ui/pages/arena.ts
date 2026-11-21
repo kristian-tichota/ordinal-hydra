@@ -138,6 +138,7 @@ function duelsView(game: Game): View {
     const [psiPips, psiDots] = pipRow(spec.psiTiers, "pips psi");
     const next = h("span", "grow");
     const duel = button("Duel", () => game.duel(spec.id), "primary", hint("duel"));
+    duel.dataset["mood"] = "fight";
     put(c.el, pips, psiPips, put(h("div", "row"), next, duel));
     const recordText = (key: number): string => `${key % PSI_KEY}/${spec.tiers.length}${key >= PSI_KEY ? ` · ψ ${Math.floor(key / PSI_KEY) - 1}/${spec.psiTiers.length}` : ""}`;
     const nextHtml = (key: number): string => (key < PSI_KEY ? tierHtml(spec.tiers, key) : tierHtml(spec.psiTiers, key - PSI_KEY));

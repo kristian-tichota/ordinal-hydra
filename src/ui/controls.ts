@@ -29,6 +29,8 @@ export function buildControls(game: Game): Controls {
   const successor = button("Successor", () => game.successor(), "big", hint("successor"));
   const maximize = button("Maximize", () => game.maximize(), "big", hint("maximize"));
   const markup = button("Markup", () => game.markup(), "big primary", hint("markup"));
+  successor.dataset["mood"] = maximize.dataset["mood"] = "grow";
+  markup.dataset["mood"] = "dread";
   successor.append(clicks);
   markup.append(gain);
   put(root, successor, maximize, markup);

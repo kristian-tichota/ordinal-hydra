@@ -15,6 +15,7 @@ import { type AutoLimit, type Autoprestiger, type Game, type SettingKey, type Sw
 import type { DuelShow } from "../view/duel";
 import type { Fx } from "../view/fx";
 import type { HydraView } from "../view/hydra";
+import { EXCITED } from "../view/mood";
 
 /** Applies player commands to the state and triggers their visual feedback. */
 export class Controller implements Game {
@@ -264,4 +265,6 @@ export class Controller implements Game {
   };
 
   toast = (text: string, key?: string): void => this.ui.toast(text, key);
+
+  cheer = (x: number, y: number): void => this.view.feel(EXCITED, 0.8, x, y, 1.4);
 }

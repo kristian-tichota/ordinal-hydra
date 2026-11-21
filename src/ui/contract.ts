@@ -105,6 +105,8 @@ interface OptionCommands {
 /** Live state and the commands the interface invokes. */
 export interface Game extends MarkupCommands, BoosterCommands, ChallengeCommands, ArenaCommands, CollapseCommands, SingularityCommands, VerseCommands, OptionCommands {
   s: State;
+  /** Lets the hydra celebrate a notice shown at a screen point. */
+  cheer(x: number, y: number): void;
 }
 
 export interface DuelOverlay {

@@ -4,6 +4,7 @@ import { Badges } from "./badges";
 import { Body, Heartbeat } from "./body";
 import { Camera } from "./camera";
 import { Heads } from "./heads";
+import { type Interest, Moods, WINCE } from "./mood";
 import { Motion } from "./motion";
 import { Necks } from "./necks";
 import { Palette, toneOf } from "./palette";
@@ -26,6 +27,7 @@ export class HydraView {
   private readonly scene = new Container();
   private readonly slots = new Slots();
   private readonly motion = new Motion();
+  private readonly moods = new Moods();
   private readonly beat = new Heartbeat();
   private readonly palette = new Palette();
   private readonly camera = new Camera();
@@ -63,6 +65,7 @@ export class HydraView {
     const slots = this.slots;
     slots.match(buf);
     for (let i = 0; i < buf.count; i++) if (slots.slotOf[i] >= 0) this.paint(slots.slotOf[i]);
+    this.moods.dress(slots);
     this.necks.commitTones();
     this.body.setBare(buf.count <= 1);
     this.badges.assign(slots, this.palette.neck);
@@ -110,6 +113,46 @@ export class HydraView {
     return this.camera.y - Math.cos(angle) * r * this.camera.scale;
   }
 
+  /** Sends a felt event from a screen point to every head, nearest first; NaN x reaches all at once. */
+  feel(feel: number, amp: number, x: number, y: number, life: number): void {
+    const c = this.camera;
+    this.moods.impulse(feel, amp, (x - c.x) / c.scale, (y - c.y) / c.scale, life);
+  }
+
+  /** Turns curious heads toward an interface element at a screen point. */
+  attend(x: number, y: number, interest: Interest): void {
+    this.moods.attend(x, y, interest);
+  }
+
+  unattend(): void {
+    this.moods.unattend();
+  }
+
+  /** Marks the opponent at a screen point and the tree node it cuts next; renewed every frame. */
+  threaten(x: number, y: number, index: number): void {
+    this.moods.threaten(x, y, index > 0 ? this.slots.slotOf[index] : -1);
+  }
+
+  /** Makes the heads near a cut tree node flinch and look at it. */
+  hit(index: number): void {
+    const s = this.slots.slotOf[index];
+    if (s >= 0) this.moods.impulse(WINCE, 1, this.slots.x[s], this.slots.y[s], 0.35, 140);
+  }
+
+  /** Pokes the head under a screen point. */
+  poke(x: number, y: number): void {
+    const c = this.camera;
+    this.moods.prod(this.slots, (x - c.x) / c.scale, (y - c.y) / c.scale);
+  }
+
+  wake(): void {
+    this.moods.wake();
+  }
+
+  setStrain(on: boolean): void {
+    this.moods.setStrain(on);
+  }
+
   /** Records screen positions of up to 96 live heads for pop effects. */
   collectHeads(): void {
     const { state, leaf, x, y, look } = this.slots;
@@ -138,11 +181,12 @@ export class HydraView {
     const px = (pointerX - camera.x) / camera.scale;
     const py = (pointerY - camera.y) / camera.scale;
     this.body.fade(dt);
-    this.motion.step(slots, step, time, px, py);
+    this.moods.step(slots, step, time, camera.x, camera.y, camera.scale, px, py);
+    this.motion.step(slots, step, time, this.moods.lean, this.moods.reach);
     this.drop();
     this.beat.update(time, slots.maxDepth);
     this.necks.draw(slots, time);
-    this.heads.draw(slots, this.beat, px, py, step);
+    this.heads.draw(slots, this.beat, this.moods);
     const root = this.motion.root;
     if (root >= 0) this.body.draw(Math.max(0, slots.radius[root]), this.beat.pulse[0]);
     this.necks.upload(slots.extent);

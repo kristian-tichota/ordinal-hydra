@@ -35,7 +35,6 @@ export class Slots {
   readonly tangentX = new Float32Array(SLOTS);
   readonly tangentY = new Float32Array(SLOTS);
   readonly phase = new Float32Array(SLOTS);
-  readonly blink = new Float32Array(SLOTS);
   readonly bend = new Float64Array(SLOTS);
   readonly vbend = new Float64Array(SLOTS);
   readonly len = new Float32Array(SLOTS);
@@ -130,7 +129,6 @@ export class Slots {
     this.tangentX[s] = 0;
     this.tangentY[s] = -1;
     this.phase[s] = Math.random() * TAU;
-    this.blink[s] = 0.5 + Math.random() * VIEW.blinkEvery;
     this.look[s] = UNPAINTED;
   }
 

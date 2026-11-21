@@ -41,7 +41,7 @@ async function boot(): Promise<void> {
   game.applyTheme();
   if (s.markupUnlocked) ui.showTab(TAB.markup);
 
-  const pointer = bindInput(app.canvas, game, perf);
+  const pointer = bindInput(app.canvas, game, perf, view);
   window.addEventListener("resize", game.fit);
   window.addEventListener("beforeunload", () => save(game.s));
   document.addEventListener("visibilitychange", () => {

@@ -1,5 +1,6 @@
 import type { State } from "../game/state";
 import { button, setOff } from "./dom";
+import { PROMPT } from "./toasts";
 
 const ARM_MS = 2500;
 const ARM_GAP_MS = 300;
@@ -44,7 +45,7 @@ export class Confirm {
       this.armed = el;
       this.armedAt = now;
       el.classList.add("arm");
-      if (!el.offsetParent) this.toast(`${spec.name}?`, "confirm");
+      if (!el.offsetParent) this.toast(`${spec.name}?`, PROMPT);
     };
     return { el, press, update: (s) => setOff(el, !enabled(s)) };
   }

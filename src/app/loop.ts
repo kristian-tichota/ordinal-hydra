@@ -73,6 +73,7 @@ export function startLoop(app: Application, game: Controller, { view, fx, perf, 
     const s = game.s;
     game.ui.update();
     game.fit();
+    view.setStrain(s.challenge > 0 || s.omega.active > 0);
     s.lastTick = now;
   };
 
@@ -91,8 +92,8 @@ export function startLoop(app: Application, game: Controller, { view, fx, perf, 
     }
 
     const duel = game.duelShow;
-    view.update(dt, time, duel.active ? duel.lookX : pointer.x, duel.active ? duel.lookY : pointer.y);
     duel.update(dt, time);
+    view.update(dt, time, pointer.x, pointer.y);
     fx.update(dt);
 
     hudCarry += ticker.deltaMS;

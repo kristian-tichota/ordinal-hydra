@@ -7,10 +7,17 @@
 - The tree is rebuilt at most 30 times per second into typed arrays. Nodes are matched by path hash, so unchanged necks keep their motion.
 - The hydra is a node-link tree. The body is the root, knots are branch points, and heads are arrowheads with slit eyes. Necks are one mesh of tapered cubic ribbons.
 - Nodes rest on concentric depth rings of an upward fan. Each subtree receives an angle that keeps every node clear of its neighbors. Six or more sibling heads alternate between two rows. A crowded fan first shrinks heads to 75 %, then widens all rings.
-- Each neck is a joint: its angle relative to the parent neck and its length spring toward the rest layout, so a subtree rotates rigidly with its parent. New heads extend from their parent and cut heads retract into it. One slow wave travels across the fan. Necks undulate, a heartbeat travels from the body to the heads, and heads blink and turn toward the pointer.
+- Each neck is a joint: its angle relative to the parent neck and its length spring toward the rest layout, so a subtree rotates rigidly with its parent. New heads extend from their parent and cut heads retract into it. One slow wave travels across the fan. Necks undulate and a heartbeat travels from the body to the heads.
 - The camera holds still while the hydra fits. It reframes at once when the hydra overflows and zooms in only to the bounds of the last 1.2 s.
 - At most `VIEW.headCap` ends are visible. Levels open breadth-first, then runs of identical siblings split, deepest first. An unsplit run shows one copy with a `×n` badge; a folded head also shows a second arrowhead behind it.
 - The frame loop MUST NOT allocate. Ordinal and magnitude objects are created only by the 12 Hz interface update and by duels.
+
+## Head Moods
+
+- `src/view/mood.ts` gives each head a temperament from its path hash and place: heads near the body are bolder and calmer, deep heads livelier and more curious, flank heads watchful, gold heads proud, rose heads serene.
+- Stimuli score nine eye shapes: neutral, blink, happy, excited, angry, sad, scared, sleepy, and wince. A head changes expression through a blink, only when the new score leads by a margin and the old one has held for 0.4 s.
+- Stimuli: the hovered button (growth, reset, fight, unavailable, other), button presses, toasts, the pointer resting on a head (petted) or sweeping across it (flinch), a click on a head (poke), newborn siblings, Challenges, idleness (doze after 30 s, sleep later), and in a duel the opponent's distance, the next cut, cuts, passed goals, and the result. Events spread outward from their source.
+- Eyes lead and the head follows. The head turns at most 0.75 rad by the sine of the bearing to its target, so a target behind the head never flips its turn. Expressions set posture and two idle oscillations; every value is a critically damped spring.
 
 ## Hydra Past the Bachmann–Howard Ordinal
 

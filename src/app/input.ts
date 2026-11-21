@@ -2,6 +2,8 @@ import { VIEW } from "../config";
 import { hasPerk } from "../game/arena";
 import { inVerse } from "../game/rules";
 import { HOTKEYS, type Hotkey, keyCode } from "../ui/ui";
+import type { HydraView } from "../view/hydra";
+import { CURIOUS, DREAD, FIGHT, GROW, HAPPY, type Interest, MEH } from "../view/mood";
 import type { PerfGraph } from "../view/perf";
 import type { Controller } from "./controller";
 
@@ -12,16 +14,60 @@ export interface Pointer {
 
 const REPEATABLE: ReadonlySet<Hotkey> = new Set(["successor", "maximize"]);
 const FROZEN: ReadonlySet<Hotkey> = new Set(["successor", "maximize", "markup", "maxAll", "shift", "boost", "refund", "collapse", "incrementy"]);
+const TAGGED: Readonly<Record<string, Interest>> = { grow: GROW, dread: DREAD, fight: FIGHT };
 
-/** Binds pointer, hold-to-repeat, and keyboard input; returns the live pointer position. */
-export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: PerfGraph): Pointer {
+/** Reads how the hydra regards a button: tagged, a gold reset, unavailable, or merely curious. */
+function interestOf(b: HTMLButtonElement): Interest {
+  const tag = b.dataset["mood"];
+  if (tag !== undefined && tag in TAGGED) return TAGGED[tag]!;
+  if (b.classList.contains("gold")) return DREAD;
+  return b.disabled ? MEH : CURIOUS;
+}
+
+/** Lets the hydra watch the button under the pointer and enjoy each press. */
+function bindMoods(view: HydraView): void {
+  let over: HTMLButtonElement | null = null;
+  const center = (b: Element): [number, number] => {
+    const r = b.getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 2];
+  };
+  document.addEventListener("pointerover", (e) => {
+    const b = e.target instanceof Element ? e.target.closest("button") : null;
+    if (b === over) return;
+    over = b;
+    if (!b) return view.unattend();
+    const [x, y] = center(b);
+    view.attend(x, y, interestOf(b));
+  });
+  document.addEventListener("pointerout", (e) => {
+    if (e.relatedTarget) return;
+    over = null;
+    view.unattend();
+  });
+  document.addEventListener("click", (e) => {
+    const b = e.target instanceof Element ? e.target.closest("button") : null;
+    if (!b || b.disabled) return;
+    const [x, y] = center(b);
+    if (interestOf(b) !== DREAD) view.feel(HAPPY, 0.45, x, y, 0.9);
+    if (b === over) view.attend(x, y, interestOf(b));
+  });
+  for (const type of ["pointermove", "pointerdown", "keydown", "wheel"]) window.addEventListener(type, () => view.wake(), { passive: true });
+}
+
+/** Binds pointer, hold-to-repeat, keyboard, and hydra mood input; returns the live pointer position. */
+export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: PerfGraph, view: HydraView): Pointer {
   const pointer: Pointer = { x: window.innerWidth / 2, y: 0 };
   const ui = game.ui;
   window.addEventListener("pointermove", (e) => {
     pointer.x = e.clientX;
     pointer.y = e.clientY;
   });
-  canvas.addEventListener("pointerdown", () => (game.duelShow.active ? game.duelShow.hurry() : game.successor()));
+  canvas.addEventListener("pointerdown", (e) => {
+    view.poke(e.clientX, e.clientY);
+    if (game.duelShow.active) game.duelShow.hurry();
+    else game.successor();
+  });
+  bindMoods(view);
   document.addEventListener("pointerup", (e) => {
     if (e.target instanceof HTMLButtonElement) e.target.blur();
   });

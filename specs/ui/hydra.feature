@@ -3,9 +3,16 @@ Feature: Hydra view
 
   Scenario: Living hydra
     Then necks undulate and a heartbeat travels from the body to the heads
-    And heads blink and turn toward the pointer
+    And heads blink, glance around, and turn smoothly toward what interests them
     And the animation follows the display refresh rate
     And motion never overshoots and the camera holds still while the hydra fits
+
+  Scenario: Moods
+    Given each head has a temperament from its place in the hydra
+    When the player hovers a reset, a growth, or a fight button, presses buttons, rests on or pokes a head, or stays idle
+    Then heads show it with eye shapes and posture
+    And in a duel bold heads glare at the opponent and timid heads shrink back
+    And heads flinch at a cut nearby and cheer at a passed goal
 
   Scenario: Gentle slaying
     When heads are cut

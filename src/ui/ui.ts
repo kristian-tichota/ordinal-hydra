@@ -30,7 +30,10 @@ const SIDE_PANEL_MIN_PX = 860;
 export function buildUi(game: Game): Ui {
   const app = document.getElementById("app")!;
   const state = () => game.s;
-  const toasts = toastStack();
+  const toasts = toastStack((t) => {
+    const r = t.getBoundingClientRect();
+    game.cheer(r.left + r.width / 2, r.top + r.height / 2);
+  });
   const confirm = new Confirm(toasts.show, state);
   const announcer = recordAnnouncer(toasts.show);
   const transition = portalTransition();

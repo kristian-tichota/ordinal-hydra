@@ -1,12 +1,9 @@
-import { VIEW } from "../config";
 import { DYING, FREE, Slots } from "./slots";
 import { settle } from "./spring";
 
 const TAU = Math.PI * 2;
 const PHI = (1 + Math.sqrt(5)) / 2;
 const GONE = 0.4;
-const PULL = 0.22;
-const LEAN = 0.35;
 const GROW_W = 11;
 const SHRINK_W = 16;
 const BEND_W = 7;
@@ -25,8 +22,8 @@ function wrap(a: number): number {
 export class Motion {
   root = -1;
 
-  /** Advances every used slot by step seconds; children ride their parent rigidly. */
-  step(slots: Slots, step: number, time: number, px: number, py: number): void {
+  /** Advances every used slot by step seconds; children ride their parent rigidly; lean and reach offset each joint's rest. */
+  step(slots: Slots, step: number, time: number, lean: Float64Array, reach: Float32Array): void {
     const { state, parent, x, y, radius, growth, restRadius, bend, vbend, len, vlen, turn, restSeg, restLen, fresh, depth, leaf } = slots;
     this.root = -1;
     const wave = time * WAVE_W;
@@ -57,18 +54,11 @@ export class Motion {
         vbend[s] = 0;
         fresh[s] = 0;
       }
-      if (!dying && leaf[s]) {
-        const dx = px - x[s];
-        const dy = py - y[s];
-        const dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist < VIEW.curiosity) {
-          const lean = wrap(Math.atan2(px - x[p], y[p] - py) - turn[p] - goal);
-          goal += Math.max(-LEAN, Math.min(LEAN, lean)) * PULL * (1 - dist / VIEW.curiosity);
-        }
-      }
+      const live = !dying && leaf[s] === 1;
+      if (live) goal += lean[s];
       bend[s] = goal + wrap(bend[s] - goal);
       settle(bend, vbend, s, goal, BEND_W, step);
-      settle(len, vlen, s, dying ? 0 : restLen[s], dying ? RETRACT_W : LEN_W, step);
+      settle(len, vlen, s, dying ? 0 : restLen[s] * (live ? 1 + reach[s] : 1), dying ? RETRACT_W : LEN_W, step);
       const phase = wave - WAVE_K * depth[s] + WAVE_M * restSeg[s];
       const sway = dying ? 0 : WAVE_AMP * (Math.sin(phase) + 0.5 * Math.sin(PHI * phase));
       const a = turn[p] + bend[s] + sway;

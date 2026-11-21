@@ -1,4 +1,5 @@
 import { Container, Rectangle, Sprite, Texture } from "pixi.js";
+import { ANGRY, BLINK, EXCITED, FEELS, HAPPY, SAD, SCARED, SLEEPY, WINCE } from "./mood";
 
 type Draw = (g: CanvasRenderingContext2D) => void;
 
@@ -163,9 +164,7 @@ function apple(g: CanvasRenderingContext2D): void {
   g.fill();
 }
 
-type Eyes = "open" | "closed" | "none";
-
-function head(g: CanvasRenderingContext2D, color: number, eye: number, eyes: Eyes): void {
+function head(g: CanvasRenderingContext2D, color: number): void {
   const u = HEAD.unit;
   const x = HEAD.w / 2;
   const y = HEAD.midY;
@@ -179,21 +178,74 @@ function head(g: CanvasRenderingContext2D, color: number, eye: number, eyes: Eye
   g.lineJoin = "round";
   g.stroke();
   g.fill();
-  if (eyes === "none") return;
-  g.fillStyle = css(eye);
-  for (const side of [-1, 1]) {
-    g.beginPath();
-    if (eyes === "open") g.ellipse(x + side * 0.42 * u, y + 0.05 * u, 0.08 * u, 0.24 * u, side * 0.12, 0, Math.PI * 2);
-    else g.ellipse(x + side * 0.42 * u, y + 0.12 * u, 0.12 * u, 0.04 * u, 0, 0, Math.PI * 2);
-    g.fill();
-  }
 }
 
-/** Pre-colored arrowheads per tone: open-eyed, blinking and eyeless. */
+/** Fills the part of the eye ellipse below a lid line that falls by slope per outward unit. */
+function lidded(g: CanvasRenderingContext2D, cx: number, cy: number, side: number, rx: number, ry: number, tilt: number, lid: number, slope: number): void {
+  const w = HEAD.unit * 0.4;
+  g.save();
+  polygon(g, [cx - side * w, lid + slope * w, cx + side * w, lid - slope * w, cx + side * w, cy + w, cx - side * w, cy + w]);
+  g.clip();
+  g.beginPath();
+  g.ellipse(cx, cy, rx, ry, tilt, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+}
+
+/** Draws one eye of expression feel; side is −1 for the left eye. */
+function eye(g: CanvasRenderingContext2D, feel: number, side: number): void {
+  const u = HEAD.unit;
+  const cx = HEAD.w / 2 + side * 0.42 * u;
+  const cy = HEAD.midY + 0.05 * u;
+  g.beginPath();
+  switch (feel) {
+    case HAPPY:
+      g.arc(cx, cy + 0.17 * u, 0.14 * u, Math.PI * 1.15, Math.PI * 1.85);
+      g.stroke();
+      return;
+    case EXCITED:
+      g.ellipse(cx, cy - 0.02 * u, 0.12 * u, 0.29 * u, side * 0.12, 0, Math.PI * 2);
+      g.fill();
+      g.globalCompositeOperation = "destination-out";
+      g.beginPath();
+      g.arc(cx - side * 0.03 * u, cy - 0.13 * u, 0.05 * u, 0, Math.PI * 2);
+      g.fill();
+      g.globalCompositeOperation = "source-over";
+      return;
+    case ANGRY:
+      return lidded(g, cx, cy + 0.02 * u, side, 0.11 * u, 0.24 * u, side * 0.12, cy - 0.08 * u, 1.1);
+    case SAD:
+      return lidded(g, cx, cy + 0.08 * u, side, 0.1 * u, 0.21 * u, -side * 0.1, cy - 0.02 * u, -1);
+    case SCARED:
+      g.lineWidth = 0.055 * u;
+      g.arc(cx, cy, 0.15 * u, 0, Math.PI * 2);
+      g.stroke();
+      g.beginPath();
+      g.arc(cx, cy, 0.055 * u, 0, Math.PI * 2);
+      g.fill();
+      return;
+    case SLEEPY:
+      return lidded(g, cx, cy + 0.07 * u, side, 0.12 * u, 0.13 * u, 0, cy + 0.07 * u, 0);
+    case WINCE:
+      g.moveTo(cx + side * 0.1 * u, cy - 0.12 * u);
+      g.lineTo(cx - side * 0.08 * u, cy);
+      g.lineTo(cx + side * 0.1 * u, cy + 0.12 * u);
+      g.stroke();
+      return;
+    case BLINK:
+      g.ellipse(cx, cy + 0.07 * u, 0.12 * u, 0.04 * u, 0, 0, Math.PI * 2);
+      break;
+    default:
+      g.ellipse(cx, cy, 0.08 * u, 0.24 * u, side * 0.12, 0, Math.PI * 2);
+  }
+  g.fill();
+}
+
+/** Pre-colored eyeless arrowheads per tone and white eyes per expression, on one canvas. */
 export class HydraAtlas {
-  readonly open: Texture[] = [];
-  readonly closed: Texture[] = [];
+  readonly body: Texture[] = [];
   readonly ghost: Texture[] = [];
+  readonly eyes: Texture[] = [];
   private readonly canvas = Object.assign(document.createElement("canvas"), { width: 2048, height: 1024 });
   private readonly base = Texture.from(this.canvas);
 
@@ -201,10 +253,10 @@ export class HydraAtlas {
     this.base.source.autoGenerateMipmaps = true;
     this.base.source.scaleMode = "linear";
     for (let i = 0; i < HEAD_TONES; i++) {
-      this.open.push(this.cell(i * 3));
-      this.closed.push(this.cell(i * 3 + 1));
-      this.ghost.push(this.cell(i * 3 + 2));
+      this.body.push(this.cell(i * 2));
+      this.ghost.push(this.cell(i * 2 + 1));
     }
+    for (let f = 0; f < FEELS; f++) this.eyes.push(this.cell(HEAD_TONES * 2 + f));
   }
 
   private cell(n: number): Texture {
@@ -212,21 +264,28 @@ export class HydraAtlas {
     return new Texture({ source: this.base.source, frame });
   }
 
-  private draw(g: CanvasRenderingContext2D, cell: Texture, color: number, eye: number, eyes: Eyes): void {
-    g.save();
-    g.translate(cell.frame.x, cell.frame.y);
-    head(g, color, eye, eyes);
-    g.restore();
-  }
-
-  /** Repaints every head; tone i takes colors[i], its ghost takes ghosts[i]. */
-  paint(colors: ArrayLike<number>, ghosts: ArrayLike<number>, eye: number): void {
+  /** Repaints every head; tone i takes colors[i], its ghost takes ghosts[i]; eyes stay white for tinting. */
+  paint(colors: ArrayLike<number>, ghosts: ArrayLike<number>): void {
     const g = this.canvas.getContext("2d")!;
     g.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    const at = (cell: Texture, draw: () => void): void => {
+      g.save();
+      g.translate(cell.frame.x, cell.frame.y);
+      draw();
+      g.restore();
+    };
     for (let i = 0; i < HEAD_TONES; i++) {
-      this.draw(g, this.open[i], colors[i], eye, "open");
-      this.draw(g, this.closed[i], colors[i], eye, "closed");
-      this.draw(g, this.ghost[i], ghosts[i], eye, "none");
+      at(this.body[i], () => head(g, colors[i]));
+      at(this.ghost[i], () => head(g, ghosts[i]));
+    }
+    for (let f = 0; f < FEELS; f++) {
+      at(this.eyes[f], () => {
+        g.fillStyle = g.strokeStyle = WHITE;
+        g.lineWidth = 0.1 * HEAD.unit;
+        g.lineCap = g.lineJoin = "round";
+        eye(g, f, -1);
+        eye(g, f, 1);
+      });
     }
     this.base.source.update();
   }
