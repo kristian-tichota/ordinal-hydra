@@ -35,7 +35,7 @@ The header shows `H_α(b)`, the length of the Kirby–Paris battle that starts a
 
 ## Pacing
 
-`npm run sim -- <hours>` plays `sim/bot`, a player that glances once per second, clicks 6 times per second, duels in the Arena, farms Incrementy with the Markup autobuyer off, and abandons a Challenge when its projected finish exceeds half of the last Factor Boost interval. `--sleep` adds 8 h offline per day, `--from collapse|singularity` starts from a prepared save, and `--quiet` prints only milestones. The bot is deterministic: `npm run gate` replays four pinned runs and fails when their output changes, so a gameplay-neutral change MUST pass it.
+`npm run sim -- <hours>` plays `sim/bot`, a player that glances once per second, clicks 6 times per second, duels in the Arena, farms Incrementy with the Markup autobuyer off, and abandons a Challenge when its projected finish exceeds half of the last Factor Boost interval. `--sleep` adds 8 h offline per day, `--from boosts|collapse|singularity|omega|verse` starts from a prepared save, and `--quiet` prints only milestones. The bot is deterministic: `npm run gate` replays four pinned runs and fails when their output changes, so a gameplay-neutral change MUST pass it.
 
 | Event | Time |
 | --- | --- |
