@@ -34,4 +34,3 @@ Cardinals, ℵ, ℵω, Incrementy, and Arena counts use `break_eternity.js`. OP 
 | Best Cardinal value | Ratchets in the render function | Ratchets in the game tick |
 | Tier 3 and bulk Factor Boosts | Depend on the tick length | Run in 50 ms steps |
 | Incrementy upgrades after Collapse | Reset to plain numbers and break purchases | Reset to zero |
-| Dark Manifolds, decrementy upgrades, Challenge 9 | Unlocked by Aleph upgrades 3 and 10 | Locked |
