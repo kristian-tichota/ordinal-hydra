@@ -60,7 +60,8 @@ export function singularityCost(s: State, lever: Lever): Decimal {
   return Decimal.pow(hasFunction(s, 21) ? SINGULARITY.omegaBaseReduced : SINGULARITY.omegaBase, s.sing.nw).mul(SINGULARITY.omegaCost);
 }
 
-function darkHeld(s: State): number {
+/** Returns the Dark Manifolds not yet consumed by Singularity levels. */
+export function darkHeld(s: State): number {
   return hasFunction(s, 11) ? s.dark.manifolds : s.dark.manifolds - (Math.pow(DARK.sacrificeBase, s.sing.dm) - 1) * DARK.sacrificeScale;
 }
 
