@@ -22,28 +22,29 @@ export class Slots {
   readonly restX = new Float32Array(SLOTS);
   readonly restY = new Float32Array(SLOTS);
   readonly angle = new Float32Array(SLOTS);
-  readonly outX = new Float64Array(SLOTS);
-  readonly outY = new Float64Array(SLOTS);
   readonly restRadius = new Float32Array(SLOTS);
   readonly thickness = new Float32Array(SLOTS);
   readonly copies = new Float32Array(SLOTS);
+  readonly restSeg = new Float64Array(SLOTS);
+  readonly restLen = new Float32Array(SLOTS);
 
   readonly x = new Float32Array(SLOTS);
   readonly y = new Float32Array(SLOTS);
-  readonly vx = new Float32Array(SLOTS);
-  readonly vy = new Float32Array(SLOTS);
   readonly radius = new Float32Array(SLOTS);
   readonly growth = new Float32Array(SLOTS);
   readonly tangentX = new Float32Array(SLOTS);
   readonly tangentY = new Float32Array(SLOTS);
   readonly phase = new Float32Array(SLOTS);
-  readonly swayHz = new Float64Array(SLOTS);
   readonly blink = new Float32Array(SLOTS);
+  readonly bend = new Float64Array(SLOTS);
+  readonly vbend = new Float64Array(SLOTS);
+  readonly len = new Float32Array(SLOTS);
+  readonly vlen = new Float32Array(SLOTS);
+  readonly turn = new Float64Array(SLOTS);
+  readonly fresh = new Uint8Array(SLOTS);
 
   readonly order = new Int16Array(SLOTS);
   orderCount = 0;
-  readonly ends = new Int16Array(SLOTS);
-  endCount = 0;
   readonly dropped = new Int16Array(SLOTS);
   droppedCount = 0;
   readonly slotOf = new Int16Array(VIEW.maxNodes);
@@ -88,11 +89,15 @@ export class Slots {
       this.restX[s] = buf.x[i];
       this.restY[s] = buf.y[i];
       this.angle[s] = buf.angle[i];
-      this.outX[s] = Math.sin(this.angle[s]);
-      this.outY[s] = -Math.cos(this.angle[s]);
       this.restRadius[s] = buf.radius[i];
       this.thickness[s] = buf.thick[i];
       this.copies[s] = buf.times[i];
+      if (i > 0) {
+        const dx = buf.x[i] - buf.x[buf.parent[i]];
+        const dy = buf.y[i] - buf.y[buf.parent[i]];
+        this.restSeg[s] = Math.atan2(dx, -dy);
+        this.restLen[s] = Math.sqrt(dx * dx + dy * dy);
+      }
     }
     for (let s = 0; s < SLOTS; s++) {
       if (this.state[s] !== FREE && this.seen[s] !== stamp) {
@@ -115,14 +120,16 @@ export class Slots {
     this.key[s] = key;
     this.x[s] = p < 0 ? 0 : this.x[p];
     this.y[s] = p < 0 ? 0 : this.y[p];
-    this.vx[s] = 0;
-    this.vy[s] = 0;
     this.radius[s] = radius;
     this.growth[s] = 0;
+    this.len[s] = 0;
+    this.vlen[s] = 0;
+    this.vbend[s] = 0;
+    this.turn[s] = 0;
+    this.fresh[s] = 1;
     this.tangentX[s] = 0;
     this.tangentY[s] = -1;
     this.phase[s] = Math.random() * TAU;
-    this.swayHz[s] = 0.9 + 0.08 * (this.phase[s] % 3);
     this.blink[s] = 0.5 + Math.random() * VIEW.blinkEvery;
     this.look[s] = UNPAINTED;
   }
@@ -137,14 +144,13 @@ export class Slots {
     }
   }
 
-  /** Sorts used slots by depth; rebuilds the key table and live head list. */
+  /** Sorts used slots by depth and rebuilds the key table. */
   private index(): void {
     this.bucket.fill(0);
     for (let s = 0; s < SLOTS; s++) if (this.state[s] !== FREE) this.bucket[this.depth[s] + 1]++;
     for (let d = 0; d < DEPTHS; d++) this.bucket[d + 1] += this.bucket[d];
     this.orderCount = this.bucket[DEPTHS];
     this.table.fill(0);
-    this.endCount = 0;
     this.extent = 0;
     for (let s = 0; s < SLOTS; s++) {
       if (this.state[s] === FREE) continue;
@@ -154,7 +160,6 @@ export class Slots {
       let h = this.key[s] & (TABLE - 1);
       while (this.table[h] !== 0) h = (h + 1) & (TABLE - 1);
       this.table[h] = s + 1;
-      if (this.leaf[s]) this.ends[this.endCount++] = s;
     }
     this.maxDepth = this.orderCount > 0 ? this.depth[this.order[this.orderCount - 1]] : 0;
   }

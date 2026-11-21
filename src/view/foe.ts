@@ -1,14 +1,18 @@
 import { Container, Sprite, Texture } from "pixi.js";
 import { SOLARIZED } from "../config";
+import { Spring } from "./spring";
 import { DISC_RADIUS, EMBLEM_SIZE, type Textures, centered, mix } from "./textures";
 
 const TOKEN = 32;
 const TOOL_SCALE = (TOKEN * 1.45) / EMBLEM_SIZE;
 const REACH = TOKEN * 1.5;
-const BOB = 6;
+const BOB = 3;
 const BOB_HZ = 3;
-const FOLLOW = 14;
-const PUNCH_DECAY = 4;
+const PUNCH_DECAY = 8;
+const GLIDE = 11;
+const PUNCH_SCALE = 0.15;
+const PUNCH_TURN = 0.4;
+const WOBBLE_HZ = 3;
 
 /** The opponent's token and the tool that leaves it to strike heads. */
 export class FoeToken {
@@ -26,6 +30,8 @@ export class FoeToken {
   private tint = 0xffffff;
   private bg: number = SOLARIZED.base3;
   private aimed = false;
+  private readonly gx = new Spring();
+  private readonly gy = new Spring();
 
   constructor(tex: Textures) {
     this.token = centered(tex.disc, this.foe);
@@ -62,6 +68,8 @@ export class FoeToken {
     this.homeY = homeY;
     this.x = homeX;
     this.y = homeY;
+    this.gx.set(homeX);
+    this.gy.set(homeY);
     this.punch = 0;
     this.layer.visible = true;
   }
@@ -74,7 +82,7 @@ export class FoeToken {
   begin(dt: number, time: number): void {
     this.bob = Math.sin(time * BOB_HZ) * BOB;
     this.foe.position.set(this.homeX, this.homeY + this.bob);
-    this.punch = Math.max(0, this.punch - dt * PUNCH_DECAY);
+    this.punch *= Math.exp(-dt * PUNCH_DECAY);
   }
 
   strike(): void {
@@ -83,9 +91,8 @@ export class FoeToken {
 
   /** Eases the tool toward the goal; it fades into the token glyph near home. */
   draw(goalX: number, goalY: number, dt: number, time: number): void {
-    const ease = 1 - Math.exp(-dt * FOLLOW);
-    this.x += (goalX - this.x) * ease;
-    this.y += (goalY - this.y) * ease;
+    this.x = this.gx.step(goalX, GLIDE, dt);
+    this.y = this.gy.step(goalY, GLIDE, dt);
     const hx = this.x - this.homeX;
     const hy = this.y - this.homeY - this.bob;
     const away = Math.min(1, Math.sqrt(hx * hx + hy * hy) / REACH);
@@ -94,8 +101,8 @@ export class FoeToken {
     tool.visible = away > 0.02;
     tool.position.set(this.x, this.y);
     tool.tint = mix(this.bg, this.tint, away);
-    tool.scale.set(TOOL_SCALE * (1 - 0.25 * away + 0.35 * this.punch));
+    tool.scale.set(TOOL_SCALE * (1 - 0.25 * away + PUNCH_SCALE * this.punch));
     const aim = (Math.atan2(hy, hx) + Math.PI / 4) * away;
-    tool.rotation = this.aimed ? aim - this.punch * 0.9 : Math.sin(time * 9) * 0.25 * away;
+    tool.rotation = this.aimed ? aim - this.punch * PUNCH_TURN : Math.sin(time * WOBBLE_HZ) * 0.25 * away;
   }
 }

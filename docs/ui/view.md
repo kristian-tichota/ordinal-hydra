@@ -3,17 +3,18 @@
 ## Rendering
 
 - PixiJS draws the hydra; the interface is DOM.
-- The simulation runs at a fixed 60 Hz. Rendering runs at the display rate and animates with springs.
+- The simulation runs at a fixed 60 Hz. Rendering runs at the display rate. Every animated value is a critically damped spring stepped by its exact solution, so motion does not overshoot and does not depend on the frame rate.
 - The tree is rebuilt at most 30 times per second into typed arrays. Nodes are matched by path hash, so unchanged necks keep their motion.
 - The hydra is a node-link tree. The body is the root, knots are branch points, and heads are arrowheads with slit eyes. Necks are one mesh of tapered cubic ribbons.
 - Nodes rest on concentric depth rings of an upward fan. Each subtree receives an angle that keeps every node clear of its neighbors. Six or more sibling heads alternate between two rows. A crowded fan first shrinks heads to 75 %, then widens all rings.
-- Each node is a damped spring toward its rest point and inherits the displacement of its parent. Necks undulate, a heartbeat travels from the body to the heads, heads blink and turn toward the pointer, and overlapping heads push apart.
+- Each neck is a joint: its angle relative to the parent neck and its length spring toward the rest layout, so a subtree rotates rigidly with its parent. New heads extend from their parent and cut heads retract into it. One slow wave travels across the fan. Necks undulate, a heartbeat travels from the body to the heads, and heads blink and turn toward the pointer.
+- The camera holds still while the hydra fits. It reframes at once when the hydra overflows and zooms in only to the bounds of the last 1.2 s.
 - At most `VIEW.headCap` ends are visible. Levels open breadth-first, then runs of identical siblings split, deepest first. An unsplit run shows one copy with a `×n` badge; a folded head also shows a second arrowhead behind it.
 - The frame loop MUST NOT allocate. Ordinal and magnitude objects are created only by the 12 Hz interface update and by duels.
 
 ## Duel Animation
 
-A duel plays the real battle blow by blow. Blows start at 420 ms and speed up to 60 ms; after 40 % of the time budget each frame cuts a growing batch of blows. The budget falls from 26 s to 7 s as Arena tiers are won, so early battles play out in full. A battle that outlasts the budget pops every head and prints the final count. The counter rings at every tier goal it passes. A click on the stage hurries the battle and `Esc` skips it. The game continues during the animation.
+A duel plays the real battle blow by blow. Blows start at 420 ms and speed up to 110 ms; after 40 % of the time budget each frame cuts a growing batch of blows. The budget falls from 26 s to 7 s as Arena tiers are won, so early battles play out in full. A battle that outlasts the budget pops every head and prints the final count. The counter rings at every tier goal it passes. A click on the stage hurries the battle and `Esc` skips it. The game continues during the animation.
 
 Each opponent is a token in its own color that carries its tool as a glyph: club, note, flame, drop, arrow, three bodies, or apple. For every blow the tool leaves the token and strikes the head that the style cuts. The hydra moves aside to clear the counter and the token, and its heads track the tool.
 

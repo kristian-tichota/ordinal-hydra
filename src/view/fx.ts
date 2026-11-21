@@ -8,21 +8,21 @@ const RING = 1;
 const SPARK = 2;
 const RING_SECONDS = 0.38;
 const RING_GROWTH = 1.5;
-const SPIN = 5;
-const DRAG = 3.2;
-const HOMING = 26;
-const HOMING_DELAY = 0.25;
-const LIFT = 80;
+const SPIN = 2.5;
+const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+const BOW = 70;
+const BOW_SPREAD = 40;
+const SPARK_SECONDS = 0.85;
 
-/** Pooled screen-space rings and sparkles that fly to a target point. */
+/** Pooled screen-space rings and sparkles that glide to a target point. */
 export class Fx {
   readonly layer = new Container();
   private readonly sprites: Sprite[] = [];
   private readonly kind = new Uint8Array(N);
   private readonly x = new Float32Array(N);
   private readonly y = new Float32Array(N);
-  private readonly vx = new Float32Array(N);
-  private readonly vy = new Float32Array(N);
+  private readonly cx = new Float32Array(N);
+  private readonly cy = new Float32Array(N);
   private readonly tx = new Float32Array(N);
   private readonly ty = new Float32Array(N);
   private readonly age = new Float32Array(N);
@@ -30,6 +30,7 @@ export class Fx {
   private readonly size = new Float32Array(N);
   private next = 0;
   private alive = 0;
+  private turn = 0;
 
   constructor(private readonly tex: Textures) {
     for (let i = 0; i < N; i++) {
@@ -52,6 +53,7 @@ export class Fx {
     const s = this.sprites[i];
     s.texture = kind === RING ? this.tex.ring : this.tex.sparkle;
     s.tint = tint;
+    s.alpha = 1;
     s.visible = true;
     return i;
   }
@@ -60,15 +62,16 @@ export class Fx {
     this.spawn(RING, x, y, size, RING_SECONDS, tint);
   }
 
-  /** Pops a bubble: one ring and sparkles that fly to the target point. */
+  /** Pops a bubble: one ring and sparkles on quadratic Bézier arcs bowed in golden-angle directions. */
   pop(x: number, y: number, size: number, tint: number, tx: number, ty: number, sparks: number): void {
     this.ring(x, y, size, tint);
     for (let n = 0; n < sparks; n++) {
-      const i = this.spawn(SPARK, x, y, size * (0.35 + Math.random() * 0.3), 0.75 + Math.random() * 0.4, tint);
-      const a = Math.random() * Math.PI * 2;
-      const v = 140 + Math.random() * 220;
-      this.vx[i] = Math.cos(a) * v;
-      this.vy[i] = Math.sin(a) * v - LIFT;
+      this.turn += GOLDEN;
+      const k = this.turn % 1;
+      const i = this.spawn(SPARK, x, y, size * 0.5, SPARK_SECONDS + 0.15 * k, tint);
+      const bow = BOW + BOW_SPREAD * k;
+      this.cx[i] = x + Math.cos(this.turn) * bow;
+      this.cy[i] = y + Math.sin(this.turn) * bow - BOW;
       this.tx[i] = tx;
       this.ty[i] = ty;
     }
@@ -94,15 +97,13 @@ export class Fx {
         s.alpha = (1 - t) * (1 - t);
         continue;
       }
-      const pull = Math.max(0, t - HOMING_DELAY) * HOMING;
-      this.vx[i] += ((this.tx[i] - this.x[i]) * pull - this.vx[i] * DRAG) * dt;
-      this.vy[i] += ((this.ty[i] - this.y[i]) * pull - this.vy[i] * DRAG) * dt;
-      this.x[i] += this.vx[i] * dt;
-      this.y[i] += this.vy[i] * dt;
-      s.position.set(this.x[i], this.y[i]);
+      const u = t * t * (3 - 2 * t);
+      const a = (1 - u) * (1 - u);
+      const b = 2 * (1 - u) * u;
+      const c = u * u;
+      s.position.set(a * this.x[i] + b * this.cx[i] + c * this.tx[i], a * this.y[i] + b * this.cy[i] + c * this.ty[i]);
       s.rotation = this.age[i] * SPIN;
-      s.scale.set((this.size[i] * (1 - t * t)) / SPARKLE_RADIUS);
-      s.alpha = 1;
+      s.scale.set((this.size[i] * (1 - 0.6 * c)) / SPARKLE_RADIUS);
     }
   }
 }

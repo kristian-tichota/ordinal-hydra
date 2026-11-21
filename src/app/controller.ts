@@ -71,13 +71,8 @@ export class Controller implements Game {
     if (changed) this.dirty = true;
   }
 
-  successor = (): void => {
-    if (act.successor(this.s, true)) this.view.kick(0.5);
-  };
-
-  maximize = (): void => {
-    if (act.maximize(this.s)) this.view.kick(1.2);
-  };
+  successor = (): void => void act.successor(this.s, true);
+  maximize = (): void => void act.maximize(this.s);
 
   markup = (): void => {
     if (!canMarkup(this.s)) return;

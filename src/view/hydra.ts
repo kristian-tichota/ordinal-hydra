@@ -72,10 +72,6 @@ export class HydraView {
     this.camera.setViewport(x, y, w, h);
   }
 
-  kick(strength: number): void {
-    this.motion.kick(this.slots, strength);
-  }
-
   /** Returns the screen x of a tree node, or of the body without one. */
   screenX(index: number): number {
     const s = this.slots.slotOf[index];

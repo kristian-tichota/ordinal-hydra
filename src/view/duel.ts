@@ -156,7 +156,7 @@ export class DuelShow {
     const play = this.play;
     const quick = play.quick;
     const focus = this.buf.focus;
-    if (focus > 0 && (play.winding || quick)) {
+    if (focus > 0) {
       this.goalX = this.view.screenX(focus);
       this.goalY = this.view.screenY(focus);
     }
@@ -168,13 +168,12 @@ export class DuelShow {
   private land(quick: boolean, focus: number): void {
     this.measureCounter();
     this.token.strike();
-    if (focus > 0) this.fx.pop(this.view.screenX(focus), this.view.screenY(focus), 30, this.tint, this.counterX, this.counterY, quick ? 1 : 5);
+    if (focus > 0) this.fx.pop(this.view.screenX(focus), this.view.screenY(focus), 22, this.tint, this.counterX, this.counterY, quick ? 0 : 1);
     for (let left = this.play.batch, work = VIEW.duelWork; left > 0 && work > 0 && !isZero(this.battle.ord); work--) {
       const before = shown(this.battle, this.rules, this.n0);
       this.battle = strike(this.battle, this.rules, this.regrowth, this.n0, Math.max(1, Math.floor(left)));
       left -= Math.max(1, shown(this.battle, this.rules, this.n0) - before);
     }
-    this.view.kick(quick ? 0.5 : 1.4);
     this.show();
     this.count();
     const regrew = this.battle.regrew;
@@ -197,7 +196,7 @@ export class DuelShow {
     if (this.popped < due || clock >= VIEW.duelFinishMs) this.measureCounter();
     for (; this.popped < due; this.popped++) {
       const i = view.popCount - 1 - this.popped;
-      this.fx.pop(view.popX[i], view.popY[i], 26, view.popTint[i], this.counterX, this.counterY, 2);
+      this.fx.pop(view.popX[i], view.popY[i], 26, view.popTint[i], this.counterX, this.counterY, 1);
     }
     if (clock >= VIEW.duelFinishMs * 0.5 && this.buf.count > 1) {
       this.buf.reset();
