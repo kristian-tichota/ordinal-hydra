@@ -12,6 +12,12 @@
 - At most `VIEW.headCap` ends are visible. Levels open breadth-first, then runs of identical siblings split, deepest first. An unsplit run shows one copy with a `×n` badge; a folded head also shows a second arrowhead behind it.
 - The frame loop MUST NOT allocate. Ordinal and magnitude objects are created only by the 12 Hz interface update and by duels.
 
+## Hydra Past the Bachmann–Howard Ordinal
+
+- Past the BHO each Ordinal Markup mark is read as an exact Buchholz term (`src/math/buchholz.ts`), and the hydra is that term. A node label is the level `ν` of its `D_ν`: 1 is an `Ω` neck with a crown, 2 an `Ω₂` neck with a gem.
+- Juxtaposition is a product and `ε_(Ω+x)` is `ψ₁(Ω₂x)`. An empty slot continues the previous mark: 1 for a factor, `ω` otherwise. Slots nest two levels deep.
+- Every term is in Buchholz normal form, and the term never decreases as the ordinal grows. Where the displayed slot overflows to "Hacker Alert", the hydra computes the slot in log space; past the last mark it holds.
+
 ## Duel Animation
 
 A duel plays the real battle blow by blow. Blows start at 420 ms and speed up to 110 ms; after 40 % of the time budget each frame cuts a growing batch of blows. The budget falls from 26 s to 7 s as Arena tiers are won, so early battles play out in full. A battle that outlasts the budget pops every head and prints the final count. The counter rings at every tier goal it passes. A click on the stage hurries the battle and `Esc` skips it. The game continues during the animation.

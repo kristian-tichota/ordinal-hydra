@@ -9,11 +9,8 @@
 
 ## Next Layers
 
-1. The hydra past the Bachmann–Howard ordinal and in the Incrementyverse.
-
-## Hydra Beyond the Bachmann–Howard Ordinal
-
-A node label marks the cardinal level: label 0 is a plain neck, label 1 is an `Ω` neck with a crown, and label 2 appears at the Bachmann–Howard ordinal. Collapse SHALL add higher labels in the manner of Buchholz hydras.
+1. Buchholz duels past the `ψ` jump, so the Arena continues on the hydras of `docs/ui/view.md`.
+2. An ending in the Incrementyverse that lifts the hydra through labels 3 to `ω`, up to `ψ₀(ε_(Ω_ω+1))`.
 
 ## Arena Extensions
 

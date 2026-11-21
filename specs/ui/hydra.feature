@@ -26,6 +26,11 @@ Feature: Hydra view
     And no two nodes overlap at rest
     And the palette is Solarized light with a toggle to dark
 
+  Scenario: Beyond the Bachmann–Howard ordinal
+    When the ordinal passes the Bachmann–Howard ordinal
+    Then the hydra keeps growing as the exact Buchholz hydra of the shown mark
+    And Ω₂ necks carry a gem
+
   Scenario: Large hydra
     When the tree has more ends than the head cap
     Then the shape of one copy is shown before its repeats

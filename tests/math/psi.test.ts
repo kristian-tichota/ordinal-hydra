@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
+import * as Bu from "../../src/math/buchholz";
 import { cmp } from "../../src/math/ordinal";
-import { BHO, MARKS, type PNode, PSI_START, markValue, psiHtml, psiTree, slowIndex } from "../../src/math/psi";
+import { BHO, MARKS, type PNode, PSI_START, markValue, psiHtml, psiTerm, psiTree, slowIndex } from "../../src/math/psi";
 
 const strip = (s: string) => s.replace(/<sup>/g, "^(").replace(/<\/sup>/g, ")").replace(/<[^>]+>/g, "");
-const shape = (n: PNode): string => `${"0Ωε"[n.label]}[${n.kids.map(shape).join("")}]`;
+const shape = (n: PNode): string => `${["0", "Ω", "Ω₂"][n.label]}${(n.copies ?? 1) > 1 ? `×${n.copies}` : ""}[${n.kids.map(shape).join("")}]`;
+const { ONE, big, psi, nat, add, mul, omegaPow, log } = Bu;
+const W = big(1);
 
 describe("post-epsilon ordinals", () => {
   it("has 41 marks with 26 coefficient marks", () => {
@@ -31,11 +34,41 @@ describe("post-epsilon ordinals", () => {
     expect(shape(psiTree(1.2e271))).toBe("0[0[Ω[Ω[]]]]");
     expect(shape(psiTree(PSI_START * 27))).toBe("0[0[Ω[Ω[Ω[]]]]]");
     expect(shape(psiTree(8e270))).toBe("0[0[Ω[0[Ω[]]]]]");
-    expect(shape(psiTree(BHO))).toBe("0[0[ε[]]]");
+    expect(shape(psiTree(BHO))).toBe("0[0[Ω₂[]]]");
   });
 
   it("keeps the slow-growing index monotone", () => {
     for (let k = 1; k <= 40; k++) expect(cmp(slowIndex(PSI_START * 3 ** (k - 1)), slowIndex(PSI_START * 3 ** k))).toBeLessThanOrEqual(0);
+  });
+
+  it("computes Buchholz terms", () => {
+    const omega = psi(0, ONE);
+    const eps0 = psi(0, W);
+    expect(omegaPow(ONE)).toEqual(omega);
+    expect(omegaPow(W)).toEqual(W);
+    expect(omegaPow(eps0)).toEqual(eps0);
+    expect(mul(omega, omega)).toEqual(psi(0, nat(2)));
+    expect(mul(W, omega)).toEqual(psi(1, ONE));
+    expect(mul(W, W)).toEqual(psi(1, W));
+    expect(mul(eps0, omega)).toEqual(psi(0, add(W, ONE)));
+    expect(mul(big(2), W)).toEqual(psi(2, W));
+    expect(add(ONE, omega)).toEqual(omega);
+    expect(Bu.cmp(add(omega, ONE), omega)).toBeGreaterThan(0);
+    for (const t of [omega, eps0, psi(0, add(W, ONE)), psi(1, ONE), psi(1, W), psi(1, big(2)), psi(0, big(2))]) expect(omegaPow(log(t[0]))).toEqual(t);
+    expect(Bu.normal(psi(0, add(W, psi(0, add(W, ONE)))))).toBe(true);
+    expect(Bu.normal(psi(0, eps0))).toBe(false);
+    expect(Bu.normal(psi(1, psi(1, big(2))))).toBe(false);
+  });
+
+  it("draws exact Buchholz hydras past the BHO, ordered and in normal form", () => {
+    expect(shape(psiTree(BHO * 2))).toBe("0[0[Ω₂[Ω[]]Ω[Ω₂[Ω[]]]]]");
+    let prev = psiTerm(BHO * (1 - 1e-6));
+    for (let i = 0; i <= 3000; i++) {
+      const next = psiTerm(BHO * (1 + i * 0.25));
+      expect(Bu.normal(next)).toBe(true);
+      expect(Bu.cmp(prev, next)).toBeLessThanOrEqual(0);
+      prev = next;
+    }
   });
 
   it("labels ordinals past the BHO with Ordinal Markup's marks", () => {

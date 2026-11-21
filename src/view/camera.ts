@@ -13,7 +13,7 @@ const LOOSE = 1.12;
 const ROOM = 0.94;
 const BUCKETS = 12;
 
-/** Holds the frame while the hydra fits; reframes at once on overflow, after a pause when loose. */
+/** Holds the frame while the hydra fits and reframes when it overflows or stays loose. */
 export class Camera {
   x = 0;
   y = 0;
@@ -69,7 +69,7 @@ export class Camera {
     target.scale.set(this.scale);
   }
 
-  /** Reframes at once on overflow; otherwise frames the bounds of the last WAIT seconds once slack. */
+  /** Reframes at once on overflow, or to the bounds of the last WAIT seconds. */
   private hold(dt: number): void {
     this.waited += dt;
     if (this.waited >= WAIT / BUCKETS) {

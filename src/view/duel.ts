@@ -198,7 +198,7 @@ export class DuelShow {
     this.badge.style.top = `${this.cutY}px`;
   }
 
-  /** Moves the tool along a circle outside the hydra to the polar angle of the next cut and faces that head. */
+  /** Moves the tool along the rim to the next cut and faces that head. */
   private aim(focus: number): void {
     const view = this.view;
     const a = Math.max(-FAN, Math.min(FAN, view.restAngle(focus)));

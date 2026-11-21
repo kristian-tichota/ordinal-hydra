@@ -135,7 +135,7 @@ function addTerms(buf: TreeBuf, parent: number, ord: Ord, cap: number): void {
 
 function addPsi(buf: TreeBuf, parent: number, node: PNode): void {
   for (const kid of node.kids) {
-    const k = buf.child(parent, kid.label);
+    const k = buf.child(parent, kid.label, kid.copies ?? 1);
     if (k < 0) return;
     addPsi(buf, k, kid);
   }

@@ -1,3 +1,4 @@
+import * as Bu from "./buchholz";
 import { OMEGA, ONE, type Ord, add, isOne, mulNat, nat, omegaPow, toHtml } from "./ordinal";
 
 export const PSI_UNIT = 1e270;
@@ -123,45 +124,109 @@ function markHtml(m: Mark, x: string, unit: boolean): string {
 }
 
 const Q = "ψ<sub>1</sub>(Ω<sub>2</sub>Ω";
-const prefixed = (list: readonly string[], prefix: string): string[] => list.map((m) => m.replace("ψ(", `ψ(${prefix}`));
+const W1 = Bu.big(1);
+const OMEGA2 = Bu.big(2);
+const W2W = Bu.mul(OMEGA2, W1);
+const LOW_W = Bu.omegaPow(Bu.ONE);
+const lift = (x: Bu.B): Bu.B => Bu.psi(1, Bu.add(W2W, x));
+const Q0 = lift(Bu.ZERO);
+const QW = lift(W1);
 
-/** Builds Ordinal Markup's mark templates past the BHO from the 41 base marks, with x as the slot. */
-function buildPostMarks(): string[] {
-  let list = MARKS.map((m) => markHtml(m, "x", false));
-  list = list.concat([`ψ(${Q})x)`], prefixed(list, `${Q})`), [`ψ(${Q}+${Q}))x)`], prefixed(list, `${Q}+${Q}))`));
+type Arg = (x: Bu.B) => Bu.B;
+
+interface Post {
+  html: string;
+  arg: Arg;
+  low: Bu.B;
+}
+
+const powW = (e: Bu.B): Bu.B => Bu.omegaPow(Bu.mul(W1, e));
+const poly = (a: number, c: number, tail: Bu.B): Bu.B => Bu.add(Bu.add(Bu.mul(powW(Bu.nat(2)), Bu.nat(a)), Bu.mul(W1, Bu.nat(c))), tail);
+
+/** Returns the collapsed argument of a base mark at x, reading ε_(Ω+x) as ψ₁(Ω₂x). */
+function baseArg(m: Mark, x: Bu.B): Bu.B {
+  switch (m.hole) {
+    case "coef":
+      return Bu.mul(powW(poly(m.a, m.c, Bu.nat(m.d))), x);
+    case "expAdd":
+      return powW(poly(m.a, m.c, x));
+    case "expOmega":
+      return powW(Bu.add(Bu.mul(powW(Bu.nat(2)), Bu.nat(m.a)), Bu.mul(W1, x)));
+    case "expOmega2":
+      return powW(Bu.mul(powW(Bu.nat(2)), x));
+    case "expExp":
+      return powW(powW(x));
+    default:
+      return Bu.psi(1, Bu.mul(OMEGA2, x));
+  }
+}
+
+const post = (html: string, arg: Arg, low: Bu.B = Bu.ONE): Post => ({ html, arg, low });
+const inner = (html: string, arg: Arg): Post => post(html, arg, LOW_W);
+const times = (list: readonly Post[], prefix: string, by: Bu.B): Post[] => list.map((p) => post(p.html.replace("ψ(", `ψ(${prefix}`), (x) => Bu.mul(by, p.arg(x)), p.low));
+
+/** Builds Ordinal Markup's post-BHO mark templates, each with its collapsed argument. */
+function buildPostMarks(): Post[] {
+  let list = MARKS.map((m) => post(markHtml(m, "x", false), (x) => baseArg(m, x), m.hole === "coef" || m.hole === "eps" ? Bu.ONE : LOW_W));
+  const q2 = lift(Q0);
+  list = list.concat([post(`ψ(${Q})x)`, (x) => Bu.mul(Q0, x))], times(list, `${Q})`, Q0), [post(`ψ(${Q}+${Q}))x)`, (x) => Bu.mul(q2, x))], times(list, `${Q}+${Q}))`, q2));
+  const q3 = lift(QW);
+  const q4 = lift(Bu.mul(QW, Bu.nat(2)));
   list = list.concat(
-    [`ψ(${Q}+${Q})x))`, `ψ(${Q}+${Q}+Ω))x)`],
-    prefixed(list, `${Q}+${Q}+Ω))`),
-    [`ψ(${Q}+${Q}+Ω)+${Q})x))`, `ψ(${Q}+${Q}+Ω)2)x)`],
-    prefixed(list, `${Q}+${Q}+Ω)2)`),
+    [inner(`ψ(${Q}+${Q})x))`, (x) => lift(Bu.mul(Q0, x))), post(`ψ(${Q}+${Q}+Ω))x)`, (x) => Bu.mul(q3, x))],
+    times(list, `${Q}+${Q}+Ω))`, q3),
+    [inner(`ψ(${Q}+${Q}+Ω)+${Q})x))`, (x) => lift(Bu.add(QW, Bu.mul(Q0, x)))), post(`ψ(${Q}+${Q}+Ω)2)x)`, (x) => Bu.mul(q4, x))],
+    times(list, `${Q}+${Q}+Ω)2)`, q4),
   );
-  list = list.concat([`ψ(${Q}+${Q}+Ω)2+${Q})x))`, `ψ(${Q}+${Q}+Ω)x))`, `ψ(${Q}+${Q}+Ω2))x)`], prefixed(list, `${Q}+${Q}+Ω2))`));
-  list = list.map((m, i) => (i > BHO_INDEX ? m.replace("ψ(", "ψ(Ω<sub>2</sub>Ω+") : m));
-  list[BHO_INDEX] = "ψ(Ω<sub>2</sub>x)";
-  list.push("Hacker Alert x");
+  const q5 = lift(lift(Bu.mul(W1, Bu.nat(2))));
+  list = list.concat(
+    [
+      inner(`ψ(${Q}+${Q}+Ω)2+${Q})x))`, (x) => lift(Bu.add(Bu.mul(QW, Bu.nat(2)), Bu.mul(Q0, x)))),
+      inner(`ψ(${Q}+${Q}+Ω)x))`, (x) => lift(Bu.mul(QW, x))),
+      post(`ψ(${Q}+${Q}+Ω2))x)`, (x) => Bu.mul(q5, x)),
+    ],
+    times(list, `${Q}+${Q}+Ω2))`, q5),
+  );
+  list = list.map((p, i) => (i > BHO_INDEX ? post(p.html.replace("ψ(", "ψ(Ω<sub>2</sub>Ω+"), (x) => Bu.add(W2W, p.arg(x)), p.low) : p));
+  list[BHO_INDEX] = post("ψ(Ω<sub>2</sub>x)", (x) => Bu.mul(OMEGA2, x));
+  const last = list[list.length - 1];
+  list.push(post("Hacker Alert x", last.arg, last.low));
   return list;
 }
 
-const POST_MARKS = buildPostMarks();
+const POST = buildPostMarks();
+
+const LOG3 = Math.log10(3);
+
+/** Splits a stored post-BHO ordinal into its mark and slot; exact avoids overflow. */
+function postMark(ord: number, exact = false): { mark: Post; inner: number } {
+  const t = ord / BHO - 1;
+  let k = Math.floor(t);
+  let frac = Math.pow(3, t) - Math.pow(3, k);
+  const top = t - k >= 1 - 1e-12;
+  if (top || (!exact && !Number.isFinite(frac))) {
+    k += top ? 1 : 0;
+    frac = 0;
+  }
+  let inner = frac < 1 ? BHO * frac : storedOf(Math.log10(frac * BHO));
+  if (exact) {
+    const log = top ? -Infinity : k * LOG3 + Math.log10(Math.pow(3, t - k) - 1);
+    inner = log < 0 ? BHO * Math.pow(10, log) : storedOf(log + Math.log10(BHO));
+  }
+  return { mark: POST[Math.min(POST.length - 1, k + BHO_INDEX)], inner: inner < PSI_START ? 0 : Math.ceil(inner + 1e265) };
+}
 
 export function psiHtml(ord: number): string {
   if (ord < BHO * (1 - 1e-9)) return valHtml(decompose(ord));
   if (ord <= BHO * (1 + 1e-9)) return "BHO";
-  const t = ord / BHO - 1;
-  let k = Math.floor(t);
-  let frac = Math.pow(3, t) - Math.pow(3, k);
-  if (t - k >= 1 - 1e-12 || !Number.isFinite(frac)) {
-    k += t - k >= 1 - 1e-12 ? 1 : 0;
-    frac = 0;
-  }
-  const mark = POST_MARKS[Math.min(POST_MARKS.length - 1, k + BHO_INDEX)];
-  const inner = frac < 1 ? BHO * frac : storedOf(Math.log10(frac * BHO));
-  return inner < PSI_START ? mark.replace("·x", "").replace("x", "") : mark.replace("x", psiHtml(Math.ceil(inner + 1e265)));
+  const { mark, inner } = postMark(ord);
+  return inner === 0 ? mark.html.replace("·x", "").replace("x", "") : mark.html.replace("x", psiHtml(inner));
 }
 
 export interface PNode {
-  label: 0 | 1 | 2;
+  label: number;
   kids: PNode[];
+  copies?: number;
 }
 
 interface Mono {
@@ -242,9 +307,31 @@ function termOf(v: PsiVal): OTerm {
   }
 }
 
-/** Builds the Buchholz hydra of a post-epsilon ordinal; label 1 marks an Omega node. */
+const SLOT_DEPTH = 2;
+const LAST_MARK = BHO * (POST.length - BHO_INDEX) * (1 - 1e-12);
+
+function termOfKids(kids: readonly PNode[]): Bu.B {
+  let out: Bu.B = Bu.ZERO;
+  for (const k of kids) out = Bu.add(out, [{ v: k.label, a: termOfKids(k.kids), n: k.copies ?? 1 }]);
+  return out;
+}
+
+function kidsOfTerm(b: Bu.B): PNode[] {
+  return b.map((t) => (t.n > 1 ? { label: t.v, kids: kidsOfTerm(t.a), copies: t.n } : { label: t.v, kids: kidsOfTerm(t.a) }));
+}
+
+/** Returns the Buchholz term of a stored ordinal; an empty slot continues the previous mark. */
+export function psiTerm(ord: number, depth = 0): Bu.B {
+  if (ord < BHO * (1 - 1e-9)) return termOfKids(psiTree(ord).kids);
+  if (ord <= BHO * (1 + 1e-9)) return Bu.psi(0, OMEGA2);
+  const { mark, inner } = postMark(Math.min(ord, LAST_MARK), true);
+  const open = inner === 0 || depth >= SLOT_DEPTH;
+  return Bu.psi(0, mark.arg(open ? mark.low : psiTerm(inner, depth + 1)));
+}
+
+/** Builds the Buchholz hydra of a post-epsilon ordinal; a node's label is its cardinal level. */
 export function psiTree(ord: number): PNode {
-  if (ord >= BHO * (1 - 1e-9)) return { label: 0, kids: [{ label: 0, kids: [{ label: 2, kids: [] }] }] };
+  if (ord >= BHO * (1 - 1e-9)) return { label: 0, kids: kidsOfTerm(psiTerm(ord)) };
   return { label: 0, kids: [{ label: 0, kids: termKids(termOf(decompose(ord))) }] };
 }
 

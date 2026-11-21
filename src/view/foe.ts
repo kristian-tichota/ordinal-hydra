@@ -91,7 +91,7 @@ export class FoeToken {
     this.chopAt = Math.min(1, this.chopAt + dt / CHOP_SECONDS);
   }
 
-  /** Starts a chop unless one is in progress, so chops never exceed 1 / CHOP_SECONDS per second. */
+  /** Starts a chop unless one is in progress. */
   strike(): void {
     if (this.chopAt >= 1) this.chopAt = 0;
   }
