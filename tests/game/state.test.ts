@@ -1,6 +1,7 @@
 import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
-import { deserialize, exportSave, fresh, importSave, serialize } from "../../src/game/state";
+import { SAVE_KEY } from "../../src/config";
+import { deserialize, exportSave, fresh, importSave, load, serialize } from "../../src/game/state";
 import { OmegaNum } from "../../src/math/hyper";
 
 describe("saves", () => {
@@ -31,6 +32,18 @@ describe("saves", () => {
   it("rejects NaN and accepts plain numbers for huge values", () => {
     const t = deserialize(JSON.stringify({ incrementy: "NaN", collapse: { omega: "1e30" }, verse: { ord: 7, incrementy: "NaN" } }));
     expect([t.incrementy.eq(0), t.collapse.omega.eq(1e30), t.verse.ord.eq(7), t.verse.incrementy.eq(0)]).toEqual([true, true, true, true]);
+  });
+
+  it("keeps an unreadable save aside instead of losing it", () => {
+    const store = new Map<string, string>([[SAVE_KEY, "{broken"]]);
+    const local = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+    Object.assign(globalThis, { localStorage: local });
+    try {
+      expect(load().ord).toBe(0);
+      expect(store.get(`${SAVE_KEY}-unreadable`)).toBe("{broken");
+    } finally {
+      Reflect.deleteProperty(globalThis, "localStorage");
+    }
   });
 
   it("keeps fresh Decimals independent between fields", () => {

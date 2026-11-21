@@ -245,19 +245,26 @@ export function importSave(text: string): State {
   return deserialize(decodeURIComponent(escape(atob(text.trim()))));
 }
 
-export function save(s: State): void {
+function store(key: string, text: string): void {
   try {
-    localStorage.setItem(SAVE_KEY, serialize(s));
+    localStorage.setItem(key, text);
   } catch {
     return;
   }
 }
 
+export function save(s: State): void {
+  store(SAVE_KEY, serialize(s));
+}
+
+/** Loads the save; an unreadable save is kept under its own key before a fresh start. */
 export function load(): State {
+  let text: string | null = null;
   try {
-    const text = localStorage.getItem(SAVE_KEY);
+    text = localStorage.getItem(SAVE_KEY);
     return text ? deserialize(text) : fresh();
   } catch {
+    if (text) store(`${SAVE_KEY}-unreadable`, text);
     return fresh();
   }
 }
