@@ -19,8 +19,9 @@ import { Tabs } from "./tabs";
 import { toastStack } from "./toasts";
 import { portalTransition } from "./transition";
 
-export type { AutoKey, AutoLimit, Autoprestiger, Game, SettingKey, Ui } from "./contract";
+export type { AutoLimit, Autoprestiger, Game, SettingKey, Switch, Ui } from "./contract";
 export { duration } from "./format";
+export { HOTKEYS, type Hotkey, keyCode } from "./keys";
 export { TAB } from "./tabs";
 
 const SIDE_PANEL_MIN_PX = 860;
@@ -29,13 +30,14 @@ const CHALLENGES_UPGRADE = 4;
 /** Builds the DOM interface into #app and returns its handles. */
 export function buildUi(game: Game): Ui {
   const app = document.getElementById("app")!;
+  const state = () => game.s;
   const toasts = toastStack();
-  const confirm = new Confirm(toasts.show);
+  const confirm = new Confirm(toasts.show, state);
   const announcer = recordAnnouncer(toasts.show);
   const transition = portalTransition();
   const hud = buildHud();
   const controls = buildControls(game);
-  const tabs = new Tabs(app, () => game.s);
+  const tabs = new Tabs(app, state);
   const boosters = boostersPage(game, confirm, tabs);
   const collapse = collapsePage(game, confirm, tabs);
   tabs.add("Markup", (s) => begun(s) && !inVerse(s), markupPage(game, tabs));
@@ -53,7 +55,7 @@ export function buildUi(game: Game): Ui {
   return {
     update: () => {
       const s = game.s;
-      confirm.update(s);
+      confirm.update();
       hud.update(s);
       controls.update(s);
       tabs.update(s);

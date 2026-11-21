@@ -1,7 +1,7 @@
 import type { State } from "../game/state";
 import { button, h, setClass, setShown } from "./dom";
 import type { View } from "./kit";
-import type { Tabs } from "./tabs";
+import { type Page, type Tabs, select } from "./tabs";
 
 export interface Subtab {
   name: string;
@@ -10,7 +10,7 @@ export interface Subtab {
 }
 
 /** Sub-tabs inside a page; the strip shows once two are revealed. */
-export class Subtabs {
+class Subtabs {
   private readonly nav = h("nav", "subtabs");
   private readonly buttons: HTMLButtonElement[];
   private current = 0;
@@ -18,11 +18,17 @@ export class Subtabs {
   constructor(
     parent: HTMLElement,
     private readonly entries: readonly Subtab[],
-    private readonly state: () => State,
     private readonly tabs: Tabs,
     private readonly tab: number,
   ) {
-    this.buttons = entries.map((e, i) => this.nav.appendChild(button(e.name, () => this.open(i))));
+    this.nav.setAttribute("role", "tablist");
+    this.buttons = entries.map((e, i) => {
+      const b = this.nav.appendChild(button(e.name, () => this.open(i)));
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", "false");
+      e.view.root.setAttribute("role", "tabpanel");
+      return b;
+    });
     parent.append(this.nav);
     for (const e of entries) parent.append(e.view.root);
     this.select(0);
@@ -55,7 +61,7 @@ export class Subtabs {
   }
 
   private open(i: number): void {
-    this.entries[i].view.update(this.state());
+    this.entries[i].view.update(this.tabs.state());
     this.select(i);
   }
 
@@ -63,8 +69,23 @@ export class Subtabs {
     this.current = i;
     for (let j = 0; j < this.entries.length; j++) {
       setShown(this.entries[j].view.root, j === i);
-      setClass(this.buttons[j], "on", j === i);
+      select(this.buttons[j], j === i);
     }
     setClass(this.buttons[i], "new", false);
   }
+}
+
+/** Creates a tab page: an optional header, then its revealed sub-tabs. */
+export function tabbedPage(tabs: Tabs, tab: number, entries: readonly Subtab[], head?: (root: HTMLElement) => (s: State) => void): Page {
+  const root = h("section", "page");
+  const updateHead = head?.(root);
+  const subtabs = new Subtabs(root, entries, tabs, tab);
+  return {
+    root,
+    watch: (s) => subtabs.watch(s),
+    update: (s) => {
+      updateHead?.(s);
+      subtabs.update(s);
+    },
+  };
 }

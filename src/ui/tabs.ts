@@ -17,6 +17,13 @@ interface Tab {
   readonly visible: (s: State) => boolean;
 }
 
+/** Marks a tab button as selected. */
+export function select(b: HTMLButtonElement, on: boolean): void {
+  if (b.classList.contains("on") === on) return;
+  b.classList.toggle("on", on);
+  b.setAttribute("aria-selected", on ? "true" : "false");
+}
+
 /** Side panel with revealed tabs, folded to its tab strip when no tab is open. */
 export class Tabs {
   readonly panel = h("aside", "panel");
@@ -28,8 +35,9 @@ export class Tabs {
 
   constructor(
     private readonly app: HTMLElement,
-    private readonly state: () => State,
+    readonly state: () => State,
   ) {
+    this.strip.setAttribute("role", "tablist");
     put(this.panel, this.strip);
   }
 
@@ -46,11 +54,15 @@ export class Tabs {
   add(name: string, visible: (s: State) => boolean, page: Page, icon = ""): void {
     const i = this.tabs.length;
     const b = button(icon ? "" : name, () => (i === this.current && !this.isFolded ? this.close() : this.show(i)));
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", "false");
     if (icon) {
       b.innerHTML = icon;
       b.classList.add("gear");
       b.setAttribute("aria-label", name);
     }
+    page.root.setAttribute("role", "tabpanel");
+    page.root.setAttribute("aria-label", name);
     this.strip.append(b);
     this.panel.append(page.root);
     this.tabs.push({ button: b, page, visible });
@@ -107,7 +119,7 @@ export class Tabs {
     for (let j = 0; j < this.tabs.length; j++) {
       const open = !on && j === this.current;
       setShown(this.tabs[j].page.root, open);
-      setClass(this.tabs[j].button, "on", open);
+      select(this.tabs[j].button, open);
     }
   }
 }

@@ -5,47 +5,48 @@ import type { State } from "../../game/state";
 import { strengthHtml } from "../../math/battle";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setTextOf } from "../dom";
-import { ICON, prose } from "../format";
-import { line, section } from "../kit";
+import { ICON, laurelCost, prose, times } from "../format";
+import { hint } from "../keys";
+import { card, line, section, setPicked } from "../kit";
 import type { Page } from "../tabs";
 
 const regrowthHtml = (pick: number): string => `r(n) = ${REGROWTH[pick].label}`;
 const rageText = (rank: number): string => `n₀ = base ${RAGE[rank].label}`;
-const rageStepHtml = (rank: number): string => `${RAGE[rank].label} · ${ICON.laurel}${RAGE[rank].cost}`;
-const vigorStepHtml = (level: number): string => `×${VIGOR.mult} · ${ICON.laurel}${vigorCost(level)}`;
+const rageStepHtml = (rank: number): string => `${RAGE[rank].label} · ${laurelCost(RAGE[rank].cost)}`;
+const vigorStepHtml = (level: number): string => `×${VIGOR.mult} · ${laurelCost(vigorCost(level))}`;
+const vigorLevelText = (level: number): string => `${level}/${VIGOR.max}`;
+const vigorMultHtml = (x: number): string => times(x, 2);
 
 function tierHtml(spec: OpponentSpec, tier: number): string {
   const goal = spec.tiers[tier];
   if (!goal) return "✓";
   const perk = goal.perk ? ` · ${ICON.gem}${PERKS[goal.perk].name}` : "";
-  return `≥ <span class="label strong">${strengthHtml(goalStrength(goal.goal), 10)}</span> · +${ICON.laurel}${goal.laurels}${perk}`;
+  return `≥ <span class="label strong">${strengthHtml(goalStrength(goal.goal), 10)}</span> · +${laurelCost(goal.laurels)}${perk}`;
 }
 
 /** Creates the Arena tab: regrowth ladder, Rage, Vigor, opponents, and perks. */
 export function arenaPage(game: Game): Page {
   const root = h("section", "page");
   const regrowth = section(root, "Regrowth");
-  const ladder = h("div", "ladder");
+  const ladder = h("div", "picks");
   const rungs = REGROWTH.map((step, i) => {
     const b = button("", () => (i <= game.s.arena.regrowth ? game.pickRegrowth(i) : game.buyRegrowth()));
     b.innerHTML = step.label;
+    b.setAttribute("aria-pressed", "false");
     ladder.append(b);
-    return { b, plain: step.label, priced: `${step.label}<small>${ICON.laurel}${step.cost}</small>` };
+    return { b, plain: step.label, priced: `${step.label}<small>${laurelCost(step.cost)}</small>` };
   });
   regrowth.box.append(ladder);
   const rageButton = button("", () => game.buyRage());
   const vigorButton = button("", () => game.buyVigor());
   const rage = line(root, "Rage", rageButton);
   const vigor = line(root, "Vigor", vigorButton);
+  const vigorLevel = vigor.value.appendChild(h("span"));
+  const vigorEffect = vigor.value.appendChild(h("span", "faint rate"));
   const foes = h("div", "sec");
   root.append(foes);
   const cards = OPPONENTS.map((spec) => {
-    const card = h("div", "card foe");
-    const title = h("div", "title");
-    const name = h("span");
-    name.innerHTML = `<i class="disc ${spec.id}"></i>${spec.name}`;
-    const record = h("span");
-    put(title, name, record);
+    const c = card(foes, `<i class="disc ${spec.id}"></i>${spec.name}`, "foe");
     const pips = h("div", "pips");
     const dots = spec.tiers.map((t) => {
       const dot = h("i", t.perk ? "gem" : "");
@@ -53,14 +54,11 @@ export function arenaPage(game: Game): Page {
       return pips.appendChild(dot);
     });
     const next = h("span", "grow");
-    const duel = button("Duel", () => game.duel(spec.id), "primary", "D");
-    const foot = h("div", "row");
-    put(foot, next, duel);
-    put(card, title, pips, foot);
-    foes.append(card);
+    const duel = button("Duel", () => game.duel(spec.id), "primary", hint("duel"));
+    put(c.el, pips, put(h("div", "row"), next, duel));
     const recordText = (tier: number): string => `${tier}/${spec.tiers.length}`;
     const nextHtml = (tier: number): string => tierHtml(spec, tier);
-    return { spec, card, record, dots, next, duel, recordText, nextHtml };
+    return { spec, c, dots, next, duel, recordText, nextHtml };
   });
   const perks = section(root, "Perks");
   const perkRows = PERK_IDS.map((id) => {
@@ -81,7 +79,7 @@ export function arenaPage(game: Game): Page {
       const next = i === owned + 1;
       setShown(b, i <= owned || (next && gateMet(s, REGROWTH[i].gate)));
       setClass(b, "owned", i <= owned);
-      setClass(b, "picked", i === pick);
+      setPicked(b, i === pick);
       setHtml(b, next ? priced : plain);
       setOff(b, next && have < REGROWTH[i].cost);
     }
@@ -102,7 +100,8 @@ export function arenaPage(game: Game): Page {
     const level = s.arena.vigor;
     const maxed = level >= VIGOR.max;
     setShown(vigor.el, laurelsEarned(s) > 0 || level > 0);
-    setHtml(vigor.value, `${level}/${VIGOR.max}<span class="faint"> · ×${vigorMult(s).toFixed(2)}</span>`);
+    setTextOf(vigorLevel, level, vigorLevelText);
+    setHtmlOf(vigorEffect, vigorMult(s), vigorMultHtml);
     setShown(vigorButton, !maxed);
     setHtmlOf(vigorButton, level, vigorStepHtml);
     setOff(vigorButton, maxed || have < vigorCost(level));
@@ -110,15 +109,15 @@ export function arenaPage(game: Game): Page {
 
   const updateFoes = (s: State): void => {
     const dueling = game.dueling();
-    for (const c of cards) {
-      const open = gateMet(s, c.spec.gate);
-      setShown(c.card, open);
+    for (const { spec, c, dots, next, duel, recordText, nextHtml } of cards) {
+      const open = gateMet(s, spec.gate);
+      setShown(c.el, open);
       if (!open) continue;
-      const tier = s.arena.tiers[c.spec.id];
-      setTextOf(c.record, tier, c.recordText);
-      for (let i = 0; i < c.dots.length; i++) setClass(c.dots[i], "won", i < tier);
-      setHtmlOf(c.next, tier, c.nextHtml);
-      setOff(c.duel, dueling);
+      const tier = s.arena.tiers[spec.id];
+      setTextOf(c.side, tier, recordText);
+      for (let i = 0; i < dots.length; i++) setClass(dots[i], "won", i < tier);
+      setHtmlOf(next, tier, nextHtml);
+      setOff(duel, dueling);
     }
   };
 

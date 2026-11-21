@@ -19,16 +19,15 @@ export function portalView(game: Game, confirm: Confirm): View {
   const root = h("div");
   const best = line(root, "Best Incrementy");
   const achievements = line(root, "Achievements");
-  const enter = confirm.button("Enter the Incrementyverse", "gold", "Incrementyverse", () => game.enterVerse(), canEnterVerse);
-  const control = h("div", "row control");
-  put(control, enter.el);
-  root.append(control);
+  const enter = confirm.button("Enter the Incrementyverse", { name: "Incrementyverse", act: () => game.enterVerse(), enabled: canEnterVerse, cls: "gold" });
+  root.append(put(h("div", "row"), enter.el));
 
   return {
     root,
     update: (s) => {
       setHtmlOf(best.value, s.bestIncrementy, bestHtml);
       setTextOf(achievements.value, s.records.achievements.length, achievementsText);
+      enter.update(s);
     },
   };
 }

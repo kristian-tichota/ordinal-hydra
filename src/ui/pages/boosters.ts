@@ -2,14 +2,14 @@ import { UPGRADES, type UpgradeSpec } from "../../config";
 import { canBoost, upgradeAvailable, upgradeVisible } from "../../game/actions";
 import { boostBulk, boostCost, boostMult, boosters, has, singLevel, spentBoosters, tier2Speed, upgradeCost } from "../../game/rules";
 import type { State } from "../../game/state";
-import { BHO, psiHtml } from "../../math/psi";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
-import { button, h, setClass, setHtmlOf, setOff, setShown } from "../dom";
-import { ICON, boldHtml, fmt, prose, shortHtml } from "../format";
-import { type View, line, section, setToggle } from "../kit";
+import { h, setClass, setHtmlOf, setShown } from "../dom";
+import { ICON, boldHtml, boosterCost, psiOpHtml, shortHtml, speedHtml } from "../format";
+import { hint } from "../keys";
+import { type Upgrade, type View, grid, line, lock, section, setToggle, setUpgrade, toggle, upgrade } from "../kit";
 import { incrementyReady } from "../status";
-import { Subtabs } from "../subtabs";
+import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
 import { incrementyView } from "./incrementy";
 
@@ -18,11 +18,8 @@ const COLLAPSE_UPGRADE = 16;
 
 const refundHtml = (spent: number): string => `Refund · ${spent}`;
 const boostsHtml = (n: number): string => `Factor Boost <span class="faint">${n}</span>`;
-const costHtml = (cost: number): string => `<span class="label strong">${cost > BHO ? `BHO ×${fmt(cost / BHO)}` : psiHtml(cost)}</span>`;
+const costHtml = (cost: number): string => `<span class="label strong">${psiOpHtml(cost)}</span>`;
 const gainHtml = (n: number): string => `+${n}`;
-const rateHtml = (x: number): string => `<span class="faint">${fmt(x)}/s</span>`;
-
-const boosterCostHtml = (cost: number): string => ICON.booster + shortHtml(cost);
 
 const triangle = (n: number): number => (n * (n + 1)) / 2;
 
@@ -33,10 +30,9 @@ function boostGain(s: State): number {
   return bulk > 0 ? triangle(s.boosts + bulk) - triangle(s.boosts) : s.boosts + 1;
 }
 
-function upgradeHtml(spec: UpgradeSpec): string {
-  const need = spec.completions ? ` · ${ICON.pip}${spec.completions}` : "";
-  const cost = spec.locked ? "—" : spec.free ? `≥ ${shortHtml(spec.cost)}${need}` : boosterCostHtml(spec.cost);
-  return `${prose(spec.text)}<b>${cost}</b>`;
+function priceHtml(spec: UpgradeSpec): string {
+  if (!spec.free) return boosterCost(spec.cost);
+  return `≥ ${shortHtml(spec.cost)}${spec.completions ? ` · ${ICON.pip}${spec.completions}` : ""}`;
 }
 
 export interface BoostersPage extends Page {
@@ -45,48 +41,44 @@ export interface BoostersPage extends Page {
 
 function upgradesView(game: Game, confirm: Confirm): View {
   const root = h("div");
-  const grid = h("div", "grid4");
-  const cells = UPGRADES.map((spec, i) => {
+  const cells = grid(root, 4);
+  const guard = confirm.button("", { name: UPGRADES[COLLAPSE_UPGRADE - 1].text, act: () => game.buyUpgrade(COLLAPSE_UPGRADE), enabled: (s) => upgradeAvailable(s, COLLAPSE_UPGRADE) });
+  const ups = UPGRADES.map((spec, i): Upgrade & { discounted: boolean } => {
     const u = i + 1;
-    const guarded = u === COLLAPSE_UPGRADE;
-    const act = (): void => game.upgrade(u);
-    const el = guarded ? confirm.button("", "up", spec.text, act, (s) => upgradeAvailable(s, u)).el : button("", act, "up");
-    el.innerHTML = upgradeHtml(spec);
-    if (spec.locked) el.classList.add("locked");
-    grid.append(el);
-    const discounted = u % 4 === 1 && !spec.locked && !spec.free;
-    return { el, guarded, cost: discounted ? el.querySelector("b") : null };
+    const cell = upgrade(cells, spec.text, u === COLLAPSE_UPGRADE ? guard.el : () => game.buyUpgrade(u), priceHtml(spec));
+    if (spec.locked) lock(cell);
+    return { ...cell, discounted: u % 4 === 1 && !spec.locked && !spec.free };
   });
-  root.append(grid);
   const tier2 = section(root, "Tier 2");
   const autoSpecs = [
     { key: "autoMax", name: "Max All", upgrade: 2 },
     { key: "autoMarkup", name: "Markup", upgrade: 3 },
   ] as const;
-  const autos = autoSpecs.map(({ key, name, upgrade }) => {
-    const toggle = button("", () => game.toggleAuto(key), "toggle");
-    return { key, upgrade, toggle, row: line(tier2.box, name, toggle) };
+  const autos = autoSpecs.map(({ key, name, upgrade: u }) => {
+    const sw = toggle(() => game.toggle(key));
+    const row = line(tier2.box, name, sw);
+    row.value.classList.add("faint");
+    return { key, u, sw, row };
   });
 
   return {
     root,
     update: (s) => {
-      for (let i = 0; i < cells.length; i++) {
-        const { el, guarded, cost } = cells[i];
+      for (let i = 0; i < ups.length; i++) {
+        const cell = ups[i];
         const u = i + 1;
-        setShown(el, upgradeVisible(s, u));
-        if (cost) setHtmlOf(cost, upgradeCost(s, u), boosterCostHtml);
-        setClass(el, "bought", has(s, u));
-        if (!guarded) setOff(el, !upgradeAvailable(s, u));
+        setShown(cell.el, upgradeVisible(s, u));
+        if (cell.discounted) setHtmlOf(cell.cost, upgradeCost(s, u), boosterCost);
+        setUpgrade(cell, upgradeAvailable(s, u), has(s, u));
       }
       const speed = tier2Speed(s);
       let any = false;
-      for (const { key, upgrade, toggle, row } of autos) {
-        const owned = has(s, upgrade);
+      for (const { key, u, sw, row } of autos) {
+        const owned = has(s, u);
         any ||= owned;
         setShown(row.el, owned);
-        setHtmlOf(row.value, speed, rateHtml);
-        setToggle(toggle, s[key]);
+        setHtmlOf(row.value, speed, speedHtml);
+        setToggle(sw, s[key]);
       }
       setShown(tier2.box, any);
     },
@@ -95,38 +87,29 @@ function upgradesView(game: Game, confirm: Confirm): View {
 
 /** Creates the Boosters tab: Factor Boost, Refund, upgrades, Tier 2, and Incrementy. */
 export function boostersPage(game: Game, confirm: Confirm, tabs: Tabs): BoostersPage {
-  const root = h("section", "page");
-  const boost = confirm.button("", "gold", "Factor Boost", () => game.boost(), canBoost, "B");
-  const refund = confirm.button("", "", "Refund", () => game.refund(), (s) => spentBoosters(s) > 0, "R");
-  const count = line(root, "Boosters", refund.el);
-  const boostRow = line(root, "Factor Boost", boost.el);
-  const subtabs = new Subtabs(
-    root,
+  const boost = confirm.button("", { name: "Factor Boost", act: () => game.boost(), enabled: canBoost, cls: "gold", hint: hint("boost") });
+  const refund = confirm.button("", { name: "Refund", act: () => game.refund(), enabled: (s) => spentBoosters(s) > 0, hint: hint("refund") });
+  const page = tabbedPage(
+    tabs,
+    TAB.boosters,
     [
       { name: "Upgrades", view: upgradesView(game, confirm) },
       { name: "Incrementy", view: incrementyView(game), visible: (s) => has(s, INCREMENTY_UPGRADE) },
     ],
-    () => game.s,
-    tabs,
-    TAB.boosters,
-  );
-
-  const updateHeader = (s: State): void => {
-    setHtmlOf(count.value, boosters(s), boldHtml);
-    setHtmlOf(refund.el, spentBoosters(s), refundHtml);
-    setHtmlOf(boostRow.label, s.boosts, boostsHtml);
-    setHtmlOf(boostRow.value, boostCost(s), costHtml);
-    setHtmlOf(boost.el, boostGain(s), gainHtml);
-    setClass(boost.el, "spill", canBoost(s) && incrementyReady(s));
-  };
-
-  return {
-    root,
-    press: { boost: boost.press, refund: refund.press },
-    watch: (s) => subtabs.watch(s),
-    update: (s) => {
-      updateHeader(s);
-      subtabs.update(s);
+    (root) => {
+      const count = line(root, "Boosters", refund.el);
+      const boostRow = line(root, "Factor Boost", boost.el);
+      return (s) => {
+        setHtmlOf(count.value, boosters(s), boldHtml);
+        setHtmlOf(refund.el, spentBoosters(s), refundHtml);
+        refund.update(s);
+        setHtmlOf(boostRow.label, s.boosts, boostsHtml);
+        setHtmlOf(boostRow.value, boostCost(s), costHtml);
+        setHtmlOf(boost.el, boostGain(s), gainHtml);
+        boost.update(s);
+        setClass(boost.el, "spill", canBoost(s) && incrementyReady(s));
+      };
     },
-  };
+  );
+  return { ...page, press: { boost: boost.press, refund: refund.press } };
 }

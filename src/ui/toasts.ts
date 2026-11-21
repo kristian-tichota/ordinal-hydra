@@ -11,6 +11,7 @@ export interface Toasts {
 /** Creates the toast stack, which keeps the newest few messages. */
 export function toastStack(): Toasts {
   const root = h("div", "toasts");
+  root.setAttribute("role", "status");
   const show = (text: string): void => {
     const t = h("div", "toast", text);
     root.append(t);

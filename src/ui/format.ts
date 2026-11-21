@@ -5,6 +5,8 @@ import { bigText, numText } from "../math/magnitude";
 import { fromInt, toHtml } from "../math/ordinal";
 import { BHO, psiHtml } from "../math/psi";
 
+export type Amount = number | Decimal | OmegaNum;
+
 export const ICON = {
   op: '<i class="dot op"></i>',
   laurel: '<i class="dot laurel"></i>',
@@ -17,7 +19,7 @@ export const ICON = {
 } as const;
 
 /** Formats a number, Decimal, or OmegaNum as html. */
-export function fmt(x: number | Decimal | OmegaNum): string {
+export function fmt(x: Amount): string {
   if (typeof x === "number") return numText(x, true);
   return x instanceof OmegaNum ? hugeText(x, true) : bigText(x, true);
 }
@@ -26,7 +28,7 @@ const SHORT_FROM = 1e6;
 const SHORT_UNTIL = 1e300;
 
 /** Formats a cost for a narrow cell: scientific from a million, bare powers of ten. */
-export function shortHtml(x: number | Decimal | OmegaNum): string {
+export function shortHtml(x: Amount): string {
   if (x instanceof OmegaNum) return topArrow(x) <= 1 ? shortHtml(hugeToDecimal(x)) : fmt(x);
   if (typeof x !== "number") return x.lt(SHORT_UNTIL) ? shortHtml(x.toNumber()) : fmt(x);
   if (x < SHORT_FROM || !Number.isFinite(x)) return fmt(x);
@@ -42,6 +44,11 @@ const ORDINAL_TERMS = 3;
 export function ordinalHtml(x: number, b: number): string {
   if (!Number.isFinite(x)) return "—";
   if (b > PSI_BASE || x < CORE.psiModeOrd) return toHtml(fromInt(x, b), ORDINAL_TERMS);
+  return psiOpHtml(x);
+}
+
+/** Formats OP past the ψ threshold as a ψ mark or a BHO multiple. */
+export function psiOpHtml(x: number): string {
   return x > BHO * (1 + 1e-9) ? `BHO ×${fmt(x / BHO)}` : psiHtml(x);
 }
 
@@ -69,9 +76,27 @@ export function duration(sec: number): string {
   return `${fmt(sec / 3.156e7)} y`;
 }
 
+/** Formats a multiplier, with fixed decimals while it stays small. */
+export function times(x: number, digits = -1): string {
+  return digits >= 0 && x < SHORT_FROM ? `×${x.toFixed(digits)}` : `×${fmt(x)}`;
+}
+
+/** Returns a formatter that prefixes a short amount with a currency icon. */
+const priced =
+  (icon: string) =>
+  (x: Amount): string =>
+    icon + shortHtml(x);
+
+export const opCost = priced(ICON.op);
+export const boosterCost = priced(ICON.booster);
+export const incrementyCost = priced(ICON.incrementy);
+export const fnCost = priced(ICON.fn);
+export const omegaCost = (x: Amount): string => `${shortHtml(x)} ℵω`;
+export const laurelCost = (n: number): string => ICON.laurel + n;
+
 export const challengeName = (c: number): string => `Challenge ${c}`;
-export const opHtml = (x: number): string => `${fmt(x)} OP`;
-export const boldHtml = (n: number): string => `<b>${n}</b>`;
-export const amountHtml = (x: number | Decimal | OmegaNum): string => `<b>${fmt(x)}</b>`;
-export const omegaHtml = (x: number | Decimal): string => `${shortHtml(x)} ℵω`;
+export const boldHtml = (x: Amount): string => `<b>${fmt(x)}</b>`;
 export const powerHtml = (exponent: number): string => `10<sup>${fmt(exponent)}</sup>`;
+export const speedHtml = (x: Amount): string => `${fmt(x)}/s`;
+export const gainHtml = (x: Amount): string => `+${fmt(x)}/s`;
+export const timesHtml = (x: number): string => times(x);

@@ -2,14 +2,13 @@ import type { Lever } from "../game/singularity";
 import type { State } from "../game/state";
 import type { Style } from "../math/battle";
 
-export type AutoKey = "autoMax" | "autoMarkup" | "autoShift" | "autoBoost" | "autoBuy" | "autoComplete" | "autoCollapse" | "collapseFirst" | "advancedShift";
+export type Switch = "autoMax" | "autoMarkup" | "autoShift" | "autoBoost" | "autoBuy" | "autoComplete" | "autoCollapse" | "collapseFirst" | "advancedShift" | "darkMax";
 export type AutoLimit = "completeAt" | "eightAt" | "collapseAfter";
 export type Autoprestiger = "shiftAuto" | "boostAuto";
 export type SettingKey = Exclude<keyof State["settings"], "dark">;
 
-/** Live state and the commands the interface invokes. */
-export interface Game {
-  s: State;
+/** Ordinal, Markup, Tier 1 autoclickers, Factors, and Factor Shift. */
+interface MarkupCommands {
   successor(): void;
   maximize(): void;
   markup(): void;
@@ -18,20 +17,39 @@ export interface Game {
   buyLim(): void;
   buyFactor(i: number): void;
   shift(): void;
+}
+
+/** Factor Boost, Refund, Booster Upgrades, Incrementy, and Manifolds. */
+interface BoosterCommands {
   boost(): void;
   refund(): void;
-  upgrade(u: number): void;
+  buyUpgrade(u: number): void;
   buyIncrementy(i: number): void;
   maxIncrementy(): void;
   manifold(): void;
-  enter(c: number): void;
-  exit(): void;
-  complete(): void;
+}
+
+/** Challenges, including Challenge 9, and Omega Challenges. */
+interface ChallengeCommands {
+  enterChallenge(c: number): void;
+  exitChallenge(): void;
+  completeChallenge(): void;
+  enterOmega(n: number, pair: readonly number[]): void;
+  exitOmega(): void;
+}
+
+/** Duels and Laurel purchases. */
+interface ArenaCommands {
   duel(style: Style): void;
+  dueling(): boolean;
   buyRegrowth(): void;
   pickRegrowth(rank: number): void;
   buyRage(): void;
   buyVigor(): void;
+}
+
+/** Collapse, Cardinals, Aleph Upgrades, and Tier 3. */
+interface CollapseCommands {
   collapse(): void;
   restartCollapse(): void;
   assign(i: number, all: boolean): void;
@@ -40,22 +58,25 @@ export interface Game {
   buyAleph(n: number): void;
   buyAutoprestiger(kind: Autoprestiger): void;
   maxAutoprestigers(): void;
-  toggleAuto(key: AutoKey): void;
   setAutoLimit(key: AutoLimit, value: number): void;
-  toggleSetting(key: SettingKey): void;
+}
+
+/** Dark Upgrades, Singularity, Functions, and Refund Points. */
+interface SingularityCommands {
   buyDark(i: number): void;
   getDarkManifolds(): void;
-  toggleDarkMax(): void;
   raiseSingularity(lever: Lever): void;
   lowerSingularity(): void;
-  buyFunction(id: number): void;
-  enterOmega(n: number, pair: readonly number[]): void;
-  exitOmega(): void;
-  respecFunctions(): void;
-  buyMaxFunctions(): void;
   maximizeSingularity(): void;
   singularityToOne(): void;
   setManifoldLevel(m: number): void;
+  buyFunction(id: number): void;
+  buyMaxFunctions(): void;
+  respecFunctions(): void;
+}
+
+/** The Incrementyverse: Incrementy, upgrades, Fractal Engine, and Energy Orbs. */
+interface VerseCommands {
   enterVerse(): void;
   buyVerseIncrementy(i: number): void;
   toggleVerseAuto(i: number): void;
@@ -64,12 +85,22 @@ export interface Game {
   fractalShift(): void;
   buyFractalUpgrade(i: number): void;
   toggleOrb(i: number): void;
+}
+
+/** Switches, settings, theme, and saves. */
+interface OptionCommands {
+  toggle(key: Switch): void;
+  toggleSetting(key: SettingKey): void;
   toggleTheme(): void;
   exportSave(): string;
   importSave(text: string): boolean;
   hardReset(): void;
-  dueling(): boolean;
   toast(text: string): void;
+}
+
+/** Live state and the commands the interface invokes. */
+export interface Game extends MarkupCommands, BoosterCommands, ChallengeCommands, ArenaCommands, CollapseCommands, SingularityCommands, VerseCommands, OptionCommands {
+  s: State;
 }
 
 export interface DuelOverlay {

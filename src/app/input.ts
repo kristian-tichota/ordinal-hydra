@@ -1,6 +1,7 @@
 import { VIEW } from "../config";
 import { hasPerk } from "../game/arena";
 import { inVerse } from "../game/rules";
+import { HOTKEYS, type Hotkey, keyCode } from "../ui/ui";
 import type { PerfGraph } from "../view/perf";
 import type { Controller } from "./controller";
 
@@ -9,8 +10,8 @@ export interface Pointer {
   y: number;
 }
 
-const REPEATABLE = new Set(["Space", "KeyF"]);
-const FROZEN = new Set(["Space", "KeyF", "Enter", "KeyM", "KeyS", "KeyB", "KeyR", "KeyC", "KeyI"]);
+const REPEATABLE: ReadonlySet<Hotkey> = new Set(["successor", "maximize"]);
+const FROZEN: ReadonlySet<Hotkey> = new Set(["successor", "maximize", "markup", "maxAll", "shift", "boost", "refund", "collapse", "incrementy"]);
 
 /** Binds pointer, hold-to-repeat, and keyboard input; returns the live pointer position. */
 export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: PerfGraph): Pointer {
@@ -36,33 +37,36 @@ export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: Per
   hold(ui.holdTargets.maximize, game.maximize);
   for (const type of ["pointerup", "pointercancel", "blur"]) window.addEventListener(type, () => window.clearInterval(holdTimer));
 
-  const keys: Record<string, () => void> = {
-    Space: game.successor,
-    KeyF: game.maximize,
-    Enter: game.markup,
-    KeyM: game.maxAll,
-    KeyS: game.shift,
-    KeyB: ui.press.boost,
-    KeyR: ui.press.refund,
-    KeyC: ui.press.collapse,
-    KeyI: game.maxIncrementy,
-    KeyD: () => game.duel(game.lastStyle),
-    KeyT: game.toggleTheme,
-    Escape: () => game.duelShow.skip(),
-    F3: () => perf.toggle(),
+  const actions: Record<Hotkey, () => void> = {
+    successor: game.successor,
+    maximize: game.maximize,
+    markup: game.markup,
+    maxAll: game.maxAll,
+    shift: game.shift,
+    boost: ui.press.boost,
+    collapse: ui.press.collapse,
+    refund: ui.press.refund,
+    incrementy: game.maxIncrementy,
+    duel: () => game.duel(game.lastStyle),
+    skip: () => game.duelShow.skip(),
+    theme: game.toggleTheme,
+    frames: () => perf.toggle(),
   };
+  const byCode = new Map<string, Hotkey>();
+  for (const id of Object.keys(HOTKEYS) as Hotkey[]) byCode.set(keyCode(id), id);
+
   let lastRepeat = 0;
   window.addEventListener("keydown", (e) => {
     if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
     const focused = document.activeElement instanceof HTMLButtonElement;
     if (focused && (e.code === "Space" || e.code === "Enter")) return;
     if (e.code.startsWith("Digit")) return ui.tabKey(Number(e.code.slice(5)));
-    const action = keys[e.code];
-    if (!action || (inVerse(game.s) && FROZEN.has(e.code))) return;
+    const id = byCode.get(e.code);
+    if (!id || (inVerse(game.s) && FROZEN.has(id))) return;
     e.preventDefault();
-    if (e.repeat && (!REPEATABLE.has(e.code) || !hasPerk(game.s, "holdRepeat") || e.timeStamp - lastRepeat < VIEW.holdRepeatMs)) return;
+    if (e.repeat && (!REPEATABLE.has(id) || !hasPerk(game.s, "holdRepeat") || e.timeStamp - lastRepeat < VIEW.holdRepeatMs)) return;
     lastRepeat = e.timeStamp;
-    action();
+    actions[id]();
   });
   return pointer;
 }

@@ -1,5 +1,7 @@
 import type { State } from "../game/state";
-import { h, put, setClass, setText } from "./dom";
+import { button, h, put, setClass, setHtmlOf, setOff, setShown } from "./dom";
+import type { Guarded } from "./confirm";
+import { type Amount, fmt, prose, tagsHtml } from "./format";
 
 /** A block of interface that refreshes from the state. */
 export interface View {
@@ -18,9 +20,15 @@ export interface Line {
   value: HTMLElement;
 }
 
-export interface Tags {
-  box: HTMLElement;
-  items: HTMLSpanElement[];
+export interface Card {
+  el: HTMLElement;
+  side: HTMLElement;
+}
+
+export interface Upgrade {
+  el: HTMLButtonElement;
+  cost: HTMLElement;
+  level: HTMLElement;
 }
 
 /** Appends a section whose heading holds a title, a value, and an optional control. */
@@ -45,13 +53,116 @@ export function line(parent: HTMLElement, name: string, ...actions: HTMLButtonEl
   return { el, label, value };
 }
 
+/** Splits a line's value into a bold amount and a faint rate. */
+export function amountRate(l: Line): [HTMLElement, HTMLElement] {
+  return [l.value.appendChild(h("b")), l.value.appendChild(h("span", "faint rate"))];
+}
+
+/** Appends a card whose title row holds a name and a side value. */
+export function card(parent: HTMLElement, titleHtml: string, cls = ""): Card {
+  const el = h("div", cls ? `card ${cls}` : "card");
+  const title = h("div", "title");
+  const name = h("span");
+  name.innerHTML = titleHtml;
+  const side = h("span", "side");
+  put(title, name, side);
+  el.append(title);
+  parent.append(el);
+  return { el, side };
+}
+
+export interface ChallengeCard extends Card {
+  foot: HTMLElement;
+  goal: HTMLElement;
+}
+
+/** Appends a Challenge card: rule tags, a reward line, an entry button, and its goal. */
+export function challengeCard(parent: HTMLElement, name: string, rule: string, reward: string, entry: Guarded): ChallengeCard {
+  const c = card(parent, name);
+  const rules = h("div", "tags");
+  rules.innerHTML = tagsHtml(rule);
+  c.el.append(rules);
+  if (reward) {
+    const effect = h("div", "reward");
+    effect.innerHTML = prose(reward);
+    c.el.append(effect);
+  }
+  const goal = h("span", "grow goal");
+  const foot = put(h("div", "row"), entry.el, goal);
+  c.el.append(foot);
+  return { ...c, foot, goal };
+}
+
+/** Appends a grid of equal columns for upgrade buttons. */
+export function grid(parent: HTMLElement, columns: number): HTMLElement {
+  const el = h("div", "grid");
+  el.style.setProperty("--cols", String(columns));
+  parent.append(el);
+  return el;
+}
+
+/** Appends an upgrade button: its effect line, a price, and a hidden level badge. */
+export function upgrade(parent: HTMLElement, effect: string, act: (() => void) | HTMLButtonElement, price = ""): Upgrade {
+  const el = typeof act === "function" ? button("", act) : act;
+  el.classList.add("up");
+  const text = h("span");
+  text.innerHTML = prose(effect);
+  const cost = h("b");
+  cost.innerHTML = price;
+  const level = h("span", "lv");
+  level.hidden = true;
+  put(el, text, cost, level);
+  parent.append(el);
+  return { el, cost, level };
+}
+
+/** Marks an upgrade as permanently unavailable. */
+export function lock(u: Upgrade): void {
+  u.el.classList.add("locked");
+  u.cost.textContent = "—";
+}
+
+/** Shows an upgrade as bought, and enables it while it can be bought. */
+export function setUpgrade(u: Upgrade, can: boolean, bought: boolean): void {
+  setClass(u.el, "bought", bought);
+  setOff(u.el, !can);
+}
+
+/** Shows a repeatable upgrade's level once it is bought. */
+export function setLevel(u: Upgrade, n: Amount): void {
+  const bought = typeof n === "number" ? n > 0 : n.sign > 0 && (!("array" in n) || n.array.length > 1 || n.array[0] > 0);
+  setShown(u.level, bought);
+  if (bought) setHtmlOf(u.level, n, fmt);
+}
+
+/** Creates an On or Off switch that exposes its state. */
+export function toggle(act: () => void, hint = ""): HTMLButtonElement {
+  const b = button("Off", act, "toggle", hint);
+  b.setAttribute("aria-pressed", "false");
+  return b;
+}
+
+/** Shows a switch as On or Off. */
+export function setToggle(b: HTMLButtonElement, on: boolean): void {
+  if ((b.getAttribute("aria-pressed") === "true") === on) return;
+  b.setAttribute("aria-pressed", on ? "true" : "false");
+  b.textContent = on ? "On" : "Off";
+}
+
+/** Marks a selectable button as chosen. */
+export function setPicked(b: HTMLButtonElement, on: boolean): void {
+  if ((b.getAttribute("aria-pressed") === "true") === on) return;
+  b.setAttribute("aria-pressed", on ? "true" : "false");
+}
+
 /** Creates a whole-number input that reports committed values. */
-export function numberInput(min: number, max: number, onChange: (value: number) => void): HTMLInputElement {
+export function numberInput(min: number, max: number, onChange: (value: number) => void, label = ""): HTMLInputElement {
   const input = h("input");
   input.type = "number";
   input.min = String(min);
   if (Number.isFinite(max)) input.max = String(max);
   input.step = "1";
+  if (label) input.setAttribute("aria-label", label);
   input.addEventListener("change", () => {
     if (Number.isFinite(input.valueAsNumber)) onChange(input.valueAsNumber);
   });
@@ -59,15 +170,9 @@ export function numberInput(min: number, max: number, onChange: (value: number) 
 }
 
 /** Appends a row of empty tags. */
-export function tags(parent: HTMLElement, count: number): Tags {
+export function tags(parent: HTMLElement, count: number): HTMLSpanElement[] {
   const box = h("div", "tags");
   const items = Array.from({ length: count }, () => box.appendChild(h("span", "tag")));
   parent.append(box);
-  return { box, items };
-}
-
-/** Shows an On or Off switch. */
-export function setToggle(b: HTMLButtonElement, on: boolean): void {
-  setText(b, on ? "On" : "Off");
-  setClass(b, "off", !on);
+  return items;
 }

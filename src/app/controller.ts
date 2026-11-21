@@ -4,13 +4,13 @@ import * as act from "../game/actions";
 import * as arena from "../game/arena";
 import * as col from "../game/collapse";
 import * as omega from "../game/omega";
-import * as sing from "../game/singularity";
-import * as verse from "../game/verse";
 import { canMarkup, singLevel, spentBoosters } from "../game/rules";
+import * as sing from "../game/singularity";
 import { State, exportSave, fresh, importSave, save } from "../game/state";
+import * as verse from "../game/verse";
 import type { Style } from "../math/battle";
 import { bigText } from "../math/magnitude";
-import { type AutoKey, type AutoLimit, type Autoprestiger, Game, type SettingKey, TAB, Ui } from "../ui/ui";
+import { type AutoLimit, type Autoprestiger, Game, type SettingKey, type Switch, TAB, Ui } from "../ui/ui";
 import type { DuelShow } from "../view/duel";
 import type { Fx } from "../view/fx";
 import type { HydraView } from "../view/hydra";
@@ -68,6 +68,10 @@ export class Controller implements Game {
     this.dirty = true;
   }
 
+  private redraw(changed: boolean): void {
+    if (changed) this.dirty = true;
+  }
+
   successor = (): void => {
     if (act.successor(this.s, true)) this.view.kick(0.5);
   };
@@ -109,10 +113,11 @@ export class Controller implements Game {
     if (spentBoosters(this.s) > 0) act.refund(this.s);
   };
 
-  upgrade = (u: number): void => {
+  buyUpgrade = (u: number): void => {
     if (u !== COLLAPSE_UPGRADE || this.s.collapse.unlocked) return void act.buyUpgrade(this.s, u);
     if (act.upgradeAvailable(this.s, u) && this.collapsed(() => act.buyUpgrade(this.s, u))) this.ui.showTab(TAB.collapse);
   };
+
   buyIncrementy = (i: number): void => void act.buyIncrementy(this.s, i);
   maxIncrementy = (): void => act.maxIncrementy(this.s);
 
@@ -120,15 +125,18 @@ export class Controller implements Game {
     if (act.manifold(this.s)) this.ui.toast(`Manifold ${this.s.manifolds}`);
   };
 
-  enter = (c: number): void => void act.enterChallenge(this.s, c);
-  exit = (): void => void act.exitChallenge(this.s);
+  enterChallenge = (c: number): void => void act.enterChallenge(this.s, c);
+  exitChallenge = (): void => void act.exitChallenge(this.s);
 
-  complete = (): void => {
+  completeChallenge = (): void => {
     const c = this.s.challenge;
     if (!act.completeChallenge(this.s)) return;
     const done = this.s.completions[c - 1];
     this.ui.toast(`Challenge ${c} · ${done > MAX_COMPLETIONS ? done : `${done}/${MAX_COMPLETIONS}`}`);
   };
+
+  enterOmega = (n: number, pair: readonly number[]): void => this.redraw(omega.enterOmega(this.s, n, pair));
+  exitOmega = (): void => this.redraw(omega.exitOmega(this.s));
 
   duel = (style: Style): void => {
     if (this.duelShow.active) return;
@@ -149,6 +157,7 @@ export class Controller implements Game {
     this.ui.toast(`${foe.name} ${result.after}/${foe.tiers.length}${won}`);
   };
 
+  dueling = (): boolean => this.duelShow.active;
   buyRegrowth = (): void => void arena.buyRegrowth(this.s);
   pickRegrowth = (rank: number): void => void arena.pickRegrowth(this.s, rank);
   buyRage = (): void => void arena.buyRage(this.s);
@@ -158,10 +167,7 @@ export class Controller implements Game {
     if (act.canCollapse(this.s)) this.collapsed(() => act.collapse(this.s));
   };
 
-  restartCollapse = (): void => {
-    if (act.restartCollapse(this.s)) this.dirty = true;
-  };
-
+  restartCollapse = (): void => this.redraw(act.restartCollapse(this.s));
   assign = (i: number, all: boolean): void => void col.assign(this.s, i, all);
   distribute = (): void => void col.distribute(this.s);
   buyOmega = (half: boolean): void => void col.buyOmega(this.s, half);
@@ -169,30 +175,13 @@ export class Controller implements Game {
   buyAutoprestiger = (kind: Autoprestiger): void => void col.buyAutoprestiger(this.s, kind);
   maxAutoprestigers = (): void => void col.maxAutoprestigers(this.s);
 
-  toggleAuto = (key: AutoKey): void => {
-    const s = this.s;
-    if (key === "autoMax" || key === "autoMarkup") s[key] = !s[key];
-    else if (key === "autoShift" || key === "autoBoost") s.collapse[key] = !s.collapse[key];
-    else if (key === "collapseFirst") s.omega.collapseFirst = !s.omega.collapseFirst;
-    else if (key === "advancedShift") s.baseless.advancedShift = !s.baseless.advancedShift;
-    else s.collapse.qol[key] = !s.collapse.qol[key];
-  };
-
   setAutoLimit = (key: AutoLimit, value: number): void => {
     const whole = Math.max(0, Math.floor(value));
     this.s.collapse.qol[key] = key === "completeAt" ? Math.min(MAX_COMPLETIONS, whole) : whole;
   };
 
-  toggleSetting = (key: SettingKey): void => {
-    this.s.settings[key] = !this.s.settings[key];
-  };
-
   buyDark = (i: number): void => void sing.buyDark(this.s, i);
   getDarkManifolds = (): void => void sing.getDarkManifolds(this.s);
-
-  toggleDarkMax = (): void => {
-    this.s.dark.max = !this.s.dark.max;
-  };
 
   raiseSingularity = (lever: sing.Lever): void => {
     if (sing.raiseSingularity(this.s, lever)) this.ui.toast(`Singularity ${singLevel(this.s)}`);
@@ -202,21 +191,12 @@ export class Controller implements Game {
     if (sing.lowerSingularity(this.s)) this.ui.toast(`Singularity ${singLevel(this.s)}`);
   };
 
-  buyFunction = (id: number): void => void sing.buyFunction(this.s, id);
-
-  enterOmega = (n: number, pair: readonly number[]): void => {
-    if (omega.enterOmega(this.s, n, pair)) this.dirty = true;
-  };
-
-  exitOmega = (): void => {
-    if (omega.exitOmega(this.s)) this.dirty = true;
-  };
-
-  respecFunctions = (): void => void omega.respecFunctions(this.s);
-  buyMaxFunctions = (): void => void omega.buyMaxFunctions(this.s);
   maximizeSingularity = (): void => void omega.maximizeSingularity(this.s);
   singularityToOne = (): void => void omega.singularityToOne(this.s);
   setManifoldLevel = (m: number): void => void omega.setManifoldLevel(this.s, m);
+  buyFunction = (id: number): void => void sing.buyFunction(this.s, id);
+  buyMaxFunctions = (): void => void omega.buyMaxFunctions(this.s);
+  respecFunctions = (): void => void omega.respecFunctions(this.s);
 
   enterVerse = (): void => {
     if (!verse.enterVerse(this.s)) return;
@@ -231,6 +211,35 @@ export class Controller implements Game {
   fractalShift = (): void => void verse.fractalShift(this.s);
   buyFractalUpgrade = (i: number): void => void verse.buyFractalUpgrade(this.s, i);
   toggleOrb = (i: number): void => void verse.toggleOrb(this.s, i);
+
+  toggle = (key: Switch): void => {
+    const s = this.s;
+    switch (key) {
+      case "autoMax":
+      case "autoMarkup":
+        s[key] = !s[key];
+        return;
+      case "autoShift":
+      case "autoBoost":
+        s.collapse[key] = !s.collapse[key];
+        return;
+      case "collapseFirst":
+        s.omega.collapseFirst = !s.omega.collapseFirst;
+        return;
+      case "advancedShift":
+        s.baseless.advancedShift = !s.baseless.advancedShift;
+        return;
+      case "darkMax":
+        s.dark.max = !s.dark.max;
+        return;
+      default:
+        s.collapse.qol[key] = !s.collapse.qol[key];
+    }
+  };
+
+  toggleSetting = (key: SettingKey): void => {
+    this.s.settings[key] = !this.s.settings[key];
+  };
 
   toggleTheme = (): void => {
     this.s.settings.dark = !this.s.settings.dark;
@@ -255,6 +264,5 @@ export class Controller implements Game {
     save(this.s);
   };
 
-  dueling = (): boolean => this.duelShow.active;
   toast = (text: string): void => this.ui.toast(text);
 }
