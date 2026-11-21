@@ -1,8 +1,8 @@
 import { UPGRADES, type UpgradeSpec } from "../../config";
 import { canBoost, upgradeAvailable, upgradeVisible } from "../../game/actions";
-import { boostBulk, boostCost, boosters, has, spentBoosters, tier2Speed } from "../../game/rules";
+import { boostBulk, boostCost, boostMult, boosters, has, singLevel, spentBoosters, tier2Speed } from "../../game/rules";
 import type { State } from "../../game/state";
-import { psiHtml } from "../../math/psi";
+import { BHO, psiHtml } from "../../math/psi";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
 import { button, h, setClass, setHtmlOf, setOff, setShown } from "../dom";
@@ -18,11 +18,18 @@ const COLLAPSE_UPGRADE = 16;
 
 const refundHtml = (spent: number): string => `Refund · ${spent}`;
 const boostsHtml = (n: number): string => `Factor Boost <span class="faint">${n}</span>`;
-const costHtml = (cost: number): string => `<span class="label strong">${psiHtml(cost)}</span>`;
+const costHtml = (cost: number): string => `<span class="label strong">${cost > BHO ? `BHO ×${fmt(cost / BHO)}` : psiHtml(cost)}</span>`;
 const gainHtml = (n: number): string => `+${n}`;
 const rateHtml = (x: number): string => `<span class="faint">${fmt(x)}/s</span>`;
 
 const triangle = (n: number): number => (n * (n + 1)) / 2;
+
+/** Returns what the next boost grants: Factor Boosts past Singularity 1, else Boosters. */
+function boostGain(s: State): number {
+  const bulk = boostBulk(s);
+  if (singLevel(s) > 1) return Math.max(bulk, 1) * boostMult(s);
+  return bulk > 0 ? triangle(s.boosts + bulk) - triangle(s.boosts) : s.boosts + 1;
+}
 
 function upgradeHtml(spec: UpgradeSpec): string {
   const need = spec.completions ? ` · ${ICON.pip}${spec.completions}` : "";
@@ -101,12 +108,11 @@ export function boostersPage(game: Game, confirm: Confirm, tabs: Tabs): Boosters
   );
 
   const updateHeader = (s: State): void => {
-    const bulk = boostBulk(s);
     setHtmlOf(count.value, boosters(s), boldHtml);
     setHtmlOf(refund.el, spentBoosters(s), refundHtml);
     setHtmlOf(boostRow.label, s.boosts, boostsHtml);
     setHtmlOf(boostRow.value, boostCost(s), costHtml);
-    setHtmlOf(boost.el, bulk > 0 ? triangle(s.boosts + bulk) - triangle(s.boosts) : s.boosts + 1, gainHtml);
+    setHtmlOf(boost.el, boostGain(s), gainHtml);
     setClass(boost.el, "spill", canBoost(s) && incrementyReady(s));
   };
 

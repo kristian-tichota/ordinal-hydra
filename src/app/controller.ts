@@ -3,7 +3,8 @@ import { PERKS } from "../config";
 import * as act from "../game/actions";
 import * as arena from "../game/arena";
 import * as col from "../game/collapse";
-import { canMarkup, spentBoosters } from "../game/rules";
+import * as sing from "../game/singularity";
+import { canMarkup, singLevel, spentBoosters } from "../game/rules";
 import { State, exportSave, fresh, importSave, save } from "../game/state";
 import type { Style } from "../math/battle";
 import { bigText } from "../math/magnitude";
@@ -181,6 +182,23 @@ export class Controller implements Game {
   toggleSetting = (key: SettingKey): void => {
     this.s.settings[key] = !this.s.settings[key];
   };
+
+  buyDark = (i: number): void => void sing.buyDark(this.s, i);
+  getDarkManifolds = (): void => void sing.getDarkManifolds(this.s);
+
+  toggleDarkMax = (): void => {
+    this.s.dark.max = !this.s.dark.max;
+  };
+
+  raiseSingularity = (lever: sing.Lever): void => {
+    if (sing.raiseSingularity(this.s, lever)) this.ui.toast(`Singularity ${singLevel(this.s)}`);
+  };
+
+  lowerSingularity = (): void => {
+    if (sing.lowerSingularity(this.s)) this.ui.toast(`Singularity ${singLevel(this.s)}`);
+  };
+
+  buyFunction = (id: number): void => void sing.buyFunction(this.s, id);
 
   toggleTheme = (): void => {
     this.s.settings.dark = !this.s.settings.dark;

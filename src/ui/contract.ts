@@ -1,3 +1,4 @@
+import type { Lever } from "../game/singularity";
 import type { State } from "../game/state";
 import type { Style } from "../math/battle";
 
@@ -42,6 +43,12 @@ export interface Game {
   toggleAuto(key: AutoKey): void;
   setAutoLimit(key: AutoLimit, value: number): void;
   toggleSetting(key: SettingKey): void;
+  buyDark(i: number): void;
+  getDarkManifolds(): void;
+  toggleDarkMax(): void;
+  raiseSingularity(lever: Lever): void;
+  lowerSingularity(): void;
+  buyFunction(id: number): void;
   toggleTheme(): void;
   exportSave(): string;
   importSave(text: string): boolean;

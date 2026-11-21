@@ -33,7 +33,7 @@ export function buildUi(game: Game): Ui {
   const tabs = new Tabs(app, () => game.s);
   const boosters = boostersPage(game, confirm, tabs);
   const collapse = collapsePage(game, confirm, tabs);
-  tabs.add("Markup", begun, markupPage(game));
+  tabs.add("Markup", begun, markupPage(game, tabs));
   tabs.add("Boosters", (s) => s.boostUnlocked, boosters);
   tabs.add("Challenges", (s) => has(s, CHALLENGES_UPGRADE), challengesPage(game, confirm));
   tabs.add("Collapse", (s) => s.collapse.unlocked, collapse);

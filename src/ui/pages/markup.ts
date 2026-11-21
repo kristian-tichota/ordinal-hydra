@@ -1,11 +1,14 @@
 import { CORE } from "../../config";
+import { darkUnlocked } from "../../game/singularity";
 import { autoCost, dynamicValue, factorCost, factorLevelMult, factorMult, inChal, quadrupler, shiftAllowed, shiftCost, tier1Mult, vigorMult } from "../../game/rules";
 import type { State } from "../../game/state";
 import type { Game } from "../contract";
 import { button, h, setHtml, setHtmlOf, setOff, setShown, setTextOf } from "../dom";
 import { fmt, opHtml } from "../format";
-import { line, section, tags } from "../kit";
-import type { Page } from "../tabs";
+import { type View, line, section, tags } from "../kit";
+import { Subtabs } from "../subtabs";
+import { type Page, TAB, type Tabs } from "../tabs";
+import { darkView } from "./dark";
 
 const MAXED = -1;
 
@@ -23,9 +26,9 @@ function autoHtml(owned: number, mult: number): string {
   return `<b>${fmt(owned)}</b><span class="faint"> · ${rate}/s</span>`;
 }
 
-/** Creates the Markup tab: Tier 1 autoclickers, Factors, and Factor Shift. */
-export function markupPage(game: Game): Page {
-  const root = h("section", "page");
+/** Creates the Factors view: Tier 1 autoclickers, Factors, and Factor Shift. */
+function factorsView(game: Game): View {
+  const root = h("div");
   const tier1 = section(root, "Tier 1", button("Max All", () => game.maxAll(), "small green", "M"));
   const autoSpecs = [
     { key: "succAuto", name: "Successor", act: () => game.buySucc() },
@@ -100,4 +103,20 @@ export function markupPage(game: Game): Page {
       updateShift(s);
     },
   };
+}
+
+/** Creates the Markup tab: Factors, and Dark Upgrades once revealed. */
+export function markupPage(game: Game, tabs: Tabs): Page {
+  const root = h("section", "page");
+  const subtabs = new Subtabs(
+    root,
+    [
+      { name: "Factors", view: factorsView(game) },
+      { name: "Dark Upgrades", view: darkView(game), visible: darkUnlocked },
+    ],
+    () => game.s,
+    tabs,
+    TAB.markup,
+  );
+  return { root, watch: (s) => subtabs.watch(s), update: (s) => subtabs.update(s) };
 }
