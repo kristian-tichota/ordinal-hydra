@@ -3,7 +3,7 @@ import { ALEPH_UPGRADES, BASELESS, COLLAPSE, CORE, OMEGA, SINGULARITY, UPGRADES 
 import { addInPlace, log10Of } from "../math/magnitude";
 import { BHO, PSI_UNIT } from "../math/psi";
 import { buyUpgrade, collapse, completeChallenge, factorBoost, factorShift } from "./actions";
-import { NINE, atPeak, baseAt, eightGoal, boostMult, dynamicCap, functionCount, has, hasAleph, hasFunction, inAnyChal, inChal, inVerse, incrementyMultAt, omegaComp, milestone, opToOrd, passiveOp, shiftCostAt, singLevel, tier1Base, tier2Base } from "./rules";
+import { NINE, atPeak, baseAt, double, eightGoal, boostMult, dynamicCap, functionCount, has, hasAleph, hasFunction, inAnyChal, inChal, inVerse, incrementyMultAt, omegaComp, milestone, opToOrd, passiveOp, shiftCostAt, singLevel, tier1Base, tier2Base } from "./rules";
 import type { State } from "./state";
 
 export function cardExponent(seconds: number): number {
@@ -86,12 +86,16 @@ export function maxAutoprestigers(s: State): boolean {
   return true;
 }
 
+function factorDouble(s: State): number {
+  return has(s, 1) ? double(s) : 1;
+}
+
 function shiftTime(s: State, n: number): number {
   const opps = passiveOp(s, n - 1);
   const b = baseAt(s, n - 1);
   const cost = shiftCostAt(s, n - 1);
   const needed = b === 3 ? CORE.epsilonOrd : opToOrd(cost, b);
-  const growth = Math.pow((has(s, 1) ? 2 : 1) * (1 + (has(s, 11) ? 3 : 0)), n - 1);
+  const growth = Math.pow(factorDouble(s) * (1 + (has(s, 11) ? 3 : 0)), n - 1);
   return Math.max(1 / s.collapse.shiftAuto, Math.min(100 / opps + needed / (tier1Base(s) * growth), cost / opps));
 }
 
@@ -101,8 +105,8 @@ export function boostTime(s: State): number {
   for (let n = 1; n <= 8; n++) cycle += shiftTime(s, n);
   let rewards = 1;
   const free = has(s, 11) ? 3 : 0;
-  const double = has(s, 1) ? 2 : 1;
-  for (let i = 0; i < 7; i++) rewards *= Math.pow((CORE.factorMax[i] + 1 + free) * double, CORE.challengeCurve[Math.min(3, s.completions[i])]);
+  const twice = factorDouble(s);
+  for (let i = 0; i < 7; i++) rewards *= Math.pow((CORE.factorMax[i] + 1 + free) * twice, CORE.challengeCurve[Math.min(3, s.completions[i])]);
   rewards *= Math.pow(dynamicCap(s), CORE.challengeCurve[Math.min(3, s.completions[7])]);
   const rateLog = 0.9 * log10Of(s.maxIncrementyRate);
   const incLog = rateLog < 15 ? Math.log10(Math.pow(10, rateLog) + 10) : rateLog;

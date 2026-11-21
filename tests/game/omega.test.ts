@@ -1,6 +1,7 @@
 import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
 import { buyIncrementy, buyUpgrade, canBoost, canEnter, collapse } from "../../src/game/actions";
+import { boostTime } from "../../src/game/collapse";
 import { enterOmega, exitOmega, omegaUnlocked, respecFunctions } from "../../src/game/omega";
 import { baselessLevel, boosters, double, inChal, omegaComp, shiftCost, singLevel, upgradeCost } from "../../src/game/rules";
 import { State, fresh } from "../../src/game/state";
@@ -53,6 +54,18 @@ describe("omega challenges", () => {
     expect(shiftCost(s)).toBe(Math.round(Math.sqrt(3.5e5)));
     tick(s, 50);
     expect(s.completions).toEqual([3, 3, 3, 3, 3, 3, 3, 7]);
+  });
+
+  it("applies the doubling to Tier 3 Factor Boost timing", () => {
+    const s = omega();
+    s.upgrades.push(1, 6);
+    s.collapse.shiftAuto = 1e9;
+    s.collapse.boostAuto = 1e9;
+    const plain = boostTime(s);
+    s.omega.best[1] = new Decimal(1e110);
+    const doubled = boostTime(s);
+    s.omega.active = 2;
+    expect([doubled < plain, boostTime(s) > doubled]).toEqual([true, true]);
   });
 
   it("pins the Singularity to level 1 in Omega Challenge 6", () => {
