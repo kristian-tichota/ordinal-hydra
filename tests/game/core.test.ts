@@ -62,6 +62,7 @@ describe("ordinal loop", () => {
     const s = fresh();
     s.succAuto = 1e6;
     s.limAuto = 1e6;
+    s.limAuto = 1e6;
     tick(s, 1000);
     expect(s.ord).toBeGreaterThan(9e5);
     expect(s.ord).toBeLessThanOrEqual(1e6);
@@ -80,6 +81,11 @@ describe("ordinal loop", () => {
     s.shifts = 7;
     s.factors = [0, 0, 0, 0, 0, 0, 0];
     s.ord = 3 ** 27;
+    tick(s, 50);
+    expect(s.ord).toBe(PSI_START);
+    s.ord = 3 ** 27 - 2;
+    s.succAuto = 1e6;
+    s.limAuto = 1e6;
     tick(s, 50);
     expect(s.ord).toBe(PSI_START);
     markup(s);
@@ -127,7 +133,7 @@ describe("boosts and challenges", () => {
     s.shifts = 3;
     s.factors = [0, 0, 8];
     expect(challengeMult(s)).toBeCloseTo(3);
-    expect(tier2Speed(s)).toBeCloseTo(6);
+    expect(tier2Speed(s)).toBeCloseTo(7.2);
     enterChallenge(s, 4);
     s.shifts = 3;
     expect(base(s)).toBe(10);

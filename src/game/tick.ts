@@ -13,13 +13,21 @@ function stepDynamic(s: State, ms: number): void {
   s.dynamic = Math.max(0, Math.min(CORE.dynamicCap, s.dynamic));
 }
 
-function tierOne(s: State, ms: number, b: number): void {
+function psiJump(s: State, b: number): boolean {
   const overflow = s.succAuto >= CORE.overflowOp && s.limAuto >= CORE.overflowOp;
-  if (overflow || (s.ord >= CORE.epsilonOrd && b <= 3)) {
-    s.over = 0;
-    s.ord = Math.max(Math.min(s.succAuto, s.limAuto), PSI_START);
-    return;
-  }
+  if (!overflow && !(s.ord >= CORE.epsilonOrd && b <= 3)) return false;
+  s.over = 0;
+  s.ord = Math.max(Math.min(s.succAuto, s.limAuto), PSI_START);
+  return true;
+}
+
+function tierOne(s: State, ms: number, b: number): void {
+  if (psiJump(s, b)) return;
+  autoclick(s, ms, b);
+  psiJump(s, b);
+}
+
+function autoclick(s: State, ms: number, b: number): void {
   const mult = tier1Mult(s);
   const rs = Math.min(MAX_RATE, s.succAuto * mult);
   const rl = Math.min(MAX_RATE, s.limAuto * mult);
@@ -102,6 +110,7 @@ function perks(s: State, ms: number): void {
 
 export function tick(s: State, ms: number): void {
   if (!(ms > 0)) return;
+  if (s.challenge === 8 && s.decrementy < CORE.decrementyStepUntil) ms = Math.min(ms, CORE.decrementyStepMs);
   s.playedMs += ms;
   s.run.ms += ms;
   const b = base(s);

@@ -1,7 +1,7 @@
 import { OPPONENTS, REGROWTH } from "../src/config";
-import { buyUpgrade, canBoost, canMaximize, factorBoost, factorShift, markup, maxAll, maximize, successor } from "../src/game/actions";
+import { buyUpgrade, canBoost, canComplete, canEnter, canMaximize, completeChallenge, enterChallenge, exitChallenge, factorBoost, factorShift, markup, maxAll, maximize, refund, successor } from "../src/game/actions";
 import { buyRage, buyRegrowth, buyVigor, fight, hydraNumber, hydraOrd, pickRegrowth, strengthVs } from "../src/game/arena";
-import { base, boosters, canMarkup, markupGain, psiMode, shiftAllowed, shiftCost, tier1Mult } from "../src/game/rules";
+import { base, boosters, canMarkup, challengeGoal, has, inChal, markupGain, psiMode, shiftAllowed, shiftCost, tier1Mult } from "../src/game/rules";
 import { State, fresh } from "../src/game/state";
 import { tick } from "../src/game/tick";
 import { strengthText } from "../src/math/battle";
@@ -12,7 +12,18 @@ const DT = 50;
 const CLICKS_PER_SECOND = 6;
 const LIMIT_HOURS = Number(process.argv[2] ?? 72);
 const TABLE = process.argv[3] === "table";
-const UPGRADE_ORDER = [2, 3, 1, 6, 5, 4, 7, 11];
+const LOADOUT = [4, 2, 3, 1, 6, 5, 7, 11, 9, 15, 13, 10, 14];
+const LOADOUTS: Record<number, readonly number[]> = {
+  2: [4, 2, 3, 6],
+  3: [4, 1, 5, 9, 2, 3, 6, 7, 13, 11, 15],
+  4: [4, 2, 6, 10, 1, 3, 5, 7, 11, 15, 9, 13],
+  5: [4, 1, 5, 9, 2, 3, 6, 7, 13, 11, 15],
+  6: [4, 2, 6, 10, 14, 1, 3, 5, 7, 11, 15, 9, 13],
+  7: [4, 2, 6, 10, 14, 1, 5, 9, 13, 3, 7, 11, 15],
+};
+const STALL_MS = 15 * 60e3;
+const ATTEMPT_MS = 4 * 3600e3;
+const NEEDS: Record<number, number> = { 3: 9, 4: 10, 5: 9, 6: 14, 7: 14 };
 
 const clock = (ms: number) => {
   const sec = Math.floor(ms / 1000);
@@ -50,12 +61,57 @@ function duelAll(s: State): void {
   while (s.arena.regrowth >= 4 && buyVigor(s));
 }
 
+const failed = [-1, -1, -1, -1, -1, -1, -1, -1];
+const attempt = { start: 0, best: 0, bestAt: 0 };
+const plateau = { gain: 0, since: 0, last: 0 };
+let loadout: number[] = [...LOADOUT];
+
+function equip(s: State, list: readonly number[]): void {
+  loadout = [...list];
+  refund(s);
+  for (const u of list) buyUpgrade(s, u);
+}
+
+function nextChallenge(s: State): void {
+  Object.assign(plateau, { gain: 0, since: s.playedMs, last: 0 });
+  for (let c = 1; c <= 8; c++) {
+    if (!canEnter(s, c) || failed[c - 1] >= s.boosts) continue;
+    equip(s, LOADOUTS[c] ?? LOADOUT);
+    if (NEEDS[c] && !has(s, NEEDS[c])) continue;
+    enterChallenge(s, c);
+    Object.assign(attempt, { start: s.playedMs, best: 0, bestAt: s.playedMs });
+    log(s, `enter challenge ${c}`);
+    return;
+  }
+  equip(s, LOADOUT);
+}
+
+function challengeStep(s: State): boolean {
+  if (s.challenge === 0) return false;
+  const c = s.challenge;
+  if (canComplete(s)) {
+    completeChallenge(s);
+    log(s, `complete ${c}, now ${s.completions[c - 1]}`);
+    nextChallenge(s);
+    return true;
+  }
+  if (s.op > attempt.best) Object.assign(attempt, { best: s.op, bestAt: s.playedMs });
+  if (s.playedMs - attempt.bestAt < STALL_MS && s.playedMs - attempt.start < ATTEMPT_MS) return false;
+  console.log(`${clock(s.playedMs)}  fail challenge ${c}: best ${attempt.best.toExponential(2)} of ${challengeGoal(s).toExponential(2)}`);
+  failed[c - 1] = s.boosts;
+  exitChallenge(s);
+  nextChallenge(s);
+  return true;
+}
+
 function act(s: State, clicks: number): void {
-  if (s.boostUnlocked) for (const u of UPGRADE_ORDER) buyUpgrade(s, u);
+  if (challengeStep(s)) return;
+  if (s.boostUnlocked) for (const u of loadout) buyUpgrade(s, u);
   if (canBoost(s)) {
     log(s, `boost ${s.boosts + 1}`);
     duelAll(s);
     factorBoost(s);
+    nextChallenge(s);
     return;
   }
   if (s.op >= shiftCost(s) && shiftAllowed(s)) {
@@ -72,12 +128,16 @@ function act(s: State, clicks: number): void {
   if (s.playedMs % 20000 < DT) duelAll(s);
   if (canMarkup(s)) {
     const gain = markupGain(s);
-    if (gain + s.op >= shiftCost(s) || gain >= Math.max(100, s.op) || s.op >= 1e265) {
+    const keeps = !inChal(s, 6) && s.challenge !== 8;
+    if (gain > plateau.gain * 1.01) Object.assign(plateau, { gain, since: s.playedMs });
+    const flat = s.playedMs - plateau.since > 5000 && gain > plateau.last;
+    const ready = keeps ? gain + s.op >= shiftCost(s) || gain >= Math.max(100, s.op) : gain >= Math.max(100, 2 * plateau.last) || flat;
+    if (ready || s.op >= 1e265) {
+      Object.assign(plateau, { gain: 0, since: s.playedMs, last: gain });
       if (!s.markupUnlocked) log(s, "first markup");
       if (TABLE && !s.boostUnlocked && s.best.markups % 8 === 0) arenaRow(s);
       duelAll(s);
       markup(s);
-      maxAll(s);
       return;
     }
   }
@@ -102,4 +162,4 @@ while (s.playedMs < LIMIT_HOURS * 3600e3 && !s.ended) {
     console.log(`${clock(s.playedMs)}  boosts ${s.boosts}, boosters ${boosters(s)}, upgrades [${s.upgrades.join(",")}]`);
   }
 }
-console.log(`${clock(s.playedMs)}  end: boosts ${s.boosts}, op ${s.op.toExponential(3)}, ended ${s.ended}`);
+console.log(`${clock(s.playedMs)}  end: boosts ${s.boosts}, op ${s.op.toExponential(3)}, completions [${s.completions.join(",")}], ended ${s.ended}`);

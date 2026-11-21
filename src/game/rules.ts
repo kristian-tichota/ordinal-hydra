@@ -92,7 +92,7 @@ export function tier1Mult(s: State): number {
 }
 
 export function tier2Speed(s: State): number {
-  return 2 * challengeMult(s) * boosterBoost(s) * vigorMult(s);
+  return 2 * CORE.incrementyMult * challengeMult(s) * boosterBoost(s) * vigorMult(s);
 }
 
 /** Returns the ordinal read in base 10, the Ordinal Points value of a hydra. */
