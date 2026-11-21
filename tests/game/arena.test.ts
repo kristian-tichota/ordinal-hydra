@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BOON, BOONS, CHARMS, OPPONENTS, RAGE, REFUND_REST_MS, REST_MS, STEADY } from "../../src/config";
-import { apples, buyGrowing, buySteady, canDuel, fight, goalStrength, hasPerk, hydraNumber, laurels, loadout, lowerBoon, pickRegrowth, raiseBoon, refundAbility, restLeft, superOpen, useCharm } from "../../src/game/arena";
+import { apples, buyGrowing, buySteady, canDuel, duelStart, fight, goalStrength, hasPerk, hydraNumber, laurels, loadout, lowerBoon, startCount, pickRegrowth, raiseBoon, refundAbility, restLeft, superOpen, useCharm } from "../../src/game/arena";
 import { boosters, cardinalGain, challengeGoal, clockSpeed, vigorMult } from "../../src/game/rules";
 import { deserialize, fresh, serialize } from "../../src/game/state";
 import { play } from "../../src/game/tick";
@@ -99,6 +99,22 @@ describe("arena", () => {
     expect(loadout(s, "hercules").fighter.regrowth).toEqual({ kind: "lin" });
     useCharm(s, 0);
     expect(loadout(s, "iolaus").rules).toEqual({ torch: true });
+  });
+
+  it("reports the regrowth and counter each duel starts from", () => {
+    const s = fresh();
+    s.best.shifts = 3;
+    s.arena.tiers.hercules = 9;
+    s.arena.steady = 3;
+    s.arena.growing = 1;
+    s.arena.pick = STEADY.length;
+    s.arena.rage = 2;
+    expect(duelStart(s, "medea")).toEqual({ regrowth: { kind: "const", c: 10 }, n0: startCount(s) });
+    expect(duelStart(s, "orpheus")).toEqual({ regrowth: { kind: "lin" }, n0: 1 });
+    s.arena.pick = 0;
+    s.arena.charms[0] = s.arena.worn[0] = true;
+    expect(duelStart(s, "iolaus").regrowth).toEqual({ kind: "const", c: 1 });
+    for (const o of OPPONENTS) expect(duelStart(s, o.id).regrowth).toEqual(loadout(s, o.id).fighter.regrowth);
   });
 
   it("restarts the Arena of a save from before the rework", () => {

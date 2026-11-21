@@ -1,8 +1,9 @@
 import { BOONS, CHARMS, CHARM_COST_TEXT, GROWING, OPPONENTS, PERKS, PSI_NOTE, PSI_RULE_TEXT, RAGE, REGROWTH, RULE_TEXT, type RuleId, STEADY, type Style, type TierSpec } from "../../config";
-import { PERK_IDS, apples, applesEarned, boonOpen, gateMet, goalStrength, hasPerk, laurels, ownsRung, restLeft, superOpen } from "../../game/arena";
+import { PERK_IDS, apples, applesEarned, boonOpen, duelStart, gateMet, goalStrength, hasPerk, laurels, ownsRung, pickedRung, regrowthLabel, restLeft, startCount, superOpen } from "../../game/arena";
 import { clockSpeed } from "../../game/rules";
 import type { State } from "../../game/state";
 import { strengthHtml } from "../../math/battle";
+import { numText } from "../../math/magnitude";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setTextOf } from "../dom";
 import { ICON, appleCost, laurelCost, prose, times } from "../format";
@@ -17,6 +18,13 @@ const rageStepHtml = (rank: number): string => `${RAGE[rank].label} · ${laurelC
 const clockText = (centi: number): string => times(centi / 100, 2);
 const appleHtml = (n: number): string => appleCost(n);
 const restText = (sec: number): string => (sec > 0 ? `${sec} s` : "Duel");
+const shift = (from: string, to: string): string => (from === to ? `= ${to}` : `= ${from} <b class="drop">→ ${to}</b>`);
+
+/** Shows the regrowth and starting counter a duel against style uses, marking what charms, Drain and Lull change. */
+function startHtml(s: State, style: Style): string {
+  const { regrowth, n0 } = duelStart(s, style);
+  return `r(n) ${shift(REGROWTH[pickedRung(s)].label, regrowthLabel(regrowth))} · n₀ ${shift(numText(startCount(s)), numText(n0))}`;
+}
 const PSI_KEY = 1000;
 
 function tierHtml(ladder: readonly TierSpec[], tier: number): string {
@@ -116,7 +124,9 @@ function duelsView(game: Game): View {
   });
   const rageButton = button("", () => game.buyRage());
   const rageBack = refundButton(() => game.refundAbility("rage"));
-  const rage = line(root, "Rage", rageBack, rageButton);
+  const rage = section(root, "Rage");
+  const ragePicks = put(h("div", "picks"), rageButton, rageBack);
+  rage.box.append(ragePicks);
   const foes = h("div", "sec");
   root.append(foes);
   const psiNote = h("p", "faint note", PSI_NOTE);
@@ -134,6 +144,7 @@ function duelsView(game: Game): View {
     const c = card(foes, `<i class="disc ${spec.id}"></i>${spec.name}<b class="ascend">ψ</b>`, "foe");
     const ruleIds = Object.keys(spec.rules) as RuleId[];
     const ruleTags = ruleIds.length ? tags(c.el, ruleIds.length) : [];
+    const start = c.el.appendChild(h("div", "faint start"));
     const [pips, dots] = pipRow(spec.tiers, "pips");
     const [psiPips, psiDots] = pipRow(spec.psiTiers, "pips psi");
     const next = h("span", "grow");
@@ -143,7 +154,7 @@ function duelsView(game: Game): View {
     const recordText = (key: number): string => `${key % PSI_KEY}/${spec.tiers.length}${key >= PSI_KEY ? ` · ψ ${Math.floor(key / PSI_KEY) - 1}/${spec.psiTiers.length}` : ""}`;
     const nextHtml = (key: number): string => (key < PSI_KEY ? tierHtml(spec.tiers, key) : tierHtml(spec.psiTiers, key - PSI_KEY));
     const ruleText = (psi: number): void => ruleTags.forEach((tag, k) => (tag.textContent = (psi ? PSI_RULE_TEXT : RULE_TEXT)[ruleIds[k]]));
-    return { spec, c, dots, psiPips, psiDots, next, duel, recordText, nextHtml, ruleText, shownPsi: -1 };
+    return { spec, c, start, dots, psiPips, psiDots, next, duel, recordText, nextHtml, ruleText, shownPsi: -1 };
   });
   const perks = section(root, "Perks");
   const perkRows = PERK_IDS.map((id) => {
@@ -192,7 +203,7 @@ function duelsView(game: Game): View {
     const rank = s.arena.rage;
     const up = RAGE[rank + 1];
     const open = !!up && gateMet(s, up.gate);
-    setShown(rage.el, rank > 0 || open);
+    setShown(rage.box, rank > 0 || open);
     setTextOf(rage.value, rank, rageText);
     setShown(rageBack, rank > 0);
     setShown(rageButton, open);
@@ -205,10 +216,11 @@ function duelsView(game: Game): View {
     const psi = superOpen(s);
     setShown(psiNote, psi);
     for (const card of cards) {
-      const { spec, c, dots, psiPips, psiDots, next, duel, recordText, nextHtml } = card;
+      const { spec, c, start, dots, psiPips, psiDots, next, duel, recordText, nextHtml } = card;
       const open = gateMet(s, spec.gate);
       setShown(c.el, open);
       if (!open) continue;
+      setHtml(start, startHtml(s, spec.id));
       const tier = s.arena.tiers[spec.id];
       const psiTier = s.arena.psiTiers[spec.id];
       const rest = Math.ceil(restLeft(s, spec.id as Style) / 1000);

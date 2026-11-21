@@ -813,6 +813,15 @@ button.arm::after {
   font-size: 13px;
 }
 
+.foe .start {
+  font-size: var(--small);
+  margin: var(--gap) 0;
+}
+
+.foe .start .drop {
+  color: var(--orange);
+}
+
 .tree {
   display: flex;
   flex-direction: column;

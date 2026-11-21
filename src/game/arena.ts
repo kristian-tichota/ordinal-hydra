@@ -80,14 +80,24 @@ export function regrowthLabel(r: Regrowth): string {
 }
 
 function pickedRegrowth(s: State): Regrowth {
-  return REGROWTH[ownsRung(s, s.arena.pick) ? s.arena.pick : 0].value;
+  return REGROWTH[pickedRung(s)].value;
 }
 
 /** Returns the current hydra with its starting counter and picked regrowth. */
 export function fighter(s: State): Fighter {
   const psi = psiMode(s);
   const t = psi ? termAt(s.ord) : null;
-  return { ord: t ? [] : hydraOrd(s), term: t ? t.term : null, label: t ? t.label : "", n0: base(s) + RAGE[s.arena.rage].value, regrowth: pickedRegrowth(s) };
+  return { ord: t ? [] : hydraOrd(s), term: t ? t.term : null, label: t ? t.label : "", n0: startCount(s), regrowth: pickedRegrowth(s) };
+}
+
+/** Returns the starting counter before opponent rules: the base plus Rage. */
+export function startCount(s: State): number {
+  return base(s) + RAGE[s.arena.rage].value;
+}
+
+/** Returns the picked regrowth rung, or the first rung when the pick is not owned. */
+export function pickedRung(s: State): number {
+  return ownsRung(s, s.arena.pick) ? s.arena.pick : 0;
 }
 
 export interface Loadout {
@@ -95,9 +105,8 @@ export interface Loadout {
   fighter: Fighter;
 }
 
-/** Applies worn charms to an opponent's rules: each cancelled rule weakens regrowth one rung. */
-export function loadout(s: State, style: Style): Loadout {
-  const ladder = ownedLadder(s);
+/** Applies worn charms to an opponent's rules: each cancelled rule moves regrowth one owned rung down. */
+function charmed(s: State, style: Style, ladder: readonly Regrowth[]): { rules: Rules; regrowth: Regrowth } {
   const rules: Rules = { ...opponent(style).rules };
   let regrowth = pickedRegrowth(s);
   CHARMS.forEach((charm, i) => {
@@ -105,7 +114,21 @@ export function loadout(s: State, style: Style): Loadout {
     delete rules[charm.cancels];
     regrowth = weaken(regrowth, ladder);
   });
+  return { rules, regrowth };
+}
+
+export function loadout(s: State, style: Style): Loadout {
+  const ladder = ownedLadder(s);
+  const { rules, regrowth } = charmed(s, style, ladder);
   return { rules, fighter: prepare(rules, { ...fighter(s), regrowth }, ladder) };
+}
+
+/** Returns the regrowth and starting counter a duel against style uses, after charms, Drain and Lull. */
+export function duelStart(s: State, style: Style): { regrowth: Regrowth; n0: number } {
+  const ladder = ownedLadder(s);
+  const { rules, regrowth } = charmed(s, style, ladder);
+  const f = prepare(rules, { ord: [], term: null, label: "", n0: startCount(s), regrowth }, ladder);
+  return { regrowth: f.regrowth, n0: f.n0 };
 }
 
 export function strengthVs(s: State, style: Style): Strength {

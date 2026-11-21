@@ -34,12 +34,12 @@ export type RuleId = keyof Rules;
 export const RULE_TEXT: Record<RuleId, string> = {
   lull: "Lull: the counter starts at 1 and returns to 1 after each root neck",
   torch: "Torch: root stumps never regrow",
-  drain: "Drain: regrowth one rung weaker",
+  drain: "Drain: regrowth one owned rung lower",
   volley: "Volley: largest head first",
 };
 
 /** Rule lines of the super-opponents, which fight Buchholz hydras. */
-export const PSI_RULE_TEXT: Record<RuleId, string> = { ...RULE_TEXT, drain: "Drain: regrowth one rung weaker, Ω₂ necks become Ω" };
+export const PSI_RULE_TEXT: Record<RuleId, string> = { ...RULE_TEXT, drain: "Drain: regrowth one owned rung lower, Ω₂ necks become Ω" };
 
 export const PSI_NOTE = "On the ψ scale opponents are super-opponents: a cut Ω or Ω₂ head grafts r(n) nested copies of its nearest lower neck";
 
@@ -51,7 +51,7 @@ export interface CharmSpec {
   gate: Gate;
 }
 
-export const CHARM_COST_TEXT = "regrowth −1 rung each";
+export const CHARM_COST_TEXT = "−1 owned rung per cancelled rule";
 
 export const CHARMS: readonly CharmSpec[] = [
   { name: "Pitch", cancels: "torch", text: "Ignores Torch", cost: 1, gate: { shifts: 1 } },

@@ -33,6 +33,12 @@ Feature: Arena
     When the gate of a rung, charm, or Rage step is not met
     Then it cannot be bought
 
+  Scenario: Loadout is visible per opponent
+    Given a picked regrowth rung, worn charms, and Rage
+    Then each opponent card shows the regrowth and starting counter its duel uses
+    And a charm or Drain moves regrowth one owned rung down across both rung rows, ending at 1
+    And Rage is no charm and Lull resets the starting counter to 1
+
   Scenario: Refunds cost Arena time
     When the player refunds an ability or a boon level
     Then its Laurels or Golden Apples return at once

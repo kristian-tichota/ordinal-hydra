@@ -4,7 +4,7 @@ The Arena is a second game beside the main loop, and its rewards raise the main 
 
 ## Battle Rule
 
-The state is `(α, n)`. A head at the root is cut and `n` increases by 1. Any other cut replaces the trimmed parent by `r(n)` copies. With `r(n) = n` the final counter is the Hardy function `H_α(n₀)`. With a constant `r(n) = c` it is `n₀ + G_α(c)`, the slow-growing hierarchy. Steady rungs `2, 3, 5, 10, 100, 10¹⁰` regrow a constant; growing rungs `n, 2ⁿ` follow `n`. Rungs are ordered weakest first, and a rule or charm that weakens regrowth moves one owned rung down.
+The state is `(α, n)`. A head at the root is cut and `n` increases by 1. Any other cut replaces the trimmed parent by `r(n)` copies. With `r(n) = n` the final counter is the Hardy function `H_α(n₀)`. With a constant `r(n) = c` it is `n₀ + G_α(c)`, the slow-growing hierarchy. Steady rungs `2, 3, 5, 10, 100, 10¹⁰` regrow a constant; growing rungs `n, 2ⁿ` follow `n`. Rungs form one ladder, weakest first, across both rows: a rule or charm that weakens regrowth moves one owned rung down, so `n` falls to the highest owned steady rung, and below the lowest owned rung regrowth is 1. Each opponent card shows the regrowth and `n₀` its duel starts from.
 
 ## Opponents
 
@@ -13,7 +13,7 @@ The state is `(α, n)`. A head at the root is cut and `n` increases by 1. Any ot
 | Hercules | — | `H_α(n₀)` |
 | Orpheus | Lull | The counter starts at 1 and returns to 1 after each root neck |
 | Iolaus | Torch | Root stumps never regrow; each root neck `ω^γ` adds `H_γ(n) + 1` |
-| Medea | Drain | Regrowth one rung weaker |
+| Medea | Drain | Regrowth one owned rung lower |
 | Apollo | Volley | Largest root neck first; the count is `n₀ + G_α(r(n₀))` |
 | Geryon | Lull, Torch | Each root neck from 1, stripped of one level |
 | Ladon | Drain, Volley | A drained `n` is the best constant, which Volley cannot touch |
@@ -35,7 +35,7 @@ The main game runs on a clock at 0.2 of real time: production, autobuyers, Chall
 
 ## Laurels and Golden Apples
 
-- Laurels buy only Arena abilities: regrowth rungs, charms, and Rage. Each requires main-game progress. Charms: Pitch ignores Torch, Lyre ignores Lull, Aegis ignores Volley, Moly ignores Drain. A worn charm that cancels a rule weakens regrowth one rung. Rage adds up to 64 to the starting counter `n₀ = b + rage`; Moly and Rage +64 need the super-opponents.
+- Laurels buy only Arena abilities: regrowth rungs, charms, and Rage. Each requires main-game progress. Charms: Pitch ignores Torch, Lyre ignores Lull, Aegis ignores Volley, Moly ignores Drain. A worn charm costs one owned rung only against an opponent whose rule it cancels; Drain costs one more. Rage is not a charm and costs no rung: it adds up to 64 to the starting counter `n₀ = b + rage`, which Lull resets to 1 unless Lyre is worn. Moly and Rage +64 need the super-opponents.
 - Golden Apples are held in boons, main-game bonuses that open with progress, and move between boons at any time. The tiers pay fewer apples than all boons hold, so the choice follows the current wall.
 - Refunds of the top rung, the top Rage step, a charm, or a boon level return their currency at once; every opponent then rests for 2 min of real time. Some tiers unlock perks of convenience.
 
