@@ -1,0 +1,110 @@
+import { canComplete, canEnter, completeChallenge, enterChallenge, exitChallenge } from "../../src/game/actions";
+import { challengeGoal, completionSum } from "../../src/game/rules";
+import type { State } from "../../src/game/state";
+import type { Journal } from "./journal";
+import type { Loadout } from "./loadouts";
+
+const SAMPLE_MS = 60_000;
+const MIN_TRY_MS = 10 * 60_000;
+const WINDOW = 20;
+const MIN_BUDGET_MS = 3 * 3600e3;
+const MAX_BUDGET_MS = 48 * 3600e3;
+const BUDGET_SHARE = 0.5;
+
+interface Attempt {
+  c: number;
+  start: number;
+  sampled: number;
+  best: number[];
+}
+
+interface Failure {
+  boosts: number;
+  completions: number;
+  progress: number;
+}
+
+/** Picks Challenges, projects OP growth, and abandons attempts that cannot finish in time. */
+export class Challenges {
+  private attempt: Attempt | null = null;
+  private readonly failures = new Map<number, Failure>();
+  private budget = MIN_BUDGET_MS;
+
+  constructor(
+    private readonly loadout: Loadout,
+    private readonly journal: Journal,
+  ) {}
+
+  get active(): boolean {
+    return this.attempt !== null;
+  }
+
+  forget(): void {
+    this.failures.clear();
+  }
+
+  /** Lets an attempt run for half as long as the last Factor Boost took, within bounds. */
+  pace(boostGapMs: number): void {
+    this.budget = Math.min(MAX_BUDGET_MS, Math.max(MIN_BUDGET_MS, BUDGET_SHARE * boostGapMs));
+  }
+
+  private retry(s: State, c: number): boolean {
+    const f = this.failures.get(c);
+    return !f || s.boosts > f.boosts || completionSum(s) > f.completions;
+  }
+
+  private progress(c: number): number {
+    return this.failures.get(c)?.progress ?? 1;
+  }
+
+  /** Enters the most promising Challenge: untried first, then the one that got closest. */
+  next(s: State): void {
+    const order = [1, 2, 3, 4, 5, 6, 7, 8].filter((c) => canEnter(s, c) && this.retry(s, c)).sort((a, b) => this.progress(b) - this.progress(a) || a - b);
+    for (const c of order) {
+      this.loadout.equip(s, c);
+      if (!this.loadout.ready(s, c)) continue;
+      enterChallenge(s, c);
+      this.attempt = { c, start: s.playedMs, sampled: s.playedMs, best: [Math.log10(Math.max(s.op, 1))] };
+      this.journal.note(s.playedMs, "enter", `Challenge ${c}`);
+      return;
+    }
+    this.attempt = null;
+    this.loadout.equip(s, 0);
+  }
+
+  private projection(s: State, a: Attempt): number {
+    const n = a.best.length;
+    if (n < 2) return 0;
+    const from = Math.max(0, n - 1 - WINDOW);
+    const slope = (a.best[n - 1] - a.best[from]) / ((n - 1 - from) * SAMPLE_MS);
+    const left = Math.log10(challengeGoal(s)) - a.best[n - 1];
+    return slope > 0 ? left / slope : Infinity;
+  }
+
+  /** Completes, samples, or abandons the current attempt; returns true when it changed the run. */
+  step(s: State): boolean {
+    const a = this.attempt;
+    if (!a) return false;
+    if (canComplete(s)) {
+      completeChallenge(s);
+      this.journal.note(s.playedMs, "complete", `Challenge ${a.c} · ${s.completions[a.c - 1]}`);
+      this.journal.first(s.playedMs, `challenge ${a.c}.${s.completions[a.c - 1]}`);
+      this.next(s);
+      return true;
+    }
+    const last = a.best[a.best.length - 1];
+    a.best[a.best.length - 1] = Math.max(last, Math.log10(Math.max(s.op, 1)));
+    if (s.playedMs - a.sampled >= SAMPLE_MS) {
+      a.sampled = s.playedMs;
+      a.best.push(a.best[a.best.length - 1]);
+    }
+    const elapsed = s.playedMs - a.start;
+    if (elapsed < MIN_TRY_MS) return false;
+    if (elapsed < 2 * this.budget && this.projection(s, a) < this.budget) return false;
+    this.journal.note(s.playedMs, "abandon", `Challenge ${a.c} at 10^${last.toFixed(1)} of 10^${Math.log10(challengeGoal(s)).toFixed(1)}`);
+    this.failures.set(a.c, { boosts: s.boosts, completions: completionSum(s), progress: last / Math.log10(challengeGoal(s)) });
+    exitChallenge(s);
+    this.next(s);
+    return true;
+  }
+}
