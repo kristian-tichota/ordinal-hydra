@@ -4,7 +4,7 @@ import { buyUpgrade, canBoost, completeChallenge, enterChallenge, factorBoost, f
 import { base, boostCost, boosters, canMarkup, challengeMult, factorCost, ordPoints, smallNumber, tier2Speed } from "../../src/game/rules";
 import { State, deserialize, fresh, serialize } from "../../src/game/state";
 import { offline, tick } from "../../src/game/tick";
-import { evalAt, fromInt } from "../../src/math/ordinal";
+import { ceilOrd, evalAt, fromInt, toText } from "../../src/math/ordinal";
 import { PSI_START, markValue } from "../../src/math/psi";
 
 function click(s: State, n: number): void {
@@ -146,5 +146,15 @@ describe("boosts and challenges", () => {
     const elapsed = offline(t, t.lastTick + 60000);
     expect(elapsed).toBe(60000);
     expect(t.ord).toBeGreaterThan(50);
+  });
+});
+
+describe("target ordinals", () => {
+  it("finds the smallest valid ordinal that pays a cost", () => {
+    expect(toText(ceilOrd(1e12, 6))).toBe("ω^(ω+2)");
+    expect(toText(ceilOrd(200, 10))).toBe("ω^2·2");
+    expect(toText(ceilOrd(1e9, 6))).toBe("ω^ω");
+    expect(toText(ceilOrd(3.5e5, 7))).toBe("ω^5·3+ω^4·5");
+    expect(toText(ceilOrd(950, 9))).toBe("ω^3");
   });
 });

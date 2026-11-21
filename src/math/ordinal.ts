@@ -65,6 +65,20 @@ export function add(a: Ord, b: Ord): Ord {
   return out.concat(b);
 }
 
+/** Returns the natural sum, which merges both term lists in decreasing order. */
+export function natSum(a: Ord, b: Ord): Ord {
+  const out: Term[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < a.length || j < b.length) {
+    const c = i >= a.length ? -1 : j >= b.length ? 1 : cmp(a[i].exp, b[j].exp);
+    if (c > 0) out.push(a[i++]);
+    else if (c < 0) out.push(b[j++]);
+    else out.push({ exp: a[i].exp, coef: a[i++].coef + b[j++].coef });
+  }
+  return out;
+}
+
 export function mulNat(a: Ord, k: number): Ord {
   if (k <= 0 || a.length === 0) return ZERO;
   return [{ exp: a[0].exp, coef: a[0].coef * k }, ...a.slice(1)];
@@ -137,6 +151,23 @@ export function evalAt(a: Ord, k: number): number {
   return sum;
 }
 
+/** Returns the smallest ordinal valid in the base whose OP value reaches x. */
+export function ceilOrd(x: number, b: number): Ord {
+  if (x <= 0) return [];
+  if (x < b) return nat(Math.ceil(x));
+  if (x < 10) return OMEGA;
+  const e = Math.floor(Math.log10(x) + 1e-9);
+  const unit = Math.pow(10, e);
+  const exp = ceilOrd(e, b);
+  if (evalAt(exp, 10) > e) return omegaPow(exp);
+  let c = Math.floor(x / unit + 1e-9);
+  const rest = x - c * unit;
+  const tail = rest > unit * 1e-9 ? ceilOrd(rest, b) : [];
+  if (evalAt(tail, 10) >= unit) c++;
+  if (c >= b) return omegaPow(ceilOrd(e + 1, b));
+  return evalAt(tail, 10) >= unit ? omegaPow(exp, c) : [...omegaPow(exp, c), ...tail];
+}
+
 export function fromTree(t: Tree): Ord {
   const values = t.map(fromTree).sort((x, y) => cmp(y, x));
   const out: Term[] = [];
@@ -203,7 +234,7 @@ export function toText(a: Ord, maxTerms = 99): string {
   return parts.join("+");
 }
 
-export function toHtml(a: Ord, maxTerms = 5): string {
+export function toHtml(a: Ord, maxTerms = 5, expTerms = maxTerms): string {
   if (a.length === 0) return "0";
   const parts: string[] = [];
   for (let i = 0; i < a.length && i < maxTerms; i++) {
@@ -213,7 +244,7 @@ export function toHtml(a: Ord, maxTerms = 5): string {
       continue;
     }
     let s = "ω";
-    if (!isOne(t.exp)) s += `<sup>${toHtml(t.exp, maxTerms)}</sup>`;
+    if (!isOne(t.exp)) s += `<sup>${toHtml(t.exp, expTerms)}</sup>`;
     if (t.coef > 1) s += coefText(t.coef);
     parts.push(s);
   }
