@@ -1,5 +1,8 @@
+import type Decimal from "break_eternity.js";
+
 const written = new WeakMap<Element, string>();
 const keys = new WeakMap<Element, number>();
+const bigKeys = new WeakMap<Element, { sign: number; layer: number; mag: number }>();
 
 /** Creates an element with an optional class and text. */
 export function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = ""): HTMLElementTagNameMap[K] {
@@ -36,20 +39,36 @@ export function setHtml(node: Element, value: string): void {
   node.innerHTML = value;
 }
 
-function rekey(node: Element, key: number): boolean {
-  if (Object.is(keys.get(node), key)) return false;
-  keys.set(node, key);
+function rekey(node: Element, key: number | Decimal): boolean {
+  if (typeof key === "number") {
+    if (Object.is(keys.get(node), key)) return false;
+    keys.set(node, key);
+    return true;
+  }
+  const last = bigKeys.get(node);
+  if (last && last.sign === key.sign && last.layer === key.layer && Object.is(last.mag, key.mag)) return false;
+  if (last) {
+    last.sign = key.sign;
+    last.layer = key.layer;
+    last.mag = key.mag;
+  } else bigKeys.set(node, { sign: key.sign, layer: key.layer, mag: key.mag });
   return true;
 }
 
-/** Sets text rendered from a number, rendering only when the number changes. */
-export function setTextOf(node: Element, key: number, render: (key: number) => string): void {
+/** Sets text rendered from a key, rendering only when the key changes. */
+export function setTextOf<K extends number | Decimal>(node: Element, key: K, render: (key: K) => string): void {
   if (rekey(node, key)) setText(node, render(key));
 }
 
-/** Sets html rendered from a number, rendering only when the number changes. */
-export function setHtmlOf(node: Element, key: number, render: (key: number) => string): void {
+/** Sets html rendered from a key, rendering only when the key changes. */
+export function setHtmlOf<K extends number | Decimal>(node: Element, key: K, render: (key: K) => string): void {
   if (rekey(node, key)) setHtml(node, render(key));
+}
+
+/** Sets an input's value unless the player is editing it. */
+export function setValue(input: HTMLInputElement, value: number): void {
+  if (document.activeElement === input || input.valueAsNumber === value) return;
+  input.value = String(value);
 }
 
 export function setShown(node: HTMLElement, on: boolean): void {

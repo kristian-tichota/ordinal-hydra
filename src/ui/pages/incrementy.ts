@@ -52,7 +52,7 @@ export function incrementyView(game: Game): View {
       any ||= open;
       setShown(b, i < BASIC_UPGRADES || extended);
       setClass(b, "bought", !repeat && bought > 0);
-      setHtml(cost, costHtml(incrementyCost(s, i)));
+      setHtmlOf(cost, incrementyCost(s, i), costHtml);
       setShown(level, repeat && bought > 0);
       setTextOf(level, bought, String);
       setOff(b, !open);
