@@ -38,10 +38,11 @@ export function buildControls(game: Game): Controls {
     successor,
     maximize,
     update: (s) => {
+      setShown(root, !inVerse(s));
       const limited = austere(s);
       setShown(clicks, limited);
       if (limited) setHtmlOf(clicks, Math.max(0, Math.round(s.clicksLeft)), fmt);
-      setOff(successor, s.clicksLeft < 0.5 || inVerse(s));
+      setOff(successor, s.clicksLeft < 0.5);
       setOff(maximize, !canMaximize(s));
       const can = canMarkup(s);
       setOff(markup, !can);

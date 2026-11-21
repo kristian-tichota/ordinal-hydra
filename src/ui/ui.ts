@@ -65,7 +65,7 @@ export function buildUi(game: Game): Ui {
     toast: toasts.show,
     viewport: () => {
       const top = hud.root.getBoundingClientRect().bottom;
-      const bottom = controls.root.getBoundingClientRect().top;
+      const bottom = controls.root.hidden ? window.innerHeight : controls.root.getBoundingClientRect().top;
       const side = window.innerWidth > SIDE_PANEL_MIN_PX && !tabs.folded;
       const right = side ? tabs.panel.getBoundingClientRect().left : window.innerWidth;
       return { x: 0, y: top, w: right, h: Math.max(120, bottom - top) };
