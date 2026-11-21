@@ -54,6 +54,9 @@ export const CHARMS: readonly CharmSpec[] = [
 ];
 
 export const REST_MS = 30000;
+export const REFUND_REST_MS = 120000;
+
+export type Ability = "steady" | "growing" | "charm" | "rage";
 
 export const RAGE: readonly AbilityStep<number>[] = [
   { value: 0, label: "+0", cost: 0, gate: {} },

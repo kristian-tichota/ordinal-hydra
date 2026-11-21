@@ -32,6 +32,11 @@ Feature: Arena
     When the gate of a rung, charm, or Rage step is not met
     Then it cannot be bought
 
+  Scenario: Refunds cost Arena time
+    When the player refunds an ability or a boon level
+    Then its Laurels or Golden Apples return at once
+    And every opponent rests for 2 min
+
   Scenario: A wrong guess costs time
     When a duel wins no tier
     Then the opponent rests for 30 s

@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { CORE, KEY_UPGRADES, PERKS, type Style } from "../config";
+import { type Ability, CORE, KEY_UPGRADES, PERKS, type Style } from "../config";
 import * as act from "../game/actions";
 import * as arena from "../game/arena";
 import * as col from "../game/collapse";
@@ -156,6 +156,7 @@ export class Controller implements Game {
   buyGrowing = (): void => void arena.buyGrowing(this.s);
   pickRegrowth = (rung: number): void => void arena.pickRegrowth(this.s, rung);
   useCharm = (i: number): void => void arena.useCharm(this.s, i);
+  refundAbility = (kind: Ability, i?: number): void => void arena.refundAbility(this.s, kind, i);
   buyRage = (): void => void arena.buyRage(this.s);
   raiseBoon = (i: number): void => void arena.raiseBoon(this.s, i);
   lowerBoon = (i: number): void => void arena.lowerBoon(this.s, i);

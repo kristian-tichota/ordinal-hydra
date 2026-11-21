@@ -73,10 +73,13 @@ function cheapest(s: State): (() => boolean) | null {
   return options.length ? options[0][1] : null;
 }
 
-/** Moves every Golden Apple into the open boons in priority order. */
+/** Moves every Golden Apple into the open boons in priority order; a plan that only adds levels rests no opponent. */
 function assignBoons(s: State): void {
+  const held = s.arena.boons.slice();
+  const rest = { ...s.arena.rest };
   for (let i = 0; i < BOONS.length; i++) while (lowerBoon(s, i));
   for (const i of PRIORITY) while (raiseBoon(s, i));
+  if (held.every((n, i) => s.arena.boons[i] >= n)) s.arena.rest = rest;
 }
 
 function spend(s: State, journal: Journal): void {

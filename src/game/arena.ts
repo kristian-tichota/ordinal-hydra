@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { BOONS, type BoonGate, CHARMS, type Gate, GROWING, OPPONENTS, type OpponentSpec, PERKS, type PerkId, RAGE, REGROWTH, REST_MS, STEADY, type Style, type TierGoal } from "../config";
+import { type Ability, BOONS, type BoonGate, CHARMS, type Gate, GROWING, OPPONENTS, type OpponentSpec, PERKS, type PerkId, RAGE, REFUND_REST_MS, REGROWTH, REST_MS, STEADY, type Style, type TierGoal } from "../config";
 import { type Fighter, type Regrowth, type Rules, type Strength, cmpStrength, evaluate, hardy, prepare, weaken } from "../math/battle";
 import { OMEGA, type Ord, add, fromInt, nat, omegaPow } from "../math/ordinal";
 import { PSI_START } from "../math/psi";
@@ -205,10 +205,30 @@ export function raiseBoon(s: State, i: number): boolean {
   return true;
 }
 
-/** Releases the Golden Apples of the top level of boon i. */
+/** Rests every opponent for the refund rest unless it already rests longer. */
+function restAll(s: State): void {
+  const until = s.playedMs + REFUND_REST_MS;
+  for (const o of OPPONENTS) s.arena.rest[o.id] = Math.max(s.arena.rest[o.id], until);
+}
+
+/** Releases the Golden Apples of the top level of boon i and rests every opponent. */
 export function lowerBoon(s: State, i: number): boolean {
   if (!(s.arena.boons[i] > 0)) return false;
   s.arena.boons[i]--;
+  restAll(s);
+  return true;
+}
+
+/** Refunds the top steady or growing rung, the top Rage step, or charm i, and rests every opponent. */
+export function refundAbility(s: State, kind: Ability, i = 0): boolean {
+  const a = s.arena;
+  if (kind === "steady" && a.steady > 0) a.steady--;
+  else if (kind === "growing" && a.growing > 0) a.growing--;
+  else if (kind === "rage" && a.rage > 0) a.rage--;
+  else if (kind === "charm" && a.charms[i]) a.charms[i] = a.worn[i] = false;
+  else return false;
+  if (!ownsRung(s, a.pick)) for (a.pick = REGROWTH.length - 1; !ownsRung(s, a.pick); a.pick--);
+  restAll(s);
   return true;
 }
 

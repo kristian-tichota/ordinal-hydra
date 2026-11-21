@@ -1,6 +1,6 @@
 import type { Lever } from "../game/singularity";
 import type { State } from "../game/state";
-import type { Style } from "../config";
+import type { Ability, Style } from "../config";
 
 export type Switch = "autoMax" | "autoMarkup" | "autoShift" | "autoBoost" | "autoBuy" | "autoComplete" | "autoCollapse" | "collapseFirst" | "advancedShift" | "darkMax";
 export type AutoLimit = "completeAt" | "eightAt" | "collapseAfter";
@@ -46,6 +46,7 @@ interface ArenaCommands {
   buyGrowing(): void;
   pickRegrowth(rung: number): void;
   useCharm(i: number): void;
+  refundAbility(kind: Ability, i?: number): void;
   buyRage(): void;
   raiseBoon(i: number): void;
   lowerBoon(i: number): void;

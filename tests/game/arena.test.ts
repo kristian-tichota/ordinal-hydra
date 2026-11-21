@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BOON, OPPONENTS, REST_MS, STEADY } from "../../src/config";
-import { apples, buyGrowing, buySteady, canDuel, fight, goalStrength, hasPerk, hydraNumber, laurels, loadout, lowerBoon, pickRegrowth, raiseBoon, restLeft, useCharm } from "../../src/game/arena";
+import { BOON, OPPONENTS, REFUND_REST_MS, REST_MS, STEADY } from "../../src/config";
+import { apples, buyGrowing, buySteady, canDuel, fight, goalStrength, hasPerk, hydraNumber, laurels, loadout, lowerBoon, pickRegrowth, raiseBoon, refundAbility, restLeft, useCharm } from "../../src/game/arena";
 import { boosters, cardinalGain, challengeGoal, clockSpeed, vigorMult } from "../../src/game/rules";
 import { deserialize, fresh, serialize } from "../../src/game/state";
 import { play } from "../../src/game/tick";
@@ -90,7 +90,22 @@ describe("arena", () => {
     expect(raiseBoon(s, BOON.fleece)).toBe(false);
     expect([raiseBoon(s, BOON.vigor), raiseBoon(s, BOON.vigor), raiseBoon(s, BOON.vigor)]).toEqual([true, true, true]);
     expect([apples(s), laurels(s), raiseBoon(s, BOON.vigor)]).toEqual([4, 8, true]);
-    expect([lowerBoon(s, BOON.vigor), apples(s)]).toEqual([true, 4]);
+    expect([lowerBoon(s, BOON.vigor), apples(s), restLeft(s, "hercules")]).toEqual([true, 4, REFUND_REST_MS]);
+  });
+
+  it("refunds abilities at once and rests every opponent", () => {
+    const s = fresh();
+    s.best.shifts = 3;
+    s.best.markups = 1;
+    s.arena.tiers.hercules = 9;
+    expect([buySteady(s), buyGrowing(s), useCharm(s, 0)]).toEqual([true, true, true]);
+    const left = laurels(s);
+    expect([refundAbility(s, "growing"), s.arena.pick, laurels(s) - left]).toEqual([true, 1, 2]);
+    expect([refundAbility(s, "charm", 0), s.arena.charms[0], s.arena.worn[0]]).toEqual([true, false, false]);
+    expect([refundAbility(s, "steady"), refundAbility(s, "steady"), refundAbility(s, "rage")]).toEqual([true, false, false]);
+    expect([laurels(s), s.arena.pick, canDuel(s, "hercules"), restLeft(s, "orpheus")]).toEqual([8, 0, false, REFUND_REST_MS]);
+    s.playedMs += REFUND_REST_MS;
+    expect(canDuel(s, "hercules")).toBe(true);
   });
 
   it("runs the game clock at a fifth of real time until the Sandals and Chariot boons raise it", () => {

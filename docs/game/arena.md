@@ -35,6 +35,7 @@ The main game runs on a clock at 0.2 of real time: production, autobuyers, Chall
 - Laurels buy only Arena abilities: regrowth rungs, charms, and Rage. Each requires main-game progress: Markups, Factor Shifts, or Factor Boosts. Main-game bonuses use Golden Apples alone.
 - Charms: Pitch ignores Torch, Lyre ignores Lull, Aegis ignores Volley. A worn charm that cancels a rule weakens regrowth one rung.
 - Rage adds to the starting counter `n₀ = b + rage`.
+- Refunds: the top steady rung, the top growing rung, the top Rage step, any charm, and any boon level return their currency at once, and every opponent then rests for 2 min of real time.
 - Tiers unlock perks: hold-to-repeat, automatic Maximize, target ordinal, progress bar, time estimate, run-rate meter, head start, automatic Markup, automatic Factor Shift, and Challenge targets.
 
 ## Golden Apples

@@ -49,6 +49,14 @@ function rungRow(parent: HTMLElement, from: number, count: number, game: Game, b
   });
 }
 
+/** Creates a small refund button. */
+function refundButton(act: () => void): HTMLButtonElement {
+  const b = button("−", act, "small");
+  b.title = "Refund";
+  b.setAttribute("aria-label", "Refund");
+  return b;
+}
+
 /** Creates the Boons view: Golden Apples held in main-game bonuses, movable at any time. */
 function boonsView(game: Game): View {
   const root = h("div");
@@ -93,17 +101,21 @@ function duelsView(game: Game): View {
   const steady = rungRow(regrowth.box, 0, STEADY.length, game, () => game.buySteady());
   const growing = rungRow(regrowth.box, STEADY.length, GROWING.length, game, () => game.buyGrowing());
   const growingRow = growing[0].b.parentElement!;
+  const steadyBack = steady[0].b.parentElement!.appendChild(refundButton(() => game.refundAbility("steady")));
+  const growingBack = growingRow.appendChild(refundButton(() => game.refundAbility("growing")));
   const charmBox = section(root, "Charms");
   charmBox.value.textContent = CHARM_COST_TEXT;
   charmBox.value.classList.add("faint");
   const charms = CHARMS.map((spec, i) => {
     const sw = toggle(() => game.useCharm(i));
-    const row = faint(line(charmBox.box, spec.name, sw));
+    const back = refundButton(() => game.refundAbility("charm", i));
+    const row = faint(line(charmBox.box, spec.name, back, sw));
     row.value.innerHTML = prose(spec.text);
-    return { spec, sw, row, priced: laurelCost(spec.cost) };
+    return { spec, sw, back, row, priced: laurelCost(spec.cost) };
   });
   const rageButton = button("", () => game.buyRage());
-  const rage = line(root, "Rage", rageButton);
+  const rageBack = refundButton(() => game.refundAbility("rage"));
+  const rage = line(root, "Rage", rageBack, rageButton);
   const foes = h("div", "sec");
   root.append(foes);
   const cards = OPPONENTS.map((spec) => {
@@ -151,13 +163,14 @@ function duelsView(game: Game): View {
 
   const updateCharms = (s: State, have: number): void => {
     let any = false;
-    for (const { spec, sw, row, priced } of charms) {
+    for (const { spec, sw, back, row, priced } of charms) {
       const i = CHARMS.indexOf(spec);
       const owned = s.arena.charms[i];
       const open = owned || gateMet(s, spec.gate);
       any ||= open;
       setShown(row.el, open);
       if (!open) continue;
+      setShown(back, owned);
       if (owned) setToggle(sw, s.arena.worn[i]);
       else setHtml(sw, priced);
       setOff(sw, !owned && have < spec.cost);
@@ -171,6 +184,7 @@ function duelsView(game: Game): View {
     const open = !!up && gateMet(s, up.gate);
     setShown(rage.el, rank > 0 || open);
     setTextOf(rage.value, rank, rageText);
+    setShown(rageBack, rank > 0);
     setShown(rageButton, open);
     if (up) setHtmlOf(rageButton, rank + 1, rageStepHtml);
     setOff(rageButton, !up || !open || have < up.cost);
@@ -209,6 +223,8 @@ function duelsView(game: Game): View {
       setHtmlOf(regrowth.value, s.arena.pick, regrowthHtml);
       updateRungs(s, steady, s.arena.steady + 1, have);
       setShown(growingRow, updateRungs(s, growing, s.arena.growing, have));
+      setShown(steadyBack, s.arena.steady > 0);
+      setShown(growingBack, s.arena.growing > 0);
       updateCharms(s, have);
       updateRage(s, have);
       updateFoes(s);
