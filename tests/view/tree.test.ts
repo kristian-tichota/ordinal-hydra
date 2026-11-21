@@ -33,6 +33,14 @@ describe("tree folding", () => {
     expect(heads).toBe(9 * 7 + 8 * 6 + 7 * 5 + 6 * 4 + 5 * 3 + 4 * 2 + 3 + 2);
   });
 
+  it("counts every root head past the cap", () => {
+    const buf = new TreeBuf();
+    buildNumber(buf, 9, 1000, 10);
+    expect(ends(buf)).toEqual({ ends: 1, heads: 1009 });
+    buildNumber(buf, 359, 40, 10);
+    expect(ends(buf).heads).toBe(3 * 2 + 5 + 49);
+  });
+
   it("shows the shape of one copy before repeating it", () => {
     const buf = new TreeBuf();
     buildNumber(buf, 98765432, 0, 10);

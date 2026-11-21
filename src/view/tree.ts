@@ -32,13 +32,15 @@ export class TreeBuf {
   readonly radius = new Float32Array(MAX);
   readonly thick = new Float32Array(MAX);
   readonly times = new Float32Array(MAX);
+  readonly mult = new Float32Array(MAX);
   private readonly cursor = new Float32Array(MAX);
   private readonly share = new Float32Array(MAX);
   private readonly leaves = new Float32Array(MAX);
   private readonly first = new Int16Array(MAX);
   private readonly next = new Int16Array(MAX);
   private readonly lead = new Int16Array(MAX);
-  private readonly run = new Uint16Array(MAX);
+  private readonly run = new Float32Array(MAX);
+  private readonly members = new Uint16Array(MAX);
   private readonly open = new Uint8Array(MAX);
   private readonly split = new Uint8Array(MAX);
   private readonly unit = new Int16Array(MAX);
@@ -65,12 +67,15 @@ export class TreeBuf {
     this.key[i] = key;
     this.kids[i] = 0;
     this.times[i] = 1;
+    this.mult[i] = 1;
     return i;
   }
 
-  child(parent: number, kind: number): number {
+  child(parent: number, kind: number, copies = 1): number {
     if (this.depth[parent] >= 60) return -1;
-    return this.push(parent, kind, mix(this.key[parent], this.kids[parent]++));
+    const i = this.push(parent, kind, mix(this.key[parent], this.kids[parent]++));
+    if (i >= 0) this.mult[i] = Math.min(copies, 3e38);
+    return i;
   }
 
   private same(a: number, b: number): boolean {
@@ -102,7 +107,8 @@ export class TreeBuf {
       this.first[i] = -1;
       this.next[i] = -1;
       this.lead[i] = -1;
-      this.run[i] = 1;
+      this.run[i] = this.mult[i];
+      this.members[i] = 1;
       this.open[i] = 0;
       this.split[i] = 0;
       this.map[i] = -1;
@@ -111,8 +117,8 @@ export class TreeBuf {
     for (let i = n - 1; i > 0; i--) {
       const p = this.parent[i];
       if (this.kids[i] === 0) this.leaves[i] = 1;
-      this.weight[p] += this.weight[i];
-      this.leaves[p] += this.leaves[i];
+      this.weight[p] += this.weight[i] * this.mult[i];
+      this.leaves[p] += this.leaves[i] * this.mult[i];
       this.height[p] = Math.max(this.height[p], this.height[i] + 1);
       this.next[i] = this.first[p];
       this.first[p] = i;
@@ -122,7 +128,8 @@ export class TreeBuf {
         let d = this.next[c];
         while (d >= 0 && this.same(c, d)) {
           this.lead[d] = c;
-          this.run[c]++;
+          this.run[c] += this.mult[d];
+          this.members[c]++;
           d = this.next[d];
         }
         c = d;
@@ -150,7 +157,7 @@ export class TreeBuf {
     for (let l = levels - 1; l >= 0; l--) {
       for (let u = this.level[l]; u < this.level[l + 1]; u++) {
         const c = this.unit[u];
-        if (this.run[c] < 2) continue;
+        if (this.run[c] < 2 || this.members[c] !== this.run[c]) continue;
         const cost = (this.run[c] - 1) * this.ends(c);
         if (total + cost > cap) continue;
         total += cost;
@@ -178,10 +185,10 @@ export class TreeBuf {
     this.times[m] = copies * (opened || this.first[i] < 0 ? 1 : this.leaves[i]);
     if (!opened) return;
     for (let a = this.first[i], b = this.first[u]; a >= 0 && b >= 0; ) {
-      if (this.split[b]) for (let d = a, k = this.run[a]; k > 0 && d >= 0; k--, d = this.next[d]) this.emit(d, b, m, 1);
+      if (this.split[b]) for (let d = a, k = this.members[a]; k > 0 && d >= 0; k--, d = this.next[d]) this.emit(d, b, m, this.mult[d]);
       else this.emit(a, b, m, this.run[b]);
-      for (let k = this.run[a]; k > 0 && a >= 0; k--) a = this.next[a];
-      for (let k = this.run[b]; k > 0 && b >= 0; k--) b = this.next[b];
+      for (let k = this.members[a]; k > 0 && a >= 0; k--) a = this.next[a];
+      for (let k = this.members[b]; k > 0 && b >= 0; k--) b = this.next[b];
     }
   }
 
@@ -238,9 +245,10 @@ export class TreeBuf {
 function digits(buf: TreeBuf, parent: number, n: number, base: number, extra: number): void {
   let rest = Math.floor(n + 1e-9);
   const noise = n >= EXACT ? n * 2 ** -50 : 0;
+  let heads = extra;
   while (rest >= 1 && rest > noise && !buf.truncated) {
     if (rest < base) {
-      for (let i = 0; i < rest; i++) buf.child(parent, 0);
+      heads += rest;
       break;
     }
     let e = 0;
@@ -263,8 +271,8 @@ function digits(buf: TreeBuf, parent: number, n: number, base: number, extra: nu
     }
     rest -= c * p;
   }
-  const cap = Math.min(extra, EXTRA_CAP);
-  for (let i = 0; i < cap; i++) buf.child(parent, 0);
+  if (heads > EXTRA_CAP) buf.child(parent, 0, heads);
+  else for (let i = 0; i < heads; i++) buf.child(parent, 0);
 }
 
 export function buildNumber(buf: TreeBuf, ord: number, over: number, base: number): void {
@@ -276,9 +284,9 @@ export function buildNumber(buf: TreeBuf, ord: number, over: number, base: numbe
 
 function terms(buf: TreeBuf, parent: number, ord: Ord, cap: number): void {
   for (const t of ord) {
-    const copies = Math.min(t.coef, cap);
-    for (let i = 0; i < copies; i++) {
-      const k = buf.child(parent, 0);
+    const many = t.coef > cap;
+    for (let i = 0, n = many ? 1 : t.coef; i < n; i++) {
+      const k = buf.child(parent, 0, many ? t.coef : 1);
       if (k < 0) return;
       terms(buf, k, t.exp, cap);
     }

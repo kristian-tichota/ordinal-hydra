@@ -23,6 +23,16 @@ const DISC = 124;
 const INHERIT = 0.9;
 const TAU = Math.PI * 2;
 const BADGES = Array.from({ length: VIEW.maxNodes + 1 }, (_, n) => `×${n}`);
+let lastBig = 0;
+let lastBadge = "";
+
+function badge(n: number): string {
+  if (n !== lastBig) {
+    lastBig = n;
+    lastBadge = n < 1e4 ? `×${Math.round(n)}` : `×${(n / 10 ** Math.floor(Math.log10(n))).toFixed(1)}e${Math.floor(Math.log10(n))}`;
+  }
+  return lastBadge;
+}
 
 function pulse(t: number): number {
   const u = ((t + 0.2) % VIEW.beatPeriod) - 0.2;
@@ -317,7 +327,7 @@ export class HydraView {
       if (this.many[s] > 1 && this.tagCount < TAGS) {
         const t = this.tag[this.tagCount];
         const pill = this.pill[this.tagCount];
-        const text = BADGES[Math.min(VIEW.maxNodes, this.many[s])];
+        const text = this.many[s] <= VIEW.maxNodes ? BADGES[this.many[s]] : badge(this.many[s]);
         if (t.text !== text) {
           t.text = text;
           pill.width = Math.max(36, 2 * t.width + 18);
