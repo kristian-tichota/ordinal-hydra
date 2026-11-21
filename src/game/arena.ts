@@ -1,6 +1,6 @@
-import { type Gate, OPPONENTS, type OpponentSpec, PERKS, type PerkId, RAGE, REGROWTH, type TierGoal, VIGOR } from "../config";
-import { type Fighter, type Regrowth, type Strength, type Style, cmpStrength, duel, hardy } from "../math/battle";
 import Decimal from "break_eternity.js";
+import { CHARMS, type Gate, GROWING, OPPONENTS, type OpponentSpec, PERKS, type PerkId, RAGE, REGROWTH, REST_MS, STEADY, type Style, type TierGoal, VIGOR } from "../config";
+import { type Fighter, type Regrowth, type Rules, type Strength, cmpStrength, evaluate, hardy, prepare, weaken } from "../math/battle";
 import { OMEGA, type Ord, add, fromInt, nat, omegaPow } from "../math/ordinal";
 import { PSI_START } from "../math/psi";
 import { base, psiMode } from "./rules";
@@ -17,10 +17,9 @@ const INDEX: Record<string, Ord> = {
   "w^w": omegaPow(W),
 };
 
-const LADDER: readonly Regrowth[] = REGROWTH.map((r) => r.value);
-
 export function goalStrength(goal: TierGoal): Strength {
   if (typeof goal === "number") return { kind: "num", mag: new Decimal(goal) };
+  if ("e" in goal) return { kind: "num", mag: Decimal.pow10(goal.e) };
   if ("tower" in goal) return { kind: "num", mag: Decimal.fromComponents(1, goal.tower - 1, 10) };
   if ("fgh" in goal) return { kind: "fgh", index: omegaPow(INDEX[goal.fgh]), arg: new Decimal(10), approx: false };
   return { kind: "psi", ord: PSI_START * 3 ** goal.mark };
@@ -30,23 +29,58 @@ export function gateMet(s: State, gate: Gate): boolean {
   return s.best.shifts >= (gate.shifts ?? 0) && s.boosts >= (gate.boosts ?? 0) && s.best.markups >= (gate.markups ?? 0);
 }
 
-
 export function hydraOrd(s: State): Ord {
   return add(fromInt(s.ord, base(s)), nat(s.over));
 }
 
+/** Whether regrowth rung i is owned: steady rungs up to the steady level, growing rungs below the growing count. */
+export function ownsRung(s: State, i: number): boolean {
+  return i < STEADY.length ? i <= s.arena.steady : i - STEADY.length < s.arena.growing;
+}
+
+/** Returns the owned regrowth rungs, weakest first. */
+export function ownedLadder(s: State): Regrowth[] {
+  const out: Regrowth[] = [];
+  for (let i = 0; i < REGROWTH.length; i++) if (ownsRung(s, i)) out.push(REGROWTH[i].value);
+  return out;
+}
+
+/** Returns a regrowth's ladder label; a rung weakened below the ladder regrows one copy. */
+export function regrowthLabel(r: Regrowth): string {
+  return REGROWTH.find((x) => x.value.kind === r.kind && (r.kind !== "const" || (x.value as { c: number }).c === r.c))?.label ?? "1";
+}
+
+function pickedRegrowth(s: State): Regrowth {
+  return REGROWTH[ownsRung(s, s.arena.pick) ? s.arena.pick : 0].value;
+}
+
+/** Returns the current hydra with its starting counter and picked regrowth. */
 export function fighter(s: State): Fighter {
   const psi = psiMode(s);
-  return {
-    ord: psi ? [] : hydraOrd(s),
-    psi: psi ? s.ord : 0,
-    n0: base(s) + RAGE[s.arena.rage].value,
-    regrowth: REGROWTH[Math.min(s.arena.pick, s.arena.regrowth)].value,
-  };
+  return { ord: psi ? [] : hydraOrd(s), psi: psi ? s.ord : 0, n0: base(s) + RAGE[s.arena.rage].value, regrowth: pickedRegrowth(s) };
+}
+
+export interface Loadout {
+  rules: Rules;
+  fighter: Fighter;
+}
+
+/** Applies worn charms to an opponent's rules: each cancelled rule weakens regrowth one rung. */
+export function loadout(s: State, style: Style): Loadout {
+  const ladder = ownedLadder(s);
+  const rules: Rules = { ...opponent(style).rules };
+  let regrowth = pickedRegrowth(s);
+  CHARMS.forEach((charm, i) => {
+    if (!s.arena.worn[i] || !s.arena.charms[i] || !rules[charm.cancels]) return;
+    delete rules[charm.cancels];
+    regrowth = weaken(regrowth, ladder);
+  });
+  return { rules, fighter: prepare(rules, { ...fighter(s), regrowth }, ladder) };
 }
 
 export function strengthVs(s: State, style: Style): Strength {
-  return duel(style, fighter(s), LADDER);
+  const l = loadout(s, style);
+  return evaluate(l.rules, l.fighter);
 }
 
 /** Returns the Hardy number of the current hydra at its base, the main counter of the game. */
@@ -59,13 +93,22 @@ export function opponent(style: Style): OpponentSpec {
   return OPPONENTS.find((o) => o.id === style)!;
 }
 
+/** Returns the milliseconds an opponent still rests after a duel that won nothing. */
+export function restLeft(s: State, style: Style): number {
+  return Math.max(0, s.arena.rest[style] - s.playedMs);
+}
+
+export function canDuel(s: State, style: Style): boolean {
+  return gateMet(s, opponent(style).gate) && restLeft(s, style) === 0;
+}
+
 function tiersBeaten(spec: OpponentSpec, strength: Strength): number {
   let n = 0;
   while (n < spec.tiers.length && cmpStrength(strength, goalStrength(spec.tiers[n].goal)) >= 0) n++;
   return n;
 }
 
-export interface DuelResult {
+export interface DuelResult extends Loadout {
   style: Style;
   strength: Strength;
   before: number;
@@ -74,15 +117,19 @@ export interface DuelResult {
   perks: PerkId[];
 }
 
+/** Fights an opponent with the current loadout; a duel that wins no tier rests the opponent. */
 export function fight(s: State, style: Style): DuelResult | null {
+  if (!canDuel(s, style)) return null;
   const spec = opponent(style);
-  if (!gateMet(s, spec.gate)) return null;
-  const strength = strengthVs(s, style);
+  const l = loadout(s, style);
+  const strength = evaluate(l.rules, l.fighter);
   const before = s.arena.tiers[style];
   const after = Math.max(before, tiersBeaten(spec, strength));
+  if (after === before) s.arena.rest[style] = s.playedMs + REST_MS;
   const won = spec.tiers.slice(before, after);
   s.arena.tiers[style] = after;
   return {
+    ...l,
     style,
     strength,
     before,
@@ -109,30 +156,55 @@ export function laurelsEarned(s: State): number {
 }
 
 export function laurels(s: State): number {
-  const vigor = (s.arena.vigor * (s.arena.vigor + 1)) / 2;
-  return laurelsEarned(s) - sumCost(REGROWTH, s.arena.regrowth) - sumCost(RAGE, s.arena.rage) - vigor;
+  const a = s.arena;
+  let spent = sumCost(STEADY, a.steady) + sumCost(RAGE, a.rage) + (a.vigor * (a.vigor + 1)) / 2;
+  for (let i = 0; i < a.growing; i++) spent += GROWING[i].cost;
+  CHARMS.forEach((c, i) => (spent += a.charms[i] ? c.cost : 0));
+  return laurelsEarned(s) - spent;
 }
 
-function buyStep(s: State, key: "regrowth" | "rage", steps: readonly { cost: number; gate: Gate }[]): boolean {
-  const next = steps[s.arena[key] + 1];
-  if (!next || laurels(s) < next.cost || !gateMet(s, next.gate)) return false;
-  s.arena[key]++;
+function affordable(s: State, step: { cost: number; gate: Gate } | undefined): boolean {
+  return !!step && laurels(s) >= step.cost && gateMet(s, step.gate);
+}
+
+/** Buys the next steady rung and picks it. */
+export function buySteady(s: State): boolean {
+  if (!affordable(s, STEADY[s.arena.steady + 1])) return false;
+  s.arena.pick = ++s.arena.steady;
   return true;
 }
 
-export function buyRegrowth(s: State): boolean {
-  if (!buyStep(s, "regrowth", REGROWTH)) return false;
-  s.arena.pick = s.arena.regrowth;
+/** Buys the next growing rung and picks it. */
+export function buyGrowing(s: State): boolean {
+  if (!affordable(s, GROWING[s.arena.growing])) return false;
+  s.arena.pick = STEADY.length + s.arena.growing++;
   return true;
 }
 
-export function pickRegrowth(s: State, rank: number): boolean {
-  if (rank < 0 || rank > s.arena.regrowth) return false;
-  s.arena.pick = rank;
+export function pickRegrowth(s: State, rung: number): boolean {
+  if (rung < 0 || rung >= REGROWTH.length || !ownsRung(s, rung)) return false;
+  s.arena.pick = rung;
   return true;
 }
 
-export const buyRage = (s: State): boolean => buyStep(s, "rage", RAGE);
+/** Buys charm i, or wears or removes it once owned. */
+export function useCharm(s: State, i: number): boolean {
+  if (i < 0 || i >= CHARMS.length) return false;
+  if (s.arena.charms[i]) {
+    s.arena.worn[i] = !s.arena.worn[i];
+    return true;
+  }
+  if (!affordable(s, CHARMS[i])) return false;
+  s.arena.charms[i] = true;
+  s.arena.worn[i] = true;
+  return true;
+}
+
+export function buyRage(s: State): boolean {
+  if (!affordable(s, RAGE[s.arena.rage + 1])) return false;
+  s.arena.rage++;
+  return true;
+}
 
 export function buyVigor(s: State): boolean {
   if (s.arena.vigor >= VIGOR.max || laurels(s) < vigorCost(s.arena.vigor)) return false;
@@ -147,6 +219,5 @@ export function hasPerk(s: State, id: PerkId): boolean {
   }
   return false;
 }
-
 
 export const PERK_IDS = Object.keys(PERKS) as PerkId[];

@@ -35,15 +35,15 @@ The header shows `H_α(b)`, the length of the Kirby–Paris battle that starts a
 
 ## Pacing
 
-`npm run sim -- <hours>` plays `sim/bot`, a player that glances once per second, clicks 6 times per second, duels in the Arena, farms Incrementy with the Markup autobuyer off, and abandons a Challenge when its projected finish exceeds half of the last Factor Boost interval. `--sleep` adds 8 h offline per day, `--from boosts|collapse|singularity|omega|verse` starts from a prepared save, and `--quiet` prints only milestones. The bot is deterministic: `npm run gate` replays four pinned runs and fails when their output changes, so a gameplay-neutral change MUST pass it.
+`npm run sim -- <hours>` plays `sim/bot`, a player that glances once per second, clicks 6 times per second, duels in the Arena with the strongest loadout, farms Incrementy with the Markup autobuyer off, and abandons a Challenge when its projected finish exceeds half of the last Factor Boost interval. `--sleep` adds 8 h offline per day, `--from boosts|collapse|singularity|omega|verse` starts from a prepared save, and `--quiet` prints only milestones. The bot is deterministic: `npm run gate` replays four pinned runs and fails when their output changes, so a gameplay-neutral change MUST pass it.
 
 | Event | Time |
 | --- | --- |
 | First Markup | 0:00:19 |
 | Factor Shift 1, 2, 3, 4 | 0:01:06, 0:06:42, 0:15:03, 0:31:28 |
-| Factor Shift 5, 6, 7 | 1:19:41, 2:55:09, 8:42:37 |
-| First Factor Boost | 18:29:38 |
-| Factor Boost 6, 10, 15, 20 | 32:21, 40:52, 70:20, 586:45 |
-| Challenge completions at 600 h | 3, 3, 2, 3, 0, 1, 0, 0 |
+| Factor Shift 5, 6, 7 | 1:16:41, 2:49:21, 8:13:31 |
+| First Factor Boost | 17:04:31 |
+| Factor Boost 6, 10, 15, 19 | 30:01, 38:21, 66:37, 563:57 |
+| Challenge completions at 600 h | 3, 3, 2, 2, 0, 1, 0, 0 |
 
 The Factor Boost costs match Ordinal Markup's mark table exactly; the wall after boost 15 is the original pacing.

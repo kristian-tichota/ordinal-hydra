@@ -776,6 +776,14 @@ button.arm::after {
   background: var(--yellow);
 }
 
+.disc.geryon {
+  background: var(--magenta);
+}
+
+.disc.ladon {
+  background: var(--green);
+}
+
 .foe .row {
   font-size: 13px;
 }

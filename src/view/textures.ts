@@ -140,6 +140,27 @@ function arrow(g: CanvasRenderingContext2D): void {
   g.fill();
 }
 
+function trio(g: CanvasRenderingContext2D): void {
+  for (const [x, y] of [[64, 30], [32, 88], [96, 88]]) {
+    g.beginPath();
+    g.arc(x, y, 20, 0, Math.PI * 2);
+    g.fill();
+  }
+}
+
+function apple(g: CanvasRenderingContext2D): void {
+  g.beginPath();
+  g.arc(64, 74, 38, 0, Math.PI * 2);
+  g.fill();
+  g.beginPath();
+  g.moveTo(64, 40);
+  g.lineTo(70, 14);
+  g.stroke();
+  g.beginPath();
+  g.ellipse(86, 22, 14, 7, -0.5, 0, Math.PI * 2);
+  g.fill();
+}
+
 type Eyes = "open" | "closed" | "none";
 
 function head(g: CanvasRenderingContext2D, color: number, eye: number, eyes: Eyes): void {
@@ -266,7 +287,7 @@ export function createTextures(): Textures {
       g.fillStyle = grad;
       g.fillRect(0, 0, GLOW_SIZE, GLOW_SIZE);
     }),
-    emblems: [club, note, flame, drop, arrow].map((draw) =>
+    emblems: [club, note, flame, drop, arrow, trio, apple].map((draw) =>
       make(EMBLEM_SIZE, EMBLEM_SIZE, (g) => {
         g.fillStyle = WHITE;
         g.strokeStyle = WHITE;

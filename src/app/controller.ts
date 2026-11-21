@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { CORE, KEY_UPGRADES, PERKS } from "../config";
+import { CORE, KEY_UPGRADES, PERKS, type Style } from "../config";
 import * as act from "../game/actions";
 import * as arena from "../game/arena";
 import * as col from "../game/collapse";
@@ -8,7 +8,7 @@ import { canMarkup, singLevel, spentBoosters } from "../game/rules";
 import * as sing from "../game/singularity";
 import { type State, exportSave, fresh, importSave, save } from "../game/state";
 import * as verse from "../game/verse";
-import type { Style } from "../math/battle";
+import { strengthText } from "../math/battle";
 import { bigText } from "../math/magnitude";
 import { type AutoLimit, type Autoprestiger, type Game, type SettingKey, type Switch, TAB, type Ui } from "../ui/ui";
 import type { DuelShow } from "../view/duel";
@@ -152,12 +152,14 @@ export class Controller implements Game {
     }
     const foe = arena.opponent(style);
     const won = result.after > result.before ? ` · +${result.laurels} Laurel${result.laurels === 1 ? "" : "s"}` : "";
-    this.ui.toast(`${foe.name} ${result.after}/${foe.tiers.length}${won}`);
+    this.ui.toast(`${foe.name} · ${strengthText(result.strength)} · ${result.after}/${foe.tiers.length}${won}`, "duel");
   };
 
   dueling = (): boolean => this.duelShow.active;
-  buyRegrowth = (): void => void arena.buyRegrowth(this.s);
-  pickRegrowth = (rank: number): void => void arena.pickRegrowth(this.s, rank);
+  buySteady = (): void => void arena.buySteady(this.s);
+  buyGrowing = (): void => void arena.buyGrowing(this.s);
+  pickRegrowth = (rung: number): void => void arena.pickRegrowth(this.s, rung);
+  useCharm = (i: number): void => void arena.useCharm(this.s, i);
   buyRage = (): void => void arena.buyRage(this.s);
   buyVigor = (): void => void arena.buyVigor(this.s);
 

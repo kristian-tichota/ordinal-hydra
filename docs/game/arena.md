@@ -1,31 +1,39 @@
 # Arena
 
-The Arena is a second game beside the main loop. A copy of the current hydra duels an opponent, and the main state does not change. The result is the counter at the end of the battle. A result that exceeds a stamina tier pays Laurels once.
+The Arena is a second game beside the main loop. A copy of the current hydra duels an opponent, and the main state does not change. The result is the counter at the end of the battle. A result that exceeds a stamina tier pays Laurels once. A duel that wins no tier rests the opponent for 30 s. The game shows no count before a duel.
 
 ## Battle Rule
 
-The state is `(α, n)`. A head at the root is cut and `n` increases by 1. Any other cut replaces the trimmed parent by `r(n)` copies. With `r(n) = n` the final counter is the Hardy function `H_α(n₀)`.
+The state is `(α, n)`. A head at the root is cut and `n` increases by 1. Any other cut replaces the trimmed parent by `r(n)` copies. With `r(n) = n` the final counter is the Hardy function `H_α(n₀)`. With a constant `r(n) = c` it is `n₀ + G_α(c)`, the hydra read in base `c`.
+
+## Regrowth
+
+- Steady rungs `2, 3, 5, 10, 100, 10¹⁰` regrow a constant. They follow the slow-growing hierarchy.
+- Growing rungs `n, 2ⁿ` follow the Hardy hierarchy. They are far stronger, but most rules target growth.
+- Rungs are ordered weakest first: `2 < … < 10¹⁰ < n < 2ⁿ`. A rule or charm that weakens regrowth moves one owned rung down, so a weakened `n` regrows the best owned constant.
 
 ## Opponents
 
-| Opponent | Style | Count |
+| Opponent | Rules | Effect |
 | --- | --- | --- |
-| Hercules | Smallest head first | `H_α(n₀)` |
-| Orpheus | The counter resets after every root neck | `n₀ + Σ kᵢ·(H_{ω^γᵢ}(n₀) − n₀)` |
-| Iolaus | Root stumps never regrow | Each neck `ω^γ` maps `n` to `H_γ(n) + 1` |
-| Medea | Regrowth drops one rung | Hercules count with the previous regrowth |
-| Apollo | Largest neck first | `n₀ + G_α(r(n₀))`, the slow-growing hierarchy |
+| Hercules | — | `H_α(n₀)` |
+| Orpheus | Lull | The counter starts at 1 and returns to 1 after each root neck; Rage has no effect |
+| Iolaus | Torch | Root stumps never regrow; each root neck `ω^γ` adds `H_γ(n) + 1` |
+| Medea | Drain | Regrowth one rung weaker |
+| Apollo | Volley | Largest head first; the count is `n₀ + G_α(r(n₀))` |
+| Geryon | Lull, Torch | Each root neck from 1, stripped of one level |
+| Ladon | Drain, Volley | A drained `n` is the best constant, which Volley cannot touch; a drained `2ⁿ` is `n` |
 
-With constant regrowth `c` every count equals `n₀ + G_α(c)`, the ordinal read in base `c`. With `c = 10` this value is the Ordinal Points value.
+Constant regrowth ignores Lull and Volley. The best loadout changes as rungs unlock, as Factor Shifts lower the base, and as the hydra grows; any loadout wins every tier of Orpheus, Iolaus, Medea, and Geryon on the `ψ` scale.
 
-## Abilities and Rewards
+## Abilities
 
-- Regrowth ladder: `2, 3, 5, 10, n, 2ⁿ`. Any owned rung can be selected.
+- Charms: Pitch ignores Torch, Lyre ignores Lull, Aegis ignores Volley. A worn charm that cancels a rule weakens regrowth one rung.
 - Rage adds to the starting counter `n₀ = b + rage`.
 - Vigor multiplies Tier 1 and Tier 2 by 1.05 per level, up to 12 levels.
-- Each ability step requires main-game progress: Markups, Factor Shifts, or Factor Boosts.
-- Fixed tiers unlock perks: hold-to-repeat, automatic Maximize, target ordinal, progress bar, time estimate, run-rate meter, head start, automatic Markup, automatic Factor Shift, and Challenge targets.
+- Every rung, charm, and Rage step requires main-game progress: Markups, Factor Shifts, or Factor Boosts.
+- Tiers unlock perks: hold-to-repeat, automatic Maximize, target ordinal, progress bar, time estimate, run-rate meter, head start, automatic Markup, automatic Factor Shift, and Challenge targets.
 
 ## Evaluation
 
-Counts are exact up to `1e300`, then towers `10↑↑h`, then symbols `H_α(m)`. Beyond `ε₀` the slow-growing count is approximated by its fast-growing index.
+Counts are exact up to `1e300`, then towers `10↑↑h`, then symbols `H_α(m)`. Beyond `ε₀` the slow-growing count is approximated by its fast-growing index. `npm run sim` duels with the strongest loadout of every owned rung and charm.

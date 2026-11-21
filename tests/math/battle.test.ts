@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Battle, type Fighter, type Regrowth, type Style, cmpStrength, duel, hardy, shown, slow, strengthText, strike } from "../../src/math/battle";
+import { type Battle, type Fighter, type Regrowth, type Rules, battle, cmpStrength, evaluate, hardy, prepare, shown, slow, strengthText, strike } from "../../src/math/battle";
 import Decimal from "break_eternity.js";
 import { bigText } from "../../src/math/magnitude";
 import { OMEGA, ONE, type Ord, add, evalAt, fromInt, hydraStep, isZero, nat, omegaPow } from "../../src/math/ordinal";
@@ -55,64 +55,72 @@ describe("Hardy battle count", () => {
   });
 });
 
-describe("opponent styles", () => {
+describe("opponent rules", () => {
   const hydra = fromInt(1234, 10);
 
-  it("gives Apollo the slow-growing value, equal to the weight at regrowth 10", () => {
-    const s = duel("apollo", fighter(hydra, 0, { kind: "const", c: 10 }), LADDER);
+  it("reads the hydra in base c under Volley, the slow-growing value", () => {
+    const s = battle({ volley: true }, fighter(hydra, 0, { kind: "const", c: 10 }), LADDER);
     expect(strengthText(s)).toBe(evalAt(hydra, 10).toLocaleString("en-US"));
-    expect(strengthText(duel("apollo", fighter(w(nat(2)), 7, { kind: "lin" }), LADDER))).toBe("56");
+    expect(strengthText(battle({ volley: true }, fighter(w(nat(2)), 7, { kind: "lin" }), LADDER))).toBe("56");
     expect(bigText(slow(w(w(OMEGA)), 3))).toBe((3 ** 27).toLocaleString("en-US"));
   });
 
-  it("sums necks for Orpheus instead of composing them", () => {
-    const two = add(w(nat(2)), OMEGA);
-    expect(strengthText(duel("orpheus", fighter(two, 3, { kind: "lin" }), LADDER))).toBe(String(3 + 21 + 3));
-    expect(strengthText(duel("hercules", fighter(two, 3, { kind: "lin" }), LADDER))).toBe("384");
+  it("starts Lull at 1, sums the root necks, and ignores the starting counter", () => {
+    const a = add(w(ONE, 3), nat(2));
+    expect(strengthText(battle({ lull: true }, fighter(a, 3, { kind: "lin" }), LADDER))).toBe("6");
+    expect(strengthText(battle({ lull: true }, fighter(a, 30, { kind: "lin" }), LADDER))).toBe("6");
+    expect(strengthText(battle({}, fighter(add(w(nat(2)), OMEGA), 3, { kind: "lin" }), LADDER))).toBe("384");
   });
 
-  it("strips one tower level for Iolaus", () => {
-    const s = duel("iolaus", fighter(w(w(nat(2))), 3, { kind: "lin" }), LADDER);
+  it("strips one tower level under Torch", () => {
+    const s = battle({ torch: true }, fighter(w(w(nat(2))), 3, { kind: "lin" }), LADDER);
     expect(strengthText(s)).toBe(String(3 * 2 ** 3 + 1));
   });
 
-  it("drops Medea one rung on the regrowth ladder", () => {
+  it("drops one owned rung under Drain", () => {
     const a = w(nat(2));
-    expect(strengthText(duel("medea", fighter(a, 3, { kind: "lin" }), LADDER))).toBe("103");
-    expect(strengthText(duel("medea", fighter(a, 3, { kind: "exp" }), LADDER))).toBe("24");
-    expect(strengthText(duel("medea", fighter(a, 3, { kind: "const", c: 2 }), LADDER))).toBe("4");
+    expect(strengthText(battle({ drain: true }, fighter(a, 3, { kind: "lin" }), LADDER))).toBe("103");
+    expect(strengthText(battle({ drain: true }, fighter(a, 3, { kind: "exp" }), LADDER))).toBe("24");
+    expect(strengthText(battle({ drain: true }, fighter(a, 3, { kind: "const", c: 2 }), LADDER))).toBe("4");
+  });
+
+  it("makes n beat 2ⁿ against Drain and Volley together", () => {
+    const ladder: Regrowth[] = [{ kind: "const", c: 1e10 }, { kind: "lin" }, { kind: "exp" }];
+    const a = w(w(nat(2)));
+    const lin = battle({ drain: true, volley: true }, fighter(a, 10, { kind: "lin" }), ladder);
+    const exp = battle({ drain: true, volley: true }, fighter(a, 10, { kind: "exp" }), ladder);
+    expect(cmpStrength(exp, lin)).toBeLessThan(0);
   });
 
   it("orders strengths across kinds", () => {
-    const num = duel("hercules", fighter(w(nat(3)), 10, { kind: "lin" }), LADDER);
-    const fgh = duel("hercules", fighter(w(OMEGA), 10, { kind: "lin" }), LADDER);
-    const psi = duel("hercules", { ord: [], psi: 4e270, n0: 3, regrowth: { kind: "lin" } }, LADDER);
+    const num = battle({}, fighter(w(nat(3)), 10, { kind: "lin" }), LADDER);
+    const fgh = battle({}, fighter(w(OMEGA), 10, { kind: "lin" }), LADDER);
+    const psi = battle({}, { ord: [], psi: 4e270, n0: 3, regrowth: { kind: "lin" } }, LADDER);
     expect(cmpStrength(num, fgh)).toBeLessThan(0);
     expect(cmpStrength(fgh, psi)).toBeLessThan(0);
     expect(cmpStrength(fgh, fgh)).toBe(0);
   });
 
   it("raises low hydras with exponential regrowth", () => {
-    const lin = duel("hercules", fighter(w(nat(2)), 5, { kind: "lin" }), LADDER);
-    const exp = duel("hercules", fighter(w(nat(2)), 5, { kind: "exp" }), LADDER);
+    const lin = battle({}, fighter(w(nat(2)), 5, { kind: "lin" }), LADDER);
+    const exp = battle({}, fighter(w(nat(2)), 5, { kind: "exp" }), LADDER);
     expect(cmpStrength(lin, exp)).toBeLessThan(0);
   });
 });
 
 describe("battle playback", () => {
-  const styles: Style[] = ["hercules", "orpheus", "iolaus", "apollo"];
+  const sets: Rules[] = [{}, { lull: true }, { torch: true }, { volley: true }, { lull: true, torch: true }];
   const regrowths: Regrowth[] = [{ kind: "const", c: 2 }, { kind: "const", c: 3 }, { kind: "lin" }];
-  it("ends at the evaluated count for every style", () => {
-    for (const style of styles) {
+  it("ends at the evaluated count under every rule set", () => {
+    for (const rules of sets) {
       for (const regrowth of regrowths) {
         for (const [n, base] of [[23, 10], [111, 10], [100, 10], [120, 10]]) {
-          const ord = fromInt(n, base);
-          const n0 = 3;
-          const r = duel(style, { ord, psi: 0, n0, regrowth }, []);
-          let b: Battle = { ord, n: n0, regrew: 0, gain: 0, mark: null };
-          for (let i = 0; i < 1e5 && b.ord.length > 0; i++) b = strike(b, style, regrowth, n0, i % 3 === 0 ? 1 : 7);
+          const f = prepare(rules, { ord: fromInt(n, base), psi: 0, n0: 3, regrowth }, []);
+          const r = evaluate(rules, f);
+          let b: Battle = { ord: f.ord, n: f.n0, regrew: 0, gain: 0, mark: null };
+          for (let i = 0; i < 1e5 && b.ord.length > 0; i++) b = strike(b, rules, regrowth, f.n0, i % 3 === 0 ? 1 : 7);
           expect(b.ord.length).toBe(0);
-          expect(r.kind === "num" ? r.mag.toNumber() : NaN).toBe(shown(b, style, n0));
+          expect(r.kind === "num" ? r.mag.toNumber() : NaN).toBe(shown(b, rules, f.n0));
         }
       }
     }

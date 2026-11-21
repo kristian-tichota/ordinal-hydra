@@ -5,8 +5,6 @@ import { psiHtml, slowIndex } from "./psi";
 
 export type Regrowth = { kind: "const"; c: number } | { kind: "lin" } | { kind: "exp" };
 
-export type Style = "hercules" | "orpheus" | "iolaus" | "medea" | "apollo";
-
 export type Strength =
   | { kind: "num"; mag: Decimal }
   | { kind: "fgh"; index: Ord; arg: Decimal; approx: boolean }
@@ -133,7 +131,7 @@ function hercules(f: Fighter): Strength {
   return f.regrowth.kind === "const" ? slowStrength(f, f.regrowth.c) : growing(f);
 }
 
-function orpheus(f: Fighter): Strength {
+function lull(f: Fighter): Strength {
   if (f.regrowth.kind === "const" || f.psi > 0) return hercules(f);
   const start = new Decimal(f.n0);
   let sum = start;
@@ -145,7 +143,7 @@ function orpheus(f: Fighter): Strength {
   return { kind: "num", mag: sum };
 }
 
-function iolaus(f: Fighter): Strength {
+function torch(f: Fighter): Strength {
   if (f.psi > 0) return hercules(f);
   let cur = new Decimal(f.n0);
   for (let i = f.ord.length - 1; i >= 0; i--) {
@@ -171,30 +169,53 @@ function iolaus(f: Fighter): Strength {
   return { kind: "num", mag: cur };
 }
 
-function apollo(f: Fighter): Strength {
+function lullTorch(f: Fighter): Strength {
+  if (f.regrowth.kind === "const" || f.psi > 0) return torch(f);
+  let sum = new Decimal(f.n0);
+  for (const t of f.ord) {
+    const one = hardy(t.exp, new Decimal(f.n0), f.regrowth.kind === "exp");
+    if (one.kind !== "num") return { ...one, approx: true } as Strength;
+    sum = sum.add(one.mag.add(1).sub(f.n0).mul(t.coef));
+  }
+  return { kind: "num", mag: sum };
+}
+
+function volley(f: Fighter): Strength {
   const r = f.regrowth;
   const c = r.kind === "const" ? r.c : r.kind === "lin" ? f.n0 : Math.pow(2, Math.min(f.n0, EXP_LIMIT));
   return slowStrength(f, c);
 }
 
+/** Rules an opponent fights by. Lull: the counter starts at 1 and returns to 1 after each root neck. Torch: root stumps never regrow. Drain: regrowth is one rung weaker. Volley: the largest head is cut first. */
+export interface Rules {
+  lull?: boolean;
+  torch?: boolean;
+  drain?: boolean;
+  volley?: boolean;
+}
+
+/** Returns the rung below r among the owned rungs, or a single copy below the lowest. */
 export function weaken(r: Regrowth, ladder: readonly Regrowth[]): Regrowth {
   const i = ladder.findIndex((x) => x.kind === r.kind && (x.kind !== "const" || x.c === (r as { c: number }).c));
   return i > 0 ? ladder[i - 1] : { kind: "const", c: 1 };
 }
 
-export function duel(style: Style, f: Fighter, ladder: readonly Regrowth[]): Strength {
-  switch (style) {
-    case "hercules":
-      return hercules(f);
-    case "orpheus":
-      return orpheus(f);
-    case "iolaus":
-      return iolaus(f);
-    case "medea":
-      return hercules({ ...f, regrowth: weaken(f.regrowth, ladder) });
-    default:
-      return apollo(f);
-  }
+/** Applies Lull's starting counter and Drain's weaker rung to a fighter. */
+export function prepare(rules: Rules, f: Fighter, ladder: readonly Regrowth[]): Fighter {
+  return { ...f, n0: rules.lull ? 1 : f.n0, regrowth: rules.drain ? weaken(f.regrowth, ladder) : f.regrowth };
+}
+
+/** Evaluates a prepared fighter under the cutting rules. */
+export function evaluate(rules: Rules, f: Fighter): Strength {
+  if (rules.volley) return volley(f);
+  if (rules.lull && rules.torch) return lullTorch(f);
+  if (rules.torch) return torch(f);
+  if (rules.lull) return lull(f);
+  return hercules(f);
+}
+
+export function battle(rules: Rules, f: Fighter, ladder: readonly Regrowth[]): Strength {
+  return evaluate(rules, prepare(rules, f, ladder));
 }
 
 const RANK = { num: 0, fgh: 1, psi: 2 } as const;
@@ -241,15 +262,15 @@ function regrown(r: Regrowth, n: number): number {
   return r.kind === "const" ? r.c : r.kind === "lin" ? n : Math.pow(2, Math.min(n, 40));
 }
 
-/** Applies one blow of the opponent's style to the ordinal for display. */
-function visualStep(ord: Ord, n: number, style: Style, regrowth: Regrowth): Frame {
-  const i = style === "apollo" ? 0 : ord.length - 1;
+/** Applies one blow under the rules to the ordinal for display. */
+function visualStep(ord: Ord, n: number, rules: Rules, regrowth: Regrowth): Frame {
+  const i = rules.volley ? 0 : ord.length - 1;
   const t = ord[i];
   const rest = ord.slice();
   if (t.coef > 1) rest[i] = { exp: t.exp, coef: t.coef - 1 };
   else rest.splice(i, 1);
   if (isZero(t.exp)) return { ord: rest, n: n + 1, regrew: 0 };
-  if (style === "iolaus" && isSucc(t.exp)) return { ord: natSum(rest, [{ exp: pred(t.exp), coef: 1 }]), n: n + 1, regrew: 0 };
+  if (rules.torch && isSucc(t.exp)) return { ord: natSum(rest, [{ exp: pred(t.exp), coef: 1 }]), n: n + 1, regrew: 0 };
   const r = regrown(regrowth, n);
   return { ord: natSum(rest, fund([{ exp: t.exp, coef: 1 }], r)), n, regrew: r };
 }
@@ -261,11 +282,11 @@ function dropOne(ord: Ord, i: number): Ord {
   return rest;
 }
 
-/** Applies up to many blows, cutting a run of root heads at once; Orpheus resets n after each root copy. */
-export function strike(b: Battle, style: Style, regrowth: Regrowth, n0: number, many: number): Battle {
-  const i = style === "apollo" ? 0 : b.ord.length - 1;
+/** Applies up to many blows, cutting a run of root heads at once; Lull resets n after each root copy. */
+export function strike(b: Battle, rules: Rules, regrowth: Regrowth, n0: number, many: number): Battle {
+  const i = rules.volley ? 0 : b.ord.length - 1;
   const t = b.ord[i];
-  const orpheus = style === "orpheus";
+  const orpheus = !!rules.lull;
   if (isZero(t.exp)) {
     const k = Math.min(many, t.coef);
     const rest = b.ord.slice();
@@ -276,7 +297,7 @@ export function strike(b: Battle, style: Style, regrowth: Regrowth, n0: number, 
     return orpheus ? settle(next, n0) : next;
   }
   const mark = orpheus && !b.mark ? dropOne(b.ord, i) : b.mark;
-  const v = visualStep(b.ord, orpheus && !b.mark ? n0 : b.n, style, regrowth);
+  const v = visualStep(b.ord, orpheus && !b.mark ? n0 : b.n, rules, regrowth);
   const next: Battle = { ord: v.ord, n: v.n, regrew: v.regrew, gain: b.gain, mark };
   return orpheus ? settle(next, n0) : next;
 }
@@ -286,6 +307,6 @@ function settle(b: Battle, n0: number): Battle {
   return { ord: b.ord, n: n0, regrew: b.regrew, gain: b.gain + b.n - n0, mark: null };
 }
 
-export function shown(b: Battle, style: Style, n0: number): number {
-  return style === "orpheus" ? n0 + b.gain + (b.mark ? b.n - n0 : 0) : b.n;
+export function shown(b: Battle, rules: Rules, n0: number): number {
+  return rules.lull ? n0 + b.gain + (b.mark ? b.n - n0 : 0) : b.n;
 }

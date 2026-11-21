@@ -1,25 +1,72 @@
-import { OPPONENTS, REGROWTH } from "../../src/config";
-import { buyRage, buyRegrowth, buyVigor, fight, pickRegrowth } from "../../src/game/arena";
+import { CHARMS, GROWING, OPPONENTS, RAGE, REGROWTH, STEADY } from "../../src/config";
+import { buyGrowing, buyRage, buySteady, buyVigor, canDuel, fight, gateMet, goalStrength, laurels, ownsRung, pickRegrowth, strengthVs, useCharm } from "../../src/game/arena";
 import type { State } from "../../src/game/state";
-import { strengthText } from "../../src/math/battle";
+import { type Strength, cmpStrength, strengthText } from "../../src/math/battle";
 import type { Journal } from "./journal";
 
-const VIGOR_FROM_RUNG = 4;
+const VIGOR_AFTER_GROWING = 1;
+const SPARE = 3;
 
-/** Duels every opponent at every owned regrowth rung and spends Laurels. */
-export function duelAll(s: State, journal: Journal): void {
-  const pick = s.arena.pick;
-  for (const o of OPPONENTS) {
-    for (let rank = 0; rank <= s.arena.regrowth; rank++) {
-      pickRegrowth(s, rank);
-      const r = fight(s, o.id);
-      if (!r || r.after === r.before) continue;
-      const perks = r.perks.length ? ` · ${r.perks.join(" ")}` : "";
-      journal.note(s.playedMs, "arena", `${o.name} ${r.after} (+${r.laurels}) r=${REGROWTH[rank].label}: ${strengthText(r.strength)}${perks}`);
-      for (const p of r.perks) journal.first(s.playedMs, `perk ${p}`);
+/** Tries every owned rung and charm set and leaves the strongest loadout against an opponent equipped. */
+function equipBest(s: State, id: (typeof OPPONENTS)[number]["id"]): Strength {
+  let best: Strength | null = null;
+  let pick = s.arena.pick;
+  let worn = s.arena.worn.slice();
+  for (let r = 0; r < REGROWTH.length; r++) {
+    if (!ownsRung(s, r)) continue;
+    for (let mask = 0; mask < 1 << CHARMS.length; mask++) {
+      if (CHARMS.some((_, i) => (mask >> i) & 1 && !s.arena.charms[i])) continue;
+      s.arena.pick = r;
+      s.arena.worn = CHARMS.map((_, i) => ((mask >> i) & 1) === 1);
+      const x = strengthVs(s, id);
+      if (!best || cmpStrength(x, best) > 0) {
+        best = x;
+        pick = r;
+        worn = s.arena.worn.slice();
+      }
     }
   }
-  pickRegrowth(s, pick);
-  while (buyRegrowth(s) || buyRage(s)) journal.note(s.playedMs, "ability", `regrowth ${REGROWTH[s.arena.regrowth].label}, rage ${s.arena.rage}`);
-  while (s.arena.regrowth >= VIGOR_FROM_RUNG && buyVigor(s));
+  s.arena.pick = pick;
+  s.arena.worn = worn;
+  return best!;
+}
+
+/** Duels each opponent with its best loadout when that loadout wins a tier, then spends Laurels. */
+export function duelAll(s: State, journal: Journal): void {
+  const pick = s.arena.pick;
+  const worn = s.arena.worn.slice();
+  for (const o of OPPONENTS) {
+    if (!canDuel(s, o.id)) continue;
+    const goal = o.tiers[s.arena.tiers[o.id]];
+    if (!goal || cmpStrength(equipBest(s, o.id), goalStrength(goal.goal)) < 0) continue;
+    const r = fight(s, o.id)!;
+    const charms = CHARMS.filter((_, i) => s.arena.worn[i]).map((c) => c.name);
+    const perks = r.perks.length ? ` · ${r.perks.join(" ")}` : "";
+    journal.note(s.playedMs, "arena", `${o.name} ${r.after} (+${r.laurels}) r=${REGROWTH[s.arena.pick].label}${charms.length ? "+" + charms.join("+") : ""}: ${strengthText(r.strength)}${perks}`);
+    for (const p of r.perks) journal.first(s.playedMs, `perk ${p}`);
+  }
+  s.arena.pick = pick;
+  s.arena.worn = worn;
+  spend(s, journal);
+}
+
+function cheapest(s: State): (() => boolean) | null {
+  const options: [number, () => boolean][] = [];
+  const add = (step: { cost: number; gate: Parameters<typeof gateMet>[1] } | undefined, act: () => boolean): void => {
+    if (step && gateMet(s, step.gate)) options.push([step.cost, act]);
+  };
+  add(STEADY[s.arena.steady + 1], () => buySteady(s));
+  add(GROWING[s.arena.growing], () => buyGrowing(s));
+  add(RAGE[s.arena.rage + 1], () => buyRage(s));
+  CHARMS.forEach((c, i) => {
+    if (!s.arena.charms[i]) add(c, () => useCharm(s, i));
+  });
+  options.sort((a, b) => a[0] - b[0]);
+  return options.length ? options[0][1] : null;
+}
+
+function spend(s: State, journal: Journal): void {
+  for (let next = cheapest(s); next && next(); next = cheapest(s)) journal.note(s.playedMs, "ability", `steady ${STEADY[s.arena.steady].label}, growing ${s.arena.growing}, rage ${s.arena.rage}, charms ${s.arena.charms.map(Number).join("")}`);
+  if (s.arena.growing >= VIGOR_AFTER_GROWING && (!cheapest(s) || laurels(s) > SPARE)) while (laurels(s) > SPARE && buyVigor(s));
+  pickRegrowth(s, s.arena.pick);
 }

@@ -4,8 +4,8 @@
 
 - Beyond `ε₀` the labels follow the Ordinal Markup scale. Growth is not a hydra operation there and no Buchholz battle is modelled.
 - Slow-growing counts beyond `ε₀` are coarse estimates of the fast-growing level.
-- The pacing bot reaches boost 20 by 600 h without Collapse; later layers are played from prepared saves (`--from`).
-- Arena tiers are tuned only up to the first Factor Boosts.
+- The pacing bot reaches boost 19 by 600 h without Collapse; later layers are played from prepared saves (`--from`).
+- Arena rules act on real hydras only; on the `ψ` scale a duel counts the mark, so the puzzles end at the `ψ` jump.
 
 ## Next Layers
 

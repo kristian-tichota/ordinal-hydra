@@ -1,6 +1,6 @@
 import type { Lever } from "../game/singularity";
 import type { State } from "../game/state";
-import type { Style } from "../math/battle";
+import type { Style } from "../config";
 
 export type Switch = "autoMax" | "autoMarkup" | "autoShift" | "autoBoost" | "autoBuy" | "autoComplete" | "autoCollapse" | "collapseFirst" | "advancedShift" | "darkMax";
 export type AutoLimit = "completeAt" | "eightAt" | "collapseAfter";
@@ -42,8 +42,10 @@ interface ChallengeCommands {
 interface ArenaCommands {
   duel(style: Style): void;
   dueling(): boolean;
-  buyRegrowth(): void;
-  pickRegrowth(rank: number): void;
+  buySteady(): void;
+  buyGrowing(): void;
+  pickRegrowth(rung: number): void;
+  useCharm(i: number): void;
   buyRage(): void;
   buyVigor(): void;
 }
