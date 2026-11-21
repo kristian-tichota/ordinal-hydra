@@ -1,0 +1,54 @@
+import Decimal from "break_eternity.js";
+import { CORE } from "../../src/config";
+import { State, fresh } from "../../src/game/state";
+
+export const STAGES = ["start", "boosts", "collapse", "singularity"] as const;
+export type Stage = (typeof STAGES)[number];
+
+const MAIN = [4, 8, 2, 3, 1, 6, 5, 7, 11];
+
+function veteran(s: State): void {
+  s.markupUnlocked = true;
+  s.boostUnlocked = true;
+  s.dynamicUnlocked = true;
+  s.best.shifts = 7;
+  s.best.markups = 1000;
+  s.clicksLeft = CORE.manualClicks;
+}
+
+/** Builds a plausible save at the entry of a layer, for playing that layer directly. */
+export function stage(name: Stage): State {
+  const s = fresh();
+  if (name === "start") return s;
+  veteran(s);
+  if (name === "boosts") {
+    s.boosts = 12;
+    s.upgrades = [...MAIN];
+    s.completions = [3, 2, 0, 0, 0, 0, 0, 0];
+    return s;
+  }
+  if (name === "collapse") {
+    s.boosts = 25;
+    s.upgrades = [...MAIN, 12, 9, 10, 13, 14, 15];
+    s.completions = [3, 3, 3, 3, 3, 3, 3, 1];
+    s.manifolds = 12;
+    s.iups = [6, 9, 3, 1, 1, 1, 1, 1, 0];
+    return s;
+  }
+  s.upgrades = [4, 8, 12, 16, 20];
+  s.manifolds = 40;
+  s.iups = [9, 12, 5, 1, 1, 1, 1, 1, 1];
+  const c = s.collapse;
+  c.unlocked = true;
+  c.least = 1;
+  c.points = [new Decimal(1e7), new Decimal(1e7), new Decimal(1e7)];
+  c.power = [new Decimal(1e60), new Decimal(1e60), new Decimal(1e60)];
+  c.aups = [1, 2, 3, 4, 5, 6, 7, 8];
+  c.omega = new Decimal(2e20);
+  c.mostOnce = new Decimal(1e5);
+  c.shiftAuto = 2000;
+  c.boostAuto = 2000;
+  s.dark.manifolds = 1e7;
+  s.dark.ups = [3, 1, 2];
+  return s;
+}

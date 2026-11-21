@@ -8,6 +8,7 @@ import { Challenges } from "./challenges";
 import { CollapsePolicy } from "./collapse";
 import { ACTIVE, Habits } from "./habits";
 import { IncrementyPolicy } from "./incrementy";
+import { SingularityPolicy } from "./singularity";
 import { Journal, clock } from "./journal";
 import { Loadout } from "./loadouts";
 
@@ -18,12 +19,13 @@ const NOTED_BOOSTS = 30;
 
 /** A simulated player that sees what the interface shows and acts at human speed. */
 export class Player {
-  readonly s: State = fresh();
+  readonly s: State;
   readonly journal: Journal;
   private readonly loadout = new Loadout();
   private readonly challenges: Challenges;
   private readonly collapsing: CollapsePolicy;
   private readonly incrementy: IncrementyPolicy;
+  private readonly singularity: SingularityPolicy;
   private carry = 0;
   private wall = 0;
   private nextGlance = 0;
@@ -38,16 +40,21 @@ export class Player {
   constructor(
     private readonly habits: Habits = ACTIVE,
     echo = false,
+    start: State = fresh(),
   ) {
+    this.s = start;
+    this.seenBoosts = start.boosts;
+    this.seenShifts = start.best.shifts;
     this.journal = new Journal(echo);
     this.challenges = new Challenges(this.loadout, this.journal);
     this.collapsing = new CollapsePolicy(this.journal);
     this.incrementy = new IncrementyPolicy(this.journal);
+    this.singularity = new SingularityPolicy(this.journal);
     this.awakeUntil = habits.awakeMs;
   }
 
   run(hours: number): this {
-    const end = hours * 3600e3;
+    const end = this.s.playedMs + hours * 3600e3;
     while (this.s.playedMs < end) this.step();
     return this;
   }
@@ -91,7 +98,7 @@ export class Player {
     this.seenShifts = s.shifts;
     if (s.boosts > this.seenBoosts) {
       if (s.boosts <= NOTED_BOOSTS) this.journal.first(s.playedMs, `boost ${s.boosts}`);
-      this.challenges.pace(s.playedMs - this.boostedAt);
+      this.challenges.pace(s.playedMs - this.boostedAt, s.collapse.unlocked);
       this.boostedAt = s.playedMs;
       if (!this.challenges.active && s.challenge === 0) this.challenges.next(s);
     }
@@ -101,6 +108,8 @@ export class Player {
   private decide(): void {
     const s = this.s;
     this.incrementy.step(s);
+    this.singularity.step(s);
+    if (this.singularity.farming) return;
     if (this.collapsing.first(s)) return this.restart();
     if (s.collapse.unlocked) {
       this.collapsing.spend(s);

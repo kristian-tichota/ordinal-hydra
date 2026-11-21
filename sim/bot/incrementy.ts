@@ -7,11 +7,14 @@ import { PSI_UNIT } from "../../src/math/psi";
 import type { Journal } from "./journal";
 
 const FARM_SHARE = 0.25;
+const KEEP_SHARE = 0.5;
+const DWELL_MS = 60_000;
 const ONE_TIME_FROM = 3;
 
 /** Spends Incrementy and turns the Markup autobuyer off while farming is worth the wait. */
 export class IncrementyPolicy {
   private farming = false;
+  private since = -Infinity;
 
   constructor(private readonly journal: Journal) {}
 
@@ -41,12 +44,14 @@ export class IncrementyPolicy {
     const target = has(s, 8) && psi ? this.target(s) : null;
     if (!target) return this.toggle(s, false);
     const boostEta = (boostCost(s) - s.op) / (tier2Speed(s) * PSI_UNIT);
-    this.toggle(s, this.farmSeconds(s, target) < FARM_SHARE * boostEta);
+    const share = this.farming ? KEEP_SHARE : FARM_SHARE;
+    this.toggle(s, this.farmSeconds(s, target) < share * boostEta);
   }
 
   private toggle(s: State, farm: boolean): void {
-    if (farm === this.farming) return;
+    if (farm === this.farming || s.playedMs - this.since < DWELL_MS) return;
     this.farming = farm;
+    this.since = s.playedMs;
     s.autoMarkup = !farm;
     this.journal.note(s.playedMs, farm ? "farm" : "unfarm", `Incrementy ${s.incrementy}`);
   }

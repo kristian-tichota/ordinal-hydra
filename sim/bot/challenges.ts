@@ -8,8 +8,10 @@ const SAMPLE_MS = 60_000;
 const MIN_TRY_MS = 10 * 60_000;
 const WINDOW = 20;
 const MIN_BUDGET_MS = 3 * 3600e3;
+const LATE_MIN_BUDGET_MS = 10 * 60_000;
 const MAX_BUDGET_MS = 48 * 3600e3;
 const BUDGET_SHARE = 0.5;
+const RETRY_SHARE = 0.05;
 
 interface Attempt {
   c: number;
@@ -41,16 +43,17 @@ export class Challenges {
 
   forget(): void {
     this.failures.clear();
+    this.attempt = null;
   }
 
   /** Lets an attempt run for half as long as the last Factor Boost took, within bounds. */
-  pace(boostGapMs: number): void {
-    this.budget = Math.min(MAX_BUDGET_MS, Math.max(MIN_BUDGET_MS, BUDGET_SHARE * boostGapMs));
+  pace(boostGapMs: number, late: boolean): void {
+    this.budget = Math.min(MAX_BUDGET_MS, Math.max(late ? LATE_MIN_BUDGET_MS : MIN_BUDGET_MS, BUDGET_SHARE * boostGapMs));
   }
 
   private retry(s: State, c: number): boolean {
     const f = this.failures.get(c);
-    return !f || s.boosts > f.boosts || completionSum(s) > f.completions;
+    return !f || s.boosts >= f.boosts + Math.max(1, RETRY_SHARE * f.boosts) || completionSum(s) > f.completions;
   }
 
   private progress(c: number): number {
@@ -85,6 +88,11 @@ export class Challenges {
   step(s: State): boolean {
     const a = this.attempt;
     if (!a) return false;
+    if (s.challenge !== a.c) {
+      this.attempt = null;
+      if (s.challenge === 0) this.next(s);
+      return true;
+    }
     if (canComplete(s)) {
       completeChallenge(s);
       this.journal.note(s.playedMs, "complete", `Challenge ${a.c} · ${s.completions[a.c - 1]}`);
@@ -99,7 +107,7 @@ export class Challenges {
       a.best.push(a.best[a.best.length - 1]);
     }
     const elapsed = s.playedMs - a.start;
-    if (elapsed < MIN_TRY_MS) return false;
+    if (elapsed < Math.min(MIN_TRY_MS, this.budget)) return false;
     if (elapsed < 2 * this.budget && this.projection(s, a) < this.budget) return false;
     this.journal.note(s.playedMs, "abandon", `Challenge ${a.c} at 10^${last.toFixed(1)} of 10^${Math.log10(challengeGoal(s)).toFixed(1)}`);
     this.failures.set(a.c, { boosts: s.boosts, completions: completionSum(s), progress: last / Math.log10(challengeGoal(s)) });
