@@ -1,13 +1,15 @@
 const SAMPLES = 512;
+const BINS = 1000;
+const BIN_MS = 0.05;
 
 export class PerfGraph {
   readonly canvas = document.createElement("canvas");
   private readonly g: CanvasRenderingContext2D;
   private readonly frame = new Float32Array(SAMPLES);
-  private readonly work = new Float32Array(SAMPLES);
-  private readonly scratch = new Float32Array(SAMPLES);
+  private readonly frameBins = new Uint32Array(BINS);
+  private readonly workBins = new Uint32Array(BINS);
+  private total = 0;
   private head = 0;
-  private filled = 0;
   private sinceDraw = 0;
   visible = false;
 
@@ -22,29 +24,41 @@ export class PerfGraph {
   toggle(): void {
     this.visible = !this.visible;
     this.canvas.hidden = !this.visible;
+    this.reset();
   }
 
-  private percentile(data: Float32Array, q: number): number {
-    this.scratch.set(data);
-    const view = this.scratch.subarray(0, this.filled);
-    view.sort();
-    return view[Math.min(this.filled - 1, Math.floor(this.filled * q))] ?? 0;
+  private percentile(bins: Uint32Array, q: number): number {
+    let need = Math.max(1, Math.ceil(this.total * q));
+    for (let i = 0; i < BINS; i++) {
+      need -= bins[i];
+      if (need <= 0) return (i + 1) * BIN_MS;
+    }
+    return BINS * BIN_MS;
   }
 
-  stats(): { frameP50: number; frameP99: number; workP50: number; workP99: number } {
+  reset(): void {
+    this.frameBins.fill(0);
+    this.workBins.fill(0);
+    this.total = 0;
+  }
+
+  /** Returns frame and script time percentiles in milliseconds since the last reset. */
+  stats(): { frames: number; frameP50: number; frameP99: number; workP50: number; workP99: number } {
     return {
-      frameP50: this.percentile(this.frame, 0.5),
-      frameP99: this.percentile(this.frame, 0.99),
-      workP50: this.percentile(this.work, 0.5),
-      workP99: this.percentile(this.work, 0.99),
+      frames: this.total,
+      frameP50: this.percentile(this.frameBins, 0.5),
+      frameP99: this.percentile(this.frameBins, 0.99),
+      workP50: this.percentile(this.workBins, 0.5),
+      workP99: this.percentile(this.workBins, 0.99),
     };
   }
 
   record(frameMs: number, workMs: number): void {
     this.frame[this.head] = frameMs;
-    this.work[this.head] = workMs;
     this.head = (this.head + 1) % SAMPLES;
-    if (this.filled < SAMPLES) this.filled++;
+    this.frameBins[Math.min(BINS - 1, Math.floor(frameMs / BIN_MS))]++;
+    this.workBins[Math.min(BINS - 1, Math.floor(workMs / BIN_MS))]++;
+    this.total++;
     this.sinceDraw += frameMs;
     if (!this.visible || this.sinceDraw < 250) return;
     this.sinceDraw = 0;

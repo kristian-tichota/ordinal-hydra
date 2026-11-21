@@ -86,6 +86,7 @@ function duration(sec: number): string {
 }
 
 function targetHtml(s: State, cost: number): string {
+  if (s.op >= cost) return "ready";
   if (cost >= CORE.overflowOp) return psiHtml(cost);
   const needed = Math.max(1, (cost - s.op) / markupMult(s));
   return toHtml(ceilOrd(needed, base(s)), 1, 3);
@@ -161,7 +162,8 @@ export function buildUi(game: Game): Ui {
     setShown(metricBar, showBar);
     if (goal) {
       const parts: string[] = [];
-      if (showTarget) parts.push(`${goal.name} at <span class="label strong">${targetHtml(s, goal.cost)}</span>`);
+      const target = targetHtml(s, goal.cost);
+      if (showTarget) parts.push(`${goal.name} ${target === "ready" ? "is" : "at"} <span class="label strong">${target}</span>`);
       if (showEta) parts.push(`${showTarget ? "" : `${goal.name} `}in about ${duration(eta(s, goal.cost))}`);
       setHtml(metricText, parts.join(" · "));
       if (showBar) metricFill.style.width = `${(progress(s, goal.cost) * 100).toFixed(1)}%`;

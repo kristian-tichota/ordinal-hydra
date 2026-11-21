@@ -1,0 +1,28 @@
+Feature: Ordinal loop
+  The ordinal grows as a hydra and is traded for Ordinal Points.
+
+  Scenario: Maximize keeps the number
+    Given a hydra with a full last digit
+    When the player maximizes
+    Then the heads fuse into a taller neck
+    And the Hardy number does not increase
+
+  Scenario: Markup
+    Given the Hardy number is at least 10240
+    When the player performs a Markup
+    Then the hydra resets
+    And the player gains its value in base 10 as Ordinal Points
+
+  Scenario: Factor Shift
+    Given the player holds the shift cost
+    When the player performs a Factor Shift
+    Then the base decreases by 1 and one Factor is added
+
+  Scenario: Factor Boost and Challenges
+    Given the ordinal passed epsilon zero
+    When the player reaches the next boost mark
+    Then a Factor Boost grants Boosters for upgrades and Challenges
+
+  Scenario: Original pacing
+    Then the cost tables and time walls match Ordinal Markup
+    And offline time is applied on load

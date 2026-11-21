@@ -94,9 +94,9 @@ export class TreeBuf {
       this.length[i] = len;
       const arc = k > 1 ? (len * spread * share) / this.share[p] : 1e9;
       const base = this.height[i] === 0 ? VIEW.headRadius * Math.pow(0.92, d - 1) : 6 * shrink;
-      this.radius[i] = Math.max(2.2, Math.min(base, arc * 0.8));
+      this.radius[i] = Math.max(3.5, Math.min(base, arc * 0.8));
       const wide = (6 + 3.5 * Math.log2(1 + this.weight[i])) * Math.max(0.5, shrink);
-      this.thick[i] = Math.max(1.6, this.height[i] === 0 ? this.radius[i] * 0.8 : Math.min(arc * 0.5, wide));
+      this.thick[i] = Math.max(2.6, this.height[i] === 0 ? this.radius[i] * 0.8 : Math.min(arc * 0.5, wide));
     }
   }
 }

@@ -228,8 +228,7 @@ export const SOLARIZED = {
 } as const;
 
 export const VIEW = {
-  maxNodes: 420,
-  depthColors: ["magenta", "orange", "yellow", "green", "cyan", "blue", "violet", "red"] as const,
+  maxNodes: 300,
   simHz: 60,
   hudHz: 12,
   rebuildHz: 30,
