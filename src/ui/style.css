@@ -384,23 +384,28 @@ button.arm::after {
   padding: 5px;
 }
 
-.tabs button {
+.tabs button,
+.subtabs button {
   position: relative;
   background: transparent;
   box-shadow: none;
+  color: var(--text);
+}
+
+.tabs button.on,
+.subtabs button.on {
+  background: var(--bg);
+  color: var(--strong);
+}
+
+.tabs button {
   border-radius: 12px 12px 0 0;
   padding: 7px 9px;
   font-size: 13px;
-  color: var(--text);
 }
 
 .fold .tabs button {
   border-radius: 12px;
-}
-
-.tabs button.on {
-  background: var(--bg);
-  color: var(--strong);
 }
 
 .tabs button.gear {
@@ -421,18 +426,9 @@ button.arm::after {
 }
 
 .subtabs button {
-  position: relative;
-  background: transparent;
-  box-shadow: none;
   border-radius: 9px;
   padding: 4px 12px;
   font-size: 12.5px;
-  color: var(--text);
-}
-
-.subtabs button.on {
-  background: var(--bg);
-  color: var(--strong);
 }
 
 .tabs button.new::after,
