@@ -22,7 +22,7 @@ The header shows `H_α(b)`, the length of the Kirby–Paris battle that starts a
 - The jump from `ω^(ω^ω)` at base 3 to the `ψ` scale, where one unit is `1e270`.
 - Factor Boosts, the 16 Booster upgrades, Tier 2 automation, and Challenges 1–8.
 - Incrementy (upgrade 8) grows on the `ψ` scale and multiplies Tier 2. Upgrade 12 adds six Incrementy upgrades and Manifolds, which multiply the Dynamic Factor and its cap.
-- Upgrade 16 is visible and locked. The content ends at the Bachmann–Howard ordinal.
+- Upgrade 16 starts the Collapse layer, described in `collapse.md`.
 
 ## Deviations from Ordinal Markup
 
@@ -32,7 +32,6 @@ The header shows `H_α(b)`, the length of the Kirby–Paris battle that starts a
 | Max All autobuyer in Challenge 8 | Stops only at the Factor Shift cost | Also stops at the Challenge goal |
 | Tier 2 without the Markup autobuyer | Max All progress accumulates without bound | The accumulator holds at one period |
 | Arena | Absent | Vigor multiplies Tier 1 and Tier 2 by up to 1.80; perks add automatic Markup below `1e265`, automatic Factor Shift, and a head start |
-| Dark Manifolds and decrementy upgrades | Unlocked after Collapse | Absent |
 
 ## Pacing
 

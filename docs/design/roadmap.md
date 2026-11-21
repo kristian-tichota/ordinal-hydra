@@ -9,8 +9,8 @@
 
 ## Next Layers
 
-1. Collapse (upgrade 16) with Cardinals, Aleph power, and Sluggish Milestones.
-2. Tier 3 automation for Factor Shifts and Factor Boosts.
+1. Dark Upgrades and Dark Manifolds (Aleph upgrade 3) and Challenge 9 (Aleph upgrade 10).
+2. Singularity (Booster upgrade 20) and Omega Challenges (Booster upgrade 24).
 
 ## Hydra Beyond the Bachmann–Howard Ordinal
 

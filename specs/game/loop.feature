@@ -30,6 +30,13 @@ Feature: Ordinal loop
     And a Factor Boost resets it
     And Manifolds trade it for a permanent Dynamic Factor boost
 
+  Scenario: Collapse
+    Given the Bachmann–Howard ordinal or 25 Factor Boosts
+    When the player collapses
+    Then the run resets for Cardinals that reward fast Collapses
+    And Cardinals assigned to ℵ₀, ℵ₁, and ℵ₂ boost Tier 1, Tier 2, and OP
+    And a Collapse with few Factor Boosts unlocks Sluggish Milestones
+
   Scenario: Original pacing
     Then the cost tables and time walls match Ordinal Markup
     And offline time is applied on load
