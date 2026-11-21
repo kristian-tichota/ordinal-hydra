@@ -1,0 +1,90 @@
+import { BitmapText, Container, NineSliceSprite } from "pixi.js";
+import { VIEW } from "../config";
+import type { Camera } from "./camera";
+import { LIVE, SLOTS, Slots } from "./slots";
+import { PILL_RADIUS, Textures } from "./textures";
+
+const TAGS = 40;
+const PILL_SCALE = 0.5;
+const MIN_WIDTH = 36;
+const SMALL = Array.from({ length: VIEW.maxNodes + 1 }, (_, n) => `×${n}`);
+
+/** Formats a copy count as ×n, or as ×m.de from 10^4 on. */
+function label(n: number): string {
+  if (n <= VIEW.maxNodes) return SMALL[n];
+  const e = Math.floor(Math.log10(n));
+  return n < 1e4 ? `×${Math.round(n)}` : `×${(n / 10 ** e).toFixed(1)}e${e}`;
+}
+
+/** Pill-shaped ×n labels beside folded nodes, in screen space. */
+export class Badges {
+  readonly layer = new Container();
+  private readonly pills: NineSliceSprite[] = [];
+  private readonly texts: BitmapText[] = [];
+  private readonly slot = new Int16Array(TAGS);
+  private readonly nudge = new Float64Array(TAGS);
+  private readonly shown = new Float64Array(TAGS);
+  private count = 0;
+
+  constructor(tex: Textures) {
+    for (let i = 0; i < TAGS; i++) {
+      const pill = new NineSliceSprite({ texture: tex.pill, leftWidth: PILL_RADIUS, rightWidth: PILL_RADIUS, topHeight: PILL_RADIUS, bottomHeight: PILL_RADIUS });
+      pill.pivot.set(0, PILL_RADIUS);
+      pill.scale.set(PILL_SCALE);
+      const text = new BitmapText({ text: "", style: { fontFamily: "sans-serif", fontSize: 11, fontWeight: "700", fill: 0xffffff } });
+      text.anchor.set(0.5);
+      pill.visible = false;
+      text.visible = false;
+      this.layer.addChild(pill, text);
+      this.pills.push(pill);
+      this.texts.push(text);
+    }
+  }
+
+  setTheme(bg: number): void {
+    for (const t of this.texts) t.tint = bg;
+  }
+
+  /** Labels the first live slots that stand for several copies. */
+  assign(slots: Slots, neck: ArrayLike<number>): void {
+    this.count = 0;
+    for (let s = 0; s < SLOTS && this.count < TAGS; s++) {
+      if (slots.state[s] !== LIVE || slots.copies[s] <= 1) continue;
+      const i = this.count++;
+      const text = this.texts[i];
+      const pill = this.pills[i];
+      if (this.shown[i] !== slots.copies[s]) {
+        this.shown[i] = slots.copies[s];
+        const next = label(slots.copies[s]);
+        if (text.text !== next) {
+          text.text = next;
+          pill.width = Math.max(MIN_WIDTH, 2 * text.width + 18);
+          pill.pivot.x = pill.width / 2;
+          this.nudge[i] = pill.width / 4 - 4;
+        }
+      }
+      pill.tint = neck[slots.look[s] & 15];
+      this.slot[i] = s;
+    }
+    for (let i = this.count; i < TAGS; i++) {
+      this.texts[i].visible = false;
+      this.pills[i].visible = false;
+    }
+  }
+
+  /** Follows each labeled node; head labels sit at the upper right of the head. */
+  place(slots: Slots, camera: Camera): void {
+    for (let i = 0; i < this.count; i++) {
+      const s = this.slot[i];
+      const text = this.texts[i];
+      const pill = this.pills[i];
+      text.visible = pill.visible = slots.state[s] === LIVE && slots.radius[s] > 1;
+      if (!text.visible) continue;
+      const off = slots.leaf[s] ? slots.radius[s] * 0.8 * camera.scale : 0;
+      const sx = camera.x + slots.x[s] * camera.scale + off + (off > 0 ? this.nudge[i] : 0);
+      const sy = camera.y + slots.y[s] * camera.scale - off;
+      text.position.set(sx, sy);
+      pill.position.set(sx, sy);
+    }
+  }
+}
