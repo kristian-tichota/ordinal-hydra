@@ -235,6 +235,7 @@ export function buildUi(game: Game): Ui {
     setHtml(laurelChip, `${LEAF}${laurels(s)}`);
     setShown(challengeChip, s.challenge > 0);
     setText(challengeChip, `Challenge ${s.challenge}`);
+    setClass(challengeChip, "ready", canComplete(s));
     const goal = nextGoal(s);
     const showTarget = !!goal && (s.challenge > 0 ? hasPerk(s, "challengeTarget") : hasPerk(s, "target"));
     const showBar = !!goal && hasPerk(s, "bar");
@@ -273,7 +274,7 @@ export function buildUi(game: Game): Ui {
     setOff(bMax, !canMaximize(s));
     const can = canMarkup(s);
     setOff(bMarkup, !can);
-    setHtml(markupSmall, can ? `+${fmt(Math.max(0, s.op >= CORE.overflowOp ? markupGain(s) - s.op : markupGain(s)))} OP` : fmt(CORE.markupNumber));
+    setHtml(markupSmall, can ? `+${fmt(Math.max(0, s.op >= CORE.overflowOp ? markupGain(s) - s.op : markupGain(s)))}<span class="unit"> OP</span>` : fmt(CORE.markupNumber));
   });
 
   const panel = h("aside", "panel");

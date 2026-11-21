@@ -140,6 +140,11 @@ body {
   box-shadow: inset 0 0 0 1.5px var(--orange);
 }
 
+.chip.warn.ready {
+  color: var(--green);
+  box-shadow: inset 0 0 0 1.5px var(--green);
+}
+
 .dot {
   display: inline-block;
   width: 9px;
@@ -250,6 +255,14 @@ button.big {
   padding: 12px 20px;
   font-size: 16px;
   text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.big small {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 button.primary {
@@ -827,13 +840,19 @@ kbd {
   }
   .actions {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr);
     gap: 8px;
   }
   button.big {
     min-width: 0;
-    padding: 10px 12px;
+    padding: 10px 11px;
     font-size: 15px;
+  }
+  button.big small {
+    font-size: 11.5px;
+  }
+  .unit {
+    display: none;
   }
   .toasts {
     bottom: auto;
