@@ -16,6 +16,15 @@ export function fmt(x: number | Decimal): string {
   return typeof x === "number" ? numText(x, true) : bigText(x, true);
 }
 
+const SHORT_FROM = 1e6;
+
+/** Formats a cost for a narrow cell, scientific from a million. */
+export function shortHtml(x: number): string {
+  if (x < SHORT_FROM || !Number.isFinite(x)) return fmt(x);
+  const e = Math.floor(Math.log10(x) + 1e-12);
+  return `${(x / 10 ** e).toFixed(2)}×10<sup>${e}</sup>`;
+}
+
 /** Escapes text for html and formats its e-notation numbers. */
 export function prose(text: string): string {
   const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -35,3 +44,5 @@ export function duration(sec: number): string {
 export const challengeName = (c: number): string => `Challenge ${c}`;
 export const opHtml = (x: number): string => `${fmt(x)} OP`;
 export const boldHtml = (n: number): string => `<b>${n}</b>`;
+export const amountHtml = (x: number | Decimal): string => `<b>${fmt(x)}</b>`;
+export const omegaHtml = (x: number): string => `${shortHtml(x)} ℵω`;
