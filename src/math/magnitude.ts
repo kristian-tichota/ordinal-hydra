@@ -2,6 +2,8 @@ import Decimal from "break_eternity.js";
 
 const EXACT = 1e300;
 const SCI_LOG = 1e6;
+const LAYER_LIMIT = 9e15;
+const DIGITS = 17;
 
 function sup(s: string, html: boolean): string {
   return html ? `<sup>${s}</sup>` : `^${s}`;
@@ -60,11 +62,25 @@ export function log10Of(a: Decimal): number {
   return Infinity;
 }
 
+/** Adds x ≥ 1 to a positive layer-1 Decimal in place, exactly as Decimal.add does. */
+function addToLayerOne(a: Decimal, x: number): Decimal {
+  const lx = Math.log10(x);
+  if (x < LAYER_LIMIT) {
+    if (Math.abs(a.mag - lx) > DIGITS) return a;
+    return a.fromComponents(1, 1, lx + Math.log10(1 + Math.pow(10, a.mag - lx)));
+  }
+  const hi = Math.max(a.mag, lx);
+  const lo = a.mag > lx ? lx : a.mag;
+  if (hi - lo > DIGITS) return a.mag > lx ? a : a.fromComponents(1, 1, lx);
+  return a.fromComponents(1, 1, lo + Math.log10(1 + Math.pow(10, hi - lo)));
+}
+
 /** Adds a number to a Decimal in place while both stay in double range. */
 export function addInPlace(a: Decimal, x: number): Decimal {
   if (a.layer === 0 && Number.isFinite(x)) {
     const sum = a.sign * a.mag + x;
     if (Math.abs(sum) < EXACT) return a.fromNumber(sum);
   }
+  if (a.layer === 1 && a.sign === 1 && a.mag > 0 && x >= 1 && x < Infinity) return addToLayerOne(a, x);
   return a.add(x);
 }
