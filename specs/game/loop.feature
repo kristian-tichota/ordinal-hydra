@@ -23,6 +23,13 @@ Feature: Ordinal loop
     When the player reaches the next boost mark
     Then a Factor Boost grants Boosters for upgrades and Challenges
 
+  Scenario: Incrementy
+    Given the Incrementy upgrade
+    When the ordinal is on the psi scale
+    Then Incrementy grows and multiplies Tier 2
+    And a Factor Boost resets it
+    And Manifolds trade it for a permanent Dynamic Factor boost
+
   Scenario: Original pacing
     Then the cost tables and time walls match Ordinal Markup
     And offline time is applied on load

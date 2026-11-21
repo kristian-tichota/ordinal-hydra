@@ -4,14 +4,13 @@
 
 - Beyond `ε₀` the labels follow the Ordinal Markup scale. Growth is not a hydra operation there and no Buchholz battle is modelled.
 - Slow-growing counts beyond `ε₀` are coarse estimates of the fast-growing level.
-- The Challenges have no bot coverage in the pacing sim, and Challenges 6 to 8 are untested in play.
+- The pacing bot completes Challenges 1 to 4 only. Challenges 5 to 8 are untested in play.
 - Arena tiers are tuned only up to the first Factor Boosts.
 
 ## Next Layers
 
-1. Incrementy and Manifolds (Booster upgrades 8 and 12). Incrementy grows above `ε₀` and multiplies Tier 2.
-2. Collapse (upgrade 16) with Cardinals, Aleph power, and Sluggish Milestones.
-3. Tier 3 automation for Factor Shifts and Factor Boosts.
+1. Collapse (upgrade 16) with Cardinals, Aleph power, and Sluggish Milestones.
+2. Tier 3 automation for Factor Shifts and Factor Boosts.
 
 ## Hydra Beyond the Bachmann–Howard Ordinal
 
