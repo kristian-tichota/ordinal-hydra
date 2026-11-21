@@ -8,7 +8,9 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "check": "tsc --noEmit && vitest run",
     "sim": "tsx sim/pacing.ts",
+    "gate": "tsx sim/gate.ts",
     "perf": "node scripts/perf.mjs"
   },
   "dependencies": {
