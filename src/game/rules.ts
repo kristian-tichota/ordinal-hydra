@@ -1,5 +1,5 @@
 import { CORE, INCREMENTY, INCREMENTY_UPGRADES, UPGRADES, VIGOR } from "../config";
-import { markValue } from "../math/psi";
+import { BHO_MARK, PSI_UNIT, markValue } from "../math/psi";
 import type { State } from "./state";
 
 export function has(s: State, upgrade: number): boolean {
@@ -22,7 +22,7 @@ function oddChallenge(s: State): boolean {
 export function base(s: State): number {
   let b = CORE.startBase - s.shifts + (inChal(s, 3) ? 5 : 0) + (inChal(s, 4) ? s.shifts : 0);
   if (b >= 8 && has(s, 9)) b -= 4;
-  if (has(s, 10) && s.op <= 1e270) b = 5;
+  if (has(s, 10) && s.op <= PSI_UNIT) b = 5;
   return b;
 }
 
@@ -153,7 +153,7 @@ function digitScale(e: number, b: number): number {
 
 /** Returns the ordinal read in base 10, the Ordinal Points value of a hydra. */
 export function ordPoints(ord: number, b: number, over: number): number {
-  if (ord > CORE.epsilonOrd && b <= 3) return Math.round(ord / 1e270 + 1) * 1e270;
+  if (ord > CORE.epsilonOrd && b <= 3) return Math.round(ord / PSI_UNIT + 1) * PSI_UNIT;
   const start = top;
   if (ord >= b) {
     const pows = powers(b);
@@ -227,7 +227,7 @@ export function boostCost(s: State): number {
 
 export function boostBulk(s: State): number {
   let n = 0;
-  while (s.boosts + 3 + n <= 27 && s.op >= markValue(s.boosts + 3 + n)) n++;
+  while (s.boosts + 3 + n <= BHO_MARK && s.op >= markValue(s.boosts + 3 + n)) n++;
   return n;
 }
 
@@ -243,5 +243,5 @@ export function passiveOp(s: State): number {
 }
 
 export function psiMode(s: State): boolean {
-  return s.ord >= 1e260 && base(s) <= 3;
+  return s.ord >= CORE.psiModeOrd && base(s) <= 3;
 }

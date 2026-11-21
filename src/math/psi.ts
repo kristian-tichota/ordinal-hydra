@@ -2,6 +2,7 @@ import { OMEGA, ONE, Ord, add, isOne, mulNat, nat, omegaPow, toHtml } from "./or
 
 export const PSI_UNIT = 1e270;
 export const PSI_START = 4e270;
+export const BHO_MARK = 27;
 const BHO_INDEX = 40;
 export const BHO = PSI_START * 3 ** BHO_INDEX;
 
@@ -35,7 +36,7 @@ const COEF_MARKS: readonly number[] = MARKS.map((m, i) => (m.hole === "coef" ? i
 
 /** Returns the ordinal value at the n-th coefficient mark, the Factor Boost threshold scale. */
 export function markValue(n: number): number {
-  const i = n >= 27 ? BHO_INDEX : COEF_MARKS[Math.max(1, n) - 1];
+  const i = n >= BHO_MARK ? BHO_INDEX : COEF_MARKS[Math.max(1, n) - 1];
   return PSI_START * 3 ** i;
 }
 

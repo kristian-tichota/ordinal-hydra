@@ -11,6 +11,8 @@ export const CORE = {
   overflowOp: 1e265,
   opCap: 1e258,
   epsilonOrd: 3 ** 27,
+  psiModeOrd: 1e260,
+  maxFactorsOp: 1e257,
   manualClicks: 1000,
   dynamicPerMs: 2e-6,
   dynamicCap: 10,
