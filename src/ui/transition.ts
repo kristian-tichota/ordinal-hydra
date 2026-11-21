@@ -1,6 +1,8 @@
 import type { State } from "../game/state";
 import { h } from "./dom";
 
+const VEIL_MS = 1800;
+
 export interface Transition {
   update(s: State): void;
 }
@@ -18,6 +20,7 @@ export function portalTransition(): Transition {
       if (!opened) return;
       const veil = h("div", "portal");
       veil.addEventListener("animationend", () => veil.remove());
+      setTimeout(() => veil.remove(), VEIL_MS);
       document.body.append(veil);
     },
   };
