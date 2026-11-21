@@ -1,9 +1,9 @@
 import Decimal from "break_eternity.js";
-import { ALEPH_UPGRADES, COLLAPSE, CORE } from "../config";
+import { ALEPH_UPGRADES, COLLAPSE, CORE, SINGULARITY } from "../config";
 import { addInPlace, log10Of } from "../math/magnitude";
 import { BHO, PSI_UNIT } from "../math/psi";
 import { buyUpgrade, collapse, completeChallenge, factorBoost, factorShift } from "./actions";
-import { atPeak, baseAt, dynamicCap, has, hasAleph, inChal, incrementyMultAt, milestone, opToOrd, passiveOp, tier1Base, tier2Base } from "./rules";
+import { atPeak, baseAt, boostMult, dynamicCap, functionCount, has, hasAleph, hasFunction, inChal, incrementyMultAt, milestone, opToOrd, passiveOp, shiftCostAt, singLevel, tier1Base, tier2Base } from "./rules";
 import type { State } from "./state";
 
 export function cardExponent(seconds: number): number {
@@ -87,7 +87,7 @@ export function maxAutoprestigers(s: State): boolean {
 function shiftTime(s: State, n: number): number {
   const opps = passiveOp(s, n - 1);
   const b = baseAt(s, n - 1);
-  const cost = CORE.shiftCosts[n - 1];
+  const cost = shiftCostAt(s, n - 1);
   const needed = b === 3 ? CORE.epsilonOrd : opToOrd(cost, b);
   const growth = Math.pow((has(s, 1) ? 2 : 1) * (1 + (has(s, 11) ? 3 : 0)), n - 1);
   return Math.max(1 / s.collapse.shiftAuto, Math.min(100 / opps + needed / (tier1Base(s) * growth), cost / opps));
@@ -105,7 +105,8 @@ export function boostTime(s: State): number {
   const rateLog = 0.9 * log10Of(s.maxIncrementyRate);
   const incLog = rateLog < 15 ? Math.log10(Math.pow(10, rateLog) + 10) : rateLog;
   const speed = tier2Base(s) * rewards * incrementyMultAt(s, incLog) * (hasAleph(s, 4) ? Math.log10(COLLAPSE.opBoostLog) : 1);
-  return Math.max(1 / s.collapse.boostAuto, cycle + BHO / PSI_UNIT / speed);
+  const lift = Math.pow(3, singLevel(s) - 1);
+  return Math.max(1 / s.collapse.boostAuto, cycle + (BHO / PSI_UNIT / speed) * lift) / boostMult(s);
 }
 
 export function boostRate(s: State): number {
@@ -133,8 +134,9 @@ function tierThree(s: State, ms: number): void {
     c.acc.boost %= 1;
   }
   const rate = boostRate(s);
+  c.bestFbps = Math.max(c.bestFbps, rate);
   const window = ms * COLLAPSE.bulkWindow;
-  if (rate > 0 && 1 / rate <= window) {
+  if (rate > 0 && boostMult(s) / rate <= window) {
     c.acc.bulk += ((rate - 1 / window) * ms) / 1000;
     s.boosts += Math.floor(c.acc.bulk);
     c.acc.bulk %= 1;
@@ -154,7 +156,8 @@ function growAleph(s: State, ms: number): void {
     }
     const pw = c.power[i];
     const log = pw.layer === 0 ? Math.log10(pw.mag + 10) : log10Of(pw);
-    c.mult[i] = log * (i === 1 ? omegaRoot : 1);
+    const unspent = i === 2 && hasFunction(s, 71) ? 1 + functionCount(s) * SINGULARITY.unspentBoost : 1;
+    c.mult[i] = log * (i === 1 ? omegaRoot : 1) * unspent * (hasFunction(s, 52) ? SINGULARITY.alephBoost : 1);
   }
 }
 

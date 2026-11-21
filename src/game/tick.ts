@@ -1,18 +1,19 @@
 import Decimal from "break_eternity.js";
-import { COLLAPSE, CORE, INCREMENTY } from "../config";
+import { COLLAPSE, CORE, DARK, INCREMENTY, SINGULARITY } from "../config";
 import { addInPlace, log10Of } from "../math/magnitude";
-import { BHO, PSI_START, PSI_UNIT } from "../math/psi";
+import { BHO, PSI_START, PSI_UNIT, addStored, storedOf } from "../math/psi";
 import { factorShift, markup, maxAll, maximize, successor } from "./actions";
 import { hasPerk } from "./arena";
 import { stepCollapse } from "./collapse";
-import { base, canMarkup, challengeGoal, has, hasAleph, inChal, incrementyRateLog, manifoldEffect, markupGain, milestone, ordPoints, passiveOp, rawDynamicCap, shiftAllowed, shiftCost, tier1Mult, tier2Speed } from "./rules";
+import { base, canMarkup, challengeGoal, has, hasAleph, functionCount, hasFunction, inChal, incrementyRateLog, manifoldEffect, markupGain, milestone, ordCap, singLevel, dynamicCap, ordPoints, passiveOp, rawDynamicCap, shiftAllowed, shiftCost, tier1Mult, tier2Speed } from "./rules";
 import type { State } from "./state";
 
 const MAX_RATE = 1e300;
 const RATE_MS = 100;
 
 function stepDynamic(s: State, ms: number): void {
-  if (s.dynamicUnlocked) s.dynamic += ms * CORE.dynamicPerMs * (s.iups[6] ? INCREMENTY.dynamicSpeedup : 1);
+  const speed = s.iups[6] ? INCREMENTY.dynamicSpeedup * (hasFunction(s, 32) ? INCREMENTY.dynamicSpeedup : 1) : 1;
+  if (s.dynamicUnlocked) s.dynamic += ms * CORE.dynamicPerMs * speed;
   if (inChal(s, 6)) s.dynamic -= (CORE.dynamicDrainPerMs / (has(s, 14) ? CORE.dynamicDrainSlow : 1) / manifoldEffect(s)) * ms;
   s.dynamic = Math.max(0, Math.min(rawDynamicCap(s), s.dynamic));
 }
@@ -69,8 +70,11 @@ function autoclick(s: State, ms: number, b: number): void {
 
 function bulkTierTwo(s: State, count: number): void {
   if (s.ord + s.op <= CORE.overflowOp || inChal(s, 1)) return;
-  s.ord = Math.min(BHO, s.ord + count * PSI_UNIT);
-  s.op = Math.min(BHO, s.op + count * PSI_UNIT);
+  const linear = count * PSI_UNIT;
+  const gain = linear <= BHO ? linear : storedOf(Math.log10(count) + Math.log10(PSI_UNIT));
+  const cap = ordCap(s);
+  s.ord = Math.min(cap, addStored(s.ord, gain));
+  s.op = Math.min(cap, addStored(s.op, gain));
 }
 
 function tierTwo(s: State, ms: number): void {
@@ -115,6 +119,13 @@ function perks(s: State, ms: number): void {
   if (canMarkup(s) && markupGain(s) >= Math.max(s.op, 1)) markup(s);
 }
 
+function decrementyRate(s: State, b: number): number {
+  const pending = ordPoints(s.ord, b, s.over);
+  const growth = Math.pow(DARK.growth, pending < CORE.challengeEightCapOp ? -s.dark.ups[1] : s.dark.ups[1]);
+  const boosts = (hasFunction(s, 22) ? manifoldEffect(s) : 1) * (hasFunction(s, 32) ? dynamicCap(s) : 1) * (hasFunction(s, 42) ? 4 : 1);
+  return CORE.decrementyPerMs * Math.pow(pending, 0.2) * growth * boosts;
+}
+
 function inflow(s: State, ms: number): void {
   if (!milestone(s, 1e10)) return;
   const gain = markupGain(s);
@@ -140,11 +151,12 @@ export function tick(s: State, ms: number, away = false): void {
   if (b <= 4) s.dynamicUnlocked = true;
   stepDynamic(s, ms);
   inflow(s, ms);
-  if (s.challenge === 8) s.decrementy += CORE.decrementyPerMs * ms * Math.pow(ordPoints(s.ord, b, s.over), 0.2);
+  if (s.challenge === 8) s.decrementy += decrementyRate(s, b) * ms;
   if (s.boostUnlocked && s.limAuto === 0) s.limAuto = 1;
-  const tipped = s.ord >= b ** (3 * b);
+  const tipped = s.ord >= b ** (3 * b + (b === SINGULARITY.cappedEight && hasFunction(s, 61) ? b : 0));
   tierOne(s, ms, b);
-  if (s.challenge === 8 && !tipped && ordPoints(s.ord, b, s.over) >= CORE.challengeEightCapOp) s.ord = b ** (3 * b);
+  const wide = b === SINGULARITY.cappedEight && hasFunction(s, 61);
+  if (s.challenge === 8 && !tipped && ordPoints(s.ord, b, s.over) >= CORE.challengeEightCapOp * (wide ? 1e10 : 1)) s.ord = b ** (3 * b + (wide ? b : 0));
   tierTwo(s, ms);
   const passive = passiveOp(s);
   if (passive > 0) {
@@ -154,8 +166,10 @@ export function tick(s: State, ms: number, away = false): void {
     s.acc.passive -= whole;
   }
   growIncrementy(s, ms);
-  s.op = Math.min(s.op, BHO);
-  s.ord = Math.min(s.ord, BHO);
+  const cap = ordCap(s);
+  s.op = Math.min(s.op, cap);
+  s.ord = Math.min(s.ord, cap);
+  s.sing.most = Math.min(Math.max(s.sing.most, singLevel(s)), functionCount(s) + s.sing.spent);
   perks(s, ms);
   if (s.run.ms > 1000 && Math.floor(s.run.ms / RATE_MS) !== Math.floor((s.run.ms - ms) / RATE_MS)) s.run.bestRate = Math.max(s.run.bestRate, markupGain(s) / (s.run.ms / 1000));
   stepCollapse(s, ms, away);

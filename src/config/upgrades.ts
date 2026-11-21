@@ -38,7 +38,7 @@ export const UPGRADES: readonly UpgradeSpec[] = [
   { cost: Infinity, text: "Challenges past 3 completions", locked: true },
   { cost: Infinity, text: "?", locked: true },
   { cost: 8e8, text: "Passive OP ×666,666 below base 6" },
-  { cost: 1e11, text: "Singularity", free: true, locked: true, completions: 33 },
+  { cost: 1e11, text: "Singularity", free: true, completions: 33 },
   { cost: Infinity, text: "?", locked: true },
   { cost: Infinity, text: "?", locked: true },
   { cost: 2e19, text: "Base 6 is base 5" },

@@ -33,6 +33,8 @@ export interface State {
   run: { ms: number; bestRate: number };
   settings: { dark: boolean; duelAnimation: boolean; perkAutoMarkup: boolean; perkAutoShift: boolean; perkSmartMax: boolean };
   collapse: Collapse;
+  dark: { ups: number[]; manifolds: number; max: boolean };
+  sing: { dm: number; m: number; nw: number; most: number; spent: number; bought: number[]; ever: number[] };
   playedMs: number;
   lastTick: number;
 }
@@ -55,6 +57,7 @@ export interface Collapse {
   autoShift: boolean;
   autoBoost: boolean;
   acc: { window: number; shift: number; boost: number; bulk: number; cards: number };
+  bestFbps: number;
   qol: { autoBuy: boolean; autoComplete: boolean; completeAt: number; eightAt: number; autoCollapse: boolean; collapseAfter: number };
 }
 
@@ -78,6 +81,7 @@ function freshCollapse(): Collapse {
     autoShift: true,
     autoBoost: true,
     acc: { window: 0, shift: 0, boost: 0, bulk: 0, cards: 0 },
+    bestFbps: 0,
     qol: { autoBuy: true, autoComplete: true, completeAt: 0, eightAt: 0, autoCollapse: false, collapseAfter: COLLAPSE.autoCollapseAfter },
   };
 }
@@ -116,6 +120,8 @@ export function fresh(): State {
     run: { ms: 0, bestRate: 0 },
     settings: { dark: false, duelAnimation: true, perkAutoMarkup: true, perkAutoShift: true, perkSmartMax: true },
     collapse: freshCollapse(),
+    dark: { ups: [0, 0, 0], manifolds: 0, max: false },
+    sing: { dm: 0, m: 0, nw: 0, most: 0, spent: 0, bought: [], ever: [] },
     playedMs: 0,
     lastTick: Date.now(),
   };

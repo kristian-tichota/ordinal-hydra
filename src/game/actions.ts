@@ -2,7 +2,7 @@ import Decimal from "break_eternity.js";
 import { COLLAPSE, CORE, INCREMENTY_UPGRADES, UPGRADES } from "../config";
 import { BHO } from "../math/psi";
 import { hasPerk } from "./arena";
-import { austere, autoCost, base, boostBulk, boosters, canMarkup, challengeGoal, completionSum, factorCost, has, hasAleph, inChal, incrementyCost, incrementyMult, manifoldGoal, markupGain, milestone, ordPoints, shiftAllowed, shiftCost } from "./rules";
+import { austere, autoCost, base, boostBulk, boosters, canMarkup, challengeGoal, completionSum, factorCost, boostMult, has, hasAleph, inChal, incrementyCost, incrementyMult, manifoldGoal, markupGain, milestone, ordPoints, shiftAllowed, shiftCost } from "./rules";
 import type { State } from "./state";
 
 export function successor(s: State, manual = false): boolean {
@@ -81,6 +81,8 @@ function resetCollapse(s: State): void {
   if (milestone(s, 1.5)) return;
   s.manifolds = 0;
   s.iups = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  s.dark.ups = [0, 0, 0];
+  s.dark.manifolds = 0;
 }
 
 function bank(s: State, cards: Decimal): void {
@@ -212,7 +214,7 @@ export function canBoost(s: State): boolean {
 
 export function factorBoost(s: State): boolean {
   if (!canBoost(s)) return false;
-  s.boosts += boostBulk(s);
+  s.boosts += boostBulk(s) * boostMult(s);
   resetBoost(s);
   return true;
 }

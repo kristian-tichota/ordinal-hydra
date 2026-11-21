@@ -6,6 +6,26 @@ export const BHO_MARK = 27;
 const BHO_INDEX = 40;
 export const BHO = PSI_START * 3 ** BHO_INDEX;
 
+const BHO_LOG = Math.log10(PSI_START) + BHO_INDEX * Math.log10(3);
+
+/** Returns log10 of the real magnitude of a stored ordinal; above the BHO each BHO step is a factor 3. */
+export function realLog(stored: number): number {
+  return stored <= BHO ? Math.log10(stored) : BHO_LOG + (stored / BHO - 1) * Math.log10(3);
+}
+
+/** Inverts realLog. */
+export function storedOf(log: number): number {
+  return log <= BHO_LOG ? Math.pow(10, log) : ((log - BHO_LOG) / Math.log10(3) + 1) * BHO;
+}
+
+/** Adds two stored ordinals in real terms. */
+export function addStored(a: number, b: number): number {
+  if (a <= BHO && b <= BHO && a + b <= BHO) return a + b;
+  const x = realLog(Math.max(a, b));
+  const y = realLog(Math.min(a, b));
+  return storedOf(x + Math.log10(1 + Math.pow(10, y - x)));
+}
+
 type Hole = "coef" | "expAdd" | "expOmega" | "expOmega2" | "expExp" | "eps";
 
 interface Mark {

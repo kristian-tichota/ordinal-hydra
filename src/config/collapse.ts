@@ -27,7 +27,7 @@ export const COLLAPSE = {
 export const ALEPH_UPGRADES: readonly { cost: number; text: string; locked?: boolean; sluggish?: number }[] = [
   { cost: 1, text: "Manifolds boost Tier 2" },
   { cost: 2, text: "Tier 1 autoclickers boost each other" },
-  { cost: 4, text: "Dark Upgrades", locked: true },
+  { cost: 4, text: "Dark Upgrades" },
   { cost: 8, text: "OP boosts Tier 1 and 2" },
   { cost: 16, text: "ℵ₂ boosts Incrementy" },
   { cost: 256, text: "ℵ₁ boosts the Dynamic Factor cap" },
