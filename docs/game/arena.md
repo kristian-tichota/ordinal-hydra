@@ -37,7 +37,7 @@ The main game runs on a clock at 0.2 of real time: production, autobuyers, Chall
 
 - Laurels buy only Arena abilities: regrowth rungs, charms, and Rage. Each requires main-game progress. Charms: Pitch ignores Torch, Lyre ignores Lull, Aegis ignores Volley, Moly ignores Drain. A worn charm costs one owned rung only against an opponent whose rule it cancels; Drain costs one more. Rage is not a charm and costs no rung: it adds up to 64 to the starting counter `n₀ = b + rage`, which Lull resets to 1 unless Lyre is worn. Moly and Rage +64 need the super-opponents.
 - Golden Apples are held in boons, main-game bonuses that open with progress, and move between boons at any time. The tiers pay fewer apples than all boons hold, so the choice follows the current wall.
-- Refunds of the top rung, the top Rage step, a charm, or a boon level return their currency at once; every opponent then rests for 2 min of real time. Some tiers unlock perks of convenience.
+- Refunds of the top rung, the top Rage step, a charm, or a boon level return their currency at once; every opponent then rests for 2 min of real time. Some tiers unlock perks of convenience; each earned perk has its own On/Off switch in the Perks list.
 
 | Boon | Opens | Per level | Levels |
 | --- | --- | --- | --- |

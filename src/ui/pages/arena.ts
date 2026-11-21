@@ -1,5 +1,5 @@
 import { BOONS, CHARMS, CHARM_COST_TEXT, GROWING, OPPONENTS, PERKS, PSI_NOTE, PSI_RULE_TEXT, RAGE, REGROWTH, RULE_TEXT, type RuleId, STEADY, type Style, type TierSpec } from "../../config";
-import { PERK_IDS, apples, applesEarned, boonOpen, duelStart, gateMet, goalStrength, hasPerk, laurels, ownsRung, pickedRung, regrowthLabel, restLeft, startCount, superOpen } from "../../game/arena";
+import { PERK_IDS, apples, applesEarned, boonOpen, duelStart, earnedPerk, gateMet, goalStrength, laurels, ownsRung, pickedRung, regrowthLabel, restLeft, startCount, superOpen } from "../../game/arena";
 import { clockSpeed } from "../../game/rules";
 import type { State } from "../../game/state";
 import { strengthHtml } from "../../math/battle";
@@ -159,11 +159,12 @@ function duelsView(game: Game): View {
   const perks = section(root, "Perks");
   const perkRows = PERK_IDS.map((id) => {
     const row = h("div", "perk");
-    const text = h("span");
+    const text = h("span", "grow");
     text.innerHTML = prose(PERKS[id].text);
-    put(row, h("b", "", PERKS[id].name), text);
+    const sw = toggle(() => game.togglePerk(id));
+    put(row, h("b", "", PERKS[id].name), text, sw);
     perks.box.append(row);
-    return { id, row };
+    return { id, row, sw };
   });
 
   const updateRungs = (s: State, rungs: Rung[], level: number, have: number): boolean => {
@@ -241,10 +242,11 @@ function duelsView(game: Game): View {
 
   const updatePerks = (s: State): void => {
     let any = false;
-    for (const { id, row } of perkRows) {
-      const on = hasPerk(s, id);
-      any ||= on;
-      setShown(row, on);
+    for (const { id, row, sw } of perkRows) {
+      const earned = earnedPerk(s, id);
+      any ||= earned;
+      setShown(row, earned);
+      if (earned) setToggle(sw, s.settings.perks[id]);
     }
     setShown(perks.box, any);
   };

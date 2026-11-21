@@ -343,12 +343,24 @@ export function buyRage(s: State): boolean {
   return true;
 }
 
-export function hasPerk(s: State, id: PerkId): boolean {
+/** Whether a tier has unlocked the perk, whether or not it is switched on. */
+export function earnedPerk(s: State, id: PerkId): boolean {
   for (const o of OPPONENTS) {
     const n = s.arena.tiers[o.id];
     for (let i = 0; i < n; i++) if (o.tiers[i].perk === id) return true;
   }
   return false;
+}
+
+/** Whether the perk is unlocked and switched on. */
+export function hasPerk(s: State, id: PerkId): boolean {
+  return s.settings.perks[id] && earnedPerk(s, id);
+}
+
+export function togglePerk(s: State, id: PerkId): boolean {
+  if (!earnedPerk(s, id)) return false;
+  s.settings.perks[id] = !s.settings.perks[id];
+  return true;
 }
 
 export const PERK_IDS = Object.keys(PERKS) as PerkId[];

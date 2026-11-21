@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { BOONS, CHARMS, COLLAPSE, CORE, OPPONENTS, SAVE_KEY, SAVE_VERSION, type Style } from "../config";
+import { BOONS, CHARMS, COLLAPSE, CORE, OPPONENTS, PERKS, type PerkId, SAVE_KEY, SAVE_VERSION, type Style } from "../config";
 import { OmegaNum } from "../math/hyper";
 
 export interface State {
@@ -33,7 +33,7 @@ export interface State {
   arena: { steady: number; growing: number; pick: number; charms: boolean[]; worn: boolean[]; rage: number; boons: number[]; tiers: Record<Style, number>; psiTiers: Record<Style, number>; rest: Record<Style, number> };
   best: { shifts: number; markups: number };
   run: { ms: number; bestRate: number };
-  settings: { dark: boolean; duelAnimation: boolean; perkAutoMarkup: boolean; perkAutoShift: boolean; perkSmartMax: boolean; bulkBoost: boolean; boostOnRefund: boolean; boostOnChallenge: boolean; offline: boolean };
+  settings: { dark: boolean; duelAnimation: boolean; perks: Record<PerkId, boolean>; bulkBoost: boolean; boostOnRefund: boolean; boostOnChallenge: boolean; offline: boolean };
   collapse: Collapse;
   dark: { ups: number[]; manifolds: number; max: boolean };
   sing: { dm: number; m: number; nw: number; most: number; spent: number; bought: number[]; ever: number[] };
@@ -138,6 +138,12 @@ function freshVerse(): Verse {
   };
 }
 
+function perksOn(): Record<PerkId, boolean> {
+  const on = {} as Record<PerkId, boolean>;
+  for (const id of Object.keys(PERKS) as PerkId[]) on[id] = true;
+  return on;
+}
+
 export function fresh(): State {
   const tiers = {} as Record<Style, number>;
   const rest = {} as Record<Style, number>;
@@ -174,7 +180,7 @@ export function fresh(): State {
     arena: { steady: 0, growing: 0, pick: 0, charms: CHARMS.map(() => false), worn: CHARMS.map(() => false), rage: 0, boons: BOONS.map(() => 0), tiers, psiTiers, rest },
     best: { shifts: 0, markups: 0 },
     run: { ms: 0, bestRate: 0 },
-    settings: { dark: false, duelAnimation: true, perkAutoMarkup: true, perkAutoShift: true, perkSmartMax: true, bulkBoost: true, boostOnRefund: false, boostOnChallenge: false, offline: true },
+    settings: { dark: false, duelAnimation: true, perks: perksOn(), bulkBoost: true, boostOnRefund: false, boostOnChallenge: false, offline: true },
     collapse: freshCollapse(),
     dark: { ups: [0, 0, 0], manifolds: 0, max: false },
     sing: { dm: 0, m: 0, nw: 0, most: 0, spent: 0, bought: [], ever: [] },
@@ -237,11 +243,22 @@ export function serialize(s: State): string {
 }
 
 const ARENA_REWORK = 3;
+const PERK_SWITCHES: Readonly<Record<string, PerkId>> = { perkAutoMarkup: "autoMarkup", perkAutoShift: "autoShift", perkSmartMax: "smartMax" };
+
+/** Moves the three perk switches of older saves into the per-perk switches. */
+function movePerkSwitches(raw: unknown): void {
+  const settings = (raw as { settings?: Record<string, unknown> } | null)?.settings;
+  if (!settings || typeof settings !== "object" || settings["perks"]) return;
+  const perks: Record<string, boolean> = {};
+  for (const [old, id] of Object.entries(PERK_SWITCHES)) if (typeof settings[old] === "boolean") perks[id] = settings[old];
+  settings["perks"] = perks;
+}
 
 /** Parses a save; saves from before the Arena rework restart the Arena. */
 export function deserialize(text: string): State {
   const raw: unknown = JSON.parse(text, revive);
   if (raw && typeof raw === "object" && Number((raw as { version?: unknown }).version ?? 0) < ARENA_REWORK) Reflect.deleteProperty(raw, "arena");
+  movePerkSwitches(raw);
   const s = merge(fresh(), raw);
   s.version = SAVE_VERSION;
   return s;

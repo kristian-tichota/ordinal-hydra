@@ -1,11 +1,11 @@
 import type { Lever } from "../game/singularity";
 import type { State } from "../game/state";
-import type { Ability, Style } from "../config";
+import type { Ability, PerkId, Style } from "../config";
 
 export type Switch = "autoMax" | "autoMarkup" | "autoShift" | "autoBoost" | "autoBuy" | "autoComplete" | "autoCollapse" | "collapseFirst" | "advancedShift" | "darkMax";
 export type AutoLimit = "completeAt" | "eightAt" | "collapseAfter";
 export type Autoprestiger = "shiftAuto" | "boostAuto";
-export type SettingKey = Exclude<keyof State["settings"], "dark">;
+export type SettingKey = Exclude<keyof State["settings"], "dark" | "perks">;
 
 /** Ordinal, Markup, Tier 1 autoclickers, Factors, and Factor Shift. */
 interface MarkupCommands {
@@ -48,6 +48,7 @@ interface ArenaCommands {
   useCharm(i: number): void;
   refundAbility(kind: Ability, i?: number): void;
   buyRage(): void;
+  togglePerk(id: PerkId): void;
   raiseBoon(i: number): void;
   lowerBoon(i: number): void;
 }

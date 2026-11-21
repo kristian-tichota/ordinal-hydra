@@ -953,9 +953,13 @@ button.arm::after {
 .perk {
   display: flex;
   gap: 8px;
-  align-items: baseline;
+  align-items: center;
   margin: 5px 0;
   font-size: 12.5px;
+}
+
+.perk .grow {
+  flex: 1;
 }
 
 .perk b {

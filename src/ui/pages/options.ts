@@ -1,5 +1,3 @@
-import { PERKS } from "../../config";
-import { hasPerk } from "../../game/arena";
 import { challengesUnlocked } from "../../game/rules";
 import type { State } from "../../game/state";
 import type { Confirm } from "../confirm";
@@ -19,9 +17,6 @@ const SETTINGS: readonly { label: string; key: SettingKey; visible?: (s: State) 
   { label: "Bulk Boosting", key: "bulkBoost", visible: (s) => s.boostUnlocked },
   { label: "Boost before Refund", key: "boostOnRefund", visible: (s) => s.boostUnlocked },
   { label: "Boost before Challenge", key: "boostOnChallenge", visible: challengesUnlocked },
-  { label: PERKS.smartMax.name, key: "perkSmartMax", visible: (s) => hasPerk(s, "smartMax") },
-  { label: PERKS.autoMarkup.name, key: "perkAutoMarkup", visible: (s) => hasPerk(s, "autoMarkup") },
-  { label: PERKS.autoShift.name, key: "perkAutoShift", visible: (s) => hasPerk(s, "autoShift") },
 ];
 
 const kbd = (keys: string): string =>

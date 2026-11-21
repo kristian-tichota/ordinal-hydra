@@ -24,6 +24,11 @@ describe("saves", () => {
     expect([t.omega.best.length, t.verse.engine.length, "gone" in t, "retired" in t.collapse]).toEqual([6, 1, false, false]);
   });
 
+  it("keeps the perk switches of an older save", () => {
+    const t = deserialize(JSON.stringify({ settings: { perkAutoMarkup: false, perkSmartMax: true } }));
+    expect([t.settings.perks.autoMarkup, t.settings.perks.smartMax, t.settings.perks.autoShift, "perkAutoMarkup" in t.settings]).toEqual([false, true, true, false]);
+  });
+
   it("pads short tuples and replaces entries of the wrong type", () => {
     const t = deserialize(JSON.stringify({ completions: [3, 3, 3, 3, 3, 3, 3], dark: { ups: [1, "x"] }, verse: { orbs: [true, 1] }, records: { rows: [1, 3, 5] } }));
     expect([t.completions, t.dark.ups, t.verse.orbs, t.records.rows]).toEqual([[3, 3, 3, 3, 3, 3, 3, 0], [1, 0, 0], [true, false, false], [1, 3, 5]]);

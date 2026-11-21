@@ -12,7 +12,7 @@ Feature: Arena
   Scenario: Records pay two currencies
     When a result passes a new stamina tier
     Then the tier pays Laurels or Golden Apples once
-    And some tiers unlock a perk
+    And some tiers unlock a perk, which the player can switch off and on
     And Laurels buy only Arena abilities
     And only Golden Apples buy main-game bonuses
 

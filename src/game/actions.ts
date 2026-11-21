@@ -15,7 +15,7 @@ export function successor(s: State, manual = false): boolean {
   const b = base(s);
   if (s.ord % b === b - 1) {
     s.over++;
-    if (manual && s.settings.perkSmartMax && hasPerk(s, "smartMax")) maximize(s);
+    if (manual && hasPerk(s, "smartMax")) maximize(s);
   } else {
     s.ord++;
   }

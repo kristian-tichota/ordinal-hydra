@@ -47,8 +47,8 @@ export class Player {
     start: State = fresh(),
   ) {
     this.s = start;
-    start.settings.perkAutoMarkup = false;
-    start.settings.perkAutoShift = false;
+    start.settings.perks.autoMarkup = false;
+    start.settings.perks.autoShift = false;
     this.seenBoosts = start.boosts;
     this.seenShifts = start.best.shifts;
     this.journal = new Journal(echo);

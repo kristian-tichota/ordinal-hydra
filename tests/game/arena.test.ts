@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BOON, BOONS, CHARMS, OPPONENTS, RAGE, REFUND_REST_MS, REST_MS, STEADY } from "../../src/config";
-import { apples, buyGrowing, buySteady, canDuel, duelStart, fight, goalStrength, hasPerk, hydraNumber, laurels, loadout, lowerBoon, startCount, pickRegrowth, raiseBoon, refundAbility, restLeft, superOpen, useCharm } from "../../src/game/arena";
+import { apples, buyGrowing, buySteady, canDuel, duelStart, earnedPerk, fight, goalStrength, hasPerk, togglePerk, hydraNumber, laurels, loadout, lowerBoon, startCount, pickRegrowth, raiseBoon, refundAbility, restLeft, superOpen, useCharm } from "../../src/game/arena";
 import { boosters, cardinalGain, challengeGoal, clockSpeed, vigorMult } from "../../src/game/rules";
 import { deserialize, fresh, serialize } from "../../src/game/state";
 import { play } from "../../src/game/tick";
@@ -55,6 +55,8 @@ describe("arena", () => {
     expect([laurels(s), apples(s)]).toEqual([1, 1]);
     expect(hasPerk(s, "holdRepeat")).toBe(true);
     expect(hasPerk(s, "smartMax")).toBe(false);
+    expect([togglePerk(s, "holdRepeat"), hasPerk(s, "holdRepeat"), earnedPerk(s, "holdRepeat")]).toEqual([true, false, true]);
+    expect(togglePerk(s, "smartMax")).toBe(false);
   });
 
   it("rests an opponent after a duel that wins nothing", () => {
