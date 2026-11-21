@@ -10,8 +10,20 @@ export function darkSacrifice(s: State): number {
   return hasFunction(s, 11) ? 0 : (Math.pow(DARK.sacrificeBase, s.sing.dm) - 1) * DARK.sacrificeScale;
 }
 
+const darkKey = { manifolds: NaN, dm: NaN, keep: false, boost: false, value: 1 };
+
 export function darkManifoldEffect(s: State): number {
-  return Math.pow(Math.max(1, s.dark.manifolds + 1 - darkSacrifice(s)), DARK.manifoldPower) * (hasFunction(s, 31) ? DARK.manifoldBoost : 1);
+  const k = darkKey;
+  const keep = hasFunction(s, 11);
+  const boost = hasFunction(s, 31);
+  if (s.dark.manifolds !== k.manifolds || s.sing.dm !== k.dm || keep !== k.keep || boost !== k.boost) {
+    k.manifolds = s.dark.manifolds;
+    k.dm = s.sing.dm;
+    k.keep = keep;
+    k.boost = boost;
+    k.value = Math.pow(Math.max(1, s.dark.manifolds + 1 - darkSacrifice(s)), DARK.manifoldPower) * (boost ? DARK.manifoldBoost : 1);
+  }
+  return k.value;
 }
 
 function dynamicPower(s: State): number {

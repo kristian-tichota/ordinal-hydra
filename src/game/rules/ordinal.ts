@@ -32,15 +32,28 @@ function powers(b: number): Float64Array {
 }
 
 function digitScale(e: number, b: number): number {
-  if (e >= SCALE_SIZE) return Math.pow(10, ordPoints(e, b, 0));
+  if (e >= SCALE_SIZE) return Math.pow(10, readPoints(e, b, 0));
   let table = scales[b];
   if (!table) table = scales[b] = new Float64Array(SCALE_SIZE).fill(NaN);
-  if (Number.isNaN(table[e])) table[e] = Math.pow(10, ordPoints(e, b, 0));
+  if (Number.isNaN(table[e])) table[e] = Math.pow(10, readPoints(e, b, 0));
   return table[e];
 }
 
+const pointsKey = { ord: NaN, b: NaN, over: NaN, value: 0 };
+
 /** Returns the ordinal read in base 10, the Ordinal Points value of a hydra. */
 export function ordPoints(ord: number, b: number, over: number): number {
+  const k = pointsKey;
+  if (ord !== k.ord || b !== k.b || over !== k.over) {
+    k.value = readPoints(ord, b, over);
+    k.ord = ord;
+    k.b = b;
+    k.over = over;
+  }
+  return k.value;
+}
+
+function readPoints(ord: number, b: number, over: number): number {
   if (ord > CORE.epsilonOrd && b <= 3) return Math.round(ord / PSI_UNIT + 1) * PSI_UNIT;
   const start = top;
   if (ord >= b) {

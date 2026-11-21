@@ -139,9 +139,23 @@ function tierThree(s: State, ms: number): void {
   }
 }
 
+const rootKey = { sign: NaN, layer: NaN, mag: NaN, value: 1 };
+
+/** Returns Aleph upgrade 7's factor on ℵ₁, the 32nd root of ℵω + 1. */
+function omegaRoot(omega: Decimal): number {
+  const k = rootKey;
+  if (omega.mag !== k.mag || omega.layer !== k.layer || omega.sign !== k.sign) {
+    k.sign = omega.sign;
+    k.layer = omega.layer;
+    k.mag = omega.mag;
+    k.value = Math.pow(10, log10Of(omega.add(1)) / COLLAPSE.alephOmegaRoot);
+  }
+  return k.value;
+}
+
 function growAleph(s: State, ms: number): void {
   const c = s.collapse;
-  const omegaRoot = hasAleph(s, 7) ? Math.pow(10, log10Of(c.omega.add(1)) / COLLAPSE.alephOmegaRoot) : 1;
+  const root = hasAleph(s, 7) ? omegaRoot(c.omega) : 1;
   const alephPower = Math.max(1, 2 - Math.exp(0.5 - 0.5 * omegaComp(s, 5)));
   for (let i = 0; i < 3; i++) {
     const now = c.power[i];
@@ -154,7 +168,7 @@ function growAleph(s: State, ms: number): void {
     const pw = c.power[i];
     const log = pw.layer === 0 ? Math.log10(pw.mag + 10) : log10Of(pw);
     const unspent = i === 2 && hasFunction(s, 71) ? 1 + functionCount(s) * SINGULARITY.unspentBoost : 1;
-    const mult = Math.pow(log * (i === 1 ? omegaRoot : 1) * unspent * (hasFunction(s, 52) ? SINGULARITY.alephBoost : 1), alephPower);
+    const mult = Math.pow(log * (i === 1 ? root : 1) * unspent * (hasFunction(s, 52) ? SINGULARITY.alephBoost : 1), alephPower);
     c.mult[i] = s.omega.active === 5 ? OMEGA.alephStuck : mult;
   }
 }

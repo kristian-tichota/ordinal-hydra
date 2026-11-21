@@ -52,11 +52,19 @@ function opBoost(s: State): number {
   return hasAleph(s, 4) ? Math.log10(Math.log10(1e10 + s.op)) : 1;
 }
 
-/** Returns the Tier 1 multiplier without Factors. */
+const tierKey = { level: NaN, value: 1 };
+
+/** Returns Dark Upgrade 3's factor on Tier 1 and Tier 2. */
 function darkTier(s: State): number {
-  return Math.pow(DARK.tierMult, s.dark.ups[2]);
+  const level = s.dark.ups[2];
+  if (level !== tierKey.level) {
+    tierKey.level = level;
+    tierKey.value = Math.pow(DARK.tierMult, level);
+  }
+  return tierKey.value;
 }
 
+/** Returns the Tier 1 multiplier without Factors. */
 export function tier1Base(s: State): number {
   const drain = inChal(s, 8) ? Math.pow(10, s.decrementy * Math.pow(DARK.potency, s.dark.ups[0])) : 1;
   return (boosterBoost(s) * challengeMult(s) * dynamicValue(s) * quadrupler(s) * vigorMult(s) * s.collapse.mult[0] * opBoost(s) * darkTier(s)) / drain;
