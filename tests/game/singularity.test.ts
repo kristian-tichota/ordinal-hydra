@@ -2,7 +2,7 @@ import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
 import { factorBoost, markup } from "../../src/game/actions";
 import { boostCost, boostMult, darkManifoldEffect, functionCount, manifoldEffect, ordCap, rawDynamicCap, singLevel } from "../../src/game/rules";
-import { buyDark, buyFunction, canBuyFunction, getDarkManifolds, lowerSingularity, raiseSingularity } from "../../src/game/singularity";
+import { buyDark, buyFunction, canBuyFunction, darkHeld, functionVisible, getDarkManifolds, lowerSingularity, raiseSingularity, singularityCost } from "../../src/game/singularity";
 import { State, fresh } from "../../src/game/state";
 import { tick } from "../../src/game/tick";
 import { BHO, addStored, realLog, storedOf } from "../../src/math/psi";
@@ -83,6 +83,26 @@ describe("singularity", () => {
     expect(buyFunction(s, 11) && !canBuyFunction(s, 21) && canBuyFunction(s, 22)).toBe(true);
     s.manifolds = 4;
     expect([functionCount(s), canBuyFunction(s, 21)]).toEqual([24, true]);
+  });
+
+  it("cheapens levels with Functions 21 and 23 and counts held Dark Manifolds", () => {
+    const s = late();
+    s.sing.dm = 1;
+    s.sing.nw = 1;
+    s.dark.manifolds = 3e6;
+    expect([singularityCost(s, "dm").toNumber(), singularityCost(s, "nw").toNumber(), darkHeld(s)]).toEqual([5e6, 1e22, 2e6]);
+    s.sing.bought = [11, 21, 23];
+    expect([singularityCost(s, "dm").toNumber(), +singularityCost(s, "nw").toNumber().toPrecision(6), darkHeld(s)]).toEqual([4e6, 3e21, 3e6]);
+  });
+
+  it("shows Functions by what was ever bought and gives four free at Baseless 3", () => {
+    const s = late();
+    s.sing.most = 20;
+    expect([functionVisible(s, 11), functionVisible(s, 21)]).toEqual([true, false]);
+    s.sing.ever = [11, 51];
+    s.baseless.mostChal4 = 5 ** 116;
+    expect(functionVisible(s, 21) && buyFunction(s, 21) && buyFunction(s, 11)).toBe(true);
+    expect([s.sing.spent, functionVisible(s, 81)]).toEqual([0, false]);
   });
 
   it("stores ordinals past the BHO as powers of 3", () => {

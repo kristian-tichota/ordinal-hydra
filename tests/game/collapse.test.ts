@@ -2,7 +2,7 @@ import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
 import { buyUpgrade, canComplete, canEnter, collapse, enterChallenge, restartCollapse } from "../../src/game/actions";
 import { tick } from "../../src/game/tick";
-import { assign, buyAleph, buyOmega, distribute, stepCollapse } from "../../src/game/collapse";
+import { alephVisible, assign, buyAleph, buyOmega, distribute, maxAutoprestigers, stepCollapse } from "../../src/game/collapse";
 import { boosters, canMarkup, cardExponent, cardinalGain, markupNumber, sluggish, tier1Mult } from "../../src/game/rules";
 import { State, deserialize, fresh, serialize } from "../../src/game/state";
 import { BHO } from "../../src/math/psi";
@@ -104,6 +104,63 @@ describe("collapse", () => {
     expect(t.collapse.cardinals.eq(s.collapse.cardinals) && t.collapse.points[2].eq(7) && t.collapse.least === 5).toBe(true);
     expect(deserialize('{"incrementy": 5}').incrementy.toNumber()).toBe(5);
     expect(deserialize("{}").collapse.least).toBe(Infinity);
+  });
+
+  it("auto-completes Challenge 8 at the chosen count, divided by ℵ₀ with Function 63", () => {
+    const s = collapsed(1);
+    s.collapse.qol.autoBuy = false;
+    s.collapse.qol.eightAt = 6;
+    s.collapse.power[0] = new Decimal("1e50");
+    s.completions[7] = 4;
+    s.challenge = 8;
+    s.op = 2e13;
+    stepCollapse(s, 50, false);
+    expect([s.collapse.mult[0], s.challenge]).toEqual([50, 8]);
+    s.sing.bought = [63];
+    stepCollapse(s, 50, false);
+    expect([s.challenge, s.completions[7]]).toEqual([0, 6]);
+  });
+
+  it("never auto-completes Challenge 9", () => {
+    const s = collapsed(1);
+    s.collapse.aups = [10];
+    s.collapse.qol.completeAt = 2;
+    expect(enterChallenge(s, 9)).toBe(true);
+    s.op = 1e300;
+    stepCollapse(s, 50, false);
+    expect(s.challenge).toBe(9);
+  });
+
+  it("auto-collapses after the chosen time, but not offline", () => {
+    const s = collapsed(1);
+    s.collapse.qol.autoBuy = false;
+    s.collapse.qol.autoCollapse = true;
+    s.collapse.qol.collapseAfter = 10;
+    s.collapse.seconds = 20;
+    s.boosts = 30;
+    s.op = BHO;
+    stepCollapse(s, 50, true);
+    stepCollapse(s, 50, true);
+    expect([s.collapse.peak, s.op]).toEqual([true, BHO]);
+    stepCollapse(s, 50, false);
+    expect([s.op, s.collapse.cardinals.toNumber() > 0]).toEqual([0, true]);
+  });
+
+  it("keeps a tenth of Factor Boosts with Aleph upgrade 9, shown from the 1.5 milestone", () => {
+    const s = collapsed(2);
+    expect(alephVisible(s, 9)).toBe(false);
+    s.collapse.least = 1;
+    s.collapse.aups = [9];
+    s.collapse.peak = true;
+    s.boosts = 57;
+    expect([alephVisible(s, 9), collapse(s), s.boosts]).toEqual([true, true, 5]);
+  });
+
+  it("buys autoprestigers in bulk with ℵω", () => {
+    const s = collapsed(10);
+    s.collapse.omega = new Decimal(5000);
+    expect(maxAutoprestigers(s)).toBe(true);
+    expect([s.collapse.shiftAuto, s.collapse.boostAuto, s.collapse.omega.toNumber()]).toEqual([3, 3, 3000]);
   });
 
   it("slows time 1e15 times in Challenge 9, which has no goal", () => {
