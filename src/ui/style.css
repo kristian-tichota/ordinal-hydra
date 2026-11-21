@@ -91,7 +91,7 @@ body {
 }
 
 .hardy {
-  font-size: calc(var(--hardy) * var(--fit, 1));
+  font-size: var(--hardy);
   line-height: calc(var(--hardy) * 1.5);
   height: calc(var(--hardy) * 1.5);
   font-weight: 700;
@@ -99,7 +99,11 @@ body {
   letter-spacing: 0.01em;
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+.hardy > span {
+  display: inline-block;
+  transform-origin: left center;
 }
 
 .hardy sub,
@@ -201,6 +205,13 @@ body {
 
 .metric:not(:has(> :not([hidden]))) {
   display: none;
+}
+
+.metric .line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
 }
 
 .bar {

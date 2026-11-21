@@ -1,17 +1,18 @@
 import { CORE } from "../config";
 import { canComplete } from "../game/actions";
 import { hasPerk, hydraNumber, hydraOrd, laurels, laurelsEarned } from "../game/arena";
-import { base, canMarkup, inVerse, markupGain, psiMode } from "../game/rules";
+import { base, canMarkup, inVerse, markupGain, markupMult, psiMode } from "../game/rules";
 import type { State } from "../game/state";
 import { strengthHtml } from "../math/battle";
 import type { OmegaNum } from "../math/hyper";
 import { toHtml } from "../math/ordinal";
 import { psiHtml } from "../math/psi";
 import { h, put, setClass, setHtml, setHtmlOf, setShown, setText, setTextOf } from "./dom";
-import { ICON, challengeName, duration, fmt, opHtml } from "./format";
+import { ICON, challengeName, duration, fmt } from "./format";
 import { begun, eta, nextGoal, progress, targetHtml } from "./status";
 
 const MIN_FIT = 0.4;
+const FIT_STEP = 0.002;
 
 export interface Hud {
   readonly root: HTMLElement;
@@ -20,14 +21,36 @@ export interface Hud {
   update(s: State): void;
 }
 
-const opChipHtml = (op: number): string => ICON.op + opHtml(op);
-const laurelHtml = (n: number): string => `${ICON.laurel}${n}`;
+const opChipHtml = (op: number): string => `${ICON.op}${fmt(op)} OP`;
+const laurelHtml = (n: number): string => ICON.laurel + n;
 const verseChipHtml = (x: OmegaNum): string => ICON.incrementy + fmt(x);
+const etaText = (sec: number): string => `≈ ${duration(sec)}`;
+const meterHtml = (rate: number): string => `${fmt(rate)} OP/s`;
+const bestHtml = (best: number): string => `best ${fmt(best)}`;
+
+/** Creates the Hardy expression, scaled down to fit its line once layout settles. */
+function hardyLine(): { root: HTMLElement; expr: HTMLElement } {
+  const root = h("div", "hardy");
+  const expr = root.appendChild(h("span"));
+  let fit = 1;
+  const refit = (): void => {
+    const natural = expr.offsetWidth;
+    const room = root.clientWidth;
+    const next = natural > room ? Math.max(MIN_FIT, (0.98 * room) / natural) : 1;
+    if (Math.abs(next - fit) < FIT_STEP) return;
+    fit = next;
+    expr.style.transform = fit === 1 ? "" : `scale(${fit.toFixed(3)})`;
+  };
+  const observer = new ResizeObserver(refit);
+  observer.observe(root);
+  observer.observe(expr);
+  return { root, expr };
+}
 
 /** Creates the header: Hardy expression, OP, Laurel, and Challenge chips, and goal metrics. */
 export function buildHud(): Hud {
   const root = h("header", "hud");
-  const hardy = h("div", "hardy");
+  const hardy = hardyLine();
   const chips = h("div", "chips");
   const opChip = h("span", "chip");
   const verseChip = h("span", "chip");
@@ -35,29 +58,33 @@ export function buildHud(): Hud {
   const challengeChip = h("span", "chip warn");
   const omegaChip = h("span", "chip warn");
   const metric = h("div", "metric");
-  const metricText = h("div");
+  const goalLine = h("div", "line");
+  const goalName = h("span");
+  const target = h("span", "label strong");
+  const until = h("span");
   const bar = h("div", "bar");
   const fill = h("i");
-  const meter = h("div", "note");
+  const meter = h("div", "line note");
+  const rate = h("span");
+  const best = h("span", "faint");
+  put(goalLine, goalName, target, until);
   put(bar, fill);
-  put(metric, metricText, bar, meter);
+  put(meter, rate, best);
+  put(metric, goalLine, bar, meter);
   put(chips, opChip, verseChip, laurelChip, challengeChip, omegaChip);
-  put(root, hardy, chips, metric);
+  put(root, hardy.root, chips, metric);
 
   let ord = NaN;
   let over = NaN;
   let hardyBase = NaN;
-  let fitWidth = 0;
   let filled = NaN;
   let omega = -1;
   let pairA = -1;
   let pairB = -1;
-
-  const fitHardy = (): void => {
-    hardy.style.setProperty("--fit", "1");
-    const ratio = hardy.scrollWidth / Math.max(1, hardy.clientWidth);
-    if (ratio > 1.001) hardy.style.setProperty("--fit", Math.max(MIN_FIT, 0.98 / ratio).toFixed(3));
-  };
+  let goalCost = NaN;
+  let goalOp = NaN;
+  let goalMult = NaN;
+  let goalBase = NaN;
 
   const setFill = (p: number): void => {
     if (p === filled) return;
@@ -67,20 +94,14 @@ export function buildHud(): Hud {
 
   const updateHardy = (s: State): void => {
     const b = base(s);
-    const changed = s.ord !== ord || s.over !== over || b !== hardyBase;
-    if (changed) {
-      ord = s.ord;
-      over = s.over;
-      hardyBase = b;
-      const psi = psiMode(s);
-      const label = psi ? psiHtml(s.ord) : toHtml(hydraOrd(s), 4);
-      const number = psi ? "" : ` <span class="eq">= ${strengthHtml(hydraNumber(s))}</span>`;
-      setHtml(hardy, `H<sub>${label}</sub>(${b})${number}`);
-    }
-    if (changed || hardy.clientWidth !== fitWidth) {
-      fitHardy();
-      fitWidth = hardy.clientWidth;
-    }
+    if (s.ord === ord && s.over === over && b === hardyBase) return;
+    ord = s.ord;
+    over = s.over;
+    hardyBase = b;
+    const psi = psiMode(s);
+    const label = psi ? psiHtml(s.ord) : toHtml(hydraOrd(s), 4);
+    const number = psi ? "" : ` <span class="eq">= ${strengthHtml(hydraNumber(s))}</span>`;
+    setHtml(hardy.expr, `H<sub>${label}</sub>(${b})${number}`);
   };
 
   const updateOmega = (s: State): void => {
@@ -93,27 +114,42 @@ export function buildHud(): Hud {
     setText(omegaChip, pairA > 0 ? `Omega Challenge ${omega} · ${pairA} + ${pairB}` : `Omega Challenge ${omega}`);
   };
 
+  const updateTarget = (s: State, cost: number): void => {
+    const mult = markupMult(s);
+    const b = base(s);
+    if (cost === goalCost && s.op === goalOp && mult === goalMult && b === goalBase) return;
+    goalCost = cost;
+    goalOp = s.op;
+    goalMult = mult;
+    goalBase = b;
+    setHtml(target, targetHtml(s, cost));
+  };
+
   const updateMetric = (s: State): void => {
     const goal = nextGoal(s);
     const showTarget = !!goal && hasPerk(s, s.challenge > 0 ? "challengeTarget" : "target");
     const showBar = !!goal && hasPerk(s, "bar");
     const showEta = !!goal && hasPerk(s, "eta");
-    setShown(metricText, showTarget || showEta);
+    setShown(goalLine, showTarget || showEta);
+    setShown(target, showTarget);
+    setShown(until, showEta);
     setShown(bar, showBar);
     if (goal) {
-      let text = showTarget ? `${goal.name} <span class="label strong">${targetHtml(s, goal.cost)}</span>` : "";
-      if (showEta) text += `${showTarget ? " · " : `${goal.name} `}≈ ${duration(eta(s, goal.cost))}`;
-      setHtml(metricText, text);
+      setText(goalName, goal.name);
+      if (showTarget) updateTarget(s, goal.cost);
+      if (showEta) setTextOf(until, Math.ceil(eta(s, goal.cost)), etaText);
       if (showBar) setFill(progress(s, goal.cost));
     }
     const metered = hasPerk(s, "markupMeter") && s.op < CORE.overflowOp && s.run.ms > 1000;
     setShown(meter, metered);
-    if (metered) setHtml(meter, `${fmt(markupGain(s) / (s.run.ms / 1000))} OP/s · best ${fmt(s.run.bestRate)}`);
+    if (!metered) return;
+    setHtmlOf(rate, markupGain(s) / (s.run.ms / 1000), meterHtml);
+    setHtmlOf(best, s.run.bestRate, bestHtml);
   };
 
   return {
     root,
-    opRect: () => (opChip.hidden ? hardy : opChip).getBoundingClientRect(),
+    opRect: () => (opChip.hidden ? hardy.root : opChip).getBoundingClientRect(),
     update: (s) => {
       updateHardy(s);
       const frozen = inVerse(s);
