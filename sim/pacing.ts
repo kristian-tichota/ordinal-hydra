@@ -1,5 +1,5 @@
 import { OPPONENTS, REGROWTH } from "../src/config";
-import { buyUpgrade, canBoost, canComplete, canEnter, canMaximize, completeChallenge, enterChallenge, exitChallenge, factorBoost, factorShift, markup, maxAll, maximize, refund, successor } from "../src/game/actions";
+import { buyUpgrade, canBoost, canManifold, manifold, maxIncrementy, canComplete, canEnter, canMaximize, completeChallenge, enterChallenge, exitChallenge, factorBoost, factorShift, markup, maxAll, maximize, refund, successor } from "../src/game/actions";
 import { buyRage, buyRegrowth, buyVigor, fight, hydraNumber, hydraOrd, pickRegrowth, strengthVs } from "../src/game/arena";
 import { base, boosters, canMarkup, challengeGoal, has, inChal, markupGain, psiMode, shiftAllowed, shiftCost, tier1Mult } from "../src/game/rules";
 import { State, fresh } from "../src/game/state";
@@ -12,18 +12,17 @@ const DT = 50;
 const CLICKS_PER_SECOND = 6;
 const LIMIT_HOURS = Number(process.argv[2] ?? 72);
 const TABLE = process.argv[3] === "table";
-const LOADOUT = [4, 2, 3, 1, 6, 5, 7, 11, 9, 15, 13, 10, 14];
+const LOADOUT = [4, 8, 12, 2, 3, 1, 6, 5, 7, 11];
 const LOADOUTS: Record<number, readonly number[]> = {
-  2: [4, 2, 3, 6],
-  3: [4, 1, 5, 9, 2, 3, 6, 7, 13, 11, 15],
-  4: [4, 2, 6, 10, 1, 3, 5, 7, 11, 15, 9, 13],
-  5: [4, 1, 5, 9, 2, 3, 6, 7, 13, 11, 15],
-  6: [4, 2, 6, 10, 14, 1, 3, 5, 7, 11, 15, 9, 13],
-  7: [4, 2, 6, 10, 14, 1, 5, 9, 13, 3, 7, 11, 15],
+  3: [4, 8, 12, 1, 5, 9, 2, 3, 6, 7, 13, 11, 15],
+  4: [4, 8, 12, 2, 6, 10, 1, 3, 5, 7, 11, 15, 9, 13],
+  5: [4, 8, 12, 1, 5, 9, 2, 3, 6, 7, 13, 11, 15],
+  6: [4, 8, 12, 2, 6, 10, 14, 1, 3, 5, 7, 11, 15, 9, 13],
+  7: [4, 8, 12, 2, 6, 10, 14, 1, 5, 9, 13, 3, 7, 11, 15],
 };
 const STALL_MS = 15 * 60e3;
 const ATTEMPT_MS = 4 * 3600e3;
-const NEEDS: Record<number, number> = { 3: 9, 4: 10, 5: 9, 6: 14, 7: 14 };
+const NEEDS: Record<number, readonly number[]> = { 3: [9], 4: [10], 5: [9], 6: [14], 7: [14, 5, 7] };
 
 const clock = (ms: number) => {
   const sec = Math.floor(ms / 1000);
@@ -77,7 +76,7 @@ function nextChallenge(s: State): void {
   for (let c = 1; c <= 8; c++) {
     if (!canEnter(s, c) || failed[c - 1] >= s.boosts) continue;
     equip(s, LOADOUTS[c] ?? LOADOUT);
-    if (NEEDS[c] && !has(s, NEEDS[c])) continue;
+    if (NEEDS[c] && !NEEDS[c].every((u) => has(s, u))) continue;
     enterChallenge(s, c);
     Object.assign(attempt, { start: s.playedMs, best: 0, bestAt: s.playedMs });
     log(s, `enter challenge ${c}`);
@@ -105,6 +104,8 @@ function challengeStep(s: State): boolean {
 }
 
 function act(s: State, clicks: number): void {
+  maxIncrementy(s);
+  if (canManifold(s)) manifold(s);
   if (challengeStep(s)) return;
   if (s.boostUnlocked) for (const u of loadout) buyUpgrade(s, u);
   if (canBoost(s)) {
@@ -159,7 +160,7 @@ while (s.playedMs < LIMIT_HOURS * 3600e3 && !s.ended) {
   act(s, clicks);
   if (s.boosts !== lastBoosts) {
     lastBoosts = s.boosts;
-    console.log(`${clock(s.playedMs)}  boosts ${s.boosts}, boosters ${boosters(s)}, upgrades [${s.upgrades.join(",")}]`);
+    console.log(`${clock(s.playedMs)}  boosts ${s.boosts}, boosters ${boosters(s)}, upgrades [${s.upgrades.join(",")}], manifolds ${s.manifolds}, iups [${s.iups.join(",")}]`);
   }
 }
 console.log(`${clock(s.playedMs)}  end: boosts ${s.boosts}, op ${s.op.toExponential(3)}, completions [${s.completions.join(",")}], ended ${s.ended}`);
