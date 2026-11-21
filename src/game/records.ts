@@ -94,6 +94,8 @@ export function achievementId(row: number, col: number): number {
   return row * 10 + col + 1;
 }
 
+const owned = new Uint8Array(achievementId(ROWS.length, 0));
+
 /** Ordinal Level thresholds on the stored ordinal, highest first; levels 120, 122, and 124 coincide with 125 in doubles. */
 const LEVELS: readonly [number, (b: number) => number][] = (
   [
@@ -114,10 +116,21 @@ const LEVELS: readonly [number, (b: number) => number][] = (
   ] as [number, (b: number) => number][]
 ).reverse();
 
+const thresholds = new Map<number, Float64Array>();
+
+function levelOrds(b: number): Float64Array {
+  let table = thresholds.get(b);
+  if (!table) {
+    table = Float64Array.from(LEVELS, ([, threshold]) => threshold(b));
+    thresholds.set(b, table);
+  }
+  return table;
+}
+
 export function ordinalLevel(s: State): number {
   if (inVerse(s)) return verseOrdinalLevel(s);
-  const b = base(s);
-  for (const [level, threshold] of LEVELS) if (s.ord >= threshold(b)) return level;
+  const ords = levelOrds(base(s));
+  for (let i = 0; i < LEVELS.length; i++) if (s.ord >= ords[i]) return LEVELS[i][0];
   return 1;
 }
 
@@ -125,7 +138,8 @@ export function ordinalLevel(s: State): number {
 export function nextLevelOrd(s: State): number {
   if (inVerse(s)) return Infinity;
   const level = ordinalLevel(s);
-  for (let i = LEVELS.length - 1; i >= 0; i--) if (LEVELS[i][0] > level) return LEVELS[i][1](base(s));
+  const ords = levelOrds(base(s));
+  for (let i = LEVELS.length - 1; i >= 0; i--) if (LEVELS[i][0] > level) return ords[i];
   return Infinity;
 }
 
@@ -136,6 +150,8 @@ export function stepRecords(s: State, ms: number): void {
   if (r.ms < RECORD_MS) return;
   r.ms = 0;
   const verse = inVerse(s);
+  owned.fill(0);
+  for (const id of r.achievements) if (id >= 0 && id < owned.length) owned[id] = 1;
   for (let row = 0; row < ROWS.length; row++) {
     if (!r.rows.includes(row + 1)) {
       if (!ROWS[row].open(s) && !(verse && row < GRANTED_ROWS)) continue;
@@ -143,7 +159,7 @@ export function stepRecords(s: State, ms: number): void {
     }
     for (let col = 0; col < ROWS[row].items.length; col++) {
       const id = achievementId(row, col);
-      if (!r.achievements.includes(id) && ((verse && id <= PORTAL_ACHIEVEMENTS) || ROWS[row].items[col](s))) r.achievements.push(id);
+      if (owned[id] === 0 && ((verse && id <= PORTAL_ACHIEVEMENTS) || ROWS[row].items[col](s))) r.achievements.push(id);
     }
   }
   r.bestLevel = Math.max(r.bestLevel, ordinalLevel(s));
