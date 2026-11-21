@@ -50,6 +50,7 @@ export class Controller implements Game {
     view.collectHeads();
     const sparks = view.popCount > 40 ? 1 : 2;
     for (let i = 0; i < view.popCount; i++) this.fx.pop(view.popX[i], view.popY[i], 22, view.popTint[i], target.x, target.y, sparks);
+    if (view.popCount > 0) this.ui.pulseOp();
   }
 
   private collapsed(run: () => boolean): boolean {

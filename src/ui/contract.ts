@@ -116,6 +116,8 @@ export interface Ui {
   toast(text: string, key?: string): void;
   viewport(): { x: number; y: number; w: number; h: number };
   opTarget(): { x: number; y: number };
+  /** Bounces the OP box as collected OP arrives. */
+  pulseOp(): void;
   showTab(index: number): void;
   tabKey(n: number): void;
   press: { boost(): void; refund(): void; collapse(): void };

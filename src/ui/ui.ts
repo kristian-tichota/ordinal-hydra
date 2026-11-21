@@ -74,6 +74,7 @@ export function buildUi(game: Game): Ui {
       const r = hud.opRect();
       return { x: r.left + 16, y: r.top + r.height / 2 };
     },
+    pulseOp: hud.pulse,
     showTab: (i) => tabs.show(i),
     tabKey: (n) => tabs.key(n),
     press: { ...boosters.press, ...collapse.press },

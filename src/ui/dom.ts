@@ -97,6 +97,18 @@ export function setOff(node: HTMLButtonElement, off: boolean): void {
   if (node.disabled !== off) node.disabled = off;
 }
 
+const endOneShot = (e: AnimationEvent): void => {
+  if (e.currentTarget instanceof Element) e.currentTarget.classList.remove(e.animationName);
+};
+
+/** Restarts a one-shot animation class whose keyframes share its name, and drops it at the end. */
+export function replay(node: HTMLElement, cls: string): void {
+  node.classList.remove(cls);
+  void node.offsetWidth;
+  node.classList.add(cls);
+  node.addEventListener("animationend", endOneShot);
+}
+
 export function setClass(node: Element, cls: string, on: boolean): void {
   if (node.classList.contains(cls) !== on) node.classList.toggle(cls, on);
 }

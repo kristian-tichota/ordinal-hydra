@@ -1,5 +1,5 @@
 import type { State } from "../game/state";
-import { button, h, put, setClass, setHtmlOf, setOff, setShown } from "./dom";
+import { button, h, put, replay, setClass, setHtmlOf, setOff, setShown } from "./dom";
 import type { Guarded } from "./confirm";
 import { type Amount, fmt, prose, tagsHtml } from "./format";
 
@@ -128,8 +128,12 @@ export function lock(u: Upgrade): void {
   u.cost.textContent = "—";
 }
 
-/** Shows an upgrade as bought, and enables it while it can be bought. */
+const shownOnce = new WeakSet<HTMLElement>();
+
+/** Shows an upgrade as bought, flashing a purchase seen live, and enables it while it can be bought. */
 export function setUpgrade(u: Upgrade, can: boolean, bought: boolean): void {
+  if (bought && shownOnce.has(u.el) && !u.el.classList.contains("bought")) replay(u.el, "got");
+  shownOnce.add(u.el);
   setClass(u.el, "bought", bought);
   setOff(u.el, !can);
 }

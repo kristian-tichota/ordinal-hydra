@@ -7,7 +7,7 @@ import { strengthHtml } from "../math/battle";
 import type { OmegaNum } from "../math/hyper";
 import { toHtml } from "../math/ordinal";
 import { psiHtml } from "../math/psi";
-import { h, put, setClass, setHtml, setHtmlOf, setShown, setText, setTextOf } from "./dom";
+import { h, put, replay, setClass, setHtml, setHtmlOf, setShown, setText, setTextOf } from "./dom";
 import { ICON, challengeName, duration, fmt } from "./format";
 import { begun, eta, nextGoal, progress, targetHtml } from "./status";
 
@@ -18,6 +18,8 @@ export interface Hud {
   readonly root: HTMLElement;
   /** Returns the box that collected OP flies to. */
   opRect(): DOMRect;
+  /** Bounces the OP box as collected OP arrives. */
+  pulse(): void;
   update(s: State): void;
 }
 
@@ -150,6 +152,7 @@ export function buildHud(): Hud {
   return {
     root,
     opRect: () => (opChip.hidden ? hardy.root : opChip).getBoundingClientRect(),
+    pulse: () => replay(opChip, "pulse"),
     update: (s) => {
       updateHardy(s);
       const frozen = inVerse(s);

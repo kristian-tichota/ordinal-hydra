@@ -9,6 +9,7 @@ Feature: Hydra view
   Scenario: Gentle slaying
     When heads are cut
     Then they pop like bubbles into sparkles
+    And the sparkles fly into the OP box, which bounces
     And nothing gory is shown
 
   Scenario: Opponents
@@ -39,6 +40,7 @@ Feature: Hydra view
   Scenario: Terse interface
     Then labels are names, numbers, and icons, and no text explains a mechanic
     And upgrades, Challenge rules and rewards, perks, and ability steps state their effect in one line
+    And a purchase made in view flashes once
     And Refund, Factor Boost, Challenge entry, and hard reset act only on a second press
 
   Scenario: Access
