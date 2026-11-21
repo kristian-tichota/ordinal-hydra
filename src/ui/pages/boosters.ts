@@ -13,8 +13,6 @@ import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
 import { incrementyView } from "./incrementy";
 
-const COLLAPSE_UPGRADE = KEY_UPGRADES.collapse;
-
 const refundHtml = (spent: number): string => `Refund · ${spent}`;
 const boostsHtml = (n: number): string => `Factor Boost <span class="faint">${n}</span>`;
 const costHtml = (cost: number): string => `<span class="label strong">${psiOpHtml(cost)}</span>`;
@@ -41,10 +39,10 @@ export interface BoostersPage extends Page {
 function upgradesView(game: Game, confirm: Confirm): View {
   const root = h("div");
   const cells = grid(root, 4);
-  const guard = confirm.button("", { name: UPGRADES[COLLAPSE_UPGRADE - 1].text, act: () => game.buyUpgrade(COLLAPSE_UPGRADE), enabled: (s) => upgradeAvailable(s, COLLAPSE_UPGRADE) });
+  const guard = confirm.button("", { name: UPGRADES[KEY_UPGRADES.collapse - 1].text, act: () => game.buyUpgrade(KEY_UPGRADES.collapse), enabled: (s) => upgradeAvailable(s, KEY_UPGRADES.collapse) });
   const ups = UPGRADES.map((spec, i): Upgrade & { discounted: boolean } => {
     const u = i + 1;
-    const cell = upgrade(cells, spec.text, u === COLLAPSE_UPGRADE ? guard.el : () => game.buyUpgrade(u), priceHtml(spec));
+    const cell = upgrade(cells, spec.text, u === KEY_UPGRADES.collapse ? guard.el : () => game.buyUpgrade(u), priceHtml(spec));
     if (spec.locked) lock(cell);
     return { ...cell, discounted: u % 4 === 1 && !spec.locked && !spec.free };
   });

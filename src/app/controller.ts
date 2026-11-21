@@ -15,7 +15,6 @@ import type { DuelShow } from "../view/duel";
 import type { Fx } from "../view/fx";
 import type { HydraView } from "../view/hydra";
 
-
 /** Applies player commands to the state and triggers their visual feedback. */
 export class Controller implements Game {
   dirty = true;
