@@ -106,8 +106,10 @@ export function challengeMult(s: State): number {
   return m;
 }
 
+const VIGOR_MULTS = Array.from({ length: VIGOR.max + 1 }, (_, level) => Math.pow(VIGOR.mult, level));
+
 export function vigorMult(s: State): number {
-  return Math.pow(VIGOR.mult, s.arena.vigor);
+  return VIGOR_MULTS[s.arena.vigor];
 }
 
 export function tier1Mult(s: State): number {
@@ -120,14 +122,47 @@ export function tier2Speed(s: State): number {
   return 2 * incrementyMult(s) * challengeMult(s) * boosterBoost(s) * vigorMult(s) + flat;
 }
 
+const SCALE_SIZE = 1100;
+const scales: Float64Array[] = [];
+const heads = new Float64Array(4096);
+let top = 0;
+
+const powerTables: Float64Array[] = [];
+
+function powers(b: number): Float64Array {
+  let table = powerTables[b];
+  if (!table) {
+    table = powerTables[b] = new Float64Array(SCALE_SIZE);
+    for (let e = 0; e < SCALE_SIZE; e++) table[e] = Math.pow(b, e);
+  }
+  return table;
+}
+
+function digitScale(e: number, b: number): number {
+  if (e >= SCALE_SIZE) return Math.pow(10, ordPoints(e, b, 0));
+  let table = scales[b];
+  if (!table) table = scales[b] = new Float64Array(SCALE_SIZE).fill(NaN);
+  if (Number.isNaN(table[e])) table[e] = Math.pow(10, ordPoints(e, b, 0));
+  return table[e];
+}
+
 /** Returns the ordinal read in base 10, the Ordinal Points value of a hydra. */
 export function ordPoints(ord: number, b: number, over: number): number {
   if (ord > CORE.epsilonOrd && b <= 3) return Math.round(ord / 1e270 + 1) * 1e270;
-  if (ord < b) return ord + over;
-  const e = Math.floor(Math.log(ord + 0.1) / Math.log(b));
-  const p = Math.pow(b, e);
-  const c = Math.floor((ord + 0.1) / p);
-  return Math.min(CORE.opCap, Math.pow(10, ordPoints(e, b, 0)) * c + ordPoints(ord - p * c, b, over));
+  const start = top;
+  if (ord >= b) {
+    const pows = powers(b);
+    for (let e = Math.floor(Math.log(ord + 0.1) / Math.log(b)); e > 0 && ord >= b; e--) {
+      const p = e < SCALE_SIZE ? pows[e] : Math.pow(b, e);
+      const c = Math.floor((ord + 0.1) / p);
+      if (c < 1) continue;
+      heads[top++] = digitScale(e, b) * c;
+      ord -= p * c;
+    }
+  }
+  let out = ord + over;
+  while (top > start) out = Math.min(CORE.opCap, heads[--top] + out);
+  return out;
 }
 
 export function markupMult(s: State): number {
@@ -166,8 +201,10 @@ export function autoCost(s: State, owned: number): number {
   return CORE.autoCost * Math.pow(2, owned);
 }
 
+const FACTOR_COSTS = CORE.factorCostExp.map((x, i) => Array.from({ length: 32 }, (_, level) => Math.pow(Math.pow(10, i + 1), Math.pow(x, level))));
+
 export function factorCost(i: number, level: number): number {
-  return Math.pow(Math.pow(10, i + 1), Math.pow(CORE.factorCostExp[i], level));
+  return level < 32 ? FACTOR_COSTS[i][level] : Infinity;
 }
 
 export function shiftCost(s: State): number {

@@ -6,6 +6,7 @@ import { base, canMarkup, challengeGoal, has, inChal, incrementyRate, manifoldEf
 import type { State } from "./state";
 
 const MAX_RATE = 1e300;
+const RATE_MS = 100;
 
 function stepDynamic(s: State, ms: number): void {
   if (s.dynamicUnlocked) s.dynamic += ms * CORE.dynamicPerMs * (s.iups[6] ? INCREMENTY.dynamicSpeedup : 1);
@@ -133,7 +134,7 @@ export function tick(s: State, ms: number): void {
   s.op = Math.min(s.op, BHO);
   s.ord = Math.min(s.ord, BHO);
   perks(s, ms);
-  if (s.run.ms > 1000) s.run.bestRate = Math.max(s.run.bestRate, markupGain(s) / (s.run.ms / 1000));
+  if (s.run.ms > 1000 && Math.floor(s.run.ms / RATE_MS) !== Math.floor((s.run.ms - ms) / RATE_MS)) s.run.bestRate = Math.max(s.run.bestRate, markupGain(s) / (s.run.ms / 1000));
   if (s.op >= BHO || s.boosts >= CORE.endBoosts) s.ended = true;
 }
 
