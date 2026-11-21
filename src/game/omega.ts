@@ -18,9 +18,13 @@ export function omegaOpen(s: State, n: number): boolean {
 }
 
 /** Enters Omega Challenge n; Omega Challenge 1 takes two distinct Challenges from 1 to 8. */
-export function enterOmega(s: State, n: number, pair: readonly number[] = [0, 0]): boolean {
+export function canEnterOmega(s: State, n: number, pair: readonly number[] = [0, 0]): boolean {
   if (s.omega.active !== 0 || !omegaOpen(s, n)) return false;
-  if (n === FIRST_PAIR && !(pair[0] >= 1 && pair[0] <= PAIR_MAX && pair[1] >= 1 && pair[1] <= PAIR_MAX && pair[0] !== pair[1])) return false;
+  return n !== FIRST_PAIR || (pair[0] >= 1 && pair[0] <= PAIR_MAX && pair[1] >= 1 && pair[1] <= PAIR_MAX && pair[0] !== pair[1]);
+}
+
+export function enterOmega(s: State, n: number, pair: readonly number[] = [0, 0]): boolean {
+  if (!canEnterOmega(s, n, pair)) return false;
   if (s.omega.collapseFirst) collapse(s);
   s.omega.stash = s.iups[1];
   s.iups[1] = 0;
