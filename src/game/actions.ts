@@ -2,7 +2,7 @@ import Decimal from "break_eternity.js";
 import { COLLAPSE, CORE, INCREMENTY_UPGRADES, UPGRADES } from "../config";
 import { BHO } from "../math/psi";
 import { hasPerk } from "./arena";
-import { NINE, austere, autoCost, base, boostBulk, boosters, canMarkup, challengeGoal, completionSum, factorCost, boostMult, has, hasAleph, inChal, incrementyCost, incrementyMult, manifoldGoal, markupGain, milestone, ordPoints, shiftAllowed, shiftCost } from "./rules";
+import { NINE, austere, autoCost, base, boostBulk, boosters, canMarkup, challengeGoal, completionSum, factorCost, baselessLevel, boostMult, has, hasAleph, inAnyChal, inChal, omegaComp, upgradeCost, incrementyCost, incrementyMult, manifoldGoal, markupGain, milestone, ordPoints, shiftAllowed, shiftCost } from "./rules";
 import type { State } from "./state";
 
 export function successor(s: State, manual = false): boolean {
@@ -69,7 +69,8 @@ function resetBoost(s: State): void {
   s.incrementy = new Decimal(0);
 }
 
-function resetCollapse(s: State): void {
+/** Resets everything a Collapse resets. */
+export function resetCollapse(s: State): void {
   const c = s.collapse;
   resetBoost(s);
   s.upgrades = s.upgrades.filter((u) => u % 4 === 0);
@@ -78,6 +79,7 @@ function resetCollapse(s: State): void {
   c.seconds = 0;
   c.peak = false;
   c.maxCard = new Decimal(0);
+  if (omegaComp(s, 1) < 1) s.nineCompletions = 0;
   if (milestone(s, 1.5)) return;
   s.manifolds = 0;
   s.iups = [0, 0, 0, 0, 0, 0, 0, 0, 0];
@@ -90,13 +92,14 @@ function bank(s: State, cards: Decimal): void {
   c.cardinals = c.cardinals.add(cards);
   if (cards.gte(c.mostOnce)) c.mostOnce = cards;
   c.least = Math.min(c.least, s.boosts);
+  if (s.sing.ever.includes(REFUND_FUNCTION) && c.unlocked) s.baseless.points++;
   resetCollapse(s);
 }
 
 function firstCollapse(s: State): void {
-  s.collapse.unlocked = true;
   s.upgrades = [4, 8, 12, 16];
   bank(s, new Decimal(Math.floor(Math.sqrt(Math.max(s.boosts - COLLAPSE.cardOffset, COLLAPSE.firstCardMin)))));
+  s.collapse.unlocked = true;
 }
 
 export function canCollapse(s: State): boolean {
@@ -209,7 +212,7 @@ export function factorShift(s: State): boolean {
 }
 
 export function canBoost(s: State): boolean {
-  return s.boostUnlocked && s.challenge === 0 && boostBulk(s) > 0;
+  return s.boostUnlocked && !inAnyChal(s) && boostBulk(s) > 0;
 }
 
 export function factorBoost(s: State): boolean {
@@ -234,7 +237,7 @@ export function upgradeVisible(s: State, u: number): boolean {
 
 export function upgradeAvailable(s: State, u: number): boolean {
   const spec = UPGRADES[u - 1];
-  if (has(s, u) || spec.locked || !upgradeVisible(s, u) || boosters(s) < spec.cost) return false;
+  if (has(s, u) || spec.locked || !upgradeVisible(s, u) || boosters(s) < upgradeCost(s, u) || s.omega.active === 3) return false;
   if (s.challenge === 8 || (inChal(s, 6) && !milestone(s, 1.5))) return false;
   if (spec.completions && completionSum(s) < spec.completions) return false;
   return u <= 4 || has(s, u - 4);
@@ -255,8 +258,11 @@ export function buyUpgrade(s: State, u: number): boolean {
 }
 
 export function canEnter(s: State, c: number): boolean {
-  if (c === NINE) return hasAleph(s, ALEPH_NINE) && s.challenge === 0;
-  return has(s, 4) && s.challenge === 0 && (s.completions[c - 1] < 3 || (c === 8 && milestone(s, 1.5)));
+  const o = s.omega.active;
+  if (s.challenge !== 0 || o === 1 || o === 6 || (o === 2 && c % 2 === 0)) return false;
+  if (c === NINE) return hasAleph(s, ALEPH_NINE) && o === 0;
+  const open = s.completions[c - 1] < 3 || (c === 8 && milestone(s, 1.5)) || s.sing.ever.includes(BASELESS_FUNCTION);
+  return has(s, 4) && open;
 }
 
 function autoRefund(s: State): void {
@@ -295,6 +301,8 @@ export function completeChallenge(s: State): boolean {
 
 const MAX_ROUNDS = 1000;
 const ALEPH_NINE = 10;
+const REFUND_FUNCTION = 11;
+const BASELESS_FUNCTION = 51;
 
 export function incrementyAvailable(s: State, i: number): boolean {
   if (!has(s, i < 3 ? 8 : 12)) return false;
@@ -304,7 +312,7 @@ export function incrementyAvailable(s: State, i: number): boolean {
 
 export function buyIncrementy(s: State, i: number): boolean {
   if (!incrementyAvailable(s, i)) return false;
-  s.incrementy = s.incrementy.sub(incrementyCost(s, i));
+  if (baselessLevel(s) < 4) s.incrementy = s.incrementy.sub(incrementyCost(s, i));
   s.iups[i]++;
   return true;
 }
@@ -323,7 +331,7 @@ export function canManifold(s: State): boolean {
 
 export function manifold(s: State): boolean {
   if (!canManifold(s)) return false;
-  s.incrementy = new Decimal(0);
+  if (baselessLevel(s) < 4) s.incrementy = new Decimal(0);
   s.manifolds++;
   return true;
 }

@@ -1,0 +1,122 @@
+import { BASELESS, DARK_UPGRADES, FUNCTIONS, INCREMENTY_UPGRADES, OMEGA } from "../config";
+import { buyIncrementy, collapse, manifold, resetCollapse } from "./actions";
+import { base, baselessLevel, has, inChal, incrementyMult, manifoldGoal, omegaComp, singLevel } from "./rules";
+import { buyDark, buyFunction, getDarkManifolds, raiseSingularity } from "./singularity";
+import type { State } from "./state";
+
+const OMEGA_UPGRADE = 24;
+const FIRST_PAIR = 1;
+const PAIR_MAX = 8;
+
+export function omegaUnlocked(s: State): boolean {
+  return has(s, OMEGA_UPGRADE);
+}
+
+/** Whether Omega Challenge n is shown and enterable: 4 to 6 need 5e8 Factor Boosts per second at best. */
+export function omegaOpen(s: State, n: number): boolean {
+  return omegaUnlocked(s) && n >= 1 && n <= OMEGA.goals.length && (n <= 3 || s.collapse.bestFbps >= OMEGA.secondSetFbps);
+}
+
+/** Enters Omega Challenge n; Omega Challenge 1 takes two distinct Challenges from 1 to 8. */
+export function enterOmega(s: State, n: number, pair: readonly number[] = [0, 0]): boolean {
+  if (s.omega.active !== 0 || !omegaOpen(s, n)) return false;
+  if (n === FIRST_PAIR && !(pair[0] >= 1 && pair[0] <= PAIR_MAX && pair[1] >= 1 && pair[1] <= PAIR_MAX && pair[0] !== pair[1])) return false;
+  if (s.omega.collapseFirst) collapse(s);
+  s.omega.stash = s.iups[1];
+  s.iups[1] = 0;
+  s.sing.bought = [];
+  s.sing.spent = 0;
+  resetCollapse(s);
+  s.boosts = 0;
+  s.omega.active = n;
+  s.omega.pair = n === FIRST_PAIR ? [pair[0], pair[1]] : [0, 0];
+  return true;
+}
+
+export function exitOmega(s: State): boolean {
+  if (s.omega.active === 0) return false;
+  resetCollapse(s);
+  s.boosts = 0;
+  s.omega.active = 0;
+  s.omega.pair = [0, 0];
+  s.iups[1] = s.omega.stash;
+  return true;
+}
+
+export function respecFunctions(s: State): boolean {
+  if (s.baseless.points < BASELESS.respecCost) return false;
+  s.baseless.points -= BASELESS.respecCost;
+  s.sing.bought = baselessLevel(s) >= 3 ? [...BASELESS.freeFunctions] : [];
+  s.sing.spent = 0;
+  return true;
+}
+
+/** Buys every affordable Singularity Function in list order. */
+export function buyMaxFunctions(s: State): boolean {
+  if (s.baseless.points < BASELESS.buyMaxCost) return false;
+  s.baseless.points -= BASELESS.buyMaxCost;
+  for (const f of FUNCTIONS) buyFunction(s, f.id);
+  return true;
+}
+
+/** Raises Dark Manifold and ℵω levels as far as possible and moves every Manifold into the level. */
+export function maximizeSingularity(s: State): boolean {
+  if (baselessLevel(s) < 2) return false;
+  while (raiseSingularity(s, "dm"));
+  while (raiseSingularity(s, "nw"));
+  s.sing.m = s.manifolds;
+  return true;
+}
+
+/** Sets the Manifold share of the Singularity, between −(dm + nw) and the Manifold count. */
+export function setManifoldLevel(s: State, m: number): boolean {
+  if (baselessLevel(s) < 2) return false;
+  s.sing.m = Math.max(-(s.sing.dm + s.sing.nw), Math.min(s.manifolds, Math.round(m)));
+  return true;
+}
+
+export function singularityToOne(s: State): boolean {
+  if (baselessLevel(s) < 2) return false;
+  s.sing.m -= singLevel(s) - 1;
+  return true;
+}
+
+function firstReward(s: State): void {
+  const n = omegaComp(s, 1);
+  if (n < 1) return;
+  for (let i = 0; i < 7; i++) s.completions[i] = 3;
+  s.baseless.mostEight = Math.max(s.baseless.mostEight, s.completions[7]);
+  s.completions[7] = Math.min(Math.max(s.baseless.mostEight, OMEGA.eightFloor), Math.max(s.completions[7], Math.floor(Math.pow(n, OMEGA.firstReward) * 3)));
+}
+
+function autobuy(s: State): void {
+  for (let i = 0; i < INCREMENTY_UPGRADES.length; i++) while (buyIncrementy(s, i));
+  for (let i = 0; i < DARK_UPGRADES.length; i++) while (buyDark(s, i));
+  if (s.decrementy > 0) {
+    const max = s.dark.max;
+    s.dark.max = true;
+    getDarkManifolds(s);
+    s.dark.max = max;
+  }
+  while (incrementyMult(s) >= manifoldGoal(s) && manifold(s));
+}
+
+/** Advances Omega Challenge records and rewards, Refund Points, Challenge 4 records, and Baseless automation. */
+export function stepOmega(s: State, ms: number): void {
+  const o = s.omega;
+  const level = baselessLevel(s);
+  if (level >= 1) {
+    s.baseless.pointMs += ms;
+    if (s.baseless.pointMs >= BASELESS.pointMs) {
+      s.baseless.points += Math.floor(s.baseless.pointMs / BASELESS.pointMs);
+      s.baseless.pointMs %= BASELESS.pointMs;
+    }
+  }
+  if (level >= 3) for (const id of BASELESS.freeFunctions) if (!s.sing.bought.includes(id)) s.sing.bought.push(id);
+  firstReward(s);
+  if (o.active === 6) s.sing.m -= singLevel(s) - 1;
+  if (o.active > 0 && s.incrementy.gt(o.best[o.active - 1])) o.best[o.active - 1].fromDecimal(s.incrementy);
+  if (base(s) === BASELESS.base && inChal(s, 4) && s.ord > s.baseless.mostChal4) s.baseless.mostChal4 = s.ord;
+  if (level >= 4) autobuy(s);
+}
+

@@ -1,0 +1,83 @@
+import Decimal from "break_eternity.js";
+import { describe, expect, it } from "vitest";
+import { buyIncrementy, canBoost, canEnter, collapse } from "../../src/game/actions";
+import { enterOmega, exitOmega, respecFunctions } from "../../src/game/omega";
+import { baselessLevel, boosters, double, inChal, omegaComp, shiftCost, singLevel, upgradeCost } from "../../src/game/rules";
+import { State, fresh } from "../../src/game/state";
+import { tick } from "../../src/game/tick";
+import { BHO } from "../../src/math/psi";
+
+function omega(): State {
+  const s = fresh();
+  s.boostUnlocked = true;
+  s.collapse.unlocked = true;
+  s.collapse.least = 1;
+  s.upgrades = [4, 8, 12, 16, 20, 24];
+  s.boosts = 30;
+  return s;
+}
+
+describe("omega challenges", () => {
+  it("enters with a reset, wipes Functions, and stashes Incrementy production", () => {
+    const s = omega();
+    s.iups[1] = 7;
+    s.sing.bought = [11, 22];
+    expect(enterOmega(s, 1, [3, 3])).toBe(false);
+    expect(enterOmega(s, 4)).toBe(false);
+    expect(enterOmega(s, 1, [1, 8])).toBe(true);
+    expect([s.boosts, s.iups[1], s.sing.bought, inChal(s, 8), inChal(s, 2)]).toEqual([0, 0, [], true, false]);
+    s.op = BHO;
+    expect([canBoost(s), canEnter(s, 2), boosters(s)]).toEqual([false, false, 6]);
+    expect(exitOmega(s) && s.iups[1]).toBe(7);
+  });
+
+  it("measures completions by the best Incrementy and grants rewards", () => {
+    const s = omega();
+    s.omega.best[0] = new Decimal(1e32);
+    s.omega.best[1] = new Decimal(1e55);
+    s.omega.best[2] = new Decimal(1e75);
+    s.omega.best[3] = new Decimal(1e93);
+    expect([omegaComp(s, 1), omegaComp(s, 2), double(s), upgradeCost(s, 5), shiftCost(s)]).toEqual([2, 1, 3, 2, 14]);
+    s.shifts = 3;
+    expect(shiftCost(s)).toBe(Math.round(Math.sqrt(3.5e5)));
+    tick(s, 50);
+    expect(s.completions).toEqual([3, 3, 3, 3, 3, 3, 3, 7]);
+  });
+
+  it("pins the Singularity to level 1 in Omega Challenge 6", () => {
+    const s = omega();
+    s.collapse.bestFbps = 1e9;
+    s.sing.nw = 3;
+    expect(enterOmega(s, 6)).toBe(true);
+    tick(s, 50);
+    expect([singLevel(s), s.sing.m, canEnter(s, 1)]).toEqual([1, -3, false]);
+  });
+});
+
+describe("baseless milestones and refund points", () => {
+  it("counts Challenge 4 records once Function 51 was bought", () => {
+    const s = omega();
+    s.baseless.mostChal4 = 5 ** 116;
+    expect(baselessLevel(s)).toBe(0);
+    s.sing.ever = [11, 51];
+    expect(baselessLevel(s)).toBe(3);
+    tick(s, 1000);
+    expect([s.baseless.points, s.sing.bought]).toEqual([1, [11, 21, 22, 23]]);
+    expect(respecFunctions(s) && s.sing.bought).toEqual([11, 21, 22, 23]);
+  });
+
+  it("buys Incrementy upgrades without spending at level 4", () => {
+    const s = omega();
+    s.sing.ever = [51];
+    s.baseless.mostChal4 = 5 ** 121;
+    s.incrementy = new Decimal(1e6);
+    expect(buyIncrementy(s, 1) && s.incrementy.toNumber()).toBe(1e6);
+  });
+
+  it("pays one Refund Point per Collapse after Function 11", () => {
+    const s = omega();
+    s.sing.ever = [11];
+    s.collapse.peak = true;
+    expect(collapse(s) && s.baseless.points).toBe(1);
+  });
+});

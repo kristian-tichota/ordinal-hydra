@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { COLLAPSE, CORE, DARK, INCREMENTY, INCREMENTY_UPGRADES, SINGULARITY, UPGRADES, VIGOR } from "../config";
+import { BASELESS, COLLAPSE, CORE, DARK, INCREMENTY, INCREMENTY_UPGRADES, OMEGA, SINGULARITY, UPGRADES, VIGOR } from "../config";
 import { log10Of, powBig } from "../math/magnitude";
 import { BHO, BHO_MARK, PSI_UNIT, markValue, realLog } from "../math/psi";
 import type { State } from "./state";
@@ -24,6 +24,7 @@ export function singLevel(s: State): number {
 
 /** Returns the Factor Boosts each boost grants at the current Singularity level. */
 export function boostMult(s: State): number {
+  if (s.omega.active > 0) return 1;
   return Math.round(Math.pow(2 * singLevel(s) - 1, hasFunction(s, 72) ? SINGULARITY.boostPower : 1));
 }
 
@@ -55,17 +56,51 @@ export function sluggish(s: State): number {
   return k;
 }
 
+function picked(s: State, x: number): boolean {
+  return s.challenge === x || (s.omega.active === 1 && (s.omega.pair[0] === x || s.omega.pair[1] === x));
+}
+
 export function inChal(s: State, x: number): boolean {
-  return s.challenge === x || (x <= 6 && s.challenge === 7);
+  return picked(s, x) || (x <= 6 && picked(s, 7));
+}
+
+/** True inside a Challenge or Omega Challenge 1, which blocks Factor Boosts. */
+export function inAnyChal(s: State): boolean {
+  return s.challenge > 0 || s.omega.active === 1;
+}
+
+/** Returns Omega Challenge n's completions: log of the best Incrementy over log of the goal, or 0 below one. */
+export function omegaComp(s: State, n: number): number {
+  const best = log10Of(s.omega.best[n - 1]);
+  const goal = Math.log10(OMEGA.goals[n - 1]);
+  return best >= goal ? best / goal : 0;
+}
+
+export function omegaSum(s: State): number {
+  let sum = 0;
+  for (let n = 1; n <= OMEGA.goals.length; n++) sum += omegaComp(s, n);
+  return sum;
+}
+
+/** Returns the doubling factor: 1 in Omega Challenge 2, otherwise 2 plus its completions. */
+export function double(s: State): number {
+  return s.omega.active === 2 ? 1 : 2 + omegaComp(s, 2);
+}
+
+export function baselessLevel(s: State): number {
+  if (!s.sing.ever.includes(51)) return 0;
+  let k = 0;
+  while (k < BASELESS.thresholds.length && s.baseless.mostChal4 > BASELESS.thresholds[k]) k++;
+  return k;
 }
 
 /** Challenges 6 to 8 reset OP on Markup, cap clicks, and lock the Quadrupler and upgrades. */
 export function austere(s: State): boolean {
-  return inChal(s, 6) || s.challenge === 8;
+  return inChal(s, 6) || inChal(s, 8);
 }
 
 function oddChallenge(s: State): boolean {
-  return s.challenge === 1 || s.challenge === 3 || s.challenge === 5 || s.challenge === 7 || s.challenge === 9;
+  return inChal(s, 1) || inChal(s, 3) || inChal(s, 5) || inChal(s, 7) || inChal(s, 9);
 }
 
 export function baseAt(s: State, shifts: number): number {
@@ -80,14 +115,20 @@ export function base(s: State): number {
   return baseAt(s, s.shifts);
 }
 
+/** Returns a Booster upgrade's cost, with the Omega Challenge 3 discount on the left column. */
+export function upgradeCost(s: State, u: number): number {
+  const cost = UPGRADES[u - 1].cost;
+  return u % 4 === 1 ? Math.round(Math.pow(cost, Math.pow(0.5, omegaComp(s, 3)))) : cost;
+}
+
 export function spentBoosters(s: State): number {
   let sum = 0;
-  for (const u of s.upgrades) if (!UPGRADES[u - 1].free) sum += UPGRADES[u - 1].cost;
+  for (const u of s.upgrades) if (!UPGRADES[u - 1].free) sum += upgradeCost(s, u);
   return sum;
 }
 
 export function boosters(s: State): number {
-  return (s.boosts * (s.boosts + 1)) / 2 + sluggish(s) - spentBoosters(s);
+  return (s.boosts * (s.boosts + 1)) / 2 + Math.round(Math.max(omegaSum(s), 1) * (sluggish(s) + baselessLevel(s))) - spentBoosters(s);
 }
 
 export function completionSum(s: State): number {
@@ -130,7 +171,7 @@ export function incrementyMult(s: State): number {
 
 function eightIncrementyCurve(s: State): number {
   const n = s.completions[7];
-  if (n <= 3 || s.challenge === 8) return 0;
+  if (n <= 3 || inChal(s, 8)) return 0;
   return Math.min(0.5 * n, 0.25 + 0.25 * n, 0.625 + 0.125 * n, 1.0625 + 0.0625 * n, 1.53125 + 0.03125 * n) - 1;
 }
 
@@ -138,7 +179,10 @@ function eightIncrementyCurve(s: State): number {
 export function incrementyRateLog(s: State): number {
   if (!has(s, 8) || s.ord < INCREMENTY.startOrd) return -Infinity;
   const ordLog = s.ord <= BHO ? Math.log10(s.ord / INCREMENTY.startOrd) : realLog(s.ord) - Math.log10(INCREMENTY.startOrd);
-  let lg = ordLog + s.iups[1] * Math.LOG10E * Math.LN2;
+  const e = Math.max(1, Math.sqrt(Math.min(omegaComp(s, 6), OMEGA.incrementyCap)));
+  const half = Math.log10(OMEGA.halfTickMs / 1000);
+  let lg = e === 1 ? ordLog : Math.log10(2) - Math.log10(2 * OMEGA.halfTickMs / 1000) + e * (half + ordLog);
+  lg += s.iups[1] * Math.LOG10E * Math.log(double(s));
   if (s.iups[7]) lg += Math.log10(dynamicCap(s));
   if (hasAleph(s, 5)) lg += Math.log10(s.collapse.mult[2]);
   if (milestone(s, 1.5)) lg += Math.log10(dynamicCap(s)) * eightIncrementyCurve(s);
@@ -152,7 +196,8 @@ export function incrementyRate(s: State): Decimal {
 
 export function incrementyCost(s: State, i: number): Decimal {
   const cost = INCREMENTY_UPGRADES[i].cost;
-  return INCREMENTY_UPGRADES[i].repeat ? powBig(cost, s.iups[i] + 1) : new Decimal(cost);
+  const steep = i === 1 && s.omega.active === 4 ? 2 : 1;
+  return INCREMENTY_UPGRADES[i].repeat ? powBig(cost, (s.iups[i] + 1) * steep) : new Decimal(cost);
 }
 
 export function manifoldGoal(s: State): number {
@@ -171,24 +216,25 @@ export function quadrupler(s: State): number {
 }
 
 export function factorLevelMult(s: State, i: number): number {
-  const free = has(s, 11) ? 3 * (inChal(s, 3) ? 2 : 1) : 0;
-  return (1 + s.factors[i] + free) * (has(s, 1) ? 2 : 1);
+  const free = has(s, 11) ? 3 * (inChal(s, 3) ? double(s) : 1) : 0;
+  return (1 + s.factors[i] + free) * (has(s, 1) ? double(s) : 1);
 }
 
 export function factorMult(s: State): number {
+  if (s.omega.active === 1) return 1;
   let m = 1;
   for (let i = 0; i < s.factors.length; i++) m *= factorLevelMult(s, i);
   return m;
 }
 
 export function challengeReward(s: State, i: number): number {
-  if (s.challenge === 8 || (i === 0 && inChal(s, 2))) return 1;
+  if (inChal(s, 8) || (i === 0 && inChal(s, 2))) return 1;
   if (i === 7) return Math.pow(dynamicCap(s), CORE.challengeCurve[Math.min(3, s.completions[7])]);
   const owned = i < s.factors.length;
   const level = 1 + (owned ? s.factors[i] + (has(s, 11) ? 3 : 0) : 0);
   const done = s.completions[i];
   const curve = milestone(s, 20) && done === 0 ? 0.25 : CORE.challengeCurve[done];
-  return Math.pow(level * (owned && has(s, 1) ? 2 : 1), curve);
+  return Math.pow(level * (owned && has(s, 1) ? double(s) : 1), curve);
 }
 
 export function challengeMult(s: State): number {
@@ -213,7 +259,7 @@ function darkTier(s: State): number {
 }
 
 export function tier1Base(s: State): number {
-  const drain = s.challenge === 8 ? Math.pow(10, s.decrementy * Math.pow(DARK.potency, s.dark.ups[0])) : 1;
+  const drain = inChal(s, 8) ? Math.pow(10, s.decrementy * Math.pow(DARK.potency, s.dark.ups[0])) : 1;
   return (boosterBoost(s) * challengeMult(s) * dynamicValue(s) * quadrupler(s) * vigorMult(s) * s.collapse.mult[0] * opBoost(s) * darkTier(s)) / drain;
 }
 
@@ -278,9 +324,10 @@ export function markupMult(s: State): number {
   return (
     (has(s, 5) ? 5 : 1) *
     (has(s, 15) && base(s) < 6 ? 666666 : 1) *
-    (s.challenge === 7 ? Math.max(s.completions[5], 1) : 1) *
-    (s.challenge === 8 ? Math.max(s.completions[6], 1) : 1) *
-    (s.iups[8] ? (hasFunction(s, 32) ? 4 : 2) : 1) *
+    (inChal(s, 7) ? Math.max(s.completions[5], 1) : 1) *
+    (inChal(s, 8) ? Math.max(s.completions[6], 1) : 1) *
+    (s.iups[8] ? Math.pow(double(s), hasFunction(s, 32) ? 2 : 1) : 1) *
+    Math.max(omegaSum(s), 1) *
     (hasFunction(s, 42) ? 4 : 1) *
     s.collapse.mult[2]
   );
@@ -324,8 +371,10 @@ export function factorCost(i: number, level: number): number {
 }
 
 export function shiftCostAt(s: State, shifts: number): number {
-  const cost = CORE.shiftCosts[shifts];
-  return shifts === 3 && hasFunction(s, 73) ? Math.round(Math.pow(cost, SINGULARITY.fourthShiftRoot)) : cost;
+  let cost = (s.omega.active === 4 ? OMEGA.fourthShiftCosts : CORE.shiftCosts)[shifts];
+  cost = Math.pow(cost, 1 / (1 + omegaComp(s, 4)));
+  if (shifts === 3 && hasFunction(s, 73)) cost = Math.pow(cost, SINGULARITY.fourthShiftRoot);
+  return Math.round(cost);
 }
 
 export function shiftCost(s: State): number {
@@ -366,7 +415,7 @@ export function passiveOp(s: State, shifts = s.shifts): number {
   const flat = (has(s, 7) ? CORE.passiveOp : 0) + (milestone(s, 15) ? COLLAPSE.passiveOp : 0);
   if (flat === 0) return 0;
   const five = has(s, 5) ? Math.pow(5, inChal(s, 1) ? 4 : 1) : 1;
-  return five * s.collapse.mult[2] * flat * (has(s, 19) && baseAt(s, shifts) <= 5.5 ? 666666 : 1) * (hasFunction(s, 42) ? 4 : 1);
+  return five * s.collapse.mult[2] * flat * (has(s, 19) && baseAt(s, shifts) <= 5.5 ? 666666 : 1) * (hasFunction(s, 42) ? 4 : 1) * Math.max(omegaSum(s), 1);
 }
 
 export function atPeak(s: State): boolean {

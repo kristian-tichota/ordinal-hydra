@@ -1,11 +1,12 @@
 import Decimal from "break_eternity.js";
-import { COLLAPSE, CORE, DARK, INCREMENTY, SINGULARITY } from "../config";
+import { COLLAPSE, CORE, INCREMENTY, SINGULARITY } from "../config";
 import { addInPlace, log10Of } from "../math/magnitude";
 import { BHO, PSI_START, PSI_UNIT, addStored, storedOf } from "../math/psi";
 import { factorShift, markup, maxAll, maximize, successor } from "./actions";
 import { hasPerk } from "./arena";
 import { stepCollapse } from "./collapse";
-import { NINE, base, canMarkup, challengeGoal, has, hasAleph, functionCount, hasFunction, inChal, incrementyRateLog, manifoldEffect, markupGain, milestone, ordCap, singLevel, dynamicCap, ordPoints, passiveOp, rawDynamicCap, shiftAllowed, shiftCost, tier1Mult, tier2Speed } from "./rules";
+import { stepOmega } from "./omega";
+import { NINE, base, canMarkup, double, inAnyChal, challengeGoal, has, hasAleph, functionCount, hasFunction, inChal, incrementyRateLog, manifoldEffect, markupGain, milestone, ordCap, singLevel, dynamicCap, ordPoints, passiveOp, rawDynamicCap, shiftAllowed, shiftCost, tier1Mult, tier2Speed } from "./rules";
 import type { State } from "./state";
 
 const MAX_RATE = 1e300;
@@ -121,7 +122,7 @@ function perks(s: State, ms: number): void {
 
 function decrementyRate(s: State, b: number): number {
   const pending = ordPoints(s.ord, b, s.over);
-  const growth = Math.pow(DARK.growth, pending < CORE.challengeEightCapOp ? -s.dark.ups[1] : s.dark.ups[1]);
+  const growth = Math.pow(double(s), pending < CORE.challengeEightCapOp ? -s.dark.ups[1] : s.dark.ups[1]);
   const boosts = (hasFunction(s, 22) ? manifoldEffect(s) : 1) * (hasFunction(s, 32) ? dynamicCap(s) : 1) * (hasFunction(s, 42) ? 4 : 1);
   return CORE.decrementyPerMs * Math.pow(pending, 0.2) * growth * boosts;
 }
@@ -138,13 +139,13 @@ function growIncrementy(s: State, ms: number): void {
   if (rate === -Infinity) return;
   const lg = rate + Math.log10(ms / 1000);
   s.incrementy = lg < 300 ? addInPlace(s.incrementy, Math.pow(10, lg)) : s.incrementy.add(Decimal.pow10(lg));
-  const tracked = s.challenge === 0 || inChal(s, 2) || inChal(s, 4) || inChal(s, 6) || s.challenge === 8;
+  const tracked = !inAnyChal(s) || inChal(s, 2) || inChal(s, 4) || inChal(s, 6) || inChal(s, 8);
   if (tracked && rate > log10Of(s.maxIncrementyRate)) s.maxIncrementyRate = rate < 300 ? s.maxIncrementyRate.fromNumber(Math.pow(10, rate)) : Decimal.pow10(rate);
 }
 
 export function tick(s: State, ms: number, away = false): void {
   if (!(ms > 0)) return;
-  if (s.challenge === 8 && s.decrementy < CORE.decrementyStepUntil) ms = Math.min(ms, CORE.decrementyStepMs);
+  if (inChal(s, 8) && s.decrementy < CORE.decrementyStepUntil) ms = Math.min(ms, CORE.decrementyStepMs);
   if (s.challenge === NINE) ms /= CORE.nineSlowdown;
   s.playedMs += ms;
   s.run.ms += ms;
@@ -152,12 +153,12 @@ export function tick(s: State, ms: number, away = false): void {
   if (b <= 4) s.dynamicUnlocked = true;
   stepDynamic(s, ms);
   inflow(s, ms);
-  if (s.challenge === 8) s.decrementy += decrementyRate(s, b) * ms;
+  if (inChal(s, 8)) s.decrementy += decrementyRate(s, b) * ms;
   if (s.boostUnlocked && s.limAuto === 0) s.limAuto = 1;
   const tipped = s.ord >= b ** (3 * b + (b === SINGULARITY.cappedEight && hasFunction(s, 61) ? b : 0));
   tierOne(s, ms, b);
   const wide = b === SINGULARITY.cappedEight && hasFunction(s, 61);
-  if (s.challenge === 8 && !tipped && ordPoints(s.ord, b, s.over) >= CORE.challengeEightCapOp * (wide ? 1e10 : 1)) s.ord = b ** (3 * b + (wide ? b : 0));
+  if (inChal(s, 8) && !tipped && ordPoints(s.ord, b, s.over) >= CORE.challengeEightCapOp * (wide ? 1e10 : 1)) s.ord = b ** (3 * b + (wide ? b : 0));
   tierTwo(s, ms);
   const passive = passiveOp(s);
   if (passive > 0) {
@@ -174,6 +175,7 @@ export function tick(s: State, ms: number, away = false): void {
   perks(s, ms);
   if (s.run.ms > 1000 && Math.floor(s.run.ms / RATE_MS) !== Math.floor((s.run.ms - ms) / RATE_MS)) s.run.bestRate = Math.max(s.run.bestRate, markupGain(s) / (s.run.ms / 1000));
   stepCollapse(s, ms, away);
+  stepOmega(s, ms);
 }
 
 export function offline(s: State, now: number): number {

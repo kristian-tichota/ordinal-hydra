@@ -1,6 +1,6 @@
 import Decimal from "break_eternity.js";
-import { DARK, DARK_UPGRADES, FUNCTIONS, FunctionSpec, SINGULARITY } from "../config";
-import { completionSum, functionCount, has, hasAleph, hasFunction, singLevel } from "./rules";
+import { BASELESS, DARK, DARK_UPGRADES, FUNCTIONS, FunctionSpec, SINGULARITY } from "../config";
+import { baselessLevel, completionSum, functionCount, has, hasAleph, hasFunction, singLevel } from "./rules";
 import type { State } from "./state";
 
 export type Lever = "dm" | "m" | "nw";
@@ -99,9 +99,15 @@ export function functionVisible(s: State, id: number): boolean {
   return id === FIRST_FUNCTION || functionSpec(id).after.some((p) => s.sing.ever.includes(p));
 }
 
+function freeFunction(s: State, id: number): boolean {
+  return id === FIRST_FUNCTION || (id <= BASELESS.freeFunctionMax && baselessLevel(s) >= 3);
+}
+
 export function canBuyFunction(s: State, id: number): boolean {
   const f = functionSpec(id);
-  if (!functionsUnlocked(s) || f.locked || hasFunction(s, id) || functionCount(s) < f.cost) return false;
+  if (!functionsUnlocked(s) || f.locked || hasFunction(s, id)) return false;
+  if (freeFunction(s, id)) return true;
+  if (s.omega.active === 6 || functionCount(s) < f.cost) return false;
   if (id !== FIRST_FUNCTION && !f.after.some((p) => hasFunction(s, p))) return false;
   if (f.completions !== undefined && completionSum(s) < f.completions) return false;
   return f.fbps === undefined || s.collapse.bestFbps >= f.fbps;
@@ -109,7 +115,7 @@ export function canBuyFunction(s: State, id: number): boolean {
 
 export function buyFunction(s: State, id: number): boolean {
   if (!canBuyFunction(s, id)) return false;
-  s.sing.spent += functionSpec(id).cost;
+  if (!(id <= BASELESS.freeFunctionMax && baselessLevel(s) >= 3)) s.sing.spent += functionSpec(id).cost;
   s.sing.bought.push(id);
   if (!s.sing.ever.includes(id)) s.sing.ever.push(id);
   return true;

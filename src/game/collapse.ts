@@ -1,9 +1,9 @@
 import Decimal from "break_eternity.js";
-import { ALEPH_UPGRADES, COLLAPSE, CORE, SINGULARITY } from "../config";
+import { ALEPH_UPGRADES, BASELESS, COLLAPSE, CORE, OMEGA, SINGULARITY } from "../config";
 import { addInPlace, log10Of } from "../math/magnitude";
 import { BHO, PSI_UNIT } from "../math/psi";
 import { buyUpgrade, collapse, completeChallenge, factorBoost, factorShift } from "./actions";
-import { atPeak, baseAt, boostMult, dynamicCap, functionCount, has, hasAleph, hasFunction, inChal, incrementyMultAt, milestone, opToOrd, passiveOp, shiftCostAt, singLevel, tier1Base, tier2Base } from "./rules";
+import { atPeak, baseAt, boostMult, dynamicCap, functionCount, has, hasAleph, hasFunction, inAnyChal, inChal, incrementyMultAt, omegaComp, milestone, opToOrd, passiveOp, shiftCostAt, singLevel, tier1Base, tier2Base } from "./rules";
 import type { State } from "./state";
 
 export function cardExponent(seconds: number): number {
@@ -111,7 +111,7 @@ export function boostTime(s: State): number {
 
 export function boostRate(s: State): number {
   const c = s.collapse;
-  const on = s.challenge === 0 && !has(s, 10) && c.autoShift && c.autoBoost && s.autoMax && milestone(s, 12);
+  const on = !inAnyChal(s) && !has(s, 10) && c.autoShift && c.autoBoost && s.autoMax && milestone(s, 12);
   return on ? 1 / boostTime(s) : 0;
 }
 
@@ -125,12 +125,12 @@ function tierThree(s: State, ms: number): void {
   if (!milestone(s, 12)) return;
   if (c.autoShift) c.acc.shift += (ms / 1000) * c.shiftAuto;
   if (c.acc.shift >= 1) {
-    factorShift(s);
+    if (!(s.baseless.advancedShift && s.shifts === BASELESS.advancedShifts && inChal(s, 8))) factorShift(s);
     c.acc.shift %= 1;
   }
   if (c.autoBoost) c.acc.boost += (ms / 1000) * c.boostAuto;
   if (c.acc.boost >= 1) {
-    if (s.op >= BHO && s.challenge === 0 && s.boosts > nextMilestone(s)) factorBoost(s);
+    if (s.op >= BHO && !inAnyChal(s) && s.boosts > nextMilestone(s)) factorBoost(s);
     c.acc.boost %= 1;
   }
   const rate = boostRate(s);
@@ -146,6 +146,7 @@ function tierThree(s: State, ms: number): void {
 function growAleph(s: State, ms: number): void {
   const c = s.collapse;
   const omegaRoot = hasAleph(s, 7) ? Math.pow(10, log10Of(c.omega.add(1)) / COLLAPSE.alephOmegaRoot) : 1;
+  const alephPower = Math.max(1, 2 - Math.exp(0.5 - 0.5 * omegaComp(s, 5)));
   for (let i = 0; i < 3; i++) {
     const now = c.power[i];
     if (now.layer === 0 && now.mag < COLLAPSE.passivePowerCap) now.fromNumber(Math.min(now.mag + ms * COLLAPSE.passivePowerPerMs, COLLAPSE.passivePowerCap));
@@ -157,7 +158,8 @@ function growAleph(s: State, ms: number): void {
     const pw = c.power[i];
     const log = pw.layer === 0 ? Math.log10(pw.mag + 10) : log10Of(pw);
     const unspent = i === 2 && hasFunction(s, 71) ? 1 + functionCount(s) * SINGULARITY.unspentBoost : 1;
-    c.mult[i] = log * (i === 1 ? omegaRoot : 1) * unspent * (hasFunction(s, 52) ? SINGULARITY.alephBoost : 1);
+    const mult = Math.pow(log * (i === 1 ? omegaRoot : 1) * unspent * (hasFunction(s, 52) ? SINGULARITY.alephBoost : 1), alephPower);
+    c.mult[i] = s.omega.active === 5 ? OMEGA.alephStuck : mult;
   }
 }
 
@@ -181,7 +183,7 @@ function earnCardinals(s: State, ms: number): void {
 function quality(s: State, offline: boolean): void {
   const c = s.collapse;
   if (!milestone(s, 1.5)) return;
-  if (c.qol.autoBuy && s.challenge !== 8) {
+  if (c.qol.autoBuy && !inChal(s, 8)) {
     const skipTen = !(inChal(s, 4) || inChal(s, 6) || s.challenge === 7);
     for (let u = 1; u <= 24; u++) if (u !== 10 || !skipTen) buyUpgrade(s, u);
   }
