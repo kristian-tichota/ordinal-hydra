@@ -1,82 +1,7 @@
-export interface Mag {
-  readonly h: number;
-  readonly x: number;
-}
+import Decimal from "break_eternity.js";
 
-const TOP = 1e300;
-const FLOOR = 300;
-
-/** Builds the value 10^10^...^x with h exponentiations in normal form. */
-export function norm(h: number, x: number): Mag {
-  while (x >= TOP) {
-    x = Math.log10(x);
-    h++;
-  }
-  while (h > 0 && x < FLOOR) {
-    x = Math.pow(10, x);
-    h--;
-  }
-  return { h, x };
-}
-
-export function mag(x: number): Mag {
-  return norm(0, x);
-}
-
-export function cmpMag(a: Mag, b: Mag): number {
-  if (a.h !== b.h) return a.h < b.h ? -1 : 1;
-  return a.x === b.x ? 0 : a.x < b.x ? -1 : 1;
-}
-
-function log10Of(a: Mag): Mag {
-  return a.h === 0 ? { h: 0, x: Math.log10(a.x) } : norm(a.h - 1, a.x);
-}
-
-export function exp10Mag(a: Mag): Mag {
-  return norm(a.h + 1, a.x);
-}
-
-function softMax(p: number, q: number): number {
-  const hi = Math.max(p, q);
-  const lo = Math.min(p, q);
-  return hi - lo > 30 ? hi : hi + Math.log10(1 + Math.pow(10, lo - hi));
-}
-
-export function addMag(a: Mag, b: Mag): Mag {
-  if (a.h === 0 && b.h === 0) {
-    const s = a.x + b.x;
-    return s < TOP ? { h: 0, x: s } : norm(1, softMax(Math.log10(a.x), Math.log10(b.x)));
-  }
-  if ((a.h === 0 && a.x <= 0) || (b.h === 0 && b.x <= 0)) return cmpMag(a, b) >= 0 ? a : b;
-  if (a.h <= 1 && b.h <= 1) return norm(1, softMax(log10Of(a).x, log10Of(b).x));
-  return cmpMag(a, b) >= 0 ? a : b;
-}
-
-export function mulMag(a: Mag, b: Mag): Mag {
-  if (a.h === 0 && b.h === 0) {
-    const p = a.x * b.x;
-    if (p < TOP) return { h: 0, x: p };
-  }
-  if ((a.h === 0 && a.x <= 0) || (b.h === 0 && b.x <= 0)) return { h: 0, x: 0 };
-  return exp10Mag(addMag(log10Of(a), log10Of(b)));
-}
-
-export function powMag(base: number, e: Mag): Mag {
-  if (base <= 1) return { h: 0, x: base };
-  if (e.h === 0 && e.x * Math.log10(base) < FLOOR) return { h: 0, x: Math.pow(base, e.x) };
-  return exp10Mag(mulMag(e, { h: 0, x: Math.log10(base) }));
-}
-
-/** Returns the super-logarithm base 10 with the linear approximation on [0, 1]. */
-function slog(a: Mag): number {
-  let s = a.h;
-  let x = a.x;
-  while (x > 1) {
-    x = Math.log10(x);
-    s++;
-  }
-  return s + x - 1;
-}
+const EXACT = 1e300;
+const SCI_LOG = 1e6;
 
 function sup(s: string, html: boolean): string {
   return html ? `<sup>${s}</sup>` : `^${s}`;
@@ -101,20 +26,45 @@ export function numText(x: number, html = false): string {
   return sci(x, html);
 }
 
-export function magText(a: Mag, html = false): string {
-  if (a.h === 0) return numText(a.x, html);
-  if (a.h === 1) {
-    if (a.x < 1e6) {
-      const e = Math.floor(a.x);
-      return `${Math.pow(10, a.x - e).toFixed(2)}×10${sup(String(e), html)}`;
-    }
-    const top = fixed(Math.log10(a.x));
-    return html ? `10<sup>10<sup>${top}</sup></sup>` : `10^10^${top}`;
+/** Formats a Decimal: exact, scientific, double exponent, or tower notation. */
+export function bigText(a: Decimal, html = false): string {
+  if (a.lt(EXACT)) return numText(a.toNumber(), html);
+  const lg = a.log10();
+  if (lg.lt(SCI_LOG)) {
+    const x = lg.toNumber();
+    const e = Math.floor(x);
+    return `${Math.pow(10, x - e).toFixed(2)}×10${sup(String(e), html)}`;
   }
-  if (a.h === 2 && a.x < 1e6) {
-    return html ? `10<sup>10<sup>${fixed(a.x)}</sup></sup>` : `10^10^${fixed(a.x)}`;
+  const top = lg.log10();
+  if (top.lt(SCI_LOG)) {
+    const shown = fixed(top.toNumber());
+    return html ? `10<sup>10<sup>${shown}</sup></sup>` : `10^10^${shown}`;
   }
-  const s = slog(a);
+  const s = a.slog(10, 100, true).toNumber();
   const body = s < 1e6 ? s.toFixed(2) : s < 1e15 ? numText(s) : `(${sci(s, html)})`;
   return `10↑↑${body}`;
+}
+
+/** Raises base to e, exactly while the result fits a double. */
+export function powBig(base: number, e: Decimal | number): Decimal {
+  const x = typeof e === "number" ? e : e.layer === 0 ? e.sign * e.mag : Infinity;
+  const p = Math.pow(base, x);
+  return p < EXACT ? new Decimal(p) : Decimal.pow(base, e);
+}
+
+/** Returns log10 of a positive Decimal as a number without allocating. */
+export function log10Of(a: Decimal): number {
+  if (a.sign <= 0) return -Infinity;
+  if (a.layer === 0) return Math.log10(a.mag);
+  if (a.layer === 1) return a.mag;
+  return Infinity;
+}
+
+/** Adds a number to a Decimal in place while both stay in double range. */
+export function addInPlace(a: Decimal, x: number): Decimal {
+  if (a.layer === 0 && Number.isFinite(x)) {
+    const sum = a.sign * a.mag + x;
+    if (Math.abs(sum) < EXACT) return a.fromNumber(sum);
+  }
+  return a.add(x);
 }

@@ -1,6 +1,6 @@
 import { Gate, OPPONENTS, OpponentSpec, PERKS, PerkId, RAGE, REGROWTH, TierGoal, VIGOR } from "../config";
 import { Fighter, Regrowth, Strength, Style, cmpStrength, duel, hardy } from "../math/battle";
-import { mag, norm } from "../math/magnitude";
+import Decimal from "break_eternity.js";
 import { OMEGA, Ord, add, fromInt, nat, omegaPow } from "../math/ordinal";
 import { PSI_START } from "../math/psi";
 import { base, psiMode } from "./rules";
@@ -20,9 +20,9 @@ const INDEX: Record<string, Ord> = {
 const LADDER: readonly Regrowth[] = REGROWTH.map((r) => r.value);
 
 export function goalStrength(goal: TierGoal): Strength {
-  if (typeof goal === "number") return { kind: "num", mag: mag(goal) };
-  if ("tower" in goal) return { kind: "num", mag: norm(goal.tower - 1, 10) };
-  if ("fgh" in goal) return { kind: "fgh", index: omegaPow(INDEX[goal.fgh]), arg: mag(10), approx: false };
+  if (typeof goal === "number") return { kind: "num", mag: new Decimal(goal) };
+  if ("tower" in goal) return { kind: "num", mag: Decimal.fromComponents(1, goal.tower - 1, 10) };
+  if ("fgh" in goal) return { kind: "fgh", index: omegaPow(INDEX[goal.fgh]), arg: new Decimal(10), approx: false };
   return { kind: "psi", ord: PSI_START * 3 ** goal.mark };
 }
 
@@ -52,7 +52,7 @@ export function strengthVs(s: State, style: Style): Strength {
 /** Returns the Hardy number of the current hydra at its base, the main counter of the game. */
 export function hydraNumber(s: State): Strength {
   if (psiMode(s)) return { kind: "psi", ord: s.ord };
-  return hardy(hydraOrd(s), mag(base(s)));
+  return hardy(hydraOrd(s), new Decimal(base(s)));
 }
 
 export function opponent(style: Style): OpponentSpec {

@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { Battle, Fighter, Regrowth, Style, cmpStrength, duel, hardy, shown, slow, strengthText, strike } from "../../src/math/battle";
-import { cmpMag, mag, magText, mulMag, norm, powMag } from "../../src/math/magnitude";
+import Decimal from "break_eternity.js";
+import { bigText } from "../../src/math/magnitude";
 import { OMEGA, ONE, Ord, add, evalAt, fromInt, hydraStep, isZero, nat, omegaPow } from "../../src/math/ordinal";
 
 const LADDER: Regrowth[] = [{ kind: "const", c: 2 }, { kind: "const", c: 10 }, { kind: "lin" }, { kind: "exp" }];
-const H = (a: Ord, n: number) => strengthText(hardy(a, mag(n)));
+const H = (a: Ord, n: number) => strengthText(hardy(a, new Decimal(n)));
 const w = (e: Ord, c = 1) => omegaPow(e, c);
 const fighter = (ord: Ord, n0: number, regrowth: Regrowth): Fighter => ({ ord, psi: 0, n0, regrowth });
 
@@ -15,17 +16,17 @@ function countdown(a: Ord, n: number): number {
 
 describe("magnitudes", () => {
   it("orders across tiers and prints the readout ladder", () => {
-    const list = [mag(5), mag(1e87), norm(1, 1e5), norm(2, 87.3), norm(12, 5e9)];
-    for (let i = 1; i < list.length; i++) expect(cmpMag(list[i - 1], list[i])).toBeLessThan(0);
-    expect(magText(mag(1234567))).toBe("1,234,567");
-    expect(magText(mag(4.21e87))).toBe("4.21×10^87");
-    expect(magText(norm(2, 87.3))).toBe("10^10^87.3");
-    expect(magText(norm(11, 2e9))).toMatch(/^10↑↑1[23]\.\d\d$/);
+    const list = [new Decimal(5), new Decimal(1e87), Decimal.fromComponents(1, 1, 1e5), Decimal.fromComponents(1, 2, 87.3), Decimal.fromComponents(1, 12, 5e9)];
+    for (let i = 1; i < list.length; i++) expect(list[i - 1].cmp(list[i])).toBeLessThan(0);
+    expect(bigText(new Decimal(1234567))).toBe("1,234,567");
+    expect(bigText(new Decimal(4.21e87))).toBe("4.21×10^87");
+    expect(bigText(Decimal.fromComponents(1, 2, 87.3))).toBe("10^10^87.3");
+    expect(bigText(Decimal.fromComponents(1, 11, 2e9))).toMatch(/^10↑↑1[23]\.\d\d$/);
   });
 
   it("keeps precision when a product overflows", () => {
-    expect(magText(mulMag(mag(1e200), mag(1e200)))).toBe("1.00×10^400");
-    expect(magText(powMag(2, mag(10240)))).toBe("3.52×10^3082");
+    expect(bigText(new Decimal(1e200).mul(1e200))).toBe("1.00×10^400");
+    expect(bigText(Decimal.pow(2, 10240))).toBe("3.52×10^3082");
   });
 });
 
@@ -61,7 +62,7 @@ describe("opponent styles", () => {
     const s = duel("apollo", fighter(hydra, 0, { kind: "const", c: 10 }), LADDER);
     expect(strengthText(s)).toBe(evalAt(hydra, 10).toLocaleString("en-US"));
     expect(strengthText(duel("apollo", fighter(w(nat(2)), 7, { kind: "lin" }), LADDER))).toBe("56");
-    expect(magText(slow(w(w(OMEGA)), 3))).toBe((3 ** 27).toLocaleString("en-US"));
+    expect(bigText(slow(w(w(OMEGA)), 3))).toBe((3 ** 27).toLocaleString("en-US"));
   });
 
   it("sums necks for Orpheus instead of composing them", () => {
@@ -111,7 +112,7 @@ describe("battle playback", () => {
           let b: Battle = { ord, n: n0, regrew: 0, gain: 0, mark: null };
           for (let i = 0; i < 1e5 && b.ord.length > 0; i++) b = strike(b, style, regrowth, n0, i % 3 === 0 ? 1 : 7);
           expect(b.ord.length).toBe(0);
-          expect(r.kind === "num" ? r.mag.x : NaN).toBe(shown(b, style, n0));
+          expect(r.kind === "num" ? r.mag.toNumber() : NaN).toBe(shown(b, style, n0));
         }
       }
     }
