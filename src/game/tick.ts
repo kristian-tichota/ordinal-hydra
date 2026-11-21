@@ -1,15 +1,15 @@
-import { CORE } from "../config";
+import { CORE, INCREMENTY } from "../config";
 import { BHO, PSI_START, PSI_UNIT } from "../math/psi";
 import { factorShift, markup, maxAll, maximize, successor } from "./actions";
 import { hasPerk } from "./arena";
-import { base, canMarkup, challengeGoal, has, inChal, markupGain, ordPoints, passiveOp, shiftAllowed, shiftCost, tier1Mult, tier2Speed } from "./rules";
+import { base, canMarkup, challengeGoal, has, inChal, incrementyRate, manifoldEffect, markupGain, ordPoints, passiveOp, shiftAllowed, shiftCost, tier1Mult, tier2Speed } from "./rules";
 import type { State } from "./state";
 
 const MAX_RATE = 1e300;
 
 function stepDynamic(s: State, ms: number): void {
-  if (s.dynamicUnlocked) s.dynamic += ms * CORE.dynamicPerMs;
-  if (inChal(s, 6)) s.dynamic -= (CORE.dynamicDrainPerMs / (has(s, 14) ? CORE.dynamicDrainSlow : 1)) * ms;
+  if (s.dynamicUnlocked) s.dynamic += ms * CORE.dynamicPerMs * (s.iups[6] ? INCREMENTY.dynamicSpeedup : 1);
+  if (inChal(s, 6)) s.dynamic -= (CORE.dynamicDrainPerMs / (has(s, 14) ? CORE.dynamicDrainSlow : 1) / manifoldEffect(s)) * ms;
   s.dynamic = Math.max(0, Math.min(CORE.dynamicCap, s.dynamic));
 }
 
@@ -129,6 +129,7 @@ export function tick(s: State, ms: number): void {
     s.op += whole;
     s.acc.passive -= whole;
   }
+  s.incrementy += (incrementyRate(s) * ms) / 1000;
   s.op = Math.min(s.op, BHO);
   s.ord = Math.min(s.ord, BHO);
   perks(s, ms);

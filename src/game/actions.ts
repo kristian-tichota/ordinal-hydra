@@ -1,7 +1,7 @@
-import { CORE, UPGRADES } from "../config";
+import { CORE, INCREMENTY_UPGRADES, UPGRADES } from "../config";
 import { BHO } from "../math/psi";
 import { hasPerk } from "./arena";
-import { autoCost, base, boostBulk, boosters, canMarkup, challengeGoal, completionSum, factorCost, has, inChal, markupGain, ordPoints, shiftAllowed, shiftCost } from "./rules";
+import { autoCost, base, boostBulk, boosters, canMarkup, challengeGoal, completionSum, factorCost, has, inChal, incrementyCost, incrementyMult, manifoldGoal, markupGain, ordPoints, shiftAllowed, shiftCost } from "./rules";
 import type { State } from "./state";
 
 function limitsClicks(s: State): boolean {
@@ -65,6 +65,7 @@ function resetBoost(s: State): void {
   s.shifts = 0;
   s.factors = [];
   s.challenge = 0;
+  s.incrementy = 0;
 }
 
 export function markup(s: State): boolean {
@@ -230,5 +231,37 @@ export function completeChallenge(s: State): boolean {
   if (!canComplete(s)) return false;
   s.completions[s.challenge - 1]++;
   resetBoost(s);
+  return true;
+}
+
+export function incrementyAvailable(s: State, i: number): boolean {
+  if (!has(s, i < 3 ? 8 : 12)) return false;
+  if (!INCREMENTY_UPGRADES[i].repeat && s.iups[i] > 0) return false;
+  return s.incrementy >= incrementyCost(s, i);
+}
+
+export function buyIncrementy(s: State, i: number): boolean {
+  if (!incrementyAvailable(s, i)) return false;
+  s.incrementy -= incrementyCost(s, i);
+  s.iups[i]++;
+  return true;
+}
+
+export function maxIncrementy(s: State): void {
+  let bought = true;
+  while (bought) {
+    bought = false;
+    for (let i = 0; i < INCREMENTY_UPGRADES.length; i++) bought = buyIncrementy(s, i) || bought;
+  }
+}
+
+export function canManifold(s: State): boolean {
+  return has(s, 12) && incrementyMult(s) >= manifoldGoal(s);
+}
+
+export function manifold(s: State): boolean {
+  if (!canManifold(s)) return false;
+  s.incrementy = 0;
+  s.manifolds++;
   return true;
 }

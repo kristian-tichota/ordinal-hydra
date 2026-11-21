@@ -19,6 +19,9 @@ export interface State {
   challenge: number;
   completions: number[];
   decrementy: number;
+  incrementy: number;
+  iups: number[];
+  manifolds: number;
   clicksLeft: number;
   autoMax: boolean;
   autoMarkup: boolean;
@@ -53,6 +56,9 @@ export function fresh(): State {
     challenge: 0,
     completions: [0, 0, 0, 0, 0, 0, 0, 0],
     decrementy: 0,
+    incrementy: 0,
+    iups: [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    manifolds: 0,
     clicksLeft: CORE.manualClicks,
     autoMax: true,
     autoMarkup: true,

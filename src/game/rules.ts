@@ -1,4 +1,4 @@
-import { CORE, UPGRADES, VIGOR } from "../config";
+import { CORE, INCREMENTY, INCREMENTY_UPGRADES, UPGRADES, VIGOR } from "../config";
 import { markValue } from "../math/psi";
 import type { State } from "./state";
 
@@ -41,12 +41,36 @@ function dynamicPower(s: State): number {
   return has(s, 13) && oddChallenge(s) ? 2 : 1;
 }
 
+export function manifoldEffect(s: State): number {
+  return Math.pow(Math.max(1, s.manifolds + 1), INCREMENTY.manifoldPower) * (s.iups[3] ? 3 : 1) * (s.iups[4] ? 1.26 : 1);
+}
+
 export function dynamicCap(s: State): number {
-  return Math.pow(CORE.dynamicCap, dynamicPower(s));
+  return Math.pow(CORE.dynamicCap * manifoldEffect(s), dynamicPower(s));
 }
 
 export function dynamicValue(s: State): number {
-  return Math.pow(s.dynamic, dynamicPower(s));
+  return Math.pow(s.dynamic * manifoldEffect(s), dynamicPower(s));
+}
+
+export function incrementyMult(s: State): number {
+  const m = Math.pow(Math.log10(s.incrementy + 10), Math.pow(INCREMENTY.powerStep, s.iups[0])) * Math.pow(1.2, s.iups[2]) * INCREMENTY.multBase;
+  return Math.min(INCREMENTY.multCap, m);
+}
+
+export function incrementyRate(s: State): number {
+  if (!has(s, 8) || s.ord < INCREMENTY.startOrd) return 0;
+  return (s.ord / INCREMENTY.startOrd) * Math.pow(2, s.iups[1]) * (s.iups[7] ? dynamicCap(s) : 1);
+}
+
+export function incrementyCost(s: State, i: number): number {
+  const cost = INCREMENTY_UPGRADES[i].cost;
+  return INCREMENTY_UPGRADES[i].repeat ? Math.pow(cost, s.iups[i] + 1) : cost;
+}
+
+export function manifoldGoal(s: State): number {
+  const scale = s.iups[5] ? INCREMENTY.manifoldScaleReduced : INCREMENTY.manifoldScale;
+  return INCREMENTY.multBase * Math.pow(scale, s.manifolds + 1);
 }
 
 export function boosterBoost(s: State): number {
@@ -92,7 +116,8 @@ export function tier1Mult(s: State): number {
 }
 
 export function tier2Speed(s: State): number {
-  return 2 * CORE.incrementyMult * challengeMult(s) * boosterBoost(s) * vigorMult(s);
+  const flat = (s.iups[3] ? INCREMENTY.tier2Flat[0] : 0) + (s.iups[8] ? INCREMENTY.tier2Flat[1] : 0);
+  return 2 * incrementyMult(s) * challengeMult(s) * boosterBoost(s) * vigorMult(s) + flat;
 }
 
 /** Returns the ordinal read in base 10, the Ordinal Points value of a hydra. */
@@ -110,7 +135,8 @@ export function markupMult(s: State): number {
     (has(s, 5) ? 5 : 1) *
     (has(s, 15) && base(s) < 6 ? 666666 : 1) *
     (s.challenge === 7 ? Math.max(s.completions[5], 1) : 1) *
-    (s.challenge === 8 ? Math.max(s.completions[6], 1) : 1)
+    (s.challenge === 8 ? Math.max(s.completions[6], 1) : 1) *
+    (s.iups[8] ? 2 : 1)
   );
 }
 

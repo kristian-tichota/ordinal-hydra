@@ -22,7 +22,6 @@ export const CORE = {
   decrementyPerMs: 0.000666 / 50,
   decrementyStepMs: 50,
   decrementyStepUntil: 10,
-  incrementyMult: 1.2,
   challengeEightCapOp: 1e30,
   shiftCosts: [200, 1000, 1e4, 3.5e5, 1e12, 1e21, 1e100, 1.095e272, Infinity],
   factorCostExp: [2, 2, 2, 3, 3, 6, 30, 100],
@@ -43,6 +42,30 @@ export const CORE = {
   offlineCapMs: 7 * 24 * 3600 * 1000,
 } as const;
 
+export const INCREMENTY = {
+  startOrd: 1e270,
+  multBase: 1.2,
+  multCap: 1e120,
+  powerStep: 1.05,
+  dynamicSpeedup: 100,
+  manifoldPower: 0.5,
+  manifoldScale: 3,
+  manifoldScaleReduced: 2,
+  tier2Flat: [5e8, 1e15],
+} as const;
+
+export const INCREMENTY_UPGRADES: readonly { cost: number; text: string; repeat?: boolean }[] = [
+  { cost: 1e5, text: "Incrementy multiplier ^1.05", repeat: true },
+  { cost: 1e3, text: "Incrementy production ×2", repeat: true },
+  { cost: 1e9, text: "Incrementy multiplier ×1.2", repeat: true },
+  { cost: 5e15, text: "Manifolds ×3 · +5e8 Tier 2/s" },
+  { cost: 2e22, text: "Manifolds ×1.26" },
+  { cost: 4e23, text: "Manifold scaling 3 → 2" },
+  { cost: 1e19, text: "Dynamic Factor rises ×100" },
+  { cost: 1e25, text: "Dynamic Factor cap boosts Incrementy" },
+  { cost: 1e27, text: "Markup OP ×2 · +1e15 Tier 2/s" },
+];
+
 export interface UpgradeSpec {
   cost: number;
   text: string;
@@ -59,11 +82,11 @@ export const UPGRADES: readonly UpgradeSpec[] = [
   { cost: 5, text: "OP ×5" },
   { cost: 4, text: "Boosters boost Tier 1 and 2" },
   { cost: 8, text: "+20 OP/s" },
-  { cost: 36, text: "Incrementy", free: true, locked: true },
+  { cost: 36, text: "Incrementy", free: true },
   { cost: 72, text: "Base −4 if over 7 · resets the ordinal" },
   { cost: 73, text: "Base 5 below 1e270 OP · resets the ordinal" },
   { cost: 16, text: "Factors +3 free levels" },
-  { cost: 108, text: "Extend Incrementy", free: true, locked: true, completions: 7 },
+  { cost: 108, text: "Extend Incrementy", free: true, completions: 7 },
   { cost: 53, text: "Dynamic Factor² in odd Challenges" },
   { cost: 74, text: "Dynamic Factor drain ÷1e299" },
   { cost: 66, text: "Markup OP ×666,666 below base 6" },

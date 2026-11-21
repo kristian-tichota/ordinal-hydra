@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CORE } from "../../src/config";
-import { buyUpgrade, canBoost, completeChallenge, enterChallenge, factorBoost, factorShift, markup, maxAll, maximize, refund, successor } from "../../src/game/actions";
-import { base, boostCost, boosters, canMarkup, challengeMult, factorCost, ordPoints, smallNumber, tier2Speed } from "../../src/game/rules";
+import { buyIncrementy, buyUpgrade, canBoost, canManifold, completeChallenge, enterChallenge, factorBoost, factorShift, manifold, markup, maxAll, maximize, refund, successor } from "../../src/game/actions";
+import { base, boostCost, boosters, canMarkup, challengeMult, dynamicValue, factorCost, incrementyMult, markupMult, ordPoints, smallNumber, tier2Speed } from "../../src/game/rules";
 import { State, deserialize, fresh, serialize } from "../../src/game/state";
 import { offline, tick } from "../../src/game/tick";
 import { ceilOrd, evalAt, fromInt, toText } from "../../src/math/ordinal";
@@ -152,6 +152,44 @@ describe("boosts and challenges", () => {
     const elapsed = offline(t, t.lastTick + 60000);
     expect(elapsed).toBe(60000);
     expect(t.ord).toBeGreaterThan(50);
+  });
+});
+
+describe("incrementy", () => {
+  it("grows on the psi scale, multiplies Tier 2, and resets on Factor Boost", () => {
+    const s = boosted(8, [4, 8]);
+    s.ord = 1e270 * 10;
+    tick(s, 1000);
+    expect(s.incrementy).toBeCloseTo(10, 6);
+    s.incrementy = 990;
+    expect(incrementyMult(s)).toBeCloseTo(3.6);
+    expect(tier2Speed(s)).toBeCloseTo(2 * 3.6);
+    s.op = markValue(11);
+    factorBoost(s);
+    expect(s.incrementy).toBe(0);
+  });
+
+  it("prices repeatable and one-time upgrades", () => {
+    const s = boosted(8, [4, 8]);
+    s.incrementy = 1e6 + 1e3;
+    expect(buyIncrementy(s, 1) && buyIncrementy(s, 1)).toBe(true);
+    expect([s.iups[1], s.incrementy]).toEqual([2, 0]);
+    s.incrementy = 1e30;
+    expect(buyIncrementy(s, 8)).toBe(false);
+    s.upgrades.push(12);
+    expect(buyIncrementy(s, 8) && !buyIncrementy(s, 8)).toBe(true);
+    expect(markupMult(s)).toBe(2);
+    expect(tier2Speed(s)).toBeGreaterThan(1e15);
+  });
+
+  it("trades Incrementy for Manifolds that boost the Dynamic Factor", () => {
+    const s = boosted(8, [4, 8, 12]);
+    s.incrementy = 980;
+    expect(canManifold(s)).toBe(false);
+    s.incrementy = 990;
+    expect(manifold(s)).toBe(true);
+    expect([s.incrementy, s.manifolds]).toEqual([0, 1]);
+    expect(dynamicValue(s)).toBeCloseTo(Math.SQRT2);
   });
 });
 

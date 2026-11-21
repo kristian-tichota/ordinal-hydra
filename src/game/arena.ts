@@ -30,11 +30,6 @@ export function gateMet(s: State, gate: Gate): boolean {
   return s.best.shifts >= (gate.shifts ?? 0) && s.boosts >= (gate.boosts ?? 0) && s.best.markups >= (gate.markups ?? 0);
 }
 
-export function gateText(gate: Gate): string {
-  if (gate.boosts) return `${gate.boosts} Factor Boost${gate.boosts > 1 ? "s" : ""}`;
-  if (gate.shifts) return `${gate.shifts} Factor Shift${gate.shifts > 1 ? "s" : ""}`;
-  return gate.markups ? "the first Markup" : "";
-}
 
 export function hydraOrd(s: State): Ord {
   return add(fromInt(s.ord, base(s)), nat(s.over));
@@ -153,12 +148,5 @@ export function hasPerk(s: State, id: PerkId): boolean {
   return false;
 }
 
-export function perkSource(id: PerkId): string {
-  for (const o of OPPONENTS) {
-    const i = o.tiers.findIndex((t) => t.perk === id);
-    if (i >= 0) return `${o.name} tier ${i + 1}`;
-  }
-  return "";
-}
 
 export const PERK_IDS = Object.keys(PERKS) as PerkId[];
