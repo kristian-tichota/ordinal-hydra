@@ -2,7 +2,8 @@ import type { Regrowth, Rules } from "../math/battle";
 
 export type Style = "hercules" | "orpheus" | "iolaus" | "medea" | "apollo" | "geryon" | "ladon";
 
-export type Gate = { shifts?: number; boosts?: number; markups?: number };
+/** Main progress an Arena step needs; psi asks for the super-opponents to be open. */
+export type Gate = { shifts?: number; boosts?: number; markups?: number; psi?: boolean };
 
 export interface AbilityStep<T> {
   value: T;
@@ -37,6 +38,11 @@ export const RULE_TEXT: Record<RuleId, string> = {
   volley: "Volley: largest head first",
 };
 
+/** Rule lines of the super-opponents, which fight Buchholz hydras. */
+export const PSI_RULE_TEXT: Record<RuleId, string> = { ...RULE_TEXT, drain: "Drain: regrowth one rung weaker, Ω₂ necks become Ω" };
+
+export const PSI_NOTE = "On the ψ scale opponents are super-opponents: a cut Ω or Ω₂ head grafts r(n) nested copies of its nearest lower neck";
+
 export interface CharmSpec {
   name: string;
   cancels: RuleId;
@@ -51,6 +57,7 @@ export const CHARMS: readonly CharmSpec[] = [
   { name: "Pitch", cancels: "torch", text: "Ignores Torch", cost: 1, gate: { shifts: 1 } },
   { name: "Lyre", cancels: "lull", text: "Ignores Lull", cost: 2, gate: { shifts: 3 } },
   { name: "Aegis", cancels: "volley", text: "Ignores Volley", cost: 2, gate: { shifts: 3 } },
+  { name: "Moly", cancels: "drain", text: "Ignores Drain", cost: 3, gate: { psi: true } },
 ];
 
 export const REST_MS = 30000;
@@ -66,6 +73,7 @@ export const RAGE: readonly AbilityStep<number>[] = [
   { value: 8, label: "+8", cost: 2, gate: { shifts: 5 } },
   { value: 16, label: "+16", cost: 2, gate: { shifts: 7 } },
   { value: 32, label: "+32", cost: 3, gate: { boosts: 2 } },
+  { value: 64, label: "+64", cost: 4, gate: { psi: true } },
 ];
 
 /** The main game clock before the Sandals and Chariot boons, as a fraction of real time. */
@@ -92,7 +100,7 @@ export const BOONS: readonly BoonSpec[] = [
   { name: "Thread", text: "Challenge goals ÷10 before ψ", costs: [5, 5, 5], gate: "challenges" },
   { name: "Crown", text: "Cardinals +25%", costs: [6, 6, 6, 6], gate: "collapse" },
   { name: "Sandals", text: "Clock ×(level + 1)", costs: [1, 1, 2, 2], gate: "start" },
-  { name: "Chariot", text: "Clock ×1.1", costs: [2, 3, 4, 5, 6], gate: "start" },
+  { name: "Chariot", text: "Clock ×1.1", costs: [2, 3, 4, 5, 6, 8, 10], gate: "start" },
 ];
 
 export type PerkId =
@@ -120,7 +128,8 @@ export const PERKS: Record<PerkId, { name: string; text: string }> = {
   challengeTarget: { name: "Cartographer", text: "Challenge goals as ordinals" },
 };
 
-export type TierGoal = number | { e: number } | { tower: number } | { fgh: string } | { mark: number };
+/** A tier goal: a count, 10^e, 10↑↑tower, f_index(10), or H or G at a ψ mark. */
+export type TierGoal = number | { e: number } | { tower: number } | { fgh: string } | { mark: number; slow?: true } | { bho: number; slow?: true };
 
 export interface TierSpec {
   goal: TierGoal;
@@ -135,6 +144,7 @@ export interface OpponentSpec {
   rules: Rules;
   gate: Gate;
   tiers: readonly TierSpec[];
+  psiTiers: readonly TierSpec[];
 }
 
 /** Builds a tier ladder from goals, Laurels, Golden Apples, and optional perks. */
@@ -152,6 +162,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
       [20, 1, 1, "holdRepeat"], [50, 1, 0], [200, 1, 1], [1000, 1, 0, "target"], [{ fgh: "3" }, 2, 0], [{ fgh: "w" }, 2, 0, "autoMarkup"], [{ fgh: "w+1" }, 0, 2],
       [{ fgh: "w2" }, 0, 3], [{ fgh: "w^2" }, 0, 3], [{ mark: 0 }, 0, 4, "autoShift"], [{ mark: 3 }, 0, 4], [{ mark: 12 }, 0, 4], [{ mark: 25 }, 0, 5], [{ mark: 38 }, 0, 5],
     ]),
+    psiTiers: tiers([[{ bho: 1 }, 1, 0], [{ bho: 2 }, 0, 3], [{ bho: 10 }, 0, 3], [{ bho: 20 }, 0, 3], [{ bho: 44 }, 0, 4], [{ bho: 57 }, 0, 4]]),
   },
   {
     id: "orpheus",
@@ -159,6 +170,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     rules: { lull: true },
     gate: { markups: 1 },
     tiers: tiers([[20, 1, 1, "smartMax"], [200, 1, 0], [1e4, 2, 0, "bar"], [1e6, 2, 0], [1e15, 0, 2], [1e300, 0, 3], [{ e: 1e15 }, 0, 3], [{ fgh: "w^2" }, 0, 4]]),
+    psiTiers: tiers([[{ mark: 7 }, 1, 0], [{ mark: 33 }, 0, 2], [{ bho: 6 }, 0, 2], [{ bho: 28 }, 0, 3]]),
   },
   {
     id: "iolaus",
@@ -166,6 +178,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     rules: { torch: true },
     gate: { shifts: 1 },
     tiers: tiers([[50, 1, 0, "markupMeter"], [500, 1, 1], [1e5, 2, 0, "headStart"], [1e15, 0, 2], [{ e: 1000 }, 0, 3], [{ fgh: "w+1" }, 0, 3], [{ fgh: "w^2" }, 0, 4]]),
+    psiTiers: tiers([[{ mark: 16 }, 1, 0], [{ bho: 1 }, 0, 2], [{ bho: 15 }, 0, 2], [{ bho: 44 }, 0, 3]]),
   },
   {
     id: "medea",
@@ -173,6 +186,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     rules: { drain: true },
     gate: { shifts: 2 },
     tiers: tiers([[100, 1, 0], [1000, 1, 1, "challengeTarget"], [1e6, 2, 0], [1e15, 0, 2], [{ e: 1000 }, 0, 2], [{ fgh: "w" }, 0, 3], [{ fgh: "w^2" }, 0, 3]]),
+    psiTiers: tiers([[{ mark: 25 }, 1, 0], [{ bho: 3 }, 0, 2], [{ bho: 20 }, 0, 3], [{ bho: 57 }, 0, 3]]),
   },
   {
     id: "apollo",
@@ -180,6 +194,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     rules: { volley: true },
     gate: { shifts: 3 },
     tiers: tiers([[1e4, 1, 1], [1e6, 2, 0, "eta"], [1e30, 0, 2], [{ e: 1e10 }, 0, 3], [{ fgh: "w+1" }, 0, 3], [{ fgh: "w^2" }, 0, 4]]),
+    psiTiers: tiers([[{ mark: 3 }, 1, 0], [{ mark: 39 }, 0, 2], [{ bho: 10 }, 0, 2], [{ bho: 28 }, 0, 3]]),
   },
   {
     id: "geryon",
@@ -187,6 +202,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     rules: { lull: true, torch: true },
     gate: { shifts: 4 },
     tiers: tiers([[1e6, 2, 0], [1e15, 0, 3], [{ e: 1e10 }, 0, 4], [{ e: 1e15 }, 0, 5]]),
+    psiTiers: tiers([[{ mark: 12 }, 1, 0], [{ bho: 2 }, 0, 2], [{ bho: 44 }, 0, 3]]),
   },
   {
     id: "ladon",
@@ -194,5 +210,6 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     rules: { drain: true, volley: true },
     gate: { shifts: 4 },
     tiers: tiers([[1e100, 2, 0], [{ e: 1e10 }, 0, 4], [{ e: 1e15 }, 0, 5]]),
+    psiTiers: tiers([[{ mark: 20, slow: true }, 1, 0], [{ bho: 1, slow: true }, 0, 2], [{ bho: 6, slow: true }, 0, 3], [{ bho: 28, slow: true }, 0, 3]]),
   },
 ];

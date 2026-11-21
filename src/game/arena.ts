@@ -1,8 +1,9 @@
 import Decimal from "break_eternity.js";
-import { type Ability, BOONS, type BoonGate, CHARMS, type Gate, GROWING, OPPONENTS, type OpponentSpec, PERKS, type PerkId, RAGE, REFUND_REST_MS, REGROWTH, REST_MS, STEADY, type Style, type TierGoal } from "../config";
-import { type Fighter, type Regrowth, type Rules, type Strength, cmpStrength, evaluate, hardy, prepare, weaken } from "../math/battle";
+import { type Ability, BOONS, type BoonGate, CHARMS, type Gate, GROWING, OPPONENTS, type OpponentSpec, PERKS, type PerkId, RAGE, REFUND_REST_MS, REGROWTH, REST_MS, STEADY, type Style, type TierGoal, type TierSpec } from "../config";
+import { type Fighter, type Regrowth, type Rules, type Strength, cmpStrength, evaluate, hardy, prepare, slowKey, weaken } from "../math/battle";
+import type { B } from "../math/buchholz";
 import { OMEGA, type Ord, add, fromInt, nat, omegaPow } from "../math/ordinal";
-import { PSI_START } from "../math/psi";
+import { BHO, PSI_START, psiHtml, psiTerm } from "../math/psi";
 import { base, challengesUnlocked, psiMode } from "./rules";
 import type { State } from "./state";
 
@@ -17,16 +18,44 @@ const INDEX: Record<string, Ord> = {
   "w^w": omegaPow(W),
 };
 
+const memo = { ord: -1, term: [] as B, label: "" };
+
+/** Returns the term and label of a stored ψ-scale ordinal, memoized. */
+function termAt(ord: number): typeof memo {
+  if (ord !== memo.ord) {
+    memo.ord = ord;
+    memo.term = psiTerm(ord);
+    memo.label = psiHtml(ord);
+  }
+  return memo;
+}
+
+const GOAL_ARG = new Decimal(3);
+const goals = new WeakMap<object, Strength>();
+
+/** Returns H, or G when slow, at a ψ mark from the base 3. */
+function psiGoal(ord: number, slow: boolean): Strength {
+  const term = psiTerm(ord);
+  return { kind: "term", term, key: slow ? slowKey(term) : term, label: psiHtml(ord), arg: GOAL_ARG, slow, approx: false, add: 0 };
+}
+
 export function goalStrength(goal: TierGoal): Strength {
   if (typeof goal === "number") return { kind: "num", mag: new Decimal(goal) };
   if ("e" in goal) return { kind: "num", mag: Decimal.pow10(goal.e) };
   if ("tower" in goal) return { kind: "num", mag: Decimal.fromComponents(1, goal.tower - 1, 10) };
   if ("fgh" in goal) return { kind: "fgh", index: omegaPow(INDEX[goal.fgh]), arg: new Decimal(10), approx: false };
-  return { kind: "psi", ord: PSI_START * 3 ** goal.mark };
+  let out = goals.get(goal);
+  if (!out) goals.set(goal, (out = psiGoal("mark" in goal ? PSI_START * 3 ** goal.mark : BHO * goal.bho, !!goal.slow)));
+  return out;
+}
+
+/** Whether the super-opponents are open: the hydra has reached the ψ scale. */
+export function superOpen(s: State): boolean {
+  return s.collapse.unlocked || psiMode(s) || OPPONENTS.some((o) => s.arena.psiTiers[o.id] > 0);
 }
 
 export function gateMet(s: State, gate: Gate): boolean {
-  return s.best.shifts >= (gate.shifts ?? 0) && s.boosts >= (gate.boosts ?? 0) && s.best.markups >= (gate.markups ?? 0);
+  return s.best.shifts >= (gate.shifts ?? 0) && s.boosts >= (gate.boosts ?? 0) && s.best.markups >= (gate.markups ?? 0) && (!gate.psi || superOpen(s));
 }
 
 export function hydraOrd(s: State): Ord {
@@ -57,7 +86,8 @@ function pickedRegrowth(s: State): Regrowth {
 /** Returns the current hydra with its starting counter and picked regrowth. */
 export function fighter(s: State): Fighter {
   const psi = psiMode(s);
-  return { ord: psi ? [] : hydraOrd(s), psi: psi ? s.ord : 0, n0: base(s) + RAGE[s.arena.rage].value, regrowth: pickedRegrowth(s) };
+  const t = psi ? termAt(s.ord) : null;
+  return { ord: t ? [] : hydraOrd(s), term: t ? t.term : null, label: t ? t.label : "", n0: base(s) + RAGE[s.arena.rage].value, regrowth: pickedRegrowth(s) };
 }
 
 export interface Loadout {
@@ -85,7 +115,10 @@ export function strengthVs(s: State, style: Style): Strength {
 
 /** Returns the Hardy number of the current hydra at its base, the main counter of the game. */
 export function hydraNumber(s: State): Strength {
-  if (psiMode(s)) return { kind: "psi", ord: s.ord };
+  if (psiMode(s)) {
+    const { term, label } = termAt(s.ord);
+    return { kind: "term", term, key: term, label, arg: new Decimal(base(s)), slow: false, approx: false, add: 0 };
+  }
   return hardy(hydraOrd(s), new Decimal(base(s)));
 }
 
@@ -102,9 +135,9 @@ export function canDuel(s: State, style: Style): boolean {
   return gateMet(s, opponent(style).gate) && restLeft(s, style) === 0;
 }
 
-function tiersBeaten(spec: OpponentSpec, strength: Strength): number {
+function tiersBeaten(ladder: readonly TierSpec[], strength: Strength): number {
   let n = 0;
-  while (n < spec.tiers.length && cmpStrength(strength, goalStrength(spec.tiers[n].goal)) >= 0) n++;
+  while (n < ladder.length && cmpStrength(strength, goalStrength(ladder[n].goal)) >= 0) n++;
   return n;
 }
 
@@ -113,32 +146,44 @@ export interface DuelResult extends Loadout {
   strength: Strength;
   before: number;
   after: number;
+  psiBefore: number;
+  psiAfter: number;
   laurels: number;
   apples: number;
   perks: PerkId[];
 }
 
-/** Fights an opponent with the current loadout; a duel that wins no tier rests the opponent. */
+/** Fights an opponent on both its ladders; a duel winning no tier rests it. */
 export function fight(s: State, style: Style): DuelResult | null {
   if (!canDuel(s, style)) return null;
   const spec = opponent(style);
   const l = loadout(s, style);
   const strength = evaluate(l.rules, l.fighter);
   const before = s.arena.tiers[style];
-  const after = Math.max(before, tiersBeaten(spec, strength));
-  if (after === before) s.arena.rest[style] = s.playedMs + REST_MS;
-  const won = spec.tiers.slice(before, after);
+  const after = Math.max(before, tiersBeaten(spec.tiers, strength));
+  const psiBefore = s.arena.psiTiers[style];
+  const psiAfter = Math.max(psiBefore, tiersBeaten(spec.psiTiers, strength));
+  if (after === before && psiAfter === psiBefore) s.arena.rest[style] = s.playedMs + REST_MS;
+  const won = spec.tiers.slice(before, after).concat(spec.psiTiers.slice(psiBefore, psiAfter));
   s.arena.tiers[style] = after;
+  s.arena.psiTiers[style] = psiAfter;
   return {
     ...l,
     style,
     strength,
     before,
     after,
+    psiBefore,
+    psiAfter,
     laurels: won.reduce((sum, t) => sum + t.laurels, 0),
     apples: won.reduce((sum, t) => sum + t.apples, 0),
     perks: won.flatMap((t) => (t.perk ? [t.perk] : [])),
   };
+}
+
+/** Returns the tiers won of an opponent on both ladders. */
+function wonTiers(s: State, o: OpponentSpec): TierSpec[] {
+  return o.tiers.slice(0, s.arena.tiers[o.id]).concat(o.psiTiers.slice(0, s.arena.psiTiers[o.id]));
 }
 
 function sumCost(steps: readonly { cost: number }[], level: number): number {
@@ -149,7 +194,7 @@ function sumCost(steps: readonly { cost: number }[], level: number): number {
 
 function earned(s: State, key: "laurels" | "apples"): number {
   let sum = 0;
-  for (const o of OPPONENTS) for (let i = 0; i < s.arena.tiers[o.id]; i++) sum += o.tiers[i][key];
+  for (const o of OPPONENTS) for (const t of wonTiers(s, o)) sum += t[key];
   return sum;
 }
 

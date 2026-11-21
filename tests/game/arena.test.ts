@@ -1,15 +1,44 @@
 import { describe, expect, it } from "vitest";
-import { BOON, OPPONENTS, REFUND_REST_MS, REST_MS, STEADY } from "../../src/config";
-import { apples, buyGrowing, buySteady, canDuel, fight, goalStrength, hasPerk, hydraNumber, laurels, loadout, lowerBoon, pickRegrowth, raiseBoon, refundAbility, restLeft, useCharm } from "../../src/game/arena";
+import { BOON, BOONS, CHARMS, OPPONENTS, RAGE, REFUND_REST_MS, REST_MS, STEADY } from "../../src/config";
+import { apples, buyGrowing, buySteady, canDuel, fight, goalStrength, hasPerk, hydraNumber, laurels, loadout, lowerBoon, pickRegrowth, raiseBoon, refundAbility, restLeft, superOpen, useCharm } from "../../src/game/arena";
 import { boosters, cardinalGain, challengeGoal, clockSpeed, vigorMult } from "../../src/game/rules";
 import { deserialize, fresh, serialize } from "../../src/game/state";
 import { play } from "../../src/game/tick";
 import { cmpStrength, strengthText } from "../../src/math/battle";
+import { BHO } from "../../src/math/psi";
 
 describe("arena", () => {
-  it("orders every tier ladder", () => {
+  it("orders every tier ladder and pays fewer apples than all boons hold", () => {
+    let paid = 0;
     for (const o of OPPONENTS)
-      for (let i = 1; i < o.tiers.length; i++) expect(cmpStrength(goalStrength(o.tiers[i - 1].goal), goalStrength(o.tiers[i].goal))).toBeLessThan(0);
+      for (const ladder of [o.tiers, o.psiTiers]) {
+        for (let i = 1; i < ladder.length; i++) expect(cmpStrength(goalStrength(ladder[i - 1].goal), goalStrength(ladder[i].goal))).toBeLessThan(0);
+        for (const t of ladder) paid += t.apples;
+      }
+    expect(paid).toBeLessThan(BOONS.reduce((sum, b) => sum + b.costs.reduce((x, y) => x + y, 0), 0));
+  });
+
+  it("meets super-opponents with their own ladder on the ψ scale", () => {
+    const s = fresh();
+    s.best.shifts = s.shifts = 7;
+    for (const o of OPPONENTS) s.arena.tiers[o.id] = o.tiers.length;
+    expect([superOpen(s), useCharm(s, 3)]).toEqual([false, false]);
+    s.ord = BHO * 3;
+    s.arena.steady = STEADY.length - 1;
+    s.arena.growing = 2;
+    s.arena.pick = STEADY.length + 1;
+    expect(superOpen(s)).toBe(true);
+    const hercules = fight(s, "hercules")!;
+    expect([hercules.after, hercules.psiBefore, hercules.psiAfter, hercules.laurels, hercules.apples]).toEqual([14, 0, 2, 1, 3]);
+    expect(fight(s, "medea")!.psiAfter).toBe(0);
+    s.playedMs += REST_MS;
+    expect(useCharm(s, 3)).toBe(true);
+    expect(fight(s, "medea")!.psiAfter).toBe(2);
+    useCharm(s, 2);
+    s.arena.charms[2] = s.arena.worn[2] = true;
+    expect(fight(s, "ladon")!.psiAfter).toBe(2);
+    expect(CHARMS[3].cancels).toBe("drain");
+    expect(RAGE[RAGE.length - 1].gate.psi).toBe(true);
   });
 
   it("shows the Ordinal Markup number as the Hercules count at regrowth n", () => {
@@ -116,8 +145,8 @@ describe("arena", () => {
     const spent = laurels(s);
     expect([raiseBoon(s, BOON.sandals), clockSpeed(s), laurels(s)]).toEqual([true, 0.4, spent]);
     s.arena.boons[BOON.sandals] = 4;
-    s.arena.boons[BOON.chariot] = 5;
-    expect(clockSpeed(s)).toBeCloseTo(0.2 * 5 * 1.1 ** 5, 9);
+    s.arena.boons[BOON.chariot] = 7;
+    expect(clockSpeed(s)).toBeCloseTo(0.2 * 5 * 1.1 ** 7, 9);
   });
 
   it("keeps every boon a bounded main-game bonus", () => {

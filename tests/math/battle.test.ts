@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { type Battle, type Fighter, type Regrowth, type Rules, battle, cmpStrength, evaluate, hardy, prepare, shown, slow, strengthText, strike } from "../../src/math/battle";
+import { type Battle, type Fighter, type Regrowth, type Rules, type TermBattle, battle, cmpStrength, evaluate, hardy, prepare, shown, slow, strengthText, strike, strikeTerm } from "../../src/math/battle";
 import Decimal from "break_eternity.js";
+import * as Bu from "../../src/math/buchholz";
 import { bigText } from "../../src/math/magnitude";
 import { OMEGA, ONE, type Ord, add, evalAt, fromInt, hydraStep, isZero, nat, omegaPow } from "../../src/math/ordinal";
+import { BHO, psiTerm } from "../../src/math/psi";
 
 const LADDER: Regrowth[] = [{ kind: "const", c: 2 }, { kind: "const", c: 10 }, { kind: "lin" }, { kind: "exp" }];
 const H = (a: Ord, n: number) => strengthText(hardy(a, new Decimal(n)));
 const w = (e: Ord, c = 1) => omegaPow(e, c);
-const fighter = (ord: Ord, n0: number, regrowth: Regrowth): Fighter => ({ ord, psi: 0, n0, regrowth });
+const fighter = (ord: Ord, n0: number, regrowth: Regrowth): Fighter => ({ ord, term: null, label: "", n0, regrowth });
+const termFighter = (term: Bu.B, n0: number, regrowth: Regrowth): Fighter => ({ ord: [], term, label: "", n0, regrowth });
 
 function countdown(a: Ord, n: number): number {
   while (!isZero(a)) ({ ord: a, n } = hydraStep(a, n));
@@ -95,7 +98,7 @@ describe("opponent rules", () => {
   it("orders strengths across kinds", () => {
     const num = battle({}, fighter(w(nat(3)), 10, { kind: "lin" }), LADDER);
     const fgh = battle({}, fighter(w(OMEGA), 10, { kind: "lin" }), LADDER);
-    const psi = battle({}, { ord: [], psi: 4e270, n0: 3, regrowth: { kind: "lin" } }, LADDER);
+    const psi = battle({}, termFighter(psiTerm(4e270), 3, { kind: "lin" }), LADDER);
     expect(cmpStrength(num, fgh)).toBeLessThan(0);
     expect(cmpStrength(fgh, psi)).toBeLessThan(0);
     expect(cmpStrength(fgh, fgh)).toBe(0);
@@ -115,7 +118,7 @@ describe("battle playback", () => {
     for (const rules of sets) {
       for (const regrowth of regrowths) {
         for (const [n, base] of [[23, 10], [111, 10], [100, 10], [120, 10]]) {
-          const f = prepare(rules, { ord: fromInt(n, base), psi: 0, n0: 3, regrowth }, []);
+          const f = prepare(rules, fighter(fromInt(n, base), 3, regrowth), []);
           const r = evaluate(rules, f);
           let b: Battle = { ord: f.ord, n: f.n0, regrew: 0, gain: 0, mark: null };
           for (let i = 0; i < 1e5 && b.ord.length > 0; i++) b = strike(b, rules, regrowth, f.n0, i % 3 === 0 ? 1 : 7);
@@ -124,5 +127,44 @@ describe("battle playback", () => {
         }
       }
     }
+  });
+});
+
+describe("Buchholz duels", () => {
+  const { big, psi, nat: bnat } = Bu;
+  const eps0 = psi(0, big(1));
+  const gamma0 = psi(0, psi(1, psi(1, big(1))));
+  const lin: Regrowth = { kind: "lin" };
+  const play = (term: Bu.B, rules: Rules, regrowth: Regrowth, n0: number): number => {
+    let b: TermBattle = { term, n: n0, regrew: 0, gain: 0, mark: null };
+    for (let i = 0; i < 1e5 && b.term.length > 0; i++) b = strikeTerm(b, rules, regrowth, n0, 1e9);
+    expect(b.term.length).toBe(0);
+    return shown(b, rules, n0);
+  };
+
+  it("counts n₀ + G_T(c) with constant regrowth in either cutting order", () => {
+    const two: Regrowth = { kind: "const", c: 2 };
+    expect(play(eps0, {}, two, 0)).toBe(slow(omegaPow(omegaPow(OMEGA)), 2).toNumber());
+    for (const t of [eps0, psi(0, big(1)).concat(bnat(2)), psi(0, Bu.add(big(1), bnat(1)))]) expect(play(t, { volley: true }, two, 3)).toBe(play(t, {}, two, 3));
+    const cnf = psi(0, psi(0, bnat(2)));
+    expect(play(cnf, {}, { kind: "const", c: 3 }, 0)).toBe(slow(omegaPow(omegaPow(nat(2))), 3).toNumber());
+  });
+
+  it("counts H_T from 1 and 2 per root neck under Lull", () => {
+    expect(play(eps0, {}, lin, 1)).toBe(2);
+    for (const t of [eps0, gamma0, psiTerm(BHO)]) {
+      expect(play(t, { lull: true }, lin, 1)).toBe(2);
+      expect(strengthText(battle({ lull: true }, termFighter(t, 9, lin), LADDER))).toBe("2");
+    }
+  });
+
+  it("lowers Ω₂ necks under Drain and ranks G one cardinal level lower past the BHO", () => {
+    const bho = termFighter(psiTerm(BHO), 3, { kind: "exp" });
+    expect(prepare({ drain: true }, bho, LADDER).term).toEqual(eps0);
+    const h = battle({}, termFighter(eps0, 3, lin), LADDER);
+    const gBho = (c: number) => battle({}, termFighter(psiTerm(BHO), 3, { kind: "const", c }), LADDER);
+    expect([cmpStrength(gBho(1e10), h), cmpStrength(gBho(2), h)]).toEqual([1, -1]);
+    expect(cmpStrength(battle({ volley: true }, bho, LADDER), battle({}, bho, LADDER))).toBeLessThan(0);
+    expect(strengthText(battle({ drain: true }, bho, LADDER))).toBe("H_ψ(Ω)(3)");
   });
 });

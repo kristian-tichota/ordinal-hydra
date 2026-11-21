@@ -161,8 +161,9 @@ export function buildOrd(buf: TreeBuf, ord: Ord, cap: number, largestFirst: bool
   finish(buf);
 }
 
-/** Builds the Buchholz hydra of a post-epsilon mark. */
-export function buildPsi(buf: TreeBuf, tree: PNode): void {
+/** Builds a Buchholz hydra; largestFirst marks the head the next blow cuts. */
+export function buildPsi(buf: TreeBuf, tree: PNode, largestFirst?: boolean): void {
   addPsi(buf, buf.reset(), tree);
+  if (largestFirst !== undefined) buf.focus = nextCut(buf, largestFirst);
   finish(buf);
 }

@@ -40,7 +40,7 @@ describe("pacing bot", () => {
   });
 
   it("runs Omega Challenges once they open", () => {
-    const p = new Player(ACTIVE, false, stage("omega")).run(8.1);
+    const p = new Player(ACTIVE, false, stage("omega")).run(5);
     expect(p.s.omega.active).toBe(1);
   });
 

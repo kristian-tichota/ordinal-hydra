@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as Bu from "../../src/math/buchholz";
-import { cmp } from "../../src/math/ordinal";
-import { BHO, MARKS, type PNode, PSI_START, markValue, psiHtml, psiTerm, psiTree, slowIndex } from "../../src/math/psi";
+import { slowKey } from "../../src/math/battle";
+import { BHO, MARKS, type PNode, PSI_START, markValue, psiHtml, psiTerm, psiTree } from "../../src/math/psi";
 
 const strip = (s: string) => s.replace(/<sup>/g, "^(").replace(/<\/sup>/g, ")").replace(/<[^>]+>/g, "");
 const shape = (n: PNode): string => `${["0", "Ω", "Ω₂"][n.label]}${(n.copies ?? 1) > 1 ? `×${n.copies}` : ""}[${n.kids.map(shape).join("")}]`;
@@ -37,8 +37,18 @@ describe("post-epsilon ordinals", () => {
     expect(shape(psiTree(BHO))).toBe("0[0[Ω₂[]]]");
   });
 
-  it("keeps the slow-growing index monotone", () => {
-    for (let k = 1; k <= 40; k++) expect(cmp(slowIndex(PSI_START * 3 ** (k - 1)), slowIndex(PSI_START * 3 ** k))).toBeLessThanOrEqual(0);
+  it("keeps the slow-growing rank monotone over the marks", () => {
+    let prev = slowKey(psiTerm(PSI_START));
+    for (let k = 1; k <= 40; k++) {
+      const next = slowKey(psiTerm(PSI_START * 3 ** k));
+      expect(Bu.cmp(prev, next)).toBeLessThanOrEqual(0);
+      prev = next;
+    }
+    for (const L of [2, 3, 6, 10, 15, 20, 28, 44, 57]) {
+      const next = slowKey(psiTerm(BHO * L));
+      expect(Bu.cmp(prev, next)).toBeLessThan(0);
+      prev = next;
+    }
   });
 
   it("computes Buchholz terms", () => {

@@ -4,43 +4,40 @@ The Arena is a second game beside the main loop, and its rewards raise the main 
 
 ## Battle Rule
 
-The state is `(α, n)`. A head at the root is cut and `n` increases by 1. Any other cut replaces the trimmed parent by `r(n)` copies. With `r(n) = n` the final counter is the Hardy function `H_α(n₀)`. With a constant `r(n) = c` it is `n₀ + G_α(c)`, the hydra read in base `c`.
-
-## Regrowth
-
-- Steady rungs `2, 3, 5, 10, 100, 10¹⁰` regrow a constant. They follow the slow-growing hierarchy.
-- Growing rungs `n, 2ⁿ` follow the Hardy hierarchy. They are far stronger, but most rules target growth.
-- Rungs are ordered weakest first: `2 < … < 10¹⁰ < n < 2ⁿ`. A rule or charm that weakens regrowth moves one owned rung down, so a weakened `n` regrows the best owned constant.
+The state is `(α, n)`. A head at the root is cut and `n` increases by 1. Any other cut replaces the trimmed parent by `r(n)` copies. With `r(n) = n` the final counter is the Hardy function `H_α(n₀)`. With a constant `r(n) = c` it is `n₀ + G_α(c)`, the slow-growing hierarchy. Steady rungs `2, 3, 5, 10, 100, 10¹⁰` regrow a constant; growing rungs `n, 2ⁿ` follow `n`. Rungs are ordered weakest first, and a rule or charm that weakens regrowth moves one owned rung down.
 
 ## Opponents
 
-| Opponent | Rules | Effect |
+| Opponent | Rules | Effect below the `ψ` jump |
 | --- | --- | --- |
 | Hercules | — | `H_α(n₀)` |
-| Orpheus | Lull | The counter starts at 1 and returns to 1 after each root neck; Rage has no effect |
+| Orpheus | Lull | The counter starts at 1 and returns to 1 after each root neck |
 | Iolaus | Torch | Root stumps never regrow; each root neck `ω^γ` adds `H_γ(n) + 1` |
 | Medea | Drain | Regrowth one rung weaker |
-| Apollo | Volley | Largest head first; the count is `n₀ + G_α(r(n₀))` |
+| Apollo | Volley | Largest root neck first; the count is `n₀ + G_α(r(n₀))` |
 | Geryon | Lull, Torch | Each root neck from 1, stripped of one level |
-| Ladon | Drain, Volley | A drained `n` is the best constant, which Volley cannot touch; a drained `2ⁿ` is `n` |
+| Ladon | Drain, Volley | A drained `n` is the best constant, which Volley cannot touch |
 
-Constant regrowth ignores Lull and Volley. The best loadout changes as rungs unlock, as Factor Shifts lower the base, and as the hydra grows; any loadout wins every tier of Orpheus, Iolaus, Medea, and Geryon on the `ψ` scale.
+Constant regrowth ignores Lull and Volley. The best loadout changes as rungs unlock, as Factor Shifts lower the base, and as the hydra grows.
+
+## Super-Opponents
+
+On the `ψ` scale the hydra is a Buchholz term `T`, and every opponent becomes a super-opponent with a second ladder of new rewards. A toast and the opponent cards announce the change.
+
+- A cut head of label `ν + 1` becomes `r(n)` nested copies of its nearest ancestor of label `≤ ν`, relabelled `ν`. This follows Buchholz's fundamental sequences, so `r(n) = n` counts `H_T(n₀)` and a constant counts `n₀ + G_T(c)`. The animation draws at most 16 nested copies per graft, fewer near a depth of 20, where the animation stops.
+- Lull with `n` counts `1 + ` the root necks, with `2ⁿ` about `H_T(2)`. Torch lowers the count by about one counter step. Volley freezes the counter: `n₀ + G_T(r(n₀))`. Drain also turns `Ω₂` necks into `Ω` necks.
+- `G` is ranked against `H` by the Girard–Wainer level shift. Past the BHO, `G_T` ranks as `H` at `ψ₀` of the argument with `Ω₂ → Ω`, `ψ₁ → ψ₀`, and `Ω → ω`. Below the BHO it ranks as `f` at `log_Ω` of the argument with `Ω → ω`, from `f₃` at `ε₀`.
+- The ladders span the Collapse (marks up to the BHO), the Singularity (up to `BHO·20`), and the Omega Challenges (up to `BHO·57`). Ladon's goals are slow-growing; past the BHO, Medea needs Moly and Ladon needs Moly and Aegis.
 
 ## Game Clock
 
-The main game runs on a clock at 0.2 of real time: production, autobuyers, Challenge timers, records, and offline progress all advance by game time. The Sandals and Chariot boons raise the clock to at most 1.61. Real time drives Arena rest, the time played, and the offline limit; time estimates show real time.
+The main game runs on a clock at 0.2 of real time: production, autobuyers, Challenge timers, records, and offline progress all advance by game time. The Sandals and Chariot boons raise the clock to at most 1.95. Real time drives Arena rest, the time played, and the offline limit; time estimates show real time.
 
-## Laurels
+## Laurels and Golden Apples
 
-- Laurels buy only Arena abilities: regrowth rungs, charms, and Rage. Each requires main-game progress: Markups, Factor Shifts, or Factor Boosts. Main-game bonuses use Golden Apples alone.
-- Charms: Pitch ignores Torch, Lyre ignores Lull, Aegis ignores Volley. A worn charm that cancels a rule weakens regrowth one rung.
-- Rage adds to the starting counter `n₀ = b + rage`.
-- Refunds: the top steady rung, the top growing rung, the top Rage step, any charm, and any boon level return their currency at once, and every opponent then rests for 2 min of real time.
-- Tiers unlock perks: hold-to-repeat, automatic Maximize, target ordinal, progress bar, time estimate, run-rate meter, head start, automatic Markup, automatic Factor Shift, and Challenge targets.
-
-## Golden Apples
-
-Golden Apples are held in boons, main-game bonuses that open with progress. The first tiers of the early opponents pay one apple beside their Laurel. Apples move between boons at any time; the tiers pay fewer apples than all boons hold, so the choice follows the current wall.
+- Laurels buy only Arena abilities: regrowth rungs, charms, and Rage. Each requires main-game progress. Charms: Pitch ignores Torch, Lyre ignores Lull, Aegis ignores Volley, Moly ignores Drain. A worn charm that cancels a rule weakens regrowth one rung. Rage adds up to 64 to the starting counter `n₀ = b + rage`; Moly and Rage +64 need the super-opponents.
+- Golden Apples are held in boons, main-game bonuses that open with progress, and move between boons at any time. The tiers pay fewer apples than all boons hold, so the choice follows the current wall.
+- Refunds of the top rung, the top Rage step, a charm, or a boon level return their currency at once; every opponent then rests for 2 min of real time. Some tiers unlock perks of convenience.
 
 | Boon | Opens | Per level | Levels |
 | --- | --- | --- | --- |
@@ -50,8 +47,6 @@ Golden Apples are held in boons, main-game bonuses that open with progress. The 
 | Thread | Challenges | Challenge goals below the `ψ` scale ÷10 | 3 |
 | Crown | Collapse | Cardinals +25% | 4 |
 | Sandals | Start | Clock ×(level + 1) | 4 |
-| Chariot | Start | Clock ×1.1 | 5 |
+| Chariot | Start | Clock ×1.1 | 7 |
 
-## Evaluation
-
-Counts are exact up to `1e300`, then towers `10↑↑h`, then symbols `H_α(m)`. Beyond `ε₀` the slow-growing count is approximated by its fast-growing index.
+Counts are exact up to `1e300`, then towers `10↑↑h`, then symbols `H_α(m)`, `H_T(m)`, and `G_T(c)`.

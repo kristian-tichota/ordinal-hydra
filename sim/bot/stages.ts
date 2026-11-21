@@ -16,15 +16,15 @@ function veteran(s: State): void {
   s.clicksLeft = CORE.manualClicks;
 }
 
-/** Wins every Arena tier but Hercules' later ψ tiers and buys every ability. */
-function seasoned(s: State, hercules: number): void {
+/** Wins every regular tier but Hercules' later ψ tiers and buys every open ability. */
+function seasoned(s: State, hercules: number, psi: boolean): void {
   const a = s.arena;
   for (const o of OPPONENTS) a.tiers[o.id] = o.id === "hercules" ? hercules : o.tiers.length;
   a.steady = STEADY.length - 1;
   a.growing = GROWING.length;
   a.pick = STEADY.length + GROWING.length - 1;
-  a.charms = CHARMS.map(() => true);
-  a.rage = RAGE.length - 1;
+  a.charms = CHARMS.map((c) => psi || !c.gate.psi);
+  a.rage = psi ? RAGE.length - 1 : RAGE.findIndex((r) => r.gate.psi) - 1;
 }
 
 /** Builds a plausible save at the entry of a layer, for playing that layer directly. */
@@ -32,7 +32,7 @@ export function stage(name: Stage): State {
   const s = fresh();
   if (name === "start") return s;
   veteran(s);
-  seasoned(s, name === "boosts" ? 9 : name === "collapse" ? 12 : 14);
+  seasoned(s, name === "boosts" ? 9 : name === "collapse" ? 12 : 14, name !== "boosts");
   if (name === "boosts") {
     s.boosts = 12;
     s.upgrades = [...MAIN];

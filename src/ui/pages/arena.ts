@@ -1,5 +1,5 @@
-import { BOONS, CHARMS, CHARM_COST_TEXT, GROWING, OPPONENTS, type OpponentSpec, PERKS, RAGE, REGROWTH, RULE_TEXT, type RuleId, STEADY, type Style } from "../../config";
-import { PERK_IDS, apples, applesEarned, boonOpen, gateMet, goalStrength, hasPerk, laurels, ownsRung, restLeft } from "../../game/arena";
+import { BOONS, CHARMS, CHARM_COST_TEXT, GROWING, OPPONENTS, PERKS, PSI_NOTE, PSI_RULE_TEXT, RAGE, REGROWTH, RULE_TEXT, type RuleId, STEADY, type Style, type TierSpec } from "../../config";
+import { PERK_IDS, apples, applesEarned, boonOpen, gateMet, goalStrength, hasPerk, laurels, ownsRung, restLeft, superOpen } from "../../game/arena";
 import { clockSpeed } from "../../game/rules";
 import type { State } from "../../game/state";
 import { strengthHtml } from "../../math/battle";
@@ -17,14 +17,15 @@ const rageStepHtml = (rank: number): string => `${RAGE[rank].label} · ${laurelC
 const clockText = (centi: number): string => times(centi / 100, 2);
 const appleHtml = (n: number): string => appleCost(n);
 const restText = (sec: number): string => (sec > 0 ? `${sec} s` : "Duel");
+const PSI_KEY = 1000;
 
-function tierHtml(spec: OpponentSpec, tier: number): string {
-  const goal = spec.tiers[tier];
+function tierHtml(ladder: readonly TierSpec[], tier: number): string {
+  const goal = ladder[tier];
   if (!goal) return "✓";
   const perk = goal.perk ? ` · ${ICON.gem}${PERKS[goal.perk].name}` : "";
   const laurel = goal.laurels > 0 ? ` · +${laurelCost(goal.laurels)}` : "";
   const apple = goal.apples > 0 ? ` · +${appleCost(goal.apples)}` : "";
-  return `≥ <span class="label strong">${strengthHtml(goalStrength(goal.goal), 10)}</span>${laurel}${apple}${perk}`;
+  return `≥ <span class="label strong">${strengthHtml(goalStrength(goal.goal))}</span>${laurel}${apple}${perk}`;
 }
 
 interface Rung {
@@ -118,22 +119,30 @@ function duelsView(game: Game): View {
   const rage = line(root, "Rage", rageBack, rageButton);
   const foes = h("div", "sec");
   root.append(foes);
-  const cards = OPPONENTS.map((spec) => {
-    const c = card(foes, `<i class="disc ${spec.id}"></i>${spec.name}`, "foe");
-    const ruleIds = Object.keys(spec.rules) as RuleId[];
-    if (ruleIds.length) tags(c.el, ruleIds.length).forEach((tag, k) => (tag.textContent = RULE_TEXT[ruleIds[k]]));
-    const pips = h("div", "pips");
-    const dots = spec.tiers.map((t) => {
+  const psiNote = h("p", "faint note", PSI_NOTE);
+  foes.append(psiNote);
+  const pipRow = (ladder: readonly TierSpec[], cls: string): [HTMLElement, HTMLElement[]] => {
+    const pips = h("div", cls);
+    const dots = ladder.map((t) => {
       const dot = h("i", t.perk ? "gem" : "");
       dot.title = t.perk ? PERKS[t.perk].name : "";
       return pips.appendChild(dot);
     });
+    return [pips, dots];
+  };
+  const cards = OPPONENTS.map((spec) => {
+    const c = card(foes, `<i class="disc ${spec.id}"></i>${spec.name}<b class="ascend">ψ</b>`, "foe");
+    const ruleIds = Object.keys(spec.rules) as RuleId[];
+    const ruleTags = ruleIds.length ? tags(c.el, ruleIds.length) : [];
+    const [pips, dots] = pipRow(spec.tiers, "pips");
+    const [psiPips, psiDots] = pipRow(spec.psiTiers, "pips psi");
     const next = h("span", "grow");
     const duel = button("Duel", () => game.duel(spec.id), "primary", hint("duel"));
-    put(c.el, pips, put(h("div", "row"), next, duel));
-    const recordText = (tier: number): string => `${tier}/${spec.tiers.length}`;
-    const nextHtml = (tier: number): string => tierHtml(spec, tier);
-    return { spec, c, dots, next, duel, recordText, nextHtml };
+    put(c.el, pips, psiPips, put(h("div", "row"), next, duel));
+    const recordText = (key: number): string => `${key % PSI_KEY}/${spec.tiers.length}${key >= PSI_KEY ? ` · ψ ${Math.floor(key / PSI_KEY) - 1}/${spec.psiTiers.length}` : ""}`;
+    const nextHtml = (key: number): string => (key < PSI_KEY ? tierHtml(spec.tiers, key) : tierHtml(spec.psiTiers, key - PSI_KEY));
+    const ruleText = (psi: number): void => ruleTags.forEach((tag, k) => (tag.textContent = (psi ? PSI_RULE_TEXT : RULE_TEXT)[ruleIds[k]]));
+    return { spec, c, dots, psiPips, psiDots, next, duel, recordText, nextHtml, ruleText, shownPsi: -1 };
   });
   const perks = section(root, "Perks");
   const perkRows = PERK_IDS.map((id) => {
@@ -192,15 +201,26 @@ function duelsView(game: Game): View {
 
   const updateFoes = (s: State): void => {
     const dueling = game.dueling();
-    for (const { spec, c, dots, next, duel, recordText, nextHtml } of cards) {
+    const psi = superOpen(s);
+    setShown(psiNote, psi);
+    for (const card of cards) {
+      const { spec, c, dots, psiPips, psiDots, next, duel, recordText, nextHtml } = card;
       const open = gateMet(s, spec.gate);
       setShown(c.el, open);
       if (!open) continue;
       const tier = s.arena.tiers[spec.id];
+      const psiTier = s.arena.psiTiers[spec.id];
       const rest = Math.ceil(restLeft(s, spec.id as Style) / 1000);
-      setTextOf(c.side, tier, recordText);
+      if (card.shownPsi !== Number(psi)) {
+        card.shownPsi = Number(psi);
+        card.ruleText(card.shownPsi);
+        setClass(c.el, "super", psi);
+        setShown(psiPips, psi);
+      }
+      setTextOf(c.side, psi ? (psiTier + 1) * PSI_KEY + tier : tier, recordText);
       for (let i = 0; i < dots.length; i++) setClass(dots[i], "won", i < tier);
-      setHtmlOf(next, tier, nextHtml);
+      for (let i = 0; i < psiDots.length; i++) setClass(psiDots[i], "won", i < psiTier);
+      setHtmlOf(next, psi && tier >= spec.tiers.length ? PSI_KEY + psiTier : tier, nextHtml);
       setTextOf(duel, rest, restText);
       setOff(duel, dueling || rest > 0);
     }

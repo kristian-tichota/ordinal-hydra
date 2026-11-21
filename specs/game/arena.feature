@@ -18,7 +18,7 @@ Feature: Arena
   Scenario: The Arena raises the game clock
     Given a game clock at a fifth of real time
     When the player holds the Sandals and Chariot boons with Golden Apples
-    Then the clock reaches about 1.6 of real time
+    Then the clock reaches about twice real time
     And casual Arena play runs about twice as fast as Ordinal Markup
 
   Scenario: Boons ease the main walls
@@ -46,6 +46,14 @@ Feature: Arena
     Then steady regrowth ignores Lull and Volley
     And each charm cancels one rule for one rung of regrowth
     And the best loadout changes as the hydra and the rungs grow
+
+  Scenario: Super-opponents past the ψ jump
+    Given a hydra on the ψ scale
+    Then every opponent becomes a super-opponent with a second ladder of new rewards
+    And the interface announces that the rules changed
+    And a cut Ω head grafts r(n) nested copies, so counts follow H and G on Buchholz terms
+    And Drain lowers Ω₂ necks, which a new charm cancels
+    And the ladders span the Collapse, the Singularity, and the Omega Challenges
 
   Scenario: Puzzles ease with progress
     Then a stronger hydra eventually wins a tier with a weaker loadout

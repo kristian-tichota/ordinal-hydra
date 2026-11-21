@@ -2,10 +2,10 @@ import type { Container } from "pixi.js";
 import { CHARMS, OPPONENTS, SOLARIZED, type Style, VIEW } from "../config";
 import { type DuelResult, opponent, regrowthLabel } from "../game/arena";
 import type { State } from "../game/state";
-import { type Battle, type Regrowth, type Rules, shown, strengthHtml, strike } from "../math/battle";
+import { type Battle, GRAFT_DEPTH, type Regrowth, type Rules, type TermBattle, cutDepth, shown, strengthHtml, strike, strikeTerm } from "../math/battle";
 import { numText } from "../math/magnitude";
 import { isZero } from "../math/ordinal";
-import { psiTree } from "../math/psi";
+import { cappedTree } from "../math/psi";
 import { rewardText } from "../ui/format";
 import type { Ui } from "../ui/ui";
 import { FoeToken } from "./foe";
@@ -47,6 +47,7 @@ export class DuelShow {
   private readonly buf = new TreeBuf();
   private readonly badge = document.createElement("div");
   private battle: Battle = { ord: [], n: 0, regrew: 0, gain: 0, mark: null };
+  private tb: TermBattle | null = null;
   private n0 = 0;
   private goals: number[] = [];
   private won: boolean[] = [];
@@ -54,8 +55,6 @@ export class DuelShow {
   private style: Style = "hercules";
   private rules: Rules = {};
   private regrowth: Regrowth = { kind: "lin" };
-  private psi = false;
-  private psiOrd = 0;
   private popped = 0;
   private collectPending = false;
   private waiting = false;
@@ -108,10 +107,9 @@ export class DuelShow {
     this.style = result.style;
     this.rules = result.rules;
     this.regrowth = f.regrowth;
-    this.psi = f.psi > 0;
-    this.psiOrd = f.psi;
     this.n0 = f.n0;
     this.battle = { ord: f.ord, n: f.n0, regrew: 0, gain: 0, mark: null };
+    this.tb = f.term ? { term: f.term, n: f.n0, regrew: 0, gain: 0, mark: null } : null;
     let learned = 0;
     for (const o of OPPONENTS) learned += s.arena.tiers[o.id];
     const [short, long] = VIEW.duelBudgetMs;
@@ -123,16 +121,18 @@ export class DuelShow {
       this.won.push(i >= result.before && i < result.after);
     });
     this.goalAt = 0;
-    const over = isZero(this.battle.ord);
+    const over = this.slain();
     this.play.start(short + (long - short) * Math.max(0, 1 - learned / VIEW.duelLearnTiers), over);
     this.collectPending = over;
     this.waiting = false;
     this.popped = 0;
     this.onDone = onDone;
     this.rimSet = false;
-    this.finalHtml = strengthHtml(result.strength, f.n0);
-    const reward = result.after > result.before ? ` · ${rewardText(result.laurels, result.apples)}` : "";
-    this.verdict = `${result.after}/${spec.tiers.length}${reward}${result.perks.length ? " · ◆" : ""}`;
+    this.finalHtml = strengthHtml(result.strength);
+    const gained = result.after > result.before || result.psiAfter > result.psiBefore;
+    const reward = gained ? ` · ${rewardText(result.laurels, result.apples)}` : "";
+    const record = f.term ? `ψ ${result.psiAfter}/${spec.psiTiers.length}` : `${result.after}/${spec.tiers.length}`;
+    this.verdict = `${record}${reward}${result.perks.length ? " · ◆" : ""}`;
     this.tint = LOOK[this.style].tint;
     const vp = this.ui.viewport();
     this.token.show(vp.x + vp.w - HOME_INSET, vp.y + vp.h * HOME_HEIGHT, this.tint, this.tex.emblems[OPPONENTS.indexOf(spec)], LOOK[this.style].aimed);
@@ -175,7 +175,7 @@ export class DuelShow {
     const focus = this.buf.focus;
     if (focus > 0) this.aim(focus);
     if (play.strikes()) this.land(quick, focus);
-    if (play.blowOver() && (isZero(this.battle.ord) || play.outOfTime)) this.finish();
+    if (play.blowOver() && (this.slain() || play.outOfTime || this.tooDeep())) this.finish();
   }
 
   /** Lands one blow: cuts a batch of heads, regrows the hydra and updates the counter. */
@@ -183,14 +183,16 @@ export class DuelShow {
     this.measureCounter();
     this.token.strike();
     if (focus > 0) this.cut(focus, quick);
-    for (let left = this.play.batch, work = VIEW.duelWork; left > 0 && work > 0 && !isZero(this.battle.ord); work--) {
-      const before = shown(this.battle, this.rules, this.n0);
-      this.battle = strike(this.battle, this.rules, this.regrowth, this.n0, Math.max(1, Math.floor(left)));
-      left -= Math.max(1, shown(this.battle, this.rules, this.n0) - before);
+    for (let left = this.play.batch, work = VIEW.duelWork; left > 0 && work > 0 && !this.slain(); work--) {
+      const before = this.counter();
+      const many = Math.max(1, Math.floor(left));
+      if (this.tb) this.tb = strikeTerm(this.tb, this.rules, this.regrowth, this.n0, many);
+      else this.battle = strike(this.battle, this.rules, this.regrowth, this.n0, many);
+      left -= Math.max(1, this.counter() - before);
     }
     this.show();
     this.count();
-    const regrew = this.battle.regrew;
+    const regrew = (this.tb ?? this.battle).regrew;
     this.badge.hidden = quick || regrew <= 1;
     if (this.badge.hidden) return;
     this.badge.textContent = `×${numText(regrew)}`;
@@ -264,8 +266,21 @@ export class DuelShow {
     }
   }
 
+  private slain(): boolean {
+    return this.tb ? this.tb.term.length === 0 : isZero(this.battle.ord);
+  }
+
+  /** Whether a Buchholz hydra has grown too deep to draw its next cut. */
+  private tooDeep(): boolean {
+    return !!this.tb && cutDepth(this.tb.term, this.rules.volley === true) > GRAFT_DEPTH;
+  }
+
+  private counter(): number {
+    return shown(this.tb ?? this.battle, this.rules, this.n0);
+  }
+
   private finish(): void {
-    this.play.finish(isZero(this.battle.ord));
+    this.play.finish(this.slain());
     this.waiting = false;
     this.badge.hidden = true;
     this.view.collectHeads();
@@ -280,7 +295,7 @@ export class DuelShow {
   }
 
   private show(): void {
-    if (this.psi) buildPsi(this.buf, psiTree(this.psiOrd));
+    if (this.tb) buildPsi(this.buf, cappedTree(this.tb.term, VIEW.maxNodes - 1, this.rules.volley === true), this.rules.volley === true);
     else buildOrd(this.buf, this.battle.ord, COPY_CAP, this.rules.volley === true);
     this.view.apply(this.buf);
   }
@@ -294,7 +309,7 @@ export class DuelShow {
 
   /** Shows the current count and rings at every tier goal it passes. */
   private count(): void {
-    const c = shown(this.battle, this.rules, this.n0);
+    const c = this.counter();
     this.ui.duel.count.textContent = numText(c);
     let passed = false;
     for (; this.goalAt < this.goals.length && c >= this.goals[this.goalAt]; this.goalAt++) {

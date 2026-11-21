@@ -32,6 +32,7 @@ function cmpTerm(s: BTerm, t: BTerm): number {
 
 /** Compares two terms in Buchholz normal form; the sign follows a − b. */
 export function cmp(a: B, b: B): number {
+  if (a === b) return 0;
   for (let i = 0; i < a.length && i < b.length; i++) {
     const c = cmpTerm(a[i], b[i]);
     if (c !== 0) return c;
@@ -118,4 +119,60 @@ export function normal(a: B): boolean {
     if (inner.some((g) => cmp(g, t.a) >= 0)) return false;
   }
   return true;
+}
+
+/** Returns the natural sum of a and b: all summands in non-increasing order. */
+export function natAdd(a: B, b: B): B {
+  const out: BTerm[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < a.length || j < b.length) {
+    const t = j >= b.length || (i < a.length && cmpTerm(a[i], b[j]) >= 0) ? a[i++] : b[j++];
+    const last = out[out.length - 1];
+    if (last && cmpTerm(last, t) === 0) out[out.length - 1] = { v: t.v, a: t.a, n: last.n + t.n };
+    else out.push(t);
+  }
+  return out;
+}
+
+/** Returns the highest label in a term. */
+export function topLabel(b: B): number {
+  let top = 0;
+  for (const t of b) top = Math.max(top, t.v, topLabel(t.a));
+  return top;
+}
+
+/** Relabels every Ω_(ν+1) neck with ν ≥ 1 as Ω_ν, keeping every node. */
+export function lower(b: B): B {
+  let out: B = ZERO;
+  for (const t of b) out = natAdd(out, [{ v: t.v > 1 ? t.v - 1 : t.v, a: lower(t.a), n: t.n }]);
+  return out;
+}
+
+function bigHtml(v: number): string {
+  return v === 1 ? "Ω" : `Ω<sub>${v}</sub>`;
+}
+
+function powHtml(base: string, e: B): string {
+  return e.length === 1 && e[0].v === 0 && e[0].a.length === 0 && e[0].n === 1 ? base : `${base}<sup>${termHtml(e)}</sup>`;
+}
+
+/** Formats D_v(a) as a collapse, or as a power of Ω_v or ω. */
+function summandHtml(v: number, a: B): string {
+  if (a.some((s) => s.v > v)) return `ψ${v > 0 ? `<sub>${v}</sub>` : ""}(${termHtml(a)})`;
+  if (v === 0) return powHtml("ω", a);
+  let e: B = ONE;
+  let low: B = ZERO;
+  for (const s of a) {
+    if (s.v < v) low = add(low, [s]);
+    else e = add(e, mul(s.a.some((x) => x.v > v) ? psi(v, s.a) : omegaPow(s.a), nat(s.n)));
+  }
+  const factor = low.length > 0 ? omegaPow(low)[0] : null;
+  return powHtml(bigHtml(v), e) + (factor ? summandHtml(factor.v, factor.a) : "");
+}
+
+/** Formats a term in Buchholz notation with powers of Ω and ω. */
+export function termHtml(b: B): string {
+  if (b.length === 0) return "0";
+  return b.map((t) => (t.v === 0 && t.a.length === 0 ? String(t.n) : summandHtml(t.v, t.a) + (t.n > 1 ? String(t.n) : ""))).join("+");
 }

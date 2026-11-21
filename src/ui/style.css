@@ -754,6 +754,24 @@ button.arm::after {
   background: var(--violet);
 }
 
+.pips.psi i {
+  border-radius: 2px;
+}
+
+.pips.psi i.won {
+  background: var(--yellow);
+}
+
+.foe .ascend {
+  display: none;
+  margin-left: 4px;
+  color: var(--yellow);
+}
+
+.foe.super .ascend {
+  display: inline;
+}
+
 .disc {
   display: inline-block;
   width: 11px;

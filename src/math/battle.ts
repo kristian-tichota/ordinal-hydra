@@ -1,18 +1,21 @@
 import Decimal from "break_eternity.js";
 import { bigText, powBig } from "./magnitude";
-import { type Ord, type Term, ZERO, add, cmp, finiteValue, fund, isSucc, isZero, mulNat, nat, natSum, omegaPow, pred, toHtml, toText } from "./ordinal";
-import { psiHtml, slowIndex } from "./psi";
+import * as Bu from "./buchholz";
+import { ONE, type Ord, type Term, ZERO, add, cmp, finiteValue, fund, isSucc, isZero, mulNat, nat, natSum, omegaPow, pred, toHtml, toText } from "./ordinal";
 
 export type Regrowth = { kind: "const"; c: number } | { kind: "lin" } | { kind: "exp" };
 
+/** A count: a number, or H or G at an index, ranked by key. */
 export type Strength =
   | { kind: "num"; mag: Decimal }
   | { kind: "fgh"; index: Ord; arg: Decimal; approx: boolean }
-  | { kind: "psi"; ord: number };
+  | { kind: "term"; term: Bu.B; key: Bu.B; label: string; arg: Decimal; slow: boolean; approx: boolean; add: number };
 
+/** A hydra copy: Cantor normal form below the ψ jump, else a labelled Buchholz term. */
 export interface Fighter {
   ord: Ord;
-  psi: number;
+  term: Bu.B | null;
+  label: string;
   n0: number;
   regrowth: Regrowth;
 }
@@ -104,26 +107,11 @@ export function slow(alpha: Ord, c: number): Decimal {
   return sum;
 }
 
-function selfTower(c: number): Decimal {
-  const reps = Math.min(c, 4096) - 1;
-  let x = new Decimal(c);
-  for (let i = 0; i < reps; i++) x = powBig(c, x);
-  return c > 4096 ? x.layeradd10(c - 4096) : x;
-}
-
 function slowStrength(f: Fighter, c: number): Strength {
-  if (f.psi > 0) {
-    if (c <= 1) return { kind: "num", mag: new Decimal(f.n0 + 1) };
-    const index = slowIndex(f.psi);
-    const level = finiteValue(index);
-    if (level === 3) return { kind: "num", mag: selfTower(c) };
-    return { kind: "fgh", index: omegaPow(index), arg: new Decimal(c), approx: true };
-  }
   return { kind: "num", mag: slow(f.ord, c).add(f.n0) };
 }
 
 function growing(f: Fighter): Strength {
-  if (f.psi > 0) return { kind: "psi", ord: f.psi };
   return hardy(f.ord, new Decimal(f.n0), f.regrowth.kind === "exp");
 }
 
@@ -132,7 +120,7 @@ function hercules(f: Fighter): Strength {
 }
 
 function lull(f: Fighter): Strength {
-  if (f.regrowth.kind === "const" || f.psi > 0) return hercules(f);
+  if (f.regrowth.kind === "const") return hercules(f);
   const start = new Decimal(f.n0);
   let sum = start;
   for (const t of f.ord) {
@@ -144,7 +132,6 @@ function lull(f: Fighter): Strength {
 }
 
 function torch(f: Fighter): Strength {
-  if (f.psi > 0) return hercules(f);
   let cur = new Decimal(f.n0);
   for (let i = f.ord.length - 1; i >= 0; i--) {
     const t = f.ord[i];
@@ -170,7 +157,7 @@ function torch(f: Fighter): Strength {
 }
 
 function lullTorch(f: Fighter): Strength {
-  if (f.regrowth.kind === "const" || f.psi > 0) return torch(f);
+  if (f.regrowth.kind === "const") return torch(f);
   let sum = new Decimal(f.n0);
   for (const t of f.ord) {
     const one = hardy(t.exp, new Decimal(f.n0), f.regrowth.kind === "exp");
@@ -186,7 +173,7 @@ function volley(f: Fighter): Strength {
   return slowStrength(f, c);
 }
 
-/** Rules an opponent fights by. Lull: the counter starts at 1 and returns to 1 after each root neck. Torch: root stumps never regrow. Drain: regrowth is one rung weaker. Volley: the largest head is cut first. */
+/** Rules an opponent fights by, as RULE_TEXT and PSI_RULE_TEXT state them. */
 export interface Rules {
   lull?: boolean;
   torch?: boolean;
@@ -200,13 +187,94 @@ export function weaken(r: Regrowth, ladder: readonly Regrowth[]): Regrowth {
   return i > 0 ? ladder[i - 1] : { kind: "const", c: 1 };
 }
 
-/** Applies Lull's starting counter and Drain's weaker rung to a fighter. */
+/** Applies Lull's starting counter and Drain's weaker rung and lowered labels to a fighter. */
 export function prepare(rules: Rules, f: Fighter, ladder: readonly Regrowth[]): Fighter {
-  return { ...f, n0: rules.lull ? 1 : f.n0, regrowth: rules.drain ? weaken(f.regrowth, ladder) : f.regrowth };
+  const out = { ...f, n0: rules.lull ? 1 : f.n0, regrowth: rules.drain ? weaken(f.regrowth, ladder) : f.regrowth };
+  if (rules.drain && f.term && Bu.topLabel(f.term) > 1) ({ term: out.term, label: out.label } = drained(f.term));
+  return out;
+}
+
+function flat(b: Bu.B): Ord {
+  let out: Ord = ZERO;
+  for (const t of b) out = add(out, omegaPow(flat(t.a), t.n));
+  return out;
+}
+
+/** Returns G's fast-growing level below the BHO: log_Ω of the argument, Ω read as ω. */
+function slowLevel(t: Bu.B): Ord {
+  const top = t[0]?.a[0];
+  if (!top || top.v === 0) return nat(2);
+  let e: Ord = ONE;
+  for (const s of top.a) if (s.v === 1) e = add(e, omegaPow(flat(s.a), s.n));
+  const k = finiteValue(e);
+  return k === null ? e : nat(k + 2);
+}
+
+function ordTerm(o: Ord): Bu.B {
+  return o.map((t) => ({ v: 0, a: ordTerm(t.exp), n: t.coef }));
+}
+
+/** Shifts an argument one cardinal level down; countable parts become their slow level. */
+function shift(b: Bu.B): Bu.B {
+  let out: Bu.B = Bu.ZERO;
+  for (const t of b) {
+    const s = t.v > 0 ? [{ v: t.v - 1, a: shift(t.a), n: t.n }] : ordTerm(omegaPow(Bu.topLabel(t.a) > 0 ? slowLevel([t]) : flat(t.a), t.n));
+    out = Bu.natAdd(out, s);
+  }
+  return out;
+}
+
+const slowKeys = new WeakMap<Bu.B, Bu.B>();
+
+/** Returns the Hardy index ranking G_t, by the Girard–Wainer level shift past the BHO. */
+export function slowKey(t: Bu.B): Bu.B {
+  let key = slowKeys.get(t);
+  if (!key) slowKeys.set(t, (key = Bu.topLabel(t) > 1 ? Bu.psi(0, shift(t[0].a)) : Bu.psi(0, ordTerm(slowLevel(t)))));
+  return key;
+}
+
+const lowered = new WeakMap<Bu.B, { term: Bu.B; label: string }>();
+
+/** Returns a term with its Ω₂ necks lowered to Ω, with its label. */
+function drained(t: Bu.B): { term: Bu.B; label: string } {
+  let out = lowered.get(t);
+  if (!out) {
+    const term = Bu.lower(t);
+    lowered.set(t, (out = { term, label: Bu.termHtml(term) }));
+  }
+  return out;
+}
+
+function regrowAt(r: Regrowth, n: number): Decimal {
+  return r.kind === "const" ? new Decimal(r.c) : r.kind === "lin" ? new Decimal(n) : powBig(2, Math.min(n, EXP_LIMIT));
+}
+
+function hTerm(f: Fighter, arg: Decimal, approx: boolean, plus = 0): Strength {
+  return { kind: "term", term: f.term!, key: f.term!, label: f.label, arg, slow: false, approx, add: plus };
+}
+
+function rootNecks(t: Bu.B): number {
+  let n = 0;
+  for (const s of t) n += s.n;
+  return n;
+}
+
+/** Evaluates a prepared Buchholz hydra: H_T for growing regrowth, n₀ + G_T for constant or Volley. */
+function psiBattle(rules: Rules, f: Fighter): Strength {
+  const r = f.regrowth;
+  if (r.kind === "const" || rules.volley) {
+    return { kind: "term", term: f.term!, key: slowKey(f.term!), label: f.label, arg: regrowAt(r, f.n0), slow: true, approx: false, add: f.n0 };
+  }
+  const exp = r.kind === "exp";
+  if (rules.lull && !rules.torch && !exp) return { kind: "num", mag: new Decimal(f.n0 + rootNecks(f.term!)) };
+  if (rules.lull) return hTerm(f, regrowAt(r, 1), true);
+  if (rules.torch) return hTerm(f, regrowAt(r, f.n0).sub(1), true, 1);
+  return hTerm(f, regrowAt(r, f.n0), exp);
 }
 
 /** Evaluates a prepared fighter under the cutting rules. */
 export function evaluate(rules: Rules, f: Fighter): Strength {
+  if (f.term) return psiBattle(rules, f);
   if (rules.volley) return volley(f);
   if (rules.lull && rules.torch) return lullTorch(f);
   if (rules.torch) return torch(f);
@@ -218,23 +286,31 @@ export function battle(rules: Rules, f: Fighter, ladder: readonly Regrowth[]): S
   return evaluate(rules, prepare(rules, f, ladder));
 }
 
-const RANK = { num: 0, fgh: 1, psi: 2 } as const;
-
+/** Orders counts: numbers below symbols, symbols by Hardy index, then argument. */
 export function cmpStrength(a: Strength, b: Strength): number {
-  if (a.kind !== b.kind) return RANK[a.kind] < RANK[b.kind] ? -1 : 1;
-  if (a.kind === "num" && b.kind === "num") return a.mag.cmp(b.mag);
+  if (a.kind === "num" || b.kind === "num") return a.kind !== b.kind ? (a.kind === "num" ? -1 : 1) : (a as { mag: Decimal }).mag.cmp((b as { mag: Decimal }).mag);
   if (a.kind === "fgh" && b.kind === "fgh") return cmp(a.index, b.index) || a.arg.cmp(b.arg);
-  if (a.kind === "psi" && b.kind === "psi") return a.ord === b.ord ? 0 : a.ord < b.ord ? -1 : 1;
-  return 0;
+  const ka = a.kind === "term" ? a.key : ordTerm(a.index);
+  const kb = b.kind === "term" ? b.key : ordTerm(b.index);
+  return Math.sign(Bu.cmp(ka, kb)) || a.arg.cmp(b.arg) || (a.kind === "term" ? a.add : 0) - (b.kind === "term" ? b.add : 0);
 }
 
 function single(index: Ord): Ord | null {
   return index.length === 1 && index[0].coef === 1 && !isZero(index[0].exp) ? index[0].exp : null;
 }
 
-export function strengthHtml(s: Strength, n0 = 3): string {
+function termCount(s: Extract<Strength, { kind: "term" }>, arg: string, label: string): string {
+  return `${s.approx ? "≈" : ""}${s.slow ? "G" : "H"}<sub>${label}</sub>(${arg})${s.add ? `+${s.add}` : ""}`;
+}
+
+/** Turns sub- and superscripts into plain text. */
+export function plainText(html: string): string {
+  return html.replace(/<sub>(.*?)<\/sub>/g, "_$1").replace(/<sup>/g, "^(").replace(/<\/sup>/g, ")");
+}
+
+export function strengthHtml(s: Strength): string {
   if (s.kind === "num") return bigText(s.mag, true);
-  if (s.kind === "psi") return `f<sub>${psiHtml(s.ord)}</sub>(${n0})`;
+  if (s.kind === "term") return termCount(s, bigText(s.arg, true), s.label || Bu.termHtml(s.term));
   const delta = single(s.index);
   const head = delta ? `f<sub>${toHtml(delta, 2)}</sub>` : `H<sub>${toHtml(s.index, 2)}</sub>`;
   return `${s.approx ? "≈" : ""}${head}(${bigText(s.arg, true)})`;
@@ -242,7 +318,7 @@ export function strengthHtml(s: Strength, n0 = 3): string {
 
 export function strengthText(s: Strength): string {
   if (s.kind === "num") return bigText(s.mag);
-  if (s.kind === "psi") return `f_psi(${s.ord.toExponential(3)})`;
+  if (s.kind === "term") return plainText(termCount(s, bigText(s.arg), s.label || Bu.termHtml(s.term)));
   const delta = single(s.index);
   return `${delta ? `f_${toText(delta)}` : `H_${toText(s.index)}`}(${bigText(s.arg)})`;
 }
@@ -307,6 +383,103 @@ function settle(b: Battle, n0: number): Battle {
   return { ord: b.ord, n: n0, regrew: b.regrew, gain: b.gain + b.n - n0, mark: null };
 }
 
-export function shown(b: Battle, rules: Rules, n0: number): number {
+export function shown(b: { n: number; gain: number; mark: unknown }, rules: Rules, n0: number): number {
   return rules.lull ? n0 + b.gain + (b.mark ? b.n - n0 : 0) : b.n;
+}
+
+export interface TermBattle {
+  term: Bu.B;
+  n: number;
+  regrew: number;
+  gain: number;
+  mark: Bu.B | null;
+}
+
+/** Nested copies drawn per graft, and the depth that grafts may reach, in the animation. */
+const GRAFT_CAP = 16;
+export const GRAFT_DEPTH = 20;
+
+/** Returns the depth of the head that the next blow cuts. */
+export function cutDepth(term: Bu.B, largestFirst: boolean): number {
+  let d = 0;
+  for (let sum = term; sum.length > 0; d++) sum = sum[largestFirst && d === 0 ? 0 : sum.length - 1].a;
+  return d;
+}
+
+interface Step {
+  sum: Bu.B;
+  i: number;
+}
+
+function replaceOne(sum: Bu.B, i: number, rep: Bu.B): Bu.B {
+  const rest = sum.slice();
+  const t = sum[i];
+  if (t.n > 1) rest[i] = { v: t.v, a: t.a, n: t.n - 1 };
+  else rest.splice(i, 1);
+  return Bu.natAdd(rest, rep);
+}
+
+/** Replaces one summand copy at depth d by rep, rebuilding sums up to depth stop. */
+function rebuild(path: readonly Step[], d: number, rep: Bu.B, stop: number): Bu.B {
+  let sum = replaceOne(path[d].sum, path[d].i, rep);
+  for (let e = d - 1; e >= stop; e--) {
+    const p = path[e].sum[path[e].i];
+    sum = replaceOne(path[e].sum, path[e].i, [{ v: p.v, a: sum, n: 1 }]);
+  }
+  return sum;
+}
+
+function settleTerm(b: TermBattle, n0: number): TermBattle {
+  if (!b.mark || Bu.cmp(b.term, b.mark) !== 0) return b;
+  return { term: b.term, n: n0, regrew: b.regrew, gain: b.gain + b.n - n0, mark: null };
+}
+
+/** Applies blows to a Buchholz hydra; a cut Ω_(u+1) head grafts r(n) nested relabelled copies. */
+export function strikeTerm(b: TermBattle, rules: Rules, regrowth: Regrowth, n0: number, many: number): TermBattle {
+  const path: Step[] = [];
+  for (let sum = b.term, first = !!rules.volley; ; first = false) {
+    const i = first ? 0 : sum.length - 1;
+    path.push({ sum, i });
+    if (sum[i].a.length === 0) break;
+    sum = sum[i].a;
+  }
+  const last = path.length - 1;
+  const head = path[last].sum[path[last].i];
+  const orpheus = !!rules.lull;
+  if (last === 0) {
+    const k = Math.min(many, head.n);
+    const rest = b.term.slice();
+    if (head.n > k) rest[path[0].i] = { v: head.v, a: head.a, n: head.n - k };
+    else rest.splice(path[0].i, 1);
+    if (orpheus && !b.mark) return { term: rest, n: n0, regrew: 0, gain: b.gain + k, mark: null };
+    const next: TermBattle = { term: rest, n: b.n + k, regrew: 0, gain: b.gain, mark: b.mark };
+    return orpheus ? settleTerm(next, n0) : next;
+  }
+  const fresh = orpheus && !b.mark;
+  const mark = fresh ? replaceOne(b.term, path[0].i, Bu.ZERO) : b.mark;
+  let n = fresh ? n0 : b.n;
+  const r = regrown(regrowth, n);
+  let term: Bu.B;
+  let regrew = r;
+  if (head.v === 0) {
+    const p = path[last - 1].sum[path[last - 1].i];
+    const trimmed = replaceOne(p.a, path[last].i, Bu.ZERO);
+    const torch = rules.torch && last === 1;
+    term = rebuild(path, last - 1, [{ v: p.v, a: trimmed, n: torch ? 1 : r }], 0);
+    if (torch) {
+      n++;
+      regrew = 0;
+    }
+  } else {
+    const u = head.v - 1;
+    let j = last - 1;
+    while (j > 0 && path[j].sum[path[j].i].v > u) j--;
+    const y = path[j].sum[path[j].i];
+    let graft: Bu.B = [{ v: u, a: Bu.ZERO, n: 1 }];
+    const fit = Math.floor((GRAFT_DEPTH - last) / (last - j));
+    for (let k = Math.max(1, Math.min(r, GRAFT_CAP, fit)); k > 0; k--) graft = [{ v: u, a: rebuild(path, last, graft, j + 1), n: 1 }];
+    term = rebuild(path, j, [{ v: y.v, a: rebuild(path, last, graft, j + 1), n: 1 }], 0);
+  }
+  const next: TermBattle = { term, n, regrew, gain: b.gain, mark };
+  return orpheus ? settleTerm(next, n0) : next;
 }

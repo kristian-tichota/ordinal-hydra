@@ -1,5 +1,5 @@
 import * as Bu from "./buchholz";
-import { OMEGA, ONE, type Ord, add, isOne, mulNat, nat, omegaPow, toHtml } from "./ordinal";
+import { OMEGA, ONE, type Ord, isOne, nat, omegaPow, toHtml } from "./ordinal";
 
 export const PSI_UNIT = 1e270;
 export const PSI_START = 4e270;
@@ -329,30 +329,31 @@ export function psiTerm(ord: number, depth = 0): Bu.B {
   return Bu.psi(0, mark.arg(open ? mark.low : psiTerm(inner, depth + 1)));
 }
 
-/** Builds the Buchholz hydra of a post-epsilon ordinal; a node's label is its cardinal level. */
-export function psiTree(ord: number): PNode {
-  if (ord >= BHO * (1 - 1e-9)) return { label: 0, kids: kidsOfTerm(psiTerm(ord)) };
-  return { label: 0, kids: [{ label: 0, kids: termKids(termOf(decompose(ord))) }] };
+/** Builds the hydra of a Buchholz term; a node's label is its cardinal level. */
+export function treeOfTerm(b: Bu.B): PNode {
+  return { label: 0, kids: kidsOfTerm(b) };
 }
 
-const W2 = omegaPow(nat(2));
-
-/** Returns the fast-growing index matched by the slow-growing hierarchy at a post-epsilon ordinal. */
-export function slowIndex(ord: number): Ord {
-  const m = MARKS[markIndex(ord)];
-  const poly = add(mulNat(W2, m.a), mulNat(OMEGA, m.c));
-  switch (m.hole) {
-    case "coef":
-      return m.a + m.c === 0 ? nat(m.d + 2) : add(poly, nat(m.d));
-    case "expAdd":
-      return m.a + m.c === 0 ? OMEGA : add(poly, nat(3));
-    case "expOmega":
-      return add(mulNat(W2, m.a), mulNat(OMEGA, 3));
-    case "expOmega2":
-      return mulNat(W2, 3);
-    case "expExp":
-      return omegaPow(OMEGA);
-    default:
-      return omegaPow(omegaPow(OMEGA));
+function cappedKids(b: Bu.B, left: { n: number }, first: boolean): PNode[] {
+  const out: (PNode | null)[] = b.map(() => null);
+  for (let k = 0; k < b.length && left.n > 0; k++) {
+    const i = first ? (k === 0 ? 0 : b.length - k) : b.length - 1 - k;
+    const t = b[i];
+    left.n--;
+    const node: PNode = t.n > 1 ? { label: t.v, kids: [], copies: t.n } : { label: t.v, kids: [] };
+    out[i] = node;
+    node.kids = cappedKids(t.a, left, false);
   }
+  return out.filter((x): x is PNode => x !== null);
+}
+
+/** Builds at most budget nodes of a hydra: the next cut's path first, then right to left. */
+export function cappedTree(b: Bu.B, budget: number, largestFirst: boolean): PNode {
+  return { label: 0, kids: cappedKids(b, { n: budget }, largestFirst) };
+}
+
+/** Builds the Buchholz hydra of a post-epsilon ordinal. */
+export function psiTree(ord: number): PNode {
+  if (ord >= BHO * (1 - 1e-9)) return treeOfTerm(psiTerm(ord));
+  return { label: 0, kids: [{ label: 0, kids: termKids(termOf(decompose(ord))) }] };
 }

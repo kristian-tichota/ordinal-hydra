@@ -2,15 +2,14 @@
 
 ## Open Items
 
-- Beyond `ε₀` the labels follow the Ordinal Markup scale. Growth is not a hydra operation there and no Buchholz battle is modelled.
-- Slow-growing counts beyond `ε₀` are coarse estimates of the fast-growing level.
+- Beyond `ε₀` the labels follow the Ordinal Markup scale. Growth is not a hydra operation there; duels play the Buchholz battle.
+- Slow-growing counts on Buchholz hydras are ranked by an estimate of the Girard–Wainer level shift.
 - The pacing bot reaches boost 24 by 600 h without Collapse; later layers are played from prepared saves (`--from`).
-- Arena rules act on real hydras only; on the `ψ` scale a duel counts the mark, so the puzzles end at the `ψ` jump.
+- The main ordinal freezes in the Incrementyverse, so the super-opponent ladders end with the Omega Challenges.
 
 ## Next Layers
 
-1. Buchholz duels past the `ψ` jump, so the Arena continues on the hydras of `docs/ui/view.md`.
-2. An ending in the Incrementyverse that lifts the hydra through labels 3 to `ω`, up to `ψ₀(ε_(Ω_ω+1))`.
+1. An ending in the Incrementyverse that lifts the hydra through labels 3 to `ω`, up to `ψ₀(ε_(Ω_ω+1))`.
 
 ## Arena Extensions
 
