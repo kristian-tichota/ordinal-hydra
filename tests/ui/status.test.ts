@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import { boostCost, challengeGoal } from "../../src/game/rules";
+import { State, fresh } from "../../src/game/state";
+import { begun, eta, incrementyReady, nextGoal, progress, targetHtml } from "../../src/ui/status";
+
+function state(patch: Partial<State>): State {
+  return Object.assign(fresh(), patch);
+}
+
+describe("next goal", () => {
+  it("prefers the Challenge goal, then Factor Shift, then Factor Boost", () => {
+    const c = state({ challenge: 3, upgrades: [4] });
+    expect(nextGoal(c)).toEqual({ name: "Challenge 3", cost: challengeGoal(c) });
+    expect(nextGoal(fresh())).toEqual({ name: "Factor Shift", cost: 200 });
+    const b = state({ boostUnlocked: true, shifts: 7 });
+    expect(nextGoal(b)).toEqual({ name: "Factor Boost", cost: boostCost(b) });
+  });
+
+  it("is absent when no shift is left and boosts are locked", () => {
+    expect(nextGoal(state({ shifts: 8 }))).toBeNull();
+  });
+});
+
+describe("goal metrics", () => {
+  it("names the ordinal whose Markup reaches the goal", () => {
+    expect(targetHtml(fresh(), 200)).toBe("ω<sup>2</sup>2");
+    expect(targetHtml(state({ op: 300 }), 200)).toBe("✓");
+  });
+
+  it("measures progress on a logarithmic scale", () => {
+    expect(progress(fresh(), 200)).toBe(0);
+    expect(progress(state({ op: 1e4 }), 1e8)).toBeCloseTo(0.5, 4);
+    expect(progress(state({ op: 300 }), 200)).toBe(1);
+  });
+
+  it("estimates time from passive OP", () => {
+    expect(eta(fresh(), 200)).toBe(Infinity);
+    expect(eta(state({ upgrades: [7] }), 2e4)).toBe(1000);
+    expect(eta(state({ op: 300 }), 200)).toBe(0);
+  });
+});
+
+describe("reveals", () => {
+  it("starts after the first milestone", () => {
+    expect(begun(fresh())).toBe(false);
+    expect(begun(state({ shifts: 1 }))).toBe(true);
+    expect(begun(state({ markupUnlocked: true }))).toBe(true);
+  });
+
+  it("flags Incrementy only once it can buy something", () => {
+    expect(incrementyReady(fresh())).toBe(false);
+    expect(incrementyReady(state({ upgrades: [8] }))).toBe(false);
+  });
+});
