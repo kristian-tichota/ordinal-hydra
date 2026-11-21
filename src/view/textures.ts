@@ -10,6 +10,7 @@ export const SLEEPY_SIZE = 256;
 export const CROWN_WIDTH = 128;
 export const EMBLEM_SIZE = 128;
 export const PILL_RADIUS = 16;
+export const BAR_LENGTH = 128;
 
 const WHITE = "#ffffff";
 
@@ -36,6 +37,7 @@ export interface Textures {
   sparkle: Texture;
   ring: Texture;
   pill: Texture;
+  bar: Texture;
   glow: Texture;
   emblems: Texture[];
 }
@@ -277,6 +279,12 @@ export function createTextures(): Textures {
       g.fillStyle = WHITE;
       g.beginPath();
       g.roundRect(0, 0, PILL_RADIUS * 3, PILL_RADIUS * 2, PILL_RADIUS);
+      g.fill();
+    }),
+    bar: make(BAR_LENGTH, 16, (g) => {
+      g.fillStyle = WHITE;
+      g.beginPath();
+      g.roundRect(0, 2, BAR_LENGTH, 12, 6);
       g.fill();
     }),
     glow: make(GLOW_SIZE, GLOW_SIZE, (g) => {

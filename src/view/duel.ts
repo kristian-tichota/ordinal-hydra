@@ -9,6 +9,7 @@ import { psiTree } from "../math/psi";
 import { rewardText } from "../ui/format";
 import type { Ui } from "../ui/ui";
 import { FoeToken } from "./foe";
+import { Spring } from "./spring";
 import type { Fx } from "./fx";
 import type { HydraView } from "./hydra";
 import { BLOWS, FINISH, HOLD, Playback } from "./playback";
@@ -31,6 +32,12 @@ const HOME_HEIGHT = 0.42;
 const BUMP: Keyframe[] = [{ transform: "scale(1.3)" }, { transform: "scale(1)" }];
 const BUMP_MS = 280;
 const POP_SPREAD = 0.7;
+const RIM_GAP = 34;
+const RIM_W = 4;
+const FACE_W = 8;
+const FAN = 1.2;
+const CUT_AT = 0.62;
+const SLASH = 34;
 
 /** Plays a finished Arena battle blow by blow on the hydra, then shows its result. */
 export class DuelShow {
@@ -60,6 +67,14 @@ export class DuelShow {
   private goalY = 0;
   private counterX = 0;
   private counterY = 0;
+  private dt = 0;
+  private cutX = 0;
+  private cutY = 0;
+  private rimSet = false;
+  private readonly rimAngle = new Spring();
+  private readonly rimR = new Spring();
+  private readonly faceX = new Spring();
+  private readonly faceY = new Spring();
 
   constructor(
     private readonly view: HydraView,
@@ -114,6 +129,7 @@ export class DuelShow {
     this.waiting = false;
     this.popped = 0;
     this.onDone = onDone;
+    this.rimSet = false;
     this.finalHtml = strengthHtml(result.strength, f.n0);
     const reward = result.after > result.before ? ` · ${rewardText(result.laurels, result.apples)}` : "";
     this.verdict = `${result.after}/${spec.tiers.length}${reward}${result.perks.length ? " · ◆" : ""}`;
@@ -143,6 +159,7 @@ export class DuelShow {
   update(dt: number, time: number): void {
     if (!this.active) return;
     this.play.advance(dt);
+    this.dt = dt;
     this.token.begin(dt, time);
     this.goalX = this.token.restX;
     this.goalY = this.token.restY;
@@ -156,10 +173,7 @@ export class DuelShow {
     const play = this.play;
     const quick = play.quick;
     const focus = this.buf.focus;
-    if (focus > 0) {
-      this.goalX = this.view.screenX(focus);
-      this.goalY = this.view.screenY(focus);
-    }
+    if (focus > 0) this.aim(focus);
     if (play.strikes()) this.land(quick, focus);
     if (play.blowOver() && (isZero(this.battle.ord) || play.outOfTime)) this.finish();
   }
@@ -168,7 +182,7 @@ export class DuelShow {
   private land(quick: boolean, focus: number): void {
     this.measureCounter();
     this.token.strike();
-    if (focus > 0) this.fx.pop(this.view.screenX(focus), this.view.screenY(focus), 22, this.tint, this.counterX, this.counterY, quick ? 0 : 1);
+    if (focus > 0) this.cut(focus, quick);
     for (let left = this.play.batch, work = VIEW.duelWork; left > 0 && work > 0 && !isZero(this.battle.ord); work--) {
       const before = shown(this.battle, this.rules, this.n0);
       this.battle = strike(this.battle, this.rules, this.regrowth, this.n0, Math.max(1, Math.floor(left)));
@@ -180,8 +194,44 @@ export class DuelShow {
     this.badge.hidden = quick || regrew <= 1;
     if (this.badge.hidden) return;
     this.badge.textContent = `×${numText(regrew)}`;
-    this.badge.style.left = `${this.goalX}px`;
-    this.badge.style.top = `${this.goalY}px`;
+    this.badge.style.left = `${this.cutX}px`;
+    this.badge.style.top = `${this.cutY}px`;
+  }
+
+  /** Moves the tool along a circle outside the hydra to the polar angle of the next cut and faces that head. */
+  private aim(focus: number): void {
+    const view = this.view;
+    const a = Math.max(-FAN, Math.min(FAN, view.restAngle(focus)));
+    const r = view.rim + RIM_GAP;
+    if (!this.rimSet) {
+      this.rimSet = true;
+      this.rimAngle.set(a);
+      this.rimR.set(r);
+      this.faceX.set(view.screenX(focus));
+      this.faceY.set(view.screenY(focus));
+    }
+    const angle = this.rimAngle.step(a, RIM_W, this.dt);
+    const radius = this.rimR.step(r, RIM_W, this.dt);
+    this.goalX = view.polarX(angle, radius);
+    this.goalY = view.polarY(angle, radius);
+    this.token.face(this.faceX.step(view.screenX(focus), FACE_W, this.dt), this.faceY.step(view.screenY(focus), FACE_W, this.dt));
+  }
+
+  /** Marks the cut with a stroke across the cut neck. */
+  private cut(focus: number, quick: boolean): void {
+    const view = this.view;
+    const hx = view.screenX(focus);
+    const hy = view.screenY(focus);
+    this.cutX = hx;
+    this.cutY = hy;
+    const p = this.buf.parent[focus];
+    const dx = hx - view.screenX(p);
+    const dy = hy - view.screenY(p);
+    const far = dx * dx + dy * dy > 64;
+    const x = far ? hx - dx * (1 - CUT_AT) : hx;
+    const y = far ? hy - dy * (1 - CUT_AT) : hy;
+    this.fx.slash(x, y, view.neckAngle(focus), Math.max(18, Math.min(40, SLASH * view.scale)), this.tint);
+    if (!quick) this.fx.sparks(x, y, 22, this.tint, this.counterX, this.counterY, 1);
   }
 
   /** Pops the remaining heads, collapses the hydra, then shows the final count. */

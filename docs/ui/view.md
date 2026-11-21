@@ -16,7 +16,7 @@
 
 A duel plays the real battle blow by blow. Blows start at 420 ms and speed up to 110 ms; after 40 % of the time budget each frame cuts a growing batch of blows. The budget falls from 26 s to 7 s as Arena tiers are won, so early battles play out in full. A battle that outlasts the budget pops every head and prints the final count. The counter rings at every tier goal it passes. A click on the stage hurries the battle and `Esc` skips it. The game continues during the animation.
 
-Each opponent is a token in its own color that carries its tool as a glyph: club, note, flame, drop, arrow, three bodies, or apple. For every blow the tool leaves the token and strikes the head that the style cuts. The hydra moves aside to clear the counter and the token, and its heads track the tool.
+Each opponent is a token in its own color that carries its tool as a glyph: club, note, flame, drop, arrow, three bodies, or apple. At the first blow the tool leaves the token. It then rides a circle just outside the farthest head, at the polar angle of the next head to be cut, and faces that head. Each blow draws a stroke in the opponent's color across the cut neck. The tool chops with the stroke shape τ(1−τ)² over 0.24 s; a blow that lands during a chop starts no new chop. The hydra moves aside to clear the counter and the token, and its heads track the tool.
 
 ## Theme
 

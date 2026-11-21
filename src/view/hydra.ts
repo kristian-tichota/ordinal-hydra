@@ -21,6 +21,7 @@ export class HydraView {
   readonly popX = new Float32Array(POPS);
   readonly popY = new Float32Array(POPS);
   readonly popTint = new Uint32Array(POPS);
+  rim = 0;
 
   private readonly scene = new Container();
   private readonly slots = new Slots();
@@ -82,6 +83,31 @@ export class HydraView {
   screenY(index: number): number {
     const s = this.slots.slotOf[index];
     return s < 0 ? this.camera.y : this.camera.y + this.slots.y[s] * this.camera.scale;
+  }
+
+  get scale(): number {
+    return this.camera.scale;
+  }
+
+  /** Returns the polar angle of a tree node's rest position about the body. */
+  restAngle(index: number): number {
+    const s = this.slots.slotOf[index];
+    return s < 0 ? 0 : Math.atan2(this.slots.restX[s], -this.slots.restY[s]);
+  }
+
+  /** Returns the rest angle of the neck that ends at a tree node. */
+  neckAngle(index: number): number {
+    const s = this.slots.slotOf[index];
+    return s < 0 ? 0 : this.slots.restSeg[s];
+  }
+
+  /** Returns the screen x of a point at polar angle and world radius about the body. */
+  polarX(angle: number, r: number): number {
+    return this.camera.x + Math.sin(angle) * r * this.camera.scale;
+  }
+
+  polarY(angle: number, r: number): number {
+    return this.camera.y - Math.cos(angle) * r * this.camera.scale;
   }
 
   /** Records screen positions of up to 96 live heads for pop effects. */
@@ -151,13 +177,16 @@ export class HydraView {
     let minX = -VIEW.bodyRadius * 2;
     let maxX = VIEW.bodyRadius * 2;
     let minY = -VIEW.bodyRadius;
+    let rim: number = VIEW.bodyRadius;
     for (let s = 0; s < SLOTS; s++) {
       if (state[s] !== LIVE || parent[s] < 0) continue;
       const r = restRadius[s] * (leaf[s] ? 1.6 : 1.2) + VIEW.wander * 2;
       minX = Math.min(minX, restX[s] - r);
       maxX = Math.max(maxX, restX[s] + r);
       minY = Math.min(minY, restY[s] - r);
+      rim = Math.max(rim, Math.sqrt(restX[s] * restX[s] + restY[s] * restY[s]) + r);
     }
+    this.rim = rim;
     this.camera.frame(minX, maxX, minY);
   }
 }

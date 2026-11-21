@@ -41,11 +41,6 @@ export class Playback {
     return this.gap < QUICK_MS;
   }
 
-  /** True until the current blow has landed. */
-  get winding(): boolean {
-    return !this.struck;
-  }
-
   /** Returns true once per blow, when it lands. */
   strikes(): boolean {
     if (this.struck || this.clock < this.gap * STRIKE_AT) return false;

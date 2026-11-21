@@ -20,7 +20,6 @@ describe("duel playback", () => {
     play.advance((VIEW.duelStepMs * 0.1) / 1000);
     expect(play.strikes()).toBe(true);
     expect(play.strikes()).toBe(false);
-    expect(play.winding).toBe(false);
   });
 
   it("speeds blows up down to the minimum gap", () => {

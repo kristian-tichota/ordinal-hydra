@@ -8,13 +8,16 @@ const TOOL_SCALE = (TOKEN * 1.45) / EMBLEM_SIZE;
 const REACH = TOKEN * 1.5;
 const BOB = 3;
 const BOB_HZ = 3;
-const PUNCH_DECAY = 8;
 const GLIDE = 11;
-const PUNCH_SCALE = 0.15;
-const PUNCH_TURN = 0.4;
+const CHOP_SECONDS = 0.24;
+const CHOP_PEAK = 27 / 4;
+const CHOP_SCALE = 0.15;
+const CHOP_TURN = 0.5;
+const CHOP_LUNGE = 14;
+const TOKEN_SWELL = 0.12;
 const WOBBLE_HZ = 3;
 
-/** The opponent's token and the tool that leaves it to strike heads. */
+/** The opponent's token and the tool that leaves it to chop heads. */
 export class FoeToken {
   readonly layer = new Container();
   x = 0;
@@ -26,7 +29,9 @@ export class FoeToken {
   private homeX = 0;
   private homeY = 0;
   private bob = 0;
-  private punch = 0;
+  private chopAt = 1;
+  private faceX = NaN;
+  private faceY = 0;
   private tint = 0xffffff;
   private bg: number = SOLARIZED.base3;
   private aimed = false;
@@ -70,7 +75,8 @@ export class FoeToken {
     this.y = homeY;
     this.gx.set(homeX);
     this.gy.set(homeY);
-    this.punch = 0;
+    this.chopAt = 1;
+    this.faceX = NaN;
     this.layer.visible = true;
   }
 
@@ -78,15 +84,28 @@ export class FoeToken {
     this.layer.visible = false;
   }
 
-  /** Bobs the token and lets the last punch fade. */
+  /** Bobs the token and advances the current chop. */
   begin(dt: number, time: number): void {
     this.bob = Math.sin(time * BOB_HZ) * BOB;
     this.foe.position.set(this.homeX, this.homeY + this.bob);
-    this.punch *= Math.exp(-dt * PUNCH_DECAY);
+    this.chopAt = Math.min(1, this.chopAt + dt / CHOP_SECONDS);
   }
 
+  /** Starts a chop unless one is in progress, so chops never exceed 1 / CHOP_SECONDS per second. */
   strike(): void {
-    this.punch = 1;
+    if (this.chopAt >= 1) this.chopAt = 0;
+  }
+
+  /** Makes the tool face a point until the token is shown again. */
+  face(x: number, y: number): void {
+    this.faceX = x;
+    this.faceY = y;
+  }
+
+  /** Returns the chop stroke τ(1−τ)² normalized to a peak of 1 at τ = 1/3. */
+  private get chop(): number {
+    const t = this.chopAt;
+    return CHOP_PEAK * t * (1 - t) * (1 - t);
   }
 
   /** Eases the tool toward the goal; it fades into the token glyph near home. */
@@ -97,12 +116,17 @@ export class FoeToken {
     const hy = this.y - this.homeY - this.bob;
     const away = Math.min(1, Math.sqrt(hx * hx + hy * hy) / REACH);
     const tool = this.tool;
+    const chop = this.chop;
+    this.foe.scale.set(1 + TOKEN_SWELL * chop * (1 - away));
     this.glyph.alpha = 1 - 0.7 * away;
     tool.visible = away > 0.02;
-    tool.position.set(this.x, this.y);
     tool.tint = mix(this.bg, this.tint, away);
-    tool.scale.set(TOOL_SCALE * (1 - 0.25 * away + PUNCH_SCALE * this.punch));
-    const aim = (Math.atan2(hy, hx) + Math.PI / 4) * away;
-    tool.rotation = this.aimed ? aim - this.punch * PUNCH_TURN : Math.sin(time * WOBBLE_HZ) * 0.25 * away;
+    tool.scale.set(TOOL_SCALE * (1 - 0.25 * away + CHOP_SCALE * chop));
+    const facing = !Number.isNaN(this.faceX);
+    const dir = facing ? Math.atan2(this.faceY - this.y, this.faceX - this.x) : Math.atan2(hy, hx);
+    const lunge = facing ? CHOP_LUNGE * chop : 0;
+    tool.position.set(this.x + Math.cos(dir) * lunge, this.y + Math.sin(dir) * lunge);
+    const aim = (dir + Math.PI / 4) * (facing ? 1 : away);
+    tool.rotation = this.aimed ? aim - chop * CHOP_TURN : Math.sin(time * WOBBLE_HZ) * 0.25 * away;
   }
 }

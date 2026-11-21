@@ -1,11 +1,15 @@
 import { Container, Sprite } from "pixi.js";
 import { VIEW } from "../config";
-import { RING_RADIUS, SPARKLE_RADIUS, type Textures, centered } from "./textures";
+import { BAR_LENGTH, RING_RADIUS, SPARKLE_RADIUS, type Textures, centered } from "./textures";
 
 const N = VIEW.sparkles;
 const NONE = 0;
 const RING = 1;
 const SPARK = 2;
+const SLASH = 3;
+const SLASH_SECONDS = 0.32;
+const DRAW_IN = 0.3;
+const BAR_SCALE = 0.25;
 const RING_SECONDS = 0.38;
 const RING_GROWTH = 1.5;
 const SPIN = 2.5;
@@ -51,7 +55,8 @@ export class Fx {
     this.span[i] = span;
     this.size[i] = size;
     const s = this.sprites[i];
-    s.texture = kind === RING ? this.tex.ring : this.tex.sparkle;
+    s.texture = kind === RING ? this.tex.ring : kind === SPARK ? this.tex.sparkle : this.tex.bar;
+    s.rotation = 0;
     s.tint = tint;
     s.alpha = 1;
     s.visible = true;
@@ -62,9 +67,20 @@ export class Fx {
     this.spawn(RING, x, y, size, RING_SECONDS, tint);
   }
 
+  /** Draws a short stroke across a neck at angle, then fades it. */
+  slash(x: number, y: number, angle: number, length: number, tint: number): void {
+    const i = this.spawn(SLASH, x, y, length, SLASH_SECONDS, tint);
+    this.sprites[i].rotation = angle;
+  }
+
   /** Pops a bubble: one ring and sparkles on quadratic Bézier arcs bowed in golden-angle directions. */
   pop(x: number, y: number, size: number, tint: number, tx: number, ty: number, sparks: number): void {
     this.ring(x, y, size, tint);
+    this.sparks(x, y, size, tint, tx, ty, sparks);
+  }
+
+  /** Sends sparkles on quadratic Bézier arcs bowed in golden-angle directions. */
+  sparks(x: number, y: number, size: number, tint: number, tx: number, ty: number, sparks: number): void {
     for (let n = 0; n < sparks; n++) {
       this.turn += GOLDEN;
       const k = this.turn % 1;
@@ -89,6 +105,14 @@ export class Fx {
         this.kind[i] = NONE;
         this.alive--;
         s.visible = false;
+        continue;
+      }
+      if (kind === SLASH) {
+        const grow = Math.min(1, t / DRAW_IN);
+        const reach = 1 - (1 - grow) * (1 - grow);
+        s.position.set(this.x[i], this.y[i]);
+        s.scale.set((this.size[i] * reach) / BAR_LENGTH, BAR_SCALE);
+        s.alpha = t < DRAW_IN ? 1 : 1 - (t - DRAW_IN) / (1 - DRAW_IN);
         continue;
       }
       if (kind === RING) {

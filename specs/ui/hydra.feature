@@ -5,6 +5,7 @@ Feature: Hydra view
     Then necks undulate and a heartbeat travels from the body to the heads
     And heads blink and turn toward the pointer
     And the animation follows the display refresh rate
+    And motion never overshoots and the camera holds still while the hydra fits
 
   Scenario: Gentle slaying
     When heads are cut
@@ -14,8 +15,9 @@ Feature: Hydra view
 
   Scenario: Opponents
     Then each opponent is a flat token that carries its tool as a glyph
-    And the tool flies to every head that the opponent cuts
-    And the heads track the tool
+    And the tool circles the hydra at the angle of the next cut and faces that head
+    And each cut draws a stroke across the cut neck
+    And the tool chops at a calm rate however fast the blows come
 
   Scenario: Look
     Then the hydra is a flat teal node-link tree rooted in its body
