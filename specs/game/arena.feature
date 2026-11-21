@@ -8,10 +8,17 @@ Feature: Arena
     And the result is the number of blows withstood
     And early battles play out blow by blow to the end
 
-  Scenario: Laurels pay for records only
+  Scenario: Records pay two currencies
     When a result passes a new stamina tier
-    Then the tier pays Laurels once
+    Then the tier pays Laurels or Golden Apples once
     And some tiers unlock a perk
+    And Laurels buy only Arena abilities
+
+  Scenario: Boons ease the main walls
+    Given Golden Apples
+    Then boons open as the main game advances
+    And apples move freely between boons
+    And no set of tiers pays enough apples for every boon
 
   Scenario: Abilities require main progress
     Given enough Laurels
@@ -31,6 +38,6 @@ Feature: Arena
   Scenario: Puzzles ease with progress
     Then a stronger hydra eventually wins a tier with a weaker loadout
 
-  Scenario: Rewards stay minor
+  Scenario: Rewards stay bounded
     Then perks add convenience and metrics
-    And Vigor speeds automation by a bounded factor
+    And every boon has a level cap

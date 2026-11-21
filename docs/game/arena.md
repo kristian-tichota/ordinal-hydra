@@ -1,6 +1,6 @@
 # Arena
 
-The Arena is a second game beside the main loop. A copy of the current hydra duels an opponent, and the main state does not change. The result is the counter at the end of the battle. A result that exceeds a stamina tier pays Laurels once. A duel that wins no tier rests the opponent for 30 s. The game shows no count before a duel.
+The Arena is a second game beside the main loop. A copy of the current hydra duels an opponent, and the main state does not change. The result is the counter at the end of the battle. A result that exceeds a stamina tier pays once: early tiers pay Laurels, later tiers pay Golden Apples. A duel that wins no tier rests the opponent for 30 s. The game shows no count before a duel.
 
 ## Battle Rule
 
@@ -26,13 +26,24 @@ The state is `(α, n)`. A head at the root is cut and `n` increases by 1. Any ot
 
 Constant regrowth ignores Lull and Volley. The best loadout changes as rungs unlock, as Factor Shifts lower the base, and as the hydra grows; any loadout wins every tier of Orpheus, Iolaus, Medea, and Geryon on the `ψ` scale.
 
-## Abilities
+## Laurels
 
+- Laurels buy regrowth rungs, charms, and Rage. Each requires main-game progress: Markups, Factor Shifts, or Factor Boosts.
 - Charms: Pitch ignores Torch, Lyre ignores Lull, Aegis ignores Volley. A worn charm that cancels a rule weakens regrowth one rung.
 - Rage adds to the starting counter `n₀ = b + rage`.
-- Vigor multiplies Tier 1 and Tier 2 by 1.05 per level, up to 12 levels.
-- Every rung, charm, and Rage step requires main-game progress: Markups, Factor Shifts, or Factor Boosts.
 - Tiers unlock perks: hold-to-repeat, automatic Maximize, target ordinal, progress bar, time estimate, run-rate meter, head start, automatic Markup, automatic Factor Shift, and Challenge targets.
+
+## Golden Apples
+
+Golden Apples are held in boons, main-game bonuses that open with progress. Apples move between boons at any time; the tiers pay fewer apples than all boons hold, so the choice follows the current wall.
+
+| Boon | Opens | Per level | Levels |
+| --- | --- | --- | --- |
+| Vigor | Start | Tier 1 and Tier 2 ×1.05 | 12 |
+| Fleece | Factor Boosts | Boosters +5% | 4 |
+| Ambrosia | Incrementy | Incrementy ×3 | 3 |
+| Thread | Challenges | Challenge goals below the `ψ` scale ÷10 | 3 |
+| Crown | Collapse | Cardinals +25% | 4 |
 
 ## Evaluation
 

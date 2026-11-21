@@ -1,6 +1,6 @@
 import { CORE } from "../config";
 import { canComplete } from "../game/actions";
-import { hasPerk, hydraNumber, hydraOrd, laurels, laurelsEarned } from "../game/arena";
+import { apples, applesEarned, hasPerk, hydraNumber, hydraOrd, laurels, laurelsEarned } from "../game/arena";
 import { base, canMarkup, inVerse, markupGain, markupMult, psiMode } from "../game/rules";
 import type { State } from "../game/state";
 import { strengthHtml } from "../math/battle";
@@ -25,6 +25,7 @@ export interface Hud {
 
 const opChipHtml = (op: number): string => `${ICON.op}${fmt(op)} OP`;
 const laurelHtml = (n: number): string => ICON.laurel + n;
+const appleHtml = (n: number): string => ICON.apple + n;
 const verseChipHtml = (x: OmegaNum): string => ICON.incrementy + fmt(x);
 const etaText = (sec: number): string => `≈ ${duration(sec)}`;
 const meterHtml = (rate: number): string => `${fmt(rate)} OP/s`;
@@ -57,6 +58,7 @@ export function buildHud(): Hud {
   const opChip = h("span", "chip");
   const verseChip = h("span", "chip");
   const laurelChip = h("span", "chip");
+  const appleChip = h("span", "chip");
   const challengeChip = h("span", "chip warn");
   const omegaChip = h("span", "chip warn");
   const metric = h("div", "metric");
@@ -73,7 +75,7 @@ export function buildHud(): Hud {
   put(bar, fill);
   put(meter, rate, best);
   put(metric, goalLine, bar, meter);
-  put(chips, opChip, verseChip, laurelChip, challengeChip, omegaChip);
+  put(chips, opChip, verseChip, laurelChip, appleChip, challengeChip, omegaChip);
   put(root, hardy.root, chips, metric);
 
   let ord = NaN;
@@ -162,6 +164,8 @@ export function buildHud(): Hud {
       if (frozen) setHtmlOf(verseChip, s.verse.incrementy, verseChipHtml);
       setShown(laurelChip, laurelsEarned(s) > 0);
       setHtmlOf(laurelChip, laurels(s), laurelHtml);
+      setShown(appleChip, applesEarned(s) > 0);
+      setHtmlOf(appleChip, apples(s), appleHtml);
       setShown(challengeChip, s.challenge > 0);
       setTextOf(challengeChip, s.challenge, challengeName);
       setClass(challengeChip, "ready", canComplete(s));

@@ -1,4 +1,4 @@
-import { CORE } from "../../config";
+import { BOON, CORE } from "../../config";
 import { autoCost, dynamicValue, factorCost, factorLevelMult, factorMult, inChal, quadrupler, shiftAllowed, shiftCost, tier1Mult, vigorMult } from "../../game/rules";
 import { darkUnlocked } from "../../game/singularity";
 import type { State } from "../../game/state";
@@ -78,9 +78,10 @@ function factorsView(game: Game): View {
     setHtmlOf(quadTag, quad, quadText);
     setShown(dynamicTag, s.dynamicUnlocked);
     setHtmlOf(dynamicTag, dynamicValue(s), dynamicText);
-    setShown(vigorTag, s.arena.vigor > 0);
+    const vigor = s.arena.boons[BOON.vigor] > 0;
+    setShown(vigorTag, vigor);
     setHtmlOf(vigorTag, vigorMult(s), vigorText);
-    setShown(extras, quad > 1 || s.dynamicUnlocked || s.arena.vigor > 0);
+    setShown(extras, quad > 1 || s.dynamicUnlocked || vigor);
   };
 
   const updateShift = (s: State): void => {

@@ -10,6 +10,7 @@ export type Amount = number | Decimal | OmegaNum;
 export const ICON = {
   op: '<i class="dot op"></i>',
   laurel: '<i class="dot laurel"></i>',
+  apple: '<i class="dot apple"></i>',
   booster: '<i class="dot booster"></i>',
   incrementy: '<i class="dot inc"></i>',
   pip: '<i class="dot pip"></i>',
@@ -93,6 +94,15 @@ export const incrementyCost = priced(ICON.incrementy);
 export const fnCost = priced(ICON.fn);
 export const omegaCost = (x: Amount): string => `${shortHtml(x)} ℵω`;
 export const laurelCost = (n: number): string => ICON.laurel + n;
+export const appleCost = (n: number): string => ICON.apple + n;
+
+/** Names the Laurels and Golden Apples a duel won. */
+export function rewardText(laurels: number, apples: number): string {
+  const parts: string[] = [];
+  if (laurels > 0) parts.push(`+${laurels} Laurel${laurels === 1 ? "" : "s"}`);
+  if (apples > 0) parts.push(`+${apples} Golden Apple${apples === 1 ? "" : "s"}`);
+  return parts.join(" · ");
+}
 
 export const challengeName = (c: number): string => `Challenge ${c}`;
 export const boldHtml = (x: Amount): string => `<b>${fmt(x)}</b>`;

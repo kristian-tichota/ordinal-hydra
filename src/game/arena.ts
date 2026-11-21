@@ -1,9 +1,9 @@
 import Decimal from "break_eternity.js";
-import { CHARMS, type Gate, GROWING, OPPONENTS, type OpponentSpec, PERKS, type PerkId, RAGE, REGROWTH, REST_MS, STEADY, type Style, type TierGoal, VIGOR } from "../config";
+import { BOONS, type BoonGate, CHARMS, type Gate, GROWING, OPPONENTS, type OpponentSpec, PERKS, type PerkId, RAGE, REGROWTH, REST_MS, STEADY, type Style, type TierGoal } from "../config";
 import { type Fighter, type Regrowth, type Rules, type Strength, cmpStrength, evaluate, hardy, prepare, weaken } from "../math/battle";
 import { OMEGA, type Ord, add, fromInt, nat, omegaPow } from "../math/ordinal";
 import { PSI_START } from "../math/psi";
-import { base, psiMode } from "./rules";
+import { base, challengesUnlocked, psiMode } from "./rules";
 import type { State } from "./state";
 
 const W = OMEGA;
@@ -114,6 +114,7 @@ export interface DuelResult extends Loadout {
   before: number;
   after: number;
   laurels: number;
+  apples: number;
   perks: PerkId[];
 }
 
@@ -135,6 +136,7 @@ export function fight(s: State, style: Style): DuelResult | null {
     before,
     after,
     laurels: won.reduce((sum, t) => sum + t.laurels, 0),
+    apples: won.reduce((sum, t) => sum + t.apples, 0),
     perks: won.flatMap((t) => (t.perk ? [t.perk] : [])),
   };
 }
@@ -145,22 +147,69 @@ function sumCost(steps: readonly { cost: number }[], level: number): number {
   return sum;
 }
 
-export function vigorCost(level: number): number {
-  return level + 1;
-}
-
-export function laurelsEarned(s: State): number {
+function earned(s: State, key: "laurels" | "apples"): number {
   let sum = 0;
-  for (const o of OPPONENTS) for (let i = 0; i < s.arena.tiers[o.id]; i++) sum += o.tiers[i].laurels;
+  for (const o of OPPONENTS) for (let i = 0; i < s.arena.tiers[o.id]; i++) sum += o.tiers[i][key];
   return sum;
 }
 
+export function laurelsEarned(s: State): number {
+  return earned(s, "laurels");
+}
+
+export function applesEarned(s: State): number {
+  return earned(s, "apples");
+}
+
+/** Returns the Laurels not spent on rungs, charms, and Rage. */
 export function laurels(s: State): number {
   const a = s.arena;
-  let spent = sumCost(STEADY, a.steady) + sumCost(RAGE, a.rage) + (a.vigor * (a.vigor + 1)) / 2;
+  let spent = sumCost(STEADY, a.steady) + sumCost(RAGE, a.rage);
   for (let i = 0; i < a.growing; i++) spent += GROWING[i].cost;
   CHARMS.forEach((c, i) => (spent += a.charms[i] ? c.cost : 0));
   return laurelsEarned(s) - spent;
+}
+
+/** Returns the Golden Apples a boon holds at a level. */
+function held(boon: number, level: number): number {
+  let sum = 0;
+  for (let k = 0; k < level; k++) sum += BOONS[boon].costs[k];
+  return sum;
+}
+
+/** Returns the Golden Apples not held by boons. */
+export function apples(s: State): number {
+  let sum = 0;
+  for (let i = 0; i < BOONS.length; i++) sum += held(i, s.arena.boons[i]);
+  return applesEarned(s) - sum;
+}
+
+const BOON_GATES: Record<BoonGate, (s: State) => boolean> = {
+  start: () => true,
+  boosts: (s) => s.boostUnlocked,
+  incrementy: (s) => s.bestIncrementy.gt(0),
+  challenges: (s) => challengesUnlocked(s) || s.collapse.unlocked,
+  collapse: (s) => s.collapse.unlocked,
+};
+
+export function boonOpen(s: State, i: number): boolean {
+  return BOON_GATES[BOONS[i].gate](s);
+}
+
+/** Moves Golden Apples into the next level of boon i. */
+export function raiseBoon(s: State, i: number): boolean {
+  const level = s.arena.boons[i];
+  const cost = BOONS[i]?.costs[level];
+  if (cost === undefined || !boonOpen(s, i) || apples(s) < cost) return false;
+  s.arena.boons[i]++;
+  return true;
+}
+
+/** Releases the Golden Apples of the top level of boon i. */
+export function lowerBoon(s: State, i: number): boolean {
+  if (!(s.arena.boons[i] > 0)) return false;
+  s.arena.boons[i]--;
+  return true;
 }
 
 function affordable(s: State, step: { cost: number; gate: Gate } | undefined): boolean {
@@ -203,12 +252,6 @@ export function useCharm(s: State, i: number): boolean {
 export function buyRage(s: State): boolean {
   if (!affordable(s, RAGE[s.arena.rage + 1])) return false;
   s.arena.rage++;
-  return true;
-}
-
-export function buyVigor(s: State): boolean {
-  if (s.arena.vigor >= VIGOR.max || laurels(s) < vigorCost(s.arena.vigor)) return false;
-  s.arena.vigor++;
   return true;
 }
 

@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { CORE, DARK, INCREMENTY, INCREMENTY_UPGRADES, OMEGA } from "../../config";
+import { BOON, BOON_EFFECT, CORE, DARK, INCREMENTY, INCREMENTY_UPGRADES, OMEGA } from "../../config";
 import { log10Of, powBig } from "../../math/magnitude";
 import { BHO, realLog } from "../../math/psi";
 import type { State } from "../state";
@@ -75,7 +75,8 @@ export function incrementyRateLog(s: State): number {
   if (s.iups[7]) lg += Math.log10(dynamicCap(s));
   if (hasAleph(s, 5)) lg += Math.log10(s.collapse.mult[2]);
   if (milestone(s, 1.5)) lg += Math.log10(dynamicCap(s)) * eightIncrementyCurve(s);
-  return lg;
+  const ambrosia = s.arena.boons[BOON.ambrosia];
+  return ambrosia > 0 ? lg + ambrosia * Math.log10(BOON_EFFECT.ambrosia) : lg;
 }
 
 export function incrementyRate(s: State): Decimal {

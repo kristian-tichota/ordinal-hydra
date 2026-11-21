@@ -1,28 +1,27 @@
-import { CHARMS, CHARM_COST_TEXT, GROWING, OPPONENTS, type OpponentSpec, PERKS, RAGE, REGROWTH, RULE_TEXT, type RuleId, STEADY, type Style, VIGOR } from "../../config";
-import { PERK_IDS, gateMet, goalStrength, hasPerk, laurels, laurelsEarned, ownsRung, restLeft, vigorCost } from "../../game/arena";
-import { vigorMult } from "../../game/rules";
+import { BOONS, CHARMS, CHARM_COST_TEXT, GROWING, OPPONENTS, type OpponentSpec, PERKS, RAGE, REGROWTH, RULE_TEXT, type RuleId, STEADY, type Style } from "../../config";
+import { PERK_IDS, apples, applesEarned, boonOpen, gateMet, goalStrength, hasPerk, laurels, ownsRung, restLeft } from "../../game/arena";
 import type { State } from "../../game/state";
 import { strengthHtml } from "../../math/battle";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setTextOf } from "../dom";
-import { ICON, laurelCost, prose, times } from "../format";
+import { ICON, appleCost, laurelCost, prose } from "../format";
 import { hint } from "../keys";
-import { card, faint, line, section, setPicked, setToggle, tags, toggle } from "../kit";
-import type { Page } from "../tabs";
+import { type View, card, faint, line, section, setPicked, setToggle, tags, toggle } from "../kit";
+import { tabbedPage } from "../subtabs";
+import { type Page, TAB, type Tabs } from "../tabs";
 
 const regrowthHtml = (pick: number): string => `r(n) = ${REGROWTH[pick].label}`;
 const rageText = (rank: number): string => `n₀ = base ${RAGE[rank].label}`;
 const rageStepHtml = (rank: number): string => `${RAGE[rank].label} · ${laurelCost(RAGE[rank].cost)}`;
-const vigorStepHtml = (level: number): string => `×${VIGOR.mult} · ${laurelCost(vigorCost(level))}`;
-const vigorLevelText = (level: number): string => `${level}/${VIGOR.max}`;
-const vigorMultHtml = (x: number): string => times(x, 2);
+const appleHtml = (n: number): string => appleCost(n);
 const restText = (sec: number): string => (sec > 0 ? `${sec} s` : "Duel");
 
 function tierHtml(spec: OpponentSpec, tier: number): string {
   const goal = spec.tiers[tier];
   if (!goal) return "✓";
   const perk = goal.perk ? ` · ${ICON.gem}${PERKS[goal.perk].name}` : "";
-  return `≥ <span class="label strong">${strengthHtml(goalStrength(goal.goal), 10)}</span> · +${laurelCost(goal.laurels)}${perk}`;
+  const reward = goal.laurels > 0 ? laurelCost(goal.laurels) : appleCost(goal.apples);
+  return `≥ <span class="label strong">${strengthHtml(goalStrength(goal.goal), 10)}</span> · +${reward}${perk}`;
 }
 
 interface Rung {
@@ -47,9 +46,44 @@ function rungRow(parent: HTMLElement, from: number, count: number, game: Game, b
   });
 }
 
-/** Creates the Arena tab: regrowth, charms, Rage, Vigor, opponents, and perks. */
-export function arenaPage(game: Game): Page {
-  const root = h("section", "page");
+/** Creates the Boons view: Golden Apples held in main-game bonuses, movable at any time. */
+function boonsView(game: Game): View {
+  const root = h("div");
+  const head = section(root, "Golden Apples");
+  const rows = BOONS.map((spec, i) => {
+    const less = button("−", () => game.lowerBoon(i), "small");
+    const more = button("", () => game.raiseBoon(i));
+    const row = line(root, spec.name, less, more);
+    const level = row.value.appendChild(h("b"));
+    const text = row.value.appendChild(h("span", "faint rate"));
+    text.innerHTML = prose(spec.text);
+    const levelText = (n: number): string => `${n}/${spec.costs.length}`;
+    return { spec, i, less, more, row, level, levelText };
+  });
+  return {
+    root,
+    update: (s) => {
+      const have = apples(s);
+      setHtmlOf(head.value, have, appleHtml);
+      for (const { spec, i, less, more, row, level, levelText } of rows) {
+        const n = s.arena.boons[i];
+        const open = boonOpen(s, i) || n > 0;
+        setShown(row.el, open);
+        if (!open) continue;
+        const next = spec.costs[n];
+        setTextOf(level, n, levelText);
+        setOff(less, n === 0);
+        setShown(more, next !== undefined);
+        if (next !== undefined) setHtmlOf(more, next, appleHtml);
+        setOff(more, next === undefined || have < next || !boonOpen(s, i));
+      }
+    },
+  };
+}
+
+/** Creates the Duels view: regrowth, charms, Rage, opponents, and perks. */
+function duelsView(game: Game): View {
+  const root = h("div");
   const regrowth = section(root, "Regrowth");
   const steady = rungRow(regrowth.box, 0, STEADY.length, game, () => game.buySteady());
   const growing = rungRow(regrowth.box, STEADY.length, GROWING.length, game, () => game.buyGrowing());
@@ -64,11 +98,7 @@ export function arenaPage(game: Game): Page {
     return { spec, sw, row, priced: laurelCost(spec.cost) };
   });
   const rageButton = button("", () => game.buyRage());
-  const vigorButton = button("", () => game.buyVigor());
   const rage = line(root, "Rage", rageButton);
-  const vigor = line(root, "Vigor", vigorButton);
-  const vigorLevel = vigor.value.appendChild(h("span"));
-  const vigorEffect = vigor.value.appendChild(h("span", "faint rate"));
   const foes = h("div", "sec");
   root.append(foes);
   const cards = OPPONENTS.map((spec) => {
@@ -141,17 +171,6 @@ export function arenaPage(game: Game): Page {
     setOff(rageButton, !up || !open || have < up.cost);
   };
 
-  const updateVigor = (s: State, have: number): void => {
-    const level = s.arena.vigor;
-    const maxed = level >= VIGOR.max;
-    setShown(vigor.el, laurelsEarned(s) > 0 || level > 0);
-    setTextOf(vigorLevel, level, vigorLevelText);
-    setHtmlOf(vigorEffect, vigorMult(s), vigorMultHtml);
-    setShown(vigorButton, !maxed);
-    setHtmlOf(vigorButton, level, vigorStepHtml);
-    setOff(vigorButton, maxed || have < vigorCost(level));
-  };
-
   const updateFoes = (s: State): void => {
     const dueling = game.dueling();
     for (const { spec, c, dots, next, duel, recordText, nextHtml } of cards) {
@@ -187,9 +206,16 @@ export function arenaPage(game: Game): Page {
       setShown(growingRow, updateRungs(s, growing, s.arena.growing, have));
       updateCharms(s, have);
       updateRage(s, have);
-      updateVigor(s, have);
       updateFoes(s);
       updatePerks(s);
     },
   };
+}
+
+/** Creates the Arena tab: duels, and boons once Golden Apples are earned. */
+export function arenaPage(game: Game, tabs: Tabs): Page {
+  return tabbedPage(tabs, TAB.arena, [
+    { name: "Duels", view: duelsView(game) },
+    { name: "Boons", view: boonsView(game), visible: (s) => applesEarned(s) > 0 },
+  ]);
 }

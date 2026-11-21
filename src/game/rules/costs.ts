@@ -1,4 +1,4 @@
-import { COLLAPSE, CORE, OMEGA, SINGULARITY, UPGRADES } from "../../config";
+import { BOON, BOON_EFFECT, COLLAPSE, CORE, OMEGA, SINGULARITY, UPGRADES } from "../../config";
 import { BHO, BHO_MARK, markValue } from "../../math/psi";
 import type { State } from "../state";
 import { NINE, baselessLevel, hasFunction, inChal, milestone, omegaComp, omegaSum, ordCap, sluggish } from "./status";
@@ -26,7 +26,9 @@ export function spentBoosters(s: State): number {
 }
 
 export function boosters(s: State): number {
-  return (s.boosts * (s.boosts + 1)) / 2 + Math.round(Math.max(omegaSum(s), 1) * (sluggish(s) + baselessLevel(s))) - spentBoosters(s);
+  const earned = (s.boosts * (s.boosts + 1)) / 2 + Math.round(Math.max(omegaSum(s), 1) * (sluggish(s) + baselessLevel(s)));
+  const fleece = s.arena.boons[BOON.fleece];
+  return (fleece > 0 ? Math.floor(earned * (1 + BOON_EFFECT.fleece * fleece)) : earned) - spentBoosters(s);
 }
 
 export function autoCost(s: State, owned: number): number {
@@ -71,9 +73,15 @@ export function boostBulk(s: State): number {
   return n;
 }
 
+/** Divides a Challenge goal below the ψ scale by the Thread boon. */
+function threaded(s: State, goal: number): number {
+  const thread = s.arena.boons[BOON.thread];
+  return thread > 0 && goal < CORE.overflowOp ? goal / Math.pow(BOON_EFFECT.thread, thread) : goal;
+}
+
 /** Returns the Challenge 8 goal after the given completions. */
 export function eightGoal(s: State, done: number): number {
-  return (Math.pow(2, (done * (done + 1)) / 2) * CORE.challengeEightGoal) / (hasFunction(s, 63) ? s.collapse.mult[0] : 1);
+  return threaded(s, (Math.pow(2, (done * (done + 1)) / 2) * CORE.challengeEightGoal) / (hasFunction(s, 63) ? s.collapse.mult[0] : 1));
 }
 
 export function challengeGoal(s: State, c = s.challenge): number {
@@ -84,7 +92,7 @@ export function challengeGoal(s: State, c = s.challenge): number {
     return eightGoal(s, done);
   }
   if (done >= CORE.completions) return Infinity;
-  return CORE.challengeGoals[c - 1][done];
+  return threaded(s, CORE.challengeGoals[c - 1][done]);
 }
 
 export function cardExponent(seconds: number): number {
@@ -94,5 +102,6 @@ export function cardExponent(seconds: number): number {
 
 /** Returns the Cardinals the current boosts and Collapse time are worth now. */
 export function cardinalGain(s: State): number {
-  return Math.floor(Math.pow(Math.max(s.boosts - COLLAPSE.cardOffset, 1), cardExponent(s.collapse.seconds)));
+  const crown = 1 + BOON_EFFECT.crown * s.arena.boons[BOON.crown];
+  return Math.floor(Math.pow(Math.max(s.boosts - COLLAPSE.cardOffset, 1), cardExponent(s.collapse.seconds)) * crown);
 }

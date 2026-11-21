@@ -1,4 +1,4 @@
-import { COLLAPSE, CORE, DARK, INCREMENTY, VIGOR } from "../../config";
+import { BOON, BOON_EFFECT, BOONS, COLLAPSE, CORE, DARK, INCREMENTY } from "../../config";
 import type { State } from "../state";
 import { boosters } from "./costs";
 import { dynamicCap, dynamicValue, incrementyMult, manifoldEffect } from "./incrementy";
@@ -42,10 +42,10 @@ export function challengeMult(s: State): number {
   return m;
 }
 
-const VIGOR_MULTS = Array.from({ length: VIGOR.max + 1 }, (_, level) => Math.pow(VIGOR.mult, level));
+const VIGOR_MULTS = Array.from({ length: BOONS[BOON.vigor].costs.length + 1 }, (_, level) => Math.pow(BOON_EFFECT.vigor, level));
 
 export function vigorMult(s: State): number {
-  return VIGOR_MULTS[s.arena.vigor];
+  return VIGOR_MULTS[s.arena.boons[BOON.vigor]];
 }
 
 const opKey = { op: NaN, value: 1 };

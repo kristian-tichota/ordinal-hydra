@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { CHARMS, COLLAPSE, CORE, OPPONENTS, SAVE_KEY, SAVE_VERSION, type Style } from "../config";
+import { BOONS, CHARMS, COLLAPSE, CORE, OPPONENTS, SAVE_KEY, SAVE_VERSION, type Style } from "../config";
 import { OmegaNum } from "../math/hyper";
 
 export interface State {
@@ -30,7 +30,7 @@ export interface State {
   autoMax: boolean;
   autoMarkup: boolean;
   acc: { succ: number; lim: number; max: number; markup: number; passive: number; perk: number };
-  arena: { steady: number; growing: number; pick: number; charms: boolean[]; worn: boolean[]; rage: number; vigor: number; tiers: Record<Style, number>; rest: Record<Style, number> };
+  arena: { steady: number; growing: number; pick: number; charms: boolean[]; worn: boolean[]; rage: number; boons: number[]; tiers: Record<Style, number>; rest: Record<Style, number> };
   best: { shifts: number; markups: number };
   run: { ms: number; bestRate: number };
   settings: { dark: boolean; duelAnimation: boolean; perkAutoMarkup: boolean; perkAutoShift: boolean; perkSmartMax: boolean; bulkBoost: boolean; boostOnRefund: boolean; boostOnChallenge: boolean; offline: boolean };
@@ -169,7 +169,7 @@ export function fresh(): State {
     autoMax: true,
     autoMarkup: true,
     acc: { succ: 0, lim: 0, max: 0, markup: 0, passive: 0, perk: 0 },
-    arena: { steady: 0, growing: 0, pick: 0, charms: CHARMS.map(() => false), worn: CHARMS.map(() => false), rage: 0, vigor: 0, tiers, rest },
+    arena: { steady: 0, growing: 0, pick: 0, charms: CHARMS.map(() => false), worn: CHARMS.map(() => false), rage: 0, boons: BOONS.map(() => 0), tiers, rest },
     best: { shifts: 0, markups: 0 },
     run: { ms: 0, bestRate: 0 },
     settings: { dark: false, duelAnimation: true, perkAutoMarkup: true, perkAutoShift: true, perkSmartMax: true, bulkBoost: true, boostOnRefund: false, boostOnChallenge: false, offline: true },
@@ -233,7 +233,7 @@ export function serialize(s: State): string {
   return JSON.stringify(s, replace);
 }
 
-const ARENA_REWORK = 2;
+const ARENA_REWORK = 3;
 
 /** Parses a save; saves from before the Arena rework restart the Arena. */
 export function deserialize(text: string): State {

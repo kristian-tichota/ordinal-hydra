@@ -31,7 +31,7 @@ The header shows `H_α(b)`, the length of the Kirby–Paris battle that starts a
 | Challenge 8 | Buying a Booster upgrade fails the Challenge | Booster upgrades cannot be bought |
 | Max All autobuyer in Challenge 8 | Stops only at the Factor Shift cost | Also stops at the Challenge goal |
 | Tier 2 without the Markup autobuyer | Max All progress accumulates without bound | The accumulator holds at one period |
-| Arena | Absent | Vigor multiplies Tier 1 and Tier 2 by up to 1.80; perks add automatic Markup below `1e265`, automatic Factor Shift, and a head start |
+| Arena | Absent | Boons (`arena.md`) speed up Tier 1 and 2, Boosters, Incrementy, Challenge goals, and Cardinals within level caps; perks add automatic Markup below `1e265`, automatic Factor Shift, and a head start |
 
 ## Pacing
 
@@ -41,9 +41,9 @@ The header shows `H_α(b)`, the length of the Kirby–Paris battle that starts a
 | --- | --- |
 | First Markup | 0:00:19 |
 | Factor Shift 1, 2, 3, 4 | 0:01:06, 0:06:42, 0:15:03, 0:31:28 |
-| Factor Shift 5, 6, 7 | 1:16:41, 2:49:21, 8:13:31 |
-| First Factor Boost | 17:04:31 |
-| Factor Boost 6, 10, 15, 19 | 30:01, 38:21, 66:37, 563:57 |
-| Challenge completions at 600 h | 3, 3, 2, 2, 0, 1, 0, 0 |
+| Factor Shift 5, 6, 7 | 1:21:18, 2:52:05, 8:16:13 |
+| First Factor Boost | 17:07:13 |
+| Factor Boost 6, 10, 15, 20 | 30:05, 38:15, 60:47, 396:06 |
+| Challenge completions at 600 h | 3, 3, 3, 3, 1, 3, 3, 0 |
 
 The Factor Boost costs match Ordinal Markup's mark table exactly; the wall after boost 15 is the original pacing.

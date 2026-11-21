@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { OPPONENTS, REST_MS, STEADY } from "../../src/config";
-import { buyGrowing, buySteady, canDuel, fight, goalStrength, hasPerk, hydraNumber, laurels, loadout, pickRegrowth, restLeft, useCharm } from "../../src/game/arena";
-import { vigorMult } from "../../src/game/rules";
+import { BOON, OPPONENTS, REST_MS, STEADY } from "../../src/config";
+import { apples, buyGrowing, buySteady, canDuel, fight, goalStrength, hasPerk, hydraNumber, laurels, loadout, lowerBoon, pickRegrowth, raiseBoon, restLeft, useCharm } from "../../src/game/arena";
+import { boosters, cardinalGain, challengeGoal, vigorMult } from "../../src/game/rules";
 import { deserialize, fresh, serialize } from "../../src/game/state";
 import { cmpStrength, strengthText } from "../../src/math/battle";
 
@@ -76,15 +76,38 @@ describe("arena", () => {
     s.arena.tiers.hercules = 5;
     const old = JSON.parse(serialize(s));
     old.version = 1;
-    old.arena = { regrowth: 4, pick: 4, rage: 2, vigor: 3, tiers: { hercules: 9 } };
+    old.arena = { steady: 3, pick: 4, rage: 2, vigor: 3, tiers: { hercules: 9 } };
     const t = deserialize(JSON.stringify(old));
-    expect([t.arena.tiers.hercules, t.arena.steady, t.arena.vigor, t.version]).toEqual([0, 0, 0, 2]);
+    expect([t.arena.tiers.hercules, t.arena.steady, t.arena.boons[BOON.vigor], t.version]).toEqual([0, 0, 0, 3]);
     expect(deserialize(serialize(s)).arena.tiers.hercules).toBe(5);
   });
 
-  it("turns vigor into a bounded speed multiplier", () => {
+  it("pays Laurels for abilities and Golden Apples for boons", () => {
     const s = fresh();
-    s.arena.vigor = 12;
+    s.arena.tiers.hercules = 9;
+    expect([laurels(s), apples(s)]).toEqual([8, 8]);
+    expect(raiseBoon(s, BOON.fleece)).toBe(false);
+    expect([raiseBoon(s, BOON.vigor), raiseBoon(s, BOON.vigor), raiseBoon(s, BOON.vigor)]).toEqual([true, true, true]);
+    expect([apples(s), laurels(s), raiseBoon(s, BOON.vigor)]).toEqual([2, 8, false]);
+    expect([lowerBoon(s, BOON.vigor), apples(s)]).toEqual([true, 5]);
+  });
+
+  it("keeps every boon a bounded main-game bonus", () => {
+    const s = fresh();
+    s.arena.boons[BOON.vigor] = 12;
     expect(vigorMult(s)).toBeCloseTo(1.796, 2);
+    s.boosts = 10;
+    s.arena.boons[BOON.fleece] = 4;
+    expect(boosters(s)).toBe(66);
+    s.upgrades = [4];
+    s.challenge = 1;
+    s.arena.boons[BOON.thread] = 3;
+    expect(challengeGoal(s)).toBeCloseTo(1e29, -20);
+    s.completions[0] = 2;
+    expect(challengeGoal(s)).toBe(5e270);
+    s.boosts = 125;
+    s.arena.boons[BOON.crown] = 4;
+    s.collapse.seconds = 1e5;
+    expect(cardinalGain(s)).toBe(Math.floor(Math.sqrt(101) * 2));
   });
 });

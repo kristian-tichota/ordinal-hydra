@@ -47,7 +47,8 @@ interface ArenaCommands {
   pickRegrowth(rung: number): void;
   useCharm(i: number): void;
   buyRage(): void;
-  buyVigor(): void;
+  raiseBoon(i: number): void;
+  lowerBoon(i: number): void;
 }
 
 /** Collapse, Cardinals, Aleph Upgrades, and Tier 3. */

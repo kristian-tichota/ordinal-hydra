@@ -59,13 +59,33 @@ export const RAGE: readonly AbilityStep<number>[] = [
   { value: 0, label: "+0", cost: 0, gate: {} },
   { value: 1, label: "+1", cost: 1, gate: { markups: 1 } },
   { value: 2, label: "+2", cost: 1, gate: { shifts: 1 } },
-  { value: 4, label: "+4", cost: 2, gate: { shifts: 3 } },
+  { value: 4, label: "+4", cost: 1, gate: { shifts: 3 } },
   { value: 8, label: "+8", cost: 2, gate: { shifts: 5 } },
-  { value: 16, label: "+16", cost: 3, gate: { shifts: 7 } },
-  { value: 32, label: "+32", cost: 4, gate: { boosts: 2 } },
+  { value: 16, label: "+16", cost: 2, gate: { shifts: 7 } },
+  { value: 32, label: "+32", cost: 3, gate: { boosts: 2 } },
 ];
 
-export const VIGOR = { max: 12, mult: 1.05 } as const;
+export type BoonGate = "start" | "boosts" | "incrementy" | "challenges" | "collapse";
+
+export interface BoonSpec {
+  name: string;
+  text: string;
+  costs: readonly number[];
+  gate: BoonGate;
+}
+
+/** Main-game bonuses held with Golden Apples; apples can be moved between boons at any time. */
+export const BOON = { vigor: 0, fleece: 1, ambrosia: 2, thread: 3, crown: 4 } as const;
+
+export const BOON_EFFECT = { vigor: 1.05, fleece: 0.05, ambrosia: 3, thread: 10, crown: 0.25 } as const;
+
+export const BOONS: readonly BoonSpec[] = [
+  { name: "Vigor", text: "Tier 1 and 2 ×1.05", costs: Array.from({ length: 12 }, (_, i) => i + 1), gate: "start" },
+  { name: "Fleece", text: "Boosters +5%", costs: [4, 4, 4, 4], gate: "boosts" },
+  { name: "Ambrosia", text: "Incrementy ×3", costs: [5, 5, 5], gate: "incrementy" },
+  { name: "Thread", text: "Challenge goals ÷10 before ψ", costs: [5, 5, 5], gate: "challenges" },
+  { name: "Crown", text: "Cardinals +25%", costs: [6, 6, 6, 6], gate: "collapse" },
+];
 
 export type PerkId =
   | "holdRepeat"
@@ -97,6 +117,7 @@ export type TierGoal = number | { e: number } | { tower: number } | { fgh: strin
 export interface TierSpec {
   goal: TierGoal;
   laurels: number;
+  apples: number;
   perk?: PerkId;
 }
 
@@ -108,8 +129,9 @@ export interface OpponentSpec {
   tiers: readonly TierSpec[];
 }
 
-function tiers(list: readonly [TierGoal, number, PerkId?][]): TierSpec[] {
-  return list.map(([goal, laurels, perk]) => (perk ? { goal, laurels, perk } : { goal, laurels }));
+/** Builds a tier ladder from goals, Laurels, Golden Apples, and optional perks. */
+function tiers(list: readonly [TierGoal, number, number, PerkId?][]): TierSpec[] {
+  return list.map(([goal, laurels, apples, perk]) => (perk ? { goal, laurels, apples, perk } : { goal, laurels, apples }));
 }
 
 export const OPPONENTS: readonly OpponentSpec[] = [
@@ -119,8 +141,8 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     rules: {},
     gate: {},
     tiers: tiers([
-      [20, 1, "holdRepeat"], [50, 1], [200, 1], [1000, 1, "target"], [{ fgh: "3" }, 2], [{ fgh: "w" }, 2, "autoMarkup"], [{ fgh: "w+1" }, 2],
-      [{ fgh: "w2" }, 3], [{ fgh: "w^2" }, 3], [{ mark: 0 }, 4, "autoShift"], [{ mark: 3 }, 4], [{ mark: 12 }, 4], [{ mark: 25 }, 5], [{ mark: 38 }, 5],
+      [20, 1, 0, "holdRepeat"], [50, 1, 0], [200, 1, 0], [1000, 1, 0, "target"], [{ fgh: "3" }, 2, 0], [{ fgh: "w" }, 2, 0, "autoMarkup"], [{ fgh: "w+1" }, 0, 2],
+      [{ fgh: "w2" }, 0, 3], [{ fgh: "w^2" }, 0, 3], [{ mark: 0 }, 0, 4, "autoShift"], [{ mark: 3 }, 0, 4], [{ mark: 12 }, 0, 4], [{ mark: 25 }, 0, 5], [{ mark: 38 }, 0, 5],
     ]),
   },
   {
@@ -128,41 +150,41 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     name: "Orpheus",
     rules: { lull: true },
     gate: { markups: 1 },
-    tiers: tiers([[20, 1, "smartMax"], [200, 1], [1e4, 2, "bar"], [1e6, 2], [1e15, 2], [1e300, 3], [{ e: 1e15 }, 3], [{ fgh: "w^2" }, 4]]),
+    tiers: tiers([[20, 1, 0, "smartMax"], [200, 1, 0], [1e4, 2, 0, "bar"], [1e6, 2, 0], [1e15, 0, 2], [1e300, 0, 3], [{ e: 1e15 }, 0, 3], [{ fgh: "w^2" }, 0, 4]]),
   },
   {
     id: "iolaus",
     name: "Iolaus",
     rules: { torch: true },
     gate: { shifts: 1 },
-    tiers: tiers([[50, 1, "markupMeter"], [500, 1], [1e5, 2, "headStart"], [1e15, 2], [{ e: 1000 }, 3], [{ fgh: "w+1" }, 3], [{ fgh: "w^2" }, 4]]),
+    tiers: tiers([[50, 1, 0, "markupMeter"], [500, 1, 0], [1e5, 2, 0, "headStart"], [1e15, 0, 2], [{ e: 1000 }, 0, 3], [{ fgh: "w+1" }, 0, 3], [{ fgh: "w^2" }, 0, 4]]),
   },
   {
     id: "medea",
     name: "Medea",
     rules: { drain: true },
     gate: { shifts: 2 },
-    tiers: tiers([[100, 1], [1000, 1, "challengeTarget"], [1e6, 2], [1e15, 2], [{ e: 1000 }, 2], [{ fgh: "w" }, 3], [{ fgh: "w^2" }, 3]]),
+    tiers: tiers([[100, 1, 0], [1000, 1, 0, "challengeTarget"], [1e6, 2, 0], [1e15, 0, 2], [{ e: 1000 }, 0, 2], [{ fgh: "w" }, 0, 3], [{ fgh: "w^2" }, 0, 3]]),
   },
   {
     id: "apollo",
     name: "Apollo",
     rules: { volley: true },
     gate: { shifts: 3 },
-    tiers: tiers([[1e4, 1], [1e6, 2, "eta"], [1e30, 2], [{ e: 1e10 }, 3], [{ fgh: "w+1" }, 3], [{ fgh: "w^2" }, 4]]),
+    tiers: tiers([[1e4, 1, 0], [1e6, 2, 0, "eta"], [1e30, 0, 2], [{ e: 1e10 }, 0, 3], [{ fgh: "w+1" }, 0, 3], [{ fgh: "w^2" }, 0, 4]]),
   },
   {
     id: "geryon",
     name: "Geryon",
     rules: { lull: true, torch: true },
     gate: { shifts: 4 },
-    tiers: tiers([[1e6, 2], [1e15, 3], [{ e: 1e10 }, 4], [{ e: 1e15 }, 5]]),
+    tiers: tiers([[1e6, 2, 0], [1e15, 0, 3], [{ e: 1e10 }, 0, 4], [{ e: 1e15 }, 0, 5]]),
   },
   {
     id: "ladon",
     name: "Ladon",
     rules: { drain: true, volley: true },
     gate: { shifts: 4 },
-    tiers: tiers([[1e100, 2], [{ e: 1e10 }, 4], [{ e: 1e15 }, 5]]),
+    tiers: tiers([[1e100, 2, 0], [{ e: 1e10 }, 0, 4], [{ e: 1e15 }, 0, 5]]),
   },
 ];

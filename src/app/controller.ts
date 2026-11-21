@@ -10,6 +10,7 @@ import { type State, exportSave, fresh, importSave, save } from "../game/state";
 import * as verse from "../game/verse";
 import { strengthText } from "../math/battle";
 import { bigText } from "../math/magnitude";
+import { rewardText } from "../ui/format";
 import { type AutoLimit, type Autoprestiger, type Game, type SettingKey, type Switch, TAB, type Ui } from "../ui/ui";
 import type { DuelShow } from "../view/duel";
 import type { Fx } from "../view/fx";
@@ -151,7 +152,7 @@ export class Controller implements Game {
       return;
     }
     const foe = arena.opponent(style);
-    const won = result.after > result.before ? ` · +${result.laurels} Laurel${result.laurels === 1 ? "" : "s"}` : "";
+    const won = result.after > result.before ? ` · ${rewardText(result.laurels, result.apples)}` : "";
     this.ui.toast(`${foe.name} · ${strengthText(result.strength)} · ${result.after}/${foe.tiers.length}${won}`, "duel");
   };
 
@@ -161,7 +162,8 @@ export class Controller implements Game {
   pickRegrowth = (rung: number): void => void arena.pickRegrowth(this.s, rung);
   useCharm = (i: number): void => void arena.useCharm(this.s, i);
   buyRage = (): void => void arena.buyRage(this.s);
-  buyVigor = (): void => void arena.buyVigor(this.s);
+  raiseBoon = (i: number): void => void arena.raiseBoon(this.s, i);
+  lowerBoon = (i: number): void => void arena.lowerBoon(this.s, i);
 
   collapse = (): void => {
     if (act.canCollapse(this.s)) this.collapsed(() => act.collapse(this.s));

@@ -1,7 +1,7 @@
 import { markValue } from "../math/psi";
 
 export const SAVE_KEY = "hydra-garden-save";
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export const CORE = {
   startBase: 10,

@@ -44,7 +44,7 @@ export function buildUi(game: Game): Ui {
   tabs.add("Challenges", (s) => challengesUnlocked(s) && !inVerse(s), challengesPage(game, confirm, tabs));
   tabs.add("Collapse", (s) => s.collapse.unlocked, collapse);
   tabs.add("Incrementyverse", inVerse, versePage(game, confirm, tabs));
-  tabs.add("Arena", (s) => begun(s) || s.best.markups > 0, arenaPage(game));
+  tabs.add("Arena", (s) => begun(s) || s.best.markups > 0, arenaPage(game, tabs));
   tabs.add("Options", () => true, optionsPage(game, confirm, tabs), ICON.gear);
   const duel = duelOverlay();
   put(app, hud.root, controls.root, tabs.panel, toasts.root);

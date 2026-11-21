@@ -191,6 +191,13 @@ sup {
   border-radius: 50% 0;
 }
 
+.dot.apple {
+  background: var(--yellow);
+  transform: none;
+  border-radius: 50%;
+  box-shadow: inset -2px -2px 0 color-mix(in srgb, var(--orange) 45%, transparent);
+}
+
 .dot.booster {
   background: var(--yellow);
   transform: none;

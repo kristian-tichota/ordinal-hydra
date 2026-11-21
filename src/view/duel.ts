@@ -6,6 +6,7 @@ import { type Battle, type Regrowth, type Rules, shown, strengthHtml, strike } f
 import { numText } from "../math/magnitude";
 import { isZero } from "../math/ordinal";
 import { psiTree } from "../math/psi";
+import { rewardText } from "../ui/format";
 import type { Ui } from "../ui/ui";
 import { FoeToken } from "./foe";
 import type { Fx } from "./fx";
@@ -114,8 +115,8 @@ export class DuelShow {
     this.popped = 0;
     this.onDone = onDone;
     this.finalHtml = strengthHtml(result.strength, f.n0);
-    const laurels = result.after > result.before ? ` · +${result.laurels} Laurel${result.laurels === 1 ? "" : "s"}` : "";
-    this.verdict = `${result.after}/${spec.tiers.length}${laurels}${result.perks.length ? " · ◆" : ""}`;
+    const reward = result.after > result.before ? ` · ${rewardText(result.laurels, result.apples)}` : "";
+    this.verdict = `${result.after}/${spec.tiers.length}${reward}${result.perks.length ? " · ◆" : ""}`;
     this.tint = LOOK[this.style].tint;
     const vp = this.ui.viewport();
     this.token.show(vp.x + vp.w - HOME_INSET, vp.y + vp.h * HOME_HEIGHT, this.tint, this.tex.emblems[OPPONENTS.indexOf(spec)], LOOK[this.style].aimed);
