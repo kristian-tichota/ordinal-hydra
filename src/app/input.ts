@@ -42,6 +42,7 @@ export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: Per
     KeyS: game.shift,
     KeyB: ui.press.boost,
     KeyR: ui.press.refund,
+    KeyC: ui.press.collapse,
     KeyI: game.maxIncrementy,
     KeyD: () => game.duel(game.lastStyle),
     KeyT: game.toggleTheme,
@@ -50,7 +51,7 @@ export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: Per
   };
   let lastRepeat = 0;
   window.addEventListener("keydown", (e) => {
-    if (e.target instanceof HTMLTextAreaElement || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
     const focused = document.activeElement instanceof HTMLButtonElement;
     if (focused && (e.code === "Space" || e.code === "Enter")) return;
     if (e.code.startsWith("Digit")) return ui.tabKey(Number(e.code.slice(5)));

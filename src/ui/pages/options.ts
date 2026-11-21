@@ -1,15 +1,12 @@
 import { PERKS, type PerkId } from "../../config";
 import { hasPerk } from "../../game/arena";
-import type { State } from "../../game/state";
 import type { Confirm } from "../confirm";
-import type { Game } from "../contract";
+import type { Game, SettingKey } from "../contract";
 import { button, h, put, setShown, setText } from "../dom";
 import { line, section, setToggle } from "../kit";
 import type { Page } from "../tabs";
 
-type Setting = Exclude<keyof State["settings"], "dark">;
-
-const TOGGLES: readonly { label: string; key: Setting; perk?: PerkId }[] = [
+const TOGGLES: readonly { label: string; key: SettingKey; perk?: PerkId }[] = [
   { label: "Duel animation", key: "duelAnimation" },
   { label: PERKS.smartMax.name, key: "perkSmartMax", perk: "smartMax" },
   { label: PERKS.autoMarkup.name, key: "perkAutoMarkup", perk: "autoMarkup" },
@@ -23,12 +20,13 @@ const KEYS: readonly [string, string][] = [
   ["M", "Max All"],
   ["S", "Factor Shift"],
   ["B", "Factor Boost"],
+  ["C", "Collapse"],
   ["R", "Refund"],
   ["I", "Incrementy"],
   ["D", "Duel"],
   ["Esc", "Skip duel"],
   ["T", "Theme"],
-  ["1–5", "Tabs"],
+  ["1–6", "Tabs"],
   ["F3", "Frames"],
 ];
 
@@ -44,7 +42,7 @@ export function optionsPage(game: Game, confirm: Confirm): Page {
   const theme = button("", () => game.toggleTheme(), "toggle", "T");
   line(root, "Theme", theme);
   const toggles = TOGGLES.map(({ label, key, perk }) => {
-    const b = button("", () => (game.s.settings[key] = !game.s.settings[key]), "toggle");
+    const b = button("", () => game.toggleSetting(key), "toggle");
     return { key, perk, b, row: line(root, label, b) };
   });
 

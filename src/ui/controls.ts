@@ -1,6 +1,6 @@
 import { CORE } from "../config";
 import { canMaximize } from "../game/actions";
-import { austere, canMarkup, markupGain } from "../game/rules";
+import { austere, canMarkup, markupGain, markupNumber } from "../game/rules";
 import type { State } from "../game/state";
 import { numText } from "../math/magnitude";
 import type { Game } from "./contract";
@@ -14,9 +14,7 @@ export interface Controls {
   update(s: State): void;
 }
 
-const LOCKED = -1;
-
-const gainHtml = (gain: number): string => (gain === LOCKED ? fmt(CORE.markupNumber) : `+${fmt(gain)}<span class="unit"> OP</span>`);
+const gainHtml = (key: number): string => (key < 0 ? fmt(-key) : `+${fmt(key)}<span class="unit"> OP</span>`);
 
 function pendingGain(s: State): number {
   const gain = markupGain(s);
@@ -47,7 +45,7 @@ export function buildControls(game: Game): Controls {
       setOff(maximize, !canMaximize(s));
       const can = canMarkup(s);
       setOff(markup, !can);
-      setHtmlOf(gain, can ? pendingGain(s) : LOCKED, gainHtml);
+      setHtmlOf(gain, can ? pendingGain(s) : -markupNumber(s), gainHtml);
     },
   };
 }

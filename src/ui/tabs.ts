@@ -2,7 +2,9 @@ import type { State } from "../game/state";
 import { button, h, put, setClass, setShown } from "./dom";
 import type { View } from "./kit";
 
-export const TAB = { markup: 0, boosters: 1, challenges: 2, arena: 3, options: 4 } as const;
+export const TAB = { markup: 0, boosters: 1, challenges: 2, collapse: 3, arena: 4, options: 5 } as const;
+
+const DENSE_TABS = 6;
 
 /** A tab's content; update runs while it is open, watch on every update. */
 export interface Page extends View {
@@ -81,17 +83,20 @@ export class Tabs {
   }
 
   update(s: State): void {
+    let shown = 0;
     for (let i = 0; i < this.tabs.length; i++) {
       const { button: b, page, visible } = this.tabs[i];
       const on = visible(s);
       if (on && b.hidden && this.isPrimed) setClass(b, "new", true);
       setShown(b, on);
+      if (on) shown++;
       if (!on && this.current === i) {
         this.current = TAB.options;
         this.close();
       }
       page.watch?.(s);
     }
+    setClass(this.strip, "dense", shown >= DENSE_TABS);
     if (!this.isFolded) this.tabs[this.current].page.update(s);
     this.isPrimed = true;
   }

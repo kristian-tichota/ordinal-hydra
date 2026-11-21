@@ -1,13 +1,19 @@
+import Decimal from "break_eternity.js";
 import { PERKS } from "../config";
 import * as act from "../game/actions";
 import * as arena from "../game/arena";
+import * as col from "../game/collapse";
 import { canMarkup, spentBoosters } from "../game/rules";
 import { State, exportSave, fresh, importSave, save } from "../game/state";
 import type { Style } from "../math/battle";
-import { Game, TAB, Ui } from "../ui/ui";
+import { bigText } from "../math/magnitude";
+import { type AutoKey, type AutoLimit, type Autoprestiger, Game, type SettingKey, TAB, Ui } from "../ui/ui";
 import type { DuelShow } from "../view/duel";
 import type { Fx } from "../view/fx";
 import type { HydraView } from "../view/hydra";
+
+const COLLAPSE_UPGRADE = 16;
+const MAX_COMPLETIONS = 3;
 
 /** Applies player commands to the state and triggers their visual feedback. */
 export class Controller implements Game {
@@ -41,6 +47,16 @@ export class Controller implements Game {
     view.collectHeads();
     const sparks = view.popCount > 40 ? 1 : 2;
     for (let i = 0; i < view.popCount; i++) this.fx.pop(view.popX[i], view.popY[i], 22, view.popTint[i], target.x, target.y, sparks);
+  }
+
+  private collapsed(run: () => boolean): boolean {
+    const before = new Decimal(this.s.collapse.cardinals);
+    if (!this.duelShow.active) this.popHydra();
+    if (!run()) return false;
+    this.dirty = true;
+    const gain = this.s.collapse.cardinals.sub(before);
+    this.ui.toast(`Collapse · +${bigText(gain)} Cardinal${gain.eq(1) ? "" : "s"}`);
+    return true;
   }
 
   private reload(next: State): void {
@@ -90,7 +106,10 @@ export class Controller implements Game {
     if (spentBoosters(this.s) > 0) act.refund(this.s);
   };
 
-  upgrade = (u: number): void => void act.buyUpgrade(this.s, u);
+  upgrade = (u: number): void => {
+    if (u !== COLLAPSE_UPGRADE || this.s.collapse.unlocked) return void act.buyUpgrade(this.s, u);
+    if (act.upgradeAvailable(this.s, u) && this.collapsed(() => act.buyUpgrade(this.s, u))) this.ui.showTab(TAB.collapse);
+  };
   buyIncrementy = (i: number): void => void act.buyIncrementy(this.s, i);
   maxIncrementy = (): void => act.maxIncrementy(this.s);
 
@@ -103,7 +122,9 @@ export class Controller implements Game {
 
   complete = (): void => {
     const c = this.s.challenge;
-    if (act.completeChallenge(this.s)) this.ui.toast(`Challenge ${c} · ${this.s.completions[c - 1]}/3`);
+    if (!act.completeChallenge(this.s)) return;
+    const done = this.s.completions[c - 1];
+    this.ui.toast(`Challenge ${c} · ${done > MAX_COMPLETIONS ? done : `${done}/${MAX_COMPLETIONS}`}`);
   };
 
   duel = (style: Style): void => {
@@ -129,6 +150,37 @@ export class Controller implements Game {
   pickRegrowth = (rank: number): void => void arena.pickRegrowth(this.s, rank);
   buyRage = (): void => void arena.buyRage(this.s);
   buyVigor = (): void => void arena.buyVigor(this.s);
+
+  collapse = (): void => {
+    if (act.canCollapse(this.s)) this.collapsed(() => act.collapse(this.s));
+  };
+
+  restartCollapse = (): void => {
+    if (act.restartCollapse(this.s)) this.dirty = true;
+  };
+
+  assign = (i: number, all: boolean): void => void col.assign(this.s, i, all);
+  distribute = (): void => void col.distribute(this.s);
+  buyOmega = (half: boolean): void => void col.buyOmega(this.s, half);
+  buyAleph = (n: number): void => void col.buyAleph(this.s, n);
+  buyAutoprestiger = (kind: Autoprestiger): void => void col.buyAutoprestiger(this.s, kind);
+  maxAutoprestigers = (): void => void col.maxAutoprestigers(this.s);
+
+  toggleAuto = (key: AutoKey): void => {
+    const s = this.s;
+    if (key === "autoMax" || key === "autoMarkup") s[key] = !s[key];
+    else if (key === "autoShift" || key === "autoBoost") s.collapse[key] = !s.collapse[key];
+    else s.collapse.qol[key] = !s.collapse.qol[key];
+  };
+
+  setAutoLimit = (key: AutoLimit, value: number): void => {
+    const whole = Math.max(0, Math.floor(value));
+    this.s.collapse.qol[key] = key === "completeAt" ? Math.min(MAX_COMPLETIONS, whole) : whole;
+  };
+
+  toggleSetting = (key: SettingKey): void => {
+    this.s.settings[key] = !this.s.settings[key];
+  };
 
   toggleTheme = (): void => {
     this.s.settings.dark = !this.s.settings.dark;

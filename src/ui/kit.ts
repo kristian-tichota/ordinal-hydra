@@ -35,15 +35,27 @@ export function section(parent: HTMLElement, title: string, extra?: HTMLElement)
   return { box, value };
 }
 
-/** Appends a row with a name, a growing value, and an optional action. */
-export function line(parent: HTMLElement, name: string, action?: HTMLButtonElement): Line {
+/** Appends a row with a name, a growing value, and its actions. */
+export function line(parent: HTMLElement, name: string, ...actions: HTMLButtonElement[]): Line {
   const el = h("div", "row");
   const label = h("span", "name", name);
   const value = h("span", "grow");
-  put(el, label, value);
-  if (action) el.append(action);
+  put(el, label, value, ...actions);
   parent.append(el);
   return { el, label, value };
+}
+
+/** Creates a whole-number input that reports committed values. */
+export function numberInput(min: number, max: number, onChange: (value: number) => void): HTMLInputElement {
+  const input = h("input");
+  input.type = "number";
+  input.min = String(min);
+  if (Number.isFinite(max)) input.max = String(max);
+  input.step = "1";
+  input.addEventListener("change", () => {
+    if (Number.isFinite(input.valueAsNumber)) onChange(input.valueAsNumber);
+  });
+  return input;
 }
 
 /** Appends a row of empty tags. */

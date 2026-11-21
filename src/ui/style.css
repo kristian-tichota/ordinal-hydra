@@ -408,6 +408,11 @@ button.arm::after {
   border-radius: 12px;
 }
 
+.tabs.dense button {
+  padding-inline: 4px;
+  font-size: 12px;
+}
+
 .tabs button.gear {
   margin-left: auto;
   display: inline-flex;
@@ -760,6 +765,59 @@ button.arm::after {
 .perk b {
   color: var(--violet);
   white-space: nowrap;
+}
+
+.slug b {
+  min-width: 72px;
+  color: var(--faint);
+}
+
+.slug:not(.won) {
+  color: var(--faint);
+}
+
+.slug.won b {
+  color: var(--green);
+}
+
+.aleph {
+  margin: 0;
+  padding: 8px 10px;
+  font-size: 12.5px;
+}
+
+.aleph .effect {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  margin-top: 4px;
+}
+
+.aleph .effect b {
+  color: var(--strong);
+  font-size: 14px;
+}
+
+.aleph .row {
+  min-height: 0;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.aleph .row button {
+  flex: 1;
+  padding: 3px 0;
+}
+
+.row input {
+  width: 64px;
+  margin: 0 8px 0 4px;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--strong);
+  font: 12px ui-monospace, monospace;
 }
 
 .toasts {

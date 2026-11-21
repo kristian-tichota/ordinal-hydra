@@ -9,13 +9,14 @@ import { buildHud } from "./hud";
 import { arenaPage } from "./pages/arena";
 import { boostersPage } from "./pages/boosters";
 import { challengesPage } from "./pages/challenges";
+import { collapsePage } from "./pages/collapse";
 import { markupPage } from "./pages/markup";
 import { optionsPage } from "./pages/options";
 import { begun } from "./status";
 import { Tabs } from "./tabs";
 import { toastStack } from "./toasts";
 
-export type { Game, Ui } from "./contract";
+export type { AutoKey, AutoLimit, Autoprestiger, Game, SettingKey, Ui } from "./contract";
 export { duration } from "./format";
 export { TAB } from "./tabs";
 
@@ -31,9 +32,11 @@ export function buildUi(game: Game): Ui {
   const controls = buildControls(game);
   const tabs = new Tabs(app, () => game.s);
   const boosters = boostersPage(game, confirm, tabs);
+  const collapse = collapsePage(game, confirm, tabs);
   tabs.add("Markup", begun, markupPage(game));
   tabs.add("Boosters", (s) => s.boostUnlocked, boosters);
   tabs.add("Challenges", (s) => has(s, CHALLENGES_UPGRADE), challengesPage(game, confirm));
+  tabs.add("Collapse", (s) => s.collapse.unlocked, collapse);
   tabs.add("Arena", (s) => begun(s) || s.best.markups > 0, arenaPage(game));
   tabs.add("Options", () => true, optionsPage(game, confirm), ICON.gear);
   const duel = duelOverlay();
@@ -63,7 +66,7 @@ export function buildUi(game: Game): Ui {
     },
     showTab: (i) => tabs.show(i),
     tabKey: (n) => tabs.key(n),
-    press: boosters.press,
+    press: { ...boosters.press, ...collapse.press },
     holdTargets: { successor: controls.successor, maximize: controls.maximize },
     duel,
   };

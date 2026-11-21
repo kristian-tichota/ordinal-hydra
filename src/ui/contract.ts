@@ -1,6 +1,11 @@
 import type { State } from "../game/state";
 import type { Style } from "../math/battle";
 
+export type AutoKey = "autoMax" | "autoMarkup" | "autoShift" | "autoBoost" | "autoBuy" | "autoComplete" | "autoCollapse";
+export type AutoLimit = "completeAt" | "eightAt" | "collapseAfter";
+export type Autoprestiger = "shiftAuto" | "boostAuto";
+export type SettingKey = Exclude<keyof State["settings"], "dark">;
+
 /** Live state and the commands the interface invokes. */
 export interface Game {
   s: State;
@@ -26,6 +31,17 @@ export interface Game {
   pickRegrowth(rank: number): void;
   buyRage(): void;
   buyVigor(): void;
+  collapse(): void;
+  restartCollapse(): void;
+  assign(i: number, all: boolean): void;
+  distribute(): void;
+  buyOmega(half: boolean): void;
+  buyAleph(n: number): void;
+  buyAutoprestiger(kind: Autoprestiger): void;
+  maxAutoprestigers(): void;
+  toggleAuto(key: AutoKey): void;
+  setAutoLimit(key: AutoLimit, value: number): void;
+  toggleSetting(key: SettingKey): void;
   toggleTheme(): void;
   exportSave(): string;
   importSave(text: string): boolean;
@@ -49,7 +65,7 @@ export interface Ui {
   opTarget(): { x: number; y: number };
   showTab(index: number): void;
   tabKey(n: number): void;
-  press: { boost(): void; refund(): void };
+  press: { boost(): void; refund(): void; collapse(): void };
   holdTargets: { successor: HTMLButtonElement; maximize: HTMLButtonElement };
   duel: DuelOverlay;
 }
