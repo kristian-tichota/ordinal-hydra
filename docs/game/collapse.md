@@ -32,5 +32,5 @@ Cardinals, ℵ, ℵω, Incrementy, and Arena counts use `break_eternity.js`. OP 
 | --- | --- | --- |
 | First Collapse | 15 s animation; a reload aborts it | Immediate |
 | Best Cardinal value | Ratchets in the render function | Ratchets in the game tick |
-| Tier 3 and bulk Factor Boosts | Depend on the tick length | Run in 50 ms steps |
+| Tier 3 and bulk Factor Boosts | Depend on the tick length | Run in 50 ms steps online; each offline chunk is one step, as in Ordinal Markup |
 | Incrementy upgrades after Collapse | Reset to plain numbers and break purchases | Reset to zero |
