@@ -9,9 +9,8 @@
 
 ## Next Layers
 
-1. Omega Challenges (Booster upgrade 24) and Challenge 9 (Aleph upgrade 10).
-2. Baseless Milestones and Refund Points (Singularity Functions 51 and 11).
-3. The Incrementyverse (Singularity Function 41).
+1. The Incrementyverse (Singularity Function 41, 90 achievements).
+2. Ordinal labels past the Bachmann–Howard ordinal.
 
 ## Hydra Beyond the Bachmann–Howard Ordinal
 

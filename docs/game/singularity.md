@@ -1,6 +1,6 @@
 # Dark Layer and Singularity
 
-Both layers are ports of Ordinal Markup up to, but excluding, Omega Challenges, the Incrementyverse, and Baseless Milestones.
+Both layers are ports of Ordinal Markup. Omega Challenges, Baseless Milestones, and Refund Points follow in `omega.md`.
 
 ## Dark Layer
 
@@ -21,6 +21,5 @@ Both layers are ports of Ordinal Markup up to, but excluding, Omega Challenges, 
 | Area | Ordinal Markup | Port |
 | --- | --- | --- |
 | Dark Upgrades 4–9 | Hidden, cost ∞ | Absent |
-| Challenge 9 | Cannot be completed before Omega Challenges | Locked |
+| Challenge 9 | Unlocked by Aleph upgrade 10; time ×10⁻¹⁵, no goal | Same |
 | Function and Dark unlocks | Visibility only | Enforced by the engine |
-| Baseless Milestones from Function 51 | Turn on with Challenge 4 records | Absent |
