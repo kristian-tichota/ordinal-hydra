@@ -6,6 +6,7 @@ import { factorShift, markup, maxAll, maximize, successor } from "./actions";
 import { hasPerk } from "./arena";
 import { stepCollapse } from "./collapse";
 import { stepOmega } from "./omega";
+import { stepRecords } from "./records";
 import { NINE, base, canMarkup, double, inAnyChal, challengeGoal, has, hasAleph, functionCount, hasFunction, inChal, incrementyRateLog, manifoldEffect, markupGain, milestone, ordCap, singLevel, dynamicCap, ordPoints, passiveOp, rawDynamicCap, shiftAllowed, shiftCost, tier1Mult, tier2Speed } from "./rules";
 import type { State } from "./state";
 
@@ -176,6 +177,7 @@ export function tick(s: State, ms: number, away = false): void {
   if (s.run.ms > 1000 && Math.floor(s.run.ms / RATE_MS) !== Math.floor((s.run.ms - ms) / RATE_MS)) s.run.bestRate = Math.max(s.run.bestRate, markupGain(s) / (s.run.ms / 1000));
   stepCollapse(s, ms, away);
   stepOmega(s, ms);
+  stepRecords(s, ms);
 }
 
 export function offline(s: State, now: number): number {

@@ -38,6 +38,7 @@ export interface State {
   sing: { dm: number; m: number; nw: number; most: number; spent: number; bought: number[]; ever: number[] };
   omega: { active: number; pair: number[]; best: Decimal[]; stash: number; collapseFirst: boolean };
   baseless: { mostChal4: number; points: number; pointMs: number; advancedShift: boolean; mostEight: number };
+  records: { achievements: number[]; rows: number[]; bestLevel: number; ms: number };
   playedMs: number;
   lastTick: number;
 }
@@ -128,6 +129,7 @@ export function fresh(): State {
     sing: { dm: 0, m: 0, nw: 0, most: 0, spent: 0, bought: [], ever: [] },
     omega: { active: 0, pair: [0, 0], best: [0, 0, 0, 0, 0, 0].map(() => new Decimal(0)), stash: 0, collapseFirst: true },
     baseless: { mostChal4: 0, points: 0, pointMs: 0, advancedShift: false, mostEight: 0 },
+    records: { achievements: [], rows: [1], bestLevel: 0, ms: 0 },
     playedMs: 0,
     lastTick: Date.now(),
   };
