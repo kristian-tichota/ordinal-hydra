@@ -1,0 +1,73 @@
+import { CORE, OMEGA, SINGULARITY, UPGRADES } from "../../config";
+import { BHO, BHO_MARK, markValue } from "../../math/psi";
+import type { State } from "../state";
+import { NINE, baselessLevel, hasFunction, inChal, milestone, omegaComp, omegaSum, ordCap, sluggish } from "./status";
+
+/** Returns a Booster upgrade's cost, with the Omega Challenge 3 discount on the left column. */
+export function upgradeCost(s: State, u: number): number {
+  const cost = UPGRADES[u - 1].cost;
+  return u % 4 === 1 ? Math.round(Math.pow(cost, Math.pow(0.5, omegaComp(s, 3)))) : cost;
+}
+
+export function spentBoosters(s: State): number {
+  let sum = 0;
+  for (const u of s.upgrades) if (!UPGRADES[u - 1].free) sum += upgradeCost(s, u);
+  return sum;
+}
+
+export function boosters(s: State): number {
+  return (s.boosts * (s.boosts + 1)) / 2 + Math.round(Math.max(omegaSum(s), 1) * (sluggish(s) + baselessLevel(s))) - spentBoosters(s);
+}
+
+export function autoCost(s: State, owned: number): number {
+  if (inChal(s, 1)) return owned === 0 ? CORE.challengeAutoCost : Infinity;
+  return CORE.autoCost * Math.pow(2, owned);
+}
+
+const FACTOR_COSTS = CORE.factorCostExp.map((x, i) => Array.from({ length: 32 }, (_, level) => Math.pow(Math.pow(10, i + 1), Math.pow(x, level))));
+
+export function factorCost(i: number, level: number): number {
+  return level < 32 ? FACTOR_COSTS[i][level] : Infinity;
+}
+
+export function shiftCostAt(s: State, shifts: number): number {
+  let cost = (s.omega.active === 4 ? OMEGA.fourthShiftCosts : CORE.shiftCosts)[shifts];
+  cost = Math.pow(cost, 1 / (1 + omegaComp(s, 4)));
+  if (shifts === 3 && hasFunction(s, 73)) cost = Math.pow(cost, SINGULARITY.fourthShiftRoot);
+  return Math.round(cost);
+}
+
+export function shiftCost(s: State): number {
+  return shiftCostAt(s, s.shifts);
+}
+
+export function shiftAllowed(s: State): boolean {
+  if (inChal(s, 5) && s.shifts >= 2) return false;
+  return s.shifts < 7 || !s.boostUnlocked;
+}
+
+const LIFTED_BOOSTS = 24;
+
+export function boostCost(s: State): number {
+  if (s.boosts + 3 < BHO_MARK) return markValue(s.boosts + 3);
+  return s.boosts >= LIFTED_BOOSTS ? ordCap(s) : BHO;
+}
+
+export function boostBulk(s: State): number {
+  if (s.op < boostCost(s)) return 0;
+  if (!s.settings.bulkBoost) return 1;
+  let n = 1;
+  while (s.boosts + 3 + n <= BHO_MARK && s.op >= markValue(s.boosts + 3 + n)) n++;
+  return n;
+}
+
+export function challengeGoal(s: State, c = s.challenge): number {
+  if (c === NINE) return Infinity;
+  const done = s.completions[c - 1];
+  if (c === 8) {
+    if (done >= 3 && !milestone(s, 1.5)) return Infinity;
+    return (Math.pow(2, (done * (done + 1)) / 2) * CORE.challengeEightGoal) / (hasFunction(s, 63) ? s.collapse.mult[0] : 1);
+  }
+  if (done >= 3) return Infinity;
+  return CORE.challengeGoals[c - 1][done];
+}

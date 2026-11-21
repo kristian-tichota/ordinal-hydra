@@ -1,0 +1,106 @@
+import { BASELESS, COLLAPSE, OMEGA, SINGULARITY } from "../../config";
+import { log10Of } from "../../math/magnitude";
+import { BHO } from "../../math/psi";
+import type { State } from "../state";
+
+export function has(s: State, upgrade: number): boolean {
+  return s.upgrades.includes(upgrade);
+}
+
+export const NINE = 9;
+
+/** True inside the Incrementyverse, where the main game is frozen. */
+export function inVerse(s: State): boolean {
+  return s.verse.active;
+}
+
+export function hasAleph(s: State, upgrade: number): boolean {
+  return s.collapse.aups.includes(upgrade);
+}
+
+export function hasFunction(s: State, id: number): boolean {
+  return s.sing.bought.includes(id);
+}
+
+export function singLevel(s: State): number {
+  return 1 + s.sing.dm + s.sing.m + s.sing.nw;
+}
+
+/** Returns the Factor Boosts each boost grants at the current Singularity level. */
+export function boostMult(s: State): number {
+  if (s.omega.active > 0) return 1;
+  return Math.round(Math.pow(2 * singLevel(s) - 1, hasFunction(s, 72) ? SINGULARITY.boostPower : 1));
+}
+
+/** Returns the stored OP and ordinal cap, the BHO raised by the Singularity. */
+export function ordCap(s: State): number {
+  return BHO * singLevel(s);
+}
+
+export function functionCount(s: State): number {
+  return 1 + s.sing.dm + s.sing.nw + s.manifolds - s.sing.spent;
+}
+
+/** True when some Collapse happened with at most the given number of Factor Boosts. */
+export function milestone(s: State, boosts: number): boolean {
+  return s.collapse.least <= boosts;
+}
+
+export function sluggish(s: State): number {
+  let k = 0;
+  while (s.collapse.least <= COLLAPSE.sluggish[k]) k++;
+  return k;
+}
+
+function picked(s: State, x: number): boolean {
+  return s.challenge === x || (s.omega.active === 1 && (s.omega.pair[0] === x || s.omega.pair[1] === x));
+}
+
+export function inChal(s: State, x: number): boolean {
+  return picked(s, x) || (x <= 6 && picked(s, 7));
+}
+
+/** True inside a Challenge or Omega Challenge 1, which blocks Factor Boosts. */
+export function inAnyChal(s: State): boolean {
+  return s.challenge > 0 || s.omega.active === 1;
+}
+
+/** Returns Omega Challenge n's completions: log of the best Incrementy over log of the goal, or 0 below one. */
+export function omegaComp(s: State, n: number): number {
+  const best = log10Of(s.omega.best[n - 1]);
+  const goal = Math.log10(OMEGA.goals[n - 1]);
+  return best >= goal ? best / goal : 0;
+}
+
+export function omegaSum(s: State): number {
+  let sum = 0;
+  for (let n = 1; n <= OMEGA.goals.length; n++) sum += omegaComp(s, n);
+  return sum;
+}
+
+/** Returns the doubling factor: 1 in Omega Challenge 2, otherwise 2 plus its completions. */
+export function double(s: State): number {
+  return s.omega.active === 2 ? 1 : 2 + omegaComp(s, 2);
+}
+
+export function baselessLevel(s: State): number {
+  if (!s.sing.ever.includes(51)) return 0;
+  let k = 0;
+  while (k < BASELESS.thresholds.length && s.baseless.mostChal4 > BASELESS.thresholds[k]) k++;
+  return k;
+}
+
+/** Challenges 6 to 8 reset OP on Markup, cap clicks, and lock the Quadrupler and upgrades. */
+export function austere(s: State): boolean {
+  return inChal(s, 6) || inChal(s, 8);
+}
+
+export function oddChallenge(s: State): boolean {
+  return inChal(s, 1) || inChal(s, 3) || inChal(s, 5) || inChal(s, 7) || inChal(s, 9);
+}
+
+export function completionSum(s: State): number {
+  let sum = 0;
+  for (const c of s.completions) sum += c;
+  return sum;
+}
