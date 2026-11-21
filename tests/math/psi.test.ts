@@ -37,4 +37,9 @@ describe("post-epsilon ordinals", () => {
   it("keeps the slow-growing index monotone", () => {
     for (let k = 1; k <= 40; k++) expect(cmp(slowIndex(PSI_START * 3 ** (k - 1)), slowIndex(PSI_START * 3 ** k))).toBeLessThanOrEqual(0);
   });
+
+  it("labels ordinals past the BHO with Ordinal Markup's marks", () => {
+    const plain = (x: number) => psiHtml(BHO * x).replace(/<\/?su[pb]>/g, "");
+    expect([plain(1), plain(2), plain(86), plain(1e6)]).toEqual(["BHO", "ψ(Ω2Ω+ψ1(Ω2Ω))", "ψ(Ω2Ω+ψ1(Ω2Ω+ψ1(Ω2Ω)))", "Hacker Alert "]);
+  });
 });

@@ -99,9 +99,10 @@ function countableHtml(x: Countable): string {
 }
 
 function valHtml(v: PsiVal): string {
-  const m = MARKS[v.k];
-  const x = countableHtml(v.x);
-  const unit = "cnf" in v.x && isOne(v.x.cnf);
+  return markHtml(MARKS[v.k], countableHtml(v.x), "cnf" in v.x && isOne(v.x.cnf));
+}
+
+function markHtml(m: Mark, x: string, unit: boolean): string {
   switch (m.hole) {
     case "coef": {
       const e = polyHtml(m.a, m.c, m.d > 0 ? String(m.d) : "");
@@ -121,8 +122,41 @@ function valHtml(v: PsiVal): string {
   }
 }
 
+const Q = "ψ<sub>1</sub>(Ω<sub>2</sub>Ω";
+const prefixed = (list: readonly string[], prefix: string): string[] => list.map((m) => m.replace("ψ(", `ψ(${prefix}`));
+
+/** Builds Ordinal Markup's mark templates past the BHO from the 41 base marks, with x as the slot. */
+function buildPostMarks(): string[] {
+  let list = MARKS.map((m) => markHtml(m, "x", false));
+  list = list.concat([`ψ(${Q})x)`], prefixed(list, `${Q})`), [`ψ(${Q}+${Q}))x)`], prefixed(list, `${Q}+${Q}))`));
+  list = list.concat(
+    [`ψ(${Q}+${Q})x))`, `ψ(${Q}+${Q}+Ω))x)`],
+    prefixed(list, `${Q}+${Q}+Ω))`),
+    [`ψ(${Q}+${Q}+Ω)+${Q})x))`, `ψ(${Q}+${Q}+Ω)2)x)`],
+    prefixed(list, `${Q}+${Q}+Ω)2)`),
+  );
+  list = list.concat([`ψ(${Q}+${Q}+Ω)2+${Q})x))`, `ψ(${Q}+${Q}+Ω)x))`, `ψ(${Q}+${Q}+Ω2))x)`], prefixed(list, `${Q}+${Q}+Ω2))`));
+  list = list.map((m, i) => (i > BHO_INDEX ? m.replace("ψ(", "ψ(Ω<sub>2</sub>Ω+") : m));
+  list[BHO_INDEX] = "ψ(Ω<sub>2</sub>x)";
+  list.push("Hacker Alert x");
+  return list;
+}
+
+const POST_MARKS = buildPostMarks();
+
 export function psiHtml(ord: number): string {
-  return ord >= BHO * (1 - 1e-9) ? "BHO" : valHtml(decompose(ord));
+  if (ord < BHO * (1 - 1e-9)) return valHtml(decompose(ord));
+  if (ord <= BHO * (1 + 1e-9)) return "BHO";
+  const t = ord / BHO - 1;
+  let k = Math.floor(t);
+  let frac = Math.pow(3, t) - Math.pow(3, k);
+  if (t - k >= 1 - 1e-12 || !Number.isFinite(frac)) {
+    k += t - k >= 1 - 1e-12 ? 1 : 0;
+    frac = 0;
+  }
+  const mark = POST_MARKS[Math.min(POST_MARKS.length - 1, k + BHO_INDEX)];
+  const inner = frac < 1 ? BHO * frac : storedOf(Math.log10(frac * BHO));
+  return inner < PSI_START ? mark.replace("·x", "").replace("x", "") : mark.replace("x", psiHtml(Math.ceil(inner + 1e265)));
 }
 
 export interface PNode {
