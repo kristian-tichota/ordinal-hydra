@@ -45,6 +45,7 @@ async function boot(): Promise<void> {
   document.body.append(perf.canvas);
 
   let dirty = true;
+  let ended = s.ended;
   let lastStyle: Style = "hercules";
   let duel: DuelShow | null = null;
 
@@ -117,7 +118,7 @@ async function boot(): Promise<void> {
       lastStyle = style;
       for (const p of result.perks) ui.toast(`Perk unlocked: ${PERKS[p].name}`);
       if (s.settings.duelAnimation && duel) duel.start(s, result, () => (dirty = true));
-      else ui.toast(result.after > result.before ? `Tier ${result.after} reached, +${result.laurels} Laurels` : "No new tier");
+      else ui.toast(result.after > result.before ? `Tier ${result.after} reached, +${result.laurels} Laurel${result.laurels === 1 ? "" : "s"}` : "No new tier");
     },
     buyRegrowth: () => void arena.buyRegrowth(s),
     pickRegrowth: (rank) => void arena.pickRegrowth(s, rank),
@@ -271,6 +272,8 @@ async function boot(): Promise<void> {
       ui.update();
       fit();
       s.lastTick = now;
+      if (s.ended && !ended) ui.toast("The hydra reached the Bachmann–Howard ordinal, the end of the current content");
+      ended = s.ended;
     }
     saveCarry += ticker.deltaMS;
     if (saveCarry >= SAVE_MS) {

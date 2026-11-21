@@ -76,6 +76,7 @@ export interface Ui {
 }
 
 const fmt = (x: number): string => numText(x, true);
+const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function duration(sec: number): string {
   if (!Number.isFinite(sec)) return "∞";
@@ -151,7 +152,7 @@ export function buildUi(game: Game): Ui {
     setHtml(hardy, cacheHtml);
     setHtml(opChip, `<i class="dot op"></i>${fmt(s.op)} OP`);
     setText(baseChip, `Base ${b}`);
-    setHtml(laurelChip, `<i class="dot laurel"></i>${laurels(s)} Laurels`);
+    setHtml(laurelChip, `<i class="dot laurel"></i>${plural(laurels(s), "Laurel")}`);
     setShown(challengeChip, s.challenge > 0);
     setText(challengeChip, `In Challenge ${s.challenge}`);
     const goal = nextGoal(s);
@@ -177,11 +178,12 @@ export function buildUi(game: Game): Ui {
   const bSucc = button("", () => game.successor(), "big");
   const bMax = button("", () => game.maximize(), "big");
   const bMarkup = button("", () => game.markup(), "big primary");
-  bSucc.innerHTML = "Successor <small>Add one head · Space</small>";
   bMax.innerHTML = "Maximize <small>Fuse heads, same number · F</small>";
   put(actions, bSucc, bMax, bMarkup);
   each(() => {
     const s = game.s;
+    const limited = inChal(s, 6) || s.challenge === 8;
+    setHtml(bSucc, `Successor <small>${limited ? `${Math.max(0, Math.round(s.clicksLeft))} clicks left` : "Add one head · Space"}</small>`);
     setOff(bSucc, s.clicksLeft < 0.5);
     setOff(bMax, !canMaximize(s));
     const can = canMarkup(s);
@@ -292,7 +294,7 @@ export function buildUi(game: Game): Ui {
     const grid = h("div", "grid4");
     const ups = UPGRADES.map((spec, i) => {
       const b = button("", () => game.upgrade(i + 1), "up");
-      b.innerHTML = `${spec.text}<b>${spec.locked ? "Not grown yet" : spec.free ? `Need ${spec.cost}` : `${spec.cost} Boosters`}</b>`;
+      b.innerHTML = `${spec.text}<b>${spec.locked ? "Not grown yet" : spec.free ? `Need ${spec.cost}` : `${plural(spec.cost, "Booster")}`}</b>`;
       grid.append(b);
       return b;
     });
@@ -306,7 +308,7 @@ export function buildUi(game: Game): Ui {
       const s = game.s;
       const bulk = boostBulk(s);
       const gain = ((s.boosts + bulk) * (s.boosts + bulk + 1)) / 2 - (s.boosts * (s.boosts + 1)) / 2;
-      setHtml(tBoost, `<span class="strong">${boosters(s)}</span> Boosters (${spentBoosters(s)} spent). Factor Boost ${s.boosts + 1} needs <span class="label strong">${psiHtml(boostCost(s))}</span>.`);
+      setHtml(tBoost, `<span class="strong">${boosters(s)}</span> Booster${boosters(s) === 1 ? "" : "s"} (${spentBoosters(s)} spent). Factor Boost ${s.boosts + 1} needs <span class="label strong">${psiHtml(boostCost(s))}</span>.`);
       setHtml(bBoost, s.challenge > 0 ? "In a Challenge" : bulk > 0 ? `Boost · +${gain} (B)` : "Factor Boost (B)");
       setOff(bBoost, !canBoost(s));
       setText(tRefund, "Take back every paid upgrade.");
@@ -412,7 +414,7 @@ export function buildUi(game: Game): Ui {
       const owned = s.arena.regrowth;
       const upcoming = REGROWTH[owned + 1];
       const pick = Math.min(s.arena.pick, owned);
-      const hint = upcoming ? (gateMet(s, upcoming.gate) ? ` Next rung costs ${upcoming.cost} Laurels.` : ` Next rung needs ${gateText(upcoming.gate)}.`) : "";
+      const hint = upcoming ? (gateMet(s, upcoming.gate) ? ` Next rung costs ${plural(upcoming.cost, "Laurel")}.` : ` Next rung needs ${gateText(upcoming.gate)}.`) : "";
       setText(regrowText, `Regrowth: each cut regrows ${REGROWTH[pick].label} copies, where n is the counter.${hint}`);
       rungs.forEach((b, i) => {
         setClass(b, "owned", i <= owned);
@@ -421,11 +423,11 @@ export function buildUi(game: Game): Ui {
       });
       const rage = RAGE[s.arena.rage + 1];
       setText(tRage, `Rage: the counter starts at base ${RAGE[s.arena.rage].label}.`);
-      setText(bRage, !rage ? "Maxed" : gateMet(s, rage.gate) ? `${rage.label} · ${rage.cost} Laurels` : `Needs ${gateText(rage.gate)}`);
+      setText(bRage, !rage ? "Maxed" : gateMet(s, rage.gate) ? `${rage.label} · ${plural(rage.cost, "Laurel")}` : `Needs ${gateText(rage.gate)}`);
       setOff(bRage, !rage || laurels(s) < rage.cost || !gateMet(s, rage.gate));
       const maxed = s.arena.vigor >= VIGOR.max;
       setText(tVigor, `Vigor ${s.arena.vigor}/${VIGOR.max}: Tier 1 and Tier 2 run ×${vigorMult(s).toFixed(2)}.`);
-      setText(bVigor, maxed ? "Maxed" : `+5% · ${vigorCost(s.arena.vigor)} Laurels`);
+      setText(bVigor, maxed ? "Maxed" : `+5% · ${plural(vigorCost(s.arena.vigor), "Laurel")}`);
       setOff(bVigor, maxed || laurels(s) < vigorCost(s.arena.vigor));
       for (const c of cards) {
         const open = gateMet(s, c.spec.gate);
@@ -433,7 +435,7 @@ export function buildUi(game: Game): Ui {
         setText(c.state, open ? `Tier ${tier}/${c.spec.tiers.length}` : `Needs ${gateText(c.spec.gate)}`);
         c.dots.forEach((d, i) => setClass(d, "won", i < tier));
         const goal = c.spec.tiers[tier];
-        setHtml(c.next, goal ? `Next tier: withstand <span class="label strong">${strengthHtml(goalStrength(goal.goal), 10)}</span> blows · ${goal.laurels} Laurels${goal.perk ? ` · perk ${PERKS[goal.perk].name}` : ""}` : "Every tier is beaten.");
+        setHtml(c.next, goal ? `Next tier: withstand <span class="label strong">${strengthHtml(goalStrength(goal.goal), 10)}</span> blows · ${plural(goal.laurels, "Laurel")}${goal.perk ? ` · perk ${PERKS[goal.perk].name}` : ""}` : "Every tier is beaten.");
         setOff(c.go, !open || game.dueling());
       }
       for (const p of perkRows) {
