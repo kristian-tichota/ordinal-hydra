@@ -70,11 +70,23 @@ export function inAnyChal(s: State): boolean {
   return s.challenge > 0 || s.omega.active === 1;
 }
 
+const GOAL_LOGS = OMEGA.goals.map((goal) => Math.log10(goal));
+const compKeys = new Float64Array(3 * OMEGA.goals.length).fill(NaN);
+const comps = new Float64Array(OMEGA.goals.length);
+
 /** Returns Omega Challenge n's completions: log of the best Incrementy over log of the goal, or 0 below one. */
 export function omegaComp(s: State, n: number): number {
-  const best = log10Of(s.omega.best[n - 1]);
-  const goal = Math.log10(OMEGA.goals[n - 1]);
-  return best >= goal ? best / goal : 0;
+  const b = s.omega.best[n - 1];
+  const k = 3 * (n - 1);
+  if (b.mag !== compKeys[k] || b.layer !== compKeys[k + 1] || b.sign !== compKeys[k + 2]) {
+    compKeys[k] = b.mag;
+    compKeys[k + 1] = b.layer;
+    compKeys[k + 2] = b.sign;
+    const best = log10Of(b);
+    const goal = GOAL_LOGS[n - 1];
+    comps[n - 1] = best >= goal ? best / goal : 0;
+  }
+  return comps[n - 1];
 }
 
 export function omegaSum(s: State): number {
