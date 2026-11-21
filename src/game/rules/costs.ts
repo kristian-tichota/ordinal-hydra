@@ -3,10 +3,20 @@ import { BHO, BHO_MARK, markValue } from "../../math/psi";
 import type { State } from "../state";
 import { NINE, baselessLevel, hasFunction, inChal, milestone, omegaComp, omegaSum, ordCap, sluggish } from "./status";
 
+const leftCosts = { done: NaN, costs: new Float64Array(UPGRADES.length + 1) };
+
 /** Returns a Booster upgrade's cost, with the Omega Challenge 3 discount on the left column. */
 export function upgradeCost(s: State, u: number): number {
   const cost = UPGRADES[u - 1].cost;
-  return u % 4 === 1 ? Math.round(Math.pow(cost, Math.pow(0.5, omegaComp(s, 3)))) : cost;
+  if (u % 4 !== 1) return cost;
+  const done = omegaComp(s, 3);
+  if (done !== leftCosts.done) {
+    leftCosts.done = done;
+    leftCosts.costs.fill(NaN);
+  }
+  const c = leftCosts.costs;
+  if (Number.isNaN(c[u])) c[u] = Math.round(Math.pow(cost, Math.pow(0.5, done)));
+  return c[u];
 }
 
 export function spentBoosters(s: State): number {

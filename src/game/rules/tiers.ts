@@ -48,8 +48,16 @@ export function vigorMult(s: State): number {
   return VIGOR_MULTS[s.arena.vigor];
 }
 
+const opKey = { op: NaN, value: 1 };
+
+/** Returns Aleph upgrade 4's factor on Tier 1 and Tier 2. */
 function opBoost(s: State): number {
-  return hasAleph(s, 4) ? Math.log10(Math.log10(1e10 + s.op)) : 1;
+  if (!hasAleph(s, 4)) return 1;
+  if (s.op !== opKey.op) {
+    opKey.op = s.op;
+    opKey.value = Math.log10(Math.log10(1e10 + s.op));
+  }
+  return opKey.value;
 }
 
 const tierKey = { level: NaN, value: 1 };

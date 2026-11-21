@@ -155,21 +155,27 @@ function omegaRoot(omega: Decimal): number {
 
 function growAleph(s: State, ms: number): void {
   const c = s.collapse;
+  const stuck = s.omega.active === 5;
   const root = hasAleph(s, 7) ? omegaRoot(c.omega) : 1;
   const alephPower = Math.max(1, 2 - Math.exp(0.5 - 0.5 * omegaComp(s, 5)));
+  const step = Math.log10(COLLAPSE.powerPerMs * ms);
+  const unspent = hasFunction(s, 71) ? 1 + functionCount(s) * SINGULARITY.unspentBoost : 1;
+  const boost = hasFunction(s, 52) ? SINGULARITY.alephBoost : 1;
   for (let i = 0; i < 3; i++) {
     const now = c.power[i];
     if (now.layer === 0 && now.mag < COLLAPSE.passivePowerCap) now.fromNumber(Math.min(now.mag + ms * COLLAPSE.passivePowerPerMs, COLLAPSE.passivePowerCap));
     const p = log10Of(c.points[i]);
     if (p >= 0) {
-      const lg = p * Math.max(2, Math.sqrt(p)) + Math.log10(COLLAPSE.powerPerMs * ms);
+      const lg = p * Math.max(2, Math.sqrt(p)) + step;
       c.power[i] = lg < 300 ? addInPlace(c.power[i], Math.pow(10, lg)) : c.power[i].add(Decimal.pow10(lg));
+    }
+    if (stuck) {
+      c.mult[i] = OMEGA.alephStuck;
+      continue;
     }
     const pw = c.power[i];
     const log = pw.layer === 0 ? Math.log10(pw.mag + 10) : log10Of(pw);
-    const unspent = i === 2 && hasFunction(s, 71) ? 1 + functionCount(s) * SINGULARITY.unspentBoost : 1;
-    const mult = Math.pow(log * (i === 1 ? root : 1) * unspent * (hasFunction(s, 52) ? SINGULARITY.alephBoost : 1), alephPower);
-    c.mult[i] = s.omega.active === 5 ? OMEGA.alephStuck : mult;
+    c.mult[i] = Math.pow(log * (i === 1 ? root : 1) * (i === 2 ? unspent : 1) * boost, alephPower);
   }
 }
 
