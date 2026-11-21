@@ -38,4 +38,9 @@ describe("pacing bot", () => {
     expect(p.journal.at("singularity 6")).toBeDefined();
     expect(p.s.dark.manifolds).toBeGreaterThan(1e7);
   });
+
+  it("runs Omega Challenges once they open", () => {
+    const p = new Player(ACTIVE, false, stage("omega")).run(8.1);
+    expect(p.s.omega.active).toBe(1);
+  });
 });

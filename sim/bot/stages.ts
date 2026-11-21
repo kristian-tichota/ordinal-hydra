@@ -2,7 +2,7 @@ import Decimal from "break_eternity.js";
 import { CORE } from "../../src/config";
 import { State, fresh } from "../../src/game/state";
 
-export const STAGES = ["start", "boosts", "collapse", "singularity"] as const;
+export const STAGES = ["start", "boosts", "collapse", "singularity", "omega"] as const;
 export type Stage = (typeof STAGES)[number];
 
 const MAIN = [4, 8, 2, 3, 1, 6, 5, 7, 11];
@@ -35,7 +35,7 @@ export function stage(name: Stage): State {
     s.iups = [6, 9, 3, 1, 1, 1, 1, 1, 0];
     return s;
   }
-  s.upgrades = [4, 8, 12, 16, 20];
+  s.upgrades = name === "omega" ? [4, 8, 12, 16, 20, 24] : [4, 8, 12, 16, 20];
   s.manifolds = 40;
   s.iups = [9, 12, 5, 1, 1, 1, 1, 1, 1];
   const c = s.collapse;
@@ -50,5 +50,12 @@ export function stage(name: Stage): State {
   c.boostAuto = 2000;
   s.dark.manifolds = 1e7;
   s.dark.ups = [3, 1, 2];
+  if (name !== "omega") return s;
+  c.bestFbps = 1e9;
+  s.sing.nw = 20;
+  s.sing.most = 21;
+  s.sing.bought = [11, 22, 31, 32, 42, 51];
+  s.sing.ever = [11, 22, 31, 32, 42, 51];
+  s.manifolds = 120;
   return s;
 }

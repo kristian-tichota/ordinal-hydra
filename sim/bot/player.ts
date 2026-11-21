@@ -8,6 +8,7 @@ import { Challenges } from "./challenges";
 import { CollapsePolicy } from "./collapse";
 import { ACTIVE, Habits } from "./habits";
 import { IncrementyPolicy } from "./incrementy";
+import { OmegaPolicy } from "./omega";
 import { SingularityPolicy } from "./singularity";
 import { Journal, clock } from "./journal";
 import { Loadout } from "./loadouts";
@@ -26,6 +27,7 @@ export class Player {
   private readonly collapsing: CollapsePolicy;
   private readonly incrementy: IncrementyPolicy;
   private readonly singularity: SingularityPolicy;
+  private readonly omega: OmegaPolicy;
   private carry = 0;
   private wall = 0;
   private nextGlance = 0;
@@ -50,6 +52,7 @@ export class Player {
     this.collapsing = new CollapsePolicy(this.journal);
     this.incrementy = new IncrementyPolicy(this.journal);
     this.singularity = new SingularityPolicy(this.journal);
+    this.omega = new OmegaPolicy(this.journal);
     this.awakeUntil = habits.awakeMs;
   }
 
@@ -110,6 +113,7 @@ export class Player {
     this.incrementy.step(s);
     this.singularity.step(s);
     if (this.singularity.farming) return;
+    if (this.omega.step(s)) return;
     if (this.collapsing.first(s)) return this.restart();
     if (s.collapse.unlocked) {
       this.collapsing.spend(s);
