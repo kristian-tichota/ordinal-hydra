@@ -78,7 +78,7 @@ export function manifoldGoal(s: State): number {
   return INCREMENTY.multBase * Math.pow(scale, s.manifolds + 1);
 }
 
-export function boosterBoost(s: State): number {
+function boosterBoost(s: State): number {
   return has(s, 6) ? 10 + Math.pow(Math.max(boosters(s), 0), 0.9) : 1;
 }
 

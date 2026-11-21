@@ -2,7 +2,7 @@ import { OMEGA, ONE, Ord, add, isOne, mulNat, nat, omegaPow, toHtml } from "./or
 
 export const PSI_UNIT = 1e270;
 export const PSI_START = 4e270;
-export const BHO_INDEX = 40;
+const BHO_INDEX = 40;
 export const BHO = PSI_START * 3 ** BHO_INDEX;
 
 type Hole = "coef" | "expAdd" | "expOmega" | "expOmega2" | "expExp" | "eps";
@@ -39,9 +39,9 @@ export function markValue(n: number): number {
   return PSI_START * 3 ** i;
 }
 
-export type Countable = { cnf: Ord } | { psi: PsiVal };
+type Countable = { cnf: Ord } | { psi: PsiVal };
 
-export interface PsiVal {
+interface PsiVal {
   k: number;
   x: Countable;
 }
@@ -49,12 +49,12 @@ export interface PsiVal {
 const SMALL_COEF: readonly Ord[] = [ONE, OMEGA, omegaPow(OMEGA), omegaPow(omegaPow(nat(2)))];
 const SMALL_EXP: readonly Ord[] = [OMEGA, omegaPow(nat(2)), omegaPow(OMEGA), omegaPow(omegaPow(nat(2)))];
 
-export function markIndex(ord: number): number {
+function markIndex(ord: number): number {
   const k = Math.floor(Math.log((ord + 1e268) / PSI_START) / Math.log(3) + 1e-9);
   return Math.max(0, Math.min(BHO_INDEX, k));
 }
 
-export function decompose(ord: number, depth = 0): PsiVal {
+function decompose(ord: number, depth = 0): PsiVal {
   const k = markIndex(ord);
   const rem = ord - PSI_START * 3 ** k;
   const table = MARKS[k].hole === "coef" ? SMALL_COEF : SMALL_EXP;

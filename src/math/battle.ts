@@ -223,7 +223,7 @@ export function strengthText(s: Strength): string {
   return `${delta ? `f_${toText(delta)}` : `H_${toText(s.index)}`}(${magText(s.arg)})`;
 }
 
-export interface Frame {
+interface Frame {
   ord: Ord;
   n: number;
   regrew: number;
@@ -239,7 +239,7 @@ function regrown(r: Regrowth, n: number): number {
 }
 
 /** Applies one blow of the opponent's style to the ordinal for display. */
-export function visualStep(ord: Ord, n: number, style: Style, regrowth: Regrowth): Frame {
+function visualStep(ord: Ord, n: number, style: Style, regrowth: Regrowth): Frame {
   const i = style === "apollo" ? 0 : ord.length - 1;
   const t = ord[i];
   const rest = ord.slice();

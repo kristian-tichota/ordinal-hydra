@@ -68,7 +68,7 @@ export function powMag(base: number, e: Mag): Mag {
 }
 
 /** Returns the super-logarithm base 10 with the linear approximation on [0, 1]. */
-export function slog(a: Mag): number {
+function slog(a: Mag): number {
   let s = a.h;
   let x = a.x;
   while (x > 1) {

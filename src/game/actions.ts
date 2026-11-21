@@ -117,7 +117,7 @@ export function buyFactor(s: State, i: number): boolean {
   return true;
 }
 
-export function maxFactors(s: State): void {
+function maxFactors(s: State): void {
   if (inChal(s, 2)) return;
   if (s.factors.length >= 7 && s.op >= 1e257) {
     s.factors = [...CORE.factorMax];

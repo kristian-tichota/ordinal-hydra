@@ -27,7 +27,7 @@ export function isSucc(a: Ord): boolean {
   return a.length > 0 && a[a.length - 1].exp.length === 0;
 }
 
-export function isLimit(a: Ord): boolean {
+function isLimit(a: Ord): boolean {
   return a.length > 0 && a[a.length - 1].exp.length > 0;
 }
 
@@ -203,11 +203,6 @@ export function chop(root: Tree, n: number): Tree {
   return out;
 }
 
-export function nodeCount(a: Ord): number {
-  let count = 0;
-  for (const t of a) count += t.coef * (1 + nodeCount(t.exp));
-  return count;
-}
 
 function coefText(c: number): string {
   return c < 1e6 ? String(Math.round(c)) : c.toExponential(2).replace("e+", "e");

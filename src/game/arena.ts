@@ -59,7 +59,7 @@ export function opponent(style: Style): OpponentSpec {
   return OPPONENTS.find((o) => o.id === style)!;
 }
 
-export function tiersBeaten(spec: OpponentSpec, strength: Strength): number {
+function tiersBeaten(spec: OpponentSpec, strength: Strength): number {
   let n = 0;
   while (n < spec.tiers.length && cmpStrength(strength, goalStrength(spec.tiers[n].goal)) >= 0) n++;
   return n;
