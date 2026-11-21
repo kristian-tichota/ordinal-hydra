@@ -1,6 +1,6 @@
 import { BASELESS, DARK_UPGRADES, FUNCTIONS, INCREMENTY_UPGRADES, OMEGA } from "../config";
 import { buyIncrementy, collapse, manifold, resetCollapse } from "./actions";
-import { base, baselessLevel, has, inChal, incrementyMult, manifoldGoal, omegaComp, singLevel } from "./rules";
+import { base, baselessLevel, has, inChal, inVerse, incrementyMult, manifoldGoal, omegaComp, singLevel } from "./rules";
 import { buyDark, buyFunction, getDarkManifolds, raiseSingularity } from "./singularity";
 import type { State } from "./state";
 
@@ -19,7 +19,7 @@ export function omegaOpen(s: State, n: number): boolean {
 
 /** Enters Omega Challenge n; Omega Challenge 1 takes two distinct Challenges from 1 to 8. */
 export function canEnterOmega(s: State, n: number, pair: readonly number[] = [0, 0]): boolean {
-  if (s.omega.active !== 0 || !omegaOpen(s, n)) return false;
+  if (inVerse(s) || s.omega.active !== 0 || !omegaOpen(s, n)) return false;
   return n !== FIRST_PAIR || (pair[0] >= 1 && pair[0] <= PAIR_MAX && pair[1] >= 1 && pair[1] <= PAIR_MAX && pair[0] !== pair[1]);
 }
 
@@ -38,7 +38,7 @@ export function enterOmega(s: State, n: number, pair: readonly number[] = [0, 0]
 }
 
 export function exitOmega(s: State): boolean {
-  if (s.omega.active === 0) return false;
+  if (inVerse(s) || s.omega.active === 0) return false;
   resetCollapse(s);
   s.boosts = 0;
   s.omega.active = 0;

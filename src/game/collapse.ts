@@ -3,7 +3,7 @@ import { ALEPH_UPGRADES, BASELESS, COLLAPSE, CORE, OMEGA, SINGULARITY } from "..
 import { addInPlace, log10Of } from "../math/magnitude";
 import { BHO, PSI_UNIT } from "../math/psi";
 import { buyUpgrade, collapse, completeChallenge, factorBoost, factorShift } from "./actions";
-import { atPeak, baseAt, boostMult, dynamicCap, functionCount, has, hasAleph, hasFunction, inAnyChal, inChal, incrementyMultAt, omegaComp, milestone, opToOrd, passiveOp, shiftCostAt, singLevel, tier1Base, tier2Base } from "./rules";
+import { atPeak, baseAt, boostMult, dynamicCap, functionCount, has, hasAleph, hasFunction, inAnyChal, inChal, inVerse, incrementyMultAt, omegaComp, milestone, opToOrd, passiveOp, shiftCostAt, singLevel, tier1Base, tier2Base } from "./rules";
 import type { State } from "./state";
 
 export function cardExponent(seconds: number): number {
@@ -17,6 +17,7 @@ export function cardinalGain(s: State): number {
 }
 
 export function assign(s: State, i: number, all: boolean): boolean {
+  if (inVerse(s)) return false;
   const c = s.collapse;
   if (c.cardinals.lt(1)) return false;
   const bulk = all ? c.cardinals.floor() : new Decimal(1);
@@ -26,7 +27,7 @@ export function assign(s: State, i: number, all: boolean): boolean {
 }
 
 export function canDistribute(s: State): boolean {
-  return milestone(s, 10) && s.collapse.cardinals.gte(3);
+  return !inVerse(s) && milestone(s, 10) && s.collapse.cardinals.gte(3);
 }
 
 export function distribute(s: State): boolean {
@@ -40,6 +41,7 @@ export function distribute(s: State): boolean {
 
 /** Converts one of each assigned Cardinal, or half of the most possible, into ℵω. */
 export function buyOmega(s: State, half: boolean): boolean {
+  if (inVerse(s)) return false;
   const c = s.collapse;
   const least = Decimal.min(Decimal.min(c.points[0], c.points[1]), c.points[2]);
   const bulk = half ? least.div(2).floor() : least.gte(1) ? new Decimal(1) : new Decimal(0);
@@ -56,7 +58,7 @@ export function alephVisible(s: State, n: number): boolean {
 
 export function alephAvailable(s: State, n: number): boolean {
   const spec = ALEPH_UPGRADES[n - 1];
-  return !hasAleph(s, n) && !spec.locked && alephVisible(s, n) && s.collapse.omega.gte(spec.cost);
+  return !inVerse(s) && !hasAleph(s, n) && !spec.locked && alephVisible(s, n) && s.collapse.omega.gte(spec.cost);
 }
 
 export function buyAleph(s: State, n: number): boolean {
@@ -68,7 +70,7 @@ export function buyAleph(s: State, n: number): boolean {
 
 export function buyAutoprestiger(s: State, kind: "shiftAuto" | "boostAuto"): boolean {
   const c = s.collapse;
-  if (!milestone(s, 10) || c.omega.lt(COLLAPSE.autoCost)) return false;
+  if (inVerse(s) || !milestone(s, 10) || c.omega.lt(COLLAPSE.autoCost)) return false;
   c.omega = c.omega.sub(COLLAPSE.autoCost);
   c[kind]++;
   return true;
@@ -77,7 +79,7 @@ export function buyAutoprestiger(s: State, kind: "shiftAuto" | "boostAuto"): boo
 export function maxAutoprestigers(s: State): boolean {
   const c = s.collapse;
   const bulk = c.omega.div(COLLAPSE.autoBulkCost).floor();
-  if (!milestone(s, 10) || bulk.lt(1)) return false;
+  if (inVerse(s) || !milestone(s, 10) || bulk.lt(1)) return false;
   c.omega = c.omega.sub(bulk.mul(COLLAPSE.autoBulkSpend));
   c.shiftAuto += bulk.toNumber();
   c.boostAuto += bulk.toNumber();
