@@ -114,6 +114,7 @@ export interface DuelOverlay {
   who: HTMLElement;
   count: HTMLElement;
   verdict: HTMLElement;
+  end: HTMLButtonElement;
 }
 
 /** Handles the entry, input, and duel view use to drive the interface. */

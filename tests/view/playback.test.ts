@@ -14,7 +14,7 @@ function blowLength(play: Playback): number {
 describe("duel playback", () => {
   it("lands each blow once, past half of its gap", () => {
     const play = new Playback();
-    play.start(20000, false);
+    play.start(false);
     play.advance((VIEW.duelStepMs * 0.5) / 1000);
     expect(play.strikes()).toBe(false);
     play.advance((VIEW.duelStepMs * 0.1) / 1000);
@@ -24,7 +24,7 @@ describe("duel playback", () => {
 
   it("speeds blows up down to the minimum gap", () => {
     const play = new Playback();
-    play.start(1e9, false);
+    play.start(false);
     const first = blowLength(play);
     const second = blowLength(play);
     expect(second).toBeLessThan(first);
@@ -32,19 +32,21 @@ describe("duel playback", () => {
     expect(blowLength(play)).toBeLessThanOrEqual(VIEW.duelMinMs + 1);
   });
 
-  it("hurries by capping the budget and raising the batch", () => {
+  it("keeps striking past the time that offers an early end", () => {
     const play = new Playback();
-    play.start(1e9, false);
+    play.start(false);
+    play.advance(VIEW.duelEndMs / 1000 - 0.01);
+    expect(play.long).toBe(false);
+    play.advance(0.02);
+    expect(play.long).toBe(true);
+    expect(play.phase).toBe(BLOWS);
     play.advance(1);
-    play.hurry();
-    expect(play.batch).toBeGreaterThanOrEqual(4);
-    play.advance(VIEW.duelHurryMs / 1000);
-    expect(play.outOfTime).toBe(true);
+    expect(play.strikes()).toBe(true);
   });
 
   it("skips the finish for a killed hydra and holds the result", () => {
     const play = new Playback();
-    play.start(1000, false);
+    play.start(false);
     play.finish(true);
     expect(play.phase).toBe(FINISH);
     expect(play.clock).toBe(VIEW.duelFinishMs);
@@ -53,9 +55,9 @@ describe("duel playback", () => {
     expect(play.held).toBe(false);
     play.endHold();
     expect(play.held).toBe(true);
-    play.start(1000, true);
+    play.start(true);
     expect(play.phase).toBe(FINISH);
-    play.start(1000, false);
+    play.start(false);
     expect(play.phase).toBe(BLOWS);
   });
 });

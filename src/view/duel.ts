@@ -1,8 +1,7 @@
 import type { Container } from "pixi.js";
 import { CHARMS, OPPONENTS, SOLARIZED, type Style, VIEW } from "../config";
 import { type DuelResult, opponent, regrowthLabel } from "../game/arena";
-import type { State } from "../game/state";
-import { type Battle, GRAFT_DEPTH, type Regrowth, type Rules, type TermBattle, cutDepth, shown, strengthHtml, strike, strikeTerm } from "../math/battle";
+import { type Battle, GRAFT_DEPTH, type Regrowth, type Rules, type TermBattle, Unfold, cutDepth, shown, strengthHtml, strikeTerm } from "../math/battle";
 import { numText } from "../math/magnitude";
 import { isZero } from "../math/ordinal";
 import { cappedTree } from "../math/psi";
@@ -44,6 +43,7 @@ const SLASH = 34;
 export class DuelShow {
   active = false;
   private readonly play = new Playback();
+  private readonly unfold = new Unfold();
   private readonly token: FoeToken;
   private readonly buf = new TreeBuf();
   private readonly badge = document.createElement("div");
@@ -89,13 +89,14 @@ export class DuelShow {
     this.badge.className = "badge";
     this.badge.hidden = true;
     document.body.append(this.badge);
+    ui.duel.end.addEventListener("click", () => this.skip());
   }
 
   setTheme(dark: boolean): void {
     this.token.setTheme(dark ? SOLARIZED.base03 : SOLARIZED.base3);
   }
 
-  start(s: State, result: DuelResult, onDone: () => void): void {
+  start(result: DuelResult, onDone: () => void): void {
     const spec = opponent(result.style);
     const f = result.fighter;
     this.style = result.style;
@@ -104,9 +105,7 @@ export class DuelShow {
     this.n0 = f.n0;
     this.battle = { ord: f.ord, n: f.n0, regrew: 0, gain: 0, mark: null };
     this.tb = f.term ? { term: f.term, n: f.n0, regrew: 0, gain: 0, mark: null } : null;
-    let learned = 0;
-    for (const o of OPPONENTS) learned += s.arena.tiers[o.id];
-    const [short, long] = VIEW.duelBudgetMs;
+    this.unfold.reset();
     this.goals = [];
     this.won = [];
     spec.tiers.forEach((tier, i) => {
@@ -116,7 +115,7 @@ export class DuelShow {
     });
     this.goalAt = 0;
     const over = this.slain();
-    this.play.start(short + (long - short) * Math.max(0, 1 - learned / VIEW.duelLearnTiers), over);
+    this.play.start(over);
     this.collectPending = over;
     this.waiting = false;
     this.popped = 0;
@@ -171,22 +170,19 @@ export class DuelShow {
     if (focus > 0) this.aim(focus);
     this.view.threaten(this.token.x, this.token.y, focus);
     if (play.strikes()) this.land(quick, focus);
-    if (play.blowOver() && (this.slain() || play.outOfTime || this.tooDeep())) this.finish();
+    if (!play.blowOver()) return;
+    if (this.slain() || this.tooDeep()) this.finish();
+    else if (play.long && this.ui.duel.end.hidden) this.ui.duel.end.hidden = false;
   }
 
-  /** Lands one blow: cuts a batch of heads, regrows the hydra and updates the counter. */
+  /** Lands one snapshot: a blow or a run of whole copies falls, the hydra regrows and the counter moves. */
   private land(quick: boolean, focus: number): void {
     this.measureCounter();
     this.token.strike();
     if (focus > 0) this.cut(focus, quick);
     if (focus > 0 && !quick) this.view.hit(focus);
-    for (let left = this.play.batch, work = VIEW.duelWork; left > 0 && work > 0 && !this.slain(); work--) {
-      const before = this.counter();
-      const many = Math.max(1, Math.floor(left));
-      if (this.tb) this.tb = strikeTerm(this.tb, this.rules, this.regrowth, this.n0, many);
-      else this.battle = strike(this.battle, this.rules, this.regrowth, this.n0, many);
-      left -= Math.max(1, this.counter() - before);
-    }
+    if (this.tb) this.tb = strikeTerm(this.tb, this.rules, this.regrowth, this.n0, Infinity);
+    else this.battle = this.unfold.step(this.battle, this.rules, this.regrowth, this.n0);
     this.show();
     this.count();
     const regrew = (this.tb ?? this.battle).regrew;
@@ -278,6 +274,7 @@ export class DuelShow {
   }
 
   private finish(): void {
+    this.ui.duel.end.hidden = true;
     this.play.finish(this.slain());
     this.waiting = false;
     this.badge.hidden = true;
@@ -286,6 +283,7 @@ export class DuelShow {
 
   private end(): void {
     this.active = false;
+    this.ui.duel.end.hidden = true;
     this.token.hide();
     this.badge.hidden = true;
     this.ui.duel.root.hidden = true;
@@ -308,7 +306,7 @@ export class DuelShow {
   /** Shows the current count and rings at every tier goal it passes. */
   private count(): void {
     const c = this.counter();
-    this.ui.duel.count.textContent = numText(c);
+    this.ui.duel.count.innerHTML = Number.isFinite(c) ? numText(c, true) : "…";
     let passed = false;
     for (; this.goalAt < this.goals.length && c >= this.goals[this.goalAt]; this.goalAt++) {
       const fresh = this.won[this.goalAt];

@@ -334,8 +334,10 @@ export interface Battle extends Frame {
   mark: Ord | null;
 }
 
+const REGROW_CAP = 2 ** 53;
+
 function regrown(r: Regrowth, n: number): number {
-  return r.kind === "const" ? r.c : r.kind === "lin" ? n : Math.pow(2, Math.min(n, 40));
+  return r.kind === "const" ? r.c : r.kind === "lin" ? Math.min(n, REGROW_CAP) : Math.pow(2, Math.min(n, 40));
 }
 
 /** Applies one blow under the rules to the ordinal for display. */
@@ -384,7 +386,82 @@ function settle(b: Battle, n0: number): Battle {
 }
 
 export function shown(b: { n: number; gain: number; mark: unknown }, rules: Rules, n0: number): number {
-  return rules.lull ? n0 + b.gain + (b.mark ? b.n - n0 : 0) : b.n;
+  return rules.lull ? n0 + b.gain + (b.mark ? b.n - n0 : 0) : b.n + b.gain;
+}
+
+function toCount(d: Decimal): number {
+  const x = d.toNumber();
+  return Number.isFinite(x) ? x : Infinity;
+}
+
+/** Returns the count after j whole copies of ω^e are cut from count n; Infinity past doubles. */
+function cutCopies(e: Ord, j: number, n: number, rules: Rules, r: Regrowth): number {
+  if (!Number.isFinite(n) || !Number.isFinite(j)) return Infinity;
+  if (r.kind === "const") return toCount((rules.torch ? slow(e, r.c).add(1) : powBig(r.c, slow(e, r.c))).mul(j).add(n));
+  const exp = r.kind === "exp";
+  if (!rules.torch) {
+    const s = hardy([{ exp: e, coef: j }], new Decimal(n), exp);
+    return s.kind === "num" ? toCount(s.mag) : Infinity;
+  }
+  const k = finiteValue(e);
+  if (k !== null) return n + j * (k + 1);
+  let cur = new Decimal(n);
+  for (let i = 0; i < j; i++) {
+    const s = hardy(e, cur, exp);
+    if (s.kind !== "num") return Infinity;
+    cur = s.mag.add(1);
+    if (!Number.isFinite(cur.toNumber())) return Infinity;
+  }
+  return toCount(cur);
+}
+
+/** Cuts j whole copies of the term the next blow works on; Lull counts each root copy from n0, Volley banks its count. */
+export function consume(b: Battle, rules: Rules, regrowth: Regrowth, n0: number, j: number): Battle {
+  const i = rules.volley ? 0 : b.ord.length - 1;
+  const t = b.ord[i];
+  const k = Math.min(j, t.coef);
+  const rest = b.ord.slice();
+  if (t.coef > k) rest[i] = { exp: t.exp, coef: t.coef - k };
+  else rest.splice(i, 1);
+  if (rules.volley) {
+    const c = regrown(regrowth, b.n);
+    return { ord: rest, n: b.n, regrew: 0, gain: b.gain + toCount(slow([{ exp: t.exp, coef: 1 }], c).mul(k)), mark: b.mark };
+  }
+  if (rules.lull && !b.mark) {
+    const one = cutCopies(t.exp, 1, n0, rules, regrowth);
+    return { ord: rest, n: n0, regrew: 0, gain: b.gain + (one - n0) * k, mark: null };
+  }
+  const next: Battle = { ord: rest, n: cutCopies(t.exp, k, b.n, rules, regrowth), regrew: 0, gain: b.gain, mark: b.mark };
+  return rules.lull ? settle(next, n0) : next;
+}
+
+const DETAIL = 6;
+const ROOT_FROM = 64;
+
+/** Steps a battle one snapshot: bare heads fall together, a run's first copy is cut blow by blow, then the run thins. */
+export class Unfold {
+  private readonly open: { mark: Ord; exp: Ord }[] = [];
+  private done: Ord | null = null;
+
+  reset(): void {
+    this.open.length = 0;
+    this.done = null;
+  }
+
+  step(b: Battle, rules: Rules, regrowth: Regrowth, n0: number): Battle {
+    const open = this.open;
+    while (open.length > 0 && cmp(b.ord, open[open.length - 1].mark) <= 0) this.done = open.pop()!.exp;
+    const i = rules.volley ? 0 : b.ord.length - 1;
+    const t = b.ord[i];
+    if (isZero(t.exp)) return strike(b, rules, regrowth, n0, t.coef);
+    const thinning = this.done !== null && cmp(this.done, t.exp) === 0;
+    if (!thinning && open.length < DETAIL) {
+      open.push({ mark: dropOne(b.ord, i), exp: t.exp });
+      return strike(b, rules, regrowth, n0, 1);
+    }
+    const keep = t.coef > ROOT_FROM ? Math.ceil(Math.sqrt(t.coef)) : Math.ceil(t.coef / 2);
+    return consume(b, rules, regrowth, n0, t.coef > 1 ? t.coef - keep : 1);
+  }
 }
 
 export interface TermBattle {

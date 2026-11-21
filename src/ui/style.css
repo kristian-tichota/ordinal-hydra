@@ -1072,6 +1072,11 @@ button.arm::after {
   min-height: 1.4em;
 }
 
+.duel .end {
+  margin-top: 6px;
+  pointer-events: auto;
+}
+
 .badge {
   position: fixed;
   transform: translate(-50%, -150%);

@@ -140,7 +140,7 @@ export class Controller implements Game {
     this.lastStyle = style;
     for (const p of result.perks) this.ui.toast(`◆ ${PERKS[p].name}`);
     if (this.s.settings.duelAnimation) {
-      this.duelShow.start(this.s, result, () => {
+      this.duelShow.start(result, () => {
         this.dirty = true;
         this.fit();
       });
