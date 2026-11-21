@@ -8,6 +8,7 @@ export const ICON = {
   incrementy: '<i class="dot inc"></i>',
   pip: '<i class="dot pip"></i>',
   gem: '<i class="dot gem"></i>',
+  fn: '<i class="dot fn"></i>',
   gear: '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="3.6" stroke-dasharray="3.22 3.22"/><circle cx="12" cy="12" r="5.6" fill="none" stroke="currentColor" stroke-width="2.6"/></svg>',
 } as const;
 
@@ -17,12 +18,15 @@ export function fmt(x: number | Decimal): string {
 }
 
 const SHORT_FROM = 1e6;
+const SHORT_UNTIL = 1e300;
 
-/** Formats a cost for a narrow cell, scientific from a million. */
-export function shortHtml(x: number): string {
+/** Formats a cost for a narrow cell, scientific from a million, bare for powers of ten. */
+export function shortHtml(x: number | Decimal): string {
+  if (typeof x !== "number") return x.lt(SHORT_UNTIL) ? shortHtml(x.toNumber()) : fmt(x);
   if (x < SHORT_FROM || !Number.isFinite(x)) return fmt(x);
   const e = Math.floor(Math.log10(x) + 1e-12);
-  return `${(x / 10 ** e).toFixed(2)}×10<sup>${e}</sup>`;
+  const mantissa = x / 10 ** e;
+  return mantissa === 1 ? `10<sup>${e}</sup>` : `${mantissa.toFixed(2)}×10<sup>${e}</sup>`;
 }
 
 /** Escapes text for html and formats its e-notation numbers. */
@@ -45,4 +49,5 @@ export const challengeName = (c: number): string => `Challenge ${c}`;
 export const opHtml = (x: number): string => `${fmt(x)} OP`;
 export const boldHtml = (n: number): string => `<b>${n}</b>`;
 export const amountHtml = (x: number | Decimal): string => `<b>${fmt(x)}</b>`;
-export const omegaHtml = (x: number): string => `${shortHtml(x)} ℵω`;
+export const omegaHtml = (x: number | Decimal): string => `${shortHtml(x)} ℵω`;
+export const powerHtml = (exponent: number): string => `10<sup>${fmt(exponent)}</sup>`;

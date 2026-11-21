@@ -26,6 +26,6 @@ describe("prose", () => {
 
 describe("short costs", () => {
   it("switches to scientific notation from a million", () => {
-    expect([324, 999999, 8e8, 2 ** 32].map(shortHtml)).toEqual(["324", "999,999", "8.00×10<sup>8</sup>", "4.29×10<sup>9</sup>"]);
+    expect([324, 999999, 8e8, 2 ** 32, 1e11].map(shortHtml)).toEqual(["324", "999,999", "8.00×10<sup>8</sup>", "4.29×10<sup>9</sup>", "10<sup>11</sup>"]);
   });
 });
