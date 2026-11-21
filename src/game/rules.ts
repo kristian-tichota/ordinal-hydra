@@ -395,6 +395,7 @@ export function boostCost(s: State): number {
 
 export function boostBulk(s: State): number {
   if (s.op < boostCost(s)) return 0;
+  if (!s.settings.bulkBoost) return 1;
   let n = 1;
   while (s.boosts + 3 + n <= BHO_MARK && s.op >= markValue(s.boosts + 3 + n)) n++;
   return n;

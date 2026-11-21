@@ -183,7 +183,7 @@ export function tick(s: State, ms: number, away = false): void {
 export function offline(s: State, now: number): number {
   const elapsed = Math.min(CORE.offlineCapMs, Math.max(0, now - s.lastTick));
   s.lastTick = now;
-  if (elapsed < 1000) return 0;
+  if (elapsed < 1000 || !s.settings.offline) return 0;
   const step = elapsed / CORE.offlineSteps;
   for (let i = 0; i < CORE.offlineSteps; i++) tick(s, step, true);
   return elapsed;

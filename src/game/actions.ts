@@ -227,6 +227,7 @@ function stripUpgrades(s: State): void {
 }
 
 export function refund(s: State): void {
+  if (s.settings.boostOnRefund) factorBoost(s);
   stripUpgrades(s);
   resetBoost(s);
 }
@@ -271,6 +272,7 @@ function autoRefund(s: State): void {
 
 export function enterChallenge(s: State, c: number): boolean {
   if (!canEnter(s, c)) return false;
+  if (s.settings.boostOnChallenge) factorBoost(s);
   if (c === 8 || c === NINE) stripUpgrades(s);
   else autoRefund(s);
   resetBoost(s);

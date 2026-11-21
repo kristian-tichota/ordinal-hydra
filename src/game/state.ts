@@ -32,7 +32,7 @@ export interface State {
   arena: { regrowth: number; pick: number; rage: number; vigor: number; tiers: Record<Style, number> };
   best: { shifts: number; markups: number };
   run: { ms: number; bestRate: number };
-  settings: { dark: boolean; duelAnimation: boolean; perkAutoMarkup: boolean; perkAutoShift: boolean; perkSmartMax: boolean };
+  settings: { dark: boolean; duelAnimation: boolean; perkAutoMarkup: boolean; perkAutoShift: boolean; perkSmartMax: boolean; bulkBoost: boolean; boostOnRefund: boolean; boostOnChallenge: boolean; offline: boolean };
   collapse: Collapse;
   dark: { ups: number[]; manifolds: number; max: boolean };
   sing: { dm: number; m: number; nw: number; most: number; spent: number; bought: number[]; ever: number[] };
@@ -123,7 +123,7 @@ export function fresh(): State {
     arena: { regrowth: 0, pick: 0, rage: 0, vigor: 0, tiers },
     best: { shifts: 0, markups: 0 },
     run: { ms: 0, bestRate: 0 },
-    settings: { dark: false, duelAnimation: true, perkAutoMarkup: true, perkAutoShift: true, perkSmartMax: true },
+    settings: { dark: false, duelAnimation: true, perkAutoMarkup: true, perkAutoShift: true, perkSmartMax: true, bulkBoost: true, boostOnRefund: false, boostOnChallenge: false, offline: true },
     collapse: freshCollapse(),
     dark: { ups: [0, 0, 0], manifolds: 0, max: false },
     sing: { dm: 0, m: 0, nw: 0, most: 0, spent: 0, bought: [], ever: [] },
