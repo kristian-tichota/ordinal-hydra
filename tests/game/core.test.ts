@@ -1,0 +1,150 @@
+import { describe, expect, it } from "vitest";
+import { CORE } from "../../src/config";
+import { buyUpgrade, canBoost, completeChallenge, enterChallenge, factorBoost, factorShift, markup, maxAll, maximize, refund, successor } from "../../src/game/actions";
+import { base, boostCost, boosters, canMarkup, challengeMult, factorCost, ordPoints, smallNumber, tier2Speed } from "../../src/game/rules";
+import { State, deserialize, fresh, serialize } from "../../src/game/state";
+import { offline, tick } from "../../src/game/tick";
+import { evalAt, fromInt } from "../../src/math/ordinal";
+import { PSI_START, markValue } from "../../src/math/psi";
+
+function click(s: State, n: number): void {
+  for (let i = 0; i < n; i++) if (!maximize(s)) successor(s, true);
+}
+
+function boosted(boosts: number, upgrades: number[] = []): State {
+  const s = fresh();
+  s.boostUnlocked = true;
+  s.boosts = boosts;
+  s.upgrades = upgrades;
+  return s;
+}
+
+describe("ordinal loop", () => {
+  it("maximizes without changing the Hardy number", () => {
+    const s = fresh();
+    for (let i = 0; i < 100; i++) successor(s, true);
+    expect([s.ord, s.over, smallNumber(s.ord, s.over, 10)]).toEqual([9, 91, 110]);
+    maximize(s);
+    expect([s.ord, s.over, smallNumber(s.ord, s.over, 10)]).toEqual([33, 0, 104]);
+    s.ord = 99;
+    s.over = 1;
+    const before = smallNumber(s.ord, s.over, 10);
+    expect(maximize(s)).toBe(true);
+    expect([s.ord, s.over]).toEqual([100, 0]);
+    expect(smallNumber(100, 0, 10)).toBe(before);
+    expect(before).toBe(CORE.markupNumber);
+  });
+
+  it("reads Ordinal Points as the ordinal in base 10", () => {
+    for (const [n, b] of [[100, 10], [1234, 10], [80, 9], [4 ** 16, 4], [5 ** 11 + 7, 5]]) expect(ordPoints(n, b, 0)).toBe(evalAt(fromInt(n, b), 10));
+    expect(ordPoints(PSI_START, 3, 0) / 5e270).toBeCloseTo(1, 12);
+  });
+
+  it("gates Markup at 10240 and pays the ordinal value", () => {
+    const s = fresh();
+    click(s, 108);
+    expect(canMarkup(s)).toBe(false);
+    click(s, 1);
+    expect(canMarkup(s)).toBe(true);
+    markup(s);
+    expect([s.op, s.ord, s.markupUnlocked]).toEqual([100, 0, true]);
+  });
+
+  it("buys autoclickers and factors at the original prices", () => {
+    const s = fresh();
+    s.op = 700;
+    maxAll(s);
+    expect([s.succAuto, s.limAuto, s.op]).toEqual([2, 2, 100]);
+    expect([factorCost(0, 0), factorCost(0, 3), factorCost(3, 1), Math.round(Math.log10(factorCost(6, 1)))]).toEqual([10, 1e8, 1e12, 210]);
+  });
+
+  it("runs autoclickers in bulk", () => {
+    const s = fresh();
+    s.succAuto = 1e6;
+    s.limAuto = 1e6;
+    tick(s, 1000);
+    expect(s.ord).toBeGreaterThan(9e5);
+    expect(s.ord).toBeLessThanOrEqual(1e6);
+  });
+
+  it("shifts the base down and adds a factor", () => {
+    const s = fresh();
+    s.op = 200;
+    expect(factorShift(s)).toBe(true);
+    expect([base(s), s.factors.length, s.op]).toEqual([9, 1, 0]);
+    expect(factorShift(s)).toBe(false);
+  });
+
+  it("jumps to the psi scale at base 3 and climbs one unit per cycle", () => {
+    const s = fresh();
+    s.shifts = 7;
+    s.factors = [0, 0, 0, 0, 0, 0, 0];
+    s.ord = 3 ** 27;
+    tick(s, 50);
+    expect(s.ord).toBe(PSI_START);
+    markup(s);
+    expect(s.op / 5e270).toBeCloseTo(1, 12);
+    maxAll(s);
+    tick(s, 50);
+    expect(s.ord).toBe(s.op);
+  });
+});
+
+describe("boosts and challenges", () => {
+  it("unlocks boosts with the eighth shift and uses the mark scale after it", () => {
+    const s = fresh();
+    s.shifts = 7;
+    s.op = 1.095e272;
+    expect(factorShift(s)).toBe(true);
+    expect([s.boostUnlocked, s.boosts, s.shifts, base(s)]).toEqual([true, 1, 0, 10]);
+    expect(boostCost(s)).toBe(markValue(4));
+    s.op = markValue(5);
+    expect(canBoost(s)).toBe(true);
+    factorBoost(s);
+    expect([s.boosts, boosters(s)]).toEqual([3, 6]);
+  });
+
+  it("spends and refunds boosters", () => {
+    const s = boosted(5);
+    expect(buyUpgrade(s, 5)).toBe(false);
+    expect(buyUpgrade(s, 1) && buyUpgrade(s, 5)).toBe(true);
+    expect(boosters(s)).toBe(9);
+    expect(buyUpgrade(s, 4)).toBe(false);
+    refund(s);
+    expect(boosters(s)).toBe(15);
+    expect(buyUpgrade(s, 4)).toBe(true);
+    expect(boosters(s)).toBe(15);
+    expect(buyUpgrade(s, 8)).toBe(false);
+  });
+
+  it("applies challenge rules and rewards", () => {
+    const s = boosted(5, [4]);
+    expect(enterChallenge(s, 3)).toBe(true);
+    expect(base(s)).toBe(15);
+    s.op = 1e200;
+    expect(completeChallenge(s)).toBe(true);
+    expect([s.challenge, s.completions[2]]).toEqual([0, 1]);
+    s.shifts = 3;
+    s.factors = [0, 0, 8];
+    expect(challengeMult(s)).toBeCloseTo(3);
+    expect(tier2Speed(s)).toBeCloseTo(6);
+    enterChallenge(s, 4);
+    s.shifts = 3;
+    expect(base(s)).toBe(10);
+    enterChallenge(s, 5);
+    expect(s.challenge).toBe(4);
+  });
+
+  it("round-trips a save and applies offline time", () => {
+    const s = boosted(2, [2, 3]);
+    s.succAuto = 5;
+    s.limAuto = 5;
+    s.completions[7] = 3;
+    const t = deserialize(serialize(s));
+    expect(t).toEqual(s);
+    expect(deserialize("{}").completions.length).toBe(8);
+    const elapsed = offline(t, t.lastTick + 60000);
+    expect(elapsed).toBe(60000);
+    expect(t.ord).toBeGreaterThan(50);
+  });
+});

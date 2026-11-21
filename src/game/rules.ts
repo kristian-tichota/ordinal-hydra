@@ -1,0 +1,179 @@
+import { CORE, UPGRADES, VIGOR } from "../config";
+import { markValue } from "../math/psi";
+import type { State } from "./state";
+
+export function has(s: State, upgrade: number): boolean {
+  return s.upgrades.includes(upgrade);
+}
+
+export function inChal(s: State, x: number): boolean {
+  return s.challenge === x || (x <= 6 && s.challenge === 7);
+}
+
+function oddChallenge(s: State): boolean {
+  return s.challenge === 1 || s.challenge === 3 || s.challenge === 5 || s.challenge === 7;
+}
+
+export function base(s: State): number {
+  let b = CORE.startBase - s.shifts + (inChal(s, 3) ? 5 : 0) + (inChal(s, 4) ? s.shifts : 0);
+  if (b >= 8 && has(s, 9)) b -= 4;
+  if (has(s, 10) && s.op <= 1e270) b = 5;
+  return b;
+}
+
+export function spentBoosters(s: State): number {
+  let sum = 0;
+  for (const u of s.upgrades) if (!UPGRADES[u - 1].free) sum += UPGRADES[u - 1].cost;
+  return sum;
+}
+
+export function boosters(s: State): number {
+  return (s.boosts * (s.boosts + 1)) / 2 - spentBoosters(s);
+}
+
+export function completionSum(s: State): number {
+  let sum = 0;
+  for (const c of s.completions) sum += c;
+  return sum;
+}
+
+function dynamicPower(s: State): number {
+  return has(s, 13) && oddChallenge(s) ? 2 : 1;
+}
+
+export function dynamicCap(s: State): number {
+  return Math.pow(CORE.dynamicCap, dynamicPower(s));
+}
+
+export function dynamicValue(s: State): number {
+  return Math.pow(s.dynamic, dynamicPower(s));
+}
+
+export function boosterBoost(s: State): number {
+  return has(s, 6) ? 10 + Math.pow(Math.max(boosters(s), 0), 0.9) : 1;
+}
+
+export function quadrupler(s: State): number {
+  return (s.boostUnlocked || s.shifts === 7) && !inChal(s, 6) && s.challenge !== 8 ? CORE.quadrupler : 1;
+}
+
+export function factorLevelMult(s: State, i: number): number {
+  const free = has(s, 11) ? 3 * (inChal(s, 3) ? 2 : 1) : 0;
+  return (1 + s.factors[i] + free) * (has(s, 1) ? 2 : 1);
+}
+
+export function factorMult(s: State): number {
+  let m = 1;
+  for (let i = 0; i < s.factors.length; i++) m *= factorLevelMult(s, i);
+  return m;
+}
+
+export function challengeReward(s: State, i: number): number {
+  if (s.challenge === 8 || (i === 0 && inChal(s, 2))) return 1;
+  if (i === 7) return Math.pow(dynamicCap(s), CORE.challengeCurve[Math.min(3, s.completions[7])]);
+  const owned = i < s.factors.length;
+  const level = 1 + (owned ? s.factors[i] + (has(s, 11) ? 3 : 0) : 0);
+  return Math.pow(level * (owned && has(s, 1) ? 2 : 1), CORE.challengeCurve[s.completions[i]]);
+}
+
+export function challengeMult(s: State): number {
+  let m = 1;
+  for (let i = 0; i < 8; i++) m *= challengeReward(s, i);
+  return m;
+}
+
+export function vigorMult(s: State): number {
+  return Math.pow(VIGOR.mult, s.arena.vigor);
+}
+
+export function tier1Mult(s: State): number {
+  const drain = s.challenge === 8 ? Math.pow(10, s.decrementy) : 1;
+  return (factorMult(s) * boosterBoost(s) * challengeMult(s) * dynamicValue(s) * quadrupler(s) * vigorMult(s)) / drain;
+}
+
+export function tier2Speed(s: State): number {
+  return 2 * challengeMult(s) * boosterBoost(s) * vigorMult(s);
+}
+
+/** Returns the ordinal read in base 10, the Ordinal Points value of a hydra. */
+export function ordPoints(ord: number, b: number, over: number): number {
+  if (ord > CORE.epsilonOrd && b <= 3) return Math.round(ord / 1e270 + 1) * 1e270;
+  if (ord < b) return ord + over;
+  const e = Math.floor(Math.log(ord + 0.1) / Math.log(b));
+  const p = Math.pow(b, e);
+  const c = Math.floor((ord + 0.1) / p);
+  return Math.min(CORE.opCap, Math.pow(10, ordPoints(e, b, 0)) * c + ordPoints(ord - p * c, b, over));
+}
+
+export function markupMult(s: State): number {
+  return (
+    (has(s, 5) ? 5 : 1) *
+    (has(s, 15) && base(s) < 6 ? 666666 : 1) *
+    (s.challenge === 7 ? Math.max(s.completions[5], 1) : 1) *
+    (s.challenge === 8 ? Math.max(s.completions[6], 1) : 1)
+  );
+}
+
+export function markupGain(s: State): number {
+  const pending = ordPoints(s.ord, base(s), s.over);
+  if (pending >= 9e257 && pending <= 1.1e258) return CORE.opCap;
+  return pending * (pending >= CORE.overflowOp ? 1 : markupMult(s));
+}
+
+function tetrate(times: number, on: number): number {
+  if (times < 1) return on;
+  return times < 5 ? tetrate(times - 1, Math.pow(2, on) * on) : Infinity;
+}
+
+/** Returns the Hardy number of an ordinal below omega cubed in closed form. */
+export function smallNumber(ord: number, over: number, b: number): number {
+  return tetrate(((ord % b ** 3) + 0.1) / b ** 2, Math.pow(2, Math.floor(((ord % b ** 2) + 0.1) / b)) * (b + over + (ord % b)));
+}
+
+export function canMarkup(s: State): boolean {
+  const b = base(s);
+  return s.ord >= b ** 3 || smallNumber(s.ord, s.over, b) >= CORE.markupNumber;
+}
+
+export function autoCost(s: State, owned: number): number {
+  if (inChal(s, 1)) return owned === 0 ? CORE.challengeAutoCost : Infinity;
+  return CORE.autoCost * Math.pow(2, owned);
+}
+
+export function factorCost(i: number, level: number): number {
+  return Math.pow(Math.pow(10, i + 1), Math.pow(CORE.factorCostExp[i], level));
+}
+
+export function shiftCost(s: State): number {
+  return CORE.shiftCosts[s.shifts];
+}
+
+export function shiftAllowed(s: State): boolean {
+  if (inChal(s, 5) && s.shifts >= 2) return false;
+  return s.shifts < 7 || !s.boostUnlocked;
+}
+
+export function boostCost(s: State): number {
+  return markValue(s.boosts + 3);
+}
+
+export function boostBulk(s: State): number {
+  let n = 0;
+  while (s.boosts + 3 + n <= 27 && s.op >= markValue(s.boosts + 3 + n)) n++;
+  return n;
+}
+
+export function challengeGoal(s: State, c = s.challenge): number {
+  const done = s.completions[c - 1];
+  if (done >= 3) return Infinity;
+  if (c === 8) return Math.pow(2, (done * (done + 1)) / 2) * CORE.challengeEightGoal;
+  return CORE.challengeGoals[c - 1][done];
+}
+
+export function passiveOp(s: State): number {
+  return has(s, 7) ? CORE.passiveOp * (has(s, 5) ? Math.pow(5, inChal(s, 1) ? 4 : 1) : 1) : 0;
+}
+
+export function psiMode(s: State): boolean {
+  return s.ord >= 1e260 && base(s) <= 3;
+}

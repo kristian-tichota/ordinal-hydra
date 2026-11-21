@@ -19,12 +19,14 @@ export interface Fighter {
 }
 
 const OVERFLOW = Symbol("overflow");
-const BUDGET = 20000;
+const BUDGET = 6000;
+const MAX_DEPTH = 300;
 const EXP_LIMIT = 1000;
 
 interface Ctx {
   exp: boolean;
   left: number;
+  depth: number;
 }
 
 function copies(n: Mag, ctx: Ctx): number {
@@ -39,13 +41,15 @@ function towerStep(delta: number, ctx: Ctx): boolean {
 }
 
 function step(gamma: Ord, n: Mag, ctx: Ctx): Mag {
-  if (--ctx.left < 0) throw OVERFLOW;
+  if (--ctx.left < 0 || ctx.depth > MAX_DEPTH) throw OVERFLOW;
   const g = finiteValue(gamma);
   if (g === 0) return addMag(n, mag(1));
   if (g === 1) return ctx.exp ? addMag(n, powMag(2, n)) : mulMag(n, mag(2));
   if (g === 2 && !ctx.exp) return mulMag(n, powMag(2, n));
-  if (isSucc(gamma)) return iterate(pred(gamma), copies(n, ctx), n, ctx);
-  return step(fund(gamma, copies(n, ctx)), n, ctx);
+  ctx.depth++;
+  const out = isSucc(gamma) ? iterate(pred(gamma), copies(n, ctx), n, ctx) : step(fund(gamma, copies(n, ctx)), n, ctx);
+  ctx.depth--;
+  return out;
 }
 
 function iterate(delta: Ord, count: number, n: Mag, ctx: Ctx): Mag {
@@ -67,7 +71,7 @@ function iterate(delta: Ord, count: number, n: Mag, ctx: Ctx): Mag {
 
 /** Evaluates the Hardy-style battle count of an ordinal from counter n with growing regrowth. */
 export function hardy(alpha: Ord, n: Mag, exp = false): Strength {
-  const ctx: Ctx = { exp, left: BUDGET };
+  const ctx: Ctx = { exp, left: BUDGET, depth: 0 };
   let cur = n;
   for (let i = alpha.length - 1; i >= 0; i--) {
     const t = alpha[i];
@@ -81,6 +85,7 @@ export function hardy(alpha: Ord, n: Mag, exp = false): Strength {
       }
     } catch (e) {
       if (e !== OVERFLOW) throw e;
+      ctx.depth = 0;
       const rest: Term[] = alpha.slice(0, i);
       rest.push({ exp: t.exp, coef: t.coef - done });
       return { kind: "fgh", index: rest, arg: cur, approx: exp };
@@ -96,12 +101,19 @@ export function slow(alpha: Ord, c: number): Mag {
   return sum;
 }
 
+function selfTower(c: number): Mag {
+  const reps = Math.min(c, 4096) - 1;
+  let x = mag(c);
+  for (let i = 0; i < reps; i++) x = powMag(c, x);
+  return c > 4096 ? norm(x.h + (c - 4096), x.x) : x;
+}
+
 function slowStrength(f: Fighter, c: number): Strength {
   if (f.psi > 0) {
     if (c <= 1) return { kind: "num", mag: mag(f.n0 + 1) };
     const index = slowIndex(f.psi);
     const level = finiteValue(index);
-    if (level === 3) return { kind: "num", mag: norm(Math.max(1, Math.round(c * Math.log10(c)) + 1), 300) };
+    if (level === 3) return { kind: "num", mag: selfTower(c) };
     return { kind: "fgh", index: omegaPow(index), arg: mag(c), approx: true };
   }
   return { kind: "num", mag: addMag(mag(f.n0), slow(f.ord, c)) };
