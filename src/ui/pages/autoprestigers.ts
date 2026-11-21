@@ -1,6 +1,6 @@
 import { COLLAPSE } from "../../config";
 import { boostRate } from "../../game/collapse";
-import { milestone } from "../../game/rules";
+import { baselessLevel, milestone } from "../../game/rules";
 import type { State } from "../../game/state";
 import { log10Of } from "../../math/magnitude";
 import type { AutoLimit, Game } from "../contract";
@@ -10,6 +10,7 @@ import { type View, line, numberInput, section, setToggle } from "../kit";
 
 const TIER_3_UPGRADES = 10;
 const AUTOBUYERS = 1.5;
+const ADVANCED_SHIFT = 3;
 const LOG_AUTO_COST = Math.log10(COLLAPSE.autoCost);
 const LOG_BULK_COST = Math.log10(COLLAPSE.autoBulkCost);
 
@@ -32,6 +33,8 @@ export function autoprestigersView(game: Game): View {
     const toggle = button("", () => game.toggleAuto(spec.toggle), "toggle");
     return { spec, buy, toggle, row: line(tier3.box, spec.name, buy, toggle) };
   });
+  const advancedSwitch = button("", () => game.toggleAuto("advancedShift"), "toggle");
+  const advanced = line(tier3.box, "Advanced Autoshift", advancedSwitch);
 
   const auto = section(root, "Autobuyers");
   const limit = (key: AutoLimit, max: number): HTMLInputElement => numberInput(0, max, (v) => game.setAutoLimit(key, v));
@@ -59,6 +62,8 @@ export function autoprestigersView(game: Game): View {
       setOff(buy, omega < LOG_AUTO_COST);
       setToggle(toggle, on);
     }
+    setShown(advanced.el, baselessLevel(s) >= ADVANCED_SHIFT);
+    setToggle(advancedSwitch, s.baseless.advancedShift);
   };
 
   const updateAutobuyers = (s: State): void => {

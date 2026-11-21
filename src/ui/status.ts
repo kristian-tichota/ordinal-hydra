@@ -58,3 +58,16 @@ export function incrementyReady(s: State): boolean {
   for (let i = 0; i < INCREMENTY_UPGRADES.length; i++) if (incrementyAvailable(s, i)) return true;
   return canManifold(s);
 }
+
+const REFUND_FUNCTION = 11;
+const BASELESS_FUNCTION = 51;
+
+/** Whether Refund Points exist: Function 11 was ever owned. */
+export function refundUnlocked(s: State): boolean {
+  return s.sing.ever.includes(REFUND_FUNCTION);
+}
+
+/** Whether Baseless Milestones and Challenge re-entry exist: Function 51 was ever owned. */
+export function baselessUnlocked(s: State): boolean {
+  return s.sing.ever.includes(BASELESS_FUNCTION);
+}

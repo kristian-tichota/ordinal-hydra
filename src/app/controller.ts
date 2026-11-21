@@ -3,6 +3,7 @@ import { PERKS } from "../config";
 import * as act from "../game/actions";
 import * as arena from "../game/arena";
 import * as col from "../game/collapse";
+import * as omega from "../game/omega";
 import * as sing from "../game/singularity";
 import { canMarkup, singLevel, spentBoosters } from "../game/rules";
 import { State, exportSave, fresh, importSave, save } from "../game/state";
@@ -171,6 +172,8 @@ export class Controller implements Game {
     const s = this.s;
     if (key === "autoMax" || key === "autoMarkup") s[key] = !s[key];
     else if (key === "autoShift" || key === "autoBoost") s.collapse[key] = !s.collapse[key];
+    else if (key === "collapseFirst") s.omega.collapseFirst = !s.omega.collapseFirst;
+    else if (key === "advancedShift") s.baseless.advancedShift = !s.baseless.advancedShift;
     else s.collapse.qol[key] = !s.collapse.qol[key];
   };
 
@@ -199,6 +202,20 @@ export class Controller implements Game {
   };
 
   buyFunction = (id: number): void => void sing.buyFunction(this.s, id);
+
+  enterOmega = (n: number, pair: readonly number[]): void => {
+    if (omega.enterOmega(this.s, n, pair)) this.dirty = true;
+  };
+
+  exitOmega = (): void => {
+    if (omega.exitOmega(this.s)) this.dirty = true;
+  };
+
+  respecFunctions = (): void => void omega.respecFunctions(this.s);
+  buyMaxFunctions = (): void => void omega.buyMaxFunctions(this.s);
+  maximizeSingularity = (): void => void omega.maximizeSingularity(this.s);
+  singularityToOne = (): void => void omega.singularityToOne(this.s);
+  setManifoldLevel = (m: number): void => void omega.setManifoldLevel(this.s, m);
 
   toggleTheme = (): void => {
     this.s.settings.dark = !this.s.settings.dark;

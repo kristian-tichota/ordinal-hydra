@@ -1,23 +1,25 @@
 import { CHALLENGES, CHALLENGE_NINE } from "../../config";
 import { canComplete, canEnter } from "../../game/actions";
+import { omegaUnlocked } from "../../game/omega";
 import { NINE, challengeGoal, challengeReward, hasAleph } from "../../game/rules";
+import type { State } from "../../game/state";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtmlOf, setOff, setShown, setTextOf } from "../dom";
-import { challengeName, opHtml, prose } from "../format";
-import type { Page } from "../tabs";
+import { challengeName, opHtml, prose, tagsHtml } from "../format";
+import type { View } from "../kit";
+import { baselessUnlocked } from "../status";
+import { Subtabs } from "../subtabs";
+import { type Page, TAB, type Tabs } from "../tabs";
+import { omegaView } from "./omega";
 
 const MAX_COMPLETIONS = 3;
 const NINE_ALEPH = 10;
 
-const rewardText = (x: number): string => `×${x.toFixed(2)}`;
+const PAIR_OMEGA = 1;
 
-function ruleHtml(rule: string): string {
-  return rule
-    .split(" · ")
-    .map((r) => `<span class="tag">${prose(r)}</span>`)
-    .join("");
-}
+const rewardText = (x: number): string => `×${x.toFixed(2)}`;
+const goalHtml = (x: number): string => (Number.isFinite(x) ? opHtml(x) : "");
 
 interface Card {
   card: HTMLElement;
@@ -33,7 +35,7 @@ function challengeCard(root: HTMLElement, game: Game, confirm: Confirm, c: numbe
   const right = h("span", "right");
   put(title, h("span", "", challengeName(c)), right);
   const rules = h("div", "tags");
-  rules.innerHTML = ruleHtml(rule);
+  rules.innerHTML = tagsHtml(rule);
   put(card, title, rules);
   if (reward) {
     const effect = h("div", "reward");
@@ -49,14 +51,14 @@ function challengeCard(root: HTMLElement, game: Game, confirm: Confirm, c: numbe
   return { card, right, goal, foot };
 }
 
-/** Creates the Challenges tab: exit and complete controls and one card per Challenge. */
-export function challengesPage(game: Game, confirm: Confirm): Page {
-  const root = h("section", "page");
-  const control = h("div", "row control");
-  const complete = button("Complete", () => game.complete(), "green");
-  put(control, button("Exit", () => game.exit()), complete);
-  root.append(control);
+/** Whether Challenge c is played: entered directly or paired by Omega Challenge 1. */
+function running(s: State, c: number): boolean {
+  return s.challenge === c || (s.omega.active === PAIR_OMEGA && (s.omega.pair[0] === c || s.omega.pair[1] === c));
+}
 
+/** Creates the Challenge cards, Challenge 9 last once Aleph 10 is owned. */
+function challengeCards(game: Game, confirm: Confirm): View {
+  const root = h("div");
   const cards = CHALLENGES.map((spec, i) => {
     const base = challengeCard(root, game, confirm, i + 1, spec.rule, spec.reward);
     const pips = h("span", "pips");
@@ -71,20 +73,48 @@ export function challengesPage(game: Game, confirm: Confirm): Page {
   return {
     root,
     update: (s) => {
-      setShown(control, s.challenge > 0);
-      setOff(complete, !canComplete(s));
+      const reentry = baselessUnlocked(s);
       for (let i = 0; i < cards.length; i++) {
         const { card, dots, reward, goal, foot } = cards[i];
         const target = challengeGoal(s, i + 1);
-        setClass(card, "active", s.challenge === i + 1);
+        setClass(card, "active", running(s, i + 1));
         for (let j = 0; j < dots.length; j++) setClass(dots[j], "won", j < s.completions[i]);
         setTextOf(reward, challengeReward(s, i), rewardText);
-        setShown(foot, Number.isFinite(target));
-        setHtmlOf(goal, target, opHtml);
+        setShown(foot, Number.isFinite(target) || reentry);
+        setHtmlOf(goal, target, goalHtml);
       }
       setShown(nine.card, hasAleph(s, NINE_ALEPH));
       setClass(nine.card, "active", s.challenge === NINE);
       setTextOf(nineCount, s.nineCompletions, String);
+    },
+  };
+}
+
+/** Creates the Challenges tab: exit and complete controls, Challenges, and Omega Challenges. */
+export function challengesPage(game: Game, confirm: Confirm, tabs: Tabs): Page {
+  const root = h("section", "page");
+  const control = h("div", "row control");
+  const complete = button("Complete", () => game.complete(), "green");
+  put(control, button("Exit", () => game.exit()), complete);
+  root.append(control);
+  const subtabs = new Subtabs(
+    root,
+    [
+      { name: "Challenges", view: challengeCards(game, confirm) },
+      { name: "Omega Challenges", view: omegaView(game, confirm), visible: omegaUnlocked },
+    ],
+    () => game.s,
+    tabs,
+    TAB.challenges,
+  );
+
+  return {
+    root,
+    watch: (s) => subtabs.watch(s),
+    update: (s) => {
+      setShown(control, s.challenge > 0);
+      setOff(complete, !canComplete(s));
+      subtabs.update(s);
     },
   };
 }

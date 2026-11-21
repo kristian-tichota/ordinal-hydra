@@ -748,6 +748,33 @@ button.arm::after {
   flex: 0 1 calc((100% - 12px) / 3);
 }
 
+.row input.level {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  accent-color: var(--violet);
+}
+
+.picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.picks button {
+  min-width: 30px;
+  padding: 3px 0;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.picks button.on {
+  background: var(--orange);
+  color: var(--base3);
+  opacity: 1;
+}
+
 .ladder {
   display: flex;
   gap: 4px;
@@ -835,7 +862,7 @@ button.arm::after {
   padding: 3px 0;
 }
 
-.row input {
+.row input[type="number"] {
   width: 64px;
   margin: 0 8px 0 4px;
   padding: 4px 6px;

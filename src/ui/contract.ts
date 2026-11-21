@@ -2,7 +2,7 @@ import type { Lever } from "../game/singularity";
 import type { State } from "../game/state";
 import type { Style } from "../math/battle";
 
-export type AutoKey = "autoMax" | "autoMarkup" | "autoShift" | "autoBoost" | "autoBuy" | "autoComplete" | "autoCollapse";
+export type AutoKey = "autoMax" | "autoMarkup" | "autoShift" | "autoBoost" | "autoBuy" | "autoComplete" | "autoCollapse" | "collapseFirst" | "advancedShift";
 export type AutoLimit = "completeAt" | "eightAt" | "collapseAfter";
 export type Autoprestiger = "shiftAuto" | "boostAuto";
 export type SettingKey = Exclude<keyof State["settings"], "dark">;
@@ -49,6 +49,13 @@ export interface Game {
   raiseSingularity(lever: Lever): void;
   lowerSingularity(): void;
   buyFunction(id: number): void;
+  enterOmega(n: number, pair: readonly number[]): void;
+  exitOmega(): void;
+  respecFunctions(): void;
+  buyMaxFunctions(): void;
+  maximizeSingularity(): void;
+  singularityToOne(): void;
+  setManifoldLevel(m: number): void;
   toggleTheme(): void;
   exportSave(): string;
   importSave(text: string): boolean;

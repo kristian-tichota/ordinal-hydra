@@ -1,10 +1,12 @@
-import { FUNCTIONS, type FunctionSpec } from "../../config";
+import { BASELESS, FUNCTIONS, type FunctionSpec } from "../../config";
 import { functionCount, hasFunction } from "../../game/rules";
 import { canBuyFunction, functionVisible } from "../../game/singularity";
+import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
-import { button, h, setClass, setHtmlOf, setOff, setShown } from "../dom";
-import { ICON, prose, shortHtml } from "../format";
+import { button, h, put, setClass, setHtmlOf, setOff, setShown } from "../dom";
+import { ICON, boldHtml, prose, shortHtml } from "../format";
 import { type View, line } from "../kit";
+import { refundUnlocked } from "../status";
 
 const countHtml = (n: number): string => `<b>${ICON.fn}${n}</b>`;
 
@@ -20,10 +22,16 @@ interface Branch {
   cells: { id: number; b: HTMLButtonElement }[];
 }
 
-/** Creates the Singularity Functions view: the available count and the function tree. */
-export function functionsView(game: Game): View {
+/** Creates the Singularity Functions view: count, Refund Points, and the function tree. */
+export function functionsView(game: Game, confirm: Confirm): View {
   const root = h("div");
+  const respec = confirm.button(`Refund · ${BASELESS.respecCost}`, "", "Refund", () => game.respecFunctions(), (s) => s.baseless.points >= BASELESS.respecCost);
+  const buyMax = button(`Max · ${BASELESS.buyMaxCost}`, () => game.buyMaxFunctions());
   const count = line(root, "Functions");
+  const points = line(root, "Refund Points");
+  const control = h("div", "row control");
+  put(control, respec.el, buyMax);
+  root.append(control);
   const tree = h("div", "tree");
   const branches: Branch[] = [];
   let tier = -1;
@@ -45,6 +53,11 @@ export function functionsView(game: Game): View {
     root,
     update: (s) => {
       setHtmlOf(count.value, functionCount(s), countHtml);
+      const refunds = refundUnlocked(s);
+      setShown(points.el, refunds);
+      setShown(control, refunds);
+      setHtmlOf(points.value, s.baseless.points, boldHtml);
+      setOff(buyMax, s.baseless.points < BASELESS.buyMaxCost);
       for (const branch of branches) {
         let any = false;
         for (const { id, b } of branch.cells) {

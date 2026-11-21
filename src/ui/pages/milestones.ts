@@ -1,31 +1,54 @@
-import { COLLAPSE, SLUGGISH_TEXT } from "../../config";
-import { sluggish } from "../../game/rules";
-import { h, put, setClass } from "../dom";
+import { BASELESS, BASELESS_TEXT, COLLAPSE, SLUGGISH_TEXT } from "../../config";
+import { baselessLevel, sluggish } from "../../game/rules";
+import { fromInt, toHtml } from "../../math/ordinal";
+import { h, put, setClass, setHtmlOf, setShown } from "../dom";
 import { prose } from "../format";
-import type { View } from "../kit";
+import { type View, section } from "../kit";
+import { baselessUnlocked } from "../status";
+
+const BEST_EXPONENT_TERMS = 3;
+
+const baseOrdHtml = (x: number): string => toHtml(fromInt(x, BASELESS.base));
+const bestHtml = (x: number): string => (x > 0 ? toHtml(fromInt(x, BASELESS.base), 1, BEST_EXPONENT_TERMS) : "");
 
 function boostsName(n: number): string {
   if (n >= COLLAPSE.sluggish[0]) return "∞ Boosts";
   return n === 1 ? "1 Boost" : `${n} Boosts`;
 }
 
-/** Creates the Sluggish Milestones view, marking the reached ones. */
-export function milestonesView(): View {
-  const root = h("div");
-  const rows = SLUGGISH_TEXT.map((text, k) => {
+/** Appends milestone rows: a bold requirement and its effect. */
+function milestoneRows(parent: HTMLElement, names: readonly string[], texts: readonly string[]): HTMLElement[] {
+  return texts.map((text, k) => {
     const row = h("div", "perk slug");
+    const name = h("b");
+    name.innerHTML = names[k];
     const effect = h("span");
     effect.innerHTML = prose(text);
-    put(row, h("b", "", boostsName(COLLAPSE.sluggish[k])), effect);
-    root.append(row);
+    put(row, name, effect);
+    parent.append(row);
     return row;
   });
+}
+
+/** Creates the milestone view: Sluggish Milestones, then Baseless Milestones once revealed. */
+export function milestonesView(): View {
+  const root = h("div");
+  const slow = section(root, "Sluggish Milestones");
+  const slowRows = milestoneRows(slow.box, SLUGGISH_TEXT.map((_, k) => boostsName(COLLAPSE.sluggish[k])), SLUGGISH_TEXT);
+  const base = section(root, "Baseless Milestones");
+  const baseRows = milestoneRows(base.box, BASELESS.thresholds.map(baseOrdHtml), BASELESS_TEXT);
 
   return {
     root,
     update: (s) => {
       const reached = sluggish(s);
-      for (let k = 0; k < rows.length; k++) setClass(rows[k], "won", k < reached);
+      for (let k = 0; k < slowRows.length; k++) setClass(slowRows[k], "won", k < reached);
+      const open = baselessUnlocked(s);
+      setShown(base.box, open);
+      if (!open) return;
+      setHtmlOf(base.value, s.baseless.mostChal4, bestHtml);
+      const level = baselessLevel(s);
+      for (let k = 0; k < baseRows.length; k++) setClass(baseRows[k], "won", k < level);
     },
   };
 }

@@ -1,6 +1,6 @@
 import { UPGRADES, type UpgradeSpec } from "../../config";
 import { canBoost, upgradeAvailable, upgradeVisible } from "../../game/actions";
-import { boostBulk, boostCost, boostMult, boosters, has, singLevel, spentBoosters, tier2Speed } from "../../game/rules";
+import { boostBulk, boostCost, boostMult, boosters, has, singLevel, spentBoosters, tier2Speed, upgradeCost } from "../../game/rules";
 import type { State } from "../../game/state";
 import { BHO, psiHtml } from "../../math/psi";
 import type { Confirm } from "../confirm";
@@ -22,6 +22,8 @@ const costHtml = (cost: number): string => `<span class="label strong">${cost > 
 const gainHtml = (n: number): string => `+${n}`;
 const rateHtml = (x: number): string => `<span class="faint">${fmt(x)}/s</span>`;
 
+const boosterCostHtml = (cost: number): string => ICON.booster + shortHtml(cost);
+
 const triangle = (n: number): number => (n * (n + 1)) / 2;
 
 /** Returns what the next boost grants: Factor Boosts past Singularity 1, else Boosters. */
@@ -33,7 +35,7 @@ function boostGain(s: State): number {
 
 function upgradeHtml(spec: UpgradeSpec): string {
   const need = spec.completions ? ` · ${ICON.pip}${spec.completions}` : "";
-  const cost = spec.locked ? "—" : spec.free ? `≥ ${shortHtml(spec.cost)}${need}` : `${ICON.booster}${shortHtml(spec.cost)}`;
+  const cost = spec.locked ? "—" : spec.free ? `≥ ${shortHtml(spec.cost)}${need}` : boosterCostHtml(spec.cost);
   return `${prose(spec.text)}<b>${cost}</b>`;
 }
 
@@ -52,7 +54,8 @@ function upgradesView(game: Game, confirm: Confirm): View {
     el.innerHTML = upgradeHtml(spec);
     if (spec.locked) el.classList.add("locked");
     grid.append(el);
-    return { el, guarded };
+    const discounted = u % 4 === 1 && !spec.locked && !spec.free;
+    return { el, guarded, cost: discounted ? el.querySelector("b") : null };
   });
   root.append(grid);
   const tier2 = section(root, "Tier 2");
@@ -69,9 +72,10 @@ function upgradesView(game: Game, confirm: Confirm): View {
     root,
     update: (s) => {
       for (let i = 0; i < cells.length; i++) {
-        const { el, guarded } = cells[i];
+        const { el, guarded, cost } = cells[i];
         const u = i + 1;
         setShown(el, upgradeVisible(s, u));
+        if (cost) setHtmlOf(cost, upgradeCost(s, u), boosterCostHtml);
         setClass(el, "bought", has(s, u));
         if (!guarded) setOff(el, !upgradeAvailable(s, u));
       }

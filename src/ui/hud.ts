@@ -6,7 +6,7 @@ import type { State } from "../game/state";
 import { strengthHtml } from "../math/battle";
 import { toHtml } from "../math/ordinal";
 import { psiHtml } from "../math/psi";
-import { h, put, setClass, setHtml, setHtmlOf, setShown, setTextOf } from "./dom";
+import { h, put, setClass, setHtml, setHtmlOf, setShown, setText, setTextOf } from "./dom";
 import { ICON, challengeName, duration, fmt, opHtml } from "./format";
 import { begun, eta, nextGoal, progress, targetHtml } from "./status";
 
@@ -22,7 +22,7 @@ export interface Hud {
 const opChipHtml = (op: number): string => ICON.op + opHtml(op);
 const laurelHtml = (n: number): string => `${ICON.laurel}${n}`;
 
-/** Creates the header: Hardy expression, OP and Laurel chips, and goal metrics. */
+/** Creates the header: Hardy expression, OP, Laurel, and Challenge chips, and goal metrics. */
 export function buildHud(): Hud {
   const root = h("header", "hud");
   const hardy = h("div", "hardy");
@@ -30,6 +30,7 @@ export function buildHud(): Hud {
   const opChip = h("span", "chip");
   const laurelChip = h("span", "chip");
   const challengeChip = h("span", "chip warn");
+  const omegaChip = h("span", "chip warn");
   const metric = h("div", "metric");
   const metricText = h("div");
   const bar = h("div", "bar");
@@ -37,7 +38,7 @@ export function buildHud(): Hud {
   const meter = h("div", "note");
   put(bar, fill);
   put(metric, metricText, bar, meter);
-  put(chips, opChip, laurelChip, challengeChip);
+  put(chips, opChip, laurelChip, challengeChip, omegaChip);
   put(root, hardy, chips, metric);
 
   let ord = NaN;
@@ -45,6 +46,9 @@ export function buildHud(): Hud {
   let hardyBase = NaN;
   let fitWidth = 0;
   let filled = NaN;
+  let omega = -1;
+  let pairA = -1;
+  let pairB = -1;
 
   const fitHardy = (): void => {
     hardy.style.setProperty("--fit", "1");
@@ -74,6 +78,16 @@ export function buildHud(): Hud {
       fitHardy();
       fitWidth = hardy.clientWidth;
     }
+  };
+
+  const updateOmega = (s: State): void => {
+    const o = s.omega;
+    setShown(omegaChip, o.active > 0);
+    if (o.active === omega && o.pair[0] === pairA && o.pair[1] === pairB) return;
+    omega = o.active;
+    pairA = o.pair[0];
+    pairB = o.pair[1];
+    setText(omegaChip, pairA > 0 ? `Omega Challenge ${omega} · ${pairA} + ${pairB}` : `Omega Challenge ${omega}`);
   };
 
   const updateMetric = (s: State): void => {
@@ -106,6 +120,7 @@ export function buildHud(): Hud {
       setShown(challengeChip, s.challenge > 0);
       setTextOf(challengeChip, s.challenge, challengeName);
       setClass(challengeChip, "ready", canComplete(s));
+      updateOmega(s);
       updateMetric(s);
     },
   };

@@ -20,7 +20,7 @@ export function fmt(x: number | Decimal): string {
 const SHORT_FROM = 1e6;
 const SHORT_UNTIL = 1e300;
 
-/** Formats a cost for a narrow cell, scientific from a million, bare for powers of ten. */
+/** Formats a cost for a narrow cell: scientific from a million, bare powers of ten. */
 export function shortHtml(x: number | Decimal): string {
   if (typeof x !== "number") return x.lt(SHORT_UNTIL) ? shortHtml(x.toNumber()) : fmt(x);
   if (x < SHORT_FROM || !Number.isFinite(x)) return fmt(x);
@@ -33,6 +33,14 @@ export function shortHtml(x: number | Decimal): string {
 export function prose(text: string): string {
   const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   return escaped.replace(/\b\d+(?:\.\d+)?e\d+\b/g, (m) => fmt(Number(m)));
+}
+
+/** Renders a rule list separated by " · " as tags. */
+export function tagsHtml(rules: string): string {
+  return rules
+    .split(" · ")
+    .map((r) => `<span class="tag">${prose(r)}</span>`)
+    .join("");
 }
 
 /** Formats seconds as a short duration with one unit. */

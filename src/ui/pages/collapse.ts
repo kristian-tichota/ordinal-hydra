@@ -43,7 +43,7 @@ export function collapsePage(game: Game, confirm: Confirm, tabs: Tabs): Collapse
       { name: "Milestones", view: milestonesView() },
       { name: "Auto", view: autoprestigersView(game), visible: (s) => milestone(s, TIER_3) },
       { name: "Singularity", view: singularityView(game, confirm), visible: singularityUnlocked },
-      { name: "Functions", view: functionsView(game), visible: functionsUnlocked },
+      { name: "Functions", view: functionsView(game, confirm), visible: functionsUnlocked },
     ],
     () => game.s,
     tabs,
