@@ -40,6 +40,13 @@ export class TreeBuf {
   readonly y = new Float32Array(MAX);
   readonly radius = new Float32Array(MAX);
   readonly thick = new Float32Array(MAX);
+  /** Order in which each node joined its run of identical siblings. */
+  readonly rank = new Int16Array(MAX);
+  /** Hash of each subtree's shape, ignoring copy counts. */
+  readonly shape = new Int32Array(MAX);
+  private readonly first = new Int16Array(MAX);
+  private readonly next = new Int16Array(MAX);
+  private readonly perm = new Int16Array(MAX);
   private readonly folder = new Folder();
   private readonly fan = new FanLayout();
 
@@ -70,9 +77,68 @@ export class TreeBuf {
   /** Appends a child standing for copies identical subtrees; returns -1 when full. */
   child(parent: number, kind: number, copies = 1): number {
     if (this.depth[parent] >= MAX_DEPTH) return -1;
-    const i = this.push(parent, kind, childKey(this.key[parent], this.kids[parent]++));
-    if (i >= 0) this.mult[i] = Math.min(copies, F32_MAX);
+    const i = this.push(parent, kind, 0);
+    if (i < 0) return -1;
+    this.kids[parent]++;
+    this.mult[i] = Math.min(copies, F32_MAX);
     return i;
+  }
+
+  /** Hashes subtree shapes and keys each node by its parent's key and its rank within its run. */
+  rekey(): void {
+    const n = this.count;
+    const { parent, first, next, shape, key, rank } = this;
+    for (let i = 0; i < n; i++) {
+      first[i] = -1;
+      shape[i] = this.kind[i] + 1;
+    }
+    for (let i = n - 1; i > 0; i--) {
+      const p = parent[i];
+      shape[p] = childKey(shape[p], shape[i]);
+      next[i] = first[p];
+      first[p] = i;
+    }
+    for (let p = 0; p < n; p++) {
+      for (let c = first[p], s = 0; c >= 0; ) {
+        let size = 0;
+        for (let d = c; d >= 0 && shape[d] === shape[c]; d = next[d]) size++;
+        this.shuffle(childKey(key[p], s), size);
+        for (let q = 0; q < size; q++, c = next[c]) {
+          rank[c] = s + this.perm[q];
+          key[c] = childKey(key[p], rank[c]);
+        }
+        s += size;
+      }
+    }
+  }
+
+  /** Returns the head the next blow cuts: the newest copy down the first or last root run, then down last runs. */
+  nextCut(largestFirst: boolean): number {
+    if (this.count <= 1) return -1;
+    const { first, next, shape, rank } = this;
+    let node = 0;
+    for (let top = largestFirst; first[node] >= 0; top = false) {
+      let pick = first[node];
+      for (let c = first[node]; c >= 0; ) {
+        pick = c;
+        let d = c;
+        for (; d >= 0 && shape[d] === shape[c]; d = next[d]) if (rank[d] > rank[pick]) pick = d;
+        if (top) break;
+        c = d;
+      }
+      node = pick;
+    }
+    return node;
+  }
+
+  /** Fills perm[0, size) with join orders: the j-th copy lands at a seeded position among the first j. */
+  private shuffle(seed: number, size: number): void {
+    const perm = this.perm;
+    for (let j = 0; j < size; j++) {
+      const at = (childKey(seed, j) >>> 0) % (j + 1);
+      perm.copyWithin(at + 1, at, j);
+      perm[at] = j;
+    }
   }
 
   fold(cap: number): void {
@@ -84,7 +150,9 @@ export class TreeBuf {
   }
 }
 
-function finish(buf: TreeBuf): void {
+function finish(buf: TreeBuf, largestFirst?: boolean): void {
+  buf.rekey();
+  if (largestFirst !== undefined) buf.focus = buf.nextCut(largestFirst);
   buf.fold(VIEW.headCap);
   buf.layout();
 }
@@ -141,13 +209,6 @@ function addPsi(buf: TreeBuf, parent: number, node: PNode): void {
   }
 }
 
-/** Returns the last node of the first root subtree when largestFirst, else the last node. */
-function nextCut(buf: TreeBuf, largestFirst: boolean): number {
-  if (buf.count <= 1) return -1;
-  if (largestFirst) for (let i = 2; i < buf.count; i++) if (buf.parent[i] === 0) return i - 1;
-  return buf.count - 1;
-}
-
 /** Builds the hydra of ord written in base, with over extra heads on the root. */
 export function buildNumber(buf: TreeBuf, ord: number, over: number, base: number): void {
   addDigits(buf, buf.reset(), ord, base, over);
@@ -157,13 +218,11 @@ export function buildNumber(buf: TreeBuf, ord: number, over: number, base: numbe
 /** Builds a duel frame; focus marks the head that the next blow cuts. */
 export function buildOrd(buf: TreeBuf, ord: Ord, cap: number, largestFirst: boolean): void {
   addTerms(buf, buf.reset(), ord, cap);
-  buf.focus = nextCut(buf, largestFirst);
-  finish(buf);
+  finish(buf, largestFirst);
 }
 
 /** Builds a Buchholz hydra; largestFirst marks the head the next blow cuts. */
 export function buildPsi(buf: TreeBuf, tree: PNode, largestFirst?: boolean): void {
   addPsi(buf, buf.reset(), tree);
-  if (largestFirst !== undefined) buf.focus = nextCut(buf, largestFirst);
-  finish(buf);
+  finish(buf, largestFirst);
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { VIEW } from "../../src/config";
+import { type Battle, strike } from "../../src/math/battle";
 import { fromInt } from "../../src/math/ordinal";
 import { TreeBuf, buildNumber, buildOrd } from "../../src/view/tree";
 
@@ -66,5 +67,41 @@ describe("tree folding", () => {
     buildOrd(buf, fromInt(98765432, 10), 9, false);
     expect(buf.focus).toBeGreaterThan(0);
     expect(buf.focus).toBeLessThan(buf.count);
+  });
+});
+
+function rootKeys(buf: TreeBuf): number[] {
+  const keys: number[] = [];
+  for (let i = 1; i < buf.count; i++) if (buf.parent[i] === 0) keys.push(buf.key[i]);
+  return keys;
+}
+
+describe("head placement", () => {
+  it("keeps older heads and grows each new one at a varying spot in its run", () => {
+    const buf = new TreeBuf();
+    let last: number[] = [];
+    const spots = new Set<number>();
+    for (let n = 1; n <= 16; n++) {
+      buildNumber(buf, n, 0, 100);
+      const keys = rootKeys(buf);
+      for (const k of last) expect(keys).toContain(k);
+      spots.add(keys.findIndex((k) => !last.includes(k)));
+      last = keys;
+    }
+    expect(spots.size).toBeGreaterThan(4);
+  });
+
+  it("cuts the head that the next frame drops", () => {
+    for (const volley of [false, true]) {
+      const buf = new TreeBuf();
+      let b: Battle = { ord: fromInt(59, 4), n: 2, regrew: 0, gain: 0, mark: null };
+      for (let blow = 0; blow < 6; blow++) {
+        buildOrd(buf, b.ord, 12, volley);
+        const cut = buf.key[buf.focus];
+        b = strike(b, volley ? { volley } : {}, { kind: "lin" }, 2, 1);
+        buildOrd(buf, b.ord, 12, volley);
+        expect(Array.from(buf.key.subarray(0, buf.count))).not.toContain(cut);
+      }
+    }
   });
 });

@@ -4,12 +4,12 @@
 
 - PixiJS draws the hydra; the interface is DOM.
 - The simulation runs at a fixed 60 Hz. Rendering runs at the display rate. Every animated value is a critically damped spring stepped by its exact solution, so motion does not overshoot and does not depend on the frame rate.
-- The tree is rebuilt at most 30 times per second into typed arrays. Nodes are matched by path hash, so unchanged necks keep their motion.
+- The tree is rebuilt at most 30 times per second into typed arrays. Nodes are matched by path hash, so unchanged necks keep their motion. Siblings stay in Cantor normal form order; within a run of identical siblings a node is keyed by the order in which it joined the run, and each new copy takes a seeded position in the run, so new heads appear at varying spots. A duel cuts the newest copy, which is the head that the next frame removes.
 - The hydra is a node-link tree. The body is the root, knots are branch points, and heads are arrowheads with slit eyes. Necks are one mesh of tapered cubic ribbons.
 - Nodes rest on concentric depth rings of an upward fan. Each subtree receives an angle that keeps every node clear of its neighbors. Six or more sibling heads alternate between two rows. A crowded fan first shrinks heads to 75 %, then widens all rings.
 - Each neck is a joint: its angle relative to the parent neck and its length spring toward the rest layout, so a subtree rotates rigidly with its parent. New heads extend from their parent and cut heads retract into it. One slow wave travels across the fan. Necks undulate and a heartbeat travels from the body to the heads.
 - The camera holds still while the hydra fits. It reframes at once when the hydra overflows and zooms in only to the bounds of the last 1.2 s.
-- At most `VIEW.headCap` ends are visible. Levels open breadth-first, then runs of identical siblings split, deepest first. An unsplit run shows one copy with a `×n` badge; a folded head also shows a second arrowhead behind it.
+- At most `VIEW.headCap` ends are visible. Levels open breadth-first, then runs of identical siblings split, deepest first. An unsplit run shows its eldest copy with a `×n` badge; a folded head also shows a second arrowhead behind it.
 - The frame loop MUST NOT allocate. Ordinal and magnitude objects are created only by the 12 Hz interface update and by duels.
 
 ## Head Moods

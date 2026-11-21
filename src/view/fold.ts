@@ -6,12 +6,11 @@ const MAX_LEVELS = 65;
 
 /** Caps visible ends: levels open breadth-first, then sibling runs split deepest-first; others carry ×n. */
 export class Folder {
-  private readonly weight = new Float32Array(MAX);
-  private readonly height = new Uint8Array(MAX);
   private readonly leaves = new Float32Array(MAX);
   private readonly first = new Int16Array(MAX);
   private readonly next = new Int16Array(MAX);
   private readonly lead = new Int16Array(MAX);
+  private readonly eldest = new Int16Array(MAX);
   private readonly run = new Float32Array(MAX);
   private readonly members = new Uint16Array(MAX);
   private readonly open = new Uint8Array(MAX);
@@ -32,15 +31,14 @@ export class Folder {
     this.rewrite(buf, n);
   }
 
-  /** Links children and sums subtree weight, leaves and height bottom-up. */
+  /** Links children and sums subtree leaves bottom-up. */
   private summarize(buf: TreeBuf, n: number): void {
     for (let i = 0; i < n; i++) {
-      this.weight[i] = 1;
-      this.height[i] = 0;
       this.leaves[i] = 0;
       this.first[i] = -1;
       this.next[i] = -1;
       this.lead[i] = -1;
+      this.eldest[i] = i;
       this.run[i] = buf.mult[i];
       this.members[i] = 1;
       this.open[i] = 0;
@@ -51,25 +49,21 @@ export class Folder {
     for (let i = n - 1; i > 0; i--) {
       const p = buf.parent[i];
       if (buf.kids[i] === 0) this.leaves[i] = 1;
-      this.weight[p] += this.weight[i] * buf.mult[i];
       this.leaves[p] += this.leaves[i] * buf.mult[i];
-      this.height[p] = Math.max(this.height[p], this.height[i] + 1);
       this.next[i] = this.first[p];
       this.first[p] = i;
     }
   }
 
-  private same(a: number, b: number, kind: Uint8Array): boolean {
-    return this.weight[a] === this.weight[b] && this.leaves[a] === this.leaves[b] && this.height[a] === this.height[b] && kind[a] === kind[b];
-  }
-
-  /** Marks each run of identical adjacent siblings with its first member as lead. */
+  /** Marks each run of identical adjacent siblings with its first member as lead and its first-joined member as eldest. */
   private groupRuns(buf: TreeBuf, n: number): void {
+    const { shape, rank } = buf;
     for (let p = 0; p < n; p++) {
       for (let c = this.first[p]; c >= 0; ) {
         let d = this.next[c];
-        while (d >= 0 && this.same(c, d, buf.kind)) {
+        while (d >= 0 && shape[d] === shape[c]) {
           this.lead[d] = c;
+          if (rank[d] < rank[this.eldest[c]]) this.eldest[c] = d;
           this.run[c] += buf.mult[d];
           this.members[c]++;
           d = this.next[d];
@@ -136,14 +130,18 @@ export class Folder {
   private rewrite(buf: TreeBuf, n: number): void {
     buf.count = 0;
     this.emit(buf, 0, 0, -1, 1);
-    for (let i = 1; i < n; i++) if (this.map[i] < 0) this.map[i] = this.map[this.lead[i] >= 0 ? this.lead[i] : this.up[i]];
+    for (let i = 1; i < n; i++) {
+      if (this.map[i] >= 0) continue;
+      const e = this.eldest[this.lead[i] >= 0 ? this.lead[i] : i];
+      this.map[i] = this.map[e] >= 0 ? this.map[e] : this.map[this.up[i]];
+    }
     const m = buf.count;
     buf.kids.fill(0, 0, m);
     for (let i = 1; i < m; i++) buf.kids[buf.parent[i]]++;
     if (buf.focus >= 0) buf.focus = this.map[buf.focus];
   }
 
-  /** Writes node i at the next output index using the choices of run lead u. */
+  /** Writes node i at the next output index using the choices of run lead u; a folded run shows its eldest copy. */
   private emit(buf: TreeBuf, i: number, u: number, out: number, copies: number): void {
     const m = buf.count++;
     const opened = this.open[u] === 1 && this.first[i] >= 0;
@@ -156,7 +154,7 @@ export class Folder {
     if (!opened) return;
     for (let a = this.first[i], b = this.first[u]; a >= 0 && b >= 0; ) {
       if (this.split[b]) for (let d = a, k = this.members[a]; k > 0 && d >= 0; k--, d = this.next[d]) this.emit(buf, d, b, m, buf.mult[d]);
-      else this.emit(buf, a, b, m, this.run[b]);
+      else this.emit(buf, this.eldest[a], b, m, this.run[b]);
       for (let k = this.members[a]; k > 0 && a >= 0; k--) a = this.next[a];
       for (let k = this.members[b]; k > 0 && b >= 0; k--) b = this.next[b];
     }

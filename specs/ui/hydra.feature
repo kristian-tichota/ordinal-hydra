@@ -4,6 +4,7 @@ Feature: Hydra view
   Scenario: Living hydra
     Then necks undulate and a heartbeat travels from the body to the heads
     And heads blink, glance around, and turn smoothly toward what interests them
+    And each new head grows at a varying spot among its identical siblings, also when a cut regrows heads
     And the animation follows the display refresh rate
     And motion never overshoots and the camera holds still while the hydra fits
 
