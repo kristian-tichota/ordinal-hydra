@@ -1,9 +1,12 @@
 import Decimal from "break_eternity.js";
-import { COLLAPSE, CORE, INCREMENTY_UPGRADES, UPGRADES } from "../config";
+import { BASELESS, COLLAPSE, CORE, INCREMENTY_UPGRADES, UPGRADES } from "../config";
 import { BHO } from "../math/psi";
 import { hasPerk } from "./arena";
-import { NINE, austere, autoCost, base, boostBulk, boosters, canMarkup, challengeGoal, completionSum, factorCost, baselessLevel, boostMult, has, hasAleph, inAnyChal, inChal, inVerse, omegaComp, upgradeCost, incrementyCost, incrementyMult, manifoldGoal, markupGain, milestone, ordPoints, shiftAllowed, shiftCost } from "./rules";
+import { NINE, austere, autoCost, base, boostBulk, boosters, canMarkup, challengeGoal, completionSum, factorCost, baselessLevel, boostMult, hadFunction, has, hasAleph, inAnyChal, inChal, inVerse, omegaComp, upgradeCost, incrementyCost, incrementyMult, manifoldGoal, markupGain, milestone, ordPoints, shiftAllowed, shiftCost } from "./rules";
 import type { State } from "./state";
+
+const MAX_ROUNDS = 1000;
+const ALEPH_NINE = 10;
 
 export function successor(s: State, manual = false): boolean {
   if (inVerse(s)) return false;
@@ -93,7 +96,7 @@ function bank(s: State, cards: Decimal): void {
   c.cardinals = c.cardinals.add(cards);
   if (cards.gte(c.mostOnce)) c.mostOnce = cards;
   c.least = Math.min(c.least, s.boosts);
-  if (s.sing.ever.includes(REFUND_FUNCTION) && c.unlocked) s.baseless.points++;
+  if (hadFunction(s, BASELESS.refundFunction) && c.unlocked) s.baseless.points++;
   resetCollapse(s);
 }
 
@@ -266,7 +269,7 @@ export function canEnter(s: State, c: number): boolean {
   const o = s.omega.active;
   if (s.challenge !== 0 || o === 1 || o === 6 || (o === 2 && c % 2 === 0) || inVerse(s)) return false;
   if (c === NINE) return hasAleph(s, ALEPH_NINE) && o === 0;
-  const open = s.completions[c - 1] < 3 || (c === 8 && milestone(s, 1.5)) || s.sing.ever.includes(BASELESS_FUNCTION);
+  const open = s.completions[c - 1] < 3 || (c === 8 && milestone(s, 1.5)) || hadFunction(s, BASELESS.unlockFunction);
   return has(s, 4) && open;
 }
 
@@ -304,11 +307,6 @@ export function completeChallenge(s: State): boolean {
   resetBoost(s);
   return true;
 }
-
-const MAX_ROUNDS = 1000;
-const ALEPH_NINE = 10;
-const REFUND_FUNCTION = 11;
-const BASELESS_FUNCTION = 51;
 
 export function incrementyAvailable(s: State, i: number): boolean {
   if (!has(s, i < 3 ? 8 : 12) || inVerse(s)) return false;

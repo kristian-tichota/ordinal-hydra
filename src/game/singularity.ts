@@ -1,6 +1,6 @@
 import Decimal from "break_eternity.js";
 import { BASELESS, DARK, DARK_UPGRADES, FUNCTIONS, FunctionSpec, SINGULARITY, VERSE } from "../config";
-import { baselessLevel, completionSum, functionCount, has, hasAleph, hasFunction, inVerse, singLevel } from "./rules";
+import { baselessLevel, completionSum, darkSacrifice, functionCount, hadFunction, has, hasAleph, hasFunction, inVerse, singLevel } from "./rules";
 import type { State } from "./state";
 import { canBuyVerseFunction, isVerseFunction } from "./verse/rules";
 
@@ -63,7 +63,7 @@ export function singularityCost(s: State, lever: Lever): Decimal {
 
 /** Returns the Dark Manifolds not yet consumed by Singularity levels. */
 export function darkHeld(s: State): number {
-  return hasFunction(s, 11) ? s.dark.manifolds : s.dark.manifolds - (Math.pow(DARK.sacrificeBase, s.sing.dm) - 1) * DARK.sacrificeScale;
+  return s.dark.manifolds - darkSacrifice(s);
 }
 
 export function canRaise(s: State, lever: Lever): boolean {
@@ -99,7 +99,7 @@ export function functionSpec(id: number): FunctionSpec {
 /** Whether Function id is shown: main Functions outside the Incrementyverse, Functions 81 and up inside. */
 export function functionVisible(s: State, id: number): boolean {
   if (isVerseFunction(id) !== inVerse(s)) return false;
-  return id === FIRST_FUNCTION || id === VERSE.firstFunction || functionSpec(id).after.some((p) => s.sing.ever.includes(p));
+  return id === FIRST_FUNCTION || id === VERSE.firstFunction || functionSpec(id).after.some((p) => hadFunction(s, p));
 }
 
 function freeFunction(s: State, id: number): boolean {
@@ -120,8 +120,8 @@ export function canBuyFunction(s: State, id: number): boolean {
 
 export function buyFunction(s: State, id: number): boolean {
   if (!canBuyFunction(s, id)) return false;
-  if (!inVerse(s) && !(id <= BASELESS.freeFunctionMax && baselessLevel(s) >= 3)) s.sing.spent += functionSpec(id).cost;
+  if (!inVerse(s) && !freeFunction(s, id)) s.sing.spent += functionSpec(id).cost;
   s.sing.bought.push(id);
-  if (!s.sing.ever.includes(id)) s.sing.ever.push(id);
+  if (!hadFunction(s, id)) s.sing.ever.push(id);
   return true;
 }

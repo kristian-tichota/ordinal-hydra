@@ -1,9 +1,9 @@
 import Decimal from "break_eternity.js";
-import { BASELESS, PORTAL_ACHIEVEMENTS, VERSE } from "../../config";
+import { PORTAL_ACHIEVEMENTS, VERSE } from "../../config";
 import { OmegaNum } from "../../math/hyper";
 import { exitChallenge } from "../actions";
-import { exitOmega } from "../omega";
-import { baselessLevel, hasFunction } from "../rules";
+import { earnRefundPoints, exitOmega } from "../omega";
+import { baselessLevel, hadFunction, hasFunction } from "../rules";
 import type { State } from "../state";
 import { stepEngine } from "./fractal";
 import { IUP_COSTS, autoSpeed, automationMult, hasVerseUpgrade, isVerseFunction, orbSpeed, verseIupCost, verseMult, verseRate, verseUpgradeCost } from "./rules";
@@ -18,7 +18,7 @@ const mainFunction = (id: number): boolean => !isVerseFunction(id);
 
 /** True once the Portal Function was bought, with 90 achievements and 1e540 best Incrementy. */
 export function canEnterVerse(s: State): boolean {
-  return !s.verse.active && s.sing.ever.includes(VERSE.portalFunction) && s.records.achievements.length >= PORTAL_ACHIEVEMENTS && s.bestIncrementy.gte(ENTRY_BEST);
+  return !s.verse.active && hadFunction(s, VERSE.portalFunction) && s.records.achievements.length >= PORTAL_ACHIEVEMENTS && s.bestIncrementy.gte(ENTRY_BEST);
 }
 
 /** Leaves any Challenge and freezes the main game for good; Incrementy restarts at 1e540. */
@@ -102,12 +102,7 @@ function buyCapped(s: State): void {
 export function stepVerse(s: State, ms: number): void {
   const v = s.verse;
   if (s.sing.bought.some(mainFunction)) s.sing.bought = s.sing.bought.filter(isVerseFunction);
-  const b = s.baseless;
-  b.pointMs += ms;
-  if (b.pointMs >= BASELESS.pointMs) {
-    b.points += Math.floor(b.pointMs / BASELESS.pointMs);
-    b.pointMs %= BASELESS.pointMs;
-  }
+  earnRefundPoints(s, ms);
   if (v.shifts >= 1) v.orbExp += (ms / 1000) * orbSpeed(s);
   v.ord = v.ord.add(verseMult(s).mul((VERSE.ordPerMult * ms) / 1000));
   v.incrementy = v.incrementy.add(verseRate(s).mul(ms / 1000));

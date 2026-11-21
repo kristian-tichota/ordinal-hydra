@@ -22,6 +22,11 @@ export function hasFunction(s: State, id: number): boolean {
   return s.sing.bought.includes(id);
 }
 
+/** True once Function id was ever bought, even if refunded since. */
+export function hadFunction(s: State, id: number): boolean {
+  return s.sing.ever.includes(id);
+}
+
 export function singLevel(s: State): number {
   return 1 + s.sing.dm + s.sing.m + s.sing.nw;
 }
@@ -84,7 +89,7 @@ export function double(s: State): number {
 }
 
 export function baselessLevel(s: State): number {
-  if (!s.sing.ever.includes(51)) return 0;
+  if (!hadFunction(s, BASELESS.unlockFunction)) return 0;
   let k = 0;
   while (k < BASELESS.thresholds.length && s.baseless.mostChal4 > BASELESS.thresholds[k]) k++;
   return k;

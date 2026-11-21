@@ -21,6 +21,8 @@ export const OMEGA_CHALLENGES: readonly { rule: string; reward: string }[] = [
 export const BASELESS = {
   thresholds: [5 ** 75, 5 ** 90, 5 ** 115, 5 ** 120],
   base: 5,
+  unlockFunction: 51,
+  refundFunction: 11,
   freeFunctions: [11, 21, 22, 23],
   freeFunctionMax: 25,
   respecCost: 1,

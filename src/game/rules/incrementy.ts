@@ -5,7 +5,8 @@ import { BHO, realLog } from "../../math/psi";
 import type { State } from "../state";
 import { double, has, hasAleph, hasFunction, inChal, milestone, oddChallenge, omegaComp } from "./status";
 
-function darkSacrifice(s: State): number {
+/** Returns the Dark Manifolds that earlier Dark Manifold levels consumed. */
+export function darkSacrifice(s: State): number {
   return hasFunction(s, 11) ? 0 : (Math.pow(DARK.sacrificeBase, s.sing.dm) - 1) * DARK.sacrificeScale;
 }
 

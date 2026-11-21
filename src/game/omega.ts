@@ -1,6 +1,6 @@
 import { BASELESS, DARK_UPGRADES, FUNCTIONS, INCREMENTY_UPGRADES, OMEGA } from "../config";
 import { buyIncrementy, collapse, manifold, resetCollapse } from "./actions";
-import { base, baselessLevel, has, inChal, inVerse, incrementyMult, manifoldGoal, omegaComp, singLevel } from "./rules";
+import { base, baselessLevel, has, hasFunction, inChal, inVerse, incrementyMult, manifoldGoal, omegaComp, singLevel } from "./rules";
 import { buyDark, buyFunction, getDarkManifolds, raiseSingularity } from "./singularity";
 import type { State } from "./state";
 
@@ -79,9 +79,13 @@ export function setManifoldLevel(s: State, m: number): boolean {
   return true;
 }
 
+function pinLevelOne(s: State): void {
+  s.sing.m -= singLevel(s) - 1;
+}
+
 export function singularityToOne(s: State): boolean {
   if (baselessLevel(s) < 2) return false;
-  s.sing.m -= singLevel(s) - 1;
+  pinLevelOne(s);
   return true;
 }
 
@@ -105,20 +109,24 @@ function autobuy(s: State): void {
   while (incrementyMult(s) >= manifoldGoal(s) && manifold(s));
 }
 
+/** Pays one Refund Point per elapsed second. */
+export function earnRefundPoints(s: State, ms: number): void {
+  const b = s.baseless;
+  b.pointMs += ms;
+  if (b.pointMs >= BASELESS.pointMs) {
+    b.points += Math.floor(b.pointMs / BASELESS.pointMs);
+    b.pointMs %= BASELESS.pointMs;
+  }
+}
+
 /** Advances Omega Challenge records and rewards, Refund Points, Challenge 4 records, and Baseless automation. */
 export function stepOmega(s: State, ms: number): void {
   const o = s.omega;
   const level = baselessLevel(s);
-  if (level >= 1) {
-    s.baseless.pointMs += ms;
-    if (s.baseless.pointMs >= BASELESS.pointMs) {
-      s.baseless.points += Math.floor(s.baseless.pointMs / BASELESS.pointMs);
-      s.baseless.pointMs %= BASELESS.pointMs;
-    }
-  }
-  if (level >= 3) for (const id of BASELESS.freeFunctions) if (!s.sing.bought.includes(id)) s.sing.bought.push(id);
+  if (level >= 1) earnRefundPoints(s, ms);
+  if (level >= 3) for (const id of BASELESS.freeFunctions) if (!hasFunction(s, id)) s.sing.bought.push(id);
   firstReward(s);
-  if (o.active === 6) s.sing.m -= singLevel(s) - 1;
+  if (o.active === 6) pinLevelOne(s);
   if (o.active > 0 && s.incrementy.gt(o.best[o.active - 1])) o.best[o.active - 1].fromDecimal(s.incrementy);
   if (base(s) === BASELESS.base && inChal(s, 4) && s.ord > s.baseless.mostChal4) s.baseless.mostChal4 = s.ord;
   if (level >= 4) autobuy(s);
