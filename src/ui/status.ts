@@ -16,9 +16,12 @@ export function begun(s: State): boolean {
   return s.markupUnlocked || s.boostUnlocked || s.shifts > 0;
 }
 
-/** Returns the Challenge goal, next Factor Shift, or next Factor Boost. */
+/** Returns the finite Challenge goal, next Factor Shift, or next Factor Boost. */
 export function nextGoal(s: State): Goal | null {
-  if (s.challenge > 0) return { name: challengeName(s.challenge), cost: challengeGoal(s) };
+  if (s.challenge > 0) {
+    const cost = challengeGoal(s);
+    return Number.isFinite(cost) ? { name: challengeName(s.challenge), cost } : null;
+  }
   if (shiftAllowed(s) && Number.isFinite(shiftCost(s))) return { name: "Factor Shift", cost: shiftCost(s) };
   if (s.boostUnlocked) return { name: "Factor Boost", cost: boostCost(s) };
   return null;

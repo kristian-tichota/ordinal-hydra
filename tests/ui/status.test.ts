@@ -16,8 +16,9 @@ describe("next goal", () => {
     expect(nextGoal(b)).toEqual({ name: "Factor Boost", cost: boostCost(b) });
   });
 
-  it("is absent when no shift is left and boosts are locked", () => {
+  it("is absent when no shift is left and boosts are locked, or in Challenge 9", () => {
     expect(nextGoal(state({ shifts: 8 }))).toBeNull();
+    expect(nextGoal(state({ challenge: 9 }))).toBeNull();
   });
 });
 
