@@ -9,8 +9,7 @@
 
 ## Next Layers
 
-1. The Incrementyverse (Singularity Function 41, 90 achievements).
-2. Ordinal labels past the Bachmann–Howard ordinal.
+1. The hydra past the Bachmann–Howard ordinal and in the Incrementyverse.
 
 ## Hydra Beyond the Bachmann–Howard Ordinal
 
