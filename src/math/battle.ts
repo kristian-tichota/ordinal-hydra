@@ -1,0 +1,212 @@
+import { Mag, addMag, cmpMag, mag, magText, mulMag, norm, powMag } from "./magnitude";
+import { Ord, Term, ZERO, add, cmp, finiteValue, fund, isSucc, isZero, mulNat, nat, omegaPow, pred, toHtml, toText } from "./ordinal";
+import { psiHtml, slowIndex } from "./psi";
+
+export type Regrowth = { kind: "const"; c: number } | { kind: "lin" } | { kind: "exp" };
+
+export type Style = "hercules" | "orpheus" | "iolaus" | "medea" | "apollo";
+
+export type Strength =
+  | { kind: "num"; mag: Mag }
+  | { kind: "fgh"; index: Ord; arg: Mag; approx: boolean }
+  | { kind: "psi"; ord: number };
+
+export interface Fighter {
+  ord: Ord;
+  psi: number;
+  n0: number;
+  regrowth: Regrowth;
+}
+
+const OVERFLOW = Symbol("overflow");
+const BUDGET = 20000;
+const EXP_LIMIT = 1000;
+
+interface Ctx {
+  exp: boolean;
+  left: number;
+}
+
+function copies(n: Mag, ctx: Ctx): number {
+  if (n.h > 0) throw OVERFLOW;
+  if (!ctx.exp) return n.x;
+  if (n.x > EXP_LIMIT) throw OVERFLOW;
+  return Math.pow(2, n.x);
+}
+
+function towerStep(delta: number, ctx: Ctx): boolean {
+  return ctx.exp ? delta === 1 : delta === 2;
+}
+
+function step(gamma: Ord, n: Mag, ctx: Ctx): Mag {
+  if (--ctx.left < 0) throw OVERFLOW;
+  const g = finiteValue(gamma);
+  if (g === 0) return addMag(n, mag(1));
+  if (g === 1) return ctx.exp ? addMag(n, powMag(2, n)) : mulMag(n, mag(2));
+  if (g === 2 && !ctx.exp) return mulMag(n, powMag(2, n));
+  if (isSucc(gamma)) return iterate(pred(gamma), copies(n, ctx), n, ctx);
+  return step(fund(gamma, copies(n, ctx)), n, ctx);
+}
+
+function iterate(delta: Ord, count: number, n: Mag, ctx: Ctx): Mag {
+  const d = finiteValue(delta);
+  if (d === 0) return addMag(n, mag(count));
+  if (d === 1 && !ctx.exp) return mulMag(n, powMag(2, mag(count)));
+  if (d !== null && towerStep(d, ctx)) {
+    let done = 0;
+    while (done < count && n.h < 3) {
+      n = step(delta, n, ctx);
+      done++;
+    }
+    return done < count ? norm(n.h + (count - done), n.x) : n;
+  }
+  if (count > ctx.left) throw OVERFLOW;
+  for (let i = 0; i < count; i++) n = step(delta, n, ctx);
+  return n;
+}
+
+/** Evaluates the Hardy-style battle count of an ordinal from counter n with growing regrowth. */
+export function hardy(alpha: Ord, n: Mag, exp = false): Strength {
+  const ctx: Ctx = { exp, left: BUDGET };
+  let cur = n;
+  for (let i = alpha.length - 1; i >= 0; i--) {
+    const t = alpha[i];
+    const single = t.coef <= 64;
+    let done = 0;
+    try {
+      if (single) {
+        for (; done < t.coef; done++) cur = step(t.exp, cur, ctx);
+      } else {
+        cur = iterate(t.exp, t.coef, cur, ctx);
+      }
+    } catch (e) {
+      if (e !== OVERFLOW) throw e;
+      const rest: Term[] = alpha.slice(0, i);
+      rest.push({ exp: t.exp, coef: t.coef - done });
+      return { kind: "fgh", index: rest, arg: cur, approx: exp };
+    }
+  }
+  return { kind: "num", mag: cur };
+}
+
+/** Evaluates the ordinal with omega replaced by c, the slow-growing hierarchy value. */
+export function slow(alpha: Ord, c: number): Mag {
+  let sum = mag(0);
+  for (const t of alpha) sum = addMag(sum, mulMag(powMag(c, slow(t.exp, c)), mag(t.coef)));
+  return sum;
+}
+
+function slowStrength(f: Fighter, c: number): Strength {
+  if (f.psi > 0) {
+    if (c <= 1) return { kind: "num", mag: mag(f.n0 + 1) };
+    const index = slowIndex(f.psi);
+    const level = finiteValue(index);
+    if (level === 3) return { kind: "num", mag: norm(Math.max(1, Math.round(c * Math.log10(c)) + 1), 300) };
+    return { kind: "fgh", index: omegaPow(index), arg: mag(c), approx: true };
+  }
+  return { kind: "num", mag: addMag(mag(f.n0), slow(f.ord, c)) };
+}
+
+function growing(f: Fighter): Strength {
+  if (f.psi > 0) return { kind: "psi", ord: f.psi };
+  return hardy(f.ord, mag(f.n0), f.regrowth.kind === "exp");
+}
+
+function hercules(f: Fighter): Strength {
+  return f.regrowth.kind === "const" ? slowStrength(f, f.regrowth.c) : growing(f);
+}
+
+function orpheus(f: Fighter): Strength {
+  if (f.regrowth.kind === "const" || f.psi > 0) return hercules(f);
+  const start = mag(f.n0);
+  let sum = start;
+  for (const t of f.ord) {
+    const one = hardy([{ exp: t.exp, coef: 1 }], start, f.regrowth.kind === "exp");
+    if (one.kind !== "num") return one;
+    const gain = one.mag.h === 0 ? mag(one.mag.x - f.n0) : one.mag;
+    sum = addMag(sum, mulMag(gain, mag(t.coef)));
+  }
+  return { kind: "num", mag: sum };
+}
+
+function iolaus(f: Fighter): Strength {
+  if (f.psi > 0) return hercules(f);
+  const one = mag(1);
+  let cur = mag(f.n0);
+  for (let i = f.ord.length - 1; i >= 0; i--) {
+    const t = f.ord[i];
+    const reps = Math.min(t.coef, 4096);
+    for (let j = 0; j < reps; j++) {
+      if (f.regrowth.kind === "const") {
+        cur = addMag(addMag(cur, slow(t.exp, f.regrowth.c)), one);
+        continue;
+      }
+      const r = hardy(t.exp, cur, f.regrowth.kind === "exp");
+      if (r.kind === "num") {
+        cur = addMag(r.mag, one);
+        continue;
+      }
+      if (r.kind !== "fgh") return r;
+      let index: Ord = ZERO;
+      for (let m = 0; m < i; m++) index = add(index, mulNat(add(f.ord[m].exp, nat(1)), f.ord[m].coef));
+      index = add(index, mulNat(add(t.exp, nat(1)), t.coef - j - 1));
+      return { kind: "fgh", index: add(index, r.index), arg: r.arg, approx: true };
+    }
+  }
+  return { kind: "num", mag: cur };
+}
+
+function apollo(f: Fighter): Strength {
+  const r = f.regrowth;
+  const c = r.kind === "const" ? r.c : r.kind === "lin" ? f.n0 : Math.pow(2, Math.min(f.n0, EXP_LIMIT));
+  return slowStrength(f, c);
+}
+
+export function weaken(r: Regrowth, ladder: readonly Regrowth[]): Regrowth {
+  const i = ladder.findIndex((x) => x.kind === r.kind && (x.kind !== "const" || x.c === (r as { c: number }).c));
+  return i > 0 ? ladder[i - 1] : { kind: "const", c: 1 };
+}
+
+export function duel(style: Style, f: Fighter, ladder: readonly Regrowth[]): Strength {
+  switch (style) {
+    case "hercules":
+      return hercules(f);
+    case "orpheus":
+      return orpheus(f);
+    case "iolaus":
+      return iolaus(f);
+    case "medea":
+      return hercules({ ...f, regrowth: weaken(f.regrowth, ladder) });
+    default:
+      return apollo(f);
+  }
+}
+
+const RANK = { num: 0, fgh: 1, psi: 2 } as const;
+
+export function cmpStrength(a: Strength, b: Strength): number {
+  if (a.kind !== b.kind) return RANK[a.kind] < RANK[b.kind] ? -1 : 1;
+  if (a.kind === "num" && b.kind === "num") return cmpMag(a.mag, b.mag);
+  if (a.kind === "fgh" && b.kind === "fgh") return cmp(a.index, b.index) || cmpMag(a.arg, b.arg);
+  if (a.kind === "psi" && b.kind === "psi") return a.ord === b.ord ? 0 : a.ord < b.ord ? -1 : 1;
+  return 0;
+}
+
+function single(index: Ord): Ord | null {
+  return index.length === 1 && index[0].coef === 1 && !isZero(index[0].exp) ? index[0].exp : null;
+}
+
+export function strengthHtml(s: Strength, n0 = 3): string {
+  if (s.kind === "num") return magText(s.mag, true);
+  if (s.kind === "psi") return `f<sub>${psiHtml(s.ord)}</sub>(${n0})`;
+  const delta = single(s.index);
+  const head = delta ? `f<sub>${toHtml(delta, 2)}</sub>` : `H<sub>${toHtml(s.index, 2)}</sub>`;
+  return `${s.approx ? "≈" : ""}${head}(${magText(s.arg, true)})`;
+}
+
+export function strengthText(s: Strength): string {
+  if (s.kind === "num") return magText(s.mag);
+  if (s.kind === "psi") return `f_psi(${s.ord.toExponential(3)})`;
+  const delta = single(s.index);
+  return `${delta ? `f_${toText(delta)}` : `H_${toText(s.index)}`}(${magText(s.arg)})`;
+}
