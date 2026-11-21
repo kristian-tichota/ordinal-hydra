@@ -7,7 +7,7 @@ import type { Game } from "../contract";
 import { h, setClass, setHtmlOf, setShown } from "../dom";
 import { ICON, boldHtml, boosterCost, psiOpHtml, shortHtml, speedHtml } from "../format";
 import { hint } from "../keys";
-import { type Upgrade, type View, grid, line, lock, section, setToggle, setUpgrade, toggle, upgrade } from "../kit";
+import { type Upgrade, type View, faint, grid, line, lock, section, setToggle, setUpgrade, toggle, upgrade } from "../kit";
 import { incrementyReady } from "../status";
 import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
@@ -56,8 +56,7 @@ function upgradesView(game: Game, confirm: Confirm): View {
   ] as const;
   const autos = autoSpecs.map(({ key, name, upgrade: u }) => {
     const sw = toggle(() => game.toggle(key));
-    const row = line(tier2.box, name, sw);
-    row.value.classList.add("faint");
+    const row = faint(line(tier2.box, name, sw));
     return { key, u, sw, row };
   });
 
@@ -67,7 +66,9 @@ function upgradesView(game: Game, confirm: Confirm): View {
       for (let i = 0; i < ups.length; i++) {
         const cell = ups[i];
         const u = i + 1;
-        setShown(cell.el, upgradeVisible(s, u));
+        const shown = upgradeVisible(s, u);
+        setShown(cell.el, shown);
+        if (!shown) continue;
         if (cell.discounted) setHtmlOf(cell.cost, upgradeCost(s, u), boosterCost);
         setUpgrade(cell, upgradeAvailable(s, u), has(s, u));
       }

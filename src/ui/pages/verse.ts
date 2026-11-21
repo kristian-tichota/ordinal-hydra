@@ -6,7 +6,7 @@ import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
 import { h, setHtmlOf, setOff, setShown } from "../dom";
 import { fmt, gainHtml, incrementyCost, speedHtml } from "../format";
-import { type View, amountRate, grid, line, section, setLevel, setToggle, setUpgrade, tags, toggle, upgrade } from "../kit";
+import { type View, amountRate, grid, faint, line, section, setLevel, setToggle, setUpgrade, tags, toggle, upgrade } from "../kit";
 import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
 import { engineView, orbsView } from "./fractal";
@@ -25,8 +25,7 @@ function incrementyView(game: Game): View {
   const autos = section(root, "Autobuyers");
   const rows = AUTO_NAMES.map((name, i) => {
     const sw = toggle(() => game.toggleVerseAuto(i));
-    const row = line(autos.box, name, sw);
-    row.value.classList.add("faint");
+    const row = faint(line(autos.box, name, sw));
     return { sw, row };
   });
 

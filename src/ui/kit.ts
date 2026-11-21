@@ -53,6 +53,12 @@ export function line(parent: HTMLElement, name: string, ...actions: HTMLButtonEl
   return { el, label, value };
 }
 
+/** Dims a line's value, for rates and fixed notes. */
+export function faint(l: Line): Line {
+  l.value.classList.add("faint");
+  return l;
+}
+
 /** Splits a line's value into a bold amount and a faint rate. */
 export function amountRate(l: Line): [HTMLElement, HTMLElement] {
   return [l.value.appendChild(h("b")), l.value.appendChild(h("span", "faint rate"))];

@@ -20,7 +20,7 @@ import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
 import { button, h, setHtmlOf, setOff, setShown, setText, setTextOf } from "../dom";
 import { boldHtml, fmt, gainHtml, incrementyCost, times } from "../format";
-import { type View, amountRate, grid, line, section, setLevel, setToggle, tags, toggle, upgrade } from "../kit";
+import { type View, amountRate, faint, grid, line, section, setLevel, setToggle, tags, toggle, upgrade } from "../kit";
 
 const SHIFT_UPGRADE = 5;
 const FRACTAL_UPGRADE = 6;
@@ -103,9 +103,7 @@ export function orbsView(game: Game): View {
   const [effect, mult, growth] = tags(root, 3);
   const targets = ORB_TARGETS.map((spec, i) => {
     const sw = toggle(() => game.toggleOrb(i));
-    const row = line(root, spec.text, sw);
-    setText(row.value, penaltyText(spec.penalty));
-    row.value.classList.add("faint");
+    setText(faint(line(root, spec.text, sw)).value, penaltyText(spec.penalty));
     return sw;
   });
 

@@ -72,7 +72,7 @@ export function functionsView(game: Game, confirm: Confirm): View {
           const shown = functionVisible(s, id);
           any ||= shown;
           setShown(u.el, shown);
-          setUpgrade(u, canBuyFunction(s, id), hasFunction(s, id));
+          if (shown) setUpgrade(u, canBuyFunction(s, id), hasFunction(s, id));
         }
         setShown(branch.el, any);
       }

@@ -10,7 +10,7 @@ import type { Game } from "../contract";
 import { button, setHtmlOf, setOff, setShown, setTextOf } from "../dom";
 import { boldHtml, duration, fmt } from "../format";
 import { hint } from "../keys";
-import { line } from "../kit";
+import { faint, line } from "../kit";
 import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
 import { alephView } from "./aleph";
@@ -50,8 +50,7 @@ export function collapsePage(game: Game, confirm: Confirm, tabs: Tabs): Collapse
     (root) => {
       const distribute = button("Distribute", () => game.distribute());
       const cardinals = line(root, "Cardinals", distribute);
-      const run = line(root, "Collapse", restart.el, collapse.el);
-      run.value.classList.add("faint");
+      const run = faint(line(root, "Collapse", restart.el, collapse.el));
       return (s) => {
         const c = s.collapse;
         const live = outside(s);

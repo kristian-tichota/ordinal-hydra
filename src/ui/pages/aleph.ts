@@ -38,8 +38,9 @@ export function alephView(game: Game): View {
       setOff(half, least < LOG_TWO);
       for (let i = 0; i < ups.length; i++) {
         const n = i + 1;
-        setShown(ups[i].el, alephVisible(s, n));
-        setUpgrade(ups[i], alephAvailable(s, n), hasAleph(s, n));
+        const shown = alephVisible(s, n);
+        setShown(ups[i].el, shown);
+        if (shown) setUpgrade(ups[i], alephAvailable(s, n), hasAleph(s, n));
       }
     },
   };

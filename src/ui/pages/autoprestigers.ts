@@ -6,7 +6,7 @@ import { log10Of } from "../../math/magnitude";
 import type { AutoLimit, Game } from "../contract";
 import { button, h, put, setHtmlOf, setOff, setShown, setValue } from "../dom";
 import { fmt, omegaCost, speedHtml } from "../format";
-import { type View, line, numberInput, section, setToggle, toggle } from "../kit";
+import { type View, faint, line, numberInput, section, setToggle, toggle } from "../kit";
 
 const TIER_3_UPGRADES = 10;
 const AUTOBUYERS = 1.5;
@@ -30,8 +30,7 @@ export function autoprestigersView(game: Game): View {
     const buy = button("", () => game.buyAutoprestiger(spec.kind));
     buy.innerHTML = `+1 · ${omegaCost(COLLAPSE.autoCost)}`;
     const sw = toggle(() => game.toggle(spec.toggle));
-    const row = line(tier3.box, spec.name, buy, sw);
-    row.value.classList.add("faint");
+    const row = faint(line(tier3.box, spec.name, buy, sw));
     return { spec, buy, sw, row };
   });
   const advancedSwitch = toggle(() => game.toggle("advancedShift"));
