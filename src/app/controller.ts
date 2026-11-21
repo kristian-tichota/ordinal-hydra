@@ -58,7 +58,7 @@ export class Controller implements Game {
     if (!run()) return false;
     this.dirty = true;
     const gain = this.s.collapse.cardinals.sub(before);
-    this.ui.toast(`Collapse · +${bigText(gain)} Cardinal${gain.eq(1) ? "" : "s"}`);
+    this.ui.toast(`Collapse · +${bigText(gain)} Cardinal${gain.eq(1) ? "" : "s"}`, "collapse");
     return true;
   }
 
@@ -99,14 +99,14 @@ export class Controller implements Game {
     if (!act.factorShift(this.s)) return;
     this.dirty = true;
     const first = !boosted && this.s.boostUnlocked;
-    this.ui.toast(first ? "Factor Boost 1" : `Factor Shift ${this.s.shifts}`);
+    this.ui.toast(first ? "Factor Boost 1" : `Factor Shift ${this.s.shifts}`, "shift");
     if (first) this.ui.showTab(TAB.boosters);
   };
 
   boost = (): void => {
     if (!act.factorBoost(this.s)) return;
     this.dirty = true;
-    this.ui.toast(`Factor Boost ${this.s.boosts}`);
+    this.ui.toast(`Factor Boost ${this.s.boosts}`, "boost");
   };
 
   refund = (): void => {
@@ -122,7 +122,7 @@ export class Controller implements Game {
   maxIncrementy = (): void => act.maxIncrementy(this.s);
 
   manifold = (): void => {
-    if (act.manifold(this.s)) this.ui.toast(`Manifold ${this.s.manifolds}`);
+    if (act.manifold(this.s)) this.ui.toast(`Manifold ${this.s.manifolds}`, "manifold");
   };
 
   enterChallenge = (c: number): void => void act.enterChallenge(this.s, c);
@@ -184,11 +184,11 @@ export class Controller implements Game {
   getDarkManifolds = (): void => void sing.getDarkManifolds(this.s);
 
   raiseSingularity = (lever: sing.Lever): void => {
-    if (sing.raiseSingularity(this.s, lever)) this.ui.toast(`Singularity ${singLevel(this.s)}`);
+    if (sing.raiseSingularity(this.s, lever)) this.ui.toast(`Singularity ${singLevel(this.s)}`, "singularity");
   };
 
   lowerSingularity = (): void => {
-    if (sing.lowerSingularity(this.s)) this.ui.toast(`Singularity ${singLevel(this.s)}`);
+    if (sing.lowerSingularity(this.s)) this.ui.toast(`Singularity ${singLevel(this.s)}`, "singularity");
   };
 
   maximizeSingularity = (): void => void omega.maximizeSingularity(this.s);
@@ -264,5 +264,5 @@ export class Controller implements Game {
     save(this.s);
   };
 
-  toast = (text: string): void => this.ui.toast(text);
+  toast = (text: string, key?: string): void => this.ui.toast(text, key);
 }

@@ -12,7 +12,7 @@ export function achievementName(id: number): string {
 }
 
 /** Toasts achievements, achievement rows, and best Ordinal Levels gained since the last update. */
-export function recordAnnouncer(toast: (text: string) => void): Announcer {
+export function recordAnnouncer(toast: (text: string, key?: string) => void): Announcer {
   let records: State["records"] | null = null;
   let achievements = 0;
   let rows = 0;
@@ -31,7 +31,7 @@ export function recordAnnouncer(toast: (text: string) => void): Announcer {
       for (; achievements < r.achievements.length; achievements++) toast(`Achievement · ${achievementName(r.achievements[achievements])}`);
       if (r.bestLevel > best) {
         best = r.bestLevel;
-        toast(`Ordinal Level ${best}`);
+        toast(`Ordinal Level ${best}`, "level");
       }
     },
   };

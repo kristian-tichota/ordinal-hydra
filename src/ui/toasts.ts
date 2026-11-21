@@ -1,22 +1,35 @@
 import { h } from "./dom";
 
-const MAX_TOASTS = 4;
+const MAX_TOASTS = 3;
 const TOAST_MS = 4000;
 
 export interface Toasts {
   readonly root: HTMLElement;
-  show(text: string): void;
+  /** Shows a message; a message with a key replaces the live message with the same key. */
+  show(text: string, key?: string): void;
 }
 
 /** Creates the toast stack, which keeps the newest few messages. */
 export function toastStack(): Toasts {
   const root = h("div", "toasts");
   root.setAttribute("role", "status");
-  const show = (text: string): void => {
+  const keyed = new Map<string, HTMLElement>();
+  const drop = (t: HTMLElement): void => {
+    t.remove();
+    const key = t.dataset["key"];
+    if (key !== undefined && keyed.get(key) === t) keyed.delete(key);
+  };
+  const show = (text: string, key?: string): void => {
     const t = h("div", "toast", text);
+    if (key !== undefined) {
+      const live = keyed.get(key);
+      if (live) drop(live);
+      t.dataset["key"] = key;
+      keyed.set(key, t);
+    }
     root.append(t);
-    while (root.childElementCount > MAX_TOASTS) root.firstElementChild!.remove();
-    setTimeout(() => t.remove(), TOAST_MS);
+    while (root.childElementCount > MAX_TOASTS) drop(root.firstElementChild as HTMLElement);
+    setTimeout(() => drop(t), TOAST_MS);
   };
   return { root, show };
 }

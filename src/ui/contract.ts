@@ -95,7 +95,7 @@ interface OptionCommands {
   exportSave(): string;
   importSave(text: string): boolean;
   hardReset(): void;
-  toast(text: string): void;
+  toast(text: string, key?: string): void;
 }
 
 /** Live state and the commands the interface invokes. */
@@ -113,7 +113,7 @@ export interface DuelOverlay {
 /** Handles the entry, input, and duel view use to drive the interface. */
 export interface Ui {
   update(): void;
-  toast(text: string): void;
+  toast(text: string, key?: string): void;
   viewport(): { x: number; y: number; w: number; h: number };
   opTarget(): { x: number; y: number };
   showTab(index: number): void;

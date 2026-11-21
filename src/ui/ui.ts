@@ -48,8 +48,8 @@ export function buildUi(game: Game): Ui {
   tabs.add("Arena", (s) => begun(s) || s.best.markups > 0, arenaPage(game));
   tabs.add("Options", () => true, optionsPage(game, confirm, tabs), ICON.gear);
   const duel = duelOverlay();
-  put(app, hud.root, controls.root, tabs.panel);
-  document.body.append(toasts.root, duel.root);
+  put(app, hud.root, controls.root, tabs.panel, toasts.root);
+  document.body.append(duel.root);
   tabs.close();
 
   return {

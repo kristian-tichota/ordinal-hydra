@@ -950,23 +950,32 @@ button.arm::after {
 }
 
 .toasts {
-  position: fixed;
-  left: 50%;
-  bottom: 96px;
-  transform: translateX(-50%);
+  position: absolute;
+  grid-column: 1 / 2;
+  grid-row: 3 / 4;
+  right: 0;
+  bottom: 0;
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
   gap: var(--gap);
-  align-items: center;
-  pointer-events: none;
+  pointer-events: none !important;
   z-index: 5;
 }
 
+.fold .toasts {
+  grid-column: 1 / -1;
+}
+
 .toast {
+  max-width: min(420px, 100%);
+  overflow: hidden;
+  text-overflow: ellipsis;
   background: var(--strong);
   color: var(--bg);
   border-radius: 999px;
-  padding: 7px 16px;
+  padding: 6px 14px;
+  font-size: 13px;
   font-weight: 650;
   white-space: nowrap;
   animation: toast 4s forwards;
@@ -1104,8 +1113,14 @@ kbd {
   .unit {
     display: none;
   }
-  .toasts {
+  .toasts,
+  .fold .toasts {
+    grid-column: 1 / 2;
+    grid-row: 2 / 3;
+    left: 0;
     bottom: auto;
-    top: 30%;
+    top: 0;
+    flex-direction: column-reverse;
+    align-items: center;
   }
 }

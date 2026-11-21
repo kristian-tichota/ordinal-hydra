@@ -53,7 +53,7 @@ function settingsView(game: Game, confirm: Confirm): View {
     area.value = game.exportSave();
     area.select();
   };
-  const importSave = (): void => game.toast(game.importSave(area.value) ? "✓" : "✗");
+  const importSave = (): void => game.toast(game.importSave(area.value) ? "✓" : "✗", "import");
   const reset = confirm.button("Hard reset", { name: "Hard reset", act: () => game.hardReset(), cls: "danger" });
   put(save.box, area, put(h("div", "row"), button("Export", exportSave), button("Import", importSave), h("span", "grow"), reset.el));
 

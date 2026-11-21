@@ -24,7 +24,7 @@ export class Confirm {
   private armedAt = 0;
 
   constructor(
-    private readonly toast: (text: string) => void,
+    private readonly toast: (text: string, key?: string) => void,
     private readonly state: () => State,
   ) {}
 
@@ -44,7 +44,7 @@ export class Confirm {
       this.armed = el;
       this.armedAt = now;
       el.classList.add("arm");
-      if (!el.offsetParent) this.toast(`${spec.name}?`);
+      if (!el.offsetParent) this.toast(`${spec.name}?`, "confirm");
     };
     return { el, press, update: (s) => setOff(el, !enabled(s)) };
   }
