@@ -280,6 +280,7 @@ export function buildUi(game: Game): Ui {
   const tabs = h("nav", "tabs");
   const pages: HTMLElement[] = [];
   const tabButtons: HTMLButtonElement[] = [];
+  const tabOpen: ((s: State) => boolean)[] = [];
   let current: number = TAB.options;
   let folded = true;
   let primed = false;
@@ -290,8 +291,9 @@ export function buildUi(game: Game): Ui {
     tabButtons.forEach((t, j) => setClass(t, "on", !on && j === current));
   };
   const showTab = (i: number): void => {
-    if (!tabButtons[i] || tabButtons[i].hidden) return;
+    if (!tabOpen[i]?.(game.s)) return;
     current = i;
+    setShown(tabButtons[i], true);
     setClass(tabButtons[i], "new", false);
     fold(false);
   };
@@ -301,6 +303,7 @@ export function buildUi(game: Game): Ui {
     const t = button(name, () => (i === current && !folded ? fold(true) : showTab(i)));
     pages.push(p);
     tabButtons.push(t);
+    tabOpen.push(visible);
     tabs.append(t);
     each(() => {
       const on = visible(game.s);
