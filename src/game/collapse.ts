@@ -1,9 +1,9 @@
 import Decimal from "break_eternity.js";
-import { ALEPH_UPGRADES, BASELESS, COLLAPSE, CORE, OMEGA, SINGULARITY } from "../config";
+import { ALEPH_UPGRADES, BASELESS, COLLAPSE, CORE, OMEGA, SINGULARITY, UPGRADES } from "../config";
 import { addInPlace, log10Of } from "../math/magnitude";
 import { BHO, PSI_UNIT } from "../math/psi";
 import { buyUpgrade, collapse, completeChallenge, factorBoost, factorShift } from "./actions";
-import { atPeak, baseAt, boostMult, dynamicCap, functionCount, has, hasAleph, hasFunction, inAnyChal, inChal, inVerse, incrementyMultAt, omegaComp, milestone, opToOrd, passiveOp, shiftCostAt, singLevel, tier1Base, tier2Base } from "./rules";
+import { NINE, atPeak, baseAt, eightGoal, boostMult, dynamicCap, functionCount, has, hasAleph, hasFunction, inAnyChal, inChal, inVerse, incrementyMultAt, omegaComp, milestone, opToOrd, passiveOp, shiftCostAt, singLevel, tier1Base, tier2Base } from "./rules";
 import type { State } from "./state";
 
 export function cardExponent(seconds: number): number {
@@ -182,18 +182,21 @@ function earnCardinals(s: State, ms: number): void {
   if (gain > c.maxCard.toNumber()) c.maxCard = new Decimal(gain);
 }
 
+/** Returns the OP at which auto-complete finishes the current Challenge. */
+function autoGoal(s: State): number {
+  const { completeAt, eightAt } = s.collapse.qol;
+  if (s.challenge === 8) return eightGoal(s, eightAt - 1);
+  return s.challenge !== NINE && completeAt > 0 ? CORE.challengeGoals[s.challenge - 1][completeAt - 1] : Infinity;
+}
+
 function quality(s: State, offline: boolean): void {
   const c = s.collapse;
   if (!milestone(s, 1.5)) return;
   if (c.qol.autoBuy && !inChal(s, 8)) {
     const skipTen = !(inChal(s, 4) || inChal(s, 6) || s.challenge === 7);
-    for (let u = 1; u <= 24; u++) if (u !== 10 || !skipTen) buyUpgrade(s, u);
+    for (let u = 1; u <= UPGRADES.length; u++) if (u !== 10 || !skipTen) buyUpgrade(s, u);
   }
-  if (c.qol.autoComplete && s.challenge > 0) {
-    const ch = s.challenge;
-    const goal = ch === 8 ? Math.pow(2, ((c.qol.eightAt - 1) * c.qol.eightAt) / 2) * CORE.challengeEightGoal : c.qol.completeAt > 0 ? CORE.challengeGoals[ch - 1][c.qol.completeAt - 1] : Infinity;
-    if (s.op >= goal) completeChallenge(s);
-  }
+  if (c.qol.autoComplete && s.challenge > 0 && s.op >= autoGoal(s)) completeChallenge(s);
   if (c.qol.autoCollapse && !offline && c.seconds >= c.qol.collapseAfter) collapse(s);
 }
 

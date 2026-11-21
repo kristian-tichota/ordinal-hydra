@@ -61,12 +61,17 @@ export function boostBulk(s: State): number {
   return n;
 }
 
+/** Returns the Challenge 8 goal after the given completions. */
+export function eightGoal(s: State, done: number): number {
+  return (Math.pow(2, (done * (done + 1)) / 2) * CORE.challengeEightGoal) / (hasFunction(s, 63) ? s.collapse.mult[0] : 1);
+}
+
 export function challengeGoal(s: State, c = s.challenge): number {
   if (c === NINE) return Infinity;
   const done = s.completions[c - 1];
   if (c === 8) {
     if (done >= 3 && !milestone(s, 1.5)) return Infinity;
-    return (Math.pow(2, (done * (done + 1)) / 2) * CORE.challengeEightGoal) / (hasFunction(s, 63) ? s.collapse.mult[0] : 1);
+    return eightGoal(s, done);
   }
   if (done >= 3) return Infinity;
   return CORE.challengeGoals[c - 1][done];
