@@ -1,10 +1,10 @@
 import { BOON, BOONS, CHARMS, GROWING, OPPONENTS, RAGE, REGROWTH, STEADY } from "../../src/config";
-import { buyGrowing, buyRage, buySandals, buySteady, canDuel, fight, gateMet, goalStrength, lowerBoon, ownsRung, pickRegrowth, raiseBoon, strengthVs, useCharm } from "../../src/game/arena";
+import { buyGrowing, buyRage, buySteady, canDuel, fight, gateMet, goalStrength, lowerBoon, ownsRung, pickRegrowth, raiseBoon, strengthVs, useCharm } from "../../src/game/arena";
 import type { State } from "../../src/game/state";
 import { type Strength, cmpStrength, strengthText } from "../../src/math/battle";
 import type { Journal } from "./journal";
 
-const PRIORITY = [BOON.chariot, BOON.thread, BOON.vigor, BOON.fleece, BOON.ambrosia, BOON.crown];
+const PRIORITY = [BOON.sandals, BOON.chariot, BOON.thread, BOON.vigor, BOON.fleece, BOON.ambrosia, BOON.crown];
 
 /** Tries every owned rung and charm set and leaves the strongest loadout against an opponent equipped. */
 function equipBest(s: State, id: (typeof OPPONENTS)[number]["id"]): Strength {
@@ -80,7 +80,6 @@ function assignBoons(s: State): void {
 }
 
 function spend(s: State, journal: Journal): void {
-  while (buySandals(s)) journal.note(s.playedMs, "ability", `sandals ${s.arena.sandals}`);
   for (let next = cheapest(s); next && next(); next = cheapest(s)) journal.note(s.playedMs, "ability", `steady ${STEADY[s.arena.steady].label}, growing ${s.arena.growing}, rage ${s.arena.rage}, charms ${s.arena.charms.map(Number).join("")}`);
   assignBoons(s);
   pickRegrowth(s, s.arena.pick);

@@ -28,19 +28,18 @@ Constant regrowth ignores Lull and Volley. The best loadout changes as rungs unl
 
 ## Game Clock
 
-The main game runs on a clock at 0.2 of real time: production, autobuyers, Challenge timers, records, and offline progress all advance by game time. Sandals and Chariot raise the clock to at most 1.61. Real time drives Arena rest, the time played, and the offline limit; time estimates show real time.
+The main game runs on a clock at 0.2 of real time: production, autobuyers, Challenge timers, records, and offline progress all advance by game time. The Sandals and Chariot boons raise the clock to at most 1.61. Real time drives Arena rest, the time played, and the offline limit; time estimates show real time.
 
 ## Laurels
 
-- Laurels buy regrowth rungs, charms, Rage, and Sandals. Each requires main-game progress: Markups, Factor Shifts, or Factor Boosts.
-- Sandals multiply the clock by 2, 3, 4, and 5 after the first Markup and after Factor Shifts 1, 2, and 3.
+- Laurels buy only Arena abilities: regrowth rungs, charms, and Rage. Each requires main-game progress: Markups, Factor Shifts, or Factor Boosts. Main-game bonuses use Golden Apples alone.
 - Charms: Pitch ignores Torch, Lyre ignores Lull, Aegis ignores Volley. A worn charm that cancels a rule weakens regrowth one rung.
 - Rage adds to the starting counter `n₀ = b + rage`.
 - Tiers unlock perks: hold-to-repeat, automatic Maximize, target ordinal, progress bar, time estimate, run-rate meter, head start, automatic Markup, automatic Factor Shift, and Challenge targets.
 
 ## Golden Apples
 
-Golden Apples are held in boons, main-game bonuses that open with progress. Apples move between boons at any time; the tiers pay fewer apples than all boons hold, so the choice follows the current wall.
+Golden Apples are held in boons, main-game bonuses that open with progress. The first tiers of the early opponents pay one apple beside their Laurel. Apples move between boons at any time; the tiers pay fewer apples than all boons hold, so the choice follows the current wall.
 
 | Boon | Opens | Per level | Levels |
 | --- | --- | --- | --- |
@@ -49,6 +48,7 @@ Golden Apples are held in boons, main-game bonuses that open with progress. Appl
 | Ambrosia | Incrementy | Incrementy ×3 | 3 |
 | Thread | Challenges | Challenge goals below the `ψ` scale ÷10 | 3 |
 | Crown | Collapse | Cardinals +25% | 4 |
+| Sandals | Start | Clock ×(level + 1) | 4 |
 | Chariot | Start | Clock ×1.1 | 5 |
 
 ## Evaluation

@@ -157,7 +157,6 @@ export class Controller implements Game {
   pickRegrowth = (rung: number): void => void arena.pickRegrowth(this.s, rung);
   useCharm = (i: number): void => void arena.useCharm(this.s, i);
   buyRage = (): void => void arena.buyRage(this.s);
-  buySandals = (): void => void arena.buySandals(this.s);
   raiseBoon = (i: number): void => void arena.raiseBoon(this.s, i);
   lowerBoon = (i: number): void => void arena.lowerBoon(this.s, i);
 

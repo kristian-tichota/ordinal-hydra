@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BOON, OPPONENTS, REST_MS, SANDALS, STEADY } from "../../src/config";
-import { apples, buyGrowing, buySandals, buySteady, canDuel, fight, goalStrength, hasPerk, hydraNumber, laurels, loadout, lowerBoon, pickRegrowth, raiseBoon, restLeft, useCharm } from "../../src/game/arena";
+import { BOON, OPPONENTS, REST_MS, STEADY } from "../../src/config";
+import { apples, buyGrowing, buySteady, canDuel, fight, goalStrength, hasPerk, hydraNumber, laurels, loadout, lowerBoon, pickRegrowth, raiseBoon, restLeft, useCharm } from "../../src/game/arena";
 import { boosters, cardinalGain, challengeGoal, clockSpeed, vigorMult } from "../../src/game/rules";
 import { deserialize, fresh, serialize } from "../../src/game/state";
 import { play } from "../../src/game/tick";
@@ -22,8 +22,8 @@ describe("arena", () => {
     const s = fresh();
     s.ord = 49;
     const first = fight(s, "hercules")!;
-    expect([first.before, first.after, first.laurels, first.perks]).toEqual([0, 1, 2, ["holdRepeat"]]);
-    expect(laurels(s)).toBe(2);
+    expect([first.before, first.after, first.laurels, first.apples, first.perks]).toEqual([0, 1, 1, 1, ["holdRepeat"]]);
+    expect([laurels(s), apples(s)]).toEqual([1, 1]);
     expect(hasPerk(s, "holdRepeat")).toBe(true);
     expect(hasPerk(s, "smartMax")).toBe(false);
   });
@@ -47,7 +47,7 @@ describe("arena", () => {
     expect(buySteady(s)).toBe(false);
     s.best.markups = 1;
     expect(buySteady(s)).toBe(true);
-    expect([s.arena.steady, s.arena.pick, laurels(s)]).toEqual([1, 1, 1]);
+    expect([s.arena.steady, s.arena.pick, laurels(s)]).toEqual([1, 1, 0]);
     expect(pickRegrowth(s, 0)).toBe(true);
     expect(pickRegrowth(s, STEADY.length)).toBe(false);
     s.arena.tiers.hercules = 6;
@@ -86,22 +86,21 @@ describe("arena", () => {
   it("pays Laurels for abilities and Golden Apples for boons", () => {
     const s = fresh();
     s.arena.tiers.hercules = 9;
-    expect([laurels(s), apples(s)]).toEqual([10, 8]);
+    expect([laurels(s), apples(s)]).toEqual([8, 10]);
     expect(raiseBoon(s, BOON.fleece)).toBe(false);
     expect([raiseBoon(s, BOON.vigor), raiseBoon(s, BOON.vigor), raiseBoon(s, BOON.vigor)]).toEqual([true, true, true]);
-    expect([apples(s), laurels(s), raiseBoon(s, BOON.vigor)]).toEqual([2, 10, false]);
-    expect([lowerBoon(s, BOON.vigor), apples(s)]).toEqual([true, 5]);
+    expect([apples(s), laurels(s), raiseBoon(s, BOON.vigor)]).toEqual([4, 8, true]);
+    expect([lowerBoon(s, BOON.vigor), apples(s)]).toEqual([true, 4]);
   });
 
-  it("runs the game clock at a fifth of real time until Sandals and Chariot raise it", () => {
+  it("runs the game clock at a fifth of real time until the Sandals and Chariot boons raise it", () => {
     const s = fresh();
     play(s, 1000);
     expect([s.playedMs, s.gameMs]).toEqual([1000, 200]);
-    s.arena.tiers.hercules = 3;
-    expect(buySandals(s)).toBe(false);
-    s.best.markups = 1;
-    expect([buySandals(s), clockSpeed(s)]).toEqual([true, 0.4]);
-    s.arena.sandals = SANDALS.length - 1;
+    s.arena.tiers.hercules = 1;
+    const spent = laurels(s);
+    expect([raiseBoon(s, BOON.sandals), clockSpeed(s), laurels(s)]).toEqual([true, 0.4, spent]);
+    s.arena.boons[BOON.sandals] = 4;
     s.arena.boons[BOON.chariot] = 5;
     expect(clockSpeed(s)).toBeCloseTo(0.2 * 5 * 1.1 ** 5, 9);
   });

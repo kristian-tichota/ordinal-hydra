@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 
 const PINS: readonly { args: string; md5: string }[] = [
-  { args: "600", md5: "617096aa869e" },
+  { args: "600", md5: "d25efea1d729" },
   { args: "24 --from collapse", md5: "66d02beee80b" },
   { args: "24 --from singularity", md5: "fc7a0c6b1b50" },
   { args: "48 --from omega", md5: "ee69c5801b25" },

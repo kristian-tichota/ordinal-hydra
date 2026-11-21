@@ -13,10 +13,11 @@ Feature: Arena
     Then the tier pays Laurels or Golden Apples once
     And some tiers unlock a perk
     And Laurels buy only Arena abilities
+    And only Golden Apples buy main-game bonuses
 
   Scenario: The Arena raises the game clock
     Given a game clock at a fifth of real time
-    When the player buys Sandals with Laurels and holds Chariot with Golden Apples
+    When the player holds the Sandals and Chariot boons with Golden Apples
     Then the clock reaches about 1.6 of real time
     And casual Arena play runs about twice as fast as Ordinal Markup
 

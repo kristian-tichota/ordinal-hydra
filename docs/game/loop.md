@@ -31,7 +31,7 @@ The header shows `H_α(b)`, the length of the Kirby–Paris battle that starts a
 | Challenge 8 | Buying a Booster upgrade fails the Challenge | Booster upgrades cannot be bought |
 | Max All autobuyer in Challenge 8 | Stops only at the Factor Shift cost | Also stops at the Challenge goal |
 | Tier 2 without the Markup autobuyer | Max All progress accumulates without bound | The accumulator holds at one period |
-| Game clock | Real time | ×0.2, raised by Sandals and Chariot to ×1.61 |
+| Game clock | Real time | ×0.2, raised by the Sandals and Chariot boons to ×1.61 |
 | Arena | Absent | Boons (`arena.md`) speed up Tier 1 and 2, Boosters, Incrementy, Challenge goals, and Cardinals within level caps; perks add automatic Markup below `1e265`, automatic Factor Shift, and a head start |
 
 ## Pacing

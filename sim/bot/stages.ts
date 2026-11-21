@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { CHARMS, CORE, GROWING, OPPONENTS, RAGE, SANDALS, STEADY } from "../../src/config";
+import { CHARMS, CORE, GROWING, OPPONENTS, RAGE, STEADY } from "../../src/config";
 import { type State, fresh } from "../../src/game/state";
 
 export const STAGES = ["start", "boosts", "collapse", "singularity", "omega", "verse"] as const;
@@ -25,7 +25,6 @@ function seasoned(s: State, hercules: number): void {
   a.pick = STEADY.length + GROWING.length - 1;
   a.charms = CHARMS.map(() => true);
   a.rage = RAGE.length - 1;
-  a.sandals = SANDALS.length - 1;
 }
 
 /** Builds a plausible save at the entry of a layer, for playing that layer directly. */
