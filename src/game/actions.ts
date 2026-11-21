@@ -2,7 +2,7 @@ import Decimal from "break_eternity.js";
 import { COLLAPSE, CORE, INCREMENTY_UPGRADES, UPGRADES } from "../config";
 import { BHO } from "../math/psi";
 import { hasPerk } from "./arena";
-import { austere, autoCost, base, boostBulk, boosters, canMarkup, challengeGoal, completionSum, factorCost, boostMult, has, hasAleph, inChal, incrementyCost, incrementyMult, manifoldGoal, markupGain, milestone, ordPoints, shiftAllowed, shiftCost } from "./rules";
+import { NINE, austere, autoCost, base, boostBulk, boosters, canMarkup, challengeGoal, completionSum, factorCost, boostMult, has, hasAleph, inChal, incrementyCost, incrementyMult, manifoldGoal, markupGain, milestone, ordPoints, shiftAllowed, shiftCost } from "./rules";
 import type { State } from "./state";
 
 export function successor(s: State, manual = false): boolean {
@@ -255,6 +255,7 @@ export function buyUpgrade(s: State, u: number): boolean {
 }
 
 export function canEnter(s: State, c: number): boolean {
+  if (c === NINE) return hasAleph(s, ALEPH_NINE) && s.challenge === 0;
   return has(s, 4) && s.challenge === 0 && (s.completions[c - 1] < 3 || (c === 8 && milestone(s, 1.5)));
 }
 
@@ -264,7 +265,7 @@ function autoRefund(s: State): void {
 
 export function enterChallenge(s: State, c: number): boolean {
   if (!canEnter(s, c)) return false;
-  if (c === 8) stripUpgrades(s);
+  if (c === 8 || c === NINE) stripUpgrades(s);
   else autoRefund(s);
   resetBoost(s);
   s.challenge = c;
@@ -293,6 +294,7 @@ export function completeChallenge(s: State): boolean {
 }
 
 const MAX_ROUNDS = 1000;
+const ALEPH_NINE = 10;
 
 export function incrementyAvailable(s: State, i: number): boolean {
   if (!has(s, i < 3 ? 8 : 12)) return false;

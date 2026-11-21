@@ -1,6 +1,7 @@
 import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
-import { buyUpgrade, collapse, restartCollapse } from "../../src/game/actions";
+import { buyUpgrade, canComplete, canEnter, collapse, enterChallenge, restartCollapse } from "../../src/game/actions";
+import { tick } from "../../src/game/tick";
 import { assign, buyAleph, buyOmega, cardExponent, distribute, stepCollapse } from "../../src/game/collapse";
 import { boosters, canMarkup, markupNumber, sluggish, tier1Mult } from "../../src/game/rules";
 import { State, deserialize, fresh, serialize } from "../../src/game/state";
@@ -94,5 +95,16 @@ describe("collapse", () => {
     expect(t.collapse.cardinals.eq(s.collapse.cardinals) && t.collapse.points[2].eq(7) && t.collapse.least === 5).toBe(true);
     expect(deserialize('{"incrementy": 5}').incrementy.toNumber()).toBe(5);
     expect(deserialize("{}").collapse.least).toBe(Infinity);
+  });
+
+  it("slows time 1e15 times in Challenge 9, which has no goal", () => {
+    const s = collapsed(1);
+    expect(canEnter(s, 9)).toBe(false);
+    s.collapse.aups = [10];
+    expect(enterChallenge(s, 9)).toBe(true);
+    tick(s, 1000);
+    expect(s.playedMs).toBeCloseTo(1e-12);
+    s.op = 1e300;
+    expect(canComplete(s)).toBe(false);
   });
 });

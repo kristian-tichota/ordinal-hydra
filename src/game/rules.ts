@@ -8,6 +8,8 @@ export function has(s: State, upgrade: number): boolean {
   return s.upgrades.includes(upgrade);
 }
 
+export const NINE = 9;
+
 export function hasAleph(s: State, upgrade: number): boolean {
   return s.collapse.aups.includes(upgrade);
 }
@@ -63,7 +65,7 @@ export function austere(s: State): boolean {
 }
 
 function oddChallenge(s: State): boolean {
-  return s.challenge === 1 || s.challenge === 3 || s.challenge === 5 || s.challenge === 7;
+  return s.challenge === 1 || s.challenge === 3 || s.challenge === 5 || s.challenge === 7 || s.challenge === 9;
 }
 
 export function baseAt(s: State, shifts: number): number {
@@ -350,6 +352,7 @@ export function boostBulk(s: State): number {
 }
 
 export function challengeGoal(s: State, c = s.challenge): number {
+  if (c === NINE) return Infinity;
   const done = s.completions[c - 1];
   if (c === 8) {
     if (done >= 3 && !milestone(s, 1.5)) return Infinity;

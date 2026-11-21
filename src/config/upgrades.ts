@@ -61,3 +61,5 @@ export const CHALLENGES: readonly { rule: string; reward: string }[] = [
     reward: "Dynamic Factor cap boosts Tier 1 and 2",
   },
 ];
+
+export const CHALLENGE_NINE = { rule: "Time ×10⁻¹⁵", reward: "" } as const;

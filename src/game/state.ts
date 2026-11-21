@@ -19,6 +19,7 @@ export interface State {
   upgrades: number[];
   challenge: number;
   completions: number[];
+  nineCompletions: number;
   decrementy: number;
   incrementy: Decimal;
   maxIncrementyRate: Decimal;
@@ -106,6 +107,7 @@ export function fresh(): State {
     upgrades: [],
     challenge: 0,
     completions: [0, 0, 0, 0, 0, 0, 0, 0],
+    nineCompletions: 0,
     decrementy: 0,
     incrementy: new Decimal(0),
     maxIncrementyRate: new Decimal(0),

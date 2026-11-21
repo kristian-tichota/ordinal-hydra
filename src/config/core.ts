@@ -23,6 +23,7 @@ export const CORE = {
   decrementyPerMs: 0.000666 / 50,
   decrementyStepMs: 50,
   decrementyStepUntil: 10,
+  nineSlowdown: 1e15,
   challengeEightCapOp: 1e30,
   shiftCosts: [200, 1000, 1e4, 3.5e5, 1e12, 1e21, 1e100, 1.095e272, Infinity],
   factorCostExp: [2, 2, 2, 3, 3, 6, 30, 100],

@@ -34,7 +34,7 @@ export const ALEPH_UPGRADES: readonly { cost: number; text: string; locked?: boo
   { cost: 65536, text: "ℵω boosts ℵ₁" },
   { cost: 2 ** 32, text: "3% of the best Collapse per second" },
   { cost: 2 ** 64, text: "Keep 10% of Factor Boosts on Collapse", sluggish: 1.5 },
-  { cost: 2 ** 128, text: "Challenge 9", locked: true, sluggish: 1.5 },
+  { cost: 2 ** 128, text: "Challenge 9", sluggish: 1.5 },
 ];
 
 export const SLUGGISH_TEXT: readonly string[] = [

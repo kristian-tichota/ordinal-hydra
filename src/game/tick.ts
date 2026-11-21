@@ -5,7 +5,7 @@ import { BHO, PSI_START, PSI_UNIT, addStored, storedOf } from "../math/psi";
 import { factorShift, markup, maxAll, maximize, successor } from "./actions";
 import { hasPerk } from "./arena";
 import { stepCollapse } from "./collapse";
-import { base, canMarkup, challengeGoal, has, hasAleph, functionCount, hasFunction, inChal, incrementyRateLog, manifoldEffect, markupGain, milestone, ordCap, singLevel, dynamicCap, ordPoints, passiveOp, rawDynamicCap, shiftAllowed, shiftCost, tier1Mult, tier2Speed } from "./rules";
+import { NINE, base, canMarkup, challengeGoal, has, hasAleph, functionCount, hasFunction, inChal, incrementyRateLog, manifoldEffect, markupGain, milestone, ordCap, singLevel, dynamicCap, ordPoints, passiveOp, rawDynamicCap, shiftAllowed, shiftCost, tier1Mult, tier2Speed } from "./rules";
 import type { State } from "./state";
 
 const MAX_RATE = 1e300;
@@ -145,6 +145,7 @@ function growIncrementy(s: State, ms: number): void {
 export function tick(s: State, ms: number, away = false): void {
   if (!(ms > 0)) return;
   if (s.challenge === 8 && s.decrementy < CORE.decrementyStepUntil) ms = Math.min(ms, CORE.decrementyStepMs);
+  if (s.challenge === NINE) ms /= CORE.nineSlowdown;
   s.playedMs += ms;
   s.run.ms += ms;
   const b = base(s);
