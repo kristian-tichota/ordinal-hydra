@@ -1,5 +1,8 @@
 import Decimal from "break_eternity.js";
+import { CORE } from "../config";
 import { bigText, numText } from "../math/magnitude";
+import { fromInt, toHtml } from "../math/ordinal";
+import { BHO, psiHtml } from "../math/psi";
 
 export const ICON = {
   op: '<i class="dot op"></i>',
@@ -27,6 +30,16 @@ export function shortHtml(x: number | Decimal): string {
   const e = Math.floor(Math.log10(x) + 1e-12);
   const mantissa = x / 10 ** e;
   return mantissa === 1 ? `10<sup>${e}</sup>` : `${mantissa.toFixed(2)}×10<sup>${e}</sup>`;
+}
+
+const PSI_BASE = 3;
+const ORDINAL_TERMS = 3;
+
+/** Formats a stored ordinal in base b: Cantor normal form, ψ marks, or BHO multiples. */
+export function ordinalHtml(x: number, b: number): string {
+  if (!Number.isFinite(x)) return "—";
+  if (b > PSI_BASE || x < CORE.psiModeOrd) return toHtml(fromInt(x, b), ORDINAL_TERMS);
+  return x > BHO * (1 + 1e-9) ? `BHO ×${fmt(x / BHO)}` : psiHtml(x);
 }
 
 /** Escapes text for html and formats its e-notation numbers. */

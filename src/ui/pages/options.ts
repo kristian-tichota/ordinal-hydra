@@ -1,16 +1,27 @@
-import { PERKS, type PerkId } from "../../config";
+import { PERKS } from "../../config";
 import { hasPerk } from "../../game/arena";
+import { has } from "../../game/rules";
+import type { State } from "../../game/state";
 import type { Confirm } from "../confirm";
 import type { Game, SettingKey } from "../contract";
 import { button, h, put, setShown, setText } from "../dom";
-import { line, section, setToggle } from "../kit";
-import type { Page } from "../tabs";
+import { type View, line, section, setToggle } from "../kit";
+import { Subtabs } from "../subtabs";
+import { type Page, TAB, type Tabs } from "../tabs";
+import { achievementsView } from "./achievements";
+import { statisticsView } from "./statistics";
 
-const TOGGLES: readonly { label: string; key: SettingKey; perk?: PerkId }[] = [
+const CHALLENGES_UPGRADE = 4;
+
+const TOGGLES: readonly { label: string; key: SettingKey; visible?: (s: State) => boolean }[] = [
   { label: "Duel animation", key: "duelAnimation" },
-  { label: PERKS.smartMax.name, key: "perkSmartMax", perk: "smartMax" },
-  { label: PERKS.autoMarkup.name, key: "perkAutoMarkup", perk: "autoMarkup" },
-  { label: PERKS.autoShift.name, key: "perkAutoShift", perk: "autoShift" },
+  { label: "Offline Progress", key: "offline" },
+  { label: "Bulk Boosting", key: "bulkBoost", visible: (s) => s.boostUnlocked },
+  { label: "Boost before Refund", key: "boostOnRefund", visible: (s) => s.boostUnlocked },
+  { label: "Boost before Challenge", key: "boostOnChallenge", visible: (s) => has(s, CHALLENGES_UPGRADE) },
+  { label: PERKS.smartMax.name, key: "perkSmartMax", visible: (s) => hasPerk(s, "smartMax") },
+  { label: PERKS.autoMarkup.name, key: "perkAutoMarkup", visible: (s) => hasPerk(s, "autoMarkup") },
+  { label: PERKS.autoShift.name, key: "perkAutoShift", visible: (s) => hasPerk(s, "autoShift") },
 ];
 
 const KEYS: readonly [string, string][] = [
@@ -36,14 +47,16 @@ const kbd = (keys: string): string =>
     .map((k) => `<kbd>${k}</kbd>`)
     .join("–");
 
-/** Creates the Options tab: theme, toggles, save transfer, hard reset, and keys. */
-export function optionsPage(game: Game, confirm: Confirm): Page {
-  const root = h("section", "page");
+const earned = (s: State): boolean => s.records.achievements.length > 0;
+
+/** Creates the Settings view: theme, toggles, save transfer, hard reset, and keys. */
+function settingsView(game: Game, confirm: Confirm): View {
+  const root = h("div");
   const theme = button("", () => game.toggleTheme(), "toggle", "T");
   line(root, "Theme", theme);
-  const toggles = TOGGLES.map(({ label, key, perk }) => {
+  const toggles = TOGGLES.map(({ label, key, visible }) => {
     const b = button("", () => game.toggleSetting(key), "toggle");
-    return { key, perk, b, row: line(root, label, b) };
+    return { key, visible, b, row: line(root, label, b) };
   });
 
   const save = section(root, "Save");
@@ -67,10 +80,27 @@ export function optionsPage(game: Game, confirm: Confirm): Page {
     root,
     update: (s) => {
       setText(theme, s.settings.dark ? "Dark" : "Light");
-      for (const { key, perk, b, row } of toggles) {
+      for (const { key, visible, b, row } of toggles) {
         setToggle(b, s.settings[key]);
-        if (perk) setShown(row.el, hasPerk(s, perk));
+        if (visible) setShown(row.el, visible(s));
       }
     },
   };
+}
+
+/** Creates the Options tab: Settings, and Achievements and Statistics once one is earned. */
+export function optionsPage(game: Game, confirm: Confirm, tabs: Tabs): Page {
+  const root = h("section", "page");
+  const subtabs = new Subtabs(
+    root,
+    [
+      { name: "Settings", view: settingsView(game, confirm) },
+      { name: "Achievements", view: achievementsView(), visible: earned },
+      { name: "Statistics", view: statisticsView(), visible: earned },
+    ],
+    () => game.s,
+    tabs,
+    TAB.options,
+  );
+  return { root, watch: (s) => subtabs.watch(s), update: (s) => subtabs.update(s) };
 }

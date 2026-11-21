@@ -1,6 +1,6 @@
 import type Decimal from "break_eternity.js";
 import { OMEGA, OMEGA_CHALLENGES } from "../../config";
-import { omegaOpen } from "../../game/omega";
+import { canEnterOmega, omegaOpen } from "../../game/omega";
 import { omegaComp, omegaSum } from "../../game/rules";
 import type { State } from "../../game/state";
 import { log10Of } from "../../math/magnitude";
@@ -79,7 +79,7 @@ export function omegaView(game: Game, confirm: Confirm): View {
       "",
       omegaName(n),
       () => (game.s.omega.active === n ? game.exitOmega() : game.enterOmega(n, [...chosen].sort((x, y) => x - y))),
-      (s) => s.omega.active === n || (s.omega.active === 0 && omegaOpen(s, n) && (!picker || chosen.length === 2)),
+      (s) => s.omega.active === n || canEnterOmega(s, n, chosen),
     );
     const goal = h("span", "grow goal");
     const foot = h("div", "row");

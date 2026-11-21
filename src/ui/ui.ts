@@ -1,4 +1,5 @@
 import { has } from "../game/rules";
+import { recordAnnouncer } from "./announcer";
 import { Confirm } from "./confirm";
 import type { Game, Ui } from "./contract";
 import { buildControls } from "./controls";
@@ -28,6 +29,7 @@ export function buildUi(game: Game): Ui {
   const app = document.getElementById("app")!;
   const toasts = toastStack();
   const confirm = new Confirm(toasts.show);
+  const announcer = recordAnnouncer(toasts.show);
   const hud = buildHud();
   const controls = buildControls(game);
   const tabs = new Tabs(app, () => game.s);
@@ -38,7 +40,7 @@ export function buildUi(game: Game): Ui {
   tabs.add("Challenges", (s) => has(s, CHALLENGES_UPGRADE), challengesPage(game, confirm, tabs));
   tabs.add("Collapse", (s) => s.collapse.unlocked, collapse);
   tabs.add("Arena", (s) => begun(s) || s.best.markups > 0, arenaPage(game));
-  tabs.add("Options", () => true, optionsPage(game, confirm), ICON.gear);
+  tabs.add("Options", () => true, optionsPage(game, confirm, tabs), ICON.gear);
   const duel = duelOverlay();
   put(app, hud.root, controls.root, tabs.panel);
   document.body.append(toasts.root, duel.root);
@@ -51,6 +53,7 @@ export function buildUi(game: Game): Ui {
       hud.update(s);
       controls.update(s);
       tabs.update(s);
+      announcer.update(s);
     },
     toast: toasts.show,
     viewport: () => {
