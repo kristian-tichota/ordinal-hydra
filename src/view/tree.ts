@@ -5,6 +5,8 @@ import type { PNode } from "../math/psi";
 const MAX = VIEW.maxNodes;
 const EXACT = 2 ** 53;
 const EXTRA_CAP = 24;
+const RINGS = new Float32Array(64);
+for (let d = 1; d < RINGS.length; d++) RINGS[d] = RINGS[d - 1] + VIEW.ring * Math.max(VIEW.ringMin, VIEW.ringShrink ** (d - 1));
 
 function mix(a: number, b: number): number {
   let h = Math.imul(a ^ (b + 0x9e3779b9), 0x85ebca6b);
@@ -24,25 +26,24 @@ export class TreeBuf {
   readonly kids = new Uint16Array(MAX);
   readonly height = new Uint8Array(MAX);
   readonly weight = new Float32Array(MAX);
-  readonly badge = new Float64Array(MAX);
   readonly angle = new Float32Array(MAX);
-  readonly length = new Float32Array(MAX);
+  readonly x = new Float32Array(MAX);
+  readonly y = new Float32Array(MAX);
   readonly radius = new Float32Array(MAX);
   readonly thick = new Float32Array(MAX);
-  readonly heads = new Float32Array(MAX);
+  readonly times = new Float32Array(MAX);
   private readonly cursor = new Float32Array(MAX);
   private readonly share = new Float32Array(MAX);
-  private readonly rank = new Uint16Array(MAX);
   private readonly leaves = new Float32Array(MAX);
   private readonly first = new Int16Array(MAX);
   private readonly next = new Int16Array(MAX);
   private readonly lead = new Int16Array(MAX);
   private readonly run = new Uint16Array(MAX);
-  private readonly span = new Uint16Array(MAX);
   private readonly open = new Uint8Array(MAX);
-  private readonly stuck = new Uint8Array(MAX);
-  private readonly shown = new Uint8Array(MAX);
+  private readonly split = new Uint8Array(MAX);
   private readonly unit = new Int16Array(MAX);
+  private readonly level = new Int16Array(66);
+  private readonly up = new Int16Array(MAX);
   private readonly map = new Int16Array(MAX);
 
   reset(): number {
@@ -63,8 +64,7 @@ export class TreeBuf {
     this.kind[i] = kind;
     this.key[i] = key;
     this.kids[i] = 0;
-    this.badge[i] = 0;
-    this.heads[i] = 0;
+    this.times[i] = 1;
     return i;
   }
 
@@ -77,26 +77,21 @@ export class TreeBuf {
     return this.weight[a] === this.weight[b] && this.leaves[a] === this.leaves[b] && this.height[a] === this.height[b] && this.kind[a] === this.kind[b];
   }
 
-  /** Appends the heads of identical-sibling runs among the children of p at unit[at]. */
-  private runs(p: number, at: number): number {
-    for (let c = this.first[p]; c >= 0; ) {
-      let d = this.next[c];
-      let len = 1;
-      while (d >= 0 && this.same(c, d)) {
-        this.lead[d] = c;
-        this.run[d] = 0;
-        len++;
-        d = this.next[d];
-      }
-      this.run[c] = len;
-      this.span[c] = len;
-      this.unit[at++] = c;
-      c = d;
-    }
+  /** Appends the first child of every identical-sibling run of p at unit[at]. */
+  private reps(p: number, at: number): number {
+    for (let c = this.first[p]; c >= 0; c = this.next[c]) if (this.lead[c] < 0) this.unit[at++] = c;
     return at;
   }
 
-  /** Caps visible ends; levels open breadth-first and identical sibling runs fold together. */
+  /** Counts visible ends below shape node c under the current open and split choices. */
+  private ends(c: number): number {
+    if (!this.open[c]) return 1;
+    let e = 0;
+    for (let k = this.first[c]; k >= 0; k = this.next[k]) if (this.lead[k] < 0) e += (this.split[k] ? this.run[k] : 1) * this.ends(k);
+    return e;
+  }
+
+  /** Caps visible ends: levels open breadth-first, then sibling runs split deepest-first; others carry ×n. */
   fold(cap: number): void {
     const n = this.count;
     if (n <= 1) return;
@@ -108,9 +103,10 @@ export class TreeBuf {
       this.next[i] = -1;
       this.lead[i] = -1;
       this.run[i] = 1;
-      this.span[i] = 1;
       this.open[i] = 0;
-      this.stuck[i] = 0;
+      this.split[i] = 0;
+      this.map[i] = -1;
+      this.up[i] = this.parent[i];
     }
     for (let i = n - 1; i > 0; i--) {
       const p = this.parent[i];
@@ -121,125 +117,120 @@ export class TreeBuf {
       this.next[i] = this.first[p];
       this.first[p] = i;
     }
+    for (let p = 0; p < n; p++) {
+      for (let c = this.first[p]; c >= 0; ) {
+        let d = this.next[c];
+        while (d >= 0 && this.same(c, d)) {
+          this.lead[d] = c;
+          this.run[c]++;
+          d = this.next[d];
+        }
+        c = d;
+      }
+    }
     this.open[0] = 1;
-    let start = 0;
-    let end = this.runs(0, 0);
+    let end = this.reps(0, 0);
     let total = end;
-    while (start < end) {
-      for (;;) {
-        let best = -1;
-        for (let u = start; u < end; u++) {
-          const c = this.unit[u];
-          if (this.run[c] > 1 && !this.stuck[c] && (best < 0 || this.weight[c] * this.run[c] > this.weight[best] * this.run[best])) best = c;
-        }
-        if (best < 0) break;
-        if (total + this.run[best] - 1 > cap) {
-          this.stuck[best] = 1;
-          continue;
-        }
-        total += this.run[best] - 1;
-        for (let d = best, k = this.run[best]; k > 0; k--, d = this.next[d]) this.run[d] = 1;
-      }
-      let full = 0;
-      let split = 0;
-      for (let u = start; u < end; u++) {
-        const c = this.unit[u];
-        if (this.run[c] !== 1) continue;
-        for (let d = c, k = this.span[c]; k > 0; k--, d = this.next[d]) {
-          if (this.first[d] < 0) continue;
-          full += this.kids[d] - 1;
-          split += Math.max(0, this.distinct(d) - 1);
-        }
-      }
-      const whole = total + full <= cap;
-      if (!whole && (split === 0 || total + split > cap)) break;
-      total += whole ? full : split;
+    let levels = 0;
+    for (let start = 0; start < end && levels < this.level.length - 1; levels++) {
+      this.level[levels] = start;
       const from = end;
       for (let u = start; u < from; u++) {
         const c = this.unit[u];
-        if (this.run[c] !== 1) continue;
-        for (let d = c, k = this.span[c]; k > 0; k--, d = this.next[d]) {
-          if (this.first[d] < 0 || (!whole && this.distinct(d) < 2)) continue;
-          this.open[d] = 1;
-          const at = end;
-          end = this.runs(d, end);
-          if (whole) for (let v = at; v < end; v++) for (let e = this.unit[v], j = this.run[e]; j > 0; j--, e = this.next[e]) this.run[e] = 1;
-        }
+        if (this.first[c] < 0) continue;
+        const at = this.reps(c, end);
+        if (total + at - end - 1 > cap) continue;
+        total += at - end - 1;
+        this.open[c] = 1;
+        end = at;
       }
       start = from;
     }
-    let m = 0;
-    for (let i = 0; i < n; i++) {
-      const p = this.parent[i];
-      const visible = i === 0 || (this.shown[p] === 1 && this.open[p] === 1 && this.run[i] !== 0);
-      this.shown[i] = visible ? 1 : 0;
-      if (!visible) {
-        this.map[i] = this.run[i] === 0 && this.shown[p] === 1 && this.open[p] === 1 ? this.map[this.lead[i]] : this.map[p];
-        continue;
+    this.level[levels] = end;
+    for (let l = levels - 1; l >= 0; l--) {
+      for (let u = this.level[l]; u < this.level[l + 1]; u++) {
+        const c = this.unit[u];
+        if (this.run[c] < 2) continue;
+        const cost = (this.run[c] - 1) * this.ends(c);
+        if (total + cost > cap) continue;
+        total += cost;
+        this.split[c] = 1;
       }
-      this.map[i] = m;
-      this.parent[m] = i === 0 ? -1 : this.map[p];
-      this.depth[m] = this.depth[i];
-      this.kind[m] = this.kind[i];
-      this.key[m] = this.key[i];
-      this.badge[m] = this.badge[i];
-      this.heads[m] = this.run[i] > 1 ? this.run[i] * this.leaves[i] : this.first[i] >= 0 && !this.open[i] ? this.leaves[i] : 0;
-      m++;
     }
-    this.count = m;
+    this.count = 0;
+    this.emit(0, 0, -1, 1);
+    for (let i = 1; i < n; i++) if (this.map[i] < 0) this.map[i] = this.map[this.lead[i] >= 0 ? this.lead[i] : this.up[i]];
+    const m = this.count;
     this.kids.fill(0, 0, m);
     for (let i = 1; i < m; i++) this.kids[this.parent[i]]++;
     if (this.focus >= 0) this.focus = this.map[this.focus];
   }
 
-  private distinct(p: number): number {
-    let n = 0;
-    let prev = -1;
-    for (let c = this.first[p]; c >= 0; c = this.next[c]) {
-      if (prev < 0 || !this.same(prev, c)) n++;
-      prev = c;
+  /** Writes node i at the next output index using the choices of shape node u. */
+  private emit(i: number, u: number, out: number, copies: number): void {
+    const m = this.count++;
+    const opened = this.open[u] === 1 && this.first[i] >= 0;
+    this.map[i] = m;
+    this.depth[m] = this.depth[i];
+    this.kind[m] = this.kind[i];
+    this.key[m] = this.key[i];
+    this.parent[m] = out;
+    this.times[m] = copies * (opened || this.first[i] < 0 ? 1 : this.leaves[i]);
+    if (!opened) return;
+    for (let a = this.first[i], b = this.first[u]; a >= 0 && b >= 0; ) {
+      if (this.split[b]) for (let d = a, k = this.run[a]; k > 0 && d >= 0; k--, d = this.next[d]) this.emit(d, b, m, 1);
+      else this.emit(a, b, m, this.run[b]);
+      for (let k = this.run[a]; k > 0 && a >= 0; k--) a = this.next[a];
+      for (let k = this.run[b]; k > 0 && b >= 0; k--) b = this.next[b];
     }
-    return n;
   }
 
-  /** Computes rest angles, neck lengths and radii from the tree shape. */
+  /** Places nodes on depth rings of an upward fan so that no two nodes overlap. */
   layout(): void {
     const n = this.count;
     for (let i = 0; i < n; i++) {
-      this.weight[i] = this.heads[i] > 1 ? 1 + 0.5 * Math.log2(this.heads[i]) : 1;
-      this.height[i] = 0;
+      this.first[i] = -1;
+      this.next[i] = -1;
+      this.weight[i] = i > 0 && this.kids[i] === 0 ? this.times[i] : 0;
       this.share[i] = 0;
-      this.cursor[i] = 0;
-      this.rank[i] = 0;
     }
     for (let i = n - 1; i > 0; i--) {
       const p = this.parent[i];
+      if (this.kids[i] > 0) this.weight[i] *= this.times[i];
       this.weight[p] += this.weight[i];
-      this.height[p] = Math.max(this.height[p], this.height[i] + 1);
-      this.share[p] += Math.pow(this.weight[i], 0.7);
+      this.next[i] = this.first[p];
+      this.first[p] = i;
     }
-    this.angle[0] = 0;
-    this.length[0] = 0;
     this.radius[0] = VIEW.bodyRadius;
     this.thick[0] = 0;
-    for (let i = 1; i < n; i++) {
-      const p = this.parent[i];
-      const d = this.depth[i];
-      const k = this.kids[p];
-      const spread = VIEW.spread[Math.min(d - 1, VIEW.spread.length - 1)] * ((k - 1) / (k + 1.5));
-      const share = Math.pow(this.weight[i], 0.7);
-      this.angle[i] = k > 1 ? -spread / 2 + (spread * (this.cursor[p] + share / 2)) / this.share[p] : 0;
-      this.cursor[p] += share;
-      const shrink = Math.max(0.3, Math.pow(VIEW.neckShrink, d - 1));
-      const stagger = k > 2 ? (this.rank[p]++ % 2 === 0 ? 1.1 : 0.86) : 1;
-      const len = VIEW.neckLength * shrink * stagger * (0.62 + 0.3 * Math.min(3, this.height[i]) + (d === 1 ? 0.3 : 0));
-      this.length[i] = len;
-      const arc = k > 1 ? (len * spread * share) / this.share[p] : 1e9;
-      const many = this.heads[i] > 1 ? 1 + 0.08 * Math.log2(this.heads[i]) : 1;
-      const base = this.height[i] === 0 ? VIEW.headRadius * many * Math.pow(0.92, d - 1) : 6 * shrink;
-      this.radius[i] = Math.max(3.5, Math.min(base, arc * 0.8));
-      const wide = (5 + 2.8 * Math.log2(1 + this.weight[i])) * Math.max(0.5, shrink);
-      this.thick[i] = Math.max(2.6, this.height[i] === 0 ? this.radius[i] * 0.7 : Math.min(arc * 0.5, wide));
+    for (let i = n - 1; i > 0; i--) {
+      const w = Math.log2(this.weight[i]);
+      this.radius[i] = this.kids[i] === 0 ? VIEW.headRadius * (this.times[i] > 1 ? 1.1 : 1) : VIEW.knotRadius * Math.min(1.6, 1 + 0.12 * w);
+      this.thick[i] = VIEW.neckWidth * Math.min(2.6, 1 + 0.32 * w);
+      this.cursor[i] = Math.max((2 * this.radius[i] + VIEW.gap) / RINGS[this.depth[i]], this.share[i]);
+      this.share[this.parent[i]] += this.cursor[i];
+    }
+    const scale = Math.max(1, this.share[0] / (2 * VIEW.fan));
+    this.cursor[0] = 2 * VIEW.fan * scale;
+    this.angle[0] = 0;
+    this.x[0] = 0;
+    this.y[0] = 0;
+    for (let i = 0; i < n; i++) {
+      if (i > 0) {
+        const r = RINGS[this.depth[i]] * scale;
+        this.x[i] = Math.sin(this.angle[i]) * r;
+        this.y[i] = -Math.cos(this.angle[i]) * r;
+      }
+      const total = this.share[i];
+      if (total <= 0) continue;
+      const spread = Math.min(this.cursor[i], total * (i === 0 ? VIEW.looseRoot : VIEW.loose));
+      let at = this.angle[i] - spread / (2 * scale);
+      for (let c = this.first[i]; c >= 0; c = this.next[c]) {
+        const a = (this.cursor[c] * spread) / total / scale;
+        this.angle[c] = at + a / 2;
+        at += a;
+        this.cursor[c] = a * scale;
+      }
     }
   }
 }
@@ -289,7 +280,6 @@ function terms(buf: TreeBuf, parent: number, ord: Ord, cap: number): void {
     for (let i = 0; i < copies; i++) {
       const k = buf.child(parent, 0);
       if (k < 0) return;
-      if (i === copies - 1 && t.coef > cap) buf.badge[k] = t.coef;
       terms(buf, k, t.exp, cap);
     }
   }

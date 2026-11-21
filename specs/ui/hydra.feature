@@ -2,8 +2,8 @@ Feature: Hydra view
   The hydra is the visible state of the ordinal.
 
   Scenario: Living hydra
-    Then necks sway and eyes blink and follow the pointer
-    And nothing else moves
+    Then necks undulate and a heartbeat travels from the body to the heads
+    And heads blink and turn toward the pointer
     And the animation follows the display refresh rate
 
   Scenario: Gentle slaying
@@ -12,14 +12,16 @@ Feature: Hydra view
     And nothing gory is shown
 
   Scenario: Look
-    Then the hydra is a flat teal serpent with a wide body, a tail, and no wings
-    And each head is a simple shape with slit eyes that faces the viewer
-    And every branch point is visible
+    Then the hydra is a flat teal node-link tree rooted in its body
+    And each head is an arrowhead with slit eyes that points along its neck
+    And every branch point is a visible knot
+    And no two nodes overlap at rest
     And the palette is Solarized light with a toggle to dark
 
   Scenario: Large hydra
     When the tree has more ends than the head cap
-    Then identical siblings and deep subtrees fold into stacked heads
+    Then the shape of one copy is shown before its repeats
+    And a folded branch or head carries a ×n badge
     And the visible ends stay within the cap
 
   Scenario: Access

@@ -5,10 +5,10 @@
 - PixiJS draws the hydra; the interface is DOM.
 - The simulation runs at a fixed 60 Hz. Rendering runs at the display rate and animates with springs.
 - The tree is rebuilt at most 30 times per second into typed arrays. Nodes are matched by path hash, so unchanged necks keep their motion.
-- Necks are one mesh of tapered quadratic ribbons. Branch points carry a darker knot.
-- Heads are flat serpent silhouettes that face the viewer, with amber slit eyes. Only the necks and the eyes animate: sway, springs, blinks, and pupils that follow the pointer.
-- Head shapes and the body are painted once per theme into a canvas atlas, one tone per depth.
-- At most `VIEW.headCap` ends are visible. Levels open breadth-first; runs of identical siblings fold into one end. A folded end shows a darker head behind it and stands for every head it hides.
+- The hydra is a node-link tree. The body is the root, knots are branch points, and heads are arrowheads with slit eyes. Necks are one mesh of tapered cubic ribbons.
+- Nodes rest on concentric depth rings of an upward fan. Each subtree receives an angle that keeps every node clear of its neighbors; a crowded fan widens all rings.
+- Each node is a damped spring toward its rest point and inherits the displacement of its parent. Necks undulate, a heartbeat travels from the body to the heads, heads blink and turn toward the pointer, and overlapping heads push apart.
+- At most `VIEW.headCap` ends are visible. Levels open breadth-first, then runs of identical siblings split, deepest first. An unsplit run shows one copy with a `×n` badge; a folded head also shows a second arrowhead behind it.
 - The frame loop MUST NOT allocate. Ordinal and magnitude objects are created only by the 12 Hz interface update and by duels.
 
 ## Duel Animation
@@ -25,7 +25,7 @@ The palette is Solarized. The light theme is the default and `T` switches to the
 
 | Renderer | Script time per frame, p50 | p99 |
 | --- | --- | --- |
-| AMD Radeon integrated, OpenGL ES | 0.05 ms | 0.25 ms |
-| SwiftShader, software | 0.05 ms | 1.35 ms |
+| AMD Radeon integrated, OpenGL ES | 0.05 ms | 0.80 ms |
+| SwiftShader, software | 0.10 ms | 2.30 ms |
 
 The budget for 180 Hz is 5.5 ms. Headless Chromium does not present at 180 Hz, so the presented frame interval is not measured.
