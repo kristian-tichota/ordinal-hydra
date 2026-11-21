@@ -139,6 +139,17 @@ export const ACHIEVEMENT_ROWS: readonly { name: string; items: readonly Achievem
       { name: "(softcapped)", tip: "Omega Challenge 6 1.1 times" },
     ],
   },
+  {
+    name: "Incrementyverse",
+    items: [
+      { name: "Welcome to the E", tip: "Enter the Incrementyverse" },
+      { name: "E for exponential", tip: "e100000 Incrementy" },
+      { name: "Double Exponential!", tip: "ee10 Incrementy" },
+      { name: "Triple Exponential!!!", tip: "eee10 Incrementy" },
+      { name: "R.I.P. balancing", tip: "10↑↑10 Incrementy" },
+      ...Array.from({ length: 5 }, () => ({ name: "Way too much", tip: "Too Many Incrementy" })),
+    ],
+  },
 ];
 
 export const PORTAL_ACHIEVEMENTS = 90;

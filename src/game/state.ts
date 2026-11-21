@@ -1,6 +1,7 @@
 import Decimal from "break_eternity.js";
 import { COLLAPSE, CORE, OPPONENTS, SAVE_KEY, SAVE_VERSION } from "../config";
 import type { Style } from "../math/battle";
+import { OmegaNum } from "../math/hyper";
 
 export interface State {
   version: number;
@@ -23,6 +24,7 @@ export interface State {
   decrementy: number;
   incrementy: Decimal;
   maxIncrementyRate: Decimal;
+  bestIncrementy: Decimal;
   iups: number[];
   manifolds: number;
   clicksLeft: number;
@@ -39,8 +41,31 @@ export interface State {
   omega: { active: number; pair: number[]; best: Decimal[]; stash: number; collapseFirst: boolean };
   baseless: { mostChal4: number; points: number; pointMs: number; advancedShift: boolean; mostEight: number };
   records: { achievements: number[]; rows: number[]; bestLevel: number; ms: number };
+  verse: Verse;
   playedMs: number;
   lastTick: number;
+}
+
+export interface Machine {
+  level: number;
+  own: OmegaNum;
+  charge: OmegaNum;
+}
+
+export interface Verse {
+  active: boolean;
+  incrementy: OmegaNum;
+  ord: OmegaNum;
+  multifolds: OmegaNum;
+  iups: OmegaNum[];
+  acc: OmegaNum[];
+  auto: boolean[];
+  ups: number[];
+  engine: Machine[];
+  shifts: number;
+  feups: number[];
+  orbs: boolean[];
+  orbExp: number;
 }
 
 export interface Collapse {
@@ -90,6 +115,29 @@ function freshCollapse(): Collapse {
   };
 }
 
+export function freshMachine(level: number): Machine {
+  return { level, own: new OmegaNum(0), charge: new OmegaNum(0) };
+}
+
+function freshVerse(): Verse {
+  const zeros = (): OmegaNum[] => [new OmegaNum(0), new OmegaNum(0), new OmegaNum(0)];
+  return {
+    active: false,
+    incrementy: new OmegaNum(0),
+    ord: new OmegaNum(0),
+    multifolds: new OmegaNum(0),
+    iups: zeros(),
+    acc: zeros(),
+    auto: [true, true, true],
+    ups: [],
+    engine: [freshMachine(1)],
+    shifts: 0,
+    feups: [0, 0, 0, 0],
+    orbs: [false, false, false],
+    orbExp: 0,
+  };
+}
+
 export function fresh(): State {
   const tiers = {} as Record<Style, number>;
   for (const o of OPPONENTS) tiers[o.id] = 0;
@@ -114,6 +162,7 @@ export function fresh(): State {
     decrementy: 0,
     incrementy: new Decimal(0),
     maxIncrementyRate: new Decimal(0),
+    bestIncrementy: new Decimal(0),
     iups: [0, 0, 0, 0, 0, 0, 0, 0, 0],
     manifolds: 0,
     clicksLeft: CORE.manualClicks,
@@ -130,16 +179,25 @@ export function fresh(): State {
     omega: { active: 0, pair: [0, 0], best: [0, 0, 0, 0, 0, 0].map(() => new Decimal(0)), stash: 0, collapseFirst: true },
     baseless: { mostChal4: 0, points: 0, pointMs: 0, advancedShift: false, mostEight: 0 },
     records: { achievements: [], rows: [1], bestLevel: 0, ms: 0 },
+    verse: freshVerse(),
     playedMs: 0,
     lastTick: Date.now(),
   };
 }
 
+function hugeSaved(saved: unknown): saved is string | { array: number[]; sign: number } {
+  return typeof saved === "string" || (typeof saved === "object" && saved !== null && Array.isArray((saved as { array?: unknown }).array));
+}
+
 function merge<T>(base: T, saved: unknown): T {
   if (base instanceof Decimal) return (typeof saved === "string" || typeof saved === "number" ? new Decimal(saved) : base) as T;
+  if (base instanceof OmegaNum) return (hugeSaved(saved) ? new OmegaNum(saved) : base) as T;
   if (Array.isArray(base)) {
     if (!Array.isArray(saved)) return base;
-    return (base.length > 0 && base[0] instanceof Decimal ? base.map((b, i) => merge(b, saved[i])) : saved) as T;
+    const first: unknown = base[0];
+    if (first instanceof Decimal || first instanceof OmegaNum) return base.map((b, i) => merge(b, saved[i])) as T;
+    if (first !== null && typeof first === "object") return (saved.length > 0 ? saved.map((x) => merge(first, x)) : base) as T;
+    return saved as T;
   }
   if (base === null || typeof base !== "object") return (typeof saved === typeof base ? saved : base) as T;
   const out = { ...base } as Record<string, unknown>;

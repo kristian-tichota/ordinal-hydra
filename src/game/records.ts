@@ -1,11 +1,14 @@
-import { ACHIEVEMENT_ROWS } from "../config";
+import { ACHIEVEMENT_ROWS, PORTAL_ACHIEVEMENTS, VERSE } from "../config";
+import { OmegaNum } from "../math/hyper";
 import { BHO, PSI_START } from "../math/psi";
-import { base, baselessLevel, completionSum, factorMult, has, hasAleph, inAnyChal, inChal, omegaComp, omegaSum, singLevel, sluggish } from "./rules";
+import { base, baselessLevel, completionSum, factorMult, has, hasAleph, inAnyChal, inChal, inVerse, omegaComp, omegaSum, singLevel, sluggish } from "./rules";
 import type { State } from "./state";
+import { verseOrdinalLevel } from "./verse/rules";
 
 type Check = (s: State) => boolean;
 
 const RECORD_MS = 250;
+const GRANTED_ROWS = 8;
 const at = (n: number): Check => (s) => s.ord >= n;
 const pair = (a: number, b: number): Check => (s) => s.omega.active === 1 && s.omega.pair.includes(a) && s.omega.pair.includes(b) && s.decrementy >= 1e100;
 
@@ -72,6 +75,17 @@ const ROWS: readonly { open: Check; items: readonly Check[] }[] = [
       (s) => omegaComp(s, 6) >= 1.1,
     ],
   },
+  {
+    open: inVerse,
+    items: [
+      inVerse,
+      ...VERSE.achievementIncrementy.map((x): Check => {
+        const goal = new OmegaNum(x);
+        return (s) => s.verse.incrementy.gte(goal);
+      }),
+      ...Array.from({ length: 5 }, (): Check => () => false),
+    ],
+  },
 ];
 
 if (ROWS.length !== ACHIEVEMENT_ROWS.length) throw new Error("achievement rows out of sync");
@@ -101,6 +115,7 @@ const LEVELS: readonly [number, (b: number) => number][] = (
 ).reverse();
 
 export function ordinalLevel(s: State): number {
+  if (inVerse(s)) return verseOrdinalLevel(s);
   const b = base(s);
   for (const [level, threshold] of LEVELS) if (s.ord >= threshold(b)) return level;
   return 1;
@@ -108,6 +123,7 @@ export function ordinalLevel(s: State): number {
 
 /** Returns the ordinal the next Ordinal Level needs, or Infinity at the last one. */
 export function nextLevelOrd(s: State): number {
+  if (inVerse(s)) return Infinity;
   const level = ordinalLevel(s);
   for (let i = LEVELS.length - 1; i >= 0; i--) if (LEVELS[i][0] > level) return LEVELS[i][1](base(s));
   return Infinity;
@@ -119,14 +135,15 @@ export function stepRecords(s: State, ms: number): void {
   r.ms += ms;
   if (r.ms < RECORD_MS) return;
   r.ms = 0;
+  const verse = inVerse(s);
   for (let row = 0; row < ROWS.length; row++) {
     if (!r.rows.includes(row + 1)) {
-      if (!ROWS[row].open(s)) continue;
+      if (!ROWS[row].open(s) && !(verse && row < GRANTED_ROWS)) continue;
       r.rows.push(row + 1);
     }
     for (let col = 0; col < ROWS[row].items.length; col++) {
       const id = achievementId(row, col);
-      if (!r.achievements.includes(id) && ROWS[row].items[col](s)) r.achievements.push(id);
+      if (!r.achievements.includes(id) && ((verse && id <= PORTAL_ACHIEVEMENTS) || ROWS[row].items[col](s))) r.achievements.push(id);
     }
   }
   r.bestLevel = Math.max(r.bestLevel, ordinalLevel(s));

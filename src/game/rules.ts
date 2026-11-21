@@ -10,6 +10,11 @@ export function has(s: State, upgrade: number): boolean {
 
 export const NINE = 9;
 
+/** True inside the Incrementyverse, where the main game is frozen. */
+export function inVerse(s: State): boolean {
+  return s.verse.active;
+}
+
 export function hasAleph(s: State, upgrade: number): boolean {
   return s.collapse.aups.includes(upgrade);
 }
@@ -355,6 +360,7 @@ export function markupNumber(s: State): number {
 }
 
 export function canMarkup(s: State): boolean {
+  if (inVerse(s)) return false;
   const b = base(s);
   return s.ord >= b ** 3 || smallNumber(s.ord, s.over, b) >= markupNumber(s);
 }

@@ -6,3 +6,4 @@ export * from "./omega";
 export * from "./singularity";
 export * from "./upgrades";
 export * from "./view";
+export * from "./verse";

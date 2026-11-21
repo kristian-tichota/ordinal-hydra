@@ -7,8 +7,9 @@ import { hasPerk } from "./arena";
 import { stepCollapse } from "./collapse";
 import { stepOmega } from "./omega";
 import { stepRecords } from "./records";
-import { NINE, base, canMarkup, double, inAnyChal, challengeGoal, has, hasAleph, functionCount, hasFunction, inChal, incrementyRateLog, manifoldEffect, markupGain, milestone, ordCap, singLevel, dynamicCap, ordPoints, passiveOp, rawDynamicCap, shiftAllowed, shiftCost, tier1Mult, tier2Speed } from "./rules";
+import { NINE, base, canMarkup, double, inAnyChal, challengeGoal, has, hasAleph, functionCount, hasFunction, inChal, inVerse, incrementyRateLog, manifoldEffect, markupGain, milestone, ordCap, singLevel, dynamicCap, ordPoints, passiveOp, rawDynamicCap, shiftAllowed, shiftCost, tier1Mult, tier2Speed } from "./rules";
 import type { State } from "./state";
+import { stepVerse } from "./verse";
 
 const MAX_RATE = 1e300;
 const RATE_MS = 100;
@@ -142,10 +143,17 @@ function growIncrementy(s: State, ms: number): void {
   s.incrementy = lg < 300 ? addInPlace(s.incrementy, Math.pow(10, lg)) : s.incrementy.add(Decimal.pow10(lg));
   const tracked = !inAnyChal(s) || inChal(s, 2) || inChal(s, 4) || inChal(s, 6) || inChal(s, 8);
   if (tracked && rate > log10Of(s.maxIncrementyRate)) s.maxIncrementyRate = rate < 300 ? s.maxIncrementyRate.fromNumber(Math.pow(10, rate)) : Decimal.pow10(rate);
+  if (s.incrementy.gt(s.bestIncrementy)) s.bestIncrementy.fromDecimal(s.incrementy);
 }
 
 export function tick(s: State, ms: number, away = false): void {
   if (!(ms > 0)) return;
+  if (inVerse(s)) {
+    s.playedMs += ms;
+    stepVerse(s, ms);
+    stepRecords(s, ms);
+    return;
+  }
   if (inChal(s, 8) && s.decrementy < CORE.decrementyStepUntil) ms = Math.min(ms, CORE.decrementyStepMs);
   if (s.challenge === NINE) ms /= CORE.nineSlowdown;
   s.playedMs += ms;

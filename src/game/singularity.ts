@@ -1,7 +1,8 @@
 import Decimal from "break_eternity.js";
-import { BASELESS, DARK, DARK_UPGRADES, FUNCTIONS, FunctionSpec, SINGULARITY } from "../config";
-import { baselessLevel, completionSum, functionCount, has, hasAleph, hasFunction, singLevel } from "./rules";
+import { BASELESS, DARK, DARK_UPGRADES, FUNCTIONS, FunctionSpec, SINGULARITY, VERSE } from "../config";
+import { baselessLevel, completionSum, functionCount, has, hasAleph, hasFunction, inVerse, singLevel } from "./rules";
 import type { State } from "./state";
+import { canBuyVerseFunction, isVerseFunction } from "./verse/rules";
 
 export type Lever = "dm" | "m" | "nw";
 
@@ -19,7 +20,7 @@ export function darkCost(s: State, i: number): number {
 }
 
 export function canBuyDark(s: State, i: number): boolean {
-  return darkUnlocked(s) && i < DARK_UPGRADES.length && s.decrementy >= darkCost(s, i);
+  return darkUnlocked(s) && !inVerse(s) && i < DARK_UPGRADES.length && s.decrementy >= darkCost(s, i);
 }
 
 /** Raises a Dark Upgrade; decrementy is a threshold and is not spent. */
@@ -39,7 +40,7 @@ export function darkManifoldNeed(s: State): number {
 }
 
 export function canGetDarkManifolds(s: State): boolean {
-  return darkUnlocked(s) && s.decrementy > darkManifoldNeed(s);
+  return darkUnlocked(s) && !inVerse(s) && s.decrementy > darkManifoldNeed(s);
 }
 
 export function getDarkManifolds(s: State): boolean {
@@ -66,7 +67,7 @@ export function darkHeld(s: State): number {
 }
 
 export function canRaise(s: State, lever: Lever): boolean {
-  if (!singularityUnlocked(s)) return false;
+  if (!singularityUnlocked(s) || (lever === "m" && inVerse(s))) return false;
   const cost = singularityCost(s, lever);
   if (lever === "dm") return cost.lte(darkHeld(s));
   if (lever === "m") return cost.lte(s.manifolds);
@@ -82,7 +83,7 @@ export function raiseSingularity(s: State, lever: Lever): boolean {
 
 /** Lowers the level by one in exchange for a Manifold. */
 export function lowerSingularity(s: State): boolean {
-  if (!singularityUnlocked(s) || singLevel(s) < 2) return false;
+  if (!singularityUnlocked(s) || singLevel(s) < 2 || inVerse(s)) return false;
   s.sing.m--;
   return true;
 }
@@ -95,8 +96,10 @@ export function functionSpec(id: number): FunctionSpec {
   return FUNCTIONS.find((f) => f.id === id)!;
 }
 
+/** Whether Function id is shown: main Functions outside the Incrementyverse, Functions 81 and up inside. */
 export function functionVisible(s: State, id: number): boolean {
-  return id === FIRST_FUNCTION || functionSpec(id).after.some((p) => s.sing.ever.includes(p));
+  if (isVerseFunction(id) !== inVerse(s)) return false;
+  return id === FIRST_FUNCTION || id === VERSE.firstFunction || functionSpec(id).after.some((p) => s.sing.ever.includes(p));
 }
 
 function freeFunction(s: State, id: number): boolean {
@@ -105,17 +108,19 @@ function freeFunction(s: State, id: number): boolean {
 
 export function canBuyFunction(s: State, id: number): boolean {
   const f = functionSpec(id);
-  if (!functionsUnlocked(s) || f.locked || hasFunction(s, id)) return false;
+  if (!functionsUnlocked(s) || f.locked || hasFunction(s, id) || isVerseFunction(id) !== inVerse(s)) return false;
+  if (inVerse(s)) return canBuyVerseFunction(s, f);
   if (freeFunction(s, id)) return true;
   if (s.omega.active === 6 || functionCount(s) < f.cost) return false;
   if (id !== FIRST_FUNCTION && !f.after.some((p) => hasFunction(s, p))) return false;
   if (f.completions !== undefined && completionSum(s) < f.completions) return false;
+  if (f.achievements !== undefined && s.records.achievements.length < f.achievements) return false;
   return f.fbps === undefined || s.collapse.bestFbps >= f.fbps;
 }
 
 export function buyFunction(s: State, id: number): boolean {
   if (!canBuyFunction(s, id)) return false;
-  if (!(id <= BASELESS.freeFunctionMax && baselessLevel(s) >= 3)) s.sing.spent += functionSpec(id).cost;
+  if (!inVerse(s) && !(id <= BASELESS.freeFunctionMax && baselessLevel(s) >= 3)) s.sing.spent += functionSpec(id).cost;
   s.sing.bought.push(id);
   if (!s.sing.ever.includes(id)) s.sing.ever.push(id);
   return true;

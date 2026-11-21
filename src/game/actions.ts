@@ -2,10 +2,11 @@ import Decimal from "break_eternity.js";
 import { COLLAPSE, CORE, INCREMENTY_UPGRADES, UPGRADES } from "../config";
 import { BHO } from "../math/psi";
 import { hasPerk } from "./arena";
-import { NINE, austere, autoCost, base, boostBulk, boosters, canMarkup, challengeGoal, completionSum, factorCost, baselessLevel, boostMult, has, hasAleph, inAnyChal, inChal, omegaComp, upgradeCost, incrementyCost, incrementyMult, manifoldGoal, markupGain, milestone, ordPoints, shiftAllowed, shiftCost } from "./rules";
+import { NINE, austere, autoCost, base, boostBulk, boosters, canMarkup, challengeGoal, completionSum, factorCost, baselessLevel, boostMult, has, hasAleph, inAnyChal, inChal, inVerse, omegaComp, upgradeCost, incrementyCost, incrementyMult, manifoldGoal, markupGain, milestone, ordPoints, shiftAllowed, shiftCost } from "./rules";
 import type { State } from "./state";
 
 export function successor(s: State, manual = false): boolean {
+  if (inVerse(s)) return false;
   if (manual) {
     if (s.clicksLeft < 0.5) return false;
     if (austere(s)) s.clicksLeft--;
@@ -22,7 +23,7 @@ export function successor(s: State, manual = false): boolean {
 
 export function canMaximize(s: State): boolean {
   const b = base(s);
-  return s.ord % b === b - 1 && s.over >= 1;
+  return s.ord % b === b - 1 && s.over >= 1 && !inVerse(s);
 }
 
 /** Fuses the full last digit upward without changing the Hardy number. */
@@ -103,7 +104,7 @@ function firstCollapse(s: State): void {
 }
 
 export function canCollapse(s: State): boolean {
-  return s.collapse.unlocked && s.collapse.peak;
+  return s.collapse.unlocked && s.collapse.peak && !inVerse(s);
 }
 
 /** Trades the run for its peak Cardinal count. */
@@ -115,7 +116,7 @@ export function collapse(s: State): boolean {
 
 /** Restarts the current Collapse without Cardinals. */
 export function restartCollapse(s: State): boolean {
-  if (!s.collapse.unlocked) return false;
+  if (!s.collapse.unlocked || inVerse(s)) return false;
   resetCollapse(s);
   return true;
 }
@@ -137,6 +138,7 @@ export function markup(s: State): boolean {
 }
 
 function buyAuto(s: State, key: "succAuto" | "limAuto"): boolean {
+  if (inVerse(s)) return false;
   if (s.op > CORE.overflowOp && !inChal(s, 1)) {
     if (s[key] === s.op) return false;
     s[key] = s.op;
@@ -161,7 +163,7 @@ function bulkAuto(s: State, key: "succAuto" | "limAuto"): void {
 }
 
 export function buyFactor(s: State, i: number): boolean {
-  if (inChal(s, 2) || i >= s.factors.length) return false;
+  if (inChal(s, 2) || i >= s.factors.length || inVerse(s)) return false;
   const cost = factorCost(i, s.factors[i]);
   if (s.op < cost) return false;
   if (s.op < CORE.overflowOp) s.op -= cost;
@@ -179,6 +181,7 @@ function maxFactors(s: State): void {
 }
 
 export function maxAll(s: State): void {
+  if (inVerse(s)) return;
   if (s.succAuto === 0) buySucc(s);
   if (s.limAuto === 0) buyLim(s);
   maxFactors(s);
@@ -196,7 +199,7 @@ function headStart(s: State): void {
 }
 
 export function factorShift(s: State): boolean {
-  if (s.op < shiftCost(s) || !shiftAllowed(s)) return false;
+  if (s.op < shiftCost(s) || !shiftAllowed(s) || inVerse(s)) return false;
   if (s.shifts < 7) {
     resetRun(s);
     s.shifts++;
@@ -212,7 +215,7 @@ export function factorShift(s: State): boolean {
 }
 
 export function canBoost(s: State): boolean {
-  return s.boostUnlocked && !inAnyChal(s) && boostBulk(s) > 0;
+  return s.boostUnlocked && !inAnyChal(s) && !inVerse(s) && boostBulk(s) > 0;
 }
 
 export function factorBoost(s: State): boolean {
@@ -227,6 +230,7 @@ function stripUpgrades(s: State): void {
 }
 
 export function refund(s: State): void {
+  if (inVerse(s)) return;
   if (s.settings.boostOnRefund) factorBoost(s);
   stripUpgrades(s);
   resetBoost(s);
@@ -238,7 +242,7 @@ export function upgradeVisible(s: State, u: number): boolean {
 
 export function upgradeAvailable(s: State, u: number): boolean {
   const spec = UPGRADES[u - 1];
-  if (has(s, u) || spec.locked || !upgradeVisible(s, u) || boosters(s) < upgradeCost(s, u) || s.omega.active === 3) return false;
+  if (has(s, u) || spec.locked || !upgradeVisible(s, u) || boosters(s) < upgradeCost(s, u) || s.omega.active === 3 || inVerse(s)) return false;
   if (s.challenge === 8 || (inChal(s, 6) && !milestone(s, 1.5))) return false;
   if (spec.completions && completionSum(s) < spec.completions) return false;
   return u <= 4 || has(s, u - 4);
@@ -260,7 +264,7 @@ export function buyUpgrade(s: State, u: number): boolean {
 
 export function canEnter(s: State, c: number): boolean {
   const o = s.omega.active;
-  if (s.challenge !== 0 || o === 1 || o === 6 || (o === 2 && c % 2 === 0)) return false;
+  if (s.challenge !== 0 || o === 1 || o === 6 || (o === 2 && c % 2 === 0) || inVerse(s)) return false;
   if (c === NINE) return hasAleph(s, ALEPH_NINE) && o === 0;
   const open = s.completions[c - 1] < 3 || (c === 8 && milestone(s, 1.5)) || s.sing.ever.includes(BASELESS_FUNCTION);
   return has(s, 4) && open;
@@ -307,7 +311,7 @@ const REFUND_FUNCTION = 11;
 const BASELESS_FUNCTION = 51;
 
 export function incrementyAvailable(s: State, i: number): boolean {
-  if (!has(s, i < 3 ? 8 : 12)) return false;
+  if (!has(s, i < 3 ? 8 : 12) || inVerse(s)) return false;
   if (!INCREMENTY_UPGRADES[i].repeat && s.iups[i] > 0) return false;
   return s.incrementy.gte(incrementyCost(s, i));
 }
@@ -328,7 +332,7 @@ export function maxIncrementy(s: State): void {
 }
 
 export function canManifold(s: State): boolean {
-  return has(s, 12) && incrementyMult(s) >= manifoldGoal(s);
+  return has(s, 12) && !inVerse(s) && incrementyMult(s) >= manifoldGoal(s);
 }
 
 export function manifold(s: State): boolean {
