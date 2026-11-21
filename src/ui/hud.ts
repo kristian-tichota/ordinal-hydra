@@ -1,9 +1,10 @@
 import { CORE } from "../config";
 import { canComplete } from "../game/actions";
 import { hasPerk, hydraNumber, hydraOrd, laurels, laurelsEarned } from "../game/arena";
-import { base, canMarkup, markupGain, psiMode } from "../game/rules";
+import { base, canMarkup, inVerse, markupGain, psiMode } from "../game/rules";
 import type { State } from "../game/state";
 import { strengthHtml } from "../math/battle";
+import type { OmegaNum } from "../math/hyper";
 import { toHtml } from "../math/ordinal";
 import { psiHtml } from "../math/psi";
 import { h, put, setClass, setHtml, setHtmlOf, setShown, setText, setTextOf } from "./dom";
@@ -21,6 +22,7 @@ export interface Hud {
 
 const opChipHtml = (op: number): string => ICON.op + opHtml(op);
 const laurelHtml = (n: number): string => `${ICON.laurel}${n}`;
+const verseChipHtml = (x: OmegaNum): string => ICON.incrementy + fmt(x);
 
 /** Creates the header: Hardy expression, OP, Laurel, and Challenge chips, and goal metrics. */
 export function buildHud(): Hud {
@@ -28,6 +30,7 @@ export function buildHud(): Hud {
   const hardy = h("div", "hardy");
   const chips = h("div", "chips");
   const opChip = h("span", "chip");
+  const verseChip = h("span", "chip");
   const laurelChip = h("span", "chip");
   const challengeChip = h("span", "chip warn");
   const omegaChip = h("span", "chip warn");
@@ -38,7 +41,7 @@ export function buildHud(): Hud {
   const meter = h("div", "note");
   put(bar, fill);
   put(metric, metricText, bar, meter);
-  put(chips, opChip, laurelChip, challengeChip, omegaChip);
+  put(chips, opChip, verseChip, laurelChip, challengeChip, omegaChip);
   put(root, hardy, chips, metric);
 
   let ord = NaN;
@@ -113,8 +116,11 @@ export function buildHud(): Hud {
     opRect: () => (opChip.hidden ? hardy : opChip).getBoundingClientRect(),
     update: (s) => {
       updateHardy(s);
-      setShown(opChip, begun(s) || canMarkup(s));
+      const frozen = inVerse(s);
+      setShown(opChip, !frozen && (begun(s) || canMarkup(s)));
       setHtmlOf(opChip, s.op, opChipHtml);
+      setShown(verseChip, frozen);
+      if (frozen) setHtmlOf(verseChip, s.verse.incrementy, verseChipHtml);
       setShown(laurelChip, laurelsEarned(s) > 0);
       setHtmlOf(laurelChip, laurels(s), laurelHtml);
       setShown(challengeChip, s.challenge > 0);

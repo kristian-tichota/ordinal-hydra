@@ -1,6 +1,6 @@
 import { CORE } from "../config";
 import { canMaximize } from "../game/actions";
-import { austere, canMarkup, markupGain, markupNumber } from "../game/rules";
+import { austere, canMarkup, inVerse, markupGain, markupNumber } from "../game/rules";
 import type { State } from "../game/state";
 import { numText } from "../math/magnitude";
 import type { Game } from "./contract";
@@ -41,7 +41,7 @@ export function buildControls(game: Game): Controls {
       const limited = austere(s);
       setShown(clicks, limited);
       if (limited) setTextOf(clicks, Math.max(0, Math.round(s.clicksLeft)), numText);
-      setOff(successor, s.clicksLeft < 0.5);
+      setOff(successor, s.clicksLeft < 0.5 || inVerse(s));
       setOff(maximize, !canMaximize(s));
       const can = canMarkup(s);
       setOff(markup, !can);

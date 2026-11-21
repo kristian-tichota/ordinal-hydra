@@ -2,7 +2,7 @@ import type { State } from "../game/state";
 import { button, h, put, setClass, setShown } from "./dom";
 import type { View } from "./kit";
 
-export const TAB = { markup: 0, boosters: 1, challenges: 2, collapse: 3, arena: 4, options: 5 } as const;
+export const TAB = { markup: 0, boosters: 1, challenges: 2, collapse: 3, verse: 4, arena: 5, options: 6 } as const;
 
 const DENSE_TABS = 6;
 

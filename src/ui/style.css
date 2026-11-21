@@ -565,6 +565,13 @@ button.arm::after {
   margin-top: 12px;
 }
 
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 4px;
+}
+
 .grid3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -587,6 +594,10 @@ button.arm::after {
   margin-top: 4px;
   color: var(--orange);
   white-space: nowrap;
+}
+
+.up b.wrap {
+  white-space: normal;
 }
 
 .up .dot {
@@ -740,6 +751,7 @@ button.arm::after {
 
 .tree > div {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 6px;
 }
@@ -813,6 +825,38 @@ button.arm::after {
 .achievements .cells button.won {
   background: var(--green);
   box-shadow: none;
+}
+
+.machine {
+  margin: 4px 0 10px;
+}
+
+.machine .row {
+  margin-bottom: 2px;
+}
+
+.portal {
+  position: fixed;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 45%, var(--base3) 0%, var(--violet) 45%, var(--base03) 100%);
+  animation: portal 1.6s ease-out forwards;
+}
+
+@keyframes portal {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  35% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.15);
+  }
 }
 
 .ladder {

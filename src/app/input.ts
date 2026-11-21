@@ -1,5 +1,6 @@
 import { VIEW } from "../config";
 import { hasPerk } from "../game/arena";
+import { inVerse } from "../game/rules";
 import type { PerfGraph } from "../view/perf";
 import type { Controller } from "./controller";
 
@@ -9,6 +10,7 @@ export interface Pointer {
 }
 
 const REPEATABLE = new Set(["Space", "KeyF"]);
+const FROZEN = new Set(["Space", "KeyF", "Enter", "KeyM", "KeyS", "KeyB", "KeyR", "KeyC", "KeyI"]);
 
 /** Binds pointer, hold-to-repeat, and keyboard input; returns the live pointer position. */
 export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: PerfGraph): Pointer {
@@ -56,7 +58,7 @@ export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: Per
     if (focused && (e.code === "Space" || e.code === "Enter")) return;
     if (e.code.startsWith("Digit")) return ui.tabKey(Number(e.code.slice(5)));
     const action = keys[e.code];
-    if (!action) return;
+    if (!action || (inVerse(game.s) && FROZEN.has(e.code))) return;
     e.preventDefault();
     if (e.repeat && (!REPEATABLE.has(e.code) || !hasPerk(game.s, "holdRepeat") || e.timeStamp - lastRepeat < VIEW.holdRepeatMs)) return;
     lastRepeat = e.timeStamp;

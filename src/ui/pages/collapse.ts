@@ -1,7 +1,9 @@
 import type Decimal from "break_eternity.js";
 import { canCollapse } from "../../game/actions";
 import { canDistribute } from "../../game/collapse";
-import { milestone } from "../../game/rules";
+import { VERSE } from "../../config";
+import { inVerse, milestone } from "../../game/rules";
+import type { State } from "../../game/state";
 import { functionsUnlocked, singularityUnlocked } from "../../game/singularity";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
@@ -15,9 +17,12 @@ import { autoprestigersView } from "./autoprestigers";
 import { cardinalsView } from "./cardinals";
 import { functionsView } from "./functions";
 import { milestonesView } from "./milestones";
+import { portalView } from "./portal";
 import { singularityView } from "./singularity";
 
 const TIER_3 = 12;
+
+const outside = (s: State): boolean => !inVerse(s);
 const DISTRIBUTE = 10;
 
 const gainHtml = (x: Decimal): string => `+${fmt(x)}`;
@@ -38,12 +43,13 @@ export function collapsePage(game: Game, confirm: Confirm, tabs: Tabs): Collapse
   const subtabs = new Subtabs(
     root,
     [
-      { name: "Power", view: cardinalsView(game) },
-      { name: "Upgrades", view: alephView(game) },
+      { name: "Power", view: cardinalsView(game), visible: outside },
+      { name: "Upgrades", view: alephView(game), visible: outside },
       { name: "Milestones", view: milestonesView() },
-      { name: "Auto", view: autoprestigersView(game), visible: (s) => milestone(s, TIER_3) },
+      { name: "Auto", view: autoprestigersView(game), visible: (s) => milestone(s, TIER_3) && outside(s) },
       { name: "Singularity", view: singularityView(game, confirm), visible: singularityUnlocked },
       { name: "Functions", view: functionsView(game, confirm), visible: functionsUnlocked },
+      { name: "Portal", view: portalView(game, confirm), visible: (s) => s.sing.ever.includes(VERSE.portalFunction) && outside(s) },
     ],
     () => game.s,
     tabs,
@@ -56,6 +62,9 @@ export function collapsePage(game: Game, confirm: Confirm, tabs: Tabs): Collapse
     watch: (s) => subtabs.watch(s),
     update: (s) => {
       const c = s.collapse;
+      const live = outside(s);
+      setShown(cardinals.el, live);
+      setShown(run.el, live);
       setHtmlOf(cardinals.value, c.cardinals, amountHtml);
       setShown(distribute, milestone(s, DISTRIBUTE));
       setOff(distribute, !canDistribute(s));

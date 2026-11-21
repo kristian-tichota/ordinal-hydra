@@ -5,6 +5,7 @@ import * as arena from "../game/arena";
 import * as col from "../game/collapse";
 import * as omega from "../game/omega";
 import * as sing from "../game/singularity";
+import * as verse from "../game/verse";
 import { canMarkup, singLevel, spentBoosters } from "../game/rules";
 import { State, exportSave, fresh, importSave, save } from "../game/state";
 import type { Style } from "../math/battle";
@@ -216,6 +217,20 @@ export class Controller implements Game {
   maximizeSingularity = (): void => void omega.maximizeSingularity(this.s);
   singularityToOne = (): void => void omega.singularityToOne(this.s);
   setManifoldLevel = (m: number): void => void omega.setManifoldLevel(this.s, m);
+
+  enterVerse = (): void => {
+    if (!verse.enterVerse(this.s)) return;
+    this.dirty = true;
+    this.ui.showTab(TAB.verse);
+  };
+
+  buyVerseIncrementy = (i: number): void => void verse.buyVerseIncrementy(this.s, i);
+  toggleVerseAuto = (i: number): void => void verse.toggleVerseAuto(this.s, i);
+  buyVerseUpgrade = (id: number): void => void verse.buyVerseUpgrade(this.s, id);
+  buyMachine = (i: number): void => void verse.buyMachine(this.s, i);
+  fractalShift = (): void => void verse.fractalShift(this.s);
+  buyFractalUpgrade = (i: number): void => void verse.buyFractalUpgrade(this.s, i);
+  toggleOrb = (i: number): void => void verse.toggleOrb(this.s, i);
 
   toggleTheme = (): void => {
     this.s.settings.dark = !this.s.settings.dark;

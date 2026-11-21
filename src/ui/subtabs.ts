@@ -31,6 +31,8 @@ export class Subtabs {
   /** Reveals sub-tabs, marking new ones, and leaves a sub-tab that disappeared. */
   watch(s: State): void {
     let shown = 0;
+    let first = -1;
+    let lost = false;
     for (let i = 0; i < this.entries.length; i++) {
       const b = this.buttons[i];
       const on = this.entries[i].visible?.(s) ?? true;
@@ -39,9 +41,12 @@ export class Subtabs {
         this.tabs.flag(this.tab);
       }
       setShown(b, on);
-      if (on) shown++;
-      else if (i === this.current) this.select(0);
+      if (on) {
+        shown++;
+        if (first < 0) first = i;
+      } else if (i === this.current) lost = true;
     }
+    if (lost && first >= 0) this.select(first);
     setShown(this.nav, shown > 1);
   }
 

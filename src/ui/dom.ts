@@ -1,8 +1,25 @@
 import type Decimal from "break_eternity.js";
+import type { OmegaNum } from "../math/hyper";
+
+export type Key = number | Decimal | OmegaNum;
 
 const written = new WeakMap<Element, string>();
 const keys = new WeakMap<Element, number>();
 const bigKeys = new WeakMap<Element, { sign: number; layer: number; mag: number }>();
+const hugeKeys = new WeakMap<Element, { sign: number; array: number[] }>();
+
+function sameArray(a: readonly number[], b: readonly number[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (!Object.is(a[i], b[i])) return false;
+  return true;
+}
+
+function rekeyHuge(node: Element, key: OmegaNum): boolean {
+  const last = hugeKeys.get(node);
+  if (last && last.sign === key.sign && sameArray(last.array, key.array)) return false;
+  hugeKeys.set(node, { sign: key.sign, array: key.array.slice() });
+  return true;
+}
 
 /** Creates an element with an optional class and text. */
 export function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = ""): HTMLElementTagNameMap[K] {
@@ -39,7 +56,8 @@ export function setHtml(node: Element, value: string): void {
   node.innerHTML = value;
 }
 
-function rekey(node: Element, key: number | Decimal): boolean {
+function rekey(node: Element, key: Key): boolean {
+  if (typeof key !== "number" && "array" in key) return rekeyHuge(node, key);
   if (typeof key === "number") {
     if (Object.is(keys.get(node), key)) return false;
     keys.set(node, key);
@@ -56,12 +74,12 @@ function rekey(node: Element, key: number | Decimal): boolean {
 }
 
 /** Sets text rendered from a key, rendering only when the key changes. */
-export function setTextOf<K extends number | Decimal>(node: Element, key: K, render: (key: K) => string): void {
+export function setTextOf<K extends Key>(node: Element, key: K, render: (key: K) => string): void {
   if (rekey(node, key)) setText(node, render(key));
 }
 
 /** Sets html rendered from a key, rendering only when the key changes. */
-export function setHtmlOf<K extends number | Decimal>(node: Element, key: K, render: (key: K) => string): void {
+export function setHtmlOf<K extends Key>(node: Element, key: K, render: (key: K) => string): void {
   if (rekey(node, key)) setHtml(node, render(key));
 }
 

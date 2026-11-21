@@ -1,4 +1,4 @@
-import { has } from "../game/rules";
+import { has, inVerse } from "../game/rules";
 import { recordAnnouncer } from "./announcer";
 import { Confirm } from "./confirm";
 import type { Game, Ui } from "./contract";
@@ -13,9 +13,11 @@ import { challengesPage } from "./pages/challenges";
 import { collapsePage } from "./pages/collapse";
 import { markupPage } from "./pages/markup";
 import { optionsPage } from "./pages/options";
+import { versePage } from "./pages/verse";
 import { begun } from "./status";
 import { Tabs } from "./tabs";
 import { toastStack } from "./toasts";
+import { portalTransition } from "./transition";
 
 export type { AutoKey, AutoLimit, Autoprestiger, Game, SettingKey, Ui } from "./contract";
 export { duration } from "./format";
@@ -30,15 +32,17 @@ export function buildUi(game: Game): Ui {
   const toasts = toastStack();
   const confirm = new Confirm(toasts.show);
   const announcer = recordAnnouncer(toasts.show);
+  const transition = portalTransition();
   const hud = buildHud();
   const controls = buildControls(game);
   const tabs = new Tabs(app, () => game.s);
   const boosters = boostersPage(game, confirm, tabs);
   const collapse = collapsePage(game, confirm, tabs);
-  tabs.add("Markup", begun, markupPage(game, tabs));
-  tabs.add("Boosters", (s) => s.boostUnlocked, boosters);
-  tabs.add("Challenges", (s) => has(s, CHALLENGES_UPGRADE), challengesPage(game, confirm, tabs));
+  tabs.add("Markup", (s) => begun(s) && !inVerse(s), markupPage(game, tabs));
+  tabs.add("Boosters", (s) => s.boostUnlocked && !inVerse(s), boosters);
+  tabs.add("Challenges", (s) => has(s, CHALLENGES_UPGRADE) && !inVerse(s), challengesPage(game, confirm, tabs));
   tabs.add("Collapse", (s) => s.collapse.unlocked, collapse);
+  tabs.add("Incrementyverse", inVerse, versePage(game, confirm, tabs));
   tabs.add("Arena", (s) => begun(s) || s.best.markups > 0, arenaPage(game));
   tabs.add("Options", () => true, optionsPage(game, confirm, tabs), ICON.gear);
   const duel = duelOverlay();
@@ -54,6 +58,7 @@ export function buildUi(game: Game): Ui {
       controls.update(s);
       tabs.update(s);
       announcer.update(s);
+      transition.update(s);
     },
     toast: toasts.show,
     viewport: () => {

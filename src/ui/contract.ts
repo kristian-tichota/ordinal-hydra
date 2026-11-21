@@ -56,6 +56,14 @@ export interface Game {
   maximizeSingularity(): void;
   singularityToOne(): void;
   setManifoldLevel(m: number): void;
+  enterVerse(): void;
+  buyVerseIncrementy(i: number): void;
+  toggleVerseAuto(i: number): void;
+  buyVerseUpgrade(id: number): void;
+  buyMachine(i: number): void;
+  fractalShift(): void;
+  buyFractalUpgrade(i: number): void;
+  toggleOrb(i: number): void;
   toggleTheme(): void;
   exportSave(): string;
   importSave(text: string): boolean;

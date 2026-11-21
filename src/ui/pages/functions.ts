@@ -1,21 +1,31 @@
-import { BASELESS, FUNCTIONS, type FunctionSpec } from "../../config";
-import { functionCount, hasFunction } from "../../game/rules";
+import { BASELESS, FUNCTIONS, type FunctionSpec, VERSE_UPGRADES } from "../../config";
+import { functionCount, hasFunction, inVerse } from "../../game/rules";
 import { canBuyFunction, functionVisible } from "../../game/singularity";
+import { verseFunctions } from "../../game/verse";
+import { OmegaNum } from "../../math/hyper";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtmlOf, setOff, setShown } from "../dom";
-import { ICON, boldHtml, prose, shortHtml } from "../format";
+import { ICON, boldHtml, fmt, prose, shortHtml } from "../format";
 import { type View, line } from "../kit";
 import { refundUnlocked } from "../status";
 
-const countHtml = (n: number): string => `<b>${ICON.fn}${n}</b>`;
+const countHtml = (n: number | OmegaNum): string => `<b>${ICON.fn}${fmt(n)}</b>`;
 
 function costHtml(f: FunctionSpec): string {
   if (f.locked) return "—";
+  if (f.achievements !== undefined) return `≥ ${f.achievements} achievements`;
   if (f.completions !== undefined) return `≥ ${ICON.pip}${f.completions}`;
   if (f.fbps !== undefined) return `≥ ${shortHtml(f.fbps)}/s`;
-  return f.cost === 0 ? "Free" : `${ICON.fn}${f.cost}`;
+  if (f.fractalShifts !== undefined) return `≥ ${f.fractalShifts} Fractal Shifts`;
+  if (f.verseUpgrade !== undefined) return VERSE_UPGRADES.find((u) => u.id === f.verseUpgrade)?.text ?? "";
+  const need = f.functions !== undefined ? `≥ ${ICON.fn}${shortHtml(f.functions)}` : "";
+  if (f.cost === 0 && !f.big) return need || "Free";
+  const price = `${ICON.fn}${shortHtml(f.big ? new OmegaNum(f.big) : f.cost)}`;
+  return need ? `${price} · ${need}` : price;
 }
+
+const wraps = (f: FunctionSpec): boolean => f.achievements !== undefined || f.fractalShifts !== undefined || f.verseUpgrade !== undefined || f.functions !== undefined;
 
 interface Branch {
   el: HTMLElement;
@@ -41,7 +51,7 @@ export function functionsView(game: Game, confirm: Confirm): View {
       branches.push({ el: tree.appendChild(h("div")), cells: [] });
     }
     const b = button("", () => game.buyFunction(f.id), "up");
-    b.innerHTML = `${prose(f.text)}<b>${costHtml(f)}</b>`;
+    b.innerHTML = `${prose(f.text)}<b${wraps(f) ? ' class="wrap"' : ""}>${costHtml(f)}</b>`;
     if (f.locked) b.classList.add("locked");
     const branch = branches[branches.length - 1];
     branch.el.append(b);
@@ -52,7 +62,7 @@ export function functionsView(game: Game, confirm: Confirm): View {
   return {
     root,
     update: (s) => {
-      setHtmlOf(count.value, functionCount(s), countHtml);
+      setHtmlOf(count.value, inVerse(s) ? verseFunctions(s) : functionCount(s), countHtml);
       const refunds = refundUnlocked(s);
       setShown(points.el, refunds);
       setShown(control, refunds);
