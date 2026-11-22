@@ -44,6 +44,7 @@ export function startLoop(app: Application, game: Controller, { view, fx, perf, 
     const s = game.s;
     const elapsed = now - wall;
     wall = now;
+    if (game.duelShow.active) return;
     if (elapsed > OFFLINE_MS) {
       s.lastTick = now - elapsed;
       offline(s, now);

@@ -10,8 +10,9 @@ Feature: Arena
     And the duel plays to its end within about thirty seconds, and the player can end it early
 
   Scenario: Records pay two currencies
-    When a result passes a new stamina tier
-    Then the tier pays Laurels or Golden Apples once
+    When a result passes the next stamina tier
+    Then the duel wins that one tier, which pays Laurels or Golden Apples once
+    And the main game pauses while the duel plays
     And some tiers unlock a perk, which the player can switch off and on
     And Laurels buy only Arena abilities
     And only Golden Apples buy main-game bonuses

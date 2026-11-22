@@ -29,13 +29,15 @@ describe("arena", () => {
     s.arena.pick = STEADY.length + 1;
     expect(superOpen(s)).toBe(true);
     const hercules = fight(s, "hercules")!;
-    expect([hercules.after, hercules.psiBefore, hercules.psiAfter, hercules.laurels, hercules.apples]).toEqual([14, 0, 2, 1, 3]);
+    expect([hercules.after, hercules.psiBefore, hercules.psiAfter, hercules.laurels, hercules.apples]).toEqual([14, 0, 1, 1, 0]);
+    expect([fight(s, "hercules")!.psiAfter, fight(s, "hercules")!.psiAfter]).toEqual([2, 2]);
     expect(fight(s, "medea")!.psiAfter).toBe(0);
     s.playedMs += REST_MS;
     expect(useCharm(s, 3)).toBe(true);
-    expect(fight(s, "medea")!.psiAfter).toBe(2);
+    expect([fight(s, "medea")!.psiAfter, fight(s, "medea")!.psiAfter]).toEqual([1, 2]);
     useCharm(s, 2);
     s.arena.charms[2] = s.arena.worn[2] = true;
+    fight(s, "ladon");
     expect(fight(s, "ladon")!.psiAfter).toBe(2);
     expect(CHARMS[3].cancels).toBe("drain");
     expect(RAGE[RAGE.length - 1].gate.psi).toBe(true);

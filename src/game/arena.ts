@@ -165,10 +165,13 @@ export function canDuel(s: State, style: Style): boolean {
   return gateMet(s, opponent(style).gate) && restLeft(s, style) === 0;
 }
 
-function tiersBeaten(ladder: readonly TierSpec[], strength: Strength): number {
-  let n = 0;
-  while (n < ladder.length && cmpStrength(strength, goalStrength(ladder[n].goal)) >= 0) n++;
-  return n;
+/** Returns the next unwon goal of an opponent, on the ladder whose next goal is lower. */
+export function nextGoal(s: State, style: Style): { psi: boolean; tier: TierSpec } | null {
+  const spec = opponent(style);
+  const tier = spec.tiers[s.arena.tiers[style]];
+  const psiTier = spec.psiTiers[s.arena.psiTiers[style]];
+  if (psiTier && (!tier || cmpStrength(goalStrength(psiTier.goal), goalStrength(tier.goal)) < 0)) return { psi: true, tier: psiTier };
+  return tier ? { psi: false, tier } : null;
 }
 
 export interface DuelResult extends Loadout {
@@ -187,18 +190,19 @@ export interface DuelResult extends Loadout {
   perks: PerkId[];
 }
 
-/** Fights an opponent on both its ladders; a duel winning no tier rests it. */
+/** Fights an opponent for its next goal on either ladder; a duel wins at most one tier, and one that wins none rests the opponent. */
 export function fight(s: State, style: Style): DuelResult | null {
   if (!canDuel(s, style)) return null;
-  const spec = opponent(style);
   const l = loadout(s, style);
   const strength = evaluate(l.rules, l.fighter);
+  const next = nextGoal(s, style);
+  const win = next !== null && cmpStrength(strength, goalStrength(next.tier.goal)) >= 0;
   const before = s.arena.tiers[style];
-  const after = Math.max(before, tiersBeaten(spec.tiers, strength));
+  const after = before + (win && !next.psi ? 1 : 0);
   const psiBefore = s.arena.psiTiers[style];
-  const psiAfter = Math.max(psiBefore, tiersBeaten(spec.psiTiers, strength));
-  if (after === before && psiAfter === psiBefore) s.arena.rest[style] = s.playedMs + REST_MS;
-  const won = spec.tiers.slice(before, after).concat(spec.psiTiers.slice(psiBefore, psiAfter));
+  const psiAfter = psiBefore + (win && next.psi ? 1 : 0);
+  if (!win) s.arena.rest[style] = s.playedMs + REST_MS;
+  const won = win ? [next.tier] : [];
   s.arena.tiers[style] = after;
   s.arena.psiTiers[style] = psiAfter;
   return {

@@ -46,16 +46,19 @@ export function duelAll(s: State, journal: Journal, tuned = true): void {
   const worn = s.arena.worn.slice();
   const psi = psiMode(s);
   for (const o of OPPONENTS) {
-    if (!canDuel(s, o.id)) continue;
-    const goals = [o.tiers[s.arena.tiers[o.id]], psi ? o.psiTiers[s.arena.psiTiers[o.id]] : undefined].filter((g) => g !== undefined);
-    if (goals.length === 0) continue;
-    const x = (tuned ? equipBest : equipTop)(s, o.id);
-    if (goals.every((g) => cmpStrength(x, goalStrength(g.goal)) < 0)) continue;
-    const r = fight(s, o.id)!;
-    const charms = CHARMS.filter((_, i) => s.arena.worn[i]).map((c) => c.name);
-    const perks = r.perks.length ? ` · ${r.perks.join(" ")}` : "";
-    journal.note(s.playedMs, "arena", `${o.name} ${r.after}${r.psiAfter ? ` ψ${r.psiAfter}` : ""} (+${r.laurels}) r=${REGROWTH[s.arena.pick].label}${charms.length ? "+" + charms.join("+") : ""}: ${strengthText(r.strength)}${perks}`);
-    for (const p of r.perks) journal.first(s.playedMs, `perk ${p}`);
+    for (;;) {
+      if (!canDuel(s, o.id)) break;
+      const goals = [o.tiers[s.arena.tiers[o.id]], psi ? o.psiTiers[s.arena.psiTiers[o.id]] : undefined].filter((g) => g !== undefined);
+      if (goals.length === 0) break;
+      const x = (tuned ? equipBest : equipTop)(s, o.id);
+      if (goals.every((g) => cmpStrength(x, goalStrength(g.goal)) < 0)) break;
+      const r = fight(s, o.id)!;
+      const charms = CHARMS.filter((_, i) => s.arena.worn[i]).map((c) => c.name);
+      const perks = r.perks.length ? ` · ${r.perks.join(" ")}` : "";
+      journal.note(s.playedMs, "arena", `${o.name} ${r.after}${r.psiAfter ? ` ψ${r.psiAfter}` : ""} (+${r.laurels}) r=${REGROWTH[s.arena.pick].label}${charms.length ? "+" + charms.join("+") : ""}: ${strengthText(r.strength)}${perks}`);
+      for (const p of r.perks) journal.first(s.playedMs, `perk ${p}`);
+      if (r.after === r.before && r.psiAfter === r.psiBefore) break;
+    }
   }
   s.arena.pick = pick;
   s.arena.worn = worn;
