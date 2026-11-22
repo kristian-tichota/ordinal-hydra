@@ -29,7 +29,7 @@ Feature: Hydra view
     And nothing gory is shown
 
   Scenario: Opponents
-    Then each opponent is a flat token that carries its tool as a glyph
+    Then each opponent is a flat token in the shared opponent colour that carries its tool as a glyph
     And the tool circles the hydra at the angle of the next cut and faces that head
     And each cut draws a stroke across the cut neck
     And the tool chops at a calm rate however fast the blows come
@@ -57,6 +57,8 @@ Feature: Hydra view
     And every branch point is a visible knot
     And no two nodes overlap at rest
     And the palette is Solarized light with a toggle to dark
+    And shape marks identity and colour marks role: hydra, currency, opponent, action
+    And every currency has its own glyph in one shared currency colour
 
   Scenario: Beyond the Bachmann–Howard ordinal
     When the ordinal passes the Bachmann–Howard ordinal

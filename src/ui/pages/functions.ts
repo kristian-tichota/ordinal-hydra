@@ -7,14 +7,14 @@ import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
 import { button, h, put, setHtmlOf, setOff, setShown } from "../dom";
 import { ICON, type Amount, boldHtml, fmt, fnCost, shortHtml } from "../format";
-import { type Upgrade, type View, line, lock, setUpgrade, upgrade } from "../kit";
+import { type Upgrade, type View, glyphed, line, lock, setUpgrade, upgrade } from "../kit";
 import { refundUnlocked } from "../status";
 
-const countHtml = (n: Amount): string => `<b>${ICON.fn}${fmt(n)}</b>`;
+const countHtml = (n: Amount): string => `<b>${ICON.functions}${fmt(n)}</b>`;
 
 function priceHtml(f: FunctionSpec): string {
   if (f.achievements !== undefined) return `≥ ${f.achievements} achievements`;
-  if (f.completions !== undefined) return `≥ ${ICON.pip}${f.completions}`;
+  if (f.completions !== undefined) return `≥ ${ICON.check}${f.completions}`;
   if (f.fbps !== undefined) return `≥ ${shortHtml(f.fbps)}/s`;
   if (f.fractalShifts !== undefined) return `≥ ${f.fractalShifts} Fractal Shifts`;
   if (f.verseUpgrade !== undefined) return VERSE_UPGRADES.find((u) => u.id === f.verseUpgrade)?.text ?? "";
@@ -35,9 +35,11 @@ interface Branch {
 export function functionsView(game: Game, confirm: Confirm): View {
   const root = h("div");
   const respec = confirm.button(`Refund · ${BASELESS.respecCost}`, { name: "Refund", act: () => game.respecFunctions(), enabled: (s) => s.baseless.points >= BASELESS.respecCost });
-  const buyMax = button(`Max · ${BASELESS.buyMaxCost}`, () => game.buyMaxFunctions(), "green");
-  const count = line(root, "Functions");
-  const points = line(root, "Refund Points");
+  const buyMax = button(`Max · ${BASELESS.buyMaxCost}`, () => game.buyMaxFunctions(), "primary");
+  respec.el.innerHTML = `Refund · ${ICON.refund}${BASELESS.respecCost}`;
+  buyMax.innerHTML = `Max · ${ICON.refund}${BASELESS.buyMaxCost}`;
+  const count = glyphed(line(root, "Functions"), ICON.functions);
+  const points = glyphed(line(root, "Refund Points"), ICON.refund);
   const control = put(h("div", "row"), respec.el, buyMax);
   root.append(control);
   const tree = h("div", "tree");

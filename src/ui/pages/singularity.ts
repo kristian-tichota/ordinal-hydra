@@ -5,21 +5,24 @@ import type { State } from "../../game/state";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
 import { button, h, setHtmlOf, setOff, setShown, setTextOf, setValue } from "../dom";
-import { boldHtml, omegaCost, shortHtml } from "../format";
-import { type View, line, tags } from "../kit";
+import { ICON, boldHtml, omegaCost, shortHtml } from "../format";
+import { type View, glyphed, line, tags } from "../kit";
 
 const MANIFOLD_LEVER = "m";
 const SLIDER_LEVEL = 2;
 
-const thresholdHtml = (x: Decimal): string => `≥ ${shortHtml(x)}`;
+const threshold =
+  (icon: string) =>
+  (x: Decimal): string =>
+    `≥ ${icon}${shortHtml(x)}`;
 const boostsText = (n: number): string => `Factor Boosts ×${n}`;
 const capText = (level: number): string => `BHO ×${level}`;
 const lowered = (s: State): boolean => singLevel(s) >= 2;
 
-const LEVERS: readonly { lever: Lever; name: string; held: (s: State) => number | Decimal; cost: (x: Decimal) => string }[] = [
-  { lever: "dm", name: "Dark Manifolds", held: (s) => Math.max(0, darkHeld(s)), cost: thresholdHtml },
-  { lever: "m", name: "Manifolds", held: (s) => s.manifolds, cost: thresholdHtml },
-  { lever: "nw", name: "ℵω", held: (s) => s.collapse.omega, cost: omegaCost },
+const LEVERS: readonly { lever: Lever; name: string; icon: string; held: (s: State) => number | Decimal; cost: (x: Decimal) => string }[] = [
+  { lever: "dm", name: "Dark Manifolds", icon: ICON.darkManifolds, held: (s) => Math.max(0, darkHeld(s)), cost: threshold(ICON.darkManifolds) },
+  { lever: "m", name: "Manifolds", icon: ICON.manifolds, held: (s) => s.manifolds, cost: threshold(ICON.manifolds) },
+  { lever: "nw", name: "ℵω", icon: ICON.alephOmega, held: (s) => s.collapse.omega, cost: omegaCost },
 ];
 
 interface Slider {
@@ -67,7 +70,7 @@ export function singularityView(game: Game, confirm: Confirm): View {
   const levers = LEVERS.map((spec) => {
     const raise = button("", () => game.raiseSingularity(spec.lever), "gold");
     const actions = spec.lever === MANIFOLD_LEVER ? [lower.el, raise] : [raise];
-    return { spec, raise, row: line(root, spec.name, ...actions) };
+    return { spec, raise, row: glyphed(line(root, spec.name, ...actions), spec.icon) };
   });
 
   return {

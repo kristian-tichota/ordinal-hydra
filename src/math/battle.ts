@@ -115,12 +115,12 @@ function growing(f: Fighter): Strength {
   return hardy(f.ord, new Decimal(f.n0), f.regrowth.kind === "exp");
 }
 
-function hercules(f: Fighter): Strength {
+function heracles(f: Fighter): Strength {
   return f.regrowth.kind === "const" ? slowStrength(f, f.regrowth.c) : growing(f);
 }
 
 function lull(f: Fighter): Strength {
-  if (f.regrowth.kind === "const") return hercules(f);
+  if (f.regrowth.kind === "const") return heracles(f);
   const start = new Decimal(f.n0);
   let sum = start;
   for (const t of f.ord) {
@@ -279,7 +279,7 @@ export function evaluate(rules: Rules, f: Fighter): Strength {
   if (rules.lull && rules.torch) return lullTorch(f);
   if (rules.torch) return torch(f);
   if (rules.lull) return lull(f);
-  return hercules(f);
+  return heracles(f);
 }
 
 export function battle(rules: Rules, f: Fighter, ladder: readonly Regrowth[]): Strength {

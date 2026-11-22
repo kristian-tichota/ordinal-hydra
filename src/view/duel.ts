@@ -1,12 +1,12 @@
 import Decimal from "break_eternity.js";
 import type { Container } from "pixi.js";
-import { OPPONENTS, type RuleId, SOLARIZED, type Style, type TierSpec, VIEW } from "../config";
+import { OPPONENTS, ROLE, type RuleId, SOLARIZED, type Style, type TierSpec, VIEW } from "../config";
 import { type DuelResult, goalStrength, opponent, regrowthLabel } from "../game/arena";
 import { BLOW, BRISK, type Battle, type Fighter, GRAFT_DEPTH, HEADS, LITERAL, PACED, type Regrowth, type Rules, type Strength, type TermBattle, Unfold, VISIBLE, cmpStrength, cutDepth, seek, shownTerm, strengthHtml, strikeTerm, tally, weaken } from "../math/battle";
 import { bigText, numText } from "../math/magnitude";
 import { isSucc, isZero } from "../math/ordinal";
 import { cappedTree } from "../math/psi";
-import { rewardText } from "../ui/format";
+import { ICON, rewardHtml } from "../ui/format";
 import type { Ui } from "../ui/ui";
 import { AEGIS } from "./charms";
 import { Feats, charmOf } from "./feats";
@@ -14,13 +14,12 @@ import { FoeToken } from "./foe";
 import type { Fx } from "./fx";
 import type { HydraView } from "./hydra";
 import { EXCITED, HAPPY, SAD, SCARED, SLEEPY } from "./mood";
-import { STYLE_TINT } from "./palette";
 import { BLOWS, FINISH, HOLD, Playback } from "./playback";
 import { Spring } from "./spring";
 import type { Textures } from "./textures";
 import { TreeBuf, buildOrd, buildPsi } from "./tree";
 
-const AIMED: ReadonlySet<Style> = new Set(["hercules", "apollo"]);
+const AIMED: ReadonlySet<Style> = new Set(["heracles", "apollo"]);
 const RULES: readonly RuleId[] = ["drain", "lull", "volley", "torch"];
 
 const HOME_INSET = 70;
@@ -86,7 +85,7 @@ export class DuelShow {
   private goalAt = 0;
   private reach = 0;
   private climbFrom = 0;
-  private style: Style = "hercules";
+  private style: Style = "heracles";
   private rules: Rules = {};
   private foe: Rules = {};
   private regrowth: Regrowth = { kind: "lin" };
@@ -182,10 +181,11 @@ export class DuelShow {
     this.finalHtml = strengthHtml(end);
     const gained = result.after > result.before || result.psiAfter > result.psiBefore;
     this.gained = gained;
-    const reward = gained ? ` · ${rewardText(result.laurels, result.apples)}` : "";
+    const reward = gained ? ` · ${rewardHtml(result.laurels, result.apples)}` : "";
     const record = f.term ? `ψ ${result.psiAfter}/${spec.psiTiers.length}` : `${result.after}/${spec.tiers.length}`;
-    this.verdict = `${record}${reward}${result.perks.length ? " · ◆" : ""}`;
-    this.tint = STYLE_TINT[this.style];
+    this.verdict = `${record}${reward}${result.perks.length ? ` · ${ICON.perk}` : ""}`;
+    this.tint = f.term ? ROLE.superFoe : ROLE.foe;
+    this.feats.tint = this.tint;
     const vp = this.ui.viewport();
     const duel = this.ui.duel;
     duel.root.style.left = `${vp.x}px`;
@@ -344,7 +344,7 @@ export class DuelShow {
     this.setSum(this.banked);
     this.banked = null;
     this.measureCounter();
-    this.fx.sparks(from.left + from.width / 2, from.top + from.height / 2, 26, SOLARIZED.orange, this.counterX, this.counterY, 1);
+    this.fx.sparks(from.left + from.width / 2, from.top + from.height / 2, 26, ROLE.hydra, this.counterX, this.counterY, 1);
   }
 
   private blows(): void {
@@ -419,7 +419,7 @@ export class DuelShow {
 
   /** Sends one sparkle from the cut to the total when a snapshot moved it. */
   private pop(counted: boolean): void {
-    if (counted) this.fx.sparks(this.cutX, this.cutY, 22, SOLARIZED.cyan, this.counterX, this.counterY, 1);
+    if (counted) this.fx.sparks(this.cutX, this.cutY, 22, ROLE.hydra, this.counterX, this.counterY, 1);
   }
 
   /** Moves the tool along the rim to the next cut and faces that head. */
@@ -494,7 +494,7 @@ export class DuelShow {
     if (t < 1) return;
     this.play.hold(this.reached ? WON_HOLD_MS : undefined);
     this.write(this.finalHtml);
-    this.ui.duel.verdict.textContent = this.verdict;
+    this.ui.duel.verdict.innerHTML = this.verdict;
     this.fx.ring(this.counterX, this.counterY, 90, this.tint);
     this.view.feel(this.gained ? EXCITED : SAD, 1.1, this.counterX, this.counterY, 3.5);
   }
@@ -626,13 +626,13 @@ export class DuelShow {
     return moved;
   }
 
-  /** Bumps the total once for the tier goals that count s has newly reached, with a green ring when one of them is newly won. */
+  /** Bumps the total once for the tier goals that count s has newly reached, with a gold ring when one of them is newly won. */
   private pass(s: Strength): void {
     const from = this.goalAt;
     let fresh = false;
     for (; this.goalAt < this.goals.length && cmpStrength(s, this.goals[this.goalAt]) >= 0; this.goalAt++) fresh ||= this.won[this.goalAt];
     if (this.goalAt === from) return;
-    if (fresh) this.fx.ring(this.counterX, this.counterY, 110, SOLARIZED.green);
+    if (fresh) this.fx.ring(this.counterX, this.counterY, 110, ROLE.currency);
     (this.sum ? this.ui.duel.total : this.ui.duel.count).animate(BUMP, BUMP_MS);
     this.view.feel(EXCITED, 0.9, this.counterX, this.counterY, 1.2);
   }

@@ -10,13 +10,13 @@ The state is `(α, n)`. A head at the root is cut and `n` increases by 1. Any ot
 
 | Opponent | Rules | Effect below the `ψ` jump |
 | --- | --- | --- |
-| Hercules | — | `H_α(n₀)` |
+| Heracles | — | `H_α(n₀)` |
 | Orpheus | Lull | The counter starts at 1 and returns to 1 after each root neck |
 | Iolaus | Torch | Root stumps never regrow; each root neck `ω^γ` adds `H_γ(n) + 1` |
 | Medea | Drain | Regrowth one owned rung lower |
 | Apollo | Volley | Largest root neck first; the count is `n₀ + G_α(r(n₀))` |
-| Geryon | Lull, Torch | Each root neck from 1, stripped of one level |
-| Ladon | Drain, Volley | A drained `n` is the best constant, which Volley cannot touch |
+| Hermes | Lull, Torch | Each root neck from 1, stripped of one level |
+| Philoctetes | Drain, Volley | A drained `n` is the best constant, which Volley cannot touch |
 
 Constant regrowth ignores Lull and Volley. The best loadout changes as rungs unlock, as Factor Shifts lower the base, and as the hydra grows.
 
@@ -27,7 +27,7 @@ On the `ψ` scale the hydra is a Buchholz term `T`, and every opponent becomes a
 - A cut head of label `ν + 1` becomes `r(n)` nested copies of its nearest ancestor of label `≤ ν`, relabelled `ν`. This follows Buchholz's fundamental sequences, so `r(n) = n` counts `H_T(n₀)` and a constant counts `n₀ + G_T(c)`. The animation draws at most 16 nested copies per graft, fewer near a depth of 20, where the animation stops.
 - Lull with `n` counts `1 + ` the root necks, with `2ⁿ` about `H_T(2)`. Torch lowers the count by about one counter step. Volley freezes the counter: `n₀ + G_T(r(n₀))`. Drain also turns `Ω₂` necks into `Ω` necks.
 - `G` is ranked against `H` by the Girard–Wainer level shift. Past the BHO, `G_T` ranks as `H` at `ψ₀` of the argument with `Ω₂ → Ω`, `ψ₁ → ψ₀`, and `Ω → ω`. Below the BHO it ranks as `f` at `log_Ω` of the argument with `Ω → ω`, from `f₃` at `ε₀`.
-- The ladders span the Collapse (marks up to the BHO), the Singularity (up to `BHO·20`), and the Omega Challenges (up to `BHO·57`). Ladon's goals are slow-growing; past the BHO, Medea needs Moly and Ladon needs Moly and Aegis.
+- The ladders span the Collapse (marks up to the BHO), the Singularity (up to `BHO·20`), and the Omega Challenges (up to `BHO·57`). Philoctetes's goals are slow-growing; past the BHO, Medea needs Moly and Philoctetes needs Moly and Aegis.
 
 ## Game Clock
 
@@ -35,7 +35,7 @@ The main game runs on a clock at 0.2 of real time: production, autobuyers, Chall
 
 ## Laurels and Golden Apples
 
-- Laurels buy only Arena abilities: regrowth rungs, charms, and Rage. Each requires main-game progress. Charms: Pitch ignores Torch, Lyre ignores Lull, Aegis ignores Volley, Moly ignores Drain. A worn charm costs one owned rung only against an opponent whose rule it cancels; Drain costs one more. Rage is not a charm and costs no rung: it adds up to 64 to the starting counter `n₀ = b + rage`, which Lull resets to 1 unless Lyre is worn. Moly and Rage +64 need the super-opponents.
+- Laurels buy only Arena abilities: regrowth rungs, charms, and Rage. Each requires main-game progress. Charms: Hydria ignores Torch, Lyre ignores Lull, Aegis ignores Volley, Moly ignores Drain. A worn charm costs one owned rung only against an opponent whose rule it cancels; Drain costs one more. Rage is not a charm and costs no rung: it adds up to 64 to the starting counter `n₀ = b + rage`, which Lull resets to 1 unless Lyre is worn. Moly and Rage +64 need the super-opponents.
 - Golden Apples are held in boons, main-game bonuses that open with progress, and move between boons at any time. The tiers pay fewer apples than all boons hold, so the choice follows the current wall.
 - Refunds of the top rung, the top Rage step, a charm, or a boon level return their currency at once; every opponent then rests for 2 min of real time. Some tiers unlock perks of convenience; each earned perk has its own On/Off switch in the Perks list.
 

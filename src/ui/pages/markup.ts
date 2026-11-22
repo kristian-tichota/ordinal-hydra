@@ -24,7 +24,7 @@ const vigorText = (x: number): string => `Vigor ${times(x, 2)}`;
 /** Creates the Factors view: Tier 1 autoclickers, Factors, and Factor Shift. */
 function factorsView(game: Game): View {
   const root = h("div");
-  const tier1 = section(root, "Tier 1", button("Max All", () => game.maxAll(), "small green", hint("maxAll")));
+  const tier1 = section(root, "Tier 1", button("Max All", () => game.maxAll(), "small primary", hint("maxAll")));
   const autoSpecs = [
     { key: "succAuto", name: "Successor", act: () => game.buySucc() },
     { key: "limAuto", name: "Maximize", act: () => game.buyLim() },

@@ -5,8 +5,8 @@ import type { State } from "../../game/state";
 import { log10Of } from "../../math/magnitude";
 import type { Game } from "../contract";
 import { button, h, setHtmlOf, setOff, setShown } from "../dom";
-import { boldHtml, omegaCost } from "../format";
-import { type View, grid, line, lock, setUpgrade, upgrade } from "../kit";
+import { ICON, boldHtml, omegaCost } from "../format";
+import { type View, glyphed, grid, line, lock, setUpgrade, upgrade } from "../kit";
 
 const LOG_TWO = Math.log10(2);
 
@@ -21,7 +21,7 @@ export function alephView(game: Game): View {
   const root = h("div");
   const one = button("+1", () => game.buyOmega(false));
   const half = button("Half", () => game.buyOmega(true));
-  const omega = line(root, "ℵω", one, half);
+  const omega = glyphed(line(root, "ℵω", one, half), ICON.alephOmega);
   const cells = grid(root, 3);
   const ups = ALEPH_UPGRADES.map((spec, i) => {
     const u = upgrade(cells, spec.text, () => game.buyAleph(i + 1), omegaCost(spec.cost));

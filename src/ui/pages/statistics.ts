@@ -18,7 +18,7 @@ export function statisticsView(): View {
   return {
     root,
     update: (s) => {
-      setTextOf(played.value, Math.floor(s.playedMs / SECOND_MS), duration);
+      setHtmlOf(played.value, Math.floor(s.playedMs / SECOND_MS), duration);
       setHtmlOf(markups.value, s.best.markups, fmt);
       setShown(boosts.el, s.boostUnlocked);
       setHtmlOf(boosts.value, s.boosts, fmt);

@@ -17,6 +17,13 @@ export const SOLARIZED = {
   green: 0x859900,
 } as const;
 
+export const ROLE = {
+  hydra: SOLARIZED.cyan,
+  currency: SOLARIZED.yellow,
+  foe: SOLARIZED.red,
+  superFoe: SOLARIZED.magenta,
+} as const;
+
 export const VIEW = {
   maxNodes: 300,
   headCap: 28,

@@ -1,4 +1,4 @@
-import { BOONS, CHARMS, GROWING, OPPONENTS, PERKS, PSI_NOTE, RAGE, REGROWTH, RULE_OWNER, STEADY, type Style, type TierSpec } from "../../config";
+import { BOONS, CHARMS, GROWING, OPPONENTS, PERKS, PSI_NOTE, RAGE, REGROWTH, STEADY, type Style, type TierSpec } from "../../config";
 import { PERK_IDS, apples, applesEarned, boonOpen, duelStart, earnedPerk, gateMet, goalStrength, laurels, ownsRung, pickedRung, regrowthLabel, restLeft, startCount, superOpen } from "../../game/arena";
 import { clockSpeed } from "../../game/rules";
 import type { State } from "../../game/state";
@@ -6,7 +6,7 @@ import { strengthHtml } from "../../math/battle";
 import { numText } from "../../math/magnitude";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setTextOf } from "../dom";
-import { ICON, appleCost, laurelCost, prose, times } from "../format";
+import { ICON, appleCost, emblemSvg, laurelCost, prose, times } from "../format";
 import { hint } from "../keys";
 import { type View, card, faint, line, section, setPicked, setToggle, toggle } from "../kit";
 import { tabbedPage } from "../subtabs";
@@ -30,7 +30,7 @@ const PSI_KEY = 1000;
 function tierHtml(ladder: readonly TierSpec[], tier: number): string {
   const goal = ladder[tier];
   if (!goal) return "✓";
-  const perk = goal.perk ? ` · ${ICON.gem}${PERKS[goal.perk].name}` : "";
+  const perk = goal.perk ? ` · ${ICON.perk}${PERKS[goal.perk].name}` : "";
   const laurel = goal.laurels > 0 ? ` · +${laurelCost(goal.laurels)}` : "";
   const apple = goal.apples > 0 ? ` · +${appleCost(goal.apples)}` : "";
   return `≥ <span class="label strong">${strengthHtml(goalStrength(goal.goal))}</span>${laurel}${apple}${perk}`;
@@ -117,7 +117,7 @@ function duelsView(game: Game): View {
     const sw = toggle(() => game.useCharm(i));
     const back = refundButton(() => game.refundAbility("charm", i));
     const row = faint(line(charmBox.box, spec.name, back, sw));
-    row.label.prepend(h("i", `disc ${RULE_OWNER[spec.cancels]}`));
+    row.label.insertAdjacentHTML("afterbegin", emblemSvg(spec.glyph, "g charm"));
     return { spec, sw, back, row, priced: laurelCost(spec.cost) };
   });
   const rageButton = button("", () => game.buyRage());
@@ -139,7 +139,7 @@ function duelsView(game: Game): View {
     return [pips, dots];
   };
   const cards = OPPONENTS.map((spec) => {
-    const c = card(foes, `<i class="disc ${spec.id}"></i>${spec.name}<b class="ascend">ψ</b>`, "foe");
+    const c = card(foes, `<i class="tok">${emblemSvg(spec.glyph, "")}</i>${spec.name}`, "foe");
     const start = c.el.appendChild(h("div", "faint start"));
     const [pips, dots] = pipRow(spec.tiers, "pips");
     const [psiPips, psiDots] = pipRow(spec.psiTiers, "pips psi");

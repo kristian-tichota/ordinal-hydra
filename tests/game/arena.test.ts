@@ -28,22 +28,22 @@ describe("arena", () => {
     s.arena.growing = 2;
     s.arena.pick = STEADY.length + 1;
     expect(superOpen(s)).toBe(true);
-    const hercules = fight(s, "hercules")!;
-    expect([hercules.after, hercules.psiBefore, hercules.psiAfter, hercules.laurels, hercules.apples]).toEqual([14, 0, 1, 1, 0]);
-    expect([fight(s, "hercules")!.psiAfter, fight(s, "hercules")!.psiAfter]).toEqual([2, 2]);
+    const heracles = fight(s, "heracles")!;
+    expect([heracles.after, heracles.psiBefore, heracles.psiAfter, heracles.laurels, heracles.apples]).toEqual([14, 0, 1, 1, 0]);
+    expect([fight(s, "heracles")!.psiAfter, fight(s, "heracles")!.psiAfter]).toEqual([2, 2]);
     expect(fight(s, "medea")!.psiAfter).toBe(0);
     s.playedMs += REST_MS;
     expect(useCharm(s, 3)).toBe(true);
     expect([fight(s, "medea")!.psiAfter, fight(s, "medea")!.psiAfter]).toEqual([1, 2]);
     useCharm(s, 2);
     s.arena.charms[2] = s.arena.worn[2] = true;
-    fight(s, "ladon");
-    expect(fight(s, "ladon")!.psiAfter).toBe(2);
+    fight(s, "philoctetes");
+    expect(fight(s, "philoctetes")!.psiAfter).toBe(2);
     expect(CHARMS[3].cancels).toBe("drain");
     expect(RAGE[RAGE.length - 1].gate.psi).toBe(true);
   });
 
-  it("shows the Ordinal Markup number as the Hercules count at regrowth n", () => {
+  it("shows the Ordinal Markup number as the Heracles count at regrowth n", () => {
     const s = fresh();
     s.ord = 100;
     expect(strengthText(hydraNumber(s))).toBe("10,240");
@@ -52,7 +52,7 @@ describe("arena", () => {
   it("pays laurels once per tier and unlocks the tier perk", () => {
     const s = fresh();
     s.ord = 49;
-    const first = fight(s, "hercules")!;
+    const first = fight(s, "heracles")!;
     expect([first.before, first.after, first.laurels, first.apples, first.perks]).toEqual([0, 1, 1, 1, ["holdRepeat"]]);
     expect([laurels(s), apples(s)]).toEqual([1, 1]);
     expect(hasPerk(s, "holdRepeat")).toBe(true);
@@ -64,35 +64,35 @@ describe("arena", () => {
   it("pays a duel only when it is paid out", () => {
     const s = fresh();
     s.ord = 49;
-    const r = resolve(s, "hercules")!;
-    expect([r.after, s.arena.tiers.hercules, laurels(s)]).toEqual([1, 0, 0]);
+    const r = resolve(s, "heracles")!;
+    expect([r.after, s.arena.tiers.heracles, laurels(s)]).toEqual([1, 0, 0]);
     payout(s, r);
-    expect([s.arena.tiers.hercules, laurels(s)]).toEqual([1, 1]);
+    expect([s.arena.tiers.heracles, laurels(s)]).toEqual([1, 1]);
   });
 
   it("rests an opponent after a duel that wins nothing", () => {
     const s = fresh();
     s.ord = 49;
-    fight(s, "hercules");
-    expect(fight(s, "hercules")!.laurels).toBe(0);
-    expect([canDuel(s, "hercules"), restLeft(s, "hercules")]).toEqual([false, REST_MS]);
-    expect(fight(s, "hercules")).toBeNull();
+    fight(s, "heracles");
+    expect(fight(s, "heracles")!.laurels).toBe(0);
+    expect([canDuel(s, "heracles"), restLeft(s, "heracles")]).toEqual([false, REST_MS]);
+    expect(fight(s, "heracles")).toBeNull();
     s.playedMs += REST_MS;
-    expect(canDuel(s, "hercules")).toBe(true);
+    expect(canDuel(s, "heracles")).toBe(true);
   });
 
   it("gates opponents and regrowth rungs by main progress", () => {
     const s = fresh();
     s.ord = 99;
     expect(fight(s, "orpheus")).toBeNull();
-    fight(s, "hercules");
+    fight(s, "heracles");
     expect(buySteady(s)).toBe(false);
     s.best.markups = 1;
     expect(buySteady(s)).toBe(true);
     expect([s.arena.steady, s.arena.pick, laurels(s)]).toEqual([1, 1, 0]);
     expect(pickRegrowth(s, 0)).toBe(true);
     expect(pickRegrowth(s, STEADY.length)).toBe(false);
-    s.arena.tiers.hercules = 6;
+    s.arena.tiers.heracles = 6;
     expect(buyGrowing(s)).toBe(false);
     s.best.shifts = 3;
     expect(buyGrowing(s)).toBe(true);
@@ -102,14 +102,14 @@ describe("arena", () => {
   it("lets a worn charm cancel its rule for one rung", () => {
     const s = fresh();
     s.best.shifts = 3;
-    s.arena.tiers.hercules = 9;
+    s.arena.tiers.heracles = 9;
     s.arena.steady = 3;
     s.arena.growing = 1;
     s.arena.pick = STEADY.length;
     expect(useCharm(s, 0)).toBe(true);
     const iolaus = loadout(s, "iolaus");
     expect([iolaus.rules, iolaus.fighter.regrowth]).toEqual([{}, { kind: "const", c: 10 }]);
-    expect(loadout(s, "hercules").fighter.regrowth).toEqual({ kind: "lin" });
+    expect(loadout(s, "heracles").fighter.regrowth).toEqual({ kind: "lin" });
     useCharm(s, 0);
     expect(loadout(s, "iolaus").rules).toEqual({ torch: true });
   });
@@ -117,7 +117,7 @@ describe("arena", () => {
   it("reports the regrowth and counter each duel starts from", () => {
     const s = fresh();
     s.best.shifts = 3;
-    s.arena.tiers.hercules = 9;
+    s.arena.tiers.heracles = 9;
     s.arena.steady = 3;
     s.arena.growing = 1;
     s.arena.pick = STEADY.length;
@@ -132,45 +132,53 @@ describe("arena", () => {
 
   it("restarts the Arena of a save from before the rework", () => {
     const s = fresh();
-    s.arena.tiers.hercules = 5;
+    s.arena.tiers.heracles = 5;
     const old = JSON.parse(serialize(s));
     old.version = 1;
-    old.arena = { steady: 3, pick: 4, rage: 2, vigor: 3, tiers: { hercules: 9 } };
+    old.arena = { steady: 3, pick: 4, rage: 2, vigor: 3, tiers: { heracles: 9 } };
     const t = deserialize(JSON.stringify(old));
-    expect([t.arena.tiers.hercules, t.arena.steady, t.arena.boons[BOON.vigor], t.version]).toEqual([0, 0, 0, 3]);
-    expect(deserialize(serialize(s)).arena.tiers.hercules).toBe(5);
+    expect([t.arena.tiers.heracles, t.arena.steady, t.arena.boons[BOON.vigor], t.version]).toEqual([0, 0, 0, 3]);
+    expect(deserialize(serialize(s)).arena.tiers.heracles).toBe(5);
+  });
+
+  it("moves records saved under former opponent ids", () => {
+    const old = JSON.parse(serialize(fresh()));
+    old.arena.tiers = { hercules: 4, geryon: 2, ladon: 1 };
+    old.arena.psiTiers = { hercules: 3 };
+    const t = deserialize(JSON.stringify(old)).arena;
+    expect([t.tiers.heracles, t.tiers.hermes, t.tiers.philoctetes, t.psiTiers.heracles]).toEqual([4, 2, 1, 3]);
   });
 
   it("pays Laurels for abilities and Golden Apples for boons", () => {
     const s = fresh();
-    s.arena.tiers.hercules = 9;
+    s.arena.tiers.heracles = 9;
     expect([laurels(s), apples(s)]).toEqual([8, 10]);
     expect(raiseBoon(s, BOON.fleece)).toBe(false);
     expect([raiseBoon(s, BOON.vigor), raiseBoon(s, BOON.vigor), raiseBoon(s, BOON.vigor)]).toEqual([true, true, true]);
     expect([apples(s), laurels(s), raiseBoon(s, BOON.vigor)]).toEqual([4, 8, true]);
-    expect([lowerBoon(s, BOON.vigor), apples(s), restLeft(s, "hercules")]).toEqual([true, 4, REFUND_REST_MS]);
+    expect([lowerBoon(s, BOON.vigor), apples(s), restLeft(s, "heracles")]).toEqual([true, 4, REFUND_REST_MS]);
   });
 
   it("refunds abilities at once and rests every opponent", () => {
     const s = fresh();
     s.best.shifts = 3;
     s.best.markups = 1;
-    s.arena.tiers.hercules = 9;
+    s.arena.tiers.heracles = 9;
     expect([buySteady(s), buyGrowing(s), useCharm(s, 0)]).toEqual([true, true, true]);
     const left = laurels(s);
     expect([refundAbility(s, "growing"), s.arena.pick, laurels(s) - left]).toEqual([true, 1, 2]);
     expect([refundAbility(s, "charm", 0), s.arena.charms[0], s.arena.worn[0]]).toEqual([true, false, false]);
     expect([refundAbility(s, "steady"), refundAbility(s, "steady"), refundAbility(s, "rage")]).toEqual([true, false, false]);
-    expect([laurels(s), s.arena.pick, canDuel(s, "hercules"), restLeft(s, "orpheus")]).toEqual([8, 0, false, REFUND_REST_MS]);
+    expect([laurels(s), s.arena.pick, canDuel(s, "heracles"), restLeft(s, "orpheus")]).toEqual([8, 0, false, REFUND_REST_MS]);
     s.playedMs += REFUND_REST_MS;
-    expect(canDuel(s, "hercules")).toBe(true);
+    expect(canDuel(s, "heracles")).toBe(true);
   });
 
   it("runs the game clock at a fifth of real time until the Sandals and Chariot boons raise it", () => {
     const s = fresh();
     play(s, 1000);
     expect([s.playedMs, s.gameMs]).toEqual([1000, 200]);
-    s.arena.tiers.hercules = 1;
+    s.arena.tiers.heracles = 1;
     const spent = laurels(s);
     expect([raiseBoon(s, BOON.sandals), clockSpeed(s), laurels(s)]).toEqual([true, 0.4, spent]);
     s.arena.boons[BOON.sandals] = 4;

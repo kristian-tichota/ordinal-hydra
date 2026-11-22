@@ -1,8 +1,7 @@
-import { CHARMS, RULE_OWNER, type RuleId, SOLARIZED } from "../config";
+import { CHARMS, ROLE, type RuleId, SOLARIZED } from "../config";
 import { AEGIS, LYRE } from "./charms";
 import type { Fx } from "./fx";
 import type { HydraView } from "./hydra";
-import { STYLE_TINT } from "./palette";
 import type { Textures } from "./textures";
 
 const NOTE = 1;
@@ -23,6 +22,8 @@ export function charmOf(rule: RuleId): number {
 
 /** Draws each opponent ability as one glyph, and its failure against a worn charm as one rebound. */
 export class Feats {
+  tint: number = ROLE.foe;
+
   constructor(
     private readonly fx: Fx,
     private readonly tex: Textures,
@@ -32,7 +33,7 @@ export class Feats {
   /** Sends the glyph of a rule from the opponent at (x, y) to the hydra or to the cut (cx, cy); a held glyph ends at its charm. */
   cast(rule: RuleId, held: boolean, x: number, y: number, cx: number, cy: number, strong: boolean): void {
     const { fx, tex } = this;
-    const tint = STYLE_TINT[RULE_OWNER[rule]];
+    const tint = this.tint;
     const size = strong ? STRONG_SIZE : BRIEF_SIZE;
     const seconds = strong ? STRONG_SECONDS : BRIEF_SECONDS;
     if (rule === "lull") {
@@ -49,12 +50,12 @@ export class Feats {
   /** Lands a held ability: its charm swells and sends the glyph back. */
   land(rule: RuleId, x: number, y: number, cx: number, cy: number, strong: boolean): void {
     const { fx, tex, view } = this;
-    const tint = STYLE_TINT[RULE_OWNER[rule]];
+    const tint = this.tint;
     const size = strong ? BRIEF_SIZE : BRIEF_SIZE * 0.8;
     const seconds = strong ? STRONG_SECONDS * REBOUND : BRIEF_SECONDS;
     view.flashCharm(charmOf(rule));
     if (rule === "lull") {
-      fx.glyph(tex.emblems[NOTE], view.charmX(LYRE), view.charmY(LYRE), this.centerX(), this.centerY(), size, seconds, SOLARIZED.cyan, -0.2);
+      fx.glyph(tex.emblems[NOTE], view.charmX(LYRE), view.charmY(LYRE), this.centerX(), this.centerY(), size, seconds, ROLE.hydra, -0.2);
     } else if (rule === "drain") {
       fx.glyph(tex.emblems[DROP], this.halfX(x), this.halfY(y), this.centerX(), this.centerY(), size, seconds, tint, 0.15);
     } else if (rule === "torch") {

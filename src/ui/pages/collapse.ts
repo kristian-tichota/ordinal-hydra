@@ -7,10 +7,10 @@ import { functionsUnlocked, singularityUnlocked } from "../../game/singularity";
 import type { State } from "../../game/state";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
-import { button, setHtmlOf, setOff, setShown, setTextOf } from "../dom";
-import { boldHtml, duration, fmt } from "../format";
+import { button, setHtmlOf, setOff, setShown } from "../dom";
+import { ICON, boldHtml, duration, fmt } from "../format";
 import { hint } from "../keys";
-import { faint, line } from "../kit";
+import { faint, glyphed, line } from "../kit";
 import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
 import { alephView } from "./aleph";
@@ -49,7 +49,7 @@ export function collapsePage(game: Game, confirm: Confirm, tabs: Tabs): Collapse
     ],
     (root) => {
       const distribute = button("Distribute", () => game.distribute());
-      const cardinals = line(root, "Cardinals", distribute);
+      const cardinals = glyphed(line(root, "Cardinals", distribute), ICON.cardinals);
       const run = faint(line(root, "Collapse", restart.el, collapse.el));
       return (s) => {
         const c = s.collapse;
@@ -60,7 +60,7 @@ export function collapsePage(game: Game, confirm: Confirm, tabs: Tabs): Collapse
         setHtmlOf(cardinals.value, c.cardinals, boldHtml);
         setShown(distribute, milestone(s, DISTRIBUTE));
         setOff(distribute, !canDistribute(s));
-        setTextOf(run.value, Math.ceil(c.seconds), duration);
+        setHtmlOf(run.value, Math.ceil(c.seconds), duration);
         setHtmlOf(collapse.el, c.maxCard, gainHtml);
         restart.update(s);
         collapse.update(s);

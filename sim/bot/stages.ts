@@ -16,10 +16,10 @@ function veteran(s: State): void {
   s.clicksLeft = CORE.manualClicks;
 }
 
-/** Wins every regular tier but Hercules' later ψ tiers and buys every open ability. */
-function seasoned(s: State, hercules: number, psi: boolean): void {
+/** Wins every regular tier but Heracles' later ψ tiers and buys every open ability. */
+function seasoned(s: State, heracles: number, psi: boolean): void {
   const a = s.arena;
-  for (const o of OPPONENTS) a.tiers[o.id] = o.id === "hercules" ? hercules : o.tiers.length;
+  for (const o of OPPONENTS) a.tiers[o.id] = o.id === "heracles" ? heracles : o.tiers.length;
   a.steady = STEADY.length - 1;
   a.growing = GROWING.length;
   a.pick = STEADY.length + GROWING.length - 1;

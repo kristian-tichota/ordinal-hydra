@@ -53,6 +53,12 @@ export function line(parent: HTMLElement, name: string, ...actions: HTMLButtonEl
   return { el, label, value };
 }
 
+/** Prefixes a line's name with a glyph. */
+export function glyphed(l: Line, icon: string): Line {
+  l.label.insertAdjacentHTML("afterbegin", icon);
+  return l;
+}
+
 /** Dims a line's value, for rates and fixed notes. */
 export function faint(l: Line): Line {
   l.value.classList.add("faint");

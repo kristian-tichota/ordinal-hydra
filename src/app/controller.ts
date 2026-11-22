@@ -20,7 +20,7 @@ import { EXCITED } from "../view/mood";
 /** Applies player commands to the state and triggers their visual feedback. */
 export class Controller implements Game {
   dirty = true;
-  lastStyle: Style = "hercules";
+  lastStyle: Style = "heracles";
   ui!: Ui;
   duelShow!: DuelShow;
 

@@ -3,13 +3,13 @@ import { HEAD_TONES, mix } from "./textures";
 import { OMEGA, BHO } from "./tree";
 
 export const STYLE_TINT: Record<Style, number> = {
-  hercules: SOLARIZED.red,
+  heracles: SOLARIZED.red,
   orpheus: SOLARIZED.blue,
   iolaus: SOLARIZED.orange,
   medea: SOLARIZED.violet,
   apollo: SOLARIZED.yellow,
-  geryon: SOLARIZED.magenta,
-  ladon: SOLARIZED.green,
+  hermes: SOLARIZED.magenta,
+  philoctetes: SOLARIZED.green,
 };
 
 export const TONES = 8;

@@ -64,7 +64,7 @@ export function challengesPage(game: Game, confirm: Confirm, tabs: Tabs): Page {
       { name: "Omega Challenges", view: omegaView(game, confirm), visible: omegaUnlocked },
     ],
     (root) => {
-      const complete = button("Complete", () => game.completeChallenge(), "green");
+      const complete = button("Complete", () => game.completeChallenge(), "primary");
       const control = put(h("div", "row"), button("Exit", () => game.exitChallenge()), complete);
       root.append(control);
       return (s) => {

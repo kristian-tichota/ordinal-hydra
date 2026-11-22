@@ -1,4 +1,5 @@
 import { Container, Rectangle, Sprite, Texture } from "pixi.js";
+import { CHARMS, EMBLEM_GLYPHS, type Glyph, OPPONENTS } from "../config";
 import { ANGRY, BLINK, EXCITED, FEELS, HAPPY, SAD, SCARED, SLEEPY, WINCE } from "./mood";
 
 type Draw = (g: CanvasRenderingContext2D) => void;
@@ -96,126 +97,6 @@ function star(g: CanvasRenderingContext2D, cx: number, cy: number, outer: number
     g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
   }
   g.closePath();
-}
-
-function club(g: CanvasRenderingContext2D): void {
-  g.beginPath();
-  g.moveTo(34, 104);
-  g.lineTo(70, 60);
-  g.stroke();
-  g.beginPath();
-  g.ellipse(84, 42, 30, 22, -0.8, 0, Math.PI * 2);
-  g.fill();
-}
-
-function note(g: CanvasRenderingContext2D): void {
-  g.beginPath();
-  g.ellipse(46, 96, 20, 15, -0.4, 0, Math.PI * 2);
-  g.fill();
-  g.beginPath();
-  g.moveTo(63, 92);
-  g.lineTo(63, 26);
-  g.lineTo(100, 40);
-  g.stroke();
-}
-
-function flame(g: CanvasRenderingContext2D): void {
-  g.beginPath();
-  g.moveTo(64, 10);
-  g.bezierCurveTo(112, 56, 104, 118, 64, 118);
-  g.bezierCurveTo(24, 118, 20, 74, 46, 54);
-  g.bezierCurveTo(50, 72, 62, 66, 64, 10);
-  g.fill();
-}
-
-function drop(g: CanvasRenderingContext2D): void {
-  g.beginPath();
-  g.moveTo(64, 12);
-  g.bezierCurveTo(100, 62, 104, 114, 64, 114);
-  g.bezierCurveTo(24, 114, 28, 62, 64, 12);
-  g.fill();
-}
-
-function arrow(g: CanvasRenderingContext2D): void {
-  g.beginPath();
-  g.moveTo(22, 106);
-  g.lineTo(98, 30);
-  g.stroke();
-  polygon(g, [108, 20, 104, 62, 66, 24]);
-  g.fill();
-}
-
-function trio(g: CanvasRenderingContext2D): void {
-  for (const [x, y] of [[64, 30], [32, 88], [96, 88]]) {
-    g.beginPath();
-    g.arc(x, y, 20, 0, Math.PI * 2);
-    g.fill();
-  }
-}
-
-function apple(g: CanvasRenderingContext2D): void {
-  g.beginPath();
-  g.arc(64, 74, 38, 0, Math.PI * 2);
-  g.fill();
-  g.beginPath();
-  g.moveTo(64, 40);
-  g.lineTo(70, 14);
-  g.stroke();
-  g.beginPath();
-  g.ellipse(86, 22, 14, 7, -0.5, 0, Math.PI * 2);
-  g.fill();
-}
-
-function jar(g: CanvasRenderingContext2D): void {
-  g.beginPath();
-  g.ellipse(64, 80, 36, 36, 0, 0, Math.PI * 2);
-  g.fill();
-  g.fillRect(48, 28, 32, 30);
-  g.beginPath();
-  g.roundRect(38, 14, 52, 18, 8);
-  g.fill();
-}
-
-function lyre(g: CanvasRenderingContext2D): void {
-  g.beginPath();
-  g.moveTo(34, 18);
-  g.bezierCurveTo(8, 70, 34, 110, 64, 110);
-  g.bezierCurveTo(94, 110, 120, 70, 94, 18);
-  g.stroke();
-  g.beginPath();
-  g.moveTo(24, 38);
-  g.lineTo(104, 38);
-  g.stroke();
-  g.lineWidth = 6;
-  for (const x of [50, 64, 78]) {
-    g.beginPath();
-    g.moveTo(x, 38);
-    g.lineTo(x, 104);
-    g.stroke();
-  }
-}
-
-function shield(g: CanvasRenderingContext2D): void {
-  g.beginPath();
-  g.moveTo(64, 10);
-  g.lineTo(112, 26);
-  g.bezierCurveTo(112, 78, 94, 106, 64, 120);
-  g.bezierCurveTo(34, 106, 16, 78, 16, 26);
-  g.closePath();
-  g.fill();
-}
-
-function flower(g: CanvasRenderingContext2D): void {
-  for (let k = 0; k < 5; k++) {
-    const a = -Math.PI / 2 + (k * Math.PI * 2) / 5;
-    g.beginPath();
-    g.arc(64 + Math.cos(a) * 27, 50 + Math.sin(a) * 27, 19, 0, Math.PI * 2);
-    g.fill();
-  }
-  g.beginPath();
-  g.moveTo(64, 78);
-  g.lineTo(64, 120);
-  g.stroke();
 }
 
 function head(g: CanvasRenderingContext2D, color: number): void {
@@ -408,18 +289,25 @@ export function createTextures(): Textures {
       g.fillStyle = grad;
       g.fillRect(0, 0, GLOW_SIZE, GLOW_SIZE);
     }),
-    emblems: [club, note, flame, drop, arrow, trio, apple].map(emblem),
-    charms: [jar, lyre, shield, flower].map(emblem),
+    emblems: OPPONENTS.map((o) => emblem(EMBLEM_GLYPHS[o.glyph])),
+    charms: CHARMS.map((c) => emblem(EMBLEM_GLYPHS[c.glyph])),
   };
 }
 
-function emblem(draw: Draw): Texture {
+/** Paints a glyph in white, filling or stroking each part. */
+function emblem(glyph: Glyph): Texture {
   return make(EMBLEM_SIZE, EMBLEM_SIZE, (g) => {
-    g.fillStyle = WHITE;
-    g.strokeStyle = WHITE;
-    g.lineWidth = 12;
-    g.lineCap = "round";
-    g.lineJoin = "round";
-    draw(g);
+    const k = EMBLEM_SIZE / glyph.size;
+    g.scale(k, k);
+    g.fillStyle = g.strokeStyle = WHITE;
+    g.lineCap = g.lineJoin = "round";
+    for (const [width, d] of glyph.parts) {
+      const path = new Path2D(d);
+      if (width === 0) g.fill(path);
+      else {
+        g.lineWidth = width;
+        g.stroke(path);
+      }
+    }
   });
 }

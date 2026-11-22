@@ -4,9 +4,9 @@ import { incrementyCost, incrementyExtended, incrementyMult, incrementyRate, man
 import type { State } from "../../game/state";
 import type { Game } from "../contract";
 import { button, h, setHtmlOf, setOff, setShown } from "../dom";
-import { boldHtml, fmt, gainHtml, incrementyCost as priceHtml, times, timesHtml } from "../format";
+import { ICON, boldHtml, fmt, gainHtml, incrementyCost as priceHtml, times, timesHtml } from "../format";
 import { hint } from "../keys";
-import { type View, amountRate, grid, line, setLevel, setUpgrade, tags, upgrade } from "../kit";
+import { type View, amountRate, glyphed, grid, line, setLevel, setUpgrade, tags, upgrade } from "../kit";
 
 const BASIC_UPGRADES = 3;
 
@@ -16,15 +16,15 @@ const effectText = (x: number): string => `Dynamic Factor ${times(x)}`;
 /** Creates the Incrementy view: amount, its upgrades, and Manifolds. */
 export function incrementyView(game: Game): View {
   const root = h("div");
-  const maxAll = button("Max", () => game.maxIncrementy(), "green", hint("incrementy"));
-  const [amount, rate] = amountRate(line(root, "Incrementy", maxAll));
+  const maxAll = button("Max", () => game.maxIncrementy(), "primary", hint("incrementy"));
+  const [amount, rate] = amountRate(glyphed(line(root, "Incrementy", maxAll), ICON.incrementy));
   const [multTag] = tags(root, 1);
   const cells = grid(root, 3);
   const ups = INCREMENTY_UPGRADES.map((spec, i) => ({ repeat: !!spec.repeat, ...upgrade(cells, spec.text, () => game.buyIncrementy(i)) }));
   const manifoldBox = h("div", "sec");
   root.append(manifoldBox);
   const manifoldButton = button("", () => game.manifold(), "gold");
-  const manifolds = line(manifoldBox, "Manifolds", manifoldButton);
+  const manifolds = glyphed(line(manifoldBox, "Manifolds", manifoldButton), ICON.manifolds);
   const [effectTag] = tags(manifoldBox, 1);
 
   const updateCells = (s: State): boolean => {

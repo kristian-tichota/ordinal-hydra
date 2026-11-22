@@ -24,7 +24,7 @@ const PRESTIGERS = [
 /** Creates the Autoprestigers view: Tier 3 automation and milestone autobuyers. */
 export function autoprestigersView(game: Game): View {
   const root = h("div");
-  const max = button("Max", () => game.maxAutoprestigers(), "small green");
+  const max = button("Max", () => game.maxAutoprestigers(), "small primary");
   const tier3 = section(root, "Tier 3", max);
   const prestigers = PRESTIGERS.map((spec) => {
     const buy = button("", () => game.buyAutoprestiger(spec.kind));

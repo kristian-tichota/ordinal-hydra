@@ -15,6 +15,11 @@
   --blue: #268bd2;
   --cyan: #2aa198;
   --green: #859900;
+  --hydra: var(--cyan);
+  --act: var(--blue);
+  --cur: color-mix(in srgb, var(--yellow) 82%, #000);
+  --foe: var(--red);
+  --super: var(--magenta);
   --bg: var(--base3);
   --panel: var(--base2);
   --text: var(--base00);
@@ -37,6 +42,7 @@
   --faint: var(--base01);
   --line: rgba(147, 161, 161, 0.2);
   --shade: rgba(0, 0, 0, 0.35);
+  --cur: var(--yellow);
 }
 
 * {
@@ -59,7 +65,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--blue);
+  outline: 2px solid var(--act);
   outline-offset: 2px;
 }
 
@@ -130,7 +136,7 @@ sup {
 }
 
 .hardy .eq {
-  color: var(--blue);
+  color: var(--hydra);
 }
 
 .chips {
@@ -161,74 +167,67 @@ sup {
 @keyframes pulse {
   40% {
     transform: scale(1.12);
-    color: var(--orange);
+    color: var(--cur);
   }
 }
 
 .chip.warn {
-  color: var(--orange);
-  box-shadow: inset 0 0 0 1.5px var(--orange);
+  color: var(--foe);
+  box-shadow: inset 0 0 0 1.5px var(--foe);
 }
 
 .chip.warn.ready {
-  color: var(--green);
-  box-shadow: inset 0 0 0 1.5px var(--green);
+  color: var(--act);
+  box-shadow: inset 0 0 0 1.5px var(--act);
 }
 
-.dot {
+.g {
   display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin: 0 5px 0 1px;
-  background: var(--orange);
-  transform: rotate(45deg);
-  border-radius: 2px;
-  vertical-align: 0.05em;
+  width: 1em;
+  height: 1em;
+  margin: 0 0.3em 0 0.05em;
+  vertical-align: -0.14em;
+  flex: none;
 }
 
-.dot.laurel {
-  background: var(--green);
-  border-radius: 50% 0;
+.cur {
+  color: var(--cur);
 }
 
-.dot.apple {
-  background: var(--yellow);
-  transform: none;
+button.primary .cur,
+button.gold .cur,
+button.arm .cur,
+.up.bought .cur {
+  color: currentColor;
+}
+
+.charm {
+  color: var(--hydra);
+  width: 1.15em;
+  height: 1.15em;
+  margin-right: 0.5em;
+}
+
+.tok {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 8px;
   border-radius: 50%;
-  box-shadow: inset -2px -2px 0 color-mix(in srgb, var(--orange) 45%, transparent);
+  vertical-align: -5px;
+  background: var(--foe);
+  color: var(--bg);
 }
 
-.dot.booster {
-  background: var(--yellow);
-  transform: none;
-  border-radius: 0;
-  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+.tok svg {
+  width: 13px;
+  height: 13px;
 }
 
-.dot.inc,
-.dot.pip {
-  transform: none;
-  border-radius: 50%;
-}
-
-.dot.inc {
-  background: var(--magenta);
-}
-
-.dot.pip {
-  background: var(--green);
-}
-
-.dot.fn {
-  background: var(--cyan);
-  transform: none;
-}
-
-.dot.gem {
-  background: var(--violet);
-  border-radius: 1px;
-  width: 8px;
-  height: 8px;
+.foe.super .tok {
+  background: var(--super);
 }
 
 .metric {
@@ -261,7 +260,7 @@ sup {
   height: 100%;
   width: 0;
   border-radius: 999px;
-  background: var(--cyan);
+  background: var(--hydra);
   transition: width 0.2s;
 }
 
@@ -324,13 +323,12 @@ button.big small {
 }
 
 button.primary,
-button.gold,
-button.green {
+button.gold {
   color: var(--base3);
 }
 
 button.primary {
-  background: var(--blue);
+  background: var(--act);
 }
 
 button.primary small {
@@ -339,10 +337,6 @@ button.primary small {
 
 button.gold {
   background: var(--yellow);
-}
-
-button.green {
-  background: var(--green);
 }
 
 button.small {
@@ -360,7 +354,7 @@ button.toggle[aria-pressed="false"] {
 }
 
 button.danger {
-  color: var(--red);
+  color: var(--foe);
 }
 
 button.spill {
@@ -375,13 +369,13 @@ button.spill::before {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--magenta);
+  background: var(--act);
 }
 
 button.arm {
   position: relative;
   overflow: hidden;
-  background: var(--red);
+  background: var(--foe);
   color: var(--base3);
 }
 
@@ -496,7 +490,7 @@ button.arm::after {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--orange);
+  background: var(--act);
 }
 
 .page {
@@ -535,7 +529,7 @@ button.arm::after {
   letter-spacing: 0;
   text-transform: none;
   font-size: 13px;
-  color: var(--cyan);
+  color: var(--strong);
 }
 
 .page h3 button {
@@ -626,7 +620,7 @@ button.arm::after {
 .up b {
   display: block;
   margin-top: 4px;
-  color: var(--orange);
+  color: var(--strong);
   white-space: nowrap;
 }
 
@@ -634,26 +628,23 @@ button.arm::after {
   white-space: normal;
 }
 
-.up .dot {
-  margin-right: 4px;
-}
-
 .up .lv {
   position: absolute;
   top: 3px;
   right: 6px;
   font-size: 10.5px;
-  color: var(--magenta);
+  color: var(--faint);
 }
 
 .up.bought {
-  background: var(--green);
-  color: var(--base3);
+  background: var(--strong);
+  color: var(--bg);
   opacity: 1;
 }
 
-.up.bought b {
-  color: var(--base2);
+.up.bought b,
+.up.bought .lv {
+  color: var(--bg);
 }
 
 .up.got {
@@ -663,7 +654,7 @@ button.arm::after {
 @keyframes got {
   0% {
     transform: scale(0.94);
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--green) 70%, transparent);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--strong) 70%, transparent);
   }
   100% {
     box-shadow: 0 0 0 12px transparent;
@@ -684,7 +675,7 @@ button.arm::after {
 }
 
 .card.active {
-  outline: 2px solid var(--orange);
+  outline: 2px solid var(--foe);
 }
 
 .card .title {
@@ -702,7 +693,7 @@ button.arm::after {
   gap: 8px;
   font-weight: 650;
   font-size: 12.5px;
-  color: var(--cyan);
+  color: var(--strong);
 }
 
 .card .row {
@@ -710,7 +701,7 @@ button.arm::after {
 }
 
 .reward {
-  color: var(--green);
+  color: var(--strong);
   font-weight: 650;
   font-size: 12.5px;
 }
@@ -741,7 +732,7 @@ button.arm::after {
 }
 
 .pips i.won {
-  background: var(--green);
+  background: var(--strong);
   box-shadow: none;
 }
 
@@ -751,7 +742,7 @@ button.arm::after {
 }
 
 .pips i.gem.won {
-  background: var(--violet);
+  background: var(--strong);
 }
 
 .pips.psi i {
@@ -759,54 +750,7 @@ button.arm::after {
 }
 
 .pips.psi i.won {
-  background: var(--yellow);
-}
-
-.foe .ascend {
-  display: none;
-  margin-left: 4px;
-  color: var(--yellow);
-}
-
-.foe.super .ascend {
-  display: inline;
-}
-
-.disc {
-  display: inline-block;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  margin-right: 7px;
-  vertical-align: -0.05em;
-}
-
-.disc.hercules {
-  background: var(--red);
-}
-
-.disc.orpheus {
-  background: var(--blue);
-}
-
-.disc.iolaus {
-  background: var(--orange);
-}
-
-.disc.medea {
-  background: var(--violet);
-}
-
-.disc.apollo {
-  background: var(--yellow);
-}
-
-.disc.geryon {
-  background: var(--magenta);
-}
-
-.disc.ladon {
-  background: var(--green);
+  background: var(--super);
 }
 
 .foe .row {
@@ -819,7 +763,7 @@ button.arm::after {
 }
 
 .foe .start .drop {
-  color: var(--orange);
+  color: var(--foe);
 }
 
 .tree {
@@ -844,7 +788,7 @@ button.arm::after {
   flex: 1;
   min-width: 0;
   margin: 0;
-  accent-color: var(--violet);
+  accent-color: var(--act);
 }
 
 .picks {
@@ -872,8 +816,8 @@ button.arm::after {
 }
 
 .picks button[aria-pressed="true"] {
-  background: var(--violet);
-  color: var(--base3);
+  background: var(--strong);
+  color: var(--bg);
   box-shadow: none;
   opacity: 1;
 }
@@ -914,7 +858,7 @@ button.arm::after {
 }
 
 .achievements .cells button.won {
-  background: var(--green);
+  background: var(--strong);
   box-shadow: none;
 }
 
@@ -931,7 +875,7 @@ button.arm::after {
   inset: 0;
   z-index: 7;
   pointer-events: none;
-  background: radial-gradient(circle at 50% 45%, var(--base3) 0%, var(--violet) 45%, var(--base03) 100%);
+  background: radial-gradient(circle at 50% 45%, var(--base3) 0%, var(--hydra) 45%, var(--base03) 100%);
   animation: portal 1.6s ease-out forwards;
 }
 
@@ -963,7 +907,7 @@ button.arm::after {
 }
 
 .perk b {
-  color: var(--violet);
+  color: var(--strong);
   white-space: nowrap;
 }
 
@@ -977,7 +921,7 @@ button.arm::after {
 }
 
 .slug.won b {
-  color: var(--green);
+  color: var(--strong);
 }
 
 .alephs .row {
@@ -1077,7 +1021,7 @@ button.arm::after {
   white-space: nowrap;
   font-size: clamp(26px, 5vw, 54px);
   font-weight: 800;
-  color: var(--orange);
+  color: var(--hydra);
   text-shadow: 0 2px 0 var(--bg);
 }
 
@@ -1089,7 +1033,7 @@ button.arm::after {
 .duel .total {
   font-size: 17px;
   font-weight: 800;
-  color: var(--orange);
+  color: var(--hydra);
   min-height: 1.3em;
 }
 
@@ -1099,7 +1043,7 @@ button.arm::after {
 
 .duel .verdict {
   font-weight: 700;
-  color: var(--green);
+  color: var(--strong);
   min-height: 1.4em;
 }
 
@@ -1111,7 +1055,7 @@ button.arm::after {
 .badge {
   position: fixed;
   transform: translate(-50%, -150%);
-  background: var(--orange);
+  background: var(--hydra);
   color: var(--base3);
   font-weight: 800;
   font-size: var(--small);

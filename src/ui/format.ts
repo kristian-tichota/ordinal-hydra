@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { CORE } from "../config";
+import { CORE, CURRENCY_GLYPHS, type CurrencyId, EMBLEM_GLYPHS, type EmblemId, type Glyph, MARK_GLYPHS } from "../config";
 import { OmegaNum, hugeText, hugeToDecimal, topArrow } from "../math/hyper";
 import { bigText, numText } from "../math/magnitude";
 import { fromInt, toHtml } from "../math/ordinal";
@@ -7,17 +7,23 @@ import { BHO, psiHtml } from "../math/psi";
 
 export type Amount = number | Decimal | OmegaNum;
 
+/** Renders a glyph as inline SVG with the given classes. */
+export function glyphSvg(glyph: Glyph, cls: string): string {
+  const paths = glyph.parts.map(([width, d]) => (width === 0 ? `<path d="${d}"/>` : `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${width}"/>`)).join("");
+  return `<svg class="${cls}" viewBox="0 0 ${glyph.size} ${glyph.size}" fill="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+}
+
+const CURRENCY = Object.fromEntries(Object.entries(CURRENCY_GLYPHS).map(([id, glyph]) => [id, glyphSvg(glyph, "g cur")])) as Record<CurrencyId, string>;
+
 export const ICON = {
-  op: '<i class="dot op"></i>',
-  laurel: '<i class="dot laurel"></i>',
-  apple: '<i class="dot apple"></i>',
-  booster: '<i class="dot booster"></i>',
-  incrementy: '<i class="dot inc"></i>',
-  pip: '<i class="dot pip"></i>',
-  gem: '<i class="dot gem"></i>',
-  fn: '<i class="dot fn"></i>',
+  ...CURRENCY,
+  check: glyphSvg(MARK_GLYPHS.check, "g"),
+  perk: glyphSvg(MARK_GLYPHS.perk, "g"),
   gear: '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="3.6" stroke-dasharray="3.22 3.22"/><circle cx="12" cy="12" r="5.6" fill="none" stroke="currentColor" stroke-width="2.6"/></svg>',
 } as const;
+
+/** Renders the glyph of an opponent or a charm. */
+export const emblemSvg = (id: EmblemId, cls: string): string => glyphSvg(EMBLEM_GLYPHS[id], cls);
 
 /** Formats a number, Decimal, or OmegaNum as html. */
 export function fmt(x: Amount): string {
@@ -89,18 +95,26 @@ const priced =
     icon + shortHtml(x);
 
 export const opCost = priced(ICON.op);
-export const boosterCost = priced(ICON.booster);
+export const boosterCost = priced(ICON.boosters);
 export const incrementyCost = priced(ICON.incrementy);
-export const fnCost = priced(ICON.fn);
-export const omegaCost = (x: Amount): string => `${shortHtml(x)} ℵω`;
-export const laurelCost = (n: number): string => ICON.laurel + n;
-export const appleCost = (n: number): string => ICON.apple + n;
+export const fnCost = priced(ICON.functions);
+export const omegaCost = priced(ICON.alephOmega);
+export const laurelCost = (n: number): string => ICON.laurels + n;
+export const appleCost = (n: number): string => ICON.apples + n;
 
 /** Names the Laurels and Golden Apples a duel won. */
 export function rewardText(laurels: number, apples: number): string {
   const parts: string[] = [];
   if (laurels > 0) parts.push(`+${laurels} Laurel${laurels === 1 ? "" : "s"}`);
   if (apples > 0) parts.push(`+${apples} Golden Apple${apples === 1 ? "" : "s"}`);
+  return parts.join(" · ");
+}
+
+/** Shows the Laurels and Golden Apples a duel won as glyphs. */
+export function rewardHtml(laurels: number, apples: number): string {
+  const parts: string[] = [];
+  if (laurels > 0) parts.push(`+${laurelCost(laurels)}`);
+  if (apples > 0) parts.push(`+${appleCost(apples)}`);
   return parts.join(" · ");
 }
 

@@ -5,8 +5,8 @@ import { OmegaNum } from "../../math/hyper";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
 import { h, setHtmlOf, setOff, setShown } from "../dom";
-import { fmt, gainHtml, incrementyCost, speedHtml } from "../format";
-import { type View, amountRate, grid, faint, line, section, setLevel, setToggle, setUpgrade, tags, toggle, upgrade } from "../kit";
+import { ICON, fmt, gainHtml, incrementyCost, speedHtml } from "../format";
+import { type View, amountRate, glyphed, grid, faint, line, section, setLevel, setToggle, setUpgrade, tags, toggle, upgrade } from "../kit";
 import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
 import { engineView, orbsView } from "./fractal";
@@ -78,7 +78,7 @@ export function versePage(game: Game, confirm: Confirm, tabs: Tabs): Page {
       { name: "Energy Orbs", view: orbsView(game), visible: (s) => s.verse.shifts >= 1 },
     ],
     (root) => {
-      const [total, rate] = amountRate(line(root, "Incrementy"));
+      const [total, rate] = amountRate(glyphed(line(root, "Incrementy"), ICON.incrementy));
       return (s) => {
         setHtmlOf(total, s.verse.incrementy, fmt);
         setHtmlOf(rate, verseRate(s), gainHtml);

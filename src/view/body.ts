@@ -1,5 +1,5 @@
 import { Container, type Sprite } from "pixi.js";
-import { SOLARIZED, VIEW } from "../config";
+import { ROLE, SOLARIZED, VIEW } from "../config";
 import type { Palette } from "./palette";
 import { DEPTHS } from "./slots";
 import { DISC_RADIUS, GLOW_SIZE, SLEEPY_SIZE, type Textures, centered, mix } from "./textures";
@@ -101,7 +101,7 @@ export class Body {
       const cool = Math.min(1, this.emberAge[i] / EMBER_COOL);
       ember.position.set(Math.sin(this.emberAngle[i]) * r * 0.82, -Math.cos(this.emberAngle[i]) * r * 0.82);
       ember.scale.set((r * (0.18 - 0.06 * cool)) / DISC_RADIUS);
-      ember.tint = mix(SOLARIZED.orange, SOLARIZED.base03, 0.55 * cool);
+      ember.tint = mix(ROLE.foe, SOLARIZED.base03, 0.55 * cool);
     }
   }
 }

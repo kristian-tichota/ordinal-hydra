@@ -254,11 +254,25 @@ function movePerkSwitches(raw: unknown): void {
   settings["perks"] = perks;
 }
 
+const RENAMED: Readonly<Record<string, Style>> = { hercules: "heracles", geryon: "hermes", ladon: "philoctetes" };
+
+/** Moves Arena records saved under former opponent ids to the current ids. */
+function renameOpponents(raw: unknown): void {
+  const arena = (raw as { arena?: Record<string, unknown> } | null)?.arena;
+  if (!arena || typeof arena !== "object") return;
+  for (const field of ["tiers", "psiTiers", "rest"]) {
+    const record = arena[field] as Record<string, unknown> | undefined;
+    if (!record || typeof record !== "object") continue;
+    for (const [old, id] of Object.entries(RENAMED)) if (old in record) record[id] = record[old];
+  }
+}
+
 /** Parses a save; saves from before the Arena rework restart the Arena. */
 export function deserialize(text: string): State {
   const raw: unknown = JSON.parse(text, revive);
   if (raw && typeof raw === "object" && Number((raw as { version?: unknown }).version ?? 0) < ARENA_REWORK) Reflect.deleteProperty(raw, "arena");
   movePerkSwitches(raw);
+  renameOpponents(raw);
   const s = merge(fresh(), raw);
   s.version = SAVE_VERSION;
   return s;

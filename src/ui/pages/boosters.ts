@@ -7,7 +7,7 @@ import type { Game } from "../contract";
 import { h, setClass, setHtmlOf, setShown } from "../dom";
 import { ICON, boldHtml, boosterCost, psiOpHtml, shortHtml, speedHtml } from "../format";
 import { hint } from "../keys";
-import { type Upgrade, type View, faint, grid, line, lock, section, setToggle, setUpgrade, toggle, upgrade } from "../kit";
+import { type Upgrade, type View, faint, glyphed, grid, line, lock, section, setToggle, setUpgrade, toggle, upgrade } from "../kit";
 import { incrementyReady } from "../status";
 import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
@@ -29,7 +29,7 @@ function boostGain(s: State): number {
 
 function priceHtml(spec: UpgradeSpec): string {
   if (!spec.free) return boosterCost(spec.cost);
-  return `≥ ${shortHtml(spec.cost)}${spec.completions ? ` · ${ICON.pip}${spec.completions}` : ""}`;
+  return `≥ ${shortHtml(spec.cost)}${spec.completions ? ` · ${ICON.check}${spec.completions}` : ""}`;
 }
 
 export interface BoostersPage extends Page {
@@ -95,7 +95,7 @@ export function boostersPage(game: Game, confirm: Confirm, tabs: Tabs): Boosters
       { name: "Incrementy", view: incrementyView(game), visible: incrementyUnlocked },
     ],
     (root) => {
-      const count = line(root, "Boosters", refund.el);
+      const count = glyphed(line(root, "Boosters", refund.el), ICON.boosters);
       const boostRow = line(root, "Factor Boost", boost.el);
       return (s) => {
         setHtmlOf(count.value, boosters(s), boldHtml);

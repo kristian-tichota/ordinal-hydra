@@ -24,8 +24,8 @@ export interface Hud {
 }
 
 const opChipHtml = (op: number): string => `${ICON.op}${fmt(op)} OP`;
-const laurelHtml = (n: number): string => ICON.laurel + n;
-const appleHtml = (n: number): string => ICON.apple + n;
+const laurelHtml = (n: number): string => ICON.laurels + n;
+const appleHtml = (n: number): string => ICON.apples + n;
 const verseChipHtml = (x: OmegaNum): string => ICON.incrementy + fmt(x);
 const etaText = (sec: number): string => `≈ ${duration(sec)}`;
 const meterHtml = (rate: number): string => `${fmt(rate)} OP/s`;
@@ -141,7 +141,7 @@ export function buildHud(): Hud {
     if (goal) {
       setText(goalName, goal.name);
       if (showTarget) updateTarget(s, goal.cost);
-      if (showEta) setTextOf(until, Math.ceil(eta(s, goal.cost)), etaText);
+      if (showEta) setHtmlOf(until, Math.ceil(eta(s, goal.cost)), etaText);
       if (showBar) setFill(progress(s, goal.cost));
     }
     const metered = hasPerk(s, "markupMeter") && s.op < CORE.overflowOp && s.run.ms > 1000;

@@ -55,6 +55,7 @@ Feature: Arena
     Then steady regrowth ignores Lull and Volley
     And each charm cancels one rule for one rung of regrowth
     And the player learns rules and counters from the duels, not from text
+    And every opponent, rule, and charm follows its Greek myth
     And the best loadout changes as the hydra and the rungs grow
 
   Scenario: Super-opponents past the ψ jump
