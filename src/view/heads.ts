@@ -3,7 +3,7 @@ import type { Heartbeat } from "./body";
 import type { Moods } from "./mood";
 import type { Palette } from "./palette";
 import { FREE, LIVE, SLOTS, Slots } from "./slots";
-import { SPROUT_SIZE, DISC_RADIUS, HEAD, HydraAtlas, type Textures, centered } from "./textures";
+import { BAR_LENGTH, DISC_RADIUS, HEAD, HydraAtlas, type Textures, centered } from "./textures";
 import { PLAIN } from "./tree";
 
 const HEAD_ANCHOR = HEAD.midY / HEAD.h;
@@ -15,6 +15,13 @@ const GHOST_BACK = 0.75;
 const GHOST_SCALE = 0.88;
 const GAZE_X = 0.07 * HEAD.unit;
 const GAZE_Y = 0.05 * HEAD.unit;
+const MINI_HEADS = 192;
+const MINI_KNOTS = 128;
+const MINI = 0.72;
+const STEM = 1.6;
+const SPLAY = 1.8;
+const KNOT_UNIT = 2.6;
+const BAR_THICK = 12;
 
 /** Per-node sprites: knot discs, arrowheads with eyes and a ghost copy, and label mini-hydras. */
 export class Heads {
@@ -23,7 +30,18 @@ export class Heads {
   private readonly ghost: Sprite[] = [];
   private readonly core: Sprite[] = [];
   private readonly eyes: Sprite[] = [];
-  private readonly sprout: Sprite[] = [];
+  private readonly minis = new Container();
+  private readonly stem: Sprite[] = [];
+  private readonly mini: Sprite[] = [];
+  private readonly miniEyes: Sprite[] = [];
+  private readonly miniKnot: Sprite[] = [];
+  private readonly headTint = new Uint32Array(SLOTS);
+  private readonly neckTint = new Uint32Array(SLOTS);
+  private eyeTint = 0;
+  private heads = 0;
+  private knots = 0;
+  private shownHeads = 0;
+  private shownKnots = 0;
 
   constructor(private readonly tex: Textures) {
     for (let i = 0; i < SLOTS; i++) {
@@ -32,55 +50,67 @@ export class Heads {
       const core = centered(tex.disc, this.layer);
       const eyes = centered(this.atlas.eyes[0], this.layer);
       eyes.anchor.set(0.5, HEAD_ANCHOR);
-      const sprout = centered(tex.sprouts[1], this.layer);
-      sprout.anchor.set(0.5, 1);
-      ghost.visible = core.visible = eyes.visible = sprout.visible = false;
+      ghost.visible = core.visible = eyes.visible = false;
       this.ghost.push(ghost);
       this.core.push(core);
       this.eyes.push(eyes);
-      this.sprout.push(sprout);
     }
+    this.layer.addChild(this.minis);
+    for (let i = 0; i < MINI_KNOTS; i++) this.miniKnot.push(centered(tex.disc, this.minis));
+    for (let i = 0; i < MINI_HEADS; i++) {
+      const stem = centered(tex.bar, this.minis);
+      stem.anchor.set(0, 0.5);
+      const mini = centered(this.atlas.body, this.minis);
+      mini.anchor.set(0.5, HEAD_ANCHOR);
+      const eyes = centered(this.atlas.eyes[0], this.minis);
+      eyes.anchor.set(0.5, HEAD_ANCHOR);
+      this.stem.push(stem);
+      this.mini.push(mini);
+      this.miniEyes.push(eyes);
+    }
+    for (const s of [...this.miniKnot, ...this.stem, ...this.mini, ...this.miniEyes]) s.visible = false;
   }
 
   setTheme(palette: Palette): void {
     for (const e of this.eyes) e.tint = palette.eye;
+    for (const e of this.miniEyes) e.tint = palette.eye;
+    this.eyeTint = palette.eye;
   }
 
   /** Dresses slot s as an arrowhead or a knot of the given tone. */
-  paint(s: number, tone: number, leaf: boolean, kind: number, palette: Palette): void {
+  paint(s: number, tone: number, leaf: boolean, palette: Palette): void {
     const core = this.core[s];
     core.texture = leaf ? this.atlas.body : this.tex.disc;
     core.anchor.set(0.5, leaf ? HEAD_ANCHOR : 0.5);
     core.tint = leaf ? palette.head[tone] : palette.neck[tone];
     this.ghost[s].tint = palette.ghost[tone];
-    this.sprout[s].tint = palette.neck[tone];
-    this.sprout[s].texture = this.tex.sprouts[kind];
+    this.headTint[s] = palette.head[tone];
+    this.neckTint[s] = palette.neck[tone];
   }
 
   hide(s: number): void {
     this.core[s].visible = false;
     this.eyes[s].visible = false;
     this.ghost[s].visible = false;
-    this.sprout[s].visible = false;
   }
 
   /** Places every node sprite; heads take their facing, posture and eyes from the moods. */
   draw(slots: Slots, beat: Heartbeat, moods: Moods): void {
     const { state, parent, x, y, radius, restRadius, tangentX, tangentY } = slots;
+    this.heads = 0;
+    this.knots = 0;
     for (let n = 0; n < slots.orderCount; n++) {
       const s = slots.order[n];
       if (state[s] === FREE || parent[s] < 0) continue;
       const r = Math.max(0, radius[s]);
       const swell = beat.swell[slots.depth[s]];
       const core = this.core[s];
-      const sprout = this.sprout[s];
       const ghost = this.ghost[s];
       const eyes = this.eyes[s];
       const fade = r <= SHOWN ? 0 : Math.min(1, (r - SHOWN) / FADE_SPAN);
       core.visible = fade > 0;
       core.alpha = fade;
-      sprout.visible = slots.kind[s] !== PLAIN && core.visible;
-      sprout.alpha = fade;
+      const labelled = slots.kind[s] !== PLAIN && core.visible;
       if (!slots.leaf[s]) {
         const ex = tangentX[s];
         const ey = tangentY[s];
@@ -89,11 +119,7 @@ export class Heads {
         core.scale.set((r * swell) / DISC_RADIUS);
         ghost.visible = false;
         eyes.visible = false;
-        if (sprout.visible) {
-          sprout.position.set(x[s] - ey * r * 0.9, y[s] + ex * r * 0.9);
-          sprout.rotation = Math.atan2(ex, -ey) + Math.PI / 2;
-          sprout.scale.set((r * 13) / SPROUT_SIZE);
-        }
+        if (labelled) this.sprout(s, slots.kind[s], x[s] - ey * r, y[s] + ex * r, Math.atan2(ex, -ey) + Math.PI / 2, r * swell * KNOT_UNIT, fade, moods.eye(s), 0, 0, moods.bob[s]);
         continue;
       }
       const aim = moods.face[s];
@@ -126,12 +152,59 @@ export class Heads {
         ghost.scale.set(wide * GHOST_SCALE, sc * GHOST_SCALE);
         ghost.alpha = fade;
       }
-      if (sprout.visible) {
+      if (labelled) {
         const ly = TIP * sc;
-        sprout.position.set(hx + fx * ly, hy + fy * ly);
-        sprout.rotation = aim;
-        sprout.scale.set((r * 4.3) / SPROUT_SIZE);
+        this.sprout(s, slots.kind[s], hx + fx * ly, hy + fy * ly, aim, r * swell * moods.size[s], fade, moods.eye(s), moods.eyeX[s], moods.eyeY[s], moods.bob[s]);
       }
+    }
+    for (let i = this.heads; i < this.shownHeads; i++) this.stem[i].visible = this.mini[i].visible = this.miniEyes[i].visible = false;
+    for (let i = this.knots; i < this.shownKnots; i++) this.miniKnot[i].visible = false;
+    this.shownHeads = this.heads;
+    this.shownKnots = this.knots;
+  }
+
+  /** Grows the mini-hydra of a node's label from a base point: a knot and one necked head per unit, sharing the host's face. */
+  private sprout(s: number, label: number, bx: number, by: number, dir: number, unit: number, fade: number, eye: number, gazeX: number, gazeY: number, bob: number): void {
+    if (this.knots >= MINI_KNOTS) return;
+    const knot = this.miniKnot[this.knots++];
+    knot.visible = true;
+    knot.alpha = fade;
+    knot.tint = this.neckTint[s];
+    knot.position.set(bx, by);
+    knot.scale.set((0.2 * unit) / DISC_RADIUS);
+    const len = STEM * unit;
+    const sc = (MINI * unit) / HEAD.unit;
+    for (let j = 0; j < label && this.heads < MINI_HEADS; j++) {
+      const a = dir + (label === 1 ? 0 : (j / (label - 1) - 0.5) * SPLAY) + (j % 2 === 0 ? 1.5 : -1.5) * bob;
+      const fx = Math.sin(a);
+      const fy = -Math.cos(a);
+      const hx = bx + fx * len;
+      const hy = by + fy * len;
+      const i = this.heads++;
+      const stem = this.stem[i];
+      stem.visible = true;
+      stem.alpha = fade;
+      stem.tint = this.neckTint[s];
+      stem.position.set(bx, by);
+      stem.rotation = a - Math.PI / 2;
+      stem.scale.set(len / BAR_LENGTH, (0.13 * unit) / BAR_THICK);
+      const mini = this.mini[i];
+      mini.visible = true;
+      mini.alpha = fade;
+      mini.tint = this.headTint[s];
+      mini.position.set(hx, hy);
+      mini.rotation = a;
+      mini.scale.set(sc);
+      const eyes = this.miniEyes[i];
+      const across = gazeX * GAZE_X * sc;
+      const along = gazeY * GAZE_Y * sc;
+      eyes.visible = true;
+      eyes.alpha = fade;
+      eyes.tint = this.eyeTint;
+      eyes.texture = this.atlas.eyes[eye];
+      eyes.position.set(hx - fy * across + fx * along, hy + fx * across + fy * along);
+      eyes.rotation = a;
+      eyes.scale.set(sc);
     }
   }
 }

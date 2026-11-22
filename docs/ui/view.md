@@ -29,7 +29,7 @@
 
 ## Hydra Past the Bachmann–Howard Ordinal
 
-- Past the BHO each Ordinal Markup mark is read as an exact Buchholz term (`src/math/buchholz.ts`), and the hydra is that term. A node label is the level `ν` of its `D_ν`: A labelled node carries a mini-hydra of its label that sprouts from the head tip or beside the knot: one head for `Ω`, two for a rose `Ω₂` neck.
+- Past the BHO each Ordinal Markup mark is read as an exact Buchholz term (`src/math/buchholz.ts`), and the hydra is that term. A node label is the level `ν` of its `D_ν`: A labelled node carries a mini-hydra of its label that sprouts from the head tip or beside the knot: one head for `Ω`, two for a rose `Ω₂` neck. Its heads share the host's expression, gaze and heartbeat, and the layout reserves room for it.
 - Juxtaposition is a product and `ε_(Ω+x)` is `ψ₁(Ω₂x)`. An empty slot continues the previous mark: 1 for a factor, `ω` otherwise. Slots nest two levels deep.
 - Every term is in Buchholz normal form, and the term never decreases as the ordinal grows. Where the displayed slot overflows to "Hacker Alert", the hydra computes the slot in log space; past the last mark it holds.
 

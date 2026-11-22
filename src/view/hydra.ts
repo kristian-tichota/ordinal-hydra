@@ -355,7 +355,7 @@ export class HydraView {
     const look = tone | (slots.leaf[s] << 4);
     if (slots.look[s] === look) return;
     slots.look[s] = look;
-    this.heads.paint(s, tone, slots.leaf[s] === 1, slots.kind[s], this.palette);
+    this.heads.paint(s, tone, slots.leaf[s] === 1, this.palette);
     this.necks.setTone(s, tone);
   }
 

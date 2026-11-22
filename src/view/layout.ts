@@ -4,6 +4,8 @@ import type { TreeBuf } from "./tree";
 const MAX = VIEW.maxNodes;
 const MEGA = 0.045;
 const MEGA_LOG = 11;
+const LEAF_ROOM = 1;
+const KNOT_ROOM = 3 * VIEW.headRadius;
 const RINGS = new Float32Array(64);
 for (let d = 1; d < RINGS.length; d++) RINGS[d] = RINGS[d - 1] + VIEW.ring * Math.max(VIEW.ringMin, VIEW.ringShrink ** (d - 1));
 
@@ -68,12 +70,14 @@ export class FanLayout {
       buf.thick[i] = VIEW.neckWidth * Math.min(2.6, 1 + 0.32 * w);
       if (leaf) this.maxLeafR[p] = Math.max(this.maxLeafR[p], buf.radius[i]);
       const rows = leaf && this.staggers(p) ? VIEW.staggerRows : 1;
-      const own = (2 * buf.radius[i] + VIEW.gap) / RINGS[buf.depth[i]];
+      const label = buf.kind[i];
+      const own = (2 * buf.radius[i] + VIEW.gap + (leaf ? LEAF_ROOM * label * buf.radius[i] : 0)) / RINGS[buf.depth[i]];
       this.own[i] = own;
       this.row[i] = rows > 1 ? buf.rank[i] & 1 : 0;
       if (rows > 1) this.reserve[p] = Math.max(this.reserve[p], own * (1 - 1 / rows));
       this.padStagger(buf, i);
       this.share[i] += this.reserve[i];
+      if (label > 0 && !leaf) this.share[i] += KNOT_ROOM / RINGS[buf.depth[i]];
       this.span[i] = Math.max(own / rows, this.share[i]);
       this.share[p] += this.span[i];
     }
