@@ -108,6 +108,12 @@ sup {
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
+@media (min-width: 1120px) {
+  #app.split {
+    grid-template-columns: minmax(0, 1fr) clamp(720px, 60vw, 880px);
+  }
+}
+
 #app > * {
   pointer-events: auto;
 }
@@ -492,6 +498,54 @@ button.arm::after {
   line-height: 1.15;
 }
 
+.tabs button.pinned {
+  box-shadow: inset 0 2px 0 var(--act);
+}
+
+.pin-mark {
+  position: absolute;
+  top: 4px;
+  left: 5px;
+  display: inline-flex;
+  color: var(--act);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+
+.tabs button.pinned .pin-mark {
+  opacity: 1;
+}
+
+.pin-g {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  vertical-align: 0;
+}
+
+.tabs button.holding::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--act);
+  transform-origin: left;
+  animation: hold-pin 0.38s linear forwards;
+}
+
+@keyframes hold-pin {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
 .fold .tabs button {
   border-radius: 12px;
 }
@@ -507,9 +561,10 @@ button.arm::after {
   padding: 6px 5px 5px;
 }
 
-.fold .tabs.dense button.tab-icon {
+.fold .tabs.dense button.tab-icon,
+#app.split .tabs.dense button.tab-icon {
   flex: none;
-  padding: 6px 8px 5px;
+  padding: 6px 10px 5px;
 }
 
 .tabs.dense button.tab-icon span {
@@ -563,16 +618,33 @@ button.arm::after {
   right: 3px;
 }
 
-.page {
+.pages {
   flex: 1;
+  display: flex;
+  min-height: 0;
+  gap: 8px;
+  margin: 0 8px 8px;
+}
+
+.fold .pages {
+  display: none;
+}
+
+.page {
+  flex: 1 1 0;
+  min-width: 0;
   overflow-y: auto;
   overflow-x: hidden;
   padding: 14px;
   background: var(--bg);
-  margin: 0 8px 8px;
   border-radius: var(--round);
   scrollbar-width: thin;
   font-variant-numeric: tabular-nums;
+}
+
+.page.pinned {
+  order: -1;
+  box-shadow: inset 0 2px 0 color-mix(in srgb, var(--act) 55%, transparent);
 }
 
 .sec {
@@ -729,6 +801,12 @@ button.arm::after {
   border-radius: 12px;
   line-height: 1.28;
   white-space: normal;
+  overflow: hidden;
+}
+
+#app.split .up {
+  padding: 7px 3px;
+  font-size: 11px;
 }
 
 .up:not(:disabled):not(.bought) {
@@ -1134,6 +1212,10 @@ button.arm::after {
   grid-column: 1 / -1;
 }
 
+#app.split .toasts {
+  grid-row: 2 / 3;
+}
+
 .toast {
   max-width: min(420px, 100%);
   overflow: hidden;
@@ -1345,7 +1427,8 @@ kbd {
   .portal,
   .toast,
   .badge.pop,
-  button.arm::after {
+  button.arm::after,
+  .tabs button.holding::before {
     animation: none;
   }
   .badge.pop {

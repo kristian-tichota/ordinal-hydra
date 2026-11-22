@@ -3,7 +3,7 @@ import type { State } from "../../game/state";
 import type { Confirm } from "../confirm";
 import type { Game, SettingKey } from "../contract";
 import { button, h, put, setShown, setText } from "../dom";
-import { HOTKEYS, TAB_KEYS, hint } from "../keys";
+import { HOTKEYS, PIN_KEY, TAB_KEYS, hint } from "../keys";
 import { type View, line, section, setToggle, toggle } from "../kit";
 import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
@@ -25,7 +25,7 @@ const kbd = (keys: string): string =>
     .map((k) => `<kbd>${k}</kbd>`)
     .join("–");
 
-const KEYS_HTML = [...Object.values(HOTKEYS), TAB_KEYS].map(({ key, name }) => `<span>${kbd(key)} ${name}</span>`).join("");
+const KEYS_HTML = [...Object.values(HOTKEYS), TAB_KEYS, PIN_KEY].map(({ key, name }) => `<span>${kbd(key)} ${name}</span>`).join("");
 
 const earned = (s: State): boolean => s.records.achievements.length > 0;
 

@@ -1,10 +1,58 @@
+import { SAVE_KEY } from "../config";
 import type { State } from "../game/state";
 import { button, h, put, setClass, setShown } from "./dom";
+import { ICON } from "./format";
 import type { View } from "./kit";
 
 export const TAB = { markup: 0, boosters: 1, challenges: 2, collapse: 3, verse: 4, arena: 5, options: 6 } as const;
 
 const DENSE_TABS = 6;
+const SPLIT_MIN_PX = 1120;
+const HOLD_MS = 380;
+const HOLD_DRAG_PX = 12;
+const PIN_KEY = `${SAVE_KEY}-pin`;
+
+export interface TabState {
+  readonly current: number;
+  readonly pinned: number;
+  readonly folded: boolean;
+}
+
+/** Applies a short click on tab i: opens, switches, focuses the pinned tab, or folds. */
+export function tabClick(s: TabState, i: number): TabState {
+  if (s.folded) return { current: i, pinned: s.pinned, folded: false };
+  if (i === s.current) return { current: s.current, pinned: s.pinned, folded: true };
+  return { current: i, pinned: s.pinned, folded: false };
+}
+
+/** Applies a pin toggle on tab i: unpins i, or pins i alongside the active tab. */
+export function tabPin(s: TabState, i: number): TabState {
+  if (s.pinned === i) return { current: s.current, pinned: -1, folded: s.folded };
+  if (s.folded) return { current: i, pinned: i, folded: false };
+  if (i === s.current && s.pinned >= 0) return { current: s.pinned, pinned: i, folded: false };
+  return { current: s.current, pinned: i, folded: false };
+}
+
+function readPin(): number {
+  try {
+    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(PIN_KEY) : null;
+    if (raw === null) return -1;
+    const n = Number(raw);
+    return Number.isInteger(n) && n >= 0 ? n : -1;
+  } catch {
+    return -1;
+  }
+}
+
+function writePin(index: number): void {
+  try {
+    if (typeof localStorage === "undefined") return;
+    if (index < 0) localStorage.removeItem(PIN_KEY);
+    else localStorage.setItem(PIN_KEY, String(index));
+  } catch {
+    return;
+  }
+}
 
 /** A tab's content; update runs while it is open, watch on every update. */
 export interface Page extends View {
@@ -12,6 +60,8 @@ export interface Page extends View {
 }
 
 interface Tab {
+  readonly name: string;
+  readonly utility: boolean;
   readonly button: HTMLButtonElement;
   readonly page: Page;
   readonly visible: (s: State) => boolean;
@@ -41,13 +91,13 @@ export function arrowKeys(nav: HTMLElement): void {
   });
 }
 
-/** Side panel with revealed tabs, folded to its tab strip when no tab is open. */
+/** Side panel with revealed tabs, optional held pin for split view, and folded strip state. */
 export class Tabs {
   readonly panel = h("aside", "panel");
   private readonly strip = h("nav", "tabs");
+  private readonly pages = h("div", "pages");
   private readonly tabs: Tab[] = [];
-  private current: number = TAB.options;
-  private isFolded = true;
+  private nav: TabState = { current: TAB.options, pinned: readPin(), folded: true };
   private isPrimed = false;
 
   constructor(
@@ -56,11 +106,12 @@ export class Tabs {
   ) {
     this.strip.setAttribute("role", "tablist");
     arrowKeys(this.strip);
-    put(this.panel, this.strip);
+    put(this.panel, this.strip, this.pages);
+    window.addEventListener("resize", () => this.sync());
   }
 
   get folded(): boolean {
-    return this.isFolded;
+    return this.nav.folded;
   }
 
   /** Whether the first update has run, after which reveals earn a dot. */
@@ -71,40 +122,58 @@ export class Tabs {
   /** Adds a tab shown while visible holds; utility tabs show only their icon. */
   add(name: string, visible: (s: State) => boolean, page: Page, icon = "", utility = false): void {
     const i = this.tabs.length;
-    const b = button("", () => (i === this.current && !this.isFolded ? this.close() : this.show(i)));
+    let suppressClick = false;
+    const b = button("", () => {
+      if (suppressClick) {
+        suppressClick = false;
+        return;
+      }
+      this.click(i);
+    });
     b.setAttribute("role", "tab");
     b.setAttribute("aria-selected", "false");
+    const pinMark = `<span class="pin-mark" aria-hidden="true">${ICON.pin}</span>`;
     if (utility) {
-      b.innerHTML = icon;
+      b.innerHTML = `${pinMark}${icon}`;
       b.classList.add("gear");
       b.setAttribute("aria-label", name);
-      b.title = name;
     } else if (icon) {
-      b.innerHTML = `${icon}<span>${name}</span>`;
+      b.innerHTML = `${pinMark}${icon}<span>${name}</span>`;
       b.classList.add("tab-icon");
     } else {
-      b.textContent = name;
+      b.innerHTML = `${pinMark}<span>${name}</span>`;
     }
+    this.bindHold(b, i, () => {
+      suppressClick = true;
+      window.addEventListener("pointerup", () => window.setTimeout(() => (suppressClick = false), 0), { once: true });
+      window.addEventListener("pointercancel", () => window.setTimeout(() => (suppressClick = false), 0), { once: true });
+    });
+    b.addEventListener("keydown", (e) => {
+      if (e.shiftKey && (e.key === "Enter" || e.key === " ")) {
+        e.preventDefault();
+        this.togglePin(i);
+      }
+    });
     page.root.setAttribute("role", "tabpanel");
     page.root.setAttribute("aria-label", name);
     this.strip.append(b);
-    this.panel.append(page.root);
-    this.tabs.push({ button: b, page, visible });
+    this.pages.append(page.root);
+    this.tabs.push({ name, utility, button: b, page, visible });
   }
 
   show(i: number): void {
     const tab = this.tabs[i];
     const s = this.state();
     if (!tab?.visible(s)) return;
-    this.current = i;
+    this.nav = { current: i, pinned: this.nav.pinned, folded: false };
     setShown(tab.button, true);
     setClass(tab.button, "new", false);
-    tab.page.update(s);
-    this.fold(false);
+    this.sync(s);
   }
 
   close(): void {
-    this.fold(true);
+    this.nav = { ...this.nav, folded: true };
+    this.sync();
   }
 
   /** Opens the n-th visible tab, counting from one. */
@@ -115,35 +184,127 @@ export class Tabs {
 
   /** Marks tab i with a dot unless it is open. */
   flag(i: number): void {
-    if (this.isFolded || this.current !== i) setClass(this.tabs[i].button, "new", true);
+    if (!this.isOpen(i)) setClass(this.tabs[i].button, "new", true);
   }
 
   update(s: State): void {
     let shown = 0;
+    let changed = false;
+    if (this.nav.pinned >= this.tabs.length) {
+      this.nav = { ...this.nav, pinned: -1 };
+      writePin(-1);
+      changed = true;
+    }
     for (let i = 0; i < this.tabs.length; i++) {
       const { button: b, page, visible } = this.tabs[i];
       const on = visible(s);
       if (on && b.hidden && this.isPrimed) setClass(b, "new", true);
       setShown(b, on);
       if (on) shown++;
-      if (!on && this.current === i) {
-        this.current = TAB.options;
-        this.close();
+      if (!on && this.nav.pinned === i) {
+        this.nav = { ...this.nav, pinned: -1 };
+        writePin(-1);
+        changed = true;
+      }
+      if (!on && this.nav.current === i) {
+        const keep = this.nav.pinned >= 0 && this.tabs[this.nav.pinned].visible(s);
+        this.nav = keep ? { ...this.nav, current: this.nav.pinned } : { ...this.nav, current: TAB.options, folded: true };
+        changed = true;
       }
       page.watch?.(s);
     }
     setClass(this.strip, "dense", shown >= DENSE_TABS);
-    if (!this.isFolded) this.tabs[this.current].page.update(s);
+    if (changed) this.sync(s);
+    else if (!this.nav.folded) {
+      this.tabs[this.nav.current].page.update(s);
+      const pin = this.activePin(s);
+      if (pin >= 0 && pin !== this.nav.current) this.tabs[pin].page.update(s);
+    }
     this.isPrimed = true;
   }
 
-  private fold(on: boolean): void {
-    this.isFolded = on;
-    setClass(this.app, "fold", on);
+  private canSplit(): boolean {
+    return window.innerWidth >= SPLIT_MIN_PX;
+  }
+
+  private activePin(s: State): number {
+    const p = this.nav.pinned;
+    if (p < 0 || p >= this.tabs.length || !this.canSplit()) return -1;
+    return this.tabs[p].visible(s) ? p : -1;
+  }
+
+  private isOpen(i: number): boolean {
+    if (this.nav.folded) return false;
+    if (this.nav.current === i) return true;
+    return this.activePin(this.state()) === i;
+  }
+
+  private click(i: number): void {
+    const s = this.state();
+    if (!this.tabs[i]?.visible(s)) return;
+    this.nav = tabClick(this.nav, i);
+    if (!this.nav.folded) setClass(this.tabs[i].button, "new", false);
+    this.sync(s);
+  }
+
+  private togglePin(i: number): void {
+    const s = this.state();
+    if (!this.canSplit() || !this.tabs[i]?.visible(s)) return;
+    this.nav = tabPin(this.nav, i);
+    writePin(this.nav.pinned);
+    if (this.nav.pinned === i) setClass(this.tabs[i].button, "new", false);
+    this.sync(s);
+  }
+
+  private bindHold(b: HTMLButtonElement, i: number, onHold: () => void): void {
+    let timer = 0;
+    let startX = 0;
+    let startY = 0;
+    const cancel = (): void => {
+      if (!timer) return;
+      window.clearTimeout(timer);
+      timer = 0;
+      b.classList.remove("holding");
+    };
+    b.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || !this.canSplit()) return;
+      cancel();
+      startX = e.clientX;
+      startY = e.clientY;
+      b.classList.add("holding");
+      timer = window.setTimeout(() => {
+        timer = 0;
+        b.classList.remove("holding");
+        onHold();
+        this.togglePin(i);
+      }, HOLD_MS);
+    });
+    b.addEventListener("pointermove", (e) => {
+      if (timer && Math.hypot(e.clientX - startX, e.clientY - startY) > HOLD_DRAG_PX) cancel();
+    });
+    for (const type of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(type, cancel);
+  }
+
+  private sync(s = this.state()): void {
+    const folded = this.nav.folded;
+    const pin = this.activePin(s);
+    const split = !folded && pin >= 0 && pin !== this.nav.current;
+    setClass(this.app, "fold", folded);
+    setClass(this.app, "split", split);
     for (let j = 0; j < this.tabs.length; j++) {
-      const open = !on && j === this.current;
-      setShown(this.tabs[j].page.root, open);
-      select(this.tabs[j].button, open);
+      const tab = this.tabs[j];
+      const isPin = pin === j;
+      const open = !folded && (j === this.nav.current || isPin);
+      setShown(tab.page.root, open);
+      setClass(tab.page.root, "pinned", split && isPin);
+      setClass(tab.button, "pinned", isPin);
+      select(tab.button, open);
+      const hint = isPin ? "Pinned · hold to unpin" : "Hold to pin";
+      tab.button.title = tab.utility ? `${tab.name} · ${hint}` : hint;
+    }
+    if (!folded) {
+      this.tabs[this.nav.current]?.page.update(s);
+      if (split) this.tabs[pin].page.update(s);
     }
   }
 }
