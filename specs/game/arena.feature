@@ -64,6 +64,7 @@ Feature: Arena
     Then every opponent becomes a super-opponent with a second ladder of new rewards
     And the interface announces that the rules changed
     And a cut Ω head grafts r(n) nested copies, so counts follow H and G on Buchholz terms
+    And the duel counter moves only with exact cuts and otherwise holds until the final count
     And Drain lowers Ω₂ necks, which a new charm cancels
     And the ladders span the Collapse, the Singularity, and the Omega Challenges
 

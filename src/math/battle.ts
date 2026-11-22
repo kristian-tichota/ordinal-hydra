@@ -977,8 +977,11 @@ export class TermUnfold {
   private cleaveDepth = -1;
   private cleaves = 0;
   private prunes = 0;
+  private exact = true;
+  private struck = false;
 
   reset(): void {
+    this.exact = true;
     this.open.length = 0;
     this.done = null;
     this.unwinding = false;
@@ -998,8 +1001,20 @@ export class TermUnfold {
     if (this.open.length >= TERM_OPEN_CAP) this.unwinding = true;
   }
 
+  /** Advances one beat; the count follows exact strikes only until a shortcut leaves the exact game. */
   step(b: TermBattle, rules: Rules, regrowth: Regrowth, n0: number, literal: boolean, calm = false): TermBattle {
-    if (calm) return this.calmStep(b, rules, regrowth, n0);
+    this.struck = false;
+    const next = calm ? this.calmStep(b, rules, regrowth, n0) : this.unfold(b, rules, regrowth, n0, literal);
+    this.exact &&= this.struck;
+    return this.exact ? next : { term: next.term, n: b.n, regrew: next.regrew, gain: b.gain, mark: b.mark };
+  }
+
+  private strike(b: TermBattle, rules: Rules, regrowth: Regrowth, n0: number, many: number): TermBattle {
+    this.struck = true;
+    return strikeTerm(b, rules, regrowth, n0, many);
+  }
+
+  private unfold(b: TermBattle, rules: Rules, regrowth: Regrowth, n0: number, literal: boolean): TermBattle {
     while (this.open.length > 0 && Bu.cmp(b.term, this.open[this.open.length - 1].mark) <= 0) {
       const top = this.open.pop()!;
       this.done = { v: top.v, a: top.a };
@@ -1017,12 +1032,12 @@ export class TermUnfold {
     if (last === 0) {
       this.cleaveDepth = -1;
       this.cleaves = 0;
-      if (literal && head.n <= LITERAL_HEADS) return strikeTerm(b, rules, regrowth, n0, 1);
+      if (literal && head.n <= LITERAL_HEADS) return this.strike(b, rules, regrowth, n0, 1);
       if (b.term.length === 1) {
-        if (head.n <= FINAL_BLOWS) return strikeTerm(b, rules, regrowth, n0, 1);
-        return strikeTerm(b, rules, regrowth, n0, head.n - FINAL_BLOWS);
+        if (head.n <= FINAL_BLOWS) return this.strike(b, rules, regrowth, n0, 1);
+        return this.strike(b, rules, regrowth, n0, head.n - FINAL_BLOWS);
       }
-      return strikeTerm(b, rules, regrowth, n0, head.n);
+      return this.strike(b, rules, regrowth, n0, head.n);
     }
     const orpheus = !!rules.lull;
     const fresh = orpheus && !b.mark;
@@ -1082,7 +1097,7 @@ export class TermUnfold {
     if (literal) {
       this.cleaveDepth = -1;
       this.cleaves = 0;
-      return strikeTerm(b, rules, regrowth, n0, 1);
+      return this.strike(b, rules, regrowth, n0, 1);
     }
     const p = path[last - 1].sum[path[last - 1].i];
     const r = regrown(regrowth, n);
@@ -1130,9 +1145,9 @@ export class TermUnfold {
     }
     const i = rules.volley ? 0 : b.term.length - 1;
     const head = b.term[i];
-    if (b.term.length > 1) return strikeTerm(b, rules, regrowth, n0, head.n);
-    if (head.n > FINAL_BLOWS) return strikeTerm(b, rules, regrowth, n0, head.n - FINAL_BLOWS);
-    return strikeTerm(b, rules, regrowth, n0, 1);
+    if (b.term.length > 1) return this.strike(b, rules, regrowth, n0, head.n);
+    if (head.n > FINAL_BLOWS) return this.strike(b, rules, regrowth, n0, head.n - FINAL_BLOWS);
+    return this.strike(b, rules, regrowth, n0, 1);
   }
 }
 

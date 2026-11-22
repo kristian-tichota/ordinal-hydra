@@ -368,6 +368,19 @@ describe("Buchholz duels", () => {
     expect(heads).toEqual([5, 4, 3, 2, 1]);
   });
 
+  it("counts exact strikes only, then holds the count through shortcuts and the calm", () => {
+    let b: TermBattle = { term: Bu.add(eps0, bnat(3)), n: 10, regrew: 0, gain: 0, mark: null };
+    const u = new TermUnfold();
+    const counts: number[] = [];
+    for (let i = 0; i < 80 && b.term.length > 0; i++) {
+      b = u.step(b, {}, lin, 10, i < 4, i >= 40);
+      counts.push(shownTerm(b, {}, 10));
+    }
+    expect(b.term.length).toBe(0);
+    expect(counts.slice(0, 3)).toEqual([11, 12, 13]);
+    expect(new Set(counts.slice(3))).toEqual(new Set([13]));
+  });
+
   it("unfolds deep Buchholz terms without cleaving loops or two-beat oscillations", () => {
     const cases: [Bu.B, Rules, Regrowth, number][] = [
       [psiTerm(3.5515531597201663e275), {}, lin, 35],
