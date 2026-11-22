@@ -139,6 +139,30 @@ describe("tree folding", () => {
     buildOrd(buf, [ord[0], { exp: ord[1].exp, coef: 499 }], 12, false);
     expect(Array.from(buf.key.subarray(0, buf.count))).not.toContain(cutKey);
   });
+
+  it("distinguishes compact subtrees by descendant copy counts and keeps the duel focus leaf drawn", () => {
+    const buf = new TreeBuf();
+    buildOrd(buf, fromInt(3 ** 26 - 1, 3), 12, false);
+    expect(buf.kids[buf.focus]).toBe(0);
+    expect(buf.times[buf.focus]).toBe(1);
+
+    const tall = [{ exp: [{ exp: [{ exp: [], coef: 1 }], coef: 1 }, { exp: [], coef: 1e10 }], coef: 1 }];
+    buildOrd(buf, tall, 12, false);
+    expect(buf.kids[buf.focus]).toBe(0);
+    expect(buf.times[buf.focus]).toBe(1);
+    const keyBefore = buf.key[buf.focus];
+    const tallNext = [{ exp: [{ exp: [{ exp: [], coef: 1 }], coef: 1 }, { exp: [], coef: 1e10 - 1 }], coef: 1 }];
+    buildOrd(buf, tallNext, 12, false);
+    expect(buf.key[buf.focus]).not.toBe(keyBefore);
+
+    const a = [{ exp: [{ exp: [], coef: 2 }], coef: 2 }];
+    const b = [{ exp: [{ exp: [], coef: 2 }], coef: 1 }, { exp: [{ exp: [], coef: 1 }], coef: 1 }];
+    buildOrd(buf, a, 1, false);
+    const aHeads = ends(buf).heads;
+    buildOrd(buf, b, 1, false);
+    expect(ends(buf).heads).toBe(3);
+    expect(aHeads).toBe(4);
+  });
 });
 
 function rootKeys(buf: TreeBuf): number[] {

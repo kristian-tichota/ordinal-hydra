@@ -17,12 +17,12 @@ function mixKey(a: number, b: number): number {
 
 /** Caps visible ends: the focus path opens first, then levels breadth-first, then runs expand within budget. */
 export class Folder {
-  private readonly leaves = new Float32Array(MAX);
+  private readonly leaves = new Float64Array(MAX);
   private readonly first = new Int16Array(MAX);
   private readonly next = new Int16Array(MAX);
   private readonly lead = new Int16Array(MAX);
   private readonly eldest = new Int16Array(MAX);
-  private readonly run = new Float32Array(MAX);
+  private readonly run = new Float64Array(MAX);
   private readonly members = new Uint16Array(MAX);
   private readonly open = new Uint8Array(MAX);
   private readonly show = new Uint16Array(MAX);
@@ -38,10 +38,11 @@ export class Folder {
   private readonly outKind = new Uint8Array(MAX);
   private readonly outKey = new Int32Array(MAX);
   private readonly outRank = new Int16Array(MAX);
-  private readonly outTimes = new Float32Array(MAX);
+  private readonly outTimes = new Float64Array(MAX);
   private outCount = 0;
   private levels = 0;
   private forced = 0;
+  private focusLeaf = -1;
   private focusOut = -1;
 
   fold(buf: TreeBuf, cap: number, expand = false): void {
@@ -49,7 +50,7 @@ export class Folder {
     if (n <= 1) return;
     this.summarize(buf, n);
     this.groupRuns(buf, n);
-    this.markPath(buf);
+    this.markPath(buf, expand);
     const opened = this.openLevels(cap);
     this.splitRuns(cap, opened, expand);
     this.rewrite(buf, n);
@@ -99,19 +100,29 @@ export class Folder {
     }
   }
 
-  /** Opens focus-path units and marks focused run leads. */
-  private markPath(buf: TreeBuf): void {
+  /** Opens focus-path units, marks focused run leads, and reserves one drawn focus leaf. */
+  private markPath(buf: TreeBuf, expand: boolean): void {
     this.forced = 0;
+    this.focusLeaf = -1;
     let depth = 0;
     for (let a = buf.focus; a > 0 && depth <= MAX_LEVELS; a = buf.parent[a]) this.chain[depth++] = a;
     for (let u = 0, d = depth - 1; d >= 0; d--) {
       const a = this.chain[d];
       const lead = this.lead[a] >= 0 ? this.lead[a] : a;
       let b = this.first[u];
-      for (let c = this.first[buf.parent[a]]; c !== lead && c >= 0 && b >= 0; c = this.next[c]) b = this.next[b];
+      for (let c = this.first[buf.parent[a]]; c !== lead && c >= 0 && b >= 0; ) {
+        for (let k = this.members[c]; k > 0 && c >= 0; k--) c = this.next[c];
+        for (let k = this.members[b]; k > 0 && b >= 0; k--) b = this.next[b];
+      }
       if (b < 0) break;
       this.focusLead[b] = 1;
-      if (d === 0) break;
+      if (d === 0) {
+        if (expand && this.first[b] < 0 && this.run[b] > 1) {
+          this.focusLeaf = b;
+          this.forced++;
+        }
+        break;
+      }
       u = b;
       this.path[u] = 1;
       this.forced += this.leads(u, 0) - 1;
@@ -189,12 +200,13 @@ export class Folder {
             continue;
           }
           const sn = this.subNodes(c);
-          const fitHeads = 1 + Math.floor(Math.max(0, cap - total) / e);
+          const reserved = c === this.focusLeaf ? 1 : 0;
+          const fitHeads = 1 + reserved + Math.floor(Math.max(0, cap - total) / e);
           const fitNodes = 1 + Math.floor(Math.max(0, MAX - usedNodes) / sn);
           const limit = exact ? this.run[c] : onFocus ? (e === 1 ? FOCUS_LEAF_MAX : FOCUS_BRANCH_MAX) : e === 1 ? SIDE_LEAF_MAX : SIDE_BRANCH_MAX;
           const k = Math.min(Math.floor(this.run[c]), limit, fitHeads, fitNodes);
           if (k <= 1) continue;
-          total += (k - 1) * e;
+          total += (k - 1 - reserved) * e;
           usedNodes += (k - 1) * sn;
           this.show[c] = k;
         }

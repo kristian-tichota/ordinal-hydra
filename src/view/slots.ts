@@ -24,7 +24,7 @@ export class Slots {
   readonly angle = new Float32Array(SLOTS);
   readonly restRadius = new Float32Array(SLOTS);
   readonly thickness = new Float32Array(SLOTS);
-  readonly copies = new Float32Array(SLOTS);
+  readonly copies = new Float64Array(SLOTS);
   readonly restSeg = new Float64Array(SLOTS);
   readonly restLen = new Float32Array(SLOTS);
 

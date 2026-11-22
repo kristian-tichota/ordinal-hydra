@@ -451,7 +451,7 @@ export function consume(b: Battle, rules: Rules, regrowth: Regrowth, n0: number,
 export const VISIBLE = 12;
 const DETAIL = 6;
 const MAX_BURSTS = 5;
-const VOLLEY_BURSTS = 12;
+const VOLLEY_BURSTS = 5;
 const ASTRO_DETAIL = 5;
 const ASTRO_SUCC_BURST = 8;
 const ASTRO_LIM_BURST = 4;
@@ -499,6 +499,7 @@ export class Unfold {
   kind: typeof BLOW | typeof HEADS | typeof COPIES | typeof NECKS = BLOW;
   private readonly open: { mark: Ord; exp: Ord; astro?: boolean }[] = [];
   private done: Ord | null = null;
+  private lastExp: Ord | null = null;
   private unwinding = false;
   private bursts = 0;
   private bulkStride = 0;
@@ -506,6 +507,7 @@ export class Unfold {
   reset(): void {
     this.open.length = 0;
     this.done = null;
+    this.lastExp = null;
     this.unwinding = false;
     this.bursts = 0;
     this.bulkStride = 0;
@@ -549,6 +551,7 @@ export class Unfold {
         return inAstro ? this.unwindAstro(b, rules, regrowth, n0) : this.sweep(b, rules, regrowth, n0, false);
       }
       this.kind = BLOW;
+      this.lastExp = t.exp;
       open.push({ mark: dropOne(b.ord, i), exp: t.exp });
       return strike(b, rules, regrowth, n0, 1);
     }
@@ -577,14 +580,18 @@ export class Unfold {
       const next = settleAt(b, open[open.length - 1].mark, rules, regrowth, n0);
       return !rules.volley && !shown(next, rules, n0).isFinite() ? this.sweep(next, rules, regrowth, n0, false) : next;
     }
-    const thinning = this.done !== null && cmp(this.done, t.exp) === 0;
+    const bigSucc = isSucc(t.exp) && t.exp[t.exp.length - 1].coef > LITERAL_HEADS;
+    const steppingTail = bigSucc && this.lastExp !== null && isSucc(this.lastExp) && cmp(pred(this.lastExp), t.exp) === 0;
+    const tailStop = steppingTail && Boolean(rules.volley || torchSucc);
+    const thinning = (this.done !== null && cmp(this.done, t.exp) === 0) || tailStop;
     const repeated = rules.volley && open.some((o) => cmp(o.exp, t.exp) === 0);
     const maxBursts = rules.volley ? VOLLEY_BURSTS : MAX_BURSTS;
-    const literalRun = (r <= 1 || torchSucc) && open.length < 16;
+    const literalRun = (r <= 1 || (torchSucc && !bigSucc)) && open.length < 16;
     let next: Battle;
     if (!thinning && !repeated && (literalRun || (open.length < DETAIL && this.bursts < maxBursts))) {
       this.kind = BLOW;
       if (!literalRun) this.bursts++;
+      this.lastExp = t.exp;
       open.push({ mark: dropOne(b.ord, i), exp: t.exp });
       next = strike(b, rules, regrowth, n0, 1);
     } else if (!rules.volley && b.ord.length === 1 && finiteValue(t.exp) === 1 && t.coef > 1 && (open.length === 0 || (open.length === 1 && open[0].mark.length === 0))) {
@@ -592,8 +599,9 @@ export class Unfold {
       this.done = null;
       next = consume(b, rules, regrowth, n0, t.coef - 1);
     } else {
-      const cap = open.length >= DETAIL || this.bursts >= maxBursts;
+      const cap = open.length >= DETAIL || this.bursts >= maxBursts || tailStop;
       if (cap) this.unwinding = true;
+      if (tailStop) this.lastExp = null;
       this.kind = COPIES;
       next = cap && open.length > 0 ? settleAt(b, open[open.length - 1].mark, rules, regrowth, n0) : consume(b, rules, regrowth, n0, t.coef);
     }
@@ -627,16 +635,18 @@ export class Unfold {
       if (t.coef <= FINAL_BLOWS) return strike(b, rules, regrowth, n0, 1);
       return strike(b, rules, regrowth, n0, t.coef - FINAL_BLOWS);
     }
+    const k = finiteValue(t.exp);
+    const deep = k === null || k > 3;
     const torchSucc = Boolean(rules.torch && isSucc(t.exp));
     const r = copiesAt(regrowth, rules.lull && !b.mark ? new Decimal(n0) : b.n);
     const finite = shown(b, rules, n0).isFinite() && (torchSucc || Number.isFinite(r));
-    if (!finite) {
-      if (!rules.volley && t.coef > 1) {
+    if (!finite || (b.ord.length === 1 && deep)) {
+      if (t.coef > 1) {
         this.reset();
         this.kind = COPIES;
         return consume(b, rules, regrowth, n0, t.coef - 1);
       }
-      if (rules.volley) return consume(b, rules, regrowth, n0, t.coef);
+      if (!finite && rules.volley && b.ord.length > 1) return consume(b, rules, regrowth, n0, t.coef);
       return this.calmAstro({ ...b, base: b.ord }, rules, regrowth, n0);
     }
     if (t.coef > CALM_SUCC_BURST) {
@@ -651,8 +661,6 @@ export class Unfold {
       this.kind = COPIES;
       return consume(b, rules, regrowth, n0, 1);
     }
-    const k = finiteValue(t.exp);
-    if (rules.torch && !rules.volley && (k === null || k > 3)) return this.calmAstro({ ...b, base: b.ord }, rules, regrowth, n0);
     this.kind = BLOW;
     if (!rules.volley) {
       this.open.length = 0;
@@ -858,6 +866,7 @@ export interface TermBattle {
 const GRAFT_CAP = 16;
 const GRAFT_STEP = 4;
 const GRAFT_DEPTH = 20;
+const TERM_OPEN_CAP = 6;
 
 /** Returns the depth of the head that the next blow cuts. */
 export function cutDepth(term: Bu.B, largestFirst: boolean): number {
@@ -962,16 +971,40 @@ function rebuildAll(path: readonly Step[], d: number, rep: Bu.B, stop: number): 
 
 /** Steps a Buchholz duel visually: grafts cardinal heads in crazy mode and unwinds layers calmly in calm mode. */
 export class TermUnfold {
-  private lastBurst = -1;
+  private readonly open: { mark: Bu.B; v: number; a: Bu.B }[] = [];
+  private done: { v: number; a: Bu.B } | null = null;
+  private unwinding = false;
+  private cleaveDepth = -1;
+  private cleaves = 0;
   private prunes = 0;
 
   reset(): void {
-    this.lastBurst = -1;
+    this.open.length = 0;
+    this.done = null;
+    this.unwinding = false;
+    this.cleaveDepth = -1;
+    this.cleaves = 0;
     this.prunes = 0;
+  }
+
+  private pushOpen(path: readonly Step[], limit: number): void {
+    for (let e = 0; e < limit; e++) {
+      const t = path[e].sum[path[e].i];
+      if (t.n <= 1) continue;
+      const mark = rebuild(path, e, Bu.ZERO, 0);
+      const top = this.open[this.open.length - 1];
+      if (!top || Bu.cmp(top.mark, mark) !== 0) this.open.push({ mark, v: t.v, a: t.a });
+    }
+    if (this.open.length >= TERM_OPEN_CAP) this.unwinding = true;
   }
 
   step(b: TermBattle, rules: Rules, regrowth: Regrowth, n0: number, literal: boolean, calm = false): TermBattle {
     if (calm) return this.calmStep(b, rules, regrowth, n0);
+    while (this.open.length > 0 && Bu.cmp(b.term, this.open[this.open.length - 1].mark) <= 0) {
+      const top = this.open.pop()!;
+      this.done = { v: top.v, a: top.a };
+    }
+    if (this.open.length === 0) this.unwinding = false;
     const path: Step[] = [];
     for (let sum = b.term, first = !!rules.volley; ; first = false) {
       const i = first ? 0 : sum.length - 1;
@@ -982,7 +1015,8 @@ export class TermUnfold {
     const last = path.length - 1;
     const head = path[last].sum[path[last].i];
     if (last === 0) {
-      this.lastBurst = -1;
+      this.cleaveDepth = -1;
+      this.cleaves = 0;
       if (literal && head.n <= LITERAL_HEADS) return strikeTerm(b, rules, regrowth, n0, 1);
       if (b.term.length === 1) {
         if (head.n <= FINAL_BLOWS) return strikeTerm(b, rules, regrowth, n0, 1);
@@ -990,27 +1024,49 @@ export class TermUnfold {
       }
       return strikeTerm(b, rules, regrowth, n0, head.n);
     }
-    if (head.v > 0) {
-      if (!literal && rules.volley && head.n > 1 && this.lastBurst === last) {
-        this.lastBurst = -1;
-        const term = rebuildAll(path, last, Bu.ZERO, 0);
-        return { term, n: b.n, regrew: 0, gain: b.gain + head.n, mark: b.mark };
+    const orpheus = !!rules.lull;
+    const fresh = orpheus && !b.mark;
+    const mark = fresh ? replaceOne(b.term, path[0].i, Bu.ZERO) : b.mark;
+    const n = fresh ? n0 : b.n;
+    if (!literal && this.unwinding && this.open.length > 0) {
+      const top = this.open.pop()!;
+      this.done = { v: top.v, a: top.a };
+      this.cleaveDepth = -1;
+      this.cleaves = 0;
+      const next: TermBattle = { term: top.mark, n: rules.volley ? n : n + 1, regrew: 0, gain: rules.volley ? b.gain + 1 : b.gain, mark };
+      return orpheus ? settleTerm(next, n0) : next;
+    }
+    if (!literal && this.done) {
+      for (let e = last; e >= 0; e--) {
+        const t = path[e].sum[path[e].i];
+        if (t.n > 1 && t.v === this.done.v && Bu.cmp(t.a, this.done.a) === 0) {
+          this.done = null;
+          this.cleaveDepth = -1;
+          this.cleaves = 0;
+          const keepOne = e === 0 && b.term.length === 1;
+          const take = keepOne ? t.n - 1 : t.n;
+          const rep: Bu.B = keepOne ? [{ v: t.v, a: t.a, n: 1 }] : Bu.ZERO;
+          this.pushOpen(path, e);
+          const term = rebuildAll(path, e, rep, 0);
+          if (orpheus && !b.mark && e === 0) return { term, n: n0, regrew: 0, gain: b.gain + take, mark: null };
+          const next: TermBattle = { term, n: rules.volley ? n : n + take, regrew: 0, gain: rules.volley ? b.gain + take : b.gain, mark };
+          return orpheus ? settleTerm(next, n0) : next;
+        }
       }
-      const orpheus = !!rules.lull;
-      const fresh = orpheus && !b.mark;
-      const mark = fresh ? replaceOne(b.term, path[0].i, Bu.ZERO) : b.mark;
-      const n = fresh ? n0 : b.n;
+    }
+    if (head.v > 0) {
+      this.cleaveDepth = -1;
+      this.cleaves = 0;
       const r = regrown(regrowth, n);
       if (last >= GRAFT_DEPTH - 4) {
-        this.lastBurst = -1;
         const drop = 4 + (this.prunes++ % 4) * 2;
         const cutAt = Math.max(2, last - drop);
         const burst = Math.max(2, Math.min(r, 8));
         const rep: Bu.B = this.prunes % 3 === 0 ? Bu.ZERO : [{ v: 0, a: Bu.ZERO, n: burst }];
+        this.pushOpen(path, cutAt);
         const term = rebuildAll(path, cutAt, rep, 0);
         return { term, n: n + 1, regrew: 0, gain: b.gain, mark };
       }
-      this.lastBurst = last;
       const u = head.v - 1;
       let j = last - 1;
       while (j > 0 && path[j].sum[path[j].i].v > u) j--;
@@ -1018,35 +1074,36 @@ export class TermUnfold {
       let graft: Bu.B = [{ v: u, a: Bu.ZERO, n: 1 }];
       const fit = Math.floor((GRAFT_DEPTH - last) / (last - j));
       for (let k = Math.max(1, Math.min(r, GRAFT_STEP, fit)); k > 0; k--) graft = [{ v: u, a: rebuild(path, last, graft, j + 1), n: 1 }];
+      this.pushOpen(path, j + 1);
       const term = rebuild(path, j, [{ v: y.v, a: rebuild(path, last, graft, j + 1), n: 1 }], 0);
       const next: TermBattle = { term, n, regrew: r, gain: b.gain, mark };
       return orpheus ? settleTerm(next, n0) : next;
     }
-    const p = path[last - 1].sum[path[last - 1].i];
-    const orpheus = !!rules.lull;
-    const fresh = orpheus && !b.mark;
-    const mark = fresh ? replaceOne(b.term, path[0].i, Bu.ZERO) : b.mark;
-    const n = fresh ? n0 : b.n;
-    if (!literal && p.n > 1 && this.lastBurst === last - 1) {
-      this.lastBurst = -1;
-      const term = rebuildAll(path, last - 1, Bu.ZERO, 0);
-      const next: TermBattle = { term, n: rules.volley ? n : n + p.n, regrew: 0, gain: rules.volley ? b.gain + p.n : b.gain, mark };
-      return orpheus ? settleTerm(next, n0) : next;
-    }
-    if (literal && head.n <= LITERAL_HEADS) {
-      this.lastBurst = last - 1;
+    if (literal) {
+      this.cleaveDepth = -1;
+      this.cleaves = 0;
       return strikeTerm(b, rules, regrowth, n0, 1);
     }
+    const p = path[last - 1].sum[path[last - 1].i];
     const r = regrown(regrowth, n);
     const torch = rules.torch && last === 1;
-    const cleave = !literal && !torch && head.n > 1 && last > 1 && this.lastBurst !== last - 1;
+    if (this.cleaveDepth !== last) {
+      this.cleaveDepth = last;
+      this.cleaves = 0;
+    }
+    const cleave = !literal && !torch && head.n > 1 && last > 1 && this.cleaves < 1;
     const trimmed = cleave ? replaceOne(p.a, path[last].i, Bu.ZERO) : dropAll(p.a, path[last].i);
     const count = torch ? 1 : r;
-    const burstOne = cleave || (!literal && p.n > 1 && last > 1 && trimmed.length === 0 && !torch);
-    const term = burstOne
+    if (cleave) {
+      this.cleaves++;
+      this.pushOpen(path, last);
+    } else {
+      this.cleaves = 0;
+      this.pushOpen(path, last - 1);
+    }
+    const term = cleave
       ? rebuild(path, last - 1, [{ v: p.v, a: trimmed, n: count }], 0)
       : rebuildAll(path, last - 1, [{ v: p.v, a: trimmed, n: count }], 0);
-    this.lastBurst = cleave ? -1 : last - 1;
     const next: TermBattle = { term, n: torch ? n + head.n : n, regrew: torch ? 0 : count, gain: b.gain, mark };
     return orpheus ? settleTerm(next, n0) : next;
   }

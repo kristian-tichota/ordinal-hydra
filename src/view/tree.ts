@@ -7,7 +7,6 @@ import { FanLayout } from "./layout";
 const MAX = VIEW.maxNodes;
 const MAX_DEPTH = 60;
 const ROOT_KEY = 0x51ed270b;
-const F32_MAX = 3e38;
 const EXACT = 2 ** 53;
 const NOISE = 2 ** -50;
 const LOOSE_HEADS = 24;
@@ -23,6 +22,12 @@ function childKey(parentKey: number, index: number): number {
   return (h ^ (h >>> 16)) | 0;
 }
 
+function multHash(n: number): number {
+  const lo = n >>> 0;
+  const hi = Math.floor(n / 4294967296) >>> 0;
+  return hi === 0 ? lo | 0 : childKey(lo | 0, hi | 0);
+}
+
 /** Flat hydra tree in typed arrays: grown, folded to a head cap, then laid out. */
 export class TreeBuf {
   count = 0;
@@ -33,8 +38,8 @@ export class TreeBuf {
   readonly kind = new Uint8Array(MAX);
   readonly key = new Int32Array(MAX);
   readonly kids = new Uint16Array(MAX);
-  readonly times = new Float32Array(MAX);
-  readonly mult = new Float32Array(MAX);
+  readonly times = new Float64Array(MAX);
+  readonly mult = new Float64Array(MAX);
   readonly angle = new Float32Array(MAX);
   readonly x = new Float32Array(MAX);
   readonly y = new Float32Array(MAX);
@@ -42,7 +47,7 @@ export class TreeBuf {
   readonly thick = new Float32Array(MAX);
   /** Order in which each node joined its run of identical siblings. */
   readonly rank = new Int16Array(MAX);
-  /** Hash of each subtree's shape, ignoring copy counts. */
+  /** Hash of each subtree's shape, including descendant copy counts. */
   readonly shape = new Int32Array(MAX);
   private readonly first = new Int16Array(MAX);
   private readonly next = new Int16Array(MAX);
@@ -80,23 +85,29 @@ export class TreeBuf {
     const i = this.push(parent, kind, 0);
     if (i < 0) return -1;
     this.kids[parent]++;
-    this.mult[i] = Math.min(copies, F32_MAX);
+    this.mult[i] = copies;
     return i;
   }
 
   /** Hashes subtree shapes and keys each node by its parent's key and its rank within its run, or by its sibling position. */
   rekey(byPlace = false): void {
     const n = this.count;
-    const { parent, first, next, shape, key, rank } = this;
-    for (let i = 0; i < n; i++) {
-      first[i] = -1;
-      shape[i] = this.kind[i] + 1;
-    }
+    const { parent, first, next, shape, key, rank, mult } = this;
+    for (let i = 0; i < n; i++) first[i] = -1;
     for (let i = n - 1; i > 0; i--) {
       const p = parent[i];
-      shape[p] = childKey(shape[p], shape[i]);
       next[i] = first[p];
       first[p] = i;
+    }
+    for (let p = n - 1; p >= 0; p--) {
+      let h = this.kind[p] + 1;
+      for (let c = first[p]; c >= 0; ) {
+        const sh = shape[c];
+        let total = 0;
+        for (; c >= 0 && shape[c] === sh; c = next[c]) total += mult[c];
+        h = childKey(h, total === 1 ? sh : childKey(sh ^ 0x5bd1e995, multHash(total)));
+      }
+      shape[p] = h;
     }
     for (let p = 0; p < n; p++) {
       for (let c = first[p], at = 0; c >= 0; ) {

@@ -230,6 +230,36 @@ describe("battle playback", () => {
       }
     }
   });
+
+  it("avoids large finite-tail stalls and finishes calm wind-down for 10¹⁰ steady regrowth", () => {
+    const steady: Regrowth = { kind: "const", c: 1e10 };
+    for (const rules of [{ volley: true }, { torch: true }, { drain: true }] as Rules[]) {
+      const f = prepare(rules, fighter(fromInt(1e12, 5), 5, steady), []);
+      const u = new Unfold();
+      let b: Battle = { ord: f.ord, n: new Decimal(f.n0), regrew: 0, gain: new Decimal(0), mark: null };
+      let prev = "";
+      let calm = 0;
+      for (let beat = 0; beat < 80 && b.ord.length > 0; beat++) {
+        const late = beat >= 25;
+        if (late) calm++;
+        b = u.step(b, rules, f.regrowth, f.n0, beat < 4 ? LITERAL : PACED, late);
+        const sig = b.ord.map((t) => `${t.coef}:${t.exp.length}`).join(",");
+        if (beat >= 4 && !late && prev === sig && b.ord.length > 1) {
+          let streak = 1;
+          while (streak < 4 && b.ord.length > 0) {
+            b = u.step(b, rules, f.regrowth, f.n0, PACED, false);
+            if (b.ord.map((t) => `${t.coef}:${t.exp.length}`).join(",") !== sig) break;
+            streak++;
+          }
+          expect(streak).toBeLessThan(4);
+        }
+        prev = sig;
+      }
+      expect(b.ord.length).toBe(0);
+      expect(calm).toBeLessThanOrEqual(22);
+      expect(strengthText(tally(rules, f, b)!)).toBe(strengthText(evaluate(rules, f)));
+    }
+  });
 });
 
 describe("winning blow", () => {
@@ -336,5 +366,27 @@ describe("Buchholz duels", () => {
     expect(b.term.length).toBe(0);
     expect(calm).toBeLessThanOrEqual(16);
     expect(heads).toEqual([5, 4, 3, 2, 1]);
+  });
+
+  it("unfolds deep Buchholz terms without cleaving loops or two-beat oscillations", () => {
+    const cases: [Bu.B, Rules, Regrowth, number][] = [
+      [psiTerm(3.5515531597201663e275), {}, lin, 35],
+      [psiTerm(3.5515531597201663e275), {}, { kind: "exp" }, 35],
+      [psiTerm(BHO), { volley: true }, { kind: "exp" }, 35],
+    ];
+    for (const [term, rules, regrowth, n0] of cases) {
+      let b: TermBattle = { term, n: n0, regrew: 0, gain: 0, mark: null };
+      const u = new TermUnfold();
+      const seen = new Set<string>();
+      const depths: number[] = [];
+      for (let i = 0; i < 40 && b.term.length > 0; i++) {
+        b = u.step(b, rules, regrowth, n0, i < 4);
+        const sig = Bu.termHtml(b.term);
+        expect(seen.has(sig)).toBe(false);
+        seen.add(sig);
+        depths.push(termDepth(b.term));
+      }
+      expect(new Set(depths.slice(4)).size).toBeGreaterThanOrEqual(3);
+    }
   });
 });

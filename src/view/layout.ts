@@ -11,7 +11,7 @@ for (let d = 1; d < RINGS.length; d++) RINGS[d] = RINGS[d - 1] + VIEW.ring * Mat
 export class FanLayout {
   private readonly first = new Int16Array(MAX);
   private readonly next = new Int16Array(MAX);
-  private readonly load = new Float32Array(MAX);
+  private readonly load = new Float64Array(MAX);
   private readonly leafKids = new Uint16Array(MAX);
   private readonly reserve = new Float32Array(MAX);
   private readonly share = new Float32Array(MAX);
