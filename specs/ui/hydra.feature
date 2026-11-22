@@ -8,6 +8,13 @@ Feature: Hydra view
     And the animation follows the display refresh rate
     And motion never overshoots and the camera holds still while the hydra fits
 
+  Scenario: Fast growth
+    When the ordinal grows or resets faster than about five times a second
+    Then at most about five heads appear per second, each of a higher tier
+    And the terms that change faster stay hidden until growth slows
+    And fast automatic resets show as the peak of their cycle
+    And player commands show at once
+
   Scenario: Moods
     Given each head has a temperament from its place in the hydra
     When the player hovers a reset, a growth, or a fight button, presses buttons, rests on or pokes a head, or stays idle
@@ -26,6 +33,12 @@ Feature: Hydra view
     And the tool circles the hydra at the angle of the next cut and faces that head
     And each cut draws a stroke across the cut neck
     And the tool chops at a calm rate however fast the blows come
+
+  Scenario: Lively duels
+    Then every beat of a duel changes the hydra visibly
+    And a regrowth too large to draw appears once and falls in the next beat
+    And the counter shows an exact count as a number or a Hardy symbol
+    And a duel ends within about twenty seconds with a sweep to the final count
 
   Scenario: Look
     Then the hydra is a flat teal node-link tree rooted in its body

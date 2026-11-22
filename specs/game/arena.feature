@@ -7,7 +7,7 @@ Feature: Arena
     Then a copy of the current hydra is slain by the opponent's style
     And the result is the number of blows withstood
     And the battle plays as exact snapshots that show each regrowth, then thin runs of copies
-    And the duel plays on to its end, and after 30 seconds the player can end it early
+    And the duel plays to its end within about twenty seconds, and the player can end it early
 
   Scenario: Records pay two currencies
     When a result passes a new stamina tier

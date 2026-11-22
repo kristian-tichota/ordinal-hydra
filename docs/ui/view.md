@@ -4,13 +4,20 @@
 
 - PixiJS draws the hydra; the interface is DOM.
 - The simulation runs at a fixed 60 Hz. Rendering runs at the display rate. Every animated value is a critically damped spring stepped by its exact solution, so motion does not overshoot and does not depend on the frame rate.
-- The tree is rebuilt at most 30 times per second into typed arrays. Nodes are matched by path hash, so unchanged necks keep their motion. Siblings stay in Cantor normal form order; within a run of identical siblings a node is keyed by the order in which it joined the run, and each new copy takes a seeded position in the run, so new heads appear at varying spots. A duel cuts the newest copy, which is the head that the next frame removes.
+- The tree is rebuilt into typed arrays when the shown ordinal changes. Nodes are matched by path hash, so unchanged necks keep their motion. Siblings stay in Cantor normal form order; within a run of identical siblings a node is keyed by the order in which it joined the run, and each new copy takes a seeded position in the run, so new heads appear at varying spots. A duel cuts the newest copy, which is the head that the next frame removes.
 - The hydra is a node-link tree. The body is the root, knots are branch points, and heads are arrowheads with slit eyes. Necks are one mesh of tapered cubic ribbons.
 - Nodes rest on concentric depth rings of an upward fan. Each subtree receives an angle that keeps every node clear of its neighbors. Six or more sibling heads alternate between two rows. A crowded fan first shrinks heads to 75 %, then widens all rings.
 - Each neck is a joint: its angle relative to the parent neck and its length spring toward the rest layout, so a subtree rotates rigidly with its parent. New heads extend from their parent and cut heads retract into it. One slow wave travels across the fan. Necks undulate and a heartbeat travels from the body to the heads.
 - The camera holds still while the hydra fits. It reframes at once when the hydra overflows and zooms in only to the bounds of the last 1.2 s.
-- At most `VIEW.headCap` ends are visible. Levels open breadth-first, then runs of identical siblings split, deepest first. An unsplit run shows its eldest copy with a `×n` badge; a folded head also shows a second arrowhead behind it.
+- At most `VIEW.headCap` ends are visible. Levels open breadth-first, then runs of identical siblings split, deepest first. An unsplit run shows its eldest copy with a `×n` badge; a folded head also shows a second arrowhead behind it and grows with `log n` up to 1.6 times.
 - The frame loop MUST NOT allocate. Ordinal and magnitude objects are created only by the 12 Hz interface update and by duels.
+
+## Pacing
+
+- `src/view/pace.ts` chooses the shown ordinal from the live one every frame, so that the hydra changes at most about five times per second.
+- Growth: the growth of the last second sets a tier `k` at which at most five heads appear per second. Terms below `base^k` are hidden; below one such head only the leading power shows. On the `ψ` scale, remainders below `3^k` are hidden. The tier rises at once and falls by half every 0.3 s, so hidden terms return when growth slows.
+- Drops: a lower live ordinal shows after 0.25 s. Resets less than 1.5 s apart show as the peak of their cycle. Loose root heads that grow faster fold into one `×n` head.
+- Player commands show at once and do not count as growth.
 
 ## Head Moods
 
@@ -27,7 +34,9 @@
 
 ## Duel Animation
 
-A duel plays the real battle as snapshots, one per beat; beats start at 560 ms and settle at 300 ms. Bare heads fall together. The first copy of a run is cut blow by blow down to six nested levels, so each regrowth is seen; the rest of the run then thins in whole copies, by halves or to the square root above 64 copies. Each whole copy adds its exact count (`consume` in `src/math/battle.ts`), so every snapshot is a state of the battle and the counter stays exact while it fits a double, then shows `…`. Buchholz hydras play blow by blow. The duel plays on until the hydra falls or its grafts grow too deep to draw; after 30 s an End button (`Esc`) appears, which pops every head and prints the final count. The counter rings at every tier goal it passes. A click on the stage shortens the beats. The game continues during the animation.
+A duel plays the real battle as snapshots, one per beat from 560 ms down to 300 ms, and every snapshot changes the hydra visibly. While a regrowth has at most 12 copies, the first copy of a run is cut blow by blow down to six nested levels. A larger regrowth shows once as a `×n` head and falls in the next beat. A run of more than 12 copies falls whole; a shorter run loses two thirds per beat. Every snapshot is a state of the battle with its exact count (`consume` and `tally` in `src/math/battle.ts`): a number, a tower, or `H` at the root necks already cut. Past doubles, after 12 s, or on a second click, a beat finishes the open root neck and then cuts a third of the remaining root runs. A Buchholz hydra plays real blows for 16 beats, more per beat from the ninth.
+
+A duel that is not over after 20 s, at depth 20, or on End (`Esc`, offered after 6 s) closes with a sweep: the tool crosses the rim, the heads pop, and the counter climbs through at most four passed tier goals to the final count. The counter rings at every tier goal it passes and shrinks to fit the stage. Heads that fall in a beat that moves the counter pop and send sparkles to it. A click on the stage shortens the beats. The game continues during the animation.
 
 Each opponent is a token in its own color that carries its tool as a glyph: club, note, flame, drop, arrow, three bodies, or apple. At the first blow the tool leaves the token. It then rides a circle just outside the farthest head, at the polar angle of the next head to be cut, and faces that head. Each blow draws a stroke in the opponent's color across the cut neck. The tool chops with the stroke shape τ(1−τ)² over 0.24 s; a blow that lands during a chop starts no new chop. The hydra moves aside to clear the counter and the token, and its heads track the tool.
 
@@ -37,11 +46,4 @@ The palette is Solarized. The light theme is the default and `T` switches to the
 
 ## Frame Time
 
-`npm run perf` loads a hydra of about 300 nodes with running automation, duels, and Markups, and removes the frame-rate limit.
-
-| Renderer | Script time per frame, p50 | p99 |
-| --- | --- | --- |
-| AMD Radeon integrated, OpenGL ES | 0.05 ms | 0.80 ms |
-| SwiftShader, software | 0.10 ms | 2.30 ms |
-
-The budget for 180 Hz is 5.5 ms. Headless Chromium does not present at 180 Hz, so the presented frame interval is not measured.
+`npm run perf` loads a hydra of about 300 nodes with running automation, duels, and Markups, and removes the frame-rate limit. Script time per frame is 0.05 ms at p50 and 0.80 ms at p99 on AMD Radeon integrated graphics, and 0.05 ms and 0.25 ms on SwiftShader. The budget for 180 Hz is 5.5 ms. Headless Chromium does not present at 180 Hz, so the presented frame interval is not measured.
