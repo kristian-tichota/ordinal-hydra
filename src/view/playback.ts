@@ -6,7 +6,8 @@ export const HOLD = 2;
 export type Phase = typeof BLOWS | typeof FINISH | typeof HOLD;
 
 const HOLD_MS = 1500;
-const STRIKE_AT = 0.55;
+/** Share of a beat at which a blow lands. */
+export const STRIKE_AT = 0.55;
 
 /** Duel animation timing: one snapshot per beat until the hydra falls, then the finish and a held result. */
 export class Playback {

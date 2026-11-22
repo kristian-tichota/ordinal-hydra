@@ -1,30 +1,27 @@
 import { Container, Sprite, Texture } from "pixi.js";
 import { SOLARIZED } from "../config";
 import { Spring } from "./spring";
-import { DISC_RADIUS, EMBLEM_SIZE, type Textures, centered, mix } from "./textures";
+import { DISC_RADIUS, EMBLEM_SIZE, type Textures, centered } from "./textures";
 
 const TOKEN = 32;
-const TOOL_SCALE = (TOKEN * 1.45) / EMBLEM_SIZE;
+export const TOOL_SCALE = (TOKEN * 1.45) / EMBLEM_SIZE;
 const REACH = TOKEN * 1.5;
 const BOB = 3;
 const BOB_HZ = 3;
 const GLIDE = 11;
 const CHOP_SECONDS = 0.24;
 const CHOP_PEAK = 27 / 4;
-const CHOP_SCALE = 0.15;
-const CHOP_TURN = 0.5;
-const CHOP_LUNGE = 14;
 const TOKEN_SWELL = 0.12;
-const WOBBLE_HZ = 3;
 
-/** The opponent's token and the tool that leaves it to chop heads. */
+/** The opponent's token, whose glide marks where its tool acts. */
 export class FoeToken {
   readonly layer = new Container();
   x = 0;
   y = 0;
+  /** How far the tool has left the token, from 0 at home to 1. */
+  away = 0;
   private readonly token: Sprite;
   private readonly glyph: Sprite;
-  private readonly tool: Sprite;
   private readonly foe = new Container();
   private homeX = 0;
   private homeY = 0;
@@ -32,9 +29,7 @@ export class FoeToken {
   private chopAt = 1;
   private faceX = NaN;
   private faceY = 0;
-  private tint = 0xffffff;
   private bg: number = SOLARIZED.base3;
-  private aimed = false;
   private readonly gx = new Spring();
   private readonly gy = new Spring();
 
@@ -44,7 +39,6 @@ export class FoeToken {
     this.token.scale.set(TOKEN / DISC_RADIUS);
     this.glyph.scale.set(TOOL_SCALE);
     this.layer.addChild(this.foe);
-    this.tool = centered(tex.emblems[0], this.layer);
     this.layer.visible = false;
   }
 
@@ -57,18 +51,26 @@ export class FoeToken {
     return this.homeY + this.bob;
   }
 
+  /** The point the tool faces, NaN until one is set. */
+  get lookX(): number {
+    return this.faceX;
+  }
+
+  get lookY(): number {
+    return this.faceY;
+  }
+
   setTheme(bg: number): void {
     this.bg = bg;
     this.glyph.tint = bg;
   }
 
-  /** Shows the token at home; aimed tools point at their target instead of wobbling. */
-  show(homeX: number, homeY: number, tint: number, emblem: Texture, aimed: boolean): void {
-    this.tint = tint;
-    this.aimed = aimed;
+  /** Shows the token at home. */
+  show(homeX: number, homeY: number, tint: number, emblem: Texture): void {
     this.token.tint = tint;
-    this.glyph.texture = this.tool.texture = emblem;
+    this.glyph.texture = emblem;
     this.glyph.tint = this.bg;
+    this.glyph.rotation = 0;
     this.homeX = homeX;
     this.homeY = homeY;
     this.x = homeX;
@@ -102,31 +104,25 @@ export class FoeToken {
     this.faceY = y;
   }
 
+  /** Turns the token's glyph. */
+  turn(rotation: number): void {
+    this.glyph.rotation = rotation;
+  }
+
   /** Returns the chop stroke τ(1−τ)² normalized to a peak of 1 at τ = 1/3. */
-  private get chop(): number {
+  get chop(): number {
     const t = this.chopAt;
     return CHOP_PEAK * t * (1 - t) * (1 - t);
   }
 
-  /** Eases the tool toward the goal; it fades into the token glyph near home. */
-  draw(goalX: number, goalY: number, dt: number, time: number): void {
+  /** Eases the tool's base toward the goal and swells the token. */
+  glide(goalX: number, goalY: number, dt: number): void {
     this.x = this.gx.step(goalX, GLIDE, dt);
     this.y = this.gy.step(goalY, GLIDE, dt);
     const hx = this.x - this.homeX;
     const hy = this.y - this.homeY - this.bob;
-    const away = Math.min(1, Math.sqrt(hx * hx + hy * hy) / REACH);
-    const tool = this.tool;
-    const chop = this.chop;
-    this.foe.scale.set(1 + TOKEN_SWELL * chop * (1 - away));
-    this.glyph.alpha = 1 - 0.7 * away;
-    tool.visible = away > 0.02;
-    tool.tint = mix(this.bg, this.tint, away);
-    tool.scale.set(TOOL_SCALE * (1 - 0.25 * away + CHOP_SCALE * chop));
-    const facing = !Number.isNaN(this.faceX);
-    const dir = facing ? Math.atan2(this.faceY - this.y, this.faceX - this.x) : Math.atan2(hy, hx);
-    const lunge = facing ? CHOP_LUNGE * chop : 0;
-    tool.position.set(this.x + Math.cos(dir) * lunge, this.y + Math.sin(dir) * lunge);
-    const aim = (dir + Math.PI / 4) * (facing ? 1 : away);
-    tool.rotation = this.aimed ? aim - chop * CHOP_TURN : Math.sin(time * WOBBLE_HZ) * 0.25 * away;
+    this.away = Math.min(1, Math.sqrt(hx * hx + hy * hy) / REACH);
+    this.foe.scale.set(1 + TOKEN_SWELL * this.chop * (1 - this.away));
+    this.glyph.alpha = 1 - 0.7 * this.away;
   }
 }

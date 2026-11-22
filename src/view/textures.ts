@@ -44,6 +44,8 @@ export interface Textures {
   emblems: Texture[];
   /** Glyphs of the charms, in the order of CHARMS. */
   charms: Texture[];
+  harpe: Texture;
+  venom: Texture;
 }
 
 function channel(a: number, b: number, t: number, shift: number): number {
@@ -291,6 +293,8 @@ export function createTextures(): Textures {
     }),
     emblems: OPPONENTS.map((o) => emblem(EMBLEM_GLYPHS[o.glyph])),
     charms: CHARMS.map((c) => emblem(EMBLEM_GLYPHS[c.glyph])),
+    harpe: emblem(EMBLEM_GLYPHS.harpe),
+    venom: emblem(EMBLEM_GLYPHS.venom),
   };
 }
 

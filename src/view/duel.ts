@@ -16,10 +16,10 @@ import type { HydraView } from "./hydra";
 import { EXCITED, HAPPY, SAD, SCARED, SLEEPY } from "./mood";
 import { BLOWS, FINISH, HOLD, Playback } from "./playback";
 import { Spring } from "./spring";
+import { HOVER, Strikes } from "./strikes";
 import type { Textures } from "./textures";
 import { TreeBuf, buildOrd, buildPsi } from "./tree";
 
-const AIMED: ReadonlySet<Style> = new Set(["heracles", "apollo"]);
 const RULES: readonly RuleId[] = ["drain", "lull", "volley", "torch"];
 
 const HOME_INSET = 70;
@@ -35,7 +35,6 @@ const RIM_W = 4;
 const FACE_W = 8;
 const FAN = 1.2;
 const CUT_AT = 0.62;
-const SLASH = 34;
 const SINGLE_BLOWS = 10;
 const BLOW_GROWTH = 1.3;
 const TERM_BEATS = 24;
@@ -70,6 +69,7 @@ export class DuelShow {
   private readonly play = new Playback();
   private readonly unfold = new Unfold();
   private readonly token: FoeToken;
+  private readonly strikes: Strikes;
   private readonly feats: Feats;
   private readonly buf = new TreeBuf();
   private readonly badge = document.createElement("div");
@@ -112,6 +112,10 @@ export class DuelShow {
   private dt = 0;
   private cutX = 0;
   private cutY = 0;
+  private neckX = 0;
+  private neckY = 0;
+  private hurried = false;
+  private struck = false;
   private stumpAngle = 0;
   private beat = 0;
   private room = 0;
@@ -132,8 +136,9 @@ export class DuelShow {
     parent: Container,
   ) {
     this.token = new FoeToken(tex);
+    this.strikes = new Strikes(tex, this.token);
     this.feats = new Feats(fx, tex, view);
-    parent.addChild(this.token.layer);
+    parent.addChild(this.token.layer, this.strikes.layer);
     this.badge.className = "badge";
     this.badge.hidden = true;
     document.body.append(this.badge);
@@ -142,6 +147,7 @@ export class DuelShow {
 
   setTheme(dark: boolean): void {
     this.token.setTheme(dark ? SOLARIZED.base03 : SOLARIZED.base3);
+    this.strikes.setTheme(dark ? SOLARIZED.base03 : SOLARIZED.base3);
   }
 
   start(result: DuelResult, onDone: () => void): void {
@@ -171,6 +177,8 @@ export class DuelShow {
     const end = this.target ?? result.strength;
     this.reach = this.goals.filter((g) => cmpStrength(end, g) >= 0).length;
     this.beat = 0;
+    this.hurried = false;
+    this.struck = false;
     this.opening();
     const over = this.slain();
     this.play.start(over);
@@ -191,7 +199,9 @@ export class DuelShow {
     duel.root.style.left = `${vp.x}px`;
     duel.root.style.width = `${vp.w}px`;
     this.room = vp.w - COUNT_PAD;
-    this.token.show(vp.x + vp.w - HOME_INSET, vp.y + vp.h * HOME_HEIGHT, this.tint, this.tex.emblems[OPPONENTS.indexOf(spec)], AIMED.has(this.style));
+    const emblem = this.tex.emblems[OPPONENTS.indexOf(spec)];
+    this.token.show(vp.x + vp.w - HOME_INSET, vp.y + vp.h * HOME_HEIGHT, this.tint, emblem);
+    this.strikes.start(this.style, this.tint, emblem);
     this.active = true;
     duel.root.hidden = false;
     duel.who.innerHTML = `${spec.name} · r(n) = <b>${regrowthLabel(this.rung)}</b>`;
@@ -207,6 +217,7 @@ export class DuelShow {
 
   /** Speeds the remaining battle up. */
   hurry(): void {
+    if (this.play.phase === BLOWS) this.hurried = true;
     this.play.hurry();
   }
 
@@ -227,7 +238,29 @@ export class DuelShow {
     if (this.play.phase === BLOWS) this.blows();
     else if (this.play.phase === FINISH) this.finishing();
     else if (this.play.held) return this.end();
-    this.token.draw(this.goalX, this.goalY, dt, time);
+    this.strike(dt, time);
+  }
+
+  /** Steers the tool for the opponent's own attack and poses it for the coming blow. */
+  private strike(dt: number, time: number): void {
+    const s = this.strikes;
+    const token = this.token;
+    const blows = this.play.phase === BLOWS;
+    if (s.far) {
+      this.goalX = token.restX;
+      this.goalY = token.restY;
+    } else if (s.hovers && blows && this.rimSet) {
+      this.goalX = token.lookX;
+      this.goalY = token.lookY - HOVER;
+    }
+    token.glide(this.goalX, this.goalY, dt);
+    const clock = blows && !this.struck && this.buf.focus > 0 ? this.play.clock : -1;
+    s.draw(clock, this.gap(), this.play.literal, this.rimAngle.value, this.view.scale, dt, time);
+  }
+
+  /** Returns the length of the current beat in ms, as the playback times it. */
+  private gap(): number {
+    return this.hurried ? VIEW.duelMinMs : Math.max(VIEW.duelMinMs, VIEW.duelStepMs * VIEW.duelDecay ** this.beat);
   }
 
   /** Lists the goals of a tier ladder above the starting counter; those from index from up to to are newly won. */
@@ -356,13 +389,14 @@ export class DuelShow {
     if (this.reached) return this.finish();
     if (!play.blowOver()) return;
     this.beat++;
+    this.struck = false;
     if (this.slain() || this.tooDeep() || (this.tb && this.beat >= TERM_BEATS) || play.spent) this.finish();
     else if (play.long && this.ui.duel.end.hidden) this.ui.duel.end.hidden = false;
   }
 
   /** Lands one snapshot: the cut falls, the hydra regrows, the counters move, and the opponent's abilities answer. */
   private land(focus: number): void {
-    this.token.strike();
+    this.struck = true;
     if (focus > 0) this.cut(focus);
     if (focus > 0) this.view.hit(focus);
     const before = this.tb ?? this.battle;
@@ -434,27 +468,34 @@ export class DuelShow {
       this.faceX.set(view.screenX(focus));
       this.faceY.set(view.screenY(focus));
     }
-    const angle = this.rimAngle.step(a, RIM_W, this.dt);
-    const radius = this.rimR.step(r, RIM_W, this.dt);
+    const w = RIM_W * this.strikes.swift;
+    const angle = this.rimAngle.step(a, w, this.dt);
+    const radius = this.rimR.step(r, w, this.dt);
     this.goalX = view.polarX(angle, radius);
     this.goalY = view.polarY(angle, radius);
     this.token.face(this.faceX.step(view.screenX(focus), FACE_W, this.dt), this.faceY.step(view.screenY(focus), FACE_W, this.dt));
+    this.neckPoint(focus);
+    this.strikes.target(view.screenX(focus), view.screenY(focus), this.neckX, this.neckY, view.neckAngle(focus));
   }
 
-  /** Marks the cut with a stroke across the cut neck. */
-  private cut(focus: number): void {
+  /** Finds the cut point on a neck, CUT_AT of the way from its parent. */
+  private neckPoint(focus: number): void {
     const view = this.view;
     const hx = view.screenX(focus);
     const hy = view.screenY(focus);
-    this.cutX = hx;
-    this.cutY = hy;
     const p = this.buf.parent[focus];
     const dx = hx - view.screenX(p);
     const dy = hy - view.screenY(p);
     const far = dx * dx + dy * dy > 64;
-    const x = far ? hx - dx * (1 - CUT_AT) : hx;
-    const y = far ? hy - dy * (1 - CUT_AT) : hy;
-    this.fx.slash(x, y, view.neckAngle(focus), Math.max(18, Math.min(40, SLASH * view.scale)), this.tint);
+    this.neckX = far ? hx - dx * (1 - CUT_AT) : hx;
+    this.neckY = far ? hy - dy * (1 - CUT_AT) : hy;
+  }
+
+  /** Lands the opponent's attack at the cut. */
+  private cut(focus: number): void {
+    this.cutX = this.view.screenX(focus);
+    this.cutY = this.view.screenY(focus);
+    this.strikes.hit(this.gap());
   }
 
   /** Sweeps the tool across the rim while the remaining heads pop and the counter climbs to the final count. */
@@ -538,6 +579,7 @@ export class DuelShow {
     duel.end.hidden = true;
     this.queue.length = 0;
     this.acts.length = 0;
+    this.strikes.abort();
     if (this.target && !this.reached) this.fastForward();
     if (this.rungLabel) this.rungLabel.textContent = regrowthLabel(this.regrowth);
     this.sum = "";
@@ -559,6 +601,7 @@ export class DuelShow {
     this.active = false;
     this.ui.duel.end.hidden = true;
     this.token.hide();
+    this.strikes.hide();
     this.badge.hidden = true;
     this.ui.duel.root.hidden = true;
     this.view.setPale(false);
