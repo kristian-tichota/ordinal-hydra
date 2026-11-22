@@ -1,4 +1,4 @@
-import { BOONS, CHARMS, CHARM_COST_TEXT, GROWING, OPPONENTS, PERKS, PSI_NOTE, PSI_RULE_TEXT, RAGE, REGROWTH, RULE_TEXT, type RuleId, STEADY, type Style, type TierSpec } from "../../config";
+import { BOONS, CHARMS, GROWING, OPPONENTS, PERKS, PSI_NOTE, RAGE, REGROWTH, RULE_OWNER, STEADY, type Style, type TierSpec } from "../../config";
 import { PERK_IDS, apples, applesEarned, boonOpen, duelStart, earnedPerk, gateMet, goalStrength, laurels, ownsRung, pickedRung, regrowthLabel, restLeft, startCount, superOpen } from "../../game/arena";
 import { clockSpeed } from "../../game/rules";
 import type { State } from "../../game/state";
@@ -8,7 +8,7 @@ import type { Game } from "../contract";
 import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setTextOf } from "../dom";
 import { ICON, appleCost, laurelCost, prose, times } from "../format";
 import { hint } from "../keys";
-import { type View, card, faint, line, section, setPicked, setToggle, tags, toggle } from "../kit";
+import { type View, card, faint, line, section, setPicked, setToggle, toggle } from "../kit";
 import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
 
@@ -113,13 +113,11 @@ function duelsView(game: Game): View {
   const steadyBack = steady[0].b.parentElement!.appendChild(refundButton(() => game.refundAbility("steady")));
   const growingBack = growingRow.appendChild(refundButton(() => game.refundAbility("growing")));
   const charmBox = section(root, "Charms");
-  charmBox.value.textContent = CHARM_COST_TEXT;
-  charmBox.value.classList.add("faint");
   const charms = CHARMS.map((spec, i) => {
     const sw = toggle(() => game.useCharm(i));
     const back = refundButton(() => game.refundAbility("charm", i));
     const row = faint(line(charmBox.box, spec.name, back, sw));
-    row.value.innerHTML = prose(spec.text);
+    row.label.prepend(h("i", `disc ${RULE_OWNER[spec.cancels]}`));
     return { spec, sw, back, row, priced: laurelCost(spec.cost) };
   });
   const rageButton = button("", () => game.buyRage());
@@ -142,8 +140,6 @@ function duelsView(game: Game): View {
   };
   const cards = OPPONENTS.map((spec) => {
     const c = card(foes, `<i class="disc ${spec.id}"></i>${spec.name}<b class="ascend">ψ</b>`, "foe");
-    const ruleIds = Object.keys(spec.rules) as RuleId[];
-    const ruleTags = ruleIds.length ? tags(c.el, ruleIds.length) : [];
     const start = c.el.appendChild(h("div", "faint start"));
     const [pips, dots] = pipRow(spec.tiers, "pips");
     const [psiPips, psiDots] = pipRow(spec.psiTiers, "pips psi");
@@ -153,8 +149,7 @@ function duelsView(game: Game): View {
     put(c.el, pips, psiPips, put(h("div", "row"), next, duel));
     const recordText = (key: number): string => `${key % PSI_KEY}/${spec.tiers.length}${key >= PSI_KEY ? ` · ψ ${Math.floor(key / PSI_KEY) - 1}/${spec.psiTiers.length}` : ""}`;
     const nextHtml = (key: number): string => (key < PSI_KEY ? tierHtml(spec.tiers, key) : tierHtml(spec.psiTiers, key - PSI_KEY));
-    const ruleText = (psi: number): void => ruleTags.forEach((tag, k) => (tag.textContent = (psi ? PSI_RULE_TEXT : RULE_TEXT)[ruleIds[k]]));
-    return { spec, c, start, dots, psiPips, psiDots, next, duel, recordText, nextHtml, ruleText, shownPsi: -1 };
+    return { spec, c, start, dots, psiPips, psiDots, next, duel, recordText, nextHtml, shownPsi: -1 };
   });
   const perks = section(root, "Perks");
   const perkRows = PERK_IDS.map((id) => {
@@ -227,7 +222,6 @@ function duelsView(game: Game): View {
       const rest = Math.ceil(restLeft(s, spec.id as Style) / 1000);
       if (card.shownPsi !== Number(psi)) {
         card.shownPsi = Number(psi);
-        card.ruleText(card.shownPsi);
         setClass(c.el, "super", psi);
         setShown(psiPips, psi);
       }

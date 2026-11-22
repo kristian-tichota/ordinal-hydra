@@ -31,33 +31,23 @@ export const REGROWTH: readonly AbilityStep<Regrowth>[] = [...STEADY, ...GROWING
 
 export type RuleId = keyof Rules;
 
-export const RULE_TEXT: Record<RuleId, string> = {
-  lull: "Lull: the counter starts at 1 and returns to 1 after each root neck",
-  torch: "Torch: root stumps never regrow",
-  drain: "Drain: regrowth one owned rung lower",
-  volley: "Volley: largest head first",
-};
+/** The opponent whose only rule is the given one; its color marks the rule and its charm. */
+export const RULE_OWNER: Record<RuleId, Style> = { lull: "orpheus", torch: "iolaus", drain: "medea", volley: "apollo" };
 
-/** Rule lines of the super-opponents, which fight Buchholz hydras. */
-export const PSI_RULE_TEXT: Record<RuleId, string> = { ...RULE_TEXT, drain: "Drain: regrowth one owned rung lower, Ω₂ necks become Ω" };
-
-export const PSI_NOTE = "On the ψ scale opponents are super-opponents: a cut Ω or Ω₂ head grafts r(n) nested copies of its nearest lower neck";
+export const PSI_NOTE = "On the ψ scale every opponent is a super-opponent";
 
 export interface CharmSpec {
   name: string;
   cancels: RuleId;
-  text: string;
   cost: number;
   gate: Gate;
 }
 
-export const CHARM_COST_TEXT = "−1 owned rung per cancelled rule";
-
 export const CHARMS: readonly CharmSpec[] = [
-  { name: "Pitch", cancels: "torch", text: "Ignores Torch", cost: 1, gate: { shifts: 1 } },
-  { name: "Lyre", cancels: "lull", text: "Ignores Lull", cost: 2, gate: { shifts: 3 } },
-  { name: "Aegis", cancels: "volley", text: "Ignores Volley", cost: 2, gate: { shifts: 3 } },
-  { name: "Moly", cancels: "drain", text: "Ignores Drain", cost: 3, gate: { psi: true } },
+  { name: "Pitch", cancels: "torch", cost: 1, gate: { shifts: 1 } },
+  { name: "Lyre", cancels: "lull", cost: 2, gate: { shifts: 3 } },
+  { name: "Aegis", cancels: "volley", cost: 2, gate: { shifts: 3 } },
+  { name: "Moly", cancels: "drain", cost: 3, gate: { psi: true } },
 ];
 
 export const REST_MS = 30000;
