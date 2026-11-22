@@ -56,4 +56,23 @@ describe("head moods", () => {
       expect(moods.feel[head]).toBe(feel);
     }
   });
+
+  it("caps repeated poke velocity and keeps droop continuous across angle zero", () => {
+    const { slots, moods, head } = rest();
+    for (let i = 0; i < 20; i++) moods.prod(slots, slots.x[head], slots.y[head]);
+    let maxReach = 0;
+    for (let i = 0; i < 60; i++) {
+      moods.step(slots, DT, 5 + i * DT, 0, 0, 1, 1e4, 1e4);
+      maxReach = Math.max(maxReach, moods.reach[head]);
+    }
+    expect(maxReach).toBeLessThan(0.35);
+
+    slots.angle[head] = -0.001;
+    moods.feel[head] = 7;
+    moods.stepPose(slots, DT, 40, 0, 0, 1, 1e4, 1e4);
+    const leftLean = moods.lean[head];
+    slots.angle[head] = 0.001;
+    moods.stepPose(slots, DT, 40 + DT, 0, 0, 1, 1e4, 1e4);
+    expect(Math.abs(moods.lean[head] - leftLean)).toBeLessThan(0.05);
+  });
 });

@@ -20,10 +20,11 @@ export class Folder {
   private readonly up = new Int16Array(MAX);
   private readonly map = new Int16Array(MAX);
   private readonly path = new Uint8Array(MAX);
-  private readonly via = new Int16Array(MAX);
+  private readonly focusLead = new Uint8Array(MAX);
   private readonly chain = new Int16Array(MAX_LEVELS + 1);
   private levels = 0;
   private forced = 0;
+  private focusOut = -1;
 
   fold(buf: TreeBuf, cap: number): void {
     const n = buf.count;
@@ -50,7 +51,7 @@ export class Folder {
       this.split[i] = 0;
       this.map[i] = -1;
       this.path[i] = 0;
-      this.via[i] = -1;
+      this.focusLead[i] = 0;
       this.up[i] = buf.parent[i];
     }
     for (let i = n - 1; i > 0; i--) {
@@ -80,7 +81,7 @@ export class Folder {
     }
   }
 
-  /** Opens the units above the focus and shows the focus copy in each of its runs; counts the ends that opening adds. */
+  /** Opens focus-path units and marks focused run leads. */
   private markPath(buf: TreeBuf): void {
     this.forced = 0;
     let depth = 0;
@@ -88,10 +89,11 @@ export class Folder {
     for (let u = 0, d = depth - 1; d >= 0; d--) {
       const a = this.chain[d];
       const lead = this.lead[a] >= 0 ? this.lead[a] : a;
-      this.via[lead] = a;
       let b = this.first[u];
       for (let c = this.first[buf.parent[a]]; c !== lead && c >= 0 && b >= 0; c = this.next[c]) b = this.next[b];
-      if (b < 0 || d === 0) break;
+      if (b < 0) break;
+      this.focusLead[b] = 1;
+      if (d === 0) break;
       u = b;
       this.path[u] = 1;
       this.forced += this.leads(u, 0) - 1;
@@ -156,7 +158,8 @@ export class Folder {
   /** Compacts the visible nodes in place and remaps the focus onto them. */
   private rewrite(buf: TreeBuf, n: number): void {
     buf.count = 0;
-    this.emit(buf, 0, 0, -1, 1);
+    this.focusOut = -1;
+    this.emit(buf, 0, 0, -1, 1, buf.focus > 0);
     for (let i = 1; i < n; i++) {
       if (this.map[i] >= 0) continue;
       const e = this.eldest[this.lead[i] >= 0 ? this.lead[i] : i];
@@ -165,23 +168,35 @@ export class Folder {
     const m = buf.count;
     buf.kids.fill(0, 0, m);
     for (let i = 1; i < m; i++) buf.kids[buf.parent[i]]++;
-    if (buf.focus >= 0) buf.focus = this.map[buf.focus];
+    if (buf.focus >= 0) buf.focus = this.focusOut >= 0 ? this.focusOut : this.map[buf.focus];
   }
 
   /** Writes node i at the next output index using the choices of run lead u; a folded run shows its eldest copy. */
-  private emit(buf: TreeBuf, i: number, u: number, out: number, copies: number): void {
+  private emit(buf: TreeBuf, i: number, u: number, out: number, copies: number, onFocus: boolean): void {
     const m = buf.count++;
     const opened = this.open[u] === 1 && this.first[i] >= 0;
     this.map[i] = m;
     buf.depth[m] = buf.depth[i];
     buf.kind[m] = buf.kind[i];
     buf.key[m] = buf.key[i];
+    buf.rank[m] = buf.rank[i];
     buf.parent[m] = out;
     buf.times[m] = copies * (opened || this.first[i] < 0 ? 1 : this.leaves[i]);
-    if (!opened) return;
+    if (!opened) {
+      if (onFocus) this.focusOut = m;
+      return;
+    }
     for (let a = this.first[i], b = this.first[u]; a >= 0 && b >= 0; ) {
-      if (this.split[b]) for (let d = a, k = this.members[a]; k > 0 && d >= 0; k--, d = this.next[d]) this.emit(buf, d, b, m, buf.mult[d]);
-      else this.emit(buf, this.via[a] >= 0 ? this.via[a] : this.eldest[a], b, m, this.run[b]);
+      const hit = onFocus && this.focusLead[b] === 1;
+      if (this.split[b]) {
+        let newest = a;
+        if (hit) {
+          for (let d = a, k = this.members[a]; k > 0 && d >= 0; k--, d = this.next[d]) if (buf.rank[d] > buf.rank[newest]) newest = d;
+        }
+        for (let d = a, k = this.members[a]; k > 0 && d >= 0; k--, d = this.next[d]) this.emit(buf, d, b, m, buf.mult[d], hit && d === newest);
+      } else {
+        this.emit(buf, this.eldest[a], b, m, this.run[b], hit);
+      }
       for (let k = this.members[a]; k > 0 && a >= 0; k--) a = this.next[a];
       for (let k = this.members[b]; k > 0 && b >= 0; k--) b = this.next[b];
     }

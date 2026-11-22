@@ -31,6 +31,7 @@ export class Fx {
   private readonly age = new Float32Array(N);
   private readonly span = new Float32Array(N);
   private readonly size = new Float32Array(N);
+  private readonly aim = new Float32Array(N);
   private next = 0;
   private alive = 0;
   private turn = 0;
@@ -68,7 +69,7 @@ export class Fx {
   }
 
   /** Sends a glyph of the given size over seconds along a path bowed sideways by bow of its length, after delay seconds; it fades in and out. */
-  glyph(texture: Texture, x: number, y: number, tx: number, ty: number, size: number, seconds: number, tint: number, bow = 0, delay = 0, rotation = 0): void {
+  glyph(texture: Texture, x: number, y: number, tx: number, ty: number, size: number, seconds: number, tint: number, bow = 0, delay = 0, rotation = 0, tangent = false): void {
     const i = this.spawn(GLYPH, x, y, size, seconds, tint, delay);
     const s = this.sprites[i];
     s.texture = texture;
@@ -78,6 +79,7 @@ export class Fx {
     this.cy[i] = (y + ty) / 2 + (tx - x) * bow;
     this.tx[i] = tx;
     this.ty[i] = ty;
+    this.aim[i] = tangent ? rotation : NaN;
   }
 
   /** Pops a bubble: one ring and sparkles on quadratic Bézier arcs bowed in golden-angle directions. */
@@ -87,11 +89,11 @@ export class Fx {
   }
 
   /** Sends sparkles on quadratic Bézier arcs bowed in golden-angle directions. */
-  sparks(x: number, y: number, size: number, tint: number, tx: number, ty: number, sparks: number): void {
+  sparks(x: number, y: number, size: number, tint: number, tx: number, ty: number, sparks: number, seconds = SPARK_SECONDS): void {
     for (let n = 0; n < sparks; n++) {
       this.turn += GOLDEN;
       const k = this.turn % 1;
-      const i = this.spawn(SPARK, x, y, size * 0.5, SPARK_SECONDS + 0.15 * k, tint);
+      const i = this.spawn(SPARK, x, y, size * 0.5, seconds + 0.15 * k, tint);
       const bow = BOW + BOW_SPREAD * k;
       this.cx[i] = x + Math.cos(this.turn) * bow;
       this.cy[i] = y + Math.sin(this.turn) * bow - BOW;
@@ -128,6 +130,11 @@ export class Fx {
       const c = u * u;
       s.position.set(a * this.x[i] + b * this.cx[i] + c * this.tx[i], a * this.y[i] + b * this.cy[i] + c * this.ty[i]);
       if (kind === GLYPH) {
+        if (!Number.isNaN(this.aim[i])) {
+          const dx = 2 * (1 - u) * (this.cx[i] - this.x[i]) + 2 * u * (this.tx[i] - this.cx[i]);
+          const dy = 2 * (1 - u) * (this.cy[i] - this.y[i]) + 2 * u * (this.ty[i] - this.cy[i]);
+          s.rotation = Math.atan2(dy, dx) + this.aim[i];
+        }
         s.scale.set(this.size[i] / EMBLEM_SIZE);
         s.alpha = Math.min(1, t / FADE_IN, (1 - t) / FADE_OUT);
         continue;

@@ -41,12 +41,28 @@ export class Camera {
   private readonly sc = new Spring();
 
   setViewport(x: number, y: number, w: number, h: number): void {
-    this.moved ||= x !== this.viewX || y !== this.viewY || w !== this.viewW || h !== this.viewH;
+    const changed = x !== this.viewX || y !== this.viewY || w !== this.viewW || h !== this.viewH;
+    this.moved ||= changed;
     this.viewX = x;
     this.viewY = y;
     this.viewW = w;
     this.viewH = h;
-    this.aim();
+    if (!this.settled) return this.aim();
+    if (changed) this.reframe(this.fit(this.minX, this.maxX, this.minY), this.minX, this.maxX);
+  }
+
+  /** Returns the target screen x of the root after camera reframing settles. */
+  get goalX(): number {
+    return this.viewX + this.viewW / 2 - this.center * this.goalScale;
+  }
+
+  /** Returns the target screen y of the root after camera reframing settles. */
+  get goalY(): number {
+    return this.viewY + this.viewH - (FLOOR + PAD * 0.4) * this.goalScale;
+  }
+
+  get targetScale(): number {
+    return this.goalScale;
   }
 
   /** Sets the world bounds to frame; the bottom is fixed below the body. */
@@ -61,7 +77,10 @@ export class Camera {
   step(dt: number, target: Container): void {
     if (this.settled) {
       this.hold(dt);
-      this.scale = this.ss.step(this.goalScale, this.goalScale < this.scale ? OUT : IN, dt);
+      const goalLog = Math.log(this.goalScale);
+      const w = this.goalScale < this.scale ? OUT : IN;
+      this.ss.clamp(goalLog, w);
+      this.scale = Math.exp(this.ss.step(goalLog, w, dt));
       this.x = this.sx.step(this.viewX + this.viewW / 2, PAN, dt) - this.sc.step(this.center, PAN, dt) * this.scale;
       this.y = this.sy.step(this.viewY + this.viewH, PAN, dt) - (FLOOR + PAD * 0.4) * this.scale;
     }
@@ -116,7 +135,7 @@ export class Camera {
     this.hiX.fill(this.maxX);
     this.loY.fill(this.minY);
     this.reframe(this.fit(this.minX, this.maxX, this.minY), this.minX, this.maxX);
-    this.ss.set(this.goalScale);
+    this.ss.set(Math.log(this.goalScale));
     this.scale = this.goalScale;
     this.sx.set(this.viewX + this.viewW / 2);
     this.sc.set(this.center);

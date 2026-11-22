@@ -79,13 +79,19 @@ export class Badges {
       const s = this.slot[i];
       const text = this.texts[i];
       const pill = this.pills[i];
-      text.visible = pill.visible = slots.state[s] === LIVE && slots.radius[s] > 1;
+      const g = slots.state[s] === LIVE ? Math.min(1, slots.radius[s] / Math.max(1, slots.restRadius[s])) : 0;
+      text.visible = pill.visible = g > 0.15;
       if (!text.visible) continue;
+      const k = Math.min(1, (g - 0.15) / 0.55);
+      const ease = k * k * (3 - 2 * k);
       const off = slots.leaf[s] ? slots.radius[s] * 0.8 * camera.scale : 0;
-      const sx = camera.x + slots.x[s] * camera.scale + off + (off > 0 ? this.nudge[i] : 0);
+      const sx = camera.x + slots.x[s] * camera.scale + off + (off > 0 ? this.nudge[i] * ease : 0);
       const sy = camera.y + slots.y[s] * camera.scale - off;
       text.position.set(sx, sy);
       pill.position.set(sx, sy);
+      text.scale.set(ease);
+      pill.scale.set(PILL_SCALE * ease);
+      text.alpha = pill.alpha = ease;
     }
   }
 }

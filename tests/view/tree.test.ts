@@ -4,7 +4,9 @@ import { VIEW } from "../../src/config";
 import { type Battle, type TermBattle, strike, strikeTerm } from "../../src/math/battle";
 import { fromInt } from "../../src/math/ordinal";
 import { PSI_START, cappedTree, psiTerm } from "../../src/math/psi";
-import { DYING, SLOTS, Slots } from "../../src/view/slots";
+import { Camera } from "../../src/view/camera";
+import { Motion } from "../../src/view/motion";
+import { DYING, FREE, LIVE, SLOTS, Slots } from "../../src/view/slots";
 import { TreeBuf, buildNumber, buildOrd, buildPsi } from "../../src/view/tree";
 
 function ends(buf: TreeBuf): { ends: number; heads: number } {
@@ -148,6 +150,119 @@ describe("head placement", () => {
         buildOrd(buf, b.ord, 12, volley);
         expect(Array.from(buf.key.subarray(0, buf.count))).not.toContain(cut);
       }
+    }
+  });
+
+  it("preserves later sibling-run keys when an earlier run grows or is cut by Volley", () => {
+    const buf = new TreeBuf();
+    buildOrd(buf, fromInt(3 * 16 + 2 * 4 + 3, 4), 12, true);
+    const leafKeys = (b: TreeBuf): number[] => {
+      const out: number[] = [];
+      for (let i = 1; i < b.count; i++) if (b.parent[i] === 0 && b.kids[i] === 0) out.push(b.key[i]);
+      return out;
+    };
+    const before = leafKeys(buf);
+    const next = strike({ ord: fromInt(3 * 16 + 2 * 4 + 3, 4), n: new Decimal(2), regrew: 0, gain: new Decimal(0), mark: null }, { volley: true }, { kind: "lin" }, 2, 1);
+    buildOrd(buf, next.ord, 12, true);
+    expect(leafKeys(buf)).toEqual(before);
+  });
+
+  it("keeps staggered head rows stable without overlap as siblings grow", () => {
+    const buf = new TreeBuf();
+    const radii = new Map<number, number>();
+    for (let n = 6; n <= 14; n++) {
+      buildNumber(buf, n, 0, 100);
+      for (let i = 1; i < buf.count; i++) {
+        for (let j = i + 1; j < buf.count; j++) {
+          expect(Math.hypot(buf.x[i] - buf.x[j], buf.y[i] - buf.y[j])).toBeGreaterThanOrEqual(buf.radius[i] + buf.radius[j] - 1e-4);
+        }
+        const r = Math.hypot(buf.x[i], buf.y[i]);
+        const prev = radii.get(buf.key[i]);
+        if (prev !== undefined) expect(Math.abs(r - prev)).toBeLessThan(15);
+        radii.set(buf.key[i], r);
+      }
+    }
+  });
+
+  it("retains dying parent knots until their dying child heads finish shrinking", () => {
+    const buf = new TreeBuf();
+    const slots = new Slots();
+    const motion = new Motion();
+    const lean = new Float64Array(SLOTS);
+    const reach = new Float32Array(SLOTS);
+    buildNumber(buf, 10, 0, 10);
+    slots.match(buf, false);
+    for (let f = 0; f < 60; f++) motion.step(slots, 1 / 60, f / 60, lean, reach);
+    let knot = -1;
+    let head = -1;
+    for (let s = 0; s < SLOTS; s++) {
+      if (slots.state[s] !== LIVE || slots.parent[s] < 0) continue;
+      if (slots.leaf[s]) head = s;
+      else knot = s;
+    }
+    buildNumber(buf, 0, 0, 10);
+    slots.match(buf, false);
+    for (let f = 0; f < 40; f++) {
+      motion.step(slots, 1 / 60, 1 + f / 60, lean, reach);
+      if (slots.state[head] === DYING) expect(slots.state[knot]).not.toBe(FREE);
+    }
+    expect(slots.state[head]).toBe(FREE);
+    expect(slots.state[knot]).toBe(FREE);
+  });
+
+  it("fuses removed heads into the nearest new node rather than the leftmost", () => {
+    const buf = new TreeBuf();
+    const slots = new Slots();
+    const motion = new Motion();
+    const lean = new Float64Array(SLOTS);
+    const reach = new Float32Array(SLOTS);
+    buildNumber(buf, 109, 0, 10);
+    slots.match(buf, true);
+    for (let f = 0; f < 60; f++) motion.step(slots, 1 / 60, f / 60, lean, reach);
+    const oldKeys = new Set(Array.from(buf.key.subarray(0, buf.count)));
+    buildNumber(buf, 210, 0, 10);
+    slots.match(buf, true);
+    const candTips: number[] = [];
+    for (let i = 1; i < buf.count; i++) {
+      if (buf.parent[i] !== 0 || oldKeys.has(buf.key[i])) continue;
+      let j = i;
+      for (let k = i + 1; k < buf.count; k++) if (buf.parent[k] === j) { j = k; break; }
+      candTips.push(slots.slotOf[j]);
+    }
+    expect(candTips.length).toBe(2);
+    const rightTip = slots.restX[candTips[0]] > slots.restX[candTips[1]] ? candTips[0] : candTips[1];
+    let toRight = 0;
+    let dying = 0;
+    for (let s = 0; s < SLOTS; s++) {
+      if (slots.state[s] !== DYING) continue;
+      dying++;
+      const chosen = slots.into[s];
+      expect(candTips).toContain(chosen);
+      if (chosen === rightTip) toRight++;
+      const chosenD = Math.hypot(slots.restX[chosen] - slots.x[s], slots.restY[chosen] - slots.y[s]);
+      for (const t of candTips) {
+        const d = Math.hypot(slots.restX[t] - slots.x[s], slots.restY[t] - slots.y[s]);
+        expect(chosenD).toBeLessThanOrEqual(d + 1e-3);
+      }
+    }
+    expect(dying).toBeGreaterThan(0);
+    expect(toRight).toBeGreaterThan(0);
+  });
+
+  it("never overshoots scale when camera target moves ahead of high zoom momentum", () => {
+    const cam = new Camera();
+    const dummy = { position: { set: () => undefined }, scale: { set: () => undefined } } as unknown as Parameters<Camera["step"]>[1];
+    cam.setViewport(0, 0, 800, 600);
+    cam.frame(-100, 100, -150);
+    cam.frame(-600, 600, -700);
+    for (let i = 0; i < 12; i++) cam.step(1 / 60, dummy);
+    expect(cam.scale).toBeGreaterThan(0.95);
+    cam.setViewport(0, 0, 1200, 900);
+    const floor = cam.targetScale;
+    expect(floor).toBeLessThan(cam.scale);
+    for (let i = 0; i < 120; i++) {
+      cam.step(1 / 60, dummy);
+      expect(cam.scale).toBeGreaterThanOrEqual(floor - 1e-6);
     }
   });
 });

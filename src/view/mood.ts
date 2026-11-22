@@ -131,6 +131,10 @@ export class Moods {
   private readonly glanceWait = new Float32Array(SLOTS);
   private readonly glanceSlot = new Int16Array(SLOTS).fill(-1);
   private readonly glanceA = new Float32Array(SLOTS);
+  private readonly gazeX = new Float32Array(SLOTS);
+  private readonly gazeY = new Float32Array(SLOTS);
+  private readonly gazeW = new Float32Array(SLOTS);
+  private readonly gazeAway = new Float32Array(SLOTS);
   private readonly score = new Float32Array(FEELS);
 
   private readonly kind = new Uint8Array(IMPULSES);
@@ -240,7 +244,7 @@ export class Moods {
     const s = this.nearest(slots, x, y, 2.2);
     if (s < 0) return;
     this.poke[s] = 1;
-    this.vreach[s] += KICK;
+    this.vreach[s] = Math.min(3.5, this.vreach[s] + KICK);
   }
 
   setStrain(on: boolean): void {
@@ -260,16 +264,18 @@ export class Moods {
     return f;
   }
 
-  /** Advances every head; camX, camY and scale map screen points to the world, px and py are the pointer in the world. */
-  step(slots: Slots, dt: number, time: number, camX: number, camY: number, scale: number, px: number, py: number): void {
+  /** Advances stimuli, expressions, and neck posture from screen-space pointer coordinates. */
+  stepPose(slots: Slots, dt: number, time: number, camX: number, camY: number, scale: number, screenPX: number, screenPY: number): void {
     this.time = time;
     this.idle += dt;
     if (Number.isFinite(this.lastPX) && dt > 0) {
-      const v = Math.hypot(px - this.lastPX, py - this.lastPY) / dt;
+      const v = Math.hypot(screenPX - this.lastPX, screenPY - this.lastPY) / dt;
       this.speed += (v - this.speed) * (1 - Math.exp(-dt * 12));
     }
-    this.lastPX = px;
-    this.lastPY = py;
+    this.lastPX = screenPX;
+    this.lastPY = screenPY;
+    const px = (screenPX - camX) / scale;
+    const py = (screenPY - camY) / scale;
     this.threat *= Math.exp(-dt * THREAT_FADE);
     if (this.threat < 0.01) this.threatSlot = -1;
     this.strain += ((this.strained ? 1 : 0) - this.strain) * (1 - Math.exp(-dt * 2));
@@ -279,7 +285,7 @@ export class Moods {
     const ay = (this.attendY - camY) / scale;
     const tx = (this.threatX - camX) / scale;
     const ty = (this.threatY - camY) / scale;
-    const { state, parent, leaf, x, y, radius, tangentX, tangentY, angle, turn } = slots;
+    const { state, parent, leaf, x, y, radius, angle, turn } = slots;
     const sc = this.score;
     for (let n = 0; n < slots.orderCount; n++) {
       const s = slots.order[n];
@@ -434,22 +440,17 @@ export class Moods {
           gw = 0.8;
         }
       }
+      this.gazeX[s] = gx;
+      this.gazeY[s] = gy;
+      this.gazeW[s] = gw;
+      this.gazeAway[s] = away;
 
-      let base = Math.atan2(tangentX[s], -tangentY[s]);
-      base += wrap(angle[s] - base) * LAG;
-      let rel = 0;
       let relP = 0;
-      if (gw > 0) {
-        const dx = gx - hx;
-        const dy = gy - hy;
-        gw *= smooth(Math.hypot(dx, dy) / (r * 2.5));
-        rel = wrap(Math.atan2(dx, -dy) - base);
+      let leanW = gw;
+      if (leanW > 0) {
+        leanW *= smooth(Math.hypot(gx - hx, gy - hy) / (r * 2.5));
         relP = wrap(Math.atan2(gx - x[p], y[p] - gy) - turn[s]);
       }
-      settle(this.look, this.vlook, s, gw * MAX_TURN * Math.sin(rel) * away, HEAD_W, dt);
-      settle(this.eyeX, this.veyeX, s, gw * Math.sin(rel), EYE_W, dt);
-      settle(this.eyeY, this.veyeY, s, gw * Math.cos(rel), EYE_W, dt);
-
       const lively = 0.7 + 0.6 * pep;
       settle(this.swayA, this.vswayA, s, SWAY_A[f] * lively, POSE_W, dt);
       settle(this.swayF, this.vswayF, s, SWAY_F[f] * (0.85 + 0.3 * pep), POSE_W, dt);
@@ -460,13 +461,41 @@ export class Moods {
       settle(this.flare, this.vflare, s, FLARE[f], POSE_W, dt);
       settle(this.size, this.vsize, s, SIZE[f], POSE_W, dt);
       settle(this.reach, this.vreach, s, REACH[f] + (f === HAPPY ? this.pet[s] * 0.08 : 0), POSE_W, dt);
-      const out = angle[s] < 0 ? -1 : 1;
-      this.leanGoal[s] = LEAN[f] * gw * Math.sin(relP) + DROOP[f] * out;
+      const bias = (this.known[s] & 1 ? 1 : -1) * 0.04;
+      const out = Math.tanh((angle[s] + bias) * 3);
+      this.leanGoal[s] = LEAN[f] * leanW * Math.sin(relP) + DROOP[f] * out;
       settle(this.lean, this.vlean, s, this.leanGoal[s], POSE_W, dt);
+    }
+  }
 
+  /** Updates head facing, eyes, and bob from current-frame positions and neck tangents. */
+  stepFace(slots: Slots, dt: number): void {
+    const { state, parent, leaf, x, y, radius, tangentX, tangentY, angle } = slots;
+    for (let n = 0; n < slots.orderCount; n++) {
+      const s = slots.order[n];
+      if (state[s] === FREE || parent[s] < 0 || !leaf[s]) continue;
+      let base = Math.atan2(tangentX[s], -tangentY[s]);
+      base += wrap(angle[s] - base) * LAG;
+      let gw = this.gazeW[s];
+      let rel = 0;
+      if (gw > 0) {
+        const dx = this.gazeX[s] - x[s];
+        const dy = this.gazeY[s] - y[s];
+        gw *= smooth(Math.hypot(dx, dy) / (Math.max(1, radius[s]) * 2.5));
+        rel = wrap(Math.atan2(dx, -dy) - base);
+      }
+      settle(this.look, this.vlook, s, gw * MAX_TURN * Math.sin(rel) * this.gazeAway[s], HEAD_W, dt);
+      settle(this.eyeX, this.veyeX, s, gw * Math.sin(rel), EYE_W, dt);
+      settle(this.eyeY, this.veyeY, s, gw * Math.cos(rel), EYE_W, dt);
       this.face[s] = base + this.look[s] + this.swayA[s] * Math.sin(this.swayPh[s]);
       this.bob[s] = this.bobA[s] * Math.sin(this.bobPh[s]);
     }
+  }
+
+  /** Advances posture and facing from world pointer coordinates. */
+  step(slots: Slots, dt: number, time: number, camX: number, camY: number, scale: number, px: number, py: number): void {
+    this.stepPose(slots, dt, time, camX, camY, scale, camX + px * scale, camY + py * scale);
+    this.stepFace(slots, dt);
   }
 
   private drowse(s: number): number {

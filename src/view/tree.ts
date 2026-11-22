@@ -99,15 +99,22 @@ export class TreeBuf {
       first[p] = i;
     }
     for (let p = 0; p < n; p++) {
-      for (let c = first[p], s = 0; c >= 0; ) {
-        let size = 0;
-        for (let d = c; d >= 0 && shape[d] === shape[c]; d = next[d]) size++;
-        this.shuffle(childKey(key[p], s), size);
-        for (let q = 0; q < size; q++, c = next[c]) {
-          rank[c] = s + this.perm[q];
-          key[c] = childKey(key[p], rank[c]);
+      for (let c = first[p]; c >= 0; ) {
+        const sh = shape[c];
+        let occ = 0;
+        for (let e = first[p]; e !== c; ) {
+          const esh = shape[e];
+          if (esh === sh) occ++;
+          while (e !== c && shape[e] === esh) e = next[e];
         }
-        s += size;
+        let size = 0;
+        for (let d = c; d >= 0 && shape[d] === sh; d = next[d]) size++;
+        const runKey = childKey(childKey(key[p], sh), occ);
+        this.shuffle(runKey, size);
+        for (let q = 0; q < size; q++, c = next[c]) {
+          rank[c] = this.perm[q];
+          key[c] = childKey(runKey, rank[c]);
+        }
       }
     }
   }

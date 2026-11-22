@@ -9,7 +9,8 @@ const EMBERS = 14;
 const EMBER_COOL = 1.4;
 
 function pulse(t: number): number {
-  const u = ((t + 0.2) % VIEW.beatPeriod) - 0.2;
+  const p = VIEW.beatPeriod;
+  const u = ((((t + 0.2) % p) + p) % p) - 0.2;
   const a = u / 0.09;
   const b = (u - 0.26) / 0.09;
   return Math.exp(-a * a) + 0.55 * Math.exp(-b * b);

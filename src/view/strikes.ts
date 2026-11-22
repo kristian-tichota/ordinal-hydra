@@ -1,6 +1,7 @@
 import { Container, type Sprite, Texture } from "pixi.js";
 import { SOLARIZED, type Style } from "../config";
 import { type FoeToken, TOOL_SCALE } from "./foe";
+import type { HydraView } from "./hydra";
 import { STRIKE_AT } from "./playback";
 import { Spring } from "./spring";
 import { BAR_LENGTH, type Textures, centered, mix } from "./textures";
@@ -17,13 +18,13 @@ const KIND: Record<Style, number> = { heracles: CLUB, orpheus: NOTE, iolaus: BRA
 /** Height in pixels at which Medea's drop hovers over the next head. */
 export const HOVER = 60;
 
-const LEAD = 0.4;
-const BACK = 0.35;
-const BRIEF_BACK = 0.25;
+const LEAD = 0.55;
+const BACK = 0.42;
+const BRIEF_BACK = 0.38;
 const BRIEF = 0.5;
 const TAU = Math.PI * 2;
 const QUARTER = Math.PI / 4;
-const SHOTS = 4;
+const SHOTS = 8;
 const MARKS = 4;
 const HAND_W = 6;
 const TURN_W = 8;
@@ -36,34 +37,37 @@ const CLUB_AXIS = Math.atan2(42 - 104, 84 - 34);
 const CLUB_LEN = Math.hypot(84 - 34, 42 - 104);
 const COCK = 0.5;
 const LIFT = 1.6;
-const RAISE = 0.6;
+const RAISE = 0.52;
 const CLUB_BACK = 6;
-const DWELL = 0.3;
+const DWELL = 0.28;
 const CRUSH = 26;
 
 const NOTE_S = 0.2;
-const NOTE_FROM = 0.15;
+const NOTE_FROM = 0.1;
 const WAVE = 10;
 const SING = 0.12;
 
 const FLAME_BASE = 54;
-const BRAND_FROM = 0.15;
+const BRAND_FROM = 0.1;
 const SEAT = 8;
-const SEAR = 0.45;
+const SEAR = 0.4;
 const FLARE = 0.25;
 
 const DROP_S = 0.15;
 const DROP_TIP = 50;
 const DROP_LEN = 102;
-const FORM = 0.4;
+const FORM = 0.35;
 const SQUEEZE = 0.1;
 
 const ARROW_S = 0.27;
 const ARROW_TIP = 62;
 const ARROW_TAIL = 59;
-const FAR_FROM = 0.25;
+const FAR_FROM = 0.12;
+const FAR_ARC = 0.22;
+const FAR_ARC_MAX = 90;
+const SWEEP_SPAN = 0.18;
 
-const LOOP_FROM = 0.5;
+const LOOP_FROM = 0.35;
 const BEHEAD = 0.4;
 const LOOP_WIDTH = 0.35;
 const TILT = 0.35;
@@ -71,18 +75,19 @@ const SWIFT = 2;
 
 const BELLY = 20;
 const STRING = 40;
-const RELEASE = 0.7;
+const RELEASE = 0.58;
 const DRAW = 8;
 const BEND = 0.22;
 const PINCH = 0.06;
-const RELAX_W = 25;
-const NOCK_IN = 0.25;
+const RELAX_W = 45;
+const NOCK_IN = 0.22;
 
 const SLASH = 34;
 const FREE = 0;
 const FLYING = 1;
 const STUCK = 2;
 const FADING = 3;
+const SWEEP = 4;
 
 const clamp01 = (x: number): number => (x <= 0 ? 0 : x >= 1 ? 1 : x);
 const smooth = (x: number): number => {
@@ -105,16 +110,27 @@ export class Strikes {
   private readonly shotAge = new Float32Array(SHOTS);
   private readonly shotSpan = new Float32Array(SHOTS);
   private readonly shotAlpha = new Float32Array(SHOTS);
+  private readonly shotSlot = new Int16Array(SHOTS).fill(-1);
+  private readonly shotKey = new Int32Array(SHOTS);
+  private readonly shotOffX = new Float32Array(SHOTS);
+  private readonly shotOffY = new Float32Array(SHOTS);
+  private readonly shotSX = new Float32Array(SHOTS);
+  private readonly shotSY = new Float32Array(SHOTS);
+  private readonly shotTX = new Float32Array(SHOTS);
+  private readonly shotTY = new Float32Array(SHOTS);
   private readonly marks: Sprite[] = [];
   private readonly markAge = new Float32Array(MARKS);
   private readonly markSpan = new Float32Array(MARKS);
   private readonly markIn = new Float32Array(MARKS);
   private readonly markLen = new Float32Array(MARKS);
   private readonly markThick = new Float32Array(MARKS);
+  private readonly markWX = new Float32Array(MARKS);
+  private readonly markWY = new Float32Array(MARKS);
   private nextShot = 0;
   private nextMark = 0;
   private flying = -1;
   private armed = true;
+  private loosed = false;
   private ox = 0;
   private oy = 0;
   private readonly hand = new Spring();
@@ -131,6 +147,7 @@ export class Strikes {
   private fy = 0;
   private ts = TOOL_SCALE;
   private k = 1;
+  private gapMs = 600;
   private window = 0.3;
   private h = 0;
   private dir = 0;
@@ -159,6 +176,7 @@ export class Strikes {
   constructor(
     tex: Textures,
     private readonly token: FoeToken,
+    private readonly view: HydraView,
   ) {
     this.harpe = tex.harpe;
     this.venom = tex.venom;
@@ -213,6 +231,7 @@ export class Strikes {
     this.tool.visible = false;
     for (let i = 0; i < SHOTS; i++) {
       this.shotState[i] = FREE;
+      this.shotSlot[i] = -1;
       this.shots[i].visible = false;
     }
     for (let i = 0; i < MARKS; i++) {
@@ -221,6 +240,7 @@ export class Strikes {
     }
     this.flying = -1;
     this.armed = true;
+    this.loosed = false;
     this.since = Infinity;
   }
 
@@ -234,14 +254,13 @@ export class Strikes {
     this.neck = neck;
   }
 
-  /** Poses the tool for the coming blow or its recovery; a negative clock holds. */
-  draw(clock: number, gap: number, literal: boolean, rim: number, scale: number, dt: number, time: number): void {
+  /** Updates current-frame tool origin, facing, scale, and beat parameters before impact or drawing. */
+  sync(gap: number, literal: boolean, rim: number, scale: number, dt: number): void {
     const t = this.token;
-    const lead = LEAD * gap;
-    const p = clock < 0 ? 0 : clamp01((clock - STRIKE_AT * gap + lead) / lead);
     const looking = !Number.isNaN(t.lookX);
+    this.gapMs = gap;
     this.k = literal ? 1 : BRIEF;
-    this.window = lead / 1000;
+    this.window = (LEAD * gap) / 1000;
     this.scale = scale;
     this.bx = t.x;
     this.by = t.y;
@@ -249,6 +268,14 @@ export class Strikes {
     this.fy = looking ? t.lookY : t.y + 1;
     this.ts = TOOL_SCALE * (1 - 0.25 * t.away);
     this.h = this.hand.step(rim >= 0 ? 1 : -1, HAND_W, dt);
+  }
+
+  /** Poses the tool for the coming blow or its recovery; a negative clock holds. */
+  draw(clock: number, dt: number, time: number): void {
+    const t = this.token;
+    const lead = LEAD * this.gapMs;
+    const p = clock < 0 ? 0 : clamp01((clock - STRIKE_AT * this.gapMs + lead) / lead);
+    const looking = !Number.isNaN(t.lookX);
     this.rest(time);
     if (p > 0) {
       if (this.armed && p >= this.launchAt()) this.launch();
@@ -264,8 +291,30 @@ export class Strikes {
     this.since += dt;
   }
 
-  /** Lands the blow: the tool stops at impact, the shot sticks, the cut is marked. */
-  hit(gap: number): void {
+  /** Fires a quick parabolic arrow during Apollo's sweep finish. */
+  volleyShot(tx: number, ty: number): void {
+    if (this.kind !== FAR) return;
+    const i = this.nextShot;
+    this.nextShot = (i + 1) % SHOTS;
+    if (this.flying === i) this.flying = -1;
+    const s = this.shots[i];
+    this.shotState[i] = SWEEP;
+    this.shotAge[i] = 0;
+    this.shotSpan[i] = SWEEP_SPAN;
+    this.shotSlot[i] = -1;
+    this.shotSX[i] = this.token.restX;
+    this.shotSY[i] = this.token.restY;
+    this.shotTX[i] = tx;
+    this.shotTY[i] = ty;
+    s.visible = true;
+    s.tint = this.tint;
+    s.scale.set(ARROW_S);
+    s.alpha = 1;
+    this.arcArrow(s, this.shotSX[i], this.shotSY[i], tx, ty, 0);
+  }
+
+  /** Lands the blow, sticking shots to the cut slot. */
+  hit(gap: number, slot: number, slotKey: number): void {
     if (this.flying < 0 && this.launchAt() < 1) this.launch();
     this.pose(1);
     this.ix = this.px;
@@ -275,16 +324,21 @@ export class Strikes {
     this.isy = this.psy;
     const i = this.flying;
     if (i >= 0) {
+      const s = this.shots[i];
       this.shotState[i] = STUCK;
       this.shotAge[i] = 0;
-      this.shotSpan[i] = this.kind === NOTE ? 0.3 : this.kind === DRIP ? 0.32 : this.kind === BOW ? 0.5 : 0.25;
+      this.shotSpan[i] = this.kind === NOTE ? 0.28 : this.kind === DRIP ? 0.3 : this.kind === BOW ? 0.38 : 0.24;
+      this.shotSlot[i] = slot;
+      this.shotKey[i] = slotKey;
+      this.shotOffX[i] = (s.x - this.hx) / Math.max(0.05, this.scale);
+      this.shotOffY[i] = (s.y - this.hy) / Math.max(0.05, this.scale);
       this.flying = -1;
     }
     const brief = this.k < 1;
     const slash = Math.max(18, Math.min(40, SLASH * this.scale));
-    if (this.kind === CLUB) this.mark(this.hx, this.hy, this.dir + Math.PI / 2, Math.max(16, Math.min(30, CRUSH * this.scale)), 0.3, 0, brief ? 0.25 : 0.4);
-    else if (this.kind === BRAND) this.mark(this.cx, this.cy, this.neck, slash * 0.8, 0.3, 0.25, brief ? 0.5 : 0.9);
-    else if (this.kind === HARPE) this.mark(this.cx, this.cy, this.neck, slash, 0.25, 0.3, 0.32);
+    if (this.kind === CLUB) this.mark(this.hx, this.hy, this.dir + Math.PI / 2, Math.max(16, Math.min(30, CRUSH * this.scale)), 0.3, 0, brief ? 0.22 : 0.35);
+    else if (this.kind === BRAND) this.mark(this.cx, this.cy, this.neck, slash * 0.8, 0.3, 0.25, brief ? 0.35 : 0.55);
+    else if (this.kind === HARPE) this.mark(this.cx, this.cy, this.neck, slash, 0.25, 0.3, 0.28);
     this.looping = this.kind === HARPE;
     this.since = 0;
     this.span = this.looping ? this.window * (1 - LOOP_FROM) : ((brief ? BRIEF_BACK : BACK) * gap) / 1000;
@@ -298,6 +352,7 @@ export class Strikes {
       this.shotAge[i] = 0;
       this.shotSpan[i] = 0.15;
       this.shotAlpha[i] = this.shots[i].alpha;
+      this.shotSlot[i] = -1;
       this.flying = -1;
     }
     this.ix = this.px;
@@ -331,7 +386,9 @@ export class Strikes {
     this.nextShot = (i + 1) % SHOTS;
     this.flying = i;
     this.armed = false;
+    this.loosed = false;
     this.shotState[i] = FLYING;
+    this.shotSlot[i] = -1;
     const s = this.shots[i];
     s.visible = true;
     s.alpha = 0;
@@ -362,7 +419,7 @@ export class Strikes {
     else if (this.kind === BRAND) {
       this.ry = by + FLAME_BASE * ts;
       this.rr = 0.5 * SWAY * Math.sin(time * SWAY_HZ);
-    } else if (this.kind === HARPE) this.rr = dir - QUARTER;
+    } else if (this.kind === HARPE) this.rr = dir - (this.h >= 0 ? 1 : -1) * QUARTER;
     else if (this.kind === BOW) {
       this.rx = bx + Math.cos(dir) * BELLY * ts;
       this.ry = by + Math.sin(dir) * BELLY * ts;
@@ -454,17 +511,36 @@ export class Strikes {
     const sin = Math.sin(Math.PI * s);
     const along = this.lLen * sin * sin;
     const side = this.lw * this.lh * Math.sin(TAU * s);
+    const sgn = this.lh >= 0 ? 1 : -1;
     this.px = this.bx + this.lx * along - this.ly * side;
     this.py = this.by + this.ly * along + this.lx * side;
-    this.pr = Math.atan2(this.ly, this.lx) - QUARTER + TILT * this.lh * Math.sin(TAU * s);
+    this.pr = Math.atan2(this.ly, this.lx) - sgn * QUARTER + sgn * TILT * Math.sin(TAU * s);
+  }
+
+  /** Places an arcing arrow along a parabola from (ox, oy) to (tx, ty) at u. */
+  private arcArrow(s: Sprite, ox: number, oy: number, tx: number, ty: number, u: number): void {
+    const rawX = tx - ox;
+    const rawY = ty - oy;
+    const dist = Math.hypot(rawX, rawY) || 1;
+    const arc = Math.min(FAR_ARC_MAX, dist * FAR_ARC);
+    const tip = ARROW_TIP * ARROW_S;
+    const inX = rawX;
+    const inY = rawY + 4 * arc;
+    const inL = Math.hypot(inX, inY) || 1;
+    const ex = tx - (inX / inL) * tip;
+    const ey = ty - (inY / inL) * tip;
+    const vx = ex - ox;
+    const vy = ey - oy;
+    s.position.set(ox + vx * u, oy + vy * u - arc * 4 * u * (1 - u));
+    s.rotation = Math.atan2(vy - arc * 4 * (1 - 2 * u), vx) + QUARTER;
   }
 
   /** Moves the shot in flight for anticipation p toward the target (tx, ty). */
   private fly(p: number, tx: number, ty: number, dir: number): void {
     const s = this.shots[this.flying];
-    const { ox, oy } = this;
     switch (this.kind) {
       case NOTE: {
+        const { ox, oy } = this;
         const u = clamp01((p - NOTE_FROM) / (1 - NOTE_FROM));
         const e = smooth(u);
         const vx = tx - ox;
@@ -479,9 +555,13 @@ export class Strikes {
       case DRIP: {
         const g = smooth(p / FORM);
         const u = clamp01((p - FORM) / (1 - FORM));
-        const formed = oy + DROP_LEN * DROP_S;
-        const y = u > 0 ? formed + (ty - formed) * u * u : oy + DROP_LEN * DROP_S * (0.35 + 0.65 * g);
-        s.position.set(ox + (tx - ox) * u, y);
+        if (u === 0) {
+          this.ox = this.bx;
+          this.oy = this.by + DROP_TIP * this.ts;
+        }
+        const formed = this.oy + DROP_LEN * DROP_S;
+        const y = u > 0 ? formed + (ty - formed) * u * u : this.oy + DROP_LEN * DROP_S * (0.35 + 0.65 * g);
+        s.position.set(this.ox + (tx - this.ox) * u, y);
         s.rotation = 0;
         s.scale.set(DROP_S * (0.35 + 0.65 * g));
         s.alpha = Math.min(1, 4 * g);
@@ -489,10 +569,7 @@ export class Strikes {
       }
       case FAR: {
         const u = clamp01((p - FAR_FROM) / (1 - FAR_FROM));
-        const a = Math.atan2(ty - oy, tx - ox);
-        const tip = ARROW_TIP * ARROW_S;
-        s.position.set(ox + (tx - Math.cos(a) * tip - ox) * u, oy + (ty - Math.sin(a) * tip - oy) * u);
-        s.rotation = a + QUARTER;
+        this.arcArrow(s, this.ox, this.oy, tx, ty, u);
         s.scale.set(ARROW_S);
         s.alpha = Math.min(1, u / 0.12);
         break;
@@ -504,10 +581,23 @@ export class Strikes {
         const back = BELLY * this.ts - DRAW * this.k * pull - STRING * this.ts * (1 + BEND * this.k * pull) + ARROW_TAIL * ARROW_S;
         const nx = this.bx + dx * back;
         const ny = this.by + dy * back;
-        const u = p <= RELEASE ? 0 : (p - RELEASE) / (1 - RELEASE);
-        const tip = ARROW_TIP * ARROW_S;
-        s.position.set(nx + (tx - dx * tip - nx) * u, ny + (ty - dy * tip - ny) * u);
-        s.rotation = dir + QUARTER;
+        if (p <= RELEASE) {
+          this.ox = nx;
+          this.oy = ny;
+          s.position.set(nx, ny);
+          s.rotation = dir + QUARTER;
+        } else {
+          if (!this.loosed) {
+            this.ox = nx;
+            this.oy = ny;
+            this.loosed = true;
+          }
+          const u = (p - RELEASE) / (1 - RELEASE);
+          const a = Math.atan2(ty - this.oy, tx - this.ox);
+          const tip = ARROW_TIP * ARROW_S;
+          s.position.set(this.ox + (tx - Math.cos(a) * tip - this.ox) * u, this.oy + (ty - Math.sin(a) * tip - this.oy) * u);
+          s.rotation = a + QUARTER;
+        }
         s.scale.set(ARROW_S);
         s.alpha = smooth(p / NOCK_IN);
         break;
@@ -542,41 +632,67 @@ export class Strikes {
     const a = Math.atan2(this.fy - this.py, this.fx - this.px);
     tool.position.set(this.px + Math.cos(a) * LUNGE * chop, this.py + Math.sin(a) * LUNGE * chop);
     tool.rotation = this.pr;
-    tool.scale.set(this.ts * this.psx, this.ts * this.psy);
+    const flip = this.kind === HARPE ? (this.looping ? (this.lh >= 0 ? 1 : -1) : this.h >= 0 ? 1 : -1) : 1;
+    tool.scale.set(this.ts * this.psx, this.ts * this.psy * flip);
     tool.tint = mix(this.bg, this.tint, away);
     tool.alpha = smooth(away / EMERGE);
   }
 
-  /** Turns the arrow on the token toward the next head. */
+  /** Turns the arrow on the token toward the initial arc tangent to the next head. */
   private aimGlyph(dt: number): void {
     const t = this.token;
-    const goal = Math.atan2(this.fy - t.restY, this.fx - t.restX) + QUARTER;
+    const dx = this.fx - t.restX;
+    const dy = this.fy - t.restY;
+    const arc = Math.min(FAR_ARC_MAX, Math.hypot(dx, dy) * FAR_ARC);
+    const goal = Math.atan2(dy - 4 * arc, dx) + QUARTER;
     const now = this.glyphTurn.value;
     t.turn(this.glyphTurn.step(now + wrap(goal - now), TURN_W, dt));
   }
 
-  /** Ages stuck shots and marks: notes sink, drops splash, arrows and strokes fade. */
+  /** Ages stuck shots, sweep arrows, and world-locked cut marks. */
   private age(dt: number): void {
+    const view = this.view;
     for (let i = 0; i < SHOTS; i++) {
       const state = this.shotState[i];
-      if (state !== STUCK && state !== FADING) continue;
+      if (state !== STUCK && state !== FADING && state !== SWEEP) continue;
       const s = this.shots[i];
       this.shotAge[i] += dt;
       const u = this.shotAge[i] / this.shotSpan[i];
       if (u >= 1) {
         this.shotState[i] = FREE;
+        this.shotSlot[i] = -1;
         s.visible = false;
         continue;
       }
-      if (state === FADING) s.alpha = this.shotAlpha[i] * (1 - u);
-      else if (this.kind === NOTE) {
+      if (state === SWEEP) {
+        this.arcArrow(s, this.shotSX[i], this.shotSY[i], this.shotTX[i], this.shotTY[i], u);
+        s.alpha = Math.min(1, u / 0.12, (1 - u) / 0.25);
+        continue;
+      }
+      if (state === FADING) {
+        s.alpha = this.shotAlpha[i] * (1 - u);
+        continue;
+      }
+      const slot = this.shotSlot[i];
+      let slotFade = 1;
+      if (slot >= 0) {
+        if (!view.slotAlive(slot, this.shotKey[i])) {
+          this.shotState[i] = FREE;
+          this.shotSlot[i] = -1;
+          s.visible = false;
+          continue;
+        }
+        s.position.set(view.slotScreenX(slot) + this.shotOffX[i] * view.scale, view.slotScreenY(slot) + this.shotOffY[i] * view.scale);
+        slotFade = view.slotFade(slot);
+      }
+      if (this.kind === NOTE) {
         s.scale.set(NOTE_S * (1 - 0.5 * u));
-        s.alpha = 1 - u;
+        s.alpha = (1 - u) * slotFade;
       } else if (this.kind === DRIP) {
         const e = 1 - (1 - u) * (1 - u);
         s.scale.set(DROP_S * (1 + 0.8 * e), DROP_S * (1 - 0.7 * e));
-        s.alpha = 1 - u;
-      } else s.alpha = 1 - u * u;
+        s.alpha = (1 - u) * slotFade;
+      } else s.alpha = (1 - u * u) * slotFade;
     }
     for (let i = 0; i < MARKS; i++) {
       if (this.markSpan[i] === 0) continue;
@@ -588,6 +704,7 @@ export class Strikes {
         m.visible = false;
         continue;
       }
+      m.position.set(view.toScreenX(this.markWX[i]), view.toScreenY(this.markWY[i]));
       const into = this.markIn[i];
       const grow = into > 0 ? Math.min(1, t / into) : 1;
       m.scale.set((this.markLen[i] * (1 - (1 - grow) * (1 - grow))) / BAR_LENGTH, this.markThick[i]);
@@ -595,11 +712,13 @@ export class Strikes {
     }
   }
 
-  /** Starts a stroke that draws in over the share into of its span. */
+  /** Starts a world-locked stroke that draws in over the share into of its span. */
   private mark(x: number, y: number, angle: number, len: number, thick: number, into: number, span: number): void {
     const i = this.nextMark;
     this.nextMark = (i + 1) % MARKS;
     const m = this.marks[i];
+    this.markWX[i] = this.view.worldX(x);
+    this.markWY[i] = this.view.worldY(y);
     m.position.set(x, y);
     m.rotation = angle;
     m.tint = this.tint;

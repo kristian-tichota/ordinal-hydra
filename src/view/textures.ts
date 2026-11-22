@@ -29,7 +29,7 @@ export const HEAD_TONES = 7;
 const PAD = 16;
 const CELL_W = HEAD.w + PAD;
 const CELL_H = HEAD.h + PAD;
-const PER_ROW = 7;
+const PER_ROW = 5;
 
 export interface Textures {
   disc: Texture;
@@ -178,43 +178,26 @@ function eye(g: CanvasRenderingContext2D, feel: number, side: number): void {
   g.fill();
 }
 
-/** Pre-colored eyeless arrowheads per tone and white eyes per expression, on one canvas. */
+/** White arrowhead silhouette and white eyes per expression, on one canvas for runtime tinting. */
 export class HydraAtlas {
-  readonly body: Texture[] = [];
-  readonly ghost: Texture[] = [];
+  readonly body: Texture;
   readonly eyes: Texture[] = [];
-  private readonly canvas = Object.assign(document.createElement("canvas"), { width: 2048, height: 1024 });
+  private readonly canvas = Object.assign(document.createElement("canvas"), { width: PER_ROW * CELL_W, height: 2 * CELL_H });
   private readonly base = Texture.from(this.canvas);
 
   constructor() {
     this.base.source.autoGenerateMipmaps = true;
     this.base.source.scaleMode = "linear";
-    for (let i = 0; i < HEAD_TONES; i++) {
-      this.body.push(this.cell(i * 2));
-      this.ghost.push(this.cell(i * 2 + 1));
-    }
-    for (let f = 0; f < FEELS; f++) this.eyes.push(this.cell(HEAD_TONES * 2 + f));
-  }
-
-  private cell(n: number): Texture {
-    const frame = new Rectangle((n % PER_ROW) * CELL_W + PAD / 2, Math.floor(n / PER_ROW) * CELL_H + PAD / 2, HEAD.w, HEAD.h);
-    return new Texture({ source: this.base.source, frame });
-  }
-
-  /** Repaints every head; tone i takes colors[i], its ghost takes ghosts[i]; eyes stay white for tinting. */
-  paint(colors: ArrayLike<number>, ghosts: ArrayLike<number>): void {
+    this.body = this.cell(0);
+    for (let f = 0; f < FEELS; f++) this.eyes.push(this.cell(1 + f));
     const g = this.canvas.getContext("2d")!;
-    g.clearRect(0, 0, this.canvas.width, this.canvas.height);
     const at = (cell: Texture, draw: () => void): void => {
       g.save();
       g.translate(cell.frame.x, cell.frame.y);
       draw();
       g.restore();
     };
-    for (let i = 0; i < HEAD_TONES; i++) {
-      at(this.body[i], () => head(g, colors[i]));
-      at(this.ghost[i], () => head(g, ghosts[i]));
-    }
+    at(this.body, () => head(g, 0xffffff));
     for (let f = 0; f < FEELS; f++) {
       at(this.eyes[f], () => {
         g.fillStyle = g.strokeStyle = WHITE;
@@ -225,6 +208,11 @@ export class HydraAtlas {
       });
     }
     this.base.source.update();
+  }
+
+  private cell(n: number): Texture {
+    const frame = new Rectangle((n % PER_ROW) * CELL_W + PAD / 2, Math.floor(n / PER_ROW) * CELL_H + PAD / 2, HEAD.w, HEAD.h);
+    return new Texture({ source: this.base.source, frame });
   }
 }
 

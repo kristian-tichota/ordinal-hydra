@@ -17,6 +17,10 @@ export class FanLayout {
   private readonly share = new Float32Array(MAX);
   private readonly span = new Float32Array(MAX);
   private readonly offset = new Float32Array(MAX);
+  private readonly maxLeafR = new Float32Array(MAX);
+  private readonly own = new Float32Array(MAX);
+  private readonly pad = new Float32Array(MAX);
+  private readonly row = new Uint8Array(MAX);
 
   place(buf: TreeBuf): void {
     const n = buf.count;
@@ -38,6 +42,9 @@ export class FanLayout {
       this.share[i] = 0;
       this.leafKids[i] = 0;
       this.reserve[i] = 0;
+      this.maxLeafR[i] = 0;
+      this.pad[i] = 0;
+      this.row[i] = 0;
     }
     for (let i = 1; i < n; i++) if (buf.kids[i] === 0) this.leafKids[buf.parent[i]]++;
     for (let i = n - 1; i > 0; i--) {
@@ -59,13 +66,18 @@ export class FanLayout {
       const leaf = buf.kids[i] === 0;
       buf.radius[i] = leaf ? VIEW.headRadius * (buf.times[i] > 1 ? 1.1 + MEGA * Math.min(MEGA_LOG, Math.log10(buf.times[i])) : 1) : VIEW.knotRadius * Math.min(1.6, 1 + 0.12 * w);
       buf.thick[i] = VIEW.neckWidth * Math.min(2.6, 1 + 0.32 * w);
+      if (leaf) this.maxLeafR[p] = Math.max(this.maxLeafR[p], buf.radius[i]);
       const rows = leaf && this.staggers(p) ? VIEW.staggerRows : 1;
       const own = (2 * buf.radius[i] + VIEW.gap) / RINGS[buf.depth[i]];
+      this.own[i] = own;
+      this.row[i] = rows > 1 ? buf.rank[i] & 1 : 0;
       if (rows > 1) this.reserve[p] = Math.max(this.reserve[p], own * (1 - 1 / rows));
+      this.padStagger(buf, i);
       this.share[i] += this.reserve[i];
       this.span[i] = Math.max(own / rows, this.share[i]);
       this.share[p] += this.span[i];
     }
+    this.padStagger(buf, 0);
     this.share[0] += this.reserve[0];
     const need = this.share[0] / (2 * VIEW.fan);
     const shrink = need > 1 ? Math.max(VIEW.headMin, need ** -VIEW.headShare) : 1;
@@ -74,12 +86,38 @@ export class FanLayout {
       this.span[i] *= shrink;
       this.share[i] *= shrink;
       this.reserve[i] *= shrink;
+      this.pad[i] *= shrink;
+      this.maxLeafR[i] *= shrink;
       if (i === 0) continue;
       buf.radius[i] *= shrink;
       buf.thick[i] *= Math.sqrt(shrink);
     }
     this.span[0] = 2 * VIEW.fan * scale;
     return scale;
+  }
+
+  /** Adds angular spacing where stable stagger rows place neighboring leaves on the same row. */
+  private padStagger(buf: TreeBuf, p: number): void {
+    if (!this.staggers(p)) return;
+    let prev = -1;
+    let prev2 = -1;
+    for (let c = this.first[p]; c >= 0; c = this.next[c]) {
+      if (buf.kids[c] > 0) {
+        prev = prev2 = -1;
+        continue;
+      }
+      let extra = 0;
+      if (prev >= 0 && this.row[prev] === this.row[c]) {
+        extra = Math.max(0, (this.own[prev] + this.own[c]) * 0.5 - (this.span[prev] + this.span[c]) * 0.5);
+      } else if (prev >= 0 && prev2 >= 0 && this.row[prev2] === this.row[c]) {
+        const have = (this.span[prev2] + this.span[c]) * 0.5 + this.span[prev] + this.pad[prev];
+        extra = Math.max(0, (this.own[prev2] + this.own[c]) * 0.5 - have);
+      }
+      this.pad[c] = extra;
+      this.share[p] += extra;
+      prev2 = prev;
+      prev = c;
+    }
   }
 
   /** Splits each node's angle among its children top-down and places nodes on their rings. */
@@ -98,13 +136,13 @@ export class FanLayout {
       const spread = Math.min(this.span[i], total * (i === 0 ? VIEW.looseRoot : VIEW.loose));
       let at = buf.angle[i] - spread / (2 * scale) + (this.reserve[i] * spread) / total / scale / 2;
       const staggered = this.staggers(i);
-      let row = 0;
       for (let c = this.first[i]; c >= 0; c = this.next[c]) {
+        at += (this.pad[c] * spread) / total / scale;
         const a = (this.span[c] * spread) / total / scale;
         buf.angle[c] = at + a / 2;
         at += a;
         this.span[c] = a * scale;
-        this.offset[c] = staggered && buf.kids[c] === 0 ? (row++ % VIEW.staggerRows) * VIEW.staggerStep * buf.radius[c] : 0;
+        this.offset[c] = staggered && buf.kids[c] === 0 ? this.row[c] * VIEW.staggerStep * this.maxLeafR[i] : 0;
       }
     }
   }

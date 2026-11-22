@@ -44,6 +44,9 @@ export class Slots {
   /** The live slot a dying slot fuses into, or -1 to retract. */
   readonly into = new Int16Array(SLOTS).fill(-1);
   readonly intoKey = new Int32Array(SLOTS);
+  readonly fusing = new Uint8Array(SLOTS);
+  readonly fuseX = new Float32Array(SLOTS);
+  readonly fuseY = new Float32Array(SLOTS);
   /** A dying slot's radius when it began to die. */
   readonly deathRadius = new Float32Array(SLOTS);
 
@@ -61,7 +64,9 @@ export class Slots {
   private readonly grew = new Uint32Array(SLOTS);
   private readonly targetNew = new Uint8Array(SLOTS);
   private readonly tip = new Int16Array(VIEW.maxNodes);
-  private readonly target = new Int16Array(SLOTS);
+  private readonly candTip = new Int16Array(VIEW.maxNodes);
+  private readonly candParent = new Int16Array(VIEW.maxNodes);
+  private readonly candFresh = new Uint8Array(VIEW.maxNodes);
   private readonly targetAt = new Uint32Array(SLOTS);
   private readonly free = new Int16Array(SLOTS);
   private freeTop = SLOTS;
@@ -109,6 +114,10 @@ export class Slots {
         const dy = buf.y[i] - buf.y[buf.parent[i]];
         this.restSeg[s] = Math.atan2(dx, -dy);
         this.restLen[s] = Math.sqrt(dx * dx + dy * dy);
+        if (this.born[s] === stamp) {
+          this.tangentX[s] = Math.sin(this.restSeg[s]);
+          this.tangentY[s] = -Math.cos(this.restSeg[s]);
+        }
       }
     }
     for (let s = 0; s < SLOTS; s++) {
@@ -116,6 +125,8 @@ export class Slots {
       if (this.state[s] === LIVE) {
         this.died[s] = stamp;
         this.deathRadius[s] = Math.max(1e-3, this.radius[s]);
+        this.into[s] = -1;
+        this.fusing[s] = 0;
       }
       this.state[s] = DYING;
       this.restRadius[s] = 0;
@@ -124,34 +135,71 @@ export class Slots {
     this.index();
   }
 
+  /** Transitions a live slot directly to dying for progressive sweep removal. */
+  kill(s: number): void {
+    if (this.state[s] !== LIVE) return;
+    this.state[s] = DYING;
+    this.restRadius[s] = 0;
+    this.deathRadius[s] = Math.max(1e-3, this.radius[s]);
+    this.into[s] = -1;
+    this.fusing[s] = 0;
+  }
+
   /** Sends each removed subtree into the tip of the nearest new or grown node; a new node starts where they gather. */
   private fuse(buf: TreeBuf, stamp: number): void {
-    const { parent, born, died, target, targetAt, into, x, y, tip } = this;
+    const { parent, born, died, targetAt, into, fusing, fuseX, fuseY, x, y, restX, restY, restLen, tip, candTip, candParent, candFresh } = this;
     for (let i = 0; i < buf.count; i++) tip[i] = i;
     for (let i = buf.count - 1; i > 0; i--) tip[buf.parent[i]] = tip[i];
+    let cands = 0;
     for (let i = 1; i < buf.count; i++) {
       const t = this.slotOf[i];
       if (t < 0) continue;
       const fresh = born[t] === stamp;
       if ((!fresh && this.grew[t] !== stamp) || born[parent[t]] === stamp) continue;
       const end = this.slotOf[tip[i]] < 0 ? t : this.slotOf[tip[i]];
+      candParent[cands] = parent[t];
+      candTip[cands] = end;
+      candFresh[cands] = fresh ? 1 : 0;
+      cands++;
       for (let a = parent[t]; a >= 0; a = parent[a]) {
-        if (targetAt[a] === stamp && (this.targetNew[a] === 1 || !fresh)) break;
-        targetAt[a] = stamp;
-        target[a] = end;
-        this.targetNew[a] = fresh ? 1 : 0;
+        if (targetAt[a] !== stamp) {
+          targetAt[a] = stamp;
+          this.targetNew[a] = fresh ? 1 : 0;
+        } else if (fresh) {
+          this.targetNew[a] = 1;
+        }
       }
     }
     for (let s = 0; s < SLOTS; s++) {
       if (died[s] !== stamp) continue;
       into[s] = -1;
+      fusing[s] = 0;
       const p = parent[s];
       if (p < 0 || this.state[p] !== LIVE) continue;
       let a = p;
       while (a >= 0 && targetAt[a] !== stamp) a = parent[a];
       if (a < 0) continue;
-      into[s] = target[a];
-      this.intoKey[s] = this.key[target[a]];
+      const wantFresh = this.targetNew[a] === 1;
+      let best = -1;
+      let bestD2 = Infinity;
+      for (let k = 0; k < cands; k++) {
+        if (wantFresh && !candFresh[k]) continue;
+        let u = candParent[k];
+        while (u >= 0 && u !== a) u = parent[u];
+        if (u !== a) continue;
+        const end = candTip[k];
+        const dx = restX[end] - x[s];
+        const dy = restY[end] - y[s];
+        const d2 = dx * dx + dy * dy;
+        if (d2 < bestD2) {
+          bestD2 = d2;
+          best = end;
+        }
+      }
+      if (best < 0) continue;
+      into[s] = best;
+      this.intoKey[s] = this.key[best];
+      fusing[s] = 1;
     }
     for (let s = 0; s < SLOTS; s++) {
       if (died[s] !== stamp || into[s] >= 0) continue;
@@ -160,6 +208,7 @@ export class Slots {
       if (a < 0 || died[a] !== stamp) continue;
       into[s] = into[a];
       this.intoKey[s] = this.intoKey[a];
+      fusing[s] = fusing[a];
     }
     for (let i = 1; i < buf.count; i++) {
       const t = this.slotOf[i];
@@ -178,11 +227,33 @@ export class Slots {
       if (n === 0) continue;
       const dx = cx / n - x[pt];
       const dy = cy / n - y[pt];
+      const rawLen = Math.sqrt(dx * dx + dy * dy);
+      const startLen = Math.max(restLen[t] * 0.35, Math.min(restLen[t] * 1.25, rawLen));
       this.fresh[t] = 0;
       this.bend[t] = Math.atan2(dx, -dy) - this.turn[pt];
       this.vbend[t] = 0;
-      this.len[t] = Math.sqrt(dx * dx + dy * dy);
+      this.len[t] = startLen;
       this.vlen[t] = 0;
+      const a = this.turn[pt] + this.bend[t];
+      this.turn[t] = a;
+      x[t] = x[pt] + startLen * Math.sin(a);
+      y[t] = y[pt] - startLen * Math.cos(a);
+    }
+    for (let i = 1; i < buf.count; i++) {
+      const t = this.slotOf[i];
+      if (t < 0 || born[t] !== stamp) continue;
+      const pt = parent[t];
+      if (pt >= 0 && born[pt] === stamp) {
+        x[t] = x[pt];
+        y[t] = y[pt];
+        this.turn[t] = this.turn[pt];
+      }
+    }
+    for (let s = 0; s < SLOTS; s++) {
+      if (died[s] !== stamp || into[s] < 0) continue;
+      const t = into[s];
+      fuseX[s] = x[t];
+      fuseY[s] = y[t];
     }
   }
 
@@ -206,6 +277,7 @@ export class Slots {
     this.turn[s] = 0;
     this.fresh[s] = 1;
     this.into[s] = -1;
+    this.fusing[s] = 0;
     this.born[s] = this.stamp;
     this.tangentX[s] = 0;
     this.tangentY[s] = -1;

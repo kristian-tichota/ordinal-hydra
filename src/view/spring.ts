@@ -23,6 +23,13 @@ export class Spring {
     this.v[0] = 0;
   }
 
+  /** Caps inward velocity so lowering omega cannot overshoot goal. */
+  clamp(goal: number, omega: number): void {
+    const y = this.x[0] - goal;
+    const v = this.v[0];
+    if (v * y < 0 && Math.abs(v) > omega * Math.abs(y)) this.v[0] = -Math.sign(y) * omega * Math.abs(y);
+  }
+
   step(goal: number, omega: number, dt: number): number {
     settle(this.x, this.v, 0, goal, omega, dt);
     return this.x[0];

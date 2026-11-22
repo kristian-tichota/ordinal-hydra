@@ -2,13 +2,15 @@ import { Container, Sprite } from "pixi.js";
 import type { Heartbeat } from "./body";
 import type { Moods } from "./mood";
 import type { Palette } from "./palette";
-import { FREE, SLOTS, Slots } from "./slots";
+import { FREE, LIVE, SLOTS, Slots } from "./slots";
 import { CROWN_WIDTH, DISC_RADIUS, HEAD, HydraAtlas, type Textures, centered } from "./textures";
 import { BHO, PLAIN } from "./tree";
 
 const HEAD_ANCHOR = HEAD.midY / HEAD.h;
 const TIP = HEAD.midY - HEAD.tipY;
 const SHOWN = 0.3;
+const FADE_SPAN = 1.6;
+const SPROUT_STRETCH = 0.1;
 const GHOST_BACK = 0.75;
 const GHOST_SCALE = 0.88;
 const GAZE_X = 0.07 * HEAD.unit;
@@ -25,7 +27,7 @@ export class Heads {
 
   constructor(private readonly tex: Textures) {
     for (let i = 0; i < SLOTS; i++) {
-      const ghost = centered(this.atlas.ghost[0], this.layer);
+      const ghost = centered(this.atlas.body, this.layer);
       ghost.anchor.set(0.5, HEAD_ANCHOR);
       const core = centered(tex.disc, this.layer);
       const eyes = centered(this.atlas.eyes[0], this.layer);
@@ -41,18 +43,17 @@ export class Heads {
   }
 
   setTheme(palette: Palette): void {
-    this.atlas.paint(palette.head, palette.ghost);
     for (const e of this.eyes) e.tint = palette.eye;
   }
 
   /** Dresses slot s as an arrowhead or a knot of the given tone. */
-  paint(s: number, tone: number, leaf: boolean, kind: number, knotTint: number): void {
+  paint(s: number, tone: number, leaf: boolean, kind: number, palette: Palette): void {
     const core = this.core[s];
-    core.texture = leaf ? this.atlas.body[tone] : this.tex.disc;
+    core.texture = leaf ? this.atlas.body : this.tex.disc;
     core.anchor.set(0.5, leaf ? HEAD_ANCHOR : 0.5);
-    core.tint = leaf ? 0xffffff : knotTint;
-    this.ghost[s].texture = this.atlas.ghost[tone];
-    this.crown[s].tint = knotTint;
+    core.tint = leaf ? palette.head[tone] : palette.neck[tone];
+    this.ghost[s].tint = palette.ghost[tone];
+    this.crown[s].tint = palette.neck[tone];
     this.crown[s].texture = kind === BHO ? this.tex.gem : this.tex.crown;
   }
 
@@ -65,7 +66,7 @@ export class Heads {
 
   /** Places every node sprite; heads take their facing, posture and eyes from the moods. */
   draw(slots: Slots, beat: Heartbeat, moods: Moods): void {
-    const { state, parent, x, y, radius, tangentX, tangentY } = slots;
+    const { state, parent, x, y, radius, restRadius, tangentX, tangentY } = slots;
     for (let n = 0; n < slots.orderCount; n++) {
       const s = slots.order[n];
       if (state[s] === FREE || parent[s] < 0) continue;
@@ -75,8 +76,11 @@ export class Heads {
       const crown = this.crown[s];
       const ghost = this.ghost[s];
       const eyes = this.eyes[s];
-      core.visible = r > SHOWN;
+      const fade = r <= SHOWN ? 0 : Math.min(1, (r - SHOWN) / FADE_SPAN);
+      core.visible = fade > 0;
+      core.alpha = fade;
       crown.visible = slots.kind[s] !== PLAIN && core.visible;
+      crown.alpha = fade;
       if (!slots.leaf[s]) {
         const ex = tangentX[s];
         const ey = tangentY[s];
@@ -98,8 +102,10 @@ export class Heads {
       const lift = moods.bob[s] * r;
       const hx = x[s] + fx * lift;
       const hy = y[s] + fy * lift;
-      const sc = ((r * swell) / HEAD.unit) * moods.size[s];
-      const wide = sc * moods.flare[s];
+      const grow = state[s] === LIVE && restRadius[s] > 0 ? Math.min(1, r / restRadius[s]) : 1;
+      const stretch = 1 + SPROUT_STRETCH * (1 - grow);
+      const sc = ((r * swell) / HEAD.unit) * moods.size[s] * stretch;
+      const wide = (((r * swell) / HEAD.unit) * moods.size[s] * moods.flare[s]) / Math.sqrt(stretch);
       core.position.set(hx, hy);
       core.rotation = aim;
       core.scale.set(wide, sc);
@@ -111,12 +117,14 @@ export class Heads {
         eyes.position.set(hx - fy * across + fx * along, hy + fx * across + fy * along);
         eyes.rotation = aim;
         eyes.scale.set(wide, sc);
+        eyes.alpha = fade;
       }
       ghost.visible = slots.copies[s] > 1 && core.visible;
       if (ghost.visible) {
         ghost.position.set(hx - fx * r * GHOST_BACK, hy - fy * r * GHOST_BACK);
         ghost.rotation = aim;
         ghost.scale.set(wide * GHOST_SCALE, sc * GHOST_SCALE);
+        ghost.alpha = fade;
       }
       if (crown.visible) {
         const ly = TIP * sc;

@@ -78,8 +78,9 @@ export class Controller implements Game {
   markup = (): void => {
     if (!canMarkup(this.s)) return;
     const first = !this.s.markupUnlocked;
-    if (!this.duelShow.active) this.popHydra();
     act.markup(this.s);
+    this.ui.update();
+    if (!this.duelShow.active) this.popHydra();
     this.dirty = true;
     if (first) this.ui.showTab(TAB.markup);
   };

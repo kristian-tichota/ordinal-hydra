@@ -9,14 +9,14 @@ import { type Interest, Moods, WINCE } from "./mood";
 import { Motion } from "./motion";
 import { Necks } from "./necks";
 import { Palette, toneOf } from "./palette";
-import { FREE, LIVE, SLOTS, Slots, UNPAINTED } from "./slots";
+import { DYING, FREE, LIVE, SLOTS, Slots, UNPAINTED } from "./slots";
+import { Spring } from "./spring";
 import type { Textures } from "./textures";
 import type { TreeBuf } from "./tree";
 
 const POPS = 96;
 const MAX_STEP = 0.05;
-const WASH_SECONDS = 0.6;
-const WASH_STEP = 0.08;
+const WASH_W = 7;
 
 /** The hydra on stage: pooled nodes on springs, necks, heads and badges. */
 export class HydraView {
@@ -25,6 +25,7 @@ export class HydraView {
   readonly popX = new Float32Array(POPS);
   readonly popY = new Float32Array(POPS);
   readonly popTint = new Uint32Array(POPS);
+  readonly popSlot = new Int16Array(POPS);
   rim = 0;
 
   private readonly scene = new Container();
@@ -36,9 +37,8 @@ export class HydraView {
   private readonly camera = new Camera();
   private readonly necks = new Necks();
   private dark = false;
-  private wash = 0;
+  private readonly wash = new Spring();
   private washGoal = 0;
-  private washClock = 0;
   private readonly body: Body;
   private readonly charms: Charms;
   private readonly heads: Heads;
@@ -85,7 +85,8 @@ export class HydraView {
 
   private repaint(): void {
     const palette = this.palette;
-    palette.set(this.dark, this.wash * this.wash * (3 - 2 * this.wash));
+    const w = Math.max(0, Math.min(1, this.wash.value));
+    palette.set(this.dark, w);
     this.necks.setColors(palette.neck);
     this.heads.setTheme(palette);
     this.body.setTheme(palette);
@@ -137,10 +138,57 @@ export class HydraView {
     return s < 0 ? 0 : Math.atan2(this.slots.restX[s], -this.slots.restY[s]);
   }
 
-  /** Returns the rest angle of the neck that ends at a tree node. */
+  /** Returns the live angle of the neck that ends at a tree node. */
   neckAngle(index: number): number {
     const s = this.slots.slotOf[index];
-    return s < 0 ? 0 : this.slots.restSeg[s];
+    if (s < 0) return 0;
+    const p = this.slots.parent[s];
+    if (p < 0) return this.slots.restSeg[s];
+    const dx = this.slots.x[s] - this.slots.x[p];
+    const dy = this.slots.y[s] - this.slots.y[p];
+    return dx * dx + dy * dy > 1 ? Math.atan2(dx, -dy) : this.slots.restSeg[s];
+  }
+
+  /** Returns the pooled slot index of tree node index. */
+  slotOf(index: number): number {
+    return index >= 0 ? this.slots.slotOf[index] : -1;
+  }
+
+  slotKey(slot: number): number {
+    return slot >= 0 ? this.slots.key[slot] : 0;
+  }
+
+  slotAlive(slot: number, key: number): boolean {
+    return slot >= 0 && this.slots.state[slot] !== FREE && this.slots.key[slot] === key;
+  }
+
+  slotScreenX(slot: number): number {
+    return this.camera.x + this.slots.x[slot] * this.camera.scale;
+  }
+
+  slotScreenY(slot: number): number {
+    return this.camera.y + this.slots.y[slot] * this.camera.scale;
+  }
+
+  slotFade(slot: number): number {
+    if (this.slots.state[slot] !== DYING) return 1;
+    return Math.min(1, Math.max(0, this.slots.radius[slot]) / Math.max(1e-3, this.slots.deathRadius[slot]));
+  }
+
+  worldX(sx: number): number {
+    return (sx - this.camera.x) / this.camera.scale;
+  }
+
+  worldY(sy: number): number {
+    return (sy - this.camera.y) / this.camera.scale;
+  }
+
+  toScreenX(wx: number): number {
+    return this.camera.x + wx * this.camera.scale;
+  }
+
+  toScreenY(wy: number): number {
+    return this.camera.y + wy * this.camera.scale;
   }
 
   /** Returns the screen x of a point at polar angle and world radius about the body. */
@@ -150,6 +198,20 @@ export class HydraView {
 
   polarY(angle: number, r: number): number {
     return this.camera.y - Math.cos(angle) * r * this.camera.scale;
+  }
+
+  /** Returns target-frame screen x at polar angle and radius. */
+  goalPolarX(angle: number, r: number): number {
+    return this.camera.goalX + Math.sin(angle) * r * this.camera.targetScale;
+  }
+
+  goalPolarY(angle: number, r: number): number {
+    return this.camera.goalY - Math.cos(angle) * r * this.camera.targetScale;
+  }
+
+  /** Transitions a single collected head slot to dying during a sweep finish. */
+  popOne(slot: number): void {
+    this.slots.kill(slot);
   }
 
   /** Sets the worn charms as a bit mask over CHARMS. */
@@ -225,49 +287,53 @@ export class HydraView {
   /** Inserts the head of slot s into the recorded heads, kept sorted by x. */
   private record(s: number): void {
     if (this.popCount >= POPS) return;
-    const { popX, popY, popTint } = this;
+    const { popX, popY, popTint, popSlot } = this;
     const sx = this.camera.x + this.slots.x[s] * this.camera.scale;
     let i = this.popCount++;
     for (; i > 0 && popX[i - 1] > sx; i--) {
       popX[i] = popX[i - 1];
       popY[i] = popY[i - 1];
       popTint[i] = popTint[i - 1];
+      popSlot[i] = popSlot[i - 1];
     }
     popX[i] = sx;
     popY[i] = this.camera.y + this.slots.y[s] * this.camera.scale;
     popTint[i] = this.palette.head[this.slots.look[s] & 15];
+    popSlot[i] = s;
   }
 
   update(dt: number, time: number, pointerX: number, pointerY: number): void {
     const slots = this.slots;
     const camera = this.camera;
     const step = Math.min(dt, MAX_STEP);
-    camera.step(dt, this.scene);
-    const px = (pointerX - camera.x) / camera.scale;
-    const py = (pointerY - camera.y) / camera.scale;
-    this.body.fade(dt);
-    this.fadeWash(dt);
-    this.moods.step(slots, step, time, camera.x, camera.y, camera.scale, px, py);
+    camera.step(step, this.scene);
+    this.body.fade(step);
+    this.fadeWash(step);
+    this.moods.stepPose(slots, step, time, camera.x, camera.y, camera.scale, pointerX, pointerY);
     this.motion.step(slots, step, time, this.moods.lean, this.moods.reach);
     this.drop();
     this.beat.update(time, slots.maxDepth);
-    this.necks.draw(slots, time);
+    this.necks.draw(slots, time, camera.scale);
+    this.moods.stepFace(slots, step);
     this.heads.draw(slots, this.beat, this.moods);
     const root = this.motion.root;
     if (root >= 0) this.body.draw(Math.max(0, slots.radius[root]), this.beat.pulse[0]);
-    this.charms.draw(slots, root >= 0 ? Math.max(0, slots.radius[root]) : VIEW.bodyRadius, dt, time);
+    this.charms.draw(slots, root >= 0 ? Math.max(0, slots.radius[root]) : VIEW.bodyRadius, camera.scale, step, time);
     this.necks.upload(slots.extent);
     this.badges.place(slots, camera);
   }
 
-  /** Moves the pale wash toward its goal, repainting a few times a second. */
+  /** Eases the pale wash toward its goal smoothly every frame. */
   private fadeWash(dt: number): void {
-    if (this.wash === this.washGoal) return;
-    this.washClock += dt;
-    if (this.washClock < WASH_STEP) return;
-    const step = this.washClock / WASH_SECONDS;
-    this.washClock = 0;
-    this.wash = this.washGoal > this.wash ? Math.min(this.washGoal, this.wash + step) : Math.max(this.washGoal, this.wash - step);
+    const cur = this.wash.value;
+    if (Math.abs(cur - this.washGoal) < 1e-3) {
+      if (cur !== this.washGoal) {
+        this.wash.set(this.washGoal);
+        this.repaint();
+      }
+      return;
+    }
+    this.wash.step(this.washGoal, WASH_W, dt);
     this.repaint();
   }
 
@@ -289,7 +355,7 @@ export class HydraView {
     const look = tone | (slots.leaf[s] << 4);
     if (slots.look[s] === look) return;
     slots.look[s] = look;
-    this.heads.paint(s, tone, slots.leaf[s] === 1, slots.kind[s], this.palette.neck[tone]);
+    this.heads.paint(s, tone, slots.leaf[s] === 1, slots.kind[s], this.palette);
     this.necks.setTone(s, tone);
   }
 

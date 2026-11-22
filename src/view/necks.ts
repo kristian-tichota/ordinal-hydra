@@ -2,13 +2,14 @@ import { Mesh, MeshGeometry, Texture } from "pixi.js";
 import { VIEW } from "../config";
 import { TONES } from "./palette";
 import { DYING, FREE, SLOTS, Slots } from "./slots";
-import { css } from "./textures";
 
 const SEG = 12;
 const VERTS = (SEG + 1) * 2;
 const FLOATS = VERTS * 2;
 const INDICES = SEG * 6;
 const ROWS = 8;
+const ALPHA_STEPS = 16;
+const STRIP_W = TONES * ALPHA_STEPS;
 const EDGE = 0.5 / ROWS;
 const TAU = Math.PI * 2;
 const WAVE_LAG = 0.9;
@@ -45,13 +46,15 @@ export class Necks {
   readonly mesh: Mesh;
   private readonly positions = new Float32Array(SLOTS * FLOATS);
   private readonly uvs = new Float32Array(SLOTS * FLOATS);
+  private readonly tone = new Uint8Array(SLOTS);
+  private readonly alpha = new Float32Array(SLOTS).fill(1);
   private readonly geometry: MeshGeometry;
   private readonly strip = document.createElement("canvas");
   private readonly texture: Texture;
   private uvsDirty = false;
 
   constructor() {
-    this.strip.width = TONES;
+    this.strip.width = STRIP_W;
     this.strip.height = ROWS;
     this.texture = Texture.from(this.strip);
     this.texture.source.scaleMode = "linear";
@@ -66,19 +69,31 @@ export class Necks {
     this.mesh = new Mesh({ geometry: this.geometry, texture: this.texture });
   }
 
-  /** Paints one strip column per tone, transparent at its top and bottom rows. */
+  /** Paints alpha-ramped columns per tone, transparent at top and bottom rows. */
   setColors(neck: ArrayLike<number>): void {
     const g = this.strip.getContext("2d")!;
+    g.clearRect(0, 0, STRIP_W, ROWS);
     for (let i = 0; i < TONES; i++) {
-      g.fillStyle = css(neck[i]);
-      g.clearRect(i, 0, 1, ROWS);
-      g.fillRect(i, 1, 1, ROWS - 2);
+      const c = neck[i];
+      const r = (c >> 16) & 255;
+      const gr = (c >> 8) & 255;
+      const b = c & 255;
+      for (let a = 0; a < ALPHA_STEPS; a++) {
+        const op = Math.min(1, a / (ALPHA_STEPS - 2));
+        g.fillStyle = `rgba(${r},${gr},${b},${op})`;
+        g.fillRect(i * ALPHA_STEPS + a, 1, 1, ROWS - 2);
+      }
     }
     this.texture.source.update();
   }
 
   setTone(s: number, tone: number): void {
-    const u = (tone + 0.5) / TONES;
+    this.tone[s] = tone;
+    this.writeUv(s, tone, this.alpha[s]);
+  }
+
+  private writeUv(s: number, tone: number, alpha: number): void {
+    const u = (tone * ALPHA_STEPS + 0.5 + Math.max(0, Math.min(1, alpha)) * (ALPHA_STEPS - 2)) / STRIP_W;
     const at = s * FLOATS;
     for (let i = 0; i < VERTS; i++) {
       this.uvs[at + i * 2] = u;
@@ -89,12 +104,14 @@ export class Necks {
 
   clear(s: number): void {
     this.positions.fill(0, s * FLOATS, (s + 1) * FLOATS);
+    this.alpha[s] = 1;
   }
 
   /** Bends every neck toward its node and stores the end tangent for the heads. */
-  draw(slots: Slots, time: number): void {
+  draw(slots: Slots, time: number, scale: number): void {
     const { state, parent, x, y, tangentX, tangentY, radius, restRadius } = slots;
     const wave = time * VIEW.waveHz * TAU;
+    const pixel = 1 / (Math.max(0.05, scale) * Math.min(globalThis.devicePixelRatio || 1, 2));
     for (let n = 0; n < slots.orderCount; n++) {
       const s = slots.order[n];
       const p = parent[s];
@@ -112,17 +129,31 @@ export class Necks {
       let ex = x1 - ax;
       let ey = y1 - ay;
       const el = Math.sqrt(ex * ex + ey * ey) + 1e-6;
-      ex /= el;
-      ey /= el;
-      tangentX[s] = ex;
-      tangentY[s] = ey;
+      if (len > 1e-3 && el > 1e-3) {
+        ex /= el;
+        ey /= el;
+        tangentX[s] = ex;
+        tangentY[s] = ey;
+      } else {
+        ex = tangentX[s];
+        ey = tangentY[s];
+      }
       const r = Math.max(0, radius[s]);
-      const grown = Math.min(1, r / (restRadius[s] > 0 ? restRadius[s] : slots.state[s] === DYING ? slots.deathRadius[s] : VIEW.knotRadius));
-      const w0 = slots.thickness[s] * grown;
+      const dying = state[s] === DYING;
+      const grown = Math.min(1, r / (restRadius[s] > 0 ? restRadius[s] : dying ? slots.deathRadius[s] : VIEW.knotRadius));
+      const wRaw = slots.thickness[s] * grown;
+      const w0 = Math.max(wRaw, pixel);
+      const thin = w0 > 0 ? wRaw / w0 : 0;
+      const nextAlpha = dying ? grown * thin : thin;
+      if (Math.abs(nextAlpha - this.alpha[s]) > 0.015 || (nextAlpha === 1 && this.alpha[s] !== 1)) {
+        this.alpha[s] = nextAlpha;
+        this.writeUv(s, this.tone[s], nextAlpha);
+      }
       const amp = Math.min(VIEW.waveAmp, len * 0.05) * grown;
       const swing = wave - slots.depth[s] * WAVE_LAG + slots.phase[s];
-      this.ribbon(s * FLOATS, x0, y0, ax, ay, x1 - ex * len * 0.3, y1 - ey * len * 0.3, x1, y1, w0, w0 * TAPER, amp, swing);
+      this.ribbon(s * FLOATS, x0, y0, ax, ay, x1 - ex * len * 0.3, y1 - ey * len * 0.3, x1, y1, w0, Math.max(pixel, w0 * TAPER), amp, swing);
     }
+    this.commitTones();
   }
 
   /** Uploads the tones set since the last commit. */
