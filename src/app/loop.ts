@@ -81,11 +81,24 @@ export function startLoop(app: Application, game: Controller, { view, fx, perf, 
     s.lastTick = now;
   };
 
+  let failed = false;
+  /** Reports the first error of any frame once and lets the frame go on. */
+  const fail = (e: unknown): void => {
+    if (!failed) reportError(e);
+    failed = true;
+  };
+
+  // Workaround: Pixi's ticker stops for good once a listener throws, so frames catch and render here.
+  app.ticker.remove(app.render, app);
   app.ticker.add((ticker: Ticker) => {
     const started = performance.now();
     const now = Date.now();
     const acted = manual();
-    simulate(now);
+    try {
+      simulate(now);
+    } catch (e) {
+      fail(e);
+    }
     const dt = Math.min(0.1, ticker.deltaMS / 1000);
     time += dt;
 
@@ -93,24 +106,30 @@ export function startLoop(app: Application, game: Controller, { view, fx, perf, 
     simState = s;
     simOrd = s.ord;
     simOver = s.over;
-    const psi = psiMode(s);
-    const changed = pace.step(s.ord, s.over, psi ? 3 : base(s), psi, dt, acted);
-    stale ||= changed;
-    if (!game.duelShow.active && (game.dirty || stale)) {
-      rebuild();
-      game.dirty = false;
-      stale = false;
+    try {
+      const psi = psiMode(s);
+      const changed = pace.step(s.ord, s.over, psi ? 3 : base(s), psi, dt, acted);
+      stale ||= changed;
+      if (!game.duelShow.active && (game.dirty || stale)) {
+        rebuild();
+        game.dirty = false;
+        stale = false;
+      }
+      game.duelShow.update(dt, time);
+      view.update(dt, time, pointer.x, pointer.y);
+      fx.update(dt);
+    } catch (e) {
+      fail(e);
     }
-
-    const duel = game.duelShow;
-    duel.update(dt, time);
-    view.update(dt, time, pointer.x, pointer.y);
-    fx.update(dt);
 
     hudCarry += ticker.deltaMS;
     if (hudCarry >= HUD_MS) {
       hudCarry = 0;
-      refreshHud(now);
+      try {
+        refreshHud(now);
+      } catch (e) {
+        fail(e);
+      }
     }
     saveCarry += ticker.deltaMS;
     if (saveCarry >= SAVE_MS) {
@@ -118,6 +137,11 @@ export function startLoop(app: Application, game: Controller, { view, fx, perf, 
       save(game.s);
     }
     perf.record(ticker.deltaMS, performance.now() - started);
+    try {
+      app.render();
+    } catch (e) {
+      fail(e);
+    }
   });
   return pace;
 }
