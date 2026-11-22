@@ -36,26 +36,24 @@ export class Palette {
   heart = 0;
   shadow = 0;
 
-  /** Sets the theme colors; pale washes the hydra toward the background. */
-  set(dark: boolean, pale = false): void {
+  /** Sets the theme colors; wash from 0 to 1 fades the hydra toward the background. */
+  set(dark: boolean, wash = 0): void {
     const bg = dark ? SOLARIZED.base03 : SOLARIZED.base3;
     const ink = dark ? SOLARIZED.base1 : SOLARIZED.base02;
-    const wash = pale ? PALE : 0;
+    const pale = PALE * wash;
     for (let i = 0; i < TONES; i++) {
       const t = Math.min(i, DEPTH_TONES - 1);
-      let head = mix(SOLARIZED.cyan, ink, dark ? 0.05 * t : 0.16 - 0.04 * t);
-      let neck = mix(SOLARIZED.cyan, ink, dark ? 0.12 + 0.05 * t : 0.5 - 0.06 * t);
-      if (i === GOLD) [head, neck] = [SOLARIZED.yellow, mix(SOLARIZED.yellow, ink, 0.3)];
-      if (i === ROSE) [head, neck] = [SOLARIZED.magenta, mix(SOLARIZED.magenta, ink, 0.3)];
-      this.head[i] = mix(head, bg, wash);
-      this.neck[i] = mix(neck, bg, wash);
-      head = this.head[i];
-      if (i < HEAD_TONES) this.ghost[i] = mix(head, bg, 0.45);
+      const hue = i === GOLD ? SOLARIZED.yellow : i === ROSE ? SOLARIZED.magenta : SOLARIZED.cyan;
+      const head = hue === SOLARIZED.cyan ? mix(hue, ink, dark ? 0.05 * t : 0.16 - 0.04 * t) : hue;
+      const neck = mix(hue, ink, hue === SOLARIZED.cyan ? (dark ? 0.12 + 0.05 * t : 0.5 - 0.06 * t) : 0.3);
+      this.head[i] = mix(head, bg, pale);
+      this.neck[i] = mix(neck, bg, pale);
+      if (i < HEAD_TONES) this.ghost[i] = mix(this.head[i], bg, 0.45);
     }
     this.bg = bg;
     this.eye = dark ? SOLARIZED.base3 : SOLARIZED.base03;
-    this.body = mix(SOLARIZED.cyan, ink, dark ? 0.2 : 0.6);
-    this.heart = mix(SOLARIZED.cyan, bg, 0.25);
+    this.body = mix(mix(SOLARIZED.cyan, ink, dark ? 0.2 : 0.6), bg, pale);
+    this.heart = mix(SOLARIZED.cyan, bg, 0.25 + 0.75 * pale);
     this.shadow = dark ? 0x000000 : SOLARIZED.base01;
   }
 }

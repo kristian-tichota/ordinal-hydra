@@ -133,10 +133,11 @@ export class Charms {
   /** Bends the aegis along the line of heads: thickest beyond the largest heads, tapering to nothing at the smallest. */
   private aegis(slots: Slots, dt: number): void {
     const { headAngle, headReach, radii, positions: pos } = this;
+    const grown = this.shown[AEGIS];
     let heads = 0;
     let lo = Infinity;
     let hi = -Infinity;
-    for (let n = 0; n < slots.orderCount && heads < HEADS; n++) {
+    for (let n = 0; n < slots.orderCount && heads < HEADS && grown > 0.02; n++) {
       const s = slots.order[n];
       if (slots.state[s] !== LIVE || !slots.leaf[s]) continue;
       headAngle[heads] = Math.atan2(slots.restX[s], -slots.restY[s]);
@@ -145,9 +146,11 @@ export class Charms {
       hi = Math.max(hi, headAngle[heads]);
       heads++;
     }
-    const grown = heads > 0 ? this.shown[AEGIS] : 0;
-    this.band.visible = grown > 0.02;
-    if (heads === 0) return;
+    this.band.visible = heads > 0;
+    if (heads === 0) {
+      this.placed = false;
+      return;
+    }
     const start = lo - BAND_LEAD;
     const stop = Math.max(hi, start + BAND_SPAN);
     const follow = this.placed ? 1 - Math.exp(-dt * FOLLOW) : 1;

@@ -48,11 +48,21 @@ const BRIEF_SECONDS = 0.6;
 const LAND_AT = 0.5;
 const HELD_EVERY = 2.5;
 
-/** An opponent ability in play; brace is the hydra paying for the charms that will hold. */
+/** An opponent ability in play, aimed where it began; brace is the hydra paying for the charms that will hold. */
 interface Act {
   rule: RuleId | "brace";
   held: boolean;
   strong: boolean;
+  x: number;
+  y: number;
+  /** Polar angle of the root neck under the cut. */
+  angle: number;
+  clock: number;
+  landed: boolean;
+}
+
+function act(rule: RuleId | "brace", held: boolean, strong: boolean): Act {
+  return { rule, held, strong, x: 0, y: 0, angle: 0, clock: 0, landed: false };
 }
 
 /** Plays a finished Arena battle on the hydra: the opponent's abilities, then snapshots that each change it visibly, then its result. */
@@ -81,10 +91,7 @@ export class DuelShow {
   private ladder: readonly Regrowth[] = [];
   private rungLabel: HTMLElement | null = null;
   private readonly queue: Act[] = [];
-  private act: Act | null = null;
-  private actClock = 0;
-  private actSpan = 0;
-  private actLanded = false;
+  private readonly acts: Act[] = [];
   private readonly seen = new Set<RuleId>();
   private sinceHeld = 0;
   private banked: string | null = null;
@@ -204,16 +211,15 @@ export class DuelShow {
 
   update(dt: number, time: number): void {
     if (!this.active) return;
-    this.play.advance(dt);
     this.dt = dt;
     this.sinceHeld += dt;
+    if (this.play.phase === BLOWS) this.perform(dt);
+    this.play.advance(dt);
     this.token.begin(dt, time);
     this.goalX = this.token.restX;
     this.goalY = this.token.restY;
-    if (this.play.phase === BLOWS) {
-      this.perform(dt);
-      this.blows();
-    } else if (this.play.phase === FINISH) this.finishing();
+    if (this.play.phase === BLOWS) this.blows();
+    else if (this.play.phase === FINISH) this.finishing();
     else if (this.play.held) return this.end();
     this.token.draw(this.goalX, this.goalY, dt, time);
   }
@@ -232,55 +238,57 @@ export class DuelShow {
   /** Queues what happens before the first blow: charms brace, then Drain, Lull, and a held Volley. */
   private opening(): void {
     this.queue.length = 0;
-    this.act = null;
+    this.acts.length = 0;
     this.seen.clear();
     this.sinceHeld = 0;
     this.banked = null;
-    if (RULES.some((r) => this.foe[r] && !this.rules[r])) this.queue.push({ rule: "brace", held: true, strong: true });
+    if (RULES.some((r) => this.foe[r] && !this.rules[r])) this.queue.push(act("brace", true, true));
     for (const rule of RULES) {
       const held = !this.rules[rule];
-      if (this.foe[rule] && (rule === "drain" || rule === "lull" || (rule === "volley" && held))) this.queue.push({ rule, held, strong: true });
+      if (this.foe[rule] && (rule === "drain" || rule === "lull" || (rule === "volley" && held))) this.queue.push(act(rule, held, true));
     }
   }
 
-  /** Advances the ability in play and starts the next queued one. */
+  /** Advances the abilities in play, starts the next queued one once no strong one plays, and holds the blows while one does. */
   private perform(dt: number): void {
-    if (!this.act && this.queue.length > 0) this.begin(this.queue.shift()!);
-    const act = this.act;
-    if (!act) return;
-    this.actClock += dt;
-    if (!this.actLanded && this.actClock >= this.actSpan * LAND_AT) this.landAct(act);
-    if (this.actClock >= this.actSpan) this.act = null;
+    const acts = this.acts;
+    let kept = 0;
+    for (let i = 0; i < acts.length; i++) {
+      const a = acts[i];
+      const span = a.strong ? ACT_SECONDS : BRIEF_SECONDS;
+      a.clock += dt;
+      if (!a.landed && a.clock >= span * LAND_AT) this.landAct(a);
+      if (a.clock < span) acts[kept++] = a;
+    }
+    acts.length = kept;
+    if (!this.holding() && this.queue.length > 0) this.begin(this.queue.shift()!);
+    this.play.stalled = this.holding();
   }
 
-  /** Starts an ability; a strong one holds the blows while it plays. */
-  private begin(act: Act): void {
-    if (this.act && !this.actLanded) this.landAct(this.act);
-    this.act = act;
-    this.actClock = 0;
-    this.actLanded = false;
-    this.actSpan = act.strong ? ACT_SECONDS : BRIEF_SECONDS;
-    if (act.strong) this.play.stall(this.actSpan * 1000);
-    if (act.held) this.sinceHeld = 0;
-    if (act.rule === "brace") return;
-    this.seen.add(act.rule);
-    this.feats.cast(act.rule, this.token.restX, this.token.restY, this.aimX(act), this.aimY(act), act.strong);
-    if (act.rule === "lull" && act.held) this.view.feel(SLEEPY, 1.3, NaN, NaN, 1);
+  /** Whether a strong ability is in play. */
+  private holding(): boolean {
+    for (let i = 0; i < this.acts.length; i++) if (this.acts[i].strong) return true;
+    return false;
   }
 
-  /** Returns where an ability strikes: a held Volley the aegis, any other the last cut. */
-  private aimX(act: Act): number {
-    return act.rule === "volley" && act.held ? this.view.charmX(AEGIS) : this.cutX;
-  }
-
-  private aimY(act: Act): number {
-    return act.rule === "volley" && act.held ? this.view.charmY(AEGIS) : this.cutY;
+  /** Starts an ability at the last cut, or at the aegis for a held Volley. */
+  private begin(a: Act): void {
+    const aegis = a.rule === "volley" && a.held;
+    a.x = aegis ? this.view.charmX(AEGIS) : this.cutX;
+    a.y = aegis ? this.view.charmY(AEGIS) : this.cutY;
+    a.angle = this.stumpAngle;
+    this.acts.push(a);
+    if (a.held) this.sinceHeld = 0;
+    if (a.rule === "brace") return;
+    this.seen.add(a.rule);
+    this.feats.cast(a.rule, a.held, this.token.restX, this.token.restY, a.x, a.y, a.strong);
+    if (a.rule === "lull" && a.held) this.view.feel(SLEEPY, 1.3, NaN, NaN, 1);
   }
 
   /** Applies what an ability does at its peak: its effect, or the charm that holds against it. */
   private landAct(act: Act): void {
     const view = this.view;
-    this.actLanded = true;
+    act.landed = true;
     if (act.rule === "brace") {
       for (const rule of RULES) {
         if (!this.foe[rule] || this.rules[rule]) continue;
@@ -291,7 +299,7 @@ export class DuelShow {
       }
       return;
     }
-    this.feats.land(act.rule, act.held, this.token.restX, this.token.restY, this.aimX(act), this.aimY(act), act.strong);
+    this.feats.land(act.rule, act.held, this.token.restX, this.token.restY, act.x, act.y, act.strong);
     if (act.held) return view.feel(act.rule === "lull" ? EXCITED : HAPPY, 1.2, NaN, NaN, 1.8);
     if (act.rule === "drain") {
       this.stepRung();
@@ -305,8 +313,8 @@ export class DuelShow {
       view.feel(SLEEPY, 1.6, NaN, NaN, act.strong ? 4 : 3);
       this.lulled();
     } else if (act.rule === "torch") {
-      view.sear(this.stumpAngle);
-      view.feel(SCARED, 0.8, this.cutX, this.cutY, 1.2);
+      view.sear(act.angle);
+      view.feel(SCARED, 0.8, act.x, act.y, 1.2);
     }
   }
 
@@ -329,10 +337,10 @@ export class DuelShow {
     }
     if (this.banked === null) return;
     const from = el.getBoundingClientRect();
-    this.measureCounter();
-    this.fx.sparks(from.left + from.width / 2, from.top + from.height / 2, 26, SOLARIZED.orange, this.counterX, this.counterY, 3);
     this.setSum(this.banked);
     this.banked = null;
+    this.measureCounter();
+    this.fx.sparks(from.left + from.width / 2, from.top + from.height / 2, 26, SOLARIZED.orange, this.counterX, this.counterY, 3);
   }
 
   private blows(): void {
@@ -349,7 +357,6 @@ export class DuelShow {
 
   /** Lands one snapshot: the cut falls, the hydra regrows, the counters move, and the opponent's abilities answer. */
   private land(focus: number): void {
-    this.measureCounter();
     this.token.strike();
     if (focus > 0) this.cut(focus);
     if (focus > 0) this.view.hit(focus);
@@ -375,12 +382,13 @@ export class DuelShow {
     if (regrew > VISIBLE) this.fx.ring(this.cutX, this.cutY, 30 + 6 * Math.min(8, Math.log10(regrew)), SOLARIZED.cyan);
   }
 
-  /** Plays an ability after a blow: in full the first time, briefly after; held ones briefly only now and then. */
+  /** Plays an ability after a blow: in full the first time, after any other full one, and briefly later; held ones briefly only now and then. */
   private attempt(rule: RuleId): void {
     const held = !this.rules[rule];
     const strong = !this.seen.has(rule);
     if (held && !strong && this.sinceHeld < HELD_EVERY) return;
-    this.begin({ rule, held, strong });
+    if (strong && this.holding()) this.queue.push(act(rule, held, strong));
+    else this.begin(act(rule, held, strong));
   }
 
   /** Whether the next blow cuts a head that sits directly on a root neck. */
@@ -504,7 +512,7 @@ export class DuelShow {
     const duel = this.ui.duel;
     duel.end.hidden = true;
     this.queue.length = 0;
-    this.act = null;
+    this.acts.length = 0;
     if (this.rungLabel) this.rungLabel.textContent = regrowthLabel(this.regrowth);
     this.sum = "";
     duel.total.textContent = "";
@@ -585,6 +593,7 @@ export class DuelShow {
       if (lulling) this.banked = html;
       else this.setSum(html);
     }
+    this.measureCounter();
     if (s) this.pass(s);
     return moved;
   }

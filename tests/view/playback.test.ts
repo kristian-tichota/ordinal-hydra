@@ -72,10 +72,11 @@ describe("duel playback", () => {
     play.hurry();
     expect(play.literal).toBe(false);
     play.start(false);
-    play.stall(1000);
-    play.advance(0.9);
+    play.stalled = true;
+    play.advance(1);
     expect(play.strikes()).toBe(false);
-    play.advance(0.1 + (VIEW.duelStepMs * 0.6) / 1000);
+    play.stalled = false;
+    play.advance((VIEW.duelStepMs * 0.6) / 1000);
     expect(play.strikes()).toBe(true);
   });
 

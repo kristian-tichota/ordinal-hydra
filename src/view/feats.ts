@@ -27,14 +27,16 @@ export class Feats {
     private readonly view: HydraView,
   ) {}
 
-  /** Starts the ability of a rule from the opponent at (x, y) toward the hydra, or at the cut (cx, cy). */
-  cast(rule: RuleId, x: number, y: number, cx: number, cy: number, strong: boolean): void {
+  /** Starts the ability of a rule from the opponent at (x, y) toward the hydra, or at the cut (cx, cy); a held Drain stops halfway. */
+  cast(rule: RuleId, held: boolean, x: number, y: number, cx: number, cy: number, strong: boolean): void {
     const { fx, tex } = this;
     const tint = STYLE_TINT[RULE_OWNER[rule]];
     if (rule === "lull") {
       for (let k = 0, n = strong ? NOTES : 5; k < n; k++) fx.glyph(tex.emblems[NOTE], x, y, this.fanX(k, n), this.fanY(k, n), strong ? 36 : 28, strong ? 0.85 : 0.5, tint, k % 2 ? 0.18 : -0.18, k * 0.06);
     } else if (rule === "drain") {
-      for (let k = 0; k < DROPS; k++) fx.glyph(tex.emblems[DROP], this.fanX(k, DROPS), this.fanY(k, DROPS), x, y, 30, 0.95, tint, k % 2 ? 0.14 : -0.14, k * 0.07);
+      const tx = held ? this.barrierX(x) : x;
+      const ty = held ? this.barrierY(y) : y;
+      for (let k = 0; k < DROPS; k++) fx.glyph(tex.emblems[DROP], this.fanX(k, DROPS), this.fanY(k, DROPS), tx, ty, 30, held ? 0.6 : 0.95, tint, k % 2 ? 0.14 : -0.14, k * (held ? 0.05 : 0.07));
     } else if (rule === "torch") {
       fx.ring(cx, cy, strong ? 46 : 28, tint);
       for (let k = 0, n = strong ? 5 : 3; k < n; k++) fx.glyph(tex.emblems[FLAME], cx + (k - (n - 1) / 2) * 11, cy, cx + (k - (n - 1) / 2) * 18, cy - 36 - 9 * (k % 3), strong ? 40 : 28, strong ? 0.9 : 0.55, tint, 0, k * 0.07);
@@ -51,8 +53,6 @@ export class Feats {
   land(rule: RuleId, held: boolean, x: number, y: number, cx: number, cy: number, strong: boolean): void {
     const { fx, tex, view } = this;
     const tint = STYLE_TINT[RULE_OWNER[rule]];
-    const bodyX = view.polarX(0, 0);
-    const bodyY = view.polarY(0, 0);
     const reach = view.rim * view.scale;
     const charm = charmOf(rule);
     if (held) {
@@ -60,11 +60,11 @@ export class Feats {
       fx.ring(view.charmX(charm), view.charmY(charm), strong ? 44 : 28, tint);
     }
     if (rule === "lull") {
-      if (!held) return fx.ring(bodyX, bodyY - reach * 0.45, reach * 0.55, tint);
+      if (!held) return fx.ring(view.polarX(0, 0), view.polarY(0, 0) - reach * 0.45, reach * 0.55, tint);
       for (let k = 0, n = strong ? NOTES : 5; k < n; k++) fx.glyph(tex.emblems[NOTE], view.charmX(LYRE), view.charmY(LYRE), this.fanX(k, n), this.fanY(k, n) - 26, strong ? 30 : 22, 0.6, SOLARIZED.cyan, k % 2 ? 0.25 : -0.25, k * 0.04);
     } else if (rule === "drain") {
       if (!held) return fx.ring(x, y, 60, tint);
-      for (let k = 0; k < DROPS; k++) fx.glyph(tex.emblems[DROP], (x + bodyX) / 2, (y + bodyY) / 2 - 20, this.fanX(k, DROPS), this.fanY(k, DROPS), 26, 0.6, tint, k % 2 ? 0.2 : -0.2, k * 0.04);
+      for (let k = 0; k < DROPS; k++) fx.glyph(tex.emblems[DROP], this.barrierX(x), this.barrierY(y), this.fanX(k, DROPS), this.fanY(k, DROPS), 26, 0.6, tint, k % 2 ? 0.2 : -0.2, k * 0.04);
       for (let k = 0; k < PETALS; k++) fx.glyph(tex.charms[MOLY], view.charmX(MOLY), view.charmY(MOLY), this.fanX(k, PETALS), this.fanY(k, PETALS) - 30, 22, 0.9, tint, 0.2, 0.15 + k * 0.06, k);
     } else if (rule === "torch") {
       if (!held) return fx.ring(cx, cy, 20, SOLARIZED.base02, 0.15);
@@ -73,6 +73,15 @@ export class Feats {
     } else if (held) {
       for (let k = 0, n = strong ? 7 : 3; k < n; k++) fx.glyph(tex.emblems[ARROW], cx, cy, cx + (k - (n - 1) / 2) * 40 - 30, cy - 90, strong ? 32 : 24, 0.6, tint, 0.3, k * 0.04, k * 1.3);
     }
+  }
+
+  /** Returns the screen x where a held Drain stops: halfway from the body to the opponent at x. */
+  private barrierX(x: number): number {
+    return (x + this.view.polarX(0, 0)) / 2;
+  }
+
+  private barrierY(y: number): number {
+    return (y + this.view.polarY(0, 0)) / 2 - 20;
   }
 
   /** Returns the screen x of the k-th of n points spread over the hydra's fan. */

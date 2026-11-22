@@ -12,12 +12,13 @@ const STRIKE_AT = 0.55;
 export class Playback {
   phase: Phase = BLOWS;
   clock = 0;
+  /** Holds the blows while true; the duel time still runs. */
+  stalled = false;
   private gap: number = VIEW.duelStepMs;
   private elapsed = 0;
   private struck = false;
   private rushed = false;
   private hurried = false;
-  private wait = 0;
   private beats = 0;
 
   /** Starts with blows, or straight at the finish when there is nothing to cut. */
@@ -26,22 +27,16 @@ export class Playback {
     this.elapsed = 0;
     this.gap = VIEW.duelStepMs;
     this.clock = 0;
+    this.stalled = false;
     this.struck = false;
     this.rushed = false;
     this.hurried = false;
-    this.wait = 0;
     this.beats = 0;
   }
 
   advance(dt: number): void {
     if (this.phase === BLOWS) this.elapsed += dt * 1000;
-    this.wait -= dt * 1000;
-    if (this.phase !== BLOWS || this.wait <= 0) this.clock += dt * 1000;
-  }
-
-  /** Holds the blows for at least ms from now. */
-  stall(ms: number): void {
-    this.wait = Math.max(this.wait, ms);
+    if (this.phase !== BLOWS || !this.stalled) this.clock += dt * 1000;
   }
 
   /** Returns true once per blow, when it lands. */

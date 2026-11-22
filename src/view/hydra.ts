@@ -15,6 +15,8 @@ import type { TreeBuf } from "./tree";
 
 const POPS = 96;
 const MAX_STEP = 0.05;
+const WASH_SECONDS = 0.6;
+const WASH_STEP = 0.08;
 
 /** The hydra on stage: pooled nodes on springs, necks, heads and badges. */
 export class HydraView {
@@ -36,7 +38,9 @@ export class HydraView {
   private readonly camera = new Camera();
   private readonly necks = new Necks();
   private dark = false;
-  private pale = false;
+  private wash = 0;
+  private washGoal = 0;
+  private washClock = 0;
   private readonly body: Body;
   private readonly charms: Charms;
   private readonly heads: Heads;
@@ -57,11 +61,9 @@ export class HydraView {
     this.repaint();
   }
 
-  /** Washes the hydra pale, or restores its colors. */
+  /** Fades the hydra pale, or back to its colors. */
   setPale(pale: boolean): void {
-    if (pale === this.pale) return;
-    this.pale = pale;
-    this.repaint();
+    this.washGoal = pale ? 1 : 0;
   }
 
   /** Returns the polar angle of the root neck that holds a tree node. */
@@ -85,7 +87,7 @@ export class HydraView {
 
   private repaint(): void {
     const palette = this.palette;
-    palette.set(this.dark, this.pale);
+    palette.set(this.dark, this.wash * this.wash * (3 - 2 * this.wash));
     this.necks.setColors(palette.neck);
     this.heads.setTheme(palette);
     this.body.setTheme(palette);
@@ -255,6 +257,7 @@ export class HydraView {
     const px = (pointerX - camera.x) / camera.scale;
     const py = (pointerY - camera.y) / camera.scale;
     this.body.fade(dt);
+    this.fadeWash(dt);
     this.moods.step(slots, step, time, camera.x, camera.y, camera.scale, px, py);
     this.motion.step(slots, step, time, this.moods.lean, this.moods.reach);
     this.drop();
@@ -266,6 +269,17 @@ export class HydraView {
     this.charms.draw(slots, root >= 0 ? Math.max(0, slots.radius[root]) : VIEW.bodyRadius, dt, time);
     this.necks.upload(slots.extent);
     this.badges.place(slots, camera);
+  }
+
+  /** Moves the pale wash toward its goal, repainting a few times a second. */
+  private fadeWash(dt: number): void {
+    if (this.wash === this.washGoal) return;
+    this.washClock += dt;
+    if (this.washClock < WASH_STEP) return;
+    const step = this.washClock / WASH_SECONDS;
+    this.washClock = 0;
+    this.wash = this.washGoal > this.wash ? Math.min(this.washGoal, this.wash + step) : Math.max(this.washGoal, this.wash - step);
+    this.repaint();
   }
 
   /** Clears the necks and sprites of slots released this frame. */
