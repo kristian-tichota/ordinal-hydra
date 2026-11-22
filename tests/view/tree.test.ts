@@ -42,15 +42,17 @@ describe("tree folding", () => {
     expect(ends(buf).heads).toBe(3 * 2 + 5 + 49);
   });
 
-  it("folds loose root heads into one counted head on request and enlarges it with its count", () => {
+  it("shows one root run as a counted head on request and enlarges a head with its count", () => {
     const buf = new TreeBuf();
-    buildNumber(buf, 107, 5, 10, true);
+    buildNumber(buf, 107, 5, 10, 0);
     expect(ends(buf)).toEqual({ ends: 3, heads: 14 });
     const small = buf.radius[buf.count - 1];
-    buildNumber(buf, 107, 5e8, 10, true);
+    buildNumber(buf, 107, 5e8, 10, 0);
     expect(buf.radius[buf.count - 1]).toBeGreaterThan(small * 1.2);
     buildNumber(buf, 107, 5, 10);
     expect(ends(buf)).toEqual({ ends: 14, heads: 14 });
+    buildNumber(buf, 2700, 0, 10, 2);
+    expect(ends(buf)).toEqual({ ends: 8, heads: 20 });
   });
 
   it("shows the shape of one copy before repeating it", () => {

@@ -27,6 +27,16 @@ describe("pace", () => {
     }
   });
 
+  it("counts a slow tier up in one head of the tier below", () => {
+    const pace = new Pace();
+    const shown = run(20, (f) => 5 + f * 100, 10, pace).slice(8);
+    expect(pace.tier).toBe(4);
+    expect(pace.lump).toBe(3);
+    expect(shown.length).toBeLessThanOrEqual(20 * 5.6);
+    expect(shown.length).toBeGreaterThan(20 * 4);
+    for (const v of shown.slice(-5)) expect(v % 1000).toBe(0);
+  });
+
   it("reveals the hidden terms once growth stops", () => {
     const pace = new Pace();
     run(8, (f) => Math.min(f, 240) * 700 + 123, 10, pace);

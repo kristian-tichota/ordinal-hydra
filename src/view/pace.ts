@@ -11,6 +11,8 @@ const BUCKETS = 8;
 const BUCKET_SECONDS = 0.125;
 const FOLD_ON = 5;
 const FOLD_OFF = 2.5;
+const COUNT_ON = Math.log10(1.8);
+const COUNT_OFF = Math.log10(2.4);
 
 export const STEADY = 0;
 export const TOUCHED = 1;
@@ -49,8 +51,8 @@ export class Pace {
   psi = false;
   /** log10 of the magnitude below which a ψ remainder is hidden. */
   floor = -Infinity;
-  /** Whether loose root heads show as one counted head. */
-  fold = false;
+  /** Exponent of the root run that shows as one counted head: 0 for loose heads, -1 for none. */
+  lump = -1;
   tier = 0;
 
   private eOrd = 0;
@@ -70,6 +72,7 @@ export class Pace {
   private period = Infinity;
   private rebased = false;
   private folding = false;
+  private counting = false;
   private readonly grown = new Float64Array(BUCKETS).fill(-Infinity);
   private readonly loose = new Float64Array(BUCKETS);
   private bucket = 0;
@@ -171,33 +174,37 @@ export class Pace {
       this.sinceTier = 0;
     }
     this.folding = !this.ePsi && this.tier === 0 && loose / span > (this.folding ? FOLD_OFF : FOLD_ON);
+    this.counting = !this.ePsi && this.tier > 0 && rate - this.tier * step < (this.counting ? COUNT_OFF : COUNT_ON);
   }
 
-  /** Shows the held ordinal without its fast terms, at most once per gap unless quick. */
+  /** Shows the held ordinal without its fast terms, at most once per gap unless quick; a slow tier counts up in one head of the tier below. */
   private show(dt: number, quick: boolean): boolean {
     let ord = this.eOrd;
     let over = this.eOver;
     let floor = -Infinity;
+    let lump = this.folding ? 0 : -1;
     if (this.tier > 0 && this.ePsi) {
       floor = this.tier * Math.log10(this.eBase);
     } else if (this.tier > 0) {
-      const q = Math.pow(this.eBase, this.tier);
+      const fine = this.counting ? this.tier - 1 : this.tier;
+      const q = Math.pow(this.eBase, fine);
       ord = q <= ord ? Math.floor(ord / q) * q : leadPower(ord, this.eBase);
       over = 0;
+      lump = this.counting ? fine : -1;
       if (!this.psi && this.base === this.eBase && ord < this.ord && this.ord <= this.eOrd) {
         ord = this.ord;
         over = this.over;
       }
     }
     this.sinceShown += dt;
-    if (ord === this.ord && over === this.over && this.eBase === this.base && this.ePsi === this.psi && floor === this.floor && this.folding === this.fold) return false;
+    if (ord === this.ord && over === this.over && this.eBase === this.base && this.ePsi === this.psi && floor === this.floor && lump === this.lump) return false;
     if (!quick && this.sinceShown < GAP) return false;
     this.ord = ord;
     this.over = over;
     this.base = this.eBase;
     this.psi = this.ePsi;
     this.floor = floor;
-    this.fold = this.folding;
+    this.lump = lump;
     this.sinceShown = 0;
     return true;
   }

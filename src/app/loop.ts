@@ -66,7 +66,7 @@ export function startLoop(app: Application, game: Controller, { view, fx, perf, 
 
   const rebuild = (): void => {
     if (pace.psi) buildPsi(buf, psiTree(pace.ord, pace.floor));
-    else buildNumber(buf, pace.ord, pace.over, pace.base, pace.fold);
+    else buildNumber(buf, pace.ord, pace.over, pace.base, pace.lump);
     view.apply(buf);
   };
 
