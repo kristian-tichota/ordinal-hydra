@@ -3,10 +3,11 @@ import { log10Of } from "../../math/magnitude";
 import { BHO } from "../../math/psi";
 import type { State } from "../state";
 
-/** Returns game seconds per real second: the base clock raised by the Sandals and Chariot boons. */
+/** Returns game seconds per real second: the base clock raised by the Sandals and Chariot boons, and by Thread in a Challenge before Collapse. */
 export function clockSpeed(s: State): number {
   const b = s.arena.boons;
-  return CLOCK_BASE * (1 + BOON_EFFECT.sandals * b[BOON.sandals]) * Math.pow(BOON_EFFECT.chariot, b[BOON.chariot]);
+  const thread = s.challenge > 0 && !s.collapse.unlocked ? Math.pow(BOON_EFFECT.thread, b[BOON.thread]) : 1;
+  return CLOCK_BASE * (1 + BOON_EFFECT.sandals * b[BOON.sandals]) * Math.pow(BOON_EFFECT.chariot, b[BOON.chariot]) * thread;
 }
 
 export function has(s: State, upgrade: number): boolean {

@@ -201,8 +201,17 @@ describe("arena", () => {
     expect(s.dynamic).toBe(CORE.dynamicCap);
     s.upgrades = [4];
     s.challenge = 1;
+    const goal = challengeGoal(s);
+    const clock = clockSpeed(s);
     s.arena.boons[BOON.thread] = 3;
-    expect(challengeGoal(s)).toBeCloseTo(1e29, -20);
+    expect(challengeGoal(s)).toBe(goal);
+    expect(clockSpeed(s)).toBeCloseTo(clock * 1.25 ** 3, 9);
+    s.challenge = 0;
+    expect(clockSpeed(s)).toBe(clock);
+    s.challenge = 1;
+    s.collapse.unlocked = true;
+    expect(clockSpeed(s)).toBe(clock);
+    s.collapse.unlocked = false;
     s.completions[0] = 2;
     expect(challengeGoal(s)).toBe(5e270);
     s.boosts = 125;

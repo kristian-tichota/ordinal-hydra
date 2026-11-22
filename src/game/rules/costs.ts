@@ -72,15 +72,9 @@ export function boostBulk(s: State): number {
   return n;
 }
 
-/** Divides a Challenge goal below the ψ scale by the Thread boon. */
-function threaded(s: State, goal: number): number {
-  const thread = s.arena.boons[BOON.thread];
-  return thread > 0 && goal < CORE.overflowOp ? goal / Math.pow(BOON_EFFECT.thread, thread) : goal;
-}
-
 /** Returns the Challenge 8 goal after the given completions. */
 export function eightGoal(s: State, done: number): number {
-  return threaded(s, (Math.pow(2, (done * (done + 1)) / 2) * CORE.challengeEightGoal) / (hasFunction(s, 63) ? s.collapse.mult[0] : 1));
+  return (Math.pow(2, (done * (done + 1)) / 2) * CORE.challengeEightGoal) / (hasFunction(s, 63) ? s.collapse.mult[0] : 1);
 }
 
 export function challengeGoal(s: State, c = s.challenge): number {
@@ -91,7 +85,7 @@ export function challengeGoal(s: State, c = s.challenge): number {
     return eightGoal(s, done);
   }
   if (done >= CORE.completions) return Infinity;
-  return threaded(s, CORE.challengeGoals[c - 1][done]);
+  return CORE.challengeGoals[c - 1][done];
 }
 
 export function cardExponent(seconds: number): number {

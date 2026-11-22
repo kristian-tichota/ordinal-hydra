@@ -31,7 +31,7 @@ On the `ψ` scale the hydra is a Buchholz term `T`, and every opponent becomes a
 
 ## Game Clock
 
-The main game runs on a clock at 0.2 of real time: production, autobuyers, Challenge timers, records, and offline progress all advance by game time. The Sandals and Chariot boons raise the clock to at most 1.95. Real time drives Arena rest, the time played, and the offline limit; time estimates show real time.
+The main game runs on a clock at 0.2 of real time: production, autobuyers, Challenge timers, records, and offline progress all advance by game time. The Sandals and Chariot boons raise the clock to at most 1.95, and Thread to at most 3.81 in a Challenge before the first Collapse. Real time drives Arena rest, the time played, and the offline limit; time estimates show real time.
 
 ## Laurels and Golden Apples
 
@@ -44,7 +44,7 @@ The main game runs on a clock at 0.2 of real time: production, autobuyers, Chall
 | Vigor | Start | Tier 1 and Tier 2 ×1.05 | 12 |
 | Horae | Factor Boosts | Dynamic Factor growth ×(level + 1); its cap is unchanged | 4 |
 | Ambrosia | Incrementy | Incrementy ×3 | 3 |
-| Thread | Challenges | Challenge goals below the `ψ` scale ÷10 | 3 |
+| Thread | Challenges | Clock ×1.25 in a Challenge before the first Collapse | 3 |
 | Crown | Collapse | Cardinals +25% | 4 |
 | Sandals | Start | Clock ×(level + 1) | 4 |
 | Chariot | Start | Clock ×1.1 | 7 |
