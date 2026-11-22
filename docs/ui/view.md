@@ -3,7 +3,7 @@
 ## Rendering
 
 - PixiJS draws the hydra; the interface is DOM. The palette is Solarized: light by default, `T` switches to dark.
-- Shape carries identity and colour carries role: cyan is the hydra and its charms, gold is currency, red is an opponent (rose past the ψ jump), blue is an action, and ink is all else. Every currency has its own glyph; `src/config/glyphs.ts` holds the path data that the interface and the canvas both draw.
+- Shape carries identity and colour carries role: cyan is the hydra and its charms, gold is currency, red is an opponent (rose past the ψ jump), blue is an action, and ink is all else. Every currency, tab, and Challenge has its own glyph; `src/config/glyphs.ts` holds the path data that the interface and the canvas both draw.
 - The simulation runs at a fixed 60 Hz. Rendering runs at the display rate. Every animated value is a critically damped spring stepped by its exact solution, so motion does not overshoot and does not depend on the frame rate.
 - The tree is rebuilt into typed arrays when the shown ordinal changes. Nodes are matched by path hash, so unchanged necks keep their motion. Siblings stay in Cantor normal form order; within a run of identical siblings a node is keyed by the order in which it joined the run, and each new copy takes a seeded position in the run, so new heads appear at varying spots. A duel cuts the newest copy, which is the head that the next frame removes.
 - The hydra is a node-link tree. The body is the root, knots are branch points, and heads are arrowheads with slit eyes. Necks are one mesh of tapered cubic ribbons.

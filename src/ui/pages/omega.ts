@@ -7,13 +7,14 @@ import { log10Of } from "../../math/magnitude";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
 import { button, h, setClass, setHtmlOf, setOff, setShown, setText } from "../dom";
-import { fmt, incrementyCost, shortHtml, times } from "../format";
+import { challengeSvg, fmt, incrementyCost, omegaChallengeSvg, shortHtml, times } from "../format";
 import { type View, challengeCard, line, setPicked, setToggle, tags, toggle } from "../kit";
 
 
 const totalHtml = (sum: number): string => `<b>${sum.toFixed(2)}</b>`;
 const multHtml = (sum: number): string => `OP and milestone Boosters ${times(Math.max(sum, 1), 2)}`;
 const omegaName = (n: number): string => `Omega Challenge ${n}`;
+const omegaTitleHtml = (n: number): string => `${omegaChallengeSvg(n)}${omegaName(n)}`;
 
 interface Picker {
   root: HTMLElement;
@@ -27,11 +28,13 @@ function pairPicker(): Picker {
   const chosen: number[] = [];
   const chips = Array.from({ length: OMEGA.pairMax }, (_, i) => {
     const c = i + 1;
-    const b = button(String(c), () => {
+    const b = button("", () => {
       const at = chosen.indexOf(c);
       if (at >= 0) chosen.splice(at, 1);
       else if (chosen.push(c) > 2) chosen.shift();
     });
+    b.innerHTML = `${challengeSvg(c)}${c}`;
+    b.setAttribute("aria-label", `Challenge ${c}`);
     b.setAttribute("aria-pressed", "false");
     return root.appendChild(b);
   });
@@ -67,7 +70,7 @@ export function omegaView(game: Game, confirm: Confirm): View {
       act: () => (game.s.omega.active === n ? game.exitOmega() : game.enterOmega(n, [...chosen].sort((x, y) => x - y))),
       enabled: (s) => s.omega.active === n || canEnterOmega(s, n, chosen),
     });
-    const c = challengeCard(root, omegaName(n), spec.rule, spec.reward, go);
+    const c = challengeCard(root, omegaTitleHtml(n), spec.rule, spec.reward, go);
     if (picker) c.foot.before(picker.root);
     const target = incrementyCost(OMEGA.goals[i]);
     const goalHtml = (best: Decimal): string => (log10Of(best) >= 0 ? `<span class="faint">${shortHtml(best)} / </span>${target}` : target);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { CHALLENGES, OMEGA_CHALLENGES } from "../../src/config";
 import { BHO, PSI_START } from "../../src/math/psi";
-import { duration, ordinalHtml, prose, shortHtml } from "../../src/ui/format";
+import { TAB_ICON, challengeSvg, duration, gainHtml, omegaChallengeSvg, ordinalHtml, prose, shortHtml, speedHtml } from "../../src/ui/format";
 
 describe("duration", () => {
   it("uses one unit chosen by size", () => {
@@ -35,5 +36,27 @@ describe("ordinals", () => {
   it("uses Cantor normal form, ψ marks past the ψ threshold in base 3, and BHO multiples", () => {
     expect([ordinalHtml(1e10, 10), ordinalHtml(200, 10), ordinalHtml(PSI_START, 3), ordinalHtml(BHO, 3), ordinalHtml(2 * BHO, 3)]).toEqual(["ω<sup>ω</sup>", "ω<sup>2</sup>2", "ψ(Ω)", "BHO", "BHO ×2"]);
     expect(ordinalHtml(Infinity, 10)).toBe("—");
+  });
+});
+
+describe("rates and ink icons", () => {
+  it("uses short notation for large speeds and gains", () => {
+    expect(speedHtml(43860.55)).toBe("43,860.55/s");
+    expect(speedHtml(2.46e11)).toBe("2.46×10<sup>11</sup>/s");
+    expect(gainHtml(1e9)).toBe("+10<sup>9</sup>/s");
+  });
+
+  it("renders distinct ink vector icons for tabs and every Challenge", () => {
+    const tabs = Object.values(TAB_ICON);
+    expect(new Set(tabs).size).toBe(tabs.length);
+    for (const svg of tabs) {
+      expect(svg).toContain('class="g tab-g"');
+    }
+    const main = Array.from({ length: CHALLENGES.length + 1 }, (_, i) => challengeSvg(i + 1));
+    expect(new Set(main).size).toBe(CHALLENGES.length + 1);
+    expect(challengeSvg(0)).toBe("");
+    const omega = Array.from({ length: OMEGA_CHALLENGES.length }, (_, i) => omegaChallengeSvg(i + 1));
+    expect(new Set(omega).size).toBe(OMEGA_CHALLENGES.length);
+    expect(omegaChallengeSvg(0)).toBe("");
   });
 });

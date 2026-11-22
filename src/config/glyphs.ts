@@ -51,6 +51,36 @@ export const MARK_GLYPHS = {
   perk: small([0, "M12 3L21 12L12 21L3 12Z"]),
 } as const satisfies Record<string, Glyph>;
 
+export const TAB_GLYPHS = {
+  markup: small([2.1, "M12 3.8L19.4 18.8Q12 14.8 4.6 18.8Z"]),
+  boosters: small([2.2, "M5.2 12L12 5.2L18.8 12M5.2 18.2L12 11.4L18.8 18.2"]),
+  challenges: small([2.1, "M6.2 19.6V4.8H18.4L15.4 9.1L18.4 13.4H6.2"]),
+  collapse: small([2.0, "M12 3.4L14.4 9.6L20.6 12L14.4 14.4L12 20.6L9.6 14.4L3.4 12L9.6 9.6Z"]),
+  verse: small([2.0, circle(12, 12, 8)], [2.1, "M12 7.8V16.2M7.8 12H16.2"]),
+  arena: small([2.1, "M5.2 18.8L18.8 5.2M6.8 14L10 17.2M18.8 18.8L5.2 5.2M17.2 14L14 17.2"]),
+} as const satisfies Record<string, Glyph>;
+
+export const CHALLENGE_GLYPHS: readonly Glyph[] = [
+  small([2.1, "M3.8 16H8.6L12 6L15.4 16H20.2"]),
+  small([2.1, circle(12, 12, 6.6)], [2.1, "M5.4 18.6L18.6 5.4"]),
+  small([2.1, "M4.8 14.2H19.2V18.8H4.8ZM12 4.6V10.4M9.1 7.5H14.9"]),
+  small([2.0, circle(12, 6, 2)], [2.0, "M12 8V19M8.5 11H15.5M5.5 14.5A6.5 4.5 0 0 0 18.5 14.5"]),
+  small([2.1, "M4.5 6.2H19.5M5.2 18.8H10.2V14.4H15.2V10H18.8"]),
+  small([2.0, "M10.2 15.2V12.2L4.8 5.5H19.2L13.8 12.2V15.2"], [0, circle(12, 19.2, 1.5)]),
+  small([2.0, "M12 3.8L19.1 7.9V16.1L12 20.2L4.9 16.1V7.9Z"], [1.7, "M12 7.4V16.6M8 9.7L16 14.3M16 9.7L8 14.3"]),
+  small([2.3, "M4.5 17.5H11.5M8.5 12H15.5M12.5 6.5H19.5"]),
+  small([2.0, "M6.2 4.6H17.8M6.2 19.4H17.8M7.4 4.6L16.6 19.4M16.6 4.6L7.4 19.4"]),
+];
+
+export const OMEGA_CHALLENGE_GLYPHS: readonly Glyph[] = [
+  small([2.0, circle(9, 12, 5)], [2.0, circle(15, 12, 5)]),
+  small([2.1, "M4.5 17.5L10.5 11.5H19.2M16.4 8.7L19.2 11.5L16.4 14.3"]),
+  small([2.0, "M6.5 12.6L12 7.2L17.5 12.6M6.5 17.6L12 12.2L17.5 17.6"], [2.1, "M4.8 19.2L19.2 4.8"]),
+  small([2.1, "M4.6 18.8C11.5 18.8 15.2 14.5 17.4 5.2M14.4 7.8L17.4 5.2L19.6 8.5"]),
+  small([2.0, "M5 5.2H19M5 18.8H19M12 5.2V10.2M9.6 8L12 10.4L14.4 8M12 18.8V13.8M9.6 16L12 13.6L14.4 16"]),
+  small([2.0, "M8.2 5.5H5.5V18.5H8.2M15.8 5.5H18.5V18.5H15.8"], [0, circle(12, 12, 2.3)]),
+];
+
 export const EMBLEM_GLYPHS = {
   club: large([12, "M34 104L70 60"], [0, oval(84, 42, 30, 22, -45.8)]),
   note: large([0, oval(46, 96, 20, 15, -22.9)], [12, "M63 92L63 26L100 40"]),
@@ -80,3 +110,4 @@ export const EMBLEM_GLYPHS = {
 
 export type CurrencyId = keyof typeof CURRENCY_GLYPHS;
 export type EmblemId = keyof typeof EMBLEM_GLYPHS;
+export type TabGlyphId = keyof typeof TAB_GLYPHS;

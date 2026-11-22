@@ -68,16 +68,22 @@ export class Tabs {
     return this.isPrimed;
   }
 
-  /** Adds a tab shown while visible holds; an icon replaces the name. */
-  add(name: string, visible: (s: State) => boolean, page: Page, icon = ""): void {
+  /** Adds a tab shown while visible holds; utility tabs show only their icon. */
+  add(name: string, visible: (s: State) => boolean, page: Page, icon = "", utility = false): void {
     const i = this.tabs.length;
-    const b = button(icon ? "" : name, () => (i === this.current && !this.isFolded ? this.close() : this.show(i)));
+    const b = button("", () => (i === this.current && !this.isFolded ? this.close() : this.show(i)));
     b.setAttribute("role", "tab");
     b.setAttribute("aria-selected", "false");
-    if (icon) {
+    if (utility) {
       b.innerHTML = icon;
       b.classList.add("gear");
       b.setAttribute("aria-label", name);
+      b.title = name;
+    } else if (icon) {
+      b.innerHTML = `${icon}<span>${name}</span>`;
+      b.classList.add("tab-icon");
+    } else {
+      b.textContent = name;
     }
     page.root.setAttribute("role", "tabpanel");
     page.root.setAttribute("aria-label", name);

@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { CORE, CURRENCY_GLYPHS, type CurrencyId, EMBLEM_GLYPHS, type EmblemId, type Glyph, MARK_GLYPHS } from "../config";
+import { CHALLENGE_GLYPHS, CORE, CURRENCY_GLYPHS, type CurrencyId, EMBLEM_GLYPHS, type EmblemId, type Glyph, MARK_GLYPHS, OMEGA_CHALLENGE_GLYPHS, TAB_GLYPHS, type TabGlyphId } from "../config";
 import { OmegaNum, hugeText, hugeToDecimal, topArrow } from "../math/hyper";
 import { bigText, numText } from "../math/magnitude";
 import { fromInt, toHtml } from "../math/ordinal";
@@ -15,6 +15,11 @@ export function glyphSvg(glyph: Glyph, cls: string): string {
 
 const CURRENCY = Object.fromEntries(Object.entries(CURRENCY_GLYPHS).map(([id, glyph]) => [id, glyphSvg(glyph, "g cur")])) as Record<CurrencyId, string>;
 
+export const TAB_ICON = Object.fromEntries(Object.entries(TAB_GLYPHS).map(([id, glyph]) => [id, glyphSvg(glyph, "g tab-g")])) as Record<TabGlyphId, string>;
+
+const CHALLENGE_ICONS = CHALLENGE_GLYPHS.map((glyph) => glyphSvg(glyph, "g chal-g"));
+const OMEGA_ICONS = OMEGA_CHALLENGE_GLYPHS.map((glyph) => glyphSvg(glyph, "g chal-g"));
+
 export const ICON = {
   ...CURRENCY,
   check: glyphSvg(MARK_GLYPHS.check, "g"),
@@ -24,6 +29,12 @@ export const ICON = {
 
 /** Renders the glyph of an opponent or a charm. */
 export const emblemSvg = (id: EmblemId, cls: string): string => glyphSvg(EMBLEM_GLYPHS[id], cls);
+
+/** Renders the abstract ink icon of Challenge c, counting from one. */
+export const challengeSvg = (c: number): string => CHALLENGE_ICONS[c - 1] ?? "";
+
+/** Renders the abstract ink icon of Omega Challenge n, counting from one. */
+export const omegaChallengeSvg = (n: number): string => OMEGA_ICONS[n - 1] ?? "";
 
 /** Formats a number, Decimal, or OmegaNum as html. */
 export function fmt(x: Amount): string {
@@ -121,6 +132,6 @@ export function rewardHtml(laurels: number, apples: number): string {
 export const challengeName = (c: number): string => `Challenge ${c}`;
 export const boldHtml = (x: Amount): string => `<b>${fmt(x)}</b>`;
 export const powerHtml = (exponent: number): string => `10<sup>${fmt(exponent)}</sup>`;
-export const speedHtml = (x: Amount): string => `${fmt(x)}/s`;
-export const gainHtml = (x: Amount): string => `+${fmt(x)}/s`;
+export const speedHtml = (x: Amount): string => `${shortHtml(x)}/s`;
+export const gainHtml = (x: Amount): string => `+${shortHtml(x)}/s`;
 export const timesHtml = (x: number): string => times(x);

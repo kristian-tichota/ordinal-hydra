@@ -74,12 +74,19 @@ function boonsView(game: Game): View {
   const rows = BOONS.map((spec, i) => {
     const less = button("−", () => game.lowerBoon(i), "small");
     const more = button("", () => game.raiseBoon(i));
-    const row = line(root, spec.name, less, more);
-    const level = row.value.appendChild(h("b"));
-    const text = row.value.appendChild(h("span", "faint rate"));
+    const el = h("div", "row stack");
+    const body = h("div", "grow");
+    const headRow = h("div", "stack-head");
+    const name = h("span", "name", spec.name);
+    const level = h("b");
+    const text = h("div", "note");
     text.innerHTML = prose(spec.text);
+    put(headRow, name, level);
+    put(body, headRow, text);
+    put(el, body, less, more);
+    root.append(el);
     const levelText = (n: number): string => `${n}/${spec.costs.length}`;
-    return { spec, i, less, more, row, level, levelText };
+    return { spec, i, less, more, row: { el }, level, levelText };
   });
   return {
     root,
@@ -157,10 +164,12 @@ function duelsView(game: Game): View {
   const perks = section(root, "Perks");
   const perkRows = PERK_IDS.map((id) => {
     const row = h("div", "perk");
-    const text = h("span", "grow");
+    const body = h("div", "grow");
+    const text = h("div", "note");
     text.innerHTML = prose(PERKS[id].text);
+    put(body, h("b", "", PERKS[id].name), text);
     const sw = toggle(() => game.togglePerk(id));
-    put(row, h("b", "", PERKS[id].name), text, sw);
+    put(row, body, sw);
     perks.box.append(row);
     return { id, row, sw };
   });

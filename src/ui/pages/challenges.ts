@@ -5,7 +5,7 @@ import { NINE, challengeGoal, challengeReward, entered, hasAleph } from "../../g
 import type { Confirm, Guarded } from "../confirm";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtmlOf, setOff, setShown, setTextOf } from "../dom";
-import { challengeName, opCost, times } from "../format";
+import { challengeName, challengeSvg, opCost, times } from "../format";
 import { type View, challengeCard } from "../kit";
 import { baselessUnlocked } from "../status";
 import { tabbedPage } from "../subtabs";
@@ -16,13 +16,15 @@ import { omegaView } from "./omega";
 const rewardHtml = (x: number): string => times(x, 2);
 const goalHtml = (x: number): string => (Number.isFinite(x) ? opCost(x) : "");
 
+const challengeTitleHtml = (c: number): string => `${challengeSvg(c)}${challengeName(c)}`;
+
 /** Creates the Challenge cards, Challenge 9 last once Aleph 10 is owned. */
 function challengeCards(game: Game, confirm: Confirm): View {
   const root = h("div");
   const entry = (c: number): Guarded => confirm.button("Enter", { name: challengeName(c), act: () => game.enterChallenge(c), enabled: (s) => canEnter(s, c) });
   const cards = CHALLENGES.map((spec, i) => {
     const enter = entry(i + 1);
-    const base = challengeCard(root, challengeName(i + 1), spec.rule, spec.reward, enter);
+    const base = challengeCard(root, challengeTitleHtml(i + 1), spec.rule, spec.reward, enter);
     const pips = h("span", "pips");
     const dots = Array.from({ length: CORE.completions }, () => pips.appendChild(h("i")));
     const reward = h("span");
@@ -30,7 +32,7 @@ function challengeCards(game: Game, confirm: Confirm): View {
     return { ...base, enter, dots, reward };
   });
   const nineEnter = entry(NINE);
-  const nine = challengeCard(root, challengeName(NINE), CHALLENGE_NINE.rule, CHALLENGE_NINE.reward, nineEnter);
+  const nine = challengeCard(root, challengeTitleHtml(NINE), CHALLENGE_NINE.rule, CHALLENGE_NINE.reward, nineEnter);
 
   return {
     root,

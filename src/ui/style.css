@@ -22,11 +22,11 @@
   --super: var(--magenta);
   --bg: var(--base3);
   --panel: var(--base2);
-  --text: var(--base00);
-  --strong: var(--base01);
-  --faint: var(--base1);
-  --line: rgba(88, 110, 117, 0.22);
-  --shade: rgba(0, 43, 54, 0.1);
+  --text: var(--base01);
+  --strong: color-mix(in srgb, var(--base02) 48%, var(--base01));
+  --faint: color-mix(in srgb, var(--base00) 80%, var(--base1));
+  --line: rgba(88, 110, 117, 0.24);
+  --shade: rgba(0, 43, 54, 0.12);
   --hardy: clamp(22px, 3.2vw, 40px);
   --gap: 6px;
   --round: 14px;
@@ -37,11 +37,11 @@
 [data-theme="dark"] {
   --bg: var(--base03);
   --panel: var(--base02);
-  --text: var(--base0);
-  --strong: var(--base1);
-  --faint: var(--base01);
-  --line: rgba(147, 161, 161, 0.2);
-  --shade: rgba(0, 0, 0, 0.35);
+  --text: var(--base1);
+  --strong: color-mix(in srgb, var(--base2) 42%, var(--base1));
+  --faint: color-mix(in srgb, var(--base0) 76%, var(--base01));
+  --line: rgba(147, 161, 161, 0.22);
+  --shade: rgba(0, 0, 0, 0.4);
   --cur: var(--yellow);
 }
 
@@ -98,7 +98,7 @@ sup {
   inset: 0;
   pointer-events: none;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 448px);
   grid-template-rows: auto 1fr auto;
   gap: 12px;
   padding: 14px;
@@ -188,6 +188,27 @@ sup {
   margin: 0 0.3em 0 0.05em;
   vertical-align: -0.14em;
   flex: none;
+}
+
+.tab-g {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  vertical-align: 0;
+}
+
+.chal-g {
+  width: 1.25em;
+  height: 1.25em;
+  margin: 0 0.35em 0 0;
+  vertical-align: -0.22em;
+}
+
+.card .title .chal-g {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  vertical-align: 0;
 }
 
 .cur {
@@ -296,7 +317,7 @@ button:active:not(:disabled) {
 }
 
 button:disabled {
-  opacity: 0.45;
+  opacity: 0.56;
   cursor: default;
 }
 
@@ -425,6 +446,7 @@ button.arm::after {
 
 .tabs {
   display: flex;
+  align-items: stretch;
   gap: 2px;
   padding: 8px 8px 0;
 }
@@ -441,6 +463,12 @@ button.arm::after {
   color: var(--text);
 }
 
+.tabs button:hover:not(.on),
+.subtabs button:hover:not(.on) {
+  color: var(--strong);
+  background: color-mix(in srgb, var(--bg) 45%, transparent);
+}
+
 .tabs button.on,
 .subtabs button.on {
   background: var(--bg);
@@ -453,20 +481,51 @@ button.arm::after {
   font-size: 13px;
 }
 
+.tabs button.tab-icon {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 9px 5px;
+  font-size: 11.5px;
+  line-height: 1.15;
+}
+
 .fold .tabs button {
   border-radius: 12px;
 }
 
 .tabs.dense button {
-  padding-inline: 4px;
-  font-size: var(--small);
+  padding-inline: 5px;
+  font-size: 11px;
+}
+
+.tabs.dense button.tab-icon {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 6px 5px 5px;
+}
+
+.fold .tabs.dense button.tab-icon {
+  flex: none;
+  padding: 6px 8px 5px;
+}
+
+.tabs.dense button.tab-icon span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tabs button.gear {
   margin-left: auto;
   display: inline-flex;
   align-items: center;
-  padding: 7px 8px;
+  justify-content: center;
+  padding: 7px 9px;
+  flex: none;
 }
 
 .subtabs {
@@ -475,7 +534,7 @@ button.arm::after {
   gap: 2px;
   width: fit-content;
   max-width: 100%;
-  margin: 12px 0 var(--gap);
+  margin: 12px 0 10px;
   padding: 3px;
   border-radius: 12px;
   background: var(--panel);
@@ -483,7 +542,7 @@ button.arm::after {
 
 .subtabs button {
   border-radius: 9px;
-  padding: 4px 11px;
+  padding: 5px 11px;
   font-size: 12.5px;
 }
 
@@ -491,12 +550,17 @@ button.arm::after {
 .subtabs button.new::after {
   content: "";
   position: absolute;
-  top: 5px;
-  right: 3px;
+  top: 4px;
+  right: 5px;
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: var(--act);
+}
+
+.subtabs button.new::after {
+  top: 3px;
+  right: 3px;
 }
 
 .page {
@@ -508,10 +572,11 @@ button.arm::after {
   margin: 0 8px 8px;
   border-radius: var(--round);
   scrollbar-width: thin;
+  font-variant-numeric: tabular-nums;
 }
 
 .sec {
-  margin-top: 16px;
+  margin-top: 18px;
 }
 
 .page > :first-child,
@@ -523,11 +588,14 @@ button.arm::after {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0 0 var(--gap);
+  margin: 0 0 8px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--line);
   font-size: var(--small);
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--faint);
+  color: var(--text);
 }
 
 .page h3 .val {
@@ -547,7 +615,7 @@ button.arm::after {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: var(--gap) 0;
+  margin: 7px 0;
   min-height: 34px;
 }
 
@@ -560,6 +628,37 @@ button.arm::after {
 .row > .grow {
   flex: 1;
   min-width: 0;
+  overflow: hidden;
+}
+
+.row > .grow:has(.rate) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--gap);
+}
+
+.row.stack {
+  margin: 9px 0;
+}
+
+.stack-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.stack-head .name {
+  font-weight: 650;
+  color: var(--strong);
+}
+
+.row.stack .note,
+.perk .note {
+  margin: 1px 0 0;
+  font-size: var(--small);
+  line-height: 1.3;
+  color: var(--faint);
 }
 
 .row > .hint {
@@ -573,6 +672,10 @@ button.arm::after {
 
 .rate {
   margin-left: var(--gap);
+}
+
+.row > .grow:has(.rate) .rate {
+  margin-left: 0;
 }
 
 .note {
@@ -619,18 +722,33 @@ button.arm::after {
 
 .up {
   position: relative;
-  padding: 8px 4px;
-  font-size: 11.5px;
+  padding: 8px 6px;
+  font-size: 12px;
   font-weight: 600;
-  min-height: 70px;
+  min-height: 74px;
   border-radius: 12px;
-  line-height: 1.25;
+  line-height: 1.28;
   white-space: normal;
+}
+
+.up:not(:disabled):not(.bought) {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--act) 55%, transparent), 0 2px 0 var(--line), 0 6px 14px -8px var(--shade);
+}
+
+.up:disabled:not(.bought):not(.locked) {
+  opacity: 1;
+  background: color-mix(in srgb, var(--panel) 55%, var(--bg));
+  color: var(--faint);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.up:disabled:not(.bought):not(.locked) b {
+  color: var(--text);
 }
 
 .up b {
   display: block;
-  margin-top: 4px;
+  margin-top: 5px;
   color: var(--strong);
   white-space: nowrap;
 }
@@ -673,6 +791,7 @@ button.arm::after {
 }
 
 .up.locked {
+  opacity: 0.72;
   border: 1px dashed var(--line);
   background: transparent;
   box-shadow: none;
@@ -680,13 +799,15 @@ button.arm::after {
 
 .card {
   background: var(--panel);
+  border: 1px solid var(--line);
   border-radius: var(--round);
-  padding: 10px 12px;
-  margin: 8px 0;
+  padding: 11px 13px;
+  margin: 9px 0;
 }
 
 .card.active {
-  outline: 2px solid var(--foe);
+  border-color: var(--foe);
+  box-shadow: 0 0 0 1px var(--foe);
 }
 
 .card .title {
@@ -696,6 +817,18 @@ button.arm::after {
   gap: 8px;
   font-weight: 700;
   color: var(--strong);
+}
+
+.card .title > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.card .title .tok {
+  margin-right: 0;
+  vertical-align: 0;
 }
 
 .card .side {
@@ -708,10 +841,18 @@ button.arm::after {
 }
 
 .card .row {
-  margin: 4px 0 0;
+  margin: 7px 0 0;
+}
+
+.card button:not(.primary):not(.gold):not(.arm):not([aria-pressed="true"]) {
+  background: var(--bg);
+  box-shadow: 0 1px 0 var(--line), inset 0 0 0 1px var(--line);
 }
 
 .reward {
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
   color: var(--strong);
   font-weight: 650;
   font-size: 12.5px;
@@ -810,10 +951,21 @@ button.arm::after {
 }
 
 .picks button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   min-width: 34px;
   padding: 4px 9px;
   border-radius: 8px;
   font-size: var(--small);
+}
+
+.picks button .chal-g {
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  vertical-align: 0;
 }
 
 .picks button small {
@@ -907,14 +1059,15 @@ button.arm::after {
 
 .perk {
   display: flex;
-  gap: 8px;
+  gap: 10px;
   align-items: center;
-  margin: 5px 0;
-  font-size: 12.5px;
+  margin: 8px 0;
+  font-size: 13px;
 }
 
 .perk .grow {
   flex: 1;
+  min-width: 0;
 }
 
 .perk b {

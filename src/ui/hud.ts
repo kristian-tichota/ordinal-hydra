@@ -7,8 +7,8 @@ import { strengthHtml } from "../math/battle";
 import type { OmegaNum } from "../math/hyper";
 import { toHtml } from "../math/ordinal";
 import { psiHtml } from "../math/psi";
-import { h, put, replay, setClass, setHtml, setHtmlOf, setShown, setText, setTextOf } from "./dom";
-import { ICON, challengeName, duration, fmt } from "./format";
+import { h, put, replay, setClass, setHtml, setHtmlOf, setShown, setText } from "./dom";
+import { ICON, challengeName, challengeSvg, duration, fmt, omegaChallengeSvg } from "./format";
 import { begun, eta, nextGoal, progress, targetHtml } from "./status";
 
 const MIN_FIT = 0.4;
@@ -23,6 +23,7 @@ export interface Hud {
   update(s: State): void;
 }
 
+const challengeChipHtml = (c: number): string => `${challengeSvg(c)}${challengeName(c)}`;
 const opChipHtml = (op: number): string => `${ICON.op}${fmt(op)} OP`;
 const laurelHtml = (n: number): string => ICON.laurels + n;
 const appleHtml = (n: number): string => ICON.apples + n;
@@ -115,7 +116,12 @@ export function buildHud(): Hud {
     omega = o.active;
     pairA = o.pair[0];
     pairB = o.pair[1];
-    setText(omegaChip, pairA > 0 ? `Omega Challenge ${omega} · ${pairA} + ${pairB}` : `Omega Challenge ${omega}`);
+    setHtml(
+      omegaChip,
+      pairA > 0
+        ? `${omegaChallengeSvg(omega)}Omega Challenge ${omega} · ${challengeSvg(pairA)}${pairA} + ${challengeSvg(pairB)}${pairB}`
+        : `${omegaChallengeSvg(omega)}Omega Challenge ${omega}`,
+    );
   };
 
   const updateTarget = (s: State, cost: number): void => {
@@ -167,7 +173,7 @@ export function buildHud(): Hud {
       setShown(appleChip, applesEarned(s) > 0);
       setHtmlOf(appleChip, apples(s), appleHtml);
       setShown(challengeChip, s.challenge > 0);
-      setTextOf(challengeChip, s.challenge, challengeName);
+      setHtmlOf(challengeChip, s.challenge, challengeChipHtml);
       setClass(challengeChip, "ready", canComplete(s));
       updateOmega(s);
       updateMetric(s);
