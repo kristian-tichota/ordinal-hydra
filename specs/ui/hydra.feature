@@ -38,10 +38,10 @@ Feature: Hydra view
     Then every beat of a duel changes the hydra visibly
     And a regrowth too large to draw appears once and falls in the next beat
     And the counter shows an exact count as a number or a Hardy symbol
-    And a duel shows each ability briefly, then speeds up to about five legible blows per second
+    And a duel shows each ability briefly, then speeds up to about four legible blows per second
     And the blade always lands on a drawn head, never on a folded one
-    And a duel ends within about fifteen seconds with a sweep to the final count
-    And a Buchholz hydra is cut down layer by layer to its root heads before the sweep
+    And a duel unfolds wildly for about fifteen seconds, then slows and calms to its last few heads within about thirty seconds
+    And a calming Buchholz hydra is cut down layer by layer to its root heads
     And a won duel climbs steadily to its goal over the whole duel
 
   Scenario: Rules hinted, then shown

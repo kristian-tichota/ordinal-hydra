@@ -2,7 +2,7 @@ import Decimal from "break_eternity.js";
 import type { Container } from "pixi.js";
 import { OPPONENTS, ROLE, type RuleId, SOLARIZED, type Style, type TierSpec, VIEW } from "../config";
 import { type DuelResult, goalStrength, opponent, regrowthLabel } from "../game/arena";
-import { BLOW, BRISK, type Battle, type Fighter, GRAFT_DEPTH, HEADS, LITERAL, PACED, type Regrowth, type Rules, type Strength, type TermBattle, TermUnfold, Unfold, VISIBLE, cmpStrength, cutDepth, seek, shaveTerm, shownTerm, strengthHtml, tally, termDepth, weaken, windingDown, windingDownTerm } from "../math/battle";
+import { BLOW, BRISK, type Battle, type Fighter, HEADS, LITERAL, PACED, type Regrowth, type Rules, type Strength, type TermBattle, TermUnfold, Unfold, VISIBLE, cmpStrength, cutDepth, seek, shaveTerm, shownTerm, strengthHtml, tally, termDepth, weaken, windingDown, windingDownTerm } from "../math/battle";
 import { bigText, numText } from "../math/magnitude";
 import { isSucc, isZero } from "../math/ordinal";
 import { cappedTree } from "../math/psi";
@@ -278,9 +278,9 @@ export class DuelShow {
     s.sync(this.gap(), this.play.literal || this.easing(), this.rimAngle.value, this.view.scale, dt);
   }
 
-  /** Whether the hydra is simple enough to slow back toward full-weight blows. */
+  /** Whether the hydra is winding down into calm full-weight blows. */
   private easing(): boolean {
-    return this.tb ? windingDownTerm(this.tb) : windingDown(this.battle, this.rules, this.regrowth, this.n0);
+    return this.play.calm || (this.tb ? windingDownTerm(this.tb) : windingDown(this.battle, this.rules, this.regrowth, this.n0));
   }
 
   /** Returns the length of the current beat in ms, as the playback times it. */
@@ -420,7 +420,7 @@ export class DuelShow {
     if (!play.blowOver(this.easing())) return;
     this.beat++;
     this.struck = false;
-    if (this.slain() || this.tooDeep() || play.spent) this.finish();
+    if (this.slain() || play.spent) this.finish();
     else if (play.long && this.ui.duel.end.hidden) this.ui.duel.end.hidden = false;
   }
 
@@ -470,17 +470,17 @@ export class DuelShow {
     return !!t && !isZero(t.exp) && isSucc(t.exp);
   }
 
-  /** Steps the battle one vivid structural beat: grow bursts and full-run degrow sweeps. */
+  /** Steps the battle one vivid structural beat: crazy bursts then calm unwinding. */
   private advance(): void {
     const play = this.play;
     if (this.tb) {
       const steps = play.brisk ? 2 : 1;
-      for (let k = 0; k < steps && !this.slain() && !this.tooDeep() && !this.passed(); k++) this.tb = this.termUnfold.step(this.tb, this.rules, this.regrowth, this.n0, play.literal);
+      for (let k = 0; k < steps && !this.slain() && !this.passed(); k++) this.tb = this.termUnfold.step(this.tb, this.rules, this.regrowth, this.n0, play.literal, play.calm);
       return;
     }
     if (this.battle.ord.length === 0) return;
     const tempo = play.literal ? LITERAL : play.brisk ? BRISK : PACED;
-    this.battle = this.unfold.step(this.battle, this.rules, this.regrowth, this.n0, tempo);
+    this.battle = this.unfold.step(this.battle, this.rules, this.regrowth, this.n0, tempo, play.calm);
   }
 
   /** Whether the count has reached the duel's goal. */
@@ -608,11 +608,6 @@ export class DuelShow {
 
   private slain(): boolean {
     return this.tb ? this.tb.term.length === 0 : isZero(this.battle.ord);
-  }
-
-  /** Whether a Buchholz hydra has grown too deep to draw its next cut. */
-  private tooDeep(): boolean {
-    return !!this.tb && cutDepth(this.tb.term, this.rules.volley === true) > GRAFT_DEPTH;
   }
 
   /** Jumps a won duel to its winning blow: the exact state, or else the first brisk snapshot past the goal. */

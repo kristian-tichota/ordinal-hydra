@@ -79,6 +79,11 @@ export class Playback {
     return this.rushed;
   }
 
+  /** True once the crazy phase has elapsed and the duel enters calm wind-down. */
+  get calm(): boolean {
+    return this.elapsed >= VIEW.duelCrazyMs;
+  }
+
   /** True once the blows have used all their time. */
   get spent(): boolean {
     return this.elapsed >= VIEW.duelMaxMs;

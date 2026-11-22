@@ -189,7 +189,7 @@ describe("battle playback", () => {
     }
     expect([b.ord.length, sawAstro]).toEqual([0, true]);
     expect(beats).toBeLessThan(30);
-    expect(sawEase).toBe(false);
+    expect(sawEase).toBe(true);
 
     const small = fighter(w(ONE), 20, { kind: "const", c: 20 });
     let sb: Battle = { ord: small.ord, n: new Decimal(20), regrew: 0, gain: new Decimal(0), mark: null };
@@ -198,10 +198,36 @@ describe("battle playback", () => {
     expect(sb.ord).toEqual([{ exp: [], coef: 20 }]);
     expect(windingDown(sb, {}, small.regrowth, 20)).toBe(true);
     sb = u.step(sb, {}, small.regrowth, 20, PACED);
-    expect(sb.ord).toEqual([{ exp: [], coef: 3 }]);
-    for (let left = 2; left >= 0; left--) {
+    expect(sb.ord).toEqual([{ exp: [], coef: 5 }]);
+    for (let left = 4; left >= 0; left--) {
       sb = u.step(sb, {}, small.regrowth, 20, PACED);
       expect(sb.ord.length ? sb.ord[0].coef : 0).toBe(left);
+    }
+  });
+
+  it("turns calm at any beat, keeps the count rising, and ends at the evaluated count", () => {
+    const calmSets: Rules[] = [{}, { lull: true }, { torch: true }, { volley: true }];
+    for (const rules of calmSets) {
+      for (const [n, base, regrowth] of [[159632, 5, { kind: "lin" }], [3 ** 27 - 1, 3, { kind: "exp" }]] as const) {
+        for (const crazy of [0, 12, 40]) {
+          const f = prepare(rules, fighter(fromInt(n, base), 7, regrowth), []);
+          const u = new Unfold();
+          let b: Battle = { ord: f.ord, n: new Decimal(f.n0), regrew: 0, gain: new Decimal(0), mark: null };
+          let last = tally(rules, f, b)!;
+          let calm = 0;
+          for (let beat = 0; beat < 400 && b.ord.length > 0; beat++) {
+            const late = beat >= crazy;
+            if (late) calm++;
+            b = u.step(b, rules, f.regrowth, f.n0, PACED, late);
+            const now = tally(rules, f, b)!;
+            expect(cmpStrength(last, now)).toBeLessThanOrEqual(0);
+            last = now;
+          }
+          expect(b.ord.length).toBe(0);
+          expect(calm).toBeLessThanOrEqual(22);
+          expect(strengthText(last)).toBe(strengthText(evaluate(rules, f)));
+        }
+      }
     }
   });
 });
@@ -289,5 +315,26 @@ describe("Buchholz duels", () => {
       prev = now;
     }
     expect(changed).toBeGreaterThanOrEqual(4);
+  });
+
+  it("unfolds ε₀ without repeats, then calms down to the final bare heads", () => {
+    let b: TermBattle = { term: eps0, n: 10, regrew: 0, gain: 0, mark: null };
+    const u = new TermUnfold();
+    const seen = new Set<string>();
+    for (let i = 0; i < 40; i++) {
+      b = u.step(b, {}, lin, 10, i < 4);
+      const sig = Bu.termHtml(b.term);
+      expect(seen.has(sig)).toBe(false);
+      seen.add(sig);
+    }
+    const heads: number[] = [];
+    let calm = 0;
+    for (; calm < 30 && b.term.length > 0; calm++) {
+      b = u.step(b, {}, lin, 10, false, true);
+      if (termDepth(b.term) === 1) heads.push(b.term[0].n);
+    }
+    expect(b.term.length).toBe(0);
+    expect(calm).toBeLessThanOrEqual(16);
+    expect(heads).toEqual([5, 4, 3, 2, 1]);
   });
 });
