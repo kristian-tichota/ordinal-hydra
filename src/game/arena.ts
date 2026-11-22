@@ -190,8 +190,8 @@ export interface DuelResult extends Loadout {
   perks: PerkId[];
 }
 
-/** Fights an opponent for its next goal on either ladder; a duel wins at most one tier, and one that wins none rests the opponent. */
-export function fight(s: State, style: Style): DuelResult | null {
+/** Resolves a duel against an opponent's next goal on either ladder without changing the state; a duel wins at most one tier. */
+export function resolve(s: State, style: Style): DuelResult | null {
   if (!canDuel(s, style)) return null;
   const l = loadout(s, style);
   const strength = evaluate(l.rules, l.fighter);
@@ -201,10 +201,7 @@ export function fight(s: State, style: Style): DuelResult | null {
   const after = before + (win && !next.psi ? 1 : 0);
   const psiBefore = s.arena.psiTiers[style];
   const psiAfter = psiBefore + (win && next.psi ? 1 : 0);
-  if (!win) s.arena.rest[style] = s.playedMs + REST_MS;
   const won = win ? [next.tier] : [];
-  s.arena.tiers[style] = after;
-  s.arena.psiTiers[style] = psiAfter;
   return {
     ...l,
     style,
@@ -219,6 +216,20 @@ export function fight(s: State, style: Style): DuelResult | null {
     apples: won.reduce((sum, t) => sum + t.apples, 0),
     perks: won.flatMap((t) => (t.perk ? [t.perk] : [])),
   };
+}
+
+/** Pays a resolved duel: its tier, or a rest for an opponent that won no tier. */
+export function payout(s: State, r: DuelResult): void {
+  if (r.after === r.before && r.psiAfter === r.psiBefore) s.arena.rest[r.style] = s.playedMs + REST_MS;
+  s.arena.tiers[r.style] = r.after;
+  s.arena.psiTiers[r.style] = r.psiAfter;
+}
+
+/** Resolves and pays a duel at once. */
+export function fight(s: State, style: Style): DuelResult | null {
+  const r = resolve(s, style);
+  if (r) payout(s, r);
+  return r;
 }
 
 /** Returns the tiers won of an opponent on both ladders. */

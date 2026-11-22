@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BOON, BOONS, CHARMS, OPPONENTS, RAGE, REFUND_REST_MS, REST_MS, STEADY } from "../../src/config";
-import { apples, buyGrowing, buySteady, canDuel, duelStart, earnedPerk, fight, goalStrength, hasPerk, togglePerk, hydraNumber, laurels, loadout, lowerBoon, startCount, pickRegrowth, raiseBoon, refundAbility, restLeft, superOpen, useCharm } from "../../src/game/arena";
+import { apples, buyGrowing, buySteady, canDuel, duelStart, earnedPerk, fight, goalStrength, hasPerk, togglePerk, hydraNumber, laurels, loadout, lowerBoon, payout, startCount, pickRegrowth, raiseBoon, refundAbility, resolve, restLeft, superOpen, useCharm } from "../../src/game/arena";
 import { boosters, cardinalGain, challengeGoal, clockSpeed, vigorMult } from "../../src/game/rules";
 import { deserialize, fresh, serialize } from "../../src/game/state";
 import { play } from "../../src/game/tick";
@@ -59,6 +59,15 @@ describe("arena", () => {
     expect(hasPerk(s, "smartMax")).toBe(false);
     expect([togglePerk(s, "holdRepeat"), hasPerk(s, "holdRepeat"), earnedPerk(s, "holdRepeat")]).toEqual([true, false, true]);
     expect(togglePerk(s, "smartMax")).toBe(false);
+  });
+
+  it("pays a duel only when it is paid out", () => {
+    const s = fresh();
+    s.ord = 49;
+    const r = resolve(s, "hercules")!;
+    expect([r.after, s.arena.tiers.hercules, laurels(s)]).toEqual([1, 0, 0]);
+    payout(s, r);
+    expect([s.arena.tiers.hercules, laurels(s)]).toEqual([1, 1]);
   });
 
   it("rests an opponent after a duel that wins nothing", () => {

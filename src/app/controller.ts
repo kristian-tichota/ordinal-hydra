@@ -135,18 +135,25 @@ export class Controller implements Game {
 
   duel = (style: Style): void => {
     if (this.duelShow.active) return;
-    const result = arena.fight(this.s, style);
+    const s = this.s;
+    const result = arena.resolve(s, style);
     if (!result) return;
     this.lastStyle = style;
-    for (const p of result.perks) this.ui.toast(`◆ ${PERKS[p].name}`);
-    if (this.s.settings.duelAnimation) {
+    const pay = (): void => {
+      if (this.s !== s) return;
+      arena.payout(s, result);
+      for (const p of result.perks) this.ui.toast(`◆ ${PERKS[p].name}`);
+    };
+    if (s.settings.duelAnimation) {
       this.duelShow.start(result, () => {
+        pay();
         this.dirty = true;
         this.fit();
       });
       this.fit();
       return;
     }
+    pay();
     const foe = arena.opponent(style);
     const won = result.after > result.before || result.psiAfter > result.psiBefore ? ` · ${rewardText(result.laurels, result.apples)}` : "";
     const record = result.fighter.term ? `ψ ${result.psiAfter}/${foe.psiTiers.length}` : `${result.after}/${foe.tiers.length}`;
