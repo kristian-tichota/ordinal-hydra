@@ -3,7 +3,7 @@ import Decimal from "break_eternity.js";
 import { VIEW } from "../../src/config";
 import { type Battle, type TermBattle, strike, strikeTerm } from "../../src/math/battle";
 import { fromInt } from "../../src/math/ordinal";
-import { PSI_START, cappedTree, psiTerm } from "../../src/math/psi";
+import { PSI_START, cappedTree, psiTerm, psiTree } from "../../src/math/psi";
 import { Camera } from "../../src/view/camera";
 import { Motion } from "../../src/view/motion";
 import { DYING, FREE, LIVE, SLOTS, Slots } from "../../src/view/slots";
@@ -95,6 +95,27 @@ describe("tree folding", () => {
     expect(buf.kids[buf.focus]).toBe(0);
     expect(buf.depth[buf.focus]).toBeGreaterThan(1);
     expect(buf.times[buf.focus]).toBeLessThanOrEqual(3);
+  });
+
+  it("keeps a ψ hydra's stalk and necks while its tail grows or is cut", () => {
+    const nested = (ks: number[]) => ks.reduce((a, k) => a + PSI_START * 3 ** k, 0);
+    const buf = new TreeBuf();
+    const keys = () => Array.from(buf.key.subarray(1, buf.count));
+    buildPsi(buf, psiTree(nested([20, 16, 12, 8, 5, 2])));
+    const before = keys();
+    buildPsi(buf, psiTree(nested([20, 16, 12, 8, 5, 3])));
+    const after = keys();
+    expect(after[0]).toBe(before[0]);
+    expect(after.filter((k) => before.includes(k)).length).toBeGreaterThan(0.8 * after.length);
+
+    let b: TermBattle = { term: psiTerm(nested([20, 16, 12])), n: 3, regrew: 0, gain: 0, mark: null };
+    buildPsi(buf, cappedTree(b.term, VIEW.maxNodes - 1, false), false);
+    const cut = buf.key[buf.focus];
+    const parent = buf.key[buf.parent[buf.focus]];
+    b = strikeTerm(b, {}, { kind: "lin" }, 3, 1);
+    buildPsi(buf, cappedTree(b.term, VIEW.maxNodes - 1, false), false);
+    expect(keys()).not.toContain(cut);
+    expect(keys()).toContain(parent);
   });
 
   it("expands huge duel multipliers within headCap while conserving head count", () => {

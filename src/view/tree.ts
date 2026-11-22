@@ -84,8 +84,8 @@ export class TreeBuf {
     return i;
   }
 
-  /** Hashes subtree shapes and keys each node by its parent's key and its rank within its run. */
-  rekey(): void {
+  /** Hashes subtree shapes and keys each node by its parent's key and its rank within its run, or by its sibling position. */
+  rekey(byPlace = false): void {
     const n = this.count;
     const { parent, first, next, shape, key, rank } = this;
     for (let i = 0; i < n; i++) {
@@ -99,16 +99,23 @@ export class TreeBuf {
       first[p] = i;
     }
     for (let p = 0; p < n; p++) {
-      for (let c = first[p]; c >= 0; ) {
+      for (let c = first[p], at = 0; c >= 0; ) {
         const sh = shape[c];
+        let size = 0;
+        for (let d = c; d >= 0 && shape[d] === sh; d = next[d]) size++;
+        if (byPlace) {
+          for (let q = 0; q < size; q++, at++, c = next[c]) {
+            rank[c] = q;
+            key[c] = childKey(childKey(key[p], this.kind[c]), at);
+          }
+          continue;
+        }
         let occ = 0;
         for (let e = first[p]; e !== c; ) {
           const esh = shape[e];
           if (esh === sh) occ++;
           while (e !== c && shape[e] === esh) e = next[e];
         }
-        let size = 0;
-        for (let d = c; d >= 0 && shape[d] === sh; d = next[d]) size++;
         const runKey = childKey(childKey(key[p], sh), occ);
         this.shuffle(runKey, size);
         for (let q = 0; q < size; q++, c = next[c]) {
@@ -157,8 +164,8 @@ export class TreeBuf {
   }
 }
 
-function finish(buf: TreeBuf, largestFirst?: boolean): void {
-  buf.rekey();
+function finish(buf: TreeBuf, largestFirst?: boolean, byPlace = false): void {
+  buf.rekey(byPlace);
   if (largestFirst !== undefined) buf.focus = buf.nextCut(largestFirst);
   buf.fold(VIEW.headCap, largestFirst !== undefined);
   buf.layout();
@@ -242,8 +249,8 @@ export function buildOrd(buf: TreeBuf, ord: Ord, cap: number, largestFirst: bool
   finish(buf, largestFirst);
 }
 
-/** Builds a Buchholz hydra; largestFirst marks the head the next blow cuts. */
+/** Builds a Buchholz hydra keyed by sibling position; largestFirst marks the head the next blow cuts. */
 export function buildPsi(buf: TreeBuf, tree: PNode, largestFirst?: boolean): void {
   addPsi(buf, buf.reset(), tree);
-  finish(buf, largestFirst);
+  finish(buf, largestFirst, true);
 }
