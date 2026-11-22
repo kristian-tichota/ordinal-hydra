@@ -9,7 +9,7 @@ export const RING_RADIUS = 114;
 export const SPARKLE_RADIUS = 46;
 export const GLOW_SIZE = 256;
 export const SLEEPY_SIZE = 256;
-export const CROWN_WIDTH = 128;
+export const SPROUT_SIZE = 128;
 export const EMBLEM_SIZE = 128;
 export const PILL_RADIUS = 16;
 export const BAR_LENGTH = 128;
@@ -34,8 +34,8 @@ const PER_ROW = 5;
 export interface Textures {
   disc: Texture;
   sleepy: Texture;
-  crown: Texture;
-  gem: Texture;
+  /** Mini-hydras of the node labels, indexed by label. */
+  sprouts: Texture[];
   sparkle: Texture;
   ring: Texture;
   pill: Texture;
@@ -237,16 +237,7 @@ export function createTextures(): Textures {
       g.arc(128, 150, 16, Math.PI * 0.15, Math.PI * 0.85);
       g.stroke();
     }),
-    crown: make(CROWN_WIDTH, 96, (g) => {
-      g.fillStyle = WHITE;
-      polygon(g, [10, 88, 4, 26, 38, 54, 64, 8, 90, 54, 124, 26, 118, 88]);
-      g.fill();
-    }),
-    gem: make(96, 96, (g) => {
-      g.fillStyle = WHITE;
-      polygon(g, [48, 4, 92, 48, 48, 92, 4, 48]);
-      g.fill();
-    }),
+    sprouts: [Texture.EMPTY, sprout(1), sprout(2)],
     sparkle: make(96, 96, (g) => {
       g.fillStyle = WHITE;
       star(g, 48, 48, SPARKLE_RADIUS, 14, 4);
@@ -284,6 +275,50 @@ export function createTextures(): Textures {
     harpe: emblem(EMBLEM_GLYPHS.harpe),
     venom: emblem(EMBLEM_GLYPHS.venom),
   };
+}
+
+/** Draws a mini-hydra of the ordinal label: a knot with one neck and arrowhead per unit, rising from the bottom center. */
+function sprout(label: number): Texture {
+  return make(SPROUT_SIZE, SPROUT_SIZE, (g) => {
+    const c = SPROUT_SIZE / 2;
+    const base = SPROUT_SIZE - 14;
+    const reach = 0.44 * SPROUT_SIZE;
+    const u = 0.15 * SPROUT_SIZE;
+    g.fillStyle = g.strokeStyle = WHITE;
+    g.lineCap = g.lineJoin = "round";
+    for (let i = 0; i < label; i++) {
+      const a = label === 1 ? 0 : (i / (label - 1) - 0.5) * 1.1;
+      const ex = c + Math.sin(a) * reach;
+      const ey = base - Math.cos(a) * reach;
+      g.lineWidth = 0.075 * SPROUT_SIZE;
+      g.beginPath();
+      g.moveTo(c, base);
+      g.quadraticCurveTo(c + Math.sin(a) * reach * 0.2 + 0.08 * SPROUT_SIZE, base - reach * 0.55, ex, ey);
+      g.stroke();
+      g.save();
+      g.translate(ex, ey);
+      g.rotate(a);
+      g.beginPath();
+      g.moveTo(0, -1.3 * u);
+      g.lineTo(1.05 * u, 0.75 * u);
+      g.quadraticCurveTo(0, 0.25 * u, -1.05 * u, 0.75 * u);
+      g.closePath();
+      g.lineWidth = 0.3 * u;
+      g.stroke();
+      g.fill();
+      g.globalCompositeOperation = "destination-out";
+      for (const side of [-1, 1]) {
+        g.beginPath();
+        g.ellipse(side * 0.42 * u, 0.05 * u, 0.1 * u, 0.26 * u, side * 0.12, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.globalCompositeOperation = "source-over";
+      g.restore();
+    }
+    g.beginPath();
+    g.arc(c, base, 0.09 * SPROUT_SIZE, 0, Math.PI * 2);
+    g.fill();
+  });
 }
 
 /** Paints a glyph in white, filling or stroking each part. */

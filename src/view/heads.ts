@@ -3,8 +3,8 @@ import type { Heartbeat } from "./body";
 import type { Moods } from "./mood";
 import type { Palette } from "./palette";
 import { FREE, LIVE, SLOTS, Slots } from "./slots";
-import { CROWN_WIDTH, DISC_RADIUS, HEAD, HydraAtlas, type Textures, centered } from "./textures";
-import { BHO, PLAIN } from "./tree";
+import { SPROUT_SIZE, DISC_RADIUS, HEAD, HydraAtlas, type Textures, centered } from "./textures";
+import { PLAIN } from "./tree";
 
 const HEAD_ANCHOR = HEAD.midY / HEAD.h;
 const TIP = HEAD.midY - HEAD.tipY;
@@ -16,14 +16,14 @@ const GHOST_SCALE = 0.88;
 const GAZE_X = 0.07 * HEAD.unit;
 const GAZE_Y = 0.05 * HEAD.unit;
 
-/** Per-node sprites: knot discs, arrowheads with eyes and a ghost copy, and crowns. */
+/** Per-node sprites: knot discs, arrowheads with eyes and a ghost copy, and label mini-hydras. */
 export class Heads {
   readonly layer = new Container();
   private readonly atlas = new HydraAtlas();
   private readonly ghost: Sprite[] = [];
   private readonly core: Sprite[] = [];
   private readonly eyes: Sprite[] = [];
-  private readonly crown: Sprite[] = [];
+  private readonly sprout: Sprite[] = [];
 
   constructor(private readonly tex: Textures) {
     for (let i = 0; i < SLOTS; i++) {
@@ -32,13 +32,13 @@ export class Heads {
       const core = centered(tex.disc, this.layer);
       const eyes = centered(this.atlas.eyes[0], this.layer);
       eyes.anchor.set(0.5, HEAD_ANCHOR);
-      const crown = centered(tex.crown, this.layer);
-      crown.anchor.set(0.5, 1);
-      ghost.visible = core.visible = eyes.visible = crown.visible = false;
+      const sprout = centered(tex.sprouts[1], this.layer);
+      sprout.anchor.set(0.5, 1);
+      ghost.visible = core.visible = eyes.visible = sprout.visible = false;
       this.ghost.push(ghost);
       this.core.push(core);
       this.eyes.push(eyes);
-      this.crown.push(crown);
+      this.sprout.push(sprout);
     }
   }
 
@@ -53,15 +53,15 @@ export class Heads {
     core.anchor.set(0.5, leaf ? HEAD_ANCHOR : 0.5);
     core.tint = leaf ? palette.head[tone] : palette.neck[tone];
     this.ghost[s].tint = palette.ghost[tone];
-    this.crown[s].tint = palette.neck[tone];
-    this.crown[s].texture = kind === BHO ? this.tex.gem : this.tex.crown;
+    this.sprout[s].tint = palette.neck[tone];
+    this.sprout[s].texture = this.tex.sprouts[kind];
   }
 
   hide(s: number): void {
     this.core[s].visible = false;
     this.eyes[s].visible = false;
     this.ghost[s].visible = false;
-    this.crown[s].visible = false;
+    this.sprout[s].visible = false;
   }
 
   /** Places every node sprite; heads take their facing, posture and eyes from the moods. */
@@ -73,14 +73,14 @@ export class Heads {
       const r = Math.max(0, radius[s]);
       const swell = beat.swell[slots.depth[s]];
       const core = this.core[s];
-      const crown = this.crown[s];
+      const sprout = this.sprout[s];
       const ghost = this.ghost[s];
       const eyes = this.eyes[s];
       const fade = r <= SHOWN ? 0 : Math.min(1, (r - SHOWN) / FADE_SPAN);
       core.visible = fade > 0;
       core.alpha = fade;
-      crown.visible = slots.kind[s] !== PLAIN && core.visible;
-      crown.alpha = fade;
+      sprout.visible = slots.kind[s] !== PLAIN && core.visible;
+      sprout.alpha = fade;
       if (!slots.leaf[s]) {
         const ex = tangentX[s];
         const ey = tangentY[s];
@@ -89,10 +89,10 @@ export class Heads {
         core.scale.set((r * swell) / DISC_RADIUS);
         ghost.visible = false;
         eyes.visible = false;
-        if (crown.visible) {
-          crown.position.set(x[s] + ex * r * 1.1, y[s] + ey * r * 1.1);
-          crown.rotation = Math.atan2(ex, -ey);
-          crown.scale.set((r * 2) / CROWN_WIDTH);
+        if (sprout.visible) {
+          sprout.position.set(x[s] - ey * r * 0.9, y[s] + ex * r * 0.9);
+          sprout.rotation = Math.atan2(ex, -ey) + Math.PI / 2;
+          sprout.scale.set((r * 7) / SPROUT_SIZE);
         }
         continue;
       }
@@ -126,11 +126,11 @@ export class Heads {
         ghost.scale.set(wide * GHOST_SCALE, sc * GHOST_SCALE);
         ghost.alpha = fade;
       }
-      if (crown.visible) {
+      if (sprout.visible) {
         const ly = TIP * sc;
-        crown.position.set(hx + fx * ly, hy + fy * ly);
-        crown.rotation = aim;
-        crown.scale.set((r * 1.2) / CROWN_WIDTH);
+        sprout.position.set(hx + fx * ly, hy + fy * ly);
+        sprout.rotation = aim;
+        sprout.scale.set((r * 3.2) / SPROUT_SIZE);
       }
     }
   }

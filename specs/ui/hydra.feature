@@ -68,7 +68,7 @@ Feature: Hydra view
   Scenario: Beyond the Bachmann–Howard ordinal
     When the ordinal passes the Bachmann–Howard ordinal
     Then the hydra keeps growing as the exact Buchholz hydra of the shown mark
-    And Ω₂ necks carry a gem
+    And a labelled neck sprouts a mini-hydra of its label: one head for Ω, two for Ω₂
     And a Buchholz hydra keeps its stalk and settled necks while only its changed tail regrows, in duels too
 
   Scenario: Large hydra
