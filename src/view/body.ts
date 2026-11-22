@@ -100,7 +100,7 @@ export class Body {
       if (!ember.visible) continue;
       const cool = Math.min(1, this.emberAge[i] / EMBER_COOL);
       ember.position.set(Math.sin(this.emberAngle[i]) * r * 0.82, -Math.cos(this.emberAngle[i]) * r * 0.82);
-      ember.scale.set((r * (0.3 - 0.1 * cool)) / DISC_RADIUS);
+      ember.scale.set((r * (0.18 - 0.06 * cool)) / DISC_RADIUS);
       ember.tint = mix(SOLARIZED.orange, SOLARIZED.base03, 0.55 * cool);
     }
   }

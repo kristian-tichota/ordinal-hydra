@@ -43,7 +43,8 @@ Feature: Hydra view
   Scenario: Rules shown, not told
     Then no text states an opponent's rule or what a charm counters
     And a duel opens with fifteen single blows
-    And each ability plays its own animation and leaves a mark on the hydra
+    And each ability plays as one glyph and leaves a mark on the hydra
+    And a duel shows only what changes the count, the hydra, or the rules in play
     And the live counter and the running total show apart where they differ
     And each worn charm shows on the hydra in its own form
     And against a worn charm the ability is tried and fails in view

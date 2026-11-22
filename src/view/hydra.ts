@@ -25,8 +25,6 @@ export class HydraView {
   readonly popX = new Float32Array(POPS);
   readonly popY = new Float32Array(POPS);
   readonly popTint = new Uint32Array(POPS);
-  /** log10 of the copies each recorded head stands for. */
-  readonly popWeight = new Float32Array(POPS);
   rim = 0;
 
   private readonly scene = new Container();
@@ -224,29 +222,20 @@ export class HydraView {
     for (let s = 0; s < SLOTS; s++) if (state[s] === LIVE && leaf[s] && seen++ % stride === 0) this.record(s);
   }
 
-  /** Records screen positions of the heads that the last apply removed, by ascending x. */
-  collectFallen(): void {
-    const slots = this.slots;
-    this.popCount = 0;
-    for (let i = 0; i < slots.fallenCount; i++) if (slots.leaf[slots.fallen[i]]) this.record(slots.fallen[i]);
-  }
-
   /** Inserts the head of slot s into the recorded heads, kept sorted by x. */
   private record(s: number): void {
     if (this.popCount >= POPS) return;
-    const { popX, popY, popTint, popWeight } = this;
+    const { popX, popY, popTint } = this;
     const sx = this.camera.x + this.slots.x[s] * this.camera.scale;
     let i = this.popCount++;
     for (; i > 0 && popX[i - 1] > sx; i--) {
       popX[i] = popX[i - 1];
       popY[i] = popY[i - 1];
       popTint[i] = popTint[i - 1];
-      popWeight[i] = popWeight[i - 1];
     }
     popX[i] = sx;
     popY[i] = this.camera.y + this.slots.y[s] * this.camera.scale;
     popTint[i] = this.palette.head[this.slots.look[s] & 15];
-    popWeight[i] = Math.log10(Math.max(1, this.slots.copies[s]));
   }
 
   update(dt: number, time: number, pointerX: number, pointerY: number): void {

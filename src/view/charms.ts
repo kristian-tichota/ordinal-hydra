@@ -20,7 +20,7 @@ const HELD_DROP = 0.42;
 const LEAN = 0.42;
 const SWAY = 0.07;
 const SEG = 28;
-const BAND = 10;
+const BAND = 5;
 const BAND_GAP = 7;
 const BAND_LEAD = 0.14;
 const BAND_SPAN = 0.3;
@@ -55,7 +55,6 @@ export class Charms {
     for (let i = 0; i < SEG; i++) indices.set([i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2], i * 6);
     this.geometry = new MeshGeometry({ positions: this.positions, uvs: new Float32Array((SEG + 1) * 4), indices });
     this.band = new Mesh({ geometry: this.geometry, texture: Texture.WHITE });
-    this.band.tint = STYLE_TINT[RULE_OWNER[CHARMS[AEGIS].cancels]];
     this.layer.addChild(this.band);
     for (let i = 0; i < BLOBS; i++) this.blobs.push(centered(tex.disc, this.layer));
     this.lyre = centered(tex.charms[LYRE], this.layer);
@@ -67,6 +66,7 @@ export class Charms {
   setTheme(bg: number): void {
     const pitch = mix(STYLE_TINT[RULE_OWNER[CHARMS[PITCH].cancels]], SOLARIZED.base03, bg === SOLARIZED.base3 ? 0.62 : 0.3);
     for (const b of this.blobs) b.tint = pitch;
+    this.band.tint = mix(STYLE_TINT[RULE_OWNER[CHARMS[AEGIS].cancels]], bg, 0.35);
   }
 
   /** Sets the worn charms as a bit mask over CHARMS. */
@@ -112,7 +112,7 @@ export class Charms {
       const blob = this.blobs[k++];
       blob.visible = true;
       blob.position.set((slots.x[s] / len) * r, (slots.y[s] / len) * r);
-      blob.scale.set(((slots.thickness[s] * 0.75 + 2) * grown) / DISC_RADIUS);
+      blob.scale.set(((slots.thickness[s] * 0.55 + 1.5) * grown) / DISC_RADIUS);
     }
     for (; k < BLOBS; k++) this.blobs[k].visible = false;
     this.px[PITCH] = 0;

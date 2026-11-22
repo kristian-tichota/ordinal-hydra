@@ -1,5 +1,5 @@
 import { CHARMS, RULE_OWNER, type RuleId, SOLARIZED } from "../config";
-import { LYRE, MOLY } from "./charms";
+import { AEGIS, LYRE } from "./charms";
 import type { Fx } from "./fx";
 import type { HydraView } from "./hydra";
 import { STYLE_TINT } from "./palette";
@@ -9,17 +9,19 @@ const NOTE = 1;
 const FLAME = 2;
 const DROP = 3;
 const ARROW = 4;
-const FAN = 0.95;
-const NOTES = 9;
-const DROPS = 9;
-const PETALS = 6;
+const CENTER = 0.55;
+const STRONG_SIZE = 40;
+const BRIEF_SIZE = 28;
+const STRONG_SECONDS = 0.9;
+const BRIEF_SECONDS = 0.3;
+const REBOUND = 0.5;
 
 /** Returns the charm that cancels a rule, as an index into CHARMS. */
 export function charmOf(rule: RuleId): number {
   return CHARMS.findIndex((c) => c.cancels === rule);
 }
 
-/** Draws each opponent ability, and its failure against a worn charm, as glyphs and rings. */
+/** Draws each opponent ability as one glyph, and its failure against a worn charm as one rebound. */
 export class Feats {
   constructor(
     private readonly fx: Fx,
@@ -27,69 +29,57 @@ export class Feats {
     private readonly view: HydraView,
   ) {}
 
-  /** Starts the ability of a rule from the opponent at (x, y) toward the hydra, or at the cut (cx, cy); a held Drain stops halfway. */
+  /** Sends the glyph of a rule from the opponent at (x, y) to the hydra or to the cut (cx, cy); a held glyph ends at its charm. */
   cast(rule: RuleId, held: boolean, x: number, y: number, cx: number, cy: number, strong: boolean): void {
     const { fx, tex } = this;
     const tint = STYLE_TINT[RULE_OWNER[rule]];
+    const size = strong ? STRONG_SIZE : BRIEF_SIZE;
+    const seconds = strong ? STRONG_SECONDS : BRIEF_SECONDS;
     if (rule === "lull") {
-      for (let k = 0, n = strong ? NOTES : 5; k < n; k++) fx.glyph(tex.emblems[NOTE], x, y, this.fanX(k, n), this.fanY(k, n), strong ? 36 : 28, strong ? 0.85 : 0.5, tint, k % 2 ? 0.18 : -0.18, k * 0.06);
+      fx.glyph(tex.emblems[NOTE], x, y, this.centerX(), this.centerY(), size, seconds, tint, 0.15);
     } else if (rule === "drain") {
-      const tx = held ? this.barrierX(x) : x;
-      const ty = held ? this.barrierY(y) : y;
-      for (let k = 0; k < DROPS; k++) fx.glyph(tex.emblems[DROP], this.fanX(k, DROPS), this.fanY(k, DROPS), tx, ty, 30, held ? 0.6 : 0.95, tint, k % 2 ? 0.14 : -0.14, k * (held ? 0.05 : 0.07));
+      fx.glyph(tex.emblems[DROP], this.centerX(), this.centerY(), held ? this.halfX(x) : x, held ? this.halfY(y) : y, size, seconds, tint, -0.15);
     } else if (rule === "torch") {
-      fx.ring(cx, cy, strong ? 46 : 28, tint);
-      for (let k = 0, n = strong ? 5 : 3; k < n; k++) fx.glyph(tex.emblems[FLAME], cx + (k - (n - 1) / 2) * 11, cy, cx + (k - (n - 1) / 2) * 18, cy - 36 - 9 * (k % 3), strong ? 40 : 28, strong ? 0.9 : 0.55, tint, 0, k * 0.07);
+      fx.glyph(tex.emblems[FLAME], cx, cy, cx, cy - 30, size, seconds, tint);
     } else {
-      const turn = Math.atan2(cy - y, cx - x) + Math.PI / 4;
-      for (let k = 0, n = strong ? 7 : 3; k < n; k++) {
-        const off = (k - (n - 1) / 2) * 13;
-        fx.glyph(tex.emblems[ARROW], x, y, cx + Math.sin(turn) * off, cy - Math.cos(turn) * off, strong ? 36 : 28, strong ? 0.42 : 0.24, tint, 0, k * 0.06, turn);
-      }
+      fx.glyph(tex.emblems[ARROW], x, y, cx, cy, size, seconds, tint, 0, 0, Math.atan2(cy - y, cx - x) + Math.PI / 4);
     }
   }
 
-  /** Lands the ability, or breaks it on the charm of a hydra that holds against it. */
-  land(rule: RuleId, held: boolean, x: number, y: number, cx: number, cy: number, strong: boolean): void {
+  /** Lands a held ability: its charm swells and sends the glyph back. */
+  land(rule: RuleId, x: number, y: number, cx: number, cy: number, strong: boolean): void {
     const { fx, tex, view } = this;
     const tint = STYLE_TINT[RULE_OWNER[rule]];
-    const reach = view.rim * view.scale;
-    const charm = charmOf(rule);
-    if (held) {
-      view.flashCharm(charm);
-      fx.ring(view.charmX(charm), view.charmY(charm), strong ? 44 : 28, tint);
-    }
+    const size = strong ? BRIEF_SIZE : BRIEF_SIZE * 0.8;
+    const seconds = strong ? STRONG_SECONDS * REBOUND : BRIEF_SECONDS;
+    view.flashCharm(charmOf(rule));
     if (rule === "lull") {
-      if (!held) return fx.ring(view.polarX(0, 0), view.polarY(0, 0) - reach * 0.45, reach * 0.55, tint);
-      for (let k = 0, n = strong ? NOTES : 5; k < n; k++) fx.glyph(tex.emblems[NOTE], view.charmX(LYRE), view.charmY(LYRE), this.fanX(k, n), this.fanY(k, n) - 26, strong ? 30 : 22, 0.6, SOLARIZED.cyan, k % 2 ? 0.25 : -0.25, k * 0.04);
+      fx.glyph(tex.emblems[NOTE], view.charmX(LYRE), view.charmY(LYRE), this.centerX(), this.centerY(), size, seconds, SOLARIZED.cyan, -0.2);
     } else if (rule === "drain") {
-      if (!held) return fx.ring(x, y, 60, tint);
-      for (let k = 0; k < DROPS; k++) fx.glyph(tex.emblems[DROP], this.barrierX(x), this.barrierY(y), this.fanX(k, DROPS), this.fanY(k, DROPS), 26, 0.6, tint, k % 2 ? 0.2 : -0.2, k * 0.04);
-      for (let k = 0; k < PETALS; k++) fx.glyph(tex.charms[MOLY], view.charmX(MOLY), view.charmY(MOLY), this.fanX(k, PETALS), this.fanY(k, PETALS) - 30, 22, 0.9, tint, 0.2, 0.15 + k * 0.06, k);
+      fx.glyph(tex.emblems[DROP], this.halfX(x), this.halfY(y), this.centerX(), this.centerY(), size, seconds, tint, 0.15);
     } else if (rule === "torch") {
-      if (!held) return fx.ring(cx, cy, 20, SOLARIZED.base02, 0.15);
-      for (let k = 0; k < 4; k++) fx.glyph(tex.disc, cx + (k - 1.5) * 8, cy - 6, cx + (k - 1.5) * 20, cy - 52 - 8 * (k % 2), 7, 0.9, SOLARIZED.base01, 0, k * 0.07);
-      fx.ring(cx, cy, 26, SOLARIZED.base01, 0.1);
-    } else if (held) {
-      for (let k = 0, n = strong ? 7 : 3; k < n; k++) fx.glyph(tex.emblems[ARROW], cx, cy, cx + (k - (n - 1) / 2) * 40 - 30, cy - 90, strong ? 32 : 24, 0.6, tint, 0.3, k * 0.04, k * 1.3);
+      fx.glyph(tex.disc, cx, cy - 8, cx, cy - 48, 9, seconds, SOLARIZED.base01);
+    } else {
+      const ax = view.charmX(AEGIS);
+      const ay = view.charmY(AEGIS);
+      fx.glyph(tex.emblems[ARROW], ax, ay, ax - 40, ay - 70, size, seconds, tint, 0.3, 0, Math.atan2(-70, -40) + Math.PI / 4);
     }
   }
 
-  /** Returns the screen x where a held Drain stops: halfway from the body to the opponent at x. */
-  private barrierX(x: number): number {
+  private centerX(): number {
+    return this.view.polarX(0, this.view.rim * CENTER);
+  }
+
+  private centerY(): number {
+    return this.view.polarY(0, this.view.rim * CENTER);
+  }
+
+  /** Returns the screen x halfway from the body to the opponent at x, where a held Drain stops. */
+  private halfX(x: number): number {
     return (x + this.view.polarX(0, 0)) / 2;
   }
 
-  private barrierY(y: number): number {
+  private halfY(y: number): number {
     return (y + this.view.polarY(0, 0)) / 2 - 20;
-  }
-
-  /** Returns the screen x of the k-th of n points spread over the hydra's fan. */
-  private fanX(k: number, n: number): number {
-    return this.view.polarX(((2 * k) / (n - 1) - 1) * FAN, this.view.rim * (0.5 + 0.18 * (k % 3)));
-  }
-
-  private fanY(k: number, n: number): number {
-    return this.view.polarY(((2 * k) / (n - 1) - 1) * FAN, this.view.rim * (0.5 + 0.18 * (k % 3)));
   }
 }
