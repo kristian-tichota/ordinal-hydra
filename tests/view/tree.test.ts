@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import Decimal from "break_eternity.js";
 import { VIEW } from "../../src/config";
-import { type Battle, strike } from "../../src/math/battle";
+import { type Battle, type TermBattle, strike, strikeTerm } from "../../src/math/battle";
 import { fromInt } from "../../src/math/ordinal";
+import { PSI_START, cappedTree, psiTerm } from "../../src/math/psi";
 import { DYING, SLOTS, Slots } from "../../src/view/slots";
-import { TreeBuf, buildNumber, buildOrd } from "../../src/view/tree";
+import { TreeBuf, buildNumber, buildOrd, buildPsi } from "../../src/view/tree";
 
 function ends(buf: TreeBuf): { ends: number; heads: number } {
   const total = new Float64Array(buf.count);
@@ -82,6 +83,16 @@ describe("tree folding", () => {
     buildOrd(buf, fromInt(98765432, 10), 9, false);
     expect(buf.focus).toBeGreaterThan(0);
     expect(buf.focus).toBeLessThan(buf.count);
+  });
+
+  it("keeps the cut head itself visible in a hydra far past the cap", () => {
+    let b: TermBattle = { term: psiTerm(PSI_START), n: 3, regrew: 0, gain: 0, mark: null };
+    for (let i = 0; i < 120; i++) b = strikeTerm(b, {}, { kind: "lin" }, 3, 1);
+    const buf = new TreeBuf();
+    buildPsi(buf, cappedTree(b.term, VIEW.maxNodes - 1, false), false);
+    expect(buf.kids[buf.focus]).toBe(0);
+    expect(buf.depth[buf.focus]).toBeGreaterThan(1);
+    expect(buf.times[buf.focus]).toBeLessThanOrEqual(3);
   });
 });
 

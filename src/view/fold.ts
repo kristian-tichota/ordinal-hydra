@@ -4,7 +4,7 @@ import type { TreeBuf } from "./tree";
 const MAX = VIEW.maxNodes;
 const MAX_LEVELS = 65;
 
-/** Caps visible ends: levels open breadth-first, then sibling runs split deepest-first; others carry ×n. */
+/** Caps visible ends: the focus path opens first, then levels breadth-first, then runs split deepest-first; others carry ×n. */
 export class Folder {
   private readonly leaves = new Float32Array(MAX);
   private readonly first = new Int16Array(MAX);
@@ -19,13 +19,18 @@ export class Folder {
   private readonly level = new Int16Array(MAX_LEVELS + 1);
   private readonly up = new Int16Array(MAX);
   private readonly map = new Int16Array(MAX);
+  private readonly path = new Uint8Array(MAX);
+  private readonly via = new Int16Array(MAX);
+  private readonly chain = new Int16Array(MAX_LEVELS + 1);
   private levels = 0;
+  private forced = 0;
 
   fold(buf: TreeBuf, cap: number): void {
     const n = buf.count;
     if (n <= 1) return;
     this.summarize(buf, n);
     this.groupRuns(buf, n);
+    this.markPath(buf);
     const opened = this.openLevels(cap);
     this.splitRuns(cap, opened);
     this.rewrite(buf, n);
@@ -44,6 +49,8 @@ export class Folder {
       this.open[i] = 0;
       this.split[i] = 0;
       this.map[i] = -1;
+      this.path[i] = 0;
+      this.via[i] = -1;
       this.up[i] = buf.parent[i];
     }
     for (let i = n - 1; i > 0; i--) {
@@ -73,6 +80,24 @@ export class Folder {
     }
   }
 
+  /** Opens the units above the focus and shows the focus copy in each of its runs; counts the ends that opening adds. */
+  private markPath(buf: TreeBuf): void {
+    this.forced = 0;
+    let depth = 0;
+    for (let a = buf.focus; a > 0 && depth <= MAX_LEVELS; a = buf.parent[a]) this.chain[depth++] = a;
+    for (let u = 0, d = depth - 1; d >= 0; d--) {
+      const a = this.chain[d];
+      const lead = this.lead[a] >= 0 ? this.lead[a] : a;
+      this.via[lead] = a;
+      let b = this.first[u];
+      for (let c = this.first[buf.parent[a]]; c !== lead && c >= 0 && b >= 0; c = this.next[c]) b = this.next[b];
+      if (b < 0 || d === 0) break;
+      u = b;
+      this.path[u] = 1;
+      this.forced += this.leads(u, 0) - 1;
+    }
+  }
+
   /** Appends the lead of every sibling run of p at unit[at]. */
   private leads(p: number, at: number): number {
     for (let c = this.first[p]; c >= 0; c = this.next[c]) if (this.lead[c] < 0) this.unit[at++] = c;
@@ -91,7 +116,7 @@ export class Folder {
   private openLevels(cap: number): number {
     this.open[0] = 1;
     let end = this.leads(0, 0);
-    let total = end;
+    let total = end + this.forced;
     let levels = 0;
     for (let start = 0; start < end && levels < MAX_LEVELS; levels++) {
       this.level[levels] = start;
@@ -100,8 +125,10 @@ export class Folder {
         const c = this.unit[u];
         if (this.first[c] < 0) continue;
         const at = this.leads(c, end);
-        if (total + at - end - 1 > cap) continue;
-        total += at - end - 1;
+        if (!this.path[c]) {
+          if (total + at - end - 1 > cap) continue;
+          total += at - end - 1;
+        }
         this.open[c] = 1;
         end = at;
       }
@@ -154,7 +181,7 @@ export class Folder {
     if (!opened) return;
     for (let a = this.first[i], b = this.first[u]; a >= 0 && b >= 0; ) {
       if (this.split[b]) for (let d = a, k = this.members[a]; k > 0 && d >= 0; k--, d = this.next[d]) this.emit(buf, d, b, m, buf.mult[d]);
-      else this.emit(buf, this.eldest[a], b, m, this.run[b]);
+      else this.emit(buf, this.via[a] >= 0 ? this.via[a] : this.eldest[a], b, m, this.run[b]);
       for (let k = this.members[a]; k > 0 && a >= 0; k--) a = this.next[a];
       for (let k = this.members[b]; k > 0 && b >= 0; k--) b = this.next[b];
     }
