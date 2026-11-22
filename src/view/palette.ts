@@ -1,16 +1,6 @@
-import { ROLE, SOLARIZED, type Style } from "../config";
+import { ROLE, SOLARIZED } from "../config";
 import { HEAD_TONES, mix } from "./textures";
 import { OMEGA, BHO } from "./tree";
-
-export const STYLE_TINT: Record<Style, number> = {
-  heracles: SOLARIZED.red,
-  orpheus: SOLARIZED.blue,
-  iolaus: SOLARIZED.orange,
-  medea: SOLARIZED.violet,
-  apollo: SOLARIZED.yellow,
-  hermes: SOLARIZED.magenta,
-  philoctetes: SOLARIZED.green,
-};
 
 export const TONES = 8;
 const PALE = 0.42;
