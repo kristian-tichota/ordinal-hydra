@@ -99,10 +99,10 @@ export class HydraView {
     this.necks.commitTones();
   }
 
-  /** Matches the new tree against live nodes by key; unmatched nodes retract into their parent. */
-  apply(buf: TreeBuf): void {
+  /** Matches the new tree against live nodes by key; unmatched nodes retract, or fuse into new nodes when asked. */
+  apply(buf: TreeBuf, fuse = false): void {
     const slots = this.slots;
-    slots.match(buf);
+    slots.match(buf, fuse);
     for (let i = 0; i < buf.count; i++) if (slots.slotOf[i] >= 0) this.paint(slots.slotOf[i]);
     this.moods.dress(slots);
     this.necks.commitTones();

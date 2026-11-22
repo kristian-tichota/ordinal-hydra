@@ -3,6 +3,7 @@ import Decimal from "break_eternity.js";
 import { VIEW } from "../../src/config";
 import { type Battle, strike } from "../../src/math/battle";
 import { fromInt } from "../../src/math/ordinal";
+import { DYING, SLOTS, Slots } from "../../src/view/slots";
 import { TreeBuf, buildNumber, buildOrd } from "../../src/view/tree";
 
 function ends(buf: TreeBuf): { ends: number; heads: number } {
@@ -103,6 +104,26 @@ describe("head placement", () => {
       last = keys;
     }
     expect(spots.size).toBeGreaterThan(4);
+  });
+
+  it("fuses the heads a carry removes into the new head only when asked", () => {
+    for (const fuse of [true, false]) {
+      const buf = new TreeBuf();
+      const slots = new Slots();
+      buildNumber(buf, 8, 0, 3);
+      slots.match(buf, fuse);
+      buildNumber(buf, 9, 0, 3);
+      slots.match(buf, fuse);
+      let dying = 0;
+      let fused = 0;
+      for (let s = 0; s < SLOTS; s++) {
+        if (slots.state[s] !== DYING) continue;
+        dying++;
+        if (slots.into[s] >= 0) fused++;
+      }
+      expect(dying).toBeGreaterThan(2);
+      expect(fused).toBe(fuse ? dying : 0);
+    }
   });
 
   it("cuts the head that the next frame drops", () => {

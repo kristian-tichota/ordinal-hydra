@@ -41,6 +41,11 @@ export class Slots {
   readonly vlen = new Float32Array(SLOTS);
   readonly turn = new Float64Array(SLOTS);
   readonly fresh = new Uint8Array(SLOTS);
+  /** The live slot a dying slot fuses into, or -1 to retract. */
+  readonly into = new Int16Array(SLOTS).fill(-1);
+  readonly intoKey = new Int32Array(SLOTS);
+  /** A dying slot's radius when it began to die. */
+  readonly deathRadius = new Float32Array(SLOTS);
 
   readonly order = new Int16Array(SLOTS);
   orderCount = 0;
@@ -51,6 +56,13 @@ export class Slots {
   maxDepth = 0;
 
   private readonly seen = new Uint32Array(SLOTS);
+  private readonly born = new Uint32Array(SLOTS);
+  private readonly died = new Uint32Array(SLOTS);
+  private readonly grew = new Uint32Array(SLOTS);
+  private readonly targetNew = new Uint8Array(SLOTS);
+  private readonly tip = new Int16Array(VIEW.maxNodes);
+  private readonly target = new Int16Array(SLOTS);
+  private readonly targetAt = new Uint32Array(SLOTS);
   private readonly free = new Int16Array(SLOTS);
   private freeTop = SLOTS;
   private readonly bucket = new Int16Array(DEPTHS + 1);
@@ -61,8 +73,8 @@ export class Slots {
     for (let i = 0; i < SLOTS; i++) this.free[i] = SLOTS - 1 - i;
   }
 
-  /** Matches tree nodes to live slots by key; unmatched slots start dying. */
-  match(buf: TreeBuf): void {
+  /** Matches tree nodes to live slots by key; unmatched slots die, fusing into new nodes when asked. */
+  match(buf: TreeBuf, fuse = false): void {
     const stamp = ++this.stamp;
     for (let i = 0; i < buf.count; i++) {
       const p = i === 0 ? -1 : this.slotOf[buf.parent[i]];
@@ -90,6 +102,7 @@ export class Slots {
       this.angle[s] = buf.angle[i];
       this.restRadius[s] = buf.radius[i];
       this.thickness[s] = buf.thick[i];
+      if (this.born[s] !== stamp && buf.times[i] > this.copies[s]) this.grew[s] = stamp;
       this.copies[s] = buf.times[i];
       if (i > 0) {
         const dx = buf.x[i] - buf.x[buf.parent[i]];
@@ -100,10 +113,77 @@ export class Slots {
     }
     for (let s = 0; s < SLOTS; s++) {
       if (this.state[s] === FREE || this.seen[s] === stamp) continue;
+      if (this.state[s] === LIVE) {
+        this.died[s] = stamp;
+        this.deathRadius[s] = Math.max(1e-3, this.radius[s]);
+      }
       this.state[s] = DYING;
       this.restRadius[s] = 0;
     }
+    if (fuse) this.fuse(buf, stamp);
     this.index();
+  }
+
+  /** Sends each removed subtree into the tip of the nearest new or grown node; a new node starts where they gather. */
+  private fuse(buf: TreeBuf, stamp: number): void {
+    const { parent, born, died, target, targetAt, into, x, y, tip } = this;
+    for (let i = 0; i < buf.count; i++) tip[i] = i;
+    for (let i = buf.count - 1; i > 0; i--) tip[buf.parent[i]] = tip[i];
+    for (let i = 1; i < buf.count; i++) {
+      const t = this.slotOf[i];
+      if (t < 0) continue;
+      const fresh = born[t] === stamp;
+      if ((!fresh && this.grew[t] !== stamp) || born[parent[t]] === stamp) continue;
+      const end = this.slotOf[tip[i]] < 0 ? t : this.slotOf[tip[i]];
+      for (let a = parent[t]; a >= 0; a = parent[a]) {
+        if (targetAt[a] === stamp && (this.targetNew[a] === 1 || !fresh)) break;
+        targetAt[a] = stamp;
+        target[a] = end;
+        this.targetNew[a] = fresh ? 1 : 0;
+      }
+    }
+    for (let s = 0; s < SLOTS; s++) {
+      if (died[s] !== stamp) continue;
+      into[s] = -1;
+      const p = parent[s];
+      if (p < 0 || this.state[p] !== LIVE) continue;
+      let a = p;
+      while (a >= 0 && targetAt[a] !== stamp) a = parent[a];
+      if (a < 0) continue;
+      into[s] = target[a];
+      this.intoKey[s] = this.key[target[a]];
+    }
+    for (let s = 0; s < SLOTS; s++) {
+      if (died[s] !== stamp || into[s] >= 0) continue;
+      let a = parent[s];
+      while (a >= 0 && died[a] === stamp && into[a] < 0) a = parent[a];
+      if (a < 0 || died[a] !== stamp) continue;
+      into[s] = into[a];
+      this.intoKey[s] = this.intoKey[a];
+    }
+    for (let i = 1; i < buf.count; i++) {
+      const t = this.slotOf[i];
+      const pt = t < 0 ? -1 : parent[t];
+      if (pt < 0 || born[t] !== stamp || born[pt] === stamp) continue;
+      let n = 0;
+      let cx = 0;
+      let cy = 0;
+      const end = this.slotOf[tip[i]];
+      for (let s = 0; s < SLOTS; s++) {
+        if (died[s] !== stamp || (into[s] !== t && into[s] !== end)) continue;
+        n++;
+        cx += x[s];
+        cy += y[s];
+      }
+      if (n === 0) continue;
+      const dx = cx / n - x[pt];
+      const dy = cy / n - y[pt];
+      this.fresh[t] = 0;
+      this.bend[t] = Math.atan2(dx, -dy) - this.turn[pt];
+      this.vbend[t] = 0;
+      this.len[t] = Math.sqrt(dx * dx + dy * dy);
+      this.vlen[t] = 0;
+    }
   }
 
   /** Frees slot s and records it for the drawing layers. */
@@ -125,6 +205,8 @@ export class Slots {
     this.vbend[s] = 0;
     this.turn[s] = 0;
     this.fresh[s] = 1;
+    this.into[s] = -1;
+    this.born[s] = this.stamp;
     this.tangentX[s] = 0;
     this.tangentY[s] = -1;
     this.phase[s] = Math.random() * TAU;

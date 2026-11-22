@@ -1,7 +1,7 @@
 import { Mesh, MeshGeometry, Texture } from "pixi.js";
 import { VIEW } from "../config";
 import { TONES } from "./palette";
-import { FREE, SLOTS, Slots } from "./slots";
+import { DYING, FREE, SLOTS, Slots } from "./slots";
 import { css } from "./textures";
 
 const SEG = 12;
@@ -117,7 +117,7 @@ export class Necks {
       tangentX[s] = ex;
       tangentY[s] = ey;
       const r = Math.max(0, radius[s]);
-      const grown = restRadius[s] > 0 ? Math.min(1, r / restRadius[s]) : Math.min(1, r / VIEW.knotRadius);
+      const grown = Math.min(1, r / (restRadius[s] > 0 ? restRadius[s] : slots.state[s] === DYING ? slots.deathRadius[s] : VIEW.knotRadius));
       const w0 = slots.thickness[s] * grown;
       const amp = Math.min(VIEW.waveAmp, len * 0.05) * grown;
       const swing = wave - slots.depth[s] * WAVE_LAG + slots.phase[s];
