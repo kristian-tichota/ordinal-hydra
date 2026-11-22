@@ -42,7 +42,9 @@ Feature: Hydra view
 
   Scenario: Rules shown, not told
     Then no text states an opponent's rule or what a charm counters
-    And a duel opens with fifteen single blows
+    And a duel opens with fifteen single blows, or shares of a run too large to draw
+    And a run too large to draw falls in equal shares, at most twelve, one per beat
+    And a won duel stops at the blow that reaches the goal and shows that hydra
     And each ability plays as one glyph and leaves a mark on the hydra
     And a duel shows only what changes the count, the hydra, or the rules in play
     And the live counter and the running total show apart where they differ

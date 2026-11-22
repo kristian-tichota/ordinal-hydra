@@ -190,10 +190,11 @@ function addDigits(buf: TreeBuf, parent: number, n: number, base: number, extra:
   else for (let i = 0; i < heads; i++) buf.child(parent, PLAIN);
 }
 
-function addTerms(buf: TreeBuf, parent: number, ord: Ord, cap: number): void {
-  for (const t of ord) {
-    const many = t.coef > cap;
-    for (let i = 0, n = many ? 1 : t.coef; i < n; i++) {
+function addTerms(buf: TreeBuf, parent: number, ord: Ord, cap: number, at = -1, drawn = -1): void {
+  for (let j = 0; j < ord.length; j++) {
+    const t = ord[j];
+    const many = j !== at && t.coef > cap;
+    for (let i = 0, n = j === at ? drawn : many ? 1 : t.coef; i < n; i++) {
       const k = buf.child(parent, PLAIN, many ? t.coef : 1);
       if (k < 0) return;
       addTerms(buf, k, t.exp, cap);
@@ -215,9 +216,9 @@ export function buildNumber(buf: TreeBuf, ord: number, over: number, base: numbe
   finish(buf);
 }
 
-/** Builds a duel frame; focus marks the head that the next blow cuts. */
-export function buildOrd(buf: TreeBuf, ord: Ord, cap: number, largestFirst: boolean): void {
-  addTerms(buf, buf.reset(), ord, cap);
+/** Builds a duel frame; focus marks the head that the next blow cuts; drawn copies of the run under the blade show singly unless negative. */
+export function buildOrd(buf: TreeBuf, ord: Ord, cap: number, largestFirst: boolean, drawn = -1): void {
+  addTerms(buf, buf.reset(), ord, cap, drawn < 0 ? -1 : largestFirst ? 0 : ord.length - 1, drawn);
   finish(buf, largestFirst);
 }
 

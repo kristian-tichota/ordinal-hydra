@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import Decimal from "break_eternity.js";
 import { VIEW } from "../../src/config";
 import { type Battle, strike } from "../../src/math/battle";
 import { fromInt } from "../../src/math/ordinal";
@@ -107,7 +108,7 @@ describe("head placement", () => {
   it("cuts the head that the next frame drops", () => {
     for (const volley of [false, true]) {
       const buf = new TreeBuf();
-      let b: Battle = { ord: fromInt(59, 4), n: 2, regrew: 0, gain: 0, mark: null };
+      let b: Battle = { ord: fromInt(59, 4), n: new Decimal(2), regrew: 0, gain: new Decimal(0), mark: null };
       for (let blow = 0; blow < 6; blow++) {
         buildOrd(buf, b.ord, 12, volley);
         const cut = buf.key[buf.focus];

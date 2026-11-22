@@ -325,31 +325,40 @@ export function strengthText(s: Strength): string {
 
 interface Frame {
   ord: Ord;
-  n: number;
+  n: Decimal;
   regrew: number;
 }
 
 export interface Battle extends Frame {
-  gain: number;
+  gain: Decimal;
   mark: Ord | null;
 }
 
 const REGROW_CAP = 2 ** 53;
+const TORCH_COPIES = 4096;
+const UNKNOWN = new Decimal(Infinity);
 
+/** Returns the copies a Buchholz graft draws at counter n. */
 function regrown(r: Regrowth, n: number): number {
   return r.kind === "const" ? r.c : r.kind === "lin" ? Math.min(n, REGROW_CAP) : Math.pow(2, Math.min(n, 40));
 }
 
-/** Applies one blow under the rules to the ordinal for display. */
-function visualStep(ord: Ord, n: number, rules: Rules, regrowth: Regrowth): Frame {
+/** Returns the copies a cut regrows at counter n, or Infinity where they exceed exact doubles. */
+function copiesAt(r: Regrowth, n: Decimal): number {
+  const x = r.kind === "const" ? r.c : r.kind === "lin" ? n.toNumber() : Math.pow(2, n.toNumber());
+  return x <= REGROW_CAP ? x : Infinity;
+}
+
+/** Applies one blow under the rules to the ordinal; the regrowth at n MUST be finite. */
+function visualStep(ord: Ord, n: Decimal, rules: Rules, regrowth: Regrowth): Frame {
   const i = rules.volley ? 0 : ord.length - 1;
   const t = ord[i];
   const rest = ord.slice();
   if (t.coef > 1) rest[i] = { exp: t.exp, coef: t.coef - 1 };
   else rest.splice(i, 1);
-  if (isZero(t.exp)) return { ord: rest, n: n + 1, regrew: 0 };
-  if (rules.torch && isSucc(t.exp)) return { ord: natSum(rest, [{ exp: pred(t.exp), coef: 1 }]), n: n + 1, regrew: 0 };
-  const r = regrown(regrowth, n);
+  if (isZero(t.exp)) return { ord: rest, n: n.add(1), regrew: 0 };
+  if (rules.torch && isSucc(t.exp)) return { ord: natSum(rest, [{ exp: pred(t.exp), coef: 1 }]), n: n.add(1), regrew: 0 };
+  const r = copiesAt(regrowth, n);
   return { ord: natSum(rest, fund([{ exp: t.exp, coef: 1 }], r)), n, regrew: r };
 }
 
@@ -360,7 +369,7 @@ function dropOne(ord: Ord, i: number): Ord {
   return rest;
 }
 
-/** Applies up to many blows, cutting a run of root heads at once; Lull resets n after each root copy. */
+/** Applies up to many blows, cutting a run of root heads at once; Lull resets n after each root copy; a regrowth too large to draw cuts one whole copy. */
 export function strike(b: Battle, rules: Rules, regrowth: Regrowth, n0: number, many: number): Battle {
   const i = rules.volley ? 0 : b.ord.length - 1;
   const t = b.ord[i];
@@ -370,49 +379,51 @@ export function strike(b: Battle, rules: Rules, regrowth: Regrowth, n0: number, 
     const rest = b.ord.slice();
     if (t.coef > k) rest[i] = { exp: t.exp, coef: t.coef - k };
     else rest.splice(i, 1);
-    if (orpheus && !b.mark) return { ord: rest, n: n0, regrew: 0, gain: b.gain + k, mark: null };
-    const next: Battle = { ord: rest, n: b.n + k, regrew: 0, gain: b.gain, mark: b.mark };
+    if (orpheus && !b.mark) return { ord: rest, n: new Decimal(n0), regrew: 0, gain: b.gain.add(k), mark: null };
+    const next: Battle = { ord: rest, n: b.n.add(k), regrew: 0, gain: b.gain, mark: b.mark };
     return orpheus ? settle(next, n0) : next;
   }
+  const at = orpheus && !b.mark ? new Decimal(n0) : b.n;
+  if (!(rules.torch && isSucc(t.exp)) && !Number.isFinite(copiesAt(regrowth, at))) return consume(b, rules, regrowth, n0, 1);
   const mark = orpheus && !b.mark ? dropOne(b.ord, i) : b.mark;
-  const v = visualStep(b.ord, orpheus && !b.mark ? n0 : b.n, rules, regrowth);
+  const v = visualStep(b.ord, at, rules, regrowth);
   const next: Battle = { ord: v.ord, n: v.n, regrew: v.regrew, gain: b.gain, mark };
   return orpheus ? settle(next, n0) : next;
 }
 
 function settle(b: Battle, n0: number): Battle {
   if (!b.mark || cmp(b.ord, b.mark) !== 0) return b;
-  return { ord: b.ord, n: n0, regrew: b.regrew, gain: b.gain + b.n - n0, mark: null };
+  return { ord: b.ord, n: new Decimal(n0), regrew: b.regrew, gain: b.gain.add(b.n).sub(n0), mark: null };
 }
 
-export function shown(b: { n: number; gain: number; mark: unknown }, rules: Rules, n0: number): number {
+/** Returns the running total of a battle: the counter, plus what Lull banked; infinite where it has no closed form. */
+export function shown(b: Battle, rules: Rules, n0: number): Decimal {
+  return rules.lull ? b.gain.add(n0).add(b.mark ? b.n.sub(n0) : 0) : b.n.add(b.gain);
+}
+
+export function shownTerm(b: TermBattle, rules: Rules, n0: number): number {
   return rules.lull ? n0 + b.gain + (b.mark ? b.n - n0 : 0) : b.n + b.gain;
 }
 
-function toCount(d: Decimal): number {
-  const x = d.toNumber();
-  return Number.isFinite(x) ? x : Infinity;
-}
-
-/** Returns the count after j whole copies of ω^e are cut from count n; Infinity past doubles. */
-function cutCopies(e: Ord, j: number, n: number, rules: Rules, r: Regrowth): number {
-  if (!Number.isFinite(n) || !Number.isFinite(j)) return Infinity;
-  if (r.kind === "const") return toCount((rules.torch ? slow(e, r.c).add(1) : powBig(r.c, slow(e, r.c))).mul(j).add(n));
+/** Returns the count after j whole copies of ω^e are cut from count n; infinite where it has no closed form. */
+function cutCopies(e: Ord, j: number, n: Decimal, rules: Rules, r: Regrowth): Decimal {
+  if (!n.isFinite() || !Number.isFinite(j)) return UNKNOWN;
+  if (r.kind === "const") return (rules.torch ? slow(e, r.c).add(1) : powBig(r.c, slow(e, r.c))).mul(j).add(n);
   const exp = r.kind === "exp";
   if (!rules.torch) {
-    const s = hardy([{ exp: e, coef: j }], new Decimal(n), exp);
-    return s.kind === "num" ? toCount(s.mag) : Infinity;
+    const s = hardy([{ exp: e, coef: j }], n, exp);
+    return s.kind === "num" ? s.mag : UNKNOWN;
   }
   const k = finiteValue(e);
-  if (k !== null) return n + j * (k + 1);
-  let cur = new Decimal(n);
+  if (k !== null) return n.add(j * (k + 1));
+  if (j > TORCH_COPIES) return UNKNOWN;
+  let cur = n;
   for (let i = 0; i < j; i++) {
     const s = hardy(e, cur, exp);
-    if (s.kind !== "num") return Infinity;
+    if (s.kind !== "num") return UNKNOWN;
     cur = s.mag.add(1);
-    if (!Number.isFinite(cur.toNumber())) return Infinity;
   }
-  return toCount(cur);
+  return cur;
 }
 
 /** Cuts j whole copies of the term the next blow works on; Lull counts each root copy from n0, Volley banks its count. */
@@ -424,12 +435,12 @@ export function consume(b: Battle, rules: Rules, regrowth: Regrowth, n0: number,
   if (t.coef > k) rest[i] = { exp: t.exp, coef: t.coef - k };
   else rest.splice(i, 1);
   if (rules.volley) {
-    const c = regrown(regrowth, b.n);
-    return { ord: rest, n: b.n, regrew: 0, gain: b.gain + toCount(slow([{ exp: t.exp, coef: 1 }], c).mul(k)), mark: b.mark };
+    const c = regrown(regrowth, b.n.toNumber());
+    return { ord: rest, n: b.n, regrew: 0, gain: b.gain.add(slow([{ exp: t.exp, coef: 1 }], c).mul(k)), mark: b.mark };
   }
   if (rules.lull && !b.mark) {
-    const one = cutCopies(t.exp, 1, n0, rules, regrowth);
-    return { ord: rest, n: n0, regrew: 0, gain: b.gain + (one - n0) * k, mark: null };
+    const one = cutCopies(t.exp, 1, new Decimal(n0), rules, regrowth);
+    return { ord: rest, n: new Decimal(n0), regrew: 0, gain: b.gain.add(one.sub(n0).mul(k)), mark: null };
   }
   const next: Battle = { ord: rest, n: cutCopies(t.exp, k, b.n, rules, regrowth), regrew: 0, gain: b.gain, mark: b.mark };
   return rules.lull ? settle(next, n0) : next;
@@ -461,16 +472,40 @@ function settleAt(b: Battle, mark: Ord, rules: Rules, regrowth: Regrowth, n0: nu
   return b;
 }
 
-/** Steps a battle one snapshot, each a visible change: single blows, then blows while regrowth can be drawn, then whole copies, runs, and root necks. */
+/** Steps a battle one snapshot, each a visible change: single blows, then blows into each run, runs too large to draw in shares of at most VISIBLE, then root necks. */
 export class Unfold {
   /** What the last step cut: one head, bare root heads, whole copies, or whole root necks. */
   kind: typeof BLOW | typeof HEADS | typeof COPIES | typeof NECKS = BLOW;
   private readonly open: { mark: Ord; exp: Ord }[] = [];
   private done: Ord | null = null;
+  private share = 0;
+  private shareExp: Ord | null = null;
+  private shareLeft = -1;
 
   reset(): void {
     this.open.length = 0;
     this.done = null;
+    this.shareExp = null;
+  }
+
+  /** Returns how many copies of the run under the blade to draw, one per share still standing, or -1 for a run that draws whole. */
+  drawn(b: Battle, rules: Rules): number {
+    const t = b.ord[rules.volley ? 0 : b.ord.length - 1];
+    return t && t.coef > VISIBLE ? Math.ceil(t.coef / this.shareOf(t)) : -1;
+  }
+
+  /** Returns the copies one beat takes from a run too large to draw: a fixed share, so the run falls in at most VISIBLE beats. */
+  private shareOf(t: Term): number {
+    return this.shareExp && cmp(this.shareExp, t.exp) === 0 && this.shareLeft === t.coef ? this.share : Math.ceil(t.coef / VISIBLE);
+  }
+
+  /** Takes one share of a large run, or the given copies of a small one. */
+  private take(t: Term, small: number): number {
+    if (t.coef <= VISIBLE) return small;
+    this.share = this.shareOf(t);
+    this.shareExp = t.exp;
+    this.shareLeft = t.coef - this.share;
+    return this.share;
   }
 
   /** True between root necks: no cut neck is partly regrown. */
@@ -487,26 +522,26 @@ export class Unfold {
     const brisk = tempo === BRISK;
     this.kind = HEADS;
     if (tempo === LITERAL) {
-      if (!isZero(t.exp)) {
-        this.kind = BLOW;
-        open.push({ mark: dropOne(b.ord, i), exp: t.exp });
-      }
+      if (isZero(t.exp)) return strike(b, rules, regrowth, n0, this.take(t, 1));
+      this.kind = BLOW;
+      open.push({ mark: dropOne(b.ord, i), exp: t.exp });
       return strike(b, rules, regrowth, n0, 1);
     }
-    if (isZero(t.exp) && !brisk) return strike(b, rules, regrowth, n0, t.coef);
-    if (brisk || !Number.isFinite(shown(b, rules, n0))) return this.sweep(b, rules, regrowth, n0, brisk);
+    if (isZero(t.exp) && !brisk) return strike(b, rules, regrowth, n0, this.take(t, t.coef));
+    if (brisk || !shown(b, rules, n0).isFinite()) return this.sweep(b, rules, regrowth, n0, brisk);
     const thinning = this.done !== null && cmp(this.done, t.exp) === 0;
-    const drawn = regrown(regrowth, rules.lull && !b.mark ? n0 : b.n) <= VISIBLE;
+    const r = copiesAt(regrowth, rules.lull && !b.mark ? new Decimal(n0) : b.n);
+    const opens = rules.volley ? r <= VISIBLE || open.length === 0 : Number.isFinite(r);
     let next: Battle;
-    if (!thinning && open.length < DETAIL && (drawn || open.length === 0)) {
+    if (!thinning && open.length < DETAIL && opens) {
       this.kind = BLOW;
       open.push({ mark: dropOne(b.ord, i), exp: t.exp });
       next = strike(b, rules, regrowth, n0, 1);
     } else {
       this.kind = COPIES;
-      next = consume(b, rules, regrowth, n0, t.coef > VISIBLE ? t.coef : t.coef - Math.floor(t.coef / 2));
+      next = consume(b, rules, regrowth, n0, this.take(t, t.coef - Math.floor(t.coef / 2)));
     }
-    return open.length > 0 && !rules.volley && !Number.isFinite(shown(next, rules, n0)) ? this.sweep(next, rules, regrowth, n0, false) : next;
+    return open.length > 0 && !rules.volley && !shown(next, rules, n0).isFinite() ? this.sweep(next, rules, regrowth, n0, false) : next;
   }
 
   /** Finishes the opened root neck, or cuts one root run, or a third of them when brisk. */
@@ -518,6 +553,76 @@ export class Unfold {
     for (let runs = brisk ? Math.ceil(b.ord.length / SWEEP) : 1; runs > 0 && b.ord.length > 0; runs--) b = consume(b, rules, regrowth, n0, b.ord[rules.volley ? 0 : b.ord.length - 1].coef);
     return b;
   }
+}
+
+const SEEK_STEPS = 256;
+const SEEK_EVALS = 400;
+
+/** Returns e lowered by m in its finite tail; Torch takes one per blow there. */
+function dropTail(e: Ord, m: number): Ord {
+  const out = e.slice();
+  const last = out[out.length - 1];
+  if (last.coef > m) out[out.length - 1] = { exp: last.exp, coef: last.coef - m };
+  else out.pop();
+  return out;
+}
+
+/** Returns the total after j copies of the next run, or null where it has no closed form and may lie below goal. */
+function totalAfter(b: Battle, rules: Rules, regrowth: Regrowth, n0: number, j: number, goal: Decimal): Decimal | null {
+  const total = shown(j > 0 ? consume(b, rules, regrowth, n0, j) : b, rules, n0);
+  return total.isFinite() || goal.lte(EXACT_LIMIT) ? total : null;
+}
+
+/** Returns the battle right after the blow that first raises its total to goal, or null where that state has no exact form; Volley counts only once every term is root heads. */
+export function seek(b: Battle, rules: Rules, regrowth: Regrowth, n0: number, goal: Decimal): Battle | null {
+  if (rules.volley) {
+    let end = b;
+    while (end.ord.length > 0) end = consume(end, rules, regrowth, n0, end.ord[0].coef);
+    const left = shown(end, rules, n0).sub(goal);
+    if (!Number.isFinite(left.toNumber()) || left.lt(0) || goal.lt(shown(b, rules, n0))) return null;
+    return { ord: left.gt(0) ? [{ exp: ZERO, coef: left.toNumber() }] : [], n: goal, regrew: 0, gain: new Decimal(0), mark: null };
+  }
+  let evals = 0;
+  for (let steps = 0; steps < SEEK_STEPS && b.ord.length > 0; steps++) {
+    const total = shown(b, rules, n0);
+    if (!total.isFinite()) return null;
+    if (total.gte(goal)) return b;
+    const i = rules.volley ? 0 : b.ord.length - 1;
+    const t = b.ord[i];
+    if (isZero(t.exp)) {
+      b = strike(b, rules, regrowth, n0, Math.min(t.coef, Math.ceil(goal.sub(total).toNumber())));
+      continue;
+    }
+    let lo = 0;
+    let hi = t.coef;
+    const all = totalAfter(b, rules, regrowth, n0, hi, goal);
+    if (all === null) return null;
+    if (all.lte(goal)) {
+      b = consume(b, rules, regrowth, n0, hi);
+      continue;
+    }
+    while (hi - lo > 1) {
+      if (++evals > SEEK_EVALS) return null;
+      const mid = Math.floor((lo + hi) / 2);
+      const at = totalAfter(b, rules, regrowth, n0, mid, goal);
+      if (at === null) return null;
+      if (at.lte(goal)) lo = mid;
+      else hi = mid;
+    }
+    if (lo > 0) b = consume(b, rules, regrowth, n0, lo);
+    const now = shown(b, rules, n0);
+    if (now.gte(goal)) return b;
+    if (rules.torch && isSucc(t.exp) && (!rules.lull || b.mark)) {
+      const tail = t.exp[t.exp.length - 1].coef;
+      const m = Math.min(tail, Math.ceil(goal.sub(now).toNumber()));
+      const exp = dropTail(t.exp, m);
+      b = settle({ ord: natSum(dropOne(b.ord, i), [{ exp, coef: 1 }]), n: b.n.add(m), regrew: 0, gain: b.gain, mark: b.mark }, n0);
+      continue;
+    }
+    if (!(rules.torch && isSucc(t.exp)) && !Number.isFinite(copiesAt(regrowth, rules.lull && !b.mark ? new Decimal(n0) : b.n))) return null;
+    b = strike(b, rules, regrowth, n0, 1);
+  }
+  return b.ord.length === 0 && shown(b, rules, n0).gte(goal) ? b : null;
 }
 
 /** Returns a minus b as multisets of terms, or null when b is not within a. */
@@ -537,7 +642,7 @@ function minus(a: Ord, b: Ord): Ord | null {
 /** Returns the count of a battle of prepared fighter f at state b, or null inside a root neck past doubles. */
 export function tally(rules: Rules, f: Fighter, b: Battle): Strength | null {
   const c = shown(b, rules, f.n0);
-  if (Number.isFinite(c)) return { kind: "num", mag: new Decimal(c) };
+  if (c.isFinite()) return { kind: "num", mag: c };
   if (rules.volley || f.regrowth.kind === "const") {
     const total = evaluate(rules, f);
     const rest = evaluate(rules, { ...f, ord: b.ord });

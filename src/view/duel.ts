@@ -2,8 +2,8 @@ import Decimal from "break_eternity.js";
 import type { Container } from "pixi.js";
 import { OPPONENTS, type RuleId, SOLARIZED, type Style, type TierSpec, VIEW } from "../config";
 import { type DuelResult, goalStrength, opponent, regrowthLabel } from "../game/arena";
-import { BLOW, BRISK, type Battle, type Fighter, GRAFT_DEPTH, HEADS, LITERAL, PACED, type Regrowth, type Rules, type Strength, type TermBattle, Unfold, VISIBLE, cmpStrength, cutDepth, shown, strengthHtml, strikeTerm, tally, weaken } from "../math/battle";
-import { numText } from "../math/magnitude";
+import { BLOW, BRISK, type Battle, type Fighter, GRAFT_DEPTH, HEADS, LITERAL, PACED, type Regrowth, type Rules, type Strength, type TermBattle, Unfold, VISIBLE, cmpStrength, cutDepth, seek, shownTerm, strengthHtml, strikeTerm, tally, weaken } from "../math/battle";
+import { bigText, numText } from "../math/magnitude";
 import { isSucc, isZero } from "../math/ordinal";
 import { cappedTree } from "../math/psi";
 import { rewardText } from "../ui/format";
@@ -43,6 +43,8 @@ const TERM_BEATS = 24;
 const CLIMB = 4;
 const COUNT_PAD = 28;
 const ACT_SECONDS = 2;
+const WON_HOLD_MS = 3000;
+const FORWARD = 400;
 const BRIEF_SECONDS = 0.6;
 const LAND_AT = 0.5;
 
@@ -73,8 +75,11 @@ export class DuelShow {
   private readonly buf = new TreeBuf();
   private readonly badge = document.createElement("div");
   private fighter: Fighter = { ord: [], term: null, label: "", n0: 0, regrowth: { kind: "lin" } };
-  private battle: Battle = { ord: [], n: 0, regrew: 0, gain: 0, mark: null };
+  private battle: Battle = { ord: [], n: new Decimal(0), regrew: 0, gain: new Decimal(0), mark: null };
   private tb: TermBattle | null = null;
+  private target: Strength | null = null;
+  private winState: Battle | null = null;
+  private reached = false;
   private n0 = 0;
   private goals: Strength[] = [];
   private won: boolean[] = [];
@@ -152,15 +157,20 @@ export class DuelShow {
     this.ladder = result.ladder;
     this.fighter = f;
     this.n0 = f.n0;
-    this.battle = { ord: f.ord, n: f.n0, regrew: 0, gain: 0, mark: null };
+    this.battle = { ord: f.ord, n: new Decimal(f.n0), regrew: 0, gain: new Decimal(0), mark: null };
     this.tb = f.term ? { term: raw.term ?? f.term, n: f.n0, regrew: 0, gain: 0, mark: null } : null;
     this.unfold.reset();
+    const tier = result.after > result.before ? spec.tiers[result.before] : result.psiAfter > result.psiBefore ? spec.psiTiers[result.psiBefore] : undefined;
+    this.target = tier ? goalStrength(tier.goal) : null;
+    this.winState = this.target?.kind === "num" && !f.term ? seek(this.battle, this.rules, this.regrowth, this.n0, this.target.mag) : null;
+    this.reached = false;
     this.goals = [];
     this.won = [];
     this.ladderGoals(spec.tiers, result.before, result.after);
     this.ladderGoals(spec.psiTiers, result.psiBefore, result.psiAfter);
     this.goalAt = 0;
-    this.reach = this.goals.filter((g) => cmpStrength(result.strength, g) >= 0).length;
+    const end = this.target ?? result.strength;
+    this.reach = this.goals.filter((g) => cmpStrength(end, g) >= 0).length;
     this.beat = 0;
     this.opening();
     const over = this.slain();
@@ -169,7 +179,7 @@ export class DuelShow {
     this.popped = 0;
     this.onDone = onDone;
     this.rimSet = false;
-    this.finalHtml = strengthHtml(result.strength);
+    this.finalHtml = strengthHtml(end);
     const gained = result.after > result.before || result.psiAfter > result.psiBefore;
     this.gained = gained;
     const reward = gained ? ` · ${rewardText(result.laurels, result.apples)}` : "";
@@ -343,6 +353,7 @@ export class DuelShow {
     if (focus > 0) this.aim(focus);
     this.view.threaten(this.token.x, this.token.y, focus);
     if (play.strikes()) this.land(focus);
+    if (this.reached) return this.finish();
     if (!play.blowOver()) return;
     this.beat++;
     if (this.slain() || this.tooDeep() || (this.tb && this.beat >= TERM_BEATS) || play.spent) this.finish();
@@ -358,19 +369,22 @@ export class DuelShow {
     const stump = this.stump();
     this.stumpAngle = focus > 0 ? this.view.rootAngle(focus) : 0;
     this.advance();
+    this.arrive();
     this.show();
     const after = this.tb ?? this.battle;
     const cutNeck = stump && (this.tb !== null || this.unfold.kind === BLOW);
     const rested = before.mark !== null && after.mark === null;
-    const neckDone = this.rules.lull ? after.gain > before.gain && (rested || (!this.tb && this.unfold.kind !== HEADS)) : !this.tb && this.unfold.clean && this.unfold.kind !== HEADS;
-    this.pop(this.count(neckDone && !!this.rules.lull, rested ? this.n0 + after.gain - before.gain : NaN));
-    if (this.foe.torch && cutNeck) this.attempt("torch");
-    if (this.foe.lull && neckDone) this.attempt("lull");
-    if (this.foe.volley && focus > 0) this.attempt("volley");
-    const regrew = after.regrew;
-    this.badge.hidden = regrew <= 1;
+    const gained = new Decimal(after.gain).sub(before.gain);
+    const neckDone = this.rules.lull ? gained.gt(0) && (rested || (!this.tb && this.unfold.kind !== HEADS)) : !this.tb && this.unfold.clean && this.unfold.kind !== HEADS;
+    this.pop(this.count(neckDone && !!this.rules.lull, rested ? gained.add(this.n0) : null));
+    if (this.foe.torch && cutNeck && !this.reached) this.attempt("torch");
+    if (this.foe.lull && neckDone && !this.reached) this.attempt("lull");
+    if (this.foe.volley && focus > 0 && !this.reached) this.attempt("volley");
+    const run = this.tb ? undefined : this.battle.ord[this.rules.volley ? 0 : this.battle.ord.length - 1];
+    const copies = Math.max(after.regrew, run && run.coef > VISIBLE ? run.coef : 0);
+    this.badge.hidden = copies <= 1;
     if (this.badge.hidden) return;
-    this.badge.textContent = `×${numText(regrew)}`;
+    this.badge.textContent = `×${numText(copies)}`;
     this.badge.style.left = `${this.cutX}px`;
     this.badge.style.top = `${this.cutY}px`;
   }
@@ -472,13 +486,13 @@ export class DuelShow {
       this.setLive(strengthHtml(this.goals[until - 1]));
       this.pass(this.goals[until - 1]);
     }
-    if (t >= 0.5 && this.buf.count > 1) {
+    if (t >= 0.5 && this.buf.count > 1 && !this.reached) {
       this.buf.reset();
       this.buf.layout();
       view.apply(this.buf);
     }
     if (t < 1) return;
-    this.play.hold();
+    this.play.hold(this.reached ? WON_HOLD_MS : undefined);
     this.write(this.finalHtml);
     this.ui.duel.verdict.textContent = this.verdict;
     this.fx.ring(this.counterX, this.counterY, 90, this.tint);
@@ -494,19 +508,47 @@ export class DuelShow {
     return !!this.tb && cutDepth(this.tb.term, this.rules.volley === true) > GRAFT_DEPTH;
   }
 
+  /** Jumps a won duel to its winning blow: the exact state, or else the first brisk snapshot past the goal. */
+  private fastForward(): void {
+    if (this.winState) {
+      this.battle = this.winState;
+      this.reached = true;
+    }
+    for (let k = 0; k < FORWARD && !this.reached && !this.tb && this.battle.ord.length > 0; k++) {
+      this.battle = this.unfold.step(this.battle, this.rules, this.regrowth, this.n0, BRISK);
+      this.arrive();
+    }
+    if (!this.reached) return;
+    this.show();
+    this.count(false, null);
+  }
+
+  /** Marks the won goal reached once the total passes it, and shows the exact winning state where it is known. */
+  private arrive(): void {
+    if (!this.target || this.reached) return;
+    const s = this.strength();
+    if (!s || cmpStrength(s, this.target) < 0) return;
+    this.reached = true;
+    if (this.winState) this.battle = this.winState;
+    else this.finalHtml = strengthHtml(s);
+  }
+
   private finish(): void {
     const duel = this.ui.duel;
     duel.end.hidden = true;
     this.queue.length = 0;
     this.acts.length = 0;
+    if (this.target && !this.reached) this.fastForward();
     if (this.rungLabel) this.rungLabel.textContent = regrowthLabel(this.regrowth);
     this.sum = "";
     duel.total.textContent = "";
     duel.count.classList.remove("frozen");
-    this.play.finish(this.slain());
+    this.play.finish(this.reached || this.slain());
     this.badge.hidden = true;
-    this.view.collectHeads();
+    if (this.reached) this.view.popCount = 0;
+    else this.view.collectHeads();
     this.popped = 0;
+    if (this.reached) this.reach = this.goalAt;
     this.climbFrom = this.goalAt;
     this.sweepFrom = this.rimSet ? this.rimAngle.value : FAN;
     this.sweepTo = this.sweepFrom > 0 ? -FAN : FAN;
@@ -526,7 +568,7 @@ export class DuelShow {
 
   private show(): void {
     if (this.tb) buildPsi(this.buf, cappedTree(this.tb.term, VIEW.maxNodes - 1, this.rules.volley === true), this.rules.volley === true);
-    else buildOrd(this.buf, this.battle.ord, VISIBLE, this.rules.volley === true);
+    else buildOrd(this.buf, this.battle.ord, VISIBLE, this.rules.volley === true, this.unfold.drawn(this.battle, this.rules));
     this.view.apply(this.buf);
   }
 
@@ -541,7 +583,7 @@ export class DuelShow {
   /** Returns the exact count of the current snapshot, or null where it has no closed form. */
   private strength(): Strength | null {
     if (!this.tb) return tally(this.rules, this.fighter, this.battle);
-    const c = shown(this.tb, this.rules, this.n0);
+    const c = shownTerm(this.tb, this.rules, this.n0);
     return Number.isFinite(c) ? { kind: "num", mag: new Decimal(c) } : null;
   }
 
@@ -567,12 +609,12 @@ export class DuelShow {
   }
 
   /** Shows the counters and rings at every tier goal the total passes; returns true when the total moved. */
-  private count(lulling: boolean, peak: number): boolean {
+  private count(lulling: boolean, peak: Decimal | null): boolean {
     const s = this.strength();
     const html = s ? strengthHtml(s) : "…";
     const state = this.tb ?? this.battle;
     const split = !!this.rules.lull || !!this.rules.volley;
-    const live = !split ? html : Number.isFinite(peak) ? numText(peak) : numText(this.rules.lull && !state.mark ? this.n0 : state.n);
+    const live = !split ? html : bigText(peak ?? new Decimal(this.rules.lull && !state.mark ? this.n0 : state.n));
     const moved = html !== (split ? this.banked || this.sum || numText(this.n0) : this.live);
     if (live !== this.live) this.setLive(live);
     if (split && moved) {

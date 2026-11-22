@@ -20,6 +20,7 @@ export class Playback {
   private rushed = false;
   private hurried = false;
   private beats = 0;
+  private holdMs = HOLD_MS;
 
   /** Starts with blows, or straight at the finish when there is nothing to cut. */
   start(over: boolean): void {
@@ -90,16 +91,18 @@ export class Playback {
     this.clock = killed ? VIEW.duelFinishMs : 0;
   }
 
-  hold(): void {
+  /** Holds the result for ms. */
+  hold(ms = HOLD_MS): void {
     this.phase = HOLD;
     this.clock = 0;
+    this.holdMs = ms;
   }
 
   endHold(): void {
-    this.clock = HOLD_MS;
+    this.clock = this.holdMs;
   }
 
   get held(): boolean {
-    return this.phase === HOLD && this.clock >= HOLD_MS;
+    return this.phase === HOLD && this.clock >= this.holdMs;
   }
 }

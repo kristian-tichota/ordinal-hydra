@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { type Battle, type Fighter, type Regrowth, type Rules, type TermBattle, battle, cmpStrength, evaluate, hardy, prepare, shown, slow, strengthText, strike, strikeTerm, tally, Unfold, BRISK, LITERAL, PACED } from "../../src/math/battle";
+import { type Battle, type Fighter, type Regrowth, type Rules, type TermBattle, battle, cmpStrength, evaluate, hardy, prepare, seek, shown, shownTerm, slow, strengthText, strike, strikeTerm, tally, Unfold, BRISK, LITERAL, PACED } from "../../src/math/battle";
 import Decimal from "break_eternity.js";
 import * as Bu from "../../src/math/buchholz";
 import { bigText } from "../../src/math/magnitude";
-import { OMEGA, ONE, type Ord, add, evalAt, fromInt, hydraStep, isZero, nat, omegaPow } from "../../src/math/ordinal";
+import { OMEGA, ONE, type Ord, add, evalAt, fromInt, hydraStep, isZero, nat, omegaPow, toText } from "../../src/math/ordinal";
 import { BHO, psiTerm } from "../../src/math/psi";
 
 const LADDER: Regrowth[] = [{ kind: "const", c: 2 }, { kind: "const", c: 10 }, { kind: "lin" }, { kind: "exp" }];
@@ -120,10 +120,10 @@ describe("battle playback", () => {
         for (const [n, base] of [[23, 10], [111, 10], [100, 10], [120, 10]]) {
           const f = prepare(rules, fighter(fromInt(n, base), 3, regrowth), []);
           const r = evaluate(rules, f);
-          let b: Battle = { ord: f.ord, n: f.n0, regrew: 0, gain: 0, mark: null };
+          let b: Battle = { ord: f.ord, n: new Decimal(f.n0), regrew: 0, gain: new Decimal(0), mark: null };
           for (let i = 0; i < 1e5 && b.ord.length > 0; i++) b = strike(b, rules, regrowth, f.n0, i % 3 === 0 ? 1 : 7);
           expect(b.ord.length).toBe(0);
-          expect(r.kind === "num" ? r.mag.toNumber() : NaN).toBe(shown(b, rules, f.n0));
+          expect(r.kind === "num" ? r.mag.toNumber() : NaN).toBe(shown(b, rules, f.n0).toNumber());
         }
       }
     }
@@ -136,13 +136,13 @@ describe("battle playback", () => {
         for (const [n, base] of [[23, 10], [111, 10], [100, 10], [120, 10], [1203, 10]]) {
           const f = prepare(rules, fighter(fromInt(n, base), 3, regrowth), []);
           const r = evaluate(rules, f);
-          let b: Battle = { ord: f.ord, n: f.n0, regrew: 0, gain: 0, mark: null };
+          let b: Battle = { ord: f.ord, n: new Decimal(f.n0), regrew: 0, gain: new Decimal(0), mark: null };
           let beats = 0;
           unfold.reset();
           for (; beats < 2000 && b.ord.length > 0; beats++) b = unfold.step(b, rules, regrowth, f.n0);
           expect(b.ord.length).toBe(0);
           expect(beats).toBeLessThan(120);
-          if (r.kind === "num" && r.mag.lt(2 ** 53)) expect(shown(b, rules, f.n0)).toBe(r.mag.toNumber());
+          if (r.kind === "num" && r.mag.lt(2 ** 53)) expect(shown(b, rules, f.n0).toNumber()).toBe(r.mag.toNumber());
         }
       }
     }
@@ -155,7 +155,7 @@ describe("battle playback", () => {
       for (const regrowth of growing) {
         for (const tempo of [PACED, BRISK, LITERAL] as const) {
           const f = prepare(rules, fighter(fromInt(159632, 5), 7, regrowth), []);
-          let b: Battle = { ord: f.ord, n: f.n0, regrew: 0, gain: 0, mark: null };
+          let b: Battle = { ord: f.ord, n: new Decimal(f.n0), regrew: 0, gain: new Decimal(0), mark: null };
           let last = tally(rules, f, b)!;
           let beats = 0;
           unfold.reset();
@@ -167,8 +167,32 @@ describe("battle playback", () => {
             last = now!;
           }
           expect(b.ord.length).toBe(0);
-          expect(beats).toBeLessThan(tempo === BRISK ? 12 : 140);
+          expect(beats).toBeLessThan(tempo === BRISK ? 12 : 240);
           expect(strengthText(last)).toBe(strengthText(evaluate(rules, f)));
+        }
+      }
+    }
+  });
+});
+
+describe("winning blow", () => {
+  it("finds the exact state at every count that single blows pass through", () => {
+    const sets: Rules[] = [{}, { lull: true }, { torch: true }, { volley: true }, { lull: true, torch: true }];
+    const regrowths: Regrowth[] = [{ kind: "const", c: 2 }, { kind: "const", c: 20 }, { kind: "lin" }];
+    for (const rules of sets) {
+      for (const regrowth of regrowths) {
+        const f = prepare(rules, fighter(fromInt(121, 10), 3, regrowth), []);
+        const start: Battle = { ord: f.ord, n: new Decimal(f.n0), regrew: 0, gain: new Decimal(0), mark: null };
+        let b = start;
+        for (let blows = 0; blows < 3000 && b.ord.length > 0; blows++) {
+          const next = strike(b, rules, regrowth, f.n0, 1);
+          const total = shown(next, rules, f.n0);
+          if (total.gt(shown(b, rules, f.n0))) {
+            const found = seek(start, rules, regrowth, f.n0, total);
+            expect(found && shown(found, rules, f.n0).eq(total)).toBe(true);
+            expect(found && toText(found.ord)).toBe(toText(next.ord));
+          }
+          b = next;
         }
       }
     }
@@ -184,7 +208,7 @@ describe("Buchholz duels", () => {
     let b: TermBattle = { term, n: n0, regrew: 0, gain: 0, mark: null };
     for (let i = 0; i < 1e5 && b.term.length > 0; i++) b = strikeTerm(b, rules, regrowth, n0, 1e9);
     expect(b.term.length).toBe(0);
-    return shown(b, rules, n0);
+    return shownTerm(b, rules, n0);
   };
 
   it("counts n₀ + G_T(c) with constant regrowth in either cutting order", () => {
