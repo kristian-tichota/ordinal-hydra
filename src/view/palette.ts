@@ -1,4 +1,4 @@
-import { SOLARIZED, type Style } from "../config";
+import { ROLE, SOLARIZED, type Style } from "../config";
 import { HEAD_TONES, mix } from "./textures";
 import { OMEGA, BHO } from "./tree";
 
@@ -15,12 +15,12 @@ export const STYLE_TINT: Record<Style, number> = {
 export const TONES = 8;
 const PALE = 0.42;
 const DEPTH_TONES = HEAD_TONES - 2;
-const GOLD = DEPTH_TONES;
+const OMEGA_TONE = DEPTH_TONES;
 const ROSE = DEPTH_TONES + 1;
 
 /** Returns the color tone of a node from its kind and depth. */
 export function toneOf(kind: number, depth: number): number {
-  if (kind === OMEGA) return GOLD;
+  if (kind === OMEGA) return OMEGA_TONE;
   if (kind === BHO) return ROSE;
   return Math.min(DEPTH_TONES - 1, Math.max(0, depth - 1));
 }
@@ -43,9 +43,10 @@ export class Palette {
     const pale = PALE * wash;
     for (let i = 0; i < TONES; i++) {
       const t = Math.min(i, DEPTH_TONES - 1);
-      const hue = i === GOLD ? SOLARIZED.yellow : i === ROSE ? SOLARIZED.magenta : SOLARIZED.cyan;
-      const head = hue === SOLARIZED.cyan ? mix(hue, ink, dark ? 0.05 * t : 0.16 - 0.04 * t) : hue;
-      const neck = mix(hue, ink, hue === SOLARIZED.cyan ? (dark ? 0.12 + 0.05 * t : 0.5 - 0.06 * t) : 0.3);
+      const depth = i < DEPTH_TONES;
+      const hue = i === ROSE ? ROLE.superFoe : ROLE.hydra;
+      const head = depth ? mix(hue, ink, dark ? 0.05 * t : 0.16 - 0.04 * t) : hue;
+      const neck = mix(hue, ink, depth ? (dark ? 0.12 + 0.05 * t : 0.5 - 0.06 * t) : 0.3);
       this.head[i] = mix(head, bg, pale);
       this.neck[i] = mix(neck, bg, pale);
       if (i < HEAD_TONES) this.ghost[i] = mix(this.head[i], bg, 0.45);

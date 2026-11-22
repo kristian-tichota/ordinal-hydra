@@ -22,14 +22,14 @@
 
 ## Head Moods
 
-- `src/view/mood.ts` gives each head a temperament from its path hash and place: heads near the body are bolder and calmer, deep heads livelier and more curious, flank heads watchful, gold heads proud, rose heads serene.
+- `src/view/mood.ts` gives each head a temperament from its path hash and place: heads near the body are bolder and calmer, deep heads livelier and more curious, flank heads watchful, crowned heads proud, rose heads serene.
 - Stimuli score nine eye shapes: neutral, blink, happy, excited, angry, sad, scared, sleepy, and wince. A head changes expression through a blink, only when the new score leads by a margin and the old one has held for 0.4 s.
 - Stimuli: the hovered button (growth, reset, fight, unavailable, other), button presses, toasts, the pointer resting on a head (petted) or sweeping across it (flinch), a click on a head (poke), newborn siblings, Challenges, idleness (doze after 30 s, sleep later), and in a duel the opponent's distance, the next cut, cuts, passed goals, and the result. Events spread outward from their source.
 - Eyes lead and the head follows. The head turns at most 0.75 rad by the sine of the bearing to its target, so a target behind the head never flips its turn. Expressions set posture and two idle oscillations; every value is a critically damped spring.
 
 ## Hydra Past the Bachmann–Howard Ordinal
 
-- Past the BHO each Ordinal Markup mark is read as an exact Buchholz term (`src/math/buchholz.ts`), and the hydra is that term. A node label is the level `ν` of its `D_ν`: 1 is an `Ω` neck with a crown, 2 an `Ω₂` neck with a gem.
+- Past the BHO each Ordinal Markup mark is read as an exact Buchholz term (`src/math/buchholz.ts`), and the hydra is that term. A node label is the level `ν` of its `D_ν`: 1 is a cyan `Ω` neck with a crown, 2 a rose `Ω₂` neck with a gem.
 - Juxtaposition is a product and `ε_(Ω+x)` is `ψ₁(Ω₂x)`. An empty slot continues the previous mark: 1 for a factor, `ω` otherwise. Slots nest two levels deep.
 - Every term is in Buchholz normal form, and the term never decreases as the ordinal grows. Where the displayed slot overflows to "Hacker Alert", the hydra computes the slot in log space; past the last mark it holds.
 

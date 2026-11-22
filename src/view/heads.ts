@@ -1,5 +1,4 @@
 import { Container, Sprite } from "pixi.js";
-import { SOLARIZED } from "../config";
 import type { Heartbeat } from "./body";
 import type { Moods } from "./mood";
 import type { Palette } from "./palette";
@@ -53,7 +52,7 @@ export class Heads {
     core.anchor.set(0.5, leaf ? HEAD_ANCHOR : 0.5);
     core.tint = leaf ? 0xffffff : knotTint;
     this.ghost[s].texture = this.atlas.ghost[tone];
-    this.crown[s].tint = kind === BHO ? SOLARIZED.violet : SOLARIZED.orange;
+    this.crown[s].tint = knotTint;
     this.crown[s].texture = kind === BHO ? this.tex.gem : this.tex.crown;
   }
 

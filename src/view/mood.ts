@@ -170,11 +170,11 @@ export class Moods {
       const h = mix32(key[s]);
       const young = clamp01((depth[s] - 1) / 4);
       const flank = clamp01(Math.abs(angle[s]) / VIEW.fan);
-      const gold = kind[s] === OMEGA ? 1 : 0;
+      const crowned = kind[s] === OMEGA ? 1 : 0;
       const rose = kind[s] === BHO ? 1 : 0;
-      this.bold[s] = clamp01(0.2 + 0.55 * (h & 255) / 255 - 0.2 * young + 0.15 * flank + 0.3 * gold);
+      this.bold[s] = clamp01(0.2 + 0.55 * (h & 255) / 255 - 0.2 * young + 0.15 * flank + 0.3 * crowned);
       this.pep[s] = clamp01(0.25 + 0.5 * ((h >>> 8) & 255) / 255 + 0.25 * young - 0.25 * rose);
-      this.warm[s] = clamp01(0.15 + 0.7 * ((h >>> 16) & 255) / 255 + 0.2 * gold + 0.1 * rose);
+      this.warm[s] = clamp01(0.15 + 0.7 * ((h >>> 16) & 255) / 255 + 0.2 * crowned + 0.1 * rose);
       this.nosy[s] = clamp01(0.25 + 0.5 * (h >>> 24) / 255 + 0.2 * flank + 0.1 * young);
       this.lag[s] = ((h >>> 4) & 15) / 15;
       this.born[s] = this.time;
