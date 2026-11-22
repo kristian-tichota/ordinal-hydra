@@ -21,6 +21,7 @@ const MINI = 0.72;
 const STEM = 1.6;
 const SPLAY = 1.8;
 const KNOT_UNIT = 2.6;
+const TURN = 1;
 const BAR_THICK = 12;
 
 /** Per-node sprites: knot discs, arrowheads with eyes and a ghost copy, and label mini-hydras. */
@@ -42,6 +43,9 @@ export class Heads {
   private knots = 0;
   private shownHeads = 0;
   private shownKnots = 0;
+  private readonly proxy = new Int16Array(SLOTS);
+  private readonly proxyAt = new Uint32Array(SLOTS);
+  private frame = 0;
 
   constructor(private readonly tex: Textures) {
     for (let i = 0; i < SLOTS; i++) {
@@ -99,6 +103,8 @@ export class Heads {
     const { state, parent, x, y, radius, restRadius, tangentX, tangentY } = slots;
     this.heads = 0;
     this.knots = 0;
+    this.lead(slots);
+    const frame = this.frame;
     for (let n = 0; n < slots.orderCount; n++) {
       const s = slots.order[n];
       if (state[s] === FREE || parent[s] < 0) continue;
@@ -119,7 +125,12 @@ export class Heads {
         core.scale.set((r * swell) / DISC_RADIUS);
         ghost.visible = false;
         eyes.visible = false;
-        if (labelled) this.sprout(s, slots.kind[s], x[s] - ey * r, y[s] + ex * r, Math.atan2(ex, -ey) + Math.PI / 2, r * swell * KNOT_UNIT, fade, moods.eye(s), 0, 0, moods.bob[s]);
+        if (labelled) {
+          const h = this.proxyAt[s] === frame ? this.proxy[s] : s;
+          const turn = moods.face[h] - Math.atan2(tangentX[h], -tangentY[h]);
+          const dir = Math.atan2(ex, -ey) + Math.PI / 2 + TURN * Math.atan2(Math.sin(turn), Math.cos(turn));
+          this.sprout(s, slots.kind[s], x[s] - ey * r, y[s] + ex * r, dir, r * swell * KNOT_UNIT, fade, moods.eye(h), moods.eyeX[h], moods.eyeY[h], moods.bob[h]);
+        }
         continue;
       }
       const aim = moods.face[s];
@@ -161,6 +172,25 @@ export class Heads {
     for (let i = this.knots; i < this.shownKnots; i++) this.miniKnot[i].visible = false;
     this.shownHeads = this.heads;
     this.shownKnots = this.knots;
+  }
+
+  /** Links every knot to the first head of its branch, whose face its mini-hydra borrows. */
+  private lead(slots: Slots): void {
+    const frame = ++this.frame;
+    const { order, state, parent, leaf, orderCount } = slots;
+    for (let n = orderCount - 1; n >= 0; n--) {
+      const s = order[n];
+      if (state[s] === FREE) continue;
+      if (leaf[s]) {
+        this.proxy[s] = s;
+        this.proxyAt[s] = frame;
+      }
+      const p = parent[s];
+      if (p >= 0 && this.proxyAt[s] === frame && this.proxyAt[p] !== frame) {
+        this.proxy[p] = this.proxy[s];
+        this.proxyAt[p] = frame;
+      }
+    }
   }
 
   /** Grows the mini-hydra of a node's label from a base point: a knot and one necked head per unit, sharing the host's face. */
