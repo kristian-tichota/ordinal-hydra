@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { COLLAPSE, CORE, INCREMENTY, SINGULARITY } from "../config";
+import { BOON, BOON_EFFECT, COLLAPSE, CORE, INCREMENTY, SINGULARITY } from "../config";
 import { addInPlace, log10Of } from "../math/magnitude";
 import { BHO, PSI_START, PSI_UNIT, addStored, storedOf } from "../math/psi";
 import { factorShift, markup, maxAll, maximize, successor } from "./actions";
@@ -15,7 +15,8 @@ const MAX_RATE = 1e300;
 const RATE_MS = 100;
 
 function stepDynamic(s: State, ms: number): void {
-  const speed = s.iups[6] ? INCREMENTY.dynamicSpeedup * (hasFunction(s, 32) ? INCREMENTY.dynamicSpeedup : 1) : 1;
+  const horae = 1 + BOON_EFFECT.horae * s.arena.boons[BOON.horae];
+  const speed = horae * (s.iups[6] ? INCREMENTY.dynamicSpeedup * (hasFunction(s, 32) ? INCREMENTY.dynamicSpeedup : 1) : 1);
   if (s.dynamicUnlocked) s.dynamic += ms * CORE.dynamicPerMs * speed;
   if (inChal(s, 6)) s.dynamic -= (CORE.dynamicDrainPerMs / (has(s, 14) ? CORE.dynamicDrainSlow : 1) / manifoldEffect(s)) * ms;
   s.dynamic = Math.max(0, Math.min(rawDynamicCap(s), s.dynamic));

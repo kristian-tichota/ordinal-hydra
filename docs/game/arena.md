@@ -42,7 +42,7 @@ The main game runs on a clock at 0.2 of real time: production, autobuyers, Chall
 | Boon | Opens | Per level | Levels |
 | --- | --- | --- | --- |
 | Vigor | Start | Tier 1 and Tier 2 ×1.05 | 12 |
-| Fleece | Factor Boosts | Boosters +5% | 4 |
+| Horae | Factor Boosts | Dynamic Factor growth ×(level + 1); its cap is unchanged | 4 |
 | Ambrosia | Incrementy | Incrementy ×3 | 3 |
 | Thread | Challenges | Challenge goals below the `ψ` scale ÷10 | 3 |
 | Crown | Collapse | Cardinals +25% | 4 |

@@ -27,8 +27,7 @@ export function spentBoosters(s: State): number {
 
 export function boosters(s: State): number {
   const earned = (s.boosts * (s.boosts + 1)) / 2 + Math.round(Math.max(omegaSum(s), 1) * (sluggish(s) + baselessLevel(s)));
-  const fleece = s.arena.boons[BOON.fleece];
-  return (fleece > 0 ? Math.floor(earned * (1 + BOON_EFFECT.fleece * fleece)) : earned) - spentBoosters(s);
+  return earned - spentBoosters(s);
 }
 
 export function autoCost(s: State, owned: number): number {

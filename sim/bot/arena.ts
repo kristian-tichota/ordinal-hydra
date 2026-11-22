@@ -5,7 +5,7 @@ import type { State } from "../../src/game/state";
 import { type Strength, cmpStrength, strengthText } from "../../src/math/battle";
 import type { Journal } from "./journal";
 
-const PRIORITY = [BOON.sandals, BOON.chariot, BOON.thread, BOON.vigor, BOON.fleece, BOON.ambrosia, BOON.crown];
+const PRIORITY = [BOON.sandals, BOON.chariot, BOON.thread, BOON.vigor, BOON.horae, BOON.ambrosia, BOON.crown];
 
 /** Tries every owned rung and charm set and leaves the strongest loadout against an opponent equipped. */
 function equipBest(s: State, id: (typeof OPPONENTS)[number]["id"]): Strength {

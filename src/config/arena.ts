@@ -82,13 +82,13 @@ export interface BoonSpec {
 }
 
 /** Main-game bonuses held with Golden Apples; apples can be moved between boons at any time. */
-export const BOON = { vigor: 0, fleece: 1, ambrosia: 2, thread: 3, crown: 4, sandals: 5, chariot: 6 } as const;
+export const BOON = { vigor: 0, horae: 1, ambrosia: 2, thread: 3, crown: 4, sandals: 5, chariot: 6 } as const;
 
-export const BOON_EFFECT = { vigor: 1.05, fleece: 0.05, ambrosia: 3, thread: 10, crown: 0.25, sandals: 1, chariot: 1.1 } as const;
+export const BOON_EFFECT = { vigor: 1.05, horae: 1, ambrosia: 3, thread: 10, crown: 0.25, sandals: 1, chariot: 1.1 } as const;
 
 export const BOONS: readonly BoonSpec[] = [
   { name: "Vigor", text: "Tier 1 and 2 ×1.05", costs: Array.from({ length: 12 }, (_, i) => i + 1), gate: "start" },
-  { name: "Fleece", text: "Boosters +5%", costs: [4, 4, 4, 4], gate: "boosts" },
+  { name: "Horae", text: "Dynamic Factor grows ×(level + 1)", costs: [4, 4, 4, 4], gate: "boosts" },
   { name: "Ambrosia", text: "Incrementy ×3", costs: [5, 5, 5], gate: "incrementy" },
   { name: "Thread", text: "Challenge goals ÷10 before ψ", costs: [5, 5, 5], gate: "challenges" },
   { name: "Crown", text: "Cardinals +25%", costs: [6, 6, 6, 6], gate: "collapse" },

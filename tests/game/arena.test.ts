@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { BOON, BOONS, CHARMS, OPPONENTS, RAGE, REFUND_REST_MS, REST_MS, STEADY } from "../../src/config";
+import { BOON, BOONS, CHARMS, CORE, OPPONENTS, RAGE, REFUND_REST_MS, REST_MS, STEADY } from "../../src/config";
 import { apples, buyGrowing, buySteady, canDuel, duelStart, earnedPerk, fight, goalStrength, hasPerk, togglePerk, hydraNumber, laurels, loadout, lowerBoon, payout, startCount, pickRegrowth, raiseBoon, refundAbility, resolve, restLeft, superOpen, useCharm } from "../../src/game/arena";
 import { boosters, cardinalGain, challengeGoal, clockSpeed, vigorMult } from "../../src/game/rules";
 import { deserialize, fresh, serialize } from "../../src/game/state";
-import { play } from "../../src/game/tick";
+import { play, tick } from "../../src/game/tick";
 import { cmpStrength, strengthText } from "../../src/math/battle";
 import { BHO } from "../../src/math/psi";
 
@@ -153,7 +153,7 @@ describe("arena", () => {
     const s = fresh();
     s.arena.tiers.heracles = 9;
     expect([laurels(s), apples(s)]).toEqual([8, 10]);
-    expect(raiseBoon(s, BOON.fleece)).toBe(false);
+    expect(raiseBoon(s, BOON.horae)).toBe(false);
     expect([raiseBoon(s, BOON.vigor), raiseBoon(s, BOON.vigor), raiseBoon(s, BOON.vigor)]).toEqual([true, true, true]);
     expect([apples(s), laurels(s), raiseBoon(s, BOON.vigor)]).toEqual([4, 8, true]);
     expect([lowerBoon(s, BOON.vigor), apples(s), restLeft(s, "heracles")]).toEqual([true, 4, REFUND_REST_MS]);
@@ -191,8 +191,14 @@ describe("arena", () => {
     s.arena.boons[BOON.vigor] = 12;
     expect(vigorMult(s)).toBeCloseTo(1.796, 2);
     s.boosts = 10;
-    s.arena.boons[BOON.fleece] = 4;
-    expect(boosters(s)).toBe(66);
+    s.arena.boons[BOON.vigor] = 0;
+    s.arena.boons[BOON.horae] = 4;
+    expect(boosters(s)).toBe(55);
+    s.dynamicUnlocked = true;
+    tick(s, 1000);
+    expect(s.dynamic).toBeCloseTo(1 + 5 * CORE.dynamicPerMs * 1000, 9);
+    tick(s, 1e7);
+    expect(s.dynamic).toBe(CORE.dynamicCap);
     s.upgrades = [4];
     s.challenge = 1;
     s.arena.boons[BOON.thread] = 3;
