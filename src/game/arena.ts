@@ -83,6 +83,13 @@ function pickedRegrowth(s: State): Regrowth {
   return REGROWTH[pickedRung(s)].value;
 }
 
+/** Returns the worn charms as a bit mask over CHARMS. */
+export function wornMask(s: State): number {
+  let mask = 0;
+  for (let i = 0; i < CHARMS.length; i++) if (s.arena.worn[i] && s.arena.charms[i]) mask |= 1 << i;
+  return mask;
+}
+
 /** Returns the current hydra with its starting counter and picked regrowth. */
 export function fighter(s: State): Fighter {
   const psi = psiMode(s);
@@ -166,6 +173,10 @@ function tiersBeaten(ladder: readonly TierSpec[], strength: Strength): number {
 
 export interface DuelResult extends Loadout {
   style: Style;
+  /** The hydra before charms and opponent rules act on it. */
+  raw: Fighter;
+  /** The owned regrowth rungs, weakest first. */
+  ladder: Regrowth[];
   strength: Strength;
   before: number;
   after: number;
@@ -193,6 +204,8 @@ export function fight(s: State, style: Style): DuelResult | null {
   return {
     ...l,
     style,
+    raw: fighter(s),
+    ladder: ownedLadder(s),
     strength,
     before,
     after,

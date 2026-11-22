@@ -41,6 +41,8 @@ export interface Textures {
   bar: Texture;
   glow: Texture;
   emblems: Texture[];
+  /** Glyphs of the charms, in the order of CHARMS. */
+  charms: Texture[];
 }
 
 function channel(a: number, b: number, t: number, shift: number): number {
@@ -162,6 +164,58 @@ function apple(g: CanvasRenderingContext2D): void {
   g.beginPath();
   g.ellipse(86, 22, 14, 7, -0.5, 0, Math.PI * 2);
   g.fill();
+}
+
+function jar(g: CanvasRenderingContext2D): void {
+  g.beginPath();
+  g.ellipse(64, 80, 36, 36, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillRect(48, 28, 32, 30);
+  g.beginPath();
+  g.roundRect(38, 14, 52, 18, 8);
+  g.fill();
+}
+
+function lyre(g: CanvasRenderingContext2D): void {
+  g.beginPath();
+  g.moveTo(34, 18);
+  g.bezierCurveTo(8, 70, 34, 110, 64, 110);
+  g.bezierCurveTo(94, 110, 120, 70, 94, 18);
+  g.stroke();
+  g.beginPath();
+  g.moveTo(24, 38);
+  g.lineTo(104, 38);
+  g.stroke();
+  g.lineWidth = 6;
+  for (const x of [50, 64, 78]) {
+    g.beginPath();
+    g.moveTo(x, 38);
+    g.lineTo(x, 104);
+    g.stroke();
+  }
+}
+
+function shield(g: CanvasRenderingContext2D): void {
+  g.beginPath();
+  g.moveTo(64, 10);
+  g.lineTo(112, 26);
+  g.bezierCurveTo(112, 78, 94, 106, 64, 120);
+  g.bezierCurveTo(34, 106, 16, 78, 16, 26);
+  g.closePath();
+  g.fill();
+}
+
+function flower(g: CanvasRenderingContext2D): void {
+  for (let k = 0; k < 5; k++) {
+    const a = -Math.PI / 2 + (k * Math.PI * 2) / 5;
+    g.beginPath();
+    g.arc(64 + Math.cos(a) * 27, 50 + Math.sin(a) * 27, 19, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.beginPath();
+  g.moveTo(64, 78);
+  g.lineTo(64, 120);
+  g.stroke();
 }
 
 function head(g: CanvasRenderingContext2D, color: number): void {
@@ -354,15 +408,18 @@ export function createTextures(): Textures {
       g.fillStyle = grad;
       g.fillRect(0, 0, GLOW_SIZE, GLOW_SIZE);
     }),
-    emblems: [club, note, flame, drop, arrow, trio, apple].map((draw) =>
-      make(EMBLEM_SIZE, EMBLEM_SIZE, (g) => {
-        g.fillStyle = WHITE;
-        g.strokeStyle = WHITE;
-        g.lineWidth = 12;
-        g.lineCap = "round";
-        g.lineJoin = "round";
-        draw(g);
-      }),
-    ),
+    emblems: [club, note, flame, drop, arrow, trio, apple].map(emblem),
+    charms: [jar, lyre, shield, flower].map(emblem),
   };
+}
+
+function emblem(draw: Draw): Texture {
+  return make(EMBLEM_SIZE, EMBLEM_SIZE, (g) => {
+    g.fillStyle = WHITE;
+    g.strokeStyle = WHITE;
+    g.lineWidth = 12;
+    g.lineCap = "round";
+    g.lineJoin = "round";
+    draw(g);
+  });
 }

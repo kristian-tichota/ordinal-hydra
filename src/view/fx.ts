@@ -1,12 +1,15 @@
-import { Container, Sprite } from "pixi.js";
+import { Container, Sprite, type Texture } from "pixi.js";
 import { VIEW } from "../config";
-import { BAR_LENGTH, RING_RADIUS, SPARKLE_RADIUS, type Textures, centered } from "./textures";
+import { BAR_LENGTH, EMBLEM_SIZE, RING_RADIUS, SPARKLE_RADIUS, type Textures, centered } from "./textures";
 
 const N = VIEW.sparkles;
 const NONE = 0;
 const RING = 1;
 const SPARK = 2;
 const SLASH = 3;
+const GLYPH = 4;
+const FADE_IN = 0.15;
+const FADE_OUT = 0.3;
 const SLASH_SECONDS = 0.32;
 const DRAW_IN = 0.3;
 const BAR_SCALE = 0.25;
@@ -18,7 +21,7 @@ const BOW = 70;
 const BOW_SPREAD = 40;
 const SPARK_SECONDS = 0.85;
 
-/** Pooled screen-space rings and sparkles that glide to a target point. */
+/** Pooled screen-space rings, strokes, sparkles and glyphs; sparkles and glyphs glide to a target point. */
 export class Fx {
   readonly layer = new Container();
   private readonly sprites: Sprite[] = [];
@@ -44,14 +47,14 @@ export class Fx {
     }
   }
 
-  private spawn(kind: number, x: number, y: number, size: number, span: number, tint: number): number {
+  private spawn(kind: number, x: number, y: number, size: number, span: number, tint: number, delay = 0): number {
     const i = this.next;
     this.next = (this.next + 1) % N;
     if (this.kind[i] === NONE) this.alive++;
     this.kind[i] = kind;
     this.x[i] = x;
     this.y[i] = y;
-    this.age[i] = 0;
+    this.age[i] = -delay;
     this.span[i] = span;
     this.size[i] = size;
     const s = this.sprites[i];
@@ -59,12 +62,26 @@ export class Fx {
     s.rotation = 0;
     s.tint = tint;
     s.alpha = 1;
-    s.visible = true;
+    s.visible = delay <= 0;
     return i;
   }
 
-  ring(x: number, y: number, size: number, tint: number): void {
-    this.spawn(RING, x, y, size, RING_SECONDS, tint);
+  /** Expands and fades a ring, after delay seconds. */
+  ring(x: number, y: number, size: number, tint: number, delay = 0): void {
+    this.spawn(RING, x, y, size, RING_SECONDS, tint, delay);
+  }
+
+  /** Sends a glyph of the given size over seconds along a path bowed sideways by bow of its length, after delay seconds; it fades in and out. */
+  glyph(texture: Texture, x: number, y: number, tx: number, ty: number, size: number, seconds: number, tint: number, bow = 0, delay = 0, rotation = 0): void {
+    const i = this.spawn(GLYPH, x, y, size, seconds, tint, delay);
+    const s = this.sprites[i];
+    s.texture = texture;
+    s.rotation = rotation;
+    s.alpha = 0;
+    this.cx[i] = (x + tx) / 2 - (ty - y) * bow;
+    this.cy[i] = (y + ty) / 2 + (tx - x) * bow;
+    this.tx[i] = tx;
+    this.ty[i] = ty;
   }
 
   /** Draws a short stroke across a neck at angle, then fades it. */
@@ -100,6 +117,8 @@ export class Fx {
       if (kind === NONE) continue;
       const s = this.sprites[i];
       this.age[i] += dt;
+      if (this.age[i] < 0) continue;
+      s.visible = true;
       const t = this.age[i] / this.span[i];
       if (t >= 1) {
         this.kind[i] = NONE;
@@ -126,6 +145,11 @@ export class Fx {
       const b = 2 * (1 - u) * u;
       const c = u * u;
       s.position.set(a * this.x[i] + b * this.cx[i] + c * this.tx[i], a * this.y[i] + b * this.cy[i] + c * this.ty[i]);
+      if (kind === GLYPH) {
+        s.scale.set(this.size[i] / EMBLEM_SIZE);
+        s.alpha = Math.min(1, t / FADE_IN, (1 - t) / FADE_OUT);
+        continue;
+      }
       s.rotation = this.age[i] * SPIN;
       s.scale.set((this.size[i] * (1 - 0.6 * c)) / SPARKLE_RADIUS);
     }

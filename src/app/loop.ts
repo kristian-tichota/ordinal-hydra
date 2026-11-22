@@ -1,5 +1,6 @@
 import type { Application, Ticker } from "pixi.js";
 import { VIEW } from "../config";
+import { wornMask } from "../game/arena";
 import { base, psiMode } from "../game/rules";
 import { save } from "../game/state";
 import { offline, play } from "../game/tick";
@@ -75,6 +76,7 @@ export function startLoop(app: Application, game: Controller, { view, fx, perf, 
     game.ui.update();
     game.fit();
     view.setStrain(s.challenge > 0 || s.omega.active > 0);
+    view.setCharms(wornMask(s));
     s.lastTick = now;
   };
 

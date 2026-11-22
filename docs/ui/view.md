@@ -2,7 +2,7 @@
 
 ## Rendering
 
-- PixiJS draws the hydra; the interface is DOM.
+- PixiJS draws the hydra; the interface is DOM. The palette is Solarized: light by default, `T` switches to dark.
 - The simulation runs at a fixed 60 Hz. Rendering runs at the display rate. Every animated value is a critically damped spring stepped by its exact solution, so motion does not overshoot and does not depend on the frame rate.
 - The tree is rebuilt into typed arrays when the shown ordinal changes. Nodes are matched by path hash, so unchanged necks keep their motion. Siblings stay in Cantor normal form order; within a run of identical siblings a node is keyed by the order in which it joined the run, and each new copy takes a seeded position in the run, so new heads appear at varying spots. A duel cuts the newest copy, which is the head that the next frame removes.
 - The hydra is a node-link tree. The body is the root, knots are branch points, and heads are arrowheads with slit eyes. Necks are one mesh of tapered cubic ribbons.
@@ -34,15 +34,14 @@
 
 ## Duel Animation
 
-A duel plays the real battle as snapshots, one per beat from 560 ms down to 300 ms, and every snapshot changes the hydra visibly. While a regrowth has at most 12 copies, the first copy of a run is cut blow by blow down to six nested levels. A larger regrowth shows once as a `×n` head and falls in the next beat. A run of more than 12 copies falls whole; a shorter run loses two thirds per beat. Every snapshot is a state of the battle with its exact count (`consume` and `tally` in `src/math/battle.ts`): a number, a tower, or `H` at the root necks already cut. Past doubles, after 12 s, or on a second click, a beat finishes the open root neck and then cuts a third of the remaining root runs. A Buchholz hydra plays real blows for 16 beats, more per beat from the ninth.
-
-A duel that is not over after 20 s, at depth 20, or on End (`Esc`, offered after 6 s) closes with a sweep: the tool crosses the rim, the heads pop, and the counter climbs through at most four passed tier goals to the final count. The counter rings at every tier goal it passes and shrinks to fit the stage. Heads that fall in a beat that moves the counter pop and send sparkles to it. A click on the stage shortens the beats. The game continues during the animation.
+- A duel plays the real battle as snapshots, one per beat from 700 ms down to 400 ms. The first 15 beats are single blows. After that every snapshot changes the hydra visibly: blows while a regrowth has at most 12 copies (six nested levels), a larger regrowth once as a `×n` head that falls in the next beat, runs of more than 12 copies whole, and shorter runs by halves.
+- Every snapshot is a state of the battle with its exact count (`consume` and `tally` in `src/math/battle.ts`): a number, a tower, or `H` at the root necks already cut. Past doubles a beat finishes the open root neck and then cuts one root run; after 22 s or on a second click it cuts a third of the root runs. A Buchholz hydra plays real blows for 24 beats, more per beat from the eleventh.
+- A duel that is not over after 30 s, at depth 20, or on End (`Esc`, offered after 6 s) closes with a sweep: the tool crosses the rim, the heads pop, and the counter climbs through at most four passed tier goals to the final count.
+- The large counter is the live counter that sets the regrowth. `Σ` below it is the running total where the two differ (Lull, Volley). The total rings at every tier goal it passes; heads that fall in a beat that moves it pop and send their sparkles to it.
+- No text states a rule; `src/view/feats.ts` shows each ability. Drain: drops flow to the opponent, `r(n)` steps down, and the hydra turns pale. Lull: notes cross the hydra, the heads fall asleep, and the live counter falls to 1 while its gain flies into `Σ`, at the start and after each root neck. Torch: flames at each cut stump and an ember on the body. Volley: arrows at the largest neck and a dimmed live counter. The first play holds the blows for 2 s; later plays are brief.
+- Worn charms show on the hydra (`src/view/charms.ts`): Pitch coats the base of every root neck, the Lyre and the Moly flower are held at the body, and the Aegis arcs over the heads, thickest at the largest and gone at the smallest. Against the matching opponent the charms brace first (`r(n)` one rung lower); the ability then fails on its charm: the Lyre wakes the heads, Pitch smothers the flame, Moly returns the drops, the Aegis deflects the arrows.
 
 Each opponent is a token in its own color that carries its tool as a glyph: club, note, flame, drop, arrow, three bodies, or apple. At the first blow the tool leaves the token. It then rides a circle just outside the farthest head, at the polar angle of the next head to be cut, and faces that head. Each blow draws a stroke in the opponent's color across the cut neck. The tool chops with the stroke shape τ(1−τ)² over 0.24 s; a blow that lands during a chop starts no new chop. The hydra moves aside to clear the counter and the token, and its heads track the tool.
-
-## Theme
-
-The palette is Solarized. The light theme is the default and `T` switches to the dark theme.
 
 ## Frame Time
 

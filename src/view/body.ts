@@ -1,10 +1,12 @@
-import type { Sprite } from "pixi.js";
-import { VIEW } from "../config";
+import { Container, type Sprite } from "pixi.js";
+import { SOLARIZED, VIEW } from "../config";
 import type { Palette } from "./palette";
 import { DEPTHS } from "./slots";
-import { DISC_RADIUS, GLOW_SIZE, SLEEPY_SIZE, type Textures, centered } from "./textures";
+import { DISC_RADIUS, GLOW_SIZE, SLEEPY_SIZE, type Textures, centered, mix } from "./textures";
 
 const SHADOW_ALPHA = 0.2;
+const EMBERS = 14;
+const EMBER_COOL = 1.4;
 
 function pulse(t: number): number {
   const u = ((t + 0.2) % VIEW.beatPeriod) - 0.2;
@@ -26,12 +28,17 @@ export class Heartbeat {
   }
 }
 
-/** The root disc with its heart, shadow and sleeping face. */
+/** The root disc with its heart, shadow, sleeping face, and the embers of seared stumps. */
 export class Body {
   readonly shadow: Sprite;
   readonly disc: Sprite;
   readonly heart: Sprite;
   readonly sleepy: Sprite;
+  readonly scars = new Container();
+  private readonly embers: Sprite[] = [];
+  private readonly emberAngle = new Float32Array(EMBERS);
+  private readonly emberAge = new Float32Array(EMBERS);
+  private emberCount = 0;
   private bare = 1;
   private shown = 1;
 
@@ -42,6 +49,25 @@ export class Body {
     this.sleepy = centered(tex.sleepy);
     this.shadow.alpha = SHADOW_ALPHA;
     this.sleepy.visible = false;
+    for (let i = 0; i < EMBERS; i++) {
+      const ember = centered(tex.disc, this.scars);
+      ember.visible = false;
+      this.embers.push(ember);
+    }
+  }
+
+  /** Leaves an ember on the rim at a polar angle. */
+  sear(angle: number): void {
+    const i = this.emberCount++ % EMBERS;
+    this.emberAngle[i] = angle;
+    this.emberAge[i] = 0;
+    this.embers[i].visible = true;
+  }
+
+  /** Removes every ember. */
+  heal(): void {
+    this.emberCount = 0;
+    for (const e of this.embers) e.visible = false;
   }
 
   setTheme(palette: Palette): void {
@@ -57,6 +83,7 @@ export class Body {
 
   fade(dt: number): void {
     this.shown += (this.bare - this.shown) * (1 - Math.exp(-dt * 9));
+    for (let i = 0; i < EMBERS; i++) this.emberAge[i] += dt;
   }
 
   draw(r: number, beat: number): void {
@@ -68,5 +95,13 @@ export class Body {
     this.shadow.scale.set((r * 3.4) / GLOW_SIZE, (r * 0.55) / GLOW_SIZE);
     this.sleepy.visible = shown > 0.03;
     this.sleepy.scale.set((shown * r * 1.5) / SLEEPY_SIZE);
+    for (let i = 0; i < EMBERS; i++) {
+      const ember = this.embers[i];
+      if (!ember.visible) continue;
+      const cool = Math.min(1, this.emberAge[i] / EMBER_COOL);
+      ember.position.set(Math.sin(this.emberAngle[i]) * r * 0.82, -Math.cos(this.emberAngle[i]) * r * 0.82);
+      ember.scale.set((r * (0.3 - 0.1 * cool)) / DISC_RADIUS);
+      ember.tint = mix(SOLARIZED.orange, SOLARIZED.base03, 0.55 * cool);
+    }
   }
 }

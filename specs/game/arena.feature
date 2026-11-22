@@ -7,7 +7,7 @@ Feature: Arena
     Then a copy of the current hydra is slain by the opponent's style
     And the result is the number of blows withstood
     And the battle plays as exact snapshots that show each regrowth, then thin runs of copies
-    And the duel plays to its end within about twenty seconds, and the player can end it early
+    And the duel plays to its end within about thirty seconds, and the player can end it early
 
   Scenario: Records pay two currencies
     When a result passes a new stamina tier
@@ -52,6 +52,7 @@ Feature: Arena
   Scenario: Every rule has a counter
     Then steady regrowth ignores Lull and Volley
     And each charm cancels one rule for one rung of regrowth
+    And the player learns rules and counters from the duels, not from text
     And the best loadout changes as the hydra and the rungs grow
 
   Scenario: Super-opponents past the ψ jump

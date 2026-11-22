@@ -3,6 +3,7 @@ import { VIEW } from "../config";
 import { Badges } from "./badges";
 import { Body, Heartbeat } from "./body";
 import { Camera } from "./camera";
+import { Charms } from "./charms";
 import { Heads } from "./heads";
 import { type Interest, Moods, WINCE } from "./mood";
 import { Motion } from "./motion";
@@ -34,25 +35,61 @@ export class HydraView {
   private readonly palette = new Palette();
   private readonly camera = new Camera();
   private readonly necks = new Necks();
+  private dark = false;
+  private pale = false;
   private readonly body: Body;
+  private readonly charms: Charms;
   private readonly heads: Heads;
   private readonly badges: Badges;
 
   constructor(tex: Textures) {
     this.body = new Body(tex);
+    this.charms = new Charms(tex);
     this.heads = new Heads(tex);
     this.badges = new Badges(tex);
-    this.scene.addChild(this.body.shadow, this.necks.mesh, this.body.disc, this.body.heart, this.body.sleepy, this.heads.layer);
+    this.scene.addChild(this.body.shadow, this.necks.mesh, this.body.disc, this.body.heart, this.body.sleepy, this.body.scars, this.charms.layer, this.heads.layer);
     this.world.addChild(this.scene, this.badges.layer);
     this.setTheme(false);
   }
 
   setTheme(dark: boolean): void {
+    this.dark = dark;
+    this.repaint();
+  }
+
+  /** Washes the hydra pale, or restores its colors. */
+  setPale(pale: boolean): void {
+    if (pale === this.pale) return;
+    this.pale = pale;
+    this.repaint();
+  }
+
+  /** Returns the polar angle of the root neck that holds a tree node. */
+  rootAngle(index: number): number {
+    const { slotOf, parent, restX, restY } = this.slots;
+    let s = slotOf[index];
+    if (s < 0) return 0;
+    while (parent[s] >= 0 && parent[parent[s]] >= 0) s = parent[s];
+    return Math.atan2(restX[s], -restY[s]);
+  }
+
+  /** Leaves an ember on the body at a polar angle. */
+  sear(angle: number): void {
+    this.body.sear(angle);
+  }
+
+  /** Removes the embers. */
+  heal(): void {
+    this.body.heal();
+  }
+
+  private repaint(): void {
     const palette = this.palette;
-    palette.set(dark);
+    palette.set(this.dark, this.pale);
     this.necks.setColors(palette.neck);
     this.heads.setTheme(palette);
     this.body.setTheme(palette);
+    this.charms.setTheme(palette.bg);
     this.badges.setTheme(palette.bg);
     const { state, look } = this.slots;
     for (let s = 0; s < SLOTS; s++) {
@@ -113,6 +150,25 @@ export class HydraView {
 
   polarY(angle: number, r: number): number {
     return this.camera.y - Math.cos(angle) * r * this.camera.scale;
+  }
+
+  /** Sets the worn charms as a bit mask over CHARMS. */
+  setCharms(mask: number): void {
+    this.charms.set(mask);
+  }
+
+  /** Swells charm i for a moment. */
+  flashCharm(i: number): void {
+    this.charms.flash(i);
+  }
+
+  /** Returns the screen x of charm i. */
+  charmX(i: number): number {
+    return this.camera.x + this.charms.x(i) * this.camera.scale;
+  }
+
+  charmY(i: number): number {
+    return this.camera.y + this.charms.y(i) * this.camera.scale;
   }
 
   /** Sends a felt event from a screen point to every head, nearest first; NaN x reaches all at once. */
@@ -207,6 +263,7 @@ export class HydraView {
     this.heads.draw(slots, this.beat, this.moods);
     const root = this.motion.root;
     if (root >= 0) this.body.draw(Math.max(0, slots.radius[root]), this.beat.pulse[0]);
+    this.charms.draw(slots, root >= 0 ? Math.max(0, slots.radius[root]) : VIEW.bodyRadius, dt, time);
     this.necks.upload(slots.extent);
     this.badges.place(slots, camera);
   }

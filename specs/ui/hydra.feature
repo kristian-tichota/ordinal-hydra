@@ -38,7 +38,15 @@ Feature: Hydra view
     Then every beat of a duel changes the hydra visibly
     And a regrowth too large to draw appears once and falls in the next beat
     And the counter shows an exact count as a number or a Hardy symbol
-    And a duel ends within about twenty seconds with a sweep to the final count
+    And a duel ends within about thirty seconds with a sweep to the final count
+
+  Scenario: Rules shown, not told
+    Then no text states an opponent's rule or what a charm counters
+    And a duel opens with fifteen single blows
+    And each ability plays its own animation and leaves a mark on the hydra
+    And the live counter and the running total show apart where they differ
+    And each worn charm shows on the hydra in its own form
+    And against a worn charm the ability is tried and fails in view
 
   Scenario: Look
     Then the hydra is a flat teal node-link tree rooted in its body
@@ -67,7 +75,7 @@ Feature: Hydra view
 
   Scenario: Terse interface
     Then labels are names, numbers, and icons, and no text explains a mechanic
-    And upgrades, Challenge rules and rewards, perks, and ability steps state their effect in one line
+    And upgrades, Challenge rules and rewards, perks, and regrowth steps state their effect in one line
     And a purchase made in view flashes once
     And Refund, Factor Boost, Challenge entry, and hard reset act only on a second press
 

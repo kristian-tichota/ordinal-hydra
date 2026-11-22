@@ -1081,6 +1081,22 @@ button.arm::after {
   text-shadow: 0 2px 0 var(--bg);
 }
 
+.duel .who b {
+  display: inline-block;
+  color: var(--strong);
+}
+
+.duel .total {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--orange);
+  min-height: 1.3em;
+}
+
+.duel .count.frozen {
+  opacity: 0.5;
+}
+
 .duel .verdict {
   font-weight: 700;
   color: var(--green);
