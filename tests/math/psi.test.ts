@@ -27,6 +27,10 @@ describe("post-epsilon ordinals", () => {
     expect(strip(psiHtml(PSI_START * 27))).toBe("ψ(Ω^(Ω))");
     expect(strip(psiHtml(PSI_START * 3 ** 24))).toBe("ψ(Ω^(Ω^(2)+Ω·ω))");
     expect(psiHtml(BHO)).toBe("BHO");
+    const nested = (ks: number[]) => ks.reduce((a, k) => a + PSI_START * 3 ** k, 0);
+    const depth = (ord: number) => psiHtml(ord).split("ψ(").length - 1;
+    expect(depth(nested([24, 20, 16, 12, 8, 5, 2, 0]))).toBe(7);
+    expect(psiHtml(nested([24, 20, 16, 12, 8, 5, 2]))).not.toBe(psiHtml(nested([24, 20, 16, 12, 8, 5, 1])));
   });
 
   it("draws Buchholz hydras", () => {

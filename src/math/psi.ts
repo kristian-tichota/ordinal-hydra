@@ -81,7 +81,7 @@ function decompose(ord: number, floor: number, depth = 0): PsiVal {
   let rem = ord - PSI_START * 3 ** k;
   if (rem > 0 && Math.log10(rem) < floor) rem = 0;
   const table = MARKS[k].hole === "coef" ? SMALL_COEF : SMALL_EXP;
-  if (depth >= 3 || rem + 1e265 < PSI_START) {
+  if (depth >= 6 || rem + 1e265 < PSI_START) {
     const i = Math.max(0, Math.min(3, Math.floor((rem + 1e268) / PSI_UNIT)));
     return { k, x: { cnf: table[i] } };
   }
