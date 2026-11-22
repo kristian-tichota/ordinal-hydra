@@ -29,7 +29,7 @@ Feature: Arena
     Then boons open as the main game advances
     And apples move freely between boons
     And no set of tiers pays enough apples for every boon
-    And no boon changes the booster count or a booster cost
+    And no boon changes the booster count, a booster cost, or a Challenge goal
 
   Scenario: Abilities require main progress
     Given enough Laurels
