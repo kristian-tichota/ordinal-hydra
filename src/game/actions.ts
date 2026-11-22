@@ -1,13 +1,13 @@
 import Decimal from "break_eternity.js";
 import { BASELESS, COLLAPSE, CORE, INCREMENTY_UPGRADES, KEY_ALEPHS, KEY_UPGRADES, OMEGA, UPGRADES } from "../config";
 import { hasPerk } from "./arena";
-import { NINE, austere, challengesUnlocked, incrementyExtended, incrementyUnlocked, autoCost, base, boostBulk, boosters, canMarkup, cardinalGain, challengeGoal, completionSum, factorCost, baselessLevel, boostMult, hadFunction, has, hasAleph, inAnyChal, inChal, inVerse, omegaComp, ordCap, upgradeCost, incrementyCost, incrementyMult, manifoldGoal, markupGain, milestone, ordPoints, shiftAllowed, shiftCost } from "./rules";
+import { NINE, austere, challengesUnlocked, incrementyExtended, incrementyUnlocked, autoCost, base, boostBulk, boosters, canMarkup, cardinalGain, challengeGoal, completionSum, factorCost, baselessLevel, boostMult, hadFunction, has, hasAleph, inAnyChal, inChal, inVerse, omegaComp, ordCap, psiMode, upgradeCost, incrementyCost, incrementyMult, manifoldGoal, markupGain, milestone, ordPoints, shiftAllowed, shiftCost } from "./rules";
 import type { State } from "./state";
 
 const MAX_ROUNDS = 1000;
 
 export function successor(s: State, manual = false): boolean {
-  if (inVerse(s)) return false;
+  if (inVerse(s) || psiMode(s)) return false;
   if (manual) {
     if (s.clicksLeft < 0.5) return false;
     if (austere(s)) s.clicksLeft--;
@@ -24,7 +24,7 @@ export function successor(s: State, manual = false): boolean {
 
 export function canMaximize(s: State): boolean {
   const b = base(s);
-  return s.ord % b === b - 1 && s.over >= 1 && !inVerse(s);
+  return s.ord % b === b - 1 && s.over >= 1 && !inVerse(s) && !psiMode(s);
 }
 
 /** Fuses the full last digit upward without changing the Hardy number. */
@@ -61,6 +61,7 @@ function resetRun(s: State): void {
   s.limAuto = 0;
   s.acc.max = 0;
   s.acc.markup = 0;
+  s.acc.psi = 0;
 }
 
 function resetBoost(s: State): void {
@@ -129,9 +130,10 @@ export function restartCollapse(s: State): boolean {
   return true;
 }
 
-export function markup(s: State): boolean {
+export function markup(s: State, reset = false): boolean {
   if (!canMarkup(s)) return false;
   const pending = ordPoints(s.ord, base(s), s.over);
+  const psi = pending >= CORE.overflowOp && !inChal(s, 1);
   if (pending >= CORE.overflowOp) {
     s.op = Math.max(s.op, pending);
   } else {
@@ -139,7 +141,17 @@ export function markup(s: State): boolean {
     s.op += markupGain(s);
   }
   s.op = Math.min(s.op, ordCap(s));
-  clearOrdinal(s);
+  if (psi && !reset) {
+    s.ord = Math.max(s.ord, s.op);
+    s.over = 0;
+    s.succAuto = Math.max(s.succAuto, s.op);
+    s.limAuto = Math.max(s.limAuto, s.op);
+    s.clicksLeft = CORE.manualClicks;
+    s.run.ms = 0;
+    s.run.bestRate = 0;
+  } else {
+    clearOrdinal(s);
+  }
   s.markupUnlocked = true;
   s.best.markups++;
   return true;

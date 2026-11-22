@@ -130,6 +130,6 @@ export interface Ui {
   showTab(index: number): void;
   tabKey(n: number): void;
   press: { boost(): void; refund(): void; collapse(): void };
-  holdTargets: { successor: HTMLButtonElement; maximize: HTMLButtonElement };
+  holdTargets: { successor: HTMLButtonElement; maximize: HTMLButtonElement; markup: HTMLButtonElement };
   duel: DuelOverlay;
 }

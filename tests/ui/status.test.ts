@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { CORE } from "../../src/config";
 import { boostCost, challengeGoal } from "../../src/game/rules";
 import { type State, fresh } from "../../src/game/state";
+import { PSI_START } from "../../src/math/psi";
 import { begun, eta, incrementyReady, nextGoal, progress, targetHtml } from "../../src/ui/status";
 
 function state(patch: Partial<State>): State {
@@ -38,6 +40,11 @@ describe("goal metrics", () => {
     expect(eta(fresh(), 200)).toBe(Infinity);
     expect(eta(state({ upgrades: [7] }), 2e4)).toBe(5000);
     expect(eta(state({ op: 300 }), 200)).toBe(0);
+    const psi = state({ shifts: 7, factors: [...CORE.factorMax], ord: PSI_START });
+    const idleEta = eta(psi, CORE.shiftCosts[7]);
+    expect(idleEta).toBeGreaterThan(0);
+    expect(Number.isFinite(idleEta)).toBe(true);
+    expect(eta({ ...psi, upgrades: [2, 3] }, CORE.shiftCosts[7])).toBeLessThan(idleEta);
   });
 });
 

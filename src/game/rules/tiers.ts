@@ -2,6 +2,7 @@ import { BOON, BOON_EFFECT, BOONS, COLLAPSE, CORE, DARK, INCREMENTY } from "../.
 import type { State } from "../state";
 import { boosters } from "./costs";
 import { dynamicCap, dynamicValue, incrementyMult, manifoldEffect } from "./incrementy";
+import { base, psiMode } from "./ordinal";
 import { austere, double, has, hasAleph, inChal, milestone } from "./status";
 
 function boosterBoost(s: State): number {
@@ -80,6 +81,17 @@ export function tier1Base(s: State): number {
 
 export function tier1Mult(s: State): number {
   return factorMult(s) * tier1Base(s);
+}
+
+/** True once both Tier 2 autobuyers are owned or replaced by Collapse milestones. */
+export function tier2Owned(s: State): boolean {
+  return (has(s, 2) || milestone(s, 1.5)) && (has(s, 3) || milestone(s, 1e10));
+}
+
+/** Returns passive Tier-1 ψ steps per game second before Tier 2 is owned. */
+export function psiDriftRate(s: State): number {
+  if (tier2Owned(s) || inChal(s, 1) || !(psiMode(s) || (s.op >= CORE.overflowOp && base(s) <= 3))) return 0;
+  return Math.max(CORE.psiDriftMin, Math.log10(Math.max(1, tier1Mult(s))) / CORE.psiDriftDivisor);
 }
 
 /** Returns the Tier 2 multiplier without Challenge rewards and Incrementy. */

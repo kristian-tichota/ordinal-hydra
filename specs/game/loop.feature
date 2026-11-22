@@ -18,6 +18,12 @@ Feature: Ordinal loop
     When the player performs a Factor Shift
     Then the base decreases by 1 and one Factor is added
 
+  Scenario: Diagonalization on the psi scale
+    Given the ordinal has reached epsilon zero at base 3 outside Challenge 1
+    When the player diagonalizes or waits before owning both Tier 2 autobuyers
+    Then the ordinal and OP advance together with Tier 1 autoclickers synced
+    And Tier 2 progression after owning both autobuyers remains unchanged
+
   Scenario: Factor Boost and Challenges
     Given the ordinal passed epsilon zero
     When the player reaches the next boost mark

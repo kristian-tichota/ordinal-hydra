@@ -1,6 +1,6 @@
 import { VIEW } from "../config";
 import { hasPerk } from "../game/arena";
-import { inVerse } from "../game/rules";
+import { inChal, inVerse, psiMode } from "../game/rules";
 import { HOTKEYS, type Hotkey, keyCode } from "../ui/ui";
 import type { HydraView } from "../view/hydra";
 import { CURIOUS, DREAD, FIGHT, GROW, HAPPY, type Interest, MEH } from "../view/mood";
@@ -73,14 +73,20 @@ export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: Per
   });
 
   let holdTimer = 0;
-  const hold = (button: HTMLButtonElement, action: () => void): void => {
+  const hold = (button: HTMLButtonElement, action: () => void, allowed = (): boolean => true): void => {
     button.addEventListener("pointerdown", () => {
       window.clearInterval(holdTimer);
-      if (hasPerk(game.s, "holdRepeat")) holdTimer = window.setInterval(action, VIEW.holdRepeatMs);
+      if (!hasPerk(game.s, "holdRepeat") || !allowed()) return;
+      holdTimer = window.setInterval(() => {
+        if (allowed()) action();
+        else window.clearInterval(holdTimer);
+      }, VIEW.holdRepeatMs);
     });
   };
+  const psiRepeat = (): boolean => psiMode(game.s) && !inChal(game.s, 1);
   hold(ui.holdTargets.successor, game.successor);
   hold(ui.holdTargets.maximize, game.maximize);
+  hold(ui.holdTargets.markup, game.markup, psiRepeat);
   for (const type of ["pointerup", "pointercancel", "blur"]) window.addEventListener(type, () => window.clearInterval(holdTimer));
 
   const actions: Record<Hotkey, () => void> = {
@@ -110,7 +116,8 @@ export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: Per
     const id = byCode.get(e.code);
     if (!id || (inVerse(game.s) && FROZEN.has(id))) return;
     e.preventDefault();
-    if (e.repeat && (!REPEATABLE.has(id) || !hasPerk(game.s, "holdRepeat") || e.timeStamp - lastRepeat < VIEW.holdRepeatMs)) return;
+    const repeatable = REPEATABLE.has(id) || (id === "markup" && psiRepeat());
+    if (e.repeat && (!repeatable || !hasPerk(game.s, "holdRepeat") || e.timeStamp - lastRepeat < VIEW.holdRepeatMs)) return;
     lastRepeat = e.timeStamp;
     actions[id]();
   });

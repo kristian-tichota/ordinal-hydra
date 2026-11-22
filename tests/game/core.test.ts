@@ -2,11 +2,11 @@ import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
 import { CORE } from "../../src/config";
 import { buyIncrementy, buyUpgrade, canBoost, canManifold, completeChallenge, enterChallenge, factorBoost, factorShift, manifold, markup, maxAll, maximize, refund, successor } from "../../src/game/actions";
-import { base, boostCost, boosters, canMarkup, challengeMult, dynamicValue, factorCost, incrementyMult, markupMult, ordPoints, smallNumber, tier2Speed } from "../../src/game/rules";
+import { base, boostCost, boosters, canMarkup, challengeMult, dynamicValue, factorCost, incrementyMult, markupMult, ordPoints, psiDriftRate, smallNumber, tier2Speed } from "../../src/game/rules";
 import { type State, deserialize, fresh, serialize } from "../../src/game/state";
 import { offline, tick } from "../../src/game/tick";
 import { ceilOrd, evalAt, fromInt, toText } from "../../src/math/ordinal";
-import { PSI_START, markValue } from "../../src/math/psi";
+import { BHO, PSI_START, PSI_UNIT, markValue } from "../../src/math/psi";
 
 function click(s: State, n: number): void {
   for (let i = 0; i < n; i++) if (!maximize(s)) successor(s, true);
@@ -94,6 +94,65 @@ describe("ordinal loop", () => {
     maxAll(s);
     tick(s, 50);
     expect(s.ord).toBe(s.op);
+  });
+
+  it("advances on the psi scale with single-button Markup and passive Tier 1 drift", () => {
+    const s = fresh();
+    s.shifts = 7;
+    s.factors = [...CORE.factorMax];
+    s.ord = 3 ** 27;
+    tick(s, 50);
+    expect(s.ord).toBe(PSI_START);
+    expect(successor(s, true)).toBe(false);
+    expect(markup(s)).toBe(true);
+    expect(s.op / 5e270).toBeCloseTo(1, 12);
+    expect([s.ord, s.succAuto, s.limAuto]).toEqual([s.op, s.op, s.op]);
+    expect(markup(s)).toBe(true);
+    expect(s.op / 6e270).toBeCloseTo(1, 12);
+    expect(s.ord).toBe(s.op);
+
+    const before = s.op;
+    const rate = psiDriftRate(s);
+    expect(rate).toBeGreaterThan(0.9);
+    tick(s, 5000);
+    expect((s.op - before) / PSI_UNIT).toBeGreaterThanOrEqual(Math.floor(5 * rate));
+    expect(s.ord).toBe(s.op);
+    expect([s.succAuto, s.limAuto]).toEqual([s.op, s.op]);
+
+    s.ord = BHO;
+    s.op = BHO;
+    tick(s, 5000);
+    markup(s);
+    expect([s.ord, s.op]).toEqual([BHO, BHO]);
+  });
+
+  it("keeps Challenge 1 capped and lets standalone Markup autobuyer advance on the psi scale", () => {
+    const c1 = boosted(5, [4]);
+    enterChallenge(c1, 1);
+    c1.shifts = 7;
+    c1.factors = [0, 0, 0, 0, 0, 0, 0];
+    c1.succAuto = 1;
+    c1.limAuto = 1;
+    c1.ord = 3 ** 27;
+    tick(c1, 5000);
+    expect([c1.ord, c1.op, psiDriftRate(c1)]).toEqual([PSI_START, 0, 0]);
+    markup(c1);
+    expect(c1.op / 5e270).toBeCloseTo(1, 12);
+    expect([c1.ord, c1.succAuto, c1.limAuto]).toEqual([0, 1, 1]);
+
+    const autoOnly = boosted(1, [3]);
+    autoOnly.shifts = 7;
+    autoOnly.factors = [0, 0, 0, 0, 0, 0, 0];
+    autoOnly.ord = PSI_START;
+    tick(autoOnly, 1000);
+    expect(autoOnly.op).toBeGreaterThanOrEqual(6e270);
+    expect(autoOnly.ord).toBe(autoOnly.op);
+
+    const both = boosted(2, [2, 3]);
+    both.shifts = 7;
+    both.factors = [...CORE.factorMax];
+    both.ord = PSI_START;
+    expect(psiDriftRate(both)).toBe(0);
   });
 });
 

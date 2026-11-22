@@ -7,7 +7,7 @@ import { hasPerk } from "./arena";
 import { stepCollapse } from "./collapse";
 import { stepOmega } from "./omega";
 import { stepRecords } from "./records";
-import { NINE, base, canMarkup, clockSpeed, double, inAnyChal, challengeGoal, has, hasAleph, functionCount, hasFunction, inChal, inVerse, incrementyRateLog, manifoldEffect, markupGain, milestone, ordCap, singLevel, dynamicCap, ordPoints, passiveOp, rawDynamicCap, shiftAllowed, shiftCost, tier1Mult, tier2Speed } from "./rules";
+import { NINE, base, canMarkup, clockSpeed, double, inAnyChal, challengeGoal, has, hasAleph, functionCount, hasFunction, inChal, inVerse, incrementyRateLog, manifoldEffect, markupGain, milestone, ordCap, psiDriftRate, singLevel, dynamicCap, ordPoints, passiveOp, rawDynamicCap, shiftAllowed, shiftCost, tier1Mult, tier2Speed } from "./rules";
 import type { State } from "./state";
 import { stepVerse } from "./verse";
 
@@ -23,17 +23,40 @@ function stepDynamic(s: State, ms: number): void {
 }
 
 function psiJump(s: State, b: number): boolean {
-  const overflow = s.succAuto >= CORE.overflowOp && s.limAuto >= CORE.overflowOp;
+  const overflow = (s.succAuto >= CORE.overflowOp && s.limAuto >= CORE.overflowOp) || (s.op >= CORE.overflowOp && b <= 3 && !inChal(s, 1));
   if (!overflow && !(s.ord >= CORE.epsilonOrd && b <= 3)) return false;
   s.over = 0;
-  s.ord = Math.max(Math.min(s.succAuto, s.limAuto), PSI_START);
+  s.ord = Math.max(s.ord, Math.min(s.succAuto, s.limAuto), PSI_START);
   return true;
 }
 
+function stepPsiDrift(s: State, ms: number): void {
+  const rate = psiDriftRate(s);
+  if (rate <= 0) {
+    s.acc.psi = 0;
+    return;
+  }
+  s.acc.psi += (ms / 1000) * rate;
+  const steps = Math.floor(s.acc.psi);
+  if (steps < 1) return;
+  s.acc.psi -= steps;
+  const linear = steps * PSI_UNIT;
+  const gain = linear <= BHO ? linear : storedOf(Math.log10(steps) + Math.log10(PSI_UNIT));
+  const next = Math.min(ordCap(s), addStored(Math.max(s.ord, s.op), gain));
+  s.ord = next;
+  s.op = Math.max(s.op, next);
+  s.succAuto = Math.max(s.succAuto, s.op);
+  s.limAuto = Math.max(s.limAuto, s.op);
+  s.markupUnlocked = true;
+}
+
 function tierOne(s: State, ms: number, b: number): void {
-  if (psiJump(s, b)) return;
+  if (psiJump(s, b)) {
+    stepPsiDrift(s, ms);
+    return;
+  }
   autoclick(s, ms, b);
-  psiJump(s, b);
+  if (psiJump(s, b)) stepPsiDrift(s, ms);
 }
 
 function autoclick(s: State, ms: number, b: number): void {
@@ -99,8 +122,8 @@ function tierTwo(s: State, ms: number): void {
     s.acc.markup += ms;
     if (s.acc.markup >= period) {
       s.acc.markup -= period;
-      if (s.op + s.ord >= CORE.overflowOp && !inChal(s, 1)) markup(s);
-      else if (s.op + s.ord <= CORE.overflowOp && milestone(s, 1.5) && tier1Mult(s) <= COLLAPSE.idleTier1) markup(s);
+      if (s.op + s.ord >= CORE.overflowOp && !inChal(s, 1)) markup(s, runMax);
+      else if (s.op + s.ord <= CORE.overflowOp && milestone(s, 1.5) && tier1Mult(s) <= COLLAPSE.idleTier1) markup(s, true);
     }
   }
   if (runMax && s.acc.max >= period && (free || (runMarkup && s.acc.markup >= period))) {
@@ -108,6 +131,14 @@ function tierTwo(s: State, ms: number): void {
     s.acc.max %= period;
     s.acc.markup %= period;
     bulkTierTwo(s, count);
+  } else if (!runMax && runMarkup && s.acc.markup >= period) {
+    const count = s.acc.markup / period;
+    s.acc.markup %= period;
+    bulkTierTwo(s, count);
+    if (s.op >= CORE.overflowOp && !inChal(s, 1)) {
+      s.succAuto = Math.max(s.succAuto, s.op);
+      s.limAuto = Math.max(s.limAuto, s.op);
+    }
   } else {
     s.acc.max = Math.min(s.acc.max, period);
     s.acc.markup = Math.min(s.acc.markup, period);

@@ -29,7 +29,7 @@ export interface State {
   clicksLeft: number;
   autoMax: boolean;
   autoMarkup: boolean;
-  acc: { succ: number; lim: number; max: number; markup: number; passive: number; perk: number };
+  acc: { succ: number; lim: number; max: number; markup: number; passive: number; perk: number; psi: number };
   arena: { steady: number; growing: number; pick: number; charms: boolean[]; worn: boolean[]; rage: number; boons: number[]; tiers: Record<Style, number>; psiTiers: Record<Style, number>; rest: Record<Style, number> };
   best: { shifts: number; markups: number };
   run: { ms: number; bestRate: number };
@@ -176,7 +176,7 @@ export function fresh(): State {
     clicksLeft: CORE.manualClicks,
     autoMax: true,
     autoMarkup: true,
-    acc: { succ: 0, lim: 0, max: 0, markup: 0, passive: 0, perk: 0 },
+    acc: { succ: 0, lim: 0, max: 0, markup: 0, passive: 0, perk: 0, psi: 0 },
     arena: { steady: 0, growing: 0, pick: 0, charms: CHARMS.map(() => false), worn: CHARMS.map(() => false), rage: 0, boons: BOONS.map(() => 0), tiers, psiTiers, rest },
     best: { shifts: 0, markups: 0 },
     run: { ms: 0, bestRate: 0 },

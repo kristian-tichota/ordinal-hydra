@@ -320,6 +320,12 @@ button.big {
 button.big small {
   overflow: hidden;
   text-overflow: ellipsis;
+  line-height: 1.5;
+}
+
+button.big small sub,
+button.big small sup {
+  font-size: 0.68em;
 }
 
 button.primary,

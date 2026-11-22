@@ -80,7 +80,10 @@ export class Controller implements Game {
     const first = !this.s.markupUnlocked;
     act.markup(this.s);
     this.ui.update();
-    if (!this.duelShow.active) this.popHydra();
+    if (!this.duelShow.active) {
+      if (this.s.ord === 0) this.popHydra();
+      else this.ui.pulseOp();
+    }
     this.dirty = true;
     if (first) this.ui.showTab(TAB.markup);
   };

@@ -10,7 +10,7 @@ The state is one counter `ord` and the base `b`. The hydra is the hereditary bas
 | --- | --- |
 | Successor | One head sprouts at the root. |
 | Maximize | A full last digit fuses into a taller neck. The Hardy number does not change. |
-| Markup | The hydra pops and pays its value in base 10 as Ordinal Points. |
+| Markup | The hydra pops and pays its base-10 value as OP; past `ε₀` it diagonalizes `ψ` upward without resetting. |
 | Factor Shift | The base decreases by 1 and one Factor is added. |
 | Factor Boost | Everything resets for Boosters. |
 
@@ -31,6 +31,7 @@ The header shows `H_α(b)`, the length of the Kirby–Paris battle that starts a
 | Challenge 8 | Buying a Booster upgrade fails the Challenge | Booster upgrades cannot be bought |
 | Max All autobuyer in Challenge 8 | Stops only at the Factor Shift cost | Also stops at the Challenge goal |
 | Tier 2 without the Markup autobuyer | Max All progress accumulates without bound | The accumulator holds at one period |
+| Post-`ε₀` Markup | Alternates Markup (resetting `ord` to `0`) and Max All | Single-button Diagonalize keeps `ord` and syncs Tier 1; Tier 1 passively diagonalizes at `max(0.25, log₁₀(Tier 1)/6)/s` until both Tier 2 autobuyers are owned |
 | Game clock | Real time | ×0.2, raised by the Sandals and Chariot boons to ×1.61 |
 | Arena | Absent | Boons (`arena.md`) speed up Tier 1 and 2, Boosters, Incrementy, Challenge goals, and Cardinals within level caps; perks add automatic Markup below `1e265`, automatic Factor Shift, and a head start |
 

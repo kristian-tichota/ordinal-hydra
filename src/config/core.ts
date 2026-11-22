@@ -12,6 +12,8 @@ export const CORE = {
   opCap: 1e258,
   epsilonOrd: 3 ** 27,
   psiModeOrd: 1e260,
+  psiDriftDivisor: 6,
+  psiDriftMin: 0.25,
   maxFactorsOp: 1e257,
   manualClicks: 1000,
   dynamicPerMs: 2e-6,

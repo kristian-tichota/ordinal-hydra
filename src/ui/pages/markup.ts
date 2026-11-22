@@ -1,12 +1,12 @@
 import { BOON, CORE } from "../../config";
-import { autoCost, dynamicValue, factorCost, factorLevelMult, factorMult, inChal, quadrupler, shiftAllowed, shiftCost, tier1Mult, vigorMult } from "../../game/rules";
+import { autoCost, dynamicValue, factorCost, factorLevelMult, factorMult, inChal, psiDriftRate, quadrupler, shiftAllowed, shiftCost, tier1Mult, vigorMult } from "../../game/rules";
 import { darkUnlocked } from "../../game/singularity";
 import type { State } from "../../game/state";
 import type { Game } from "../contract";
 import { button, h, setHtmlOf, setOff, setShown, setTextOf } from "../dom";
 import { fmt, opCost, speedHtml, times, timesHtml } from "../format";
 import { hint } from "../keys";
-import { type View, amountRate, line, section, tags } from "../kit";
+import { type View, amountRate, faint, line, section, tags } from "../kit";
 import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
 import { darkView } from "./dark";
@@ -20,6 +20,7 @@ const levelHtml = (x: number): string => `<b>${times(x)}</b>`;
 const quadText = (x: number): string => `Quadrupler ${times(x)}`;
 const dynamicText = (x: number): string => `Dynamic Factor ${times(x, 3)}`;
 const vigorText = (x: number): string => `Vigor ${times(x, 2)}`;
+const driftHtml = (x: number): string => `${x.toFixed(2)}/s`;
 
 /** Creates the Factors view: Tier 1 autoclickers, Factors, and Factor Shift. */
 function factorsView(game: Game): View {
@@ -34,6 +35,7 @@ function factorsView(game: Game): View {
     const [owned, speed] = amountRate(line(tier1.box, name, buy));
     return { key, buy, owned, speed };
   });
+  const psiRow = faint(line(tier1.box, "Diagonalize"));
   const factors = section(root, "Factors");
   const rows = CORE.factorMax.map((_, i) => {
     const buy = button("", () => game.buyFactor(i));
@@ -56,8 +58,11 @@ function factorsView(game: Game): View {
       setHtmlOf(auto.owned, owned, fmt);
       setHtmlOf(auto.speed, owned >= CORE.overflowOp ? Infinity : owned * mult, speedHtml);
       setHtmlOf(auto.buy, overflow ? MAXED : cost, autoPriceHtml);
-      setOff(auto.buy, !overflow && s.op < cost);
+      setOff(auto.buy, overflow ? owned >= s.op : s.op < cost);
     }
+    const drift = psiDriftRate(s);
+    setShown(psiRow.el, drift > 0);
+    if (drift > 0) setHtmlOf(psiRow.value, Math.round(drift * 100) / 100, driftHtml);
   };
 
   const updateFactors = (s: State): void => {
