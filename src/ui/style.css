@@ -1058,7 +1058,7 @@ button.arm::after {
 .duel {
   position: fixed;
   left: 0;
-  right: 0;
+  width: 100%;
   top: 22%;
   text-align: center;
   pointer-events: none;
@@ -1073,6 +1073,8 @@ button.arm::after {
 }
 
 .duel .count {
+  display: inline-block;
+  white-space: nowrap;
   font-size: clamp(26px, 5vw, 54px);
   font-weight: 800;
   color: var(--orange);

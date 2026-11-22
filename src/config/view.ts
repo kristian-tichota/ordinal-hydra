@@ -50,7 +50,9 @@ export const VIEW = {
   duelStepMs: 560,
   duelDecay: 0.94,
   duelMinMs: 300,
-  duelEndMs: 30000,
-  duelFinishMs: 700,
+  duelEndMs: 6000,
+  duelBriskMs: 12000,
+  duelMaxMs: 20000,
+  duelFinishMs: 1400,
   holdRepeatMs: 125,
 } as const;

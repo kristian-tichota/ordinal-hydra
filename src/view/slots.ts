@@ -46,6 +46,9 @@ export class Slots {
   orderCount = 0;
   readonly dropped = new Int16Array(SLOTS);
   droppedCount = 0;
+  /** Slots that the last match removed. */
+  readonly fallen = new Int16Array(SLOTS);
+  fallenCount = 0;
   readonly slotOf = new Int16Array(VIEW.maxNodes);
   extent = 0;
   maxDepth = 0;
@@ -64,6 +67,7 @@ export class Slots {
   /** Matches tree nodes to live slots by key; unmatched slots start dying. */
   match(buf: TreeBuf): void {
     const stamp = ++this.stamp;
+    this.fallenCount = 0;
     for (let i = 0; i < buf.count; i++) {
       const p = i === 0 ? -1 : this.slotOf[buf.parent[i]];
       if (i > 0 && p < 0) {
@@ -99,10 +103,10 @@ export class Slots {
       }
     }
     for (let s = 0; s < SLOTS; s++) {
-      if (this.state[s] !== FREE && this.seen[s] !== stamp) {
-        this.state[s] = DYING;
-        this.restRadius[s] = 0;
-      }
+      if (this.state[s] === FREE || this.seen[s] === stamp) continue;
+      if (this.state[s] === LIVE) this.fallen[this.fallenCount++] = s;
+      this.state[s] = DYING;
+      this.restRadius[s] = 0;
     }
     this.index();
   }

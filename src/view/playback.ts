@@ -7,7 +7,6 @@ export type Phase = typeof BLOWS | typeof FINISH | typeof HOLD;
 
 const HOLD_MS = 1500;
 const STRIKE_AT = 0.55;
-const QUICK_MS = 200;
 
 /** Duel animation timing: one snapshot per beat until the hydra falls, then the finish and a held result. */
 export class Playback {
@@ -16,6 +15,7 @@ export class Playback {
   private gap: number = VIEW.duelStepMs;
   private elapsed = 0;
   private struck = false;
+  private rushed = false;
 
   /** Starts with blows, or straight at the finish when there is nothing to cut. */
   start(over: boolean): void {
@@ -24,16 +24,12 @@ export class Playback {
     this.gap = VIEW.duelStepMs;
     this.clock = 0;
     this.struck = false;
+    this.rushed = false;
   }
 
   advance(dt: number): void {
     this.clock += dt * 1000;
     if (this.phase === BLOWS) this.elapsed += dt * 1000;
-  }
-
-  /** True while blows are less than 200 ms apart. */
-  get quick(): boolean {
-    return this.gap < QUICK_MS;
   }
 
   /** Returns true once per blow, when it lands. */
@@ -57,8 +53,21 @@ export class Playback {
     return this.elapsed >= VIEW.duelEndMs;
   }
 
+  /** True once each blow takes whole root necks: late in the duel, or hurried twice. */
+  get brisk(): boolean {
+    return this.rushed || this.elapsed >= VIEW.duelBriskMs;
+  }
+
+  /** True once the blows have used all their time. */
+  get spent(): boolean {
+    return this.elapsed >= VIEW.duelMaxMs;
+  }
+
+  /** Shortens the beats; a second call makes the blows brisk. */
   hurry(): void {
-    if (this.phase === BLOWS) this.gap = VIEW.duelMinMs;
+    if (this.phase !== BLOWS) return;
+    this.rushed ||= this.gap <= VIEW.duelMinMs;
+    this.gap = VIEW.duelMinMs;
   }
 
   /** Enters the finish; a killed hydra skips straight to its end. */

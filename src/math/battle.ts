@@ -435,10 +435,22 @@ export function consume(b: Battle, rules: Rules, regrowth: Regrowth, n0: number,
   return rules.lull ? settle(next, n0) : next;
 }
 
+/** Copies of a run that a duel draws one by one. */
+export const VISIBLE = 12;
 const DETAIL = 6;
-const ROOT_FROM = 64;
+const SWEEP = 3;
 
-/** Steps a battle one snapshot: bare heads fall together, a run's first copy is cut blow by blow, then the run thins. */
+/** Cuts whole copies until the battle stands at mark, a state below it. */
+function settleAt(b: Battle, mark: Ord, rules: Rules, regrowth: Regrowth, n0: number): Battle {
+  for (let guard = 0; guard < 64 && b.ord.length > 0 && cmp(b.ord, mark) > 0; guard++) {
+    const t = b.ord[b.ord.length - 1];
+    const kept = mark.find((m) => cmp(m.exp, t.exp) === 0)?.coef ?? 0;
+    b = consume(b, rules, regrowth, n0, t.coef > kept ? t.coef - kept : t.coef);
+  }
+  return b;
+}
+
+/** Steps a battle one snapshot, each a visible change: blows while regrowth can be drawn, then whole copies, runs, and root necks. */
 export class Unfold {
   private readonly open: { mark: Ord; exp: Ord }[] = [];
   private done: Ord | null = null;
@@ -448,20 +460,61 @@ export class Unfold {
     this.done = null;
   }
 
-  step(b: Battle, rules: Rules, regrowth: Regrowth, n0: number): Battle {
+  /** Steps one snapshot; brisk skips the blows inside a root neck. */
+  step(b: Battle, rules: Rules, regrowth: Regrowth, n0: number, brisk = false): Battle {
     const open = this.open;
     while (open.length > 0 && cmp(b.ord, open[open.length - 1].mark) <= 0) this.done = open.pop()!.exp;
     const i = rules.volley ? 0 : b.ord.length - 1;
     const t = b.ord[i];
-    if (isZero(t.exp)) return strike(b, rules, regrowth, n0, t.coef);
+    if (isZero(t.exp) && !brisk) return strike(b, rules, regrowth, n0, t.coef);
+    if (brisk || !Number.isFinite(shown(b, rules, n0))) return this.sweep(b, rules, regrowth, n0);
     const thinning = this.done !== null && cmp(this.done, t.exp) === 0;
-    if (!thinning && open.length < DETAIL) {
+    const drawn = regrown(regrowth, rules.lull && !b.mark ? n0 : b.n) <= VISIBLE;
+    let next: Battle;
+    if (!thinning && open.length < DETAIL && (drawn || open.length === 0)) {
       open.push({ mark: dropOne(b.ord, i), exp: t.exp });
-      return strike(b, rules, regrowth, n0, 1);
+      next = strike(b, rules, regrowth, n0, 1);
+    } else {
+      next = consume(b, rules, regrowth, n0, t.coef > VISIBLE ? t.coef : t.coef >= SWEEP ? t.coef - Math.floor(t.coef / SWEEP) : 1);
     }
-    const keep = t.coef > ROOT_FROM ? Math.ceil(Math.sqrt(t.coef)) : Math.ceil(t.coef / 2);
-    return consume(b, rules, regrowth, n0, t.coef > 1 ? t.coef - keep : 1);
+    return open.length > 0 && !rules.volley && !Number.isFinite(shown(next, rules, n0)) ? this.sweep(next, rules, regrowth, n0) : next;
   }
+
+  /** Finishes the opened root neck, or cuts a third of the remaining root runs. */
+  private sweep(b: Battle, rules: Rules, regrowth: Regrowth, n0: number): Battle {
+    const mark = this.open.length > 0 && !rules.volley ? this.open[0].mark : null;
+    this.reset();
+    if (mark) return settleAt(b, mark, rules, regrowth, n0);
+    for (let runs = Math.ceil(b.ord.length / SWEEP); runs > 0 && b.ord.length > 0; runs--) b = consume(b, rules, regrowth, n0, b.ord[rules.volley ? 0 : b.ord.length - 1].coef);
+    return b;
+  }
+}
+
+/** Returns a minus b as multisets of terms, or null when b is not within a. */
+function minus(a: Ord, b: Ord): Ord | null {
+  const out: Term[] = [];
+  let j = 0;
+  for (const t of a) {
+    const same = j < b.length && cmp(b[j].exp, t.exp) === 0;
+    const left = t.coef - (same ? b[j].coef : 0);
+    if (left < 0) return null;
+    if (same) j++;
+    if (left > 0) out.push({ exp: t.exp, coef: left });
+  }
+  return j === b.length ? out : null;
+}
+
+/** Returns the count of a battle of prepared fighter f at state b, or null inside a root neck past doubles. */
+export function tally(rules: Rules, f: Fighter, b: Battle): Strength | null {
+  const c = shown(b, rules, f.n0);
+  if (Number.isFinite(c)) return { kind: "num", mag: new Decimal(c) };
+  if (rules.volley || f.regrowth.kind === "const") {
+    const total = evaluate(rules, f);
+    const rest = evaluate(rules, { ...f, ord: b.ord });
+    return total.kind === "num" && rest.kind === "num" ? { kind: "num", mag: total.mag.sub(rest.mag).add(f.n0) } : null;
+  }
+  const gone = minus(f.ord, b.ord);
+  return gone && evaluate(rules, { ...f, ord: gone });
 }
 
 export interface TermBattle {

@@ -12,6 +12,7 @@ const SMALL = Array.from({ length: VIEW.maxNodes + 1 }, (_, n) => `×${n}`);
 /** Formats a copy count as ×n, or as ×m.de from 10^4 on. */
 function label(n: number): string {
   if (n <= VIEW.maxNodes) return SMALL[n];
+  if (!Number.isFinite(n)) return "×∞";
   const e = Math.floor(Math.log10(n));
   return n < 1e4 ? `×${Math.round(n)}` : `×${(n / 10 ** e).toFixed(1)}e${e}`;
 }

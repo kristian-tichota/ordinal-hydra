@@ -22,6 +22,8 @@ export class HydraView {
   readonly popX = new Float32Array(POPS);
   readonly popY = new Float32Array(POPS);
   readonly popTint = new Uint32Array(POPS);
+  /** log10 of the copies each recorded head stands for. */
+  readonly popWeight = new Float32Array(POPS);
   rim = 0;
 
   private readonly scene = new Container();
@@ -153,24 +155,40 @@ export class HydraView {
     this.moods.setStrain(on);
   }
 
-  /** Records screen positions of up to 96 live heads for pop effects. */
+  /** Records screen positions of up to 96 live heads for pop effects, by ascending x. */
   collectHeads(): void {
-    const { state, leaf, x, y, look } = this.slots;
-    const { x: camX, y: camY, scale } = this.camera;
+    const { state, leaf } = this.slots;
     let heads = 0;
     for (let s = 0; s < SLOTS; s++) if (state[s] === LIVE && leaf[s]) heads++;
     const stride = Math.max(1, Math.ceil(heads / POPS));
-    let n = 0;
+    this.popCount = 0;
     let seen = 0;
-    for (let s = 0; s < SLOTS && n < POPS; s++) {
-      if (state[s] !== LIVE || !leaf[s]) continue;
-      if (seen++ % stride !== 0) continue;
-      this.popX[n] = camX + x[s] * scale;
-      this.popY[n] = camY + y[s] * scale;
-      this.popTint[n] = this.palette.head[look[s] & 15];
-      n++;
+    for (let s = 0; s < SLOTS; s++) if (state[s] === LIVE && leaf[s] && seen++ % stride === 0) this.record(s);
+  }
+
+  /** Records screen positions of the heads that the last apply removed, by ascending x. */
+  collectFallen(): void {
+    const slots = this.slots;
+    this.popCount = 0;
+    for (let i = 0; i < slots.fallenCount; i++) if (slots.leaf[slots.fallen[i]]) this.record(slots.fallen[i]);
+  }
+
+  /** Inserts the head of slot s into the recorded heads, kept sorted by x. */
+  private record(s: number): void {
+    if (this.popCount >= POPS) return;
+    const { popX, popY, popTint, popWeight } = this;
+    const sx = this.camera.x + this.slots.x[s] * this.camera.scale;
+    let i = this.popCount++;
+    for (; i > 0 && popX[i - 1] > sx; i--) {
+      popX[i] = popX[i - 1];
+      popY[i] = popY[i - 1];
+      popTint[i] = popTint[i - 1];
+      popWeight[i] = popWeight[i - 1];
     }
-    this.popCount = n;
+    popX[i] = sx;
+    popY[i] = this.camera.y + this.slots.y[s] * this.camera.scale;
+    popTint[i] = this.palette.head[this.slots.look[s] & 15];
+    popWeight[i] = Math.log10(Math.max(1, this.slots.copies[s]));
   }
 
   update(dt: number, time: number, pointerX: number, pointerY: number): void {

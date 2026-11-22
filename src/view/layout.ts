@@ -2,6 +2,8 @@ import { VIEW } from "../config";
 import type { TreeBuf } from "./tree";
 
 const MAX = VIEW.maxNodes;
+const MEGA = 0.045;
+const MEGA_LOG = 11;
 const RINGS = new Float32Array(64);
 for (let d = 1; d < RINGS.length; d++) RINGS[d] = RINGS[d - 1] + VIEW.ring * Math.max(VIEW.ringMin, VIEW.ringShrink ** (d - 1));
 
@@ -55,7 +57,7 @@ export class FanLayout {
       const p = buf.parent[i];
       const w = Math.log2(this.load[i]);
       const leaf = buf.kids[i] === 0;
-      buf.radius[i] = leaf ? VIEW.headRadius * (buf.times[i] > 1 ? 1.1 : 1) : VIEW.knotRadius * Math.min(1.6, 1 + 0.12 * w);
+      buf.radius[i] = leaf ? VIEW.headRadius * (buf.times[i] > 1 ? 1.1 + MEGA * Math.min(MEGA_LOG, Math.log10(buf.times[i])) : 1) : VIEW.knotRadius * Math.min(1.6, 1 + 0.12 * w);
       buf.thick[i] = VIEW.neckWidth * Math.min(2.6, 1 + 0.32 * w);
       const rows = leaf && this.staggers(p) ? VIEW.staggerRows : 1;
       const own = (2 * buf.radius[i] + VIEW.gap) / RINGS[buf.depth[i]];
