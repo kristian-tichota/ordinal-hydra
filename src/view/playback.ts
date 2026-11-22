@@ -16,6 +16,9 @@ export class Playback {
   private elapsed = 0;
   private struck = false;
   private rushed = false;
+  private hurried = false;
+  private wait = 0;
+  private beats = 0;
 
   /** Starts with blows, or straight at the finish when there is nothing to cut. */
   start(over: boolean): void {
@@ -25,11 +28,20 @@ export class Playback {
     this.clock = 0;
     this.struck = false;
     this.rushed = false;
+    this.hurried = false;
+    this.wait = 0;
+    this.beats = 0;
   }
 
   advance(dt: number): void {
-    this.clock += dt * 1000;
     if (this.phase === BLOWS) this.elapsed += dt * 1000;
+    this.wait -= dt * 1000;
+    if (this.phase !== BLOWS || this.wait <= 0) this.clock += dt * 1000;
+  }
+
+  /** Holds the blows for at least ms from now. */
+  stall(ms: number): void {
+    this.wait = Math.max(this.wait, ms);
   }
 
   /** Returns true once per blow, when it lands. */
@@ -44,6 +56,7 @@ export class Playback {
     if (this.phase !== BLOWS || this.clock < this.gap) return false;
     this.clock = 0;
     this.struck = false;
+    this.beats++;
     this.gap = Math.max(VIEW.duelMinMs, this.gap * VIEW.duelDecay);
     return true;
   }
@@ -51,6 +64,11 @@ export class Playback {
   /** True once the blows have run long enough to offer ending the duel early. */
   get long(): boolean {
     return this.elapsed >= VIEW.duelEndMs;
+  }
+
+  /** True while every beat is exactly one blow: the first beats of a duel that is not hurried. */
+  get literal(): boolean {
+    return this.beats < VIEW.duelLiteralBeats && !this.hurried;
   }
 
   /** True once each blow takes whole root necks: late in the duel, or hurried twice. */
@@ -66,7 +84,8 @@ export class Playback {
   /** Shortens the beats; a second call makes the blows brisk. */
   hurry(): void {
     if (this.phase !== BLOWS) return;
-    this.rushed ||= this.gap <= VIEW.duelMinMs;
+    this.rushed ||= this.hurried;
+    this.hurried = true;
     this.gap = VIEW.duelMinMs;
   }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Battle, type Fighter, type Regrowth, type Rules, type TermBattle, battle, cmpStrength, evaluate, hardy, prepare, shown, slow, strengthText, strike, strikeTerm, tally, Unfold } from "../../src/math/battle";
+import { type Battle, type Fighter, type Regrowth, type Rules, type TermBattle, battle, cmpStrength, evaluate, hardy, prepare, shown, slow, strengthText, strike, strikeTerm, tally, Unfold, BRISK, LITERAL, PACED } from "../../src/math/battle";
 import Decimal from "break_eternity.js";
 import * as Bu from "../../src/math/buchholz";
 import { bigText } from "../../src/math/magnitude";
@@ -153,21 +153,21 @@ describe("battle playback", () => {
     const growing: Regrowth[] = [{ kind: "const", c: 10 }, { kind: "lin" }, { kind: "exp" }];
     for (const rules of sets) {
       for (const regrowth of growing) {
-        for (const brisk of [false, true]) {
+        for (const tempo of [PACED, BRISK, LITERAL] as const) {
           const f = prepare(rules, fighter(fromInt(159632, 5), 7, regrowth), []);
           let b: Battle = { ord: f.ord, n: f.n0, regrew: 0, gain: 0, mark: null };
           let last = tally(rules, f, b)!;
           let beats = 0;
           unfold.reset();
           for (; beats < 400 && b.ord.length > 0; beats++) {
-            b = unfold.step(b, rules, regrowth, f.n0, brisk);
+            b = unfold.step(b, rules, regrowth, f.n0, tempo === LITERAL && beats >= 9 ? PACED : tempo);
             const now = tally(rules, f, b);
             expect(now).not.toBeNull();
             expect(cmpStrength(last, now!)).toBeLessThanOrEqual(0);
             last = now!;
           }
           expect(b.ord.length).toBe(0);
-          expect(beats).toBeLessThan(brisk ? 12 : 120);
+          expect(beats).toBeLessThan(tempo === BRISK ? 12 : 140);
           expect(strengthText(last)).toBe(strengthText(evaluate(rules, f)));
         }
       }

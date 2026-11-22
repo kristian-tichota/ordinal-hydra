@@ -173,7 +173,7 @@ function volley(f: Fighter): Strength {
   return slowStrength(f, c);
 }
 
-/** Rules an opponent fights by, as RULE_TEXT and PSI_RULE_TEXT state them. */
+/** Rules an opponent fights by. */
 export interface Rules {
   lull?: boolean;
   torch?: boolean;
@@ -440,6 +440,17 @@ export const VISIBLE = 12;
 const DETAIL = 6;
 const SWEEP = 3;
 
+export const BLOW = 0;
+export const HEADS = 1;
+export const COPIES = 2;
+export const NECKS = 3;
+
+/** How much one snapshot may skip: nothing, what cannot be drawn, or everything inside a root neck. */
+export const LITERAL = 0;
+export const PACED = 1;
+export const BRISK = 2;
+export type Tempo = typeof LITERAL | typeof PACED | typeof BRISK;
+
 /** Cuts whole copies until the battle stands at mark, a state below it. */
 function settleAt(b: Battle, mark: Ord, rules: Rules, regrowth: Regrowth, n0: number): Battle {
   for (let guard = 0; guard < 64 && b.ord.length > 0 && cmp(b.ord, mark) > 0; guard++) {
@@ -450,8 +461,10 @@ function settleAt(b: Battle, mark: Ord, rules: Rules, regrowth: Regrowth, n0: nu
   return b;
 }
 
-/** Steps a battle one snapshot, each a visible change: blows while regrowth can be drawn, then whole copies, runs, and root necks. */
+/** Steps a battle one snapshot, each a visible change: single blows, then blows while regrowth can be drawn, then whole copies, runs, and root necks. */
 export class Unfold {
+  /** What the last step cut: one head, bare root heads, whole copies, or whole root necks. */
+  kind: typeof BLOW | typeof HEADS | typeof COPIES | typeof NECKS = BLOW;
   private readonly open: { mark: Ord; exp: Ord }[] = [];
   private done: Ord | null = null;
 
@@ -460,32 +473,49 @@ export class Unfold {
     this.done = null;
   }
 
-  /** Steps one snapshot; brisk skips the blows inside a root neck. */
-  step(b: Battle, rules: Rules, regrowth: Regrowth, n0: number, brisk = false): Battle {
+  /** True between root necks: no cut neck is partly regrown. */
+  get clean(): boolean {
+    return this.open.length === 0;
+  }
+
+  /** Steps one snapshot at a tempo; a literal step is exactly one blow. */
+  step(b: Battle, rules: Rules, regrowth: Regrowth, n0: number, tempo: Tempo = PACED): Battle {
     const open = this.open;
     while (open.length > 0 && cmp(b.ord, open[open.length - 1].mark) <= 0) this.done = open.pop()!.exp;
     const i = rules.volley ? 0 : b.ord.length - 1;
     const t = b.ord[i];
+    const brisk = tempo === BRISK;
+    this.kind = HEADS;
+    if (tempo === LITERAL) {
+      if (!isZero(t.exp)) {
+        this.kind = BLOW;
+        open.push({ mark: dropOne(b.ord, i), exp: t.exp });
+      }
+      return strike(b, rules, regrowth, n0, 1);
+    }
     if (isZero(t.exp) && !brisk) return strike(b, rules, regrowth, n0, t.coef);
-    if (brisk || !Number.isFinite(shown(b, rules, n0))) return this.sweep(b, rules, regrowth, n0);
+    if (brisk || !Number.isFinite(shown(b, rules, n0))) return this.sweep(b, rules, regrowth, n0, brisk);
     const thinning = this.done !== null && cmp(this.done, t.exp) === 0;
     const drawn = regrown(regrowth, rules.lull && !b.mark ? n0 : b.n) <= VISIBLE;
     let next: Battle;
     if (!thinning && open.length < DETAIL && (drawn || open.length === 0)) {
+      this.kind = BLOW;
       open.push({ mark: dropOne(b.ord, i), exp: t.exp });
       next = strike(b, rules, regrowth, n0, 1);
     } else {
-      next = consume(b, rules, regrowth, n0, t.coef > VISIBLE ? t.coef : t.coef >= SWEEP ? t.coef - Math.floor(t.coef / SWEEP) : 1);
+      this.kind = COPIES;
+      next = consume(b, rules, regrowth, n0, t.coef > VISIBLE ? t.coef : t.coef - Math.floor(t.coef / 2));
     }
-    return open.length > 0 && !rules.volley && !Number.isFinite(shown(next, rules, n0)) ? this.sweep(next, rules, regrowth, n0) : next;
+    return open.length > 0 && !rules.volley && !Number.isFinite(shown(next, rules, n0)) ? this.sweep(next, rules, regrowth, n0, false) : next;
   }
 
-  /** Finishes the opened root neck, or cuts a third of the remaining root runs. */
-  private sweep(b: Battle, rules: Rules, regrowth: Regrowth, n0: number): Battle {
+  /** Finishes the opened root neck, or cuts one root run, or a third of them when brisk. */
+  private sweep(b: Battle, rules: Rules, regrowth: Regrowth, n0: number, brisk: boolean): Battle {
     const mark = this.open.length > 0 && !rules.volley ? this.open[0].mark : null;
     this.reset();
+    this.kind = NECKS;
     if (mark) return settleAt(b, mark, rules, regrowth, n0);
-    for (let runs = Math.ceil(b.ord.length / SWEEP); runs > 0 && b.ord.length > 0; runs--) b = consume(b, rules, regrowth, n0, b.ord[rules.volley ? 0 : b.ord.length - 1].coef);
+    for (let runs = brisk ? Math.ceil(b.ord.length / SWEEP) : 1; runs > 0 && b.ord.length > 0; runs--) b = consume(b, rules, regrowth, n0, b.ord[rules.volley ? 0 : b.ord.length - 1].coef);
     return b;
   }
 }

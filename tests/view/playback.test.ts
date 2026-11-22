@@ -60,6 +60,25 @@ describe("duel playback", () => {
     expect(play.spent).toBe(true);
   });
 
+  it("opens with single blows unless hurried, and holds the blows while stalled", () => {
+    const play = new Playback();
+    play.start(false);
+    for (let i = 0; i < VIEW.duelLiteralBeats; i++) {
+      expect(play.literal).toBe(true);
+      blowLength(play);
+    }
+    expect(play.literal).toBe(false);
+    play.start(false);
+    play.hurry();
+    expect(play.literal).toBe(false);
+    play.start(false);
+    play.stall(1000);
+    play.advance(0.9);
+    expect(play.strikes()).toBe(false);
+    play.advance(0.1 + (VIEW.duelStepMs * 0.6) / 1000);
+    expect(play.strikes()).toBe(true);
+  });
+
   it("skips the finish for a killed hydra and holds the result", () => {
     const play = new Playback();
     play.start(false);
