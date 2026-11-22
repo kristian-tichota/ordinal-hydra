@@ -92,7 +92,7 @@ export class Heads {
         if (sprout.visible) {
           sprout.position.set(x[s] - ey * r * 0.9, y[s] + ex * r * 0.9);
           sprout.rotation = Math.atan2(ex, -ey) + Math.PI / 2;
-          sprout.scale.set((r * 7) / SPROUT_SIZE);
+          sprout.scale.set((r * 13) / SPROUT_SIZE);
         }
         continue;
       }
@@ -130,7 +130,7 @@ export class Heads {
         const ly = TIP * sc;
         sprout.position.set(hx + fx * ly, hy + fy * ly);
         sprout.rotation = aim;
-        sprout.scale.set((r * 3.2) / SPROUT_SIZE);
+        sprout.scale.set((r * 4.3) / SPROUT_SIZE);
       }
     }
   }

@@ -281,13 +281,13 @@ export function createTextures(): Textures {
 function sprout(label: number): Texture {
   return make(SPROUT_SIZE, SPROUT_SIZE, (g) => {
     const c = SPROUT_SIZE / 2;
-    const base = SPROUT_SIZE - 14;
-    const reach = 0.44 * SPROUT_SIZE;
-    const u = 0.15 * SPROUT_SIZE;
+    const base = SPROUT_SIZE - 12;
+    const reach = (label === 1 ? 0.34 : 0.44) * SPROUT_SIZE;
+    const u = 0.2 * SPROUT_SIZE;
     g.fillStyle = g.strokeStyle = WHITE;
     g.lineCap = g.lineJoin = "round";
     for (let i = 0; i < label; i++) {
-      const a = label === 1 ? 0 : (i / (label - 1) - 0.5) * 1.1;
+      const a = label === 1 ? 0 : (i / (label - 1) - 0.5) * 1.5;
       const ex = c + Math.sin(a) * reach;
       const ey = base - Math.cos(a) * reach;
       g.lineWidth = 0.075 * SPROUT_SIZE;
