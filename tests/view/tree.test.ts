@@ -96,6 +96,28 @@ describe("tree folding", () => {
     expect(buf.depth[buf.focus]).toBeGreaterThan(1);
     expect(buf.times[buf.focus]).toBeLessThanOrEqual(3);
   });
+
+  it("expands huge duel multipliers within headCap while conserving head count", () => {
+    const buf = new TreeBuf();
+    const ord = [
+      { exp: [{ exp: [{ exp: [], coef: 1 }], coef: 1 }], coef: 1000 },
+      { exp: [{ exp: [], coef: 1 }], coef: 500 },
+    ];
+    buildOrd(buf, ord, 12, false);
+    const stats = ends(buf);
+    expect(stats.ends).toBeGreaterThan(8);
+    expect(stats.ends).toBeLessThanOrEqual(VIEW.headCap);
+    expect(stats.heads).toBe(1500);
+    expect(buf.times[buf.focus]).toBe(1);
+    for (let i = 0; i < buf.count; i++) {
+      for (let j = i + 1; j < buf.count; j++) {
+        expect(Math.hypot(buf.x[i] - buf.x[j], buf.y[i] - buf.y[j])).toBeGreaterThanOrEqual(buf.radius[i] + buf.radius[j] - 1e-4);
+      }
+    }
+    const cutKey = buf.key[buf.focus];
+    buildOrd(buf, [ord[0], { exp: ord[1].exp, coef: 499 }], 12, false);
+    expect(Array.from(buf.key.subarray(0, buf.count))).not.toContain(cutKey);
+  });
 });
 
 function rootKeys(buf: TreeBuf): number[] {

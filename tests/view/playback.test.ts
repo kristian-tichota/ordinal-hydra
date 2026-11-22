@@ -22,14 +22,19 @@ describe("duel playback", () => {
     expect(play.strikes()).toBe(false);
   });
 
-  it("speeds blows up down to the minimum gap", () => {
+  it("speeds blows up down to the minimum gap and eases back when winding down", () => {
     const play = new Playback();
     play.start(false);
     const first = blowLength(play);
     const second = blowLength(play);
     expect(second).toBeLessThan(first);
     for (let i = 0; i < 60; i++) blowLength(play);
-    expect(blowLength(play)).toBeLessThanOrEqual(VIEW.duelMinMs + 1);
+    const fast = blowLength(play);
+    expect(fast).toBeLessThanOrEqual(VIEW.duelMinMs + 1);
+    while (!play.blowOver(true)) play.advance(0.001);
+    expect(play.beatMs).toBeGreaterThan(fast);
+    for (let i = 0; i < 12; i++) while (!play.blowOver(true)) play.advance(0.001);
+    expect(play.beatMs).toBeCloseTo(VIEW.duelStepMs, 5);
   });
 
   it("keeps striking past the time that offers an early end", () => {

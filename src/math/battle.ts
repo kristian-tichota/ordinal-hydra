@@ -332,6 +332,7 @@ interface Frame {
 export interface Battle extends Frame {
   gain: Decimal;
   mark: Ord | null;
+  base?: Ord;
 }
 
 const REGROW_CAP = 2 ** 53;
@@ -449,6 +450,12 @@ export function consume(b: Battle, rules: Rules, regrowth: Regrowth, n0: number,
 /** Copies of a run that a duel draws one by one. */
 export const VISIBLE = 12;
 const DETAIL = 6;
+const MAX_BURSTS = 4;
+const ASTRO_DETAIL = 3;
+const ASTRO_SUCC_BURST = 8;
+const ASTRO_LIM_BURST = 4;
+const LITERAL_HEADS = 4;
+const FINAL_BLOWS = 3;
 const SWEEP = 3;
 
 export const BLOW = 0;
@@ -465,48 +472,33 @@ export type Tempo = typeof LITERAL | typeof PACED | typeof BRISK;
 /** Cuts whole copies until the battle stands at mark, a state below it. */
 function settleAt(b: Battle, mark: Ord, rules: Rules, regrowth: Regrowth, n0: number): Battle {
   for (let guard = 0; guard < 64 && b.ord.length > 0 && cmp(b.ord, mark) > 0; guard++) {
-    const t = b.ord[b.ord.length - 1];
+    const i = rules.volley ? 0 : b.ord.length - 1;
+    const t = b.ord[i];
     const kept = mark.find((m) => cmp(m.exp, t.exp) === 0)?.coef ?? 0;
     b = consume(b, rules, regrowth, n0, t.coef > kept ? t.coef - kept : t.coef);
   }
   return b;
 }
 
-/** Steps a battle one snapshot, each a visible change: single blows, then blows into each run, runs too large to draw at once, then root necks. */
+/** Steps a battle one snapshot, each a visible grow burst or degrow sweep. */
 export class Unfold {
   /** What the last step cut: one head, bare root heads, whole copies, or whole root necks. */
   kind: typeof BLOW | typeof HEADS | typeof COPIES | typeof NECKS = BLOW;
-  private readonly open: { mark: Ord; exp: Ord }[] = [];
+  private readonly open: { mark: Ord; exp: Ord; astro?: boolean }[] = [];
   private done: Ord | null = null;
-  private share = 0;
-  private shareExp: Ord | null = null;
-  private shareLeft = -1;
+  private unwinding = false;
+  private bursts = 0;
 
   reset(): void {
     this.open.length = 0;
     this.done = null;
-    this.shareExp = null;
+    this.unwinding = false;
+    this.bursts = 0;
   }
 
-  /** Returns how many copies of the run under the blade to draw, one per share still standing, or -1 for a run that draws whole. */
-  drawn(b: Battle, rules: Rules): number {
-    const t = b.ord[rules.volley ? 0 : b.ord.length - 1];
-    return t && t.coef > VISIBLE ? Math.ceil(t.coef / this.shareOf(t)) : -1;
-  }
-
-  /** Returns the copies one beat takes from a run too large to draw: a fixed share, so the run falls in at most VISIBLE beats. */
-  private shareOf(t: Term): number {
-    return this.shareExp && cmp(this.shareExp, t.exp) === 0 && this.shareLeft === t.coef ? this.share : Math.ceil(t.coef / VISIBLE);
-  }
-
-  /** Takes the given copies of a small run; a large run falls whole, or in shares when literal. */
-  private take(t: Term, small: number, literal = false): number {
-    if (t.coef <= VISIBLE) return small;
-    if (!literal) return t.coef;
-    this.share = this.shareOf(t);
-    this.shareExp = t.exp;
-    this.shareLeft = t.coef - this.share;
-    return this.share;
+  /** Returns -1 so Folder expands every run within the visual head budget. */
+  drawn(_b: Battle, _rules: Rules): number {
+    return -1;
   }
 
   /** True between root necks: no cut neck is partly regrown. */
@@ -514,39 +506,97 @@ export class Unfold {
     return this.open.length === 0;
   }
 
-  /** Steps one snapshot at a tempo; a literal step is exactly one blow. */
+  /** Steps one snapshot at a tempo; large runs clear in one sweep so every beat grows or degrows visibly. */
   step(b: Battle, rules: Rules, regrowth: Regrowth, n0: number, tempo: Tempo = PACED): Battle {
     const open = this.open;
     while (open.length > 0 && cmp(b.ord, open[open.length - 1].mark) <= 0) this.done = open.pop()!.exp;
+    if (open.length === 0) {
+      this.unwinding = false;
+      this.bursts = 0;
+    }
     const i = rules.volley ? 0 : b.ord.length - 1;
     const t = b.ord[i];
     const brisk = tempo === BRISK;
     this.kind = HEADS;
     if (tempo === LITERAL) {
-      if (isZero(t.exp)) return strike(b, rules, regrowth, n0, this.take(t, 1, true));
+      if (isZero(t.exp)) {
+        if (b.base) return this.finishAstro(b, rules, regrowth, n0);
+        return strike(b, rules, regrowth, n0, t.coef <= LITERAL_HEADS ? 1 : t.coef);
+      }
+      const inAstro = b.base !== undefined;
+      const r = inAstro ? Infinity : copiesAt(regrowth, rules.lull && !b.mark ? new Decimal(n0) : b.n);
+      if (!Number.isFinite(r) && !(rules.torch && isSucc(t.exp))) {
+        if (!rules.volley && (inAstro || open.length === 0) && open.length < ASTRO_DETAIL) return this.burstAstro(b, i, t);
+        return inAstro ? this.finishAstro(b, rules, regrowth, n0) : this.sweep(b, rules, regrowth, n0, false);
+      }
       this.kind = BLOW;
       open.push({ mark: dropOne(b.ord, i), exp: t.exp });
       return strike(b, rules, regrowth, n0, 1);
     }
-    if (isZero(t.exp) && !brisk) return strike(b, rules, regrowth, n0, this.take(t, t.coef));
-    if (brisk || !shown(b, rules, n0).isFinite()) return this.sweep(b, rules, regrowth, n0, brisk);
+    if (isZero(t.exp) && !brisk) {
+      if (b.base) return this.finishAstro(b, rules, regrowth, n0);
+      if (b.ord.length === 1) {
+        if (t.coef <= FINAL_BLOWS) return strike(b, rules, regrowth, n0, 1);
+        return strike(b, rules, regrowth, n0, t.coef - FINAL_BLOWS);
+      }
+      return strike(b, rules, regrowth, n0, t.coef);
+    }
+    if (brisk) return this.sweep(b, rules, regrowth, n0, true);
+    const inAstro = b.base !== undefined;
+    const r = inAstro ? Infinity : copiesAt(regrowth, rules.lull && !b.mark ? new Decimal(n0) : b.n);
+    const finite = !inAstro && shown(b, rules, n0).isFinite() && Number.isFinite(r);
+    if (!finite) {
+      const repeated = (this.done !== null && cmp(this.done, t.exp) === 0) || open.some((o) => cmp(o.exp, t.exp) === 0);
+      if (!rules.volley && !repeated && (inAstro || open.length === 0) && open.length < ASTRO_DETAIL && !(rules.torch && isSucc(t.exp))) return this.burstAstro(b, i, t);
+      return inAstro ? this.finishAstro(b, rules, regrowth, n0) : this.sweep(b, rules, regrowth, n0, false);
+    }
+    if (this.unwinding && open.length > 0) {
+      this.kind = COPIES;
+      const next = settleAt(b, open[open.length - 1].mark, rules, regrowth, n0);
+      return !rules.volley && !shown(next, rules, n0).isFinite() ? this.sweep(next, rules, regrowth, n0, false) : next;
+    }
     const thinning = this.done !== null && cmp(this.done, t.exp) === 0;
-    const r = copiesAt(regrowth, rules.lull && !b.mark ? new Decimal(n0) : b.n);
-    const opens = rules.volley ? r <= VISIBLE || open.length === 0 : Number.isFinite(r);
+    const repeated = rules.volley && open.some((o) => cmp(o.exp, t.exp) === 0);
     let next: Battle;
-    if (!thinning && open.length < DETAIL && opens) {
+    if (!thinning && !repeated && open.length < DETAIL && this.bursts < MAX_BURSTS) {
       this.kind = BLOW;
+      this.bursts++;
       open.push({ mark: dropOne(b.ord, i), exp: t.exp });
       next = strike(b, rules, regrowth, n0, 1);
-    } else {
+    } else if (!rules.volley && b.ord.length === 1 && finiteValue(t.exp) === 1 && t.coef > 1 && (open.length === 0 || (open.length === 1 && open[0].mark.length === 0))) {
       this.kind = COPIES;
-      next = consume(b, rules, regrowth, n0, this.take(t, t.coef - Math.floor(t.coef / 2)));
+      this.done = null;
+      next = consume(b, rules, regrowth, n0, t.coef - 1);
+    } else {
+      const cap = open.length >= DETAIL || this.bursts >= MAX_BURSTS;
+      if (cap) this.unwinding = true;
+      this.kind = COPIES;
+      next = cap && open.length > 0 ? settleAt(b, open[open.length - 1].mark, rules, regrowth, n0) : consume(b, rules, regrowth, n0, t.coef);
     }
     return open.length > 0 && !rules.volley && !shown(next, rules, n0).isFinite() ? this.sweep(next, rules, regrowth, n0, false) : next;
   }
 
+  /** Visually expands an astronomical neck into representative subtrees while keeping tally monotonic. */
+  private burstAstro(b: Battle, i: number, t: Term): Battle {
+    const rest = dropOne(b.ord, i);
+    const burst = isSucc(t.exp) ? ASTRO_SUCC_BURST : ASTRO_LIM_BURST;
+    this.kind = BLOW;
+    this.open.push({ mark: rest, exp: t.exp, astro: true });
+    return { ord: natSum(rest, fund([{ exp: t.exp, coef: 1 }], burst)), n: b.n, regrew: Infinity, gain: b.gain, mark: b.mark, base: b.base ?? b.ord };
+  }
+
+  /** Resolves an active astronomical burst by consuming its root neck cleanly. */
+  private finishAstro(b: Battle, rules: Rules, regrowth: Regrowth, n0: number): Battle {
+    const cleanOrd = b.base!;
+    const clean: Battle = { ord: cleanOrd, n: b.n, regrew: 0, gain: b.gain, mark: b.mark };
+    this.reset();
+    this.kind = NECKS;
+    return consume(clean, rules, regrowth, n0, cleanOrd[rules.volley ? 0 : cleanOrd.length - 1].coef);
+  }
+
   /** Finishes the opened root neck, or cuts one root run, or a third of them when brisk. */
   private sweep(b: Battle, rules: Rules, regrowth: Regrowth, n0: number, brisk: boolean): Battle {
+    if (b.base) return this.finishAstro(b, rules, regrowth, n0);
     const mark = this.open.length > 0 && !rules.volley ? this.open[0].mark : null;
     this.reset();
     this.kind = NECKS;
@@ -646,10 +696,10 @@ export function tally(rules: Rules, f: Fighter, b: Battle): Strength | null {
   if (c.isFinite()) return { kind: "num", mag: c };
   if (rules.volley || f.regrowth.kind === "const") {
     const total = evaluate(rules, f);
-    const rest = evaluate(rules, { ...f, ord: b.ord });
+    const rest = evaluate(rules, { ...f, ord: b.base ?? b.ord });
     return total.kind === "num" && rest.kind === "num" ? { kind: "num", mag: total.mag.sub(rest.mag).add(f.n0) } : null;
   }
-  const gone = minus(f.ord, b.ord);
+  const gone = minus(f.ord, b.base ?? b.ord);
   return gone && evaluate(rules, { ...f, ord: gone });
 }
 
@@ -663,6 +713,7 @@ export interface TermBattle {
 
 /** Nested copies drawn per graft, and the depth that grafts may reach, in the animation. */
 const GRAFT_CAP = 16;
+const GRAFT_STEP = 4;
 export const GRAFT_DEPTH = 20;
 
 /** Returns the depth of the head that the next blow cuts. */
@@ -748,6 +799,115 @@ export function strikeTerm(b: TermBattle, rules: Rules, regrowth: Regrowth, n0: 
   }
   const next: TermBattle = { term, n, regrew, gain: b.gain, mark };
   return orpheus ? settleTerm(next, n0) : next;
+}
+
+function dropAll(sum: Bu.B, i: number): Bu.B {
+  const rest = sum.slice();
+  rest.splice(i, 1);
+  return rest;
+}
+
+/** Replaces all copies of the summand at depth d with rep, rebuilding sums up to stop. */
+function rebuildAll(path: readonly Step[], d: number, rep: Bu.B, stop: number): Bu.B {
+  let sum = Bu.natAdd(dropAll(path[d].sum, path[d].i), rep);
+  for (let e = d - 1; e >= stop; e--) {
+    const p = path[e].sum[path[e].i];
+    sum = replaceOne(path[e].sum, path[e].i, [{ v: p.v, a: sum, n: 1 }]);
+  }
+  return sum;
+}
+
+/** Steps a Buchholz duel visually: grafts cardinal heads, expands bursts, and clears repeated runs in one sweep. */
+export class TermUnfold {
+  private lastBurst = -1;
+
+  reset(): void {
+    this.lastBurst = -1;
+  }
+
+  step(b: TermBattle, rules: Rules, regrowth: Regrowth, n0: number, literal: boolean): TermBattle {
+    const path: Step[] = [];
+    for (let sum = b.term, first = !!rules.volley; ; first = false) {
+      const i = first ? 0 : sum.length - 1;
+      path.push({ sum, i });
+      if (sum[i].a.length === 0) break;
+      sum = sum[i].a;
+    }
+    const last = path.length - 1;
+    const head = path[last].sum[path[last].i];
+    if (last === 0) {
+      this.lastBurst = -1;
+      if (literal && head.n <= LITERAL_HEADS) return strikeTerm(b, rules, regrowth, n0, 1);
+      if (b.term.length === 1) {
+        if (head.n <= FINAL_BLOWS) return strikeTerm(b, rules, regrowth, n0, 1);
+        return strikeTerm(b, rules, regrowth, n0, head.n - FINAL_BLOWS);
+      }
+      return strikeTerm(b, rules, regrowth, n0, head.n);
+    }
+    if (head.v > 0) {
+      if (!literal && rules.volley && head.n > 1 && this.lastBurst === last) {
+        this.lastBurst = -1;
+        const term = rebuildAll(path, last, Bu.ZERO, 0);
+        return { term, n: b.n, regrew: 0, gain: b.gain + head.n, mark: b.mark };
+      }
+      this.lastBurst = last;
+      const orpheus = !!rules.lull;
+      const fresh = orpheus && !b.mark;
+      const mark = fresh ? replaceOne(b.term, path[0].i, Bu.ZERO) : b.mark;
+      const n = fresh ? n0 : b.n;
+      const r = regrown(regrowth, n);
+      const u = head.v - 1;
+      let j = last - 1;
+      while (j > 0 && path[j].sum[path[j].i].v > u) j--;
+      const y = path[j].sum[path[j].i];
+      let graft: Bu.B = [{ v: u, a: Bu.ZERO, n: 1 }];
+      const fit = Math.floor((GRAFT_DEPTH - last) / (last - j));
+      for (let k = Math.max(1, Math.min(r, GRAFT_STEP, fit)); k > 0; k--) graft = [{ v: u, a: rebuild(path, last, graft, j + 1), n: 1 }];
+      const term = rebuild(path, j, [{ v: y.v, a: rebuild(path, last, graft, j + 1), n: 1 }], 0);
+      const next: TermBattle = { term, n, regrew: r, gain: b.gain, mark };
+      return orpheus ? settleTerm(next, n0) : next;
+    }
+    const p = path[last - 1].sum[path[last - 1].i];
+    const orpheus = !!rules.lull;
+    const fresh = orpheus && !b.mark;
+    const mark = fresh ? replaceOne(b.term, path[0].i, Bu.ZERO) : b.mark;
+    const n = fresh ? n0 : b.n;
+    if (!literal && p.n > 1 && this.lastBurst === last - 1) {
+      this.lastBurst = -1;
+      const term = rebuildAll(path, last - 1, Bu.ZERO, 0);
+      const next: TermBattle = { term, n: rules.volley ? n : n + p.n, regrew: 0, gain: rules.volley ? b.gain + p.n : b.gain, mark };
+      return orpheus ? settleTerm(next, n0) : next;
+    }
+    if (literal && head.n <= LITERAL_HEADS) {
+      this.lastBurst = last - 1;
+      return strikeTerm(b, rules, regrowth, n0, 1);
+    }
+    const r = regrown(regrowth, n);
+    const trimmed = dropAll(p.a, path[last].i);
+    const torch = rules.torch && last === 1;
+    const count = torch ? 1 : r;
+    const term = rebuildAll(path, last - 1, [{ v: p.v, a: trimmed, n: count }], 0);
+    this.lastBurst = last - 1;
+    const next: TermBattle = { term, n: torch ? n + head.n : n, regrew: torch ? 0 : count, gain: b.gain, mark };
+    return orpheus ? settleTerm(next, n0) : next;
+  }
+}
+
+/** Returns true when a battle is down to its last simple blows and may decelerate to true speed. */
+export function windingDown(b: Battle, rules: Rules, regrowth: Regrowth, n0: number): boolean {
+  if (b.base || b.ord.length === 0) return false;
+  if (b.ord.length === 1 && isZero(b.ord[0].exp)) return true;
+  if (b.ord.length > 2) return false;
+  const top = b.ord[0];
+  if (top.coef > 1 || finiteValue(top.exp) !== 1) return false;
+  if (b.ord.length === 2 && !isZero(b.ord[1].exp)) return false;
+  const at = rules.lull && !b.mark ? new Decimal(n0) : b.n;
+  return Number.isFinite(copiesAt(regrowth, at));
+}
+
+/** Returns true when a Buchholz battle is down to its bare root heads. */
+export function windingDownTerm(b: TermBattle): boolean {
+  return b.term.length === 1 && b.term[0].a.length === 0 && b.term[0].v === 0;
 }
 
 /** Returns the depth of a Buchholz hydra's deepest head; 0 when it has none. */

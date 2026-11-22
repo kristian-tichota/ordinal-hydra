@@ -3,8 +3,19 @@ import type { TreeBuf } from "./tree";
 
 const MAX = VIEW.maxNodes;
 const MAX_LEVELS = 65;
+const FOCUS_LEAF_MAX = 10;
+const FOCUS_BRANCH_MAX = 8;
+const SIDE_LEAF_MAX = 6;
+const SIDE_BRANCH_MAX = 5;
 
-/** Caps visible ends: the focus path opens first, then levels breadth-first, then runs split deepest-first; others carry ×n. */
+function mixKey(a: number, b: number): number {
+  let h = Math.imul(a ^ (b + 0x9e3779b9), 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  return (h ^ (h >>> 16)) | 0;
+}
+
+/** Caps visible ends: the focus path opens first, then levels breadth-first, then runs expand within budget. */
 export class Folder {
   private readonly leaves = new Float32Array(MAX);
   private readonly first = new Int16Array(MAX);
@@ -14,7 +25,7 @@ export class Folder {
   private readonly run = new Float32Array(MAX);
   private readonly members = new Uint16Array(MAX);
   private readonly open = new Uint8Array(MAX);
-  private readonly split = new Uint8Array(MAX);
+  private readonly show = new Uint16Array(MAX);
   private readonly unit = new Int16Array(MAX);
   private readonly level = new Int16Array(MAX_LEVELS + 1);
   private readonly up = new Int16Array(MAX);
@@ -22,18 +33,25 @@ export class Folder {
   private readonly path = new Uint8Array(MAX);
   private readonly focusLead = new Uint8Array(MAX);
   private readonly chain = new Int16Array(MAX_LEVELS + 1);
+  private readonly outParent = new Int16Array(MAX);
+  private readonly outDepth = new Uint8Array(MAX);
+  private readonly outKind = new Uint8Array(MAX);
+  private readonly outKey = new Int32Array(MAX);
+  private readonly outRank = new Int16Array(MAX);
+  private readonly outTimes = new Float32Array(MAX);
+  private outCount = 0;
   private levels = 0;
   private forced = 0;
   private focusOut = -1;
 
-  fold(buf: TreeBuf, cap: number): void {
+  fold(buf: TreeBuf, cap: number, expand = false): void {
     const n = buf.count;
     if (n <= 1) return;
     this.summarize(buf, n);
     this.groupRuns(buf, n);
     this.markPath(buf);
     const opened = this.openLevels(cap);
-    this.splitRuns(cap, opened);
+    this.splitRuns(cap, opened, expand);
     this.rewrite(buf, n);
   }
 
@@ -48,7 +66,7 @@ export class Folder {
       this.run[i] = buf.mult[i];
       this.members[i] = 1;
       this.open[i] = 0;
-      this.split[i] = 0;
+      this.show[i] = 1;
       this.map[i] = -1;
       this.path[i] = 0;
       this.focusLead[i] = 0;
@@ -106,12 +124,20 @@ export class Folder {
     return at;
   }
 
-  /** Counts visible ends below run lead c under the current open and split choices. */
+  /** Counts visible ends below run lead c under the current open and show choices. */
   private ends(c: number): number {
     if (!this.open[c]) return 1;
     let e = 0;
-    for (let k = this.first[c]; k >= 0; k = this.next[k]) if (this.lead[k] < 0) e += (this.split[k] ? this.run[k] : 1) * this.ends(k);
+    for (let k = this.first[c]; k >= 0; k = this.next[k]) if (this.lead[k] < 0) e += this.show[k] * this.ends(k);
     return e;
+  }
+
+  /** Counts emitted tree nodes below run lead c under the current open and show choices. */
+  private subNodes(c: number): number {
+    if (!this.open[c]) return 1;
+    let s = 1;
+    for (let k = this.first[c]; k >= 0; k = this.next[k]) if (this.lead[k] < 0) s += this.show[k] * this.subNodes(k);
+    return s;
   }
 
   /** Opens run leads level by level within cap; returns the end count. */
@@ -141,61 +167,106 @@ export class Folder {
     return total;
   }
 
-  /** Shows every copy of a run, deepest level first, within cap. */
-  private splitRuns(cap: number, total: number): void {
+  /** Expands runs deepest level first within cap; when expand is set, large runs also partially expand. */
+  private splitRuns(cap: number, total: number, expand: boolean): void {
+    let usedNodes = expand ? this.subNodes(0) : 0;
+    const passes = expand ? 2 : 1;
     for (let l = this.levels - 1; l >= 0; l--) {
-      for (let u = this.level[l]; u < this.level[l + 1]; u++) {
-        const c = this.unit[u];
-        if (this.run[c] < 2 || this.members[c] !== this.run[c]) continue;
-        const cost = (this.run[c] - 1) * this.ends(c);
-        if (total + cost > cap) continue;
-        total += cost;
-        this.split[c] = 1;
+      for (let pass = 0; pass < passes; pass++) {
+        for (let u = this.level[l]; u < this.level[l + 1]; u++) {
+          const c = this.unit[u];
+          if (this.run[c] < 2) continue;
+          const onFocus = this.focusLead[c] === 1;
+          if (expand && (pass === 0) !== onFocus) continue;
+          const exact = this.members[c] === this.run[c];
+          if (!expand && !exact) continue;
+          const e = this.ends(c);
+          if (!expand) {
+            const cost = (this.run[c] - 1) * e;
+            if (total + cost > cap) continue;
+            total += cost;
+            this.show[c] = this.run[c];
+            continue;
+          }
+          const sn = this.subNodes(c);
+          const fitHeads = 1 + Math.floor(Math.max(0, cap - total) / e);
+          const fitNodes = 1 + Math.floor(Math.max(0, MAX - usedNodes) / sn);
+          const limit = exact ? this.run[c] : onFocus ? (e === 1 ? FOCUS_LEAF_MAX : FOCUS_BRANCH_MAX) : e === 1 ? SIDE_LEAF_MAX : SIDE_BRANCH_MAX;
+          const k = Math.min(Math.floor(this.run[c]), limit, fitHeads, fitNodes);
+          if (k <= 1) continue;
+          total += (k - 1) * e;
+          usedNodes += (k - 1) * sn;
+          this.show[c] = k;
+        }
       }
     }
   }
 
-  /** Compacts the visible nodes in place and remaps the focus onto them. */
+  /** Compacts the visible nodes via scratch arrays and remaps focus onto them. */
   private rewrite(buf: TreeBuf, n: number): void {
-    buf.count = 0;
+    this.outCount = 0;
     this.focusOut = -1;
-    this.emit(buf, 0, 0, -1, 1, buf.focus > 0);
+    this.emit(buf, 0, 0, -1, 1, buf.focus > 0, 0, -1);
+    const m = this.outCount;
+    buf.count = m;
+    for (let i = 0; i < m; i++) {
+      buf.parent[i] = this.outParent[i];
+      buf.depth[i] = this.outDepth[i];
+      buf.kind[i] = this.outKind[i];
+      buf.key[i] = this.outKey[i];
+      buf.rank[i] = this.outRank[i];
+      buf.times[i] = this.outTimes[i];
+    }
     for (let i = 1; i < n; i++) {
       if (this.map[i] >= 0) continue;
       const e = this.eldest[this.lead[i] >= 0 ? this.lead[i] : i];
       this.map[i] = this.map[e] >= 0 ? this.map[e] : this.map[this.up[i]];
     }
-    const m = buf.count;
     buf.kids.fill(0, 0, m);
     for (let i = 1; i < m; i++) buf.kids[buf.parent[i]]++;
     if (buf.focus >= 0) buf.focus = this.focusOut >= 0 ? this.focusOut : this.map[buf.focus];
   }
 
-  /** Writes node i at the next output index using the choices of run lead u; a folded run shows its eldest copy. */
-  private emit(buf: TreeBuf, i: number, u: number, out: number, copies: number, onFocus: boolean): void {
-    const m = buf.count++;
+  /** Writes node i into scratch arrays using the choices of run lead u. */
+  private emit(buf: TreeBuf, i: number, u: number, out: number, copies: number, onFocus: boolean, salt: number, rankOverride: number): void {
+    if (this.outCount >= MAX) return;
+    const m = this.outCount++;
     const opened = this.open[u] === 1 && this.first[i] >= 0;
-    this.map[i] = m;
-    buf.depth[m] = buf.depth[i];
-    buf.kind[m] = buf.kind[i];
-    buf.key[m] = buf.key[i];
-    buf.rank[m] = buf.rank[i];
-    buf.parent[m] = out;
-    buf.times[m] = copies * (opened || this.first[i] < 0 ? 1 : this.leaves[i]);
+    if (salt === 0 && this.map[i] < 0) this.map[i] = m;
+    this.outDepth[m] = buf.depth[i];
+    this.outKind[m] = buf.kind[i];
+    this.outKey[m] = salt === 0 ? buf.key[i] : mixKey(buf.key[i], salt);
+    this.outRank[m] = rankOverride >= 0 ? rankOverride : buf.rank[i];
+    this.outParent[m] = out;
+    this.outTimes[m] = copies * (opened || this.first[i] < 0 ? 1 : this.leaves[i]);
     if (!opened) {
       if (onFocus) this.focusOut = m;
       return;
     }
     for (let a = this.first[i], b = this.first[u]; a >= 0 && b >= 0; ) {
       const hit = onFocus && this.focusLead[b] === 1;
-      if (this.split[b]) {
+      const shown = this.show[b];
+      if (shown > 1 && this.members[a] === this.run[b] && shown === this.members[a]) {
         let newest = a;
         if (hit) {
           for (let d = a, k = this.members[a]; k > 0 && d >= 0; k--, d = this.next[d]) if (buf.rank[d] > buf.rank[newest]) newest = d;
         }
-        for (let d = a, k = this.members[a]; k > 0 && d >= 0; k--, d = this.next[d]) this.emit(buf, d, b, m, buf.mult[d], hit && d === newest);
+        for (let d = a, k = this.members[a]; k > 0 && d >= 0; k--, d = this.next[d]) this.emit(buf, d, b, m, buf.mult[d], hit && d === newest, salt, -1);
+      } else if (shown > 1) {
+        const rep = this.eldest[a];
+        const baseKey = buf.key[rep] ^ salt;
+        this.emit(buf, rep, b, m, this.run[b] - (shown - 1), false, salt, 0);
+        for (let q = 1; q < shown - 1; q++) this.emit(buf, rep, b, m, 1, false, mixKey(baseKey, q), q);
+        if (this.members[a] === this.run[b]) {
+          let newest = a;
+          for (let d = a, k = this.members[a]; k > 0 && d >= 0; k--, d = this.next[d]) if (buf.rank[d] > buf.rank[newest]) newest = d;
+          this.emit(buf, newest, b, m, 1, hit, salt, shown - 1);
+        } else {
+          const tipTag = (Math.floor(this.run[b]) % 0x7fffffff) | 0;
+          this.emit(buf, rep, b, m, 1, hit, mixKey(baseKey, tipTag), shown - 1);
+        }
       } else {
-        this.emit(buf, this.eldest[a], b, m, this.run[b], hit);
+        this.emit(buf, this.eldest[a], b, m, this.run[b], hit, salt, -1);
       }
       for (let k = this.members[a]; k > 0 && a >= 0; k--) a = this.next[a];
       for (let k = this.members[b]; k > 0 && b >= 0; k--) b = this.next[b];

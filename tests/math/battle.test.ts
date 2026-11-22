@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Battle, type Fighter, type Regrowth, type Rules, type TermBattle, battle, cmpStrength, evaluate, hardy, prepare, seek, shaveTerm, shown, shownTerm, slow, strengthText, strike, strikeTerm, tally, termDepth, Unfold, BRISK, LITERAL, PACED } from "../../src/math/battle";
+import { type Battle, type Fighter, type Regrowth, type Rules, type TermBattle, TermUnfold, battle, cmpStrength, evaluate, hardy, prepare, seek, shaveTerm, shown, shownTerm, slow, strengthText, strike, strikeTerm, tally, termDepth, Unfold, BRISK, LITERAL, PACED, windingDown } from "../../src/math/battle";
 import Decimal from "break_eternity.js";
 import * as Bu from "../../src/math/buchholz";
 import { bigText } from "../../src/math/magnitude";
@@ -173,6 +173,37 @@ describe("battle playback", () => {
       }
     }
   });
+
+  it("bursts astronomical necks, sweeps huge runs, and eases down for the final blows", () => {
+    const f = fighter(add(w(nat(4)), w(nat(3))), 10, { kind: "lin" });
+    let b: Battle = { ord: f.ord, n: new Decimal(f.n0), regrew: 0, gain: new Decimal(0), mark: null };
+    const u = new Unfold();
+    let sawAstro = false;
+    let sawEase = false;
+    let beats = 0;
+    for (; beats < 80 && b.ord.length > 0; beats++) {
+      if (windingDown(b, {}, f.regrowth, f.n0)) sawEase = true;
+      b = u.step(b, {}, f.regrowth, f.n0, PACED);
+      if (b.base) sawAstro = true;
+      expect(tally({}, f, b)).not.toBeNull();
+    }
+    expect([b.ord.length, sawAstro]).toEqual([0, true]);
+    expect(beats).toBeLessThan(30);
+    expect(sawEase).toBe(false);
+
+    const small = fighter(w(ONE), 20, { kind: "const", c: 20 });
+    let sb: Battle = { ord: small.ord, n: new Decimal(20), regrew: 0, gain: new Decimal(0), mark: null };
+    u.reset();
+    sb = u.step(sb, {}, small.regrowth, 20, PACED);
+    expect(sb.ord).toEqual([{ exp: [], coef: 20 }]);
+    expect(windingDown(sb, {}, small.regrowth, 20)).toBe(true);
+    sb = u.step(sb, {}, small.regrowth, 20, PACED);
+    expect(sb.ord).toEqual([{ exp: [], coef: 3 }]);
+    for (let left = 2; left >= 0; left--) {
+      sb = u.step(sb, {}, small.regrowth, 20, PACED);
+      expect(sb.ord.length ? sb.ord[0].coef : 0).toBe(left);
+    }
+  });
 });
 
 describe("winning blow", () => {
@@ -244,5 +275,19 @@ describe("Buchholz duels", () => {
     expect([cmpStrength(gBho(1e10), h), cmpStrength(gBho(2), h)]).toEqual([1, -1]);
     expect(cmpStrength(battle({ volley: true }, bho, LADDER), battle({}, bho, LADDER))).toBeLessThan(0);
     expect(strengthText(battle({ drain: true }, bho, LADDER))).toBe("H_ψ(Ω)(3)");
+  });
+
+  it("clears huge Buchholz sibling runs without stalling on one multiplier", () => {
+    let b: TermBattle = { term: psi(0, Bu.add(big(1), bnat(1))), n: 1000, regrew: 0, gain: 0, mark: null };
+    const u = new TermUnfold();
+    let changed = 0;
+    let prev = Bu.termHtml(b.term);
+    for (let i = 0; i < 10 && b.term.length > 0; i++) {
+      b = u.step(b, {}, { kind: "const", c: 1e6 }, 1000, false);
+      const now = Bu.termHtml(b.term);
+      if (now !== prev) changed++;
+      prev = now;
+    }
+    expect(changed).toBeGreaterThanOrEqual(4);
   });
 });

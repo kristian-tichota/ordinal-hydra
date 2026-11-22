@@ -2,7 +2,7 @@ import Decimal from "break_eternity.js";
 import type { Container } from "pixi.js";
 import { OPPONENTS, ROLE, type RuleId, SOLARIZED, type Style, type TierSpec, VIEW } from "../config";
 import { type DuelResult, goalStrength, opponent, regrowthLabel } from "../game/arena";
-import { BLOW, BRISK, type Battle, type Fighter, GRAFT_DEPTH, HEADS, LITERAL, PACED, type Regrowth, type Rules, type Strength, type TermBattle, Unfold, VISIBLE, cmpStrength, cutDepth, seek, shaveTerm, shown, shownTerm, strengthHtml, strikeTerm, tally, termDepth, weaken } from "../math/battle";
+import { BLOW, BRISK, type Battle, type Fighter, GRAFT_DEPTH, HEADS, LITERAL, PACED, type Regrowth, type Rules, type Strength, type TermBattle, TermUnfold, Unfold, VISIBLE, cmpStrength, cutDepth, seek, shaveTerm, shownTerm, strengthHtml, tally, termDepth, weaken, windingDown, windingDownTerm } from "../math/battle";
 import { bigText, numText } from "../math/magnitude";
 import { isSucc, isZero } from "../math/ordinal";
 import { cappedTree } from "../math/psi";
@@ -39,9 +39,6 @@ const RIM_W = 4;
 const FACE_W = 8;
 const FAN = 1.2;
 const CUT_AT = 0.62;
-const BLOW_GROWTH = 1.03;
-const CLIMB_BEATS = 50;
-const CLIMB_TOP = 1e15;
 const CLIMB = 4;
 const COUNT_PAD = 28;
 const ACT_SECONDS = 0.9;
@@ -78,7 +75,7 @@ export class DuelShow {
   active = false;
   private readonly play = new Playback();
   private readonly unfold = new Unfold();
-  private climbTop = new Decimal(CLIMB_TOP);
+  private readonly termUnfold = new TermUnfold();
   private readonly token: FoeToken;
   private readonly strikes: Strikes;
   private readonly feats: Feats;
@@ -181,12 +178,11 @@ export class DuelShow {
     this.battle = { ord: f.ord, n: new Decimal(f.n0), regrew: 0, gain: new Decimal(0), mark: null };
     this.tb = f.term ? { term: raw.term ?? f.term, n: f.n0, regrew: 0, gain: 0, mark: null } : null;
     this.unfold.reset();
+    this.termUnfold.reset();
     const tier = result.after > result.before ? spec.tiers[result.before] : result.psiAfter > result.psiBefore ? spec.psiTiers[result.psiBefore] : undefined;
     this.target = tier ? goalStrength(tier.goal) : null;
     this.winState = this.target?.kind === "num" && !f.term ? seek(this.battle, this.rules, this.regrowth, this.n0, this.target.mag) : null;
     this.reached = false;
-    const end0 = this.target ?? result.strength;
-    this.climbTop = end0.kind === "num" && end0.mag.lt(CLIMB_TOP) ? end0.mag : new Decimal(CLIMB_TOP);
     this.goals = [];
     this.won = [];
     this.ladderGoals(spec.tiers, result.before, result.after);
@@ -279,7 +275,12 @@ export class DuelShow {
       this.goalY = Math.min(token.lookY - HOVER, canopyY);
     }
     token.glide(this.goalX, this.goalY, dt);
-    s.sync(this.gap(), this.play.literal, this.rimAngle.value, this.view.scale, dt);
+    s.sync(this.gap(), this.play.literal || this.easing(), this.rimAngle.value, this.view.scale, dt);
+  }
+
+  /** Whether the hydra is simple enough to slow back toward full-weight blows. */
+  private easing(): boolean {
+    return this.tb ? windingDownTerm(this.tb) : windingDown(this.battle, this.rules, this.regrowth, this.n0);
   }
 
   /** Returns the length of the current beat in ms, as the playback times it. */
@@ -416,7 +417,7 @@ export class DuelShow {
     this.steer(dt);
     if (play.strikes()) this.land(focus);
     if (this.reached) return this.finish();
-    if (!play.blowOver()) return;
+    if (!play.blowOver(this.easing())) return;
     this.beat++;
     this.struck = false;
     if (this.slain() || this.tooDeep() || play.spent) this.finish();
@@ -443,8 +444,7 @@ export class DuelShow {
     if (this.foe.torch && cutNeck && !this.reached) this.attempt("torch");
     if (this.foe.lull && neckDone && !this.reached) this.attempt("lull");
     if (this.foe.volley && focus > 0 && !this.reached && !(this.style === "apollo" && this.rules.volley)) this.attempt("volley");
-    const run = this.tb ? undefined : this.battle.ord[this.rules.volley ? 0 : this.battle.ord.length - 1];
-    const copies = Math.max(after.regrew, run && run.coef > VISIBLE ? run.coef : 0);
+    const copies = after.regrew;
     this.badge.hidden = copies <= 1;
     if (this.badge.hidden) return;
     this.badge.textContent = `×${numText(copies)}`;
@@ -470,39 +470,17 @@ export class DuelShow {
     return !!t && !isZero(t.exp) && isSucc(t.exp);
   }
 
-  /** Steps the battle one beat: single blows, then a slow climb toward the goal, then slowly more snapshots per beat. */
+  /** Steps the battle one vivid structural beat: grow bursts and full-run degrow sweeps. */
   private advance(): void {
     const play = this.play;
-    const j = this.beat - VIEW.duelLiteralBeats + 1;
     if (this.tb) {
-      const blows = play.literal ? 1 : Math.ceil(BLOW_GROWTH ** Math.max(0, j));
-      for (let k = 0; k < blows && !this.slain() && !this.tooDeep() && !this.passed(); k++) this.tb = strikeTerm(this.tb, this.rules, this.regrowth, this.n0, play.literal ? 1 : Infinity);
+      const steps = play.brisk ? 2 : 1;
+      for (let k = 0; k < steps && !this.slain() && !this.tooDeep() && !this.passed(); k++) this.tb = this.termUnfold.step(this.tb, this.rules, this.regrowth, this.n0, play.literal);
       return;
     }
-    if (play.literal || (j <= CLIMB_BEATS && !play.brisk && this.climb(j))) {
-      if (play.literal) this.battle = this.unfold.step(this.battle, this.rules, this.regrowth, this.n0, LITERAL);
-      return;
-    }
-    const steps = Math.ceil(BLOW_GROWTH ** Math.max(0, j - CLIMB_BEATS));
-    const tempo = play.brisk ? BRISK : PACED;
-    for (let k = 0; k < steps && this.battle.ord.length > 0 && !this.passed(); k++) this.battle = this.unfold.step(this.battle, this.rules, this.regrowth, this.n0, tempo);
-  }
-
-  /** Moves the count to beat j's mark on a geometric path to the goal, or by one blow when already past it. */
-  private climb(j: number): boolean {
-    const { rules, regrowth, n0 } = this;
-    if (rules.volley || this.battle.ord.length === 0) return false;
-    const now = shown(this.battle, rules, n0);
-    if (!now.isFinite() || now.gte(this.climbTop)) return false;
-    const mark = this.climbTop.div(n0).pow(j / CLIMB_BEATS).mul(n0);
-    if (now.gte(mark)) {
-      this.battle = this.unfold.step(this.battle, rules, regrowth, n0, LITERAL);
-      return true;
-    }
-    const next = seek(this.battle, rules, regrowth, n0, mark.ceil());
-    if (!next || next === this.battle) return false;
-    this.battle = next;
-    return true;
+    if (this.battle.ord.length === 0) return;
+    const tempo = play.literal ? LITERAL : play.brisk ? BRISK : PACED;
+    this.battle = this.unfold.step(this.battle, this.rules, this.regrowth, this.n0, tempo);
   }
 
   /** Whether the count has reached the duel's goal. */
@@ -704,7 +682,7 @@ export class DuelShow {
 
   private show(): void {
     if (this.tb) buildPsi(this.buf, cappedTree(this.tb.term, VIEW.maxNodes - 1, this.rules.volley === true), this.rules.volley === true);
-    else buildOrd(this.buf, this.battle.ord, VISIBLE, this.rules.volley === true, this.unfold.drawn(this.battle, this.rules));
+    else buildOrd(this.buf, this.battle.ord, VISIBLE, this.rules.volley === true);
     this.view.apply(this.buf);
   }
 

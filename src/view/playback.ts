@@ -48,13 +48,14 @@ export class Playback {
     return true;
   }
 
-  /** Returns true when the current blow is over, and shortens the next one. */
-  blowOver(): boolean {
+  /** Returns true when the current blow is over, adjusting the next beat's speed. */
+  blowOver(easing = false): boolean {
     if (this.phase !== BLOWS || this.clock < this.gap) return false;
     this.clock = 0;
     this.struck = false;
     this.beats++;
-    this.gap = Math.max(VIEW.duelMinMs, this.gap * VIEW.duelDecay);
+    if (easing && !this.hurried) this.gap = Math.min(VIEW.duelStepMs, this.gap / VIEW.duelDecay);
+    else this.gap = Math.max(VIEW.duelMinMs, this.gap * VIEW.duelDecay);
     return true;
   }
 
