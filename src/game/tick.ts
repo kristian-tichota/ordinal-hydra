@@ -104,7 +104,7 @@ function bulkTierTwo(s: State, count: number): void {
   s.op = Math.min(cap, addStored(s.op, gain));
 }
 
-function tierTwo(s: State, ms: number): void {
+function tierTwo(s: State, ms: number, b: number): void {
   const period = 1000 / Math.min(MAX_RATE, tier2Speed(s));
   const runMax = (has(s, 2) || milestone(s, 1.5)) && s.autoMax;
   const runMarkup = has(s, 3) && s.autoMarkup;
@@ -122,8 +122,10 @@ function tierTwo(s: State, ms: number): void {
     s.acc.markup += ms;
     if (s.acc.markup >= period) {
       s.acc.markup -= period;
-      if (s.op + s.ord >= CORE.overflowOp && !inChal(s, 1)) markup(s, runMax);
-      else if (s.op + s.ord <= CORE.overflowOp && milestone(s, 1.5) && tier1Mult(s) <= COLLAPSE.idleTier1) markup(s, true);
+      if (s.op + s.ord >= CORE.overflowOp && !inChal(s, 1)) {
+        markup(s, runMax);
+        psiJump(s, b);
+      } else if (s.op + s.ord <= CORE.overflowOp && milestone(s, 1.5) && tier1Mult(s) <= COLLAPSE.idleTier1) markup(s, true);
     }
   }
   if (runMax && s.acc.max >= period && (free || (runMarkup && s.acc.markup >= period))) {
@@ -213,7 +215,7 @@ export function tick(s: State, ms: number, away = false): void {
   const tipped = s.ord >= eightCap;
   tierOne(s, ms, b);
   if (inChal(s, 8) && !tipped && ordPoints(s.ord, b, s.over) >= CORE.challengeEightCapOp * (wide ? SINGULARITY.wideEightOp : 1)) s.ord = eightCap;
-  tierTwo(s, ms);
+  tierTwo(s, ms, b);
   const passive = passiveOp(s);
   if (passive > 0) {
     s.acc.passive += (ms / 1000) * passive;

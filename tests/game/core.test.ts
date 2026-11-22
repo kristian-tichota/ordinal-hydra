@@ -153,6 +153,11 @@ describe("ordinal loop", () => {
     both.factors = [...CORE.factorMax];
     both.ord = PSI_START;
     expect(psiDriftRate(both)).toBe(0);
+    both.op = both.succAuto = both.limAuto = 1e272;
+    for (let i = 0; i < 10; i++) {
+      tick(both, 50);
+      expect(both.ord).toBeGreaterThanOrEqual(Math.min(both.succAuto, both.limAuto));
+    }
   });
 });
 
