@@ -472,7 +472,7 @@ function settleAt(b: Battle, mark: Ord, rules: Rules, regrowth: Regrowth, n0: nu
   return b;
 }
 
-/** Steps a battle one snapshot, each a visible change: single blows, then blows into each run, runs too large to draw in shares of at most VISIBLE, then root necks. */
+/** Steps a battle one snapshot, each a visible change: single blows, then blows into each run, runs too large to draw at once, then root necks. */
 export class Unfold {
   /** What the last step cut: one head, bare root heads, whole copies, or whole root necks. */
   kind: typeof BLOW | typeof HEADS | typeof COPIES | typeof NECKS = BLOW;
@@ -499,9 +499,10 @@ export class Unfold {
     return this.shareExp && cmp(this.shareExp, t.exp) === 0 && this.shareLeft === t.coef ? this.share : Math.ceil(t.coef / VISIBLE);
   }
 
-  /** Takes one share of a large run, or the given copies of a small one. */
-  private take(t: Term, small: number): number {
+  /** Takes the given copies of a small run; a large run falls whole, or in shares when literal. */
+  private take(t: Term, small: number, literal = false): number {
     if (t.coef <= VISIBLE) return small;
+    if (!literal) return t.coef;
     this.share = this.shareOf(t);
     this.shareExp = t.exp;
     this.shareLeft = t.coef - this.share;
@@ -522,7 +523,7 @@ export class Unfold {
     const brisk = tempo === BRISK;
     this.kind = HEADS;
     if (tempo === LITERAL) {
-      if (isZero(t.exp)) return strike(b, rules, regrowth, n0, this.take(t, 1));
+      if (isZero(t.exp)) return strike(b, rules, regrowth, n0, this.take(t, 1, true));
       this.kind = BLOW;
       open.push({ mark: dropOne(b.ord, i), exp: t.exp });
       return strike(b, rules, regrowth, n0, 1);

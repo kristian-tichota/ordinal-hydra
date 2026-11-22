@@ -73,9 +73,9 @@ export class Playback {
     return this.beats < VIEW.duelLiteralBeats && !this.hurried;
   }
 
-  /** True once each blow takes whole root necks: late in the duel, or hurried twice. */
+  /** True once each blow takes whole root necks: hurried twice. */
   get brisk(): boolean {
-    return this.rushed || this.elapsed >= VIEW.duelBriskMs;
+    return this.rushed;
   }
 
   /** True once the blows have used all their time. */

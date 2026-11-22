@@ -44,7 +44,7 @@ describe("duel playback", () => {
     expect(play.strikes()).toBe(true);
   });
 
-  it("turns brisk late or on a second hurry, and is spent at the time limit", () => {
+  it("turns brisk on a second hurry, and is spent at the time limit", () => {
     const play = new Playback();
     play.start(false);
     play.hurry();
@@ -52,11 +52,9 @@ describe("duel playback", () => {
     play.hurry();
     expect(play.brisk).toBe(true);
     play.start(false);
-    play.advance(VIEW.duelBriskMs / 1000 - 0.01);
-    expect(play.brisk).toBe(false);
+    play.advance(VIEW.duelMaxMs / 1000 - 0.01);
+    expect([play.brisk, play.spent]).toEqual([false, false]);
     play.advance(0.02);
-    expect([play.brisk, play.spent]).toEqual([true, false]);
-    play.advance((VIEW.duelMaxMs - VIEW.duelBriskMs) / 1000);
     expect(play.spent).toBe(true);
   });
 

@@ -40,6 +40,7 @@ Feature: Hydra view
     And the counter shows an exact count as a number or a Hardy symbol
     And a duel shows each ability briefly, then speeds up to many blows per second
     And a duel ends within about fifteen seconds with a sweep to the final count
+    And a won duel climbs steadily to its goal over the whole duel
 
   Scenario: Rules hinted, then shown
     Then each opponent and charm carries one terse, suggestive line
