@@ -30,7 +30,7 @@ try {
     let duels = 0;
     while (performance.now() < stop) {
       await new Promise((r) => setTimeout(r, 900));
-      if (duels++ % 4 === 0) game.duel("hercules");
+      if (duels++ % 4 === 0) game.duel("heracles");
       if (duels % 9 === 0) {
         game.markup();
         s.ord = 98765432;
