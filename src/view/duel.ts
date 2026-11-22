@@ -35,15 +35,15 @@ const RIM_W = 4;
 const FACE_W = 8;
 const FAN = 1.2;
 const CUT_AT = 0.62;
-const SINGLE_BLOWS = 10;
-const BLOW_GROWTH = 1.3;
-const TERM_BEATS = 24;
+const SINGLE_BLOWS = 4;
+const BLOW_GROWTH = 1.07;
+const TERM_BEATS = 56;
 const CLIMB = 4;
 const COUNT_PAD = 28;
-const ACT_SECONDS = 2;
-const WON_HOLD_MS = 3000;
+const ACT_SECONDS = 0.9;
+const WON_HOLD_MS = 2000;
 const FORWARD = 400;
-const BRIEF_SECONDS = 0.6;
+const BRIEF_SECONDS = 0.35;
 const LAND_AT = 0.5;
 
 /** An opponent ability in play, aimed where it began; brace is the hydra paying for the charms that will hold. */
@@ -114,7 +114,6 @@ export class DuelShow {
   private cutY = 0;
   private neckX = 0;
   private neckY = 0;
-  private hurried = false;
   private struck = false;
   private stumpAngle = 0;
   private beat = 0;
@@ -177,7 +176,6 @@ export class DuelShow {
     const end = this.target ?? result.strength;
     this.reach = this.goals.filter((g) => cmpStrength(end, g) >= 0).length;
     this.beat = 0;
-    this.hurried = false;
     this.struck = false;
     this.opening();
     const over = this.slain();
@@ -217,7 +215,6 @@ export class DuelShow {
 
   /** Speeds the remaining battle up. */
   hurry(): void {
-    if (this.play.phase === BLOWS) this.hurried = true;
     this.play.hurry();
   }
 
@@ -260,7 +257,7 @@ export class DuelShow {
 
   /** Returns the length of the current beat in ms, as the playback times it. */
   private gap(): number {
-    return this.hurried ? VIEW.duelMinMs : Math.max(VIEW.duelMinMs, VIEW.duelStepMs * VIEW.duelDecay ** this.beat);
+    return this.play.beatMs;
   }
 
   /** Lists the goals of a tier ladder above the starting counter; those from index from up to to are newly won. */

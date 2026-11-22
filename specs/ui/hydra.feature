@@ -38,11 +38,12 @@ Feature: Hydra view
     Then every beat of a duel changes the hydra visibly
     And a regrowth too large to draw appears once and falls in the next beat
     And the counter shows an exact count as a number or a Hardy symbol
-    And a duel ends within about thirty seconds with a sweep to the final count
+    And a duel shows each ability briefly, then speeds up to many blows per second
+    And a duel ends within about fifteen seconds with a sweep to the final count
 
   Scenario: Rules hinted, then shown
     Then each opponent and charm carries one terse, suggestive line
-    And a duel opens with fifteen single blows, or shares of a run too large to draw
+    And a duel opens with a few single blows, or shares of a run too large to draw
     And a run too large to draw falls in equal shares, at most twelve, one per beat
     And a won duel stops at the blow that reaches the goal and shows that hydra
     And each ability plays as one glyph and leaves a mark on the hydra

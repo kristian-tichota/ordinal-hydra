@@ -58,6 +58,11 @@ export class Playback {
     return true;
   }
 
+  /** Length of the current beat in ms. */
+  get beatMs(): number {
+    return this.gap;
+  }
+
   /** True once the blows have run long enough to offer ending the duel early. */
   get long(): boolean {
     return this.elapsed >= VIEW.duelEndMs;
