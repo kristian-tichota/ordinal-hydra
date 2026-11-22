@@ -76,15 +76,16 @@ function markIndex(ord: number): number {
   return Math.max(0, Math.min(BHO_INDEX, k));
 }
 
-function decompose(ord: number, depth = 0): PsiVal {
+function decompose(ord: number, floor: number, depth = 0): PsiVal {
   const k = markIndex(ord);
-  const rem = ord - PSI_START * 3 ** k;
+  let rem = ord - PSI_START * 3 ** k;
+  if (rem > 0 && Math.log10(rem) < floor) rem = 0;
   const table = MARKS[k].hole === "coef" ? SMALL_COEF : SMALL_EXP;
   if (depth >= 3 || rem + 1e265 < PSI_START) {
     const i = Math.max(0, Math.min(3, Math.floor((rem + 1e268) / PSI_UNIT)));
     return { k, x: { cnf: table[i] } };
   }
-  return { k, x: { psi: decompose(rem, depth + 1) } };
+  return { k, x: { psi: decompose(rem, floor, depth + 1) } };
 }
 
 function polyHtml(a: number, c: number, tail: string): string {
@@ -198,8 +199,8 @@ const POST = buildPostMarks();
 
 const LOG3 = Math.log10(3);
 
-/** Splits a stored post-BHO ordinal into its mark and slot; exact avoids overflow. */
-function postMark(ord: number, exact = false): { mark: Post; inner: number } {
+/** Splits a stored post-BHO ordinal into its mark and slot; exact avoids overflow and empties a slot below floor. */
+function postMark(ord: number, exact = false, floor = -Infinity): { mark: Post; inner: number } {
   const t = ord / BHO - 1;
   let k = Math.floor(t);
   let frac = Math.pow(3, t) - Math.pow(3, k);
@@ -211,13 +212,13 @@ function postMark(ord: number, exact = false): { mark: Post; inner: number } {
   let inner = frac < 1 ? BHO * frac : storedOf(Math.log10(frac * BHO));
   if (exact) {
     const log = top ? -Infinity : k * LOG3 + Math.log10(Math.pow(3, t - k) - 1);
-    inner = log < 0 ? BHO * Math.pow(10, log) : storedOf(log + Math.log10(BHO));
+    inner = log + BHO_LOG < floor ? 0 : log < 0 ? BHO * Math.pow(10, log) : storedOf(log + Math.log10(BHO));
   }
   return { mark: POST[Math.min(POST.length - 1, k + BHO_INDEX)], inner: inner < PSI_START ? 0 : Math.ceil(inner + 1e265) };
 }
 
 export function psiHtml(ord: number): string {
-  if (ord < BHO * (1 - 1e-9)) return valHtml(decompose(ord));
+  if (ord < BHO * (1 - 1e-9)) return valHtml(decompose(ord, -Infinity));
   if (ord <= BHO * (1 + 1e-9)) return "BHO";
   const { mark, inner } = postMark(ord);
   return inner === 0 ? mark.html.replace("·x", "").replace("x", "") : mark.html.replace("x", psiHtml(inner));
@@ -320,13 +321,13 @@ function kidsOfTerm(b: Bu.B): PNode[] {
   return b.map((t) => (t.n > 1 ? { label: t.v, kids: kidsOfTerm(t.a), copies: t.n } : { label: t.v, kids: kidsOfTerm(t.a) }));
 }
 
-/** Returns the Buchholz term of a stored ordinal; an empty slot continues the previous mark. */
-export function psiTerm(ord: number, depth = 0): Bu.B {
-  if (ord < BHO * (1 - 1e-9)) return termOfKids(psiTree(ord).kids);
+/** Returns the Buchholz term of a stored ordinal without remainders below 10^floor; an empty slot continues the previous mark. */
+export function psiTerm(ord: number, floor = -Infinity, depth = 0): Bu.B {
+  if (ord < BHO * (1 - 1e-9)) return termOfKids(psiTree(ord, floor).kids);
   if (ord <= BHO * (1 + 1e-9)) return Bu.psi(0, OMEGA2);
-  const { mark, inner } = postMark(Math.min(ord, LAST_MARK), true);
+  const { mark, inner } = postMark(Math.min(ord, LAST_MARK), true, floor);
   const open = inner === 0 || depth >= SLOT_DEPTH;
-  return Bu.psi(0, mark.arg(open ? mark.low : psiTerm(inner, depth + 1)));
+  return Bu.psi(0, mark.arg(open ? mark.low : psiTerm(inner, floor, depth + 1)));
 }
 
 /** Builds the hydra of a Buchholz term; a node's label is its cardinal level. */
@@ -352,8 +353,8 @@ export function cappedTree(b: Bu.B, budget: number, largestFirst: boolean): PNod
   return { label: 0, kids: cappedKids(b, { n: budget }, largestFirst) };
 }
 
-/** Builds the Buchholz hydra of a post-epsilon ordinal. */
-export function psiTree(ord: number): PNode {
-  if (ord >= BHO * (1 - 1e-9)) return treeOfTerm(psiTerm(ord));
-  return { label: 0, kids: [{ label: 0, kids: termKids(termOf(decompose(ord))) }] };
+/** Builds the Buchholz hydra of a post-epsilon ordinal without remainders below 10^floor. */
+export function psiTree(ord: number, floor = -Infinity): PNode {
+  if (ord >= BHO * (1 - 1e-9)) return treeOfTerm(psiTerm(ord, floor));
+  return { label: 0, kids: [{ label: 0, kids: termKids(termOf(decompose(ord, floor))) }] };
 }

@@ -22,7 +22,6 @@ export const VIEW = {
   headCap: 28,
   simHz: 60,
   hudHz: 12,
-  rebuildHz: 30,
   ring: 92,
   ringShrink: 0.86,
   ringMin: 0.5,

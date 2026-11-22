@@ -157,7 +157,7 @@ function finish(buf: TreeBuf, largestFirst?: boolean): void {
   buf.layout();
 }
 
-function addDigits(buf: TreeBuf, parent: number, n: number, base: number, extra: number): void {
+function addDigits(buf: TreeBuf, parent: number, n: number, base: number, extra: number, loose: number): void {
   let rest = Math.floor(n + 1e-9);
   const noise = n >= EXACT ? n * NOISE : 0;
   let heads = extra;
@@ -182,11 +182,11 @@ function addDigits(buf: TreeBuf, parent: number, n: number, base: number, extra:
     for (let i = 0; i < c; i++) {
       const k = buf.child(parent, PLAIN);
       if (k < 0) return;
-      addDigits(buf, k, e, base, 0);
+      addDigits(buf, k, e, base, 0, LOOSE_HEADS);
     }
     rest -= c * p;
   }
-  if (heads > LOOSE_HEADS) buf.child(parent, PLAIN, heads);
+  if (heads > loose) buf.child(parent, PLAIN, heads);
   else for (let i = 0; i < heads; i++) buf.child(parent, PLAIN);
 }
 
@@ -209,9 +209,9 @@ function addPsi(buf: TreeBuf, parent: number, node: PNode): void {
   }
 }
 
-/** Builds the hydra of ord written in base, with over extra heads on the root. */
-export function buildNumber(buf: TreeBuf, ord: number, over: number, base: number): void {
-  addDigits(buf, buf.reset(), ord, base, over);
+/** Builds the hydra of ord written in base, with over extra heads on the root; fold shows loose root heads as one counted head. */
+export function buildNumber(buf: TreeBuf, ord: number, over: number, base: number, fold = false): void {
+  addDigits(buf, buf.reset(), ord, base, over, fold ? 1 : LOOSE_HEADS);
   finish(buf);
 }
 

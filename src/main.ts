@@ -49,8 +49,8 @@ async function boot(): Promise<void> {
   });
   if (away > 0) ui.toast(`Offline · ${duration(away / 1000)}`);
 
-  startLoop(app, game, { view, fx, perf, pointer });
-  Object.assign(window, { hydra: { game, perf, view, ui } });
+  const pace = startLoop(app, game, { view, fx, perf, pointer });
+  Object.assign(window, { hydra: { game, perf, view, ui, pace } });
 }
 
 void boot();

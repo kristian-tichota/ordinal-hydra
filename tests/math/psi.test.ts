@@ -37,6 +37,16 @@ describe("post-epsilon ordinals", () => {
     expect(shape(psiTree(BHO))).toBe("0[0[Ω₂[]]]");
   });
 
+  it("hides remainders below a floor", () => {
+    const mark = PSI_START * 3 ** 20;
+    const ord = mark + PSI_START * 3 ** 12 + PSI_START * 9;
+    expect(shape(psiTree(ord, Math.log10(PSI_START * 3 ** 30)))).toBe(shape(psiTree(mark)));
+    expect(shape(psiTree(ord, Math.log10(PSI_START * 3 ** 11)))).toBe(shape(psiTree(mark + PSI_START * 3 ** 12)));
+    expect(shape(psiTree(ord, 0))).toBe(shape(psiTree(ord)));
+    expect(shape(psiTree(BHO * 2.5, Math.log10(BHO) + 2))).toBe(shape(psiTree(BHO * 2)));
+    expect(shape(psiTree(BHO * 2.5, 0))).toBe(shape(psiTree(BHO * 2.5)));
+  });
+
   it("keeps the slow-growing rank monotone over the marks", () => {
     let prev = slowKey(psiTerm(PSI_START));
     for (let k = 1; k <= 40; k++) {

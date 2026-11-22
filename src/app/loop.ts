@@ -6,6 +6,7 @@ import { offline, play } from "../game/tick";
 import { psiTree } from "../math/psi";
 import type { Fx } from "../view/fx";
 import type { HydraView } from "../view/hydra";
+import { type Manual, Pace, RESET, STEADY, TOUCHED } from "../view/pace";
 import type { PerfGraph } from "../view/perf";
 import { TreeBuf, buildNumber, buildPsi } from "../view/tree";
 import type { Controller } from "./controller";
@@ -13,7 +14,6 @@ import type { Pointer } from "./input";
 
 const SIM_MS = 1000 / VIEW.simHz;
 const HUD_MS = 1000 / VIEW.hudHz;
-const REBUILD_MS = 1000 / VIEW.rebuildHz;
 const SAVE_MS = 10000;
 const OFFLINE_MS = 1000;
 const MAX_SIM_STEPS = 6;
@@ -25,18 +25,19 @@ interface Scene {
   pointer: Pointer;
 }
 
-/** Runs the fixed-rate simulation, hydra rebuilds, interface updates, and autosave every frame. */
-export function startLoop(app: Application, game: Controller, { view, fx, perf, pointer }: Scene): void {
+/** Runs the fixed-rate simulation, hydra rebuilds, interface updates, and autosave every frame; returns the pace. */
+export function startLoop(app: Application, game: Controller, { view, fx, perf, pointer }: Scene): Pace {
   const buf = new TreeBuf();
+  const pace = new Pace();
   let wall = Date.now();
   let simCarry = 0;
   let hudCarry = HUD_MS;
-  let rebuildCarry = REBUILD_MS;
   let saveCarry = 0;
   let time = 0;
-  let shownOrd = -1;
-  let shownOver = -1;
-  let shownBase = -1;
+  let stale = true;
+  let simState = game.s;
+  let simOrd = -1;
+  let simOver = -1;
 
   const simulate = (now: number): void => {
     const s = game.s;
@@ -56,16 +57,16 @@ export function startLoop(app: Application, game: Controller, { view, fx, perf, 
     if (simCarry >= SIM_MS) simCarry = 0;
   };
 
-  const rebuild = (): void => {
+  /** Classifies a change of the ordinal made outside the simulation. */
+  const manual = (): Manual => {
     const s = game.s;
-    const psi = psiMode(s);
-    const b = psi ? 0 : base(s);
-    if (!game.dirty && s.ord === shownOrd && s.over === shownOver && b === shownBase) return;
-    shownOrd = s.ord;
-    shownOver = s.over;
-    shownBase = b;
-    if (psi) buildPsi(buf, psiTree(s.ord));
-    else buildNumber(buf, s.ord, s.over, b);
+    if (s !== simState || s.ord < simOrd) return RESET;
+    return s.ord !== simOrd || s.over !== simOver ? TOUCHED : STEADY;
+  };
+
+  const rebuild = (): void => {
+    if (pace.psi) buildPsi(buf, psiTree(pace.ord, pace.floor));
+    else buildNumber(buf, pace.ord, pace.over, pace.base, pace.fold);
     view.apply(buf);
   };
 
@@ -80,15 +81,22 @@ export function startLoop(app: Application, game: Controller, { view, fx, perf, 
   app.ticker.add((ticker: Ticker) => {
     const started = performance.now();
     const now = Date.now();
+    const acted = manual();
     simulate(now);
     const dt = Math.min(0.1, ticker.deltaMS / 1000);
     time += dt;
 
-    rebuildCarry += ticker.deltaMS;
-    if (!game.duelShow.active && (game.dirty || rebuildCarry >= REBUILD_MS)) {
+    const s = game.s;
+    simState = s;
+    simOrd = s.ord;
+    simOver = s.over;
+    const psi = psiMode(s);
+    const changed = pace.step(s.ord, s.over, psi ? 3 : base(s), psi, dt, acted);
+    stale ||= changed;
+    if (!game.duelShow.active && (game.dirty || stale)) {
       rebuild();
       game.dirty = false;
-      rebuildCarry = 0;
+      stale = false;
     }
 
     const duel = game.duelShow;
@@ -108,4 +116,5 @@ export function startLoop(app: Application, game: Controller, { view, fx, perf, 
     }
     perf.record(ticker.deltaMS, performance.now() - started);
   });
+  return pace;
 }
