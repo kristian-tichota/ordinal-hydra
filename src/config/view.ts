@@ -56,7 +56,7 @@ export const VIEW = {
   sparkles: 320,
   duelStepMs: 600,
   duelDecay: 0.78,
-  duelMinMs: 60,
+  duelMinMs: 200,
   duelLiteralBeats: 4,
   duelEndMs: 3000,
   duelMaxMs: 16000,

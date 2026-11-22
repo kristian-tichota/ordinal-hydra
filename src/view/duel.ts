@@ -2,7 +2,7 @@ import Decimal from "break_eternity.js";
 import type { Container } from "pixi.js";
 import { OPPONENTS, ROLE, type RuleId, SOLARIZED, type Style, type TierSpec, VIEW } from "../config";
 import { type DuelResult, goalStrength, opponent, regrowthLabel } from "../game/arena";
-import { BLOW, BRISK, type Battle, type Fighter, GRAFT_DEPTH, HEADS, LITERAL, PACED, type Regrowth, type Rules, type Strength, type TermBattle, Unfold, VISIBLE, cmpStrength, cutDepth, seek, shown, shownTerm, strengthHtml, strikeTerm, tally, weaken } from "../math/battle";
+import { BLOW, BRISK, type Battle, type Fighter, GRAFT_DEPTH, HEADS, LITERAL, PACED, type Regrowth, type Rules, type Strength, type TermBattle, Unfold, VISIBLE, cmpStrength, cutDepth, seek, shaveTerm, shown, shownTerm, strengthHtml, strikeTerm, tally, termDepth, weaken } from "../math/battle";
 import { bigText, numText } from "../math/magnitude";
 import { isSucc, isZero } from "../math/ordinal";
 import { cappedTree } from "../math/psi";
@@ -35,8 +35,8 @@ const RIM_W = 4;
 const FACE_W = 8;
 const FAN = 1.2;
 const CUT_AT = 0.62;
-const BLOW_GROWTH = 1.01;
-const CLIMB_BEATS = 160;
+const BLOW_GROWTH = 1.03;
+const CLIMB_BEATS = 50;
 const CLIMB_TOP = 1e15;
 const CLIMB = 4;
 const COUNT_PAD = 28;
@@ -45,6 +45,8 @@ const WON_HOLD_MS = 2000;
 const FORWARD = 400;
 const BRIEF_SECONDS = 0.35;
 const LAND_AT = 0.5;
+const SHAVE_MS = 260;
+const SHAVE_BEATS = 8;
 
 /** An opponent ability in play, aimed where it began; brace is the hydra paying for the charms that will hold. */
 interface Act {
@@ -123,6 +125,9 @@ export class DuelShow {
   private sweepFrom = 0;
   private sweepTo = 0;
   private sweepR = 0;
+  private layers = 0;
+  private shaved = 0;
+  private descentMs = 0;
   private readonly rimAngle = new Spring();
   private readonly rimR = new Spring();
   private readonly faceX = new Spring();
@@ -529,13 +534,36 @@ export class DuelShow {
     this.strikes.hit(this.gap());
   }
 
+  /** Cuts a Buchholz hydra down to its root heads, a layer or more per beat, while the tool crosses the rim. */
+  private descend(): void {
+    const tb = this.tb;
+    if (!tb) return;
+    const elapsed = this.descentMs + this.play.clock;
+    const beats = Math.min(this.layers, SHAVE_BEATS);
+    const due = Math.min(this.layers, Math.ceil(((Math.floor(elapsed / SHAVE_MS) + 1) * this.layers) / beats));
+    if (this.shaved < due) {
+      let term = tb.term;
+      for (; this.shaved < due; this.shaved++) term = shaveTerm(term, termDepth(term));
+      this.tb = { term, n: tb.n, regrew: tb.regrew, gain: tb.gain, mark: tb.mark };
+      this.show();
+      this.token.strike();
+    }
+    const s = Math.min(1, elapsed / this.descentMs);
+    const a = this.sweepFrom + (this.sweepTo - this.sweepFrom) * s * s * (3 - 2 * s);
+    this.goalX = this.view.polarX(a, this.sweepR);
+    this.goalY = this.view.polarY(a, this.sweepR);
+    this.token.face(this.view.polarX(a, 0), this.view.polarY(a, 0));
+  }
+
   /** Sweeps the tool across the rim while the remaining heads pop and the counter climbs to the final count. */
   private finishing(): void {
     const view = this.view;
+    if (this.play.clock < 0) return this.descend();
     const t = Math.min(1, this.play.clock / VIEW.duelFinishMs);
     if (this.collectPending) {
       this.collectPending = false;
       if (view.popCount === 0) view.collectHeads();
+      if (this.descentMs > 0) [this.sweepFrom, this.sweepTo] = [this.sweepTo, this.sweepFrom];
     }
     const swept = Math.min(1, t / POP_SPREAD);
     if (swept < 1 && view.popCount > 0) {
@@ -616,9 +644,14 @@ export class DuelShow {
     this.sum = "";
     duel.total.textContent = "";
     duel.count.classList.remove("frozen");
-    this.play.finish(this.reached || this.slain());
+    const over = this.reached || this.slain();
+    this.layers = !over && this.tb ? termDepth(this.tb.term) - 1 : 0;
+    this.shaved = 0;
+    this.descentMs = Math.min(this.layers, SHAVE_BEATS) * SHAVE_MS;
+    this.play.finish(over, this.descentMs);
     this.badge.hidden = true;
-    if (this.reached) this.view.popCount = 0;
+    this.collectPending = this.descentMs > 0;
+    if (this.reached || this.collectPending) this.view.popCount = 0;
     else this.view.collectHeads();
     this.popped = 0;
     if (this.reached) this.reach = this.goalAt;

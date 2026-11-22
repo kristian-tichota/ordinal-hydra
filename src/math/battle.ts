@@ -749,3 +749,22 @@ export function strikeTerm(b: TermBattle, rules: Rules, regrowth: Regrowth, n0: 
   const next: TermBattle = { term, n, regrew, gain: b.gain, mark };
   return orpheus ? settleTerm(next, n0) : next;
 }
+
+/** Returns the depth of a Buchholz hydra's deepest head; 0 when it has none. */
+export function termDepth(b: Bu.B): number {
+  let d = 0;
+  for (const t of b) d = Math.max(d, 1 + termDepth(t.a));
+  return d;
+}
+
+/** Cuts every head at depth d; a parent left bare keeps its copies, and neighbouring bare heads merge. */
+export function shaveTerm(b: Bu.B, d: number): Bu.B {
+  const out: Bu.BTerm[] = [];
+  for (const t of b) {
+    const next: Bu.BTerm = t.a.length === 0 ? t : { v: t.v, a: d > 2 ? shaveTerm(t.a, d - 1) : Bu.ZERO, n: t.n };
+    const last = out[out.length - 1];
+    if (last && last.v === next.v && last.a.length === 0 && next.a.length === 0) out[out.length - 1] = { v: last.v, a: Bu.ZERO, n: last.n + next.n };
+    else out.push(next);
+  }
+  return out;
+}

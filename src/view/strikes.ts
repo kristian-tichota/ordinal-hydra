@@ -18,7 +18,6 @@ const KIND: Record<Style, number> = { heracles: CLUB, orpheus: NOTE, iolaus: BRA
 export const HOVER = 60;
 
 const LEAD = 0.4;
-const BRIEF_LEAD = 0.28;
 const BACK = 0.35;
 const BRIEF_BACK = 0.25;
 const BRIEF = 0.5;
@@ -238,7 +237,7 @@ export class Strikes {
   /** Poses the tool for the coming blow or its recovery; a negative clock holds. */
   draw(clock: number, gap: number, literal: boolean, rim: number, scale: number, dt: number, time: number): void {
     const t = this.token;
-    const lead = (literal ? LEAD : BRIEF_LEAD) * gap;
+    const lead = LEAD * gap;
     const p = clock < 0 ? 0 : clamp01((clock - STRIKE_AT * gap + lead) / lead);
     const looking = !Number.isNaN(t.lookX);
     this.k = literal ? 1 : BRIEF;

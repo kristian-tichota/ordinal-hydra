@@ -91,10 +91,10 @@ export class Playback {
     this.gap = VIEW.duelMinMs;
   }
 
-  /** Enters the finish; a killed hydra skips straight to its end. */
-  finish(killed: boolean): void {
+  /** Enters the finish after leadMs; a killed hydra skips straight to its end. */
+  finish(killed: boolean, leadMs = 0): void {
     this.phase = FINISH;
-    this.clock = killed ? VIEW.duelFinishMs : 0;
+    this.clock = killed ? VIEW.duelFinishMs : -leadMs;
   }
 
   /** Holds the result for ms. */

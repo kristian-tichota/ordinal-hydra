@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Battle, type Fighter, type Regrowth, type Rules, type TermBattle, battle, cmpStrength, evaluate, hardy, prepare, seek, shown, shownTerm, slow, strengthText, strike, strikeTerm, tally, Unfold, BRISK, LITERAL, PACED } from "../../src/math/battle";
+import { type Battle, type Fighter, type Regrowth, type Rules, type TermBattle, battle, cmpStrength, evaluate, hardy, prepare, seek, shaveTerm, shown, shownTerm, slow, strengthText, strike, strikeTerm, tally, termDepth, Unfold, BRISK, LITERAL, PACED } from "../../src/math/battle";
 import Decimal from "break_eternity.js";
 import * as Bu from "../../src/math/buchholz";
 import { bigText } from "../../src/math/magnitude";
@@ -210,6 +210,15 @@ describe("Buchholz duels", () => {
     expect(b.term.length).toBe(0);
     return shownTerm(b, rules, n0);
   };
+
+  it("cuts a hydra down to its root heads one layer at a time", () => {
+    let term = Bu.add(psi(0, psi(0, bnat(2))), psi(0, Bu.ZERO));
+    expect(termDepth(term)).toBe(3);
+    term = shaveTerm(term, 3);
+    expect(termDepth(term)).toBe(2);
+    term = shaveTerm(term, termDepth(term));
+    expect(term).toEqual([{ v: 0, a: Bu.ZERO, n: 2 }]);
+  });
 
   it("counts n₀ + G_T(c) with constant regrowth in either cutting order", () => {
     const two: Regrowth = { kind: "const", c: 2 };
