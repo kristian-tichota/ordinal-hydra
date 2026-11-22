@@ -1,8 +1,8 @@
 import { Container, Mesh, MeshGeometry, type Sprite, Texture } from "pixi.js";
 import { CHARMS, ROLE, SOLARIZED } from "../config";
 import { Curve, Discs, hull, ray, stroke, strokeIndices, strokeRows } from "./band";
-import { FREE, LIVE, SLOTS, type Slots } from "./slots";
-import { Spring } from "./spring";
+import { LIVE, SLOTS, type Slots } from "./slots";
+import { Spring, settle } from "./spring";
 import { DISC_RADIUS, EMBLEM_SIZE, type Textures, centered, mix } from "./textures";
 
 export const HYDRIA = 0;
@@ -29,6 +29,7 @@ const GAP_RAMP = 5;
 const WRAP_LEAD = 0.35;
 const WRAP_SPAN = 0.3;
 const WRAP_TAPER = 0.6;
+const GLIDE_W = 14;
 
 /** The worn charms on the hydra: water on the root necks, a lyre and a moly flower held at the body, and the aegis over the largest heads. */
 export class Charms {
@@ -46,6 +47,12 @@ export class Charms {
   private mask = 0;
   private readonly discs = new Discs(SLOTS + 1);
   private readonly curve = new Curve(SAMPLES);
+  private readonly glide = new Curve(SAMPLES);
+  private readonly vx = new Float64Array(SAMPLES);
+  private readonly vy = new Float64Array(SAMPLES);
+  private readonly vnx = new Float64Array(SAMPLES);
+  private readonly vny = new Float64Array(SAMPLES);
+  private glided = false;
   private readonly wrap: Mesh;
   private readonly wrapGeometry: MeshGeometry;
   private readonly wrapPositions = new Float32Array(strokeRows(SAMPLES) * 8);
@@ -139,7 +146,7 @@ export class Charms {
     sprite.scale.set((HELD * grown) / EMBLEM_SIZE);
   }
 
-  /** Lays the aegis along a soft hull of the live heads, thinning toward the smallest. */
+  /** Lays the aegis along a soft hull of the heads that stay, gliding to it, thinning toward the smallest. */
   private aegis(slots: Slots, r: number, dt: number): void {
     const { discs, curve } = this;
     const grown = this.shown[AEGIS];
@@ -150,10 +157,9 @@ export class Charms {
     discs.add(0, 0, Math.max(1, r));
     for (let n = 0; n < slots.orderCount && grown > 0.02; n++) {
       const s = slots.order[n];
-      if (state[s] === FREE || !leaf[s] || parent[s] < 0) continue;
+      if (state[s] !== LIVE || !leaf[s] || parent[s] < 0) continue;
       const size = Math.max(0, radius[s]);
       if (size > 0) discs.add(x[s], y[s], size * REACH + BAND_GAP * Math.min(1, size / GAP_RAMP));
-      if (state[s] !== LIVE) continue;
       const a = Math.atan2(restX[s], -restY[s]);
       lo = Math.min(lo, a);
       hi = Math.max(hi, a);
@@ -161,6 +167,7 @@ export class Charms {
     this.wrap.visible = discs.count > 1 && lo <= hi;
     if (!this.wrap.visible) {
       this.placed = false;
+      this.glided = false;
       return;
     }
     const stop = Math.max(hi, lo + WRAP_SPAN);
@@ -176,13 +183,38 @@ export class Charms {
     hull(discs, a0, hit[2], SOFT, SAMPLES, curve);
     curve.x[SAMPLES - 1] = hit[0];
     curve.y[SAMPLES - 1] = hit[1];
+    this.ease(dt);
     const wt = this.layer.worldTransform;
     const pixel = 1 / ((Math.hypot(wt.a, wt.b) || 1) * Math.min(globalThis.devicePixelRatio || 1, 2));
     const width = BAND * grown * (1 + FLASH * this.flashed[AEGIS]);
-    stroke(curve, width, WRAP_TAPER, pixel, this.wrapPositions, this.wrapUvs, this.wrapStart);
+    stroke(this.glide, width, WRAP_TAPER, pixel, this.wrapPositions, this.wrapUvs, this.wrapStart);
     this.wrapGeometry.buffers[0].update();
     this.wrapGeometry.buffers[1].update();
     this.px[AEGIS] = this.wrapStart[0];
     this.py[AEGIS] = this.wrapStart[1];
+  }
+
+  /** Eases every point and normal of the shown band toward the hull, or snaps on first show. */
+  private ease(dt: number): void {
+    const { curve, glide, vx, vy, vnx, vny } = this;
+    glide.count = curve.count;
+    for (let i = 0; i < curve.count; i++) {
+      if (!this.glided) {
+        glide.x[i] = curve.x[i];
+        glide.y[i] = curve.y[i];
+        glide.nx[i] = curve.nx[i];
+        glide.ny[i] = curve.ny[i];
+        vx[i] = vy[i] = vnx[i] = vny[i] = 0;
+        continue;
+      }
+      settle(glide.x, vx, i, curve.x[i], GLIDE_W, dt);
+      settle(glide.y, vy, i, curve.y[i], GLIDE_W, dt);
+      settle(glide.nx, vnx, i, curve.nx[i], GLIDE_W, dt);
+      settle(glide.ny, vny, i, curve.ny[i], GLIDE_W, dt);
+      const n = Math.hypot(glide.nx[i], glide.ny[i]) || 1;
+      glide.nx[i] /= n;
+      glide.ny[i] /= n;
+    }
+    this.glided = true;
   }
 }
