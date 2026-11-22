@@ -117,6 +117,8 @@ function duelsView(game: Game): View {
     const sw = toggle(() => game.useCharm(i));
     const back = refundButton(() => game.refundAbility("charm", i));
     const row = faint(line(charmBox.box, spec.name, back, sw));
+    row.value.textContent = spec.text;
+    row.value.classList.add("hint");
     row.label.insertAdjacentHTML("afterbegin", emblemSvg(spec.glyph, "g charm"));
     return { spec, sw, back, row, priced: laurelCost(spec.cost) };
   });
@@ -140,6 +142,7 @@ function duelsView(game: Game): View {
   };
   const cards = OPPONENTS.map((spec) => {
     const c = card(foes, `<i class="tok">${emblemSvg(spec.glyph, "")}</i>${spec.name}`, "foe");
+    c.el.appendChild(h("div", "faint start", spec.text));
     const start = c.el.appendChild(h("div", "faint start"));
     const [pips, dots] = pipRow(spec.tiers, "pips");
     const [psiPips, psiDots] = pipRow(spec.psiTiers, "pips psi");

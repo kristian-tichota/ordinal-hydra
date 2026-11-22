@@ -40,16 +40,17 @@ export const PSI_NOTE = "On the ψ scale every opponent is a super-opponent";
 export interface CharmSpec {
   name: string;
   glyph: EmblemId;
+  text: string;
   cancels: RuleId;
   cost: number;
   gate: Gate;
 }
 
 export const CHARMS: readonly CharmSpec[] = [
-  { name: "Hydria", glyph: "hydria", cancels: "torch", cost: 1, gate: { shifts: 1 } },
-  { name: "Lyre", glyph: "lyre", cancels: "lull", cost: 2, gate: { shifts: 3 } },
-  { name: "Aegis", glyph: "shield", cancels: "volley", cost: 2, gate: { shifts: 3 } },
-  { name: "Moly", glyph: "flower", cancels: "drain", cost: 3, gate: { psi: true } },
+  { name: "Hydria", text: "Quenches fire", glyph: "hydria", cancels: "torch", cost: 1, gate: { shifts: 1 } },
+  { name: "Lyre", text: "Keeps the hydra awake", glyph: "lyre", cancels: "lull", cost: 2, gate: { shifts: 3 } },
+  { name: "Aegis", text: "Protects the largest heads", glyph: "shield", cancels: "volley", cost: 2, gate: { shifts: 3 } },
+  { name: "Moly", text: "Wards off witchcraft", glyph: "flower", cancels: "drain", cost: 3, gate: { psi: true } },
 ];
 
 export const REST_MS = 30000;
@@ -134,6 +135,7 @@ export interface OpponentSpec {
   id: Style;
   name: string;
   glyph: EmblemId;
+  text: string;
   rules: Rules;
   gate: Gate;
   tiers: readonly TierSpec[];
@@ -150,6 +152,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "heracles",
     name: "Heracles",
     glyph: "club",
+    text: "Cuts, nothing more",
     rules: {},
     gate: {},
     tiers: tiers([
@@ -162,6 +165,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "orpheus",
     name: "Orpheus",
     glyph: "note",
+    text: "Sings the count to sleep",
     rules: { lull: true },
     gate: { markups: 1 },
     tiers: tiers([[20, 1, 1, "smartMax"], [200, 1, 0], [1e4, 2, 0, "bar"], [1e6, 2, 0], [1e15, 0, 2], [1e300, 0, 3], [{ e: 1e15 }, 0, 3], [{ fgh: "w^2" }, 0, 4]]),
@@ -171,6 +175,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "iolaus",
     name: "Iolaus",
     glyph: "flame",
+    text: "Sears the root stumps",
     rules: { torch: true },
     gate: { shifts: 1 },
     tiers: tiers([[50, 1, 0, "markupMeter"], [500, 1, 1], [1e5, 2, 0, "headStart"], [1e15, 0, 2], [{ e: 1000 }, 0, 3], [{ fgh: "w+1" }, 0, 3], [{ fgh: "w^2" }, 0, 4]]),
@@ -180,6 +185,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "medea",
     name: "Medea",
     glyph: "drop",
+    text: "Weakens regrowth",
     rules: { drain: true },
     gate: { shifts: 2 },
     tiers: tiers([[100, 1, 0], [1000, 1, 1, "challengeTarget"], [1e6, 2, 0], [1e15, 0, 2], [{ e: 1000 }, 0, 2], [{ fgh: "w" }, 0, 3], [{ fgh: "w^2" }, 0, 3]]),
@@ -189,6 +195,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "apollo",
     name: "Apollo",
     glyph: "arrow",
+    text: "Shoots the largest neck first",
     rules: { volley: true },
     gate: { shifts: 3 },
     tiers: tiers([[1e4, 1, 1], [1e6, 2, 0, "eta"], [1e30, 0, 2], [{ e: 1e10 }, 0, 3], [{ fgh: "w+1" }, 0, 3], [{ fgh: "w^2" }, 0, 4]]),
@@ -198,6 +205,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "hermes",
     name: "Hermes",
     glyph: "caduceus",
+    text: "Lulls, then sears",
     rules: { lull: true, torch: true },
     gate: { shifts: 4 },
     tiers: tiers([[1e6, 2, 0], [1e15, 0, 3], [{ e: 1e10 }, 0, 4], [{ e: 1e15 }, 0, 5]]),
@@ -207,6 +215,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "philoctetes",
     name: "Philoctetes",
     glyph: "bow",
+    text: "Poisons, then shoots from afar",
     rules: { drain: true, volley: true },
     gate: { shifts: 4 },
     tiers: tiers([[1e100, 2, 0], [{ e: 1e10 }, 0, 4], [{ e: 1e15 }, 0, 5]]),

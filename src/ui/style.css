@@ -556,6 +556,11 @@ button.arm::after {
   min-width: 0;
 }
 
+.row > .hint {
+  font-size: var(--small);
+  line-height: 1.25;
+}
+
 .row button {
   flex-shrink: 0;
 }

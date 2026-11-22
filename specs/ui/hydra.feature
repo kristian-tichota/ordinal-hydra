@@ -14,6 +14,7 @@ Feature: Hydra view
     And the terms that change faster stay hidden until growth slows
     And fast automatic resets show as the peak of their cycle
     And player commands show at once
+    And heads that a rebuild removes fuse into the new head instead of retracting
 
   Scenario: Moods
     Given each head has a temperament from its place in the hydra
@@ -30,9 +31,8 @@ Feature: Hydra view
 
   Scenario: Opponents
     Then each opponent is a flat token in the shared opponent colour that carries its tool as a glyph
-    And the tool circles the hydra at the angle of the next cut and faces that head
-    And each cut draws a stroke across the cut neck
-    And the tool chops at a calm rate however fast the blows come
+    And each opponent attacks in its own calm way drawn from its myth
+    And each impact lands on the beat that changes the hydra
 
   Scenario: Lively duels
     Then every beat of a duel changes the hydra visibly
@@ -40,8 +40,8 @@ Feature: Hydra view
     And the counter shows an exact count as a number or a Hardy symbol
     And a duel ends within about thirty seconds with a sweep to the final count
 
-  Scenario: Rules shown, not told
-    Then no text states an opponent's rule or what a charm counters
+  Scenario: Rules hinted, then shown
+    Then each opponent and charm carries one terse, suggestive line
     And a duel opens with fifteen single blows, or shares of a run too large to draw
     And a run too large to draw falls in equal shares, at most twelve, one per beat
     And a won duel stops at the blow that reaches the goal and shows that hydra
