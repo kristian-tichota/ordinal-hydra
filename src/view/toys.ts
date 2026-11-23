@@ -2,7 +2,7 @@ import { Container, type Sprite } from "pixi.js";
 import { TOYS } from "../config";
 import type { Fx } from "./fx";
 import { LURE_BEND, LURE_REACH } from "./mood";
-import { BAR_LENGTH, RING_RADIUS, type Textures, centered } from "./textures";
+import { BAR_LENGTH, GLOW_SIZE, RING_RADIUS, type Textures, centered } from "./textures";
 
 export const IDLE = 0;
 export const HUDDLE = 1;
@@ -27,6 +27,13 @@ const GRAB_PAD = 14;
 const THROW_MAX = 900;
 const TOSS_BELOW = 120;
 const NEAR_Z = 0.3;
+const CATCH = 1.4;
+const CATCH_LATE = 0.4;
+const MISS_ODDS = 0.04;
+const SERVE_AFTER = 1.5;
+const LUNGE = 0.35;
+const SHADE_ALPHA = 0.25;
+const SHADE_FADE = 260;
 const BODY_Z = 0.15;
 
 /** Live garden heads in screen space, as the toys see them. */
@@ -111,6 +118,15 @@ function partner(f: Field, h: number, cells: number): number {
   return found;
 }
 
+/** Returns the distance from point (px, py) to the segment from (ax, ay) to (bx, by). */
+function sweep(ax: number, ay: number, bx: number, by: number, px: number, py: number): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const len = dx * dx + dy * dy;
+  const u = len > 0 ? clamp(((px - ax) * dx + (py - ay) * dy) / len, 0, 1) : 0;
+  return Math.hypot(ax + u * dx - px, ay + u * dy - py);
+}
+
 /** Returns the head nearest a screen point, or −1. */
 function nearest(f: Field, x: number, y: number): number {
   let best = -1;
@@ -135,6 +151,8 @@ export class Toys {
   private readonly stuckFor = new Float32Array(TOYS.length);
   private readonly sprites: Sprite[];
   private readonly string: Sprite;
+  private readonly ballShade: Sprite;
+  private readonly hoopShade: Sprite;
   private readonly bubbles: Sprite[] = [];
   private readonly bx = new Float32Array(10);
   private readonly by = new Float32Array(10);
@@ -158,6 +176,12 @@ export class Toys {
   private ballWait = 0;
   private ballZ = 0;
   private ballZGoal = 0;
+  /** Head the ball flies to, the flight time left, and where that head waits for it. */
+  private ballCatcher = -1;
+  private ballT = 0;
+  private ballAX = 0;
+  private ballAY = 0;
+  private serve = 0;
   private hoopMode = 0;
   private hoopHolder = -1;
   private hoopCatcher = -1;
@@ -193,14 +217,18 @@ export class Toys {
   ) {
     this.string = centered(tex.bar, layer);
     this.string.anchor.set(0, 0.5);
+    this.ballShade = centered(tex.glow, layer);
+    this.hoopShade = centered(tex.glow, layer);
     for (let i = 0; i < this.bx.length; i++) this.bubbles.push(centered(tex.ring, layer));
     this.sprites = TOYS.map((_, k) => centered(k === BUBBLES ? tex.ring : tex.toys[k], layer));
-    for (const s of [...this.bubbles, this.string, ...this.sprites]) s.visible = false;
+    for (const s of [...this.bubbles, this.string, this.ballShade, this.hoopShade, ...this.sprites]) s.visible = false;
   }
 
-  setTint(ink: number): void {
+  /** Colours the toys in ink and their ground shadows in shade. */
+  setTint(ink: number, shade: number): void {
     this.tint = ink;
     for (const s of [...this.sprites, ...this.bubbles, this.string]) s.tint = ink;
+    this.ballShade.tint = this.hoopShade.tint = shade;
     this.string.alpha = 0.55;
   }
 
@@ -211,6 +239,8 @@ export class Toys {
     this.ballY = f.top + (f.ground - f.top) * 0.3;
     this.ballVX = this.ballVY = 0;
     this.ballZ = this.ballZGoal = 0.1;
+    this.ballCatcher = -1;
+    this.ballT = 0;
     this.hoopMode = 2;
     this.hoopHolder = this.hoopCatcher = -1;
     this.hoopX = mid - f.cell * 1.5;
@@ -228,16 +258,13 @@ export class Toys {
     this.stuckFor.fill(0);
     this.stuck.fill(0);
     if (f.count === 0) return;
-    const h = Math.floor(Math.random() * f.count);
-    this.ballX = f.x[h];
-    this.ballY = f.top;
-    this.ballZ = this.ballZGoal = f.hz[h];
+    this.serve = SERVE_AFTER;
     if (this.on[HOOP]) this.hold(Math.floor(Math.random() * f.count), f);
   }
 
   /** Forgets heads that a rebuilt field no longer holds, and drops the held toy. */
   forget(): void {
-    this.hoopHolder = this.hoopCatcher = this.kiteHolder = this.kiteTaker = -1;
+    this.hoopHolder = this.hoopCatcher = this.kiteHolder = this.kiteTaker = this.ballCatcher = -1;
     this.hoopMode = 2;
     this.held = -1;
   }
@@ -287,11 +314,15 @@ export class Toys {
     const h = nearest(f, this.grabX, this.grabY);
     const z = h >= 0 ? f.hz[h] : 0;
     if (k === BALL) {
-      this.ballZGoal = z;
-      if (Math.hypot(vx, vy) < TOSS_BELOW * s) this.kick(0, f, 1);
+      if (Math.hypot(vx, vy) < TOSS_BELOW * s && h >= 0) this.pass(h, f);
       else {
+        const g = GRAVITY * s;
+        const drop = Math.max(0, f.floorAt(z) - this.ballY);
         this.ballVX = vx;
         this.ballVY = vy;
+        this.ballZGoal = z;
+        this.ballT = (vy + Math.sqrt(vy * vy + 2 * g * drop)) / g;
+        this.ballCatcher = -1;
       }
     } else if (k === HOOP) {
       if (h >= 0 && Math.hypot(this.grabX - f.x[h], this.grabY - f.y[h]) < (20 * s + f.r[h]) * 1.6) this.hold(h, f);
@@ -316,11 +347,11 @@ export class Toys {
       this.prevX = this.grabX;
       this.prevY = this.grabY;
     }
-    this.sprites[BALL].visible = this.on[BALL] === 1;
+    this.sprites[BALL].visible = this.ballShade.visible = this.on[BALL] === 1;
     if (this.on[BALL]) this.stepBall(dt, f);
     if (this.on[BUBBLES]) this.stepBubbles(dt, time, f);
     else for (let i = 0; i < this.bubbles.length; i++) this.bubbles[i].visible = false;
-    this.sprites[HOOP].visible = this.on[HOOP] === 1;
+    this.sprites[HOOP].visible = this.hoopShade.visible = this.on[HOOP] === 1;
     if (this.on[HOOP]) this.stepHoop(dt, f);
     const kite = this.on[KITE] === 1 && f.count > 0;
     this.sprites[KITE].visible = this.string.visible = kite;
@@ -334,6 +365,8 @@ export class Toys {
     switch (k) {
       case BALL: {
         if (this.stuck[BALL]) return aimAt(out, this.ballX, this.ballY, this.ballX, this.ballY, STRAIN, -1);
+        if (h === this.ballCatcher && this.ballT > LUNGE) return aimAt(out, this.ballAX, this.ballAY, this.ballX, this.ballY, 1);
+        if (h === this.ballCatcher) return aimAt(out, this.ballX + this.ballVX * 0.08, this.ballY + this.ballVY * 0.08, this.ballX, this.ballY, 1);
         const x = this.ballX + this.ballVX * 0.12;
         const y = this.ballY + this.ballVY * 0.12;
         return aimAt(out, x, y, this.ballX, this.ballY, reaches(f, h, this.ballX, this.ballY, this.ballZ) ? 1 : 0);
@@ -383,10 +416,25 @@ export class Toys {
   }
 
   private stepBall(dt: number, f: Field): void {
-    this.ballZ += (this.ballZGoal - this.ballZ) * (1 - Math.exp(-dt * 2.2));
+    const g = GRAVITY * f.scale;
+    if (this.serve > 0) {
+      this.serve -= dt;
+      this.sprites[BALL].visible = this.ballShade.visible = false;
+      if (this.serve > 0 || f.count === 0) return;
+      const h = Math.floor(Math.random() * f.count);
+      this.ballX = f.x[h];
+      this.ballY = f.top;
+      this.ballZ = f.hz[h];
+      this.ballVY = 0;
+      this.pass(h, f);
+    }
+    if (this.ballT > 0) this.ballZ += (this.ballZGoal - this.ballZ) * Math.min(1, dt / this.ballT);
+    this.ballT -= dt;
+    if (this.ballT < -CATCH_LATE) this.ballCatcher = -1;
     const s = f.scale * f.shrink(this.ballZ);
     const r = 12 * s;
-    const floor = f.floorAt(this.ballZ) - r;
+    const ground = f.floorAt(this.ballZ);
+    const floor = ground - r;
     this.ballWait = Math.max(0, this.ballWait - dt);
     if (this.held === BALL) {
       this.ballX = this.grabX;
@@ -394,28 +442,30 @@ export class Toys {
       this.ballVX = this.throwVX;
       this.ballVY = this.throwVY;
     } else {
-      this.ballVY += GRAVITY * s * dt;
-      this.ballVX *= Math.exp(-0.35 * dt);
+      const fromX = this.ballX;
+      const fromY = this.ballY;
+      this.ballVY += g * dt;
       this.ballX += this.ballVX * dt;
       this.ballY += this.ballVY * dt;
       if (this.ballX < f.left + r || this.ballX > f.right - r) {
         this.ballX = clamp(this.ballX, f.left + r, f.right - r);
         this.ballVX = -this.ballVX * 0.7;
+        this.ballCatcher = -1;
       }
       if (this.ballY >= floor) {
         this.ballY = floor;
         this.ballVY = Math.abs(this.ballVY) < 80 * s ? 0 : -this.ballVY * 0.55;
         this.ballVX *= Math.exp(-2.5 * dt);
+        this.ballCatcher = -1;
       }
       this.bounceOffBodies(r, f);
       for (let h = 0; h < f.count && this.ballWait <= 0; h++) {
-        if (f.task[h] !== TOY + BALL || !touches(f, h, this.ballX, this.ballY, this.ballZ, r)) continue;
-        const dx = this.ballX - f.x[h];
-        const d = Math.max(1e-3, Math.hypot(dx, this.ballY - f.y[h]));
+        const catcher = h === this.ballCatcher;
+        if (!catcher && f.task[h] !== TOY + BALL) continue;
+        if (catcher && this.ballT > CATCH_LATE) continue;
+        if (Math.abs(f.hz[h] - this.ballZ) >= NEAR_Z || sweep(fromX, fromY, this.ballX, this.ballY, f.x[h], f.y[h]) > (r + f.r[h]) * (catcher ? CATCH : 1)) continue;
         const c = partner(f, h, 2.5);
-        this.ballZGoal = c >= 0 ? f.hz[c] : f.hz[h];
-        this.kick(c >= 0 ? f.px[c] - this.ballX : rand(-1, 1) * f.cell, f, 1);
-        this.ballVX += (dx / d) * 120 * s;
+        this.pass(c >= 0 ? c : h, f);
         f.cheer(h);
       }
     }
@@ -426,6 +476,36 @@ export class Toys {
     sprite.position.set(this.ballX, this.ballY);
     sprite.rotation = this.ballSpin;
     sprite.scale.set(r / GLYPH_BALL);
+    this.shade(this.ballShade, this.ballX, ground, ground - r - this.ballY, r, this.ballZ, f);
+  }
+
+  /** Sends the ball on a ballistic arc that meets head c where that head stands now, or rarely wide of it; c waits for it. */
+  private pass(c: number, f: Field): void {
+    const g = GRAVITY * f.scale;
+    const wide = Math.random() < MISS_ODDS ? rand(3, 4.5) * (Math.random() < 0.5 ? -1 : 1) : rand(-0.3, 0.3);
+    const ax = f.x[c] + wide * f.r[c];
+    const ay = f.y[c] - f.r[c] * 0.5;
+    const time = clamp(0.75 + Math.hypot(ax - this.ballX, ay - this.ballY) / (1100 * f.scale), 0.8, 1.5);
+    this.ballVX = (ax - this.ballX) / time;
+    this.ballVY = (ay - this.ballY - 0.5 * g * time * time) / time;
+    this.ballAX = f.x[c];
+    this.ballAY = f.y[c];
+    this.ballT = time;
+    this.ballZGoal = f.hz[c];
+    this.ballCatcher = c;
+    this.ballWait = 0.25;
+    f.claim(c, TOY + BALL, time + 1.2);
+  }
+
+  /** Lays a soft shadow on the floor below a toy, smaller and fainter the higher the toy flies. */
+  private shade(sprite: Sprite, x: number, ground: number, height: number, r: number, z: number, f: Field): void {
+    const near = clamp(1 - height / (SHADE_FADE * f.scale), 0.45, 1);
+    const w = ((r * 2.8) / GLOW_SIZE) * (0.6 + 0.4 * near);
+    sprite.visible = true;
+    sprite.zIndex = -z + 0.005;
+    sprite.position.set(x, ground);
+    sprite.scale.set(w, w * 0.3);
+    sprite.alpha = SHADE_ALPHA * near;
   }
 
   /** Pushes the ball out of every body disc and reflects its velocity off the disc. */
@@ -448,15 +528,6 @@ export class Toys {
       }
       if (Math.abs(nx) > 0.2 && this.ballVY === 0) this.ballVX += nx * 40 * f.scale;
     }
-  }
-
-  /** Lofts the ball toward a horizontal offset. */
-  private kick(dx: number, f: Field, lift: number): void {
-    const s = f.scale * f.shrink(this.ballZ);
-    const goal = clamp(this.ballX + dx, f.left + f.cell * 0.5, f.right - f.cell * 0.5);
-    this.ballVY = -rand(620, 780) * s * lift;
-    this.ballVX = clamp((goal - this.ballX) * 0.9, -420 * s, 420 * s);
-    this.ballWait = 0.3;
   }
 
   private stepBubbles(dt: number, time: number, f: Field): void {
@@ -565,6 +636,8 @@ export class Toys {
     sprite.zIndex = -this.hoopZ + 0.01;
     sprite.position.set(this.hoopX, this.hoopY);
     sprite.scale.set(r / GLYPH_HOOP, (r / GLYPH_HOOP) * squash);
+    if (this.hoopMode === 0) this.hoopShade.visible = false;
+    else this.shade(this.hoopShade, this.hoopX, f.floorAt(this.hoopZ), floor - this.hoopY, r, this.hoopZ, f);
   }
 
   private hold(h: number, f: Field): void {

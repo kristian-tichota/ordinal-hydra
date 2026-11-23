@@ -136,7 +136,7 @@ export class GardenShow implements Field {
     this.faint = dark ? SOLARIZED.base01 : SOLARIZED.base1;
     for (const v of this.views) v?.setTheme(dark);
     for (const s of this.seeds) s.tint = dark ? SOLARIZED.base01 : SOLARIZED.base2;
-    this.toys.setTint(this.ink);
+    this.toys.setTint(this.ink, dark ? 0x000000 : SOLARIZED.base01);
     this.placed = false;
   }
 
@@ -237,6 +237,8 @@ export class GardenShow implements Field {
     if (!this.shown) return;
     if (!this.placed) this.place();
     this.read();
+    if (this.fresh) this.toys.reset(this);
+    this.fresh = false;
     for (let h = 0; h < this.count; h++) {
       this.timer[h] -= dt;
       if (this.timer[h] <= 0) this.choose(h);
@@ -303,8 +305,6 @@ export class GardenShow implements Field {
     }
     this.paintNumerals();
     if (!this.collected) this.collect();
-    if (this.fresh) this.toys.reset(this);
-    this.fresh = false;
   }
 
   private paintNumerals(): void {
