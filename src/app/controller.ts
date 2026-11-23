@@ -16,6 +16,7 @@ import { rewardText } from "../ui/format";
 import { type AutoLimit, type Autoprestiger, type Game, type SettingKey, type Switch, TAB, type Ui } from "../ui/ui";
 import type { DuelShow } from "../view/duel";
 import type { Fx } from "../view/fx";
+import type { Curtain } from "../view/curtain";
 import type { GardenShow } from "../view/garden";
 import type { HydraView } from "../view/hydra";
 import { EXCITED } from "../view/mood";
@@ -29,6 +30,7 @@ export class Controller implements Game {
   duelShow!: DuelShow;
   puzzleShow!: PuzzleShow;
   gardenShow!: GardenShow;
+  curtain!: Curtain;
 
   constructor(
     public s: State,
@@ -42,17 +44,20 @@ export class Controller implements Game {
     this.duelShow.setTheme(this.s.settings.dark);
     this.puzzleShow.setTheme(this.s.settings.dark);
     this.gardenShow.setTheme(this.s.settings.dark);
+    this.curtain.setTheme(this.s.settings.dark);
   };
 
   fit = (): void => {
     const v = this.ui.viewport();
-    this.gardenShow.setViewport(v.x, v.y, v.w, v.h);
+    const stage = this.ui.stage() ?? v;
+    this.gardenShow.setViewport(stage.x, stage.y, stage.w, stage.h);
     if (this.puzzleShow.active) {
       const box = this.ui.puzzle.root;
-      box.style.width = `${v.w}px`;
-      box.style.top = `${v.y}px`;
-      const top = Math.min(v.y + v.h * 0.5, Math.max(v.y, box.getBoundingClientRect().bottom));
-      this.puzzleShow.setViewport(v.x, top, v.w, v.y + v.h - top);
+      box.style.left = `${stage.x}px`;
+      box.style.width = `${stage.w}px`;
+      box.style.top = `${stage.y}px`;
+      const top = Math.min(stage.y + stage.h * 0.5, Math.max(stage.y, box.getBoundingClientRect().bottom));
+      this.puzzleShow.setViewport(stage.x, top, stage.w, stage.y + stage.h - top);
     }
     if (!this.duelShow.active) return this.view.setViewport(v.x, v.y, v.w, v.h);
     const top = Math.min(v.y + v.h * 0.5, Math.max(v.y, this.ui.duel.root.getBoundingClientRect().bottom));
@@ -199,7 +204,6 @@ export class Controller implements Game {
   puzzle = (id: string): void => {
     const spec = PUZZLES.find((p) => p.id === id);
     if (!spec || this.duelShow.active || !puzzleOpen(this.s, spec)) return;
-    this.view.world.visible = false;
     this.puzzleShow.open(spec, (won) => {
       if (!this.s.puzzles.includes(won.id)) this.s.puzzles.push(won.id);
     });
@@ -234,7 +238,6 @@ export class Controller implements Game {
   puzzleLeave = (): void => {
     if (!this.puzzleShow.active) return;
     this.puzzleShow.close();
-    this.view.world.visible = true;
     this.dirty = true;
     this.fit();
   };

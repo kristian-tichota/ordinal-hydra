@@ -2236,19 +2236,53 @@ kbd {
   color: var(--strong);
 }
 
-.in-section #app > .hud,
-.in-section #app > .actions,
-.in-section #app > .panel,
-.in-section .toasts {
+.dock {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: end;
+  align-self: start;
+  display: flex;
+  gap: 8px;
+}
+
+.dock:not(:has(button:not([hidden]))) {
   display: none;
+}
+
+.dock-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px 7px 11px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+
+.dock-button .g {
+  width: 17px;
+  height: 17px;
+}
+
+.dock-button.new::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--act);
+}
+
+.in-section #stage {
+  z-index: 1;
 }
 
 .section-host {
   position: fixed;
   inset: 0;
   z-index: 3;
-  display: flex;
-  flex-direction: column;
   pointer-events: none;
 }
 
@@ -2256,11 +2290,27 @@ kbd {
   display: none;
 }
 
+.section-panel {
+  position: absolute;
+  inset: max(3vh, 16px) max(3vw, 16px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  animation: rise-in 0.18s ease-out;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+
 .section-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 18px 8px;
+  padding: 12px 14px 8px 18px;
   pointer-events: auto;
 }
 
@@ -2305,9 +2355,11 @@ kbd {
   display: none;
 }
 
+
 @media (prefers-reduced-motion: reduce) {
   .chip.pulse,
   .chip.rise,
+  .section-panel,
   .up.got,
   .puzzle-map .node.just-won,
   .portal,

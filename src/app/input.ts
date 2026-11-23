@@ -63,6 +63,14 @@ export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: Per
     pointer.y = e.clientY;
   });
   canvas.addEventListener("pointerdown", (e) => {
+    const frame = ui.frame();
+    if (frame) {
+      const inside = e.clientX >= frame.x && e.clientX <= frame.x + frame.w && e.clientY >= frame.y && e.clientY <= frame.y + frame.h;
+      if (!inside) return ui.closeSection();
+      if (game.puzzleShow.active) return game.puzzleShow.click(e.clientX, e.clientY);
+      if (game.gardenShow.shown) game.gardenShow.press(e.clientX, e.clientY);
+      return;
+    }
     if (game.puzzleShow.active) return game.puzzleShow.click(e.clientX, e.clientY);
     if (game.gardenShow.shown) return game.gardenShow.press(e.clientX, e.clientY);
     view.poke(e.clientX, e.clientY);

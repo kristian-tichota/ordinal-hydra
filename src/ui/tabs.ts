@@ -4,7 +4,7 @@ import { button, h, put, setClass, setShown } from "./dom";
 import { ICON } from "./format";
 import type { View } from "./kit";
 
-export const TAB = { markup: 0, boosters: 1, challenges: 2, collapse: 3, verse: 4, arena: 5, puzzles: 6, playground: 7, options: 8 } as const;
+export const TAB = { markup: 0, boosters: 1, challenges: 2, collapse: 3, verse: 4, arena: 5, options: 6 } as const;
 
 const DENSE_TABS = 6;
 const SPLIT_MIN_PX = 1120;
@@ -66,8 +66,6 @@ interface Tab {
   readonly button: HTMLButtonElement;
   readonly page: Page;
   readonly visible: (s: State) => boolean;
-  /** Opens the page elsewhere instead of in the panel. */
-  readonly launch: (() => void) | undefined;
 }
 
 /** Marks a tab button as selected. */
@@ -123,8 +121,8 @@ export class Tabs {
     return this.isPrimed;
   }
 
-  /** Adds a tab shown while visible holds; utility tabs show only their icon; a launch tab opens its page through launch. */
-  add(name: string, visible: (s: State) => boolean, page: Page, icon = "", utility = false, launch?: () => void): void {
+  /** Adds a tab shown while visible holds; utility tabs show only their icon. */
+  add(name: string, visible: (s: State) => boolean, page: Page, icon = "", utility = false): void {
     const i = this.tabs.length;
     let suppressClick = false;
     const b = button("", () => {
@@ -161,9 +159,8 @@ export class Tabs {
     page.root.setAttribute("role", "tabpanel");
     page.root.setAttribute("aria-label", name);
     this.strip.append(b);
-    if (!launch) this.pages.append(page.root);
-    else b.classList.add("launch");
-    this.tabs.push({ name, utility, button: b, page, visible, launch });
+    this.pages.append(page.root);
+    this.tabs.push({ name, utility, button: b, page, visible });
     this.opened.push(false);
   }
 
@@ -171,7 +168,6 @@ export class Tabs {
     const tab = this.tabs[i];
     const s = this.state();
     if (!tab?.visible(s)) return;
-    if (tab.launch) return this.launch(tab);
     this.nav = { current: i, pinned: this.nav.pinned, folded: false };
     setShown(tab.button, true);
     setClass(tab.button, "new", false);
@@ -246,15 +242,9 @@ export class Tabs {
     return this.activePin(this.state()) === i;
   }
 
-  private launch(tab: Tab): void {
-    setClass(tab.button, "new", false);
-    tab.launch!();
-  }
-
   private click(i: number): void {
     const s = this.state();
     if (!this.tabs[i]?.visible(s)) return;
-    if (this.tabs[i].launch) return this.launch(this.tabs[i]);
     this.nav = tabClick(this.nav, i);
     if (!this.nav.folded) setClass(this.tabs[i].button, "new", false);
     this.sync(s);
@@ -262,7 +252,7 @@ export class Tabs {
 
   private togglePin(i: number): void {
     const s = this.state();
-    if (!this.canSplit() || !this.tabs[i]?.visible(s) || this.tabs[i].launch) return;
+    if (!this.canSplit() || !this.tabs[i]?.visible(s)) return;
     this.nav = tabPin(this.nav, i);
     writePin(this.nav.pinned);
     if (this.nav.pinned === i) setClass(this.tabs[i].button, "new", false);
@@ -306,7 +296,6 @@ export class Tabs {
     setClass(this.app, "split", split);
     for (let j = 0; j < this.tabs.length; j++) {
       const tab = this.tabs[j];
-      if (tab.launch) continue;
       const isPin = pin === j;
       const open = !folded && (j === this.nav.current || isPin);
       setShown(tab.page.root, open);

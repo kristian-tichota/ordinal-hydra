@@ -4,7 +4,8 @@ import type { Game } from "../contract";
 import { button, h, put, setClass, setHtml, setShown, setText } from "../dom";
 import { glyphSvg } from "../format";
 import { card, section, setPicked } from "../kit";
-import { type Page, TAB, type Tabs } from "../tabs";
+import type { Notice } from "../section";
+import type { Page } from "../tabs";
 
 const TAME = "r(n) = 0 or 1: count ≤ n₀ + root necks";
 const HIDDEN = `<span class="num"></span><span class="mile-name">?</span>`;
@@ -19,7 +20,7 @@ function rule(parent: HTMLElement, label: string): HTMLElement {
 }
 
 /** Creates the Playground tab page: the selected plaque, the milestone list, and the toys. */
-export function playgroundPage(game: Game, tabs: Tabs): Page {
+export function playgroundPage(game: Game, notice: Notice): Page {
   const root = h("section", "page");
   const plaque = card(root, "", "plaque");
   const title = plaque.el.querySelector(".title > span")!;
@@ -72,7 +73,7 @@ export function playgroundPage(game: Game, tabs: Tabs): Page {
     shown: (open) => game.playground(open),
     watch: (s) => {
       const n = s.playground.milestones.length + s.playground.toys.length;
-      if (tabs.primed && seen >= 0 && n > seen) tabs.flag(TAB.playground);
+      if (notice.primed() && seen >= 0 && n > seen) notice.flag();
       seen = n;
     },
     update: (s) => {

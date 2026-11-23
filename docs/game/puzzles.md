@@ -46,4 +46,4 @@ A puzzle pays Lemmas once, on its first solve: 1 in map columns 1–3, 2 in colu
 
 `tests/game/puzzles.test.ts` exhaustively proves every puzzle solvable, tight, dependent on its unique key move and required mechanics, free of start-state collisions, and undefeated by scripted priority heuristics past the four introductory puzzles.
 
-Puzzles open in the full-screen Puzzles section (`docs/ui/view.md`). The stage renders one or two foe `HydraView` instances with animated portal rings and directional conduit, `+`/`−` body polarity emblems, target silhouette SVG previews, cut budget pips, regrowth badges, and tool effects.
+Puzzles open in the Puzzles overlay (`docs/ui/view.md`). The stage renders one or two foe `HydraView` instances with animated portal rings and directional conduit, `+`/`−` body polarity emblems, target silhouette SVG previews, cut budget pips, regrowth badges, and tool effects.

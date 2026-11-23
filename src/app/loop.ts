@@ -113,8 +113,8 @@ export function startLoop(app: Application, game: Controller, { view, fx, perf, 
       stale ||= changed;
       const garden = game.gardenShow.open && !game.duelShow.active && !game.puzzleShow.active;
       game.gardenShow.setShown(garden);
-      view.world.visible = !garden && !game.puzzleShow.active && !game.ui.section();
-      if (!game.duelShow.active && !game.puzzleShow.active && !garden && (game.dirty || stale)) {
+      game.curtain.set(game.ui.frame());
+      if (!game.duelShow.active && (game.dirty || stale)) {
         rebuild();
         game.dirty = false;
         stale = false;
@@ -122,7 +122,7 @@ export function startLoop(app: Application, game: Controller, { view, fx, perf, 
       game.duelShow.update(dt, time);
       if (game.puzzleShow.active) game.puzzleShow.update(dt, time, pointer.x, pointer.y);
       else if (garden) game.gardenShow.update(dt, time, pointer.x, pointer.y);
-      else view.update(dt, time, pointer.x, pointer.y);
+      view.update(dt, time, pointer.x, pointer.y);
       fx.update(dt);
     } catch (e) {
       fail(e);

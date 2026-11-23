@@ -2,6 +2,7 @@ import type { Lever } from "../game/singularity";
 import type { State } from "../game/state";
 import type { Ability, PerkId, Seat, Style } from "../config";
 import type { Run, Weapon } from "../game/puzzles";
+import type { Rect } from "./section";
 
 export type Switch = "autoMax" | "autoMarkup" | "autoShift" | "autoBoost" | "autoBuy" | "autoComplete" | "autoCollapse" | "collapseFirst" | "advancedShift" | "darkMax";
 export type AutoLimit = "completeAt" | "eightAt" | "collapseAfter";
@@ -169,9 +170,13 @@ export interface Ui {
   pulseOp(): void;
   showTab(index: number): void;
   tabKey(n: number): void;
-  /** Name of the open full-screen section, or "". */
+  /** Name of the open overlay, or "". */
   section(): string;
   closeSection(): void;
+  openSection(key: string): void;
+  /** The open overlay's stage and panel, or null. */
+  stage(): Rect | null;
+  frame(): Rect | null;
   press: { boost(): void; refund(): void; collapse(): void };
   holdTargets: { successor: HTMLButtonElement; maximize: HTMLButtonElement; markup: HTMLButtonElement };
   duel: DuelOverlay;

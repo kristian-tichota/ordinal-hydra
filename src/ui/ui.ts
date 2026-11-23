@@ -21,7 +21,7 @@ import { playgroundPage } from "./pages/playground";
 import { puzzlesPage } from "./pages/puzzles";
 import { versePage } from "./pages/verse";
 import { begun } from "./status";
-import { type Page, Tabs } from "./tabs";
+import { Tabs } from "./tabs";
 import { toastStack } from "./toasts";
 import { portalTransition } from "./transition";
 
@@ -46,10 +46,7 @@ export function buildUi(game: Game): Ui {
   const hud = buildHud();
   const controls = buildControls(game);
   const tabs = new Tabs(app, state);
-  const sections = new Sections(() => game.puzzleLeave());
-  const launch = (key: string, name: string, icon: string, page: Page, column = false) => (): void => {
-    if (!game.dueling() || game.puzzleRun()) sections.show(key, name, icon, page, game.s, column);
-  };
+  const sections = new Sections(state, () => game.puzzleLeave());
   const boosters = boostersPage(game, confirm, tabs);
   const collapse = collapsePage(game, confirm, tabs);
   tabs.add("Markup", (s) => begun(s) && !inVerse(s), markupPage(game, tabs), TAB_ICON.markup);
@@ -58,14 +55,13 @@ export function buildUi(game: Game): Ui {
   tabs.add("Collapse", (s) => s.collapse.unlocked, collapse, TAB_ICON.collapse);
   tabs.add("Incrementyverse", inVerse, versePage(game, confirm, tabs), TAB_ICON.verse);
   tabs.add("Arena", (s) => begun(s) || s.best.markups > 0, arenaPage(game, tabs), TAB_ICON.arena);
-  const puzzles = puzzlesPage(game, tabs);
-  const playground = playgroundPage(game, tabs);
-  tabs.add("Puzzles", (s) => begun(s) || s.best.markups > 0, puzzles, TAB_ICON.puzzles, false, launch("puzzles", "Puzzles", TAB_ICON.puzzles, puzzles));
-  tabs.add("Playground", playgroundOpen, playground, TAB_ICON.playground, false, launch("playground", "Playground", TAB_ICON.playground, playground, true));
+  const calm = (): boolean => !game.dueling() || game.puzzleRun() !== null;
+  sections.add("puzzles", "Puzzles", TAB_ICON.puzzles, puzzlesPage(game, sections.notice("puzzles")), (s) => (begun(s) || s.best.markups > 0) && calm());
+  sections.add("playground", "Playground", TAB_ICON.playground, playgroundPage(game, sections.notice("playground")), (s) => playgroundOpen(s) && calm(), true);
   tabs.add("Options", () => true, optionsPage(game, confirm, tabs), ICON.gear, true);
   const duel = duelOverlay();
   const puzzle = puzzleOverlay(game);
-  put(app, hud.root, controls.root, tabs.panel, toasts.root);
+  put(app, hud.root, sections.dock, controls.root, tabs.panel, toasts.root);
   document.body.append(sections.root, duel.root, puzzle.root);
   tabs.close();
 
@@ -84,10 +80,6 @@ export function buildUi(game: Game): Ui {
     },
     toast: toasts.show,
     viewport: () => {
-      if (sections.open) {
-        const { top, left } = sections.edges();
-        return { x: left, y: top, w: window.innerWidth - left, h: Math.max(120, window.innerHeight - top) };
-      }
       const top = hud.root.getBoundingClientRect().bottom;
       const bottom = controls.root.hidden ? window.innerHeight : controls.root.getBoundingClientRect().top;
       const side = window.innerWidth > SIDE_PANEL_MIN_PX && !tabs.folded;
@@ -102,6 +94,9 @@ export function buildUi(game: Game): Ui {
     showTab: (i) => tabs.show(i),
     section: () => sections.open,
     closeSection: () => sections.close(),
+    openSection: (key) => sections.show(key),
+    stage: () => sections.stage(),
+    frame: () => sections.frame(),
     tabKey: (n) => tabs.key(n),
     press: { ...boosters.press, ...collapse.press },
     holdTargets: { successor: controls.successor, maximize: controls.maximize, markup: controls.markup },
