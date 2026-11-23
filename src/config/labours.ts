@@ -29,8 +29,8 @@ export const LABOUR_KINDS: readonly { kind: LabourKind; name: string }[] = [
 
 export const GOAL_SIGN: Record<GoalKind, string> = { least: "≥", most: "≤", exact: "=" };
 
-/** The number of loose root heads drawn singly; the rest fold into one. */
-export const LOOSE_SHOWN = 12;
+/** The most loose root heads drawn singly; more fold into one counted head. */
+export const LOOSE_SHOWN = 6;
 
 const PSI: Gate = { psi: true };
 

@@ -60,6 +60,7 @@ export class LabourShow {
   private target = NONE;
   private sweep: number[] = [];
   private sweeping = false;
+  private judged = false;
   private sweepStep = 1;
   private shown = 0;
   private written = "";
@@ -138,6 +139,7 @@ export class LabourShow {
     this.pending = null;
     this.target = NONE;
     this.sweeping = false;
+    this.judged = false;
     this.aimed = NONE;
   }
 
@@ -217,6 +219,7 @@ export class LabourShow {
       this.write();
       return;
     }
+    this.judged = run.phase === "lost";
     this.rest();
     if (run.phase === "play" && run.crab) this.crabIn = CRAB_WAIT;
   }
@@ -228,7 +231,7 @@ export class LabourShow {
     this.write();
   }
 
-  /** Builds the drawn tree: necks, then loose heads, the oldest folded into one. */
+  /** Builds the drawn tree: necks, then loose heads, or one counted head for many. */
   private draw(tree: Hy, loose: readonly number[]): void {
     const { buf, idAt, indexOf } = this;
     buf.reset();
@@ -253,10 +256,11 @@ export class LabourShow {
     walk(tree, 0);
     let bare = loose.length;
     for (const k of tree.kids) if (k.kids.length === 0) bare++;
-    let folded = bare > LOOSE_SHOWN ? bare - LOOSE_SHOWN + 1 : 0;
-    if (folded > 0) add(0, 0, FOLD, folded);
-    for (const id of loose) if (folded-- <= 0) add(0, 0, id);
-    for (const k of tree.kids) if (k.kids.length === 0 && folded-- <= 0) add(0, 0, k.id);
+    if (bare > LOOSE_SHOWN) add(0, 0, FOLD, bare);
+    else {
+      for (const id of loose) add(0, 0, id);
+      for (const k of tree.kids) if (k.kids.length === 0) add(0, 0, k.id);
+    }
     buf.rekey(true);
     for (let i = 1; i < buf.count; i++) buf.key[i] = keyOf(idAt[i]!);
     buf.layout();
@@ -293,7 +297,7 @@ export class LabourShow {
     const run = this.run;
     if (!run) return;
     const { spec, pos } = run;
-    const state = `${run.phase}|${run.left}|${this.shown}|${pos.bank}|${this.sweeping ? 1 : 0}`;
+    const state = `${run.phase}|${run.left}|${this.shown}|${pos.bank}|${this.sweeping ? 1 : 0}|${this.judged ? 1 : 0}`;
     if (state === this.written) return;
     this.written = state;
     const o = this.overlay;
@@ -302,7 +306,7 @@ export class LabourShow {
     o.total.textContent = pos.bank > 0 && !slain(pos) ? `Σ ${pos.n + pos.bank}` : "";
     const beyond = spec.goal !== "least" && total(pos) + pos.hydra.kids.length > spec.count;
     const lost = slain(pos) ? MISSED : beyond ? OVER : SPENT;
-    o.verdict.textContent = this.sweeping || run.phase === "play" || run.phase === "seat" ? "" : run.phase === "won" ? SOLVED : lost;
+    o.verdict.textContent = !this.judged ? "" : run.phase === "won" ? SOLVED : lost;
   }
 
   update(dt: number, time: number, px: number, py: number): void {
@@ -340,6 +344,7 @@ export class LabourShow {
       return;
     }
     this.sweeping = false;
+    this.judged = true;
     this.shown = total(run.pos) - run.pos.bank;
     this.write();
     if (run.phase === "won") {

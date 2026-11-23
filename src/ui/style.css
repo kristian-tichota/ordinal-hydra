@@ -1301,6 +1301,18 @@ button.arm::after {
   color: var(--strong);
 }
 
+.duel .state {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  min-height: 1.4em;
+}
+
+.duel .state > div {
+  min-height: 0;
+  font-size: 15px;
+}
+
 .duel .acts {
   display: flex;
   justify-content: center;

@@ -28,7 +28,7 @@ export function labourOverlay(game: Game): LabourOverlay {
   const end = button("Leave", () => game.labourLeave(), "small", hint("skip"));
   const acts = put(h("div", "acts"), brand, note, undo, restart, end);
   root.hidden = true;
-  put(root, who, count, total, verdict, seats, acts);
+  put(root, who, count, put(h("div", "state"), total, verdict), seats, acts);
   return {
     root,
     who,

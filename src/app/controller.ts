@@ -43,8 +43,10 @@ export class Controller implements Game {
   fit = (): void => {
     const v = this.ui.viewport();
     if (this.labourShow.active) {
-      const top = Math.min(v.y + v.h * 0.5, Math.max(v.y, this.ui.labour.root.getBoundingClientRect().bottom));
-      this.ui.labour.root.style.width = `${v.w}px`;
+      const box = this.ui.labour.root;
+      box.style.width = `${v.w}px`;
+      box.style.top = `${v.y}px`;
+      const top = Math.min(v.y + v.h * 0.5, Math.max(v.y, box.getBoundingClientRect().bottom));
       this.labourShow.setViewport(v.x, top, v.w, v.y + v.h - top);
     }
     if (!this.duelShow.active) return this.view.setViewport(v.x, v.y, v.w, v.h);

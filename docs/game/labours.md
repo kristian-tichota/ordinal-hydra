@@ -37,4 +37,4 @@ The Crab aided the Hydra against Heracles. It cuts on alternate turns and takes 
 
 ## View
 
-The Labour hydra is a second `HydraView` in the opponent colour. It sways at 0.3 of the usual amplitude, and every head glares at the pointer and lunges when it is near. A ring marks the head that a click cuts. More than twelve root heads fold into one counted head.
+The Labour hydra is a second `HydraView` in the opponent colour. It sways at 0.3 of the usual amplitude, and every head glares at the pointer and lunges when it is near. A ring marks the head that a click cuts. More than six root heads fold into one counted head. Undo, Restart, Leave, the seats, and the arms are buttons under the counter.
