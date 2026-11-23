@@ -3,6 +3,7 @@ export * from "./arena";
 export * from "./collapse";
 export * from "./core";
 export * from "./glyphs";
+export * from "./labours";
 export * from "./omega";
 export * from "./singularity";
 export * from "./upgrades";

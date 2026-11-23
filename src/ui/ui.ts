@@ -50,8 +50,10 @@ export function buildUi(game: Game): Ui {
   tabs.add("Arena", (s) => begun(s) || s.best.markups > 0, arenaPage(game, tabs), TAB_ICON.arena);
   tabs.add("Options", () => true, optionsPage(game, confirm, tabs), ICON.gear, true);
   const duel = duelOverlay();
+  const labour = duelOverlay();
+  labour.root.classList.add("labour");
   put(app, hud.root, controls.root, tabs.panel, toasts.root);
-  document.body.append(duel.root);
+  document.body.append(duel.root, labour.root);
   tabs.close();
 
   return {
@@ -82,5 +84,6 @@ export function buildUi(game: Game): Ui {
     press: { ...boosters.press, ...collapse.press },
     holdTargets: { successor: controls.successor, maximize: controls.maximize, markup: controls.markup },
     duel,
+    labour,
   };
 }

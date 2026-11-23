@@ -26,6 +26,8 @@ export class Palette {
   heart = 0;
   shadow = 0;
 
+  constructor(private readonly hue: number = ROLE.hydra) {}
+
   /** Sets the theme colors; wash from 0 to 1 fades the hydra toward the background. */
   set(dark: boolean, wash = 0): void {
     const bg = dark ? SOLARIZED.base03 : SOLARIZED.base3;
@@ -34,7 +36,7 @@ export class Palette {
     for (let i = 0; i < TONES; i++) {
       const t = Math.min(i, DEPTH_TONES - 1);
       const depth = i < DEPTH_TONES;
-      const hue = i === ROSE ? ROLE.superFoe : ROLE.hydra;
+      const hue = i === ROSE ? ROLE.superFoe : this.hue;
       const head = depth ? mix(hue, ink, dark ? 0.05 * t : 0.16 - 0.04 * t) : hue;
       const neck = mix(hue, ink, depth ? (dark ? 0.12 + 0.05 * t : 0.5 - 0.06 * t) : 0.3);
       this.head[i] = mix(head, bg, pale);
@@ -43,8 +45,8 @@ export class Palette {
     }
     this.bg = bg;
     this.eye = dark ? SOLARIZED.base3 : SOLARIZED.base03;
-    this.body = mix(mix(SOLARIZED.cyan, ink, dark ? 0.2 : 0.6), bg, pale);
-    this.heart = mix(SOLARIZED.cyan, bg, 0.25 + 0.75 * pale);
+    this.body = mix(mix(this.hue, ink, dark ? 0.2 : 0.6), bg, pale);
+    this.heart = mix(this.hue, bg, 0.25 + 0.75 * pale);
     this.shadow = dark ? 0x000000 : SOLARIZED.base01;
   }
 }

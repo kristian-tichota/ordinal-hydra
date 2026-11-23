@@ -1,0 +1,40 @@
+# Labours
+
+A Labour is a hand-cut puzzle on a small foe hydra in the Arena tab. The player chooses the order of the cuts. The main game keeps running while a Labour is open. Undo and Restart are free, and a solved Labour stays marked.
+
+## Rules
+
+- The state is the hydra, the counter `n`, and the cuts left. Every click is one cut.
+- A root head falls and `n` rises by 1. Any other plain head trims its neck, which regrows to `n` copies. A crowned or gem head grafts `n` nested copies, as in a duel (`docs/game/arena.md`).
+- When only root heads remain, they fall without clicks. The count is `n` plus those heads.
+- A Labour is lost when the count misses the goal, when the cuts run out, or when the hydra holds more nodes above its root necks than cuts remain.
+- Root necks of a Labour hydra MUST be plain.
+
+## Kinds
+
+| Kind | Goal | Carrier of the puzzle |
+| --- | --- | --- |
+| At least | count ≥ T | Cuts are scarce: when to raise the counter, when to split, when to harvest |
+| At most | count ≤ T | Crowned hydras at `n₀ = 1`: the order of prunes and pops |
+| Exactly | count = T | The counter value at each harvest |
+| Karkinos | any of the three | The Crab cuts in turn; the player picks the first or second seat |
+| Arms | any of the three | Brand and note charges |
+
+Each kind holds five Labours, from an introduction of one idea to a hard combination; Arms holds three. No Labour takes more than 23 cuts. Crowned and gem Labours open with the super-opponents; the others open with early Factor Shifts. The `labours` query parameter opens every Labour.
+
+## Arms
+
+- Brand (Iolaus): a plain head on a root neck falls without regrowth, and `n` rises by 1.
+- Note (Orpheus): `n` falls to 1. The total `Σ` keeps the count.
+
+## Karkinos
+
+The Crab aided the Hydra against Heracles. It cuts on alternate turns and takes the move that leaves a random player the lowest chance of success, so it wins every won position and sets the most traps in a lost one. Only the player's cuts count against the limit. Each contest is won from one seat only.
+
+## Proof
+
+`tests/game/labours.test.ts` checks every Labour by exhaustive search (`solvable`, `forced` in `src/game/labours.ts`): it is solvable, it fails with one cut fewer, at most two cut orders win, and its key move is the only winning move where it occurs. An armed Labour fails without its arms. A contest is forced from its seat, fails with one cut fewer, and fails from the other seat even with six more cuts.
+
+## View
+
+The Labour hydra is a second `HydraView` in the opponent colour. It sways at 0.3 of the usual amplitude, and every head glares at the pointer and lunges when it is near. A ring marks the head that a click cuts. More than twelve root heads fold into one counted head.

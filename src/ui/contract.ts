@@ -1,6 +1,7 @@
 import type { Lever } from "../game/singularity";
 import type { State } from "../game/state";
-import type { Ability, PerkId, Style } from "../config";
+import type { Ability, PerkId, Seat, Style } from "../config";
+import type { Run, Weapon } from "../game/labours";
 
 export type Switch = "autoMax" | "autoMarkup" | "autoShift" | "autoBoost" | "autoBuy" | "autoComplete" | "autoCollapse" | "collapseFirst" | "advancedShift" | "darkMax";
 export type AutoLimit = "completeAt" | "eightAt" | "collapseAfter";
@@ -51,6 +52,19 @@ interface ArenaCommands {
   togglePerk(id: PerkId): void;
   raiseBoon(i: number): void;
   lowerBoon(i: number): void;
+}
+
+/** Labours: hand-cut puzzles on a foe hydra. */
+interface LabourCommands {
+  /** The Labour in progress, or null. */
+  labourRun(): Run | null;
+  labour(id: string): void;
+  labourSeat(seat: Seat): void;
+  labourArm(weapon: Weapon): void;
+  labourSing(): void;
+  labourUndo(): void;
+  labourRestart(): void;
+  labourLeave(): void;
 }
 
 /** Collapse, Cardinals, Aleph Upgrades, and Tier 3. */
@@ -104,7 +118,7 @@ interface OptionCommands {
 }
 
 /** Live state and the commands the interface invokes. */
-export interface Game extends MarkupCommands, BoosterCommands, ChallengeCommands, ArenaCommands, CollapseCommands, SingularityCommands, VerseCommands, OptionCommands {
+export interface Game extends MarkupCommands, BoosterCommands, ChallengeCommands, ArenaCommands, LabourCommands, CollapseCommands, SingularityCommands, VerseCommands, OptionCommands {
   s: State;
   /** Lets the hydra celebrate a notice shown at a screen point. */
   cheer(x: number, y: number): void;
@@ -132,4 +146,5 @@ export interface Ui {
   press: { boost(): void; refund(): void; collapse(): void };
   holdTargets: { successor: HTMLButtonElement; maximize: HTMLButtonElement; markup: HTMLButtonElement };
   duel: DuelOverlay;
+  labour: DuelOverlay;
 }

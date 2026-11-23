@@ -1293,6 +1293,19 @@ button.arm::after {
   min-height: 1.4em;
 }
 
+.duel.labour .count {
+  color: var(--strong);
+}
+
+.duel.labour .total {
+  color: var(--strong);
+}
+
+.card.labour .picks button .g {
+  width: 13px;
+  height: 13px;
+}
+
 .duel .end {
   margin-top: 6px;
   pointer-events: auto;

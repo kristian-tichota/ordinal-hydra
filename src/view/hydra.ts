@@ -1,5 +1,5 @@
 import { Container } from "pixi.js";
-import { VIEW } from "../config";
+import { ROLE, VIEW } from "../config";
 import { Badges } from "./badges";
 import { Body, Heartbeat } from "./body";
 import { Camera } from "./camera";
@@ -17,6 +17,7 @@ import type { TreeBuf } from "./tree";
 const POPS = 96;
 const MAX_STEP = 0.05;
 const WASH_W = 7;
+const FOE_CALM = 0.3;
 
 /** The hydra on stage: pooled nodes on springs, necks, heads and badges. */
 export class HydraView {
@@ -33,7 +34,7 @@ export class HydraView {
   private readonly motion = new Motion();
   private readonly moods = new Moods();
   private readonly beat = new Heartbeat();
-  private readonly palette = new Palette();
+  private readonly palette: Palette;
   private readonly camera = new Camera();
   private readonly necks = new Necks();
   private dark = false;
@@ -44,7 +45,11 @@ export class HydraView {
   private readonly heads: Heads;
   private readonly badges: Badges;
 
-  constructor(tex: Textures) {
+  /** A foe hydra takes the opponent colour, sways less, and glares at the pointer. */
+  constructor(tex: Textures, foe = false) {
+    this.palette = new Palette(foe ? ROLE.foe : ROLE.hydra);
+    this.moods.menace = foe;
+    if (foe) this.motion.calm = FOE_CALM;
     this.body = new Body(tex);
     this.charms = new Charms(tex);
     this.heads = new Heads(tex);

@@ -45,6 +45,9 @@ const PET_SPEED = 45;
 const SWIPE_SPEED = 1100;
 const KICK = 2.2;
 const REACT_LAG = 0.18;
+const MENACE = 0.9;
+const MENACE_SWAY = 0.3;
+const MENACE_REACH = 220;
 
 /** Rows indexed by expression: posture and the two idle oscillations. */
 const REACH = [0, 0, 0.04, 0.06, 0.1, -0.08, -0.16, -0.1, -0.12];
@@ -95,6 +98,9 @@ export class Moods {
   /** Neck bend and length offsets read by the joint springs. */
   readonly lean = new Float64Array(SLOTS);
   readonly reach = new Float32Array(SLOTS);
+
+  /** Makes every head glare at the pointer and stills its idle motion. */
+  menace = false;
 
   readonly bold = new Float32Array(SLOTS);
   readonly pep = new Float32Array(SLOTS);
@@ -294,12 +300,14 @@ export class Moods {
       const hx = x[s];
       const hy = y[s];
       const r = Math.max(1, radius[s]);
-      const bold = this.bold[s];
+      const menace = this.menace;
+      const bold = menace ? 1 : this.bold[s];
       const pep = this.pep[s];
-      const warm = this.warm[s];
+      const warm = menace ? 0 : this.warm[s];
       const nosy = this.nosy[s];
       sc.fill(0);
       sc[NEUTRAL] = BASE;
+      if (menace) sc[ANGRY] += MENACE;
 
       let gx = NaN;
       let gy = NaN;
@@ -383,9 +391,11 @@ export class Moods {
       this.flinch[s] = Math.max(0, this.flinch[s] - dt * 3);
       sc[EXCITED] += this.poke[s] * (0.4 + 0.8 * warm);
       sc[ANGRY] += this.poke[s] * (1 - warm) * 0.9;
-      sc[HAPPY] += this.pet[s] > 0.4 ? this.pet[s] * 1.2 : 0;
+      if (!menace) {
+        sc[HAPPY] += this.pet[s] > 0.4 ? this.pet[s] * 1.2 : 0;
+        sc[SLEEPY] += this.drowse(s) * 1.2;
+      }
       sc[WINCE] += this.flinch[s];
-      sc[SLEEPY] += this.drowse(s) * 1.2;
 
       let f = this.feel[s];
       if (state[s] === DYING) {
@@ -419,6 +429,10 @@ export class Moods {
         gy = ay;
         gw = att * (0.4 + 0.6 * nosy);
         if (f === SCARED) away = -0.6;
+      } else if (menace) {
+        gx = px;
+        gy = py;
+        gw = 1;
       } else if (pd < VIEW.curiosity * 1.3) {
         gx = px;
         gy = py;
@@ -451,7 +465,7 @@ export class Moods {
         leanW *= smooth(Math.hypot(gx - hx, gy - hy) / (r * 2.5));
         relP = wrap(Math.atan2(gx - x[p], y[p] - gy) - turn[s]);
       }
-      const lively = 0.7 + 0.6 * pep;
+      const lively = menace ? MENACE_SWAY : 0.7 + 0.6 * pep;
       settle(this.swayA, this.vswayA, s, SWAY_A[f] * lively, POSE_W, dt);
       settle(this.swayF, this.vswayF, s, SWAY_F[f] * (0.85 + 0.3 * pep), POSE_W, dt);
       settle(this.bobA, this.vbobA, s, BOB_A[f] * lively, POSE_W, dt);
@@ -460,7 +474,8 @@ export class Moods {
       this.bobPh[s] = (this.bobPh[s] + dt * TAU * this.bobF[s]) % TAU;
       settle(this.flare, this.vflare, s, FLARE[f], POSE_W, dt);
       settle(this.size, this.vsize, s, SIZE[f], POSE_W, dt);
-      settle(this.reach, this.vreach, s, REACH[f] + (f === HAPPY ? this.pet[s] * 0.08 : 0), POSE_W, dt);
+      const lunge = menace ? 0.14 * clamp01(1 - pd / MENACE_REACH) : 0;
+      settle(this.reach, this.vreach, s, REACH[f] + lunge + (f === HAPPY ? this.pet[s] * 0.08 : 0), POSE_W, dt);
       const bias = (this.known[s] & 1 ? 1 : -1) * 0.04;
       const out = Math.tanh((angle[s] + bias) * 3);
       this.leanGoal[s] = LEAN[f] * leanW * Math.sin(relP) + DROOP[f] * out;

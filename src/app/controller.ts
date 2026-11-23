@@ -1,8 +1,9 @@
 import Decimal from "break_eternity.js";
-import { type Ability, CORE, KEY_UPGRADES, PERKS, type PerkId, type Style } from "../config";
+import { type Ability, CORE, KEY_UPGRADES, LABOURS, PERKS, type PerkId, type Seat, type Style } from "../config";
 import * as act from "../game/actions";
 import * as arena from "../game/arena";
 import * as col from "../game/collapse";
+import { type Run, type Weapon, labourOpen } from "../game/labours";
 import * as omega from "../game/omega";
 import { canMarkup, singLevel, spentBoosters } from "../game/rules";
 import * as sing from "../game/singularity";
@@ -15,6 +16,7 @@ import { type AutoLimit, type Autoprestiger, type Game, type SettingKey, type Sw
 import type { DuelShow } from "../view/duel";
 import type { Fx } from "../view/fx";
 import type { HydraView } from "../view/hydra";
+import type { LabourShow } from "../view/labour";
 import { EXCITED } from "../view/mood";
 
 /** Applies player commands to the state and triggers their visual feedback. */
@@ -23,6 +25,7 @@ export class Controller implements Game {
   lastStyle: Style = "heracles";
   ui!: Ui;
   duelShow!: DuelShow;
+  labourShow!: LabourShow;
 
   constructor(
     public s: State,
@@ -34,10 +37,16 @@ export class Controller implements Game {
     document.documentElement.dataset["theme"] = this.s.settings.dark ? "dark" : "light";
     this.view.setTheme(this.s.settings.dark);
     this.duelShow.setTheme(this.s.settings.dark);
+    this.labourShow.setTheme(this.s.settings.dark);
   };
 
   fit = (): void => {
     const v = this.ui.viewport();
+    if (this.labourShow.active) {
+      const top = Math.min(v.y + v.h * 0.5, Math.max(v.y, this.ui.labour.root.getBoundingClientRect().bottom));
+      this.ui.labour.root.style.width = `${v.w}px`;
+      this.labourShow.setViewport(v.x, top, v.w, v.y + v.h - top);
+    }
     if (!this.duelShow.active) return this.view.setViewport(v.x, v.y, v.w, v.h);
     const top = Math.min(v.y + v.h * 0.5, Math.max(v.y, this.ui.duel.root.getBoundingClientRect().bottom));
     this.view.setViewport(v.x, top, v.w - 150, v.y + v.h - top);
@@ -63,6 +72,7 @@ export class Controller implements Game {
   }
 
   private reload(next: State): void {
+    this.labourLeave();
     this.s = next;
     this.applyTheme();
     this.dirty = true;
@@ -138,7 +148,7 @@ export class Controller implements Game {
   exitOmega = (): void => this.redraw(omega.exitOmega(this.s));
 
   duel = (style: Style): void => {
-    if (this.duelShow.active) return;
+    if (this.duelShow.active || this.labourShow.active) return;
     const s = this.s;
     const result = arena.resolve(s, style);
     if (!result) return;
@@ -174,6 +184,32 @@ export class Controller implements Game {
   togglePerk = (id: PerkId): void => void arena.togglePerk(this.s, id);
   raiseBoon = (i: number): void => void arena.raiseBoon(this.s, i);
   lowerBoon = (i: number): void => void arena.lowerBoon(this.s, i);
+
+  labourRun = (): Run | null => this.labourShow.run;
+
+  labour = (id: string): void => {
+    const spec = LABOURS.find((l) => l.id === id);
+    if (!spec || this.duelShow.active || !labourOpen(this.s, spec)) return;
+    this.view.world.visible = false;
+    this.labourShow.open(spec, (won) => {
+      if (!this.s.labours.includes(won.id)) this.s.labours.push(won.id);
+    });
+    this.fit();
+  };
+
+  labourSeat = (seat: Seat): void => this.labourShow.sit(seat);
+  labourArm = (weapon: Weapon): void => this.labourShow.arm(weapon);
+  labourSing = (): void => this.labourShow.sing();
+  labourUndo = (): void => this.labourShow.undo();
+  labourRestart = (): void => this.labourShow.restart();
+
+  labourLeave = (): void => {
+    if (!this.labourShow.active) return;
+    this.labourShow.close();
+    this.view.world.visible = true;
+    this.dirty = true;
+    this.fit();
+  };
 
   collapse = (): void => {
     if (act.canCollapse(this.s)) this.collapsed(() => act.collapse(this.s));
