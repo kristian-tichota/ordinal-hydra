@@ -38,7 +38,7 @@ The Crab aided the Hydra against Heracles. It cuts on alternate turns and takes 
 - It is solvable, it fails with one cut fewer, at most two cut orders win, and its key move is the only winning move where it occurs.
 - An armed Labour fails without its arms. An exact target lies below the best count of its budget.
 - A contest is forced from its seat, fails with one cut fewer, and fails from the other seat even with six more cuts.
-- No winning line passes through the start of another Labour.
+- No winning line passes through the start of another Labour; in a contest this holds against the Crab's own replies.
 - Outside four gentle Labours, no scripted player wins: 3,840 fixed priority orders over root heads, plain heads, marks, brand, and note (96 in contests), each also run with a filter that never leaves the hydra unslayable.
 
 ## View
