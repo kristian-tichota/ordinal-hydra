@@ -79,15 +79,18 @@ export const play = (p: Pos, m: Move): Pos => after(p, m, cutOf(p, m));
 /** Returns the clicks that the nodes above the root necks still need. */
 const owed = (p: Pos): number => p.hydra.size - 1 - p.hydra.kids.length;
 
-/** Returns whether the count can still meet the goal. */
+/** Returns whether clicks cannot clear the nodes above the root necks; a cut at n = 0 clears several. */
+const beyond = (p: Pos, clicks: number): boolean => p.n > 0 && owed(p) > clicks;
+
+/** Returns whether the count can still meet the goal; past n = 0 every root neck adds one. */
 function feasible(p: Pos, goal: Goal): boolean {
-  return goal.kind === "least" || total(p) + p.hydra.kids.length <= goal.count;
+  return goal.kind === "least" || total(p) + (p.n > 0 ? p.hydra.kids.length : 0) <= goal.count;
 }
 
 /** Returns whether clicks suffice to slay the hydra with the goal met. */
 export function solvable(p: Pos, clicks: number, goal: Goal, memo = new Map<string, boolean>()): boolean {
   if (slain(p)) return met(goal, total(p));
-  if (owed(p) > clicks || !feasible(p, goal)) return false;
+  if (beyond(p, clicks) || !feasible(p, goal)) return false;
   const key = `${posKey(p)}|${clicks}`;
   const hit = memo.get(key);
   if (hit !== undefined) return hit;
@@ -105,7 +108,7 @@ export function solvable(p: Pos, clicks: number, goal: Goal, memo = new Map<stri
 /** Returns whether the solver forces the goal within its clicks against an alternating spoiler. */
 export function forced(p: Pos, clicks: number, goal: Goal, mine: boolean, memo = new Map<string, boolean>()): boolean {
   if (slain(p)) return met(goal, total(p));
-  if (!feasible(p, goal) || (mine && clicks === 0) || owed(p) > 2 * clicks + 1) return false;
+  if (!feasible(p, goal) || (mine && clicks === 0) || beyond(p, 2 * clicks + 1)) return false;
   const key = `${posKey(p)}|${clicks}|${mine ? 1 : 0}`;
   const hit = memo.get(key);
   if (hit !== undefined) return hit;
@@ -123,7 +126,7 @@ export function forced(p: Pos, clicks: number, goal: Goal, mine: boolean, memo =
 /** Returns a random solver's win chance against a spoiler that minimises it. */
 export function chance(p: Pos, clicks: number, goal: Goal, mine: boolean, memo: Map<string, number>): number {
   if (slain(p)) return met(goal, total(p)) ? 1 : 0;
-  if (!feasible(p, goal) || (mine && clicks === 0) || owed(p) > 2 * clicks + 1) return 0;
+  if (!feasible(p, goal) || (mine && clicks === 0) || beyond(p, 2 * clicks + 1)) return 0;
   const key = `${posKey(p)}|${clicks}|${mine ? 1 : 0}`;
   const hit = memo.get(key);
   if (hit !== undefined) return hit;
