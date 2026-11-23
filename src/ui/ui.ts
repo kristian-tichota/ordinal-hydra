@@ -15,6 +15,7 @@ import { challengesPage } from "./pages/challenges";
 import { collapsePage } from "./pages/collapse";
 import { markupPage } from "./pages/markup";
 import { optionsPage } from "./pages/options";
+import { playgroundPage } from "./pages/playground";
 import { puzzlesPage } from "./pages/puzzles";
 import { versePage } from "./pages/verse";
 import { begun } from "./status";
@@ -52,6 +53,7 @@ export function buildUi(game: Game): Ui {
   tabs.add("Incrementyverse", inVerse, versePage(game, confirm, tabs), TAB_ICON.verse);
   tabs.add("Arena", (s) => begun(s) || s.best.markups > 0, arenaPage(game, tabs), TAB_ICON.arena);
   tabs.add("Puzzles", (s) => begun(s) || s.best.markups > 0, puzzlesPage(game, tabs), TAB_ICON.puzzles);
+  tabs.add("Playground", (s) => s.playground.milestones.length > 0, playgroundPage(game, tabs), TAB_ICON.playground);
   tabs.add("Options", () => true, optionsPage(game, confirm, tabs), ICON.gear, true);
   const duel = duelOverlay();
   const puzzle = puzzleOverlay(game);

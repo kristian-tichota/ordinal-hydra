@@ -5,6 +5,7 @@ export * from "./core";
 export * from "./glyphs";
 export * from "./puzzles";
 export * from "./omega";
+export * from "./playground";
 export * from "./singularity";
 export * from "./upgrades";
 export * from "./view";

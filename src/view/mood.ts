@@ -48,6 +48,9 @@ const REACT_LAG = 0.18;
 const MENACE = 0.9;
 const MENACE_SWAY = 0.3;
 const MENACE_REACH = 220;
+const LURE_BEND = 1.1;
+const LURE_REACH = 0.9;
+const LURE_SHRINK = -0.35;
 
 /** Rows indexed by expression: posture and the two idle oscillations. */
 const REACH = [0, 0, 0.04, 0.06, 0.1, -0.08, -0.16, -0.1, -0.12];
@@ -167,6 +170,13 @@ export class Moods {
   private strain = 0;
   private strained = false;
   private lastPX = NaN;
+  private readonly lureX = new Float32Array(SLOTS);
+  private readonly lureY = new Float32Array(SLOTS);
+  private readonly lurePull = new Float32Array(SLOTS);
+  private readonly lureGX = new Float32Array(SLOTS);
+  private readonly lureGY = new Float32Array(SLOTS);
+  private readonly lureLook = new Float32Array(SLOTS);
+  private readonly lureJoy = new Float32Array(SLOTS);
   private lastPY = NaN;
   private speed = 0;
 
@@ -204,6 +214,7 @@ export class Moods {
       this.swayPh[s] = (h & 1023) / 163;
       this.bobPh[s] = ((h >>> 10) & 1023) / 163;
       this.poke[s] = this.pet[s] = this.flinch[s] = 0;
+      this.lurePull[s] = this.lureLook[s] = this.lureJoy[s] = 0;
       this.glanceT[s] = 0;
       this.glanceWait[s] = 1 + Math.random() * 3;
       this.glanceSlot[s] = -1;
@@ -222,6 +233,17 @@ export class Moods {
     this.amp[i] = amp;
     this.life[i] = life;
     this.range[i] = range;
+  }
+
+  /** Draws one head toward a world point by pull and turns its gaze to another by look; joy cheers it. */
+  lure(s: number, x: number, y: number, pull: number, gazeX: number, gazeY: number, look: number, joy: number): void {
+    this.lureX[s] = x;
+    this.lureY[s] = y;
+    this.lurePull[s] = pull;
+    this.lureGX[s] = gazeX;
+    this.lureGY[s] = gazeY;
+    this.lureLook[s] = look;
+    this.lureJoy[s] = joy;
   }
 
   /** Points every curious head at an interface element, in screen coordinates. */
@@ -291,7 +313,7 @@ export class Moods {
     const ay = (this.attendY - camY) / scale;
     const tx = (this.threatX - camX) / scale;
     const ty = (this.threatY - camY) / scale;
-    const { state, parent, leaf, x, y, radius, angle, turn } = slots;
+    const { state, parent, leaf, x, y, radius, angle, turn, restLen, restSeg } = slots;
     const sc = this.score;
     for (let n = 0; n < slots.orderCount; n++) {
       const s = slots.order[n];
@@ -396,6 +418,11 @@ export class Moods {
         sc[SLEEPY] += this.drowse(s) * 1.2;
       }
       sc[WINCE] += this.flinch[s];
+      const joy = this.lureJoy[s];
+      if (joy > 0) {
+        sc[HAPPY] += joy * (0.4 + 0.6 * warm);
+        sc[EXCITED] += joy * (0.2 + 0.7 * pep);
+      }
 
       let f = this.feel[s];
       if (state[s] === DYING) {
@@ -429,6 +456,10 @@ export class Moods {
         gy = ay;
         gw = att * (0.4 + 0.6 * nosy);
         if (f === SCARED) away = -0.6;
+      } else if (this.lureLook[s] > 0.05) {
+        gx = this.lureGX[s];
+        gy = this.lureGY[s];
+        gw = this.lureLook[s];
       } else if (menace) {
         gx = px;
         gy = py;
@@ -475,10 +506,21 @@ export class Moods {
       settle(this.flare, this.vflare, s, FLARE[f], POSE_W, dt);
       settle(this.size, this.vsize, s, SIZE[f], POSE_W, dt);
       const lunge = menace ? 0.14 * clamp01(1 - pd / MENACE_REACH) : 0;
-      settle(this.reach, this.vreach, s, REACH[f] + lunge + (f === HAPPY ? this.pet[s] * 0.08 : 0), POSE_W, dt);
+      let reachGoal = REACH[f] + lunge + (f === HAPPY ? this.pet[s] * 0.08 : 0);
       const bias = (this.known[s] & 1 ? 1 : -1) * 0.04;
       const out = Math.tanh((angle[s] + bias) * 3);
       this.leanGoal[s] = LEAN[f] * leanW * Math.sin(relP) + DROOP[f] * out;
+      const pull = this.lurePull[s];
+      if (pull > 0) {
+        const dx = this.lureX[s] - x[p];
+        const dy = this.lureY[s] - y[p];
+        const rest = turn[p] + wrap(restSeg[s] - (parent[p] < 0 ? 0 : restSeg[p]));
+        const bend = Math.max(-LURE_BEND, Math.min(LURE_BEND, wrap(Math.atan2(dx, -dy) - rest)));
+        const stretch = Math.max(LURE_SHRINK, Math.min(LURE_REACH, Math.hypot(dx, dy) / Math.max(1, restLen[s]) - 1));
+        this.leanGoal[s] += (bend - this.leanGoal[s]) * pull;
+        reachGoal += (stretch - reachGoal) * pull;
+      }
+      settle(this.reach, this.vreach, s, reachGoal, POSE_W, dt);
       settle(this.lean, this.vlean, s, this.leanGoal[s], POSE_W, dt);
     }
   }

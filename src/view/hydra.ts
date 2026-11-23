@@ -28,6 +28,10 @@ export class HydraView {
   readonly popTint = new Uint32Array(POPS);
   readonly popSlot = new Int16Array(POPS);
   rim = 0;
+  /** World bounds of the rest layout: left, right, and top edges. */
+  left = 0;
+  right = 0;
+  top = 0;
 
   private readonly scene = new Container();
   private readonly slots = new Slots();
@@ -119,6 +123,39 @@ export class HydraView {
 
   setViewport(x: number, y: number, w: number, h: number): void {
     this.camera.setViewport(x, y, w, h);
+  }
+
+  /** Fixes the body at a screen point and the world at a scale. */
+  pin(x: number, y: number, scale: number): void {
+    this.camera.pin(x, y, scale);
+  }
+
+  /** Writes the live head slots into out and returns their number. */
+  headSlots(out: Int16Array): number {
+    const { state, leaf, parent } = this.slots;
+    let n = 0;
+    for (let s = 0; s < SLOTS && n < out.length; s++) if (state[s] === LIVE && leaf[s] && parent[s] >= 0) out[n++] = s;
+    return n;
+  }
+
+  slotParent(slot: number): number {
+    return this.slots.parent[slot];
+  }
+
+  /** Returns the screen radius of a slot. */
+  slotRadius(slot: number): number {
+    return Math.max(0, this.slots.radius[slot]) * this.camera.scale;
+  }
+
+  /** Returns the screen rest length of the neck that ends at a slot. */
+  slotLength(slot: number): number {
+    return this.slots.restLen[slot] * this.camera.scale;
+  }
+
+  /** Draws a head toward a screen point by pull and turns its gaze to another by look; joy cheers it. */
+  lure(slot: number, x: number, y: number, pull: number, gazeX: number, gazeY: number, look: number, joy: number): void {
+    const c = this.camera;
+    this.moods.lure(slot, (x - c.x) / c.scale, (y - c.y) / c.scale, pull, (gazeX - c.x) / c.scale, (gazeY - c.y) / c.scale, look, joy);
   }
 
   /** Returns the screen x of a tree node, or of the body without one. */
@@ -380,6 +417,9 @@ export class HydraView {
       rim = Math.max(rim, Math.sqrt(restX[s] * restX[s] + restY[s] * restY[s]) + r);
     }
     this.rim = rim;
+    this.left = minX;
+    this.right = maxX;
+    this.top = minY;
     this.camera.frame(minX, maxX, minY);
   }
 }

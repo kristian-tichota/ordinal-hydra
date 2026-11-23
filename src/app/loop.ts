@@ -75,6 +75,7 @@ export function startLoop(app: Application, game: Controller, { view, fx, perf, 
   const refreshHud = (now: number): void => {
     const s = game.s;
     game.ui.update();
+    if (game.gardenShow.open) game.gardenShow.sync(s);
     game.fit();
     view.setStrain(s.challenge > 0 || s.omega.active > 0);
     view.setCharms(wornMask(s));
@@ -110,13 +111,17 @@ export function startLoop(app: Application, game: Controller, { view, fx, perf, 
       const psi = psiMode(s);
       const changed = pace.step(s.ord, s.over, psi ? 3 : base(s), psi, dt, acted);
       stale ||= changed;
-      if (!game.duelShow.active && !game.puzzleShow.active && (game.dirty || stale)) {
+      const garden = game.gardenShow.open && !game.duelShow.active && !game.puzzleShow.active;
+      game.gardenShow.setShown(garden);
+      view.world.visible = !garden && !game.puzzleShow.active;
+      if (!game.duelShow.active && !game.puzzleShow.active && !garden && (game.dirty || stale)) {
         rebuild();
         game.dirty = false;
         stale = false;
       }
       game.duelShow.update(dt, time);
       if (game.puzzleShow.active) game.puzzleShow.update(dt, time, pointer.x, pointer.y);
+      else if (garden) game.gardenShow.update(dt, time, pointer.x, pointer.y);
       else view.update(dt, time, pointer.x, pointer.y);
       fx.update(dt);
     } catch (e) {

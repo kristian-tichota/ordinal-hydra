@@ -1831,6 +1831,137 @@ kbd {
   }
 }
 
+.plaque .num,
+.mile .num {
+  min-width: 2.4em;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--faint);
+}
+
+.plaque.shut .title,
+.plaque.shut .side {
+  opacity: 0.55;
+}
+
+.plaque-alias,
+.plaque-same,
+.plaque-closed,
+.plaque-tame {
+  font-size: var(--small);
+}
+
+.plaque-alias {
+  margin-top: 2px;
+}
+
+.plaque-rules,
+.plaque-closed {
+  margin-top: 6px;
+}
+
+.card .plaque-rule {
+  margin: 3px 0 0;
+}
+
+.plaque-rule .name {
+  min-width: 5.4em;
+  font-size: var(--small);
+  color: var(--faint);
+}
+
+.plaque-rule .grow {
+  font-weight: 600;
+  color: var(--strong);
+}
+
+.plaque-same {
+  padding-left: 5.4em;
+}
+
+.plaque-tame {
+  margin-top: 8px;
+}
+
+.mile-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mile {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 9px;
+  border-radius: var(--round-s);
+  text-align: left;
+  font-weight: 550;
+  color: var(--faint);
+  background: transparent;
+  box-shadow: none;
+}
+
+.mile.reached {
+  color: var(--text);
+}
+
+.mile.beyond {
+  opacity: 0.7;
+}
+
+.mile[aria-pressed="true"] {
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--act) 55%, transparent);
+}
+
+.mile-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.mile-ord {
+  font-size: var(--small);
+}
+
+.toy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--gap);
+}
+
+.toy {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  align-items: center;
+  padding: 7px 9px;
+  border: 1px dashed var(--line);
+  border-radius: var(--round-s);
+  color: var(--faint);
+}
+
+.toy .toy-g {
+  grid-row: span 2;
+  width: 22px;
+  height: 22px;
+}
+
+.toy-name {
+  font-weight: 650;
+}
+
+.toy-feat {
+  font-size: 11.5px;
+}
+
+.toy.owned {
+  border-style: solid;
+  background: var(--panel);
+  color: var(--strong);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .chip.pulse,
   .up.got,

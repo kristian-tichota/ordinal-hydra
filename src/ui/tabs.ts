@@ -4,7 +4,7 @@ import { button, h, put, setClass, setShown } from "./dom";
 import { ICON } from "./format";
 import type { View } from "./kit";
 
-export const TAB = { markup: 0, boosters: 1, challenges: 2, collapse: 3, verse: 4, arena: 5, puzzles: 6, options: 7 } as const;
+export const TAB = { markup: 0, boosters: 1, challenges: 2, collapse: 3, verse: 4, arena: 5, puzzles: 6, playground: 7, options: 8 } as const;
 
 const DENSE_TABS = 6;
 const SPLIT_MIN_PX = 1120;
@@ -54,9 +54,10 @@ function writePin(index: number): void {
   }
 }
 
-/** A tab's content; update runs while it is open, watch on every update. */
+/** A tab's content; update runs while it is open, watch on every update, shown when it opens or closes. */
 export interface Page extends View {
   watch?(s: State): void;
+  shown?(open: boolean): void;
 }
 
 interface Tab {
@@ -97,6 +98,7 @@ export class Tabs {
   private readonly strip = h("nav", "tabs");
   private readonly pages = h("div", "pages");
   private readonly tabs: Tab[] = [];
+  private readonly opened: boolean[] = [];
   private nav: TabState = { current: TAB.options, pinned: readPin(), folded: true };
   private isPrimed = false;
 
@@ -159,6 +161,7 @@ export class Tabs {
     this.strip.append(b);
     this.pages.append(page.root);
     this.tabs.push({ name, utility, button: b, page, visible });
+    this.opened.push(false);
   }
 
   show(i: number): void {
@@ -296,6 +299,10 @@ export class Tabs {
       const isPin = pin === j;
       const open = !folded && (j === this.nav.current || isPin);
       setShown(tab.page.root, open);
+      if (this.opened[j] !== open) {
+        this.opened[j] = open;
+        tab.page.shown?.(open);
+      }
       setClass(tab.page.root, "pinned", split && isPin);
       setClass(tab.button, "pinned", isPin);
       select(tab.button, open);

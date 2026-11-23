@@ -8,6 +8,7 @@ import { TAB, buildUi, duration } from "./ui/ui";
 import "./ui/style.css";
 import { DuelShow } from "./view/duel";
 import { Fx } from "./view/fx";
+import { GardenShow } from "./view/garden";
 import { HydraView } from "./view/hydra";
 import { PerfGraph } from "./view/perf";
 import { PuzzleShow } from "./view/puzzle";
@@ -40,7 +41,9 @@ async function boot(): Promise<void> {
   game.ui = ui;
   game.duelShow = new DuelShow(view, fx, tex, ui, app.stage);
   game.puzzleShow = new PuzzleShow(tex, fx, ui.puzzle, app.canvas);
+  game.gardenShow = new GardenShow(tex, fx, app.canvas);
   app.stage.addChildAt(game.puzzleShow.view.world, 1);
+  app.stage.addChildAt(game.gardenShow.layer, 2);
   app.stage.addChild(game.puzzleShow.layer);
   game.applyTheme();
   if (s.markupUnlocked) ui.showTab(TAB.markup);

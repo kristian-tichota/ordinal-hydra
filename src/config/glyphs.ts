@@ -60,6 +60,7 @@ export const TAB_GLYPHS = {
   verse: small([2.0, circle(12, 12, 8)], [2.1, "M12 7.8V16.2M7.8 12H16.2"]),
   arena: small([2.1, "M5.2 18.8L18.8 5.2M6.8 14L10 17.2M18.8 18.8L5.2 5.2M17.2 14L14 17.2"]),
   puzzles: small([2.0, "M4 8.4H8.3A2.5 2.5 0 1 1 11.3 8.4H15.6V12.7A2.5 2.5 0 1 1 15.6 15.7V20H4V15.6A2.2 2.2 0 1 0 4 12.8Z"]),
+  playground: small([2.0, "M3.6 20H20.4M7.6 20C7.6 15 5.6 12.6 5.6 8.8M16.4 20C16.4 15 18.4 12.6 18.4 8.8"], [0, circle(5.6, 6.6, 2.2)], [0, circle(18.4, 6.6, 2.2)], [0, circle(12, 15.4, 2.6)]),
 } as const satisfies Record<string, Glyph>;
 
 export const CHALLENGE_GLYPHS: readonly Glyph[] = [
@@ -111,6 +112,15 @@ export const EMBLEM_GLYPHS = {
   ),
 } as const satisfies Record<string, Glyph>;
 
+export const TOY_GLYPHS = {
+  ball: large([0, circle(64, 64, 46)]),
+  bubbles: large([8, circle(50, 78, 30)], [8, circle(92, 42, 20)], [8, circle(98, 98, 12)]),
+  hoop: large([12, circle(64, 64, 44)]),
+  kite: large([0, "M64 8L102 50L64 98L26 50Z"], [6, "M64 98C52 106 76 112 64 122"]),
+  top: large([10, "M64 8V34"], [0, "M64 30C92 30 112 42 112 54C112 68 84 94 64 118C44 94 16 68 16 54C16 42 36 30 64 30Z"]),
+} as const satisfies Record<string, Glyph>;
+
 export type CurrencyId = keyof typeof CURRENCY_GLYPHS;
 export type EmblemId = keyof typeof EMBLEM_GLYPHS;
 export type TabGlyphId = keyof typeof TAB_GLYPHS;
+export type ToyId = keyof typeof TOY_GLYPHS;

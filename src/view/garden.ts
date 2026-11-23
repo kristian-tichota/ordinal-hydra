@@ -1,0 +1,379 @@
+import { BitmapText, Container, Graphics, type Sprite } from "pixi.js";
+import { MILESTONES, SOLARIZED, TOYS, VIEW } from "../config";
+import type { State } from "../game/state";
+import { type Hy, parse } from "../math/cut";
+import type { PNode } from "../math/psi";
+import type { Fx } from "./fx";
+import { HydraView } from "./hydra";
+import { EXCITED } from "./mood";
+import { DISC_RADIUS, SLEEPY_SIZE, type Textures, centered } from "./textures";
+import { type Field, HUDDLE, IDLE, TOY, Toys } from "./toys";
+import { TreeBuf, buildPsi } from "./tree";
+
+const COUNT = MILESTONES.length;
+const NUMERALS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+const MAX_HEADS = 96;
+const PAD = 24;
+const FLOOR = 40;
+const HEADROOM = 16;
+const SPREAD = 2;
+const SEED_SHARE = 0.45;
+const MAX_SCALE = 1.1;
+const MIN_SCALE = 0.35;
+const SINK = 0.4;
+const SEED = 0.75;
+const EASE = 4;
+const FADE = 2.5;
+const IDLE_ODDS = 1;
+const HUDDLE_ODDS = 0.9;
+const TOY_ODDS = 1.2;
+
+const rand = (a: number, b: number): number => a + Math.random() * (b - a);
+const nodeOf = (h: Hy): PNode => ({ label: h.label, kids: h.kids.map(nodeOf) });
+
+/** The playground: one hydra per reached milestone on a shared ground, toys, and heads that choose how to play. */
+export class GardenShow implements Field {
+  /** True while the playground's tab is open. */
+  open = false;
+  /** Index of the selected milestone, or −1. */
+  picked = -1;
+  readonly layer = new Container();
+  count = 0;
+  readonly x = new Float32Array(MAX_HEADS);
+  readonly y = new Float32Array(MAX_HEADS);
+  readonly r = new Float32Array(MAX_HEADS);
+  readonly px = new Float32Array(MAX_HEADS);
+  readonly py = new Float32Array(MAX_HEADS);
+  readonly reach = new Float32Array(MAX_HEADS);
+  readonly spec = new Int8Array(MAX_HEADS);
+  readonly task = new Int8Array(MAX_HEADS);
+  ground = 0;
+  left = 0;
+  right = 0;
+  top = 0;
+  cell = 1;
+  scale = 1;
+  private shown = false;
+  private readonly floor = new Graphics();
+  private readonly hydras = new Container();
+  private readonly seeds: Sprite[] = [];
+  private readonly faces: Sprite[] = [];
+  private readonly numerals: BitmapText[] = [];
+  private readonly views: (HydraView | null)[] = MILESTONES.map(() => null);
+  private readonly toys: Toys;
+  private readonly buf = new TreeBuf();
+  private readonly slot = new Int16Array(MAX_HEADS);
+  private readonly timer = new Float32Array(MAX_HEADS);
+  private readonly weight = new Float32Array(MAX_HEADS);
+  private readonly side = new Int8Array(MAX_HEADS);
+  private readonly turn = new Float32Array(MAX_HEADS);
+  private readonly tx = new Float32Array(MAX_HEADS);
+  private readonly ty = new Float32Array(MAX_HEADS);
+  private readonly lx = new Float32Array(MAX_HEADS);
+  private readonly ly = new Float32Array(MAX_HEADS);
+  private readonly pullOf = new Float32Array(MAX_HEADS);
+  private readonly cx = new Float32Array(COUNT + 1);
+  private readonly headY = new Float32Array(COUNT);
+  private readonly headN = new Uint8Array(COUNT);
+  private readonly aimed = new Float32Array(4);
+  private readonly scratch = new Int16Array(MAX_HEADS);
+  private reached = -1;
+  private placed = false;
+  private collected = false;
+  private fresh = true;
+  private dark = false;
+  private ink = 0;
+  private faint = 0;
+  private viewX = 0;
+  private viewY = 0;
+  private viewW = 800;
+  private viewH = 600;
+
+  constructor(
+    private readonly tex: Textures,
+    fx: Fx,
+    canvas: HTMLCanvasElement,
+  ) {
+    this.toys = new Toys(tex, fx);
+    for (let i = 0; i < COUNT; i++) {
+      this.seeds.push(centered(tex.disc, this.floor));
+      this.faces.push(centered(tex.sleepy, this.floor));
+      const n = new BitmapText({ text: NUMERALS[i], style: { fontFamily: "sans-serif", fontSize: 12, fontWeight: "700", fill: 0xffffff } });
+      n.anchor.set(0.5, 0);
+      this.floor.addChild(n);
+      this.numerals.push(n);
+    }
+    this.layer.addChild(this.floor, this.hydras, this.toys.layer);
+    this.layer.visible = false;
+    canvas.addEventListener("pointerdown", (e) => this.press(e.clientX, e.clientY));
+    canvas.addEventListener("pointermove", () => {
+      if (this.shown) for (const v of this.views) v?.wake();
+    });
+    this.setTheme(false);
+  }
+
+  setTheme(dark: boolean): void {
+    this.dark = dark;
+    this.ink = dark ? SOLARIZED.base1 : SOLARIZED.base01;
+    this.faint = dark ? SOLARIZED.base01 : SOLARIZED.base1;
+    for (const v of this.views) v?.setTheme(dark);
+    for (const s of this.seeds) s.tint = dark ? SOLARIZED.base01 : SOLARIZED.base2;
+    this.toys.setTint(this.ink);
+    this.placed = false;
+  }
+
+  setViewport(x: number, y: number, w: number, h: number): void {
+    if (x === this.viewX && y === this.viewY && w === this.viewW && h === this.viewH) return;
+    this.viewX = x;
+    this.viewY = y;
+    this.viewW = w;
+    this.viewH = h;
+    this.placed = false;
+  }
+
+  /** Shows or hides the playground on stage. */
+  setShown(on: boolean): void {
+    if (on === this.shown) return;
+    this.shown = on;
+    this.layer.visible = on;
+    if (on) for (const v of this.views) v?.wake();
+  }
+
+  /** Adds hydras for newly reached milestones and switches toys by the state. */
+  sync(s: State): void {
+    const p = s.playground;
+    for (let k = 0; k < TOYS.length; k++) this.toys.on[k] = p.toys.includes(TOYS[k].id) ? 1 : 0;
+    if (p.milestones.length === this.reached) return;
+    this.reached = p.milestones.length;
+    MILESTONES.forEach((m, i) => {
+      if (this.views[i] || m.hydra === null || !p.milestones.includes(m.id)) return;
+      const view = new HydraView(this.tex);
+      view.setTheme(this.dark);
+      buildPsi(this.buf, nodeOf(parse(m.hydra)));
+      view.apply(this.buf);
+      this.views[i] = view;
+      this.hydras.addChild(view.world);
+    });
+    this.placed = this.collected = false;
+  }
+
+  /** Selects milestone i, or none with −1; its hydra cheers. */
+  pick(i: number): void {
+    this.picked = i;
+    const v = i >= 0 ? this.views[i] : null;
+    if (v) {
+      v.wake();
+      v.feel(EXCITED, 0.9, Number.NaN, Number.NaN, 1.2);
+    }
+    this.paintNumerals();
+  }
+
+  claim(h: number, task: number, seconds: number): void {
+    this.task[h] = task;
+    this.timer[h] = seconds;
+  }
+
+  cheer(h: number): void {
+    const v = this.views[this.spec[h]];
+    if (!v) return;
+    v.wake();
+    v.feel(EXCITED, 0.8, this.x[h], this.y[h], 0.8);
+  }
+
+  update(dt: number, time: number, pointerX: number, pointerY: number): void {
+    if (!this.shown) return;
+    if (!this.placed) this.place();
+    this.read();
+    for (let h = 0; h < this.count; h++) {
+      this.timer[h] -= dt;
+      if (this.timer[h] <= 0) this.choose(h);
+    }
+    this.toys.step(dt, time, this);
+    const ease = 1 - Math.exp(-dt * EASE);
+    const fade = 1 - Math.exp(-dt * FADE);
+    for (let h = 0; h < this.count; h++) this.steer(h, ease, fade);
+    for (let i = 0; i < COUNT; i++) this.views[i]?.update(dt, time, pointerX, pointerY);
+  }
+
+  /** Lays out the ground, the hydras at one shared scale, the seeds, and the numerals. */
+  private place(): void {
+    this.placed = true;
+    this.left = this.viewX + PAD;
+    this.right = this.viewX + this.viewW - PAD;
+    let shares = 0;
+    for (let i = 0; i < COUNT; i++) shares += this.views[i] ? 1 : SEED_SHARE;
+    this.cell = (this.right - this.left) / shares;
+    let edge = this.left;
+    for (let i = 0; i < COUNT; i++) {
+      const w = this.cell * (this.views[i] ? 1 : SEED_SHARE);
+      this.cx[i] = edge + w / 2;
+      edge += w;
+    }
+    this.cx[COUNT] = edge;
+    this.ground = this.viewY + this.viewH - FLOOR;
+    this.top = this.viewY + HEADROOM;
+    let k = MAX_SCALE;
+    for (const v of this.views) {
+      if (!v) continue;
+      k = Math.min(k, (this.ground - this.top) / (VIEW.bodyRadius - v.top + HEADROOM), (this.cell * SPREAD) / Math.max(1, v.right - v.left));
+    }
+    k = Math.max(MIN_SCALE, k);
+    this.scale = k;
+    for (let i = 0; i < COUNT; i++) {
+      const cx = this.cx[i];
+      const v = this.views[i];
+      v?.pin(cx, this.ground - VIEW.bodyRadius * k * SINK, k);
+      const seed = this.seeds[i];
+      const face = this.faces[i];
+      seed.visible = face.visible = v === null;
+      const r = VIEW.bodyRadius * k * SEED;
+      seed.position.set(cx, this.ground - r * 0.6);
+      seed.scale.set(r / DISC_RADIUS);
+      face.position.copyFrom(seed.position);
+      face.scale.set((r * 2.2) / SLEEPY_SIZE);
+      this.numerals[i].position.set(cx, this.ground + 10);
+    }
+    this.floor.clear();
+    this.floor.moveTo(this.left - PAD / 2, this.ground).lineTo(this.right + PAD / 2, this.ground).stroke({ width: 1.5, color: this.ink, alpha: 0.35 });
+    this.paintNumerals();
+    if (!this.collected) this.collect();
+    if (this.fresh) this.toys.reset(this);
+    this.fresh = false;
+  }
+
+  private paintNumerals(): void {
+    for (let i = 0; i < COUNT; i++) this.numerals[i].tint = i === this.picked ? SOLARIZED.blue : this.views[i] ? this.ink : this.faint;
+  }
+
+  /** Registers the live heads of every hydra. */
+  private collect(): void {
+    this.collected = true;
+    this.count = 0;
+    for (let i = 0; i < COUNT; i++) {
+      const v = this.views[i];
+      if (!v) continue;
+      const n = v.headSlots(this.scratch);
+      for (let j = 0; j < n && this.count < MAX_HEADS; j++) {
+        const h = this.count++;
+        this.spec[h] = i;
+        this.slot[h] = this.scratch[j];
+        this.task[h] = IDLE;
+        this.timer[h] = rand(0.5, 3);
+        this.weight[h] = 0;
+        this.turn[h] = rand(0, Math.PI * 2);
+      }
+    }
+    this.toys.forget();
+  }
+
+  /** Reads head, neck base, and reach of every registered head in screen space. */
+  private read(): void {
+    this.headY.fill(0);
+    this.headN.fill(0);
+    for (let h = 0; h < this.count; h++) {
+      const v = this.views[this.spec[h]]!;
+      const s = this.slot[h];
+      const p = v.slotParent(s);
+      this.x[h] = v.slotScreenX(s);
+      this.y[h] = v.slotScreenY(s);
+      this.r[h] = v.slotRadius(s);
+      this.px[h] = v.slotScreenX(p);
+      this.py[h] = v.slotScreenY(p);
+      this.reach[h] = v.slotLength(s);
+      this.headY[this.spec[h]] += this.y[h];
+      this.headN[this.spec[h]]++;
+    }
+    for (let i = 0; i < COUNT; i++) if (this.headN[i] > 0) this.headY[i] /= this.headN[i];
+  }
+
+  /** Picks the next pastime of head h: rest, a huddle with a neighbouring hydra, or a toy. */
+  private choose(h: number): void {
+    const near = this.neighbour(this.spec[h]);
+    let toys = 0;
+    for (let k = 0; k < TOYS.length; k++) toys += this.toys.on[k];
+    const huddle = near >= 0 ? HUDDLE_ODDS : 0;
+    let roll = Math.random() * (IDLE_ODDS + huddle + toys * TOY_ODDS);
+    if ((roll -= IDLE_ODDS) < 0) {
+      this.claim(h, IDLE, rand(2.5, 6));
+      return;
+    }
+    if ((roll -= huddle) < 0) {
+      this.side[h] = near;
+      this.claim(h, HUDDLE, rand(4, 8));
+      return;
+    }
+    let pick = Math.min(toys - 1, Math.floor(roll / TOY_ODDS));
+    let k = 0;
+    for (; k < TOYS.length; k++) if (this.toys.on[k] && pick-- === 0) break;
+    this.claim(h, TOY + k, rand(4, 9));
+  }
+
+  /** Returns a reached hydra beside hydra i, nearer first and at random between equals, or −1. */
+  private neighbour(i: number): number {
+    const first = Math.random() < 0.5 ? -1 : 1;
+    for (let d = 1; d <= 2; d++) {
+      for (let dir = first, n = 0; n < 2; n++, dir = -dir) {
+        const j = i + dir * d;
+        if (j >= 0 && j < COUNT && this.views[j]) return j;
+      }
+    }
+    return -1;
+  }
+
+  /** Eases head h toward its pastime's targets and hands them to its hydra. */
+  private steer(h: number, ease: number, fade: number): void {
+    const t = this.task[h];
+    let pull = 0;
+    let gx = this.tx[h];
+    let gy = this.ty[h];
+    let lx = this.lx[h];
+    let ly = this.ly[h];
+    let joy = 0;
+    if (t === HUDDLE) {
+      const a = this.spec[h];
+      const b = this.side[h];
+      const cx = (this.cx[a] + this.cx[b]) / 2;
+      const cy = (this.headY[a] + this.headY[b]) / 2;
+      const ring = this.r[h] * 1.4;
+      gx = cx + Math.cos(this.turn[h]) * ring;
+      gy = cy + Math.sin(this.turn[h]) * ring * 0.6;
+      lx = cx;
+      ly = cy;
+      pull = 0.85;
+      joy = 0.7;
+    } else if (t >= TOY) {
+      pull = this.toys.aim(t - TOY, h, this, this.aimed);
+      gx = this.aimed[0];
+      gy = this.aimed[1];
+      lx = this.aimed[2];
+      ly = this.aimed[3];
+      joy = 0.35 + 0.5 * pull;
+    }
+    const busy = t !== IDLE ? 1 : 0;
+    this.weight[h] += (busy - this.weight[h]) * fade;
+    this.pullOf[h] += (pull - this.pullOf[h]) * fade;
+    if (this.weight[h] < 0.02 && busy) {
+      this.tx[h] = gx;
+      this.ty[h] = gy;
+      this.lx[h] = lx;
+      this.ly[h] = ly;
+    } else {
+      this.tx[h] += (gx - this.tx[h]) * ease;
+      this.ty[h] += (gy - this.ty[h]) * ease;
+      this.lx[h] += (lx - this.lx[h]) * ease;
+      this.ly[h] += (ly - this.ly[h]) * ease;
+    }
+    const w = this.weight[h];
+    const v = this.views[this.spec[h]]!;
+    v.lure(this.slot[h], this.tx[h], this.ty[h], this.pullOf[h] * w, this.lx[h], this.ly[h], 0.9 * w, joy * w);
+  }
+
+  /** Selects the milestone under a screen point and pokes its hydra. */
+  private press(x: number, y: number): void {
+    if (!this.shown || x < this.left || x > this.right || y < this.top || y > this.ground + FLOOR) return;
+    let i = 0;
+    while (i < COUNT - 1 && x > (this.cx[i] + this.cx[i + 1]) / 2) i++;
+    this.views[i]?.poke(x, y);
+    this.pick(i);
+  }
+}

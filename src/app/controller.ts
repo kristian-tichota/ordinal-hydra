@@ -15,6 +15,7 @@ import { rewardText } from "../ui/format";
 import { type AutoLimit, type Autoprestiger, type Game, type SettingKey, type Switch, TAB, type Ui } from "../ui/ui";
 import type { DuelShow } from "../view/duel";
 import type { Fx } from "../view/fx";
+import type { GardenShow } from "../view/garden";
 import type { HydraView } from "../view/hydra";
 import { EXCITED } from "../view/mood";
 import type { PuzzleShow } from "../view/puzzle";
@@ -26,6 +27,7 @@ export class Controller implements Game {
   ui!: Ui;
   duelShow!: DuelShow;
   puzzleShow!: PuzzleShow;
+  gardenShow!: GardenShow;
 
   constructor(
     public s: State,
@@ -38,10 +40,12 @@ export class Controller implements Game {
     this.view.setTheme(this.s.settings.dark);
     this.duelShow.setTheme(this.s.settings.dark);
     this.puzzleShow.setTheme(this.s.settings.dark);
+    this.gardenShow.setTheme(this.s.settings.dark);
   };
 
   fit = (): void => {
     const v = this.ui.viewport();
+    this.gardenShow.setViewport(v.x, v.y, v.w, v.h);
     if (this.puzzleShow.active) {
       const box = this.ui.puzzle.root;
       box.style.width = `${v.w}px`;
@@ -209,6 +213,16 @@ export class Controller implements Game {
     const next = nextPuzzle(this.s, this.puzzleShow.run?.spec.id);
     if (next) this.puzzle(next.id);
   };
+
+  playground = (open: boolean): void => {
+    this.gardenShow.open = open;
+    if (open) this.gardenShow.sync(this.s);
+    else this.dirty = true;
+    this.fit();
+  };
+
+  playgroundPick = (i: number): void => this.gardenShow.pick(i);
+  playgroundPicked = (): number => this.gardenShow.picked;
 
   puzzleLeave = (): void => {
     if (!this.puzzleShow.active) return;

@@ -68,6 +68,16 @@ interface PuzzleCommands {
   puzzleLeave(): void;
 }
 
+/** Playground: milestone hydras and their toys on stage. */
+interface PlaygroundCommands {
+  /** Shows the playground on stage while its tab is open. */
+  playground(open: boolean): void;
+  /** Selects milestone i, or none with −1. */
+  playgroundPick(i: number): void;
+  /** Selected milestone, or −1. */
+  playgroundPicked(): number;
+}
+
 /** Collapse, Cardinals, Aleph Upgrades, and Tier 3. */
 interface CollapseCommands {
   collapse(): void;
@@ -119,7 +129,7 @@ interface OptionCommands {
 }
 
 /** Live state and the commands the interface invokes. */
-export interface Game extends MarkupCommands, BoosterCommands, ChallengeCommands, ArenaCommands, PuzzleCommands, CollapseCommands, SingularityCommands, VerseCommands, OptionCommands {
+export interface Game extends MarkupCommands, BoosterCommands, ChallengeCommands, ArenaCommands, PuzzleCommands, PlaygroundCommands, CollapseCommands, SingularityCommands, VerseCommands, OptionCommands {
   s: State;
   /** Lets the hydra celebrate a notice shown at a screen point. */
   cheer(x: number, y: number): void;

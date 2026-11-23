@@ -1,0 +1,464 @@
+import { Container, type Sprite } from "pixi.js";
+import { TOYS } from "../config";
+import type { Fx } from "./fx";
+import { BAR_LENGTH, RING_RADIUS, type Textures, centered } from "./textures";
+
+export const IDLE = 0;
+export const HUDDLE = 1;
+/** Task of a head that plays with toy k is TOY + k. */
+export const TOY = 2;
+
+const BALL = 0;
+const BUBBLES = 1;
+const HOOP = 2;
+const KITE = 3;
+const TOP = 4;
+const GLYPH_BALL = 46;
+const GLYPH_HOOP = 50;
+const GLYPH_KITE = 114;
+const GLYPH_TOP = 110;
+const GRAVITY = 1100;
+const REACH = 1.9;
+const BAR_THICK = 12;
+
+/** Live garden heads in screen space, as the toys see them. */
+export interface Field {
+  readonly count: number;
+  readonly x: Float32Array;
+  readonly y: Float32Array;
+  readonly r: Float32Array;
+  readonly px: Float32Array;
+  readonly py: Float32Array;
+  readonly reach: Float32Array;
+  readonly spec: Int8Array;
+  readonly task: Int8Array;
+  readonly ground: number;
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly cell: number;
+  readonly scale: number;
+  /** Sets head h to a task for some seconds. */
+  claim(h: number, task: number, seconds: number): void;
+  /** Cheers head h after a touch. */
+  cheer(h: number): void;
+}
+
+const rand = (a: number, b: number): number => a + Math.random() * (b - a);
+const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
+
+/** Tests whether head h reaches a screen point by bending and stretching its neck. */
+function reaches(f: Field, h: number, x: number, y: number): boolean {
+  return Math.hypot(x - f.px[h], y - f.py[h]) < f.reach[h] * REACH;
+}
+
+/** Writes a pull target and a look target into out; returns the pull. */
+function aimAt(out: Float32Array, x: number, y: number, lx: number, ly: number, pull: number): number {
+  out[0] = x;
+  out[1] = y;
+  out[2] = lx;
+  out[3] = ly;
+  return pull;
+}
+
+/** Returns a random head of another specimen within cells columns of head h, or −1. */
+function partner(f: Field, h: number, cells: number): number {
+  let found = -1;
+  let seen = 0;
+  for (let k = 0; k < f.count; k++) {
+    if (f.spec[k] === f.spec[h] || Math.abs(f.px[k] - f.px[h]) > cells * f.cell) continue;
+    if (Math.random() * ++seen < 1) found = k;
+  }
+  return found;
+}
+
+/** The garden's toys: physics, sprites, and where playing heads aim. */
+export class Toys {
+  readonly layer = new Container();
+  /** Unlock flag of each toy, in the order of TOYS. */
+  readonly on = new Uint8Array(TOYS.length);
+  private readonly sprites: Sprite[];
+  private readonly string: Sprite;
+  private readonly bubbles: Sprite[] = [];
+  private readonly bx = new Float32Array(10);
+  private readonly by = new Float32Array(10);
+  private readonly br = new Float32Array(10);
+  private readonly bv = new Float32Array(10);
+  private readonly bph = new Float32Array(10);
+  private readonly blive = new Uint8Array(10);
+  private bubbleWait = 0;
+  private ballX = 0;
+  private ballY = 0;
+  private ballVX = 0;
+  private ballVY = 0;
+  private ballSpin = 0;
+  private ballRest = 0;
+  private ballWait = 0;
+  private hoopMode = 0;
+  private hoopHolder = -1;
+  private hoopCatcher = -1;
+  private hoopX = 0;
+  private hoopY = 0;
+  private hoopVY = 0;
+  private hoopX0 = 0;
+  private hoopY0 = 0;
+  private hoopT = 0;
+  private hoopDur = 1;
+  private hoopWait = 0;
+  private kiteHolder = -1;
+  private kiteTaker = -1;
+  private kiteX = 0;
+  private kiteY = 0;
+  private kiteWait = 0;
+  private topX = 0;
+  private topSpin = 0;
+  private topPhase = 0;
+  private topTilt = 0;
+  private topDown = 0;
+  private tint = 0;
+
+  constructor(
+    tex: Textures,
+    private readonly fx: Fx,
+  ) {
+    this.string = centered(tex.bar, this.layer);
+    this.string.anchor.set(0, 0.5);
+    for (let i = 0; i < this.bx.length; i++) this.bubbles.push(centered(tex.ring, this.layer));
+    this.sprites = TOYS.map((_, k) => centered(k === BUBBLES ? tex.ring : tex.toys[k], this.layer));
+    this.sprites[BUBBLES].visible = false;
+    for (const s of [...this.bubbles, this.string, ...this.sprites]) s.visible = false;
+  }
+
+  setTint(ink: number): void {
+    this.tint = ink;
+    for (const s of [...this.sprites, ...this.bubbles, this.string]) s.tint = ink;
+    this.string.alpha = 0.55;
+  }
+
+  /** Places every toy afresh, for a new field. */
+  reset(f: Field): void {
+    const mid = (f.left + f.right) / 2;
+    this.ballX = mid + f.cell * 0.5;
+    this.ballY = f.top + (f.ground - f.top) * 0.3;
+    this.ballVX = this.ballVY = 0;
+    this.hoopMode = 2;
+    this.hoopHolder = this.hoopCatcher = -1;
+    this.hoopX = mid - f.cell * 1.5;
+    this.hoopY = f.top + (f.ground - f.top) * 0.4;
+    this.hoopVY = 0;
+    this.kiteHolder = this.kiteTaker = -1;
+    this.kiteX = mid;
+    this.kiteY = f.top + 40 * f.scale;
+    this.topX = mid - f.cell * 0.5;
+    this.topSpin = 1;
+    this.topDown = 0;
+    this.blive.fill(0);
+  }
+
+  /** Forgets heads that a rebuilt field no longer holds. */
+  forget(): void {
+    this.hoopHolder = this.hoopCatcher = this.kiteHolder = this.kiteTaker = -1;
+    this.hoopMode = 2;
+  }
+
+  step(dt: number, time: number, f: Field): void {
+    this.sprites[BALL].visible = this.on[BALL] === 1;
+    if (this.on[BALL]) this.stepBall(dt, f);
+    if (this.on[BUBBLES]) this.stepBubbles(dt, time, f);
+    else for (const b of this.bubbles) b.visible = false;
+    this.sprites[HOOP].visible = this.on[HOOP] === 1;
+    if (this.on[HOOP]) this.stepHoop(dt, f);
+    const kite = this.on[KITE] === 1 && f.count > 0;
+    this.sprites[KITE].visible = this.string.visible = kite;
+    if (kite) this.stepKite(dt, time, f);
+    this.sprites[TOP].visible = this.on[TOP] === 1;
+    if (this.on[TOP]) this.stepTop(dt, time, f);
+  }
+
+  /** Writes where head h, playing toy k, aims its neck and its gaze; returns the pull. */
+  aim(k: number, h: number, f: Field, out: Float32Array): number {
+    switch (k) {
+      case BALL: {
+        const x = this.ballX + this.ballVX * 0.12;
+        const y = this.ballY + this.ballVY * 0.12;
+        return aimAt(out, x, y, this.ballX, this.ballY, reaches(f, h, this.ballX, this.ballY) ? 1 : 0);
+      }
+      case BUBBLES: {
+        let best = -1;
+        let bestD = Infinity;
+        for (let i = 0; i < this.bx.length; i++) {
+          if (!this.blive[i]) continue;
+          const d = Math.hypot(this.bx[i] - f.px[h], this.by[i] - f.py[h]);
+          if (d < bestD) {
+            bestD = d;
+            best = i;
+          }
+        }
+        if (best < 0) return aimAt(out, f.x[h], f.y[h], f.x[h], f.top, 0);
+        return aimAt(out, this.bx[best], this.by[best], this.bx[best], this.by[best], bestD < f.reach[h] * REACH ? 1 : 0);
+      }
+      case HOOP:
+        if (this.hoopMode === 0 && h === this.hoopHolder) return aimAt(out, f.x[h], f.y[h] - 8 * f.scale, this.hoopX, this.hoopY - 30 * f.scale, 0.3);
+        if (this.hoopMode === 1 && h === this.hoopCatcher) return aimAt(out, this.hoopX, this.hoopY, this.hoopX, this.hoopY, 0.8);
+        return aimAt(out, this.hoopX, this.hoopY, this.hoopX, this.hoopY, this.hoopMode === 2 && reaches(f, h, this.hoopX, this.hoopY) ? 1 : 0);
+      case KITE: {
+        const a = this.kiteHolder;
+        const b = this.kiteTaker;
+        if (a >= 0 && b >= 0 && (h === a || h === b)) {
+          const mx = (f.x[a] + f.x[b]) / 2;
+          const my = (f.y[a] + f.y[b]) / 2;
+          return aimAt(out, mx, my, h === a ? f.x[b] : f.x[a], h === a ? f.y[b] : f.y[a], 1);
+        }
+        if (h === a) return aimAt(out, f.x[h], f.y[h] - 10 * f.scale, this.kiteX, this.kiteY, 0.25);
+        return aimAt(out, this.kiteX, this.kiteY, this.kiteX, this.kiteY, 0);
+      }
+      default: {
+        const y = f.ground - 30 * f.scale;
+        return aimAt(out, this.topX, y, this.topX, f.ground - 10 * f.scale, reaches(f, h, this.topX, y) ? 1 : 0);
+      }
+    }
+  }
+
+  private stepBall(dt: number, f: Field): void {
+    const s = f.scale;
+    const r = 12 * s;
+    this.ballWait = Math.max(0, this.ballWait - dt);
+    this.ballVY += GRAVITY * s * dt;
+    this.ballVX *= Math.exp(-0.35 * dt);
+    this.ballX += this.ballVX * dt;
+    this.ballY += this.ballVY * dt;
+    if (this.ballX < f.left + r || this.ballX > f.right - r) {
+      this.ballX = clamp(this.ballX, f.left + r, f.right - r);
+      this.ballVX = -this.ballVX * 0.7;
+    }
+    const floor = f.ground - r;
+    if (this.ballY >= floor) {
+      this.ballY = floor;
+      this.ballVY = Math.abs(this.ballVY) < 80 * s ? 0 : -this.ballVY * 0.55;
+      this.ballVX *= Math.exp(-2.5 * dt);
+    }
+    const resting = this.ballVY === 0 && this.ballY >= floor;
+    this.ballRest = resting ? this.ballRest + dt : 0;
+    if (this.ballRest > 2.5) this.kick(rand(-1, 1) * f.cell, f, 0.8);
+    for (let h = 0; h < f.count && this.ballWait <= 0; h++) {
+      if (f.task[h] !== TOY + BALL) continue;
+      const dx = this.ballX - f.x[h];
+      const dy = this.ballY - f.y[h];
+      const d = Math.hypot(dx, dy);
+      if (d > r + f.r[h] || d < 1e-3) continue;
+      this.kick((Math.random() < 0.5 ? -1 : 1) * rand(1, 3) * f.cell, f, 1);
+      this.ballVX += (dx / d) * 120 * s;
+      f.cheer(h);
+    }
+    this.ballSpin += (this.ballVX * dt) / r;
+    const sprite = this.sprites[BALL];
+    sprite.position.set(this.ballX, this.ballY);
+    sprite.rotation = this.ballSpin;
+    sprite.scale.set(r / GLYPH_BALL);
+  }
+
+  /** Lofts the ball toward a horizontal offset. */
+  private kick(dx: number, f: Field, lift: number): void {
+    const s = f.scale;
+    const goal = clamp(this.ballX + dx, f.left + f.cell * 0.5, f.right - f.cell * 0.5);
+    this.ballVY = -rand(430, 560) * s * lift;
+    this.ballVX = clamp((goal - this.ballX) * 0.9, -420 * s, 420 * s);
+    this.ballWait = 0.3;
+    this.ballRest = 0;
+  }
+
+  private stepBubbles(dt: number, time: number, f: Field): void {
+    const s = f.scale;
+    this.bubbleWait -= dt;
+    if (this.bubbleWait <= 0) {
+      this.bubbleWait = rand(0.7, 1.4);
+      const i = this.blive.indexOf(0);
+      if (i >= 0) {
+        this.blive[i] = 1;
+        this.bx[i] = rand(f.left + 30 * s, f.right - 30 * s);
+        this.by[i] = f.ground - 12 * s;
+        this.br[i] = rand(6, 11) * s;
+        this.bv[i] = rand(22, 40) * s;
+        this.bph[i] = rand(0, 6.28);
+      }
+    }
+    for (let i = 0; i < this.bx.length; i++) {
+      const sprite = this.bubbles[i];
+      if (!this.blive[i]) {
+        sprite.visible = false;
+        continue;
+      }
+      this.by[i] -= this.bv[i] * dt;
+      this.bx[i] += Math.sin(this.bph[i] + time * 1.7) * 12 * s * dt;
+      if (this.by[i] < f.top + this.br[i]) this.blive[i] = 0;
+      for (let h = 0; h < f.count && this.blive[i]; h++) {
+        if (Math.hypot(this.bx[i] - f.x[h], this.by[i] - f.y[h]) > this.br[i] + f.r[h]) continue;
+        this.blive[i] = 0;
+        this.fx.ring(this.bx[i], this.by[i], this.br[i] * 2.4, this.tint);
+        f.cheer(h);
+      }
+      sprite.visible = this.blive[i] === 1;
+      sprite.position.set(this.bx[i], this.by[i]);
+      sprite.scale.set(this.br[i] / RING_RADIUS);
+      sprite.alpha = 0.75;
+    }
+  }
+
+  /** Hoop modes: 0 held around a head, 1 flying to a catcher, 2 loose. */
+  private stepHoop(dt: number, f: Field): void {
+    const s = f.scale;
+    const r = 20 * s;
+    const sprite = this.sprites[HOOP];
+    let squash = 1;
+    if (this.hoopMode === 0 && (this.hoopHolder < 0 || this.hoopHolder >= f.count)) this.hoopMode = 2;
+    if (this.hoopMode === 1 && (this.hoopCatcher < 0 || this.hoopCatcher >= f.count)) this.hoopMode = 2;
+    if (this.hoopMode === 0) {
+      const h = this.hoopHolder;
+      this.hoopX = f.x[h];
+      this.hoopY = f.y[h] + f.r[h] * 0.4;
+      this.hoopWait -= dt;
+      if (this.hoopWait <= 0) {
+        const c = partner(f, h, 3);
+        if (c >= 0) {
+          this.hoopMode = 1;
+          this.hoopCatcher = c;
+          this.hoopX0 = this.hoopX;
+          this.hoopY0 = this.hoopY;
+          this.hoopT = 0;
+          this.hoopDur = rand(0.8, 1.1);
+          f.claim(c, TOY + HOOP, this.hoopDur + 1.5);
+        } else this.hoopWait = 1;
+      }
+    } else if (this.hoopMode === 1) {
+      const c = this.hoopCatcher;
+      this.hoopT = Math.min(1, this.hoopT + dt / this.hoopDur);
+      const t = this.hoopT;
+      const tx = f.x[c];
+      const ty = f.y[c] + f.r[c] * 0.4;
+      const arc = 70 * s + 0.3 * Math.abs(tx - this.hoopX0);
+      this.hoopX = this.hoopX0 + (tx - this.hoopX0) * t;
+      this.hoopY = this.hoopY0 + (ty - this.hoopY0) * t - arc * 4 * t * (1 - t);
+      squash = 0.55 + 0.45 * Math.abs(Math.cos(t * Math.PI * 2));
+      if (t >= 1) this.hold(c, f);
+    } else {
+      this.hoopVY += GRAVITY * s * dt;
+      this.hoopY += this.hoopVY * dt;
+      const floor = f.ground - r * 0.3;
+      if (this.hoopY >= floor) {
+        this.hoopY = floor;
+        this.hoopVY = 0;
+      }
+      squash = this.hoopY >= floor ? 0.3 : 1;
+      for (let h = 0; h < f.count; h++) {
+        if (f.task[h] === TOY + HOOP && Math.hypot(this.hoopX - f.x[h], this.hoopY - f.y[h]) < r + f.r[h]) {
+          this.hold(h, f);
+          break;
+        }
+      }
+    }
+    sprite.position.set(this.hoopX, this.hoopY);
+    sprite.scale.set(r / GLYPH_HOOP, (r / GLYPH_HOOP) * squash);
+  }
+
+  private hold(h: number, f: Field): void {
+    this.hoopMode = 0;
+    this.hoopHolder = h;
+    this.hoopCatcher = -1;
+    this.hoopWait = rand(2, 4);
+    f.claim(h, TOY + HOOP, this.hoopWait + 0.5);
+    f.cheer(h);
+  }
+
+  private stepKite(dt: number, time: number, f: Field): void {
+    const s = f.scale;
+    if (this.kiteHolder < 0 || this.kiteHolder >= f.count) {
+      this.kiteHolder = Math.floor(Math.random() * f.count);
+      this.kiteWait = rand(7, 12);
+    }
+    const h = this.kiteHolder;
+    if (f.task[h] !== TOY + KITE) f.claim(h, TOY + KITE, 4);
+    this.kiteWait -= dt;
+    if (this.kiteWait <= 0 && this.kiteTaker < 0) {
+      const c = partner(f, h, 1.6);
+      this.kiteWait = 3;
+      if (c >= 0) {
+        this.kiteTaker = c;
+        f.claim(c, TOY + KITE, 3);
+      }
+    }
+    const c = this.kiteTaker;
+    if (c >= f.count || (c >= 0 && f.task[c] !== TOY + KITE)) this.kiteTaker = -1;
+    else if (c >= 0 && Math.hypot(f.x[c] - f.x[h], f.y[c] - f.y[h]) < (f.r[c] + f.r[h]) * 1.8) {
+      this.kiteHolder = c;
+      this.kiteTaker = -1;
+      this.kiteWait = rand(7, 12);
+      f.cheer(c);
+    }
+    const ax = f.x[this.kiteHolder];
+    const ay = f.y[this.kiteHolder];
+    const gx = clamp(ax + 50 * s * Math.sin(0.21 * time) + 25 * s * Math.sin(0.67 * time + 1.3), f.left + 30 * s, f.right - 30 * s);
+    const gy = Math.max(f.top + 40 * s, ay - 170 * s) + 14 * s * Math.sin(0.37 * time);
+    const ease = 1 - Math.exp(-dt * 2);
+    this.kiteX += (gx - this.kiteX) * ease;
+    this.kiteY += (gy - this.kiteY) * ease;
+    const kite = this.sprites[KITE];
+    const size = 64 * s;
+    kite.position.set(this.kiteX, this.kiteY);
+    kite.scale.set(size / GLYPH_KITE);
+    kite.rotation = 0.18 * Math.sin(0.5 * time) + (ax - this.kiteX) * 0.0015;
+    const bx = this.kiteX;
+    const by = this.kiteY + size * 0.3;
+    const dx = bx - ax;
+    const dy = by - ay;
+    this.string.position.set(ax, ay);
+    this.string.rotation = Math.atan2(dy, dx);
+    this.string.scale.set(Math.hypot(dx, dy) / BAR_LENGTH, 1.4 / BAR_THICK);
+  }
+
+  private stepTop(dt: number, time: number, f: Field): void {
+    const s = f.scale;
+    const size = 34 * s;
+    this.topSpin = Math.max(0, this.topSpin - dt / 14);
+    this.topPhase += dt * (3 + 20 * this.topSpin);
+    if (this.topSpin > 0.12) {
+      this.topX = clamp(this.topX + Math.sin(time * 0.3) * 14 * s * this.topSpin * dt, f.left + size, f.right - size);
+      this.topTilt = 0.06 * Math.sin(this.topPhase * 0.15) * (1 + 3 * (1 - this.topSpin));
+      this.topDown = 0;
+    } else {
+      this.topTilt += (1.3 - this.topTilt) * (1 - Math.exp(-dt * 6));
+      this.topDown += dt;
+      if (this.topDown > 3 && this.topDown - dt <= 3) this.call(f);
+      if (this.topDown > 7) this.flick(-1, f);
+    }
+    for (let h = 0; h < f.count && this.topSpin < 0.7; h++) {
+      if (f.task[h] === TOY + TOP && Math.hypot(this.topX - f.x[h], f.ground - size * 0.5 - f.y[h]) < size + f.r[h]) this.flick(h, f);
+    }
+    const sprite = this.sprites[TOP];
+    const k = size / GLYPH_TOP;
+    sprite.position.set(this.topX, f.ground - size * 0.5 * Math.cos(this.topTilt));
+    sprite.rotation = this.topTilt;
+    sprite.scale.set(k * (0.82 + 0.18 * Math.cos(this.topPhase)), k);
+  }
+
+  /** Sends the head nearest the fallen top to spin it. */
+  private call(f: Field): void {
+    let best = -1;
+    let bestD = Infinity;
+    for (let h = 0; h < f.count; h++) {
+      const d = Math.hypot(this.topX - f.px[h], f.ground - f.py[h]) - f.reach[h] * REACH;
+      if (d < bestD) {
+        bestD = d;
+        best = h;
+      }
+    }
+    if (best >= 0) f.claim(best, TOY + TOP, 4);
+  }
+
+  /** Spins the top up again, cheering head h unless it is −1. */
+  private flick(h: number, f: Field): void {
+    this.topSpin = 1;
+    this.topTilt = 0;
+    this.topDown = 0;
+    if (h >= 0) f.cheer(h);
+  }
+}

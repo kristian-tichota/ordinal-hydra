@@ -1,6 +1,7 @@
 import { ACHIEVEMENT_ROWS, PORTAL_ACHIEVEMENTS, VERSE } from "../config";
 import { OmegaNum } from "../math/hyper";
 import { BHO, PSI_START } from "../math/psi";
+import { stepPlayground } from "./playground";
 import { base, baselessLevel, completionSum, factorMult, has, hasAleph, inAnyChal, inChal, inVerse, omegaComp, omegaSum, singLevel, sluggish } from "./rules";
 import type { State } from "./state";
 import { verseOrdinalLevel } from "./verse/rules";
@@ -143,7 +144,7 @@ export function nextLevelOrd(s: State): number {
   return Infinity;
 }
 
-/** Unlocks achievement rows and achievements, and records the best Ordinal Level, four times per second. */
+/** Unlocks achievement rows, achievements, and playground milestones, and records the best Ordinal Level, four times per second. */
 export function stepRecords(s: State, ms: number): void {
   const r = s.records;
   r.ms += ms;
@@ -163,4 +164,5 @@ export function stepRecords(s: State, ms: number): void {
     }
   }
   r.bestLevel = Math.max(r.bestLevel, ordinalLevel(s));
+  stepPlayground(s);
 }

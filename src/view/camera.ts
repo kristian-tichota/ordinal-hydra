@@ -35,6 +35,7 @@ export class Camera {
   private settled = false;
   private framed = false;
   private moved = true;
+  private pinned = false;
   private readonly sx = new Spring();
   private readonly sy = new Spring();
   private readonly ss = new Spring();
@@ -47,6 +48,7 @@ export class Camera {
     this.viewY = y;
     this.viewW = w;
     this.viewH = h;
+    if (this.pinned) return;
     if (!this.settled) return this.aim();
     if (changed) this.reframe(this.fit(this.minX, this.maxX, this.minY), this.minX, this.maxX);
   }
@@ -74,8 +76,16 @@ export class Camera {
     this.aim();
   }
 
+  /** Holds the root at a screen point and scale; framing stops. */
+  pin(x: number, y: number, scale: number): void {
+    this.pinned = this.settled = true;
+    this.x = x;
+    this.y = y;
+    this.scale = this.goalScale = scale;
+  }
+
   step(dt: number, target: Container): void {
-    if (this.settled) {
+    if (this.settled && !this.pinned) {
       this.hold(dt);
       const goalLog = Math.log(this.goalScale);
       const w = this.goalScale < this.scale ? OUT : IN;
