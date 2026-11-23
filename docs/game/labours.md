@@ -15,13 +15,13 @@ A Labour is a hand-cut puzzle on a small foe hydra in the Arena tab. The player 
 
 | Kind | Labours | Goal | Carrier of the puzzle |
 | --- | --- | --- | --- |
-| At least | 5 | count ≥ T | Cuts are scarce: when to raise the counter, when to trim, when to split |
-| At most | 3 | at most K cuts | Crowned and gem hydras at `n₀ = 1`: what a crown copies and how far |
-| Exactly | 5 | count = T | The counter value at each harvest; T is never the best count of its budget |
-| Karkinos | 5 | ≥, ≤, or = | The Crab cuts in turn; the player picks the first or second seat |
+| At least | 4 | count ≥ T | Cuts are scarce: when to raise the counter, when to trim, when to cut deep |
+| At most | 1 | at most K cuts | A crowned hydra at `n₀ = 1`: what a crown copies |
+| Exactly | 2 | count = T | The counter value at each harvest; T is never the best count of its budget |
+| Karkinos | 3 | ≥, ≤, or = | The Crab cuts in turn; the player picks the first or second seat |
 | Arms | 3 | ≥, ≤, or = | Brand and note charges |
 
-Each Labour is built on one fact of the hydra's ordinal arithmetic; a kind runs from a gentle first Labour to a hard last one. No Labour takes more than 14 cuts. At most holds three Labours and shows its cut limit as the goal: without arms the count of a slain hydra cannot be forced lower by play, so only the number of cuts can vary. Crowned and gem Labours open with the super-opponents; the others open with early Factor Shifts. The `labours` query parameter opens every Labour.
+The set is small on purpose: the rules hold about a dozen distinct lessons, and each Labour is built on one of them. No Labour takes more than 10 cuts. At most shows its cut limit as the goal: without arms or the Crab, play cannot lower the count of a slain hydra, so only the number of cuts can vary; count goals of that sign appear in Karkinos and Arms. Crowned Labours open with the super-opponents; the others open with early Factor Shifts. The `labours` query parameter opens every Labour.
 
 ## Arms
 
@@ -38,7 +38,8 @@ The Crab aided the Hydra against Heracles. It cuts on alternate turns and takes 
 - It is solvable, it fails with one cut fewer, at most two cut orders win, and its key move is the only winning move where it occurs.
 - An armed Labour fails without its arms. An exact target lies below the best count of its budget.
 - A contest is forced from its seat, fails with one cut fewer, and fails from the other seat even with six more cuts.
-- Outside seven gentle Labours, no scripted player wins: 3,840 fixed priority orders over root heads, plain heads, marks, brand, and note (96 in contests), each also run with a filter that never leaves the hydra unslayable.
+- No winning line passes through the start of another Labour.
+- Outside four gentle Labours, no scripted player wins: 3,840 fixed priority orders over root heads, plain heads, marks, brand, and note (96 in contests), each also run with a filter that never leaves the hydra unslayable.
 
 ## View
 

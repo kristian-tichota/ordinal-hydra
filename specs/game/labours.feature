@@ -2,13 +2,13 @@ Feature: Labours
   Hand-cut puzzles on a foe hydra, where only the order of the cuts matters.
 
   Scenario: Kinds
-    Then five Labours each ask for a count of at least or exactly a target
-    And three ask for at most a number of cuts, because play cannot lower their count
-    And five more are contests against a spoiler that cuts in turn, with mixed goals
+    Then Labours ask for a count of at least or exactly a target, or for at most a number of cuts
+    And contests against a spoiler that cuts in turn use every goal sign and both seats
     And a few give boss weapons with limited charges
     And each Labour is built on one fact of the hydra's ordinal arithmetic
-    And they run from a gentle first one to a hard last one
-    And some use crowned and gem hydras, which open at the ψ jump
+    And no Labour's solution passes through the start of another
+    And the set stays small instead of filling every kind
+    And some use crowned hydras, which open at the ψ jump
 
   Scenario: Few clicks
     Then every Labour limits the cuts, and none allows more than 32

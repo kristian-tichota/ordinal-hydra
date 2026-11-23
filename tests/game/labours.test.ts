@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LABOURS, type LabourSpec } from "../../src/config";
-import { type Goal, type Move, type Pos, type Run, begin, enter, forced, met, moves, play, reply, sing, sit, slain, solvable, strike, total, undo } from "../../src/game/labours";
+import { type Goal, type Move, type Pos, type Run, begin, chance, enter, forced, met, moves, play, reply, sing, sit, slain, solvable, strike, total, undo } from "../../src/game/labours";
 import { type TermBattle, strikeTerm } from "../../src/math/battle";
 import * as Bu from "../../src/math/buchholz";
 import { type Hy, parse } from "../../src/math/cut";
@@ -15,19 +15,13 @@ const KEYS: Record<string, string> = {
   "least-1": "0(0)>0",
   "least-b": "0(000)>0",
   "least-3": "0(0(0))>0(0)>0",
-  "least-d": "0(0(1)0)>0(1)>1",
-  "least-5": "0(1)>1 0(1)>1 0(0(0))>0(0)>0",
+  "least-z": "0(1(1))>1(1)>1 0(1(0))>1(0)>0 R",
   "most-1": "0(10(1))>0(1)>1",
-  "most-b": "0(1(1)0(1))>0(1)>1",
-  "most-4": "0(10(2))>0(2)>2",
   "exact-1": "0(0)>0 R",
   "exact-b": "0(0)>0",
-  "exact-3": "R 0(0)>0 R 0(00)>0 0(0)>0",
-  "exact-d": "0(0(0(0))0)>0(0(0))>0(0)>0",
-  "exact-e": "0(20)>2",
-  "arms-1": "0(0)>0 B:0(00)>0",
-  "arms-b": "0(000)>0 0(00)>0 0(0)>0 0(0)>0 N",
-  "arms-3": "B:0(000)>0",
+  "arms-d": "0(0)>0 B:0(00)>0",
+  "arms-e": "0(00)>0 0(0)>0 0(0)>0 0(0)>0 N",
+  "arms-f": "N 0(10(0))>0(0)>0 0(10)>1",
 };
 
 type Class = "R" | "P" | "C" | "B" | "N";
@@ -62,7 +56,7 @@ function players(classes: Class[]): ((list: Move[]) => Move)[] {
 const SOLO = players(["R", "P", "C", "B", "N"]);
 const DUEL = players(["R", "P", "C"]);
 const ANY: Goal = { kind: "least", count: 0 };
-const GENTLE = new Set(["least-1", "most-1", "most-b", "most-4", "contest-1", "arms-1", "arms-3"]);
+const GENTLE = new Set(["least-1", "most-1", "contest-1", "arms-d"]);
 
 /** Counts the scripted players that solve a solo Labour, each plainly and never leaving the hydra unslayable. */
 function battery(spec: LabourSpec): number {
@@ -154,9 +148,9 @@ describe("Labours", () => {
   const solo = LABOURS.filter((l) => l.kind !== "contest");
   const contests = LABOURS.filter((l) => l.kind === "contest");
 
-  it("holds 21 Labours within 32 cuts, with plain root necks", () => {
+  it("holds 13 Labours within 32 cuts, with plain root necks", () => {
     const sizes = Object.fromEntries(["least", "most", "exact", "contest", "arms"].map((kind) => [kind, LABOURS.filter((l) => l.kind === kind).length]));
-    expect(sizes).toEqual({ least: 5, most: 3, exact: 5, contest: 5, arms: 3 });
+    expect(sizes).toEqual({ least: 4, most: 1, exact: 2, contest: 3, arms: 3 });
     expect(Math.max(...LABOURS.map((l) => l.cuts))).toBeLessThanOrEqual(32);
     expect(new Set(LABOURS.map((l) => l.id)).size).toBe(LABOURS.length);
     for (const l of LABOURS) expect(parse(l.hydra).kids.every((k) => k.label === 0)).toBe(true);
@@ -202,6 +196,42 @@ describe("Labours", () => {
     }
   });
 
+  it("never passes through the start of another Labour on a winning line", () => {
+    const place = (p: Pos): string => `${p.hydra.key}|${p.n}|${p.loose}`;
+    const starts = new Map(LABOURS.map((l) => [place(start(l)), l.id]));
+    const clash = (id: string, p: Pos): void => {
+      const other = starts.get(place(p));
+      expect([id, other === undefined || other === id]).toEqual([id, true]);
+    };
+    for (const spec of LABOURS) {
+      const goal = goalOf(spec);
+      const won = new Map<string, boolean>();
+      const odds = new Map<string, number>();
+      const walk = (p: Pos, left: number, mine: boolean): void => {
+        if (slain(p)) return;
+        if (!mine) {
+          let best = moves(p)[0]!;
+          let low = Infinity;
+          for (const m of moves(p)) {
+            const v = chance(play(p, m), left, goal, true, odds);
+            if (v < low) [low, best] = [v, m];
+          }
+          const next = play(p, best);
+          clash(spec.id, next);
+          return walk(next, left, true);
+        }
+        for (const m of moves(p)) {
+          const next = play(p, m);
+          const wins = spec.kind === "contest" ? forced(next, left - 1, goal, false, won) : solvable(next, left - 1, goal, won);
+          if (!wins) continue;
+          clash(spec.id, next);
+          walk(next, left - 1, spec.kind !== "contest");
+        }
+      };
+      walk(start(spec), spec.cuts, spec.kind !== "contest" || spec.seat === "first");
+    }
+  });
+
   it("sets every exact target below the best count of its budget, and fixes the count of every cut-limit Labour", () => {
     for (const spec of solo) {
       if (spec.goal === "exact") expect(solvable(start(spec), spec.cuts, { kind: "least", count: spec.count + 1 })).toBe(true);
@@ -210,15 +240,15 @@ describe("Labours", () => {
   });
 
   it("judges a run only when slain or out of cuts, and takes clicks back", () => {
-    const run = enter(LABOURS.find((l) => l.id === "exact-3")!);
+    const run = enter(LABOURS.find((l) => l.id === "exact-1")!);
     click(run, moves(run.pos)[0]!);
-    expect([run.left, run.pos.loose, run.loose.length, run.pos.hydra.key]).toEqual([7, 1, 1, "0(0(0)0(0))"]);
+    expect([run.left, run.pos.loose, run.loose.length, run.pos.hydra.key]).toEqual([4, 2, 2, "0(0(0)0(0))"]);
     strike(run, run.loose[0]!);
-    expect([run.pos.n, run.loose.length]).toEqual([2, 0]);
+    expect([run.pos.n, run.loose.length]).toEqual([3, 1]);
     while (run.phase === "play") click(run, moves(run.pos)[0]!);
-    expect([run.phase, slain(run.pos), total(run.pos)]).toEqual(["lost", true, 6]);
+    expect([run.phase, slain(run.pos), total(run.pos)]).toEqual(["lost", true, 10]);
     while (undo(run));
-    expect([run.phase, run.left, run.pos.hydra.key, run.loose.length]).toEqual(["play", 8, "0(0(00)0(0))", 1]);
+    expect([run.phase, run.left, run.pos.hydra.key, run.loose.length]).toEqual(["play", 5, "0(0(0)0(0)0(0))", 0]);
     const doomed = enter(LABOURS.find((l) => l.id === "least-3")!);
     strike(doomed, doomed.loose[0]!);
     while (doomed.phase === "play") click(doomed, moves(doomed.pos)[0]!);
