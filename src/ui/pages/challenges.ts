@@ -16,14 +16,19 @@ const rewardHtml = (x: number): string => times(x, 2);
 const goalHtml = (x: number): string => (Number.isFinite(x) ? opCost(x) : "");
 const nineText = (n: number): string => `${n} ✓`;
 const idHtml = (c: number): string => `${challengeSvg(c)}${c}`;
+const COLUMN_FROM = 6;
 
-/** Creates one row per Challenge, Challenge 9 last once Aleph 10 is owned. */
+/** Creates one row per Challenge with Challenges 6 to 8 as columns, Challenge 9 last once Aleph 10 is owned. */
 function challengeRows(game: Game, confirm: Confirm): View {
   const root = h("div", "chal-list");
+  const columns = h("div", "chal-cols");
   const entry = (c: number): Guarded => confirm.button("Enter", { name: challengeName(c), act: () => game.enterChallenge(c), enabled: (s) => canEnter(s, c), resets: RUN_RESET });
   const rows = CHALLENGES.map((spec, i) => {
     const enter = entry(i + 1);
-    const row = challengeRow(root, idHtml(i + 1), spec.rule, spec.reward, enter);
+    const tall = i + 1 >= COLUMN_FROM;
+    if (tall && !columns.parentElement) root.append(columns);
+    const row = challengeRow(tall ? columns : root, idHtml(i + 1), spec.rule, spec.reward, enter);
+    if (tall) row.el.classList.add("chal-col");
     row.done.classList.add("pips");
     const dots = Array.from({ length: CORE.completions }, () => row.done.appendChild(h("i")));
     return { ...row, enter, dots };

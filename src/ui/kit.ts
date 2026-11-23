@@ -90,7 +90,7 @@ export interface ChallengeRow {
   goal: HTMLElement;
 }
 
-const rulesHtml = (rule: string): string => rule.split(" · ").map(prose).join('&nbsp;<span class="faint">·</span> ');
+const rulesHtml = (rule: string): string => rule.split(" · ").map((r) => `<span>${prose(r)}</span>`).join(" ");
 
 /** Appends a Challenge row: glyph, completions, reward with its value, goal, and entry, over the rules. */
 export function challengeRow(parent: HTMLElement, idHtml: string, rule: string, reward: string, entry: Guarded): ChallengeRow {

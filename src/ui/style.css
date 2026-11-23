@@ -1053,6 +1053,73 @@ button.arm::after {
   grid-column: 2 / -1;
 }
 
+.chal-rules > span:not(:last-child)::after {
+  content: "\a0·";
+  color: var(--faint);
+}
+
+.chal-cols {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+
+.chal-cols + .chal {
+  border-top-color: var(--line);
+}
+
+.chal.chal-col {
+  grid-column: auto;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr auto auto;
+  align-items: start;
+  row-gap: 5px;
+  padding: 8px;
+  border: 1px solid var(--line);
+}
+
+.chal-col .chal-done {
+  grid-area: 1 / 2;
+  justify-self: end;
+  align-self: center;
+}
+
+.chal-col .chal-gain {
+  grid-area: 2 / 1 / 3 / -1;
+}
+
+.chal-col .chal-rules {
+  grid-area: 3 / 1 / 4 / -1;
+}
+
+.chal-col .chal-rules > span {
+  display: block;
+  padding-left: 7px;
+  text-indent: -7px;
+}
+
+.chal-col .chal-rules > span::before {
+  content: "·\a0";
+  color: var(--faint);
+}
+
+.chal-col .chal-rules > span::after {
+  content: none;
+}
+
+.chal-col .chal-goal {
+  grid-area: 4 / 1 / 5 / -1;
+  justify-self: start;
+}
+
+.chal-col > button {
+  grid-area: 5 / 1 / 6 / -1;
+  justify-self: stretch;
+}
+
 .chal > .picks {
   grid-area: 3 / 2 / 4 / -1;
   margin: 4px 0 2px;
