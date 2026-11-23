@@ -8,13 +8,14 @@ import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
 import { button, h, setClass, setHtmlOf, setOff, setShown, setText } from "../dom";
 import { challengeSvg, fmt, incrementyCost, omegaChallengeSvg, shortHtml, times } from "../format";
-import { type View, challengeCard, line, setPicked, setToggle, tags, toggle } from "../kit";
+import { type View, challengeCard, line, setPicked, setToggle, tags, tiles, toggle } from "../kit";
 
 
 const totalHtml = (sum: number): string => `<b>${sum.toFixed(2)}</b>`;
 const multHtml = (sum: number): string => `OP and milestone Boosters ${times(Math.max(sum, 1), 2)}`;
 const omegaName = (n: number): string => `Omega Challenge ${n}`;
 const omegaTitleHtml = (n: number): string => `${omegaChallengeSvg(n)}${omegaName(n)}`;
+const omegaTileHtml = (n: number): string => `${omegaChallengeSvg(n)}${n}`;
 
 interface Picker {
   root: HTMLElement;
@@ -53,13 +54,15 @@ function pairPicker(): Picker {
   };
 }
 
-/** Creates the Omega Challenges view: total completions, the entry option, and six cards. */
+/** Creates the Omega Challenges view: total completions, the entry option, six tiles, and the picked card. */
 export function omegaView(game: Game, confirm: Confirm): View {
   const root = h("div");
   const total = line(root, "Completions");
   const [mult] = tags(root, 1);
   const collapseFirst = toggle(() => game.toggle("collapseFirst"));
   line(root, "Collapse first", collapseFirst);
+  const grid = tiles(root, OMEGA_CHALLENGES.map((_, i) => omegaTileHtml(i + 1)), 6, (i) => cards.forEach((c, j) => setShown(c.c.el, j === i)));
+  let active = -1;
 
   const cards = OMEGA_CHALLENGES.map((spec, i) => {
     const n = i + 1;
@@ -86,12 +89,20 @@ export function omegaView(game: Game, confirm: Confirm): View {
       setHtmlOf(total.value, sum, totalHtml);
       setHtmlOf(mult, sum, multHtml);
       setToggle(collapseFirst, o.collapseFirst);
+      if (o.active !== active) {
+        active = o.active;
+        if (active > 0) grid.pick(active - 1);
+      }
+      if (grid.picked < 0 || !omegaOpen(s, grid.picked + 1)) grid.pick(0);
       for (const { n, c, picker, go, goalHtml } of cards) {
         const open = omegaOpen(s, n);
-        setShown(c.el, open);
+        const tile = grid.tiles[n - 1];
+        setShown(tile.el, open);
         if (!open) continue;
         setClass(c.el, "active", o.active === n);
+        setClass(tile.el, "active", o.active === n);
         setHtmlOf(c.side, omegaComp(s, n), fmt);
+        setHtmlOf(tile.sub, omegaComp(s, n), fmt);
         setHtmlOf(c.goal, o.best[n - 1], goalHtml);
         setText(go.el, o.active === n ? "Exit" : "Enter");
         go.update(s);

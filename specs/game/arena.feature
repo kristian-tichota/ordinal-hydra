@@ -38,7 +38,7 @@ Feature: Arena
 
   Scenario: Loadout is visible per opponent
     Given a picked regrowth rung, worn charms, and Rage
-    Then each opponent card shows the regrowth and starting counter its duel uses
+    Then each opponent row shows its tiers won, its next goal, and the regrowth and starting counter its duel uses
     And a charm or Drain moves regrowth one owned rung down across both rung rows, ending at 1
     And Rage is no charm and Lull resets the starting counter to 1
 

@@ -106,6 +106,39 @@ export function challengeCard(parent: HTMLElement, name: string, rule: string, r
   return { ...c, foot, goal };
 }
 
+export interface Tiles {
+  tiles: { el: HTMLButtonElement; sub: HTMLElement }[];
+  picked: number;
+  /** Picks tile i and marks it. */
+  pick(i: number): void;
+}
+
+/** Appends a grid of selectable tiles, each a name over a sub line; onPick runs when a tile is picked. */
+export function tiles(parent: HTMLElement, names: readonly string[], columns: number, onPick: (i: number) => void): Tiles {
+  const el = grid(parent, columns);
+  el.classList.add("tiles");
+  const t: Tiles = {
+    tiles: [],
+    picked: -1,
+    pick: (i) => {
+      t.picked = i;
+      t.tiles.forEach((tile, j) => setPicked(tile.el, j === i));
+      onPick(i);
+    },
+  };
+  t.tiles = names.map((html, i) => {
+    const b = button("", () => t.pick(i), "tile");
+    b.setAttribute("aria-pressed", "false");
+    const name = h("span", "tile-name");
+    name.innerHTML = html;
+    const sub = h("span", "tile-sub");
+    put(b, name, sub);
+    el.append(b);
+    return { el: b, sub };
+  });
+  return t;
+}
+
 /** Appends a grid of equal columns for upgrade buttons. */
 export function grid(parent: HTMLElement, columns: number): HTMLElement {
   const el = h("div", "grid");

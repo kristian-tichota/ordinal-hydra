@@ -98,7 +98,7 @@ sup {
   inset: 0;
   pointer-events: none;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(340px, 448px);
+  grid-template-columns: minmax(0, 1fr) minmax(360px, clamp(448px, 36vw, 540px));
   grid-template-rows: auto 1fr auto;
   gap: 12px;
   padding: 14px;
@@ -293,7 +293,7 @@ button.arm .cur,
   height: 13px;
 }
 
-.foe.super .tok {
+.foe-row.super .tok {
   background: var(--super);
 }
 
@@ -765,8 +765,7 @@ button.arm::after {
   color: var(--strong);
 }
 
-.row.stack .note,
-.perk .note {
+.row.stack .note {
   margin: 1px 0 0;
   font-size: var(--small);
   line-height: 1.3;
@@ -944,11 +943,6 @@ button.arm::after {
   min-width: 0;
 }
 
-.card .title .tok {
-  margin-right: 0;
-  vertical-align: 0;
-}
-
 .card .side {
   display: flex;
   align-items: center;
@@ -1006,34 +1000,143 @@ button.arm::after {
   box-shadow: none;
 }
 
-.pips i.gem {
-  border-radius: 2px;
-  transform: rotate(45deg) scale(0.82);
+.tiles {
+  gap: 6px;
 }
 
-.pips i.gem.won {
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 7px 4px 6px;
+  border-radius: 10px;
+  font-size: 13px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.tile .chal-g {
+  width: 15px;
+  height: 15px;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+
+.tile-sub {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.tile-sub .pips {
+  margin: 0;
+  gap: 2px;
+}
+
+.tile-sub .pips i {
+  width: 7px;
+  height: 7px;
+}
+
+.tile[aria-pressed="true"] {
   background: var(--strong);
+  color: var(--bg);
+  box-shadow: none;
 }
 
-.pips.psi i {
-  border-radius: 2px;
+.tile[aria-pressed="true"] .tile-sub {
+  color: var(--bg);
 }
 
-.pips.psi i.won {
-  background: var(--super);
+.tile[aria-pressed="true"] .pips i {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--bg);
 }
 
-.foe .row {
+.tile[aria-pressed="true"] .pips i.won {
+  background: var(--bg);
+}
+
+.tile.active {
+  box-shadow: inset 0 0 0 2px var(--foe);
+}
+
+.foe-row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 2px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
   font-size: 13px;
 }
 
-.foe .start {
-  font-size: var(--small);
-  margin: var(--gap) 0;
+.foe-row .name {
+  font-weight: 700;
+  color: var(--strong);
+  white-space: nowrap;
 }
 
-.foe .start .drop {
+.foe-row .record {
+  font-size: var(--small);
+  font-weight: 650;
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+.foe-row .next {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  font-size: 12.5px;
+}
+
+.foe-row button {
+  padding: 5px 12px;
+}
+
+.foe-row .about {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 10px;
+  font-size: var(--small);
+  color: var(--faint);
+}
+
+.foe-row .about .drop {
   color: var(--foe);
+}
+
+.perks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.perks button {
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.perks button[aria-pressed="true"] {
+  background: var(--strong);
+  color: var(--bg);
+  box-shadow: none;
 }
 
 .tree {
@@ -1173,24 +1276,6 @@ button.arm::after {
     opacity: 0;
     transform: scale(1.12);
   }
-}
-
-.perk {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  margin: 8px 0;
-  font-size: 13px;
-}
-
-.perk .grow {
-  flex: 1;
-  min-width: 0;
-}
-
-.perk b {
-  color: var(--strong);
-  white-space: nowrap;
 }
 
 .slug b {

@@ -105,6 +105,8 @@ Feature: Hydra view
     Then every page, Puzzles and the Playground included, is a side-panel tab
     And the Playground and a played puzzle use the full stage beside the panel
     And a puzzle labels its goal, n, and cuts left, and pointing at a head shows what cutting it does
+    And Challenges show as a grid of tiles, and the picked one shows its rules, goal, and entry below
+    And opponents fit two lines each and perks are a two-column grid of switches
 
   Scenario: Access
     Then every action has a native button and a key

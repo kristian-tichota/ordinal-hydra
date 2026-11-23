@@ -1,10 +1,10 @@
 # Arena
 
-The Arena is a second game beside the main loop, and its rewards raise the main game clock. A copy of the current hydra duels an opponent, and the main state does not change. The result is the counter at the end of the battle. A duel fights for the lowest unwon goal on either ladder and wins at most that one tier; a won tier pays once: early tiers pay Laurels, later tiers pay Golden Apples. A duel that wins no tier rests the opponent for 30 s. The main game, its clock and all rest timers pause while a duel animation plays. A duel pays its tier, or rests the opponent, only when the animation ends; a duel left unfinished pays nothing. The game shows no count before a duel. Each opponent and charm has one terse hint line; the duel animations show the rest (`docs/ui/view.md`), and a worn charm changes the `r(n)` on the card of the opponent it counters.
+The Arena is a second game beside the main loop, and its rewards raise the main game clock. A copy of the current hydra duels an opponent, and the main state does not change. The result is the counter at the end of the battle. A duel fights for the lowest unwon goal on either ladder and wins at most that one tier; a won tier pays once: early tiers pay Laurels, later tiers pay Golden Apples. A duel that wins no tier rests the opponent for 30 s. The main game, its clock and all rest timers pause while a duel animation plays. A duel pays its tier, or rests the opponent, only when the animation ends; a duel left unfinished pays nothing. The game shows no count before a duel. Each opponent and charm has one terse hint line; the duel animations show the rest (`docs/ui/view.md`), and a worn charm changes the `r(n)` on the row of the opponent it counters.
 
 ## Battle Rule
 
-The state is `(α, n)`. A head at the root is cut and `n` increases by 1. Any other cut replaces the trimmed parent by `r(n)` copies. With `r(n) = n` the final counter is the Hardy function `H_α(n₀)`. With a constant `r(n) = c` it is `n₀ + G_α(c)`, the slow-growing hierarchy. Steady rungs `2, 3, 5, 10, 100, 10¹⁰` regrow a constant; growing rungs `n, 2ⁿ` follow `n`. Rungs form one ladder, weakest first, across both rows: a rule or charm that weakens regrowth moves one owned rung down, so `n` falls to the highest owned steady rung, and below the lowest owned rung regrowth is 1. Each opponent card shows the regrowth and `n₀` its duel starts from.
+The state is `(α, n)`. A head at the root is cut and `n` increases by 1. Any other cut replaces the trimmed parent by `r(n)` copies. With `r(n) = n` the final counter is the Hardy function `H_α(n₀)`. With a constant `r(n) = c` it is `n₀ + G_α(c)`, the slow-growing hierarchy. Steady rungs `2, 3, 5, 10, 100, 10¹⁰` regrow a constant; growing rungs `n, 2ⁿ` follow `n`. Rungs form one ladder, weakest first, across both rows: a rule or charm that weakens regrowth moves one owned rung down, so `n` falls to the highest owned steady rung, and below the lowest owned rung regrowth is 1. Each opponent row shows its tiers won, its next goal, and the regrowth and `n₀` its duel starts from.
 
 ## Opponents
 
@@ -22,7 +22,7 @@ Constant regrowth ignores Lull and Volley. The best loadout changes as rungs unl
 
 ## Super-Opponents
 
-On the `ψ` scale the hydra is a Buchholz term `T`, and every opponent becomes a super-opponent with a second ladder of new rewards. A toast and the opponent cards announce the change.
+On the `ψ` scale the hydra is a Buchholz term `T`, and every opponent becomes a super-opponent with a second ladder of new rewards. A toast and the opponent rows announce the change.
 
 - A cut head of label `ν + 1` becomes `r(n)` nested copies of its nearest ancestor of label `≤ ν`, relabelled `ν`. This follows Buchholz's fundamental sequences, so `r(n) = n` counts `H_T(n₀)` and a constant counts `n₀ + G_T(c)`. The animation draws at most 16 nested copies per graft, fewer near a depth of 20, where the animation stops.
 - Lull with `n` counts `1 + ` the root necks, with `2ⁿ` about `H_T(2)`. Torch lowers the count by about one counter step. Volley freezes the counter: `n₀ + G_T(r(n₀))`. Drain also turns `Ω₂` necks into `Ω` necks.
@@ -37,7 +37,7 @@ The main game runs on a clock at 0.2 of real time: production, autobuyers, Chall
 
 - Laurels buy only Arena abilities: regrowth rungs, charms, and Rage. Each requires main-game progress. Charms: Hydria ignores Torch, Lyre ignores Lull, Aegis ignores Volley, Moly ignores Drain. A worn charm costs one owned rung only against an opponent whose rule it cancels; Drain costs one more. Rage is not a charm and costs no rung: it adds up to 64 to the starting counter `n₀ = b + rage`, which Lull resets to 1 unless Lyre is worn. Moly and Rage +64 need the super-opponents.
 - Golden Apples are held in boons, main-game bonuses that open with progress, and move between boons at any time. The tiers pay fewer apples than all boons hold, so the choice follows the current wall.
-- Refunds of the top rung, the top Rage step, a charm, or a boon level return their currency at once; every opponent then rests for 2 min of real time. Some tiers unlock perks of convenience; each earned perk has its own On/Off switch in the Perks list.
+- Refunds of the top rung, the top Rage step, a charm, or a boon level return their currency at once; every opponent then rests for 2 min of real time. Some tiers unlock perks of convenience; each earned perk is a switch in the Perks grid that shows its effect on hover.
 
 | Boon | Opens | Per level | Levels |
 | --- | --- | --- | --- |
