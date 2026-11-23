@@ -95,8 +95,9 @@ Feature: Hydra view
     And a "Don't ask again" button or the Confirm resets switch lets those actions act at once, while hard reset always asks
 
   Scenario: Calm header
-    When the ordinal or OP grows faster than its text can follow
-    Then rising chevrons show that it grows and how fast
+    When the ordinal grows on the ψ scale
+    Then the header shows its exact ψ steps per second and the automation tier that drives them
+    And at the ordinal cap the header says so
     And the ordinal abbreviates its nested slots instead of overflowing the header
     And on the ψ scale the ordinal shows two levels and changes at most once per second
 

@@ -94,6 +94,14 @@ export function psiDriftRate(s: State): number {
   return Math.max(CORE.psiDriftMin, Math.log10(Math.max(1, tier1Mult(s))) / CORE.psiDriftDivisor);
 }
 
+/** Returns ψ steps per game second: one per Tier 2 tick, plus the passive Tier 1 drift. */
+export function psiStepRate(s: State): number {
+  if (inChal(s, 1)) return 0;
+  const runMax = (has(s, 2) || milestone(s, 1.5)) && s.autoMax;
+  const runMarkup = has(s, 3) && s.autoMarkup;
+  return (runMarkup || (runMax && milestone(s, 1e10)) ? tier2Speed(s) : 0) + psiDriftRate(s);
+}
+
 /** Returns the Tier 2 multiplier without Challenge rewards and Incrementy. */
 export function tier2Base(s: State): number {
   return 2 * boosterBoost(s) * s.collapse.mult[1] * (hasAleph(s, 1) ? Math.max(manifoldEffect(s), 1) : 1) * darkTier(s);

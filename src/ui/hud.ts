@@ -2,14 +2,14 @@ import Decimal from "break_eternity.js";
 import { CORE } from "../config";
 import { canComplete } from "../game/actions";
 import { apples, applesEarned, hasPerk, laurels, laurelsEarned } from "../game/arena";
-import { base, canMarkup, clockParts, clockSpeed, inVerse, markupGain, markupMult, psiMode } from "../game/rules";
+import { base, canMarkup, clockParts, clockSpeed, inVerse, markupGain, markupMult, ordCap, psiMode, psiStepRate, tier2Owned } from "../game/rules";
 import type { State } from "../game/state";
 import { hardy as hardyCount, strengthHtml } from "../math/battle";
 import type { OmegaNum } from "../math/hyper";
 import { add, fromInt, nat, toHtml } from "../math/ordinal";
-import { psiHtml, realLog } from "../math/psi";
+import { psiHtml } from "../math/psi";
 import { h, put, replay, setClass, setHtml, setHtmlOf, setShown, setText } from "./dom";
-import { ICON, challengeName, challengeSvg, duration, fmt, omegaChallengeSvg, times } from "./format";
+import { ICON, challengeName, challengeSvg, duration, fmt, omegaChallengeSvg, speedHtml, times } from "./format";
 import { begun, eta, nextGoal, progress, targetHtml } from "./status";
 import { TAB } from "./tabs";
 
@@ -19,12 +19,6 @@ const SHORT_FIT = 0.7;
 const LONG_ROOM = 0.9;
 const TEXT_MS = 250;
 const PSI_TEXT_MS = 1000;
-const GROWTH_WINDOW = 4;
-const GROWTH_HOLD = 2.5;
-const SAMPLES = 96;
-/** Growth tiers in decades per second: slow below the first, brisk below the second, fast above. */
-const BRISK_RATE = 0.02;
-const FAST_RATE = 0.4;
 
 export interface Hud {
   readonly root: HTMLElement;
@@ -55,49 +49,12 @@ function clockHint(s: State): string {
   return parts.join(" · ");
 }
 
-/** Tracks a log magnitude over time and grades its growth, holding the peak through fast resets. */
-class Growth {
-  private readonly at = new Float64Array(SAMPLES);
-  private readonly value = new Float64Array(SAMPLES);
-  private head = 0;
-  private count = 0;
-
-  /** Records x at time t in seconds and returns the tier: 0 still, 1 slow, 2 brisk, 3 fast. */
-  tier(t: number, x: number): number {
-    this.at[this.head] = t;
-    this.value[this.head] = x;
-    this.head = (this.head + 1) % SAMPLES;
-    this.count = Math.min(SAMPLES, this.count + 1);
-    let now = -Infinity;
-    let then = -Infinity;
-    for (let i = 0; i < this.count; i++) {
-      const age = t - this.at[i];
-      if (age <= GROWTH_HOLD) now = Math.max(now, this.value[i]);
-      else if (age >= GROWTH_WINDOW && age <= GROWTH_WINDOW + GROWTH_HOLD) then = Math.max(then, this.value[i]);
-    }
-    const rate = (now - then) / GROWTH_WINDOW;
-    return !(rate > 0) || now === -Infinity ? 0 : rate < BRISK_RATE ? 1 : rate < FAST_RATE ? 2 : 3;
-  }
-}
-
-/** Creates rising chevrons that show a value grows; their count and pace follow the tier. */
-function chevrons(): HTMLElement {
-  const el = h("span", "grow");
-  el.setAttribute("aria-hidden", "true");
-  el.innerHTML = "<i></i><i></i><i></i>";
-  return el;
-}
-
-function setTier(el: HTMLElement, tier: number): void {
-  for (let k = 0; k <= 3; k++) setClass(el, `t${k}`, k === tier);
-}
-
-/** Creates the Hardy expression and its chevrons, scaled down to fit its line; a very long ordinal switches to an abbreviated form. */
-function hardyLine(): { root: HTMLElement; grow: HTMLElement; show(full: string, short: string): void } {
+/** Creates the Hardy expression and its ψ step rate, scaled down to fit its line; a very long ordinal switches to an abbreviated form. */
+function hardyLine(): { root: HTMLElement; rate: HTMLElement; show(full: string, short: string): void } {
   const root = h("div", "hardy");
   const box = root.appendChild(h("span", "hardy-fit"));
   const expr = box.appendChild(h("span"));
-  const grow = box.appendChild(chevrons());
+  const rate = box.appendChild(h("span", "psi-rate"));
   let fit = 1;
   let full = "";
   let short = "";
@@ -127,7 +84,7 @@ function hardyLine(): { root: HTMLElement; grow: HTMLElement; show(full: string,
   observer.observe(box);
   return {
     root,
-    grow,
+    rate,
     show: (f, s) => {
       if (f === full && s === short) return;
       full = f;
@@ -145,10 +102,6 @@ export function buildHud(open: (tab: number) => void): Hud {
   const hardy = hardyLine();
   const chips = h("div", "chips");
   const opChip = h("span", "chip");
-  const opText = opChip.appendChild(h("span"));
-  const opGrow = opChip.appendChild(chevrons());
-  const ordGrowth = new Growth();
-  const opGrowth = new Growth();
   let textAt = -Infinity;
   const clockChip = h("span", "chip clock");
   const verseChip = h("span", "chip");
@@ -223,6 +176,19 @@ export function buildHud(open: (tab: number) => void): Hud {
     hardy.show(`H<sub>${toHtml(ordinal, 4)}</sub>(${b})${number}`, `H<sub>${toHtml(ordinal, 2, 2)}</sub>(${b})${number}`);
   };
 
+  /** Shows the ψ steps per real second that Tier 2 and the drift add, or the cap that stops them. */
+  const updateRate = (s: State): void => {
+    const psi = psiMode(s);
+    const capped = psi && s.ord >= ordCap(s);
+    const steps = psi && !capped ? psiStepRate(s) * clockSpeed(s) : 0;
+    setShown(hardy.rate, capped || steps > 0);
+    if (capped) return setText(hardy.rate, "cap");
+    if (!(steps > 0)) return;
+    const tier = tier2Owned(s) ? "Tier 2" : "Tier 1";
+    setHtml(hardy.rate, `${tier} · ${speedHtml(steps)}`);
+    hardy.rate.title = `ψ steps per second: ${tier} ${times(psiStepRate(s), 2)} × game speed ${times(clockSpeed(s), 2)}`;
+  };
+
   /** Shows the game speed; it rings gold while a Challenge raises it and bounces when it rises. */
   const updateClock = (s: State): void => {
     setShown(clockChip, begun(s) && !inVerse(s));
@@ -289,16 +255,14 @@ export function buildHud(open: (tab: number) => void): Hud {
     pulse: () => replay(opChip, "pulse"),
     update: (s, shown) => {
       const now = performance.now();
-      const t = now / 1000;
       const psi = psiMode(s);
-      setTier(hardy.grow, ordGrowth.tier(t, psi ? realLog(shown) : s.ord > 0 ? Math.log10(s.ord) : -Infinity));
-      setTier(opGrow, opGrowth.tier(t, s.op > 0 ? Math.log10(s.op) : -Infinity));
       const frozen = inVerse(s);
       setShown(opChip, !frozen && (begun(s) || canMarkup(s)));
       if (now - textAt >= (psi ? PSI_TEXT_MS : TEXT_MS)) {
         textAt = now;
         updateHardy(s, shown);
-        setHtmlOf(opText, s.op, opChipHtml);
+        updateRate(s);
+        setHtmlOf(opChip, s.op, opChipHtml);
       }
       setShown(verseChip, frozen);
       if (frozen) setHtmlOf(verseChip, s.verse.incrementy, verseChipHtml);

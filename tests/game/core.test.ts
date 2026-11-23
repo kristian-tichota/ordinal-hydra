@@ -2,7 +2,7 @@ import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
 import { CORE } from "../../src/config";
 import { buyIncrementy, buyUpgrade, canBoost, canManifold, completeChallenge, enterChallenge, factorBoost, factorShift, manifold, markup, maxAll, maximize, refund, successor } from "../../src/game/actions";
-import { base, boostCost, boosters, canMarkup, challengeMult, dynamicValue, factorCost, incrementyMult, markupMult, ordPoints, psiDriftRate, smallNumber, tier2Speed } from "../../src/game/rules";
+import { base, boostCost, boosters, canMarkup, challengeMult, dynamicValue, factorCost, incrementyMult, markupMult, ordPoints, psiDriftRate, psiStepRate, smallNumber, tier2Speed } from "../../src/game/rules";
 import { type State, deserialize, fresh, serialize } from "../../src/game/state";
 import { offline, tick } from "../../src/game/tick";
 import { ceilOrd, evalAt, fromInt, toText } from "../../src/math/ordinal";
@@ -114,6 +114,7 @@ describe("ordinal loop", () => {
     const before = s.op;
     const rate = psiDriftRate(s);
     expect(rate).toBeGreaterThan(0.9);
+    expect(psiStepRate(s)).toBe(rate);
     tick(s, 5000);
     expect((s.op - before) / PSI_UNIT).toBeGreaterThanOrEqual(Math.floor(5 * rate));
     expect(s.ord).toBe(s.op);
@@ -153,6 +154,7 @@ describe("ordinal loop", () => {
     both.factors = [...CORE.factorMax];
     both.ord = PSI_START;
     expect(psiDriftRate(both)).toBe(0);
+    expect(psiStepRate(both)).toBe(tier2Speed(both));
     both.op = both.succAuto = both.limAuto = 1e272;
     for (let i = 0; i < 10; i++) {
       tick(both, 50);

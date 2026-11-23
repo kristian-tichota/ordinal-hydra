@@ -1,6 +1,6 @@
 import { BASELESS, CORE, INCREMENTY_UPGRADES } from "../config";
 import { canManifold, incrementyAvailable } from "../game/actions";
-import { base, boostCost, canMarkup, challengeGoal, clockSpeed, hadFunction, has, inChal, incrementyUnlocked, markupGain, markupMult, passiveOp, psiDriftRate, psiMode, shiftAllowed, shiftCost, tier2Speed } from "../game/rules";
+import { base, boostCost, canMarkup, challengeGoal, clockSpeed, hadFunction, inChal, incrementyUnlocked, markupGain, markupMult, passiveOp, psiMode, psiStepRate, shiftAllowed, shiftCost } from "../game/rules";
 import Decimal from "break_eternity.js";
 import type { State } from "../game/state";
 import { ceilOrd, toHtml } from "../math/ordinal";
@@ -49,8 +49,7 @@ export function progress(s: State, cost: number): number {
 export function eta(s: State, cost: number): number {
   if (s.op >= cost) return 0;
   if ((psiMode(s) || s.op >= CORE.overflowOp) && !inChal(s, 1)) {
-    const t2 = has(s, 3) && s.autoMarkup ? tier2Speed(s) : 0;
-    const rate = (t2 + psiDriftRate(s)) * PSI_UNIT * clockSpeed(s);
+    const rate = psiStepRate(s) * PSI_UNIT * clockSpeed(s);
     return rate > 0 ? Math.max(0, cost - Math.max(s.op, s.ord)) / rate : Infinity;
   }
   const rate = Math.max(passiveOp(s), s.run.ms > 500 ? markupGain(s) / (s.run.ms / 1000) : 0) * clockSpeed(s);
