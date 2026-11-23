@@ -200,9 +200,9 @@ export class GardenShow implements Field {
     return this.ground - this.rise * hill(Math.min(1, Math.max(0, u)));
   }
 
-  /** Returns the foot of milestone i's hydra, below its body, and the top of its hydra, or null before layout. */
+  /** Returns the foot of milestone i's hydra, below its body, and the top of its hydra, or null while the garden is off stage. */
   spot(i: number): { x: number; foot: number; top: number } | null {
-    return this.placed ? { x: this.cx[i], foot: this.gy[i] + VIEW.bodyRadius * this.scale * (1 - SINK), top: this.tip[i] } : null;
+    return this.placed && this.onStage ? { x: this.cx[i], foot: this.gy[i] + VIEW.bodyRadius * this.scale * (1 - SINK), top: this.tip[i] } : null;
   }
 
   claim(h: number, task: number, seconds: number): void {

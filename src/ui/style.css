@@ -1676,10 +1676,6 @@ button.arm::after {
   position: relative;
 }
 
-.section-puzzles .puzzle-map {
-  --pz-row: 92px;
-}
-
 .puzzle-map > svg {
   position: absolute;
   inset: 0;
@@ -2161,162 +2157,34 @@ kbd {
   margin-top: 8px;
 }
 
-.dock {
-  grid-column: 1;
-  grid-row: 1;
-  justify-self: end;
-  align-self: start;
-  display: flex;
-  gap: 8px;
+.puzzling .hud .hardy,
+.puzzling .hud .chips,
+.puzzling .hud .metric {
+  visibility: hidden;
 }
 
-.dock:not(:has(button:not([hidden]))) {
-  display: none;
-}
-
-.dock-button {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 7px 14px 7px 11px;
-  border-radius: 999px;
-  font-size: 13px;
-}
-
-.dock-button .g {
-  width: 17px;
-  height: 17px;
-}
-
-.dock-button.new::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  right: 6px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--act);
-}
-
-.in-section #stage {
-  z-index: 1;
-}
-
-.section-host {
+.pg-stage {
   position: fixed;
   inset: 0;
   z-index: 3;
   pointer-events: none;
 }
 
-.section-host[hidden] {
+.pg-stage[hidden] {
   display: none;
 }
 
-.section-panel {
-  position: absolute;
-  inset: 0;
-  width: min(1100px, calc(100vw - 32px));
-  height: min(780px, calc(100vh - 32px));
-  margin: auto;
-  display: flex;
-  flex-direction: column;
-  border-radius: 20px;
-  animation: rise-in 0.18s ease-out;
+.pg-toy-row {
+  color: var(--faint);
 }
 
-@keyframes rise-in {
-  from {
-    opacity: 0;
-    transform: scale(0.985);
-  }
-}
-
-.section-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 14px 8px 18px;
-  pointer-events: auto;
-}
-
-.section-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 18px;
-  font-weight: 750;
-  color: var(--strong);
-}
-
-.section-title .g {
-  width: 20px;
-  height: 20px;
-}
-
-.section-close {
-  padding: 2px 13px 4px;
-  font-size: 22px;
-  line-height: 1.2;
-}
-
-.section-body {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 0 18px 18px;
-  pointer-events: auto;
-}
-
-.section-body > .page {
-  width: min(860px, 100%);
-  margin: 0 auto;
-}
-
-.section-playground .section-body {
-  position: absolute;
-  inset: 0;
-  padding: 0;
-  overflow: visible;
-  pointer-events: none;
-}
-
-.pg-strip {
-  position: absolute;
-  top: 16px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  pointer-events: auto;
-}
-
-.pg-count {
+.pg-toy-row .g {
+  width: 16px;
+  height: 16px;
   margin-right: 6px;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--faint);
 }
 
-.pg-toy {
-  display: inline-flex;
-  padding: 5px;
-  border: 1px dashed var(--line);
-  border-radius: 50%;
-  color: var(--faint);
-}
-
-.pg-toy .g {
-  width: 15px;
-  height: 15px;
-}
-
-.pg-toy.owned {
-  border-style: solid;
-  background: var(--panel);
+.pg-toy-row.owned {
   color: var(--strong);
 }
 
@@ -2369,15 +2237,9 @@ kbd {
   padding: 0 8px 2px;
 }
 
-.section-host.busy .section-body {
-  display: none;
-}
-
-
 @media (prefers-reduced-motion: reduce) {
   .chip.pulse,
   .chip.rise,
-  .section-panel,
   .up.got,
   .puzzle-map .node.just-won,
   .portal,

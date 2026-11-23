@@ -90,9 +90,9 @@ Feature: Hydra view
     And a purchase made in view flashes once
     And Refund, Factor Boost, Challenge entry, and hard reset act only on a second press
 
-  Scenario: Overlays
-    Then high-traffic pages live in the side panel
-    And Puzzles and the Playground open from their own buttons as overlays over the dimmed game
+  Scenario: Side-panel tabs
+    Then every page, Puzzles and the Playground included, is a side-panel tab
+    And the Playground and a played puzzle use the full stage beside the panel
     And a puzzle labels its goal, n, and cuts left, and pointing at a head shows what cutting it does
 
   Scenario: Access

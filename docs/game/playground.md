@@ -1,6 +1,6 @@
 # Playground
 
-The Playground button appears after the second Factor Shift and opens an overlay while the main game keeps running. The twelve milestone hydras stand in order along one gently rolling ground line, each with its ordinal and name beneath it. Clicking a hydra opens a card above it with its size rules; a strip at the top shows the milestones reached and the toys earned. Each milestone hydra is drawn from the ordinal at which it unlocks, so it is the same tree that the main game shows there.
+The Playground tab appears after the second Factor Shift. While it is the current tab, its stage replaces the main hydra and the main game keeps running. The twelve milestone hydras stand in order along one gently rolling ground line, each with its ordinal and name beneath it. Clicking a hydra opens a card above it with its size rules; the panel lists the milestones reached and the toys with their feats. Each milestone hydra is drawn from the ordinal at which it unlocks, so it is the same tree that the main game shows there.
 
 ## Milestones
 

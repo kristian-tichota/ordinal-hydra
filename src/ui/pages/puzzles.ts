@@ -6,8 +6,7 @@ import { button, h, put, replay, setClass, setHtml, setHtmlOf, setOff, setShown,
 import { ICON, emblemSvg } from "../format";
 import { type View, card, section, setPicked } from "../kit";
 import { silhouetteHtml } from "../puzzle";
-import type { Notice } from "../section";
-import type { Page } from "../tabs";
+import { type Page, TAB, type Tabs } from "../tabs";
 
 const COLS = 1 + Math.max(...PUZZLES.map((p) => p.at[0]));
 const ROWS = 1 + Math.max(...PUZZLES.map((p) => p.at[1]));
@@ -99,7 +98,7 @@ function theoremsView(game: Game, root: HTMLElement): View {
 }
 
 /** Creates the Puzzles tab page: active card, progress bar, constellation map, legend, and Theorems. */
-export function puzzlesPage(game: Game, notice: Notice): Page {
+export function puzzlesPage(game: Game, tabs: Tabs): Page {
   const root = h("section", "page");
   const now = card(root, "", "puzzle-card");
   const title = now.el.querySelector(".title > span")!;
@@ -189,7 +188,7 @@ export function puzzlesPage(game: Game, notice: Notice): Page {
     watch: (s) => {
       let shown = 0;
       for (const spec of PUZZLES) if (puzzleShown(s, spec)) shown++;
-      if (notice.primed() && prevShown >= 0 && shown > prevShown) notice.flag();
+      if (tabs.primed && prevShown >= 0 && shown > prevShown) tabs.flag(TAB.puzzles);
       prevShown = shown;
     },
     update: (s) => {
