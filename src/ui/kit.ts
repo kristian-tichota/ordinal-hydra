@@ -1,7 +1,7 @@
 import type { State } from "../game/state";
 import { button, h, put, replay, setClass, setHtmlOf, setOff, setShown } from "./dom";
 import type { Guarded } from "./confirm";
-import { type Amount, fmt, prose } from "./format";
+import { type Amount, challengeProse, fmt, prose } from "./format";
 
 /** A block of interface that refreshes from the state. */
 export interface View {
@@ -90,16 +90,16 @@ export interface ChallengeRow {
   goal: HTMLElement;
 }
 
-const rulesHtml = (rule: string): string => rule.split(" · ").map((r) => `<span>${prose(r)}</span>`).join(" ");
+const rulesHtml = (rule: string): string => rule.split(" · ").map((r) => `<span>${challengeProse(r)}</span>`).join(" ");
 
-/** Appends a Challenge row: glyph, completions, reward with its value, goal, and entry, over the rules. */
+/** Appends a Challenge row: glyph, completions, reward with its value, goal, and entry over the rules. */
 export function challengeRow(parent: HTMLElement, idHtml: string, rule: string, reward: string, entry: Guarded): ChallengeRow {
   const el = h("div", "chal");
   const id = h("span", "chal-id");
   id.innerHTML = idHtml;
   const done = h("span", "chal-done");
   const gain = h("span", reward ? "chal-gain" : "chal-gain chal-plain");
-  gain.innerHTML = reward ? `${prose(reward)}&nbsp;` : rulesHtml(rule);
+  gain.innerHTML = reward ? `${challengeProse(reward)}&nbsp;` : rulesHtml(rule);
   const value = gain.appendChild(h("b"));
   const goal = h("span", "chal-goal");
   entry.el.dataset["mood"] = "fight";

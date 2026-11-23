@@ -49,20 +49,22 @@ export const UPGRADES: readonly UpgradeSpec[] = [
 ];
 
 export const CHALLENGES: readonly { rule: string; reward: string }[] = [
-  { rule: "1 autoclicker each at 1e6 OP · passive OP ×125 with OP ×5", reward: "Factor 1 boosts Tier 1 and 2" },
-  { rule: "No Factors · no Challenge 1 reward", reward: "Factor 2 boosts Tier 1 and 2" },
-  { rule: "Base +5 · free Factor levels ×2", reward: "Factor 3 boosts Tier 1 and 2" },
-  { rule: "Factor Shifts keep the base", reward: "Factor 4 boosts Tier 1 and 2" },
-  { rule: "At most 2 Factor Shifts", reward: "Factor 5 boosts Tier 1 and 2" },
+  { rule: "1 autoclicker each at 1e6 OP · passive OP ×125 with OP ×5", reward: "Factor 1" },
+  { rule: "No Factors · no Challenge 1 reward", reward: "Factor 2" },
+  { rule: "Base +5 · free Factor levels ×2", reward: "Factor 3" },
+  { rule: "Factor Shifts keep the base", reward: "Factor 4" },
+  { rule: "At most 2 Factor Shifts", reward: "Factor 5" },
   {
     rule: "Dynamic Factor drains fast · Markup keeps no OP · no Booster upgrades · 1000 Successor clicks per Markup · no Quadrupler",
-    reward: "Factor 6 boosts Tier 1 and 2",
+    reward: "Factor 6",
   },
-  { rule: "Challenges 1–6 at once · Challenge 6 completions multiply Markup OP", reward: "Factor 7 boosts Tier 1 and 2" },
+  { rule: "Challenges 1–6 at once · Challenge 6 completions multiply Markup OP", reward: "Factor 7" },
   {
-    rule: "Rising decrementy divides Tier 1 · Booster upgrades refunded · no Challenge rewards · Challenge 7 completions multiply OP · Markup keeps no OP · 1000 Successor clicks per Markup · no Quadrupler · ordinal ≤ ω^(ω3)",
-    reward: "Dynamic Factor cap boosts Tier 1 and 2",
+    rule: "Challenge 6 without its drain · Booster upgrades refunded · rising decrementy divides Tier 1 · no Challenge rewards · Challenge 7 completions multiply OP · ordinal ≤ ω^(ω3)",
+    reward: "Dynamic Factor cap",
   },
 ];
+
+export const CHALLENGE_REWARDS = "Rewards boost Tier 1 and 2";
 
 export const CHALLENGE_NINE = { rule: "Time ×10⁻¹⁵", reward: "" } as const;

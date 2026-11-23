@@ -75,10 +75,22 @@ export function psiOpHtml(x: number): string {
   return x > BHO * (1 + 1e-9) ? `BHO ×${fmt(x / BHO)}` : psiHtml(x);
 }
 
+const escapeHtml = (text: string): string => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const E_NUMBER = /\b\d+(?:\.\d+)?e\d+\b/g;
+const challengeRef = (c: string): string => `<span class="chal-ref">${challengeSvg(Number(c))}${c}</span>`;
+
 /** Escapes text for html and formats its e-notation numbers. */
 export function prose(text: string): string {
-  const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  return escaped.replace(/\b\d+(?:\.\d+)?e\d+\b/g, (m) => fmt(Number(m)));
+  return escapeHtml(text).replace(E_NUMBER, (m) => fmt(Number(m)));
+}
+
+/** Renders Challenge text with short numbers, ω exponents, and Challenges as glyphs. */
+export function challengeProse(text: string): string {
+  return escapeHtml(text)
+    .replace(E_NUMBER, (m) => shortHtml(Number(m)))
+    .replace(/ω\^\(([^()]*)\)/g, "ω<sup>$1</sup>")
+    .replace(/Challenges (\d)–(\d)/g, (_, a: string, b: string) => `${challengeRef(a)}–${challengeRef(b)}`)
+    .replace(/Challenge (\d)/g, (_, c: string) => challengeRef(c));
 }
 
 /** Formats seconds as a short duration with one unit. */

@@ -1,4 +1,4 @@
-import { CHALLENGES, CHALLENGE_NINE, CORE, KEY_ALEPHS } from "../../config";
+import { CHALLENGES, CHALLENGE_NINE, CHALLENGE_REWARDS, CORE, KEY_ALEPHS } from "../../config";
 import { canComplete, canEnter } from "../../game/actions";
 import { omegaUnlocked } from "../../game/omega";
 import { NINE, challengeGoal, challengeReward, entered, hasAleph } from "../../game/rules";
@@ -20,21 +20,23 @@ const COLUMN_FROM = 6;
 
 /** Creates one row per Challenge with Challenges 6 to 8 as columns, Challenge 9 last once Aleph 10 is owned. */
 function challengeRows(game: Game, confirm: Confirm): View {
-  const root = h("div", "chal-list");
+  const root = h("div");
+  root.append(h("p", "chal-note", CHALLENGE_REWARDS));
+  const list = root.appendChild(h("div", "chal-list"));
   const columns = h("div", "chal-cols");
   const entry = (c: number): Guarded => confirm.button("Enter", { name: challengeName(c), act: () => game.enterChallenge(c), enabled: (s) => canEnter(s, c), resets: RUN_RESET });
   const rows = CHALLENGES.map((spec, i) => {
     const enter = entry(i + 1);
     const tall = i + 1 >= COLUMN_FROM;
-    if (tall && !columns.parentElement) root.append(columns);
-    const row = challengeRow(tall ? columns : root, idHtml(i + 1), spec.rule, spec.reward, enter);
+    if (tall && !columns.parentElement) list.append(columns);
+    const row = challengeRow(tall ? columns : list, idHtml(i + 1), spec.rule, spec.reward, enter);
     if (tall) row.el.classList.add("chal-col");
     row.done.classList.add("pips");
     const dots = Array.from({ length: CORE.completions }, () => row.done.appendChild(h("i")));
     return { ...row, enter, dots };
   });
   const nineEnter = entry(NINE);
-  const nine = challengeRow(root, idHtml(NINE), CHALLENGE_NINE.rule, CHALLENGE_NINE.reward, nineEnter);
+  const nine = challengeRow(list, idHtml(NINE), CHALLENGE_NINE.rule, CHALLENGE_NINE.reward, nineEnter);
   setShown(nine.goal, false);
 
   return {

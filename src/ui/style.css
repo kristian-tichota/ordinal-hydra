@@ -954,9 +954,16 @@ button.arm::after {
   box-shadow: 0 1px 0 var(--line), inset 0 0 0 1px var(--line);
 }
 
+.chal-note {
+  margin: 8px 0 2px;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--faint);
+}
+
 .chal-list {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
   column-gap: 8px;
   margin: 8px 0;
 }
@@ -1026,9 +1033,8 @@ button.arm::after {
 }
 
 .chal-goal {
-  grid-area: 2 / 4;
+  grid-area: 1 / 4;
   justify-self: end;
-  align-self: start;
   font-size: 12.5px;
   font-weight: 650;
   color: var(--strong);
@@ -1036,8 +1042,7 @@ button.arm::after {
 }
 
 .chal > button {
-  grid-area: 1 / 4;
-  justify-self: end;
+  grid-area: 1 / 5;
   padding: 4px 12px;
   min-width: 56px;
   font-size: 12.5px;
@@ -1046,11 +1051,18 @@ button.arm::after {
 }
 
 .chal-rules {
-  grid-area: 2 / 2 / 3 / 4;
+  grid-area: 2 / 2 / 3 / -1;
 }
 
-.chal-goal[hidden] ~ .chal-rules {
-  grid-column: 2 / -1;
+.chal-ref {
+  white-space: nowrap;
+}
+
+.chal-ref .chal-g {
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.15em;
+  vertical-align: -0.18em;
 }
 
 .chal-rules > span:not(:last-child)::after {

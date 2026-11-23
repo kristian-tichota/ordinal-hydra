@@ -106,6 +106,7 @@ Feature: Hydra view
     And the Playground and a played puzzle use the full stage beside the panel
     And a puzzle labels its goal, n, and cuts left, and pointing at a head shows what cutting it does
     And Challenges show as a flat list whose rows state rules, reward, goal, and entry without a click
+    And Challenge text states shared phrases once and shows other Challenges as glyphs
     And opponents fit two lines each and perks are a two-column grid of switches
 
   Scenario: Access
