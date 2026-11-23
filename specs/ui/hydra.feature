@@ -89,7 +89,16 @@ Feature: Hydra view
     And upgrades, Challenge rules and rewards, perks, and regrowth steps state their effect in one line
     And a purchase made in view flashes once
     And every action that resets the run acts only on a second press and names what it resets
+    And header chips open their tabs
+    And numbers follow the chosen notation, and recent messages stay listed in Statistics
+    And a return after time away lists what was gained
     And a "Don't ask again" button or the Confirm resets switch lets those actions act at once, while hard reset always asks
+
+  Scenario: Calm header
+    When the ordinal or OP grows faster than its text can follow
+    Then rising chevrons show that it grows and how fast
+    And the ordinal abbreviates its nested slots instead of overflowing the header
+    And on the ψ scale the ordinal shows two levels and changes at most once per second
 
   Scenario: Side-panel tabs
     Then every page, Puzzles and the Playground included, is a side-panel tab

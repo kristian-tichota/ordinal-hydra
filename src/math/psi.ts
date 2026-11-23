@@ -96,12 +96,13 @@ function polyHtml(a: number, c: number, tail: string): string {
   return parts.join("+");
 }
 
-function countableHtml(x: Countable): string {
-  return "cnf" in x ? toHtml(x.cnf, 3) : valHtml(x.psi);
+function countableHtml(x: Countable, depth = Infinity): string {
+  if ("cnf" in x) return toHtml(x.cnf, 3);
+  return depth <= 0 ? "…" : valHtml(x.psi, depth - 1);
 }
 
-function valHtml(v: PsiVal): string {
-  return markHtml(MARKS[v.k], countableHtml(v.x), "cnf" in v.x && isOne(v.x.cnf));
+function valHtml(v: PsiVal, depth = Infinity): string {
+  return markHtml(MARKS[v.k], countableHtml(v.x, depth), "cnf" in v.x && isOne(v.x.cnf));
 }
 
 function markHtml(m: Mark, x: string, unit: boolean): string {
@@ -217,11 +218,13 @@ function postMark(ord: number, exact = false, floor = -Infinity): { mark: Post; 
   return { mark: POST[Math.min(POST.length - 1, k + BHO_INDEX)], inner: inner < PSI_START ? 0 : Math.ceil(inner + 1e265) };
 }
 
-export function psiHtml(ord: number): string {
-  if (ord < BHO * (1 - 1e-9)) return valHtml(decompose(ord, -Infinity));
+/** Writes a stored ordinal on the ψ scale; past depth nested slots, a slot reads "…". */
+export function psiHtml(ord: number, depth = Infinity): string {
+  if (ord < BHO * (1 - 1e-9)) return valHtml(decompose(ord, -Infinity), depth);
   if (ord <= BHO * (1 + 1e-9)) return "BHO";
   const { mark, inner } = postMark(ord);
-  return inner === 0 ? mark.html.replace("·x", "").replace("x", "") : mark.html.replace("x", psiHtml(inner));
+  if (inner === 0) return mark.html.replace("·x", "").replace("x", "");
+  return mark.html.replace("x", depth <= 0 ? "…" : psiHtml(inner, depth - 1));
 }
 
 export interface PNode {

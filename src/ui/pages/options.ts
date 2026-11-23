@@ -29,12 +29,15 @@ const kbd = (keys: string): string =>
 const KEYS_HTML = [...Object.values(HOTKEYS), TAB_KEYS, PIN_KEY].map(({ key, name }) => `<span>${kbd(key)} ${name}</span>`).join("");
 
 const earned = (s: State): boolean => s.records.achievements.length > 0;
+const NOTATION_NAMES = ["Standard", "Scientific", "Engineering"];
 
 /** Creates the Settings view: theme, switches, save transfer, hard reset, and keys. */
 function settingsView(game: Game, confirm: Confirm): View {
   const root = h("div");
   const theme = button("", () => game.toggleTheme(), "toggle", hint("theme"));
   line(root, "Theme", theme);
+  const notation = button("", () => game.cycleNotation(), "toggle");
+  line(root, "Notation", notation);
   const rows = SETTINGS.map(({ label, key, visible }) => {
     const sw = toggle(() => game.toggleSetting(key));
     return { key, visible, sw, row: line(root, label, sw) };
@@ -60,6 +63,7 @@ function settingsView(game: Game, confirm: Confirm): View {
     root,
     update: (s) => {
       setText(theme, s.settings.dark ? "Dark" : "Light");
+      setText(notation, NOTATION_NAMES[s.settings.notation] ?? NOTATION_NAMES[0]);
       for (const { key, visible, sw, row } of rows) {
         setToggle(sw, s.settings[key]);
         if (visible) setShown(row.el, visible(s));
@@ -69,10 +73,10 @@ function settingsView(game: Game, confirm: Confirm): View {
 }
 
 /** Creates the Options tab: Settings, and Achievements and Statistics once one is earned. */
-export function optionsPage(game: Game, confirm: Confirm, tabs: Tabs): Page {
+export function optionsPage(game: Game, confirm: Confirm, tabs: Tabs, recent: () => readonly { at: number; text: string }[]): Page {
   return tabbedPage(tabs, TAB.options, [
     { name: "Settings", view: settingsView(game, confirm) },
     { name: "Achievements", view: achievementsView(), visible: earned },
-    { name: "Statistics", view: statisticsView(), visible: earned },
+    { name: "Statistics", view: statisticsView(recent), visible: earned },
   ]);
 }

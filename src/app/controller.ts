@@ -11,15 +11,18 @@ import * as sing from "../game/singularity";
 import { type State, exportSave, fresh, importSave, save } from "../game/state";
 import * as verse from "../game/verse";
 import { strengthText } from "../math/battle";
-import { bigText } from "../math/magnitude";
+import { bigText, setNotation } from "../math/magnitude";
 import { rewardText } from "../ui/format";
 import { type AutoLimit, type Autoprestiger, type Game, type SettingKey, type Switch, TAB, type Ui } from "../ui/ui";
 import type { DuelShow } from "../view/duel";
 import type { Fx } from "../view/fx";
 import type { GardenShow } from "../view/garden";
+import type { Pace } from "../view/pace";
 import type { HydraView } from "../view/hydra";
 import { EXCITED } from "../view/mood";
 import type { PuzzleShow } from "../view/puzzle";
+
+const NOTATIONS = 3;
 
 /** Applies player commands to the state and triggers their visual feedback. */
 export class Controller implements Game {
@@ -29,6 +32,7 @@ export class Controller implements Game {
   duelShow!: DuelShow;
   puzzleShow!: PuzzleShow;
   gardenShow!: GardenShow;
+  pace: Pace | null = null;
 
   constructor(
     public s: State,
@@ -38,6 +42,7 @@ export class Controller implements Game {
 
   applyTheme = (): void => {
     document.documentElement.dataset["theme"] = this.s.settings.dark ? "dark" : "light";
+    setNotation(this.s.settings.notation);
     this.view.setTheme(this.s.settings.dark);
     this.duelShow.setTheme(this.s.settings.dark);
     this.puzzleShow.setTheme(this.s.settings.dark);
@@ -316,6 +321,13 @@ export class Controller implements Game {
   toggleSetting = (key: SettingKey): void => {
     this.s.settings[key] = !this.s.settings[key];
   };
+
+  cycleNotation = (): void => {
+    this.s.settings.notation = (this.s.settings.notation + 1) % NOTATIONS;
+    setNotation(this.s.settings.notation);
+  };
+
+  shownOrd = (): number => (this.pace ? this.pace.ord : this.s.ord);
 
   toggleTheme = (): void => {
     this.s.settings.dark = !this.s.settings.dark;

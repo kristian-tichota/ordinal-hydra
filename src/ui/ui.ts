@@ -44,7 +44,7 @@ export function buildUi(game: Game): Ui {
   });
   const announcer = recordAnnouncer(toasts.show);
   const transition = portalTransition();
-  const hud = buildHud();
+  const hud = buildHud((i) => tabs.show(i));
   const controls = buildControls(game);
   const tabs = new Tabs(app, state);
   const boosters = boostersPage(game, confirm, tabs);
@@ -57,7 +57,7 @@ export function buildUi(game: Game): Ui {
   tabs.add("Arena", (s) => begun(s) || s.best.markups > 0, arenaPage(game, tabs), TAB_ICON.arena);
   tabs.add("Puzzles", (s) => begun(s) || s.best.markups > 0, puzzlesPage(game, tabs), TAB_ICON.puzzles);
   tabs.add("Playground", playgroundOpen, playgroundPage(game, tabs), TAB_ICON.playground, false, false);
-  tabs.add("Options", () => true, optionsPage(game, confirm, tabs), ICON.gear, true);
+  tabs.add("Options", () => true, optionsPage(game, confirm, tabs, toasts.recent), ICON.gear, true);
   const duel = duelOverlay();
   const puzzle = puzzleOverlay(game);
   put(app, hud.root, controls.root, tabs.panel, toasts.root);
@@ -68,7 +68,7 @@ export function buildUi(game: Game): Ui {
     update: () => {
       const s = game.s;
       confirm.update();
-      hud.update(s);
+      hud.update(s, game.shownOrd());
       controls.update(s);
       tabs.update(s);
       const run = game.puzzleRun();

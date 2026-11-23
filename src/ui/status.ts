@@ -1,10 +1,11 @@
 import { BASELESS, CORE, INCREMENTY_UPGRADES } from "../config";
 import { canManifold, incrementyAvailable } from "../game/actions";
 import { base, boostCost, canMarkup, challengeGoal, clockSpeed, hadFunction, has, inChal, incrementyUnlocked, markupGain, markupMult, passiveOp, psiDriftRate, psiMode, shiftAllowed, shiftCost, tier2Speed } from "../game/rules";
+import Decimal from "break_eternity.js";
 import type { State } from "../game/state";
 import { ceilOrd, toHtml } from "../math/ordinal";
 import { PSI_START, PSI_UNIT, psiHtml } from "../math/psi";
-import { challengeName } from "./format";
+import { challengeName, duration, fmt } from "./format";
 
 export interface Goal {
   name: string;
@@ -71,4 +72,26 @@ export function refundUnlocked(s: State): boolean {
 /** Whether Baseless Milestones and Challenge re-entry exist: Function 51 was ever owned. */
 export function baselessUnlocked(s: State): boolean {
   return hadFunction(s, BASELESS.unlockFunction);
+}
+
+/** What the main game holds before time away, to report the gains after it. */
+export interface Holdings {
+  op: number;
+  boosts: number;
+  cardinals: Decimal;
+  incrementy: Decimal;
+}
+
+export function holdings(s: State): Holdings {
+  return { op: s.op, boosts: s.boosts, cardinals: new Decimal(s.collapse.cardinals), incrementy: new Decimal(s.incrementy) };
+}
+
+/** Describes time away and what grew during it. */
+export function awayText(ms: number, before: Holdings, s: State): string {
+  const parts = [`Offline · ${duration(ms / 1000)}`];
+  if (s.boosts > before.boosts) parts.push(`+${fmt(s.boosts - before.boosts)} Boosts`);
+  if (s.collapse.cardinals.gt(before.cardinals)) parts.push(`+${fmt(s.collapse.cardinals.sub(before.cardinals))} Cardinals`);
+  if (s.op > before.op) parts.push(`OP ${fmt(s.op)}`);
+  if (s.incrementy.gt(before.incrementy)) parts.push(`Incrementy ${fmt(s.incrementy)}`);
+  return parts.join(" · ").replace(/<[^>]+>/g, (tag) => (tag === "<sup>" ? "^" : ""));
 }

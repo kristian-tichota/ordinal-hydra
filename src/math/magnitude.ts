@@ -4,13 +4,27 @@ const EXACT = 1e300;
 const SCI_LOG = 1e6;
 const LAYER_LIMIT = 9e15;
 const DIGITS = 17;
+/** Where plain numbers give way to powers of ten, by notation: standard, scientific, engineering. */
+const SCI_FROM = [1e15, 1e6, 1e6];
+
+let notation = 0;
+
+/** Sets how large numbers read: 0 standard, 1 scientific, 2 engineering. */
+export function setNotation(n: number): void {
+  notation = n;
+}
+
+/** Returns the exponent to show for a power of ten e: a multiple of 3 in engineering notation. */
+export function shownExponent(e: number): number {
+  return notation === 2 ? Math.floor(e / 3) * 3 : e;
+}
 
 function sup(s: string, html: boolean): string {
   return html ? `<sup>${s}</sup>` : `^${s}`;
 }
 
 function sci(x: number, html: boolean): string {
-  const e = Math.floor(Math.log10(x) + 1e-12);
+  const e = shownExponent(Math.floor(Math.log10(x) + 1e-12));
   const m = x / Math.pow(10, e);
   return `${m.toFixed(2)}×10${sup(String(e), html)}`;
 }
@@ -21,7 +35,7 @@ function fixed(x: number): string {
 
 export function numText(x: number, html = false): string {
   if (!Number.isFinite(x)) return "∞";
-  if (x < 1e15) {
+  if (x < SCI_FROM[notation]) {
     const r = Math.abs(x - Math.round(x)) < 1e-6 || x >= 1e6 ? Math.round(x) : Math.round(x * 100) / 100;
     return r.toLocaleString("en-US");
   }
@@ -34,7 +48,7 @@ export function bigText(a: Decimal, html = false): string {
   const lg = a.log10();
   if (lg.lt(SCI_LOG)) {
     const x = lg.toNumber();
-    const e = Math.floor(x);
+    const e = shownExponent(Math.floor(x));
     return `${Math.pow(10, x - e).toFixed(2)}×10${sup(String(e), html)}`;
   }
   const top = lg.log10();

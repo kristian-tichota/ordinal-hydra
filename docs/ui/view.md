@@ -18,6 +18,8 @@
 - Every page, Puzzles and the Playground included, is a side-panel tab. While the Playground is the current tab, or while a puzzle is played, its stage replaces the main hydra beside the panel. The header, controls, and panel stay as they are, and the main game keeps running.
 - A puzzle shows a scoreboard of three labelled cells: the goal, the live `n`, and the cuts left. Pointing at a head tags the effect of cutting it: `×n` regrown copies, `+1` or `−1` on `n` for a head that falls, or `label −1` for Drain. Tool buttons carry their names and a one-line effect on hover.
 
+- Header chips open their tabs. The Hardy expression shows the shown ordinal and scales down to fit; a long ordinal abbreviates its nested slots to "…", and on the `ψ` scale only two levels show and the text refreshes once per second. Rising chevrons beside the ordinal and OP grade growth over the last 4 s: one slow, two brisk, three fast.
+- Options switch numbers between standard, scientific, and engineering notation. Statistics lists the last 20 messages, and a return after time away lists what was gained.
 - The header shows the active Challenge or Omega Challenge as a red chip with its glyph; the chip turns blue once the goal is met. Every action that resets the run (Factor Boost, Refund, entering or leaving a Challenge, Omega Challenges, Collapse) acts only on a second press, and its prompt names what it resets. The prompt's "Don't ask again" button and the Confirm resets switch in Options let these actions act at once; hard reset always asks.
 
 ## Pacing

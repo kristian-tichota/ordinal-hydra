@@ -5,6 +5,7 @@ import { base, psiMode } from "../game/rules";
 import { save } from "../game/state";
 import { offline, play } from "../game/tick";
 import { psiTree } from "../math/psi";
+import { awayText, holdings } from "../ui/status";
 import type { Fx } from "../view/fx";
 import type { HydraView } from "../view/hydra";
 import { type Manual, Pace, RESET, STEADY, TOUCHED } from "../view/pace";
@@ -47,7 +48,9 @@ export function startLoop(app: Application, game: Controller, { view, fx, perf, 
     if (game.duelShow.active) return;
     if (elapsed > OFFLINE_MS) {
       s.lastTick = now - elapsed;
-      offline(s, now);
+      const before = holdings(s);
+      const away = offline(s, now);
+      if (away > 0) game.ui.toast(awayText(away, before, s));
       game.dirty = true;
       return;
     }

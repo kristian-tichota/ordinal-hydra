@@ -4,7 +4,8 @@ import { bindInput } from "./app/input";
 import { startLoop } from "./app/loop";
 import { load, save } from "./game/state";
 import { offline } from "./game/tick";
-import { TAB, buildUi, duration } from "./ui/ui";
+import { awayText, holdings } from "./ui/status";
+import { TAB, buildUi } from "./ui/ui";
 import "./ui/style.css";
 import { DuelShow } from "./view/duel";
 import { Fx } from "./view/fx";
@@ -16,6 +17,7 @@ import { createTextures } from "./view/textures";
 
 async function boot(): Promise<void> {
   const s = load();
+  const before = holdings(s);
   const away = offline(s, Date.now());
   const app = new Application();
   await app.init({
@@ -54,9 +56,10 @@ async function boot(): Promise<void> {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) save(game.s);
   });
-  if (away > 0) ui.toast(`Offline · ${duration(away / 1000)}`);
+  if (away > 0) ui.toast(awayText(away, before, s));
 
   const pace = startLoop(app, game, { view, fx, perf, pointer });
+  game.pace = pace;
   Object.assign(window, { hydra: { game, perf, view, ui, pace } });
 }
 
