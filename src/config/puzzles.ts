@@ -1,13 +1,13 @@
 import type { Gate } from "./arena";
 
-export type LabourKind = "least" | "most" | "exact" | "contest" | "arms";
+export type PuzzleKind = "least" | "most" | "exact" | "contest" | "arms";
 export type GoalKind = "least" | "most" | "exact";
 export type Seat = "first" | "second";
 
-/** A hand-cut puzzle; hydra lists root children as label digits, children in parentheses. */
-export interface LabourSpec {
+/** Hand-cut puzzle specification using label digits and parenthesized children. */
+export interface PuzzleSpec {
   id: string;
-  kind: LabourKind;
+  kind: PuzzleKind;
   hydra: string;
   n0: number;
   goal: GoalKind;
@@ -16,24 +16,24 @@ export interface LabourSpec {
   seat?: Seat;
   brand?: number;
   note?: number;
-  /** Shows the cut limit as the goal where the count cannot vary. */
+  /** Displays the cut limit as the goal when count cannot vary. */
   byCuts?: boolean;
   gate: Gate;
-  /** Labours that MUST be solved first. */
+  /** Puzzles that MUST be solved first. */
   after: readonly string[];
-  /** Column and row on the map; every prerequisite stands in an earlier column. */
+  /** Column and row on the map; prerequisites stand in earlier columns. */
   at: readonly [number, number];
 }
 
 export const GOAL_SIGN: Record<GoalKind, string> = { least: "≥", most: "≤", exact: "=" };
 
-/** The most loose root heads drawn singly; more fold into one counted head. */
+/** Maximum loose root heads drawn singly before folding into one counted head. */
 export const LOOSE_SHOWN = 6;
 
 const PSI: Gate = { psi: true };
 
-/** Every Labour, ordered by map column, then row. */
-export const LABOURS: readonly LabourSpec[] = [
+/** Every puzzle, ordered by map column, then row. */
+export const PUZZLES: readonly PuzzleSpec[] = [
   { id: "exact-1", kind: "exact", hydra: "0(0)0(0)0(0)", n0: 2, goal: "exact", count: 11, cuts: 5, gate: {}, after: [], at: [0, 1.5] },
   { id: "least-1", kind: "least", hydra: "0(00)0(0)0(0)", n0: 1, goal: "least", count: 13, cuts: 8, gate: {}, after: ["exact-1"], at: [1, 0.5] },
   { id: "exact-b", kind: "exact", hydra: "0(0)0(0)0(0)0", n0: 0, goal: "exact", count: 3, cuts: 4, gate: {}, after: ["exact-1"], at: [1, 2] },

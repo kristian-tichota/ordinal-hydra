@@ -1293,75 +1293,377 @@ button.arm::after {
   min-height: 1.4em;
 }
 
-.duel.labour .count {
+.duel.puzzle .count {
+  color: var(--strong);
+  transition: color 0.2s;
+}
+
+.duel.puzzle .count.won {
+  color: var(--hydra);
+}
+
+.duel.puzzle .total {
   color: var(--strong);
 }
 
-.duel.labour .total {
+.duel.puzzle .pz-name {
   color: var(--strong);
+  font-weight: 750;
 }
 
-.labour-map {
+.duel.puzzle .cut-pips {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  margin: 5px 0 2px;
+}
+
+.duel.puzzle .cut-pips i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--strong);
+  transition: transform 0.18s, background 0.18s, opacity 0.18s;
+}
+
+.duel.puzzle .cut-pips i.low {
+  background: var(--foe);
+}
+
+.duel.puzzle .cut-pips i.off {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  transform: scale(0.84);
+  opacity: 0.7;
+}
+
+.duel.puzzle .turn {
+  font-size: var(--small);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--strong);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.duel.puzzle .turn.foe {
+  color: var(--foe);
+  box-shadow: inset 0 0 0 1.5px var(--foe);
+}
+
+.duel.puzzle .verdict {
+  padding: 2px 11px;
+  border-radius: 999px;
+  font-size: 13px;
+  letter-spacing: 0.03em;
+}
+
+.duel.puzzle .verdict.won {
+  background: var(--hydra);
+  color: var(--base3);
+}
+
+.duel.puzzle .verdict.lost {
+  background: color-mix(in srgb, var(--foe) 14%, var(--bg));
+  color: var(--foe);
+  box-shadow: inset 0 0 0 1.5px var(--foe);
+}
+
+.duel.puzzle .seat-label {
+  align-self: center;
+  font-size: var(--small);
+  font-weight: 650;
+  color: var(--faint);
+  margin-right: 4px;
+}
+
+.duel.puzzle .acts button.tool.brand[aria-pressed="true"] {
+  background: var(--foe);
+  color: var(--base3);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--foe) 35%, transparent);
+}
+
+.puzzle-card {
+  margin-top: 0;
+}
+
+.puzzle-card.active {
+  border-color: var(--act);
+  box-shadow: 0 0 0 1px var(--act);
+}
+
+.puzzle-card.psi {
+  border-color: color-mix(in srgb, var(--super) 45%, var(--line));
+}
+
+.puzzle-card.psi.active {
+  border-color: var(--super);
+  box-shadow: 0 0 0 1px var(--super);
+}
+
+.puzzle-card .solved-mark {
+  display: inline-flex;
+  align-items: center;
+  color: var(--hydra);
+}
+
+.puzzle-card .solved-mark .g {
+  margin: 0;
+}
+
+.puzzle-card .tags {
+  margin: 8px 0 0;
+  gap: 5px;
+}
+
+.puzzle-card .tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.puzzle-card .tag .g {
+  width: 12px;
+  height: 12px;
+  margin: 0 2px 0 0;
+  vertical-align: 0;
+  color: var(--foe);
+}
+
+.puzzle-card .strong-tag {
+  color: var(--strong);
+  font-weight: 700;
+}
+
+.puzzle-card .zero-tag {
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.puzzle-card .psi-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 750;
+  color: var(--super);
+  background: color-mix(in srgb, var(--super) 14%, var(--bg));
+}
+
+.puzzle-bar {
+  margin: 0 0 10px;
+}
+
+.puzzle-bar.all-won i {
+  background: var(--cur);
+}
+
+.puzzle-board {
+  padding: 12px 10px 16px;
+  border-radius: var(--round);
+  background-color: var(--panel);
+  background-image: radial-gradient(color-mix(in srgb, var(--line) 85%, transparent) 1px, transparent 1px);
+  background-size: 16px 16px;
+  border: 1px solid var(--line);
+}
+
+.puzzle-map {
   position: relative;
-  margin: var(--gap) 0;
 }
 
-.labour-map svg {
+.puzzle-map > svg {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  overflow: visible;
 }
 
-.labour-map path {
+.puzzle-map > svg path {
   fill: none;
   stroke: var(--line);
   stroke-width: 2;
+  stroke-dasharray: 4 4;
   vector-effect: non-scaling-stroke;
+  transition: stroke 0.25s;
 }
 
-.labour-map path.lit {
+.puzzle-map > svg path.lit {
   stroke: var(--faint);
+  stroke-dasharray: none;
 }
 
-.labour-map .node {
+.puzzle-map > svg path.done {
+  stroke: var(--hydra);
+  stroke-width: 2.4;
+}
+
+.puzzle-map > svg path.psi.done {
+  stroke: var(--super);
+}
+
+.puzzle-map .node {
   position: absolute;
   transform: translate(-50%, -50%);
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-size: 17px;
   font-weight: 800;
   background: var(--bg);
-  box-shadow: inset 0 0 0 1.5px var(--faint);
+  color: var(--strong);
+  box-shadow: inset 0 0 0 1.5px var(--line), 0 2px 6px -3px var(--shade);
+  transition: transform 0.14s, background 0.2s, color 0.2s, box-shadow 0.2s;
 }
 
-.labour-map .node:disabled {
-  box-shadow: inset 0 0 0 1.5px var(--line);
+.puzzle-map .node:hover:not(:disabled) {
+  transform: translate(-50%, -50%) scale(1.08);
 }
 
-.labour-map .node.won {
-  background: var(--strong);
-  color: var(--bg);
+.puzzle-map .node:active:not(:disabled) {
+  transform: translate(-50%, -50%) scale(0.96);
+}
+
+.puzzle-map .node:disabled {
+  opacity: 0.54;
+  background: color-mix(in srgb, var(--panel) 50%, var(--bg));
+  border: 1.5px dashed var(--faint);
   box-shadow: none;
 }
 
-.labour-map .node[aria-pressed="true"] {
-  outline: 2px solid var(--act);
+.puzzle-map .node.open {
+  box-shadow: inset 0 0 0 2px var(--act), 0 3px 10px -4px var(--shade);
+}
+
+.puzzle-map .node.psi.open {
+  box-shadow: inset 0 0 0 2px var(--super), 0 3px 10px -4px var(--shade);
+}
+
+.puzzle-map .node.won {
+  background: var(--strong);
+  color: var(--bg);
+  box-shadow: 0 2px 8px -4px var(--shade);
+}
+
+.puzzle-map .node.psi.won {
+  background: var(--super);
+  color: var(--base3);
+}
+
+.puzzle-map .node[aria-pressed="true"] {
+  outline: 2.5px solid var(--act);
   outline-offset: 2px;
 }
 
-.labour-map .node .g {
+.puzzle-map .node.psi[aria-pressed="true"] {
+  outline-color: var(--super);
+}
+
+.puzzle-map .node.just-won {
+  animation: just-won 0.55s ease-out;
+}
+
+@keyframes just-won {
+  0% {
+    transform: translate(-50%, -50%) scale(0.9);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--hydra) 75%, transparent);
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.16);
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    box-shadow: 0 0 0 14px transparent;
+  }
+}
+
+.puzzle-map .node .num {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--faint);
+  line-height: 1;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.puzzle-map .node.open .num {
+  color: var(--strong);
+}
+
+.puzzle-map .node .badges {
   position: absolute;
   right: -6px;
-  top: -6px;
-  width: 19px;
-  height: 19px;
-  padding: 3px;
+  top: -7px;
+  display: inline-flex;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.puzzle-map .badge-dot,
+.puzzle-legend .badge-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   background: var(--foe);
-  color: var(--bg);
+  color: var(--base3);
+  box-shadow: 0 0 0 1.5px var(--panel);
+}
+
+.puzzle-map .badge-dot .g,
+.puzzle-legend .badge-dot .g {
+  width: 11px;
+  height: 11px;
+  margin: 0;
+  vertical-align: 0;
+}
+
+.puzzle-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 10px;
+  padding-inline: 2px;
+  font-size: var(--small);
+  color: var(--faint);
+}
+
+.puzzle-legend .leg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.puzzle-legend .badge-dot {
+  width: 16px;
+  height: 16px;
+  box-shadow: none;
+}
+
+.puzzle-legend .psi-dot {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--super);
+}
+
+.badge.foe-badge {
+  background: var(--foe);
 }
 
 .duel .state {
@@ -1532,6 +1834,7 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   .chip.pulse,
   .up.got,
+  .puzzle-map .node.just-won,
   .portal,
   .toast,
   .badge.pop,

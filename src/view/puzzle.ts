@@ -1,16 +1,20 @@
 import { Container, type Sprite } from "pixi.js";
-import { GOAL_SIGN, LOOSE_SHOWN, type LabourSpec, ROLE, SOLARIZED, type Seat } from "../config";
-import { type Blow, type Run, type Weapon, aim, enter, reply, sing, sit, slain, strike, total, undo } from "../game/labours";
-import type { Hy } from "../math/cut";
-import type { DuelOverlay } from "../ui/contract";
+import { GOAL_SIGN, LOOSE_SHOWN, PUZZLES, type PuzzleSpec, ROLE, SOLARIZED, type Seat, VIEW } from "../config";
+import { type Blow, type Run, type Weapon, aim, enter, reply, sing, sit, slain, strike, total, undo } from "../game/puzzles";
+import { type Hy, MARK } from "../math/cut";
+import type { PuzzleOverlay } from "../ui/contract";
+import { replay, setClass, setShown, setText } from "../ui/dom";
 import type { Fx } from "./fx";
 import { HydraView } from "./hydra";
+import { SLEEPY } from "./mood";
 import { Spring } from "./spring";
 import { DISC_RADIUS, EMBLEM_SIZE, RING_RADIUS, type Textures, centered } from "./textures";
 import { TreeBuf } from "./tree";
 
 const FOLD = -2;
 const NONE = -1;
+const NOTE_EMBLEM = 1;
+const FLAME_EMBLEM = 2;
 const MAX_DRAWN = 220;
 const STAGE_SECONDS = 0.16;
 const CUT_SECONDS = 1.1;
@@ -29,11 +33,22 @@ const SOLVED = "Solved";
 const MISSED = "Missed";
 const SPENT = "Out of cuts";
 const OVERGROWN = "Overgrown";
+const TICK: Keyframe[] = [{ transform: "scale(1.16)" }, { transform: "scale(1)" }];
+const BUMP: Keyframe[] = [{ transform: "scale(1.32)" }, { transform: "scale(1)" }];
+const FALL: Keyframe[] = [{ transform: "translateY(-0.4em) scale(1.2)", opacity: 0.35 }, { transform: "none", opacity: 1 }];
+const ROMAN: readonly [number, string][] = [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
 
+function roman(n: number): string {
+  let out = "";
+  for (const [value, mark] of ROMAN) for (; n >= value; n -= value) out += mark;
+  return out;
+}
+
+const reducedMotion = (): boolean => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const keyOf = (id: number): number => (Math.imul(id + 7, 0x9e3779b1) ^ 0x5bd1e995) | 0;
 
-/** Plays a Labour on a foe hydra: staged cuts, the Crab's replies, the final sweep. */
-export class LabourShow {
+/** Plays a puzzle on a foe hydra: staged cuts, weapon effects, Crab replies, and sweep. */
+export class PuzzleShow {
   active = false;
   readonly view: HydraView;
   readonly layer = new Container();
@@ -45,6 +60,7 @@ export class LabourShow {
   private readonly crab = new Container();
   private readonly crabDisc: Sprite;
   private readonly crabGlyph: Sprite;
+  private readonly badge = document.createElement("div");
   private readonly cx = new Spring();
   private readonly cy = new Spring();
   private homeX = 0;
@@ -56,6 +72,7 @@ export class LabourShow {
   private beside: number[] = [];
   private crabIn = 0;
   private reach = 0;
+  private crabPunch = 0;
   private pending: Blow | null = null;
   private target = NONE;
   private sweep: number[] = [];
@@ -63,16 +80,21 @@ export class LabourShow {
   private judged = false;
   private sweepStep = 1;
   private shown = 0;
+  private prevDisplay = -1;
+  private prevBank = -1;
   private written = "";
+  private pipsKey = "";
   private aimed = NONE;
   private aimable = false;
   private cursor = "";
-  private onWon: (spec: LabourSpec) => void = () => undefined;
+  private countAnim: Animation | null = null;
+  private totalAnim: Animation | null = null;
+  private onWon: (spec: PuzzleSpec) => void = () => undefined;
 
   constructor(
-    tex: Textures,
+    private readonly tex: Textures,
     private readonly fx: Fx,
-    private readonly overlay: DuelOverlay,
+    private readonly overlay: PuzzleOverlay,
     private readonly canvas: HTMLCanvasElement,
   ) {
     this.view = new HydraView(tex, true);
@@ -85,6 +107,9 @@ export class LabourShow {
     this.crabGlyph.scale.set((TOKEN * 1.4) / EMBLEM_SIZE);
     this.layer.addChild(this.crab);
     this.view.world.visible = this.layer.visible = false;
+    this.badge.className = "badge foe-badge";
+    this.badge.hidden = true;
+    document.body.append(this.badge);
   }
 
   setTheme(dark: boolean): void {
@@ -98,13 +123,13 @@ export class LabourShow {
     this.homeY = y + h * HOME_HEIGHT;
   }
 
-  /** True while a cut, a reply, or the final sweep plays. */
+  /** True while a cut, reply, or final sweep animates. */
   get busy(): boolean {
     return this.stageAt < this.stages.length || this.crabIn > 0 || this.pending !== null || this.sweeping;
   }
 
-  /** Starts a Labour and shows its hydra. */
-  open(spec: LabourSpec, onWon: (spec: LabourSpec) => void): void {
+  /** Opens a puzzle and displays its foe hydra. */
+  open(spec: PuzzleSpec, onWon: (spec: PuzzleSpec) => void): void {
     this.onWon = onWon;
     this.active = true;
     this.view.world.visible = this.layer.visible = true;
@@ -117,6 +142,9 @@ export class LabourShow {
     this.run = null;
     this.view.world.visible = this.layer.visible = false;
     this.overlay.root.hidden = true;
+    this.badge.hidden = true;
+    this.view.heal();
+    this.view.setPale(false);
     this.canvas.style.cursor = this.cursor = "";
   }
 
@@ -124,11 +152,17 @@ export class LabourShow {
     if (this.run) this.begin(this.run.spec);
   }
 
-  private begin(spec: LabourSpec): void {
+  private begin(spec: PuzzleSpec): void {
     this.run = enter(spec);
     this.halt();
+    this.view.heal();
+    this.view.setPale(false);
     this.cx.set(this.homeX);
     this.cy.set(this.homeY);
+    this.prevDisplay = spec.n0;
+    this.prevBank = 0;
+    this.written = "";
+    this.pipsKey = "";
     this.rest();
   }
 
@@ -136,11 +170,13 @@ export class LabourShow {
     this.stages = [];
     this.stageAt = 0;
     this.crabIn = 0;
+    this.crabPunch = 0;
     this.pending = null;
     this.target = NONE;
     this.sweeping = false;
     this.judged = false;
     this.aimed = NONE;
+    this.badge.hidden = true;
   }
 
   sit(seat: Seat): void {
@@ -157,19 +193,25 @@ export class LabourShow {
     this.aimed = NONE;
   }
 
-  /** Plays the note. */
+  /** Plays the note and drops the live counter to 1. */
   sing(): void {
     const run = this.run;
     if (!run || this.busy) return;
     const blow = sing(run);
     if (!blow) return;
-    this.fx.ring(this.counterX(), this.counterY(), 90, ROLE.foe);
+    this.fx.ring(this.counterX(), this.counterY(), 92, ROLE.foe);
+    this.fx.glyph(this.tex.emblems[NOTE_EMBLEM]!, this.counterX(), this.counterY(), this.view.screenX(0), this.view.screenY(0) - 36, 36, 0.45, ROLE.foe, 0.15);
+    this.view.feel(SLEEPY, 1.5, NaN, NaN, 1.8);
     this.settle();
   }
 
   undo(): void {
     if (!this.run || !undo(this.run)) return;
     this.halt();
+    this.view.heal();
+    this.view.setPale(false);
+    this.prevDisplay = this.run.pos.n;
+    this.prevBank = this.run.pos.bank;
     this.rest();
   }
 
@@ -186,14 +228,34 @@ export class LabourShow {
 
   /** Marks a blow at its head and queues the stages of its cut. */
   private land(blow: Blow, beside: number[], id: number): void {
+    const run = this.run!;
     const at = this.indexOf.get(id);
     if (at !== undefined) {
       const x = this.view.screenX(at);
       const y = this.view.screenY(at);
       this.view.hit(at);
-      if (blow.cut && blow.move.weapon === "club") this.fx.ring(x, y, 22, ROLE.foe);
-      else this.fx.pop(x, y, 22, ROLE.foe, this.counterX(), this.counterY(), 2);
+      if (blow.move.weapon === "brand") {
+        const angle = this.view.rootAngle(at);
+        const r = VIEW.bodyRadius * 0.82;
+        this.view.sear(angle);
+        this.fx.glyph(this.tex.emblems[FLAME_EMBLEM]!, x, y, this.view.polarX(angle, r), this.view.polarY(angle, r), 34, 0.36, ROLE.foe, 0.12);
+        this.fx.pop(x, y, 24, ROLE.foe, this.counterX(), this.counterY(), 3);
+      } else if (blow.cut) {
+        if (blow.cut.rule === MARK) {
+          this.fx.ring(x, y, 28, ROLE.superFoe);
+          this.fx.ring(x, y, 16, ROLE.foe, 0.06);
+        } else if (run.pos.n === 0) {
+          this.fx.ring(x, y, 18, SOLARIZED.base01);
+          this.popBadge(x, y, "×0");
+        } else {
+          this.fx.ring(x, y, 24, ROLE.foe);
+          if (run.pos.n > 1) this.popBadge(x, y, `×${run.pos.n}`);
+        }
+      } else {
+        this.fx.pop(x, y, 24, ROLE.foe, this.counterX(), this.counterY(), 3);
+      }
     }
+    if (blow.crab) this.crabPunch = 1;
     if (blow.fell >= 0) beside.splice(beside.indexOf(blow.fell), 1);
     this.beside = beside;
     this.stages = blow.cut && blow.cut.stages[blow.cut.stages.length - 1]!.size <= MAX_DRAWN ? blow.cut.stages : [];
@@ -203,6 +265,19 @@ export class LabourShow {
     this.aimed = NONE;
     if (this.stages.length === 0) this.settle();
     else this.write();
+  }
+
+  private popBadge(x: number, y: number, text: string): void {
+    this.badge.hidden = false;
+    this.badge.textContent = text;
+    this.badge.style.left = `${x}px`;
+    this.badge.style.top = `${y}px`;
+    replay(this.badge, "pop");
+  }
+
+  private playAnim(el: HTMLElement, prev: Animation | null, frames: Keyframe[], ms: number): Animation | null {
+    prev?.cancel();
+    return reducedMotion() ? null : el.animate(frames, ms);
   }
 
   /** Shows the position at rest, then starts the final sweep or the Crab's turn. */
@@ -293,20 +368,60 @@ export class LabourShow {
     return r.top + r.height / 2;
   }
 
+  private writePips(spec: PuzzleSpec, left: number): void {
+    const key = `${spec.id}|${left}`;
+    if (key === this.pipsKey) return;
+    this.pipsKey = key;
+    const low = left > 0 && left <= 2 && spec.cuts > 3;
+    const parts: string[] = [];
+    for (let i = 0; i < spec.cuts; i++) {
+      const cls = i < left ? (low ? "on low" : "on") : "off";
+      parts.push(`<i class="${cls}"></i>`);
+    }
+    this.overlay.pips.innerHTML = parts.join("");
+  }
+
   private write(): void {
     const run = this.run;
     if (!run) return;
     const { spec, pos } = run;
-    const state = `${run.phase}|${run.left}|${this.shown}|${pos.bank}|${this.sweeping ? 1 : 0}|${this.judged ? 1 : 0}`;
+    const state = `${run.phase}|${run.left}|${this.shown}|${pos.bank}|${run.crab ? 1 : 0}|${this.sweeping ? 1 : 0}|${this.judged ? 1 : 0}`;
     if (state === this.written) return;
     this.written = state;
     const o = this.overlay;
+    const index = PUZZLES.indexOf(spec) + 1;
     const cuts = `${run.left} cut${run.left === 1 ? "" : "s"}`;
-    o.who.innerHTML = spec.byCuts ? `<b>${cuts}</b>` : `<b>${GOAL_SIGN[spec.goal]} ${spec.count}</b> · ${cuts}`;
-    o.count.textContent = String(this.shown + (this.sweeping || slain(pos) ? pos.bank : 0));
-    o.total.textContent = pos.bank > 0 && !slain(pos) ? `Σ ${pos.n + pos.bank}` : "";
-    const lost = slain(pos) ? MISSED : run.left === 0 ? SPENT : OVERGROWN;
-    o.verdict.textContent = !this.judged ? "" : run.phase === "won" ? SOLVED : lost;
+    const goalText = spec.byCuts ? `<b>≤ ${spec.cuts} cuts</b> · ${cuts}` : `<b>${GOAL_SIGN[spec.goal]} ${spec.count}</b> · ${cuts}`;
+    o.who.innerHTML = `<span class="pz-name">Puzzle ${roman(index)}</span> · ${goalText}`;
+    this.writePips(spec, run.left);
+
+    const display = this.shown + (this.sweeping || slain(pos) ? pos.bank : 0);
+    o.count.textContent = String(display);
+    if (this.prevDisplay >= 0 && display !== this.prevDisplay) {
+      this.countAnim = this.playAnim(o.count, this.countAnim, display > this.prevDisplay ? TICK : FALL, display > this.prevDisplay ? 170 : 340);
+    }
+    this.prevDisplay = display;
+
+    const showTotal = pos.bank > 0 && !slain(pos);
+    o.total.textContent = showTotal ? `Σ ${pos.n + pos.bank}` : "";
+    if (showTotal && pos.bank !== this.prevBank) this.totalAnim = this.playAnim(o.total, this.totalAnim, TICK, 180);
+    this.prevBank = pos.bank;
+
+    const showTurn = !this.judged && run.phase === "play" && run.seat !== null;
+    setShown(o.turn, showTurn);
+    if (showTurn) {
+      setText(o.turn, run.crab ? "Crab" : "Your cut");
+      setClass(o.turn, "foe", run.crab);
+    }
+
+    const won = this.judged && run.phase === "won";
+    const lost = this.judged && run.phase === "lost";
+    const reason = slain(pos) ? MISSED : run.left === 0 ? SPENT : OVERGROWN;
+    setShown(o.verdict, this.judged);
+    o.verdict.textContent = !this.judged ? "" : won ? SOLVED : reason;
+    setClass(o.verdict, "won", won);
+    setClass(o.verdict, "lost", lost);
+    setClass(o.count, "won", won);
   }
 
   update(dt: number, time: number, px: number, py: number): void {
@@ -322,9 +437,9 @@ export class LabourShow {
     } else if (this.sweeping) this.fall(dt);
     else if (this.pending) this.snip(dt);
     else if (this.crabIn > 0 && (this.crabIn -= dt) <= 0) this.turn();
-    this.hover(px, py);
+    this.hover(px, py, time);
     this.view.update(dt, time, px, py);
-    this.place(dt);
+    this.place(dt, time);
   }
 
   /** Lets the remaining loose heads fall and counts them. */
@@ -348,7 +463,11 @@ export class LabourShow {
     this.shown = total(run.pos) - run.pos.bank;
     this.write();
     if (run.phase === "won") {
-      this.fx.ring(this.counterX(), this.counterY(), 110, ROLE.currency);
+      this.countAnim = this.playAnim(this.overlay.count, this.countAnim, BUMP, 280);
+      this.fx.ring(this.counterX(), this.counterY(), 120, ROLE.currency);
+      this.fx.ring(this.counterX(), this.counterY(), 84, ROLE.hydra, 0.08);
+      this.fx.sparks(this.view.screenX(0), this.view.screenY(0), 26, ROLE.currency, this.counterX(), this.counterY(), 10, 0.72);
+      this.view.setPale(true);
       this.onWon(run.spec);
     }
   }
@@ -376,7 +495,7 @@ export class LabourShow {
   }
 
   /** Rings the head that a click would cut. */
-  private hover(px: number, py: number): void {
+  private hover(px: number, py: number, time: number): void {
     const run = this.run!;
     const free = !this.busy && run.phase === "play" && !run.crab;
     const id = free ? this.pick(px, py) : NONE;
@@ -392,20 +511,25 @@ export class LabourShow {
     if (at === undefined) return;
     const x = this.view.screenX(at);
     const y = this.view.screenY(at);
+    const pulse = 1 + 0.045 * Math.sin(time * 7);
+    this.ring.tint = run.weapon === "brand" ? ROLE.foe : SOLARIZED.blue;
     this.ring.position.set(x, y);
-    this.ring.scale.set((Math.max(8, this.buf.radius[at]! * this.view.scale) + HOVER_PAD) / RING_RADIUS);
+    this.ring.scale.set(((Math.max(8, this.buf.radius[at]! * this.view.scale) + HOVER_PAD) * pulse) / RING_RADIUS);
     this.view.threaten(px, py, at);
   }
 
   /** Glides the Crab's token between its home and the head it cuts. */
-  private place(dt: number): void {
+  private place(dt: number, time: number): void {
     const run = this.run!;
     this.crab.visible = run.spec.kind === "contest";
     if (!this.crab.visible) return;
+    this.crabPunch = Math.max(0, this.crabPunch - dt * 5);
     const at = this.pending ? this.indexOf.get(this.target) : undefined;
+    const bob = at === undefined ? Math.sin(time * 3) * 3 : 0;
     const gx = at === undefined ? this.homeX : this.view.screenX(at) + TOKEN * 0.9;
-    const gy = at === undefined ? this.homeY : this.view.screenY(at) - TOKEN * 0.9;
+    const gy = at === undefined ? this.homeY + bob : this.view.screenY(at) - TOKEN * 0.9;
     this.crab.position.set(this.cx.step(gx, TOKEN_W, dt), this.cy.step(gy, TOKEN_W, dt));
+    this.crab.scale.set(1 + 0.16 * this.crabPunch);
     this.crab.alpha = run.crab || this.pending ? 1 : 0.55;
   }
 }

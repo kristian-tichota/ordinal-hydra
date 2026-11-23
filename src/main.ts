@@ -9,8 +9,8 @@ import "./ui/style.css";
 import { DuelShow } from "./view/duel";
 import { Fx } from "./view/fx";
 import { HydraView } from "./view/hydra";
-import { LabourShow } from "./view/labour";
 import { PerfGraph } from "./view/perf";
+import { PuzzleShow } from "./view/puzzle";
 import { createTextures } from "./view/textures";
 
 async function boot(): Promise<void> {
@@ -39,9 +39,9 @@ async function boot(): Promise<void> {
   const ui = buildUi(game);
   game.ui = ui;
   game.duelShow = new DuelShow(view, fx, tex, ui, app.stage);
-  game.labourShow = new LabourShow(tex, fx, ui.labour, app.canvas);
-  app.stage.addChildAt(game.labourShow.view.world, 1);
-  app.stage.addChild(game.labourShow.layer);
+  game.puzzleShow = new PuzzleShow(tex, fx, ui.puzzle, app.canvas);
+  app.stage.addChildAt(game.puzzleShow.view.world, 1);
+  app.stage.addChild(game.puzzleShow.layer);
   game.applyTheme();
   if (s.markupUnlocked) ui.showTab(TAB.markup);
 

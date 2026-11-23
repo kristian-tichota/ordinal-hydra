@@ -4,7 +4,7 @@ import { button, h, put, setClass, setShown } from "./dom";
 import { ICON } from "./format";
 import type { View } from "./kit";
 
-export const TAB = { markup: 0, boosters: 1, challenges: 2, collapse: 3, verse: 4, arena: 5, options: 6 } as const;
+export const TAB = { markup: 0, boosters: 1, challenges: 2, collapse: 3, verse: 4, arena: 5, puzzles: 6, options: 7 } as const;
 
 const DENSE_TABS = 6;
 const SPLIT_MIN_PX = 1120;

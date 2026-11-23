@@ -9,7 +9,7 @@ export const HOTKEYS = {
   refund: { key: "R", name: "Refund" },
   incrementy: { key: "I", name: "Incrementy" },
   duel: { key: "D", name: "Duel" },
-  skip: { key: "Esc", name: "Skip duel, leave Labour" },
+  skip: { key: "Esc", name: "Skip duel, leave Puzzle" },
   undo: { key: "Z", name: "Undo cut" },
   theme: { key: "T", name: "Theme" },
   frames: { key: "F3", name: "Frames" },
@@ -17,7 +17,7 @@ export const HOTKEYS = {
 
 export type Hotkey = keyof typeof HOTKEYS;
 
-export const TAB_KEYS = { key: "1–6", name: "Tabs" } as const;
+export const TAB_KEYS = { key: "1–7", name: "Tabs" } as const;
 export const PIN_KEY = { key: "Hold tab", name: "Pin" } as const;
 
 /** Returns the KeyboardEvent code of a hotkey. */

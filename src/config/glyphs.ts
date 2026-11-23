@@ -59,6 +59,7 @@ export const TAB_GLYPHS = {
   collapse: small([2.0, "M12 3.4L14.4 9.6L20.6 12L14.4 14.4L12 20.6L9.6 14.4L3.4 12L9.6 9.6Z"]),
   verse: small([2.0, circle(12, 12, 8)], [2.1, "M12 7.8V16.2M7.8 12H16.2"]),
   arena: small([2.1, "M5.2 18.8L18.8 5.2M6.8 14L10 17.2M18.8 18.8L5.2 5.2M17.2 14L14 17.2"]),
+  puzzles: small([2.0, "M4 8.4H8.3A2.5 2.5 0 1 1 11.3 8.4H15.6V12.7A2.5 2.5 0 1 1 15.6 15.7V20H4V15.6A2.2 2.2 0 1 0 4 12.8Z"]),
 } as const satisfies Record<string, Glyph>;
 
 export const CHALLENGE_GLYPHS: readonly Glyph[] = [

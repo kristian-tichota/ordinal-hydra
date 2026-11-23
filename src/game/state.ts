@@ -31,8 +31,8 @@ export interface State {
   autoMarkup: boolean;
   acc: { succ: number; lim: number; max: number; markup: number; passive: number; perk: number; psi: number };
   arena: { steady: number; growing: number; pick: number; charms: boolean[]; worn: boolean[]; rage: number; boons: number[]; tiers: Record<Style, number>; psiTiers: Record<Style, number>; rest: Record<Style, number> };
-  /** Ids of the solved Labours. */
-  labours: string[];
+  /** Identifiers of solved puzzles. */
+  puzzles: string[];
   best: { shifts: number; markups: number };
   run: { ms: number; bestRate: number };
   settings: { dark: boolean; duelAnimation: boolean; perks: Record<PerkId, boolean>; bulkBoost: boolean; boostOnRefund: boolean; boostOnChallenge: boolean; offline: boolean };
@@ -180,7 +180,7 @@ export function fresh(): State {
     autoMarkup: true,
     acc: { succ: 0, lim: 0, max: 0, markup: 0, passive: 0, perk: 0, psi: 0 },
     arena: { steady: 0, growing: 0, pick: 0, charms: CHARMS.map(() => false), worn: CHARMS.map(() => false), rage: 0, boons: BOONS.map(() => 0), tiers, psiTiers, rest },
-    labours: [],
+    puzzles: [],
     best: { shifts: 0, markups: 0 },
     run: { ms: 0, bestRate: 0 },
     settings: { dark: false, duelAnimation: true, perks: perksOn(), bulkBoost: true, boostOnRefund: false, boostOnChallenge: false, offline: true },
@@ -270,12 +270,20 @@ function renameOpponents(raw: unknown): void {
   }
 }
 
+/** Moves solved puzzle ids saved under the former labours key. */
+function movePuzzles(raw: unknown): void {
+  const obj = raw as Record<string, unknown> | null;
+  if (!obj || typeof obj !== "object" || Array.isArray(obj["puzzles"]) || !Array.isArray(obj["labours"])) return;
+  obj["puzzles"] = obj["labours"];
+}
+
 /** Parses a save; saves from before the Arena rework restart the Arena. */
 export function deserialize(text: string): State {
   const raw: unknown = JSON.parse(text, revive);
   if (raw && typeof raw === "object" && Number((raw as { version?: unknown }).version ?? 0) < ARENA_REWORK) Reflect.deleteProperty(raw, "arena");
   movePerkSwitches(raw);
   renameOpponents(raw);
+  movePuzzles(raw);
   const s = merge(fresh(), raw);
   s.version = SAVE_VERSION;
   return s;

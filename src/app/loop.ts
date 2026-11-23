@@ -110,13 +110,13 @@ export function startLoop(app: Application, game: Controller, { view, fx, perf, 
       const psi = psiMode(s);
       const changed = pace.step(s.ord, s.over, psi ? 3 : base(s), psi, dt, acted);
       stale ||= changed;
-      if (!game.duelShow.active && !game.labourShow.active && (game.dirty || stale)) {
+      if (!game.duelShow.active && !game.puzzleShow.active && (game.dirty || stale)) {
         rebuild();
         game.dirty = false;
         stale = false;
       }
       game.duelShow.update(dt, time);
-      if (game.labourShow.active) game.labourShow.update(dt, time, pointer.x, pointer.y);
+      if (game.puzzleShow.active) game.puzzleShow.update(dt, time, pointer.x, pointer.y);
       else view.update(dt, time, pointer.x, pointer.y);
       fx.update(dt);
     } catch (e) {

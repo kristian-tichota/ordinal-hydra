@@ -11,7 +11,6 @@ import { hint } from "../keys";
 import { type View, card, faint, line, section, setPicked, setToggle, toggle } from "../kit";
 import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
-import { laboursView } from "./labours";
 
 const regrowthHtml = (pick: number): string => `r(n) = ${REGROWTH[pick].label}`;
 const rageText = (rank: number): string => `n₀ = base ${RAGE[rank].label}`;
@@ -275,11 +274,10 @@ function duelsView(game: Game): View {
   };
 }
 
-/** Creates the Arena tab: duels, Labours, and boons once Golden Apples are earned. */
+/** Creates the Arena tab: duels and boons once Golden Apples are earned. */
 export function arenaPage(game: Game, tabs: Tabs): Page {
   return tabbedPage(tabs, TAB.arena, [
     { name: "Duels", view: duelsView(game) },
-    { name: "Labours", view: laboursView(game) },
     { name: "Boons", view: boonsView(game), visible: (s) => applesEarned(s) > 0 },
   ]);
 }

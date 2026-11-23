@@ -1,3 +1,4 @@
+import { nextPuzzle } from "../game/puzzles";
 import { challengesUnlocked, inVerse } from "../game/rules";
 import { recordAnnouncer } from "./announcer";
 import { Confirm } from "./confirm";
@@ -5,7 +6,7 @@ import type { Game, Ui } from "./contract";
 import { buildControls } from "./controls";
 import { put } from "./dom";
 import { duelOverlay } from "./duel";
-import { labourOverlay } from "./labour";
+import { puzzleOverlay } from "./puzzle";
 import { ICON, TAB_ICON } from "./format";
 import { buildHud } from "./hud";
 import { arenaPage } from "./pages/arena";
@@ -14,6 +15,7 @@ import { challengesPage } from "./pages/challenges";
 import { collapsePage } from "./pages/collapse";
 import { markupPage } from "./pages/markup";
 import { optionsPage } from "./pages/options";
+import { puzzlesPage } from "./pages/puzzles";
 import { versePage } from "./pages/verse";
 import { begun } from "./status";
 import { Tabs } from "./tabs";
@@ -49,11 +51,12 @@ export function buildUi(game: Game): Ui {
   tabs.add("Collapse", (s) => s.collapse.unlocked, collapse, TAB_ICON.collapse);
   tabs.add("Incrementyverse", inVerse, versePage(game, confirm, tabs), TAB_ICON.verse);
   tabs.add("Arena", (s) => begun(s) || s.best.markups > 0, arenaPage(game, tabs), TAB_ICON.arena);
+  tabs.add("Puzzles", (s) => begun(s) || s.best.markups > 0, puzzlesPage(game, tabs), TAB_ICON.puzzles);
   tabs.add("Options", () => true, optionsPage(game, confirm, tabs), ICON.gear, true);
   const duel = duelOverlay();
-  const labour = labourOverlay(game);
+  const puzzle = puzzleOverlay(game);
   put(app, hud.root, controls.root, tabs.panel, toasts.root);
-  document.body.append(duel.root, labour.root);
+  document.body.append(duel.root, puzzle.root);
   tabs.close();
 
   return {
@@ -63,7 +66,8 @@ export function buildUi(game: Game): Ui {
       hud.update(s);
       controls.update(s);
       tabs.update(s);
-      labour.update(game.labourRun());
+      const run = game.puzzleRun();
+      puzzle.update(run, run !== null && nextPuzzle(s, run.spec.id) !== null);
       announcer.update(s);
       transition.update(s);
     },
@@ -85,6 +89,6 @@ export function buildUi(game: Game): Ui {
     press: { ...boosters.press, ...collapse.press },
     holdTargets: { successor: controls.successor, maximize: controls.maximize, markup: controls.markup },
     duel,
-    labour,
+    puzzle,
   };
 }

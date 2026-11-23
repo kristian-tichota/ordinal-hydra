@@ -1,4 +1,4 @@
-import type { GoalKind, LabourSpec, Seat } from "../config";
+import { type GoalKind, PUZZLES, type PuzzleSpec, type Seat } from "../config";
 import { gateMet } from "./arena";
 import type { State } from "./state";
 import { type Cut, type Hy, chainTo, cut, heads, parse, strip } from "../math/cut";
@@ -148,9 +148,9 @@ interface Frame {
   readonly loose: readonly number[];
 }
 
-/** One attempt at a Labour; loose holds the loose head ids, oldest first. */
+/** Active attempt at a puzzle with loose head identifiers ordered oldest first. */
 export interface Run {
-  readonly spec: LabourSpec;
+  readonly spec: PuzzleSpec;
   readonly goal: Goal;
   phase: Phase;
   pos: Pos;
@@ -173,8 +173,8 @@ export interface Blow {
 
 const bareIds = (h: Hy): number[] => h.kids.filter((k) => k.kids.length === 0).map((k) => k.id);
 
-/** Starts a Labour; a contest waits for a seat. */
-export function enter(spec: LabourSpec): Run {
+/** Starts a puzzle; a contest waits for a turn-order choice. */
+export function enter(spec: PuzzleSpec): Run {
   const hydra = parse(spec.hydra);
   return {
     spec,
@@ -199,7 +199,7 @@ export function sit(run: Run, seat: Seat): void {
   run.phase = "play";
 }
 
-/** The nodes above the root necks that no Labour of at most 32 cuts can clear. */
+/** Nodes above root necks that no puzzle of at most 32 cuts can clear. */
 export const OVERGROWN = 64;
 
 /** Returns the phase after a move: lost only when slain short, out of cuts, or overgrown. */
@@ -283,14 +283,21 @@ export function undo(run: Run): boolean {
   return true;
 }
 
-const PREVIEW = typeof location !== "undefined" && new URLSearchParams(location.search).has("labours");
+const PREVIEW = typeof location !== "undefined" && new URLSearchParams(location.search).has("puzzles");
+const BY_ID = new Map(PUZZLES.map((p) => [p.id, p]));
 
-/** Returns whether main progress shows a Labour on the map; the labours query parameter shows every one. */
-export function labourShown(s: State, spec: LabourSpec): boolean {
-  return PREVIEW || gateMet(s, spec.gate);
+/** Returns whether main progress shows a puzzle and every prerequisite on the map. */
+export function puzzleShown(s: State, spec: PuzzleSpec): boolean {
+  return PREVIEW || (gateMet(s, spec.gate) && spec.after.every((id) => puzzleShown(s, BY_ID.get(id)!)));
 }
 
-/** Returns whether a Labour can be entered: it is shown and every Labour before it is solved. */
-export function labourOpen(s: State, spec: LabourSpec): boolean {
-  return PREVIEW || (gateMet(s, spec.gate) && spec.after.every((id) => s.labours.includes(id)));
+/** Returns whether a puzzle can be entered: it is shown and every prerequisite is solved. */
+export function puzzleOpen(s: State, spec: PuzzleSpec): boolean {
+  return PREVIEW || (puzzleShown(s, spec) && spec.after.every((id) => s.puzzles.includes(id)));
+}
+
+/** Returns the next open unsolved puzzle, preferring direct dependents of currentId. */
+export function nextPuzzle(s: State, currentId?: string): PuzzleSpec | null {
+  const open = PUZZLES.filter((p) => p.id !== currentId && !s.puzzles.includes(p.id) && puzzleOpen(s, p));
+  return (currentId ? open.find((p) => p.after.includes(currentId)) : undefined) ?? open[0] ?? null;
 }
