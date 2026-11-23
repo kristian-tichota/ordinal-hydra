@@ -26,6 +26,8 @@ const STRAIN = 0.6;
 const GRAB_PAD = 14;
 const THROW_MAX = 900;
 const TOSS_BELOW = 120;
+const NEAR_Z = 0.3;
+const BODY_Z = 0.15;
 
 /** Live garden heads in screen space, as the toys see them. */
 export interface Field {
@@ -38,8 +40,11 @@ export interface Field {
   readonly reach: Float32Array;
   /** Absolute rest angle of each head's neck. */
   readonly rest: Float32Array;
+  /** Depth of each head's hydra, 0 at the front. */
+  readonly hz: Float32Array;
   readonly spec: Int8Array;
   readonly task: Int8Array;
+  /** Floor line at the front. */
   readonly ground: number;
   readonly left: number;
   readonly right: number;
@@ -51,6 +56,13 @@ export interface Field {
   readonly bodyX: Float32Array;
   readonly bodyY: Float32Array;
   readonly bodyR: Float32Array;
+  readonly bodyZ: Float32Array;
+  /** Screen y of the floor at a depth. */
+  floorAt(z: number): number;
+  /** Size factor at a depth. */
+  shrink(z: number): number;
+  /** Depth of the floor at a screen y. */
+  depthAt(y: number): number;
   /** Sets head h to a task for some seconds. */
   claim(h: number, task: number, seconds: number): void;
   /** Cheers head h after a touch. */
@@ -61,16 +73,21 @@ export const rand = (a: number, b: number): number => a + Math.random() * (b - a
 const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
 const wrap = (a: number): number => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 
-/** Tests whether head h reaches a screen point within its neck's bend and stretch limits. */
-function reaches(f: Field, h: number, x: number, y: number): boolean {
+/** Tests whether head h reaches a point at depth z within its neck's bend and stretch limits. */
+function reaches(f: Field, h: number, x: number, y: number, z: number): boolean {
   const dx = x - f.px[h];
   const dy = y - f.py[h];
-  return Math.hypot(dx, dy) < f.reach[h] * (1 + LURE_REACH) + f.r[h] && Math.abs(wrap(Math.atan2(dx, -dy) - f.rest[h])) < LURE_BEND + BEND_SLACK;
+  return Math.abs(f.hz[h] - z) < NEAR_Z && Math.hypot(dx, dy) < f.reach[h] * (1 + LURE_REACH) + f.r[h] && Math.abs(wrap(Math.atan2(dx, -dy) - f.rest[h])) < LURE_BEND + BEND_SLACK;
 }
 
-function anyReaches(f: Field, x: number, y: number): boolean {
-  for (let h = 0; h < f.count; h++) if (reaches(f, h, x, y)) return true;
+function anyReaches(f: Field, x: number, y: number, z: number): boolean {
+  for (let h = 0; h < f.count; h++) if (reaches(f, h, x, y, z)) return true;
   return false;
+}
+
+/** Tests whether head h touches a round toy of radius r at depth z. */
+function touches(f: Field, h: number, x: number, y: number, z: number, r: number): boolean {
+  return Math.abs(f.hz[h] - z) < NEAR_Z && Math.hypot(x - f.x[h], y - f.y[h]) < r + f.r[h];
 }
 
 /** Writes a pull target, a look target, and a mood (−1 sad) into out; returns the pull. */
@@ -83,12 +100,12 @@ function aimAt(out: Float32Array, x: number, y: number, lx: number, ly: number, 
   return pull;
 }
 
-/** Returns a random head of another specimen within cells columns of head h, or −1. */
+/** Returns a random head of another hydra within cells spacings of head h on the meadow, or −1. */
 function partner(f: Field, h: number, cells: number): number {
   let found = -1;
   let seen = 0;
   for (let k = 0; k < f.count; k++) {
-    if (f.spec[k] === f.spec[h] || Math.abs(f.px[k] - f.px[h]) > cells * f.cell) continue;
+    if (f.spec[k] === f.spec[h] || Math.hypot(f.px[k] - f.px[h], f.py[k] - f.py[h]) > cells * f.cell) continue;
     if (Math.random() * ++seen < 1) found = k;
   }
   return found;
@@ -110,7 +127,6 @@ function nearest(f: Field, x: number, y: number): number {
 
 /** The garden's toys: physics, sprites, where playing heads aim, and the toy the player holds. */
 export class Toys {
-  readonly layer = new Container();
   /** Unlock flag of each toy, in the order of TOYS. */
   readonly on = new Uint8Array(TOYS.length);
   /** Toy held by the player, or −1. */
@@ -125,6 +141,7 @@ export class Toys {
   private readonly br = new Float32Array(10);
   private readonly bv = new Float32Array(10);
   private readonly bph = new Float32Array(10);
+  private readonly bz = new Float32Array(10);
   private readonly blive = new Uint8Array(10);
   private bubbleWait = 0;
   private grabX = 0;
@@ -139,6 +156,8 @@ export class Toys {
   private ballVY = 0;
   private ballSpin = 0;
   private ballWait = 0;
+  private ballZ = 0;
+  private ballZGoal = 0;
   private hoopMode = 0;
   private hoopHolder = -1;
   private hoopCatcher = -1;
@@ -151,6 +170,8 @@ export class Toys {
   private hoopT = 0;
   private hoopDur = 1;
   private hoopWait = 0;
+  private hoopZ = 0;
+  private hoopZ0 = 0;
   private kiteHolder = -1;
   private kiteTaker = -1;
   private kiteX = 0;
@@ -161,16 +182,19 @@ export class Toys {
   private topPhase = 0;
   private topTilt = 0;
   private topDown = 0;
+  private topZ = 0;
   private tint = 0;
 
+  /** Toy sprites join the depth-sorted container of the hydras. */
   constructor(
     tex: Textures,
     private readonly fx: Fx,
+    layer: Container,
   ) {
-    this.string = centered(tex.bar, this.layer);
+    this.string = centered(tex.bar, layer);
     this.string.anchor.set(0, 0.5);
-    for (let i = 0; i < this.bx.length; i++) this.bubbles.push(centered(tex.ring, this.layer));
-    this.sprites = TOYS.map((_, k) => centered(k === BUBBLES ? tex.ring : tex.toys[k], this.layer));
+    for (let i = 0; i < this.bx.length; i++) this.bubbles.push(centered(tex.ring, layer));
+    this.sprites = TOYS.map((_, k) => centered(k === BUBBLES ? tex.ring : tex.toys[k], layer));
     for (const s of [...this.bubbles, this.string, ...this.sprites]) s.visible = false;
   }
 
@@ -186,20 +210,29 @@ export class Toys {
     this.ballX = mid + f.cell * 0.5;
     this.ballY = f.top + (f.ground - f.top) * 0.3;
     this.ballVX = this.ballVY = 0;
+    this.ballZ = this.ballZGoal = 0.1;
     this.hoopMode = 2;
     this.hoopHolder = this.hoopCatcher = -1;
     this.hoopX = mid - f.cell * 1.5;
     this.hoopY = f.top + (f.ground - f.top) * 0.4;
     this.hoopVX = this.hoopVY = 0;
+    this.hoopZ = 0.3;
     this.kiteHolder = this.kiteTaker = -1;
     this.kiteX = mid;
     this.kiteY = f.top + 40 * f.scale;
     this.topX = mid - f.cell * 0.5;
+    this.topZ = 0.2;
     this.topSpin = 1;
     this.topDown = 0;
     this.blive.fill(0);
     this.stuckFor.fill(0);
     this.stuck.fill(0);
+    if (f.count === 0) return;
+    const h = Math.floor(Math.random() * f.count);
+    this.ballX = f.x[h];
+    this.ballY = f.top;
+    this.ballZ = this.ballZGoal = f.hz[h];
+    if (this.on[HOOP]) this.hold(Math.floor(Math.random() * f.count), f);
   }
 
   /** Forgets heads that a rebuilt field no longer holds, and drops the held toy. */
@@ -212,9 +245,10 @@ export class Toys {
   /** Returns the toy that the player can pick up at a screen point, or −1. */
   under(x: number, y: number, f: Field): number {
     const s = f.scale;
-    const ball = this.on[BALL] ? Math.hypot(x - this.ballX, y - this.ballY) - 12 * s : Infinity;
-    const hoop = this.on[HOOP] ? Math.hypot(x - this.hoopX, y - this.hoopY) - 20 * s : Infinity;
-    const top = this.on[TOP] ? Math.hypot(x - this.topX, y - (f.ground - 17 * s)) - 17 * s : Infinity;
+    const ball = this.on[BALL] ? Math.hypot(x - this.ballX, y - this.ballY) - 12 * s * f.shrink(this.ballZ) : Infinity;
+    const hoop = this.on[HOOP] ? Math.hypot(x - this.hoopX, y - this.hoopY) - 20 * s * f.shrink(this.hoopZ) : Infinity;
+    const ts = 17 * s * f.shrink(this.topZ);
+    const top = this.on[TOP] ? Math.hypot(x - this.topX, y - (f.floorAt(this.topZ) - ts)) - ts : Infinity;
     const best = Math.min(ball, hoop, top);
     if (best > GRAB_PAD) return -1;
     return best === ball ? BALL : best === hoop ? HOOP : TOP;
@@ -251,7 +285,9 @@ export class Toys {
     const vx = clamp(this.throwVX, -THROW_MAX * s, THROW_MAX * s);
     const vy = clamp(this.throwVY, -THROW_MAX * s, THROW_MAX * s);
     const h = nearest(f, this.grabX, this.grabY);
+    const z = h >= 0 ? f.hz[h] : 0;
     if (k === BALL) {
+      this.ballZGoal = z;
       if (Math.hypot(vx, vy) < TOSS_BELOW * s) this.kick(0, f, 1);
       else {
         this.ballVX = vx;
@@ -260,11 +296,13 @@ export class Toys {
     } else if (k === HOOP) {
       if (h >= 0 && Math.hypot(this.grabX - f.x[h], this.grabY - f.y[h]) < (20 * s + f.r[h]) * 1.6) this.hold(h, f);
       else {
+        this.hoopZ = z;
         this.hoopVX = vx;
         this.hoopVY = vy;
       }
     } else {
       this.topX = clamp(this.grabX, f.left, f.right);
+      this.topZ = f.depthAt(this.grabY);
       this.flick();
       if (h >= 0) f.cheer(h);
     }
@@ -298,27 +336,27 @@ export class Toys {
         if (this.stuck[BALL]) return aimAt(out, this.ballX, this.ballY, this.ballX, this.ballY, STRAIN, -1);
         const x = this.ballX + this.ballVX * 0.12;
         const y = this.ballY + this.ballVY * 0.12;
-        return aimAt(out, x, y, this.ballX, this.ballY, reaches(f, h, this.ballX, this.ballY) ? 1 : 0);
+        return aimAt(out, x, y, this.ballX, this.ballY, reaches(f, h, this.ballX, this.ballY, this.ballZ) ? 1 : 0);
       }
       case BUBBLES: {
         let best = -1;
         let bestD = Infinity;
         for (let i = 0; i < this.bx.length; i++) {
           if (!this.blive[i]) continue;
-          const d = Math.hypot(this.bx[i] - f.px[h], this.by[i] - f.py[h]);
+          const d = Math.hypot(this.bx[i] - f.px[h], this.by[i] - f.py[h]) + Math.abs(this.bz[i] - f.hz[h]) * f.cell;
           if (d < bestD) {
             bestD = d;
             best = i;
           }
         }
         if (best < 0) return aimAt(out, f.x[h], f.y[h], f.x[h], f.top, 0);
-        return aimAt(out, this.bx[best], this.by[best], this.bx[best], this.by[best], reaches(f, h, this.bx[best], this.by[best]) ? 1 : 0);
+        return aimAt(out, this.bx[best], this.by[best], this.bx[best], this.by[best], reaches(f, h, this.bx[best], this.by[best], this.bz[best]) ? 1 : 0);
       }
       case HOOP:
         if (this.stuck[HOOP]) return aimAt(out, this.hoopX, this.hoopY, this.hoopX, this.hoopY, STRAIN, -1);
         if (this.hoopMode === 0 && h === this.hoopHolder) return aimAt(out, f.x[h], f.y[h] - 8 * f.scale, this.hoopX, this.hoopY - 30 * f.scale, 0.3);
         if (this.hoopMode === 1 && h === this.hoopCatcher) return aimAt(out, this.hoopX, this.hoopY, this.hoopX, this.hoopY, 0.8);
-        return aimAt(out, this.hoopX, this.hoopY, this.hoopX, this.hoopY, this.hoopMode === 2 && reaches(f, h, this.hoopX, this.hoopY) ? 1 : 0);
+        return aimAt(out, this.hoopX, this.hoopY, this.hoopX, this.hoopY, this.hoopMode === 2 && reaches(f, h, this.hoopX, this.hoopY, this.hoopZ) ? 1 : 0);
       case KITE: {
         const a = this.kiteHolder;
         const b = this.kiteTaker;
@@ -331,23 +369,24 @@ export class Toys {
         return aimAt(out, this.kiteX, this.kiteY, this.kiteX, this.kiteY, 0);
       }
       default: {
-        const y = f.ground - 17 * f.scale;
+        const y = f.floorAt(this.topZ) - 17 * f.scale * f.shrink(this.topZ);
         if (this.stuck[TOP]) return aimAt(out, this.topX, y, this.topX, y, STRAIN, -1);
-        return aimAt(out, this.topX, y, this.topX, y, reaches(f, h, this.topX, y) ? 1 : 0);
+        return aimAt(out, this.topX, y, this.topX, y, reaches(f, h, this.topX, y, this.topZ) ? 1 : 0);
       }
     }
   }
 
   /** Marks toy k stuck once it has lain out of every head's reach for a moment. */
-  private settle(k: number, lying: boolean, x: number, y: number, dt: number, f: Field): void {
-    this.stuckFor[k] = lying && this.held !== k && !anyReaches(f, x, y) ? this.stuckFor[k] + dt : 0;
+  private settle(k: number, lying: boolean, x: number, y: number, z: number, dt: number, f: Field): void {
+    this.stuckFor[k] = lying && this.held !== k && !anyReaches(f, x, y, z) ? this.stuckFor[k] + dt : 0;
     this.stuck[k] = this.stuckFor[k] > STUCK_AFTER ? 1 : 0;
   }
 
   private stepBall(dt: number, f: Field): void {
-    const s = f.scale;
+    this.ballZ += (this.ballZGoal - this.ballZ) * (1 - Math.exp(-dt * 2.2));
+    const s = f.scale * f.shrink(this.ballZ);
     const r = 12 * s;
-    const floor = f.ground - r;
+    const floor = f.floorAt(this.ballZ) - r;
     this.ballWait = Math.max(0, this.ballWait - dt);
     if (this.held === BALL) {
       this.ballX = this.grabX;
@@ -370,19 +409,20 @@ export class Toys {
       }
       this.bounceOffBodies(r, f);
       for (let h = 0; h < f.count && this.ballWait <= 0; h++) {
-        if (f.task[h] !== TOY + BALL) continue;
+        if (f.task[h] !== TOY + BALL || !touches(f, h, this.ballX, this.ballY, this.ballZ, r)) continue;
         const dx = this.ballX - f.x[h];
-        const dy = this.ballY - f.y[h];
-        const d = Math.hypot(dx, dy);
-        if (d > r + f.r[h] || d < 1e-3) continue;
-        this.kick((Math.random() < 0.5 ? -1 : 1) * rand(1, 3) * f.cell, f, 1);
+        const d = Math.max(1e-3, Math.hypot(dx, this.ballY - f.y[h]));
+        const c = partner(f, h, 2.5);
+        this.ballZGoal = c >= 0 ? f.hz[c] : f.hz[h];
+        this.kick(c >= 0 ? f.px[c] - this.ballX : rand(-1, 1) * f.cell, f, 1);
         this.ballVX += (dx / d) * 120 * s;
         f.cheer(h);
       }
     }
-    this.settle(BALL, this.ballVY === 0 && this.ballY >= floor, this.ballX, this.ballY, dt, f);
+    this.settle(BALL, this.ballVY === 0 && this.ballY >= floor, this.ballX, this.ballY, this.ballZ, dt, f);
     this.ballSpin += (this.ballVX * dt) / r;
     const sprite = this.sprites[BALL];
+    sprite.zIndex = -this.ballZ + 0.01;
     sprite.position.set(this.ballX, this.ballY);
     sprite.rotation = this.ballSpin;
     sprite.scale.set(r / GLYPH_BALL);
@@ -391,6 +431,7 @@ export class Toys {
   /** Pushes the ball out of every body disc and reflects its velocity off the disc. */
   private bounceOffBodies(r: number, f: Field): void {
     for (let i = 0; i < f.bodies; i++) {
+      if (Math.abs(f.bodyZ[i] - this.ballZ) > BODY_Z) continue;
       const dx = this.ballX - f.bodyX[i];
       const dy = this.ballY - f.bodyY[i];
       const d = Math.hypot(dx, dy);
@@ -399,7 +440,7 @@ export class Toys {
       const nx = dx / d;
       const ny = dy / d;
       this.ballX += nx * gap;
-      this.ballY = Math.min(this.ballY + ny * gap, f.ground - r);
+      this.ballY = Math.min(this.ballY + ny * gap, f.floorAt(this.ballZ) - r);
       const along = this.ballVX * nx + this.ballVY * ny;
       if (along < 0) {
         this.ballVX -= 1.6 * along * nx;
@@ -411,7 +452,7 @@ export class Toys {
 
   /** Lofts the ball toward a horizontal offset. */
   private kick(dx: number, f: Field, lift: number): void {
-    const s = f.scale;
+    const s = f.scale * f.shrink(this.ballZ);
     const goal = clamp(this.ballX + dx, f.left + f.cell * 0.5, f.right - f.cell * 0.5);
     this.ballVY = -rand(620, 780) * s * lift;
     this.ballVX = clamp((goal - this.ballX) * 0.9, -420 * s, 420 * s);
@@ -425,11 +466,14 @@ export class Toys {
       this.bubbleWait = rand(0.7, 1.4);
       const i = this.blive.indexOf(0);
       if (i >= 0) {
+        const z = Math.random();
+        const k = s * f.shrink(z);
         this.blive[i] = 1;
+        this.bz[i] = z;
         this.bx[i] = rand(f.left + 30 * s, f.right - 30 * s);
-        this.by[i] = f.ground - 12 * s;
-        this.br[i] = rand(6, 11) * s;
-        this.bv[i] = rand(22, 40) * s;
+        this.by[i] = f.floorAt(z) - 12 * k;
+        this.br[i] = rand(6, 11) * k;
+        this.bv[i] = rand(22, 40) * k;
         this.bph[i] = rand(0, 6.28);
       }
     }
@@ -443,12 +487,13 @@ export class Toys {
       this.bx[i] += Math.sin(this.bph[i] + time * 1.7) * 12 * s * dt;
       if (this.by[i] < f.top + this.br[i]) this.blive[i] = 0;
       for (let h = 0; h < f.count && this.blive[i]; h++) {
-        if (Math.hypot(this.bx[i] - f.x[h], this.by[i] - f.y[h]) > this.br[i] + f.r[h]) continue;
+        if (!touches(f, h, this.bx[i], this.by[i], this.bz[i], this.br[i])) continue;
         this.blive[i] = 0;
         this.fx.ring(this.bx[i], this.by[i], this.br[i] * 2.4, this.tint);
         f.cheer(h);
       }
       sprite.visible = this.blive[i] === 1;
+      sprite.zIndex = -this.bz[i] + 0.01;
       sprite.position.set(this.bx[i], this.by[i]);
       sprite.scale.set(this.br[i] / RING_RADIUS);
       sprite.alpha = 0.75;
@@ -457,9 +502,9 @@ export class Toys {
 
   /** Hoop modes: 0 held around a head, 1 flying to a catcher, 2 loose. */
   private stepHoop(dt: number, f: Field): void {
-    const s = f.scale;
+    const s = f.scale * f.shrink(this.hoopZ);
     const r = 20 * s;
-    const floor = f.ground - r * 0.3;
+    const floor = f.floorAt(this.hoopZ) - r * 0.3;
     const sprite = this.sprites[HOOP];
     let squash = 1;
     if (this.hoopMode === 0 && (this.hoopHolder < 0 || this.hoopHolder >= f.count)) this.hoopMode = 2;
@@ -471,6 +516,7 @@ export class Toys {
       const h = this.hoopHolder;
       this.hoopX = f.x[h];
       this.hoopY = f.y[h] + f.r[h] * 0.4;
+      this.hoopZ = f.hz[h];
       this.hoopWait -= dt;
       if (this.hoopWait <= 0) {
         const c = partner(f, h, 3);
@@ -479,6 +525,7 @@ export class Toys {
           this.hoopCatcher = c;
           this.hoopX0 = this.hoopX;
           this.hoopY0 = this.hoopY;
+          this.hoopZ0 = this.hoopZ;
           this.hoopT = 0;
           this.hoopDur = rand(0.8, 1.1);
           f.claim(c, TOY + HOOP, this.hoopDur + 1.5);
@@ -492,6 +539,7 @@ export class Toys {
       const ty = f.y[c] + f.r[c] * 0.4;
       const arc = 70 * s + 0.3 * Math.abs(tx - this.hoopX0);
       this.hoopX = this.hoopX0 + (tx - this.hoopX0) * t;
+      this.hoopZ = this.hoopZ0 + (f.hz[c] - this.hoopZ0) * t;
       this.hoopY = this.hoopY0 + (ty - this.hoopY0) * t - arc * 4 * t * (1 - t);
       squash = 0.55 + 0.45 * Math.abs(Math.cos(t * Math.PI * 2));
       if (t >= 1) this.hold(c, f);
@@ -507,13 +555,14 @@ export class Toys {
       squash = this.hoopY >= floor ? 0.3 : 1;
       const falling = this.hoopY < floor;
       for (let h = 0; h < f.count; h++) {
-        if ((falling || f.task[h] === TOY + HOOP) && Math.hypot(this.hoopX - f.x[h], this.hoopY - f.y[h]) < r + f.r[h]) {
+        if ((falling || f.task[h] === TOY + HOOP) && touches(f, h, this.hoopX, this.hoopY, this.hoopZ, r)) {
           this.hold(h, f);
           break;
         }
       }
     }
-    this.settle(HOOP, this.hoopMode === 2 && this.hoopY >= floor, this.hoopX, this.hoopY, dt, f);
+    this.settle(HOOP, this.hoopMode === 2 && this.hoopY >= floor, this.hoopX, this.hoopY, this.hoopZ, dt, f);
+    sprite.zIndex = -this.hoopZ + 0.01;
     sprite.position.set(this.hoopX, this.hoopY);
     sprite.scale.set(r / GLYPH_HOOP, (r / GLYPH_HOOP) * squash);
   }
@@ -529,7 +578,7 @@ export class Toys {
   }
 
   private stepKite(dt: number, time: number, f: Field): void {
-    const s = f.scale;
+    let s = f.scale;
     if (this.kiteHolder < 0 || this.kiteHolder >= f.count) {
       this.kiteHolder = Math.floor(Math.random() * f.count);
       this.kiteWait = rand(7, 12);
@@ -555,6 +604,9 @@ export class Toys {
     }
     const ax = f.x[this.kiteHolder];
     const ay = f.y[this.kiteHolder];
+    const z = f.hz[this.kiteHolder];
+    s *= f.shrink(z);
+    this.sprites[KITE].zIndex = this.string.zIndex = -z + 0.01;
     const gx = clamp(ax + 50 * s * Math.sin(0.21 * time) + 25 * s * Math.sin(0.67 * time + 1.3), f.left + 30 * s, f.right - 30 * s);
     const gy = Math.max(f.top + 40 * s, ay - 170 * s) + 14 * s * Math.sin(0.37 * time);
     const ease = 1 - Math.exp(-dt * 2);
@@ -575,8 +627,9 @@ export class Toys {
   }
 
   private stepTop(dt: number, time: number, f: Field): void {
-    const s = f.scale;
+    const s = f.scale * f.shrink(this.topZ);
     const size = 34 * s;
+    const ground = f.floorAt(this.topZ);
     const sprite = this.sprites[TOP];
     const k = size / GLYPH_TOP;
     if (this.held === TOP) {
@@ -584,7 +637,8 @@ export class Toys {
       sprite.position.set(this.grabX, this.grabY);
       sprite.rotation = 0;
       sprite.scale.set(k);
-      this.settle(TOP, false, 0, 0, dt, f);
+      sprite.zIndex = 1;
+      this.settle(TOP, false, 0, 0, 0, dt, f);
       return;
     }
     this.topSpin = Math.max(0, this.topSpin - dt / 14);
@@ -598,22 +652,23 @@ export class Toys {
       this.topDown += dt;
       if (this.topDown > 3 && this.topDown - dt <= 3) this.call(f);
     }
-    const y = f.ground - size * 0.5;
+    const y = ground - size * 0.5;
     for (let h = 0; h < f.count && this.topSpin < 0.7; h++) {
-      if (f.task[h] === TOY + TOP && Math.hypot(this.topX - f.x[h], y - f.y[h]) < size + f.r[h]) {
+      if (f.task[h] === TOY + TOP && touches(f, h, this.topX, y, this.topZ, size)) {
         this.flick();
         f.cheer(h);
       }
     }
-    this.settle(TOP, this.topSpin <= 0.12, this.topX, y, dt, f);
-    sprite.position.set(this.topX, f.ground - size * 0.5 * Math.cos(this.topTilt));
+    this.settle(TOP, this.topSpin <= 0.12, this.topX, y, this.topZ, dt, f);
+    sprite.zIndex = -this.topZ + 0.01;
+    sprite.position.set(this.topX, ground - size * 0.5 * Math.cos(this.topTilt));
     sprite.rotation = this.topTilt;
     sprite.scale.set(k * (0.82 + 0.18 * Math.cos(this.topPhase)), k);
   }
 
   /** Sends the head nearest the fallen top to it; out of reach, it strains and saddens. */
   private call(f: Field): void {
-    const h = nearest(f, this.topX, f.ground);
+    const h = nearest(f, this.topX, f.floorAt(this.topZ));
     if (h >= 0) f.claim(h, TOY + TOP, 4);
   }
 

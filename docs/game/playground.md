@@ -1,6 +1,6 @@
 # Playground
 
-The Playground tab opens after the second Factor Shift. While it is the current tab, a garden of milestone hydras replaces the main hydra on stage, and the main game keeps running. Each milestone hydra is drawn from the ordinal at which it unlocks, so it is the same tree that the main game shows there.
+The Playground tab opens after the second Factor Shift. While it is the current tab, a meadow of milestone hydras replaces the main hydra on stage, and the main game keeps running. The hydras stand scattered over a ground plane in three receding bands of four; farther hydras are smaller and stand higher, and the front band fills first. Toys also have a depth, and a head touches only toys near its own depth. Each milestone hydra is drawn from the ordinal at which it unlocks, so it is the same tree that the main game shows there.
 
 ## Milestones
 

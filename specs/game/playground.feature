@@ -8,6 +8,7 @@ Feature: Playground
   Scenario: Milestones
     When the live ordinal first passes a milestone ordinal
     Then the exact hydra of that ordinal joins the playground and stays after resets
+    And hydras stand scattered over a receding meadow, the earliest at the front
     And milestones past the Bachmann–Howard ordinal stay locked until an ending exists
     And an unreached milestone shows only a question mark
 
