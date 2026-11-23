@@ -31,6 +31,13 @@ const CATCH_LATE = 0.4;
 const MISS_ODDS = 0.025;
 const SERVE_AFTER = 1.5;
 const LUNGE = 0.35;
+const HOLD_MIN = 0.5;
+const HOLD_MAX = 0.75;
+const THROW_PART = 0.2;
+const WIND_UP = 0.45;
+const FOLLOW = 0.7;
+/** Mood flag of aimAt: the head moves briskly, as in a throw. */
+export const BRISK = 1;
 const SHADE_ALPHA = 0.25;
 const SHADE_FADE = 260;
 const REST_SPEED = 10;
@@ -96,7 +103,7 @@ function slope(f: Field, x: number): number {
   return (f.floor(x + 2) - f.floor(x - 2)) / 4;
 }
 
-/** Writes a pull target, a look target, and a mood (−1 sad) into out; returns the pull. */
+/** Writes a pull target, a look target, and a mood (−1 sad, BRISK for a throw) into out; returns the pull. */
 function aimAt(out: Float32Array, x: number, y: number, lx: number, ly: number, pull: number, mood = 0): number {
   out[0] = x;
   out[1] = y;
@@ -177,6 +184,10 @@ export class Toys {
   private ballT = 0;
   private ballAX = 0;
   private ballAY = 0;
+  /** Head that holds the ball in its mouth before a throw, the hold time left, and the head it throws to. */
+  private ballHolder = -1;
+  private ballHold = 0;
+  private ballNext = -1;
   private serve = 0;
   private hoopMode = 0;
   private hoopHolder = -1;
@@ -256,7 +267,7 @@ export class Toys {
 
   /** Forgets heads that a rebuilt field no longer holds, and drops the held toy. */
   forget(): void {
-    this.hoopHolder = this.hoopCatcher = this.kiteHolder = this.kiteTaker = this.ballCatcher = -1;
+    this.hoopHolder = this.hoopCatcher = this.kiteHolder = this.kiteTaker = this.ballCatcher = this.ballHolder = this.ballNext = -1;
     this.hoopMode = 2;
     this.held = -1;
   }
@@ -278,6 +289,7 @@ export class Toys {
     const k = this.under(x, y, f);
     if (k < 0) return false;
     this.held = k;
+    if (k === BALL) this.ballHolder = this.ballNext = -1;
     this.grabX = this.prevX = x;
     this.grabY = this.prevY = y;
     this.throwVX = this.throwVY = 0;
@@ -350,6 +362,8 @@ export class Toys {
     switch (k) {
       case BALL: {
         if (this.stuck[BALL]) return aimAt(out, this.ballX, this.ballY, this.ballX, this.ballY, STRAIN, -1);
+        if (h === this.ballHolder) return this.windUp(h, f, out);
+        if (h === this.ballNext && this.ballHolder >= 0) return aimAt(out, f.x[h], f.y[h] - f.r[h], this.ballX, this.ballY, 0.4);
         if (h === this.ballCatcher && this.ballT > LUNGE) return aimAt(out, this.ballAX, this.ballAY, this.ballX, this.ballY, 1);
         if (h === this.ballCatcher) return aimAt(out, this.ballX + this.ballVX * 0.08, this.ballY + this.ballVY * 0.08, this.ballX, this.ballY, 1);
         const x = this.ballX + this.ballVX * 0.12;
@@ -417,6 +431,20 @@ export class Toys {
     const s = f.scale;
     const r = 12 * s;
     this.ballWait = Math.max(0, this.ballWait - dt);
+    if (this.ballHolder >= f.count || this.ballNext >= f.count) this.ballHolder = this.ballNext = -1;
+    if (this.ballHolder >= 0 && this.held !== BALL) {
+      const h = this.ballHolder;
+      this.mouth(h, r, f);
+      this.ballVX = this.ballVY = 0;
+      this.ballHold -= dt;
+      if (this.ballHold <= 0) {
+        this.ballHolder = -1;
+        this.pass(this.ballNext, f);
+        this.ballNext = -1;
+      }
+      this.drawBall(r, f);
+      return;
+    }
     if (this.held === BALL) {
       this.ballX = this.grabX;
       this.ballY = Math.min(f.floor(this.grabX) - r, this.grabY);
@@ -447,19 +475,56 @@ export class Toys {
         if (!catcher && f.task[h] !== TOY + BALL) continue;
         if (catcher && this.ballT > CATCH_LATE) continue;
         if (sweep(fromX, fromY, this.ballX, this.ballY, f.x[h], f.y[h]) > (r + f.r[h]) * (catcher ? CATCH : 1)) continue;
-        const c = partner(f, h, 2.5);
-        this.pass(c >= 0 ? c : h, f);
-        f.cheer(h);
+        this.catchBall(h, f);
+        break;
       }
     }
     const ground = f.floor(this.ballX);
     this.settle(BALL, this.ballVY === 0 && this.ballY >= ground - r - 0.5 && Math.abs(this.ballVX) < REST_SPEED * s, this.ballX, this.ballY, dt, f);
     this.ballSpin += (this.ballVX * dt) / r;
+    this.drawBall(r, f);
+  }
+
+  private drawBall(r: number, f: Field): void {
+    const ground = f.floor(this.ballX);
     const sprite = this.sprites[BALL];
     sprite.position.set(this.ballX, this.ballY);
     sprite.rotation = this.ballSpin;
     sprite.scale.set(r / GLYPH_BALL);
     this.shade(this.ballShade, this.ballX, ground, ground - r - this.ballY, r, f);
+  }
+
+  /** Sets the ball at the mouth of head h: just past the head along its neck. */
+  private mouth(h: number, r: number, f: Field): void {
+    const dx = f.x[h] - f.px[h];
+    const dy = f.y[h] - f.py[h];
+    const d = Math.max(1e-3, Math.hypot(dx, dy));
+    this.ballX = f.x[h] + (dx / d) * (f.r[h] * 0.6 + r * 0.5);
+    this.ballY = f.y[h] + (dy / d) * (f.r[h] * 0.6 + r * 0.5);
+  }
+
+  /** Head h catches the ball and holds it for a moment, choosing whom to throw it to next. */
+  private catchBall(h: number, f: Field): void {
+    const c = partner(f, h, 2.5);
+    this.ballHolder = h;
+    this.ballNext = c >= 0 ? c : h;
+    this.ballCatcher = -1;
+    this.ballHold = rand(HOLD_MIN, HOLD_MAX);
+    f.claim(h, TOY + BALL, this.ballHold + 0.4);
+    if (this.ballNext !== h) f.claim(this.ballNext, TOY + BALL, this.ballHold + 1.6);
+    f.cheer(h);
+  }
+
+  /** Aims the holder: it draws its head back away from the receiver, then swings it toward the receiver to throw. */
+  private windUp(h: number, f: Field, out: Float32Array): number {
+    const c = this.ballNext;
+    const tx = c >= 0 && c !== h ? f.x[c] : f.x[h];
+    const ty = c >= 0 && c !== h ? f.y[c] : f.y[h] - f.reach[h] * 3;
+    const dx = tx - f.x[h];
+    const dy = ty - f.y[h];
+    const d = Math.max(1e-3, Math.hypot(dx, dy));
+    const swing = f.reach[h] * (this.ballHold > THROW_PART ? -WIND_UP : FOLLOW);
+    return aimAt(out, f.x[h] + (dx / d) * swing, f.y[h] + (dy / d) * swing, tx, ty, 1, BRISK);
   }
 
   /** Sends the ball on a ballistic arc that meets head c where that head stands now, or rarely wide of it; c waits for it. */

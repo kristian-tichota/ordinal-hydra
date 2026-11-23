@@ -7,7 +7,7 @@ import type { Fx } from "./fx";
 import { HydraView } from "./hydra";
 import { EXCITED } from "./mood";
 import { DISC_RADIUS, SLEEPY_SIZE, type Textures, centered } from "./textures";
-import { type Field, HUDDLE, IDLE, TOY, Toys, rand } from "./toys";
+import { BRISK, type Field, HUDDLE, IDLE, TOY, Toys, rand } from "./toys";
 import { TreeBuf, buildNumber, buildPsi } from "./tree";
 
 const COUNT = MILESTONES.length;
@@ -24,6 +24,7 @@ const GROUND_STEP = 8;
 const SINK = 0.4;
 const SEED = 0.75;
 const EASE = 4;
+const BRISK_EASE = 14;
 const FADE = 2.5;
 const IDLE_ODDS = 1;
 const HUDDLE_ODDS = 0.9;
@@ -229,8 +230,9 @@ export class GardenShow implements Field {
     }
     this.toys.step(dt, time, this);
     const ease = 1 - Math.exp(-dt * EASE);
+    const brisk = 1 - Math.exp(-dt * BRISK_EASE);
     const fade = 1 - Math.exp(-dt * FADE);
-    for (let h = 0; h < this.count; h++) this.steer(h, ease, fade);
+    for (let h = 0; h < this.count; h++) this.steer(h, ease, brisk, fade);
     for (let i = 0; i < COUNT; i++) this.views[i]?.update(dt, time, pointerX, pointerY);
     const cursor = this.toys.held >= 0 ? "grabbing" : this.toys.under(pointerX, pointerY, this) >= 0 ? "grab" : "";
     if (cursor !== this.cursor) this.canvas.style.cursor = this.cursor = cursor;
@@ -371,7 +373,8 @@ export class GardenShow implements Field {
   }
 
   /** Eases head h toward its pastime's targets and hands them to its hydra. */
-  private steer(h: number, ease: number, fade: number): void {
+  private steer(h: number, slow: number, brisk: number, fade: number): void {
+    let ease = slow;
     const t = this.task[h];
     let pull = 0;
     let gx = this.tx[h];
@@ -398,6 +401,7 @@ export class GardenShow implements Field {
       lx = this.aimed[2];
       ly = this.aimed[3];
       joy = this.aimed[4] < 0 ? -0.9 : 0.35 + 0.5 * pull;
+      if (this.aimed[4] === BRISK) ease = brisk;
     }
     const busy = t !== IDLE ? 1 : 0;
     this.weight[h] += (busy - this.weight[h]) * fade;

@@ -28,7 +28,7 @@ Each plaque states the size of its hydra under two regrowth rules:
 | Kite | Win every Arena tier below the `ψ` jump |
 | Top | Win every super-opponent tier |
 
-Roots stay fixed. Every few seconds each head chooses to rest, to huddle with heads of a neighbouring hydra, or to play with an unlocked toy. A playing head bends and stretches only its own neck toward the toy and looks at it. Heads pass the hoop and the kite between hydras, keep the ball in the air, pop bubbles, and spin the fallen top.
+Roots stay fixed. Every few seconds each head chooses to rest, to huddle with heads of a neighbouring hydra, or to play with an unlocked toy. A playing head bends and stretches only its own neck toward the toy and looks at it. Heads pass the hoop and the kite between hydras, pop bubbles, and spin the fallen top. A head catches the ball in its mouth, holds it for about half a second, draws back, and throws it to a head that waits where the ball will land.
 
 ## Stuck Toys
 
