@@ -239,7 +239,7 @@ export class Toys {
     }
     const resting = this.ballVY === 0 && this.ballY >= floor;
     this.ballRest = resting ? this.ballRest + dt : 0;
-    if (this.ballRest > 2.5) this.kick(rand(-1, 1) * f.cell, f, 0.8);
+    if (this.ballRest > 1.5) this.kick(rand(-1, 1) * f.cell, f, 0.8);
     for (let h = 0; h < f.count && this.ballWait <= 0; h++) {
       if (f.task[h] !== TOY + BALL) continue;
       const dx = this.ballX - f.x[h];
@@ -261,7 +261,7 @@ export class Toys {
   private kick(dx: number, f: Field, lift: number): void {
     const s = f.scale;
     const goal = clamp(this.ballX + dx, f.left + f.cell * 0.5, f.right - f.cell * 0.5);
-    this.ballVY = -rand(430, 560) * s * lift;
+    this.ballVY = -rand(620, 780) * s * lift;
     this.ballVX = clamp((goal - this.ballX) * 0.9, -420 * s, 420 * s);
     this.ballWait = 0.3;
     this.ballRest = 0;
