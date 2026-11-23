@@ -13,6 +13,11 @@
 - At most `VIEW.headCap` ends are visible. In a duel the path to the next cut opens first and shows the copy that is cut. Levels then open breadth-first, then runs of identical siblings split, deepest first. An unsplit run shows its eldest copy with a `×n` badge; a folded head also shows a second arrowhead behind it and grows with `log n` up to 1.6 times.
 - The frame loop MUST NOT allocate. Ordinal and magnitude objects are created only by the 12 Hz interface update and by duels.
 
+## Interface Layout
+
+- The side panel holds the high-traffic pages. Puzzles and the Playground open from their tab buttons as full-screen sections: the header, main controls, side panel, and toasts step aside while the main game keeps running. The close button or `Esc` returns.
+- A puzzle shows a scoreboard of three labelled cells: the goal, the live `n`, and the cuts left. Pointing at a head tags the effect of cutting it: `×n` regrown copies, `+1` or `−1` on `n` for a head that falls, or `label −1` for Drain. Tool buttons carry their names and a one-line effect on hover.
+
 ## Pacing
 
 - `src/view/pace.ts` chooses the shown ordinal from the live one every frame, so that the hydra changes at most about five times per second.

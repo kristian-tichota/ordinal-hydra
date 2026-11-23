@@ -102,7 +102,7 @@ export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: Per
     refund: ui.press.refund,
     incrementy: game.maxIncrementy,
     duel: () => game.duel(game.lastStyle),
-    skip: () => (game.puzzleShow.active ? game.puzzleLeave() : game.duelShow.skip()),
+    skip: () => (game.puzzleShow.active ? game.puzzleLeave() : ui.section() ? ui.closeSection() : game.duelShow.skip()),
     undo: game.puzzleUndo,
     theme: game.toggleTheme,
     frames: () => perf.toggle(),

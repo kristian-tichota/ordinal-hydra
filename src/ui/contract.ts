@@ -146,6 +146,10 @@ export interface DuelOverlay {
 }
 
 export interface PuzzleOverlay extends DuelOverlay {
+  /** Goal value, the line under it, and the line under the cut pips. */
+  goal: HTMLElement;
+  goalSub: HTMLElement;
+  cutsSub: HTMLElement;
   pips: HTMLElement;
   target: HTMLElement;
   turn: HTMLElement;
@@ -162,6 +166,9 @@ export interface Ui {
   pulseOp(): void;
   showTab(index: number): void;
   tabKey(n: number): void;
+  /** Name of the open full-screen section, or "". */
+  section(): string;
+  closeSection(): void;
   press: { boost(): void; refund(): void; collapse(): void };
   holdTargets: { successor: HTMLButtonElement; maximize: HTMLButtonElement; markup: HTMLButtonElement };
   duel: DuelOverlay;

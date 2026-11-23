@@ -1311,6 +1311,73 @@ button.arm::after {
   font-weight: 750;
 }
 
+.duel.puzzle .pz-board {
+  display: inline-flex;
+  gap: 8px;
+  margin: 6px 0 4px;
+}
+
+.duel.puzzle .pz-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 112px;
+  padding: 6px 14px 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  background: var(--panel);
+}
+
+.duel.puzzle .pz-lab.var {
+  font-size: 15px;
+  font-style: italic;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.duel.puzzle .pz-lab {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.duel.puzzle .pz-goal {
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.35;
+  color: var(--strong);
+}
+
+.duel.puzzle .pz-sub {
+  min-height: 1.3em;
+  font-size: 11.5px;
+  color: var(--faint);
+}
+
+.duel.puzzle .pz-sub.strong {
+  font-weight: 700;
+  color: var(--strong);
+}
+
+.duel.puzzle .pz-cell .count {
+  font-size: 40px;
+  line-height: 1.1;
+}
+
+.duel.puzzle .pz-cell .cut-pips {
+  flex-wrap: wrap;
+  max-width: 150px;
+  margin: 12px 0 6px;
+}
+
+.duel .acts button.tool b {
+  margin-left: 2px;
+  font-weight: 800;
+}
+
 .duel.puzzle .cut-pips {
   display: flex;
   justify-content: center;
@@ -1589,7 +1656,12 @@ button.arm::after {
 }
 
 .puzzle-map {
+  --pz-row: 64px;
   position: relative;
+}
+
+.section-puzzles .puzzle-map {
+  --pz-row: 92px;
 }
 
 .puzzle-map > svg {
@@ -2146,6 +2218,75 @@ kbd {
   border-style: solid;
   background: var(--panel);
   color: var(--strong);
+}
+
+.in-section #app > .hud,
+.in-section #app > .actions,
+.in-section #app > .panel,
+.in-section .toasts {
+  display: none;
+}
+
+.section-host {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+
+.section-host[hidden] {
+  display: none;
+}
+
+.section-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px 8px;
+  pointer-events: auto;
+}
+
+.section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  font-weight: 750;
+  color: var(--strong);
+}
+
+.section-title .g {
+  width: 20px;
+  height: 20px;
+}
+
+.section-close {
+  padding: 2px 13px 4px;
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.section-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 18px 18px;
+  pointer-events: auto;
+}
+
+.section-host:not(.column) .section-body {
+  width: min(860px, 100%);
+  margin: 0 auto;
+}
+
+.section-host.column .section-body {
+  width: clamp(300px, 28vw, 380px);
+}
+
+.section-host.busy .section-body {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

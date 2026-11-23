@@ -113,7 +113,7 @@ export function startLoop(app: Application, game: Controller, { view, fx, perf, 
       stale ||= changed;
       const garden = game.gardenShow.open && !game.duelShow.active && !game.puzzleShow.active;
       game.gardenShow.setShown(garden);
-      view.world.visible = !garden && !game.puzzleShow.active;
+      view.world.visible = !garden && !game.puzzleShow.active && !game.ui.section();
       if (!game.duelShow.active && !game.puzzleShow.active && !garden && (game.dirty || stale)) {
         rebuild();
         game.dirty = false;

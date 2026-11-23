@@ -9,7 +9,6 @@ import { type Page, TAB, type Tabs } from "../tabs";
 
 const COLS = 1 + Math.max(...PUZZLES.map((p) => p.at[0]));
 const ROWS = 1 + Math.max(...PUZZLES.map((p) => p.at[1]));
-const ROW_PX = 64;
 const UNIT = 100;
 const SVG = "http://www.w3.org/2000/svg";
 const ROMAN: readonly [number, string][] = [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
@@ -80,7 +79,7 @@ export function puzzlesPage(game: Game, tabs: Tabs): Page {
   const fill = bar.appendChild(h("i"));
   const board = head.box.appendChild(h("div", "puzzle-board"));
   const map = board.appendChild(h("div", "puzzle-map"));
-  map.style.height = `${ROWS * ROW_PX}px`;
+  map.style.height = `calc(var(--pz-row) * ${ROWS})`;
   const lines = map.appendChild(document.createElementNS(SVG, "svg"));
   lines.setAttribute("viewBox", `0 0 ${COLS * UNIT} ${ROWS * UNIT}`);
   lines.setAttribute("preserveAspectRatio", "none");
@@ -98,7 +97,7 @@ export function puzzlesPage(game: Game, tabs: Tabs): Page {
     const b = map.appendChild(button("", () => game.puzzle(spec.id), cls));
     b.innerHTML = `<span class="sign">${signOf(spec)}</span><span class="num">${num}</span>${badgesHtml(spec)}`;
     b.style.left = `${((spec.at[0] + 0.5) / COLS) * 100}%`;
-    b.style.top = `${(spec.at[1] + 0.5) * ROW_PX}px`;
+    b.style.top = `calc(var(--pz-row) * ${spec.at[1] + 0.5})`;
     b.setAttribute("aria-label", name);
     b.setAttribute("aria-pressed", "false");
     b.dataset["mood"] = "fight";

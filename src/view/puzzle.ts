@@ -1,4 +1,4 @@
-import { Container, Graphics, type Sprite } from "pixi.js";
+import { BitmapText, Container, Graphics, NineSliceSprite, type Sprite } from "pixi.js";
 import { GOAL_SIGN, LOOSE_SHOWN, PUZZLES, type PuzzleSpec, ROLE, SOLARIZED, type Seat, VIEW } from "../config";
 import { type Blow, type Run, type Side, type Weapon, aim, enter, freeze, reply, sing, sit, slain, strike, total, undo } from "../game/puzzles";
 import { type Hy, MARK, PORTAL_IN, PORTAL_OUT, node } from "../math/cut";
@@ -9,9 +9,11 @@ import type { Fx } from "./fx";
 import { HydraView } from "./hydra";
 import { SLEEPY } from "./mood";
 import { Spring } from "./spring";
-import { DISC_RADIUS, EMBLEM_SIZE, GLOW_SIZE, RING_RADIUS, type Textures, centered } from "./textures";
+import { DISC_RADIUS, EMBLEM_SIZE, GLOW_SIZE, PILL_RADIUS, RING_RADIUS, type Textures, centered } from "./textures";
 import { TreeBuf } from "./tree";
 
+const TAG_SCALE = 0.62;
+const TAG_PAD = 7;
 const FOLD = -2;
 const FOLD2 = -3;
 const NONE = -1;
@@ -79,6 +81,10 @@ export class PuzzleShow {
   private readonly plusMark: Sprite;
   private readonly minusMark: Sprite;
   private readonly ring: Sprite;
+  private readonly tag = new Container();
+  private readonly tagPill: NineSliceSprite;
+  private readonly tagText: BitmapText;
+  private tagKey = "";
   private readonly crab = new Container();
   private readonly crabDisc: Sprite;
   private readonly crabGlyph: Sprite;
@@ -147,6 +153,14 @@ export class PuzzleShow {
     this.minusMark = centered(tex.minus, this.layer);
     this.ring = centered(tex.ring, this.layer);
     this.ring.tint = SOLARIZED.blue;
+    this.tagPill = new NineSliceSprite({ texture: tex.pill, leftWidth: PILL_RADIUS, rightWidth: PILL_RADIUS, topHeight: PILL_RADIUS, bottomHeight: PILL_RADIUS });
+    this.tagPill.pivot.set(0, PILL_RADIUS);
+    this.tagPill.scale.set(TAG_SCALE);
+    this.tagText = new BitmapText({ text: "", style: { fontFamily: "sans-serif", fontSize: 13, fontWeight: "800", fill: 0xffffff } });
+    this.tagText.anchor.set(0, 0.5);
+    this.tag.addChild(this.tagPill, this.tagText);
+    this.tag.visible = false;
+    this.layer.addChild(this.tag);
     this.crabDisc = centered(tex.disc, this.crab);
     this.crabDisc.tint = ROLE.foe;
     this.crabDisc.scale.set(TOKEN / DISC_RADIUS);
@@ -170,6 +184,8 @@ export class PuzzleShow {
 
   setTheme(dark: boolean): void {
     this.dark = dark;
+    this.tagPill.tint = dark ? SOLARIZED.base2 : SOLARIZED.base02;
+    this.tagText.tint = dark ? SOLARIZED.base03 : SOLARIZED.base3;
     this.view.setTheme(dark);
     this.view2.setTheme(dark);
     const inv = dark ? SOLARIZED.base03 : SOLARIZED.base3;
@@ -248,8 +264,13 @@ export class PuzzleShow {
     this.prevBank = 0;
     this.written = "";
     this.pipsKey = "";
-    setShown(this.overlay.target, spec.goal === "shape");
-    if (spec.goal === "shape") setHtml(this.overlay.target, silhouetteHtml(spec));
+    const o = this.overlay;
+    o.who.textContent = `Puzzle ${roman(PUZZLES.indexOf(spec) + 1)}`;
+    setShown(o.target, spec.goal === "shape");
+    setShown(o.goal, spec.goal !== "shape");
+    if (spec.goal === "shape") setHtml(o.target, silhouetteHtml(spec));
+    o.goal.textContent = spec.byCuts ? "Slay" : spec.goal === "shape" ? "" : `${GOAL_SIGN[spec.goal]} ${spec.count}`;
+    o.goalSub.textContent = spec.byCuts ? `in ≤ ${spec.cuts} cuts` : spec.goal === "shape" ? "match the shape" : "final n";
     this.rest();
   }
 
@@ -595,14 +616,7 @@ export class PuzzleShow {
     if (state === this.written) return;
     this.written = state;
     const o = this.overlay;
-    const index = PUZZLES.indexOf(spec) + 1;
-    const cuts = `${run.left} cut${run.left === 1 ? "" : "s"}`;
-    const goalText = spec.byCuts
-      ? `<b>≤ ${spec.cuts} cuts</b> · ${cuts}`
-      : spec.goal === "shape"
-        ? `<b>Target</b> · ${cuts}`
-        : `<b>${GOAL_SIGN[spec.goal]} ${spec.count}</b> · ${cuts}`;
-    o.who.innerHTML = `<span class="pz-name">Puzzle ${roman(index)}</span> · ${goalText}`;
+    setText(o.cutsSub, `${run.left} of ${spec.cuts}`);
     this.writePips(spec, run.left);
 
     const addBank = spec.goal !== "shape" && (this.sweeping || slain(pos));
@@ -614,8 +628,9 @@ export class PuzzleShow {
     }
     this.prevDisplay = display;
 
-    const showTotal = pos.bank > 0 && (spec.goal === "shape" || !slain(pos));
-    o.total.textContent = showTotal ? `Σ ${pos.n + pos.bank}` : pos.frozen && !this.judged ? "Frozen" : "";
+    const showTotal = pos.bank > 0 && !addBank;
+    o.total.textContent = addBank ? "final n" : pos.frozen && !this.judged ? "frozen" : showTotal ? `+${pos.bank} banked` : "regrowth";
+    setClass(o.total, "strong", showTotal || (pos.frozen && !this.judged));
     if (showTotal && pos.bank !== this.prevBank) this.totalAnim = this.playAnim(o.total, this.totalAnim, TICK, 180);
     this.prevBank = pos.bank;
 
@@ -807,7 +822,7 @@ export class PuzzleShow {
     const cursor = ok ? "pointer" : "";
     if (cursor !== this.cursor) this.canvas.style.cursor = this.cursor = cursor;
     const at = ok ? this.mapOf(picked.side).get(picked.id) : undefined;
-    this.ring.visible = at !== undefined;
+    this.ring.visible = this.tag.visible = at !== undefined;
     if (at === undefined) return;
     const view = this.viewOf(picked.side);
     const buf = this.bufOf(picked.side);
@@ -815,9 +830,32 @@ export class PuzzleShow {
     const y = view.screenY(at);
     const pulse = 1 + 0.045 * Math.sin(time * 7);
     this.ring.tint = run.weapon === "drain" ? ROLE.superFoe : run.weapon === "brand" ? ROLE.foe : SOLARIZED.blue;
+    const reach = Math.max(8, buf.radius[at]! * view.scale) + HOVER_PAD;
     this.ring.position.set(x, y);
-    this.ring.scale.set(((Math.max(8, buf.radius[at]! * view.scale) + HOVER_PAD) * pulse) / RING_RADIUS);
+    this.ring.scale.set((reach * pulse) / RING_RADIUS);
+    this.label(picked.id, picked.side);
+    this.tag.position.set(x + reach * 0.75, y - reach * 0.95);
     view.threaten(px, py, at);
+  }
+
+  /** Writes what cutting the aimed node does: ×n regrown copies, ±1 on n for a falling head, or a lowered label. */
+  private label(id: number, side: Side): void {
+    const run = this.run!;
+    const p = run.pos;
+    const key = `${id}|${side}|${run.weapon}|${p.n}|${p.frozen ? 1 : 0}`;
+    if (key === this.tagKey) return;
+    this.tagKey = key;
+    const fold = id === FOLD || id === FOLD2;
+    const move = fold ? null : aim(run, id);
+    const falls = fold || (move !== null && (move.weapon === "brand" || move.chain!.length === 2));
+    const minus = falls && (fold ? id === FOLD2 : side === 1);
+    let text = `×${p.n}`;
+    if (move?.weapon === "drain") text = "label −1";
+    else if (minus) text = p.frozen || p.n === 0 ? "±0" : "−1";
+    else if (falls) text = p.frozen ? "+1 banked" : "+1";
+    this.tagText.text = text;
+    this.tagPill.width = (this.tagText.width + TAG_PAD * 2) / TAG_SCALE;
+    this.tagText.position.set(TAG_PAD, 0);
   }
 
   /** Glides the Crab's token between its home and the head it cuts. */
