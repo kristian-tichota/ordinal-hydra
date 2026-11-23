@@ -1,7 +1,7 @@
 import type { State } from "../game/state";
 import { button, h, put, replay, setClass, setHtmlOf, setOff, setShown } from "./dom";
 import type { Guarded } from "./confirm";
-import { type Amount, fmt, prose, tagsHtml } from "./format";
+import { type Amount, fmt, prose } from "./format";
 
 /** A block of interface that refreshes from the state. */
 export interface View {
@@ -83,60 +83,30 @@ export function card(parent: HTMLElement, titleHtml: string, cls = ""): Card {
   return { el, side };
 }
 
-export interface ChallengeCard extends Card {
-  foot: HTMLElement;
+export interface ChallengeRow {
+  el: HTMLElement;
+  done: HTMLElement;
+  value: HTMLElement;
   goal: HTMLElement;
 }
 
-/** Appends a Challenge card: rule tags, a reward line, an entry button, and its goal. */
-export function challengeCard(parent: HTMLElement, name: string, rule: string, reward: string, entry: Guarded): ChallengeCard {
-  const c = card(parent, name);
-  const rules = h("div", "tags");
-  rules.innerHTML = tagsHtml(rule);
-  c.el.append(rules);
-  if (reward) {
-    const effect = h("div", "reward");
-    effect.innerHTML = prose(reward);
-    c.el.append(effect);
-  }
+const rulesHtml = (rule: string): string => rule.split(" · ").map(prose).join('&nbsp;<span class="faint">·</span> ');
+
+/** Appends a Challenge row: glyph, completions, reward with its value, goal, and entry, over the rules. */
+export function challengeRow(parent: HTMLElement, idHtml: string, rule: string, reward: string, entry: Guarded): ChallengeRow {
+  const el = h("div", "chal");
+  const id = h("span", "chal-id");
+  id.innerHTML = idHtml;
+  const done = h("span", "chal-done");
+  const gain = h("span", reward ? "chal-gain" : "chal-gain chal-plain");
+  gain.innerHTML = reward ? `${prose(reward)}&nbsp;` : rulesHtml(rule);
+  const value = gain.appendChild(h("b"));
+  const goal = h("span", "chal-goal");
   entry.el.dataset["mood"] = "fight";
-  const goal = h("span", "grow goal");
-  const foot = put(h("div", "row"), entry.el, goal);
-  c.el.append(foot);
-  return { ...c, foot, goal };
-}
-
-export interface Tiles {
-  tiles: { el: HTMLButtonElement; sub: HTMLElement }[];
-  picked: number;
-  /** Picks tile i and marks it. */
-  pick(i: number): void;
-}
-
-/** Appends a grid of selectable tiles, each a name over a sub line; onPick runs when a tile is picked. */
-export function tiles(parent: HTMLElement, names: readonly string[], columns: number, onPick: (i: number) => void): Tiles {
-  const el = grid(parent, columns);
-  el.classList.add("tiles");
-  const t: Tiles = {
-    tiles: [],
-    picked: -1,
-    pick: (i) => {
-      t.picked = i;
-      t.tiles.forEach((tile, j) => setPicked(tile.el, j === i));
-      onPick(i);
-    },
-  };
-  t.tiles = names.map((html, i) => {
-    const b = button("", () => t.pick(i), "tile");
-    b.setAttribute("aria-pressed", "false");
-    const name = h("span", "tile-name");
-    name.innerHTML = html;
-    const sub = h("span", "tile-sub");
-    put(b, name, sub);
-    el.append(b);
-    return { el: b, sub };
-  });
-  return t;
+  put(el, id, done, gain, goal, entry.el);
+  if (reward) el.appendChild(h("div", "chal-rules")).innerHTML = rulesHtml(rule);
+  parent.append(el);
+  return { el, done, value, goal };
 }
 
 /** Appends a grid of equal columns for upgrade buttons. */

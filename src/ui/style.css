@@ -250,13 +250,6 @@ sup {
   vertical-align: -0.22em;
 }
 
-.card .title .chal-g {
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  vertical-align: 0;
-}
-
 .cur {
   color: var(--cur);
 }
@@ -961,35 +954,118 @@ button.arm::after {
   box-shadow: 0 1px 0 var(--line), inset 0 0 0 1px var(--line);
 }
 
-.reward {
-  margin-top: 7px;
-  padding-top: 6px;
-  border-top: 1px solid var(--line);
-  color: var(--strong);
-  font-weight: 650;
-  font-size: 12.5px;
+.chal-list {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  column-gap: 8px;
+  margin: 8px 0;
 }
 
-.goal {
-  text-align: right;
+.chal {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  row-gap: 2px;
+  padding: 6px;
+  border-radius: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.chal:first-child {
+  border-top-color: transparent;
+}
+
+.chal.active {
+  background: color-mix(in srgb, var(--foe) 7%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--foe);
+}
+
+.chal.active + .chal {
+  border-top-color: transparent;
+}
+
+.chal-id {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  color: var(--strong);
+}
+
+.chal-id .chal-g {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  vertical-align: 0;
+}
+
+.chal-done {
+  grid-area: 1 / 2;
+  font-size: 12px;
   font-weight: 650;
   color: var(--strong);
+  white-space: nowrap;
+}
+
+.chal-gain {
+  grid-area: 1 / 3;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.3;
+  color: var(--strong);
+}
+
+.chal-plain,
+.chal-rules {
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.chal-goal {
+  grid-area: 2 / 4;
+  justify-self: end;
+  align-self: start;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--strong);
+  white-space: nowrap;
+}
+
+.chal > button {
+  grid-area: 1 / 4;
+  justify-self: end;
+  padding: 4px 12px;
+  min-width: 56px;
+  font-size: 12.5px;
+  background: var(--bg);
+  box-shadow: 0 1px 0 var(--line), inset 0 0 0 1px var(--line);
+}
+
+.chal-rules {
+  grid-area: 2 / 2 / 3 / 4;
+}
+
+.chal-goal[hidden] ~ .chal-rules {
+  grid-column: 2 / -1;
+}
+
+.chal > .picks {
+  grid-area: 3 / 2 / 4 / -1;
+  margin: 4px 0 2px;
 }
 
 .pips {
   display: flex;
   gap: 3px;
-  margin: var(--gap) 0;
-  flex-wrap: wrap;
-}
-
-.title .pips {
-  margin: 0;
 }
 
 .pips i {
-  width: 11px;
-  height: 11px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--bg);
   box-shadow: inset 0 0 0 1.5px var(--line);
@@ -998,73 +1074,6 @@ button.arm::after {
 .pips i.won {
   background: var(--strong);
   box-shadow: none;
-}
-
-.tiles {
-  gap: 6px;
-}
-
-.tile {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  padding: 7px 4px 6px;
-  border-radius: 10px;
-  font-size: 13px;
-  background: var(--panel);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-
-.tile .chal-g {
-  width: 15px;
-  height: 15px;
-  margin-right: 4px;
-  vertical-align: -2px;
-}
-
-.tile-sub {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--text);
-  white-space: nowrap;
-}
-
-.tile-sub .pips {
-  margin: 0;
-  gap: 2px;
-}
-
-.tile-sub .pips i {
-  width: 7px;
-  height: 7px;
-}
-
-.tile[aria-pressed="true"] {
-  background: var(--strong);
-  color: var(--bg);
-  box-shadow: none;
-}
-
-.tile[aria-pressed="true"] .tile-sub {
-  color: var(--bg);
-}
-
-.tile[aria-pressed="true"] .pips i {
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--bg);
-}
-
-.tile[aria-pressed="true"] .pips i.won {
-  background: var(--bg);
-}
-
-.tile.active {
-  box-shadow: inset 0 0 0 2px var(--foe);
 }
 
 .foe-row {

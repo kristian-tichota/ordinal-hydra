@@ -81,14 +81,6 @@ export function prose(text: string): string {
   return escaped.replace(/\b\d+(?:\.\d+)?e\d+\b/g, (m) => fmt(Number(m)));
 }
 
-/** Renders a rule list separated by " · " as tags. */
-export function tagsHtml(rules: string): string {
-  return rules
-    .split(" · ")
-    .map((r) => `<span class="tag">${prose(r)}</span>`)
-    .join("");
-}
-
 /** Formats seconds as a short duration with one unit. */
 export function duration(sec: number): string {
   if (!Number.isFinite(sec)) return "∞";

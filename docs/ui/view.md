@@ -16,7 +16,7 @@
 ## Interface Layout
 
 - Every page, Puzzles and the Playground included, is a side-panel tab. While the Playground is the current tab, or while a puzzle is played, its stage replaces the main hydra beside the panel. The header, controls, and panel stay as they are, and the main game keeps running.
-- The side panel is 448–540 px wide. Challenges and Omega Challenges show as a grid of tiles with completions and reward; the picked tile, by default the active or first unfinished one, shows its card below. Opponents are two-line rows, and perks are a two-column grid of switches.
+- The side panel is 448–540 px wide. Challenges and Omega Challenges are a flat list with one row each: glyph, completions, reward with its current value, and entry, above the rules and the goal. Rows with long rules take more lines. Opponents are two-line rows, and perks are a two-column grid of switches.
 - A puzzle shows a scoreboard of three labelled cells: the goal, the live `n`, and the cuts left. Pointing at a head tags the effect of cutting it: `×n` regrown copies, `+1` or `−1` on `n` for a head that falls, or `label −1` for Drain. Tool buttons carry their names and a one-line effect on hover.
 
 - Header chips open their tabs. The Hardy expression shows the shown ordinal and scales down to fit; a long ordinal abbreviates its nested slots to "…", and on the `ψ` scale only two levels show and the text refreshes once per second. On the `ψ` scale a tag beside it shows the exact ψ steps per second: one per Tier 2 tick, or the Tier 1 drift before Tier 2, times the game speed; at the Singularity cap it reads "cap".
