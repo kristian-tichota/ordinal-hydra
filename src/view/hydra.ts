@@ -51,8 +51,8 @@ export class HydraView {
   private readonly badges: Badges;
 
   /** A foe hydra takes the opponent colour, sways less, and glares at the pointer. */
-  constructor(tex: Textures, foe = false) {
-    this.palette = new Palette(foe ? ROLE.foe : ROLE.hydra);
+  constructor(tex: Textures, foe = false, hue?: number) {
+    this.palette = new Palette(hue ?? (foe ? ROLE.foe : ROLE.hydra));
     this.moods.menace = foe;
     if (foe) this.motion.calm = FOE_CALM;
     this.body = new Body(tex);

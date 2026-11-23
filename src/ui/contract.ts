@@ -62,6 +62,7 @@ interface PuzzleCommands {
   puzzleSeat(seat: Seat): void;
   puzzleArm(weapon: Weapon): void;
   puzzleSing(): void;
+  puzzleFreeze(): void;
   puzzleUndo(): void;
   puzzleRestart(): void;
   puzzleNext(): void;
@@ -146,6 +147,7 @@ export interface DuelOverlay {
 
 export interface PuzzleOverlay extends DuelOverlay {
   pips: HTMLElement;
+  target: HTMLElement;
   turn: HTMLElement;
   update(run: Run | null, hasNext: boolean): void;
 }

@@ -1385,6 +1385,112 @@ button.arm::after {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--foe) 35%, transparent);
 }
 
+.duel.puzzle .acts button.tool.drain[aria-pressed="true"] {
+  background: var(--super);
+  color: var(--base3);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--super) 35%, transparent);
+}
+
+.duel.puzzle .sil-hud {
+  display: flex;
+  justify-content: center;
+  margin: 6px 0 2px;
+}
+
+.sil-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sil-slot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 84px;
+  min-width: 108px;
+  padding: 6px 12px;
+  border-radius: var(--round-s);
+  background: color-mix(in srgb, var(--panel) 84%, transparent);
+  border: 1px solid var(--line);
+}
+
+.sil-preview {
+  margin-top: 8px;
+}
+
+.sil-preview .sil-slot {
+  height: 68px;
+  min-width: 90px;
+  background: var(--bg);
+}
+
+.sil-pol {
+  position: absolute;
+  top: 3px;
+  left: 6px;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--foe);
+  line-height: 1;
+}
+
+.sil-slot.cool .sil-pol {
+  color: var(--faint);
+}
+
+.sil-svg {
+  height: 100%;
+  width: auto;
+  max-width: 140px;
+  overflow: visible;
+}
+
+.sil-svg .sil-neck {
+  stroke: color-mix(in srgb, var(--foe) 62%, var(--strong));
+  stroke-linecap: round;
+}
+
+.sil-svg .sil-body {
+  fill: color-mix(in srgb, var(--foe) 50%, var(--strong));
+}
+
+.sil-svg .sil-knot {
+  fill: color-mix(in srgb, var(--foe) 68%, var(--strong));
+}
+
+.sil-svg .sil-head {
+  fill: var(--foe);
+}
+
+.sil-svg.sil-cool .sil-neck {
+  stroke: var(--faint);
+}
+
+.sil-svg.sil-cool .sil-body,
+.sil-svg.sil-cool .sil-knot,
+.sil-svg.sil-cool .sil-head {
+  fill: var(--text);
+}
+
+.sil-svg .sil-sleep {
+  fill: none;
+  stroke: var(--bg);
+  stroke-width: 3.4;
+  stroke-linecap: round;
+}
+
+.sil-svg .rose.sil-neck {
+  stroke: var(--super);
+}
+
+.sil-svg .rose.sil-knot,
+.sil-svg .rose.sil-head {
+  fill: var(--super);
+}
+
 .puzzle-card {
   margin-top: 0;
 }
@@ -1429,7 +1535,19 @@ button.arm::after {
   height: 12px;
   margin: 0 2px 0 0;
   vertical-align: 0;
+  color: var(--strong);
+}
+
+.puzzle-card .foe-tag .g {
   color: var(--foe);
+}
+
+.puzzle-card .rose-tag .g {
+  color: var(--super);
+}
+
+.puzzle-card .act-tag .g {
+  color: var(--act);
 }
 
 .puzzle-card .strong-tag {
@@ -1462,7 +1580,7 @@ button.arm::after {
 }
 
 .puzzle-board {
-  padding: 12px 10px 16px;
+  padding: 18px 12px 18px;
   border-radius: var(--round);
   background-color: var(--panel);
   background-image: radial-gradient(color-mix(in srgb, var(--line) 85%, transparent) 1px, transparent 1px);
@@ -1508,19 +1626,46 @@ button.arm::after {
 .puzzle-map .node {
   position: absolute;
   transform: translate(-50%, -50%);
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   padding: 0;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 800;
   background: var(--bg);
   color: var(--strong);
   box-shadow: inset 0 0 0 1.5px var(--line), 0 2px 6px -3px var(--shade);
   transition: transform 0.14s, background 0.2s, color 0.2s, box-shadow 0.2s;
+}
+
+.puzzle-map .node .sign {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.puzzle-map .node .sign .g {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  vertical-align: 0;
+}
+
+.puzzle-map .node.crown {
+  width: 40px;
+  height: 40px;
+}
+
+.puzzle-map .node.crown.open {
+  box-shadow: inset 0 0 0 2px var(--super), 0 0 0 3px color-mix(in srgb, var(--cur) 45%, transparent), 0 3px 10px -4px var(--shade);
+}
+
+.puzzle-map .node.crown.won {
+  background: var(--cur);
+  color: var(--base3);
 }
 
 .puzzle-map .node:hover:not(:disabled) {
@@ -1607,8 +1752,15 @@ button.arm::after {
   right: -6px;
   top: -7px;
   display: inline-flex;
-  gap: 2px;
+  gap: 1.5px;
   pointer-events: none;
+}
+
+.puzzle-map .node .badges.compact {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  top: -11px;
 }
 
 .puzzle-map .badge-dot,
@@ -1616,18 +1768,58 @@ button.arm::after {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   background: var(--foe);
   color: var(--base3);
   box-shadow: 0 0 0 1.5px var(--panel);
 }
 
+.puzzle-map .badges.compact .badge-dot {
+  width: 14px;
+  height: 14px;
+}
+
+.puzzle-map .badge-dot.rose,
+.puzzle-legend .badge-dot.rose {
+  background: var(--super);
+}
+
+.puzzle-map .badge-dot.act,
+.puzzle-legend .badge-dot.act {
+  background: var(--act);
+}
+
+.puzzle-map .badge-dot.ink,
+.puzzle-legend .badge-dot.ink {
+  background: var(--strong);
+  color: var(--bg);
+}
+
 .puzzle-map .badge-dot .g,
 .puzzle-legend .badge-dot .g {
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
+  margin: 0;
+  vertical-align: 0;
+}
+
+.puzzle-map .badges.compact .badge-dot .g {
+  width: 9px;
+  height: 9px;
+}
+
+.puzzle-legend .shape-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--strong);
+}
+
+.puzzle-legend .shape-dot .g {
+  width: 14px;
+  height: 14px;
   margin: 0;
   vertical-align: 0;
 }

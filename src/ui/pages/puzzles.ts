@@ -4,11 +4,12 @@ import type { Game } from "../contract";
 import { button, h, put, replay, setClass, setHtml, setOff, setShown, setText } from "../dom";
 import { ICON, emblemSvg } from "../format";
 import { card, section, setPicked } from "../kit";
+import { silhouetteHtml } from "../puzzle";
 import { type Page, TAB, type Tabs } from "../tabs";
 
 const COLS = 1 + Math.max(...PUZZLES.map((p) => p.at[0]));
 const ROWS = 1 + Math.max(...PUZZLES.map((p) => p.at[1]));
-const ROW_PX = 66;
+const ROW_PX = 64;
 const UNIT = 100;
 const SVG = "http://www.w3.org/2000/svg";
 const ROMAN: readonly [number, string][] = [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
@@ -19,29 +20,43 @@ function roman(n: number): string {
   return out;
 }
 
-const signOf = (spec: PuzzleSpec): string => (spec.byCuts ? "≤" : GOAL_SIGN[spec.goal]);
+const hasPortal = (spec: PuzzleSpec): boolean => spec.hydra.includes("<") || (spec.hydra2?.includes("<") ?? false);
+const isDual = (spec: PuzzleSpec): boolean => spec.hydra2 !== undefined;
+const signOf = (spec: PuzzleSpec): string => (spec.goal === "shape" ? ICON.shape : spec.byCuts ? "≤" : GOAL_SIGN[spec.goal]);
 const midX = (spec: PuzzleSpec): number => (spec.at[0] + 0.5) * UNIT;
 const midY = (spec: PuzzleSpec): number => (spec.at[1] + 0.5) * UNIT;
 
 function badgesHtml(spec: PuzzleSpec): string {
   const parts: string[] = [];
   if (spec.kind === "contest") parts.push(`<i class="badge-dot">${emblemSvg("pincer", "g")}</i>`);
+  if (hasPortal(spec)) parts.push(`<i class="badge-dot act">${ICON.portal}</i>`);
+  if (isDual(spec)) parts.push(`<i class="badge-dot ink">${ICON.dual}</i>`);
+  if (spec.drain) parts.push(`<i class="badge-dot rose">${emblemSvg("drop", "g")}</i>`);
+  if (spec.freeze) parts.push(`<i class="badge-dot act">${emblemSvg("arrow", "g")}</i>`);
   if (spec.brand) parts.push(`<i class="badge-dot">${emblemSvg("flame", "g")}</i>`);
   if (spec.note) parts.push(`<i class="badge-dot">${emblemSvg("note", "g")}</i>`);
-  return parts.length > 0 ? `<span class="badges" aria-hidden="true">${parts.join("")}</span>` : "";
+  const cls = parts.length >= 3 ? "badges compact" : "badges";
+  return parts.length > 0 ? `<span class="${cls}" aria-hidden="true">${parts.join("")}</span>` : "";
 }
 
 function detailTagsHtml(spec: PuzzleSpec): string {
   const tags: string[] = [];
   if (spec.byCuts) tags.push(`<span class="tag strong-tag">≤ <b>${spec.cuts}</b> cuts</span>`);
-  else {
+  else if (spec.goal === "shape") {
+    tags.push(`<span class="tag strong-tag">${ICON.shape}<b>Target</b></span>`);
+    tags.push(`<span class="tag">${spec.cuts} cuts</span>`);
+  } else {
     tags.push(`<span class="tag strong-tag">${GOAL_SIGN[spec.goal]} <b>${spec.count}</b></span>`);
     tags.push(`<span class="tag">${spec.cuts} cuts</span>`);
   }
   tags.push(`<span class="tag${spec.n0 === 0 ? " zero-tag" : ""}">n₀ = ${spec.n0}</span>`);
+  if (hasPortal(spec)) tags.push(`<span class="tag act-tag">${ICON.portal}Portal</span>`);
+  if (isDual(spec)) tags.push(`<span class="tag">${ICON.dual}Dual +/−</span>`);
   if (spec.kind === "contest") tags.push(`<span class="tag foe-tag">${emblemSvg("pincer", "g")}Contest</span>`);
   if (spec.brand) tags.push(`<span class="tag foe-tag">${emblemSvg("flame", "g")}Brand ×${spec.brand}</span>`);
+  if (spec.drain) tags.push(`<span class="tag rose-tag">${emblemSvg("drop", "g")}Drain ×${spec.drain}</span>`);
   if (spec.note) tags.push(`<span class="tag foe-tag">${emblemSvg("note", "g")}Note ×${spec.note}</span>`);
+  if (spec.freeze) tags.push(`<span class="tag act-tag">${emblemSvg("arrow", "g")}Freeze ×${spec.freeze}</span>`);
   return tags.join("");
 }
 
@@ -51,6 +66,8 @@ export function puzzlesPage(game: Game, tabs: Tabs): Page {
   const now = card(root, "", "puzzle-card");
   const title = now.el.querySelector(".title > span")!;
   const tags = now.el.appendChild(h("div", "tags"));
+  const silBox = now.el.appendChild(h("div", "sil-preview"));
+  silBox.hidden = true;
   const statusMark = h("span", "solved-mark");
   statusMark.innerHTML = ICON.check;
   const playBtn = button("Play", () => {
@@ -77,7 +94,8 @@ export function puzzlesPage(game: Game, tabs: Tabs): Page {
   const nodes = PUZZLES.map((spec, i) => {
     const num = roman(i + 1);
     const name = `Puzzle ${num}`;
-    const b = map.appendChild(button("", () => game.puzzle(spec.id), spec.gate.psi ? "node psi" : "node"));
+    const cls = ["node", spec.gate.psi ? "psi" : "", spec.at[0] === COLS - 1 ? "crown" : ""].filter(Boolean).join(" ");
+    const b = map.appendChild(button("", () => game.puzzle(spec.id), cls));
     b.innerHTML = `<span class="sign">${signOf(spec)}</span><span class="num">${num}</span>${badgesHtml(spec)}`;
     b.style.left = `${((spec.at[0] + 0.5) / COLS) * 100}%`;
     b.style.top = `${(spec.at[1] + 0.5) * ROW_PX}px`;
@@ -120,6 +138,11 @@ export function puzzlesPage(game: Game, tabs: Tabs): Page {
   const legContest = legendItem(`<i class="badge-dot">${emblemSvg("pincer", "g")}</i>`, "Contest");
   const legBrand = legendItem(`<i class="badge-dot">${emblemSvg("flame", "g")}</i>`, "Brand");
   const legNote = legendItem(`<i class="badge-dot">${emblemSvg("note", "g")}</i>`, "Note");
+  const legDrain = legendItem(`<i class="badge-dot rose">${emblemSvg("drop", "g")}</i>`, "Drain");
+  const legFreeze = legendItem(`<i class="badge-dot act">${emblemSvg("arrow", "g")}</i>`, "Freeze");
+  const legPortal = legendItem(`<i class="badge-dot act">${ICON.portal}</i>`, "Portal");
+  const legDual = legendItem(`<i class="badge-dot ink">${ICON.dual}</i>`, "Dual +/−");
+  const legShape = legendItem(`<i class="shape-dot">${ICON.shape}</i>`, "Target");
   const legPsi = legendItem(`<i class="psi-dot"></i>`, "ψ");
 
   return {
@@ -137,6 +160,11 @@ export function puzzlesPage(game: Game, tabs: Tabs): Page {
       let hasContest = false;
       let hasBrand = false;
       let hasNote = false;
+      let hasDrain = false;
+      let hasFreeze = false;
+      let hasPort = false;
+      let hasDual = false;
+      let hasShape = false;
       let hasPsi = false;
 
       for (const node of nodes) {
@@ -148,6 +176,11 @@ export function puzzlesPage(game: Game, tabs: Tabs): Page {
         hasContest ||= spec.kind === "contest";
         hasBrand ||= (spec.brand ?? 0) > 0;
         hasNote ||= (spec.note ?? 0) > 0;
+        hasDrain ||= (spec.drain ?? 0) > 0;
+        hasFreeze ||= (spec.freeze ?? 0) > 0;
+        hasPort ||= hasPortal(spec);
+        hasDual ||= isDual(spec);
+        hasShape ||= spec.goal === "shape";
         hasPsi ||= spec.gate.psi === true;
         const solved = s.puzzles.includes(spec.id);
         const open = puzzleOpen(s, spec);
@@ -177,8 +210,13 @@ export function puzzlesPage(game: Game, tabs: Tabs): Page {
       setShown(legContest, hasContest);
       setShown(legBrand, hasBrand);
       setShown(legNote, hasNote);
+      setShown(legDrain, hasDrain);
+      setShown(legFreeze, hasFreeze);
+      setShown(legPortal, hasPort);
+      setShown(legDual, hasDual);
+      setShown(legShape, hasShape);
       setShown(legPsi, hasPsi);
-      setShown(legend, hasContest || hasBrand || hasNote || hasPsi);
+      setShown(legend, hasContest || hasBrand || hasNote || hasDrain || hasFreeze || hasPort || hasDual || hasShape || hasPsi);
 
       const preview = run?.spec ?? hovered ?? nextPuzzle(s);
       shownSpec = preview;
@@ -191,6 +229,8 @@ export function puzzlesPage(game: Game, tabs: Tabs): Page {
       setClass(now.el, "psi", preview.gate.psi === true);
       setHtml(title, preview.gate.psi ? `${entry.name}<span class="psi-tag">ψ</span>` : entry.name);
       setHtml(tags, detailTagsHtml(preview));
+      setShown(silBox, preview.goal === "shape");
+      if (preview.goal === "shape") setHtml(silBox, silhouetteHtml(preview));
       setShown(statusMark, isSolved);
       setShown(playBtn, !isActive && puzzleOpen(s, preview));
       setText(playBtn, isSolved ? "Replay" : "Play");

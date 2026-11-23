@@ -208,6 +208,7 @@ export class Controller implements Game {
   puzzleSeat = (seat: Seat): void => this.puzzleShow.sit(seat);
   puzzleArm = (weapon: Weapon): void => this.puzzleShow.arm(weapon);
   puzzleSing = (): void => this.puzzleShow.sing();
+  puzzleFreeze = (): void => this.puzzleShow.freeze();
   puzzleUndo = (): void => this.puzzleShow.undo();
   puzzleRestart = (): void => this.puzzleShow.restart();
 

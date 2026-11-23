@@ -42,7 +42,7 @@ async function boot(): Promise<void> {
   game.duelShow = new DuelShow(view, fx, tex, ui, app.stage);
   game.puzzleShow = new PuzzleShow(tex, fx, ui.puzzle, app.canvas);
   game.gardenShow = new GardenShow(tex, fx, app.canvas);
-  app.stage.addChildAt(game.puzzleShow.view.world, 1);
+  app.stage.addChildAt(game.puzzleShow.world, 1);
   app.stage.addChildAt(game.gardenShow.layer, 2);
   app.stage.addChild(game.puzzleShow.layer);
   game.applyTheme();

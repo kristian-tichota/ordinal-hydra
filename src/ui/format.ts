@@ -25,6 +25,9 @@ export const ICON = {
   check: glyphSvg(MARK_GLYPHS.check, "g"),
   perk: glyphSvg(MARK_GLYPHS.perk, "g"),
   pin: glyphSvg(MARK_GLYPHS.pin, "g pin-g"),
+  shape: glyphSvg(MARK_GLYPHS.shape, "g"),
+  portal: glyphSvg(MARK_GLYPHS.portal, "g"),
+  dual: glyphSvg(MARK_GLYPHS.dual, "g"),
   gear: '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="3.6" stroke-dasharray="3.22 3.22"/><circle cx="12" cy="12" r="5.6" fill="none" stroke="currentColor" stroke-width="2.6"/></svg>',
 } as const;
 

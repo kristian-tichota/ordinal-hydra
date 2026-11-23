@@ -50,6 +50,9 @@ export const MARK_GLYPHS = {
   check: small([3.4, "M4.6 12.6L9.8 17.6L19.4 6.8"]),
   perk: small([0, "M12 3L21 12L12 21L3 12Z"]),
   pin: small([0, "M13.5 4.2L19.8 10.5L18.2 12.1L16.9 10.8L13.6 14.1L15 15.5L13.4 17.1L6.9 10.6L8.5 9L9.9 10.4L13.2 7.1L11.9 5.8Z"], [2.4, "M10.2 13.8L4.8 19.2"]),
+  shape: small([2.2, "M12 19V12.5M12 12.5L6.8 7.5M12 12.5L17.2 7.5"], [0, circle(12, 19.2, 2.4)], [0, circle(6.8, 7.2, 2.3)], [0, circle(17.2, 7.2, 2.3)]),
+  portal: small([2.4, "M9.4 7A5 5 0 1 0 9.4 17M14.6 7A5 5 0 1 1 14.6 17M8.5 12H15.5M13 9.5L15.8 12L13 14.5"]),
+  dual: small([2.4, "M3.6 12H9.8M6.7 8.9V15.1M14.2 12H20.4"]),
 } as const satisfies Record<string, Glyph>;
 
 export const TAB_GLYPHS = {
