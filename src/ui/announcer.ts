@@ -1,5 +1,6 @@
 import { ACHIEVEMENT_ROWS, MILESTONES, TOYS } from "../config";
 import { superOpen } from "../game/arena";
+import { playgroundOpen } from "../game/playground";
 import type { State } from "../game/state";
 
 export const SUPER_TOAST = "Super-opponents · new rules on the ψ scale, new rewards";
@@ -45,8 +46,9 @@ export function recordAnnouncer(toast: (text: string, key?: string) => void): An
       for (; rows < r.rows.length; rows++) toast(`Achievement row · ${ACHIEVEMENT_ROWS[r.rows[rows] - 1]?.name ?? ""}`);
       for (; achievements < r.achievements.length; achievements++) toast(`Achievement · ${achievementName(r.achievements[achievements])}`);
       const p = s.playground;
-      for (; milestones < p.milestones.length; milestones++) toast(`Playground · ${nameOf(MILESTONES, p.milestones[milestones])}`);
-      for (; toys < p.toys.length; toys++) toast(`Playground · ${nameOf(TOYS, p.toys[toys])}`);
+      const say = playgroundOpen(s);
+      for (; milestones < p.milestones.length; milestones++) if (say) toast(`Playground · ${nameOf(MILESTONES, p.milestones[milestones])}`);
+      for (; toys < p.toys.length; toys++) if (say) toast(`Playground · ${nameOf(TOYS, p.toys[toys])}`);
       if (r.bestLevel > best) {
         best = r.bestLevel;
         toast(`Ordinal Level ${best}`, "level");

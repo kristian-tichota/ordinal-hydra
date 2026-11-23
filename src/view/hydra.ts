@@ -18,6 +18,7 @@ const POPS = 96;
 const MAX_STEP = 0.05;
 const WASH_W = 7;
 const FOE_CALM = 0.3;
+const TAU = Math.PI * 2;
 
 /** The hydra on stage: pooled nodes on springs, necks, heads and badges. */
 export class HydraView {
@@ -147,12 +148,21 @@ export class HydraView {
     return Math.max(0, this.slots.radius[slot]) * this.camera.scale;
   }
 
+  /** Returns the absolute rest angle of the neck that ends at a slot. */
+  slotRestAngle(slot: number): number {
+    const { parent, restSeg, turn } = this.slots;
+    const p = parent[slot];
+    if (p < 0) return 0;
+    const bend = restSeg[slot] - (parent[p] < 0 ? 0 : restSeg[p]);
+    return turn[p] + bend - TAU * Math.round(bend / TAU);
+  }
+
   /** Returns the screen rest length of the neck that ends at a slot. */
   slotLength(slot: number): number {
     return this.slots.restLen[slot] * this.camera.scale;
   }
 
-  /** Draws a head toward a screen point by pull and turns its gaze to another by look; joy cheers it. */
+  /** Draws a head toward a screen point by pull and turns its gaze to another by look; positive joy cheers it, negative saddens it. */
   lure(slot: number, x: number, y: number, pull: number, gazeX: number, gazeY: number, look: number, joy: number): void {
     const c = this.camera;
     this.moods.lure(slot, (x - c.x) / c.scale, (y - c.y) / c.scale, pull, (gazeX - c.x) / c.scale, (gazeY - c.y) / c.scale, look, joy);

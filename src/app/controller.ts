@@ -79,7 +79,9 @@ export class Controller implements Game {
 
   private reload(next: State): void {
     this.puzzleLeave();
+    this.gardenShow.reset();
     this.s = next;
+    if (this.gardenShow.open) this.gardenShow.sync(next);
     this.applyTheme();
     this.dirty = true;
   }

@@ -64,6 +64,7 @@ export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: Per
   });
   canvas.addEventListener("pointerdown", (e) => {
     if (game.puzzleShow.active) return game.puzzleShow.click(e.clientX, e.clientY);
+    if (game.gardenShow.shown) return game.gardenShow.press(e.clientX, e.clientY);
     view.poke(e.clientX, e.clientY);
     if (game.duelShow.active) game.duelShow.hurry();
     else game.successor();

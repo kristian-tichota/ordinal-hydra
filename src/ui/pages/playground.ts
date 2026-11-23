@@ -1,4 +1,4 @@
-import { MILESTONES, type MilestoneSpec, TOYS, TOY_GLYPHS } from "../../config";
+import { MILESTONES, type MilestoneSpec, NUMERALS, TOYS, TOY_GLYPHS } from "../../config";
 import type { State } from "../../game/state";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtml, setShown, setText } from "../dom";
@@ -6,7 +6,6 @@ import { glyphSvg } from "../format";
 import { card, section, setPicked } from "../kit";
 import { type Page, TAB, type Tabs } from "../tabs";
 
-const NUMERALS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
 const TAME = "r(n) = 0 or 1: count ≤ n₀ + root necks";
 const HIDDEN = `<span class="num"></span><span class="mile-name">?</span>`;
 
@@ -64,7 +63,7 @@ export function playgroundPage(game: Game, tabs: Tabs): Page {
     if (!open) return;
     setHtml(fast, m.fast);
     setHtml(steady, m.steady);
-    setHtml(same, m.same ? `catches up at ${m.same}` : "");
+    setHtml(same, m.same ? `catches up ${m.same}` : "");
     setShown(same, m.same !== "");
   };
 

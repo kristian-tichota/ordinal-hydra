@@ -1,24 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { MILESTONES, OPPONENTS, PUZZLES } from "../../src/config";
-import { stepPlayground } from "../../src/game/playground";
-import { fresh } from "../../src/game/state";
-import { parse, spec } from "../../src/math/cut";
-import { type Ord, fromInt } from "../../src/math/ordinal";
-import { BHO, type PNode, PSI_START, psiTree } from "../../src/math/psi";
+import { firstOrd, stepPlayground } from "../../src/game/playground";
+import { deserialize, fresh, serialize } from "../../src/game/state";
+import { fromInt, toHtml } from "../../src/math/ordinal";
+import { PSI_START, psiHtml, psiTerm } from "../../src/math/psi";
 
-const cnf = (o: Ord): string => o.map((t) => `0${t.exp.length > 0 ? `(${cnf(t.exp)})` : ""}`.repeat(t.coef)).join("");
-const psi = (n: PNode): string => n.kids.map((k) => `${k.label}${k.kids.length > 0 ? `(${psi(k)})` : ""}`.repeat(k.copies ?? 1)).join("");
-const POW: Record<string, number> = { "2": 2, "3": 3, w: 10, "w+1": 11 };
+const PSI_ACK = PSI_START * 3 ** 12;
 
 describe("playground", () => {
-  it("shows each milestone as the game's own hydra at its first ordinal", () => {
+  it("names the ordinal that the game shows at each milestone", () => {
     for (const m of MILESTONES) {
-      if (!m.at || !m.hydra) {
-        expect([m.id, m.at, m.hydra]).toEqual([m.id, null, null]);
-        continue;
-      }
-      const own = "pow" in m.at ? cnf(fromInt(10 ** POW[m.at.pow], 10)) : psi(psiTree("mark" in m.at ? PSI_START * 3 ** m.at.mark : BHO));
-      expect([m.id, spec(parse(own))]).toEqual([m.id, spec(parse(m.hydra))]);
+      if (!m.at) continue;
+      const ord = firstOrd(m.at);
+      const shown = "pow" in m.at ? toHtml(fromInt(ord, 10)) : "mark" in m.at ? psiHtml(ord) : JSON.stringify(psiTerm(ord));
+      const named = "bho" in m.at ? JSON.stringify([{ v: 0, a: [{ v: 2, a: [], n: 1 }], n: 1 }]) : m.ord;
+      expect([m.id, shown]).toEqual([m.id, named]);
     }
   });
 
@@ -28,20 +24,27 @@ describe("playground", () => {
     stepPlayground(s);
     expect(s.playground.milestones).toEqual(["exponential", "tower", "ackermann"]);
     s.shifts = 7;
-    s.ord = PSI_START * 3 ** 12;
+    s.ord = PSI_ACK;
     stepPlayground(s);
     s.ord = 0;
     stepPlayground(s);
     expect(s.playground.milestones).toEqual(["exponential", "tower", "ackermann", "graham", "kirby-paris", "feferman", "ackermann-ordinal"]);
   });
 
+  it("restores milestones of older saves from their achievements", () => {
+    const s = fresh();
+    s.records.achievements = [1, 2, 5, 21];
+    expect(deserialize(serialize(s)).playground.milestones).toEqual(["exponential", "tower", "ackermann", "graham", "kirby-paris"]);
+  });
+
   it("earns toys by feats", () => {
     const s = fresh();
-    s.puzzles = PUZZLES.filter((p) => p.kind === "contest").map((p) => p.id);
+    s.puzzles = [PUZZLES[0].id];
     stepPlayground(s);
     expect(s.playground.toys).toEqual(["ball"]);
+    s.puzzles = PUZZLES.filter((p) => p.kind === "contest").map((p) => p.id);
     for (const o of OPPONENTS) s.arena.tiers[o.id] = o.tiers.length;
     stepPlayground(s);
-    expect(s.playground.toys).toEqual(["ball", "hoop"]);
+    expect(s.playground.toys).toEqual(["ball", "hoop", "kite"]);
   });
 });

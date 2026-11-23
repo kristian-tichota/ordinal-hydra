@@ -48,8 +48,9 @@ const REACT_LAG = 0.18;
 const MENACE = 0.9;
 const MENACE_SWAY = 0.3;
 const MENACE_REACH = 220;
-const LURE_BEND = 1.1;
-const LURE_REACH = 0.9;
+/** Largest bend, in radians, and stretch, in neck lengths, of a lured head. */
+export const LURE_BEND = 1.1;
+export const LURE_REACH = 0.9;
 const LURE_SHRINK = -0.35;
 
 /** Rows indexed by expression: posture and the two idle oscillations. */
@@ -235,7 +236,7 @@ export class Moods {
     this.range[i] = range;
   }
 
-  /** Draws one head toward a world point by pull and turns its gaze to another by look; joy cheers it. */
+  /** Draws one head toward a world point by pull and turns its gaze to another by look; positive joy cheers it, negative saddens it. */
   lure(s: number, x: number, y: number, pull: number, gazeX: number, gazeY: number, look: number, joy: number): void {
     this.lureX[s] = x;
     this.lureY[s] = y;
@@ -422,7 +423,7 @@ export class Moods {
       if (joy > 0) {
         sc[HAPPY] += joy * (0.4 + 0.6 * warm);
         sc[EXCITED] += joy * (0.2 + 0.7 * pep);
-      }
+      } else if (joy < 0) sc[SAD] -= joy * 1.3;
 
       let f = this.feel[s];
       if (state[s] === DYING) {

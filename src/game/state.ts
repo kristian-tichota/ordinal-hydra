@@ -1,6 +1,7 @@
 import Decimal from "break_eternity.js";
 import { BOONS, CHARMS, COLLAPSE, CORE, OPPONENTS, PERKS, type PerkId, SAVE_KEY, SAVE_VERSION, type Style } from "../config";
 import { OmegaNum } from "../math/hyper";
+import { stepPlayground } from "./playground";
 
 export interface State {
   version: number;
@@ -280,7 +281,7 @@ function movePuzzles(raw: unknown): void {
   obj["puzzles"] = obj["labours"];
 }
 
-/** Parses a save; saves from before the Arena rework restart the Arena. */
+/** Parses a save and records playground progress it already proves; saves from before the Arena rework restart the Arena. */
 export function deserialize(text: string): State {
   const raw: unknown = JSON.parse(text, revive);
   if (raw && typeof raw === "object" && Number((raw as { version?: unknown }).version ?? 0) < ARENA_REWORK) Reflect.deleteProperty(raw, "arena");
@@ -289,6 +290,7 @@ export function deserialize(text: string): State {
   movePuzzles(raw);
   const s = merge(fresh(), raw);
   s.version = SAVE_VERSION;
+  stepPlayground(s);
   return s;
 }
 

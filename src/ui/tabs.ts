@@ -54,7 +54,7 @@ function writePin(index: number): void {
   }
 }
 
-/** A tab's content; update runs while it is open, watch on every update, shown when it opens or closes. */
+/** A tab's content; update runs while it is open, watch on every update, shown when it becomes or stops being the current tab. */
 export interface Page extends View {
   watch?(s: State): void;
   shown?(open: boolean): void;
@@ -299,9 +299,10 @@ export class Tabs {
       const isPin = pin === j;
       const open = !folded && (j === this.nav.current || isPin);
       setShown(tab.page.root, open);
-      if (this.opened[j] !== open) {
-        this.opened[j] = open;
-        tab.page.shown?.(open);
+      const front = !folded && j === this.nav.current;
+      if (this.opened[j] !== front) {
+        this.opened[j] = front;
+        tab.page.shown?.(front);
       }
       setClass(tab.page.root, "pinned", split && isPin);
       setClass(tab.button, "pinned", isPin);

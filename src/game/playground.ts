@@ -3,24 +3,41 @@ import { BHO, PSI_START } from "../math/psi";
 import { base, psiMode } from "./rules";
 import type { State } from "./state";
 
+/** Factor Shifts after which the Playground opens. */
+const OPEN_SHIFTS = 2;
+
 const POW: Readonly<Record<"2" | "3" | "w" | "w+1", (b: number) => number>> = { "2": () => 2, "3": () => 3, w: (b) => b, "w+1": (b) => b + 1 };
+
+const ROW = 10;
+
+/** First-row achievement that proves a milestone, and every one before it, was reached in an earlier session. */
+const RECORDED: Readonly<Record<string, number>> = { exponential: 3, tower: 4, ackermann: 4, graham: 5, "kirby-paris": 5, feferman: 6, "ackermann-ordinal": 6, tree: 8, bho: 8 };
 
 const group = (pick: (p: PuzzleSpec) => boolean): readonly string[] => PUZZLES.filter(pick).map((p) => p.id);
 const CONTESTS = group((p) => p.kind === "contest");
 const ARMED = group((p) => p.kind === "arms");
-const CROWNED = group((p) => p.gate.psi === true);
 
 const solved = (s: State, ids: readonly string[]): boolean => ids.length > 0 && ids.every((id) => s.puzzles.includes(id));
 
 const FEATS: Readonly<Record<ToyId, (s: State) => boolean>> = {
-  ball: (s) => solved(s, CONTESTS),
+  ball: (s) => s.puzzles.length > 0,
   bubbles: (s) => solved(s, ARMED),
-  hoop: (s) => OPPONENTS.every((o) => s.arena.tiers[o.id] >= o.tiers.length),
-  kite: (s) => solved(s, CROWNED),
+  hoop: (s) => solved(s, CONTESTS),
+  kite: (s) => OPPONENTS.every((o) => s.arena.tiers[o.id] >= o.tiers.length),
   top: (s) => OPPONENTS.every((o) => s.arena.psiTiers[o.id] >= o.psiTiers.length),
 };
 
 const REACHABLE = MILESTONES.filter((m) => m.at !== null).length;
+
+export function playgroundOpen(s: State): boolean {
+  return s.best.shifts >= OPEN_SHIFTS;
+}
+
+/** Returns a milestone's first ordinal as stored: in base 10 below the ψ jump, else on the ψ scale. */
+export function firstOrd(at: MilestoneGoal): number {
+  if ("pow" in at) return 10 ** POW[at.pow](10);
+  return "mark" in at ? PSI_START * 3 ** at.mark : BHO;
+}
 
 /** Tests whether the live ordinal has reached a milestone's first ordinal. */
 export function goalMet(s: State, at: MilestoneGoal): boolean {
@@ -29,19 +46,19 @@ export function goalMet(s: State, at: MilestoneGoal): boolean {
     const b = base(s);
     return psi || s.ord >= b ** POW[at.pow](b);
   }
-  if ("mark" in at) return psi && s.ord >= PSI_START * 3 ** at.mark;
-  return psi && s.ord >= BHO;
+  return psi && s.ord >= firstOrd(at);
 }
 
-export function toyEarned(s: State, id: ToyId): boolean {
-  return FEATS[id](s);
-}
-
-/** Records newly reached milestones and newly earned toys. */
+/** Records newly reached milestones, from the live ordinal or from achievements, and newly earned toys. */
 export function stepPlayground(s: State): void {
   const p = s.playground;
   if (p.milestones.length < REACHABLE) {
-    for (const m of MILESTONES) if (m.at !== null && !p.milestones.includes(m.id) && goalMet(s, m.at)) p.milestones.push(m.id);
+    let record = 0;
+    for (const a of s.records.achievements) if (a <= ROW && a > record) record = a;
+    for (const m of MILESTONES) {
+      if (m.at === null || p.milestones.includes(m.id)) continue;
+      if (goalMet(s, m.at) || record >= (RECORDED[m.id] ?? Infinity)) p.milestones.push(m.id);
+    }
   }
   if (p.toys.length < TOYS.length) {
     for (const t of TOYS) if (!p.toys.includes(t.id) && FEATS[t.id](s)) p.toys.push(t.id);
