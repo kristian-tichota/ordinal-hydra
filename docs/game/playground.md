@@ -1,6 +1,6 @@
 # Playground
 
-The Playground button appears after the second Factor Shift and opens an overlay: the plaques stand in a column at the left, and a meadow of milestone hydras fills the rest while the main game keeps running. The hydras stand scattered over a ground plane in three receding bands of four; farther hydras are smaller and stand higher, and the front band fills first. Toys also have a depth, and a head touches only toys near its own depth. Each milestone hydra is drawn from the ordinal at which it unlocks, so it is the same tree that the main game shows there.
+The Playground button appears after the second Factor Shift and opens an overlay while the main game keeps running. The twelve milestone hydras stand in order along one gently rolling ground line, each with its ordinal and name beneath it. Clicking a hydra opens a card above it with its size rules; a strip at the top shows the milestones reached and the toys earned. Each milestone hydra is drawn from the ordinal at which it unlocks, so it is the same tree that the main game shows there.
 
 ## Milestones
 

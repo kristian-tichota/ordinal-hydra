@@ -15,7 +15,6 @@ interface Launcher {
   readonly icon: string;
   readonly page: Page;
   readonly visible: (s: State) => boolean;
-  readonly column: boolean;
   readonly button: HTMLButtonElement;
 }
 
@@ -61,15 +60,15 @@ export class Sections {
     return { primed: () => this.isPrimed, flag: () => this.flag(key) };
   }
 
-  /** Adds a dock button that opens page as an overlay; a column page stands at the left beside the stage. */
-  add(key: string, name: string, icon: string, page: Page, visible: (s: State) => boolean, column = false): void {
+  /** Adds a dock button that opens page as an overlay. */
+  add(key: string, name: string, icon: string, page: Page, visible: (s: State) => boolean): void {
     const b = button("", () => this.show(key), "dock-button");
     b.innerHTML = `${icon}<span>${name}</span>`;
     b.title = name;
     b.hidden = true;
     this.dock.append(b);
     page.root.setAttribute("aria-label", name);
-    this.launchers.push({ key, name, icon, page, visible, column, button: b });
+    this.launchers.push({ key, name, icon, page, visible, button: b });
   }
 
   show(key: string): void {
@@ -82,7 +81,6 @@ export class Sections {
     this.body.replaceChildren(l.page.root);
     setShown(l.page.root, true);
     setShown(this.root, true);
-    setClass(this.root, "column", l.column);
     setClass(l.button, "new", false);
     document.body.classList.add("in-section", `section-${key}`);
     l.page.shown?.(true);
@@ -119,13 +117,12 @@ export class Sections {
     return { x: r.left, y: r.top, w: r.width, h: r.height };
   }
 
-  /** Returns the open overlay's stage: the panel below its bar, beside a column page; null when closed. */
+  /** Returns the open overlay's stage: the panel below its bar; null when closed. */
   stage(): Rect | null {
     if (!this.current) return null;
     const p = this.panel.getBoundingClientRect();
     const top = this.bar.getBoundingClientRect().bottom;
-    const left = this.current.column && !this.root.classList.contains("busy") ? this.body.getBoundingClientRect().right : p.left;
-    return { x: left, y: top, w: p.right - left, h: Math.max(120, p.bottom - top) };
+    return { x: p.left, y: top, w: p.width, h: Math.max(120, p.bottom - top) };
   }
 
   private flag(key: string): void {

@@ -81,6 +81,8 @@ interface PlaygroundCommands {
   playgroundPick(i: number): void;
   /** Selected milestone, or −1. */
   playgroundPicked(): number;
+  /** Screen point of the foot of milestone i's hydra and the top of its hydra, or null before layout. */
+  playgroundSpot(i: number): { x: number; foot: number; top: number } | null;
 }
 
 /** Collapse, Cardinals, Aleph Upgrades, and Tier 3. */

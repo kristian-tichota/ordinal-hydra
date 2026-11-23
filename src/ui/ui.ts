@@ -57,7 +57,7 @@ export function buildUi(game: Game): Ui {
   tabs.add("Arena", (s) => begun(s) || s.best.markups > 0, arenaPage(game, tabs), TAB_ICON.arena);
   const calm = (): boolean => !game.dueling() || game.puzzleRun() !== null;
   sections.add("puzzles", "Puzzles", TAB_ICON.puzzles, puzzlesPage(game, sections.notice("puzzles")), (s) => (begun(s) || s.best.markups > 0) && calm());
-  sections.add("playground", "Playground", TAB_ICON.playground, playgroundPage(game, sections.notice("playground")), (s) => playgroundOpen(s) && calm(), true);
+  sections.add("playground", "Playground", TAB_ICON.playground, playgroundPage(game, sections.notice("playground")), (s) => playgroundOpen(s) && calm());
   tabs.add("Options", () => true, optionsPage(game, confirm, tabs), ICON.gear, true);
   const duel = duelOverlay();
   const puzzle = puzzleOverlay(game);

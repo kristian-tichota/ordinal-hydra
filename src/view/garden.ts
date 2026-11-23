@@ -1,5 +1,5 @@
-import { BitmapText, Container, Graphics, type Sprite } from "pixi.js";
-import { MILESTONES, NUMERALS, SOLARIZED, TOYS, VIEW } from "../config";
+import { Container, Graphics, type Sprite } from "pixi.js";
+import { MILESTONES, SOLARIZED, TOYS, VIEW } from "../config";
 import { firstOrd } from "../game/playground";
 import type { State } from "../game/state";
 import { psiTree } from "../math/psi";
@@ -13,16 +13,14 @@ import { TreeBuf, buildNumber, buildPsi } from "./tree";
 const COUNT = MILESTONES.length;
 const MAX_HEADS = 96;
 const PAD = 24;
-const FLOOR = 40;
 const HEADROOM = 16;
-const SPREAD = 2;
-const MAX_SCALE = 0.95;
-const MIN_SCALE = 0.35;
-const BAND = 4;
-const HORIZON = 0.42;
-const SHRINK = 0.42;
-const NARROW = 0.18;
-const PICK_RADIUS = 40;
+const LABELS = 52;
+const SPREAD = 2.1;
+const MAX_SCALE = 1.25;
+const MIN_SCALE = 0.3;
+const HILL = 0.1;
+const HILL_MAX = 70;
+const GROUND_STEP = 8;
 const SINK = 0.4;
 const SEED = 0.75;
 const EASE = 4;
@@ -31,12 +29,10 @@ const IDLE_ODDS = 1;
 const HUDDLE_ODDS = 0.9;
 const TOY_ODDS = 1.2;
 
-const jitter = (i: number): number => ((Math.imul(i + 11, 0x9e3779b1) >>> 0) % 1000) / 1000 - 0.5;
-/** Meadow spot of milestone i: across in [0, 1] and depth in [0, 1], filling the front band first. */
-const SPOT_X = MILESTONES.map((_, i) => ((i % BAND) + 0.25 + (Math.floor(i / BAND) % 2) * 0.5) / BAND + jitter(i) * 0.08);
-const SPOT_Z = MILESTONES.map((_, i) => Math.min(1, Math.max(0, Math.floor(i / BAND) * 0.46 + jitter(i + 5) * 0.14)));
+/** Height of the rolling ground above its lowest line, as a share of the hill, at u in [0, 1] across the stage. */
+const hill = (u: number): number => 0.55 + 0.3 * Math.sin(Math.PI * 2 * u + 0.4) + 0.15 * Math.sin(Math.PI * 5 * u + 1.1);
 
-/** The playground: one hydra per reached milestone scattered over a receding meadow, toys, and heads that choose how to play. */
+/** The playground: one hydra per reached milestone in a row along a rolling ground, toys, and heads that choose how to play. */
 export class GardenShow implements Field {
   /** True while the playground's tab is open. */
   open = false;
@@ -51,12 +47,10 @@ export class GardenShow implements Field {
   readonly py = new Float32Array(MAX_HEADS);
   readonly reach = new Float32Array(MAX_HEADS);
   readonly rest = new Float32Array(MAX_HEADS);
-  readonly hz = new Float32Array(MAX_HEADS);
   bodies = 0;
   readonly bodyX = new Float32Array(COUNT);
   readonly bodyY = new Float32Array(COUNT);
   readonly bodyR = new Float32Array(COUNT);
-  readonly bodyZ = new Float32Array(COUNT);
   readonly spec = new Int8Array(MAX_HEADS);
   readonly task = new Int8Array(MAX_HEADS);
   ground = 0;
@@ -67,11 +61,10 @@ export class GardenShow implements Field {
   scale = 1;
   private onStage = false;
   private cursor = "";
-  private readonly floor = new Graphics();
+  private readonly land = new Graphics();
   private readonly hydras = new Container();
   private readonly seeds: Sprite[] = [];
   private readonly faces: Sprite[] = [];
-  private readonly numerals: BitmapText[] = [];
   private readonly views: (HydraView | null)[] = MILESTONES.map(() => null);
   private readonly toys: Toys;
   private readonly buf = new TreeBuf();
@@ -88,7 +81,7 @@ export class GardenShow implements Field {
   private readonly cx = new Float32Array(COUNT);
   private readonly gy = new Float32Array(COUNT);
   private readonly tip = new Float32Array(COUNT);
-  private horizon = 0;
+  private rise = 0;
   private readonly headY = new Float32Array(COUNT);
   private readonly headN = new Uint8Array(COUNT);
   private readonly aimed = new Float32Array(5);
@@ -99,7 +92,6 @@ export class GardenShow implements Field {
   private fresh = true;
   private dark = false;
   private ink = 0;
-  private faint = 0;
   private viewX = 0;
   private viewY = 0;
   private viewW = 800;
@@ -113,14 +105,10 @@ export class GardenShow implements Field {
     this.toys = new Toys(tex, fx, this.hydras);
     this.hydras.sortableChildren = true;
     for (let i = 0; i < COUNT; i++) {
-      this.seeds.push(centered(tex.disc, this.floor));
-      this.faces.push(centered(tex.sleepy, this.floor));
-      const n = new BitmapText({ text: NUMERALS[i], style: { fontFamily: "sans-serif", fontSize: 12, fontWeight: "700", fill: 0xffffff } });
-      n.anchor.set(0.5, 0);
-      this.floor.addChild(n);
-      this.numerals.push(n);
+      this.seeds.push(centered(tex.disc, this.land));
+      this.faces.push(centered(tex.sleepy, this.land));
     }
-    this.layer.addChild(this.floor, this.hydras);
+    this.layer.addChild(this.land, this.hydras);
     this.layer.visible = false;
     canvas.addEventListener("pointermove", () => {
       if (this.onStage) for (const v of this.views) v?.wake();
@@ -133,7 +121,6 @@ export class GardenShow implements Field {
   setTheme(dark: boolean): void {
     this.dark = dark;
     this.ink = dark ? SOLARIZED.base1 : SOLARIZED.base01;
-    this.faint = dark ? SOLARIZED.base01 : SOLARIZED.base1;
     for (const v of this.views) v?.setTheme(dark);
     for (const s of this.seeds) s.tint = dark ? SOLARIZED.base01 : SOLARIZED.base2;
     this.toys.setTint(this.ink, dark ? 0x000000 : SOLARIZED.base01);
@@ -206,19 +193,16 @@ export class GardenShow implements Field {
       v.wake();
       v.feel(EXCITED, 0.9, Number.NaN, Number.NaN, 1.2);
     }
-    this.paintNumerals();
   }
 
-  floorAt(z: number): number {
-    return this.ground - z * (this.ground - this.horizon);
+  floor(x: number): number {
+    const u = (x - this.left) / Math.max(1, this.right - this.left);
+    return this.ground - this.rise * hill(Math.min(1, Math.max(0, u)));
   }
 
-  shrink(z: number): number {
-    return 1 - SHRINK * z;
-  }
-
-  depthAt(y: number): number {
-    return Math.min(1, Math.max(0, (this.ground - y) / Math.max(1, this.ground - this.horizon)));
+  /** Returns the foot of milestone i's hydra, below its body, and the top of its hydra, or null before layout. */
+  spot(i: number): { x: number; foot: number; top: number } | null {
+    return this.placed ? { x: this.cx[i], foot: this.gy[i] + VIEW.bodyRadius * this.scale * (1 - SINK), top: this.tip[i] } : null;
   }
 
   claim(h: number, task: number, seconds: number): void {
@@ -252,68 +236,52 @@ export class GardenShow implements Field {
     if (cursor !== this.cursor) this.canvas.style.cursor = this.cursor = cursor;
   }
 
-  /** Lays out the meadow: hydras at their spots at one shared scale shrunk with depth, the seeds, and the numerals. */
+  /** Lays out the row along the rolling ground at one shared scale, the ground line, and the seeds. */
   private place(): void {
     this.placed = true;
     this.left = this.viewX + PAD;
     this.right = this.viewX + this.viewW - PAD;
-    this.ground = this.viewY + this.viewH - FLOOR;
-    this.horizon = this.viewY + this.viewH * HORIZON;
+    this.ground = this.viewY + this.viewH - LABELS;
     this.top = this.viewY + HEADROOM;
-    const width = this.right - this.left;
-    this.cell = width / (BAND + 0.5);
+    this.rise = Math.min(HILL_MAX, this.viewH * HILL);
+    this.cell = (this.right - this.left) / COUNT;
     let k = MAX_SCALE;
     for (let i = 0; i < COUNT; i++) {
-      const z = SPOT_Z[i];
-      this.cx[i] = this.left + (SPOT_X[i] * (1 - NARROW * z) + (NARROW / 2) * z) * width;
-      this.gy[i] = this.floorAt(z);
+      this.cx[i] = this.left + this.cell * (i + 0.5);
+      this.gy[i] = this.floor(this.cx[i]);
       const v = this.views[i];
       if (!v) continue;
-      v.world.zIndex = -z;
-      const d = this.shrink(z);
-      k = Math.min(k, (this.gy[i] - this.top) / ((VIEW.bodyRadius - v.top + HEADROOM) * d), (this.cell * SPREAD) / Math.max(1, (v.right - v.left) * d));
+      k = Math.min(k, (this.gy[i] - this.top) / (VIEW.bodyRadius - v.top + HEADROOM), (this.cell * SPREAD) / Math.max(1, v.right - v.left));
     }
     k = Math.max(MIN_SCALE, k);
     this.scale = k;
     this.bodies = 0;
     for (let i = 0; i < COUNT; i++) {
       const cx = this.cx[i];
-      const z = SPOT_Z[i];
-      const d = this.shrink(z);
-      const ks = k * d;
       const v = this.views[i];
       if (v) {
         const b = this.bodies++;
         this.bodyX[b] = cx;
-        this.bodyY[b] = this.gy[i] - VIEW.bodyRadius * ks * SINK;
-        this.bodyR[b] = VIEW.bodyRadius * ks;
-        this.bodyZ[b] = z;
-        v.pin(cx, this.bodyY[b], ks);
-        this.tip[i] = this.bodyY[b] + v.top * ks;
+        this.bodyY[b] = this.gy[i] - VIEW.bodyRadius * k * SINK;
+        this.bodyR[b] = VIEW.bodyRadius * k;
+        v.pin(cx, this.bodyY[b], k);
+        this.tip[i] = this.bodyY[b] + v.top * k;
       }
       const seed = this.seeds[i];
       const face = this.faces[i];
       seed.visible = face.visible = v === null;
-      const r = VIEW.bodyRadius * ks * SEED;
+      const r = VIEW.bodyRadius * k * SEED;
       seed.position.set(cx, this.gy[i] - r * 0.6);
       seed.scale.set(r / DISC_RADIUS);
       face.position.copyFrom(seed.position);
       face.scale.set((r * 2.2) / SLEEPY_SIZE);
       if (!v) this.tip[i] = this.gy[i] - r * 2;
-      this.numerals[i].position.set(cx, this.gy[i] + 10 * d);
-      this.numerals[i].scale.set(0.75 + 0.25 * d);
     }
-    this.paintNumerals();
+    this.land.clear();
+    this.land.moveTo(this.left - PAD / 2, this.floor(this.left));
+    for (let x = this.left; x <= this.right; x += GROUND_STEP) this.land.lineTo(x, this.floor(x));
+    this.land.lineTo(this.right + PAD / 2, this.floor(this.right)).stroke({ width: 1.5, color: this.ink, alpha: 0.35 });
     if (!this.collected) this.collect();
-  }
-
-  private paintNumerals(): void {
-    for (let i = 0; i < COUNT; i++) {
-      const n = this.numerals[i];
-      const label = this.views[i] ? NUMERALS[i] : "?";
-      if (n.text !== label) n.text = label;
-      n.tint = i === this.picked ? SOLARIZED.blue : this.views[i] ? this.ink : this.faint;
-    }
   }
 
   /** Registers the live heads of every hydra. */
@@ -327,7 +295,6 @@ export class GardenShow implements Field {
       for (let j = 0; j < n && this.count < MAX_HEADS; j++) {
         const h = this.count++;
         this.spec[h] = i;
-        this.hz[h] = SPOT_Z[i];
         this.slot[h] = this.scratch[j];
         this.task[h] = IDLE;
         this.timer[h] = rand(0.5, 3);
@@ -381,7 +348,7 @@ export class GardenShow implements Field {
     this.claim(h, TOY + k, rand(4, 9));
   }
 
-  /** Returns one of the two reached hydras nearest hydra i on the meadow, the nearer more often, or −1. */
+  /** Returns one of the two reached hydras nearest hydra i along the row, the nearer more often, or −1. */
   private neighbour(i: number): number {
     let a = -1;
     let b = -1;
@@ -389,7 +356,7 @@ export class GardenShow implements Field {
     let db = Infinity;
     for (let j = 0; j < COUNT; j++) {
       if (j === i || !this.views[j]) continue;
-      const d = Math.hypot(this.cx[j] - this.cx[i], (this.gy[j] - this.gy[i]) * 1.5);
+      const d = Math.abs(this.cx[j] - this.cx[i]);
       if (d < da) {
         b = a;
         db = da;
@@ -451,20 +418,14 @@ export class GardenShow implements Field {
     v.lure(this.slot[h], this.tx[h], this.ty[h], this.pullOf[h] * w, this.lx[h], this.ly[h], 0.9 * w, joy * w);
   }
 
-  /** Picks up the toy under a screen point, or else selects the nearest milestone there, front first, and pokes its hydra. */
+  /** Picks up the toy under a screen point, or else selects the reached milestone there and pokes its hydra; elsewhere it clears the selection. */
   press(x: number, y: number): void {
     if (this.toys.grab(x, y, this)) return;
-    let found = -1;
-    let best = PICK_RADIUS;
-    for (let i = 0; i < COUNT; i++) {
-      const d = Math.hypot(x - this.cx[i], y - Math.min(this.gy[i], Math.max(this.tip[i], y))) - SPOT_Z[i];
-      if (d < best) {
-        best = d;
-        found = i;
-      }
-    }
-    if (found < 0) return;
-    this.views[found]?.poke(x, y);
-    this.pick(found);
+    const i = Math.floor((x - this.left) / this.cell);
+    const hit = i >= 0 && i < COUNT && this.views[i] !== null && y >= this.tip[i] - HEADROOM && y <= this.gy[i] + LABELS;
+    if (!hit) return this.pick(-1);
+    this.views[i]!.poke(x, y);
+    this.pick(i);
   }
+
 }

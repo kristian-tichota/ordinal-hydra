@@ -234,6 +234,7 @@ export class Controller implements Game {
 
   playgroundPick = (i: number): void => this.gardenShow.pick(i);
   playgroundPicked = (): number => this.gardenShow.picked;
+  playgroundSpot = (i: number): { x: number; foot: number; top: number } | null => this.gardenShow.spot(i);
 
   puzzleLeave = (): void => {
     if (!this.puzzleShow.active) return;

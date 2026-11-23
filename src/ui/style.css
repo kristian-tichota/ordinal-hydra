@@ -2111,8 +2111,7 @@ kbd {
   }
 }
 
-.plaque .num,
-.mile .num {
+.plaque .num {
   min-width: 2.4em;
   font-size: 11px;
   font-weight: 700;
@@ -2160,80 +2159,6 @@ kbd {
 
 .plaque-tame {
   margin-top: 8px;
-}
-
-.mile-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.mile {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 5px 9px;
-  border-radius: var(--round-s);
-  text-align: left;
-  font-weight: 550;
-  color: var(--faint);
-  background: transparent;
-  box-shadow: none;
-}
-
-.mile.reached {
-  color: var(--text);
-}
-
-.mile[aria-pressed="true"] {
-  background: var(--panel);
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--act) 55%, transparent);
-}
-
-.mile-name {
-  flex: 1;
-  min-width: 0;
-}
-
-.mile-ord {
-  font-size: var(--small);
-}
-
-.toy-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: var(--gap);
-}
-
-.toy {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  column-gap: 8px;
-  align-items: center;
-  padding: 7px 9px;
-  border: 1px dashed var(--line);
-  border-radius: var(--round-s);
-  color: var(--faint);
-}
-
-.toy .toy-g {
-  grid-row: span 2;
-  width: 22px;
-  height: 22px;
-}
-
-.toy-name {
-  font-weight: 650;
-}
-
-.toy-feat {
-  font-size: 11.5px;
-}
-
-.toy.owned {
-  border-style: solid;
-  background: var(--panel);
-  color: var(--strong);
 }
 
 .dock {
@@ -2292,7 +2217,10 @@ kbd {
 
 .section-panel {
   position: absolute;
-  inset: max(3vh, 16px) max(3vw, 16px);
+  inset: 0;
+  width: min(1100px, calc(100vw - 32px));
+  height: min(780px, calc(100vh - 32px));
+  margin: auto;
   display: flex;
   flex-direction: column;
   border-radius: 20px;
@@ -2342,13 +2270,103 @@ kbd {
   pointer-events: auto;
 }
 
-.section-host:not(.column) .section-body {
+.section-body > .page {
   width: min(860px, 100%);
   margin: 0 auto;
 }
 
-.section-host.column .section-body {
-  width: clamp(300px, 28vw, 380px);
+.section-playground .section-body {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.pg-strip {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.pg-count {
+  margin-right: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--faint);
+}
+
+.pg-toy {
+  display: inline-flex;
+  padding: 5px;
+  border: 1px dashed var(--line);
+  border-radius: 50%;
+  color: var(--faint);
+}
+
+.pg-toy .g {
+  width: 15px;
+  height: 15px;
+}
+
+.pg-toy.owned {
+  border-style: solid;
+  background: var(--panel);
+  color: var(--strong);
+}
+
+.pg-label {
+  position: fixed;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 96px;
+  padding: 2px 6px;
+  border-radius: var(--round-s);
+  background: transparent;
+  box-shadow: none;
+  line-height: 1.2;
+  color: var(--faint);
+  pointer-events: auto;
+}
+
+.pg-label.reached {
+  color: var(--strong);
+}
+
+.pg-label.picked {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--act) 55%, transparent);
+}
+
+.pg-ord {
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.pg-name {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--faint);
+  text-align: center;
+}
+
+.pg-card {
+  position: fixed;
+  width: 300px;
+  margin: 0;
+  pointer-events: auto;
+  box-shadow: 0 10px 30px -12px var(--shade);
+}
+
+.pg-card .title .pg-close {
+  margin-left: 4px;
+  padding: 0 8px 2px;
 }
 
 .section-host.busy .section-body {

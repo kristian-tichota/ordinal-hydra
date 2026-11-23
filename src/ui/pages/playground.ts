@@ -3,69 +3,80 @@ import type { State } from "../../game/state";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtml, setShown, setText } from "../dom";
 import { glyphSvg } from "../format";
-import { card, section, setPicked } from "../kit";
 import type { Notice } from "../section";
 import type { Page } from "../tabs";
 
 const TAME = "r(n) = 0 or 1: count ≤ n₀ + root necks";
-const HIDDEN = `<span class="num"></span><span class="mile-name">?</span>`;
+const CARD_GAP = 28;
+const CARD_W = 300;
+const TOP_ROOM = 96;
 
-/** Appends a plaque row: a rule label and its value. */
+/** Appends a card row: a rule label and its value. */
 function rule(parent: HTMLElement, label: string): HTMLElement {
-  const row = h("div", "row plaque-rule");
   const value = h("span", "grow");
-  put(row, h("span", "name", label), value);
-  parent.append(row);
+  parent.append(put(h("div", "row plaque-rule"), h("span", "name", label), value));
   return value;
 }
 
-/** Creates the Playground tab page: the selected plaque, the milestone list, and the toys. */
-export function playgroundPage(game: Game, notice: Notice): Page {
-  const root = h("section", "page");
-  const plaque = card(root, "", "plaque");
-  const title = plaque.el.querySelector(".title > span")!;
-  const alias = plaque.el.appendChild(h("div", "faint plaque-alias"));
-  const rules = plaque.el.appendChild(h("div", "plaque-rules"));
-  const fast = rule(rules, "r(n) = n");
-  const steady = rule(rules, "r(n) = c");
-  const same = rules.appendChild(h("div", "faint plaque-same"));
+/** Moves a fixed element to a screen point, writing only on change. */
+function moveTo(el: HTMLElement, x: number, y: number): void {
+  const left = `${Math.round(x)}px`;
+  const top = `${Math.round(y)}px`;
+  if (el.style.left !== left) el.style.left = left;
+  if (el.style.top !== top) el.style.top = top;
+}
 
-  const mileSec = section(root, "Milestones");
-  const list = mileSec.box.appendChild(h("div", "mile-list"));
-  const rows = MILESTONES.map((_, i) => {
-    const b = list.appendChild(button("", () => game.playgroundPick(i), "mile"));
+/** Creates the Playground page: a label under each hydra, a card beside the picked one, and the toys strip. */
+export function playgroundPage(game: Game, notice: Notice): Page {
+  const root = h("div", "pg-page");
+  const strip = root.appendChild(h("div", "pg-strip"));
+  const count = strip.appendChild(h("span", "pg-count"));
+  const toys = TOYS.map((t) => {
+    const el = strip.appendChild(h("span", "pg-toy"));
+    el.innerHTML = glyphSvg(TOY_GLYPHS[t.id], "g");
+    el.title = `${t.name} · ${t.feat}`;
+    return el;
+  });
+  const labels = MILESTONES.map((_, i) => {
+    const b = root.appendChild(button("", () => game.playgroundPick(game.playgroundPicked() === i ? -1 : i), "pg-label"));
     b.dataset["mood"] = "grow";
     return b;
   });
-  mileSec.box.appendChild(h("div", "faint plaque-tame", TAME));
-
-  const toySec = section(root, "Toys");
-  const toyGrid = toySec.box.appendChild(h("div", "toy-grid"));
-  const toys = TOYS.map((t) => {
-    const el = toyGrid.appendChild(h("div", "toy"));
-    el.innerHTML = `${glyphSvg(TOY_GLYPHS[t.id], "g toy-g")}<span class="toy-name">${t.name}</span><span class="toy-feat faint">${t.feat}</span>`;
-    return el;
-  });
+  const card = root.appendChild(h("div", "card plaque pg-card"));
+  const close = button("×", () => game.playgroundPick(-1), "small pg-close");
+  const title = h("div", "title");
+  const name = h("span");
+  const ord = h("span", "side");
+  put(title, name, ord, close);
+  const alias = h("div", "faint plaque-alias");
+  const rules = h("div", "plaque-rules");
+  const fast = rule(rules, "r(n) = n");
+  const steady = rule(rules, "r(n) = c");
+  const same = rules.appendChild(h("div", "faint plaque-same"));
+  put(card, title, alias, rules, h("div", "faint plaque-tame", TAME));
 
   let seen = -1;
-  let picked = -2;
-
   const reachedAt = (s: State, m: MilestoneSpec): boolean => s.playground.milestones.includes(m.id);
 
-  const show = (s: State, i: number): void => {
+  /** Fills the card for milestone i and sets it above its hydra, or beside it where there is no room above. */
+  const showCard = (i: number): void => {
     const m = MILESTONES[i];
-    const open = reachedAt(s, m);
-    setHtml(title, open ? `<span class="num">${NUMERALS[i]}</span>${m.name}` : "?");
-    setHtml(plaque.side, open ? `<span>${m.ord}</span>` : "");
-    setHtml(alias, open ? m.alias : "");
-    setShown(alias, open && m.alias !== "");
-    setShown(rules, open);
-    setClass(plaque.el, "shut", !open);
-    if (!open) return;
+    const spot = game.playgroundSpot(i);
+    if (!spot) return setShown(card, false);
+    setShown(card, true);
+    setHtml(name, `<span class="num">${NUMERALS[i]}</span>${m.name}`);
+    setHtml(ord, `<span>${m.ord}</span>`);
+    setHtml(alias, m.alias);
+    setShown(alias, m.alias !== "");
     setHtml(fast, m.fast);
     setHtml(steady, m.steady);
     setHtml(same, m.same ? `catches up ${m.same}` : "");
     setShown(same, m.same !== "");
+    const box = card.getBoundingClientRect();
+    const above = spot.top - CARD_GAP - box.height;
+    if (above >= TOP_ROOM) return moveTo(card, Math.min(window.innerWidth - CARD_W - 24, Math.max(24, spot.x - CARD_W / 2)), above);
+    const right = spot.x + CARD_GAP + CARD_W < window.innerWidth - 24;
+    moveTo(card, right ? spot.x + CARD_GAP : spot.x - CARD_GAP - CARD_W, Math.max(TOP_ROOM, spot.top));
   };
 
   return {
@@ -78,30 +89,24 @@ export function playgroundPage(game: Game, notice: Notice): Page {
     },
     update: (s) => {
       let reached = 0;
-      let last = 0;
+      const picked = game.playgroundPicked();
       MILESTONES.forEach((m, i) => {
         const on = reachedAt(s, m);
-        if (on) {
-          reached++;
-          last = i;
-        }
-        setClass(rows[i], "reached", on);
-        setHtml(rows[i], on ? `<span class="num">${NUMERALS[i]}</span><span class="mile-name">${m.name}</span><span class="mile-ord">${m.ord}</span>` : HIDDEN);
+        if (on) reached++;
+        const b = labels[i];
+        const spot = game.playgroundSpot(i);
+        setShown(b, spot !== null);
+        if (!spot) return;
+        moveTo(b, spot.x, spot.foot + 4);
+        setHtml(b, on ? `<b class="pg-ord">${m.ord}</b><span class="pg-name">${m.name}</span>` : "<b>?</b>");
+        setClass(b, "reached", on);
+        setClass(b, "picked", on && i === picked);
+        b.disabled = !on;
       });
-      setText(mileSec.value, `${reached}/${MILESTONES.length}`);
-      let owned = 0;
-      TOYS.forEach((t, k) => {
-        const on = s.playground.toys.includes(t.id);
-        if (on) owned++;
-        setClass(toys[k], "owned", on);
-      });
-      setText(toySec.value, `${owned}/${TOYS.length}`);
-      const pick = game.playgroundPicked();
-      const at = pick >= 0 ? pick : last;
-      rows.forEach((b, i) => setPicked(b, i === at));
-      if (pick !== picked && pick >= 0) rows[pick].scrollIntoView({ block: "nearest" });
-      picked = pick;
-      show(s, at);
+      setText(count, `${reached}/${MILESTONES.length}`);
+      TOYS.forEach((t, k) => setClass(toys[k], "owned", s.playground.toys.includes(t.id)));
+      if (picked >= 0 && reachedAt(s, MILESTONES[picked])) showCard(picked);
+      else setShown(card, false);
     },
   };
 }

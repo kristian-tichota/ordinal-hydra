@@ -15,7 +15,7 @@
 
 ## Interface Layout
 
-- The side panel holds the high-traffic pages. Puzzles and the Playground open from round buttons at the top right of the stage as overlays: a card covers most of the screen while the game and its interface stay dimmed behind it and keep running. The close button, `Esc`, or a click outside the card returns.
+- The side panel holds the high-traffic pages. Puzzles and the Playground open from round buttons at the top right of the stage as overlays: a card of at most 1100 × 780 px opens in the middle while the game and its interface stay dimmed behind it and keep running. The close button, `Esc`, or a click outside the card returns.
 - A puzzle shows a scoreboard of three labelled cells: the goal, the live `n`, and the cuts left. Pointing at a head tags the effect of cutting it: `×n` regrown copies, `+1` or `−1` on `n` for a head that falls, or `label −1` for Drain. Tool buttons carry their names and a one-line effect on hover.
 
 ## Pacing
