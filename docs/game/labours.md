@@ -11,17 +11,18 @@ A Labour is a hand-cut puzzle on a small foe hydra in the Arena tab. The player 
 - A Labour is lost when the slain hydra misses the goal or when the cuts run out. No verdict comes earlier, except past 64 nodes above the root necks, which no Labour can clear.
 - Root necks of a Labour hydra MUST be plain.
 
-## Kinds
+## Map
 
-| Kind | Labours | Goal | Carrier of the puzzle |
-| --- | --- | --- | --- |
-| At least | 4 | count ≥ T | Cuts are scarce: when to raise the counter, when to trim, when to cut deep |
-| At most | 1 | at most K cuts | A crowned hydra at `n₀ = 1`: what a crown copies |
-| Exactly | 2 | count = T | The counter value at each harvest; T is never the best count of its budget |
-| Karkinos | 3 | ≥, ≤, or = | The Crab cuts in turn; the player picks the first or second seat |
-| Arms | 3 | ≥, ≤, or = | Brand and note charges |
+The Labours stand on one map that reads from left to right. One Labour is open at the start. A Labour opens when every Labour linked to it from the left is solved and main progress has shown it: armed Labours need a Factor Shift, crowned ones the super-opponents. A node shows its goal sign; a red corner mark is a contest or an arm. The `labours` query parameter opens every Labour.
 
-The set is small on purpose: the rules hold about a dozen distinct lessons, and each Labour is built on one of them. No Labour takes more than 10 cuts. At most shows its cut limit as the goal: without arms or the Crab, play cannot lower the count of a slain hydra, so only the number of cuts can vary; count goals of that sign appear in Karkinos and Arms. Crowned Labours open with the super-opponents; the others open with early Factor Shifts. The `labours` query parameter opens every Labour.
+| Goal | Labours | Carrier of the puzzle |
+| --- | --- | --- |
+| count ≥ T | 6 | Cuts are scarce: when to raise the counter, when to trim, when to cut deep |
+| count = T | 4 | The counter value at each harvest; T is never the best count of its budget |
+| count ≤ T | 2 | Reachable only with a brand or against the Crab |
+| at most K cuts | 1 | A crowned hydra at `n₀ = 1`: what a crown copies |
+
+Four Labours are contests against the Crab and three give arms. The set is small on purpose: the rules hold about a dozen distinct lessons, and each Labour is built on one of them. No Labour takes more than 10 cuts. Without arms or the Crab, play cannot lower the count of a slain hydra, so the crowned Labour without either shows its cut limit as the goal.
 
 ## Arms
 

@@ -285,7 +285,12 @@ export function undo(run: Run): boolean {
 
 const PREVIEW = typeof location !== "undefined" && new URLSearchParams(location.search).has("labours");
 
-/** Returns whether main progress has opened a Labour; the labours query parameter opens every one. */
-export function labourOpen(s: State, spec: LabourSpec): boolean {
+/** Returns whether main progress shows a Labour on the map; the labours query parameter shows every one. */
+export function labourShown(s: State, spec: LabourSpec): boolean {
   return PREVIEW || gateMet(s, spec.gate);
+}
+
+/** Returns whether a Labour can be entered: it is shown and every Labour before it is solved. */
+export function labourOpen(s: State, spec: LabourSpec): boolean {
+  return PREVIEW || (gateMet(s, spec.gate) && spec.after.every((id) => s.labours.includes(id)));
 }

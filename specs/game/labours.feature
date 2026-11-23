@@ -7,8 +7,13 @@ Feature: Labours
     And a few give boss weapons with limited charges
     And each Labour is built on one fact of the hydra's ordinal arithmetic
     And no Labour's solution passes through the start of another
-    And the set stays small instead of filling every kind
+    And the set stays small instead of filling every goal sign
     And some use crowned hydras, which open at the ψ jump
+
+  Scenario: Map
+    Then the Labours stand on one map from left to right, the easiest first
+    And a Labour opens when the Labours linked to it from the left are solved
+    And later columns need later main progress
 
   Scenario: Few clicks
     Then every Labour limits the cuts, and none allows more than 32

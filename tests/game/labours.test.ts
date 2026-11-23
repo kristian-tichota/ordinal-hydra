@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LABOURS, type LabourSpec } from "../../src/config";
-import { type Goal, type Move, type Pos, type Run, begin, chance, enter, forced, met, moves, play, reply, sing, sit, slain, solvable, strike, total, undo } from "../../src/game/labours";
+import { type Goal, type Move, type Pos, type Run, begin, chance, enter, forced, labourOpen, met, moves, play, reply, sing, sit, slain, solvable, strike, total, undo } from "../../src/game/labours";
+import { fresh } from "../../src/game/state";
 import { type TermBattle, strikeTerm } from "../../src/math/battle";
 import * as Bu from "../../src/math/buchholz";
 import { type Hy, parse } from "../../src/math/cut";
@@ -148,12 +149,33 @@ describe("Labours", () => {
   const solo = LABOURS.filter((l) => l.kind !== "contest");
   const contests = LABOURS.filter((l) => l.kind === "contest");
 
-  it("holds 13 Labours within 32 cuts, with plain root necks", () => {
-    const sizes = Object.fromEntries(["least", "most", "exact", "contest", "arms"].map((kind) => [kind, LABOURS.filter((l) => l.kind === kind).length]));
-    expect(sizes).toEqual({ least: 4, most: 1, exact: 2, contest: 3, arms: 3 });
+  it("holds 14 Labours within 32 cuts on a map that opens from one root, left to right", () => {
+    expect(LABOURS).toHaveLength(14);
     expect(Math.max(...LABOURS.map((l) => l.cuts))).toBeLessThanOrEqual(32);
     expect(new Set(LABOURS.map((l) => l.id)).size).toBe(LABOURS.length);
-    for (const l of LABOURS) expect(parse(l.hydra).kids.every((k) => k.label === 0)).toBe(true);
+    expect(new Set(LABOURS.map((l) => l.at.join())).size).toBe(LABOURS.length);
+    expect(LABOURS.filter((l) => l.after.length === 0).map((l) => l.id)).toEqual(["exact-1"]);
+    for (const l of LABOURS) {
+      expect(parse(l.hydra).kids.every((k) => k.label === 0)).toBe(true);
+      for (const id of l.after) expect(LABOURS.find((x) => x.id === id)!.at[0]).toBeLessThan(l.at[0]);
+    }
+    expect(new Set(contests.map((l) => l.seat)).size).toBe(2);
+    expect(new Set(contests.map((l) => l.goal)).size).toBe(3);
+  });
+
+  it("opens a Labour once its gate is met and every Labour before it is solved", () => {
+    const s = fresh();
+    const open = (): string[] => LABOURS.filter((l) => labourOpen(s, l)).map((l) => l.id);
+    expect(open()).toEqual(["exact-1"]);
+    s.labours.push("exact-1");
+    expect(open()).toEqual(["exact-1", "least-1", "exact-b"]);
+    s.best.shifts = 1;
+    expect(open()).toContain("arms-d");
+    s.labours.push("exact-b");
+    expect(labourOpen(s, LABOURS.find((l) => l.id === "most-1")!)).toBe(false);
+    s.collapse.unlocked = true;
+    expect(labourOpen(s, LABOURS.find((l) => l.id === "most-1")!)).toBe(true);
+    expect(labourOpen(s, LABOURS.find((l) => l.id === "least-z")!)).toBe(false);
   });
 
   it.each(solo)("$id is solvable, tight, nearly unique, and needs its key move", (spec) => {
