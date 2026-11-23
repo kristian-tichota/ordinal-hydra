@@ -25,7 +25,10 @@ const HOME_HEIGHT = 0.36;
 const HOVER_PAD = 6;
 const REACH = 1.6;
 const MIN_REACH = 18;
-const VERDICT: Record<string, string> = { won: "Solved", cuts: "Out of cuts", count: "Missed" };
+const SOLVED = "Solved";
+const MISSED = "Missed";
+const OVER = "Too many";
+const SPENT = "Out of cuts";
 
 const keyOf = (id: number): number => (Math.imul(id + 7, 0x9e3779b1) ^ 0x5bd1e995) | 0;
 
@@ -297,8 +300,9 @@ export class LabourShow {
     o.who.innerHTML = `<b>${GOAL_SIGN[spec.goal]} ${spec.count}</b> · ${run.left} cut${run.left === 1 ? "" : "s"}`;
     o.count.textContent = String(this.shown + (this.sweeping || slain(pos) ? pos.bank : 0));
     o.total.textContent = pos.bank > 0 && !slain(pos) ? `Σ ${pos.n + pos.bank}` : "";
-    const over = run.phase === "won" || run.phase === "lost";
-    o.verdict.textContent = !over || this.sweeping ? "" : VERDICT[run.phase === "won" ? "won" : slain(pos) || run.left > 0 ? "count" : "cuts"]!;
+    const beyond = spec.goal !== "least" && total(pos) + pos.hydra.kids.length > spec.count;
+    const lost = slain(pos) ? MISSED : beyond ? OVER : SPENT;
+    o.verdict.textContent = this.sweeping || run.phase === "play" || run.phase === "seat" ? "" : run.phase === "won" ? SOLVED : lost;
   }
 
   update(dt: number, time: number, px: number, py: number): void {

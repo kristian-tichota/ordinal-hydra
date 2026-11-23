@@ -174,7 +174,7 @@ export class Controller implements Game {
     this.ui.toast(`${foe.name} · ${strengthText(result.strength)} · ${record}${won}`, "duel");
   };
 
-  dueling = (): boolean => this.duelShow.active;
+  dueling = (): boolean => this.duelShow.active || this.labourShow.active;
   buySteady = (): void => void arena.buySteady(this.s);
   buyGrowing = (): void => void arena.buyGrowing(this.s);
   pickRegrowth = (rung: number): void => void arena.pickRegrowth(this.s, rung);
