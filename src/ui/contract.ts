@@ -67,6 +67,9 @@ interface PuzzleCommands {
   puzzleRestart(): void;
   puzzleNext(): void;
   puzzleLeave(): void;
+  /** Moves a Lemma level into or out of Theorem i. */
+  raiseTheorem(i: number): void;
+  lowerTheorem(i: number): void;
 }
 
 /** Playground: milestone hydras and their toys on stage. */

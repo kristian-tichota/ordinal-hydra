@@ -10,6 +10,11 @@ Feature: Puzzles
     And no puzzle solution passes through the start of another puzzle
     And crowned and late-game puzzles reveal once super-opponents unlock
 
+  Scenario: Lemmas
+    When a puzzle is solved for the first time
+    Then it pays Lemmas by its difficulty
+    And Lemmas sit in Theorems that only speed the game clock and move freely between them
+
   Scenario: Progression map
     Then puzzles stand on a left-to-right map in the Puzzles tab with a dedicated tab icon
     And plain contests stay in the pre-collapse lane without super-opponent gating

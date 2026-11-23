@@ -32,6 +32,24 @@ export interface PuzzleSpec {
 
 export const GOAL_SIGN: Record<GoalKind, string> = { least: "≥", most: "≤", exact: "=", shape: "◈" };
 
+/** Lemmas a solved puzzle pays, by its map column. */
+export const LEMMAS_BY_COLUMN: readonly number[] = [1, 1, 1, 2, 2, 2, 3, 3];
+
+export const THEOREM = { hardy: 0, ackermann: 1 } as const;
+export const THEOREM_EFFECT = { hardy: 1.08, ackermann: 1.15 } as const;
+
+/** A main-game speed-up that holds Lemmas; each level holds the Lemmas of its cost. */
+export interface TheoremSpec {
+  name: string;
+  text: string;
+  costs: readonly number[];
+}
+
+export const THEOREMS: readonly TheoremSpec[] = [
+  { name: "Hardy", text: "Clock ×1.08", costs: [1, 2, 3, 3, 4, 5] },
+  { name: "Ackermann", text: "Clock ×1.15 in Challenges", costs: [2, 3, 5, 6] },
+];
+
 /** Maximum loose root heads drawn singly before folding into one counted head. */
 export const LOOSE_SHOWN = 6;
 

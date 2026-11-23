@@ -4,6 +4,7 @@ import * as act from "../game/actions";
 import * as arena from "../game/arena";
 import * as col from "../game/collapse";
 import { type Run, type Weapon, nextPuzzle, puzzleOpen } from "../game/puzzles";
+import { lowerTheorem, raiseTheorem } from "../game/lemmas";
 import * as omega from "../game/omega";
 import { canMarkup, singLevel, spentBoosters } from "../game/rules";
 import * as sing from "../game/singularity";
@@ -223,6 +224,9 @@ export class Controller implements Game {
     else this.dirty = true;
     this.fit();
   };
+
+  raiseTheorem = (i: number): void => void raiseTheorem(this.s, i);
+  lowerTheorem = (i: number): void => void lowerTheorem(this.s, i);
 
   playgroundPick = (i: number): void => this.gardenShow.pick(i);
   playgroundPicked = (): number => this.gardenShow.picked;

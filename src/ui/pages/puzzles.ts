@@ -1,9 +1,10 @@
-import { GOAL_SIGN, PUZZLES, type PuzzleSpec } from "../../config";
+import { GOAL_SIGN, PUZZLES, type PuzzleSpec, THEOREMS } from "../../config";
+import { lemmas, lemmasEarned } from "../../game/lemmas";
 import { nextPuzzle, puzzleOpen, puzzleShown } from "../../game/puzzles";
 import type { Game } from "../contract";
-import { button, h, put, replay, setClass, setHtml, setOff, setShown, setText } from "../dom";
+import { button, h, put, replay, setClass, setHtml, setHtmlOf, setOff, setShown, setText, setTextOf } from "../dom";
 import { ICON, emblemSvg } from "../format";
-import { card, section, setPicked } from "../kit";
+import { type View, card, section, setPicked } from "../kit";
 import { silhouetteHtml } from "../puzzle";
 import { type Page, TAB, type Tabs } from "../tabs";
 
@@ -59,7 +60,44 @@ function detailTagsHtml(spec: PuzzleSpec): string {
   return tags.join("");
 }
 
-/** Creates the Puzzles tab page: active card, progress bar, constellation map, and legend. */
+const lemmaHtml = (n: number): string => ICON.lemmas + n;
+
+/** Creates the Theorems view: Lemmas from solved puzzles held in main-game clock speed-ups, movable at any time. */
+function theoremsView(game: Game, root: HTMLElement): View {
+  const head = section(root, "Lemmas");
+  const rows = THEOREMS.map((spec, i) => {
+    const less = button("−", () => game.lowerTheorem(i), "small");
+    const more = button("", () => game.raiseTheorem(i));
+    const el = h("div", "row stack");
+    const body = h("div", "grow");
+    const level = h("b");
+    const text = h("div", "note", spec.text);
+    put(body, put(h("div", "stack-head"), h("span", "name", spec.name), level), text);
+    put(el, body, less, more);
+    head.box.append(el);
+    const levelText = (n: number): string => `${n}/${spec.costs.length}`;
+    return { spec, i, less, more, level, levelText };
+  });
+  return {
+    root: head.box,
+    update: (s) => {
+      setShown(head.box, lemmasEarned(s) > 0);
+      const have = lemmas(s);
+      setHtmlOf(head.value, have, lemmaHtml);
+      for (const { spec, i, less, more, level, levelText } of rows) {
+        const n = s.theorems[i] ?? 0;
+        const next = spec.costs[n];
+        setTextOf(level, n, levelText);
+        setOff(less, n === 0);
+        setShown(more, next !== undefined);
+        if (next !== undefined) setHtmlOf(more, next, lemmaHtml);
+        setOff(more, next === undefined || have < next);
+      }
+    },
+  };
+}
+
+/** Creates the Puzzles tab page: active card, progress bar, constellation map, legend, and Theorems. */
 export function puzzlesPage(game: Game, tabs: Tabs): Page {
   const root = h("section", "page");
   const now = card(root, "", "puzzle-card");
@@ -143,6 +181,7 @@ export function puzzlesPage(game: Game, tabs: Tabs): Page {
   const legDual = legendItem(`<i class="badge-dot ink">${ICON.dual}</i>`, "Dual +/−");
   const legShape = legendItem(`<i class="shape-dot">${ICON.shape}</i>`, "Target");
   const legPsi = legendItem(`<i class="psi-dot"></i>`, "ψ");
+  const theorems = theoremsView(game, root);
 
   return {
     root,
@@ -153,6 +192,7 @@ export function puzzlesPage(game: Game, tabs: Tabs): Page {
       prevShown = shown;
     },
     update: (s) => {
+      theorems.update(s);
       const run = game.puzzleRun();
       let won = 0;
       let shown = 0;

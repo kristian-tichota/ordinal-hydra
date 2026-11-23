@@ -31,7 +31,7 @@ On the `ψ` scale the hydra is a Buchholz term `T`, and every opponent becomes a
 
 ## Game Clock
 
-The main game runs on a clock at 0.2 of real time: production, autobuyers, Challenge timers, records, and offline progress all advance by game time. The Sandals and Chariot boons raise the clock to at most 1.95, and Thread to at most 3.81 in a Challenge before the first Collapse. Real time drives Arena rest, the time played, and the offline limit; time estimates show real time.
+The main game runs on a clock at 0.2 of real time: production, autobuyers, Challenge timers, records, and offline progress all advance by game time. The Sandals and Chariot boons raise the clock to at most 1.95, and Thread to at most 3.81 in a Challenge before the first Collapse. The puzzle Theorems raise it further (`puzzles.md`). A clock chip in the header shows the total; it rings gold while a Challenge raises it and bounces when it rises. Real time drives Arena rest, the time played, and the offline limit; time estimates show real time.
 
 ## Laurels and Golden Apples
 

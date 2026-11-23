@@ -1,14 +1,14 @@
 import { CORE } from "../config";
 import { canComplete } from "../game/actions";
 import { apples, applesEarned, hasPerk, hydraNumber, hydraOrd, laurels, laurelsEarned } from "../game/arena";
-import { base, canMarkup, inVerse, markupGain, markupMult, psiMode } from "../game/rules";
+import { base, canMarkup, clockParts, clockSpeed, inVerse, markupGain, markupMult, psiMode } from "../game/rules";
 import type { State } from "../game/state";
 import { strengthHtml } from "../math/battle";
 import type { OmegaNum } from "../math/hyper";
 import { toHtml } from "../math/ordinal";
 import { psiHtml } from "../math/psi";
 import { h, put, replay, setClass, setHtml, setHtmlOf, setShown, setText } from "./dom";
-import { ICON, challengeName, challengeSvg, duration, fmt, omegaChallengeSvg } from "./format";
+import { ICON, challengeName, challengeSvg, duration, fmt, omegaChallengeSvg, times } from "./format";
 import { begun, eta, nextGoal, progress, targetHtml } from "./status";
 
 const MIN_FIT = 0.4;
@@ -31,6 +31,16 @@ const verseChipHtml = (x: OmegaNum): string => ICON.incrementy + fmt(x);
 const etaText = (sec: number): string => `≈ ${duration(sec)}`;
 const meterHtml = (rate: number): string => `${fmt(rate)} OP/s`;
 const bestHtml = (best: number): string => `best ${fmt(best)}`;
+
+/** Lists the clock's factors other than 1, for the clock chip's hint. */
+function clockHint(s: State): string {
+  const p = clockParts(s);
+  const parts = [`Game speed ${times(clockSpeed(s), 2)}`, `base ${times(p.base, 2)}`];
+  if (p.arena !== 1) parts.push(`Arena ${times(p.arena, 2)}`);
+  if (p.puzzles !== 1) parts.push(`Theorems ${times(p.puzzles, 2)}`);
+  if (p.challenge !== 1) parts.push(`Challenge ${times(p.challenge, 2)}`);
+  return parts.join(" · ");
+}
 
 /** Creates the Hardy expression, scaled down to fit its line once layout settles. */
 function hardyLine(): { root: HTMLElement; expr: HTMLElement } {
@@ -57,6 +67,7 @@ export function buildHud(): Hud {
   const hardy = hardyLine();
   const chips = h("div", "chips");
   const opChip = h("span", "chip");
+  const clockChip = h("span", "chip clock");
   const verseChip = h("span", "chip");
   const laurelChip = h("span", "chip");
   const appleChip = h("span", "chip");
@@ -76,7 +87,7 @@ export function buildHud(): Hud {
   put(bar, fill);
   put(meter, rate, best);
   put(metric, goalLine, bar, meter);
-  put(chips, opChip, verseChip, laurelChip, appleChip, challengeChip, omegaChip);
+  put(chips, opChip, clockChip, verseChip, laurelChip, appleChip, challengeChip, omegaChip);
   put(root, hardy.root, chips, metric);
 
   let ord = NaN;
@@ -90,6 +101,7 @@ export function buildHud(): Hud {
   let goalOp = NaN;
   let goalMult = NaN;
   let goalBase = NaN;
+  let speed = -1;
 
   const setFill = (p: number): void => {
     if (p === filled) return;
@@ -107,6 +119,18 @@ export function buildHud(): Hud {
     const label = psi ? psiHtml(s.ord) : toHtml(hydraOrd(s), 4);
     const number = psi ? "" : ` <span class="eq">= ${strengthHtml(hydraNumber(s))}</span>`;
     setHtml(hardy.expr, `H<sub>${label}</sub>(${b})${number}`);
+  };
+
+  /** Shows the game speed; it rings gold while a Challenge raises it and bounces when it rises. */
+  const updateClock = (s: State): void => {
+    setShown(clockChip, begun(s) && !inVerse(s));
+    const centi = Math.round(clockSpeed(s) * 100);
+    setClass(clockChip, "boost", clockParts(s).challenge > 1);
+    if (centi === speed) return;
+    if (speed >= 0 && centi > speed) replay(clockChip, "rise");
+    speed = centi;
+    setHtml(clockChip, `${ICON.clock}${times(centi / 100, 2)}`);
+    clockChip.title = clockHint(s);
   };
 
   const updateOmega = (s: State): void => {
@@ -175,6 +199,7 @@ export function buildHud(): Hud {
       setShown(challengeChip, s.challenge > 0);
       setHtmlOf(challengeChip, s.challenge, challengeChipHtml);
       setClass(challengeChip, "ready", canComplete(s));
+      updateClock(s);
       updateOmega(s);
       updateMetric(s);
     },

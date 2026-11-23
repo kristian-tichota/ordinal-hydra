@@ -33,6 +33,15 @@ Puzzles form a left-to-right directed graph across 8 columns. One puzzle opens a
 - Dual Hydras (`+` / `−`): two hydras share `n`; `+` root heads and Brands raise `n`, while `−` root heads and Brands lower `n` (minimum `0`).
 - Contest (Crab): an alternating opponent minimizes a random solver's win probability; each contest is forced from one seat only.
 
+## Lemmas and Theorems
+
+A puzzle pays Lemmas once, on its first solve: 1 in map columns 1–3, 2 in columns 4–6, and 3 from column 7. Lemmas sit in Theorems and move between them at any time, like Golden Apples, but they are independent of the Arena. Theorems only speed the game clock and never move an Ordinal Markup threshold.
+
+| Theorem | Per level | Levels |
+| --- | --- | --- |
+| Hardy | Clock ×1.08 | 6 |
+| Ackermann | Clock ×1.15 inside a Challenge or an Omega Challenge | 4 |
+
 ## Verification and Interface
 
 `tests/game/puzzles.test.ts` exhaustively proves every puzzle solvable, tight, dependent on its unique key move and required mechanics, free of start-state collisions, and undefeated by scripted priority heuristics past the four introductory puzzles.

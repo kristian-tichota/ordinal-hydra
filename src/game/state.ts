@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { BOONS, CHARMS, COLLAPSE, CORE, OPPONENTS, PERKS, type PerkId, SAVE_KEY, SAVE_VERSION, type Style } from "../config";
+import { BOONS, CHARMS, COLLAPSE, CORE, OPPONENTS, PERKS, type PerkId, SAVE_KEY, SAVE_VERSION, type Style, THEOREMS } from "../config";
 import { OmegaNum } from "../math/hyper";
 import { stepPlayground } from "./playground";
 
@@ -34,6 +34,8 @@ export interface State {
   arena: { steady: number; growing: number; pick: number; charms: boolean[]; worn: boolean[]; rage: number; boons: number[]; tiers: Record<Style, number>; psiTiers: Record<Style, number>; rest: Record<Style, number> };
   /** Identifiers of solved puzzles. */
   puzzles: string[];
+  /** Theorem levels, in the order of THEOREMS. */
+  theorems: number[];
   /** Identifiers of reached milestones and unlocked toys. */
   playground: { milestones: string[]; toys: string[] };
   best: { shifts: number; markups: number };
@@ -184,6 +186,7 @@ export function fresh(): State {
     acc: { succ: 0, lim: 0, max: 0, markup: 0, passive: 0, perk: 0, psi: 0 },
     arena: { steady: 0, growing: 0, pick: 0, charms: CHARMS.map(() => false), worn: CHARMS.map(() => false), rage: 0, boons: BOONS.map(() => 0), tiers, psiTiers, rest },
     puzzles: [],
+    theorems: THEOREMS.map(() => 0),
     playground: { milestones: [], toys: [] },
     best: { shifts: 0, markups: 0 },
     run: { ms: 0, bestRate: 0 },
