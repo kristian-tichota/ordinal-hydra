@@ -31,9 +31,10 @@ const CATCH_LATE = 0.4;
 const MISS_ODDS = 0.025;
 const SERVE_AFTER = 1.5;
 const LUNGE = 0.35;
-const HOLD_MIN = 0.75;
-const HOLD_MAX = 0.95;
 const THRUST = 0.26;
+const SINK_TIME = 0.5;
+const KEEP_ODDS = 0.4;
+const APPEAL_CELLS = 2.2;
 const SINK = 0.45;
 const DRAW_BACK = 0.9;
 const RISE = 0.9;
@@ -363,6 +364,51 @@ export class Toys {
     if (this.on[TOP]) this.stepTop(dt, time, f);
   }
 
+  /** Returns how much toy k draws head h: 1 beside it, falling off with distance on the scale of a few hydra spacings. */
+  appeal(k: number, h: number, f: Field): number {
+    let x = f.px[h];
+    let y = f.py[h];
+    if (k === BALL) {
+      x = this.ballX;
+      y = this.ballY;
+    } else if (k === HOOP) {
+      x = this.hoopX;
+      y = this.hoopY;
+    } else if (k === TOP) {
+      x = this.topX;
+      y = f.floor(this.topX);
+    } else if (k === BUBBLES) {
+      let best = Infinity;
+      for (let i = 0; i < this.bx.length; i++) {
+        if (!this.blive[i]) continue;
+        const d = Math.hypot(this.bx[i] - f.px[h], this.by[i] - f.py[h]);
+        if (d < best) {
+          best = d;
+          x = this.bx[i];
+          y = this.by[i];
+        }
+      }
+      if (best === Infinity) return 0.2;
+    } else return 0.5;
+    const d = Math.hypot(x - f.px[h], y - f.py[h]) / (APPEAL_CELLS * f.cell);
+    return 1 / (1 + d * d);
+  }
+
+  /** Writes the position of a toy in flight into out, the ball before the hoop; returns whether one flies. */
+  focus(out: Float32Array): boolean {
+    if (this.on[BALL] && this.held !== BALL && (this.ballHolder >= 0 || this.ballVY !== 0)) {
+      out[0] = this.ballX;
+      out[1] = this.ballY;
+      return true;
+    }
+    if (this.on[HOOP] && this.hoopMode === 1) {
+      out[0] = this.hoopX;
+      out[1] = this.hoopY;
+      return true;
+    }
+    return false;
+  }
+
   /** Writes where head h, playing toy k, aims its neck and gaze and whether it is sad; returns the pull. */
   aim(k: number, h: number, f: Field, out: Float32Array): number {
     switch (k) {
@@ -515,7 +561,7 @@ export class Toys {
     this.ballHolder = h;
     this.ballNext = c >= 0 ? c : h;
     this.ballCatcher = -1;
-    this.ballHold = rand(HOLD_MIN, HOLD_MAX);
+    this.ballHold = THRUST + SINK_TIME + (Math.random() < KEEP_ODDS ? rand(0.8, 1.8) : rand(0, 0.2));
     this.ballHX = f.x[h];
     this.ballHY = f.y[h];
     f.claim(h, TOY + BALL, this.ballHold + 0.4);
@@ -523,7 +569,7 @@ export class Toys {
     f.cheer(h);
   }
 
-  /** Aims the holder from where it caught the ball: it sinks down and back, away from the receiver, then thrusts up toward the receiver, and the ball leaves at the top of the thrust. */
+  /** Aims the holder from where it caught the ball: it may hold still a while, then sinks down and back, away from the receiver, then thrusts up toward the receiver, and the ball leaves at the top of the thrust. */
   private windUp(h: number, f: Field, out: Float32Array): number {
     const c = this.ballNext;
     const self = c < 0 || c === h;
@@ -531,6 +577,7 @@ export class Toys {
     const ty = self ? this.ballHY - f.reach[h] * 3 : f.y[c];
     const side = self ? (f.x[h] >= f.px[h] ? 1 : -1) : Math.sign(tx - this.ballHX) || 1;
     const reach = f.reach[h];
+    if (this.ballHold > THRUST + SINK_TIME) return aimAt(out, this.ballHX, this.ballHY, tx, ty, 0.6);
     if (this.ballHold > THRUST) return aimAt(out, this.ballHX - side * DRAW_BACK * reach, this.ballHY + SINK * reach, tx, ty, 1, BRISK);
     return aimAt(out, this.ballHX + side * LEAD * reach, this.ballHY - RISE * reach, tx, ty, 1, BRISK);
   }
@@ -587,7 +634,7 @@ export class Toys {
     const s = f.scale;
     this.bubbleWait -= dt;
     if (this.bubbleWait <= 0) {
-      this.bubbleWait = rand(0.7, 1.4);
+      this.bubbleWait = rand(1.6, 3.2);
       const i = this.blive.indexOf(0);
       if (i >= 0) {
         this.blive[i] = 1;
@@ -690,7 +737,7 @@ export class Toys {
     this.hoopHolder = h;
     this.hoopCatcher = -1;
     this.hoopVX = this.hoopVY = 0;
-    this.hoopWait = rand(2, 4);
+    this.hoopWait = rand(3.5, 6);
     f.claim(h, TOY + HOOP, this.hoopWait + 0.5);
     f.cheer(h);
   }
@@ -699,7 +746,7 @@ export class Toys {
     const s = f.scale;
     if (this.kiteHolder < 0 || this.kiteHolder >= f.count) {
       this.kiteHolder = Math.floor(Math.random() * f.count);
-      this.kiteWait = rand(7, 12);
+      this.kiteWait = rand(12, 20);
     }
     const h = this.kiteHolder;
     if (f.task[h] !== TOY + KITE) f.claim(h, TOY + KITE, 4);
@@ -717,7 +764,7 @@ export class Toys {
     else if (c >= 0 && Math.hypot(f.x[c] - f.x[h], f.y[c] - f.y[h]) < (f.r[c] + f.r[h]) * 1.8) {
       this.kiteHolder = c;
       this.kiteTaker = -1;
-      this.kiteWait = rand(7, 12);
+      this.kiteWait = rand(12, 20);
       f.cheer(c);
     }
     const ax = f.x[this.kiteHolder];

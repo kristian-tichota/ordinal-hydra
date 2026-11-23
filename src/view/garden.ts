@@ -26,9 +26,11 @@ const SEED = 0.75;
 const EASE = 4;
 const BRISK_EASE = 14;
 const FADE = 2.5;
-const IDLE_ODDS = 1;
-const HUDDLE_ODDS = 0.9;
-const TOY_ODDS = 1.2;
+const IDLE_ODDS = 3.2;
+const HUDDLE_ODDS = 0.6;
+const TOY_ODDS = 1;
+const GLANCE = 0.35;
+const GLANCE_CELLS = 3;
 
 /** Height of the rolling ground above its lowest line, as a share of the hill, at u in [0, 1] across the stage. */
 const hill = (u: number): number => 0.55 + 0.3 * Math.sin(Math.PI * 2 * u + 0.4) + 0.15 * Math.sin(Math.PI * 5 * u + 1.1);
@@ -86,6 +88,7 @@ export class GardenShow implements Field {
   private readonly headY = new Float32Array(COUNT);
   private readonly headN = new Uint8Array(COUNT);
   private readonly aimed = new Float32Array(5);
+  private readonly appeal = new Float32Array(TOYS.length);
   private readonly scratch = new Int16Array(MAX_HEADS);
   private reached = -1;
   private placed = false;
@@ -328,26 +331,29 @@ export class GardenShow implements Field {
     for (let i = 0; i < COUNT; i++) if (this.headN[i] > 0) this.headY[i] /= this.headN[i];
   }
 
-  /** Picks the next pastime of head h: rest, a huddle with a neighbouring hydra, or a toy. */
+  /** Picks the next pastime of head h: mostly rest, sometimes a huddle with a neighbouring hydra, or a toy, nearer toys more often. */
   private choose(h: number): void {
     const near = this.neighbour(this.spec[h]);
     let toys = 0;
-    for (let k = 0; k < TOYS.length; k++) toys += this.toys.on[k];
+    for (let k = 0; k < TOYS.length; k++) {
+      this.appeal[k] = this.toys.on[k] ? TOY_ODDS * this.toys.appeal(k, h, this) : 0;
+      toys += this.appeal[k];
+    }
     const huddle = near >= 0 ? HUDDLE_ODDS : 0;
-    let roll = Math.random() * (IDLE_ODDS + huddle + toys * TOY_ODDS);
+    let roll = Math.random() * (IDLE_ODDS + huddle + toys);
     if ((roll -= IDLE_ODDS) < 0) {
-      this.claim(h, IDLE, rand(2.5, 6));
+      this.claim(h, IDLE, rand(4, 9));
       return;
     }
     if ((roll -= huddle) < 0) {
       this.side[h] = near;
-      this.claim(h, HUDDLE, rand(4, 8));
+      this.claim(h, HUDDLE, rand(3, 6));
       return;
     }
-    let pick = Math.min(toys - 1, Math.floor(roll / TOY_ODDS));
     let k = 0;
-    for (; k < TOYS.length; k++) if (this.toys.on[k] && pick-- === 0) break;
-    this.claim(h, TOY + k, rand(4, 9));
+    while (k < TOYS.length - 1 && (roll -= this.appeal[k]) >= 0) k++;
+    if (!this.toys.on[k]) return this.claim(h, IDLE, rand(4, 9));
+    this.claim(h, TOY + k, rand(3, 6));
   }
 
   /** Returns one of the two reached hydras nearest hydra i along the row, the nearer more often, or −1. */
@@ -394,14 +400,14 @@ export class GardenShow implements Field {
       lx = cx;
       ly = cy;
       pull = 0.85;
-      joy = 0.7;
+      joy = 0.45;
     } else if (t >= TOY) {
       pull = this.toys.aim(t - TOY, h, this, this.aimed);
       gx = this.aimed[0];
       gy = this.aimed[1];
       lx = this.aimed[2];
       ly = this.aimed[3];
-      joy = this.aimed[4] < 0 ? -0.9 : 0.35 + 0.5 * pull;
+      joy = this.aimed[4] < 0 ? -0.9 : 0.25 + 0.35 * pull;
       if (this.aimed[4] === BRISK) {
         ease = brisk;
         quick = 1;
@@ -423,7 +429,15 @@ export class GardenShow implements Field {
     }
     const w = this.weight[h];
     const v = this.views[this.spec[h]]!;
-    v.lure(this.slot[h], this.tx[h], this.ty[h], this.pullOf[h] * w, this.lx[h], this.ly[h], 0.9 * w, joy * w, quick * w);
+    let look = 0.9 * w;
+    let lookX = this.lx[h];
+    let lookY = this.ly[h];
+    if (t === IDLE && this.toys.focus(this.aimed) && Math.abs(this.aimed[0] - this.x[h]) < GLANCE_CELLS * this.cell) {
+      look = Math.max(look, GLANCE);
+      lookX = this.aimed[0];
+      lookY = this.aimed[1];
+    }
+    v.lure(this.slot[h], this.tx[h], this.ty[h], this.pullOf[h] * w, lookX, lookY, look, joy * w, quick * w);
   }
 
   /** Picks up the toy under a screen point, or else selects the reached milestone there and pokes its hydra; elsewhere it clears the selection. */
