@@ -6,7 +6,7 @@ Feature: Labours
     And three ask for at most a number of cuts, because play cannot lower their count
     And five more are contests against a spoiler that cuts in turn, with mixed goals
     And a few give boss weapons with limited charges
-    And each Labour teaches one fact of the hydra's ordinal arithmetic, and none repeats
+    And each Labour is built on one fact of the hydra's ordinal arithmetic
     And they run from a gentle first one to a hard last one
     And some use crowned and gem hydras, which open at the ψ jump
 

@@ -21,7 +21,7 @@ A Labour is a hand-cut puzzle on a small foe hydra in the Arena tab. The player 
 | Karkinos | 5 | ≥, ≤, or = | The Crab cuts in turn; the player picks the first or second seat |
 | Arms | 3 | ≥, ≤, or = | Brand and note charges |
 
-Each Labour teaches one fact of the hydra's ordinal arithmetic, and no fact repeats; a kind runs from a gentle first Labour to a hard last one. No Labour takes more than 14 cuts. At most holds three Labours and shows its cut limit as the goal: without arms the count of a slain hydra cannot be forced lower by play, so only the number of cuts can vary. Crowned and gem Labours open with the super-opponents; the others open with early Factor Shifts. The `labours` query parameter opens every Labour.
+Each Labour is built on one fact of the hydra's ordinal arithmetic; a kind runs from a gentle first Labour to a hard last one. No Labour takes more than 14 cuts. At most holds three Labours and shows its cut limit as the goal: without arms the count of a slain hydra cannot be forced lower by play, so only the number of cuts can vary. Crowned and gem Labours open with the super-opponents; the others open with early Factor Shifts. The `labours` query parameter opens every Labour.
 
 ## Arms
 
