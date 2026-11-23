@@ -163,9 +163,9 @@ export class HydraView {
   }
 
   /** Draws a head toward a screen point by pull and turns its gaze to another by look; positive joy cheers it, negative saddens it. */
-  lure(slot: number, x: number, y: number, pull: number, gazeX: number, gazeY: number, look: number, joy: number): void {
+  lure(slot: number, x: number, y: number, pull: number, gazeX: number, gazeY: number, look: number, joy: number, brisk = 0): void {
     const c = this.camera;
-    this.moods.lure(slot, (x - c.x) / c.scale, (y - c.y) / c.scale, pull, (gazeX - c.x) / c.scale, (gazeY - c.y) / c.scale, look, joy);
+    this.moods.lure(slot, (x - c.x) / c.scale, (y - c.y) / c.scale, pull, (gazeX - c.x) / c.scale, (gazeY - c.y) / c.scale, look, joy, brisk);
   }
 
   /** Returns the screen x of a tree node, or of the body without one. */
@@ -362,7 +362,7 @@ export class HydraView {
     this.body.fade(step);
     this.fadeWash(step);
     this.moods.stepPose(slots, step, time, camera.x, camera.y, camera.scale, pointerX, pointerY);
-    this.motion.step(slots, step, time, this.moods.lean, this.moods.reach);
+    this.motion.step(slots, step, time, this.moods.lean, this.moods.reach, this.moods.brisk);
     this.drop();
     this.beat.update(time, slots.maxDepth);
     this.necks.draw(slots, time, camera.scale);

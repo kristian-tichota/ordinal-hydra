@@ -31,11 +31,14 @@ const CATCH_LATE = 0.4;
 const MISS_ODDS = 0.025;
 const SERVE_AFTER = 1.5;
 const LUNGE = 0.35;
-const HOLD_MIN = 0.5;
-const HOLD_MAX = 0.75;
-const THROW_PART = 0.2;
-const WIND_UP = 0.45;
-const FOLLOW = 0.7;
+const HOLD_MIN = 0.75;
+const HOLD_MAX = 0.95;
+const THRUST = 0.26;
+const SINK = 0.45;
+const DRAW_BACK = 0.9;
+const RISE = 0.9;
+const LEAD = 0.8;
+const SETTLE_IN = 22;
 /** Mood flag of aimAt: the head moves briskly, as in a throw. */
 export const BRISK = 1;
 const SHADE_ALPHA = 0.25;
@@ -188,6 +191,9 @@ export class Toys {
   private ballHolder = -1;
   private ballHold = 0;
   private ballNext = -1;
+  /** Where the holder's head stood when it caught the ball; its wind-up moves relative to this point. */
+  private ballHX = 0;
+  private ballHY = 0;
   private serve = 0;
   private hoopMode = 0;
   private hoopHolder = -1;
@@ -434,7 +440,7 @@ export class Toys {
     if (this.ballHolder >= f.count || this.ballNext >= f.count) this.ballHolder = this.ballNext = -1;
     if (this.ballHolder >= 0 && this.held !== BALL) {
       const h = this.ballHolder;
-      this.mouth(h, r, f);
+      this.mouth(h, r, f, 1 - Math.exp(-dt * SETTLE_IN));
       this.ballVX = this.ballVY = 0;
       this.ballHold -= dt;
       if (this.ballHold <= 0) {
@@ -494,13 +500,13 @@ export class Toys {
     this.shade(this.ballShade, this.ballX, ground, ground - r - this.ballY, r, f);
   }
 
-  /** Sets the ball at the mouth of head h: just past the head along its neck. */
-  private mouth(h: number, r: number, f: Field): void {
+  /** Moves the ball by share k toward the mouth of head h: just past the head along its neck. */
+  private mouth(h: number, r: number, f: Field, k: number): void {
     const dx = f.x[h] - f.px[h];
     const dy = f.y[h] - f.py[h];
     const d = Math.max(1e-3, Math.hypot(dx, dy));
-    this.ballX = f.x[h] + (dx / d) * (f.r[h] * 0.6 + r * 0.5);
-    this.ballY = f.y[h] + (dy / d) * (f.r[h] * 0.6 + r * 0.5);
+    this.ballX += (f.x[h] + (dx / d) * (f.r[h] * 0.6 + r * 0.5) - this.ballX) * k;
+    this.ballY += (f.y[h] + (dy / d) * (f.r[h] * 0.6 + r * 0.5) - this.ballY) * k;
   }
 
   /** Head h catches the ball and holds it for a moment, choosing whom to throw it to next. */
@@ -510,21 +516,23 @@ export class Toys {
     this.ballNext = c >= 0 ? c : h;
     this.ballCatcher = -1;
     this.ballHold = rand(HOLD_MIN, HOLD_MAX);
+    this.ballHX = f.x[h];
+    this.ballHY = f.y[h];
     f.claim(h, TOY + BALL, this.ballHold + 0.4);
     if (this.ballNext !== h) f.claim(this.ballNext, TOY + BALL, this.ballHold + 1.6);
     f.cheer(h);
   }
 
-  /** Aims the holder: it draws its head back away from the receiver, then swings it toward the receiver to throw. */
+  /** Aims the holder from where it caught the ball: it sinks down and back, away from the receiver, then thrusts up toward the receiver, and the ball leaves at the top of the thrust. */
   private windUp(h: number, f: Field, out: Float32Array): number {
     const c = this.ballNext;
-    const tx = c >= 0 && c !== h ? f.x[c] : f.x[h];
-    const ty = c >= 0 && c !== h ? f.y[c] : f.y[h] - f.reach[h] * 3;
-    const dx = tx - f.x[h];
-    const dy = ty - f.y[h];
-    const d = Math.max(1e-3, Math.hypot(dx, dy));
-    const swing = f.reach[h] * (this.ballHold > THROW_PART ? -WIND_UP : FOLLOW);
-    return aimAt(out, f.x[h] + (dx / d) * swing, f.y[h] + (dy / d) * swing, tx, ty, 1, BRISK);
+    const self = c < 0 || c === h;
+    const tx = self ? this.ballHX : f.x[c];
+    const ty = self ? this.ballHY - f.reach[h] * 3 : f.y[c];
+    const side = self ? (f.x[h] >= f.px[h] ? 1 : -1) : Math.sign(tx - this.ballHX) || 1;
+    const reach = f.reach[h];
+    if (this.ballHold > THRUST) return aimAt(out, this.ballHX - side * DRAW_BACK * reach, this.ballHY + SINK * reach, tx, ty, 1, BRISK);
+    return aimAt(out, this.ballHX + side * LEAD * reach, this.ballHY - RISE * reach, tx, ty, 1, BRISK);
   }
 
   /** Sends the ball on a ballistic arc that meets head c where that head stands now, or rarely wide of it; c waits for it. */

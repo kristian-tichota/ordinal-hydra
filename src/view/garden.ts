@@ -375,6 +375,7 @@ export class GardenShow implements Field {
   /** Eases head h toward its pastime's targets and hands them to its hydra. */
   private steer(h: number, slow: number, brisk: number, fade: number): void {
     let ease = slow;
+    let quick = 0;
     const t = this.task[h];
     let pull = 0;
     let gx = this.tx[h];
@@ -401,7 +402,10 @@ export class GardenShow implements Field {
       lx = this.aimed[2];
       ly = this.aimed[3];
       joy = this.aimed[4] < 0 ? -0.9 : 0.35 + 0.5 * pull;
-      if (this.aimed[4] === BRISK) ease = brisk;
+      if (this.aimed[4] === BRISK) {
+        ease = brisk;
+        quick = 1;
+      }
     }
     const busy = t !== IDLE ? 1 : 0;
     this.weight[h] += (busy - this.weight[h]) * fade;
@@ -419,7 +423,7 @@ export class GardenShow implements Field {
     }
     const w = this.weight[h];
     const v = this.views[this.spec[h]]!;
-    v.lure(this.slot[h], this.tx[h], this.ty[h], this.pullOf[h] * w, this.lx[h], this.ly[h], 0.9 * w, joy * w);
+    v.lure(this.slot[h], this.tx[h], this.ty[h], this.pullOf[h] * w, this.lx[h], this.ly[h], 0.9 * w, joy * w, quick * w);
   }
 
   /** Picks up the toy under a screen point, or else selects the reached milestone there and pokes its hydra; elsewhere it clears the selection. */

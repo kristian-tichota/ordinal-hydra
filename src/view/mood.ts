@@ -51,6 +51,8 @@ const MENACE_REACH = 220;
 /** Largest bend, in radians, and stretch, in neck lengths, of a lured head. */
 export const LURE_BEND = 1.1;
 export const LURE_REACH = 0.9;
+/** Extra spring rate, as a multiple, of a head moving briskly. */
+export const BRISK_GAIN = 2;
 const LURE_SHRINK = -0.35;
 
 /** Rows indexed by expression: posture and the two idle oscillations. */
@@ -178,6 +180,8 @@ export class Moods {
   private readonly lureGY = new Float32Array(SLOTS);
   private readonly lureLook = new Float32Array(SLOTS);
   private readonly lureJoy = new Float32Array(SLOTS);
+  /** How briskly each head's neck follows its lure, 0 calm to 1 a throw; the joints read it too. */
+  readonly brisk = new Float32Array(SLOTS);
   private lastPY = NaN;
   private speed = 0;
 
@@ -215,7 +219,7 @@ export class Moods {
       this.swayPh[s] = (h & 1023) / 163;
       this.bobPh[s] = ((h >>> 10) & 1023) / 163;
       this.poke[s] = this.pet[s] = this.flinch[s] = 0;
-      this.lurePull[s] = this.lureLook[s] = this.lureJoy[s] = 0;
+      this.lurePull[s] = this.lureLook[s] = this.lureJoy[s] = this.brisk[s] = 0;
       this.glanceT[s] = 0;
       this.glanceWait[s] = 1 + Math.random() * 3;
       this.glanceSlot[s] = -1;
@@ -237,7 +241,8 @@ export class Moods {
   }
 
   /** Draws one head toward a world point by pull and turns its gaze to another by look; positive joy cheers it, negative saddens it. */
-  lure(s: number, x: number, y: number, pull: number, gazeX: number, gazeY: number, look: number, joy: number): void {
+  lure(s: number, x: number, y: number, pull: number, gazeX: number, gazeY: number, look: number, joy: number, brisk = 0): void {
+    this.brisk[s] = brisk;
     this.lureX[s] = x;
     this.lureY[s] = y;
     this.lurePull[s] = pull;
@@ -521,8 +526,9 @@ export class Moods {
         this.leanGoal[s] += (bend - this.leanGoal[s]) * pull;
         reachGoal += (stretch - reachGoal) * pull;
       }
-      settle(this.reach, this.vreach, s, reachGoal, POSE_W, dt);
-      settle(this.lean, this.vlean, s, this.leanGoal[s], POSE_W, dt);
+      const poseW = POSE_W * (1 + BRISK_GAIN * this.brisk[s]);
+      settle(this.reach, this.vreach, s, reachGoal, poseW, dt);
+      settle(this.lean, this.vlean, s, this.leanGoal[s], poseW, dt);
     }
   }
 
