@@ -5,6 +5,7 @@ import type { Game, Ui } from "./contract";
 import { buildControls } from "./controls";
 import { put } from "./dom";
 import { duelOverlay } from "./duel";
+import { labourOverlay } from "./labour";
 import { ICON, TAB_ICON } from "./format";
 import { buildHud } from "./hud";
 import { arenaPage } from "./pages/arena";
@@ -50,8 +51,7 @@ export function buildUi(game: Game): Ui {
   tabs.add("Arena", (s) => begun(s) || s.best.markups > 0, arenaPage(game, tabs), TAB_ICON.arena);
   tabs.add("Options", () => true, optionsPage(game, confirm, tabs), ICON.gear, true);
   const duel = duelOverlay();
-  const labour = duelOverlay();
-  labour.root.classList.add("labour");
+  const labour = labourOverlay(game);
   put(app, hud.root, controls.root, tabs.panel, toasts.root);
   document.body.append(duel.root, labour.root);
   tabs.close();
@@ -63,6 +63,7 @@ export function buildUi(game: Game): Ui {
       hud.update(s);
       controls.update(s);
       tabs.update(s);
+      labour.update(game.labourRun());
       announcer.update(s);
       transition.update(s);
     },

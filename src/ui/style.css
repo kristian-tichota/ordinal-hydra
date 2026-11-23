@@ -1301,9 +1301,29 @@ button.arm::after {
   color: var(--strong);
 }
 
-.card.labour .picks button .g {
+.duel .acts {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+  pointer-events: auto;
+}
+
+.duel .acts button {
+  box-shadow: 0 1px 0 var(--line), inset 0 0 0 1px var(--line);
+}
+
+.duel .acts button .g {
   width: 13px;
   height: 13px;
+  margin-right: 3px;
+  vertical-align: -2px;
+}
+
+.duel .acts button[aria-pressed="true"] {
+  background: var(--strong);
+  color: var(--bg);
 }
 
 .duel .end {

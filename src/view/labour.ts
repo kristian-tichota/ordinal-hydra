@@ -60,6 +60,9 @@ export class LabourShow {
   private sweepStep = 1;
   private shown = 0;
   private written = "";
+  private aimed = NONE;
+  private aimable = false;
+  private cursor = "";
   private onWon: (spec: LabourSpec) => void = () => undefined;
 
   constructor(
@@ -110,7 +113,7 @@ export class LabourShow {
     this.run = null;
     this.view.world.visible = this.layer.visible = false;
     this.overlay.root.hidden = true;
-    this.canvas.style.cursor = "";
+    this.canvas.style.cursor = this.cursor = "";
   }
 
   restart(): void {
@@ -132,6 +135,7 @@ export class LabourShow {
     this.pending = null;
     this.target = NONE;
     this.sweeping = false;
+    this.aimed = NONE;
   }
 
   sit(seat: Seat): void {
@@ -143,7 +147,9 @@ export class LabourShow {
   }
 
   arm(weapon: Weapon): void {
-    if (this.run && !this.busy) this.run.weapon = this.run.weapon === weapon ? "club" : weapon;
+    if (!this.run || this.busy) return;
+    this.run.weapon = this.run.weapon === weapon ? "club" : weapon;
+    this.aimed = NONE;
   }
 
   /** Plays the note. */
@@ -157,10 +163,7 @@ export class LabourShow {
   }
 
   undo(): void {
-    const run = this.run;
-    if (!run) return;
-    const waiting = this.crabIn > 0 || this.pending !== null;
-    if (!undo(run) && !waiting) return;
+    if (!this.run || !undo(this.run)) return;
     this.halt();
     this.rest();
   }
@@ -192,6 +195,7 @@ export class LabourShow {
     this.stageAt = 0;
     this.gap = Math.min(STAGE_SECONDS, CUT_SECONDS / Math.max(1, this.stages.length));
     this.clock = this.gap;
+    this.aimed = NONE;
     if (this.stages.length === 0) this.settle();
     else this.write();
   }
@@ -367,8 +371,13 @@ export class LabourShow {
     const run = this.run!;
     const free = !this.busy && run.phase === "play" && !run.crab;
     const id = free ? this.pick(px, py) : NONE;
-    const ok = id !== NONE && (id === FOLD || aim(run, id) !== null);
-    this.canvas.style.cursor = ok ? "pointer" : "";
+    if (id !== this.aimed) {
+      this.aimed = id;
+      this.aimable = id !== NONE && (id === FOLD || aim(run, id) !== null);
+    }
+    const ok = this.aimable;
+    const cursor = ok ? "pointer" : "";
+    if (cursor !== this.cursor) this.canvas.style.cursor = this.cursor = cursor;
     const at = ok ? this.indexOf.get(id) : undefined;
     this.ring.visible = at !== undefined;
     if (at === undefined) return;

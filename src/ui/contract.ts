@@ -133,6 +133,10 @@ export interface DuelOverlay {
   end: HTMLButtonElement;
 }
 
+export interface LabourOverlay extends DuelOverlay {
+  update(run: Run | null): void;
+}
+
 /** Handles the entry, input, and duel view use to drive the interface. */
 export interface Ui {
   update(): void;
@@ -146,5 +150,5 @@ export interface Ui {
   press: { boost(): void; refund(): void; collapse(): void };
   holdTargets: { successor: HTMLButtonElement; maximize: HTMLButtonElement; markup: HTMLButtonElement };
   duel: DuelOverlay;
-  labour: DuelOverlay;
+  labour: LabourOverlay;
 }
