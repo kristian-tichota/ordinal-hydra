@@ -2157,12 +2157,6 @@ kbd {
   margin-top: 8px;
 }
 
-.puzzling .hud .hardy,
-.puzzling .hud .chips,
-.puzzling .hud .metric {
-  visibility: hidden;
-}
-
 .pg-stage {
   position: fixed;
   inset: 0;

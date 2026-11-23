@@ -203,7 +203,6 @@ export class Controller implements Game {
     this.puzzleShow.open(spec, (won) => {
       if (!this.s.puzzles.includes(won.id)) this.s.puzzles.push(won.id);
     });
-    document.body.classList.add("puzzling");
     this.fit();
   };
 
@@ -236,7 +235,6 @@ export class Controller implements Game {
   puzzleLeave = (): void => {
     if (!this.puzzleShow.active) return;
     this.puzzleShow.close();
-    document.body.classList.remove("puzzling");
     this.dirty = true;
     this.fit();
   };

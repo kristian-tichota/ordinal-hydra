@@ -15,7 +15,7 @@
 
 ## Interface Layout
 
-- Every page, Puzzles and the Playground included, is a side-panel tab. While the Playground is the current tab, or while a puzzle is played, its stage replaces the main hydra beside the panel; during a puzzle the header's numbers are hidden. The main game keeps running.
+- Every page, Puzzles and the Playground included, is a side-panel tab. While the Playground is the current tab, or while a puzzle is played, its stage replaces the main hydra beside the panel. The header, controls, and panel stay as they are, and the main game keeps running.
 - A puzzle shows a scoreboard of three labelled cells: the goal, the live `n`, and the cuts left. Pointing at a head tags the effect of cutting it: `×n` regrown copies, `+1` or `−1` on `n` for a head that falls, or `label −1` for Drain. Tool buttons carry their names and a one-line effect on hover.
 
 ## Pacing
