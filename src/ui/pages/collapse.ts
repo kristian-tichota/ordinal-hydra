@@ -34,7 +34,7 @@ export interface CollapsePage extends Page {
 /** Creates the Collapse tab: Cardinals, Collapse and restart, and its sub-tabs. */
 export function collapsePage(game: Game, confirm: Confirm, tabs: Tabs): CollapsePage {
   const restart = confirm.button("Restart", { name: "Restart", act: () => game.restartCollapse(), enabled: (s) => s.collapse.unlocked });
-  const collapse = confirm.button("", { name: "Collapse", act: () => game.collapse(), enabled: canCollapse, cls: "gold", hint: hint("collapse") });
+  const collapse = confirm.button("", { name: "Collapse", act: () => game.collapse(), enabled: canCollapse, cls: "gold", hint: hint("collapse"), resets: "Boosts, most upgrades, Challenge completions, and the run" });
   const page = tabbedPage(
     tabs,
     TAB.collapse,

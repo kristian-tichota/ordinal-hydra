@@ -69,6 +69,7 @@ export function omegaView(game: Game, confirm: Confirm): View {
       name: omegaName(n),
       act: () => (game.s.omega.active === n ? game.exitOmega() : game.enterOmega(n, [...chosen].sort((x, y) => x - y))),
       enabled: (s) => s.omega.active === n || canEnterOmega(s, n, chosen),
+      resets: "everything a Collapse resets, and all Boosts",
     });
     const c = challengeCard(root, omegaTitleHtml(n), spec.rule, spec.reward, go);
     if (picker) c.foot.before(picker.root);

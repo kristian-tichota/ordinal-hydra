@@ -39,7 +39,9 @@ export function buildUi(game: Game): Ui {
     const r = t.getBoundingClientRect();
     game.cheer(r.left + r.width / 2, r.top + r.height / 2);
   });
-  const confirm = new Confirm(toasts.show, state);
+  const confirm = new Confirm(toasts.show, state, () => {
+    if (game.s.settings.confirmResets) game.toggleSetting("confirmResets");
+  });
   const announcer = recordAnnouncer(toasts.show);
   const transition = portalTransition();
   const hud = buildHud();

@@ -88,7 +88,8 @@ Feature: Hydra view
     Then labels are names, numbers, and icons, and no text explains a mechanic
     And upgrades, Challenge rules and rewards, perks, and regrowth steps state their effect in one line
     And a purchase made in view flashes once
-    And Refund, Factor Boost, Challenge entry, and hard reset act only on a second press
+    And every action that resets the run acts only on a second press and names what it resets
+    And a "Don't ask again" button or the Confirm resets switch lets those actions act at once, while hard reset always asks
 
   Scenario: Side-panel tabs
     Then every page, Puzzles and the Playground included, is a side-panel tab

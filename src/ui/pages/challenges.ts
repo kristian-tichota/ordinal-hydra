@@ -2,7 +2,7 @@ import { CHALLENGES, CHALLENGE_NINE, CORE, KEY_ALEPHS } from "../../config";
 import { canComplete, canEnter } from "../../game/actions";
 import { omegaUnlocked } from "../../game/omega";
 import { NINE, challengeGoal, challengeReward, entered, hasAleph } from "../../game/rules";
-import type { Confirm, Guarded } from "../confirm";
+import { type Confirm, type Guarded, RUN_RESET } from "../confirm";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtmlOf, setOff, setShown, setTextOf } from "../dom";
 import { challengeName, challengeSvg, opCost, times } from "../format";
@@ -21,7 +21,7 @@ const challengeTitleHtml = (c: number): string => `${challengeSvg(c)}${challenge
 /** Creates the Challenge cards, Challenge 9 last once Aleph 10 is owned. */
 function challengeCards(game: Game, confirm: Confirm): View {
   const root = h("div");
-  const entry = (c: number): Guarded => confirm.button("Enter", { name: challengeName(c), act: () => game.enterChallenge(c), enabled: (s) => canEnter(s, c) });
+  const entry = (c: number): Guarded => confirm.button("Enter", { name: challengeName(c), act: () => game.enterChallenge(c), enabled: (s) => canEnter(s, c), resets: RUN_RESET });
   const cards = CHALLENGES.map((spec, i) => {
     const enter = entry(i + 1);
     const base = challengeCard(root, challengeTitleHtml(i + 1), spec.rule, spec.reward, enter);
@@ -66,11 +66,13 @@ export function challengesPage(game: Game, confirm: Confirm, tabs: Tabs): Page {
       { name: "Omega Challenges", view: omegaView(game, confirm), visible: omegaUnlocked },
     ],
     (root) => {
-      const complete = button("Complete", () => game.completeChallenge(), "primary");
-      const control = put(h("div", "row"), button("Exit", () => game.exitChallenge()), complete);
+      const complete = button("Complete", () => game.completeChallenge(), "primary", `Resets ${RUN_RESET}`);
+      const exit = confirm.button("Exit", { name: "Leaving the Challenge", act: () => game.exitChallenge(), enabled: (s) => s.challenge > 0, resets: RUN_RESET });
+      const control = put(h("div", "row"), exit.el, complete);
       root.append(control);
       return (s) => {
         setShown(control, s.challenge > 0);
+        exit.update(s);
         setOff(complete, !canComplete(s));
       };
     },

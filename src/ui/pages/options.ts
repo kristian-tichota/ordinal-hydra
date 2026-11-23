@@ -17,6 +17,7 @@ const SETTINGS: readonly { label: string; key: SettingKey; visible?: (s: State) 
   { label: "Bulk Boosting", key: "bulkBoost", visible: (s) => s.boostUnlocked },
   { label: "Boost before Refund", key: "boostOnRefund", visible: (s) => s.boostUnlocked },
   { label: "Boost before Challenge", key: "boostOnChallenge", visible: challengesUnlocked },
+  { label: "Confirm resets", key: "confirmResets", visible: (s) => s.boostUnlocked || challengesUnlocked(s) },
 ];
 
 const kbd = (keys: string): string =>

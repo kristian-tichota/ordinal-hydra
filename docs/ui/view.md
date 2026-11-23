@@ -18,6 +18,8 @@
 - Every page, Puzzles and the Playground included, is a side-panel tab. While the Playground is the current tab, or while a puzzle is played, its stage replaces the main hydra beside the panel. The header, controls, and panel stay as they are, and the main game keeps running.
 - A puzzle shows a scoreboard of three labelled cells: the goal, the live `n`, and the cuts left. Pointing at a head tags the effect of cutting it: `×n` regrown copies, `+1` or `−1` on `n` for a head that falls, or `label −1` for Drain. Tool buttons carry their names and a one-line effect on hover.
 
+- The header shows the active Challenge or Omega Challenge as a red chip with its glyph; the chip turns blue once the goal is met. Every action that resets the run (Factor Boost, Refund, entering or leaving a Challenge, Omega Challenges, Collapse) acts only on a second press, and its prompt names what it resets. The prompt's "Don't ask again" button and the Confirm resets switch in Options let these actions act at once; hard reset always asks.
+
 ## Pacing
 
 - `src/view/pace.ts` chooses the shown ordinal from the live one every frame, so that the hydra changes at most about five times per second.

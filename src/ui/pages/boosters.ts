@@ -2,7 +2,7 @@ import { KEY_UPGRADES, UPGRADES, type UpgradeSpec } from "../../config";
 import { canBoost, upgradeAvailable, upgradeVisible } from "../../game/actions";
 import { boostBulk, boostCost, boostMult, boosters, has, incrementyUnlocked, singLevel, spentBoosters, tier2Speed, upgradeCost } from "../../game/rules";
 import type { State } from "../../game/state";
-import type { Confirm } from "../confirm";
+import { type Confirm, RUN_RESET } from "../confirm";
 import type { Game } from "../contract";
 import { h, setClass, setHtmlOf, setShown } from "../dom";
 import { ICON, boldHtml, boosterCost, psiOpHtml, shortHtml, speedHtml } from "../format";
@@ -85,8 +85,8 @@ function upgradesView(game: Game, confirm: Confirm): View {
 
 /** Creates the Boosters tab: Factor Boost, Refund, upgrades, Tier 2, and Incrementy. */
 export function boostersPage(game: Game, confirm: Confirm, tabs: Tabs): BoostersPage {
-  const boost = confirm.button("", { name: "Factor Boost", act: () => game.boost(), enabled: canBoost, cls: "gold", hint: hint("boost") });
-  const refund = confirm.button("", { name: "Refund", act: () => game.refund(), enabled: (s) => spentBoosters(s) > 0, hint: hint("refund") });
+  const boost = confirm.button("", { name: "Factor Boost", act: () => game.boost(), enabled: canBoost, cls: "gold", hint: hint("boost"), resets: RUN_RESET });
+  const refund = confirm.button("", { name: "Refund", act: () => game.refund(), enabled: (s) => spentBoosters(s) > 0, hint: hint("refund"), resets: `upgrades, ${RUN_RESET}` });
   const page = tabbedPage(
     tabs,
     TAB.boosters,
