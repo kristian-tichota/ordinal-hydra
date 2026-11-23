@@ -128,7 +128,7 @@ describe("Labours", () => {
     expect(contest(spec, right ? "second" : "first").phase).toBe("lost");
   });
 
-  it("ends a run by its count and its cuts, and takes clicks back", () => {
+  it("judges a run only when slain or out of cuts, and takes clicks back", () => {
     const run = enter(LABOURS.find((l) => l.id === "exact-2")!);
     click(run, moves(run.pos)[0]!);
     expect([run.left, run.pos.loose, run.loose.length, run.pos.hydra.key]).toEqual([3, 1, 1, "0(0(0)0(0))"]);
@@ -139,7 +139,9 @@ describe("Labours", () => {
     expect([run.phase, total(run.pos)]).toEqual(["won", 6]);
     expect(undo(run) && undo(run) && undo(run) && undo(run) && !undo(run)).toBe(true);
     strike(run, run.loose[0]!);
+    click(run, moves(run.pos)[0]!);
+    expect([run.phase, run.left, run.pos.hydra.kids.length]).toEqual(["play", 2, 3]);
     while (run.phase === "play") click(run, moves(run.pos)[0]!);
-    expect([run.phase, run.left]).toEqual(["lost", 2]);
+    expect([run.phase, run.left, slain(run.pos)]).toEqual(["lost", 0, false]);
   });
 });

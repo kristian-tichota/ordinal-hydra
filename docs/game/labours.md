@@ -7,7 +7,7 @@ A Labour is a hand-cut puzzle on a small foe hydra in the Arena tab. The player 
 - The state is the hydra, the counter `n`, and the cuts left. Every click is one cut.
 - A root head falls and `n` rises by 1. Any other plain head trims its neck, which regrows to `n` copies. A crowned or gem head grafts `n` nested copies, as in a duel (`docs/game/arena.md`).
 - When only root heads remain, they fall without clicks. The count is `n` plus those heads.
-- A Labour is lost when the count misses the goal, when the cuts run out, or when the hydra holds more nodes above its root necks than cuts remain.
+- A Labour is lost when the slain hydra misses the goal or when the cuts run out. No verdict comes earlier, except past 64 nodes above the root necks, which no Labour can clear.
 - Root necks of a Labour hydra MUST be plain.
 
 ## Kinds

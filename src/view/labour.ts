@@ -27,8 +27,8 @@ const REACH = 1.6;
 const MIN_REACH = 18;
 const SOLVED = "Solved";
 const MISSED = "Missed";
-const OVER = "Too many";
 const SPENT = "Out of cuts";
+const OVERGROWN = "Overgrown";
 
 const keyOf = (id: number): number => (Math.imul(id + 7, 0x9e3779b1) ^ 0x5bd1e995) | 0;
 
@@ -304,8 +304,7 @@ export class LabourShow {
     o.who.innerHTML = `<b>${GOAL_SIGN[spec.goal]} ${spec.count}</b> · ${run.left} cut${run.left === 1 ? "" : "s"}`;
     o.count.textContent = String(this.shown + (this.sweeping || slain(pos) ? pos.bank : 0));
     o.total.textContent = pos.bank > 0 && !slain(pos) ? `Σ ${pos.n + pos.bank}` : "";
-    const beyond = spec.goal !== "least" && total(pos) + pos.hydra.kids.length > spec.count;
-    const lost = slain(pos) ? MISSED : beyond ? OVER : SPENT;
+    const lost = slain(pos) ? MISSED : run.left === 0 ? SPENT : OVERGROWN;
     o.verdict.textContent = !this.judged ? "" : run.phase === "won" ? SOLVED : lost;
   }
 

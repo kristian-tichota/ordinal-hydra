@@ -196,12 +196,15 @@ export function sit(run: Run, seat: Seat): void {
   run.phase = "play";
 }
 
-/** Returns the phase after a move; a position past its bounds is lost. */
+/** The nodes above the root necks that no Labour of at most 32 cuts can clear. */
+export const OVERGROWN = 64;
+
+/** Returns the phase after a move: lost only when slain short, out of cuts, or overgrown. */
 function judge(run: Run): Phase {
   const { pos, goal, left } = run;
   if (slain(pos)) return met(goal, total(pos)) ? "won" : "lost";
-  if (!feasible(pos, goal)) return "lost";
-  return (run.seat ? (!run.crab && left === 0) || owed(pos) > 2 * left + 1 : owed(pos) > left) ? "lost" : "play";
+  const spent = left === 0 && !(run.seat && run.crab);
+  return spent || owed(pos) > OVERGROWN ? "lost" : "play";
 }
 
 /** Removes a loose head by id, or the oldest one; returns its id. */

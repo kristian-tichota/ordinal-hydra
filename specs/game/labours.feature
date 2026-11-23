@@ -25,6 +25,10 @@ Feature: Labours
     Then the Labour hydra has the shape of the player's hydra in the opponent colour
     And it sways less, and its heads glare at the pointer
 
+  Scenario: Late verdict
+    Then a doomed line plays on until the hydra is slain or the cuts are spent
+    And root heads still fall by themselves once nothing else remains
+
   Scenario: Free retries
     Then Undo and Restart cost nothing
     And the main game keeps running
