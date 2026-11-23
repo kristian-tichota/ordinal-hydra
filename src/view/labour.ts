@@ -301,7 +301,8 @@ export class LabourShow {
     if (state === this.written) return;
     this.written = state;
     const o = this.overlay;
-    o.who.innerHTML = `<b>${GOAL_SIGN[spec.goal]} ${spec.count}</b> · ${run.left} cut${run.left === 1 ? "" : "s"}`;
+    const cuts = `${run.left} cut${run.left === 1 ? "" : "s"}`;
+    o.who.innerHTML = spec.byCuts ? `<b>${cuts}</b>` : `<b>${GOAL_SIGN[spec.goal]} ${spec.count}</b> · ${cuts}`;
     o.count.textContent = String(this.shown + (this.sweeping || slain(pos) ? pos.bank : 0));
     o.total.textContent = pos.bank > 0 && !slain(pos) ? `Σ ${pos.n + pos.bank}` : "";
     const lost = slain(pos) ? MISSED : run.left === 0 ? SPENT : OVERGROWN;

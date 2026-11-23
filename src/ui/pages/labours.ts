@@ -5,7 +5,7 @@ import { button, h, setClass, setHtml, setShown, setText } from "../dom";
 import { type View, card, section, setPicked } from "../kit";
 
 const NUMERALS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"];
-const goalHtml = (spec: LabourSpec): string => `${GOAL_SIGN[spec.goal]} <b>${spec.count}</b> · ${spec.cuts} cuts · r(n) = n · n₀ = ${spec.n0}`;
+const goalHtml = (spec: LabourSpec): string => `${spec.byCuts ? "≤" : `${GOAL_SIGN[spec.goal]} <b>${spec.count}</b> ·`} ${spec.byCuts ? `<b>${spec.cuts}</b>` : spec.cuts} cuts · r(n) = n · n₀ = ${spec.n0}`;
 
 /** Creates the Labours view: the Labour in progress, then every open Labour by kind. */
 export function laboursView(game: Game): View {
