@@ -1,4 +1,5 @@
 import { Container, type Sprite } from "pixi.js";
+import { sound } from "../audio/sound";
 import { TOYS } from "../config";
 import type { Fx } from "./fx";
 import { LURE_BEND, LURE_REACH } from "./mood";
@@ -308,6 +309,7 @@ export class Toys {
     this.grabX = this.prevX = x;
     this.grabY = this.prevY = y;
     this.throwVX = this.throwVY = 0;
+    sound.play("catch", x);
     if (k === HOOP) {
       this.hoopMode = 2;
       this.hoopHolder = this.hoopCatcher = -1;
@@ -331,6 +333,7 @@ export class Toys {
     const vx = clamp(this.throwVX, -THROW_MAX * s, THROW_MAX * s);
     const vy = clamp(this.throwVY, -THROW_MAX * s, THROW_MAX * s);
     const h = nearest(f, this.grabX, this.grabY);
+    sound.play("toss", this.grabX, 0, 0.4 + (0.6 * Math.hypot(vx, vy)) / (THROW_MAX * s));
     if (k === BALL) {
       if (Math.hypot(vx, vy) < TOSS_BELOW * s && h >= 0) this.pass(h, f);
       else {
@@ -558,12 +561,14 @@ export class Toys {
       this.ballY += this.ballVY * dt;
       if (this.ballX < f.left + r || this.ballX > f.right - r) {
         this.ballX = clamp(this.ballX, f.left + r, f.right - r);
+        sound.play("bounce", this.ballX, 0, Math.min(1, Math.abs(this.ballVX) / (THROW_MAX * s)));
         this.ballVX = -this.ballVX * 0.7;
         this.ballCatcher = -1;
       }
       const floor = f.floor(this.ballX) - r;
       if (this.ballY >= floor) {
         this.ballY = floor;
+        if (this.ballVY >= BOUNCE * s) sound.play("bounce", this.ballX, 0, Math.min(1, this.ballVY / (THROW_MAX * s)));
         this.ballVY = Math.abs(this.ballVY) < BOUNCE * s ? 0 : -this.ballVY * 0.55;
         this.ballVX = (this.ballVX + g * slope(f, this.ballX) * dt) * Math.exp(-1.8 * dt);
         if (this.ballVY === 0 && Math.abs(this.ballVX) < REST_SPEED * s && Math.abs(slope(f, this.ballX)) < 0.02) this.ballVX = 0;
@@ -614,6 +619,7 @@ export class Toys {
     this.ballHX = f.x[h];
     this.ballHY = f.y[h];
     f.claim(h, TOY + BALL, this.ballHold + 0.4);
+    sound.play("catch", f.x[h]);
     if (this.ballNext !== h) f.claim(this.ballNext, TOY + BALL, this.ballHold + 1.6);
     f.cheer(h);
   }
@@ -707,6 +713,7 @@ export class Toys {
         if (!touches(f, h, this.bx[i], this.by[i], this.br[i])) continue;
         this.blive[i] = 0;
         this.fx.ring(this.bx[i], this.by[i], this.br[i] * 2.4, this.tint);
+        sound.play("bubble", this.bx[i], Math.round(11 - this.br[i] / s));
         f.cheer(h);
       }
       sprite.visible = this.blive[i] === 1;

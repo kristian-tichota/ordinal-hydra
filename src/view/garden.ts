@@ -1,4 +1,5 @@
 import { Container, Graphics, type Sprite } from "pixi.js";
+import { sound } from "../audio/sound";
 import { MILESTONES, SOLARIZED, TOYS, VIEW } from "../config";
 import { firstOrd } from "../game/playground";
 import type { State } from "../game/state";
@@ -448,6 +449,7 @@ export class GardenShow implements Field {
     const hit = i >= 0 && i < COUNT && this.views[i] !== null && y >= this.tip[i] - HEADROOM && y <= this.gy[i] + LABELS;
     if (!hit) return this.pick(-1);
     this.views[i]!.poke(x, y);
+    sound.play("poke", x);
     this.pick(i);
   }
 

@@ -1,3 +1,4 @@
+import { sound } from "../audio/sound";
 import { VIEW } from "../config";
 import { hasPerk } from "../game/arena";
 import { inChal, inVerse, psiMode } from "../game/rules";
@@ -48,10 +49,12 @@ function bindMoods(view: HydraView): void {
     const b = e.target instanceof Element ? e.target.closest("button") : null;
     if (!b || b.disabled) return;
     const [x, y] = center(b);
+    sound.play("tick", x);
     if (interestOf(b) !== DREAD) view.feel(HAPPY, 0.45, x, y, 0.9);
     if (b === over) view.attend(x, y, interestOf(b));
   });
   for (const type of ["pointermove", "pointerdown", "keydown", "wheel"]) window.addEventListener(type, () => view.wake(), { passive: true });
+  for (const type of ["pointerdown", "pointerup", "keydown"]) window.addEventListener(type, sound.unlock, { capture: true, passive: true });
 }
 
 /** Binds pointer, hold-to-repeat, keyboard, and hydra mood input; returns the live pointer position. */
@@ -66,6 +69,7 @@ export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: Per
     if (game.puzzleShow.active) return game.puzzleShow.click(e.clientX, e.clientY);
     if (game.gardenShow.shown) return game.gardenShow.press(e.clientX, e.clientY);
     view.poke(e.clientX, e.clientY);
+    sound.play("poke", e.clientX);
     if (game.duelShow.active) game.duelShow.hurry();
     else game.successor();
   });

@@ -1,6 +1,7 @@
 import Decimal from "break_eternity.js";
 import type { Container } from "pixi.js";
-import { OPPONENTS, ROLE, type RuleId, SOLARIZED, type Style, type TierSpec, VIEW } from "../config";
+import { sound } from "../audio/sound";
+import { ABILITY_CUES, OPPONENTS, ROLE, type RuleId, SOLARIZED, type Style, type TierSpec, VIEW } from "../config";
 import { type DuelResult, goalStrength, opponent, regrowthLabel } from "../game/arena";
 import { BLOW, BRISK, type Battle, type Fighter, HEADS, LITERAL, PACED, type Regrowth, type Rules, type Strength, type TermBattle, TermUnfold, Unfold, VISIBLE, cmpStrength, cutDepth, seek, shaveTerm, shownTerm, strengthHtml, tally, termDepth, weaken, windingDown, windingDownTerm } from "../math/battle";
 import { bigText, numText } from "../math/magnitude";
@@ -347,6 +348,7 @@ export class DuelShow {
     this.acts.push(a);
     if (a.rule === "brace") return;
     this.seen.add(a.rule);
+    sound.play(ABILITY_CUES[a.rule], a.x);
     this.feats.cast(a.rule, a.held, this.token.restX, this.token.restY, a.x, a.y, a.strong, a.angle);
   }
 
@@ -363,6 +365,7 @@ export class DuelShow {
       return;
     }
     if (act.held) {
+      sound.play("ward", act.x);
       this.feats.land(act.rule, this.token.restX, this.token.restY, act.x, act.y, act.strong);
       return view.feel(act.rule === "lull" ? EXCITED : HAPPY, 1.2, NaN, NaN, 1.8);
     }
@@ -427,8 +430,12 @@ export class DuelShow {
   /** Lands one snapshot: the cut falls, the hydra regrows, the counters move, and the opponent's abilities answer. */
   private land(focus: number): void {
     this.struck = true;
-    if (focus > 0) this.cut(focus);
-    if (focus > 0) this.view.hit(focus);
+    if (focus > 0) {
+      this.cut(focus);
+      this.view.hit(focus);
+      sound.play("strike", this.cutX);
+      sound.play("cut", this.cutX, Math.min(6, Math.max(0, this.buf.depth[focus]! - 1)));
+    }
     const before = this.tb ?? this.battle;
     const stump = this.stump();
     this.stumpAngle = focus > 0 ? this.view.rootAngle(focus) : 0;
@@ -551,6 +558,7 @@ export class DuelShow {
       this.tb = { term, n: tb.n, regrew: tb.regrew, gain: tb.gain, mark: tb.mark };
       this.show();
       this.token.strike();
+      sound.play("strike");
     }
     const s = Math.min(1, elapsed / this.descentMs);
     const a = this.sweepFrom + (this.sweepTo - this.sweepFrom) * s * s * (3 - 2 * s);
@@ -585,6 +593,7 @@ export class DuelShow {
       if (!this.reached) view.popOne(view.popSlot[i]);
       if (this.strikes.far && this.popped % arrowStride === 0) this.strikes.volleyShot(view.popX[i], view.popY[i]);
       this.fx.pop(view.popX[i], view.popY[i], 26, view.popTint[i], this.counterX, this.counterY, 1);
+      sound.play("count", view.popX[i], Math.min(this.popped, 6));
     }
     const steps = Math.min(CLIMB, this.reach - this.climbFrom);
     const step = Math.min(steps, Math.floor(t * (steps + 1)));
@@ -604,6 +613,7 @@ export class DuelShow {
     this.ui.duel.verdict.innerHTML = this.verdict;
     this.fx.ring(this.counterX, this.counterY, 90, this.tint);
     this.view.feel(this.gained ? EXCITED : SAD, 1.1, this.counterX, this.counterY, 3.5);
+    if (!this.gained) sound.play("miss", this.counterX);
   }
 
   private slain(): boolean {
@@ -747,6 +757,7 @@ export class DuelShow {
     for (; this.goalAt < this.goals.length && cmpStrength(s, this.goals[this.goalAt]) >= 0; this.goalAt++) fresh ||= this.won[this.goalAt];
     if (this.goalAt === from) return;
     if (fresh) this.fx.ring(this.counterX, this.counterY, 110, ROLE.currency);
+    sound.play(fresh ? "win" : "goal", this.counterX);
     if (this.sum) this.totalAnim = this.playAnim(this.ui.duel.total, this.totalAnim, BUMP, BUMP_MS);
     else this.countAnim = this.playAnim(this.ui.duel.count, this.countAnim, BUMP, BUMP_MS);
     this.view.feel(EXCITED, 0.9, this.counterX, this.counterY, 1.2);

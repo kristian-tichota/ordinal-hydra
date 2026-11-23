@@ -6,7 +6,7 @@ import type { Run, Weapon } from "../game/puzzles";
 export type Switch = "autoMax" | "autoMarkup" | "autoShift" | "autoBoost" | "autoBuy" | "autoComplete" | "autoCollapse" | "collapseFirst" | "advancedShift" | "darkMax";
 export type AutoLimit = "completeAt" | "eightAt" | "collapseAfter";
 export type Autoprestiger = "shiftAuto" | "boostAuto";
-export type SettingKey = Exclude<keyof State["settings"], "dark" | "perks" | "notation">;
+export type SettingKey = Exclude<keyof State["settings"], "dark" | "perks" | "notation" | "sound">;
 
 /** Ordinal, Markup, Tier 1 autoclickers, Factors, and Factor Shift. */
 interface MarkupCommands {
@@ -129,6 +129,7 @@ interface OptionCommands {
   toggleSetting(key: SettingKey): void;
   /** Steps the number notation: standard, scientific, engineering. */
   cycleNotation(): void;
+  cycleSound(): void;
   /** The ordinal the hydra shows: the live one, steadied through fast resets. */
   shownOrd(): number;
   toggleTheme(): void;

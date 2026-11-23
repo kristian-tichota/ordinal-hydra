@@ -1,3 +1,5 @@
+import { sound } from "../audio/sound";
+import { TOAST_CUES } from "../config";
 import { playgroundOpen } from "../game/playground";
 import { nextPuzzle } from "../game/puzzles";
 import { challengesUnlocked, inVerse } from "../game/rules";
@@ -38,6 +40,7 @@ export function buildUi(game: Game): Ui {
   const toasts = toastStack((t) => {
     const r = t.getBoundingClientRect();
     game.cheer(r.left + r.width / 2, r.top + r.height / 2);
+    sound.play(TOAST_CUES[t.dataset["key"] ?? ""] ?? "goal", r.left + r.width / 2);
   });
   const confirm = new Confirm(toasts.show, state, () => {
     if (game.s.settings.confirmResets) game.toggleSetting("confirmResets");

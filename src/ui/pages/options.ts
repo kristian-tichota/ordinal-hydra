@@ -1,3 +1,4 @@
+import { SOUND } from "../../config";
 import { challengesUnlocked } from "../../game/rules";
 import type { State } from "../../game/state";
 import type { Confirm } from "../confirm";
@@ -31,13 +32,15 @@ const KEYS_HTML = [...Object.values(HOTKEYS), TAB_KEYS, PIN_KEY].map(({ key, nam
 const earned = (s: State): boolean => s.records.achievements.length > 0;
 const NOTATION_NAMES = ["Standard", "Scientific", "Engineering"];
 
-/** Creates the Settings view: theme, switches, save transfer, hard reset, and keys. */
+/** Creates the Settings view: theme, notation, sound, switches, save transfer, hard reset, and keys. */
 function settingsView(game: Game, confirm: Confirm): View {
   const root = h("div");
   const theme = button("", () => game.toggleTheme(), "toggle", hint("theme"));
   line(root, "Theme", theme);
   const notation = button("", () => game.cycleNotation(), "toggle");
   line(root, "Notation", notation);
+  const audio = button("", () => game.cycleSound(), "toggle");
+  line(root, "Sound", audio);
   const rows = SETTINGS.map(({ label, key, visible }) => {
     const sw = toggle(() => game.toggleSetting(key));
     return { key, visible, sw, row: line(root, label, sw) };
@@ -64,6 +67,7 @@ function settingsView(game: Game, confirm: Confirm): View {
     update: (s) => {
       setText(theme, s.settings.dark ? "Dark" : "Light");
       setText(notation, NOTATION_NAMES[s.settings.notation] ?? NOTATION_NAMES[0]);
+      setText(audio, SOUND.names[s.settings.sound] ?? SOUND.names[2]);
       for (const { key, visible, sw, row } of rows) {
         setToggle(sw, s.settings[key]);
         if (visible) setShown(row.el, visible(s));

@@ -7,6 +7,7 @@ export * from "./puzzles";
 export * from "./omega";
 export * from "./playground";
 export * from "./singularity";
+export * from "./sound";
 export * from "./upgrades";
 export * from "./view";
 export * from "./verse";

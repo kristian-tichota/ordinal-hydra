@@ -1,4 +1,5 @@
 import { BitmapText, Container, Graphics, NineSliceSprite, type Sprite } from "pixi.js";
+import { sound } from "../audio/sound";
 import { GOAL_SIGN, LOOSE_SHOWN, PUZZLES, type PuzzleSpec, ROLE, SOLARIZED, type Seat, VIEW } from "../config";
 import { type Blow, type Run, type Side, type Weapon, aim, enter, freeze, reply, sing, sit, slain, strike, total, undo } from "../game/puzzles";
 import { type Hy, MARK, PORTAL_IN, PORTAL_OUT, node } from "../math/cut";
@@ -247,7 +248,9 @@ export class PuzzleShow {
   }
 
   restart(): void {
-    if (this.run) this.begin(this.run.spec);
+    if (!this.run) return;
+    this.begin(this.run.spec);
+    sound.play("restore");
   }
 
   private begin(spec: PuzzleSpec): void {
@@ -312,6 +315,7 @@ export class PuzzleShow {
     this.fx.glyph(this.tex.emblems[NOTE_EMBLEM]!, this.counterX(), this.counterY(), this.view.screenX(0), this.view.screenY(0) - 36, 36, 0.45, ROLE.foe, 0.15);
     this.view.feel(SLEEPY, 1.5, NaN, NaN, 1.8);
     if (run.pos.hydra2) this.view2.feel(SLEEPY, 1.5, NaN, NaN, 1.8);
+    sound.play("note", this.counterX());
     this.settle();
   }
 
@@ -325,6 +329,7 @@ export class PuzzleShow {
     const cy = this.counterY();
     this.fx.ring(cx, cy, 96, SOLARIZED.blue);
     this.fx.glyph(this.tex.emblems[ARROW_EMBLEM]!, cx - 72, cy + 48, cx, cy, 34, 0.4, SOLARIZED.blue, 0.12, 0, Math.PI / 4, true);
+    sound.play("arrow", cx);
     this.settle();
   }
 
@@ -338,6 +343,7 @@ export class PuzzleShow {
     this.prevDisplay = this.run.pos.n;
     this.prevBank = this.run.pos.bank;
     this.rest();
+    sound.play("restore");
   }
 
   /** Cuts or drains the node under a screen point. */
@@ -385,6 +391,7 @@ export class PuzzleShow {
       const x = view.screenX(at);
       const y = view.screenY(at);
       view.hit(at);
+      this.voice(blow, x, this.bufOf(side).depth[at]!, pIn !== null && pOut !== null);
       const tint = side === 0 ? ROLE.foe : SOLARIZED.base00;
       if (blow.move.weapon === "drain") {
         this.fx.ring(x, y, 28, ROLE.superFoe);
@@ -437,6 +444,14 @@ export class PuzzleShow {
     else this.write();
   }
 
+  /** Sounds a blow: a pop pitched by the cut head's depth, a lower one for a falling head. */
+  private voice(blow: Blow, x: number, depth: number, warped: boolean): void {
+    if (blow.move.weapon === "drain" || blow.cut?.rule === MARK) return sound.play("drip", x);
+    if (blow.move.weapon === "brand") return sound.play("sear", x);
+    if (warped) return sound.play("warp", x);
+    sound.play(blow.cut ? "cut" : "fall", x, blow.cut ? Math.min(6, Math.max(0, depth - 1)) : 0);
+  }
+
   private popBadge(x: number, y: number, text: string): void {
     this.badge.hidden = false;
     this.badge.textContent = text;
@@ -460,6 +475,7 @@ export class PuzzleShow {
       this.judged = run.phase !== "play";
       this.rest();
       if (run.phase === "won") this.celebrate(false);
+      else if (this.judged) sound.play("miss");
       return;
     }
     if (slain(run.pos)) {
@@ -476,6 +492,7 @@ export class PuzzleShow {
       return;
     }
     this.judged = run.phase === "lost";
+    if (this.judged) sound.play("miss");
     this.rest();
     if (run.phase === "play" && run.crab) this.crabIn = CRAB_WAIT;
   }
@@ -486,6 +503,7 @@ export class PuzzleShow {
     this.fx.ring(this.counterX(), this.counterY(), 120, ROLE.currency);
     this.fx.ring(this.counterX(), this.counterY(), 84, ROLE.hydra, 0.08);
     this.fx.sparks(this.view.screenX(0), this.view.screenY(0), 26, ROLE.currency, this.counterX(), this.counterY(), 10, 0.72);
+    sound.play("win", this.counterX());
     if (pale) {
       this.view.setPale(true);
       if (run.pos.hydra2) this.view2.setPale(true);
@@ -660,6 +678,7 @@ export class PuzzleShow {
         this.clock = 0;
         const idx = this.stageAt++;
         const cur = this.stages[idx]!;
+        sound.play("grow", NaN, Math.min(idx, 6));
         const oth = this.otherStages ? this.otherStages[idx]! : this.stageSide === 0 ? run.pos.hydra2 : run.pos.hydra;
         if (this.stageSide === 0) this.drawAll(cur, this.beside, oth, this.beside2);
         else this.drawAll(oth!, this.beside, cur, this.beside2);
@@ -761,6 +780,7 @@ export class PuzzleShow {
       if (k1 > 0) {
         const last = this.indexOf.get(this.sweep[this.sweep.length - 1]!) ?? this.indexOf.get(FOLD);
         if (last !== undefined) this.fx.pop(this.view.screenX(last), this.view.screenY(last), 20, ROLE.foe, this.counterX(), this.counterY(), 1);
+        sound.play("count", NaN, Math.min(this.shown, 6));
         this.sweep.length -= k1;
         this.shown += k1;
       }
@@ -778,6 +798,7 @@ export class PuzzleShow {
     this.shown = total(run.pos) - run.pos.bank;
     this.write();
     if (run.phase === "won") this.celebrate(true);
+    else sound.play("miss");
   }
 
   /** Chooses the Crab's reply and sends its token to the head. */
@@ -800,6 +821,7 @@ export class PuzzleShow {
     if (this.reach > 0) return;
     const blow = this.pending!;
     this.pending = null;
+    sound.play("strike");
     this.land(blow, this.beside, this.beside2, this.target, blow.move.side ?? 0);
     this.target = NONE;
   }

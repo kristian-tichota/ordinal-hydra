@@ -1,5 +1,6 @@
 import Decimal from "break_eternity.js";
-import { type Ability, CORE, KEY_UPGRADES, PERKS, PUZZLES, type PerkId, type Seat, type Style } from "../config";
+import { sound } from "../audio/sound";
+import { type Ability, CORE, KEY_UPGRADES, PERKS, PUZZLES, type PerkId, SOUND, type Seat, type Style } from "../config";
 import * as act from "../game/actions";
 import * as arena from "../game/arena";
 import * as col from "../game/collapse";
@@ -43,6 +44,7 @@ export class Controller implements Game {
   applyTheme = (): void => {
     document.documentElement.dataset["theme"] = this.s.settings.dark ? "dark" : "light";
     setNotation(this.s.settings.notation);
+    sound.setLevel(this.s.settings.sound);
     this.view.setTheme(this.s.settings.dark);
     this.duelShow.setTheme(this.s.settings.dark);
     this.puzzleShow.setTheme(this.s.settings.dark);
@@ -108,6 +110,7 @@ export class Controller implements Game {
     if (!this.duelShow.active) {
       if (this.s.ord === 0) this.popHydra();
       else this.ui.pulseOp();
+      sound.play("markup");
     }
     this.dirty = true;
     if (first) this.ui.showTab(TAB.markup);
@@ -325,6 +328,12 @@ export class Controller implements Game {
   cycleNotation = (): void => {
     this.s.settings.notation = (this.s.settings.notation + 1) % NOTATIONS;
     setNotation(this.s.settings.notation);
+  };
+
+  cycleSound = (): void => {
+    this.s.settings.sound = (this.s.settings.sound + 1) % SOUND.levels.length;
+    sound.setLevel(this.s.settings.sound);
+    sound.unlock();
   };
 
   shownOrd = (): number => (this.pace ? this.pace.ord : this.s.ord);
