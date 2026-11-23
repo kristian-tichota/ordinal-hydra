@@ -32,4 +32,4 @@ Roots stay fixed. Every few seconds each head chooses a pastime: mostly rest, so
 
 ## Stuck Toys
 
-A ball, hoop, or top that lies beyond every neck's bend and stretch stays there. Heads that want it strain toward it and turn sad. The player picks the toy up and drags it: a slow release tosses the ball up, hangs the hoop on the nearest head, or spins the top; a fast release throws.
+When a ball, hoop, or top comes to rest, nearby resting heads look at it and the nearest head that reaches it fetches it. A toy beyond every neck's bend and stretch stays there: the nearest head strains toward it and turns sad, and the nearest heads are called again every few seconds. The player picks the toy up and drags it: a slow release tosses the ball up, hangs the hoop on the nearest head, or spins the top; a fast release throws.

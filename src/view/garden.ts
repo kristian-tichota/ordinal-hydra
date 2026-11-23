@@ -29,7 +29,7 @@ const FADE = 2.5;
 const IDLE_ODDS = 3.2;
 const HUDDLE_ODDS = 0.6;
 const TOY_ODDS = 1;
-const GLANCE = 0.35;
+const GLANCE = 0.45;
 const GLANCE_CELLS = 3;
 
 /** Height of the rolling ground above its lowest line, as a share of the hill, at u in [0, 1] across the stage. */
@@ -432,8 +432,9 @@ export class GardenShow implements Field {
     let look = 0.9 * w;
     let lookX = this.lx[h];
     let lookY = this.ly[h];
-    if (t === IDLE && this.toys.focus(this.aimed) && Math.abs(this.aimed[0] - this.x[h]) < GLANCE_CELLS * this.cell) {
-      look = Math.max(look, GLANCE);
+    const eye = t === IDLE ? this.toys.focus(this.aimed) : 0;
+    if (eye > 0 && Math.abs(this.aimed[0] - this.x[h]) < GLANCE_CELLS * this.cell) {
+      look = Math.max(look, GLANCE * eye);
       lookX = this.aimed[0];
       lookY = this.aimed[1];
     }

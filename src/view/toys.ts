@@ -35,6 +35,10 @@ const THRUST = 0.26;
 const SINK_TIME = 0.5;
 const KEEP_ODDS = 0.4;
 const APPEAL_CELLS = 2.2;
+const RECRUIT_AFTER = 0.5;
+const RECALL = 6;
+const NOTICE_FOR = 4;
+const FETCH_FOR = 5;
 const SINK = 0.45;
 const DRAW_BACK = 0.9;
 const RISE = 0.9;
@@ -45,6 +49,7 @@ export const BRISK = 1;
 const SHADE_ALPHA = 0.25;
 const SHADE_FADE = 260;
 const REST_SPEED = 10;
+const BOUNCE = 80;
 const TOY_Z = 1;
 const SHADE_Z = -1;
 
@@ -159,6 +164,11 @@ export class Toys {
   held = -1;
   private readonly stuck = new Uint8Array(TOYS.length);
   private readonly stuckFor = new Float32Array(TOYS.length);
+  /** Seconds each toy has lain still, and seconds until a stuck toy calls its nearest heads again. */
+  private readonly lie = new Float32Array(TOYS.length);
+  private readonly recall = new Float32Array(TOYS.length);
+  private readonly lieX = new Float32Array(TOYS.length);
+  private readonly lieY = new Float32Array(TOYS.length);
   private readonly sprites: Sprite[];
   private readonly string: Sprite;
   private readonly ballShade: Sprite;
@@ -217,7 +227,6 @@ export class Toys {
   private topSpin = 0;
   private topPhase = 0;
   private topTilt = 0;
-  private topDown = 0;
   private tint = 0;
 
   /** Toy sprites join the depth-sorted container of the hydras. */
@@ -263,7 +272,6 @@ export class Toys {
     this.kiteY = f.top + 40 * f.scale;
     this.topX = mid - f.cell * 0.5;
     this.topSpin = 1;
-    this.topDown = 0;
     this.blive.fill(0);
     this.stuckFor.fill(0);
     this.stuck.fill(0);
@@ -394,19 +402,28 @@ export class Toys {
     return 1 / (1 + d * d);
   }
 
-  /** Writes the position of a toy in flight into out, the ball before the hoop; returns whether one flies. */
-  focus(out: Float32Array): boolean {
-    if (this.on[BALL] && this.held !== BALL && (this.ballHolder >= 0 || this.ballVY !== 0)) {
+  /** Writes into out the toy that catches the eye: one in flight, else one that has just come to rest; returns how strongly, 0 for none. */
+  focus(out: Float32Array): number {
+    if (this.on[BALL] && this.held !== BALL && (this.ballHolder >= 0 || this.lie[BALL] === 0)) {
       out[0] = this.ballX;
       out[1] = this.ballY;
-      return true;
+      return 1;
     }
     if (this.on[HOOP] && this.hoopMode === 1) {
       out[0] = this.hoopX;
       out[1] = this.hoopY;
-      return true;
+      return 1;
     }
-    return false;
+    let best = 0;
+    for (let k = 0; k < TOYS.length; k++) {
+      if (!this.on[k] || this.lie[k] === 0) continue;
+      const fresh = this.stuck[k] ? 0.6 : Math.max(0, 1 - this.lie[k] / NOTICE_FOR);
+      if (fresh <= best) continue;
+      best = fresh;
+      out[0] = this.lieX[k];
+      out[1] = this.lieY[k];
+    }
+    return best;
   }
 
   /** Writes where head h, playing toy k, aims its neck and gaze and whether it is sad; returns the pull. */
@@ -460,10 +477,41 @@ export class Toys {
     }
   }
 
-  /** Marks toy k stuck once it has lain out of every head's reach for a moment. */
+  /** Tracks how long toy k has lain still; once it settles the nearest head comes for it, and while it stays stuck the nearest heads are called again from time to time; marks it stuck once it has lain out of every head's reach for a moment. */
   private settle(k: number, lying: boolean, x: number, y: number, dt: number, f: Field): void {
-    this.stuckFor[k] = lying && this.held !== k && !anyReaches(f, x, y) ? this.stuckFor[k] + dt : 0;
+    const still = lying && this.held !== k;
+    this.lie[k] = still ? this.lie[k] + dt : 0;
+    this.lieX[k] = x;
+    this.lieY[k] = y;
+    this.stuckFor[k] = still && !anyReaches(f, x, y) ? this.stuckFor[k] + dt : 0;
     this.stuck[k] = this.stuckFor[k] > STUCK_AFTER ? 1 : 0;
+    if (!still) return;
+    if (this.lie[k] >= RECRUIT_AFTER && this.lie[k] - dt < RECRUIT_AFTER) this.recruit(k, x, y, f);
+    if (!this.stuck[k]) return;
+    this.recall[k] -= dt;
+    if (this.recall[k] <= 0) this.recruit(k, x, y, f);
+  }
+
+  /** Sends to toy k the nearest head that reaches it, or else the nearest head, which strains and saddens. */
+  private recruit(k: number, x: number, y: number, f: Field): void {
+    this.recall[k] = RECALL;
+    let best = -1;
+    let bestD = Infinity;
+    let any = -1;
+    let anyD = Infinity;
+    for (let h = 0; h < f.count; h++) {
+      const d = Math.hypot(x - f.x[h], y - f.y[h]);
+      if (d < anyD && f.task[h] !== TOY + k) {
+        anyD = d;
+        any = h;
+      }
+      if (d < bestD && reaches(f, h, x, y)) {
+        bestD = d;
+        best = h;
+      }
+    }
+    const h = best >= 0 ? best : any;
+    if (h >= 0) f.claim(h, TOY + k, FETCH_FOR);
   }
 
   private stepBall(dt: number, f: Field): void {
@@ -516,7 +564,7 @@ export class Toys {
       const floor = f.floor(this.ballX) - r;
       if (this.ballY >= floor) {
         this.ballY = floor;
-        this.ballVY = Math.abs(this.ballVY) < 80 * s ? 0 : -this.ballVY * 0.55;
+        this.ballVY = Math.abs(this.ballVY) < BOUNCE * s ? 0 : -this.ballVY * 0.55;
         this.ballVX = (this.ballVX + g * slope(f, this.ballX) * dt) * Math.exp(-1.8 * dt);
         if (this.ballVY === 0 && Math.abs(this.ballVX) < REST_SPEED * s && Math.abs(slope(f, this.ballX)) < 0.02) this.ballVX = 0;
         this.ballCatcher = -1;
@@ -532,7 +580,8 @@ export class Toys {
       }
     }
     const ground = f.floor(this.ballX);
-    this.settle(BALL, this.ballVY === 0 && this.ballY >= ground - r - 0.5 && Math.abs(this.ballVX) < REST_SPEED * s, this.ballX, this.ballY, dt, f);
+    const resting = Math.abs(this.ballVX) < REST_SPEED * s && Math.abs(this.ballVY) < BOUNCE * s && this.ballY > ground - r * 3;
+    this.settle(BALL, resting, this.ballX, this.ballY, dt, f);
     this.ballSpin += (this.ballVX * dt) / r;
     this.drawBall(r, f);
   }
@@ -807,11 +856,8 @@ export class Toys {
     if (this.topSpin > 0.12) {
       this.topX = clamp(this.topX + Math.sin(time * 0.3) * 14 * s * this.topSpin * dt, f.left + size, f.right - size);
       this.topTilt = 0.06 * Math.sin(this.topPhase * 0.15) * (1 + 3 * (1 - this.topSpin));
-      this.topDown = 0;
     } else {
       this.topTilt += (1.3 - this.topTilt) * (1 - Math.exp(-dt * 6));
-      this.topDown += dt;
-      if (this.topDown > 3 && this.topDown - dt <= 3) this.call(f);
     }
     const y = ground - size * 0.5;
     for (let h = 0; h < f.count && this.topSpin < 0.7; h++) {
@@ -826,16 +872,9 @@ export class Toys {
     sprite.scale.set(k * (0.82 + 0.18 * Math.cos(this.topPhase)), k);
   }
 
-  /** Sends the head nearest the fallen top to it; out of reach, it strains and saddens. */
-  private call(f: Field): void {
-    const h = nearest(f, this.topX, f.floor(this.topX));
-    if (h >= 0) f.claim(h, TOY + TOP, 4);
-  }
-
   /** Spins the top up again. */
   private flick(): void {
     this.topSpin = 1;
     this.topTilt = 0;
-    this.topDown = 0;
   }
 }
