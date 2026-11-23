@@ -8,7 +8,7 @@ A milestone is reached when the live ordinal first passes its ordinal, and it st
 
 - Nine milestones run from `ω²` to the Bachmann–Howard ordinal.
 - SCG(13), the Buchholz hydra limit, and the extended Buchholz ordinal stay locked until an ending lets the main hydra climb past the BHO.
-- An unreached milestone shows as a sleeping seed.
+- An unreached milestone shows only a sleeping seed and a question mark: its name, ordinal, and hydra stay hidden.
 
 ## Size Rules
 

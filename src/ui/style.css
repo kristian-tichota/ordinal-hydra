@@ -1847,7 +1847,6 @@ kbd {
 
 .plaque-alias,
 .plaque-same,
-.plaque-closed,
 .plaque-tame {
   font-size: var(--small);
 }
@@ -1856,8 +1855,7 @@ kbd {
   margin-top: 2px;
 }
 
-.plaque-rules,
-.plaque-closed {
+.plaque-rules {
   margin-top: 6px;
 }
 
@@ -1905,10 +1903,6 @@ kbd {
 
 .mile.reached {
   color: var(--text);
-}
-
-.mile.beyond {
-  opacity: 0.7;
 }
 
 .mile[aria-pressed="true"] {

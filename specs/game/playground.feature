@@ -5,6 +5,7 @@ Feature: Playground
     When the live ordinal first passes a milestone ordinal
     Then the exact hydra of that ordinal joins the playground and stays after resets
     And milestones past the Bachmann–Howard ordinal stay locked until an ending exists
+    And an unreached milestone shows only a question mark
 
   Scenario: Size rules
     Then each plaque states the count under r(n) = n and under a fixed regrowth r(n) = c

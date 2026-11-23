@@ -242,7 +242,12 @@ export class GardenShow implements Field {
   }
 
   private paintNumerals(): void {
-    for (let i = 0; i < COUNT; i++) this.numerals[i].tint = i === this.picked ? SOLARIZED.blue : this.views[i] ? this.ink : this.faint;
+    for (let i = 0; i < COUNT; i++) {
+      const n = this.numerals[i];
+      const label = this.views[i] ? NUMERALS[i] : "?";
+      if (n.text !== label) n.text = label;
+      n.tint = i === this.picked ? SOLARIZED.blue : this.views[i] ? this.ink : this.faint;
+    }
   }
 
   /** Registers the live heads of every hydra. */
