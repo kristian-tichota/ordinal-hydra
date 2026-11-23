@@ -54,7 +54,7 @@ export function buildUi(game: Game): Ui {
   tabs.add("Incrementyverse", inVerse, versePage(game, confirm, tabs), TAB_ICON.verse);
   tabs.add("Arena", (s) => begun(s) || s.best.markups > 0, arenaPage(game, tabs), TAB_ICON.arena);
   tabs.add("Puzzles", (s) => begun(s) || s.best.markups > 0, puzzlesPage(game, tabs), TAB_ICON.puzzles);
-  tabs.add("Playground", playgroundOpen, playgroundPage(game, tabs), TAB_ICON.playground);
+  tabs.add("Playground", playgroundOpen, playgroundPage(game, tabs), TAB_ICON.playground, false, false);
   tabs.add("Options", () => true, optionsPage(game, confirm, tabs), ICON.gear, true);
   const duel = duelOverlay();
   const puzzle = puzzleOverlay(game);

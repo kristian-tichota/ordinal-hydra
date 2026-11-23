@@ -37,6 +37,12 @@ describe("two-tab pin transitions", () => {
     expect(tabClick(focused, TAB.boosters)).toEqual({ current: TAB.boosters, pinned: TAB.boosters, folded: true });
   });
 
+  it("closes the tab beside an open pin and keeps the pinned tab open", () => {
+    const split: TabState = { current: TAB.challenges, pinned: TAB.boosters, folded: false };
+    expect(tabClick(split, TAB.challenges)).toEqual({ current: TAB.boosters, pinned: TAB.boosters, folded: false });
+    expect(tabClick(split, TAB.challenges, false)).toEqual({ current: TAB.challenges, pinned: TAB.boosters, folded: true });
+  });
+
   it("opens and pins a tab held while folded", () => {
     const folded: TabState = { current: TAB.options, pinned: -1, folded: true };
     expect(tabPin(folded, TAB.arena)).toEqual({ current: TAB.arena, pinned: TAB.arena, folded: false });
