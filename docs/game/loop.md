@@ -37,17 +37,18 @@ The header shows `H_α(b)`, the length of the Kirby–Paris battle that starts a
 
 ## Pacing
 
-`npm run sim -- <hours>` plays `sim/bot`, a player that glances once per second and clicks 6 times per second. It decides by playing copies of the game ahead: the Booster build after each Factor Boost, the Challenge and build whose completion and the next Factor Boost end soonest, whether a Sluggish Milestone attempt is worth its time, and whether more Factor Boosts earn more Cardinals per second than a Collapse now. It saves Incrementy for one-time upgrades, holds Markups while the ordinal nears ω^ω^ω at base 3, and farms decrementy in Challenge 8 after a failed milestone attempt.
+`npm run sim -- <hours>` plays `sim/bot`, a player that glances once per second and clicks 6 times per second. Up to the Singularity it decides by playing copies of the game ahead: the Booster build after each Factor Boost, the Challenge and build whose completion and the next Factor Boost end soonest, whether a Sluggish Milestone attempt is worth its time, and whether more Factor Boosts earn more Cardinals per second than a Collapse now. In the Collapse layer it converts ℵ into ℵω for autobuyers and Aleph upgrades, holds the Collapse that grinds Boosters for the Singularity, and farms decrementy in Challenge 8 when its completions gate an upgrade. The Singularity, Omega, and Incrementyverse layers follow fixed policies in `sim/bot/singularity.ts`, `omega.ts`, and `verse.ts`; the run stops when the game ends.
 
 Flags: `--om` (Ordinal Markup reference: clock ×1, no Arena, puzzles, or tree leaves), `--casual`, `--no-arena`, `--sleep` (8 h offline per day), `--from boosts|collapse|singularity|omega|verse`, `--plan <name>` (tree planner in `sim/bot/tree.ts`), `--no-puzzles`, `--save <dir>` (a save at each first milestone), `--load <save>`, and `--quiet`. The bot is deterministic: `npm run gate` replays four pinned runs and fails when their output changes, so a gameplay-neutral change MUST pass it.
 
-Continuous play from a new save, in hours (`--om` against the default):
+Continuous play from a new save, in hours (`--om` against the default; the reference run stopped after Sluggish Milestone 15):
 
 | Event | Reference | Strongest |
 | --- | --- | --- |
 | Base 3, first Factor Boost | 11.0, 14.0 | 4.8, 5.4 |
-| Factor Boost 12, 18, 24 | 28.8, 77.6, 177.5 | 10.1, 26.4, 48.3 |
-| First Collapse (after the Incrementy 1e27 wall) | 252.7 | 55.5 |
-| Sluggish Milestones ≤ 20, 15, 12, 10 | 392, 447, 485, 610 | 111, 150, 202, 221 |
+| Factor Boost 12, 18, 24 | 28.8, 68.8, 186.6 | 10.0, 23.6, 45.6 |
+| First Collapse | 261.8 | 52.8 |
+| Sluggish Milestones ≤ 20, 15, 12, 10, 1 | 356, 404, –, –, – | 102, 118, 171, 205, 240 |
+| Singularity, level 20 | – | 245, 297 |
 
-The longest single Factor Boost gaps are 75 h, 40 h, and 15 h in the reference against 7.2 h, 6.3 h, and 4.8 h with the strongest play. Neither run reaches the last Sluggish Milestone, so later layers are measured only from prepared saves. Factor Shifts 2 to 4 are slower than the reference because the clock starts at ×0.2.
+Neither mode reaches Booster upgrade 24 (37 Challenge completions, Challenge 8 ×16), so the Omega Challenges and the Incrementyverse are measured from prepared saves: `--from verse` ends the game after 84.8 h (reference) and 21.8 h (strongest). Factor Shifts 2 to 4 are slower than the reference because the clock starts at ×0.2.

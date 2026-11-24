@@ -4,7 +4,7 @@
 
 - Beyond `ε₀` the labels follow the Ordinal Markup scale. Growth is not a hydra operation there; duels play the Buchholz battle.
 - Slow-growing counts on Buchholz hydras are ranked by an estimate of the Girard–Wainer level shift.
-- The pacing bot reaches boost 24 by 600 h without Collapse; later layers are played from prepared saves (`--from`).
+- The pacing bot plays from a new save into the Singularity layer; Booster upgrade 24 is not reached, so the Omega Challenges and the Incrementyverse are played from prepared saves (`--from`).
 - The main ordinal freezes in the Incrementyverse, so the super-opponent ladders end with the Omega Challenges.
 
 ## Next Layers
