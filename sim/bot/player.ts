@@ -1,4 +1,4 @@
-import { CORE, KEY_UPGRADES, UPGRADES } from "../../src/config";
+import { COLLAPSE, CORE, KEY_UPGRADES, UPGRADES } from "../../src/config";
 import { canBoost, canEnter, canMaximize, factorBoost, factorShift, markup, maxAll, maximize, ratchetCardinals, successor } from "../../src/game/actions";
 import { austere, base, boosters, inChal, milestone, sluggish, canMarkup, completionSum, has, markupGain, passiveOp, shiftAllowed, shiftCost, spentBoosters, tier1Mult } from "../../src/game/rules";
 import { type State, deserialize, fresh, serialize } from "../../src/game/state";
@@ -168,7 +168,7 @@ export class Player {
       this.challenges.pace(s.gameMs - this.boostedAt, s.collapse.unlocked);
       this.boostedAt = s.gameMs;
       if (this.foresees()) {
-        if (!milestone(s, TIER_3)) {
+        if (!milestone(s, TIER_3) && s.boosts < COLLAPSE.bhoBoosts) {
           this.planAt = 0;
           this.build();
         }
@@ -322,7 +322,7 @@ export class Player {
   /** Equips the main-run build that reaches the next Factor Boost first. */
   private build(): void {
     const s = this.s;
-    if (s.challenge !== 0 || !s.boostUnlocked) return;
+    if (s.challenge !== 0 || !s.boostUnlocked || s.boosts + 1 >= this.collapsing.cap(s)) return;
     const boosts = s.boosts;
     const forks = nearBuilds(this.loadout.main).map((list) => {
       const p = this.fork();
