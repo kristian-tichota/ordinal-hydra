@@ -1431,13 +1431,13 @@ button.arm::after {
 }
 
 .tnode.tn-locked {
-  color: color-mix(in srgb, var(--faint) 55%, var(--bg));
+  color: color-mix(in srgb, var(--faint) 40%, var(--bg));
 }
 
 .tnode.tn-locked::before {
   background: var(--bg);
   box-shadow: none;
-  border: 1.5px dashed color-mix(in srgb, var(--faint) 60%, var(--bg));
+  border: 1.5px dashed color-mix(in srgb, var(--faint) 40%, var(--bg));
 }
 
 .tree-stage .tnode.arm {
@@ -1463,6 +1463,9 @@ button.arm::after {
   font-weight: 650;
   white-space: nowrap;
   color: var(--faint);
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--bg);
 }
 
 .tnode.ttop .tnode-price {
