@@ -46,8 +46,8 @@ Continuous play from a new save, in hours (`--om` against the default):
 | Event | Reference | Strongest |
 | --- | --- | --- |
 | Base 3, first Factor Boost | 11.0, 14.0 | 4.8, 5.4 |
-| Factor Boost 12, 18, 24 | 28.8, 77.6, 180.9 | 10.1, 26.4, 48.3 |
-| Factor Boost 25 (Incrementy 1e27 wall) | 259.2 | 55.7 |
-| Sluggish Milestones ≤ 20, 15, 12, 10 | 393, 466, 591, 715 | |
+| Factor Boost 12, 18, 24 | 28.8, 77.6, 177.5 | 10.1, 26.4, 48.3 |
+| First Collapse (after the Incrementy 1e27 wall) | 252.7 | 55.5 |
+| Sluggish Milestones ≤ 20, 15, 12, 10 | 392, 447, 485, 610 | 111, 150, 202, 221 |
 
-The longest single Factor Boost gaps are 78 h, 43 h, and 15 h in the reference against 7.3 h, 6.3 h, and 4.8 h with the strongest play. Factor Shifts 2 to 4 are slower than the reference because the clock starts at ×0.2.
+The longest single Factor Boost gaps are 75 h, 40 h, and 15 h in the reference against 7.2 h, 6.3 h, and 4.8 h with the strongest play. Neither run reaches the last Sluggish Milestone, so later layers are measured only from prepared saves. Factor Shifts 2 to 4 are slower than the reference because the clock starts at ×0.2.
