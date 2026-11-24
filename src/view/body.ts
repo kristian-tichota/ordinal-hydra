@@ -88,13 +88,13 @@ export class Body {
     for (let i = 0; i < EMBERS; i++) this.emberAge[i] += dt;
   }
 
-  draw(r: number, beat: number, hollow = 0, ampScale = 1): void {
+  draw(r: number, beat: number, hollow = 0, ampScale = 1, hideHeart = 0, showBare = 0): void {
     const shown = this.shown;
     const swell = 1 + VIEW.beatAmp * ampScale * beat;
     this.disc.scale.set((r * swell) / DISC_RADIUS);
     this.hollow.visible = hollow > 0.02;
     if (this.hollow.visible) this.hollow.scale.set((r * swell * 0.64 * hollow) / DISC_RADIUS);
-    const heartFade = (1 - shown) * (1 - hollow);
+    const heartFade = Math.max(1 - shown, showBare) * (1 - hollow) * (1 - hideHeart);
     this.heart.scale.set((r * (0.34 + 0.1 * ampScale * beat) * heartFade) / DISC_RADIUS);
     this.heart.visible = heartFade > 0.03;
     this.shadow.position.set(0, r * 0.95);

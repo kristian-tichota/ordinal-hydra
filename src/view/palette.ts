@@ -29,7 +29,7 @@ export class Palette {
   constructor(private readonly hue: number = ROLE.hydra) {}
 
   /** Sets the theme colors with optional paling, darkening, cooling, and core overrides. */
-  set(dark: boolean, wash = 0, darken = 0, cool = 0, dimHeart = 0, darkCore = 0): void {
+  set(dark: boolean, wash = 0, darken = 0, cool = 0, dimHeart = 0, darkCore = 0, redAccent = 0, readyAccent = 0): void {
     const bg = dark ? SOLARIZED.base03 : SOLARIZED.base3;
     const ink = dark ? SOLARIZED.base1 : SOLARIZED.base02;
     const pale = dark ? Math.min(0.46, PALE * 0.82 * wash) : Math.min(0.58, PALE * wash);
@@ -52,7 +52,10 @@ export class Palette {
       if (i < HEAD_TONES) this.ghost[i] = mix(this.head[i], bg, 0.45);
     }
     this.bg = bg;
-    this.eye = dark ? SOLARIZED.base3 : SOLARIZED.base03;
+    const baseEye = dark ? SOLARIZED.base3 : SOLARIZED.base03;
+    const accentColor = mix(ROLE.foe, SOLARIZED.blue, 0.85 * readyAccent);
+    const eyeAccent = dark ? mix(accentColor, SOLARIZED.base3, 0.18) : mix(accentColor, SOLARIZED.base03, 0.12);
+    this.eye = redAccent > 0 ? mix(baseEye, eyeAccent, redAccent) : baseEye;
     const bodyHue = coolMix > 0 ? mix(this.hue, frostHue, coolMix) : this.hue;
     let body = mix(bodyHue, ink, dark ? 0.2 : 0.6);
     if (neckDark > 0) body = mix(body, shadowHue, neckDark);
@@ -60,6 +63,7 @@ export class Palette {
     let heart = mix(bodyHue, bg, 0.25 + 0.75 * pale);
     if (dimHeart > 0) heart = mix(heart, this.body, dimHeart);
     if (darkCore > 0) heart = mix(heart, SOLARIZED.base03, darkCore);
+    if (redAccent > 0) heart = mix(heart, accentColor, redAccent);
     this.heart = heart;
     this.shadow = dark ? 0x000000 : SOLARIZED.base01;
   }

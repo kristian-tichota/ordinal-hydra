@@ -31,7 +31,6 @@ const PER_ROW = 6;
 
 export interface Textures {
   disc: Texture;
-  diamond: Texture;
   sparkle: Texture;
   ring: Texture;
   pill: Texture;
@@ -247,14 +246,6 @@ export function createTextures(): Textures {
       g.fillStyle = WHITE;
       g.beginPath();
       g.arc(128, 128, DISC_RADIUS, 0, Math.PI * 2);
-      g.fill();
-    }),
-    diamond: make(256, 256, (g) => {
-      g.fillStyle = g.strokeStyle = WHITE;
-      g.lineWidth = 22;
-      g.lineJoin = "round";
-      polygon(g, [128, 22, 234, 128, 128, 234, 22, 128]);
-      g.stroke();
       g.fill();
     }),
     sparkle: make(96, 96, (g) => {

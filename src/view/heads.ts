@@ -110,17 +110,14 @@ export class Heads {
   }
 
   /** Places every node sprite; heads take their facing, posture and eyes from the moods. */
-  draw(slots: Slots, beat: Heartbeat, moods: Moods, hollow = 0, headWidthScale = 1, diamondKnots = 0): void {
+  draw(slots: Slots, beat: Heartbeat, moods: Moods, hollow = 0, headScale = 1, headWidthScale = 1): void {
     const { state, parent, x, y, radius, restRadius, tangentX, tangentY } = slots;
     this.heads = 0;
     this.knots = 0;
     this.lead(slots);
     const frame = this.frame;
     const showMask = hollow > 0.02;
-    const diamondOn = diamondKnots > 0.45;
     const ghostTex = hollow > 0.45 ? this.atlas.hollow : this.atlas.body;
-    const knotTex = diamondOn ? this.tex.diamond : this.tex.disc;
-    const knotMul = diamondOn ? 1.32 : 1;
     for (let n = 0; n < slots.orderCount; n++) {
       const s = slots.order[n];
       if (state[s] === FREE || parent[s] < 0) continue;
@@ -137,8 +134,7 @@ export class Heads {
       if (!slots.leaf[s]) {
         const ex = tangentX[s];
         const ey = tangentY[s];
-        const kr = r * swell * knotMul;
-        core.texture = knotTex;
+        const kr = r * swell;
         core.position.set(x[s], y[s]);
         core.rotation = 0;
         core.scale.set(kr / DISC_RADIUS);
@@ -167,9 +163,8 @@ export class Heads {
       const hy = y[s] + fy * lift;
       const grow = state[s] === LIVE && restRadius[s] > 0 ? Math.min(1, r / restRadius[s]) : 1;
       const stretch = 1 + SPROUT_STRETCH * (1 - grow);
-      const sc = ((r * swell) / HEAD.unit) * moods.size[s] * stretch;
-      const wide = (((r * swell) / HEAD.unit) * moods.size[s] * moods.flare[s] * headWidthScale) / Math.sqrt(stretch);
-      core.texture = this.atlas.body;
+      const sc = ((r * swell) / HEAD.unit) * moods.size[s] * headScale * stretch;
+      const wide = (((r * swell) / HEAD.unit) * moods.size[s] * headScale * moods.flare[s] * headWidthScale) / Math.sqrt(stretch);
       core.position.set(hx, hy);
       core.rotation = aim;
       core.scale.set(wide, sc);
