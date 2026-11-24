@@ -53,7 +53,8 @@ export class Challenges {
     this.budget = Math.min(MAX_BUDGET_MS, Math.max(late ? LATE_MIN_BUDGET_MS : MIN_BUDGET_MS, BUDGET_SHARE * boostGapMs));
   }
 
-  private retry(s: State, c: number): boolean {
+  /** Whether Challenge c may be tried again after its last failure. */
+  retry(s: State, c: number): boolean {
     const f = this.failures.get(c);
     return !f || s.boosts >= f.boosts + Math.max(1, RETRY_SHARE * f.boosts) || completionSum(s) > f.completions;
   }
@@ -123,6 +124,7 @@ export class Challenges {
     if (a.committed) {
       if (s.playedMs < a.deadline) return false;
       this.journal.note(s.playedMs, "abandon", `Challenge ${a.c} past its deadline`);
+      this.failures.set(a.c, { boosts: s.boosts, completions: completionSum(s), progress: 0 });
       this.attempt = null;
       exitChallenge(s);
       this.loadout.equip(s, 0);

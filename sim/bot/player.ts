@@ -382,7 +382,7 @@ export class Player {
     const urgent = GATES.some((u) => !has(s, u) && boosters(s) + spentBoosters(s) >= UPGRADES[u - 1].cost && completionSum(s) < (UPGRADES[u - 1].completions ?? 0)) || (s.boosts >= COLLAPSE.bhoBoosts && milestone(s, TIER_3));
     const trials: Trial[] = [];
     for (const c of CHALLENGE_IDS) {
-      if (!canEnter(s, c)) continue;
+      if (!canEnter(s, c) || !this.challenges.retry(s, c)) continue;
       for (const list of CHALLENGE_BUILDS[c] ?? []) {
         const p = this.fork(c, list);
         if (p.s.challenge === c) trials.push({ c, list, p, at: Infinity });
