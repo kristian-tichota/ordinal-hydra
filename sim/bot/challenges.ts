@@ -18,6 +18,8 @@ interface Attempt {
   start: number;
   sampled: number;
   best: number[];
+  committed: boolean;
+  deadline: number;
 }
 
 interface Failure {
@@ -65,14 +67,28 @@ export class Challenges {
     const order = [1, 2, 3, 4, 5, 6, 7, 8].filter((c) => canEnter(s, c) && this.retry(s, c)).sort((a, b) => this.progress(b) - this.progress(a) || a - b);
     for (const c of order) {
       this.loadout.equip(s, c);
-      if (!this.loadout.ready(s, c)) continue;
+      if (!this.loadout.ready(s)) continue;
       enterChallenge(s, c);
-      this.attempt = { c, start: s.gameMs, sampled: s.gameMs, best: [Math.log10(Math.max(s.op, 1))] };
+      this.attempt = { c, start: s.gameMs, sampled: s.gameMs, best: [Math.log10(Math.max(s.op, 1))], committed: false, deadline: Infinity };
       this.journal.note(s.playedMs, "enter", `Challenge ${c}`);
       return;
     }
     this.attempt = null;
     this.loadout.equip(s, 0);
+  }
+
+  /** Equips and enters Challenge c, then stays in it until it completes or the played time passes the deadline; returns false when it cannot enter. */
+  commit(s: State, c: number, deadline = Infinity, list?: readonly number[]): boolean {
+    if (!canEnter(s, c)) return false;
+    this.loadout.equip(s, c, list);
+    if (!this.loadout.ready(s) || !canEnter(s, c)) {
+      this.loadout.equip(s, 0);
+      return false;
+    }
+    enterChallenge(s, c);
+    this.attempt = { c, start: s.gameMs, sampled: s.gameMs, best: [0], committed: true, deadline };
+    this.journal.note(s.playedMs, "enter", `Challenge ${c}`);
+    return true;
   }
 
   private projection(s: State, a: Attempt): number {
@@ -97,7 +113,18 @@ export class Challenges {
       completeChallenge(s);
       this.journal.note(s.playedMs, "complete", `Challenge ${a.c} · ${s.completions[a.c - 1]}`);
       this.journal.first(s.playedMs, `challenge ${a.c}.${s.completions[a.c - 1]}`);
-      this.next(s);
+      if (a.committed) {
+        this.attempt = null;
+        this.loadout.equip(s, 0);
+      } else this.next(s);
+      return true;
+    }
+    if (a.committed) {
+      if (s.playedMs < a.deadline) return false;
+      this.journal.note(s.playedMs, "abandon", `Challenge ${a.c} past its deadline`);
+      this.attempt = null;
+      exitChallenge(s);
+      this.loadout.equip(s, 0);
       return true;
     }
     const last = a.best[a.best.length - 1];

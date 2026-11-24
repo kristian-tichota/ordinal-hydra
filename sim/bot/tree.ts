@@ -1,7 +1,7 @@
 import { KEY_UPGRADES, LEAVES, ROUTE, ROUTES, TOP } from "../../src/config";
 import { belowPeak, has, holds, topLayer } from "../../src/game/rules";
 import type { State } from "../../src/game/state";
-import { pickLeaf, pickReset, placeLeaf, raiseRoot } from "../../src/game/tree";
+import { RESET, pickLeaf, pickReset, placeLeaf, raiseRoot } from "../../src/game/tree";
 import type { Journal } from "./journal";
 
 /** Routes each currency fills, first route first. */
@@ -53,7 +53,7 @@ function keeps(plan: Plan, r: number, k: number): boolean {
   return k === TOP ? plan.apples.includes(r) && plan.lemmas.includes(r) : (k % 2 === 0 ? plan.apples : plan.lemmas).includes(r);
 }
 
-/** Moves the tree's leaves to follow a planner, switching routes right after the reset a switch costs, or after wanting the switch for a while. */
+/** Moves the tree's leaves to follow a planner, switching routes right after the reset a switch costs, or after wanting the switch for a while when that costs less than a Collapse. */
 export class TreePolicy {
   private held: Plan = NONE;
   private readonly memory: Memory = { gapMs: 0 };
@@ -71,7 +71,7 @@ export class TreePolicy {
     while (raiseRoot(s));
     const plan = this.plan(s, this.memory);
     if (samePlan(plan, this.held)) this.wantedAt = s.playedMs;
-    else if (this.cheap(s, plan) || s.playedMs - this.wantedAt > IMPATIENT_MS) {
+    else if (this.cheap(s, plan) || (s.playedMs - this.wantedAt > IMPATIENT_MS && this.reset(s, plan) < RESET.collapse)) {
       for (let r = 0; r < ROUTES.length; r++) for (let k = LEAVES - 1; k >= 0; k--) if (holds(s, r, k) && !keeps(plan, r, k)) pickLeaf(s, r, k);
       this.journal.note(s.playedMs, "tree", `apples ${plan.apples.map((r) => ROUTES[r].name).join("+") || "-"} · lemmas ${plan.lemmas.map((r) => ROUTES[r].name).join("+") || "-"}`);
       this.held = plan;
@@ -79,10 +79,16 @@ export class TreePolicy {
     for (const r of new Set([...this.held.apples, ...this.held.lemmas])) for (let k = 0; k < LEAVES; k++) if (!holds(s, r, k) && keeps(this.held, r, k)) placeLeaf(s, r, k);
   }
 
-  /** Whether the reset that leaving the held routes causes happened naturally just now. */
-  private cheap(s: State, plan: Plan): boolean {
+  /** Returns the reset that leaving the held routes for a plan causes, or 0. */
+  private reset(s: State, plan: Plan): number {
     let kind = 0;
     for (let r = 0; r < ROUTES.length; r++) for (let k = 0; k < LEAVES; k++) if (holds(s, r, k) && !keeps(plan, r, k)) kind = Math.max(kind, pickReset(s, r, k));
+    return kind;
+  }
+
+  /** Whether the reset that leaving the held routes causes happened naturally just now. */
+  private cheap(s: State, plan: Plan): boolean {
+    const kind = this.reset(s, plan);
     return kind === 0 || s.playedMs - this.resetAt[kind] < FRESH_MS;
   }
 

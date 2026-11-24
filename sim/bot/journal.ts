@@ -14,6 +14,7 @@ export function clock(ms: number): string {
 export class Journal {
   readonly entries: Entry[] = [];
   readonly firsts = new Map<string, number>();
+  onFirst: ((key: string) => void) | null = null;
 
   constructor(private readonly echo: boolean) {}
 
@@ -26,6 +27,7 @@ export class Journal {
     if (this.firsts.has(key)) return;
     this.firsts.set(key, ms);
     this.note(ms, key, detail);
+    this.onFirst?.(key);
   }
 
   at(key: string): number | undefined {

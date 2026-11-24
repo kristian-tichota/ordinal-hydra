@@ -6,9 +6,7 @@ import { singularityCost, singularityUnlocked } from "../../src/game/singularity
 import type { State } from "../../src/game/state";
 import type { Journal } from "./journal";
 
-const RATE_DROP = 0.8;
-const STALE_MS = 5 * 60_000;
-const OMEGA_RESERVE = 3;
+const OMEGA_RESERVE = 1;
 const AUTO_SPEND = 10;
 const FIRST = 16;
 const BULK_FROM = 20;
@@ -17,9 +15,12 @@ const MIN_SECONDS = 120;
 
 /** Plays the Collapse layer: when to collapse, where Cardinals go, and what ℵω buys. */
 export class CollapsePolicy {
-  private bestRate = 0;
-  private grewAt = 0;
-  private lastCard = 0;
+  /** Whether Collapses wait, for previews of later Factor Boosts. */
+  hold = false;
+  /** Whether this Collapse attempts the next Sluggish Milestone. */
+  attempting = false;
+  /** Played time at which an attempt gives up. */
+  giveUp = Infinity;
 
   constructor(private readonly journal: Journal) {}
 
@@ -37,26 +38,24 @@ export class CollapsePolicy {
     return true;
   }
 
-  /** Collapses for a new milestone at once, or when Cardinals per second start to fall. */
-  decide(s: State, count: number): boolean {
+  /** Returns the Factor Boost count of the next Sluggish Milestone below the Collapse requirement, or Infinity. */
+  next(s: State): number {
+    const n = COLLAPSE.sluggish[sluggish(s)];
+    return n >= 0 && n < COLLAPSE.bhoBoosts ? n : Infinity;
+  }
+
+  /** Returns the Factor Boost count a Sluggish Milestone attempt holds the run at, or Infinity outside an attempt. */
+  cap(s: State): number {
+    return s.collapse.unlocked && this.attempting && s.playedMs < this.giveUp ? this.next(s) : Infinity;
+  }
+
+  /** Collapses for a new milestone at once, or when keep says waiting for more Factor Boosts would not raise Cardinals per second. */
+  decide(s: State, count: number, keep: () => boolean): boolean {
     const c = s.collapse;
-    if (!canCollapse(s) || (s.challenge > 0 && !milestone(s, 1.5))) {
-      this.bestRate = 0;
-      this.grewAt = s.gameMs;
-      this.lastCard = 0;
-      return false;
-    }
+    if (this.hold || !canCollapse(s) || (s.challenge > 0 && !milestone(s, 1.5))) return false;
     const card = c.maxCard.toNumber();
-    if (card > this.lastCard) {
-      this.lastCard = card;
-      this.grewAt = s.gameMs;
-    }
-    const rate = card / Math.max(c.seconds, 1);
-    this.bestRate = Math.max(this.bestRate, rate);
-    const nextMilestone = COLLAPSE.sluggish[sluggish(s)];
-    const secure = s.boosts <= nextMilestone;
-    const fading = card >= 1 && c.seconds >= MIN_SECONDS && (rate < RATE_DROP * this.bestRate || s.gameMs - this.grewAt > STALE_MS);
-    if (!secure && !fading) return false;
+    const secure = s.boosts <= COLLAPSE.sluggish[sluggish(s)];
+    if (!secure && (card < 1 || c.seconds < MIN_SECONDS || keep())) return false;
     const boosts = s.boosts;
     const before = sluggish(s);
     collapse(s);

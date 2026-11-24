@@ -3,22 +3,53 @@ import { has } from "../../src/game/rules";
 import type { State } from "../../src/game/state";
 
 const FREE = [4, 8, 12];
-const MAIN = [...FREE, 2, 3, 1, 6, 5, 7, 11];
-const BASE_NINE = [...FREE, 1, 5, 9, 3, 7, 11, 15, 2, 6, 13];
-const BASE_FIVE = [...FREE, 2, 6, 10, 3, 7, 11, 15, 1, 5, 9, 13];
-const DRAIN = [...FREE, 2, 6, 10, 14, 3, 7, 11, 15, 1, 5, 9, 13];
-const ALL_AT_ONCE = [...FREE, 2, 6, 10, 14, 1, 5, 3, 7, 11, 15, 9, 13];
+const COLUMNS = [
+  [1, 5, 9, 13],
+  [2, 6, 10, 14],
+  [3, 7, 11, 15],
+];
 
-const FOR_CHALLENGE: Record<number, readonly number[]> = { 3: BASE_NINE, 4: BASE_FIVE, 5: BASE_NINE, 6: DRAIN, 7: ALL_AT_ONCE };
-const NEEDS: Record<number, readonly number[]> = { 3: [9], 4: [10], 5: [9], 6: [14], 7: [14, 5, 7] };
+/** Returns the upgrades of a build given as column depths "abc": automation first, then Booster boost, Factors, and OP. */
+export function build(depths: string): readonly number[] {
+  const [a, b, c] = [...depths].map(Number);
+  return [...FREE, ...COLUMNS[1].slice(0, b), ...COLUMNS[2].slice(0, c), ...COLUMNS[0].slice(0, a)];
+}
+
+const MAIN_KEY = "123";
+
+const MAIN_DEPTHS = [0, 1, 2].flatMap((a) => [1, 2].flatMap((b) => [1, 2, 3, 4].map((c) => `${a}${b}${c}`)));
+const BUILT = new Map(MAIN_DEPTHS.map((d) => [d, build(d)]));
+
+/** Main-run builds that differ from the given one in at most one column, within OP ×5 in column 1, the Booster boost in column 2, and column 3 in full. */
+export function nearBuilds(list: readonly number[]): readonly (readonly number[])[] {
+  const depths = [...BUILT].find(([, l]) => l === list)?.[0] ?? MAIN_KEY;
+  const near = new Set([depths]);
+  for (let i = 0; i < 3; i++) for (let d = 0; d <= 4; d++) near.add(depths.slice(0, i) + String(d) + depths.slice(i + 1));
+  return [...near].filter((d) => BUILT.has(d)).map((d) => BUILT.get(d) as readonly number[]);
+}
+
+/** Community builds per Challenge, weakest first. */
+export const CHALLENGE_BUILDS: Readonly<Record<number, readonly (readonly number[])[]>> = Object.fromEntries(
+  Object.entries({
+    1: ["202", "222", "123"],
+    2: ["113", "123", "133"],
+    3: ["313", "323", "423", "424"],
+    4: ["133", "233", "134", "234"],
+    5: ["323", "423", "424"],
+    6: ["240", "243", "244"],
+    7: ["243", "244", "344"],
+    8: ["000"],
+  }).map(([c, list]) => [c, list.map(build)]),
+);
 
 /** Holds the Booster upgrade priority list a player follows for the current goal. */
 export class Loadout {
-  private list: readonly number[] = MAIN;
+  private list: readonly number[] = BUILT.get(MAIN_KEY) as readonly number[];
+  main: readonly number[] = this.list;
 
-  /** Refunds and rebuys for the given Challenge, or the main run when c is 0. */
-  equip(s: State, c: number): void {
-    this.list = FOR_CHALLENGE[c] ?? MAIN;
+  /** Refunds and rebuys a list, by default the strongest build of Challenge c or the main build when c is 0. */
+  equip(s: State, c: number, list?: readonly number[]): void {
+    this.list = list ?? (c > 0 ? (CHALLENGE_BUILDS[c]?.at(-1) ?? this.main) : this.main);
     refund(s);
     this.buy(s);
   }
@@ -27,8 +58,8 @@ export class Loadout {
     for (const u of this.list) buyUpgrade(s, u);
   }
 
-  /** Whether the equipped upgrades make the Challenge worth trying. */
-  ready(s: State, c: number): boolean {
-    return (NEEDS[c] ?? []).every((u) => has(s, u));
+  /** Whether every upgrade of the equipped list but the free ones is owned. */
+  ready(s: State): boolean {
+    return this.list.every((u) => FREE.includes(u) || has(s, u));
   }
 }

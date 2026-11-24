@@ -37,16 +37,17 @@ The header shows `H_α(b)`, the length of the Kirby–Paris battle that starts a
 
 ## Pacing
 
-`npm run sim -- <hours>` plays `sim/bot`, a player that glances once per second, clicks 6 times per second, duels every 30 s with the strongest loadout, farms Incrementy with the Markup autobuyer off, and abandons a Challenge when its projected finish exceeds half of the last Factor Boost interval; its patience runs on game time. `--casual` duels every 2 min with the top rung and no charms, `--no-arena` never duels, `--sleep` adds 8 h offline per day, `--from boosts|collapse|singularity|omega|verse` starts from a prepared save with the Arena a casual player has won by then, `--plan <name>` picks the tree planner (`sim/bot/tree.ts`, default `watcher`), `--no-puzzles` skips puzzles (otherwise one open puzzle per 30 min), and `--quiet` prints only milestones. The bot is deterministic: `npm run gate` replays four pinned runs and fails when their output changes, so a gameplay-neutral change MUST pass it.
+`npm run sim -- <hours>` plays `sim/bot`, a player that glances once per second and clicks 6 times per second. It decides by playing copies of the game ahead: the Booster build after each Factor Boost, the Challenge and build whose completion and the next Factor Boost end soonest, whether a Sluggish Milestone attempt is worth its time, and whether more Factor Boosts earn more Cardinals per second than a Collapse now. It saves Incrementy for one-time upgrades, holds Markups while the ordinal nears ω^ω^ω at base 3, and farms decrementy in Challenge 8 after a failed milestone attempt.
 
-The reference column runs the clock at ×1 without the Arena, which is Ordinal Markup's pacing.
+Flags: `--om` (Ordinal Markup reference: clock ×1, no Arena, puzzles, or tree leaves), `--casual`, `--no-arena`, `--sleep` (8 h offline per day), `--from boosts|collapse|singularity|omega|verse`, `--plan <name>` (tree planner in `sim/bot/tree.ts`), `--no-puzzles`, `--save <dir>` (a save at each first milestone), `--load <save>`, and `--quiet`. The bot is deterministic: `npm run gate` replays four pinned runs and fails when their output changes, so a gameplay-neutral change MUST pass it.
 
-| Event | Reference | Strongest | Casual | No Arena |
-| --- | --- | --- | --- | --- |
-| Factor Shift 2, 4 | 0:06, 0:32 | 0:08, 0:39 | 0:10, 0:43 | 0:20, 2:36 |
-| Factor Shift 5, 7 | 1:30, 10:58 | 1:23, 6:11 | 1:37, 7:06 | 7:24, 54:34 |
-| First Factor Boost | 23:40 | 11:54 | 13:12 | 117:47 |
-| Factor Boost 6, 10, 15 | 43:53, 58:16, 105:24 | 20:40, 25:47, 40:51 | 22:14, 26:58, 42:01 | 214:55, 305:33, 557:26 |
-| Factor Boosts at 600 h | 16 | 21 | 21 | 15 |
+Continuous play from a new save, in hours (`--om` against the default):
 
-From Collapse on, casual Arena play runs about 2× faster than the reference, and from the Singularity on 1.6× faster; without the Arena every stage is 5× slower. Manual clicks are not slowed, so the first Factor Shift takes about one minute in every column.
+| Event | Reference | Strongest |
+| --- | --- | --- |
+| Base 3, first Factor Boost | 11.0, 14.0 | 4.8, 5.4 |
+| Factor Boost 12, 18, 24 | 28.8, 77.6, 180.9 | 10.1, 26.4, 48.3 |
+| Factor Boost 25 (Incrementy 1e27 wall) | 259.2 | 55.7 |
+| Sluggish Milestones ≤ 20, 15, 12, 10 | 393, 466, 591, 715 | |
+
+The longest single Factor Boost gaps are 78 h, 43 h, and 15 h in the reference against 7.3 h, 6.3 h, and 4.8 h with the strongest play. Factor Shifts 2 to 4 are slower than the reference because the clock starts at ×0.2.

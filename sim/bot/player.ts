@@ -1,7 +1,7 @@
-import { CORE } from "../../src/config";
-import { canBoost, canMaximize, factorBoost, factorShift, markup, maxAll, maximize, successor } from "../../src/game/actions";
-import { austere, canMarkup, markupGain, shiftAllowed, shiftCost, tier1Mult } from "../../src/game/rules";
-import { type State, fresh } from "../../src/game/state";
+import { CORE, KEY_UPGRADES, UPGRADES } from "../../src/config";
+import { canBoost, canEnter, canMaximize, factorBoost, factorShift, markup, maxAll, maximize, ratchetCardinals, successor } from "../../src/game/actions";
+import { austere, base, boosters, inChal, milestone, sluggish, canMarkup, completionSum, has, markupGain, passiveOp, shiftAllowed, shiftCost, spentBoosters, tier1Mult } from "../../src/game/rules";
+import { type State, deserialize, fresh, serialize } from "../../src/game/state";
 import { nextPuzzle } from "../../src/game/puzzles";
 import { offline, play } from "../../src/game/tick";
 import { duelAll } from "./arena";
@@ -13,13 +13,48 @@ import { OmegaPolicy } from "./omega";
 import { SingularityPolicy } from "./singularity";
 import { VersePolicy } from "./verse";
 import { Journal, clock } from "./journal";
-import { Loadout } from "./loadouts";
+import { CHALLENGE_BUILDS, Loadout, nearBuilds } from "./loadouts";
 import { PLANNERS, TreePolicy } from "./tree";
 
 const DT = 50;
-const FLAT_MS = 5000;
+const FORK_DT = 250;
+const BURST_MS = 2000;
+const NEAR_PSI_S = 7200;
 const MIN_GAIN = 100;
 const NOTED_BOOSTS = 30;
+const CHUNK_MS = 60_000;
+const MAX_CHUNK_MS = 30 * 60_000;
+const ENOUGH = 3;
+const CYCLE_LIMIT_MS = 7 * 24 * 3600e3;
+const CYCLE_SHARE = 4;
+const ATTEMPT_SHARE = 2;
+const GIVE_UP_SHARE = 1.5;
+const AHEAD_BOOSTS = 3;
+const KEEP_MS = 60_000;
+const FIRST_TRY_MS = 2 * 3600e3;
+const LAST_TRY_MS = 24 * 3600e3;
+const RETRY_SHARE = 4;
+const HORIZON_MS = 24 * 3600e3;
+const REPLAN_MS = 6 * 3600e3;
+const MIN_REPLAN_MS = 10 * 60_000;
+const CHALLENGE_IDS = [1, 2, 3, 4, 5, 6, 7, 8];
+const TIER_3 = 12;
+const AUTO_COMPLETE = 1.5;
+
+/** A recorded choice: Challenge c with a build, or the main build when c is 0. */
+interface Step {
+  boosts: number;
+  c: number;
+  list: readonly number[];
+  ms: number;
+}
+
+interface Trial {
+  c: number;
+  list: readonly number[];
+  p: Player;
+  at: number;
+}
 
 /** A simulated player that sees what the interface shows and acts at human speed. */
 export class Player {
@@ -44,11 +79,26 @@ export class Player {
   private seenShifts = 0;
   private boostedAt = 0;
   private plateau = { gain: 0, since: 0, last: 0 };
+  private planAt = 0;
+  private queued: Step | null = null;
+  private script: readonly Step[] = [];
+  private scriptAt = 0;
+  private recording: Step[] = [];
+  private kept = { boosts: -1, at: -Infinity, keep: false };
+  private triedAt = -Infinity;
+  private tryMs = FIRST_TRY_MS;
+  private trying = -1;
+  private cycleAt = -Infinity;
+  private cycleMs = Infinity;
+  private lastCap = Infinity;
+  private manual = true;
+  private dt = DT;
 
   constructor(
     private readonly habits: Habits = ACTIVE,
     echo = false,
     start: State = fresh(),
+    private readonly lookahead = true,
   ) {
     this.s = start;
     start.settings.perks.autoMarkup = false;
@@ -58,7 +108,7 @@ export class Player {
     this.journal = new Journal(echo);
     this.challenges = new Challenges(this.loadout, this.journal);
     this.collapsing = new CollapsePolicy(this.journal);
-    this.incrementy = new IncrementyPolicy(this.journal);
+    this.incrementy = new IncrementyPolicy();
     this.singularity = new SingularityPolicy(this.journal);
     this.omega = new OmegaPolicy(this.journal);
     this.verse = new VersePolicy(this.journal);
@@ -66,7 +116,7 @@ export class Player {
     if (!planner) throw new Error(`unknown plan ${habits.plan}`);
     this.tree = new TreePolicy(planner, this.journal);
     this.nextSolve = start.playedMs + habits.puzzleMs;
-    this.awakeUntil = habits.awakeMs;
+    this.awakeUntil = start.playedMs + habits.awakeMs;
   }
 
   run(hours: number): this {
@@ -78,14 +128,15 @@ export class Player {
   private step(): void {
     const s = this.s;
     if (s.playedMs >= this.awakeUntil) this.sleep();
-    play(s, DT);
-    this.wall += DT;
+    play(s, this.dt);
+    this.wall += this.dt;
     s.lastTick = this.wall;
     this.click();
     this.watch();
     if (s.playedMs < this.nextGlance) return;
     this.nextGlance = s.playedMs + this.habits.glanceMs;
     this.decide();
+    this.manual = s.succAuto * tier1Mult(s) < this.habits.clicksPerSecond;
   }
 
   private sleep(): void {
@@ -100,10 +151,10 @@ export class Player {
   private click(): void {
     const s = this.s;
     const cps = this.habits.clicksPerSecond;
-    this.carry += (DT / 1000) * cps;
+    this.carry += (this.dt / 1000) * cps;
     const clicks = Math.floor(this.carry);
     this.carry -= clicks;
-    if (s.succAuto * tier1Mult(s) < cps) {
+    if (this.manual) {
       for (let i = 0; i < clicks; i++) if (!(canMaximize(s) && maximize(s))) successor(s, true);
     } else if (s.limAuto === 0 && canMaximize(s)) maximize(s);
   }
@@ -116,7 +167,12 @@ export class Player {
       if (s.boosts <= NOTED_BOOSTS) this.journal.first(s.playedMs, `boost ${s.boosts}`);
       this.challenges.pace(s.gameMs - this.boostedAt, s.collapse.unlocked);
       this.boostedAt = s.gameMs;
-      if (!this.challenges.active && s.challenge === 0) this.challenges.next(s);
+      if (this.foresees()) {
+        if (!milestone(s, TIER_3)) {
+          this.planAt = 0;
+          this.build();
+        }
+      } else if (this.lookahead && !this.challenges.active && s.challenge === 0) this.challenges.next(s);
     }
     this.seenBoosts = s.boosts;
   }
@@ -136,14 +192,26 @@ export class Player {
     if (this.collapsing.first(s)) return this.restart();
     if (s.collapse.unlocked) {
       this.collapsing.spend(s);
-      if (this.collapsing.decide(s, this.collapses)) {
+      if (this.collapsing.decide(s, this.collapses, () => this.keep())) {
         this.collapses++;
         return this.restart();
       }
     }
-    if (this.challenges.step(s)) return;
+    if (this.challenges.step(s)) {
+      if (!this.challenges.active) this.planAt = 0;
+      return;
+    }
+    if (this.foresees() && s.challenge === 0 && s.playedMs >= this.planAt && this.plan()) return;
+    if (!this.lookahead && s.challenge === 0 && this.follow()) return;
     if (s.boostUnlocked) this.loadout.buy(s);
-    if (canBoost(s)) {
+    const cap = this.collapsing.cap(s);
+    if (cap !== this.lastCap) {
+      this.lastCap = cap;
+      this.planAt = 0;
+    }
+    s.settings.bulkBoost = cap === Infinity;
+    s.collapse.autoBoost = s.boosts < cap;
+    if (canBoost(s) && s.boosts < cap) {
       this.duel();
       factorBoost(s);
       return;
@@ -154,6 +222,208 @@ export class Player {
     }
     maxAll(s);
     this.markup();
+  }
+
+  /** Follows the script once its Factor Boost counts are reached: equips main builds and enters Challenges; returns true when it entered one. */
+  private follow(): boolean {
+    const s = this.s;
+    while (this.scriptAt < this.script.length && this.script[this.scriptAt].boosts <= s.boosts) {
+      const step = this.script[this.scriptAt++];
+      if (step.c === 0) {
+        this.loadout.main = step.list;
+        this.loadout.equip(s, 0);
+      } else if (this.challenges.commit(s, step.c, s.playedMs + 2 * step.ms + 1800e3, step.list)) return true;
+    }
+    return false;
+  }
+
+  /** Plays the next Collapse ahead twice from the last Collapse's Challenge choices and attempts the next Sluggish Milestone when that takes at most twice as long; otherwise tries it for a time that doubles after each failure, spending at most a quarter of play on tries. */
+  private chooseAttempt(): void {
+    const s = this.s;
+    const col = this.collapsing;
+    this.cycleMs = s.playedMs - this.cycleAt;
+    this.cycleAt = s.playedMs;
+    if (this.trying >= 0 && sluggish(s) > this.trying) {
+      this.tryMs = FIRST_TRY_MS;
+      this.triedAt = -Infinity;
+    } else if (this.trying >= 0) {
+      this.tryMs = Math.min(2 * this.tryMs, LAST_TRY_MS);
+      this.singularity.want(s);
+    }
+    this.trying = -1;
+    col.attempting = false;
+    col.giveUp = Infinity;
+    if (!this.lookahead || col.next(s) === Infinity || this.cycleMs === Infinity) return;
+    const run = (attempt: boolean): Player => {
+      const p = this.fork();
+      p.script = this.script;
+      p.collapsing.attempting = attempt;
+      return p;
+    };
+    const t0 = s.playedMs;
+    const normal = run(false);
+    const plain = normal.until(() => normal.collapses > 0, t0 + Math.min(CYCLE_LIMIT_MS, CYCLE_SHARE * this.cycleMs));
+    const before = sluggish(s);
+    const trial = run(true);
+    const reached = trial.until((x) => sluggish(x) > before, Math.min(t0 + CYCLE_LIMIT_MS, t0 + ATTEMPT_SHARE * (plain - t0)));
+    this.journal.note(s.playedMs, "cycle", `normal ${((plain - t0) / 3600e3).toFixed(1)} h · milestone ≤ ${col.next(s)} ${((reached - t0) / 3600e3).toFixed(1)} h`);
+    if (reached === Infinity && t0 - this.triedAt < RETRY_SHARE * this.tryMs) return;
+    this.triedAt = t0;
+    this.trying = before;
+    col.attempting = true;
+    col.giveUp = t0 + (reached === Infinity ? this.tryMs : GIVE_UP_SHARE * (reached - t0));
+  }
+
+  /** Plays up to three more Factor Boosts ahead, at most once a minute and no longer than this Collapse has lasted, and returns whether any of them earns more Cardinals per second than collapsing now. */
+  private keep(): boolean {
+    const s = this.s;
+    if (this.kept.boosts === s.boosts || s.playedMs - this.kept.at < KEEP_MS) return this.kept.keep;
+    const now = s.collapse.maxCard.toNumber() / s.collapse.seconds;
+    const p = this.fork();
+    p.collapsing.hold = true;
+    let keep = false;
+    for (let k = 1; k <= AHEAD_BOOSTS && !keep; k++) {
+      if (p.until((x) => x.boosts >= s.boosts + k, s.playedMs + Math.min(HORIZON_MS, Math.max(KEEP_MS, s.playedMs - this.cycleAt))) === Infinity) break;
+      ratchetCardinals(p.s);
+      keep = p.s.collapse.maxCard.toNumber() / p.s.collapse.seconds > now;
+    }
+    this.kept = { boosts: s.boosts, at: s.playedMs, keep };
+    return keep;
+  }
+
+  /** Whether Challenges are chosen by playing each option ahead in a copy of the game, which ends once Challenges complete themselves. */
+  private foresees(): boolean {
+    return this.lookahead && !milestone(this.s, AUTO_COMPLETE);
+  }
+
+  /** Runs until the condition holds or the played time reaches end; returns the played time it held at, or Infinity. */
+  until(done: (s: State) => boolean, end: number): number {
+    const s = this.s;
+    while (s.playedMs < end) {
+      if (done(s)) return s.playedMs;
+      this.step();
+    }
+    return done(s) ? s.playedMs : Infinity;
+  }
+
+  /** Copies the player without lookahead, Arena or puzzles, inside Challenge c with the given build when c is positive. */
+  private fork(c = 0, list?: readonly number[]): Player {
+    const p = new Player({ ...this.habits, arena: false, puzzleMs: Infinity, plan: "root" }, false, deserialize(serialize(this.s)), false);
+    p.wall = this.wall;
+    p.awakeUntil = this.awakeUntil;
+    p.dt = FORK_DT;
+    p.loadout.main = this.loadout.main;
+    p.collapsing.attempting = this.collapsing.attempting;
+    p.collapsing.giveUp = this.collapsing.giveUp;
+    if (c > 0) p.challenges.commit(p.s, c, Infinity, list);
+    return p;
+  }
+
+  /** Plays every main-run build ahead to the next Factor Boost and equips the build that gets there first. */
+  private build(): void {
+    const s = this.s;
+    if (s.challenge !== 0 || !s.boostUnlocked) return;
+    const boosts = s.boosts;
+    const forks = nearBuilds(this.loadout.main).map((list) => {
+      const p = this.fork();
+      p.loadout.main = list;
+      p.loadout.equip(p.s, 0);
+      return { list, p };
+    });
+    const t0 = s.playedMs;
+    for (let chunk = CHUNK_MS, t = t0 + chunk; t <= t0 + HORIZON_MS; chunk = Math.min(2 * chunk, MAX_CHUNK_MS), t += chunk) {
+      let best: { list: readonly number[]; at: number } | null = null;
+      for (const f of forks) {
+        const at = f.p.until((x) => x.boosts > boosts, t);
+        if (at < Infinity && (!best || at < best.at)) best = { list: f.list, at };
+      }
+      if (best) {
+        if (best.list !== this.loadout.main) {
+          this.journal.note(s.playedMs, "build", `${best.list.join(",")} · boost in ${((best.at - t0) / 3600e3).toFixed(2)} h`);
+          this.recording.push({ boosts: s.boosts, c: 0, list: best.list, ms: 0 });
+        }
+        this.loadout.main = best.list;
+        this.loadout.equip(s, 0);
+        return;
+      }
+    }
+  }
+
+  /** Plays every open Challenge and the main run ahead, and enters the Challenge whose completion and the next Factor Boost end soonest; returns true when it entered one. */
+  private plan(): boolean {
+    const s = this.s;
+    this.planAt = s.playedMs + Math.min(REPLAN_MS, Math.max(MIN_REPLAN_MS, this.cycleMs / 4));
+    const q = this.queued;
+    this.queued = null;
+    if (q && s.boosts > q.boosts && canEnter(s, q.c)) {
+      this.journal.note(s.playedMs, "plan", `Challenge ${q.c} as planned`);
+      if (this.challenges.commit(s, q.c, s.playedMs + HORIZON_MS, q.list)) {
+        this.recording.push({ ...q, boosts: s.boosts });
+        return true;
+      }
+    }
+    const boosts = s.boosts;
+    const t0 = s.playedMs;
+    const collapse = UPGRADES[KEY_UPGRADES.collapse - 1];
+    const urgent = !has(s, KEY_UPGRADES.collapse) && boosters(s) + spentBoosters(s) >= collapse.cost && completionSum(s) < (collapse.completions ?? 0);
+    const trials: Trial[] = [];
+    for (const c of CHALLENGE_IDS) {
+      if (!canEnter(s, c)) continue;
+      for (const list of CHALLENGE_BUILDS[c] ?? []) {
+        const p = this.fork(c, list);
+        if (p.s.challenge === c) trials.push({ c, list, p, at: Infinity });
+      }
+    }
+    if (trials.length === 0) return false;
+    const main = this.fork();
+    const capped = s.boosts >= this.collapsing.cap(s);
+    const boosted = (x: State): boolean => x.boosts > boosts || (capped && x.collapse.peak);
+    const completed = (c: number) => (x: State): boolean => x.completions[c - 1] > s.completions[c - 1];
+    let boostAt = Infinity;
+    let horizon = t0 + HORIZON_MS;
+    for (let chunk = CHUNK_MS, t = t0 + chunk; ; chunk = Math.min(2 * chunk, MAX_CHUNK_MS), t += chunk) {
+      const end = Math.min(t, horizon);
+      if (boostAt === Infinity) {
+        boostAt = main.until(boosted, end);
+        if (!urgent) horizon = Math.min(horizon, boostAt);
+      }
+      for (const x of trials) {
+        if (x.at !== Infinity || trials.some((y) => y.c === x.c && y.at < Infinity)) continue;
+        x.at = x.p.until(completed(x.c), end);
+      }
+      if (end >= horizon || new Set(trials.filter((x) => x.at < Infinity).map((x) => x.c)).size >= ENOUGH) break;
+    }
+    const ready = trials.filter((x) => x.at <= horizon && !trials.some((y) => y.c === x.c && y.at < x.at)).sort((a, b) => a.at - b.at);
+    if (ready.length === 0) return false;
+    let pick: Trial | null = ready[0];
+    let later: Trial | null = null;
+    if (boostAt < Infinity && !urgent) {
+      let best = Infinity;
+      pick = null;
+      for (const x of ready) {
+        const after = x.p.until(boosted, Math.min(best, t0 + 2 * HORIZON_MS));
+        if (after < best) {
+          best = after;
+          pick = x;
+        }
+        const first = main.fork(x.c, x.list);
+        if (first.s.challenge !== x.c) continue;
+        const then = first.until(completed(x.c), Math.min(best, t0 + 2 * HORIZON_MS));
+        if (then < best) {
+          best = then;
+          pick = null;
+          later = x;
+        }
+      }
+    }
+    if (!pick) {
+      if (later) this.queued = { boosts, c: later.c, list: later.list, ms: later.at - t0 };
+      return false;
+    }
+    this.journal.note(s.playedMs, "plan", `Challenge ${pick.c} · ${ready.map((x) => `C${x.c} ${((x.at - t0) / 3600e3).toFixed(2)} h`).join(" · ")} · boost ${((boostAt - t0) / 3600e3).toFixed(2)} h`);
+    if (!this.challenges.commit(s, pick.c, s.playedMs + 1.5 * (pick.at - t0) + 1800e3, pick.list)) return false;
+    this.recording.push({ boosts: s.boosts, c: pick.c, list: pick.list, ms: pick.at - t0 });
+    return true;
   }
 
   /** Solves the next open puzzle once per puzzle interval. */
@@ -175,6 +445,10 @@ export class Player {
     this.challenges.forget();
     this.loadout.equip(this.s, 0);
     this.seenBoosts = this.s.boosts;
+    this.script = this.recording;
+    this.recording = [];
+    this.scriptAt = 0;
+    this.chooseAttempt();
   }
 
   private markup(): void {
@@ -186,8 +460,9 @@ export class Player {
       p.gain = gain;
       p.since = s.gameMs;
     }
-    const flat = s.gameMs - p.since > FLAT_MS && gain > p.last;
-    const ready = austere(s) ? gain >= Math.max(MIN_GAIN, 2 * p.last) || flat : gain + s.op >= shiftCost(s) || gain >= Math.max(MIN_GAIN, s.op);
+    const stalled = s.gameMs - p.since > BURST_MS && gain >= MIN_GAIN;
+    if (this.nearPsi()) return;
+    const ready = austere(s) ? (gain >= Math.max(MIN_GAIN, 2 * p.last) || stalled) && (gain >= s.op || passiveOp(s) === 0) : (shiftAllowed(s) && gain + s.op >= shiftCost(s)) || gain >= Math.max(MIN_GAIN, s.op);
     if (!ready && s.op < CORE.overflowOp) return;
     p.gain = 0;
     p.since = s.gameMs;
@@ -195,6 +470,14 @@ export class Player {
     if (s.op < CORE.overflowOp) this.duel();
     markup(s);
     this.journal.first(s.playedMs, "markup");
+  }
+
+  /** Whether the ordinal reaches ω^ω^ω at base 3, where the ψ scale starts, soon enough that a Markup would only reset it. */
+  private nearPsi(): boolean {
+    const s = this.s;
+    if (s.op >= CORE.overflowOp || s.ord >= CORE.epsilonOrd || base(s) > 3 || inChal(s, 1)) return false;
+    const rate = s.succAuto * tier1Mult(s);
+    return rate > 0 && (CORE.epsilonOrd - s.ord) / rate < NEAR_PSI_S;
   }
 
   /** Lists the first time each milestone happened. */
