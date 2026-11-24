@@ -1431,13 +1431,13 @@ button.arm::after {
 }
 
 .tnode.tn-locked {
-  opacity: 0.4;
+  color: color-mix(in srgb, var(--faint) 55%, var(--bg));
 }
 
 .tnode.tn-locked::before {
-  background: none;
+  background: var(--bg);
   box-shadow: none;
-  border: 1.5px dashed var(--faint);
+  border: 1.5px dashed color-mix(in srgb, var(--faint) 60%, var(--bg));
 }
 
 .tree-stage .tnode.arm {

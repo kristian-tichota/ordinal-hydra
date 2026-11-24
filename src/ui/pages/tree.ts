@@ -116,21 +116,18 @@ function tipHtml(s: State, r: number, k: number): string {
 }
 
 const f1 = (x: number): string => x.toFixed(1);
+const ROOT_HALF = 0.65;
+const TOP_HALF = 0.673;
 
-/** Returns a vertical cubic curve between two points. */
-function curve(x1: number, y1: number, x2: number, y2: number): string {
-  const m = f1((y1 + y2) / 2);
-  return `M${f1(x1)} ${f1(y1)}C${f1(x1)} ${m} ${f1(x2)} ${m} ${f1(x2)} ${f1(y2)}`;
-}
-
-/** Returns a branch leaving a stem sideways, then turning up into a leaf. */
-function branch(x1: number, y1: number, x2: number, y2: number): string {
-  return `M${f1(x1)} ${f1(y1)}Q${f1(x2)} ${f1(y1)} ${f1(x2)} ${f1(y2)}`;
-}
-
-/** Returns a straight edge from a leaf to the node above. */
-function rise(x1: number, y1: number, x2: number, y2: number): string {
+/** Returns path data for a straight segment. */
+function seg(x1: number, y1: number, x2: number, y2: number): string {
   return `M${f1(x1)} ${f1(y1)}L${f1(x2)} ${f1(y2)}`;
+}
+
+/** Returns a trunk from the root's top that rises with vertical ends into a stem base, then straight up to a row. */
+function trunk(x1: number, y1: number, x2: number, base: number, row: number): string {
+  const m = f1((y1 + base) / 2);
+  return `M${f1(x1)} ${f1(y1)}C${f1(x1)} ${m} ${f1(x2)} ${m} ${f1(x2)} ${f1(base)}L${f1(x2)} ${f1(row)}`;
 }
 
 /** Creates the Tree tab: the panel holds the purse, clock, root, and route states; the stage shows the skill tree with a card on hover. */
@@ -195,7 +192,8 @@ export function treePage(game: Game, confirm: Confirm, viewport: () => Box): Pag
     }
   });
   const at = (r: number, k: number): Node => nodes[r * LEAVES + k];
-  const forks = ROUTES.map(() => [0, 1, 2].map(() => ({ x: 0, y: 0 })));
+  const geo = { size: 0, base: 0, rows: [0, 0, 0] };
+  const stemX = (r: number): number => at(r, TOP).x;
 
   const edges: Edge[] = [];
   const edge = (lit: Edge["lit"], d: Edge["d"]): void => {
@@ -204,13 +202,18 @@ export function treePage(game: Game, confirm: Confirm, viewport: () => Box): Pag
     edges.push({ path, lit, d });
   };
   ROUTES.forEach((_, r) => {
-    const fk = forks[r];
     const any = (s: State, layer: number): boolean => holds(s, r, 2 * layer) || holds(s, r, 2 * layer + 1);
-    edge((s) => any(s, 0), () => curve(rootSpot.x, rootSpot.y, fk[0].x, fk[0].y));
-    edge((s) => any(s, 1), () => curve(fk[0].x, fk[0].y, fk[1].x, fk[1].y));
-    edge((s) => any(s, 2), () => curve(fk[1].x, fk[1].y, fk[2].x, fk[2].y));
-    for (let k = 0; k < TOP; k++) edge((s) => holds(s, r, k), () => branch(fk[k >> 1].x, fk[k >> 1].y, at(r, k).x, at(r, k).y));
-    for (const k of [TOP - 2, TOP - 1]) edge((s) => holds(s, r, k) && holds(s, r, TOP), () => rise(at(r, k).x, at(r, k).y, at(r, TOP).x, at(r, TOP).y));
+    edge((s) => any(s, 0), () => trunk(rootSpot.x, rootSpot.y - ROOT_HALF * geo.size, stemX(r), geo.base, geo.rows[0]));
+    edge((s) => any(s, 1), () => seg(stemX(r), geo.rows[0], stemX(r), geo.rows[1]));
+    edge((s) => any(s, 2), () => seg(stemX(r), geo.rows[1], stemX(r), geo.rows[2]));
+    for (let k = 0; k < TOP; k++) {
+      const side = k % 2 === 0 ? -1 : 1;
+      edge((s) => holds(s, r, k), () => seg(stemX(r), at(r, k).y, at(r, k).x - side * (geo.size / 2), at(r, k).y));
+    }
+    for (const k of [TOP - 2, TOP - 1]) {
+      const side = k % 2 === 0 ? -1 : 1;
+      edge((s) => holds(s, r, k) && holds(s, r, TOP), () => seg(at(r, k).x, at(r, k).y - geo.size / 2, at(r, TOP).x + side * TOP_HALF * geo.size, at(r, TOP).y));
+    }
   });
 
   let laid = "";
@@ -234,12 +237,13 @@ export function treePage(game: Game, confirm: Confirm, viewport: () => Box): Pag
     rootSpot.y = bottom;
     rootNode.style.left = `${rootSpot.x}px`;
     rootNode.style.top = `${rootSpot.y}px`;
+    geo.size = size;
+    geo.rows = rows;
+    geo.base = rows[0] + gap * 0.5;
     ROUTES.forEach((_, r) => {
       const cx = (box.w * (r + 0.5)) / ROUTES.length;
       labels[r].el.style.left = `${cx}px`;
       for (let layer = 0; layer < 3; layer++) {
-        forks[r][layer].x = cx;
-        forks[r][layer].y = rows[layer] + gap * 0.34;
         for (const side of [0, 1]) {
           const n = at(r, 2 * layer + side);
           n.x = cx + (side === 0 ? -dx : dx);
