@@ -220,6 +220,7 @@ export class Player {
       this.planAt = 0;
     }
     s.settings.bulkBoost = cap === Infinity;
+    s.autoMarkup = !(inChal(s, 6) && passiveOp(s) > 0 && tier1Mult(s) <= COLLAPSE.idleTier1);
     s.collapse.autoBoost = s.boosts < cap;
     if (canBoost(s) && s.boosts < cap) {
       this.duel();
