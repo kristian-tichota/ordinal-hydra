@@ -41,7 +41,7 @@ const REPLAN_MS = 2 * 3600e3;
 const MIN_REPLAN_MS = 10 * 60_000;
 const CHALLENGE_IDS = [1, 2, 3, 4, 5, 6, 7, 8];
 const TIER_3 = 12;
-const AUTO_COMPLETE = 1.5;
+const GATES = [KEY_UPGRADES.collapse, KEY_UPGRADES.singularity];
 const LAST_ATTEMPT_MS = 48 * 3600e3;
 const ATTEMPT_HORIZON_MS = 2 * 3600e3;
 const LAST_PREVIEW_MS = 3 * 3600e3;
@@ -174,9 +174,11 @@ export class Player {
       if (s.boosts <= NOTED_BOOSTS) this.journal.first(s.playedMs, `boost ${s.boosts}`);
       this.challenges.pace(s.gameMs - this.boostedAt, s.collapse.unlocked);
       this.boostedAt = s.gameMs;
-      if (this.foresees() && s.boosts < COLLAPSE.bhoBoosts) {
-        this.planAt = 0;
-        if (!milestone(s, TIER_3)) this.build();
+      if (this.foresees()) {
+        if (s.boosts < COLLAPSE.bhoBoosts) {
+          this.planAt = 0;
+          if (!milestone(s, TIER_3)) this.build();
+        }
       } else if (this.lookahead && !this.challenges.active && s.challenge === 0) this.challenges.next(s);
     }
     this.seenBoosts = s.boosts;
@@ -191,7 +193,9 @@ export class Player {
     this.solve();
     this.tree.step(s);
     if (this.incrementy.step(s)) this.planAt = 0;
+    const farmed = this.singularity.farming;
     this.singularity.step(s);
+    if (farmed && !this.singularity.farming) this.planAt = 0;
     if (this.verse.step(s) || this.singularity.farming) return;
     if (this.omega.step(s)) return;
     if (this.collapsing.first(s)) return this.restart();
@@ -298,9 +302,9 @@ export class Player {
     return keep;
   }
 
-  /** Whether lookahead chooses Challenges, until Challenges complete themselves. */
+  /** Whether lookahead chooses Challenges, until the Singularity unlocks. */
   private foresees(): boolean {
-    return this.lookahead && !milestone(this.s, AUTO_COMPLETE);
+    return this.lookahead && !has(this.s, KEY_UPGRADES.singularity);
   }
 
   /** Runs until the condition holds or end; returns when it held, or Infinity. */
@@ -372,8 +376,7 @@ export class Player {
     }
     const boosts = s.boosts;
     const t0 = s.playedMs;
-    const collapse = UPGRADES[KEY_UPGRADES.collapse - 1];
-    const urgent = !has(s, KEY_UPGRADES.collapse) && boosters(s) + spentBoosters(s) >= collapse.cost && completionSum(s) < (collapse.completions ?? 0);
+    const urgent = GATES.some((u) => !has(s, u) && boosters(s) + spentBoosters(s) >= UPGRADES[u - 1].cost && completionSum(s) < (UPGRADES[u - 1].completions ?? 0)) || (s.boosts >= COLLAPSE.bhoBoosts && milestone(s, TIER_3));
     const trials: Trial[] = [];
     for (const c of CHALLENGE_IDS) {
       if (!canEnter(s, c)) continue;

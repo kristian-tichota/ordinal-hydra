@@ -1,6 +1,6 @@
-import { CORE, DARK_UPGRADES, FUNCTIONS } from "../../src/config";
+import { CORE, DARK_UPGRADES, FUNCTIONS, KEY_UPGRADES, UPGRADES } from "../../src/config";
 import { canEnter, enterChallenge, exitChallenge, markup, maxAll } from "../../src/game/actions";
-import { base, canMarkup, ordPoints, singLevel } from "../../src/game/rules";
+import { base, canMarkup, milestone, ordPoints, singLevel } from "../../src/game/rules";
 import { buyDark, buyFunction, canRaise, darkUnlocked, getDarkManifolds, raiseSingularity, singularityUnlocked } from "../../src/game/singularity";
 import type { State } from "../../src/game/state";
 import type { Journal } from "./journal";
@@ -11,6 +11,12 @@ const FARM_MS = 8 * 3600e3;
 const REST_MS = 30 * 60_000;
 const STALLED = 3;
 const FLAT_MARKUPS = 3;
+
+/** Whether Challenge 8 completions alone keep the Singularity locked. */
+function eightBlocks(s: State): boolean {
+  const need = (UPGRADES[KEY_UPGRADES.singularity - 1].completions ?? 0) - 7 * CORE.completions;
+  return milestone(s, 1.5) && s.completions.slice(0, 7).every((n) => n >= CORE.completions) && s.completions[7] < need;
+}
 
 /** Plays the Dark layer and the Singularity, farming decrementy in Challenge 8 for Dark Manifolds. */
 export class SingularityPolicy {
@@ -63,7 +69,7 @@ export class SingularityPolicy {
       return;
     }
     if (!darkUnlocked(s) || s.challenge !== 0 || s.gameMs < this.restUntil || !canEnter(s, EIGHT)) return;
-    if (!singularityUnlocked(s)) return;
+    if (!singularityUnlocked(s) && !eightBlocks(s)) return;
     s.collapse.qol.autoComplete = false;
     enterChallenge(s, EIGHT);
     this.farmSince = s.gameMs;

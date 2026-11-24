@@ -1,6 +1,6 @@
-import { ALEPH_UPGRADES, COLLAPSE, UPGRADES } from "../../src/config";
+import { ALEPH_UPGRADES, COLLAPSE, KEY_UPGRADES, UPGRADES } from "../../src/config";
 import { buyUpgrade, canCollapse, collapse, refund, upgradeAvailable } from "../../src/game/actions";
-import { alephAvailable, alephVisible, assign, buyAleph, buyAutoprestiger, buyOmega, canDistribute, distribute, maxAutoprestigers } from "../../src/game/collapse";
+import { alephAvailable, alephVisible, assign, boostRate, buyAleph, buyAutoprestiger, buyOmega, canDistribute, distribute, maxAutoprestigers } from "../../src/game/collapse";
 import { boosters, completionSum, has, hasAleph, milestone, sluggish, spentBoosters } from "../../src/game/rules";
 import { singularityCost, singularityUnlocked } from "../../src/game/singularity";
 import type { State } from "../../src/game/state";
@@ -12,6 +12,7 @@ const FIRST = 16;
 const BULK_FROM = 20;
 const EIGHT_TARGET = 20;
 const MIN_SECONDS = 120;
+const GRIND_S = 48 * 3600;
 const AUTO_HEADROOM = 10;
 const HALVINGS = 3;
 const SHIFTS_PER_BOOST = 8;
@@ -59,7 +60,7 @@ export class CollapsePolicy {
     if (this.hold || !canCollapse(s) || (s.challenge > 0 && !milestone(s, 1.5))) return false;
     const card = c.maxCard.toNumber();
     const secure = s.boosts <= COLLAPSE.sluggish[sluggish(s)];
-    if (!secure && (card < 1 || c.seconds < MIN_SECONDS || keep())) return false;
+    if (!secure && (card < 1 || c.seconds < MIN_SECONDS || this.grinding(s) || keep())) return false;
     const boosts = s.boosts;
     const before = sluggish(s);
     collapse(s);
@@ -67,6 +68,15 @@ export class CollapsePolicy {
     this.journal.first(s.playedMs, `collapse ${count + 1}`);
     for (let k = before; k < sluggish(s); k++) this.journal.first(s.playedMs, `milestone ${k + 1}`, `≤ ${COLLAPSE.sluggish[k]} boosts`);
     return true;
+  }
+
+  /** Whether this Collapse waits for the Booster upgrade that unlocks the Singularity. */
+  private grinding(s: State): boolean {
+    if (!milestone(s, 1.5) || has(s, KEY_UPGRADES.singularity)) return false;
+    const goal = UPGRADES[KEY_UPGRADES.singularity - 1].cost + spentBoosters(s);
+    const left = Math.sqrt(2 * goal) - s.boosts;
+    const rate = Math.max(boostRate(s), s.collapse.bestFbps);
+    return !(rate > 0 && left / rate >= GRIND_S);
   }
 
   /** Spreads Cardinals, converts ℵ into ℵω, and spends ℵω on Aleph upgrades and automation. */

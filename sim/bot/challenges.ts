@@ -106,7 +106,8 @@ export class Challenges {
     if (!a) return false;
     if (s.challenge !== a.c) {
       this.attempt = null;
-      if (s.challenge === 0) this.next(s);
+      if (a.committed) this.loadout.equip(s, 0);
+      else if (s.challenge === 0) this.next(s);
       return true;
     }
     if (canComplete(s)) {
