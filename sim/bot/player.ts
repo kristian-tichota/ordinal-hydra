@@ -175,12 +175,10 @@ export class Player {
       if (s.boosts <= NOTED_BOOSTS) this.journal.first(s.playedMs, `boost ${s.boosts}`);
       this.challenges.pace(s.gameMs - this.boostedAt, s.collapse.unlocked);
       this.boostedAt = s.gameMs;
-      if (this.foresees()) {
-        if (s.boosts < COLLAPSE.bhoBoosts) {
-          this.planAt = 0;
-          if (!milestone(s, TIER_3)) this.build();
-        }
-      } else if (this.lookahead && !this.challenges.active && s.challenge === 0) this.challenges.next(s);
+      if (this.foresees() && s.boosts < COLLAPSE.bhoBoosts) {
+        this.planAt = 0;
+        if (!milestone(s, TIER_3)) this.build();
+      }
     }
     this.seenBoosts = s.boosts;
   }
@@ -202,6 +200,7 @@ export class Player {
     if (this.collapsing.first(s)) return this.restart();
     if (s.collapse.unlocked) {
       this.collapsing.spend(s);
+      this.collapsing.settled = !this.singularity.pending;
       if (this.collapsing.decide(s, this.collapses, () => this.keep())) {
         this.collapses++;
         return this.restart();

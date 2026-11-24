@@ -1,7 +1,8 @@
+import Decimal from "break_eternity.js";
 import { ALEPH_UPGRADES, COLLAPSE, KEY_UPGRADES, UPGRADES } from "../../src/config";
 import { buyUpgrade, canCollapse, collapse, refund, upgradeAvailable } from "../../src/game/actions";
 import { alephAvailable, alephVisible, assign, boostRate, buyAleph, buyAutoprestiger, buyOmega, canDistribute, distribute, maxAutoprestigers } from "../../src/game/collapse";
-import { boosters, completionSum, has, hasAleph, milestone, sluggish, spentBoosters } from "../../src/game/rules";
+import { boosters, cardExponent, completionSum, has, hasAleph, milestone, sluggish, spentBoosters, treeCardinalMult } from "../../src/game/rules";
 import { singularityCost, singularityUnlocked } from "../../src/game/singularity";
 import type { State } from "../../src/game/state";
 import type { Journal } from "./journal";
@@ -16,6 +17,12 @@ const GRIND_S = 48 * 3600;
 const AUTO_HEADROOM = 10;
 const HALVINGS = 3;
 const SHIFTS_PER_BOOST = 8;
+const AUTO_CAP = 1e10;
+const KEEP_ALEPH = 9;
+const HARVEST_GAIN = 10;
+const LATE_GAIN = 2;
+const LONG_S = 24 * 3600;
+const OMEGA_WAIT_S = 3600;
 
 /** Plays the Collapse layer: when to collapse, where Cardinals go, and what ℵω buys. */
 export class CollapsePolicy {
@@ -25,7 +32,10 @@ export class CollapsePolicy {
   attempting = false;
   /** Played time at which an attempt gives up. */
   giveUp = Infinity;
+  /** Whether no Challenge completions are pending, so a Collapse loses nothing. */
+  settled = true;
   private kept = 0;
+  private harvest = false;
 
   constructor(private readonly journal: Journal) {}
 
@@ -59,8 +69,14 @@ export class CollapsePolicy {
     const c = s.collapse;
     if (this.hold || !canCollapse(s) || (s.challenge > 0 && !milestone(s, 1.5))) return false;
     const card = c.maxCard.toNumber();
-    const secure = s.boosts <= COLLAPSE.sluggish[sluggish(s)];
-    if (!secure && (card < 1 || c.seconds < MIN_SECONDS || this.grinding(s) || keep())) return false;
+    if (singularityUnlocked(s)) {
+      if (s.omega.active > 0 || (!this.harvest && !this.settled)) return false;
+      if (!(hasAleph(s, KEEP_ALEPH) ? this.ripe(s) : card >= 1 && c.seconds >= MIN_SECONDS && s.challenge === 0 && !keep())) return false;
+      this.harvest = hasAleph(s, KEEP_ALEPH) && !this.harvest;
+    } else {
+      const secure = s.boosts <= COLLAPSE.sluggish[sluggish(s)];
+      if (!secure && (card < 1 || c.seconds < MIN_SECONDS || this.grinding(s) || keep())) return false;
+    }
     const boosts = s.boosts;
     const before = sluggish(s);
     collapse(s);
@@ -79,6 +95,25 @@ export class CollapsePolicy {
     return !(rate > 0 && left / rate >= GRIND_S);
   }
 
+  /** Whether a long Collapse can end in a harvest, or a harvest can bank. */
+  private ripe(s: State): boolean {
+    const c = s.collapse;
+    if (this.harvest) return c.seconds >= MIN_SECONDS && c.maxCard.gte(1);
+    if (s.challenge > 0 || c.seconds < MIN_SECONDS) return false;
+    const kept = Math.floor(s.boosts * COLLAPSE.keepBoosts);
+    const gain = Math.pow(Math.max(kept - COLLAPSE.cardOffset, 1), cardExponent(0)) * treeCardinalMult(s);
+    const want = c.seconds >= LONG_S ? LATE_GAIN : HARVEST_GAIN;
+    return gain >= want * c.mostOnce.toNumber() && !this.nearOmega(s);
+  }
+
+  /** Whether Booster upgrade 24 comes within as long again as this Collapse has run. */
+  private nearOmega(s: State): boolean {
+    const u = UPGRADES[KEY_UPGRADES.omega - 1];
+    if (has(s, KEY_UPGRADES.omega) || completionSum(s) < (u.completions ?? 0)) return false;
+    const rate = boostRate(s);
+    return rate > 0 && (Math.sqrt(2 * u.cost) - s.boosts) / rate <= Math.max(OMEGA_WAIT_S, s.collapse.seconds);
+  }
+
   /** Spreads Cardinals, converts ℵ into ℵω, and spends ℵω on Aleph upgrades and automation. */
   spend(s: State): void {
     const c = s.collapse;
@@ -92,8 +127,9 @@ export class CollapsePolicy {
       c.qol.completeAt = 3;
       c.qol.eightAt = EIGHT_TARGET;
     }
+    if (singularityUnlocked(s)) return this.spendLate(s);
     const next = ALEPH_UPGRADES.findIndex((u, i) => !u.locked && !hasAleph(s, i + 1) && alephVisible(s, i + 1));
-    const cost = next >= 0 ? ALEPH_UPGRADES[next].cost : singularityUnlocked(s) ? singularityCost(s, "nw").toNumber() : Infinity;
+    const cost = next >= 0 ? ALEPH_UPGRADES[next].cost : Infinity;
     const least = (): number => Math.min(c.points[0].toNumber(), c.points[1].toNumber(), c.points[2].toNumber());
     if (milestone(s, 10) && least() >= Math.max(2, 2 * this.kept)) {
       for (let i = 0; i < HALVINGS; i++) buyOmega(s, true);
@@ -109,5 +145,22 @@ export class CollapsePolicy {
     if (!milestone(s, 10) || !far || ample) return;
     if (c.omega.gte(COLLAPSE.autoBulkCost * BULK_FROM)) maxAutoprestigers(s);
     else for (let i = 0; i < BULK_FROM && buyAutoprestiger(s, c.shiftAuto <= c.boostAuto ? "shiftAuto" : "boostAuto"); i++);
+  }
+
+  /** Halves ℵ into ℵω only to buy an Aleph upgrade, a level, or autobuyers. */
+  private spendLate(s: State): void {
+    const c = s.collapse;
+    const least = Decimal.min(Decimal.min(c.points[0], c.points[1]), c.points[2]);
+    const next = ALEPH_UPGRADES.findIndex((u, i) => !u.locked && !hasAleph(s, i + 1) && alephVisible(s, i + 1));
+    const aleph = next >= 0 ? new Decimal(ALEPH_UPGRADES[next].cost) : new Decimal(Infinity);
+    const level = singularityCost(s, "nw");
+    const auto = Math.min(c.shiftAuto, c.boostAuto) < AUTO_CAP ? new Decimal(2 * COLLAPSE.autoBulkCost) : new Decimal(Infinity);
+    const want = Decimal.min(Decimal.min(aleph, level), auto);
+    if (c.omega.lt(want) && c.omega.add(least.div(2).floor()).gte(want)) buyOmega(s, true);
+    if (next >= 0 && alephAvailable(s, next + 1)) {
+      buyAleph(s, next + 1);
+      this.journal.note(s.playedMs, "aleph", `${next + 1}: ${ALEPH_UPGRADES[next].text}`);
+    }
+    if (auto.isFinite() && c.omega.gte(auto) && c.omega.lt(level)) maxAutoprestigers(s);
   }
 }
