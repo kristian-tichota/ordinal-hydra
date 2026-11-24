@@ -96,6 +96,7 @@ export function achievementId(row: number, col: number): number {
 }
 
 const owned = new Uint8Array(achievementId(ROWS.length, 0));
+const rowOwned = new Uint8Array(ROWS.length);
 
 /** Ordinal Level thresholds on the stored ordinal, highest first; levels 120, 122, and 124 coincide with 125 in doubles. */
 const LEVELS: readonly [number, (b: number) => number][] = (
@@ -152,12 +153,18 @@ export function stepRecords(s: State, ms: number): void {
   r.ms = 0;
   const verse = inVerse(s);
   owned.fill(0);
-  for (const id of r.achievements) if (id >= 0 && id < owned.length) owned[id] = 1;
+  rowOwned.fill(0);
+  for (const id of r.achievements) {
+    if (id < 0 || id >= owned.length || owned[id]) continue;
+    owned[id] = 1;
+    rowOwned[Math.floor((id - 1) / 10)]++;
+  }
   for (let row = 0; row < ROWS.length; row++) {
     if (!r.rows.includes(row + 1)) {
       if (!ROWS[row].open(s) && !(verse && row < GRANTED_ROWS)) continue;
       r.rows.push(row + 1);
     }
+    if (rowOwned[row] >= ROWS[row].items.length) continue;
     for (let col = 0; col < ROWS[row].items.length; col++) {
       const id = achievementId(row, col);
       if (owned[id] === 0 && ((verse && id <= PORTAL_ACHIEVEMENTS) || ROWS[row].items[col](s))) r.achievements.push(id);
