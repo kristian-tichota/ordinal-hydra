@@ -6,6 +6,11 @@ Feature: Tree
     Then each layer holds one Golden Apple leaf and one Lemma leaf
     And a second route that holds a currency doubles that currency's held cost
     And the full supply reaches one top but not two
+    And Lemma leaves that refine a route's first Apple leaf need that leaf
+
+  Scenario: Skill tree
+    Then the routes stand as stems from one root with an icon per leaf and the currency in the leaf's shape
+    And hovering a leaf shows its effect, its taxed price or what it needs, and for a held leaf its reset and the time since the last one
 
   Scenario: Respec costs a reset
     When the player removes a leaf

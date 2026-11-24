@@ -8,7 +8,6 @@ import type { State } from "./state";
 export type Purse = "apples" | "lemmas";
 
 const SEEN = { shifts: 0, boosts: 1, completions: 2, sing: 3, collapse: 4 } as const;
-const RUN = { op: 2 } as const;
 
 /** Returns a held set's cost in one currency: routes holding that currency times its base costs. */
 export function heldCost(held: readonly number[], purse: Purse): number {
@@ -27,6 +26,13 @@ export function heldCost(held: readonly number[], purse: Purse): number {
   return routes * sum;
 }
 
+/** Returns how many routes hold a currency in a held set: the tax factor on that currency. */
+export function taxOf(held: readonly number[], purse: Purse): number {
+  let routes = 0;
+  for (let r = 0; r < ROUTES.length; r++) if (ROUTES[r].leaves.some((leaf, k) => leaf[purse] > 0 && ((held[r] >> k) & 1) === 1)) routes++;
+  return routes;
+}
+
 function rootCost(level: number): number {
   let sum = 0;
   for (let k = 0; k < level; k++) sum += ROOT.costs[k];
@@ -43,11 +49,18 @@ export function lemmas(s: State): number {
   return lemmasEarned(s) - heldCost(s.tree.held, "lemmas");
 }
 
-/** Whether leaf k of route r has support: layer 1 always, a later layer when the layer below holds a leaf, the top when both leaves below are held. */
-export function supported(held: number, k: number): boolean {
+/** Whether leaf k of route r has support: layer 1 always, except a first Lemma leaf that needs the first Apple leaf; a later layer when the layer below holds a leaf; the top when both leaves below are held. */
+export function supported(r: number, held: number, k: number): boolean {
   if (k === TOP) return ((held >> (TOP - 2)) & 3) === 3;
+  if (k === 1 && ROUTES[r].lemmasNeedBase) return (held & 1) === 1;
   const layer = k >> 1;
   return layer === 0 || ((held >> (2 * layer - 2)) & 3) !== 0;
+}
+
+/** Returns the leaves that must be held before leaf k of route r opens, or none when any leaf of the layer below opens it. */
+export function needs(r: number, k: number): number[] {
+  if (k === TOP) return [TOP - 2, TOP - 1];
+  return k === 1 && ROUTES[r].lemmasNeedBase ? [0] : [];
 }
 
 function withLeaf(s: State, r: number, k: number): number[] {
@@ -65,8 +78,15 @@ export function leafPrice(s: State, r: number, k: number): { apples: number; lem
   };
 }
 
+/** Returns the tax factors placing leaf k of route r leaves on each currency: the routes that would hold it. */
+export function leafTax(s: State, r: number, k: number): { apples: number; lemmas: number } {
+  const next = withLeaf(s, r, k);
+  const spec = ROUTES[r].leaves[k];
+  return { apples: spec.apples > 0 ? taxOf(next, "apples") : 0, lemmas: spec.lemmas > 0 ? taxOf(next, "lemmas") : 0 };
+}
+
 export function canPlace(s: State, r: number, k: number): boolean {
-  if (holds(s, r, k) || !supported(s.tree.held[r], k)) return false;
+  if (holds(s, r, k) || !supported(r, s.tree.held[r], k)) return false;
   const price = leafPrice(s, r, k);
   return apples(s) >= price.apples && lemmas(s) >= price.lemmas;
 }
@@ -78,9 +98,9 @@ export function placeLeaf(s: State, r: number, k: number): boolean {
 }
 
 /** Returns the held leaves of a route left after removing leaf k and every leaf that loses its support. */
-function without(held: number, k: number): number {
+function without(r: number, held: number, k: number): number {
   let left = held & ~(1 << k);
-  for (let j = 0; j < LEAVES; j++) if (((left >> j) & 1) === 1 && !supported(left, j)) left &= ~(1 << j);
+  for (let j = 0; j < LEAVES; j++) if (((left >> j) & 1) === 1 && !supported(r, left, j)) left &= ~(1 << j);
   return left;
 }
 
@@ -97,7 +117,7 @@ const LEAF_RESET: readonly Reset[] = [1, 1, 2, 2, 2, 2, 3];
 
 /** Returns the reset removing leaf k of route r causes. */
 export function pickReset(s: State, r: number, k: number): Reset {
-  return resetOf(s, s.tree.held[r] & ~without(s.tree.held[r], k));
+  return resetOf(s, s.tree.held[r] & ~without(r, s.tree.held[r], k));
 }
 
 function reset(s: State, kind: Reset): void {
@@ -110,8 +130,9 @@ function reset(s: State, kind: Reset): void {
 export function pickLeaf(s: State, r: number, k: number): boolean {
   if (!holds(s, r, k) || inVerse(s)) return false;
   const kind = pickReset(s, r, k);
-  s.tree.held[r] = without(s.tree.held[r], k);
+  s.tree.held[r] = without(r, s.tree.held[r], k);
   reset(s, kind);
+  s.tree.resets[kind - 1] = s.playedMs;
   return true;
 }
 
@@ -119,14 +140,6 @@ export function raiseRoot(s: State): boolean {
   const cost = ROOT.costs[s.tree.root];
   if (cost === undefined || apples(s) < cost) return false;
   s.tree.root++;
-  return true;
-}
-
-/** Lowers the root a level; the run resets as a Factor Shift does. */
-export function lowerRoot(s: State): boolean {
-  if (!(s.tree.root > 0) || inVerse(s)) return false;
-  s.tree.root--;
-  resetRun(s);
   return true;
 }
 
@@ -159,18 +172,18 @@ function interrupts(s: State, layer: number): boolean {
   return true;
 }
 
-/** Tracks runs and milestones and ripens leaves, by real milliseconds. */
+/** Tracks run peaks, milestones, and the time of each kind of reset, by real milliseconds. */
 export function stepTree(s: State, real: number): void {
   const t = s.tree;
   const seen = t.seen;
   const layer = milestoneLayer(s);
   if (s.shifts < seen[SEEN.shifts]) pushPeak(s, 0, seen[SEEN.shifts]);
   if (s.boosts < seen[SEEN.boosts]) pushPeak(s, 1, seen[SEEN.boosts]);
-  if (s.shifts !== seen[SEEN.shifts] || s.boosts !== seen[SEEN.boosts]) {
-    pushPeak(s, RUN.op, t.run[RUN.op]);
-    t.run[RUN.op] = 0;
-  }
-  t.run[RUN.op] = Math.max(t.run[RUN.op], s.op);
+  const collapsed = s.collapse.seconds < seen[SEEN.collapse];
+  const boosted = s.boosts > seen[SEEN.boosts] || s.shifts < seen[SEEN.shifts] || collapsed;
+  if (boosted || s.shifts > seen[SEEN.shifts]) t.resets[RESET.shift - 1] = s.playedMs;
+  if (boosted) t.resets[RESET.boost - 1] = s.playedMs;
+  if (collapsed) t.resets[RESET.collapse - 1] = s.playedMs;
   t.still += real;
   if (layer > 0 && interrupts(s, layer)) t.still = 0;
   t.fade = belowPeak(s) ? 0 : t.fade + real;

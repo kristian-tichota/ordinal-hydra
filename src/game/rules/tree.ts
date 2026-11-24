@@ -28,7 +28,7 @@ export function topLayer(s: State): number {
   return s.boostUnlocked ? 2 : 1;
 }
 
-/** Returns the most recent peak of run kind i (0 shifts, 1 boosts, 2 OP), or the best of the last three with the Lemma leaf. */
+/** Returns the most recent peak of run kind i (0 shifts, 1 boosts), or the best of the last three with the Lemma leaf. */
 export function peakOf(s: State, i: number): number {
   const p = s.tree.peaks;
   return on(s, R + 5) ? Math.max(p[3 * i], p[3 * i + 1], p[3 * i + 2]) : p[3 * i];
@@ -37,8 +37,7 @@ export function peakOf(s: State, i: number): number {
 /** Whether the current run is still below the last run's peak. */
 export function belowPeak(s: State): boolean {
   if (s.boostUnlocked && s.shifts < peakOf(s, 0)) return true;
-  if (s.boosts < peakOf(s, 1)) return true;
-  return on(s, R + 3) && s.tree.run[2] < peakOf(s, 2);
+  return s.boosts < peakOf(s, 1);
 }
 
 function recurrence(s: State): number {
@@ -46,7 +45,7 @@ function recurrence(s: State): number {
   const leaves = Number(on(s, R)) + Number(on(s, R + 4));
   if (leaves === 0) return 1;
   const base = Math.pow(r.base, leaves);
-  const lift = Math.pow(r.below, leaves);
+  const lift = Math.pow(on(s, R + 3) ? r.amplitude : r.below, leaves);
   if (belowPeak(s)) {
     const deep = on(s, R + TOP) && ((s.boostUnlocked && s.shifts < peakOf(s, 0) / 2) || s.boosts < peakOf(s, 1) / 2);
     return base * lift * (deep ? r.top : 1);
@@ -89,7 +88,14 @@ function induction(s: State): number {
   const rate = (high ? TREE.induction.high : TREE.induction.rate) / 100;
   const n = inductionCount(s);
   const m = Math.pow(TREE.induction.base, high ? 2 : 1) * (on(s, I + 3) ? Math.pow(1 + rate, n) : 1 + rate * n);
-  return on(s, I + TOP) ? m * (1 + TREE.induction.layer * layersFromCollapse(s)) : m;
+  return on(s, I + TOP) ? m * Math.pow(TREE.induction.layer, layersFromCollapse(s)) : m;
+}
+
+/** Returns the number of leaves a route's bit mask holds. */
+export function leafCount(mask: number): number {
+  let n = 0;
+  for (let m = mask; m > 0; m >>= 1) n += m & 1;
+  return n;
 }
 
 function dilation(s: State): number {
@@ -98,7 +104,7 @@ function dilation(s: State): number {
   if (on(s, D)) m *= d.clock;
   if (on(s, D + 3)) m *= d.flat;
   if (on(s, D + 4)) m *= d.clock;
-  if (on(s, D + TOP)) m *= d.top;
+  if (on(s, D + TOP)) m *= Math.pow(d.perLeaf, leafCount(s.tree.held[ROUTE.dilation]));
   if (inside(s) ? on(s, D + 1) : on(s, D + 5)) m *= inside(s) ? d.challenge : d.outside;
   return m;
 }

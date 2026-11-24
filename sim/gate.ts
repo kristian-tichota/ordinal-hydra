@@ -3,9 +3,9 @@ import { createHash } from "node:crypto";
 
 const PINS: readonly { args: string; md5: string }[] = [
   { args: "600", md5: "3a9582934823" },
-  { args: "24 --from collapse", md5: "4ea277a2d5dc" },
-  { args: "24 --from singularity", md5: "495e80cb08c7" },
-  { args: "48 --from omega", md5: "b4ab952e71bf" },
+  { args: "24 --from collapse", md5: "a7d2e895b32d" },
+  { args: "24 --from singularity", md5: "11a3c803b8ea" },
+  { args: "48 --from omega", md5: "b6e41f1da798" },
 ];
 
 /** Plays one pacing run quietly and returns the md5 of its output. */

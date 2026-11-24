@@ -62,10 +62,10 @@ export interface Tree {
   fade: number;
   /** Shifts, boosts, completions, Singularity level, and Collapse seconds at the last step. */
   seen: number[];
-  /** Peaks of the current run; index 2 is OP. */
-  run: number[];
-  /** The three most recent peaks of shift, boost, and OP runs. */
+  /** The three most recent peaks of shift and boost runs. */
   peaks: number[];
+  /** Played milliseconds at the last Factor Shift, Factor Boost, and Collapse reset. */
+  resets: number[];
 }
 
 export interface Machine {
@@ -201,7 +201,7 @@ export function fresh(): State {
     acc: { succ: 0, lim: 0, max: 0, markup: 0, passive: 0, perk: 0, psi: 0 },
     arena: { steady: 0, growing: 0, pick: 0, charms: CHARMS.map(() => false), worn: CHARMS.map(() => false), rage: 0, tiers, psiTiers, rest },
     puzzles: [],
-    tree: { root: 0, held: ROUTES.map(() => 0), still: 0, fade: 0, seen: [0, 0, 0, 1, 0], run: [0, 0, 0], peaks: new Array<number>(9).fill(0) },
+    tree: { root: 0, held: ROUTES.map(() => 0), still: 0, fade: 0, seen: [0, 0, 0, 1, 0], peaks: new Array<number>(6).fill(0), resets: [0, 0, 0] },
     playground: { milestones: [], toys: [] },
     best: { shifts: 0, markups: 0 },
     run: { ms: 0, bestRate: 0 },

@@ -23,11 +23,12 @@ const IMPATIENT_MS = 20 * MIN;
 const one = (r: number): Plan => ({ apples: [r], lemmas: [r] });
 const NONE: Plan = { apples: [], lemmas: [] };
 
-/** Routes a watching player picks: Induction for Omega Challenges, Recurrence while re-climbing after a Collapse, Dilation while milestones come fast, Fixed Point otherwise. */
+/** Routes a watching player picks: Induction for Omega Challenges, Dilation through the Singularity, Recurrence while re-climbing after a Collapse, Dilation while milestones come fast, Fixed Point otherwise. */
 function watcher(s: State, m: Memory): Plan {
   if (has(s, KEY_UPGRADES.omega)) return one(ROUTE.induction);
+  if (topLayer(s) >= 4) return one(ROUTE.dilation);
   if (topLayer(s) === 3 && belowPeak(s)) return one(ROUTE.recurrence);
-  if (topLayer(s) >= 3 || m.gapMs > 20 * MIN) return one(ROUTE.fixed);
+  if (topLayer(s) === 3 || m.gapMs > 20 * MIN) return one(ROUTE.fixed);
   return one(ROUTE.dilation);
 }
 

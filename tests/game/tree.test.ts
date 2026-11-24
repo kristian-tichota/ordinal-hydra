@@ -41,11 +41,11 @@ describe("tree", () => {
     const s = rich();
     expect(placeLeaf(s, D, 0)).toBe(true);
     expect(leafPrice(s, F, 0)).toEqual({ apples: 3 * ROUTES[D].leaves[0].apples, lemmas: 0 });
-    expect(placeLeaf(s, F, 1)).toBe(true);
-    expect([heldCost(s.tree.held, "apples"), heldCost(s.tree.held, "lemmas")]).toEqual([4, 1]);
-    expect(placeLeaf(s, F, 0)).toBe(true);
+    expect(placeLeaf(s, F, 1)).toBe(false);
+    expect([placeLeaf(s, F, 0), placeLeaf(s, F, 1), placeLeaf(s, D, 1)]).toEqual([true, true, true]);
+    expect([heldCost(s.tree.held, "apples"), heldCost(s.tree.held, "lemmas")]).toEqual([16, 4]);
     expect(apples(s)).toBe(applesEarned(s) - 16);
-    expect(lemmas(s)).toBe(lemmasEarned(s) - 1);
+    expect(lemmas(s)).toBe(lemmasEarned(s) - 4);
   });
 
   it("opens a layer once the layer below holds a leaf and the top once both leaves below are held", () => {
@@ -72,7 +72,8 @@ describe("tree", () => {
     expect([pickReset(s, D, 2), pickReset(s, D, 4), pickReset(s, D, TOP)]).toEqual([RESET.boost, RESET.collapse, RESET.collapse]);
     s.shifts = 7;
     s.op = 1e6;
-    expect([pickLeaf(s, D, 2), s.shifts, s.op, s.tree.held[D]]).toEqual([true, 0, 0, 0b1111001]);
+    s.playedMs = 5000;
+    expect([pickLeaf(s, D, 2), s.shifts, s.op, s.tree.held[D], s.tree.resets[RESET.boost - 1]]).toEqual([true, 0, 0, 0b1111001, 5000]);
   });
 
   it("raises the clock by the root and Dilation", () => {
@@ -84,6 +85,10 @@ describe("tree", () => {
     expect(clockSpeed(s)).toBeCloseTo(TREE.dilation.clock, 9);
     s.challenge = 1;
     expect(clockSpeed(s)).toBeCloseTo(TREE.dilation.clock * TREE.dilation.challenge, 9);
+    s.challenge = 0;
+    for (const k of [2, 3, 4, 5, TOP]) placeLeaf(s, D, k);
+    const d = TREE.dilation;
+    expect(clockSpeed(s)).toBeCloseTo(d.clock ** 2 * d.flat * d.outside * d.perLeaf ** LEAVES, 9);
   });
 
   it("speeds Recurrence while a run is below the last run's peak", () => {
@@ -96,6 +101,8 @@ describe("tree", () => {
     stepTree(s, 1000);
     expect(s.tree.peaks[3]).toBe(30);
     expect(clockSpeed(s) / base).toBeCloseTo(TREE.recurrence.below, 9);
+    placeLeaf(s, R, 3);
+    expect(clockSpeed(s) / base).toBeCloseTo(TREE.recurrence.amplitude, 9);
     s.boosts = 30;
     expect(clockSpeed(s)).toBeCloseTo(base, 9);
   });

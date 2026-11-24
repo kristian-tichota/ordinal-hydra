@@ -54,7 +54,6 @@ interface ArenaCommands {
   placeLeaf(r: number, k: number): void;
   pickLeaf(r: number, k: number): void;
   raiseRoot(): void;
-  lowerRoot(): void;
 }
 
 /** Puzzles: hand-cut challenges on a foe hydra. */

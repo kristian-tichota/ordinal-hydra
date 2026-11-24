@@ -203,7 +203,6 @@ export class Controller implements Game {
   placeLeaf = (r: number, k: number): void => void tree.placeLeaf(this.s, r, k);
   pickLeaf = (r: number, k: number): void => void tree.pickLeaf(this.s, r, k);
   raiseRoot = (): void => void tree.raiseRoot(this.s);
-  lowerRoot = (): void => void tree.lowerRoot(this.s);
 
   puzzleRun = (): Run | null => this.puzzleShow.run;
 
