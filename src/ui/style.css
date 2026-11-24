@@ -1463,9 +1463,11 @@ button.arm::after {
   font-weight: 650;
   white-space: nowrap;
   color: var(--faint);
-  padding: 0 3px;
-  border-radius: 4px;
-  background: var(--bg);
+  text-shadow: 0 0 2px var(--bg), 0 0 2px var(--bg), 0 0 3px var(--bg), 0 0 4px var(--bg);
+}
+
+.tnode-price svg {
+  filter: drop-shadow(0 0 1.5px var(--bg)) drop-shadow(0 0 1.5px var(--bg));
 }
 
 .tnode.ttop .tnode-price {
