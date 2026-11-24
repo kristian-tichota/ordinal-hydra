@@ -24,6 +24,15 @@ const LATE_GAIN = 2;
 const LONG_S = 24 * 3600;
 const OMEGA_WAIT_S = 3600;
 
+/** Whether a harvest now beats the best Collapse tenfold, or twofold after a day. */
+export function harvestDue(s: State): boolean {
+  const c = s.collapse;
+  if (!hasAleph(s, KEEP_ALEPH) || c.seconds < MIN_SECONDS) return false;
+  const kept = Math.floor(s.boosts * COLLAPSE.keepBoosts);
+  const gain = Math.pow(Math.max(kept - COLLAPSE.cardOffset, 1), cardExponent(0)) * treeCardinalMult(s);
+  return gain >= (c.seconds >= LONG_S ? LATE_GAIN : HARVEST_GAIN) * c.mostOnce.toNumber();
+}
+
 /** Plays the Collapse layer: when to collapse, where Cardinals go, and what ℵω buys. */
 export class CollapsePolicy {
   /** Whether Collapses wait, for previews of later Factor Boosts. */
@@ -99,11 +108,7 @@ export class CollapsePolicy {
   private ripe(s: State): boolean {
     const c = s.collapse;
     if (this.harvest) return c.seconds >= MIN_SECONDS && c.maxCard.gte(1);
-    if (s.challenge > 0 || c.seconds < MIN_SECONDS) return false;
-    const kept = Math.floor(s.boosts * COLLAPSE.keepBoosts);
-    const gain = Math.pow(Math.max(kept - COLLAPSE.cardOffset, 1), cardExponent(0)) * treeCardinalMult(s);
-    const want = c.seconds >= LONG_S ? LATE_GAIN : HARVEST_GAIN;
-    return gain >= want * c.mostOnce.toNumber() && !this.nearOmega(s);
+    return s.challenge === 0 && harvestDue(s) && !this.nearOmega(s);
   }
 
   /** Whether Booster upgrade 24 comes within as long again as this Collapse has run. */

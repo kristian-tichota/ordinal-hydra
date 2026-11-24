@@ -10,6 +10,7 @@ const CHEAP_BOOSTS = 24;
 const WARM_MS = 20_000;
 const WAIT_MS = 15 * 60_000;
 const CLIMB_SLACK = 2;
+const CLIMB_RETRY_MS = 24 * 3600e3;
 const GAP_MS = 2 * 3600e3;
 const BUILD_MS = 2 * 3600e3;
 const BUILD_WINDOW_MS = 10 * 60_000;
@@ -47,6 +48,8 @@ export class OmegaPolicy {
   private climb: Climb | null = null;
   private needBoosts = CHEAP_BOOSTS;
   private exitAt = -Infinity;
+  private leftAt = -Infinity;
+  private leftBoosts = 0;
 
   constructor(private readonly journal: Journal) {}
 
@@ -128,7 +131,8 @@ export class OmegaPolicy {
     const level = baselessLevel(s);
     if (!s.sing.ever.includes(BASELESS.unlockFunction) || level >= BASELESS.thresholds.length || s.omega.active !== 0) return false;
     if (this.climb) return this.climbing(s, level);
-    if (s.challenge !== 0 || s.boosts < this.needBoosts || !canEnter(s, FOUR) || !enterChallenge(s, FOUR)) return false;
+    const stale = s.playedMs - this.leftAt >= CLIMB_RETRY_MS && s.boosts >= this.leftBoosts;
+    if (s.challenge !== 0 || (s.boosts < this.needBoosts && !stale) || !canEnter(s, FOUR) || !enterChallenge(s, FOUR)) return false;
     this.climb = { since: s.playedMs, ord: 0, at: -1 };
     this.journal.note(s.playedMs, "baseless", `climb Challenge 4 for milestone ${level + 1}`);
     return true;
@@ -161,6 +165,8 @@ export class OmegaPolicy {
   private leave(s: State, eta: number): boolean {
     exitChallenge(s);
     this.climb = null;
+    this.leftAt = s.playedMs;
+    this.leftBoosts = s.boosts;
     const boosts = Math.max(CHEAP_BOOSTS, s.boosts);
     this.needBoosts = Number.isFinite(eta) ? Math.max(boosts * CLIMB_SLACK, (boosts * eta) / WAIT_MS) : boosts * CLIMB_SLACK;
     this.journal.note(s.playedMs, "baseless", `leave at ${s.boosts.toExponential(2)} boosts · retry at ${this.needBoosts.toExponential(2)}`);

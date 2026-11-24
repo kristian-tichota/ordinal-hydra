@@ -1,9 +1,11 @@
-import { ALEPH_UPGRADES, CORE, DARK, DARK_UPGRADES, FUNCTIONS, KEY_UPGRADES, UPGRADES } from "../../src/config";
+import { ALEPH_UPGRADES, BASELESS, CORE, DARK, DARK_UPGRADES, FUNCTIONS, KEY_UPGRADES, UPGRADES } from "../../src/config";
 import { canComplete, canEnter, completeChallenge, enterChallenge, exitChallenge, factorShift, markup, maxAll } from "../../src/game/actions";
 import { boostTime } from "../../src/game/collapse";
-import { base, canMarkup, clockSpeed, darkSacrifice, double, dynamicCap, eightGoal, hasAleph, hasFunction, inVerse, manifoldEffect, markupGain, milestone, ordPoints, shiftAllowed, shiftCost, singLevel } from "../../src/game/rules";
-import { buyDark, buyFunction, darkUnlocked, functionsUnlocked, getDarkManifolds, raiseSingularity, singularityCost, singularityUnlocked } from "../../src/game/singularity";
+import { base, baselessLevel, canMarkup, clockSpeed, darkSacrifice, double, has, dynamicCap, eightGoal, hasAleph, hasFunction, inVerse, manifoldEffect, markupGain, milestone, ordPoints, shiftAllowed, shiftCost, singLevel } from "../../src/game/rules";
+import { buyDark, buyFunction, canBuyFunction, darkUnlocked, functionsUnlocked, getDarkManifolds, raiseSingularity, singularityCost, singularityUnlocked } from "../../src/game/singularity";
+import { respecFunctions } from "../../src/game/omega";
 import type { State } from "../../src/game/state";
+import { harvestDue } from "./collapse";
 import type { Journal } from "./journal";
 
 const EIGHT = 8;
@@ -16,7 +18,9 @@ const CHEAP_BOOSTS = 24;
 const NARROW_SHIFTS = 6;
 const WIDE_SHIFTS = 5;
 const WIDE_FUNCTION = 61;
-const ORDER = [11, 22, 31, 32, 42, 52, 51, 61, 62, 72, 63, 73, 71, 41, 23, 21];
+const GROW = [11, 22, 32, 31, 42, 52, 51, 62, 72, 61, 71, 63, 73, 23, 21, 41];
+const PUSH = [11, 22, 32, 42, 51, 61, 63, 71, 31, 52, 62, 72, 73, 23, 21, 41];
+const PUSH_KEYS = [61, 63];
 const LEVEL_MARKS = [2, 16, 20, 42, 69, 100, 200, 404, 420, 616];
 const STALL_MS = 30_000;
 const TRY_MS = 30 * 60_000;
@@ -24,10 +28,14 @@ const RETRY = 4;
 const FARM_MS = 3600e3;
 const FARM_GAIN = 16;
 const LOCKED_FARM_MS = 96 * 3600e3;
+const NEXT_FARM_MS = 24 * 3600e3;
 const BURST_MS = 2000;
 const MIN_GAIN = 100;
 const NINE_ALEPH = 10;
 const PESSIMISM = 0.5;
+const BUDGET = 1e9;
+const FREE_LEVEL = 3;
+const BANK_STALE_MS = 3600e3;
 
 interface Attempt {
   c: number;
@@ -49,6 +57,41 @@ interface Eight {
   shifts: number;
   top: number;
   topAt: number;
+}
+
+/** Whether only the Function budget keeps Function id from being bought. */
+function onlyCost(s: State, id: number): boolean {
+  const spent = s.sing.spent;
+  s.sing.spent -= BUDGET;
+  const ok = canBuyFunction(s, id);
+  s.sing.spent = spent;
+  return ok;
+}
+
+/** Whether set a beats set b at the first list entry where they differ. */
+function better(list: readonly number[], a: readonly number[], b: readonly number[]): boolean {
+  for (const id of list) {
+    const x = a.includes(id);
+    if (x !== b.includes(id)) return x;
+  }
+  return false;
+}
+
+/** Buys a Function list in order, saving for the first cost-blocked entry. */
+function buyList(s: State, list: readonly number[], save = true): number[] {
+  const got: number[] = [];
+  for (const id of list) {
+    if (hasFunction(s, id)) continue;
+    if (buyFunction(s, id)) got.push(id);
+    else if (save && onlyCost(s, id)) break;
+  }
+  return got;
+}
+
+/** Whether the budget alone blocks the next Function of the list. */
+function starved(s: State, list: readonly number[]): boolean {
+  for (const id of list) if (!hasFunction(s, id) && onlyCost(s, id)) return true;
+  return false;
 }
 
 /** Whether Challenge 8 completions alone keep the Singularity locked. */
@@ -113,6 +156,10 @@ export class SingularityPolicy {
   private seconds = 0;
   private open = false;
   private narrowAt = 0;
+  private wideSeen = false;
+  private bank: { gainAt: number; mark: number } | null = null;
+  private banked = false;
+  private bankSeconds = 0;
   private farmSince = -1;
   private restUntil = 0;
   private push = { best: 0, flat: 0, idle: false };
@@ -127,7 +174,7 @@ export class SingularityPolicy {
 
   /** Whether a Challenge 8 run owns every action. */
   get farming(): boolean {
-    return this.eight !== null || this.farmSince >= 0;
+    return this.eight !== null || this.bank !== null || this.farmSince >= 0;
   }
 
   step(s: State): void {
@@ -141,9 +188,41 @@ export class SingularityPolicy {
     this.seconds = s.collapse.seconds;
     while (raiseSingularity(s, "dm"));
     while (this.affordNw(s) && raiseSingularity(s, "nw"));
-    for (const id of ORDER) if (buyFunction(s, id)) this.bought(s, id);
+    this.functions(s);
     this.challenge(s);
+    this.banking(s);
     this.level(s);
+  }
+
+  /** Banks Incrementy without Factor Boosts at the top level for upgrades and Manifolds until progress stalls. */
+  private banking(s: State): void {
+    const b = this.bank;
+    if (s.collapse.seconds < this.bankSeconds) this.banked = false;
+    this.bankSeconds = s.collapse.seconds;
+    if (b) {
+      if (s.challenge !== 0 || s.omega.active !== 0) {
+        this.bank = null;
+        return;
+      }
+      s.collapse.autoBoost = false;
+      maxAll(s);
+      const mark = s.manifolds + s.iups[0];
+      if (mark > b.mark) {
+        b.mark = mark;
+        b.gainAt = s.playedMs;
+      }
+      if (s.playedMs - b.gainAt < BANK_STALE_MS) return;
+      this.bank = null;
+      s.collapse.autoBoost = true;
+      this.journal.note(s.playedMs, "unbank", `${s.manifolds} Manifolds · Incrementy upgrades ${s.iups.slice(0, 3).join("/")}`);
+      return;
+    }
+    if (this.banked || s.omega.active !== 0 || s.challenge !== 0 || this.eight || this.run || this.open || !harvestDue(s)) return;
+    this.banked = true;
+    const top = 1 + s.sing.dm + s.sing.nw + s.manifolds;
+    this.bank = { gainAt: s.playedMs, mark: s.manifolds + s.iups[0] };
+    s.collapse.autoBoost = false;
+    this.journal.note(s.playedMs, "bank", `Incrementy at level ${top} · ${s.boosts.toExponential(2)} boosts`);
   }
 
   private dark(s: State): void {
@@ -159,6 +238,48 @@ export class SingularityPolicy {
   /** Whether ℵω may buy a level: Aleph upgrade 10 first once levels cost more. */
   private affordNw(s: State): boolean {
     return hasAleph(s, NINE_ALEPH) || singularityCost(s, "nw").lt(ALEPH_UPGRADES[NINE_ALEPH - 1].cost);
+  }
+
+  /** Buys the planned Functions and respecs when a fresh start reaches further. */
+  private functions(s: State): void {
+    const list = this.plan(s);
+    const ideal = this.ideal(s, list);
+    if (better(list, ideal, s.sing.bought) && !this.reachable(s, list, ideal) && respecFunctions(s)) this.journal.note(s.playedMs, "respec", `for ${ideal.join(",")}`);
+    for (const id of buyList(s, list, s.baseless.points < BASELESS.respecCost)) this.bought(s, id);
+  }
+
+  /** Returns the Challenge 8 push list once its wide cap was reached, else the growth list. */
+  private plan(s: State): readonly number[] {
+    if (!this.wideSeen || has(s, KEY_UPGRADES.omega) || s.omega.active !== 0) return GROW;
+    const push = this.ideal(s, PUSH);
+    return PUSH_KEYS.every((id) => push.includes(id)) ? PUSH : GROW;
+  }
+
+  /** Returns the Functions a fresh respec would buy from the list. */
+  private ideal(s: State, list: readonly number[]): number[] {
+    const { bought, ever, spent } = s.sing;
+    s.sing.bought = baselessLevel(s) >= FREE_LEVEL ? [...BASELESS.freeFunctions] : [];
+    s.sing.ever = [...ever];
+    s.sing.spent = 0;
+    buyList(s, list);
+    const got = s.sing.bought;
+    s.sing.bought = bought;
+    s.sing.ever = ever;
+    s.sing.spent = spent;
+    return got;
+  }
+
+  /** Whether buying on from the current Functions also reaches every Function of the ideal set. */
+  private reachable(s: State, list: readonly number[], ideal: readonly number[]): boolean {
+    const { bought, ever, spent } = s.sing;
+    s.sing.bought = [...bought];
+    s.sing.ever = [...ever];
+    buyList(s, list);
+    const ok = ideal.every((id) => s.sing.bought.includes(id));
+    s.sing.bought = bought;
+    s.sing.ever = ever;
+    s.sing.spent = spent;
+    return ok;
   }
 
   private bought(s: State, id: number): void {
@@ -181,7 +302,7 @@ export class SingularityPolicy {
       }
       return;
     }
-    const bank = s.omega.active > 0 && !s.collapse.autoBoost;
+    const bank = this.bank !== null || (s.omega.active > 0 && !s.collapse.autoBoost);
     if (s.challenge > 0 || this.eight) this.set(s, 1);
     else if (bank || (s.omega.active === 0 && s.boosts < CHEAP_BOOSTS)) this.set(s, top);
     else this.set(s, this.fastest(s, top));
@@ -264,7 +385,7 @@ export class SingularityPolicy {
   }
 
   private farmLimit(s: State): number {
-    return functionsUnlocked(s) ? FARM_MS : LOCKED_FARM_MS;
+    return functionsUnlocked(s) && !starved(s, GROW) ? NEXT_FARM_MS : LOCKED_FARM_MS;
   }
 
   /** Completes or leaves a Challenge once its OP stops growing. */
@@ -322,6 +443,7 @@ export class SingularityPolicy {
     }
     s.collapse.autoShift = !e.wide || s.shifts < WIDE_SHIFTS;
     const capped = s.ord >= eightCap(s, b);
+    if (capped && e.wide && b === WIDE_SHIFTS) this.wideSeen = true;
     if (capped || (stalled && high)) {
       if (!capped && e.wide) this.narrowAt = Math.max(1, s.boosts);
       if (e.decAt < 0) {
