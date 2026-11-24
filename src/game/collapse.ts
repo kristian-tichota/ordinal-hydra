@@ -80,19 +80,32 @@ function factorDouble(s: State): number {
   return has(s, 1) ? double(s) : 1;
 }
 
-function shiftTime(s: State, n: number): number {
+const neededKey = Array.from({ length: 9 }, () => ({ cost: NaN, b: NaN, value: 0 }));
+
+function neededOrd(n: number, cost: number, b: number): number {
+  const k = neededKey[n];
+  if (k.cost !== cost || k.b !== b) {
+    k.cost = cost;
+    k.b = b;
+    k.value = b === 3 ? CORE.epsilonOrd : opToOrd(cost, b);
+  }
+  return k.value;
+}
+
+function shiftTime(s: State, n: number, tier1: number): number {
   const opps = passiveOp(s, n - 1);
   const b = baseAt(s, n - 1);
   const cost = shiftCostAt(s, n - 1);
-  const needed = b === 3 ? CORE.epsilonOrd : opToOrd(cost, b);
+  const needed = neededOrd(n, cost, b);
   const growth = Math.pow(factorDouble(s) * (1 + (has(s, 11) ? 3 : 0)), n - 1);
-  return Math.max(1 / s.collapse.shiftAuto, Math.min(100 / opps + needed / (tier1Base(s) * growth), cost / opps));
+  return Math.max(1 / s.collapse.shiftAuto, Math.min(100 / opps + needed / (tier1 * growth), cost / opps));
 }
 
 /** Returns the seconds one full Factor Boost cycle takes under Tier 3 automation. */
 export function boostTime(s: State): number {
   let cycle = 0;
-  for (let n = 1; n <= 8; n++) cycle += shiftTime(s, n);
+  const tier1 = tier1Base(s);
+  for (let n = 1; n <= 8; n++) cycle += shiftTime(s, n, tier1);
   let rewards = 1;
   const free = has(s, 11) ? 3 : 0;
   const twice = factorDouble(s);
