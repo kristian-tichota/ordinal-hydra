@@ -41,7 +41,7 @@ const CHALLENGE_IDS = [1, 2, 3, 4, 5, 6, 7, 8];
 const TIER_3 = 12;
 const AUTO_COMPLETE = 1.5;
 
-/** A recorded choice: Challenge c with a build, or the main build when c is 0. */
+/** A recorded choice: Challenge c with a build, or the main build when 0. */
 interface Step {
   boosts: number;
   c: number;
@@ -224,7 +224,7 @@ export class Player {
     this.markup();
   }
 
-  /** Follows the script once its Factor Boost counts are reached: equips main builds and enters Challenges; returns true when it entered one. */
+  /** Replays recorded builds and Challenges at their Factor Boost counts; true when entering one. */
   private follow(): boolean {
     const s = this.s;
     while (this.scriptAt < this.script.length && this.script[this.scriptAt].boosts <= s.boosts) {
@@ -237,7 +237,7 @@ export class Player {
     return false;
   }
 
-  /** Plays the next Collapse ahead twice from the last Collapse's Challenge choices and attempts the next Sluggish Milestone when that takes at most twice as long; otherwise tries it for a time that doubles after each failure, spending at most a quarter of play on tries. */
+  /** Decides by preview or doubling tries whether this Collapse attempts the next Sluggish Milestone. */
   private chooseAttempt(): void {
     const s = this.s;
     const col = this.collapsing;
@@ -274,7 +274,7 @@ export class Player {
     col.giveUp = t0 + (reached === Infinity ? this.tryMs : GIVE_UP_SHARE * (reached - t0));
   }
 
-  /** Plays up to three more Factor Boosts ahead, at most once a minute and no longer than this Collapse has lasted, and returns whether any of them earns more Cardinals per second than collapsing now. */
+  /** Returns whether one of the next three Factor Boosts raises Cardinals per second. */
   private keep(): boolean {
     const s = this.s;
     if (this.kept.boosts === s.boosts || s.playedMs - this.kept.at < KEEP_MS) return this.kept.keep;
@@ -291,12 +291,12 @@ export class Player {
     return keep;
   }
 
-  /** Whether Challenges are chosen by playing each option ahead in a copy of the game, which ends once Challenges complete themselves. */
+  /** Whether lookahead chooses Challenges, until Challenges complete themselves. */
   private foresees(): boolean {
     return this.lookahead && !milestone(this.s, AUTO_COMPLETE);
   }
 
-  /** Runs until the condition holds or the played time reaches end; returns the played time it held at, or Infinity. */
+  /** Runs until the condition holds or end; returns when it held, or Infinity. */
   until(done: (s: State) => boolean, end: number): number {
     const s = this.s;
     while (s.playedMs < end) {
@@ -306,7 +306,7 @@ export class Player {
     return done(s) ? s.playedMs : Infinity;
   }
 
-  /** Copies the player without lookahead, Arena or puzzles, inside Challenge c with the given build when c is positive. */
+  /** Copies the player without lookahead, Arena or puzzles, optionally inside Challenge c. */
   private fork(c = 0, list?: readonly number[]): Player {
     const p = new Player({ ...this.habits, arena: false, puzzleMs: Infinity, plan: "root" }, false, deserialize(serialize(this.s)), false);
     p.wall = this.wall;
@@ -319,7 +319,7 @@ export class Player {
     return p;
   }
 
-  /** Plays every main-run build ahead to the next Factor Boost and equips the build that gets there first. */
+  /** Equips the main-run build that reaches the next Factor Boost first. */
   private build(): void {
     const s = this.s;
     if (s.challenge !== 0 || !s.boostUnlocked) return;
@@ -349,7 +349,7 @@ export class Player {
     }
   }
 
-  /** Plays every open Challenge and the main run ahead, and enters the Challenge whose completion and the next Factor Boost end soonest; returns true when it entered one. */
+  /** Enters the Challenge whose completion and the next Factor Boost end soonest, if any. */
   private plan(): boolean {
     const s = this.s;
     this.planAt = s.playedMs + Math.min(REPLAN_MS, Math.max(MIN_REPLAN_MS, this.cycleMs / 4));
@@ -472,7 +472,7 @@ export class Player {
     this.journal.first(s.playedMs, "markup");
   }
 
-  /** Whether the ordinal reaches ω^ω^ω at base 3, where the ψ scale starts, soon enough that a Markup would only reset it. */
+  /** Whether the ordinal reaches ω^ω^ω at base 3 soon enough to skip Markups. */
   private nearPsi(): boolean {
     const s = this.s;
     if (s.op >= CORE.overflowOp || s.ord >= CORE.epsilonOrd || base(s) > 3 || inChal(s, 1)) return false;

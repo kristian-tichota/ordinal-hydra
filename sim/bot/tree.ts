@@ -53,7 +53,7 @@ function keeps(plan: Plan, r: number, k: number): boolean {
   return k === TOP ? plan.apples.includes(r) && plan.lemmas.includes(r) : (k % 2 === 0 ? plan.apples : plan.lemmas).includes(r);
 }
 
-/** Moves the tree's leaves to follow a planner, switching routes right after the reset a switch costs, or after wanting the switch for a while when that costs less than a Collapse. */
+/** Moves the tree's leaves to follow a planner, switching routes when the reset is cheap. */
 export class TreePolicy {
   private held: Plan = NONE;
   private readonly memory: Memory = { gapMs: 0 };

@@ -38,18 +38,18 @@ export class CollapsePolicy {
     return true;
   }
 
-  /** Returns the Factor Boost count of the next Sluggish Milestone below the Collapse requirement, or Infinity. */
+  /** Returns the Factor Boost count of the next Sluggish Milestone, or Infinity. */
   next(s: State): number {
     const n = COLLAPSE.sluggish[sluggish(s)];
     return n >= 0 && n < COLLAPSE.bhoBoosts ? n : Infinity;
   }
 
-  /** Returns the Factor Boost count a Sluggish Milestone attempt holds the run at, or Infinity outside an attempt. */
+  /** Returns the Factor Boost cap of a Sluggish Milestone attempt, or Infinity. */
   cap(s: State): number {
     return s.collapse.unlocked && this.attempting && s.playedMs < this.giveUp ? this.next(s) : Infinity;
   }
 
-  /** Collapses for a new milestone at once, or when keep says waiting for more Factor Boosts would not raise Cardinals per second. */
+  /** Collapses for a new milestone at once, or when waiting no longer pays. */
   decide(s: State, count: number, keep: () => boolean): boolean {
     const c = s.collapse;
     if (this.hold || !canCollapse(s) || (s.challenge > 0 && !milestone(s, 1.5))) return false;

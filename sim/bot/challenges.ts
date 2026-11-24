@@ -77,7 +77,7 @@ export class Challenges {
     this.loadout.equip(s, 0);
   }
 
-  /** Equips and enters Challenge c, then stays in it until it completes or the played time passes the deadline; returns false when it cannot enter. */
+  /** Enters Challenge c with a build and stays until completion or the deadline. */
   commit(s: State, c: number, deadline = Infinity, list?: readonly number[]): boolean {
     if (!canEnter(s, c)) return false;
     this.loadout.equip(s, c, list);

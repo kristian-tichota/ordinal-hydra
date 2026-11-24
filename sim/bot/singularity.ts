@@ -55,7 +55,7 @@ export class SingularityPolicy {
     this.farm(s);
   }
 
-  /** Farms decrementy in Challenge 8: Marks up while the ordinal still climbs, then idles at the stalled ordinal. */
+  /** Farms decrementy in Challenge 8, idling once Markups stop raising the ordinal. */
   private farm(s: State): void {
     if (this.farming) {
       if (s.challenge === EIGHT && !canRaise(s, "dm") && s.gameMs - this.farmSince < FARM_MS) {

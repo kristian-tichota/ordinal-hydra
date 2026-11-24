@@ -6,9 +6,9 @@ import type { State } from "../../src/game/state";
 const ONE_TIME_FROM = 3;
 const SPARE = 0.01;
 
-/** Saves Incrementy for the cheapest one-time upgrade, then the cheapest repeatable one, and takes Manifolds when offered. */
+/** Saves Incrementy for one-time upgrades first and takes Manifolds when offered. */
 export class IncrementyPolicy {
-  /** Returns the index of the cheapest one-time upgrade left, or else of the cheapest repeatable one. */
+  /** Returns the cheapest one-time upgrade left, else the cheapest repeatable one. */
   private target(s: State): number {
     let once = -1;
     let again = -1;
