@@ -1,9 +1,12 @@
 import { Container, Graphics, type Sprite } from "pixi.js";
 import { ROLE, SOLARIZED, VIEW } from "../config";
+import type { Heartbeat } from "./body";
+import type { Moods } from "./mood";
 import type { Palette } from "./palette";
 import { LIVE, SLOTS, type Slots } from "./slots";
 import { Spring } from "./spring";
 import { BAR_LENGTH, EMBLEM_SIZE, GLOW_SIZE, RING_RADIUS, type Textures, centered, mix } from "./textures";
+import { PLAIN } from "./tree";
 
 const R = VIEW.bodyRadius;
 const TAU = Math.PI * 2;
@@ -17,6 +20,7 @@ const DROPS = 14;
 const MINUSES = 12;
 const NECK_TICKS = 180;
 const KNOT_RINGS = 96;
+const HEAD_CAPS = 64;
 const WAVE_LAG = 0.9;
 const WAVE_SPAN = 5.5;
 const T2 = [0.36, 0.66];
@@ -41,7 +45,6 @@ export class ChallengeFx {
   dimHeart = 0;
   darkCore = 0;
   hollow = 0;
-  capped = 0;
   diamondKnots = 0;
   beatRate = 1;
   beatAmpScale = 1;
@@ -84,8 +87,10 @@ export class ChallengeFx {
 
   private readonly neckTickSprites: Sprite[] = [];
   private readonly knotRingSprites: Sprite[] = [];
+  private readonly headCapSprites: Sprite[] = [];
   private shownTicks = 0;
   private shownRings = 0;
+  private shownCaps = 0;
 
   private readonly dropSprites: Sprite[] = [];
   private readonly dropX = new Float32Array(DROPS);
@@ -144,6 +149,11 @@ export class ChallengeFx {
       const s = centered(tex.ring, this.mid);
       s.visible = false;
       this.knotRingSprites.push(s);
+    }
+    for (let i = 0; i < HEAD_CAPS; i++) {
+      const s = centered(tex.bar, this.over);
+      s.visible = false;
+      this.headCapSprites.push(s);
     }
 
     for (let i = 0; i < DROPS; i++) {
@@ -223,7 +233,6 @@ export class ChallengeFx {
     this.dimHeart = 0;
     this.darkCore = 0;
     this.hollow = 0;
-    this.capped = 0;
     this.diamondKnots = 0;
     this.beatRate = 1;
     this.beatAmpScale = 1;
@@ -264,7 +273,6 @@ export class ChallengeFx {
         this.beatRate = 1 - 0.28 * w;
         break;
       case 5:
-        this.capped = w;
         this.motion.lenScale = 1 - 0.14 * w;
         break;
       case 6:
@@ -323,7 +331,8 @@ export class ChallengeFx {
   }
 
   /** Positions and tints all attached Challenge visuals for the current frame. */
-  draw(slots: Slots, bodyRadius: number, beat: number, camScale: number, dt: number, time: number, waveTime: number): void {
+  draw(slots: Slots, bodyRadius: number, beat: Heartbeat, moods: Moods, camScale: number, dt: number, time: number, waveTime: number): void {
+    const rootBeat = beat.pulse[0];
     const w = Math.max(0, Math.min(1, this.presence.value));
     const r = Math.max(0, Math.min(1, this.ready.value));
     const p = Math.max(0, Math.min(1, this.intensity.value));
@@ -347,7 +356,7 @@ export class ChallengeFx {
 
     this.c1Collar.visible = c === 1;
     if (c === 1) {
-      this.c1Collar.scale.set(scale * (1 + 0.05 * beat));
+      this.c1Collar.scale.set(scale * (1 + 0.05 * rootBeat));
       this.c1Collar.alpha = 0.78 * w;
       this.c1Collar.tint = mix(this.bodyColor, SOLARIZED.blue, 0.75 * r);
     }
@@ -368,7 +377,7 @@ export class ChallengeFx {
 
     this.c3Ticks.visible = c === 3;
     if (c === 3) {
-      this.c3Ticks.scale.set(scale * (1 + VIEW.beatAmp * beat));
+      this.c3Ticks.scale.set(scale * (1 + VIEW.beatAmp * rootBeat));
       this.c3Ticks.alpha = 0.82 * w;
       this.c3Ticks.tint = mix(this.bodyColor, SOLARIZED.blue, 0.78 * r);
     }
@@ -387,12 +396,13 @@ export class ChallengeFx {
       this.c5Arcs.alpha = 0.84 * w;
       this.c5Arcs.tint = warnColor;
     }
+    this.drawHeadCaps(slots, beat, moods, c === 5 ? w : 0, warnColor, boost);
 
     this.drawDrops(slots, bodyRadius, c === 6 ? w : 0, p, r, boost, dt);
 
     this.c7Arcs.visible = c === 7;
     if (c === 7) {
-      this.c7Arcs.scale.set(scale * (1 + 0.04 * beat));
+      this.c7Arcs.scale.set(scale * (1 + 0.04 * rootBeat));
       this.c7Arcs.rotation = time * 0.32;
       this.c7Arcs.alpha = 0.85 * w;
       this.c7Arcs.tint = warnColor;
@@ -400,7 +410,7 @@ export class ChallengeFx {
 
     this.c8CoreRim.visible = c === 8 && slots.orderCount > 1;
     if (this.c8CoreRim.visible) {
-      const corePulse = 1 + VIEW.beatAmp * beat;
+      const corePulse = 1 + VIEW.beatAmp * rootBeat;
       this.c8CoreRim.scale.set(scale * corePulse);
       this.c8CoreRim.alpha = 0.58 * w;
       this.c8CoreRim.tint = markColor;
@@ -493,6 +503,38 @@ export class ChallengeFx {
     for (let i = rings; i < this.shownRings; i++) this.knotRingSprites[i].visible = false;
     this.shownTicks = ticks;
     this.shownRings = rings;
+  }
+
+  private drawHeadCaps(slots: Slots, beat: Heartbeat, moods: Moods, w: number, tint: number, boost: number): void {
+    let caps = 0;
+    if (w > 0.01) {
+      const thick = 2.4 * Math.sqrt(boost);
+      const { state, parent, leaf, kind, x, y, radius, restRadius, depth } = slots;
+      for (let n = 0; n < slots.orderCount && caps < HEAD_CAPS; n++) {
+        const s = slots.order[n];
+        if (state[s] !== LIVE || !leaf[s] || parent[s] < 0 || kind[s] !== PLAIN) continue;
+        const r = Math.max(0, radius[s]);
+        if (r <= 1.5) continue;
+        const fade = Math.min(1, (r - 0.3) / 1.6);
+        const swell = beat.swell[depth[s]];
+        const aim = moods.face[s];
+        const fx = Math.sin(aim);
+        const fy = -Math.cos(aim);
+        const grow = restRadius[s] > 0 ? Math.min(1, r / restRadius[s]) : 1;
+        const stretch = 1 + 0.1 * (1 - grow);
+        const tipDist = r * swell * moods.size[s] * stretch * 1.64;
+        const lift = moods.bob[s] * r;
+        const sprite = this.headCapSprites[caps++];
+        sprite.visible = true;
+        sprite.position.set(x[s] + fx * (lift + tipDist), y[s] + fy * (lift + tipDist));
+        sprite.rotation = aim;
+        sprite.scale.set((r * 1.18) / BAR_LENGTH, thick / 12);
+        sprite.tint = tint;
+        sprite.alpha = 0.86 * fade * w;
+      }
+    }
+    for (let i = caps; i < this.shownCaps; i++) this.headCapSprites[i].visible = false;
+    this.shownCaps = caps;
   }
 
   private drawDrops(slots: Slots, bodyRadius: number, w: number, intensity: number, ready: number, boost: number, dt: number): void {
@@ -682,8 +724,10 @@ export class ChallengeFx {
     for (const s of this.pulseRings) s.visible = false;
     for (let i = 0; i < this.shownTicks; i++) this.neckTickSprites[i].visible = false;
     for (let i = 0; i < this.shownRings; i++) this.knotRingSprites[i].visible = false;
+    for (let i = 0; i < this.shownCaps; i++) this.headCapSprites[i].visible = false;
     this.shownTicks = 0;
     this.shownRings = 0;
+    this.shownCaps = 0;
   }
 
   private rand(): number {

@@ -110,17 +110,15 @@ export class Heads {
   }
 
   /** Places every node sprite; heads take their facing, posture and eyes from the moods. */
-  draw(slots: Slots, beat: Heartbeat, moods: Moods, hollow = 0, headWidthScale = 1, capped = 0, diamondKnots = 0): void {
+  draw(slots: Slots, beat: Heartbeat, moods: Moods, hollow = 0, headWidthScale = 1, diamondKnots = 0): void {
     const { state, parent, x, y, radius, restRadius, tangentX, tangentY } = slots;
     this.heads = 0;
     this.knots = 0;
     this.lead(slots);
     const frame = this.frame;
     const showMask = hollow > 0.02;
-    const capOn = capped > 0.45;
     const diamondOn = diamondKnots > 0.45;
-    const leafTex = capOn ? this.atlas.capped : this.atlas.body;
-    const ghostTex = hollow > 0.45 ? this.atlas.hollow : leafTex;
+    const ghostTex = hollow > 0.45 ? this.atlas.hollow : this.atlas.body;
     const knotTex = diamondOn ? this.tex.diamond : this.tex.disc;
     const knotMul = diamondOn ? 1.32 : 1;
     for (let n = 0; n < slots.orderCount; n++) {
@@ -157,7 +155,7 @@ export class Heads {
           const h = this.proxyAt[s] === frame ? this.proxy[s] : s;
           const turn = moods.face[h] - Math.atan2(tangentX[h], -tangentY[h]);
           const dir = Math.atan2(ex, -ey) + Math.PI / 2 + TURN * Math.atan2(Math.sin(turn), Math.cos(turn));
-          this.sprout(s, slots.kind[s], x[s] - ey * r, y[s] + ex * r, dir, r * swell * KNOT_UNIT, fade, moods.eye(h), moods.eyeX[h], moods.eyeY[h], moods.bob[h], hollow, capOn);
+          this.sprout(s, slots.kind[s], x[s] - ey * r, y[s] + ex * r, dir, r * swell * KNOT_UNIT, fade, moods.eye(h), moods.eyeX[h], moods.eyeY[h], moods.bob[h], hollow);
         }
         continue;
       }
@@ -171,7 +169,7 @@ export class Heads {
       const stretch = 1 + SPROUT_STRETCH * (1 - grow);
       const sc = ((r * swell) / HEAD.unit) * moods.size[s] * stretch;
       const wide = (((r * swell) / HEAD.unit) * moods.size[s] * moods.flare[s] * headWidthScale) / Math.sqrt(stretch);
-      core.texture = leafTex;
+      core.texture = this.atlas.body;
       core.position.set(hx, hy);
       core.rotation = aim;
       core.scale.set(wide, sc);
@@ -201,8 +199,8 @@ export class Heads {
         ghost.alpha = fade;
       }
       if (labelled) {
-        const ly = TIP * sc * (capOn ? 0.52 : 1);
-        this.sprout(s, slots.kind[s], hx + fx * ly, hy + fy * ly, aim, r * swell * moods.size[s], fade, moods.eye(s), moods.eyeX[s], moods.eyeY[s], moods.bob[s], hollow, capOn);
+        const ly = TIP * sc;
+        this.sprout(s, slots.kind[s], hx + fx * ly, hy + fy * ly, aim, r * swell * moods.size[s], fade, moods.eye(s), moods.eyeX[s], moods.eyeY[s], moods.bob[s], hollow);
       }
     }
     for (let i = this.heads; i < this.shownHeads; i++) this.stem[i].visible = this.mini[i].visible = this.miniEyes[i].visible = false;
@@ -231,7 +229,7 @@ export class Heads {
   }
 
   /** Grows the mini-hydra of a node's label from a base point: a knot and one necked head per unit, sharing the host's face. */
-  private sprout(s: number, label: number, bx: number, by: number, dir: number, unit: number, fade: number, eye: number, gazeX: number, gazeY: number, bob: number, hollow = 0, capOn = false): void {
+  private sprout(s: number, label: number, bx: number, by: number, dir: number, unit: number, fade: number, eye: number, gazeX: number, gazeY: number, bob: number, hollow = 0): void {
     if (this.knots >= MINI_KNOTS) return;
     const knot = this.miniKnot[this.knots++];
     knot.visible = true;
@@ -242,7 +240,7 @@ export class Heads {
     const len = STEM * unit;
     const stemLen = hollow > 0.45 ? len * 0.72 : len;
     const sc = (MINI * unit) / HEAD.unit;
-    const miniTex = hollow > 0.45 ? this.atlas.hollow : capOn ? this.atlas.capped : this.atlas.body;
+    const miniTex = hollow > 0.45 ? this.atlas.hollow : this.atlas.body;
     for (let j = 0; j < label && this.heads < MINI_HEADS; j++) {
       const a = dir + (label === 1 ? 0 : (j / (label - 1) - 0.5) * SPLAY) + (j % 2 === 0 ? 1.5 : -1.5) * bob;
       const fx = Math.sin(a);

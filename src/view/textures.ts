@@ -27,7 +27,7 @@ export const HEAD_TONES = 7;
 const PAD = 16;
 const CELL_W = HEAD.w + PAD;
 const CELL_H = HEAD.h + PAD;
-const PER_ROW = 7;
+const PER_ROW = 6;
 
 export interface Textures {
   disc: Texture;
@@ -131,23 +131,6 @@ function headCutout(g: CanvasRenderingContext2D): void {
   g.fill();
 }
 
-function cappedHead(g: CanvasRenderingContext2D): void {
-  const u = HEAD.unit;
-  const x = HEAD.w / 2;
-  const y = HEAD.midY;
-  g.beginPath();
-  g.moveTo(x - 0.42 * u, y - 0.56 * u);
-  g.lineTo(x + 0.42 * u, y - 0.56 * u);
-  g.lineTo(x + 1.05 * u, y + 0.75 * u);
-  g.quadraticCurveTo(x, y + 0.25 * u, x - 1.05 * u, y + 0.75 * u);
-  g.closePath();
-  g.fillStyle = g.strokeStyle = WHITE;
-  g.lineWidth = 0.35 * u;
-  g.lineJoin = "round";
-  g.stroke();
-  g.fill();
-}
-
 /** Fills the part of the eye ellipse below a lid line that falls by slope per outward unit. */
 function lidded(g: CanvasRenderingContext2D, cx: number, cy: number, side: number, rx: number, ry: number, tilt: number, lid: number, slope: number): void {
   const w = HEAD.unit * 0.4;
@@ -214,7 +197,6 @@ export class HydraAtlas {
   readonly body: Texture;
   readonly cutout: Texture;
   readonly hollow: Texture;
-  readonly capped: Texture;
   readonly eyes: Texture[] = [];
   private readonly canvas = Object.assign(document.createElement("canvas"), { width: PER_ROW * CELL_W, height: 2 * CELL_H });
   private readonly base = Texture.from(this.canvas);
@@ -226,7 +208,6 @@ export class HydraAtlas {
     for (let f = 0; f < FEELS; f++) this.eyes.push(this.cell(1 + f));
     this.cutout = this.cell(1 + FEELS);
     this.hollow = this.cell(2 + FEELS);
-    this.capped = this.cell(3 + FEELS);
     const g = this.canvas.getContext("2d")!;
     const at = (cell: Texture, draw: () => void): void => {
       g.save();
@@ -242,7 +223,6 @@ export class HydraAtlas {
       headCutout(g);
       g.globalCompositeOperation = "source-over";
     });
-    at(this.capped, () => cappedHead(g));
     for (let f = 0; f < FEELS; f++) {
       at(this.eyes[f], () => {
         g.fillStyle = g.strokeStyle = WHITE;
