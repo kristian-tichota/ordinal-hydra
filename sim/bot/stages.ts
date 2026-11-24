@@ -1,12 +1,15 @@
 import Decimal from "break_eternity.js";
 import { CHARMS, CORE, GROWING, OPPONENTS, RAGE, STEADY } from "../../src/config";
 import { nextPuzzle } from "../../src/game/puzzles";
+import { singLevel } from "../../src/game/rules";
 import { type State, fresh } from "../../src/game/state";
 
 export const STAGES = ["start", "boosts", "collapse", "singularity", "omega", "verse"] as const;
 export type Stage = (typeof STAGES)[number];
 
 const MAIN = [4, 8, 2, 3, 1, 6, 5, 7, 11];
+/** Singularity at the portal: Manifolds at their cap, Dark Manifolds from e1e100 decrementy. */
+const PORTAL = { manifolds: 398, dm: 157, nw: 143, darkManifolds: 1e100 };
 
 function veteran(s: State): void {
   s.markupUnlocked = true;
@@ -83,5 +86,16 @@ function build(name: Stage): State {
   s.sing.bought.push(41);
   s.sing.ever.push(41);
   s.bestIncrementy = new Decimal("1e540");
+  portal(s);
   return s;
+}
+
+/** Sets the Singularity levels a player holds at the portal, past the level 616 achievement. */
+function portal(s: State): void {
+  s.manifolds = PORTAL.manifolds;
+  s.sing.m = PORTAL.manifolds;
+  s.sing.dm = PORTAL.dm;
+  s.sing.nw = PORTAL.nw;
+  s.sing.most = singLevel(s);
+  s.dark.manifolds = PORTAL.darkManifolds;
 }

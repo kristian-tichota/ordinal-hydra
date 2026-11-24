@@ -18,6 +18,7 @@ import { PLANNERS, TreePolicy } from "./tree";
 
 const DT = 50;
 const FORK_DT = 250;
+const VERSE_DT = 250;
 const BURST_MS = 2000;
 const NEAR_PSI_S = 7200;
 const MIN_GAIN = 100;
@@ -119,7 +120,7 @@ export class Player {
     this.incrementy = new IncrementyPolicy();
     this.singularity = new SingularityPolicy(this.journal);
     this.omega = new OmegaPolicy(this.journal);
-    this.verse = new VersePolicy(this.journal);
+    this.verse = new VersePolicy(this.journal, Math.max(1, Math.round((habits.clicksPerSecond * habits.glanceMs) / 1000)));
     const planner = PLANNERS[habits.plan];
     if (!planner) throw new Error(`unknown plan ${habits.plan}`);
     this.tree = new TreePolicy(planner, this.journal);
@@ -129,7 +130,7 @@ export class Player {
 
   run(hours: number): this {
     const end = this.s.playedMs + hours * 3600e3;
-    while (this.s.playedMs < end) this.step();
+    while (this.s.playedMs < end && !this.verse.ended) this.step();
     return this;
   }
 
@@ -191,11 +192,15 @@ export class Player {
     }
     this.solve();
     this.tree.step(s);
+    if (this.verse.step(s)) {
+      this.dt = VERSE_DT;
+      return;
+    }
     if (this.incrementy.step(s)) this.planAt = 0;
     const farmed = this.singularity.farming;
     this.singularity.step(s);
     if (farmed && !this.singularity.farming) this.planAt = 0;
-    if (this.verse.step(s) || this.singularity.farming) return;
+    if (this.singularity.farming) return;
     if (this.omega.step(s)) return;
     if (this.collapsing.first(s)) return this.restart();
     if (s.collapse.unlocked) {
