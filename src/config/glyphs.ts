@@ -69,6 +69,42 @@ export const TAB_GLYPHS = {
   playground: small([2.0, "M3.6 20H20.4M7.6 20C7.6 15 5.6 12.6 5.6 8.8M16.4 20C16.4 15 18.4 12.6 18.4 8.8"], [0, circle(5.6, 6.6, 2.2)], [0, circle(18.4, 6.6, 2.2)], [0, circle(12, 15.4, 2.6)]),
 } as const satisfies Record<string, Glyph>;
 
+const FLAG = "M6.5 20V4.5H18L15.2 8.6L18 12.7H6.5";
+
+/** One glyph per tree leaf, keyed by the leaf's glyph id. */
+export const TREE_GLYPHS = {
+  scaling: small([2, circle(12, 12, 8)], [2, "M12 7.5V12L15.2 13.8"]),
+  restriction: small([2, FLAG]),
+  product: small([2, "M5 7.6H19V11H5ZM5 13.4H19V16.8H5Z"]),
+  linearity: small([2.2, "M4.6 18.6L19.4 5.4"], [0, circle(4.6, 18.6, 1.8)], [0, circle(19.4, 5.4, 1.8)]),
+  homothety: small([2, circle(12, 12, 8.2)], [2, circle(12, 12, 4)], [0, circle(12, 12, 1.4)]),
+  complement: small([2, FLAG], [2.2, "M4 4L20 20"]),
+  lorentz: small([2, oval(12, 12, 4.6, 8.2, 0)], [2, "M2.4 12H6.4M4.4 10L2.4 12L4.4 14M21.6 12H17.6M19.6 10L21.6 12L19.6 14"]),
+  returnMap: small([2.2, "M18.5 12A6.5 6.5 0 1 1 15.6 6.6"], [0, "M13.4 3.4L19.6 5.2L15.2 9.6Z"]),
+  decay: small([2.2, "M4 4.6C6.6 14 11 17.6 20.4 18.4"], [1.4, "M3.6 20.6H20.6"]),
+  cardinality: small([0, STAR], [1, STAR]),
+  orbit: small([1.8, oval(12, 12, 9, 4.6, -20)], [0, circle(12, 12, 2.4)], [0, circle(19.6, 9.2, 1.7)]),
+  relation: small([2, "M12 12C9 7 4 7.8 4 12C4 16.2 9 17 12 12C15 7 20 7.8 20 12C20 16.2 15 17 12 12Z"]),
+  limsup: small([2, "M3 19.4L7 10.4L10.5 15.2L14.5 6.8L17.5 13.2L21 9.6"], [1.6, "M3 4.4H21"]),
+  poincare: small([2, circle(12, 12, 7.5)], [0, circle(19.5, 12, 2.3)], [0, circle(12, 12, 1.4)]),
+  iteration: small([1.6, "M4 20L20 4"], [2, "M5.4 19.6V13H11V9.2H14.8V7"]),
+  contraction: small([2, "M4 4L9.4 9.4M20 4L14.6 9.4M4 20L9.4 14.6M20 20L14.6 14.6"], [0, circle(12, 12, 2.2)]),
+  flow: small([2, "M4.4 17A8.6 8.6 0 1 1 19.6 17"], [2.2, "M12 14.4L16.4 8.6"], [0, circle(12, 14.4, 1.8)]),
+  invariance: small([2, circle(12, 12, 8)], [2, "M8 12H15.4M12.8 9L15.8 12L12.8 15"]),
+  attractor: small([2, "M12 12.6A1.2 1.2 0 1 1 13.2 11.4A3.4 3.4 0 1 1 9.4 14.6A5.8 5.8 0 1 1 18 9A8.2 8.2 0 1 1 4.2 15"]),
+  stability: small([2, "M3.4 8.4Q12 23 20.6 8.4"], [0, circle(12, 13.6, 2.3)]),
+  banach: small([1.5, "M4 20L20 4"], [2.2, "M4 14Q12 13 20 8"], [0, circle(12, 12, 2)]),
+  baseCase: small([2, "M3 20H21"], [2, "M5 20V14.6H10.4V20"]),
+  strengthening: small([2, "M4 8.4H8.3A2.5 2.5 0 1 1 11.3 8.4H15.6V12.7A2.5 2.5 0 1 1 15.6 15.7V20H4V15.6A2.2 2.2 0 1 0 4 12.8Z"]),
+  successor: small([2.2, "M12 18.6V5.8M7.6 10.2L12 5.8L16.4 10.2"], [2, "M6 20.6H18"]),
+  exponentiation: small([2.2, "M4 19.4C11 19.4 15.6 15 19 4"], [1.4, "M3.6 20.8H20.6"]),
+  inductiveStep: small([2, "M3 20H8V15H13V10H18V5H21"]),
+  wellOrdering: small([3, "M6 20.4V15M12 20.4V10.4M18 20.4V5"]),
+  transfinite: small([2.2, "M5 8.4C3 15 6.6 19.6 9.6 16C10.6 14.6 11 12.8 12 12.8C13 12.8 13.4 14.6 14.4 16C17.4 19.6 21 15 19 8.4"]),
+} as const satisfies Record<string, Glyph>;
+
+export type TreeGlyphId = keyof typeof TREE_GLYPHS;
+
 export const CHALLENGE_GLYPHS: readonly Glyph[] = [
   small([2.1, "M3.8 16H8.6L12 6L15.4 16H20.2"]),
   small([2.1, circle(12, 12, 6.6)], [2.1, "M5.4 18.6L18.6 5.4"]),

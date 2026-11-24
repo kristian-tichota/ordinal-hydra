@@ -1298,72 +1298,157 @@ button.arm::after {
   min-height: 2.8em;
 }
 
-.tree-routes {
-  display: grid;
-  gap: 6px;
-  margin-top: var(--gap);
+.route-factor {
+  margin-left: 6px;
+  font-variant-numeric: tabular-nums;
 }
 
-.route {
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-}
-
-.route-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.route-head .name {
-  font-weight: 650;
-}
-
-.route-head .note {
-  flex: 1;
-  margin: 0;
-}
-
-.leaves {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-  margin-top: 6px;
-}
-
-.leaf {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 5px 8px;
-  border-radius: 8px;
-  font-size: var(--small);
-  font-weight: 550;
-  text-align: left;
-  line-height: 1.25;
-}
-
-.leaf-top {
-  grid-column: 1 / -1;
-  min-height: 0;
-}
-
-.leaf.held {
+.tree-stage {
+  position: fixed;
+  z-index: 0;
   background: var(--bg);
-  box-shadow: inset 0 0 0 1.5px var(--strong);
+  overflow: hidden;
 }
 
-.leaf.locked {
-  opacity: 0.3;
+.tree-stage[hidden] {
+  display: none;
 }
 
-.leaf-cost {
-  flex: none;
+.tree-edges {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.tree-edges path {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 2;
+}
+
+.tree-edges path.lit {
+  stroke: var(--strong);
+  stroke-width: 2.6;
+}
+
+.tree-knot {
+  fill: var(--faint);
+}
+
+.tree-route {
+  position: absolute;
+  top: 12px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 15px;
+}
+
+.tree-route .route-factor {
+  color: var(--faint);
+}
+
+.tnode {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: var(--node);
+  height: var(--node);
+  padding: 0;
+  border-radius: 50%;
+  color: var(--faint);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 2px var(--line);
+  transform: translate(-50%, -50%);
+}
+
+.tree-stage .tnode:hover:not(:disabled) {
+  transform: translate(-50%, -50%) scale(1.07);
+}
+
+.tree-stage .tnode:active:not(:disabled) {
+  transform: translate(-50%, -50%) scale(0.97);
+}
+
+.tnode .g {
+  width: 54%;
+  height: 54%;
+}
+
+.tnode.ttop {
+  width: calc(var(--node) * 1.22);
+  height: calc(var(--node) * 1.22);
+}
+
+.tnode.troot {
+  width: calc(var(--node) * 1.3);
+  height: calc(var(--node) * 1.3);
+  color: var(--strong);
+}
+
+.tnode.tn-ready {
+  color: var(--act);
+  box-shadow: inset 0 0 0 2.4px var(--act);
+}
+
+.tnode.tn-held {
+  color: var(--bg);
+  background: var(--strong);
+  box-shadow: none;
+}
+
+.tnode.tn-locked {
+  opacity: 0.38;
+  box-shadow: none;
+  border: 1.5px dashed var(--faint);
+}
+
+.tnode.arm {
+  box-shadow: 0 0 0 3px var(--act);
+}
+
+.tnode-price {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
   font-weight: 650;
   white-space: nowrap;
+  color: var(--faint);
+}
+
+.tnode.tn-ready .tnode-price,
+.troot .tnode-price {
+  color: var(--strong);
+}
+
+.tree-tip {
+  position: absolute;
+  z-index: 2;
+  width: 250px;
+  pointer-events: none;
+}
+
+.tree-tip[hidden] {
+  display: none;
+}
+
+.tree-tip .title .g {
+  width: 18px;
+  height: 18px;
+  margin-right: 7px;
+  vertical-align: -4px;
+}
+
+.tip-effect {
+  margin: 6px 0 4px;
+  font-weight: 600;
+}
+
+.tip-status {
+  font-size: var(--small);
+  color: var(--faint);
 }
 
 

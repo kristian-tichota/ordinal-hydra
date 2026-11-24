@@ -53,6 +53,13 @@ export function buildUi(game: Game): Ui {
   const hud = buildHud((i) => tabs.show(i));
   const controls = buildControls(game);
   const tabs = new Tabs(app, state);
+  const viewport = (): { x: number; y: number; w: number; h: number } => {
+    const top = hud.root.getBoundingClientRect().bottom;
+    const bottom = controls.root.hidden ? window.innerHeight : controls.root.getBoundingClientRect().top;
+    const side = window.innerWidth > SIDE_PANEL_MIN_PX && !tabs.folded;
+    const right = side ? tabs.panel.getBoundingClientRect().left : window.innerWidth;
+    return { x: 0, y: top, w: right, h: Math.max(120, bottom - top) };
+  };
   const boosters = boostersPage(game, confirm, tabs);
   const collapse = collapsePage(game, confirm, tabs);
   tabs.add("Markup", (s) => begun(s) && !inVerse(s), markupPage(game, tabs), TAB_ICON.markup);
@@ -62,7 +69,7 @@ export function buildUi(game: Game): Ui {
   tabs.add("Incrementyverse", inVerse, versePage(game, confirm, tabs), TAB_ICON.verse);
   tabs.add("Arena", (s) => begun(s) || s.best.markups > 0, arenaPage(game, tabs), TAB_ICON.arena);
   tabs.add("Puzzles", (s) => begun(s) || s.best.markups > 0, puzzlesPage(game, tabs), TAB_ICON.puzzles);
-  tabs.add("Tree", (s) => applesEarned(s) > 0 || lemmasEarned(s) > 0, treePage(game, confirm), TAB_ICON.tree);
+  tabs.add("Tree", (s) => applesEarned(s) > 0 || lemmasEarned(s) > 0, treePage(game, confirm, viewport), TAB_ICON.tree);
   tabs.add("Playground", playgroundOpen, playgroundPage(game, tabs), TAB_ICON.playground, false, false);
   tabs.add("Options", () => true, optionsPage(game, confirm, tabs, toasts.recent), ICON.gear, true);
   const duel = duelOverlay();
@@ -84,13 +91,7 @@ export function buildUi(game: Game): Ui {
       transition.update(s);
     },
     toast: toasts.show,
-    viewport: () => {
-      const top = hud.root.getBoundingClientRect().bottom;
-      const bottom = controls.root.hidden ? window.innerHeight : controls.root.getBoundingClientRect().top;
-      const side = window.innerWidth > SIDE_PANEL_MIN_PX && !tabs.folded;
-      const right = side ? tabs.panel.getBoundingClientRect().left : window.innerWidth;
-      return { x: 0, y: top, w: right, h: Math.max(120, bottom - top) };
-    },
+    viewport,
     opTarget: () => {
       const r = hud.opRect();
       return { x: r.left + 16, y: r.top + r.height / 2 };

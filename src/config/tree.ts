@@ -1,4 +1,8 @@
+import type { TreeGlyphId } from "./glyphs";
+
 export interface LeafSpec {
+  name: string;
+  glyph: TreeGlyphId;
   text: string;
   apples: number;
   lemmas: number;
@@ -33,63 +37,63 @@ const R = TREE.recurrence;
 const F = TREE.fixed;
 const I = TREE.induction;
 
-const a = (text: string, apples: number): LeafSpec => ({ text, apples, lemmas: 0 });
-const l = (text: string, lemmas: number): LeafSpec => ({ text, apples: 0, lemmas });
-const top = (text: string): LeafSpec => ({ text, ...TOP_COST });
+const a = (name: string, glyph: TreeGlyphId, text: string, apples: number): LeafSpec => ({ name, glyph, text, apples, lemmas: 0 });
+const l = (name: string, glyph: TreeGlyphId, text: string, lemmas: number): LeafSpec => ({ name, glyph, text, apples: 0, lemmas });
+const top = (name: string, glyph: TreeGlyphId, text: string): LeafSpec => ({ name, glyph, text, ...TOP_COST });
 
 const lift = Math.round(R.base * R.below * 100) / 100;
 
 export const ROUTES: readonly RouteSpec[] = [
   {
     name: "Dilation",
-    text: "Always on",
+    text: "A constant clock factor",
     leaves: [
-      a(`Clock ×${D.clock}`, 4),
-      l(`×${D.challenge} in Challenges`, 1),
-      a(`Tiers 1 and 2 ×${D.tiers}`, 12),
-      l(`Clock ×${D.flat}`, 2),
-      a(`Clock ×${D.clock}`, 30),
-      l(`×${D.outside} outside Challenges`, 4),
-      top(`Clock ×${D.top}`),
+      a("Scaling", "scaling", `Clock ×${D.clock}`, 4),
+      l("Restriction", "restriction", `Clock ×${D.challenge} in Challenges`, 1),
+      a("Product", "product", `Tier 1 and Tier 2 ×${D.tiers}`, 12),
+      l("Linearity", "linearity", `Clock ×${D.flat}`, 2),
+      a("Homothety", "homothety", `Clock ×${D.clock}`, 30),
+      l("Complement", "complement", `Clock ×${D.outside} outside Challenges`, 4),
+      top("Lorentz Factor", "lorentz", `Clock ×${D.top}`),
     ],
   },
   {
     name: "Recurrence",
-    text: "Below the last run's peak",
+    text: "Faster while a run re-climbs to the last run's peak",
     leaves: [
-      a(`×${R.base}, below the peak ×${lift}`, 4),
-      l(`Fades over ${R.fadeMin} min`, 1),
-      a(`Cardinals ×${R.cardinals}`, 12),
-      l("OP runs count", 2),
-      a(`×${R.base}, below the peak ×${lift}`, 30),
-      l("Best of the last 3 runs", 4),
-      top(`×${R.top} below half the peak`),
+      a("Return Map", "returnMap", `Clock ×${R.base}; ×${lift} below the peak`, 4),
+      l("Decay", "decay", `Past the peak, the bonus fades over ${R.fadeMin} min`, 1),
+      a("Cardinality", "cardinality", `Cardinals ×${R.cardinals}`, 12),
+      l("Orbit", "orbit", "OP below the last Factor Shift run's peak counts", 2),
+      a("Recurrence Relation", "relation", `Clock ×${R.base}; ×${lift} below the peak`, 30),
+      l("Limit Superior", "limsup", "The peak is the best of the last three runs", 4),
+      top("Poincaré Recurrence", "poincare", `Clock ×${R.top} more below half the peak`),
     ],
   },
   {
     name: "Fixed Point",
-    text: "Rises between milestones",
+    text: "Rises with time since the last milestone",
     leaves: [
-      a(`Rises to ×${F.low} in ${F.rampMin} min`, 4),
-      l("Rises twice as fast", 1),
-      a(`Dynamic Factor ×${F.dynamic} speed`, 12),
-      l("Completions keep the rise", 2),
-      a(`Rises to ×${F.high}`, 30),
-      l("Factor Shifts keep the rise", 4),
-      top(`Rises to ×${F.top}`),
+      a("Iteration", "iteration", `Clock rises to ×${F.low} in ${F.rampMin} min`, 4),
+      l("Contraction", "contraction", "The clock rises twice as fast", 1),
+      a("Flow", "flow", `Dynamic Factor grows ×${F.dynamic} as fast`, 12),
+      l("Invariance", "invariance", "Challenge completions keep the rise", 2),
+      a("Attractor", "attractor", `The clock rises to ×${F.high}`, 30),
+      l("Stability", "stability", "Factor Shifts keep the rise", 4),
+      top("Banach Fixed Point", "banach", `The clock rises to ×${F.top}`),
     ],
   },
   {
     name: "Induction",
-    text: "Per achievement",
+    text: "Grows with every achievement",
     leaves: [
-      a(`×${I.base}, +${I.rate}% each`, 4),
-      l("Puzzles and tiers count", 1),
-      a(`Incrementy ×${I.incrementy}`, 12),
-      l("Compounds", 2),
-      a(`×${I.base}, +${I.high}% each`, 30),
-      l("Completions count", 4),
-      top(`+×${I.layer} per layer from Collapse`),
+      a("Base Case", "baseCase", `Clock ×${I.base}, +${I.rate}% per achievement`, 4),
+      l("Strengthening", "strengthening", "Solved puzzles and won Arena tiers count", 1),
+      a("Successor", "successor", `Incrementy ×${I.incrementy}`, 12),
+      l("Exponentiation", "exponentiation", "The bonus compounds per count", 2),
+      a("Inductive Step", "inductiveStep", `Clock ×${I.base}, +${I.high}% per achievement`, 30),
+      l("Well-Ordering", "wellOrdering", "Challenge completions count", 4),
+      top("Transfinite Induction", "transfinite", `Clock +×${I.layer} per layer from Collapse`),
     ],
   },
 ];

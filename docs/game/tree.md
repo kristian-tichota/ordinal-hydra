@@ -7,6 +7,7 @@ Golden Apples from the Arena and Lemmas from puzzles buy leaves of one shared tr
 - The root raises the clock by a whole factor per level and costs Golden Apples only, without tax.
 - Each of four routes has three layers and a top. A layer holds one Golden Apple leaf and one Lemma leaf; it opens once the layer below holds a leaf. The top needs both leaves of the third layer and costs both currencies.
 - Tax: the held cost of a currency is its base cost times the number of routes that hold that currency. The full supply reaches one top; two routes stop near the third layer.
+- The Tree tab draws the routes as a skill tree on the stage: one icon per leaf, held leaves filled, affordable leaves outlined in the action colour, locked leaves dashed. Hovering a leaf shows its name, effect, and taxed price or removal reset; the panel lists the purse, the clock, the root, and each route's factor.
 - Removing a leaf also removes the leaves that lose support, returns the currency at once, and resets the run: a Factor Shift reset for layer 1, a Factor Boost reset for layers 2 and 3, a Collapse reset for the top, capped at the largest reset reached. A route change right after a natural reset is therefore nearly free.
 
 ## Routes
