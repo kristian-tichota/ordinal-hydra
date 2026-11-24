@@ -42,7 +42,8 @@ const MIN_REPLAN_MS = 10 * 60_000;
 const CHALLENGE_IDS = [1, 2, 3, 4, 5, 6, 7, 8];
 const TIER_3 = 12;
 const AUTO_COMPLETE = 1.5;
-const LAST_ATTEMPT_MS = 6 * 3600e3;
+const LAST_ATTEMPT_MS = 48 * 3600e3;
+const ATTEMPT_HORIZON_MS = 2 * 3600e3;
 const LAST_PREVIEW_MS = 3 * 3600e3;
 const EASY_COMPLETIONS = [3, 3, 0, 0, 0, 0, 0, 3];
 
@@ -358,7 +359,8 @@ export class Player {
   /** Enters the Challenge whose completion and the next Factor Boost end soonest, if any. */
   private plan(): boolean {
     const s = this.s;
-    this.planAt = s.playedMs + Math.min(REPLAN_MS, Math.max(MIN_REPLAN_MS, this.cycleMs / 4));
+    const capped = s.boosts >= this.collapsing.cap(s);
+    this.planAt = s.playedMs + (capped ? REPLAN_MS : Math.min(REPLAN_MS, Math.max(MIN_REPLAN_MS, this.cycleMs / 4)));
     const q = this.queued;
     this.queued = null;
     if (q && s.boosts > q.boosts && canEnter(s, q.c)) {
@@ -382,11 +384,10 @@ export class Player {
     }
     if (trials.length === 0) return false;
     const main = this.fork();
-    const capped = s.boosts >= this.collapsing.cap(s);
     const boosted = (x: State): boolean => x.boosts > boosts || (capped && x.collapse.peak);
     const completed = (c: number) => (x: State): boolean => x.completions[c - 1] > s.completions[c - 1];
     let boostAt = Infinity;
-    let horizon = capped ? Math.min(t0 + HORIZON_MS, Math.max(t0 + CHUNK_MS, this.collapsing.giveUp)) : t0 + HORIZON_MS;
+    let horizon = capped ? Math.min(t0 + ATTEMPT_HORIZON_MS, Math.max(t0 + CHUNK_MS, this.collapsing.giveUp)) : t0 + HORIZON_MS;
     for (let chunk = CHUNK_MS, t = t0 + chunk; ; chunk = Math.min(2 * chunk, MAX_CHUNK_MS), t += chunk) {
       const end = Math.min(t, horizon);
       if (boostAt === Infinity) {
