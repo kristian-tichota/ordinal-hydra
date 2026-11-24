@@ -75,7 +75,6 @@ export class ChallengeFx {
   private readonly c5Pips = new Graphics();
   private readonly c7Hex = new Graphics();
   private readonly c8CoreRim = new Graphics();
-  private readonly c9Stasis = new Graphics();
 
   private readonly dropSprites: Sprite[] = [];
   private readonly dropX = new Float32Array(DROPS);
@@ -120,8 +119,7 @@ export class ChallengeFx {
     this.buildPips();
     this.buildHex();
     this.buildCoreRim();
-    this.buildStasis();
-    this.under.addChild(this.c1Collar, this.c4Anchor, this.c7Hex, this.c9Stasis);
+    this.under.addChild(this.c1Collar, this.c4Anchor, this.c7Hex);
 
     this.c3Plus = centered(tex.plus, this.over);
     this.c3Plus.visible = false;
@@ -285,11 +283,12 @@ export class ChallengeFx {
         this.wearyBias = (0.22 + 0.25 * p) * w * (1 - 0.8 * r);
         break;
       case 9:
-        this.cool = 0.88 * w;
-        this.wash = 0.42 * w;
+        this.cool = 0.7 * w;
+        this.wash = 0.3 * w;
         this.timeScale = 1 - 0.96 * w;
         this.beatAmpScale = 1 - 0.75 * w;
         this.motion.swayScale = 1 - 0.92 * w;
+        this.wearyBias = 0.6 * w * (1 - 0.8 * r);
         break;
     }
 
@@ -391,12 +390,6 @@ export class ChallengeFx {
     }
     this.drawMinus(slots, bodyRadius, c === 8 ? w : 0, p, r, boost, dt);
 
-    this.c9Stasis.visible = c === 9;
-    if (c === 9) {
-      this.c9Stasis.scale.set(scale);
-      this.c9Stasis.alpha = 0.7 * w;
-      this.c9Stasis.tint = mix(SOLARIZED.base0, SOLARIZED.blue, 0.42);
-    }
   }
 
   /** Expands rest layout bounds so attached Challenge visuals stay framed. */
@@ -555,19 +548,8 @@ export class ChallengeFx {
     this.c8CoreRim.circle(0, 0, R * 0.44).stroke({ width: 2.2, color: 0xffffff });
   }
 
-  private buildStasis(): void {
-    const g = this.c9Stasis;
-    const rad = R * 1.42;
-    g.circle(0, 0, rad).stroke({ width: 2.4, color: 0xffffff });
-    for (let i = 0; i < 4; i++) {
-      const a = (i * Math.PI) / 2;
-      g.moveTo(Math.cos(a) * (rad - 3.5), Math.sin(a) * (rad - 3.5)).lineTo(Math.cos(a) * (rad + 5.5), Math.sin(a) * (rad + 5.5));
-    }
-    g.stroke({ width: 2.6, color: 0xffffff, cap: "round" });
-  }
-
   private hideAll(): void {
-    this.c1Collar.visible = this.c4Anchor.visible = this.c5Pips.visible = this.c7Hex.visible = this.c8CoreRim.visible = this.c9Stasis.visible = false;
+    this.c1Collar.visible = this.c4Anchor.visible = this.c5Pips.visible = this.c7Hex.visible = this.c8CoreRim.visible = false;
   }
 
   private clearParticles(): void {
