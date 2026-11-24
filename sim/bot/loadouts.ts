@@ -1,8 +1,10 @@
+import { UPGRADES } from "../../src/config";
 import { buyUpgrade, refund } from "../../src/game/actions";
 import { has } from "../../src/game/rules";
 import type { State } from "../../src/game/state";
 
 const FREE = [4, 8, 12];
+const ORD_RESETS = [9, 10];
 const COLUMNS = [
   [1, 5, 9, 13],
   [2, 6, 10, 14],
@@ -56,6 +58,11 @@ export class Loadout {
 
   buy(s: State): void {
     for (const u of this.list) buyUpgrade(s, u);
+  }
+
+  /** Buys every upgrade except those that reset the ordinal or the base. */
+  bulk(s: State): void {
+    for (let u = 1; u <= UPGRADES.length; u++) if (!ORD_RESETS.includes(u)) buyUpgrade(s, u);
   }
 
   /** Whether every upgrade of the equipped list but the free ones is owned. */

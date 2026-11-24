@@ -25,6 +25,7 @@ const NOTED_BOOSTS = 30;
 const CHUNK_MS = 60_000;
 const MAX_CHUNK_MS = 30 * 60_000;
 const ENOUGH = 3;
+const QUICK_MS = 5 * 60_000;
 const CYCLE_LIMIT_MS = 7 * 24 * 3600e3;
 const CYCLE_SHARE = 4;
 const ATTEMPT_SHARE = 2;
@@ -41,6 +42,8 @@ const MIN_REPLAN_MS = 10 * 60_000;
 const CHALLENGE_IDS = [1, 2, 3, 4, 5, 6, 7, 8];
 const TIER_3 = 12;
 const AUTO_COMPLETE = 1.5;
+const LAST_ATTEMPT_MS = 6 * 3600e3;
+const LAST_PREVIEW_MS = 3 * 3600e3;
 const EASY_COMPLETIONS = [3, 3, 0, 0, 0, 0, 0, 3];
 
 /** A recorded choice: Challenge c with a build, or the main build when 0. */
@@ -88,6 +91,7 @@ export class Player {
   private recording: Step[] = [];
   private kept = { boosts: -1, at: -Infinity, keep: false };
   private triedAt = -Infinity;
+  private previewAt = -Infinity;
   private tryMs = FIRST_TRY_MS;
   private trying = -1;
   private cycleAt = -Infinity;
@@ -169,11 +173,9 @@ export class Player {
       if (s.boosts <= NOTED_BOOSTS) this.journal.first(s.playedMs, `boost ${s.boosts}`);
       this.challenges.pace(s.gameMs - this.boostedAt, s.collapse.unlocked);
       this.boostedAt = s.gameMs;
-      if (this.foresees()) {
-        if (!milestone(s, TIER_3) && s.boosts < COLLAPSE.bhoBoosts) {
-          this.planAt = 0;
-          this.build();
-        }
+      if (this.foresees() && s.boosts < COLLAPSE.bhoBoosts) {
+        this.planAt = 0;
+        if (!milestone(s, TIER_3)) this.build();
       } else if (this.lookahead && !this.challenges.active && s.challenge === 0) this.challenges.next(s);
     }
     this.seenBoosts = s.boosts;
@@ -206,6 +208,7 @@ export class Player {
     if (this.foresees() && s.challenge === 0 && s.playedMs >= this.planAt && this.plan()) return;
     if (!this.lookahead && s.challenge === 0 && this.follow()) return;
     if (s.boostUnlocked) this.loadout.buy(s);
+    if (s.boosts >= COLLAPSE.bhoBoosts && milestone(s, TIER_3)) this.loadout.bulk(s);
     const cap = this.collapsing.cap(s);
     if (cap !== this.lastCap) {
       this.lastCap = cap;
@@ -260,14 +263,17 @@ export class Player {
       return p;
     };
     const t0 = s.playedMs;
+    const last = col.next(s) <= 1;
+    if (last && t0 < this.previewAt) return;
+    this.previewAt = t0 + LAST_PREVIEW_MS;
     const normal = run(false);
-    const plain = normal.until(() => normal.collapses > 0, t0 + Math.min(CYCLE_LIMIT_MS, CYCLE_SHARE * this.cycleMs));
+    const plain = last ? t0 + this.cycleMs : normal.until(() => normal.collapses > 0, t0 + Math.min(CYCLE_LIMIT_MS, CYCLE_SHARE * this.cycleMs));
     const before = sluggish(s);
     const trial = run(true);
-    if (col.next(s) <= 1) trial.s.completions = [...EASY_COMPLETIONS];
-    const reached = trial.until((x) => sluggish(x) > before, Math.min(t0 + CYCLE_LIMIT_MS, t0 + ATTEMPT_SHARE * (plain - t0)));
+    if (last) trial.s.completions = [...EASY_COMPLETIONS];
+    const reached = trial.until((x) => sluggish(x) > before, last ? t0 + LAST_ATTEMPT_MS : Math.min(t0 + CYCLE_LIMIT_MS, t0 + ATTEMPT_SHARE * (plain - t0)));
     this.journal.note(s.playedMs, "cycle", `normal ${((plain - t0) / 3600e3).toFixed(1)} h · milestone ≤ ${col.next(s)} ${((reached - t0) / 3600e3).toFixed(1)} h`);
-    if (reached === Infinity && t0 - this.triedAt < RETRY_SHARE * this.tryMs) return;
+    if (reached === Infinity && (last || t0 - this.triedAt < RETRY_SHARE * this.tryMs)) return;
     this.triedAt = t0;
     this.trying = before;
     col.attempting = true;
@@ -397,7 +403,7 @@ export class Player {
     if (ready.length === 0) return false;
     let pick: Trial | null = ready[0];
     let later: Trial | null = null;
-    if (boostAt < Infinity && !urgent) {
+    if (boostAt < Infinity && !urgent && pick.at - t0 > QUICK_MS) {
       let best = Infinity;
       pick = null;
       for (const x of ready) {
@@ -442,6 +448,7 @@ export class Player {
   }
 
   private restart(): void {
+    this.planAt = 0;
     this.challenges.forget();
     this.loadout.equip(this.s, 0);
     this.seenBoosts = this.s.boosts;

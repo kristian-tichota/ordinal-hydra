@@ -12,6 +12,9 @@ const FIRST = 16;
 const BULK_FROM = 20;
 const EIGHT_TARGET = 20;
 const MIN_SECONDS = 120;
+const AUTO_HEADROOM = 10;
+const HALVINGS = 3;
+const SHIFTS_PER_BOOST = 8;
 
 /** Plays the Collapse layer: when to collapse, where Cardinals go, and what ℵω buys. */
 export class CollapsePolicy {
@@ -83,7 +86,7 @@ export class CollapsePolicy {
     const cost = next >= 0 ? ALEPH_UPGRADES[next].cost : singularityUnlocked(s) ? singularityCost(s, "nw").toNumber() : Infinity;
     const least = (): number => Math.min(c.points[0].toNumber(), c.points[1].toNumber(), c.points[2].toNumber());
     if (milestone(s, 10) && least() >= Math.max(2, 2 * this.kept)) {
-      buyOmega(s, true);
+      for (let i = 0; i < HALVINGS; i++) buyOmega(s, true);
       this.kept = least();
     }
     if (c.omega.lt(cost) && least() >= OMEGA_RESERVE * (cost - c.omega.toNumber())) while (c.omega.lt(cost) && buyOmega(s, cost - c.omega.toNumber() > 4));
@@ -92,7 +95,8 @@ export class CollapsePolicy {
       this.journal.note(s.playedMs, "aleph", `${next + 1}: ${ALEPH_UPGRADES[next].text}`);
     }
     const far = next < 0 || c.omega.toNumber() * AUTO_SPEND < ALEPH_UPGRADES[next].cost;
-    if (!milestone(s, 10) || !far) return;
+    const ample = Math.min(c.shiftAuto / SHIFTS_PER_BOOST, c.boostAuto) >= AUTO_HEADROOM * Math.max(1, c.bestFbps);
+    if (!milestone(s, 10) || !far || ample) return;
     if (c.omega.gte(COLLAPSE.autoBulkCost * BULK_FROM)) maxAutoprestigers(s);
     else for (let i = 0; i < BULK_FROM && buyAutoprestiger(s, c.shiftAuto <= c.boostAuto ? "shiftAuto" : "boostAuto"); i++);
   }
