@@ -128,6 +128,7 @@ export class GardenShow implements Field {
     this.ink = dark ? SOLARIZED.base1 : SOLARIZED.base01;
     for (const v of this.views) v?.setTheme(dark);
     for (const s of this.seeds) s.tint = dark ? SOLARIZED.base01 : SOLARIZED.base2;
+    for (const f of this.faces) f.tint = SOLARIZED.base03;
     this.toys.setTint(this.ink, dark ? 0x000000 : SOLARIZED.base01);
     this.placed = false;
   }

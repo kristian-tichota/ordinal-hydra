@@ -1,5 +1,5 @@
 import { CHARMS, GROWING, OPPONENTS, PERKS, PSI_NOTE, RAGE, REGROWTH, STEADY, type Style, type TierSpec } from "../../config";
-import { PERK_IDS, duelStart, earnedPerk, gateMet, goalStrength, laurels, ownsRung, pickedRung, regrowthLabel, restLeft, startCount, superOpen } from "../../game/arena";
+import { PERK_IDS, arenaOpen, duelStart, earnedPerk, gateMet, goalStrength, laurels, ownsRung, pickedRung, regrowthLabel, restLeft, startCount, superOpen } from "../../game/arena";
 import type { State } from "../../game/state";
 import { strengthHtml } from "../../math/battle";
 import { numText } from "../../math/magnitude";
@@ -180,7 +180,7 @@ function duelsView(game: Game): View {
       setTextOf(record, psi ? (psiTier + 1) * PSI_KEY + tier : tier, recordText);
       setHtmlOf(next, psi && tier >= spec.tiers.length ? PSI_KEY + psiTier : tier, nextHtml);
       setTextOf(duel, rest, restText);
-      setOff(duel, dueling || rest > 0);
+      setOff(duel, dueling || rest > 0 || !arenaOpen(s));
     }
   };
 

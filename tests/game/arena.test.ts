@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CHARMS, OPPONENTS, RAGE, REFUND_REST_MS, REST_MS, STEADY } from "../../src/config";
-import { applesEarned, buyGrowing, buySteady, canDuel, duelStart, earnedPerk, fight, goalStrength, hasPerk, togglePerk, hydraNumber, laurels, loadout, payout, startCount, pickRegrowth, refundAbility, resolve, restLeft, superOpen, useCharm } from "../../src/game/arena";
+import { applesEarned, arenaOpen, buyGrowing, buySteady, canDuel, duelStart, earnedPerk, fight, goalStrength, hasPerk, togglePerk, hydraNumber, laurels, loadout, payout, startCount, pickRegrowth, refundAbility, resolve, restLeft, superOpen, useCharm } from "../../src/game/arena";
 import { deserialize, fresh, serialize } from "../../src/game/state";
 import { play } from "../../src/game/tick";
 import { cmpStrength, strengthText } from "../../src/math/battle";
@@ -162,5 +162,31 @@ describe("arena", () => {
     const s = fresh();
     play(s, 1000);
     expect([s.playedMs, s.gameMs]).toEqual([1000, 200]);
+  });
+
+  it("blocks Arena access during Challenges and Omega Challenges while keeping earned perks active", () => {
+    const s = fresh();
+    s.best.markups = 1;
+    s.best.shifts = 3;
+    s.ord = 49;
+    fight(s, "heracles");
+    s.arena.tiers.heracles = 9;
+    s.challenge = 1;
+    expect([
+      arenaOpen(s),
+      canDuel(s, "heracles"),
+      fight(s, "heracles"),
+      buySteady(s),
+      buyGrowing(s),
+      useCharm(s, 0),
+      pickRegrowth(s, 0),
+      refundAbility(s, "steady"),
+      togglePerk(s, "holdRepeat"),
+      hasPerk(s, "holdRepeat"),
+    ]).toEqual([false, false, null, false, false, false, false, false, false, true]);
+    s.challenge = 0;
+    expect([arenaOpen(s), canDuel(s, "heracles")]).toEqual([true, true]);
+    s.omega.active = 2;
+    expect([arenaOpen(s), canDuel(s, "heracles")]).toEqual([false, false]);
   });
 });

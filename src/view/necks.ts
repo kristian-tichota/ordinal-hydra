@@ -108,7 +108,7 @@ export class Necks {
   }
 
   /** Bends every neck toward its node and stores the end tangent for the heads. */
-  draw(slots: Slots, time: number, scale: number): void {
+  draw(slots: Slots, time: number, scale: number, widthScale = 1, waveAmpScale = 1, sag = 0, ceilFlatten = 0): void {
     const { state, parent, x, y, tangentX, tangentY, radius, restRadius } = slots;
     const wave = time * VIEW.waveHz * TAU;
     const pixel = 1 / (Math.max(0.05, scale) * Math.min(globalThis.devicePixelRatio || 1, 2));
@@ -120,12 +120,16 @@ export class Necks {
       const y0 = y[p];
       const x1 = x[s];
       const y1 = y[s];
-      const len = Math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)) + 1e-6;
+      const dx = x1 - x0;
+      const dy = y1 - y0;
+      const len = Math.sqrt(dx * dx + dy * dy) + 1e-6;
       const fromRoot = parent[p] < 0;
-      const t0x = fromRoot ? (x1 - x0) / len : tangentX[p];
-      const t0y = fromRoot ? (y1 - y0) / len : tangentY[p];
+      const t0x = fromRoot ? dx / len : tangentX[p];
+      const t0y = fromRoot ? dy / len : tangentY[p];
+      const arch = sag * Math.abs(dx);
+      const flat = ceilFlatten * Math.max(0, -dy);
       const ax = x0 + t0x * len * 0.4;
-      const ay = y0 + t0y * len * 0.4;
+      const ay = y0 + t0y * len * 0.4 - arch * 0.25 - flat * 0.28;
       let ex = x1 - ax;
       let ey = y1 - ay;
       const el = Math.sqrt(ex * ex + ey * ey) + 1e-6;
@@ -138,10 +142,12 @@ export class Necks {
         ex = tangentX[s];
         ey = tangentY[s];
       }
+      const bx = x1 - ex * len * 0.3 - Math.sign(dx) * arch * 0.22;
+      const by = y1 - ey * len * 0.3 - arch * 0.36 - flat * 0.2;
       const r = Math.max(0, radius[s]);
       const dying = state[s] === DYING;
       const grown = Math.min(1, r / (restRadius[s] > 0 ? restRadius[s] : dying ? slots.deathRadius[s] : VIEW.knotRadius));
-      const wRaw = slots.thickness[s] * grown;
+      const wRaw = slots.thickness[s] * grown * widthScale;
       const w0 = Math.max(wRaw, pixel);
       const thin = w0 > 0 ? wRaw / w0 : 0;
       const nextAlpha = dying ? grown * thin : thin;
@@ -149,9 +155,9 @@ export class Necks {
         this.alpha[s] = nextAlpha;
         this.writeUv(s, this.tone[s], nextAlpha);
       }
-      const amp = Math.min(VIEW.waveAmp, len * 0.05) * grown;
+      const amp = Math.min(VIEW.waveAmp, len * 0.05) * grown * waveAmpScale;
       const swing = wave - slots.depth[s] * WAVE_LAG + slots.phase[s];
-      this.ribbon(s * FLOATS, x0, y0, ax, ay, x1 - ex * len * 0.3, y1 - ey * len * 0.3, x1, y1, w0, Math.max(pixel, w0 * TAPER), amp, swing);
+      this.ribbon(s * FLOATS, x0, y0, ax, ay, bx, by, x1, y1, w0, Math.max(pixel, w0 * TAPER), amp, swing);
     }
     this.commitTones();
   }

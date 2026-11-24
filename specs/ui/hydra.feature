@@ -23,6 +23,12 @@ Feature: Hydra view
     And in a duel bold heads glare at the opponent and timid heads shrink back
     And heads flinch at a cut nearby and cheer at a passed goal
 
+  Scenario: Challenge visuals
+    When a regular Challenge is active
+    Then the hydra alters its appearance, posture, motion, or attached marks to reflect that Challenge's rule
+    And the visual change remains recognizable with zero heads and with a full canopy
+    And reaching the Challenge goal illuminates the hydra with a blue completion ring and relaxes head strain
+
   Scenario: Gentle slaying
     When heads are cut
     Then they pop like bubbles into sparkles

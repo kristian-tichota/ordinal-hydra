@@ -101,6 +101,7 @@ export class Tabs {
   private readonly pages = h("div", "pages");
   private readonly tabs: Tab[] = [];
   private readonly opened: boolean[] = [];
+  private readonly revealed: boolean[] = [];
   private nav: TabState = { current: TAB.options, pinned: readPin(), folded: true };
   private isPrimed = false;
 
@@ -164,6 +165,7 @@ export class Tabs {
     this.pages.append(page.root);
     this.tabs.push({ name, utility, button: b, page, visible, pinnable });
     this.opened.push(false);
+    this.revealed.push(false);
   }
 
   show(i: number): void {
@@ -203,7 +205,10 @@ export class Tabs {
     for (let i = 0; i < this.tabs.length; i++) {
       const { button: b, page, visible } = this.tabs[i];
       const on = visible(s);
-      if (on && b.hidden && this.isPrimed) setClass(b, "new", true);
+      if (on && !this.revealed[i]) {
+        this.revealed[i] = true;
+        if (this.isPrimed) setClass(b, "new", true);
+      }
       setShown(b, on);
       if (on) shown++;
       if (!on && this.nav.pinned === i) {

@@ -1,7 +1,7 @@
 import Decimal from "break_eternity.js";
 import { CLOCK_BASE, CORE, ROOT, ROUTES } from "../config";
 import { canComplete } from "../game/actions";
-import { applesEarned, hasPerk, laurels, laurelsEarned } from "../game/arena";
+import { applesEarned, arenaOpen, hasPerk, laurels, laurelsEarned } from "../game/arena";
 import { base, canMarkup, clockLifted, clockSpeed, inVerse, markupGain, markupMult, ordCap, psiMode, psiStepRate, rootClock, routeClocks, tier2Owned } from "../game/rules";
 import type { State } from "../game/state";
 import { apples } from "../game/tree";
@@ -270,7 +270,10 @@ export function buildHud(open: (tab: number) => void): Hud {
       }
       setShown(verseChip, frozen);
       if (frozen) setHtmlOf(verseChip, s.verse.incrementy, verseChipHtml);
+      const arena = arenaOpen(s);
       setShown(laurelChip, laurelsEarned(s) > 0);
+      setClass(laurelChip, "link", arena);
+      laurelChip.tabIndex = arena ? 0 : -1;
       setHtmlOf(laurelChip, laurels(s), laurelHtml);
       setShown(appleChip, applesEarned(s) > 0);
       setHtmlOf(appleChip, apples(s), appleHtml);

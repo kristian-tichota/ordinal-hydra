@@ -3,9 +3,10 @@ import { ROLE, VIEW } from "../config";
 import { Badges } from "./badges";
 import { Body, Heartbeat } from "./body";
 import { Camera } from "./camera";
+import { ChallengeFx } from "./challenge";
 import { Charms } from "./charms";
 import { Heads } from "./heads";
-import { type Interest, Moods, WINCE } from "./mood";
+import { HAPPY, type Interest, Moods, WINCE } from "./mood";
 import { Motion } from "./motion";
 import { Necks } from "./necks";
 import { Palette, toneOf } from "./palette";
@@ -46,9 +47,18 @@ export class HydraView {
   private readonly wash = new Spring();
   private washGoal = 0;
   private readonly body: Body;
+  private readonly challenge: ChallengeFx;
   private readonly charms: Charms;
   private readonly heads: Heads;
   private readonly badges: Badges;
+  private waveTime = 0;
+  private beatTime = 0;
+  private lastWash = -1;
+  private lastDarken = -1;
+  private lastCool = -1;
+  private lastDim = -1;
+  private lastCore = -1;
+  private readonly padScratch = new Float64Array(3);
 
   /** A foe hydra takes the opponent colour, sways less, and glares at the pointer. */
   constructor(tex: Textures, foe = false, hue?: number) {
@@ -56,10 +66,23 @@ export class HydraView {
     this.moods.menace = foe;
     if (foe) this.motion.calm = FOE_CALM;
     this.body = new Body(tex);
+    this.challenge = new ChallengeFx(tex);
     this.charms = new Charms(tex);
     this.heads = new Heads(tex);
     this.badges = new Badges(tex);
-    this.scene.addChild(this.body.shadow, this.necks.mesh, this.body.disc, this.body.heart, this.body.sleepy, this.body.scars, this.charms.layer, this.heads.layer);
+    this.scene.addChild(
+      this.body.shadow,
+      this.challenge.under,
+      this.necks.mesh,
+      this.body.disc,
+      this.body.hollow,
+      this.body.heart,
+      this.body.sleepy,
+      this.body.scars,
+      this.charms.layer,
+      this.heads.layer,
+      this.challenge.over,
+    );
     this.world.addChild(this.scene, this.badges.layer);
     this.setTheme(false);
   }
@@ -72,6 +95,13 @@ export class HydraView {
   /** Fades the hydra pale, or back to its colors. */
   setPale(pale: boolean): void {
     this.washGoal = pale ? 1 : 0;
+  }
+
+  /** Sets the active regular Challenge visual state, goal readiness, and live intensity. */
+  setChallenge(id: number, ready = false, intensity = 0): void {
+    const prev = this.challenge.active;
+    if (this.challenge.set(id, ready, intensity)) this.feel(HAPPY, 0.85, NaN, NaN, 1.4);
+    if (id !== prev) this.fit();
   }
 
   /** Returns the polar angle of the root neck that holds a tree node. */
@@ -95,11 +125,18 @@ export class HydraView {
 
   private repaint(): void {
     const palette = this.palette;
-    const w = Math.max(0, Math.min(1, this.wash.value));
-    palette.set(this.dark, w);
+    const ch = this.challenge;
+    const w = Math.max(Math.max(0, Math.min(1, this.wash.value)), ch.wash);
+    this.lastWash = w;
+    this.lastDarken = ch.darken;
+    this.lastCool = ch.cool;
+    this.lastDim = ch.dimHeart;
+    this.lastCore = ch.darkCore;
+    palette.set(this.dark, w, ch.darken, ch.cool, ch.dimHeart, ch.darkCore);
     this.necks.setColors(palette.neck);
     this.heads.setTheme(palette);
     this.body.setTheme(palette);
+    this.challenge.setTheme(this.dark, palette);
     this.charms.setTheme(palette.bg);
     this.badges.setTheme(palette.bg);
     const { state, look } = this.slots;
@@ -357,36 +394,50 @@ export class HydraView {
   update(dt: number, time: number, pointerX: number, pointerY: number): void {
     const slots = this.slots;
     const camera = this.camera;
+    const ch = this.challenge;
     const step = Math.min(dt, MAX_STEP);
     camera.step(step, this.scene);
     this.body.fade(step);
+    ch.step(step, time);
     this.fadeWash(step);
+    this.waveTime += step * ch.waveRateScale * ch.timeScale;
+    this.beatTime += step * ch.beatRate * ch.timeScale;
+    this.moods.setChallengeMood(ch.extraStrain, ch.wearyBias, ch.readyWeight, ch.timeScale);
     this.moods.stepPose(slots, step, time, camera.x, camera.y, camera.scale, pointerX, pointerY);
-    this.motion.step(slots, step, time, this.moods.lean, this.moods.reach, this.moods.brisk);
+    this.motion.step(slots, step, this.waveTime, this.moods.lean, this.moods.reach, this.moods.brisk, ch.motion);
     this.drop();
-    this.beat.update(time, slots.maxDepth);
-    this.necks.draw(slots, time, camera.scale);
+    this.beat.update(this.beatTime, slots.maxDepth, ch.singleBeat, ch.beatAmpScale);
+    this.necks.draw(slots, this.waveTime, camera.scale, ch.neckWidthScale, ch.waveAmpScale, ch.sag, ch.ceilFlatten);
     this.moods.stepFace(slots, step);
-    this.heads.draw(slots, this.beat, this.moods);
+    this.heads.draw(slots, this.beat, this.moods, ch.hollow, ch.headWidthScale, ch.knotScale);
     const root = this.motion.root;
-    if (root >= 0) this.body.draw(Math.max(0, slots.radius[root]), this.beat.pulse[0]);
-    this.charms.draw(slots, root >= 0 ? Math.max(0, slots.radius[root]) : VIEW.bodyRadius, camera.scale, step, time);
+    const bodyRadius = root >= 0 ? Math.max(0, slots.radius[root]) : VIEW.bodyRadius;
+    if (root >= 0) this.body.draw(bodyRadius, this.beat.pulse[0], ch.bodyScaleX, ch.bodyScaleY, ch.hollow, ch.beatAmpScale);
+    ch.draw(slots, bodyRadius, this.beat.pulse[0], camera.scale, step, time);
+    this.charms.draw(slots, bodyRadius, camera.scale, step, time);
     this.necks.upload(slots.extent);
     this.badges.place(slots, camera);
   }
 
-  /** Eases the pale wash toward its goal smoothly every frame. */
+  /** Eases palette wash and Challenge color grading smoothly every frame. */
   private fadeWash(dt: number): void {
     const cur = this.wash.value;
     if (Math.abs(cur - this.washGoal) < 1e-3) {
-      if (cur !== this.washGoal) {
-        this.wash.set(this.washGoal);
-        this.repaint();
-      }
-      return;
+      if (cur !== this.washGoal) this.wash.set(this.washGoal);
+    } else {
+      this.wash.step(this.washGoal, WASH_W, dt);
     }
-    this.wash.step(this.washGoal, WASH_W, dt);
-    this.repaint();
+    const ch = this.challenge;
+    const w = Math.max(Math.max(0, Math.min(1, this.wash.value)), ch.wash);
+    if (
+      Math.abs(w - this.lastWash) > 1e-3 ||
+      Math.abs(ch.darken - this.lastDarken) > 1e-3 ||
+      Math.abs(ch.cool - this.lastCool) > 1e-3 ||
+      Math.abs(ch.dimHeart - this.lastDim) > 1e-3 ||
+      Math.abs(ch.darkCore - this.lastCore) > 1e-3
+    ) {
+      this.repaint();
+    }
   }
 
   /** Clears the necks and sprites of slots released this frame. */
@@ -426,6 +477,13 @@ export class HydraView {
       minY = Math.min(minY, restY[s] - r);
       rim = Math.max(rim, Math.sqrt(restX[s] * restX[s] + restY[s] * restY[s]) + r);
     }
+    this.padScratch[0] = minX;
+    this.padScratch[1] = maxX;
+    this.padScratch[2] = minY;
+    this.challenge.padBounds(this.padScratch);
+    minX = this.padScratch[0];
+    maxX = this.padScratch[1];
+    minY = this.padScratch[2];
     this.rim = rim;
     this.left = minX;
     this.right = maxX;

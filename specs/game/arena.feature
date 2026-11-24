@@ -60,3 +60,8 @@ Feature: Arena
 
   Scenario: Rewards stay bounded
     Then perks add convenience and metrics
+
+  Scenario: Inaccessible during Challenges
+    When any Challenge or Omega Challenge is active
+    Then the Arena tab is hidden, duels and Arena purchases are blocked, and worn charms are hidden on the hydra
+    And earned perks remain active

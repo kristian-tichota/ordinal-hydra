@@ -75,4 +75,18 @@ describe("head moods", () => {
     moods.stepPose(slots, DT, 40 + DT, 0, 0, 1, 1e4, 1e4);
     expect(Math.abs(moods.lean[head] - leftLean)).toBeLessThan(0.05);
   });
+
+  it("slows idle sway under Challenge time dilation and eases strain when ready", () => {
+    const a = rest();
+    const b = rest();
+    a.moods.setStrain(true);
+    b.moods.setStrain(true);
+    b.moods.setChallengeMood(0, 0, 1, 0.04);
+    for (let i = 0; i < 90; i++) {
+      a.moods.step(a.slots, DT, 1 + i * DT, 0, 0, 1, 1e4, 1e4);
+      b.moods.step(b.slots, DT, 1 + i * DT, 0, 0, 1, 1e4, 1e4);
+    }
+    expect(Math.abs(b.moods.bob[b.head])).toBeLessThanOrEqual(Math.abs(a.moods.bob[a.head]) + 1e-4);
+    expect(b.moods.feel[b.head]).not.toBe(ANGRY);
+  });
 });

@@ -172,6 +172,10 @@ export class Moods {
   private threat = 0;
   private strain = 0;
   private strained = false;
+  private extraStrain = 0;
+  private weary = 0;
+  private readyEase = 0;
+  private timeScale = 1;
   private lastPX = NaN;
   private readonly lureX = new Float32Array(SLOTS);
   private readonly lureY = new Float32Array(SLOTS);
@@ -285,6 +289,14 @@ export class Moods {
     this.strained = on;
   }
 
+  /** Sets Challenge mood modifiers: added strain, fatigue bias, readiness relief, and animation pace. */
+  setChallengeMood(extraStrain: number, weary: number, readyEase: number, timeScale: number): void {
+    this.extraStrain = extraStrain;
+    this.weary = weary;
+    this.readyEase = readyEase;
+    this.timeScale = timeScale;
+  }
+
   wake(): void {
     if (this.idle > DOZE) this.impulse(EXCITED, 0.8, NaN, NaN, 1.2);
     this.idle = 0;
@@ -300,8 +312,9 @@ export class Moods {
 
   /** Advances stimuli, expressions, and neck posture from screen-space pointer coordinates. */
   stepPose(slots: Slots, dt: number, time: number, camX: number, camY: number, scale: number, screenPX: number, screenPY: number): void {
+    const idleDt = dt * this.timeScale;
     this.time = time;
-    this.idle += dt;
+    this.idle += idleDt;
     if (Number.isFinite(this.lastPX) && dt > 0) {
       const v = Math.hypot(screenPX - this.lastPX, screenPY - this.lastPY) / dt;
       this.speed += (v - this.speed) * (1 - Math.exp(-dt * 12));
@@ -402,9 +415,10 @@ export class Moods {
         }
       }
 
-      const strain = this.strain;
+      const strain = this.strain * (1 - 0.85 * this.readyEase) + this.extraStrain;
       sc[ANGRY] += strain * bold * 0.35;
-      sc[SAD] += strain * (1 - bold) * 0.3;
+      sc[SAD] += strain * (1 - bold) * 0.3 + this.weary * 0.65;
+      sc[HAPPY] += this.readyEase * 0.25 * (0.4 + 0.6 * warm);
       const nb = 1 - (time - this.born[s]) / NEWBORN;
       if (nb > 0) sc[this.threat > 0.2 ? ANGRY : EXCITED] += nb * (0.5 + 0.5 * pep);
 
@@ -444,7 +458,7 @@ export class Moods {
         }
       }
       this.feel[s] = f;
-      this.blink[s] -= dt;
+      this.blink[s] -= idleDt;
       const shut = BLINK_SECONDS * (f === SLEEPY ? 3 : 1);
       if (this.blink[s] < -shut) this.blink[s] = VIEW.blinkEvery * (0.5 + Math.random()) * BLINK_GAP[f];
 
@@ -475,8 +489,8 @@ export class Moods {
         gy = py;
         gw = (1 - pd / (VIEW.curiosity * 1.3)) * (0.5 + 0.5 * nosy);
       } else {
-        this.glanceWait[s] -= dt;
-        this.glanceT[s] -= dt;
+        this.glanceWait[s] -= idleDt;
+        this.glanceT[s] -= idleDt;
         if (this.glanceWait[s] <= 0) this.pickGlance(slots, s);
         if (this.glanceT[s] > 0) {
           const o = this.glanceSlot[s];
@@ -502,13 +516,13 @@ export class Moods {
         leanW *= smooth(Math.hypot(gx - hx, gy - hy) / (r * 2.5));
         relP = wrap(Math.atan2(gx - x[p], y[p] - gy) - turn[s]);
       }
-      const lively = menace ? MENACE_SWAY : 0.7 + 0.6 * pep;
+      const lively = (menace ? MENACE_SWAY : 0.7 + 0.6 * pep) * this.timeScale;
       settle(this.swayA, this.vswayA, s, SWAY_A[f] * lively, POSE_W, dt);
       settle(this.swayF, this.vswayF, s, SWAY_F[f] * (0.85 + 0.3 * pep), POSE_W, dt);
       settle(this.bobA, this.vbobA, s, BOB_A[f] * lively, POSE_W, dt);
       settle(this.bobF, this.vbobF, s, BOB_F[f] * (0.85 + 0.3 * pep), POSE_W, dt);
-      this.swayPh[s] = (this.swayPh[s] + dt * TAU * this.swayF[s]) % TAU;
-      this.bobPh[s] = (this.bobPh[s] + dt * TAU * this.bobF[s]) % TAU;
+      this.swayPh[s] = (this.swayPh[s] + idleDt * TAU * this.swayF[s]) % TAU;
+      this.bobPh[s] = (this.bobPh[s] + idleDt * TAU * this.bobF[s]) % TAU;
       settle(this.flare, this.vflare, s, FLARE[f], POSE_W, dt);
       settle(this.size, this.vsize, s, SIZE[f], POSE_W, dt);
       const lunge = menace ? 0.14 * clamp01(1 - pd / MENACE_REACH) : 0;

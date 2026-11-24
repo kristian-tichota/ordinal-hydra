@@ -1,0 +1,676 @@
+import { Container, Graphics, type Sprite } from "pixi.js";
+import { ROLE, SOLARIZED, VIEW } from "../config";
+import type { Palette } from "./palette";
+import { LIVE, SLOTS, type Slots } from "./slots";
+import { Spring } from "./spring";
+import { BAR_LENGTH, EMBLEM_SIZE, GLOW_SIZE, RING_RADIUS, type Textures, centered, mix } from "./textures";
+
+const R = VIEW.bodyRadius;
+const TAU = Math.PI * 2;
+const FADE_W = 8;
+const READY_W = 7;
+const INTENSITY_W = 4;
+const CEIL_W = 10;
+const PULSE_RINGS = 3;
+const C1_PERIOD = 1.15;
+const C1_SPAN = 1.15;
+const DROPS = 14;
+const MINUSES = 12;
+
+export interface MotionMod {
+  fanScale: number;
+  lenScale: number;
+  ceilCompress: number;
+  droopBias: number;
+  swayScale: number;
+}
+
+/** Smoothly blended visual modifiers and attached vector marks for regular Challenges 1 through 9. */
+export class ChallengeFx {
+  readonly under = new Container();
+  readonly over = new Container();
+
+  wash = 0;
+  darken = 0;
+  cool = 0;
+  dimHeart = 0;
+  darkCore = 0;
+  hollow = 0;
+  bodyScaleX = 1;
+  bodyScaleY = 1;
+  beatRate = 1;
+  beatAmpScale = 1;
+  singleBeat = 0;
+  neckWidthScale = 1;
+  waveAmpScale = 1;
+  waveRateScale = 1;
+  sag = 0;
+  ceilFlatten = 0;
+  headWidthScale = 1;
+  knotScale = 1;
+  timeScale = 1;
+  extraStrain = 0;
+  wearyBias = 0;
+  readonly motion: MotionMod = { fanScale: 1, lenScale: 1, ceilCompress: 0, droopBias: 0, swayScale: 1 };
+
+  private id = 0;
+  private shown = 0;
+  private readyGoal = 0;
+  private intensityGoal = 0;
+  private readonly presence = new Spring();
+  private readonly ready = new Spring();
+  private readonly intensity = new Spring();
+  private readonly ceilY = new Spring();
+  private readonly ceilX = new Spring();
+  private readonly ceilHalf = new Spring();
+  private ceilInit = false;
+  private dark = false;
+  private accent: number = SOLARIZED.base01;
+  private warnAccent: number = ROLE.foe;
+  private bodyColor: number = ROLE.hydra;
+  private headColor: number = ROLE.hydra;
+  private eyeColor: number = SOLARIZED.base03;
+
+  private readonly readyGlow: Sprite;
+  private readonly readyRing: Sprite;
+  private readonly pulseRings: Sprite[] = [];
+  private readonly c1Collar = new Graphics();
+  private readonly c3Plinth = new Graphics();
+  private readonly c4Anchor = new Graphics();
+  private readonly c7Hex = new Graphics();
+  private readonly c7Outer = new Graphics();
+  private readonly c8CoreRim = new Graphics();
+  private readonly c9Stasis = new Graphics();
+
+  private readonly ceilBar: Sprite;
+  private readonly ceilLeft: Sprite;
+  private readonly ceilRight: Sprite;
+  private readonly ceilShade: Sprite;
+
+  private readonly dropSprites: Sprite[] = [];
+  private readonly dropX = new Float32Array(DROPS);
+  private readonly dropY = new Float32Array(DROPS);
+  private readonly dropVy = new Float32Array(DROPS);
+  private readonly dropAge = new Float32Array(DROPS);
+  private readonly dropLife = new Float32Array(DROPS);
+  private readonly dropSize = new Float32Array(DROPS);
+  private dropSpawn = 0;
+  private dropNext = 0;
+
+  private readonly minusSprites: Sprite[] = [];
+  private readonly minusX = new Float32Array(MINUSES);
+  private readonly minusY = new Float32Array(MINUSES);
+  private readonly minusVy = new Float32Array(MINUSES);
+  private readonly minusAge = new Float32Array(MINUSES);
+  private readonly minusLife = new Float32Array(MINUSES);
+  private readonly minusSize = new Float32Array(MINUSES);
+  private minusSpawn = 0;
+  private minusNext = 0;
+  private seed = 1;
+
+  private pulseClock = 0;
+  private readonly pulseAge = new Float32Array(PULSE_RINGS).fill(-1);
+  private pulseNext = 0;
+  private readonly liveHeads = new Int16Array(SLOTS);
+
+  constructor(tex: Textures) {
+    this.readyGlow = centered(tex.glow, this.under);
+    this.readyRing = centered(tex.ring, this.under);
+    this.readyGlow.tint = this.readyRing.tint = SOLARIZED.blue;
+    this.readyGlow.visible = this.readyRing.visible = false;
+
+    for (let i = 0; i < PULSE_RINGS; i++) {
+      const s = centered(tex.ring, this.under);
+      s.visible = false;
+      this.pulseRings.push(s);
+    }
+
+    this.buildCollar();
+    this.buildPlinth();
+    this.buildAnchor();
+    this.buildHex();
+    this.buildCoreRim();
+    this.buildStasis();
+    this.under.addChild(this.c1Collar, this.c3Plinth, this.c4Anchor, this.c7Outer, this.c7Hex, this.c9Stasis);
+    this.over.addChild(this.c8CoreRim);
+
+    this.ceilShade = centered(tex.glow, this.over);
+    this.ceilBar = centered(tex.bar, this.over);
+    this.ceilLeft = centered(tex.bar, this.over);
+    this.ceilRight = centered(tex.bar, this.over);
+    this.ceilLeft.rotation = this.ceilRight.rotation = Math.PI / 2;
+    this.ceilShade.visible = this.ceilBar.visible = this.ceilLeft.visible = this.ceilRight.visible = false;
+
+    for (let i = 0; i < DROPS; i++) {
+      const s = centered(tex.drop, this.over);
+      s.visible = false;
+      this.dropSprites.push(s);
+    }
+    for (let i = 0; i < MINUSES; i++) {
+      const s = centered(tex.minus, this.over);
+      s.visible = false;
+      this.minusSprites.push(s);
+    }
+    this.hideAll();
+  }
+
+  /** Returns the active regular Challenge id, or 0 when inactive. */
+  get active(): number {
+    return this.id;
+  }
+
+  /** Returns the Challenge id currently drawn during fade-out. */
+  get displayed(): number {
+    return this.presence.value > 0.01 ? this.shown : 0;
+  }
+
+  /** Returns the blended readiness in [0, 1]. */
+  get readyWeight(): number {
+    return Math.max(0, Math.min(1, this.ready.value));
+  }
+
+  /** Sets the active Challenge id (0 through 9), completion readiness, and live mechanical intensity. */
+  set(id: number, ready = false, intensity = 0): boolean {
+    const crossedReady = id > 0 && id === this.id && ready && this.readyGoal === 0;
+    if (id !== this.id) {
+      if (id > 0) {
+        if (this.shown !== id) {
+          this.clearParticles();
+          this.ceilInit = false;
+          this.pulseClock = C1_PERIOD * 0.85;
+          if (this.shown > 0) this.presence.set(0);
+        }
+        this.shown = id;
+      }
+      this.id = id;
+    }
+    this.readyGoal = id > 0 && ready ? 1 : 0;
+    this.intensityGoal = id > 0 ? Math.max(0, Math.min(1, intensity)) : 0;
+    return crossedReady;
+  }
+
+  setTheme(dark: boolean, palette: Palette): void {
+    this.dark = dark;
+    const ink = dark ? SOLARIZED.base1 : SOLARIZED.base01;
+    this.accent = ink;
+    this.warnAccent = mix(ROLE.foe, ink, dark ? 0.22 : 0.28);
+    this.bodyColor = palette.body;
+    this.headColor = palette.head[0];
+    this.eyeColor = palette.eye;
+  }
+
+  /** Advances transitions and updates scalar visual modifiers for the current frame. */
+  step(dt: number, time: number): void {
+    const goal = this.id > 0 ? 1 : 0;
+    const w = Math.max(0, Math.min(1, this.presence.step(goal, FADE_W, dt)));
+    if (goal === 0 && w < 0.005) {
+      this.presence.set(0);
+      this.shown = 0;
+      this.clearParticles();
+      this.ceilInit = false;
+    }
+    const r = Math.max(0, Math.min(1, this.ready.step(this.readyGoal, READY_W, dt)));
+    const p = Math.max(0, Math.min(1, this.intensity.step(this.intensityGoal, INTENSITY_W, dt)));
+    const c = w > 0.005 ? this.shown : 0;
+
+    this.wash = 0;
+    this.darken = 0;
+    this.cool = 0;
+    this.dimHeart = 0;
+    this.darkCore = 0;
+    this.hollow = 0;
+    this.bodyScaleX = 1;
+    this.bodyScaleY = 1;
+    this.beatRate = 1;
+    this.beatAmpScale = 1;
+    this.singleBeat = 0;
+    this.neckWidthScale = 1;
+    this.waveAmpScale = 1;
+    this.waveRateScale = 1;
+    this.sag = 0;
+    this.ceilFlatten = 0;
+    this.headWidthScale = 1;
+    this.knotScale = 1;
+    this.timeScale = 1;
+    this.extraStrain = 0;
+    this.wearyBias = 0;
+    this.motion.fanScale = 1;
+    this.motion.lenScale = 1;
+    this.motion.ceilCompress = 0;
+    this.motion.droopBias = 0;
+    this.motion.swayScale = 1;
+
+    switch (c) {
+      case 1:
+        this.singleBeat = w;
+        this.beatRate = 1 + w;
+        this.beatAmpScale = 1 + 0.45 * w;
+        this.waveAmpScale = 1 - 0.92 * w;
+        this.motion.swayScale = 1 - 0.85 * w;
+        break;
+      case 2:
+        this.hollow = w;
+        this.neckWidthScale = 1 - 0.14 * w;
+        break;
+      case 3:
+        this.bodyScaleX = 1 + 0.24 * w;
+        this.bodyScaleY = 1 + 0.04 * w;
+        this.neckWidthScale = 1 + 0.55 * w;
+        this.headWidthScale = 1 + 0.22 * w;
+        this.knotScale = 1 + 0.28 * w;
+        this.motion.fanScale = 1 + 0.18 * w;
+        break;
+      case 4:
+        this.sag = 0.22 * w;
+        this.motion.droopBias = 0.14 * w;
+        this.waveRateScale = 1 - 0.48 * w;
+        this.waveAmpScale = 1 - 0.32 * w;
+        this.motion.swayScale = 1 - 0.4 * w;
+        this.beatRate = 1 - 0.28 * w;
+        break;
+      case 5:
+        this.motion.ceilCompress = 0.26 * w;
+        this.ceilFlatten = 0.3 * w;
+        break;
+      case 6:
+        this.wash = (1.05 + 0.25 * p) * w;
+        this.dimHeart = 0.78 * w;
+        this.neckWidthScale = 1 - 0.38 * w;
+        this.headWidthScale = 1 - 0.12 * w;
+        this.beatAmpScale = 1 - 0.55 * w;
+        this.wearyBias = 0.35 * w * (1 - 0.8 * r);
+        break;
+      case 7:
+        this.motion.fanScale = 1 - 0.09 * w;
+        this.motion.lenScale = 1 - 0.12 * w;
+        this.waveAmpScale = 1 - 0.55 * w;
+        this.waveRateScale = 1 + 0.45 * w;
+        this.motion.swayScale = 1 - 0.5 * w;
+        this.beatRate = 1 + 0.55 * w;
+        this.extraStrain = 0.45 * w * (1 - 0.85 * r);
+        break;
+      case 8:
+        this.darken = (0.45 + 0.32 * p) * w;
+        this.darkCore = 0.92 * w;
+        this.sag = (0.1 + 0.14 * p) * w;
+        this.motion.droopBias = (0.08 + 0.12 * p) * w;
+        this.waveRateScale = 1 - (0.25 + 0.3 * p) * w;
+        this.waveAmpScale = 1 - 0.25 * w;
+        this.motion.swayScale = 1 - (0.28 + 0.32 * p) * w;
+        this.beatRate = 1 - (0.22 + 0.28 * p) * w;
+        this.wearyBias = (0.22 + 0.25 * p) * w * (1 - 0.8 * r);
+        break;
+      case 9:
+        this.cool = 0.88 * w;
+        this.wash = 0.42 * w;
+        this.timeScale = 1 - 0.96 * w;
+        this.beatAmpScale = 1 - 0.75 * w;
+        this.motion.swayScale = 1 - 0.92 * w;
+        break;
+    }
+
+    if (c === 1) {
+      this.pulseClock += dt;
+      if (this.pulseClock >= C1_PERIOD) {
+        this.pulseClock -= C1_PERIOD;
+        this.pulseAge[this.pulseNext] = 0;
+        this.pulseNext = (this.pulseNext + 1) % PULSE_RINGS;
+      }
+    }
+    for (let i = 0; i < PULSE_RINGS; i++) {
+      if (this.pulseAge[i] < 0) continue;
+      this.pulseAge[i] += dt;
+      if (this.pulseAge[i] >= C1_SPAN) this.pulseAge[i] = -1;
+    }
+    void time;
+  }
+
+  /** Positions and tints all attached Challenge visuals for the current frame. */
+  draw(slots: Slots, bodyRadius: number, beat: number, camScale: number, dt: number, time: number): void {
+    const w = Math.max(0, Math.min(1, this.presence.value));
+    const r = Math.max(0, Math.min(1, this.ready.value));
+    const p = Math.max(0, Math.min(1, this.intensity.value));
+    const c = w > 0.005 ? this.shown : 0;
+    const scale = bodyRadius / R;
+    const boost = Math.min(2.6, 1 / Math.max(0.32, camScale));
+
+    const readyOn = r > 0.01 && w > 0.01;
+    this.readyGlow.visible = this.readyRing.visible = readyOn;
+    if (readyOn) {
+      const breathe = 1 + 0.045 * Math.sin(time * 3.2);
+      const hr = bodyRadius * 1.48 * breathe;
+      this.readyGlow.scale.set((hr * 2.7) / GLOW_SIZE);
+      this.readyGlow.alpha = (this.dark ? 0.34 : 0.24) * r * w;
+      this.readyRing.scale.set(hr / RING_RADIUS);
+      this.readyRing.alpha = 0.82 * r * w;
+    }
+
+    const markColor = mix(this.accent, SOLARIZED.blue, 0.8 * r);
+    const warnColor = mix(this.warnAccent, SOLARIZED.blue, 0.85 * r);
+
+    this.c1Collar.visible = c === 1;
+    if (c === 1) {
+      this.c1Collar.scale.set(scale * (1 + 0.05 * beat));
+      this.c1Collar.alpha = 0.78 * w;
+      this.c1Collar.tint = mix(this.bodyColor, SOLARIZED.blue, 0.75 * r);
+    }
+    const pulseTint = mix(this.headColor, SOLARIZED.blue, 0.78 * r);
+    for (let i = 0; i < PULSE_RINGS; i++) {
+      const age = this.pulseAge[i];
+      const sprite = this.pulseRings[i];
+      const on = c === 1 && age >= 0;
+      sprite.visible = on;
+      if (!on) continue;
+      const t = Math.min(1, age / C1_SPAN);
+      const ease = 1 - (1 - t) * (1 - t);
+      const rad = bodyRadius * (1.05 + 2.4 * ease);
+      sprite.scale.set(rad / RING_RADIUS);
+      sprite.tint = pulseTint;
+      sprite.alpha = 0.7 * Math.pow(1 - t, 1.35) * w;
+    }
+
+    this.c3Plinth.visible = c === 3;
+    if (c === 3) {
+      this.c3Plinth.scale.set(scale);
+      this.c3Plinth.alpha = 0.78 * w;
+      this.c3Plinth.tint = mix(this.bodyColor, SOLARIZED.blue, 0.75 * r);
+    }
+
+    this.c4Anchor.visible = c === 4;
+    if (c === 4) {
+      this.c4Anchor.scale.set(scale);
+      this.c4Anchor.alpha = 0.86 * w;
+      this.c4Anchor.tint = mix(mix(this.bodyColor, this.accent, 0.5), SOLARIZED.blue, 0.8 * r);
+    }
+
+    this.drawCeiling(slots, bodyRadius, c === 5 ? w : 0, warnColor, boost, dt);
+    this.drawDrops(slots, bodyRadius, c === 6 ? w : 0, p, r, boost, dt);
+
+    this.c7Hex.visible = this.c7Outer.visible = c === 7;
+    if (c === 7) {
+      const pulse = 1 + 0.04 * beat;
+      this.c7Hex.scale.set(scale * pulse);
+      this.c7Hex.alpha = 0.86 * w;
+      this.c7Hex.tint = warnColor;
+      this.c7Outer.scale.set(scale * (1 + 0.07 * beat));
+      this.c7Outer.alpha = 0.36 * w;
+      this.c7Outer.tint = warnColor;
+    }
+
+    this.c8CoreRim.visible = c === 8 && slots.orderCount > 1;
+    if (this.c8CoreRim.visible) {
+      const corePulse = 1 + VIEW.beatAmp * beat;
+      this.c8CoreRim.scale.set(scale * corePulse);
+      this.c8CoreRim.alpha = 0.58 * w;
+      this.c8CoreRim.tint = markColor;
+    }
+    this.drawMinus(slots, bodyRadius, c === 8 ? w : 0, p, r, boost, dt);
+
+    this.c9Stasis.visible = c === 9;
+    if (c === 9) {
+      this.c9Stasis.scale.set(scale);
+      this.c9Stasis.alpha = 0.7 * w;
+      this.c9Stasis.tint = mix(SOLARIZED.base0, SOLARIZED.blue, 0.42);
+    }
+  }
+
+  /** Expands rest layout bounds so attached Challenge visuals stay framed. */
+  padBounds(bounds: Float64Array): void {
+    const c = this.id > 0 ? this.id : this.displayed;
+    if (c === 3) {
+      bounds[0] -= R * 1.1;
+      bounds[1] += R * 1.1;
+    } else if (c === 5) {
+      bounds[0] -= 26;
+      bounds[1] += 26;
+      bounds[2] -= 34;
+    } else if (c === 7) {
+      bounds[0] -= R * 0.8;
+      bounds[1] += R * 0.8;
+    }
+  }
+
+  private drawCeiling(slots: Slots, bodyRadius: number, w: number, tint: number, boost: number, dt: number): void {
+    const on = w > 0.01;
+    this.ceilBar.visible = this.ceilLeft.visible = this.ceilRight.visible = this.ceilShade.visible = on;
+    if (!on) return;
+    let minX = -bodyRadius * 1.4;
+    let maxX = bodyRadius * 1.4;
+    let minY = -bodyRadius * 1.72;
+    let heads = 0;
+    const { state, leaf, parent, x, y, radius } = slots;
+    for (let n = 0; n < slots.orderCount; n++) {
+      const s = slots.order[n];
+      if (state[s] !== LIVE || parent[s] < 0) continue;
+      const rad = Math.max(4, radius[s]);
+      minX = Math.min(minX, x[s] - rad);
+      maxX = Math.max(maxX, x[s] + rad);
+      if (leaf[s]) {
+        const top = y[s] - rad * 1.38;
+        minY = heads === 0 ? top : Math.min(minY, top);
+        heads++;
+      }
+    }
+    const thick = 3.8 * Math.sqrt(boost);
+    const capLen = 11.5 * Math.sqrt(boost);
+    const goalY = heads > 0 ? Math.min(-bodyRadius * 1.65, minY - 5 * Math.sqrt(boost)) : -bodyRadius * 1.72;
+    const goalX = (minX + maxX) * 0.5;
+    const goalHalf = Math.max(bodyRadius * 2.0, (maxX - minX) * 0.5 + 22);
+    if (!this.ceilInit) {
+      this.ceilY.set(goalY);
+      this.ceilX.set(goalX);
+      this.ceilHalf.set(goalHalf);
+      this.ceilInit = true;
+    }
+    const cy = this.ceilY.step(goalY, CEIL_W, dt);
+    const cx = this.ceilX.step(goalX, CEIL_W, dt);
+    const half = this.ceilHalf.step(goalHalf, CEIL_W, dt);
+    const span = half * 2;
+    this.ceilBar.position.set(cx, cy);
+    this.ceilBar.scale.set(span / BAR_LENGTH, thick / 12);
+    this.ceilBar.tint = tint;
+    this.ceilBar.alpha = 0.88 * w;
+
+    this.ceilLeft.position.set(cx - half + thick * 0.45, cy + capLen * 0.42);
+    this.ceilRight.position.set(cx + half - thick * 0.45, cy + capLen * 0.42);
+    this.ceilLeft.scale.set(capLen / BAR_LENGTH, thick / 12);
+    this.ceilRight.scale.set(capLen / BAR_LENGTH, thick / 12);
+    this.ceilLeft.tint = this.ceilRight.tint = tint;
+    this.ceilLeft.alpha = this.ceilRight.alpha = 0.88 * w;
+
+    this.ceilShade.position.set(cx, cy + 10 * Math.sqrt(boost));
+    this.ceilShade.scale.set((span * 1.05) / GLOW_SIZE, (22 * Math.sqrt(boost)) / GLOW_SIZE);
+    this.ceilShade.tint = tint;
+    this.ceilShade.alpha = (this.dark ? 0.12 : 0.08) * w;
+  }
+
+  private drawDrops(slots: Slots, bodyRadius: number, w: number, intensity: number, ready: number, boost: number, dt: number): void {
+    if (w > 0.05) {
+      this.dropSpawn -= dt;
+      if (this.dropSpawn <= 0) {
+        this.dropSpawn = 0.22 - 0.05 * intensity + this.rand() * 0.11;
+        this.spawnDrop(slots, bodyRadius, boost);
+      }
+    }
+    const tint = mix(this.headColor, SOLARIZED.blue, 0.65 * ready);
+    for (let i = 0; i < DROPS; i++) {
+      const sprite = this.dropSprites[i];
+      if (this.dropLife[i] <= 0) {
+        sprite.visible = false;
+        continue;
+      }
+      this.dropAge[i] += dt;
+      const t = this.dropAge[i] / this.dropLife[i];
+      if (t >= 1) {
+        this.dropLife[i] = 0;
+        sprite.visible = false;
+        continue;
+      }
+      this.dropY[i] += this.dropVy[i] * dt;
+      const fade = Math.min(1, t / 0.16) * Math.pow(1 - t, 1.15);
+      sprite.visible = w > 0.01;
+      sprite.position.set(this.dropX[i], this.dropY[i]);
+      sprite.scale.set((this.dropSize[i] * (1 - 0.25 * t)) / EMBLEM_SIZE);
+      sprite.tint = tint;
+      sprite.alpha = 0.68 * fade * w;
+    }
+  }
+
+  private spawnDrop(slots: Slots, bodyRadius: number, boost: number): void {
+    const i = this.dropNext;
+    this.dropNext = (i + 1) % DROPS;
+    const heads = this.collectLiveHeads(slots);
+    if (heads > 0 && this.rand() < 0.68) {
+      const s = this.liveHeads[Math.floor(this.rand() * heads)];
+      this.dropX[i] = slots.x[s] + (this.rand() - 0.5) * slots.radius[s] * 0.9;
+      this.dropY[i] = slots.y[s] + slots.radius[s] * 0.55;
+    } else {
+      this.dropX[i] = (this.rand() - 0.5) * bodyRadius * 1.3;
+      this.dropY[i] = bodyRadius * 0.68;
+    }
+    this.dropVy[i] = (28 + this.rand() * 18) * Math.sqrt(boost);
+    this.dropAge[i] = 0;
+    this.dropLife[i] = 1.2 + this.rand() * 0.45;
+    this.dropSize[i] = (6.8 + this.rand() * 2.8) * boost;
+  }
+
+  private drawMinus(slots: Slots, bodyRadius: number, w: number, intensity: number, ready: number, boost: number, dt: number): void {
+    if (w > 0.05) {
+      this.minusSpawn -= dt;
+      if (this.minusSpawn <= 0) {
+        this.minusSpawn = 0.3 - 0.12 * intensity + this.rand() * 0.12;
+        this.spawnMinus(slots, bodyRadius, boost);
+      }
+    }
+    const baseTint = this.dark ? mix(SOLARIZED.base1, SOLARIZED.violet, 0.32) : mix(this.eyeColor, SOLARIZED.violet, 0.28);
+    const tint = mix(baseTint, SOLARIZED.blue, 0.72 * ready);
+    for (let i = 0; i < MINUSES; i++) {
+      const sprite = this.minusSprites[i];
+      if (this.minusLife[i] <= 0) {
+        sprite.visible = false;
+        continue;
+      }
+      this.minusAge[i] += dt;
+      const t = this.minusAge[i] / this.minusLife[i];
+      if (t >= 1) {
+        this.minusLife[i] = 0;
+        sprite.visible = false;
+        continue;
+      }
+      this.minusY[i] += this.minusVy[i] * dt;
+      const fade = Math.min(1, t / 0.2) * Math.pow(1 - t, 1.1);
+      sprite.visible = w > 0.01;
+      sprite.position.set(this.minusX[i], this.minusY[i]);
+      sprite.scale.set(this.minusSize[i] / EMBLEM_SIZE);
+      sprite.tint = tint;
+      sprite.alpha = (0.56 + 0.24 * intensity) * fade * w;
+    }
+  }
+
+  private spawnMinus(slots: Slots, bodyRadius: number, boost: number): void {
+    const i = this.minusNext;
+    this.minusNext = (i + 1) % MINUSES;
+    const heads = this.collectLiveHeads(slots);
+    if (heads > 0 && this.rand() < 0.72) {
+      const s = this.liveHeads[Math.floor(this.rand() * heads)];
+      this.minusX[i] = slots.x[s] + (this.rand() - 0.5) * 44;
+      this.minusY[i] = slots.y[s] + (this.rand() - 0.5) * 28;
+    } else {
+      const a = this.rand() * TAU;
+      const rad = bodyRadius * (1.2 + this.rand() * 0.9);
+      this.minusX[i] = Math.cos(a) * rad;
+      this.minusY[i] = Math.sin(a) * rad * 0.7 - bodyRadius * 0.2;
+    }
+    this.minusVy[i] = (18 + this.rand() * 14) * Math.sqrt(boost);
+    this.minusAge[i] = 0;
+    this.minusLife[i] = 1.65 + this.rand() * 0.65;
+    this.minusSize[i] = (9.5 + this.rand() * 3.5) * boost;
+  }
+
+  private collectLiveHeads(slots: Slots): number {
+    let count = 0;
+    const { state, leaf, parent } = slots;
+    for (let n = 0; n < slots.orderCount; n++) {
+      const s = slots.order[n];
+      if (state[s] === LIVE && leaf[s] && parent[s] >= 0) this.liveHeads[count++] = s;
+    }
+    return count;
+  }
+
+  private buildCollar(): void {
+    const g = this.c1Collar;
+    const rad = R * 1.32;
+    g.circle(0, 0, rad).stroke({ width: 2.8, color: 0xffffff });
+    g.moveTo(-rad - 6, 0).lineTo(-rad + 4.5, 0).moveTo(rad - 4.5, 0).lineTo(rad + 6, 0).stroke({ width: 3.4, color: 0xffffff, cap: "round" });
+  }
+
+  private buildPlinth(): void {
+    const g = this.c3Plinth;
+    g.ellipse(0, 0, R * 1.56, R * 1.26).stroke({ width: 3.2, color: 0xffffff });
+    g.moveTo(-R * 1.92, R * 1.2).lineTo(R * 1.92, R * 1.2).stroke({ width: 5.2, color: 0xffffff, cap: "round" });
+  }
+
+  private buildAnchor(): void {
+    const g = this.c4Anchor;
+    const rad = R * 1.22;
+    g.arc(0, 0, rad, Math.PI * 0.14, Math.PI * 0.86).stroke({ width: 4.6, color: 0xffffff, cap: "round" });
+    g.moveTo(0, rad).lineTo(0, R * 1.72).stroke({ width: 4.2, color: 0xffffff, cap: "round" });
+    g.moveTo(-R * 1.08, R * 1.44).quadraticCurveTo(0, R * 1.92, R * 1.08, R * 1.44).stroke({ width: 4.2, color: 0xffffff, cap: "round" });
+    g.circle(-rad * Math.cos(Math.PI * 0.14), rad * Math.sin(Math.PI * 0.14), 3.6).fill(0xffffff);
+    g.circle(rad * Math.cos(Math.PI * 0.14), rad * Math.sin(Math.PI * 0.14), 3.6).fill(0xffffff);
+  }
+
+  private buildHex(): void {
+    const drawPoly = (g: Graphics, rad: number, width: number, ticks: boolean): void => {
+      for (let i = 0; i < 6; i++) {
+        const a = -Math.PI / 2 + (i * TAU) / 6;
+        const x = Math.cos(a) * rad;
+        const y = Math.sin(a) * rad;
+        if (i === 0) g.moveTo(x, y);
+        else g.lineTo(x, y);
+      }
+      g.closePath().stroke({ width, color: 0xffffff, join: "round" });
+      if (!ticks) return;
+      for (let i = 0; i < 6; i++) {
+        const a = -Math.PI / 2 + (i * TAU) / 6;
+        g.moveTo(Math.cos(a) * rad, Math.sin(a) * rad).lineTo(Math.cos(a) * (R * 1.24), Math.sin(a) * (R * 1.24));
+      }
+      g.stroke({ width: 3.0, color: 0xffffff, cap: "round" });
+    };
+    drawPoly(this.c7Hex, R * 1.66, 3.6, true);
+    drawPoly(this.c7Outer, R * 1.94, 1.8, false);
+  }
+
+  private buildCoreRim(): void {
+    this.c8CoreRim.circle(0, 0, R * 0.44).stroke({ width: 2.2, color: 0xffffff });
+  }
+
+  private buildStasis(): void {
+    const g = this.c9Stasis;
+    const rad = R * 1.42;
+    g.circle(0, 0, rad).stroke({ width: 2.4, color: 0xffffff });
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2;
+      g.moveTo(Math.cos(a) * (rad - 3.5), Math.sin(a) * (rad - 3.5)).lineTo(Math.cos(a) * (rad + 5.5), Math.sin(a) * (rad + 5.5));
+    }
+    g.stroke({ width: 2.6, color: 0xffffff, cap: "round" });
+  }
+
+  private hideAll(): void {
+    this.c1Collar.visible = this.c3Plinth.visible = this.c4Anchor.visible = this.c7Hex.visible = this.c7Outer.visible = this.c8CoreRim.visible = this.c9Stasis.visible = false;
+  }
+
+  private clearParticles(): void {
+    this.dropLife.fill(0);
+    this.minusLife.fill(0);
+    this.pulseAge.fill(-1);
+    for (const s of this.dropSprites) s.visible = false;
+    for (const s of this.minusSprites) s.visible = false;
+    for (const s of this.pulseRings) s.visible = false;
+  }
+
+  private rand(): number {
+    this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0;
+    return this.seed / 4294967296;
+  }
+}

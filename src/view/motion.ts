@@ -1,3 +1,4 @@
+import type { MotionMod } from "./challenge";
 import { DYING, FREE, LIVE, SLOTS, Slots } from "./slots";
 import { BRISK_GAIN } from "./mood";
 import { settle } from "./spring";
@@ -17,7 +18,9 @@ const WAVE_M = 1.2;
 const WAVE_AMP = 0.03;
 const DEPTH_DAMP = 0.14;
 const CONVERGE = 2;
+const MAX_FAN = 1.48;
 const CALM = new Float32Array(SLOTS);
+const NEUTRAL: MotionMod = { fanScale: 1, lenScale: 1, ceilCompress: 0, droopBias: 0, swayScale: 1 };
 
 function wrap(a: number): number {
   return a - TAU * Math.round(a / TAU);
@@ -31,10 +34,11 @@ export class Motion {
   private readonly activeKids = new Int16Array(SLOTS);
 
   /** Advances every used slot by step seconds; children ride their parent rigidly; lean and reach offset each joint's rest, and brisk stiffens a joint. */
-  step(slots: Slots, step: number, time: number, lean: Float64Array, reach: Float32Array, brisk: Float32Array = CALM): void {
+  step(slots: Slots, step: number, time: number, lean: Float64Array, reach: Float32Array, brisk: Float32Array = CALM, mod: MotionMod = NEUTRAL): void {
     const { state, parent, x, y, radius, growth, restRadius, deathRadius, bend, vbend, len, vlen, turn, restSeg, restLen, fresh, depth, leaf, into, intoKey, fusing, fuseX, fuseY, key } = slots;
     this.root = -1;
     const wave = time * WAVE_W;
+    const swayGain = this.calm * mod.swayScale;
     const kids = this.activeKids;
     kids.fill(0, 0, slots.extent);
     for (let n = 0; n < slots.orderCount; n++) {
@@ -56,8 +60,12 @@ export class Motion {
         this.root = s;
         continue;
       }
-      const base = parent[p] < 0 ? 0 : restSeg[p];
+      const rootKid = parent[p] < 0;
+      const base = rootKid ? 0 : restSeg[p];
       let goal = wrap(restSeg[s] - base);
+      if (rootKid && mod.fanScale !== 1) goal = Math.max(-MAX_FAN, Math.min(MAX_FAN, goal * mod.fanScale));
+      if (mod.droopBias !== 0) goal += mod.droopBias * Math.tanh(restSeg[s] * 2.5);
+      if (mod.ceilCompress !== 0) goal += mod.ceilCompress * 0.42 * Math.sin(restSeg[s]);
       if (fresh[s]) {
         bend[s] = goal;
         vbend[s] = 0;
@@ -68,10 +76,12 @@ export class Motion {
       bend[s] = goal + wrap(bend[s] - goal);
       const stiff = 1 + BRISK_GAIN * brisk[s];
       settle(bend, vbend, s, goal, BEND_W * stiff, step);
-      const reachGoal = restLen[s] * (isHead ? 1 + reach[s] : 1);
+      const cos = Math.cos(restSeg[s]);
+      const lenMul = mod.lenScale * (1 - mod.ceilCompress * cos * cos);
+      const reachGoal = restLen[s] * lenMul * (isHead ? 1 + reach[s] : 1);
       settle(len, vlen, s, reachGoal, LEN_W * stiff, step);
       const phase = wave - WAVE_K * depth[s] + WAVE_M * restSeg[s];
-      const sway = ((WAVE_AMP * this.calm) / (1 + DEPTH_DAMP * Math.max(0, depth[s] - 1))) * (Math.sin(phase) + 0.5 * Math.sin(PHI * phase));
+      const sway = ((WAVE_AMP * swayGain) / (1 + DEPTH_DAMP * Math.max(0, depth[s] - 1))) * (Math.sin(phase) + 0.5 * Math.sin(PHI * phase));
       const a = turn[p] + bend[s] + sway;
       turn[s] = a;
       x[s] = x[p] + len[s] * Math.sin(a);

@@ -1,6 +1,7 @@
 import type { Application, Ticker } from "pixi.js";
 import { VIEW } from "../config";
-import { wornMask } from "../game/arena";
+import { canComplete } from "../game/actions";
+import { arenaOpen, wornMask } from "../game/arena";
 import { base, psiMode } from "../game/rules";
 import { save } from "../game/state";
 import { offline, play } from "../game/tick";
@@ -80,8 +81,11 @@ export function startLoop(app: Application, game: Controller, { view, fx, perf, 
     game.ui.update();
     if (game.gardenShow.open) game.gardenShow.sync(s);
     game.fit();
-    view.setStrain(s.challenge > 0 || s.omega.active > 0);
-    view.setCharms(wornMask(s));
+    const c = s.challenge;
+    const intensity = c === 8 ? Math.min(1, Math.log1p(Math.max(0, s.decrementy)) / Math.log1p(25)) : c === 6 ? 1 - Math.min(1, s.dynamic) : 0;
+    view.setChallenge(c, canComplete(s), intensity);
+    view.setStrain(c > 0 || s.omega.active > 0);
+    view.setCharms(arenaOpen(s) ? wornMask(s) : 0);
     s.lastTick = now;
   };
 

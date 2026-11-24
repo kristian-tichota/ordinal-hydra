@@ -28,7 +28,7 @@ export const HEAD_TONES = 7;
 const PAD = 16;
 const CELL_W = HEAD.w + PAD;
 const CELL_H = HEAD.h + PAD;
-const PER_ROW = 5;
+const PER_ROW = 6;
 
 export interface Textures {
   disc: Texture;
@@ -46,6 +46,7 @@ export interface Textures {
   pincer: Texture;
   plus: Texture;
   minus: Texture;
+  drop: Texture;
   /** Glyphs of the toys, in the order of TOYS. */
   toys: Texture[];
 }
@@ -103,17 +104,29 @@ function star(g: CanvasRenderingContext2D, cx: number, cy: number, outer: number
   g.closePath();
 }
 
-function head(g: CanvasRenderingContext2D, color: number): void {
-  const u = HEAD.unit;
-  const x = HEAD.w / 2;
-  const y = HEAD.midY;
+function headPath(g: CanvasRenderingContext2D, x: number, y: number, u: number): void {
   g.beginPath();
   g.moveTo(x, y - 1.3 * u);
   g.lineTo(x + 1.05 * u, y + 0.75 * u);
   g.quadraticCurveTo(x, y + 0.25 * u, x - 1.05 * u, y + 0.75 * u);
   g.closePath();
+}
+
+function head(g: CanvasRenderingContext2D, color: number): void {
+  const u = HEAD.unit;
+  headPath(g, HEAD.w / 2, HEAD.midY, u);
   g.fillStyle = g.strokeStyle = css(color);
   g.lineWidth = 0.35 * u;
+  g.lineJoin = "round";
+  g.stroke();
+  g.fill();
+}
+
+function headCutout(g: CanvasRenderingContext2D): void {
+  const u = HEAD.unit;
+  headPath(g, HEAD.w / 2, HEAD.midY + 0.04 * u, u * 0.78);
+  g.fillStyle = g.strokeStyle = WHITE;
+  g.lineWidth = 0.14 * u;
   g.lineJoin = "round";
   g.stroke();
   g.fill();
@@ -180,9 +193,11 @@ function eye(g: CanvasRenderingContext2D, feel: number, side: number): void {
   g.fill();
 }
 
-/** White arrowhead silhouette and white eyes per expression, on one canvas for runtime tinting. */
+/** White arrowhead silhouettes and white eyes per expression, on one canvas for runtime tinting. */
 export class HydraAtlas {
   readonly body: Texture;
+  readonly cutout: Texture;
+  readonly hollow: Texture;
   readonly eyes: Texture[] = [];
   private readonly canvas = Object.assign(document.createElement("canvas"), { width: PER_ROW * CELL_W, height: 2 * CELL_H });
   private readonly base = Texture.from(this.canvas);
@@ -192,6 +207,8 @@ export class HydraAtlas {
     this.base.source.scaleMode = "linear";
     this.body = this.cell(0);
     for (let f = 0; f < FEELS; f++) this.eyes.push(this.cell(1 + f));
+    this.cutout = this.cell(1 + FEELS);
+    this.hollow = this.cell(2 + FEELS);
     const g = this.canvas.getContext("2d")!;
     const at = (cell: Texture, draw: () => void): void => {
       g.save();
@@ -200,6 +217,13 @@ export class HydraAtlas {
       g.restore();
     };
     at(this.body, () => head(g, 0xffffff));
+    at(this.cutout, () => headCutout(g));
+    at(this.hollow, () => {
+      head(g, 0xffffff);
+      g.globalCompositeOperation = "destination-out";
+      headCutout(g);
+      g.globalCompositeOperation = "source-over";
+    });
     for (let f = 0; f < FEELS; f++) {
       at(this.eyes[f], () => {
         g.fillStyle = g.strokeStyle = WHITE;
@@ -227,7 +251,7 @@ export function createTextures(): Textures {
       g.fill();
     }),
     sleepy: make(SLEEPY_SIZE, SLEEPY_SIZE, (g) => {
-      g.strokeStyle = "rgba(0,43,54,0.7)";
+      g.strokeStyle = "rgba(255,255,255,0.7)";
       g.lineWidth = 10;
       g.lineCap = "round";
       for (const x of [84, 172]) {
@@ -278,6 +302,7 @@ export function createTextures(): Textures {
     pincer: emblem(EMBLEM_GLYPHS.pincer),
     plus: emblem(CURRENCY_GLYPHS.incrementy),
     minus: emblem(CURRENCY_GLYPHS.decrementy),
+    drop: emblem(EMBLEM_GLYPHS.drop),
     toys: TOYS.map((t) => emblem(TOY_GLYPHS[t.id])),
   };
 }

@@ -161,8 +161,13 @@ export function restLeft(s: State, style: Style): number {
   return Math.max(0, s.arena.rest[style] - s.playedMs);
 }
 
+/** Whether the Arena is accessible: outside every Challenge and Omega Challenge. */
+export function arenaOpen(s: State): boolean {
+  return s.challenge === 0 && s.omega.active === 0;
+}
+
 export function canDuel(s: State, style: Style): boolean {
-  return gateMet(s, opponent(style).gate) && restLeft(s, style) === 0;
+  return arenaOpen(s) && gateMet(s, opponent(style).gate) && restLeft(s, style) === 0;
 }
 
 /** Returns the next unwon goal of an opponent, on the ladder whose next goal is lower. */
@@ -274,6 +279,7 @@ function restAll(s: State): void {
 
 /** Refunds the top steady or growing rung, the top Rage step, or charm i, and rests every opponent. */
 export function refundAbility(s: State, kind: Ability, i = 0): boolean {
+  if (!arenaOpen(s)) return false;
   const a = s.arena;
   if (kind === "steady" && a.steady > 0) a.steady--;
   else if (kind === "growing" && a.growing > 0) a.growing--;
@@ -286,7 +292,7 @@ export function refundAbility(s: State, kind: Ability, i = 0): boolean {
 }
 
 function affordable(s: State, step: { cost: number; gate: Gate } | undefined): boolean {
-  return !!step && laurels(s) >= step.cost && gateMet(s, step.gate);
+  return arenaOpen(s) && !!step && laurels(s) >= step.cost && gateMet(s, step.gate);
 }
 
 /** Buys the next steady rung and picks it. */
@@ -304,14 +310,14 @@ export function buyGrowing(s: State): boolean {
 }
 
 export function pickRegrowth(s: State, rung: number): boolean {
-  if (rung < 0 || rung >= REGROWTH.length || !ownsRung(s, rung)) return false;
+  if (!arenaOpen(s) || rung < 0 || rung >= REGROWTH.length || !ownsRung(s, rung)) return false;
   s.arena.pick = rung;
   return true;
 }
 
 /** Buys charm i, or wears or removes it once owned. */
 export function useCharm(s: State, i: number): boolean {
-  if (i < 0 || i >= CHARMS.length) return false;
+  if (!arenaOpen(s) || i < 0 || i >= CHARMS.length) return false;
   if (s.arena.charms[i]) {
     s.arena.worn[i] = !s.arena.worn[i];
     return true;
@@ -343,7 +349,7 @@ export function hasPerk(s: State, id: PerkId): boolean {
 }
 
 export function togglePerk(s: State, id: PerkId): boolean {
-  if (!earnedPerk(s, id)) return false;
+  if (!arenaOpen(s) || !earnedPerk(s, id)) return false;
   s.settings.perks[id] = !s.settings.perks[id];
   return true;
 }

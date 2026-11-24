@@ -332,4 +332,34 @@ describe("head placement", () => {
       expect(cam.scale).toBeGreaterThanOrEqual(floor - 1e-6);
     }
   });
+
+  it("widens the fan, tightens it, and compresses vertical reach for Challenge motion modifiers", () => {
+    const sample = (mod: { fanScale: number; lenScale: number; ceilCompress: number; droopBias: number; swayScale: number }): { spanX: number; topY: number } => {
+      const buf = new TreeBuf();
+      buildNumber(buf, 2543, 0, 10);
+      const slots = new Slots();
+      const motion = new Motion();
+      const lean = new Float64Array(SLOTS);
+      const reach = new Float32Array(SLOTS);
+      slots.match(buf, false);
+      for (let f = 0; f < 90; f++) motion.step(slots, 1 / 60, f / 60, lean, reach, undefined, mod);
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      for (let s = 0; s < SLOTS; s++) {
+        if (slots.state[s] !== LIVE) continue;
+        minX = Math.min(minX, slots.x[s]);
+        maxX = Math.max(maxX, slots.x[s]);
+        minY = Math.min(minY, slots.y[s]);
+      }
+      return { spanX: maxX - minX, topY: -minY };
+    };
+    const plain = sample({ fanScale: 1, lenScale: 1, ceilCompress: 0, droopBias: 0, swayScale: 1 });
+    const wide = sample({ fanScale: 1.18, lenScale: 1, ceilCompress: 0, droopBias: 0, swayScale: 1 });
+    const tight = sample({ fanScale: 0.91, lenScale: 0.88, ceilCompress: 0, droopBias: 0, swayScale: 0.5 });
+    const capped = sample({ fanScale: 1, lenScale: 1, ceilCompress: 0.26, droopBias: 0, swayScale: 1 });
+    expect(wide.spanX).toBeGreaterThan(plain.spanX);
+    expect(tight.spanX).toBeLessThan(plain.spanX);
+    expect(capped.topY).toBeLessThan(plain.topY);
+  });
 });
