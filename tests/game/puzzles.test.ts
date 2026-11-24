@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PUZZLES, type PuzzleSpec } from "../../src/config";
 import { type Goal, type Move, type Pos, type Run, begin, chance, enter, forced, freeze, goalOf, moves, nextPuzzle, play, puzzleOpen, puzzleShown, reply, sing, sit, slain, solvable, startPos, strike, total, undo, wonPos } from "../../src/game/puzzles";
-import { lemmas, lemmasEarned, lowerTheorem, raiseTheorem } from "../../src/game/lemmas";
-import { clockSpeed } from "../../src/game/rules";
+import { lemmasEarned } from "../../src/game/lemmas";
 import { fresh } from "../../src/game/state";
 import { type TermBattle, strikeTerm } from "../../src/math/battle";
 import * as Bu from "../../src/math/buchholz";
@@ -377,18 +376,9 @@ describe("Puzzles", () => {
 });
 
 describe("Lemmas", () => {
-  it("pays Lemmas by map column and holds them in clock Theorems", () => {
+  it("pays Lemmas by map column", () => {
     const s = fresh();
     s.puzzles = PUZZLES.filter((p) => p.at[0] <= 3).map((p) => p.id);
-    const earned = lemmasEarned(s);
-    expect(earned).toBe(PUZZLES.filter((p) => p.at[0] <= 2).length + 2 * PUZZLES.filter((p) => p.at[0] === 3).length);
-    const base = clockSpeed(s);
-    expect([raiseTheorem(s, 0), raiseTheorem(s, 0), lemmas(s)]).toEqual([true, true, earned - 3]);
-    expect(clockSpeed(s)).toBeCloseTo(base * 1.08 ** 2, 9);
-    raiseTheorem(s, 1);
-    expect(clockSpeed(s)).toBeCloseTo(base * 1.08 ** 2, 9);
-    s.challenge = 1;
-    expect(clockSpeed(s) / base).toBeCloseTo(1.08 ** 2 * 1.15, 9);
-    expect([lowerTheorem(s, 0), lemmas(s)]).toEqual([true, earned - 1 - 2]);
+    expect(lemmasEarned(s)).toBe(PUZZLES.filter((p) => p.at[0] <= 2).length + 2 * PUZZLES.filter((p) => p.at[0] === 3).length);
   });
 });

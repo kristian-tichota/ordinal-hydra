@@ -1,21 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { BOON, BOONS, CHARMS, CORE, OPPONENTS, RAGE, REFUND_REST_MS, REST_MS, STEADY } from "../../src/config";
-import { apples, buyGrowing, buySteady, canDuel, duelStart, earnedPerk, fight, goalStrength, hasPerk, togglePerk, hydraNumber, laurels, loadout, lowerBoon, payout, startCount, pickRegrowth, raiseBoon, refundAbility, resolve, restLeft, superOpen, useCharm } from "../../src/game/arena";
-import { boosters, cardinalGain, challengeGoal, clockSpeed, vigorMult } from "../../src/game/rules";
+import { CHARMS, OPPONENTS, RAGE, REFUND_REST_MS, REST_MS, STEADY } from "../../src/config";
+import { applesEarned, buyGrowing, buySteady, canDuel, duelStart, earnedPerk, fight, goalStrength, hasPerk, togglePerk, hydraNumber, laurels, loadout, payout, startCount, pickRegrowth, refundAbility, resolve, restLeft, superOpen, useCharm } from "../../src/game/arena";
 import { deserialize, fresh, serialize } from "../../src/game/state";
-import { play, tick } from "../../src/game/tick";
+import { play } from "../../src/game/tick";
 import { cmpStrength, strengthText } from "../../src/math/battle";
 import { BHO } from "../../src/math/psi";
 
 describe("arena", () => {
-  it("orders every tier ladder and pays fewer apples than all boons hold", () => {
-    let paid = 0;
+  it("orders every tier ladder", () => {
     for (const o of OPPONENTS)
-      for (const ladder of [o.tiers, o.psiTiers]) {
-        for (let i = 1; i < ladder.length; i++) expect(cmpStrength(goalStrength(ladder[i - 1].goal), goalStrength(ladder[i].goal))).toBeLessThan(0);
-        for (const t of ladder) paid += t.apples;
-      }
-    expect(paid).toBeLessThan(BOONS.reduce((sum, b) => sum + b.costs.reduce((x, y) => x + y, 0), 0));
+      for (const ladder of [o.tiers, o.psiTiers]) for (let i = 1; i < ladder.length; i++) expect(cmpStrength(goalStrength(ladder[i - 1].goal), goalStrength(ladder[i].goal))).toBeLessThan(0);
   });
 
   it("meets super-opponents with their own ladder on the ψ scale", () => {
@@ -54,7 +48,7 @@ describe("arena", () => {
     s.ord = 49;
     const first = fight(s, "heracles")!;
     expect([first.before, first.after, first.laurels, first.apples, first.perks]).toEqual([0, 1, 1, 1, ["holdRepeat"]]);
-    expect([laurels(s), apples(s)]).toEqual([1, 1]);
+    expect([laurels(s), applesEarned(s)]).toEqual([1, 1]);
     expect(hasPerk(s, "holdRepeat")).toBe(true);
     expect(hasPerk(s, "smartMax")).toBe(false);
     expect([togglePerk(s, "holdRepeat"), hasPerk(s, "holdRepeat"), earnedPerk(s, "holdRepeat")]).toEqual([true, false, true]);
@@ -137,7 +131,7 @@ describe("arena", () => {
     old.version = 1;
     old.arena = { steady: 3, pick: 4, rage: 2, vigor: 3, tiers: { heracles: 9 } };
     const t = deserialize(JSON.stringify(old));
-    expect([t.arena.tiers.heracles, t.arena.steady, t.arena.boons[BOON.vigor], t.version]).toEqual([0, 0, 0, 3]);
+    expect([t.arena.tiers.heracles, t.arena.steady, t.version]).toEqual([0, 0, 3]);
     expect(deserialize(serialize(s)).arena.tiers.heracles).toBe(5);
   });
 
@@ -147,16 +141,6 @@ describe("arena", () => {
     old.arena.psiTiers = { hercules: 3 };
     const t = deserialize(JSON.stringify(old)).arena;
     expect([t.tiers.heracles, t.tiers.hermes, t.tiers.philoctetes, t.psiTiers.heracles]).toEqual([4, 2, 1, 3]);
-  });
-
-  it("pays Laurels for abilities and Golden Apples for boons", () => {
-    const s = fresh();
-    s.arena.tiers.heracles = 9;
-    expect([laurels(s), apples(s)]).toEqual([8, 10]);
-    expect(raiseBoon(s, BOON.horae)).toBe(false);
-    expect([raiseBoon(s, BOON.vigor), raiseBoon(s, BOON.vigor), raiseBoon(s, BOON.vigor)]).toEqual([true, true, true]);
-    expect([apples(s), laurels(s), raiseBoon(s, BOON.vigor)]).toEqual([4, 8, true]);
-    expect([lowerBoon(s, BOON.vigor), apples(s), restLeft(s, "heracles")]).toEqual([true, 4, REFUND_REST_MS]);
   });
 
   it("refunds abilities at once and rests every opponent", () => {
@@ -174,49 +158,9 @@ describe("arena", () => {
     expect(canDuel(s, "heracles")).toBe(true);
   });
 
-  it("runs the game clock at a fifth of real time until the Sandals and Chariot boons raise it", () => {
+  it("runs the game clock at a fifth of real time", () => {
     const s = fresh();
     play(s, 1000);
     expect([s.playedMs, s.gameMs]).toEqual([1000, 200]);
-    s.arena.tiers.heracles = 1;
-    const spent = laurels(s);
-    expect([raiseBoon(s, BOON.sandals), clockSpeed(s), laurels(s)]).toEqual([true, 0.4, spent]);
-    s.arena.boons[BOON.sandals] = 4;
-    s.arena.boons[BOON.chariot] = 7;
-    expect(clockSpeed(s)).toBeCloseTo(0.2 * 5 * 1.1 ** 7, 9);
-  });
-
-  it("keeps every boon a bounded main-game bonus", () => {
-    const s = fresh();
-    s.arena.boons[BOON.vigor] = 12;
-    expect(vigorMult(s)).toBeCloseTo(1.796, 2);
-    s.boosts = 10;
-    s.arena.boons[BOON.vigor] = 0;
-    s.arena.boons[BOON.horae] = 4;
-    expect(boosters(s)).toBe(55);
-    s.dynamicUnlocked = true;
-    tick(s, 1000);
-    expect(s.dynamic).toBeCloseTo(1 + 5 * CORE.dynamicPerMs * 1000, 9);
-    tick(s, 1e7);
-    expect(s.dynamic).toBe(CORE.dynamicCap);
-    s.upgrades = [4];
-    s.challenge = 1;
-    const goal = challengeGoal(s);
-    const clock = clockSpeed(s);
-    s.arena.boons[BOON.thread] = 3;
-    expect(challengeGoal(s)).toBe(goal);
-    expect(clockSpeed(s)).toBeCloseTo(clock * 1.25 ** 3, 9);
-    s.challenge = 0;
-    expect(clockSpeed(s)).toBe(clock);
-    s.challenge = 1;
-    s.collapse.unlocked = true;
-    expect(clockSpeed(s)).toBe(clock);
-    s.collapse.unlocked = false;
-    s.completions[0] = 2;
-    expect(challengeGoal(s)).toBe(5e270);
-    s.boosts = 125;
-    s.arena.boons[BOON.crown] = 4;
-    s.collapse.seconds = 1e5;
-    expect(cardinalGain(s)).toBe(Math.floor(Math.sqrt(101) * 2));
   });
 });

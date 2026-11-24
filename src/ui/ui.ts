@@ -1,5 +1,7 @@
 import { sound } from "../audio/sound";
 import { TOAST_CUES } from "../config";
+import { applesEarned } from "../game/arena";
+import { lemmasEarned } from "../game/lemmas";
 import { playgroundOpen } from "../game/playground";
 import { nextPuzzle } from "../game/puzzles";
 import { challengesUnlocked, inVerse } from "../game/rules";
@@ -20,6 +22,7 @@ import { markupPage } from "./pages/markup";
 import { optionsPage } from "./pages/options";
 import { playgroundPage } from "./pages/playground";
 import { puzzlesPage } from "./pages/puzzles";
+import { treePage } from "./pages/tree";
 import { versePage } from "./pages/verse";
 import { begun } from "./status";
 import { Tabs } from "./tabs";
@@ -59,6 +62,7 @@ export function buildUi(game: Game): Ui {
   tabs.add("Incrementyverse", inVerse, versePage(game, confirm, tabs), TAB_ICON.verse);
   tabs.add("Arena", (s) => begun(s) || s.best.markups > 0, arenaPage(game, tabs), TAB_ICON.arena);
   tabs.add("Puzzles", (s) => begun(s) || s.best.markups > 0, puzzlesPage(game, tabs), TAB_ICON.puzzles);
+  tabs.add("Tree", (s) => applesEarned(s) > 0 || lemmasEarned(s) > 0, treePage(game, confirm), TAB_ICON.tree);
   tabs.add("Playground", playgroundOpen, playgroundPage(game, tabs), TAB_ICON.playground, false, false);
   tabs.add("Options", () => true, optionsPage(game, confirm, tabs, toasts.recent), ICON.gear, true);
   const duel = duelOverlay();

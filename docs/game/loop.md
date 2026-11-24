@@ -32,12 +32,12 @@ The header shows `H_α(b)`, the length of the Kirby–Paris battle that starts a
 | Max All autobuyer in Challenge 8 | Stops only at the Factor Shift cost | Also stops at the Challenge goal |
 | Tier 2 without the Markup autobuyer | Max All progress accumulates without bound | The accumulator holds at one period |
 | Post-`ε₀` Markup | Alternates Markup (resetting `ord` to `0`) and Max All | Single-button Diagonalize keeps `ord` and syncs Tier 1; Tier 1 passively diagonalizes at `max(0.25, log₁₀(Tier 1)/6)/s` until both Tier 2 autobuyers are owned |
-| Game clock | Real time | ×0.2, raised by the Sandals and Chariot boons to ×1.61 |
-| Arena | Absent | Boons (`arena.md`) speed up Tier 1 and 2, Boosters, Incrementy, Challenge goals, and Cardinals within level caps; perks add automatic Markup below `1e265`, automatic Factor Shift, and a head start |
+| Game clock | Real time | ×0.2, raised by the tree (`tree.md`) |
+| Arena and puzzles | Absent | Golden Apples and Lemmas buy tree leaves (`tree.md`) that speed the clock, Tier 1 and 2, Dynamic Factor growth, Incrementy, and Cardinals; perks add automatic Markup below `1e265`, automatic Factor Shift, and a head start |
 
 ## Pacing
 
-`npm run sim -- <hours>` plays `sim/bot`, a player that glances once per second, clicks 6 times per second, duels every 30 s with the strongest loadout, farms Incrementy with the Markup autobuyer off, and abandons a Challenge when its projected finish exceeds half of the last Factor Boost interval; its patience runs on game time. `--casual` duels every 2 min with the top rung and no charms, `--no-arena` never duels, `--sleep` adds 8 h offline per day, `--from boosts|collapse|singularity|omega|verse` starts from a prepared save with the Arena a casual player has won by then, and `--quiet` prints only milestones. The bot is deterministic: `npm run gate` replays four pinned runs and fails when their output changes, so a gameplay-neutral change MUST pass it.
+`npm run sim -- <hours>` plays `sim/bot`, a player that glances once per second, clicks 6 times per second, duels every 30 s with the strongest loadout, farms Incrementy with the Markup autobuyer off, and abandons a Challenge when its projected finish exceeds half of the last Factor Boost interval; its patience runs on game time. `--casual` duels every 2 min with the top rung and no charms, `--no-arena` never duels, `--sleep` adds 8 h offline per day, `--from boosts|collapse|singularity|omega|verse` starts from a prepared save with the Arena a casual player has won by then, `--plan <name>` picks the tree planner (`sim/bot/tree.ts`, default `watcher`), `--no-puzzles` skips puzzles (otherwise one open puzzle per 30 min), and `--quiet` prints only milestones. The bot is deterministic: `npm run gate` replays four pinned runs and fails when their output changes, so a gameplay-neutral change MUST pass it.
 
 The reference column runs the clock at ×1 without the Arena, which is Ordinal Markup's pacing.
 

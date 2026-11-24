@@ -1,8 +1,9 @@
-import { BOON, BOON_EFFECT, BOONS, COLLAPSE, CORE, DARK, INCREMENTY } from "../../config";
+import { COLLAPSE, CORE, DARK, INCREMENTY } from "../../config";
 import type { State } from "../state";
 import { boosters } from "./costs";
 import { dynamicCap, dynamicValue, incrementyMult, manifoldEffect } from "./incrementy";
 import { base, psiMode } from "./ordinal";
+import { treeTierMult } from "./tree";
 import { austere, double, has, hasAleph, inChal, milestone } from "./status";
 
 function boosterBoost(s: State): number {
@@ -43,12 +44,6 @@ export function challengeMult(s: State): number {
   return m;
 }
 
-const VIGOR_MULTS = Array.from({ length: BOONS[BOON.vigor].costs.length + 1 }, (_, level) => Math.pow(BOON_EFFECT.vigor, level));
-
-export function vigorMult(s: State): number {
-  return VIGOR_MULTS[s.arena.boons[BOON.vigor]];
-}
-
 const opKey = { op: NaN, value: 1 };
 
 /** Returns Aleph upgrade 4's factor on Tier 1 and Tier 2. */
@@ -76,7 +71,7 @@ function darkTier(s: State): number {
 /** Returns the Tier 1 multiplier without Factors. */
 export function tier1Base(s: State): number {
   const drain = inChal(s, 8) ? Math.pow(10, s.decrementy * Math.pow(DARK.potency, s.dark.ups[0])) : 1;
-  return (boosterBoost(s) * challengeMult(s) * dynamicValue(s) * quadrupler(s) * vigorMult(s) * s.collapse.mult[0] * opBoost(s) * darkTier(s)) / drain;
+  return (boosterBoost(s) * challengeMult(s) * dynamicValue(s) * quadrupler(s) * treeTierMult(s) * s.collapse.mult[0] * opBoost(s) * darkTier(s)) / drain;
 }
 
 export function tier1Mult(s: State): number {
@@ -109,5 +104,5 @@ export function tier2Base(s: State): number {
 
 export function tier2Speed(s: State): number {
   const flat = (s.iups[3] ? INCREMENTY.tier2Flat[0] : 0) + (s.iups[8] ? INCREMENTY.tier2Flat[1] : 0);
-  return tier2Base(s) * incrementyMult(s) * challengeMult(s) * vigorMult(s) * opBoost(s) + flat;
+  return tier2Base(s) * incrementyMult(s) * challengeMult(s) * treeTierMult(s) * opBoost(s) + flat;
 }

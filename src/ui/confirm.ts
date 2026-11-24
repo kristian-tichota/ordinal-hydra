@@ -20,8 +20,8 @@ export interface GuardSpec {
   enabled?: (s: State) => boolean;
   cls?: string;
   hint?: string;
-  /** What the action resets; such an action asks only while reset confirmation is on, and its prompt names this. */
-  resets?: string;
+  /** What the action resets, or empty when it resets nothing now; such an action asks only while reset confirmation is on, and its prompt names this. */
+  resets?: string | ((s: State) => string);
 }
 
 /** Arms a guarded button on the first press and acts on the second; an action that resets the run says what it resets. */
@@ -37,12 +37,14 @@ export class Confirm {
 
   /** Creates a guarded button; a hidden button toasts its name when armed. */
   button(label: string, spec: GuardSpec): Guarded {
-    const el = button(label, () => press(), spec.cls, spec.resets ? `${spec.hint ? `${spec.hint} · ` : ""}Resets ${spec.resets}` : spec.hint);
+    const fixed = typeof spec.resets === "string" ? spec.resets : "";
+    const el = button(label, () => press(), spec.cls, fixed ? `${spec.hint ? `${spec.hint} · ` : ""}Resets ${fixed}` : spec.hint);
     const enabled = spec.enabled ?? (() => true);
     const press = (): void => {
       const s = this.state();
       if (!enabled(s)) return;
-      if (spec.resets && !s.settings.confirmResets) {
+      const resets = typeof spec.resets === "function" ? spec.resets(s) : spec.resets;
+      if (resets === "" || (resets && !s.settings.confirmResets)) {
         this.disarm();
         return spec.act();
       }
@@ -56,7 +58,7 @@ export class Confirm {
       this.armed = el;
       this.armedAt = now;
       el.classList.add("arm");
-      if (spec.resets) this.toast(`${spec.name} resets ${spec.resets} · press again`, PROMPT, { label: "Don't ask again", act: this.stopAsking });
+      if (resets) this.toast(`${spec.name} resets ${resets} · press again`, PROMPT, { label: "Don't ask again", act: this.stopAsking });
       else if (!el.offsetParent) this.toast(`${spec.name}?`, PROMPT);
     };
     return { el, press, update: (s) => setOff(el, !enabled(s)) };

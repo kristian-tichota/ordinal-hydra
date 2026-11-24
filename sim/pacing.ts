@@ -8,6 +8,7 @@ const from = (args.includes("--from") ? args[args.indexOf("--from") + 1] : "star
 if (!STAGES.includes(from)) throw new Error(`--from takes one of ${STAGES.join(", ")}`);
 const habits = args.includes("--sleep") ? DAILY : ACTIVE;
 const casual = args.includes("--casual");
-const player = new Player({ ...habits, arena: !args.includes("--no-arena"), tuned: !casual, duelEveryMs: casual ? 120_000 : habits.duelEveryMs }, !args.includes("--quiet"), stage(from));
+const plan = args.includes("--plan") ? args[args.indexOf("--plan") + 1] : habits.plan;
+const player = new Player({ ...habits, arena: !args.includes("--no-arena"), tuned: !casual, duelEveryMs: casual ? 120_000 : habits.duelEveryMs, plan, puzzleMs: args.includes("--no-puzzles") ? Infinity : habits.puzzleMs }, !args.includes("--quiet"), stage(from));
 player.run(hours);
 console.log("\n" + player.report());

@@ -1,11 +1,9 @@
-import { BOON, BOONS, CHARMS, GROWING, OPPONENTS, RAGE, REGROWTH, STEADY } from "../../src/config";
-import { buyGrowing, buyRage, buySteady, canDuel, fight, gateMet, goalStrength, lowerBoon, opponent, ownsRung, pickRegrowth, raiseBoon, strengthVs, useCharm } from "../../src/game/arena";
+import { CHARMS, GROWING, OPPONENTS, RAGE, REGROWTH, STEADY } from "../../src/config";
+import { buyGrowing, buyRage, buySteady, canDuel, fight, gateMet, goalStrength, opponent, ownsRung, pickRegrowth, strengthVs, useCharm } from "../../src/game/arena";
 import { psiMode } from "../../src/game/rules";
 import type { State } from "../../src/game/state";
 import { type Strength, cmpStrength, strengthText } from "../../src/math/battle";
 import type { Journal } from "./journal";
-
-const PRIORITY = [BOON.sandals, BOON.chariot, BOON.thread, BOON.vigor, BOON.horae, BOON.ambrosia, BOON.crown];
 
 /** Tries every owned rung and charm set and leaves the strongest loadout against an opponent equipped. */
 function equipBest(s: State, id: (typeof OPPONENTS)[number]["id"]): Strength {
@@ -80,17 +78,7 @@ function cheapest(s: State): (() => boolean) | null {
   return options.length ? options[0][1] : null;
 }
 
-/** Moves every Golden Apple into the open boons in priority order; a plan that only adds levels rests no opponent. */
-function assignBoons(s: State): void {
-  const held = s.arena.boons.slice();
-  const rest = { ...s.arena.rest };
-  for (let i = 0; i < BOONS.length; i++) while (lowerBoon(s, i));
-  for (const i of PRIORITY) while (raiseBoon(s, i));
-  if (held.every((n, i) => s.arena.boons[i] >= n)) s.arena.rest = rest;
-}
-
 function spend(s: State, journal: Journal): void {
   for (let next = cheapest(s); next && next(); next = cheapest(s)) journal.note(s.playedMs, "ability", `steady ${STEADY[s.arena.steady].label}, growing ${s.arena.growing}, rage ${s.arena.rage}, charms ${s.arena.charms.map(Number).join("")}`);
-  assignBoons(s);
   pickRegrowth(s, s.arena.pick);
 }

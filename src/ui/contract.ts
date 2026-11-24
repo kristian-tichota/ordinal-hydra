@@ -50,8 +50,11 @@ interface ArenaCommands {
   refundAbility(kind: Ability, i?: number): void;
   buyRage(): void;
   togglePerk(id: PerkId): void;
-  raiseBoon(i: number): void;
-  lowerBoon(i: number): void;
+  /** Places or removes leaf k of route r. */
+  placeLeaf(r: number, k: number): void;
+  pickLeaf(r: number, k: number): void;
+  raiseRoot(): void;
+  lowerRoot(): void;
 }
 
 /** Puzzles: hand-cut challenges on a foe hydra. */
@@ -67,9 +70,6 @@ interface PuzzleCommands {
   puzzleRestart(): void;
   puzzleNext(): void;
   puzzleLeave(): void;
-  /** Moves a Lemma level into or out of Theorem i. */
-  raiseTheorem(i: number): void;
-  lowerTheorem(i: number): void;
 }
 
 /** Playground: milestone hydras and their toys on stage. */

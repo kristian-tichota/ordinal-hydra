@@ -1,6 +1,7 @@
-import { BOON, BOON_EFFECT, COLLAPSE, CORE, OMEGA, SINGULARITY, UPGRADES } from "../../config";
+import { COLLAPSE, CORE, OMEGA, SINGULARITY, UPGRADES } from "../../config";
 import { BHO, BHO_MARK, markValue } from "../../math/psi";
 import type { State } from "../state";
+import { treeCardinalMult } from "./tree";
 import { NINE, baselessLevel, hasFunction, inChal, milestone, omegaComp, omegaSum, ordCap, sluggish } from "./status";
 
 const leftCosts = { done: NaN, costs: new Float64Array(UPGRADES.length + 1) };
@@ -95,6 +96,5 @@ export function cardExponent(seconds: number): number {
 
 /** Returns the Cardinals the current boosts and Collapse time are worth now. */
 export function cardinalGain(s: State): number {
-  const crown = 1 + BOON_EFFECT.crown * s.arena.boons[BOON.crown];
-  return Math.floor(Math.pow(Math.max(s.boosts - COLLAPSE.cardOffset, 1), cardExponent(s.collapse.seconds)) * crown);
+  return Math.floor(Math.pow(Math.max(s.boosts - COLLAPSE.cardOffset, 1), cardExponent(s.collapse.seconds)) * treeCardinalMult(s));
 }

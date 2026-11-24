@@ -2,6 +2,7 @@ import { CORE } from "../../src/config";
 import { canBoost, canMaximize, factorBoost, factorShift, markup, maxAll, maximize, successor } from "../../src/game/actions";
 import { austere, canMarkup, markupGain, shiftAllowed, shiftCost, tier1Mult } from "../../src/game/rules";
 import { type State, fresh } from "../../src/game/state";
+import { nextPuzzle } from "../../src/game/puzzles";
 import { offline, play } from "../../src/game/tick";
 import { duelAll } from "./arena";
 import { Challenges } from "./challenges";
@@ -13,6 +14,7 @@ import { SingularityPolicy } from "./singularity";
 import { VersePolicy } from "./verse";
 import { Journal, clock } from "./journal";
 import { Loadout } from "./loadouts";
+import { PLANNERS, TreePolicy } from "./tree";
 
 const DT = 50;
 const FLAT_MS = 5000;
@@ -30,6 +32,8 @@ export class Player {
   private readonly singularity: SingularityPolicy;
   private readonly omega: OmegaPolicy;
   private readonly verse: VersePolicy;
+  private readonly tree: TreePolicy;
+  private nextSolve: number;
   private carry = 0;
   private wall = 0;
   private nextGlance = 0;
@@ -58,6 +62,10 @@ export class Player {
     this.singularity = new SingularityPolicy(this.journal);
     this.omega = new OmegaPolicy(this.journal);
     this.verse = new VersePolicy(this.journal);
+    const planner = PLANNERS[habits.plan];
+    if (!planner) throw new Error(`unknown plan ${habits.plan}`);
+    this.tree = new TreePolicy(planner, this.journal);
+    this.nextSolve = start.playedMs + habits.puzzleMs;
     this.awakeUntil = habits.awakeMs;
   }
 
@@ -119,6 +127,8 @@ export class Player {
       this.nextDuel = s.playedMs + this.habits.duelEveryMs;
       this.duel();
     }
+    this.solve();
+    this.tree.step(s);
     this.incrementy.step(s);
     this.singularity.step(s);
     if (this.verse.step(s) || this.singularity.farming) return;
@@ -144,6 +154,17 @@ export class Player {
     }
     maxAll(s);
     this.markup();
+  }
+
+  /** Solves the next open puzzle once per puzzle interval. */
+  private solve(): void {
+    const s = this.s;
+    if (s.playedMs < this.nextSolve) return;
+    const next = nextPuzzle(s);
+    if (!next) return;
+    s.puzzles.push(next.id);
+    this.nextSolve = s.playedMs + this.habits.puzzleMs;
+    this.journal.note(s.playedMs, "puzzle", next.id);
   }
 
   private duel(): void {

@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { BOONS, CHARMS, COLLAPSE, CORE, OPPONENTS, PERKS, type PerkId, SAVE_KEY, SAVE_VERSION, type Style, THEOREMS } from "../config";
+import { CHARMS, COLLAPSE, CORE, OPPONENTS, PERKS, type PerkId, ROUTES, SAVE_KEY, SAVE_VERSION, type Style } from "../config";
 import { OmegaNum } from "../math/hyper";
 import { stepPlayground } from "./playground";
 
@@ -31,11 +31,10 @@ export interface State {
   autoMax: boolean;
   autoMarkup: boolean;
   acc: { succ: number; lim: number; max: number; markup: number; passive: number; perk: number; psi: number };
-  arena: { steady: number; growing: number; pick: number; charms: boolean[]; worn: boolean[]; rage: number; boons: number[]; tiers: Record<Style, number>; psiTiers: Record<Style, number>; rest: Record<Style, number> };
+  arena: { steady: number; growing: number; pick: number; charms: boolean[]; worn: boolean[]; rage: number; tiers: Record<Style, number>; psiTiers: Record<Style, number>; rest: Record<Style, number> };
   /** Identifiers of solved puzzles. */
   puzzles: string[];
-  /** Theorem levels, in the order of THEOREMS. */
-  theorems: number[];
+  tree: Tree;
   /** Identifiers of reached milestones and unlocked toys. */
   playground: { milestones: string[]; toys: string[] };
   best: { shifts: number; markups: number };
@@ -51,6 +50,22 @@ export interface State {
   playedMs: number;
   gameMs: number;
   lastTick: number;
+}
+
+export interface Tree {
+  root: number;
+  /** Held leaves as one bit mask per route. */
+  held: number[];
+  /** Real milliseconds since the last milestone. */
+  still: number;
+  /** Real milliseconds since the run was last below a peak. */
+  fade: number;
+  /** Shifts, boosts, completions, Singularity level, and Collapse seconds at the last step. */
+  seen: number[];
+  /** Peaks of the current run; index 2 is OP. */
+  run: number[];
+  /** The three most recent peaks of shift, boost, and OP runs. */
+  peaks: number[];
 }
 
 export interface Machine {
@@ -184,9 +199,9 @@ export function fresh(): State {
     autoMax: true,
     autoMarkup: true,
     acc: { succ: 0, lim: 0, max: 0, markup: 0, passive: 0, perk: 0, psi: 0 },
-    arena: { steady: 0, growing: 0, pick: 0, charms: CHARMS.map(() => false), worn: CHARMS.map(() => false), rage: 0, boons: BOONS.map(() => 0), tiers, psiTiers, rest },
+    arena: { steady: 0, growing: 0, pick: 0, charms: CHARMS.map(() => false), worn: CHARMS.map(() => false), rage: 0, tiers, psiTiers, rest },
     puzzles: [],
-    theorems: THEOREMS.map(() => 0),
+    tree: { root: 0, held: ROUTES.map(() => 0), still: 0, fade: 0, seen: [0, 0, 0, 1, 0], run: [0, 0, 0], peaks: new Array<number>(9).fill(0) },
     playground: { milestones: [], toys: [] },
     best: { shifts: 0, markups: 0 },
     run: { ms: 0, bestRate: 0 },
@@ -284,6 +299,16 @@ function movePuzzles(raw: unknown): void {
   obj["puzzles"] = obj["labours"];
 }
 
+const SANDALS = 5;
+
+/** Moves the Sandals boon level of older saves into the tree's root. */
+function moveSandals(raw: unknown): void {
+  const obj = raw as { arena?: { boons?: unknown }; tree?: unknown } | null;
+  const level = Array.isArray(obj?.arena?.boons) ? Number(obj.arena.boons[SANDALS]) : NaN;
+  if (!obj || obj.tree !== undefined || !(level > 0)) return;
+  obj.tree = { root: level };
+}
+
 /** Parses a save and records playground progress it already proves; saves from before the Arena rework restart the Arena. */
 export function deserialize(text: string): State {
   const raw: unknown = JSON.parse(text, revive);
@@ -291,6 +316,7 @@ export function deserialize(text: string): State {
   movePerkSwitches(raw);
   renameOpponents(raw);
   movePuzzles(raw);
+  moveSandals(raw);
   const s = merge(fresh(), raw);
   s.version = SAVE_VERSION;
   stepPlayground(s);

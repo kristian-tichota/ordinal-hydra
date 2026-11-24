@@ -54,7 +54,8 @@ function clearOrdinal(s: State): void {
   s.run.bestRate = 0;
 }
 
-function resetRun(s: State): void {
+/** Resets what a Factor Shift resets, without the shift. */
+export function resetRun(s: State): void {
   clearOrdinal(s);
   s.op = 0;
   s.succAuto = 0;
@@ -64,7 +65,8 @@ function resetRun(s: State): void {
   s.acc.psi = 0;
 }
 
-function resetBoost(s: State): void {
+/** Resets what a Factor Boost resets, without the boost. */
+export function resetBoost(s: State): void {
   resetRun(s);
   s.shifts = 0;
   s.factors = [];

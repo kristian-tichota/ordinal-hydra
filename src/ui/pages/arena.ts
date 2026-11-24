@@ -1,12 +1,11 @@
-import { BOONS, CHARMS, GROWING, OPPONENTS, PERKS, PSI_NOTE, RAGE, REGROWTH, STEADY, type Style, type TierSpec } from "../../config";
-import { PERK_IDS, apples, applesEarned, boonOpen, duelStart, earnedPerk, gateMet, goalStrength, laurels, ownsRung, pickedRung, regrowthLabel, restLeft, startCount, superOpen } from "../../game/arena";
-import { clockSpeed } from "../../game/rules";
+import { CHARMS, GROWING, OPPONENTS, PERKS, PSI_NOTE, RAGE, REGROWTH, STEADY, type Style, type TierSpec } from "../../config";
+import { PERK_IDS, duelStart, earnedPerk, gateMet, goalStrength, laurels, ownsRung, pickedRung, regrowthLabel, restLeft, startCount, superOpen } from "../../game/arena";
 import type { State } from "../../game/state";
 import { strengthHtml } from "../../math/battle";
 import { numText } from "../../math/magnitude";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setTextOf } from "../dom";
-import { ICON, appleCost, emblemSvg, laurelCost, prose, times } from "../format";
+import { ICON, appleCost, emblemSvg, laurelCost } from "../format";
 import { hint } from "../keys";
 import { type View, faint, line, section, setPicked, setToggle, toggle } from "../kit";
 import { tabbedPage } from "../subtabs";
@@ -15,8 +14,6 @@ import { type Page, TAB, type Tabs } from "../tabs";
 const regrowthHtml = (pick: number): string => `r(n) = ${REGROWTH[pick].label}`;
 const rageText = (rank: number): string => `n₀ = base ${RAGE[rank].label}`;
 const rageStepHtml = (rank: number): string => `${RAGE[rank].label} · ${laurelCost(RAGE[rank].cost)}`;
-const clockText = (centi: number): string => times(centi / 100, 2);
-const appleHtml = (n: number): string => appleCost(n);
 const restText = (sec: number): string => (sec > 0 ? `${sec} s` : "Duel");
 const shift = (from: string, to: string): string => (from === to ? `= ${to}` : `= ${from} <b class="drop">→ ${to}</b>`);
 
@@ -64,50 +61,6 @@ function refundButton(act: () => void): HTMLButtonElement {
   b.title = "Refund";
   b.setAttribute("aria-label", "Refund");
   return b;
-}
-
-/** Creates the Boons view: Golden Apples held in main-game bonuses, movable at any time. */
-function boonsView(game: Game): View {
-  const root = h("div");
-  const head = section(root, "Golden Apples");
-  const clock = faint(line(root, "Clock"));
-  const rows = BOONS.map((spec, i) => {
-    const less = button("−", () => game.lowerBoon(i), "small");
-    const more = button("", () => game.raiseBoon(i));
-    const el = h("div", "row stack");
-    const body = h("div", "grow");
-    const headRow = h("div", "stack-head");
-    const name = h("span", "name", spec.name);
-    const level = h("b");
-    const text = h("div", "note");
-    text.innerHTML = prose(spec.text);
-    put(headRow, name, level);
-    put(body, headRow, text);
-    put(el, body, less, more);
-    root.append(el);
-    const levelText = (n: number): string => `${n}/${spec.costs.length}`;
-    return { spec, i, less, more, row: { el }, level, levelText };
-  });
-  return {
-    root,
-    update: (s) => {
-      const have = apples(s);
-      setHtmlOf(head.value, have, appleHtml);
-      setTextOf(clock.value, Math.round(clockSpeed(s) * 100), clockText);
-      for (const { spec, i, less, more, row, level, levelText } of rows) {
-        const n = s.arena.boons[i];
-        const open = boonOpen(s, i) || n > 0;
-        setShown(row.el, open);
-        if (!open) continue;
-        const next = spec.costs[n];
-        setTextOf(level, n, levelText);
-        setOff(less, n === 0);
-        setShown(more, next !== undefined);
-        if (next !== undefined) setHtmlOf(more, next, appleHtml);
-        setOff(more, next === undefined || have < next || !boonOpen(s, i));
-      }
-    },
-  };
 }
 
 /** Creates the Duels view: regrowth, charms, Rage, opponents, and perks. */
@@ -259,10 +212,9 @@ function duelsView(game: Game): View {
   };
 }
 
-/** Creates the Arena tab: duels and boons once Golden Apples are earned. */
+/** Creates the Arena tab: duels. */
 export function arenaPage(game: Game, tabs: Tabs): Page {
   return tabbedPage(tabs, TAB.arena, [
     { name: "Duels", view: duelsView(game) },
-    { name: "Boons", view: boonsView(game), visible: (s) => applesEarned(s) > 0 },
   ]);
 }

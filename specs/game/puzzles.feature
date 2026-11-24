@@ -13,7 +13,7 @@ Feature: Puzzles
   Scenario: Lemmas
     When a puzzle is solved for the first time
     Then it pays Lemmas by its difficulty
-    And Lemmas sit in Theorems that only speed the game clock and move freely between them
+    And Lemmas buy leaves of the tree
 
   Scenario: Progression map
     Then puzzles stand on a left-to-right map in the Puzzles tab with a dedicated tab icon

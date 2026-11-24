@@ -1,29 +1,12 @@
-import { BASELESS, BOON, BOON_EFFECT, CLOCK_BASE, COLLAPSE, KEY_UPGRADES, OMEGA, SINGULARITY, THEOREM, THEOREM_EFFECT } from "../../config";
+import { BASELESS, CLOCK_BASE, COLLAPSE, KEY_UPGRADES, OMEGA, SINGULARITY } from "../../config";
 import { log10Of } from "../../math/magnitude";
 import { BHO } from "../../math/psi";
 import type { State } from "../state";
+import { treeClock } from "./tree";
 
-/** The game clock's factors: the base, the Arena boons, the puzzle Theorems, and the extra inside a Challenge. */
-export function clockParts(s: State): { base: number; arena: number; puzzles: number; challenge: number } {
-  const b = s.arena.boons;
-  const t = s.theorems;
-  const inside = s.challenge > 0 || s.omega.active > 0;
-  const thread = s.challenge > 0 && !s.collapse.unlocked ? Math.pow(BOON_EFFECT.thread, b[BOON.thread]) : 1;
-  return {
-    base: CLOCK_BASE,
-    arena: (1 + BOON_EFFECT.sandals * b[BOON.sandals]) * Math.pow(BOON_EFFECT.chariot, b[BOON.chariot]),
-    puzzles: Math.pow(THEOREM_EFFECT.hardy, t[THEOREM.hardy] ?? 0),
-    challenge: thread * (inside ? Math.pow(THEOREM_EFFECT.ackermann, t[THEOREM.ackermann] ?? 0) : 1),
-  };
-}
-
-/** Returns game seconds per real second: the base clock raised by the Sandals and Chariot boons and Hardy, and in a Challenge by Thread before Collapse and by Ackermann. */
+/** Returns game seconds per real second: the base clock raised by the tree. */
 export function clockSpeed(s: State): number {
-  const b = s.arena.boons;
-  const t = s.theorems;
-  const thread = s.challenge > 0 && !s.collapse.unlocked ? Math.pow(BOON_EFFECT.thread, b[BOON.thread]) : 1;
-  const proof = s.challenge > 0 || s.omega.active > 0 ? Math.pow(THEOREM_EFFECT.ackermann, t[THEOREM.ackermann] ?? 0) : 1;
-  return CLOCK_BASE * (1 + BOON_EFFECT.sandals * b[BOON.sandals]) * Math.pow(BOON_EFFECT.chariot, b[BOON.chariot]) * thread * Math.pow(THEOREM_EFFECT.hardy, t[THEOREM.hardy] ?? 0) * proof;
+  return CLOCK_BASE * treeClock(s);
 }
 
 export function has(s: State, upgrade: number): boolean {

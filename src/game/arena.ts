@@ -1,10 +1,10 @@
 import Decimal from "break_eternity.js";
-import { type Ability, BOONS, type BoonGate, CHARMS, type Gate, GROWING, OPPONENTS, type OpponentSpec, PERKS, type PerkId, RAGE, REFUND_REST_MS, REGROWTH, REST_MS, STEADY, type Style, type TierGoal, type TierSpec } from "../config";
+import { type Ability, CHARMS, type Gate, GROWING, OPPONENTS, type OpponentSpec, PERKS, type PerkId, RAGE, REFUND_REST_MS, REGROWTH, REST_MS, STEADY, type Style, type TierGoal, type TierSpec } from "../config";
 import { type Fighter, type Regrowth, type Rules, type Strength, cmpStrength, evaluate, hardy, prepare, slowKey, weaken } from "../math/battle";
 import type { B } from "../math/buchholz";
 import { OMEGA, type Ord, add, fromInt, nat, omegaPow } from "../math/ordinal";
 import { BHO, PSI_START, psiHtml, psiTerm } from "../math/psi";
-import { base, challengesUnlocked, psiMode } from "./rules";
+import { base, psiMode } from "./rules";
 import type { State } from "./state";
 
 const W = OMEGA;
@@ -266,53 +266,10 @@ export function laurels(s: State): number {
   return laurelsEarned(s) - spent;
 }
 
-/** Returns the Golden Apples a boon holds at a level. */
-function held(boon: number, level: number): number {
-  let sum = 0;
-  for (let k = 0; k < level; k++) sum += BOONS[boon].costs[k];
-  return sum;
-}
-
-/** Returns the Golden Apples not held by boons. */
-export function apples(s: State): number {
-  let sum = 0;
-  for (let i = 0; i < BOONS.length; i++) sum += held(i, s.arena.boons[i]);
-  return applesEarned(s) - sum;
-}
-
-const BOON_GATES: Record<BoonGate, (s: State) => boolean> = {
-  start: () => true,
-  boosts: (s) => s.boostUnlocked,
-  incrementy: (s) => s.bestIncrementy.gt(0),
-  challenges: (s) => challengesUnlocked(s) || s.collapse.unlocked,
-  collapse: (s) => s.collapse.unlocked,
-};
-
-export function boonOpen(s: State, i: number): boolean {
-  return BOON_GATES[BOONS[i].gate](s);
-}
-
-/** Moves Golden Apples into the next level of boon i. */
-export function raiseBoon(s: State, i: number): boolean {
-  const level = s.arena.boons[i];
-  const cost = BOONS[i]?.costs[level];
-  if (cost === undefined || !boonOpen(s, i) || apples(s) < cost) return false;
-  s.arena.boons[i]++;
-  return true;
-}
-
 /** Rests every opponent for the refund rest unless it already rests longer. */
 function restAll(s: State): void {
   const until = s.playedMs + REFUND_REST_MS;
   for (const o of OPPONENTS) s.arena.rest[o.id] = Math.max(s.arena.rest[o.id], until);
-}
-
-/** Releases the Golden Apples of the top level of boon i and rests every opponent. */
-export function lowerBoon(s: State, i: number): boolean {
-  if (!(s.arena.boons[i] > 0)) return false;
-  s.arena.boons[i]--;
-  restAll(s);
-  return true;
 }
 
 /** Refunds the top steady or growing rung, the top Rage step, or charm i, and rests every opponent. */

@@ -31,22 +31,12 @@ On the `ψ` scale the hydra is a Buchholz term `T`, and every opponent becomes a
 
 ## Game Clock
 
-The main game runs on a clock at 0.2 of real time: production, autobuyers, Challenge timers, records, and offline progress all advance by game time. The Sandals and Chariot boons raise the clock to at most 1.95, and Thread to at most 3.81 in a Challenge before the first Collapse. The puzzle Theorems raise it further (`puzzles.md`). A clock chip in the header shows the total; it rings gold while a Challenge raises it and bounces when it rises. Real time drives Arena rest, the time played, and the offline limit; time estimates show real time.
+The main game runs on a clock at 0.2 of real time: production, autobuyers, Challenge timers, records, and offline progress all advance by game time. The tree raises it (`tree.md`). A clock chip in the header shows the total; it rings gold while a conditional leaf raises it and bounces when it rises by 5%. Real time drives Arena rest, the time played, and the offline limit; time estimates show real time.
 
 ## Laurels and Golden Apples
 
 - Laurels buy only Arena abilities: regrowth rungs, charms, and Rage. Each requires main-game progress. Charms: Hydria ignores Torch, Lyre ignores Lull, Aegis ignores Volley, Moly ignores Drain. A worn charm costs one owned rung only against an opponent whose rule it cancels; Drain costs one more. Rage is not a charm and costs no rung: it adds up to 64 to the starting counter `n₀ = b + rage`, which Lull resets to 1 unless Lyre is worn. Moly and Rage +64 need the super-opponents.
-- Golden Apples are held in boons, main-game bonuses that open with progress, and move between boons at any time. The tiers pay fewer apples than all boons hold, so the choice follows the current wall.
-- Refunds of the top rung, the top Rage step, a charm, or a boon level return their currency at once; every opponent then rests for 2 min of real time. Some tiers unlock perks of convenience; each earned perk is a switch in the Perks grid that shows its effect on hover.
-
-| Boon | Opens | Per level | Levels |
-| --- | --- | --- | --- |
-| Vigor | Start | Tier 1 and Tier 2 ×1.05 | 12 |
-| Horae | Factor Boosts | Dynamic Factor growth ×(level + 1); its cap is unchanged | 4 |
-| Ambrosia | Incrementy | Incrementy ×3 | 3 |
-| Thread | Challenges | Clock ×1.25 in a Challenge before the first Collapse | 3 |
-| Crown | Collapse | Cardinals +25% | 4 |
-| Sandals | Start | Clock ×(level + 1) | 4 |
-| Chariot | Start | Clock ×1.1 | 7 |
+- Golden Apples buy leaves of the tree (`tree.md`).
+- Refunds of the top rung, the top Rage step, or a charm return their Laurels at once; every opponent then rests for 2 min of real time. Some tiers unlock perks of convenience; each earned perk is a switch in the Perks grid that shows its effect on hover.
 
 Counts are exact up to `1e300`, then towers `10↑↑h`, then symbols `H_α(m)`, `H_T(m)`, and `G_T(c)`.

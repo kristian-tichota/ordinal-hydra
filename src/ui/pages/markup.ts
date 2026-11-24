@@ -1,5 +1,5 @@
-import { BOON, CORE } from "../../config";
-import { autoCost, dynamicValue, factorCost, factorLevelMult, factorMult, inChal, psiDriftRate, quadrupler, shiftAllowed, shiftCost, tier1Mult, vigorMult } from "../../game/rules";
+import { CORE, ROUTE, ROUTES } from "../../config";
+import { autoCost, dynamicValue, factorCost, factorLevelMult, factorMult, inChal, psiDriftRate, quadrupler, shiftAllowed, shiftCost, tier1Mult, treeTierMult } from "../../game/rules";
 import { darkUnlocked } from "../../game/singularity";
 import type { State } from "../../game/state";
 import type { Game } from "../contract";
@@ -19,7 +19,7 @@ const shiftPriceHtml = (cost: number): string => (Number.isFinite(cost) ? opCost
 const levelHtml = (x: number): string => `<b>${times(x)}</b>`;
 const quadText = (x: number): string => `Quadrupler ${times(x)}`;
 const dynamicText = (x: number): string => `Dynamic Factor ${times(x, 3)}`;
-const vigorText = (x: number): string => `Vigor ${times(x, 2)}`;
+const tierText = (x: number): string => `${ROUTES[ROUTE.dilation].name} ${times(x, 2)}`;
 const driftHtml = (x: number): string => `${x.toFixed(2)}/s`;
 
 /** Creates the Factors view: Tier 1 autoclickers, Factors, and Factor Shift. */
@@ -41,7 +41,7 @@ function factorsView(game: Game): View {
     const buy = button("", () => game.buyFactor(i));
     return { buy, row: line(factors.box, `Factor ${i + 1}`, buy) };
   });
-  const [quadTag, dynamicTag, vigorTag] = tags(factors.box, 3);
+  const [quadTag, dynamicTag, tierTag] = tags(factors.box, 3);
   const extras = quadTag.parentElement!;
   const shiftBox = h("div", "sec");
   root.append(shiftBox);
@@ -83,10 +83,10 @@ function factorsView(game: Game): View {
     setHtmlOf(quadTag, quad, quadText);
     setShown(dynamicTag, s.dynamicUnlocked);
     setHtmlOf(dynamicTag, dynamicValue(s), dynamicText);
-    const vigor = s.arena.boons[BOON.vigor] > 0;
-    setShown(vigorTag, vigor);
-    setHtmlOf(vigorTag, vigorMult(s), vigorText);
-    setShown(extras, quad > 1 || s.dynamicUnlocked || vigor);
+    const tiers = treeTierMult(s) > 1;
+    setShown(tierTag, tiers);
+    setHtmlOf(tierTag, treeTierMult(s), tierText);
+    setShown(extras, quad > 1 || s.dynamicUnlocked || tiers);
   };
 
   const updateShift = (s: State): void => {

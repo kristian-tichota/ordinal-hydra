@@ -11,6 +11,7 @@
     "check": "tsc --noEmit && vitest run",
     "sim": "tsx sim/pacing.ts",
     "gate": "tsx sim/gate.ts",
+    "routes": "tsx sim/routes.ts",
     "perf": "node scripts/perf.mjs"
   },
   "dependencies": {

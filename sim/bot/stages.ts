@@ -1,5 +1,6 @@
 import Decimal from "break_eternity.js";
 import { CHARMS, CORE, GROWING, OPPONENTS, RAGE, STEADY } from "../../src/config";
+import { nextPuzzle } from "../../src/game/puzzles";
 import { type State, fresh } from "../../src/game/state";
 
 export const STAGES = ["start", "boosts", "collapse", "singularity", "omega", "verse"] as const;
@@ -27,8 +28,15 @@ function seasoned(s: State, heracles: number, psi: boolean): void {
   a.rage = psi ? RAGE.length - 1 : RAGE.findIndex((r) => r.gate.psi) - 1;
 }
 
-/** Builds a plausible save at the entry of a layer, for playing that layer directly. */
+/** Builds a plausible save at the entry of a layer, for playing that layer directly; past the start, every puzzle its progress opens is solved. */
 export function stage(name: Stage): State {
+  const s = build(name);
+  if (name === "start") return s;
+  for (let p = nextPuzzle(s); p; p = nextPuzzle(s)) s.puzzles.push(p.id);
+  return s;
+}
+
+function build(name: Stage): State {
   const s = fresh();
   if (name === "start") return s;
   veteran(s);

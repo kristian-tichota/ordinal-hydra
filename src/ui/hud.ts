@@ -1,9 +1,10 @@
 import Decimal from "break_eternity.js";
-import { CORE } from "../config";
+import { CLOCK_BASE, CORE, ROOT, ROUTES } from "../config";
 import { canComplete } from "../game/actions";
-import { apples, applesEarned, hasPerk, laurels, laurelsEarned } from "../game/arena";
-import { base, canMarkup, clockParts, clockSpeed, inVerse, markupGain, markupMult, ordCap, psiMode, psiStepRate, tier2Owned } from "../game/rules";
+import { applesEarned, hasPerk, laurels, laurelsEarned } from "../game/arena";
+import { base, canMarkup, clockLifted, clockSpeed, inVerse, markupGain, markupMult, ordCap, psiMode, psiStepRate, rootClock, routeClocks, tier2Owned } from "../game/rules";
 import type { State } from "../game/state";
+import { apples } from "../game/tree";
 import { hardy as hardyCount, strengthHtml } from "../math/battle";
 import type { OmegaNum } from "../math/hyper";
 import { add, fromInt, nat, toHtml } from "../math/ordinal";
@@ -34,6 +35,7 @@ const challengeChipHtml = (c: number): string => `${challengeSvg(c)}${challengeN
 const opChipHtml = (op: number): string => `${ICON.op}${fmt(op)} OP`;
 const laurelHtml = (n: number): string => ICON.laurels + n;
 const appleHtml = (n: number): string => ICON.apples + n;
+const BOUNCE = 1.05;
 const verseChipHtml = (x: OmegaNum): string => ICON.incrementy + fmt(x);
 const etaText = (sec: number): string => `≈ ${duration(sec)}`;
 const meterHtml = (rate: number): string => `${fmt(rate)} OP/s`;
@@ -41,11 +43,11 @@ const bestHtml = (best: number): string => `best ${fmt(best)}`;
 
 /** Lists the clock's factors other than 1, for the clock chip's hint. */
 function clockHint(s: State): string {
-  const p = clockParts(s);
-  const parts = [`Game speed ${times(clockSpeed(s), 2)}`, `base ${times(p.base, 2)}`];
-  if (p.arena !== 1) parts.push(`Arena ${times(p.arena, 2)}`);
-  if (p.puzzles !== 1) parts.push(`Theorems ${times(p.puzzles, 2)}`);
-  if (p.challenge !== 1) parts.push(`Challenge ${times(p.challenge, 2)}`);
+  const parts = [`Game speed ${times(clockSpeed(s), 2)}`, `base ${times(CLOCK_BASE, 2)}`];
+  if (s.tree.root > 0) parts.push(`${ROOT.name} ${times(rootClock(s), 2)}`);
+  routeClocks(s).forEach((m, r) => {
+    if (m !== 1) parts.push(`${ROUTES[r].name} ${times(m, 2)}`);
+  });
   return parts.join(" · ");
 }
 
@@ -139,7 +141,7 @@ export function buildHud(open: (tab: number) => void): Hud {
   link(opChip, TAB.markup);
   link(verseChip, TAB.verse);
   link(laurelChip, TAB.arena);
-  link(appleChip, TAB.arena);
+  link(appleChip, TAB.tree);
   link(challengeChip, TAB.challenges);
   link(omegaChip, TAB.challenges);
 
@@ -155,6 +157,7 @@ export function buildHud(open: (tab: number) => void): Hud {
   let goalMult = NaN;
   let goalBase = NaN;
   let speed = -1;
+  let bounced = -1;
 
   const setFill = (p: number): void => {
     if (p === filled) return;
@@ -189,13 +192,14 @@ export function buildHud(open: (tab: number) => void): Hud {
     hardy.rate.title = `ψ steps per second: ${tier} ${times(psiStepRate(s), 2)} × game speed ${times(clockSpeed(s), 2)}`;
   };
 
-  /** Shows the game speed; it rings gold while a Challenge raises it and bounces when it rises. */
+  /** Shows the game speed; it rings gold while a conditional leaf raises it and bounces when it rises by a twentieth. */
   const updateClock = (s: State): void => {
     setShown(clockChip, begun(s) && !inVerse(s));
     const centi = Math.round(clockSpeed(s) * 100);
-    setClass(clockChip, "boost", clockParts(s).challenge > 1);
+    setClass(clockChip, "boost", clockLifted(s));
     if (centi === speed) return;
-    if (speed >= 0 && centi > speed) replay(clockChip, "rise");
+    if (bounced >= 0 && centi >= bounced * BOUNCE) replay(clockChip, "rise");
+    if (bounced < 0 || centi >= bounced * BOUNCE || centi < bounced) bounced = centi;
     speed = centi;
     setHtml(clockChip, `${ICON.clock}${times(centi / 100, 2)}`);
     clockChip.title = clockHint(s);

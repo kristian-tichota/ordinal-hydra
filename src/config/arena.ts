@@ -69,32 +69,8 @@ export const RAGE: readonly AbilityStep<number>[] = [
   { value: 64, label: "+64", cost: 4, gate: { psi: true } },
 ];
 
-/** The main game clock before the Sandals, Chariot, and Thread boons, as a fraction of real time. */
+/** The main game clock before the tree, as a fraction of real time. */
 export const CLOCK_BASE = 0.2;
-
-export type BoonGate = "start" | "boosts" | "incrementy" | "challenges" | "collapse";
-
-export interface BoonSpec {
-  name: string;
-  text: string;
-  costs: readonly number[];
-  gate: BoonGate;
-}
-
-/** Main-game bonuses held with Golden Apples; apples can be moved between boons at any time. */
-export const BOON = { vigor: 0, horae: 1, ambrosia: 2, thread: 3, crown: 4, sandals: 5, chariot: 6 } as const;
-
-export const BOON_EFFECT = { vigor: 1.05, horae: 1, ambrosia: 3, thread: 1.25, crown: 0.25, sandals: 1, chariot: 1.1 } as const;
-
-export const BOONS: readonly BoonSpec[] = [
-  { name: "Vigor", text: "Tier 1 and 2 ×1.05", costs: Array.from({ length: 12 }, (_, i) => i + 1), gate: "start" },
-  { name: "Horae", text: "Dynamic Factor grows ×(level + 1)", costs: [4, 4, 4, 4], gate: "boosts" },
-  { name: "Ambrosia", text: "Incrementy ×3", costs: [5, 5, 5], gate: "incrementy" },
-  { name: "Thread", text: "Clock ×1.25 in Challenges before Collapse", costs: [5, 5, 5], gate: "challenges" },
-  { name: "Crown", text: "Cardinals +25%", costs: [6, 6, 6, 6], gate: "collapse" },
-  { name: "Sandals", text: "Clock ×(level + 1)", costs: [1, 1, 2, 2], gate: "start" },
-  { name: "Chariot", text: "Clock ×1.1", costs: [2, 3, 4, 5, 6, 8, 10], gate: "start" },
-];
 
 export type PerkId =
   | "holdRepeat"

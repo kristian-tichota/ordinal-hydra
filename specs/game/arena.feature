@@ -16,20 +16,7 @@ Feature: Arena
     And the tier pays only when the duel ends
     And some tiers unlock a perk, which the player can switch off and on
     And Laurels buy only Arena abilities
-    And only Golden Apples buy main-game bonuses
-
-  Scenario: The Arena raises the game clock
-    Given a game clock at a fifth of real time
-    When the player holds the Sandals and Chariot boons with Golden Apples
-    Then the clock reaches about twice real time
-    And casual Arena play runs about twice as fast as Ordinal Markup
-
-  Scenario: Boons ease the main walls
-    Given Golden Apples
-    Then boons open as the main game advances
-    And apples move freely between boons
-    And no set of tiers pays enough apples for every boon
-    And no boon changes the booster count, a booster cost, or a Challenge goal
+    And Golden Apples buy leaves of the tree
 
   Scenario: Abilities require main progress
     Given enough Laurels
@@ -43,8 +30,8 @@ Feature: Arena
     And Rage is no charm and Lull resets the starting counter to 1
 
   Scenario: Refunds cost Arena time
-    When the player refunds an ability or a boon level
-    Then its Laurels or Golden Apples return at once
+    When the player refunds an ability
+    Then its Laurels return at once
     And every opponent rests for 2 min
 
   Scenario: A wrong guess costs time
@@ -73,4 +60,3 @@ Feature: Arena
 
   Scenario: Rewards stay bounded
     Then perks add convenience and metrics
-    And every boon has a level cap

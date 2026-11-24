@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { BOON, BOON_EFFECT, COLLAPSE, CORE, INCREMENTY, SINGULARITY } from "../config";
+import { COLLAPSE, CORE, INCREMENTY, SINGULARITY } from "../config";
 import { addInPlace, log10Of } from "../math/magnitude";
 import { BHO, PSI_START, PSI_UNIT, addStored, storedOf } from "../math/psi";
 import { factorShift, markup, maxAll, maximize, successor } from "./actions";
@@ -7,16 +7,16 @@ import { hasPerk } from "./arena";
 import { stepCollapse } from "./collapse";
 import { stepOmega } from "./omega";
 import { stepRecords } from "./records";
-import { NINE, base, canMarkup, clockSpeed, double, inAnyChal, challengeGoal, has, hasAleph, functionCount, hasFunction, inChal, inVerse, incrementyRateLog, manifoldEffect, markupGain, milestone, ordCap, psiDriftRate, singLevel, dynamicCap, ordPoints, passiveOp, rawDynamicCap, shiftAllowed, shiftCost, tier1Mult, tier2Speed } from "./rules";
+import { NINE, base, canMarkup, clockSpeed, double, inAnyChal, challengeGoal, has, hasAleph, functionCount, hasFunction, inChal, inVerse, incrementyRateLog, manifoldEffect, markupGain, milestone, ordCap, psiDriftRate, singLevel, dynamicCap, ordPoints, passiveOp, rawDynamicCap, shiftAllowed, shiftCost, tier1Mult, tier2Speed, treeDynamicSpeed } from "./rules";
 import type { State } from "./state";
+import { stepTree } from "./tree";
 import { stepVerse } from "./verse";
 
 const MAX_RATE = 1e300;
 const RATE_MS = 100;
 
 function stepDynamic(s: State, ms: number): void {
-  const horae = 1 + BOON_EFFECT.horae * s.arena.boons[BOON.horae];
-  const speed = horae * (s.iups[6] ? INCREMENTY.dynamicSpeedup * (hasFunction(s, 32) ? INCREMENTY.dynamicSpeedup : 1) : 1);
+  const speed = treeDynamicSpeed(s) * (s.iups[6] ? INCREMENTY.dynamicSpeedup * (hasFunction(s, 32) ? INCREMENTY.dynamicSpeedup : 1) : 1);
   if (s.dynamicUnlocked) s.dynamic += ms * CORE.dynamicPerMs * speed;
   if (inChal(s, 6)) s.dynamic -= (CORE.dynamicDrainPerMs / (has(s, 14) ? CORE.dynamicDrainSlow : 1) / manifoldEffect(s)) * ms;
   s.dynamic = Math.max(0, Math.min(rawDynamicCap(s), s.dynamic));
@@ -184,6 +184,7 @@ function growIncrementy(s: State, ms: number): void {
 export function play(s: State, real: number, away = false): void {
   if (!(real > 0)) return;
   s.playedMs += real;
+  stepTree(s, real);
   let ms = real * clockSpeed(s);
   while (ms > CORE.decrementyStepMs && inChal(s, 8) && s.decrementy < CORE.decrementyStepUntil) {
     tick(s, CORE.decrementyStepMs, away);

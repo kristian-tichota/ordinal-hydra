@@ -5,7 +5,7 @@ import * as act from "../game/actions";
 import * as arena from "../game/arena";
 import * as col from "../game/collapse";
 import { type Run, type Weapon, nextPuzzle, puzzleOpen } from "../game/puzzles";
-import { lowerTheorem, raiseTheorem } from "../game/lemmas";
+import * as tree from "../game/tree";
 import * as omega from "../game/omega";
 import { canMarkup, singLevel, spentBoosters } from "../game/rules";
 import * as sing from "../game/singularity";
@@ -200,8 +200,10 @@ export class Controller implements Game {
   refundAbility = (kind: Ability, i?: number): void => void arena.refundAbility(this.s, kind, i);
   buyRage = (): void => void arena.buyRage(this.s);
   togglePerk = (id: PerkId): void => void arena.togglePerk(this.s, id);
-  raiseBoon = (i: number): void => void arena.raiseBoon(this.s, i);
-  lowerBoon = (i: number): void => void arena.lowerBoon(this.s, i);
+  placeLeaf = (r: number, k: number): void => void tree.placeLeaf(this.s, r, k);
+  pickLeaf = (r: number, k: number): void => void tree.pickLeaf(this.s, r, k);
+  raiseRoot = (): void => void tree.raiseRoot(this.s);
+  lowerRoot = (): void => void tree.lowerRoot(this.s);
 
   puzzleRun = (): Run | null => this.puzzleShow.run;
 
@@ -233,8 +235,6 @@ export class Controller implements Game {
     this.fit();
   };
 
-  raiseTheorem = (i: number): void => void raiseTheorem(this.s, i);
-  lowerTheorem = (i: number): void => void lowerTheorem(this.s, i);
 
   playgroundPick = (i: number): void => this.gardenShow.pick(i);
   playgroundPicked = (): number => this.gardenShow.picked;
