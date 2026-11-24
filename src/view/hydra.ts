@@ -58,8 +58,6 @@ export class HydraView {
   private lastCool = -1;
   private lastDim = -1;
   private lastCore = -1;
-  private lastRed = -1;
-  private lastReady = -1;
   private readonly padScratch = new Float64Array(3);
 
   /** A foe hydra takes the opponent colour, sways less, and glares at the pointer. */
@@ -133,9 +131,7 @@ export class HydraView {
     this.lastCool = ch.cool;
     this.lastDim = ch.dimHeart;
     this.lastCore = ch.darkCore;
-    this.lastRed = ch.redAccent;
-    this.lastReady = ch.readyAccent;
-    palette.set(this.dark, w, ch.darken, ch.cool, ch.dimHeart, ch.darkCore, ch.redAccent, ch.readyAccent);
+    palette.set(this.dark, w, ch.darken, ch.cool, ch.dimHeart, ch.darkCore);
     this.necks.setColors(palette.neck);
     this.heads.setTheme(palette);
     this.body.setTheme(palette);
@@ -414,8 +410,8 @@ export class HydraView {
     this.moods.stepFace(slots, step);
     this.heads.draw(slots, this.beat, this.moods, ch.hollow, ch.headScale, ch.headWidthScale);
     const root = this.motion.root;
-    const bodyRadius = root >= 0 ? Math.max(0, slots.radius[root]) : VIEW.bodyRadius;
-    if (root >= 0) this.body.draw(bodyRadius, this.beat.pulse[0], ch.hollow, ch.beatAmpScale, ch.plusCore, ch.showCoreBare);
+    const bodyRadius = (root >= 0 ? Math.max(0, slots.radius[root]) : VIEW.bodyRadius) * ch.bodyScale;
+    if (root >= 0) this.body.draw(bodyRadius, this.beat.pulse[0], ch.hollow, ch.beatAmpScale, ch.hideHeart, ch.showCoreBare);
     ch.draw(slots, bodyRadius, this.beat.pulse[0], camera.scale, step, time);
     this.charms.draw(slots, bodyRadius, camera.scale, step, time);
     this.necks.upload(slots.extent);
@@ -437,9 +433,7 @@ export class HydraView {
       Math.abs(ch.darken - this.lastDarken) > 1e-3 ||
       Math.abs(ch.cool - this.lastCool) > 1e-3 ||
       Math.abs(ch.dimHeart - this.lastDim) > 1e-3 ||
-      Math.abs(ch.darkCore - this.lastCore) > 1e-3 ||
-      Math.abs(ch.redAccent - this.lastRed) > 1e-3 ||
-      (ch.redAccent > 0 && Math.abs(ch.readyAccent - this.lastReady) > 1e-3)
+      Math.abs(ch.darkCore - this.lastCore) > 1e-3
     ) {
       this.repaint();
     }

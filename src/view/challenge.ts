@@ -33,10 +33,8 @@ export class ChallengeFx {
   cool = 0;
   dimHeart = 0;
   darkCore = 0;
-  redAccent = 0;
-  readyAccent = 0;
   hollow = 0;
-  plusCore = 0;
+  hideHeart = 0;
   showCoreBare = 0;
   beatRate = 1;
   beatAmpScale = 1;
@@ -48,6 +46,7 @@ export class ChallengeFx {
   headScale = 1;
   headWidthScale = 1;
   timeScale = 1;
+  bodyScale = 1;
   extraStrain = 0;
   wearyBias = 0;
   readonly motion: MotionMod = { fanScale: 1, lenScale: 1, droopBias: 0, swayScale: 1 };
@@ -61,21 +60,20 @@ export class ChallengeFx {
   private readonly intensity = new Spring();
   private dark = false;
   private accent: number = SOLARIZED.base01;
-  private warnAccent: number = ROLE.foe;
   private bodyColor: number = ROLE.hydra;
   private headColor: number = ROLE.hydra;
   private eyeColor: number = SOLARIZED.base03;
+  private heartColor: number = ROLE.hydra;
   private bgColor: number = SOLARIZED.base3;
 
   private readonly readyGlow: Sprite;
   private readonly readyRing: Sprite;
   private readonly pulseRings: Sprite[] = [];
   private readonly c1Collar = new Graphics();
-  private readonly c3Base = new Graphics();
   private readonly c3Plus: Sprite;
   private readonly c4Anchor = new Graphics();
-  private readonly c5Arcs = new Graphics();
-  private readonly c7Ring = new Graphics();
+  private readonly c5Pips = new Graphics();
+  private readonly c7Hex = new Graphics();
   private readonly c8CoreRim = new Graphics();
   private readonly c9Stasis = new Graphics();
 
@@ -118,17 +116,16 @@ export class ChallengeFx {
     }
 
     this.buildCollar();
-    this.buildC3Base();
     this.buildAnchor();
-    this.buildC5Arcs();
-    this.buildC7Ring();
+    this.buildPips();
+    this.buildHex();
     this.buildCoreRim();
     this.buildStasis();
-    this.under.addChild(this.c1Collar, this.c3Base, this.c4Anchor, this.c5Arcs, this.c7Ring, this.c9Stasis);
+    this.under.addChild(this.c1Collar, this.c4Anchor, this.c7Hex, this.c9Stasis);
 
     this.c3Plus = centered(tex.plus, this.over);
     this.c3Plus.visible = false;
-    this.over.addChild(this.c8CoreRim);
+    this.over.addChild(this.c5Pips, this.c8CoreRim);
 
     for (let i = 0; i < DROPS; i++) {
       const s = centered(tex.drop, this.over);
@@ -181,11 +178,11 @@ export class ChallengeFx {
     this.dark = dark;
     const ink = dark ? SOLARIZED.base1 : SOLARIZED.base01;
     this.accent = ink;
-    this.warnAccent = mix(ROLE.foe, ink, dark ? 0.2 : 0.24);
     this.bodyColor = palette.body;
     this.headColor = palette.head[0];
     this.eyeColor = palette.eye;
     this.bgColor = palette.bg;
+    this.heartColor = palette.heart;
   }
 
   /** Advances transitions and updates scalar visual modifiers for the current frame. */
@@ -206,10 +203,8 @@ export class ChallengeFx {
     this.cool = 0;
     this.dimHeart = 0;
     this.darkCore = 0;
-    this.redAccent = 0;
-    this.readyAccent = r;
     this.hollow = 0;
-    this.plusCore = 0;
+    this.hideHeart = 0;
     this.showCoreBare = 0;
     this.beatRate = 1;
     this.beatAmpScale = 1;
@@ -221,6 +216,7 @@ export class ChallengeFx {
     this.headScale = 1;
     this.headWidthScale = 1;
     this.timeScale = 1;
+    this.bodyScale = 1;
     this.extraStrain = 0;
     this.wearyBias = 0;
     this.motion.fanScale = 1;
@@ -241,9 +237,10 @@ export class ChallengeFx {
         this.neckWidthScale = 1 - 0.14 * w;
         break;
       case 3:
-        this.plusCore = w;
-        this.motion.fanScale = 1 + 0.14 * w;
-        this.motion.lenScale = 1 + 0.1 * w;
+        this.hideHeart = w;
+        this.bodyScale = 1 + 0.22 * w;
+        this.motion.fanScale = 1 + 0.2 * w;
+        this.motion.lenScale = 1 + 0.06 * w;
         break;
       case 4:
         this.sag = 0.22 * w;
@@ -254,8 +251,9 @@ export class ChallengeFx {
         this.beatRate = 1 - 0.28 * w;
         break;
       case 5:
+        this.hideHeart = w;
         this.headScale = 1 - 0.12 * w;
-        this.motion.lenScale = 1 - 0.2 * w;
+        this.motion.lenScale = 1 - 0.18 * w;
         this.motion.swayScale = 1 - 0.35 * w;
         break;
       case 6:
@@ -267,14 +265,13 @@ export class ChallengeFx {
         this.wearyBias = 0.35 * w * (1 - 0.8 * r);
         break;
       case 7:
-        this.redAccent = w;
         this.showCoreBare = w;
-        this.motion.lenScale = 1 - 0.08 * w;
-        this.waveAmpScale = 1 - 0.7 * w;
-        this.waveRateScale = 1 + 0.4 * w;
-        this.motion.swayScale = 1 - 0.7 * w;
-        this.beatRate = 1 + 0.55 * w;
-        this.extraStrain = 0.3 * w * (1 - 0.85 * r);
+        this.motion.lenScale = 1 - 0.06 * w;
+        this.waveAmpScale = 1 - 0.6 * w;
+        this.waveRateScale = 1 + 0.3 * w;
+        this.motion.swayScale = 1 - 0.6 * w;
+        this.beatRate = 1 + 0.4 * w;
+        this.extraStrain = 0.25 * w * (1 - 0.85 * r);
         break;
       case 8:
         this.darken = (0.45 + 0.32 * p) * w;
@@ -333,7 +330,6 @@ export class ChallengeFx {
     }
 
     const markColor = mix(this.accent, SOLARIZED.blue, 0.8 * r);
-    const warnColor = mix(this.warnAccent, SOLARIZED.blue, 0.85 * r);
 
     this.c1Collar.visible = c === 1;
     if (c === 1) {
@@ -356,12 +352,9 @@ export class ChallengeFx {
       sprite.alpha = 0.7 * Math.pow(1 - t, 1.35) * w;
     }
 
-    this.c3Base.visible = this.c3Plus.visible = c === 3;
+    this.c3Plus.visible = c === 3;
     if (c === 3) {
-      this.c3Base.scale.set(scale);
-      this.c3Base.alpha = 0.84 * w;
-      this.c3Base.tint = mix(this.bodyColor, SOLARIZED.blue, 0.8 * r);
-      this.c3Plus.scale.set((bodyRadius * (0.86 + 0.12 * beat)) / EMBLEM_SIZE);
+      this.c3Plus.scale.set((bodyRadius * (0.74 + 0.1 * beat)) / EMBLEM_SIZE);
       this.c3Plus.alpha = 0.92 * w;
       this.c3Plus.tint = mix(this.bgColor, SOLARIZED.blue, 0.45 * r);
     }
@@ -373,20 +366,20 @@ export class ChallengeFx {
       this.c4Anchor.tint = mix(mix(this.bodyColor, this.accent, 0.5), SOLARIZED.blue, 0.8 * r);
     }
 
-    this.c5Arcs.visible = c === 5;
+    this.c5Pips.visible = c === 5;
     if (c === 5) {
-      this.c5Arcs.scale.set(scale);
-      this.c5Arcs.alpha = 0.86 * w;
-      this.c5Arcs.tint = warnColor;
+      this.c5Pips.scale.set(scale * (1 + 0.1 * beat));
+      this.c5Pips.alpha = w;
+      this.c5Pips.tint = mix(this.heartColor, SOLARIZED.blue, 0.6 * r);
     }
 
     this.drawDrops(slots, bodyRadius, c === 6 ? w : 0, p, r, boost, dt);
 
-    this.c7Ring.visible = c === 7;
+    this.c7Hex.visible = c === 7;
     if (c === 7) {
-      this.c7Ring.scale.set(scale * (1 + 0.05 * beat));
-      this.c7Ring.alpha = 0.82 * w;
-      this.c7Ring.tint = warnColor;
+      this.c7Hex.scale.set(scale * (1 + VIEW.beatAmp * beat));
+      this.c7Hex.alpha = w;
+      this.c7Hex.tint = mix(this.bodyColor, SOLARIZED.blue, 0.6 * r);
     }
 
     this.c8CoreRim.visible = c === 8 && slots.orderCount > 1;
@@ -412,9 +405,6 @@ export class ChallengeFx {
     if (c === 3) {
       bounds[0] -= R * 1.1;
       bounds[1] += R * 1.1;
-    } else if (c === 5 || c === 7) {
-      bounds[0] -= R * 0.5;
-      bounds[1] += R * 0.5;
     }
   }
 
@@ -538,11 +528,6 @@ export class ChallengeFx {
     g.moveTo(-rad - 6, 0).lineTo(-rad + 4.5, 0).moveTo(rad - 4.5, 0).lineTo(rad + 6, 0).stroke({ width: 3.4, color: 0xffffff, cap: "round" });
   }
 
-  private buildC3Base(): void {
-    const g = this.c3Base;
-    g.moveTo(-R * 1.75, R * 1.18).lineTo(R * 1.75, R * 1.18).stroke({ width: 4.6, color: 0xffffff, cap: "round" });
-  }
-
   private buildAnchor(): void {
     const g = this.c4Anchor;
     const rad = R * 1.22;
@@ -553,16 +538,17 @@ export class ChallengeFx {
     g.circle(rad * Math.cos(Math.PI * 0.14), rad * Math.sin(Math.PI * 0.14), 3.6).fill(0xffffff);
   }
 
-  private buildC5Arcs(): void {
-    const g = this.c5Arcs;
-    const span = 1.12;
-    const top = -Math.PI / 2;
-    g.arc(0, 0, R * 1.38, top - span, top + span).stroke({ width: 3.6, color: 0xffffff, cap: "round" });
-    g.arc(0, 0, R * 1.74, top - span * 0.88, top + span * 0.88).stroke({ width: 2.8, color: 0xffffff, cap: "round" });
+  private buildPips(): void {
+    this.c5Pips.circle(-R * 0.17, 0, R * 0.15).circle(R * 0.17, 0, R * 0.15).fill(0xffffff);
   }
 
-  private buildC7Ring(): void {
-    this.c7Ring.circle(0, 0, R * 1.38).stroke({ width: 2.8, color: 0xffffff });
+  private buildHex(): void {
+    const points: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      const a = -Math.PI / 2 + (i * TAU) / 6;
+      points.push(Math.cos(a) * R * 1.16, Math.sin(a) * R * 1.16);
+    }
+    this.c7Hex.poly(points, true).fill(0xffffff);
   }
 
   private buildCoreRim(): void {
@@ -581,7 +567,7 @@ export class ChallengeFx {
   }
 
   private hideAll(): void {
-    this.c1Collar.visible = this.c3Base.visible = this.c4Anchor.visible = this.c5Arcs.visible = this.c7Ring.visible = this.c8CoreRim.visible = this.c9Stasis.visible = false;
+    this.c1Collar.visible = this.c4Anchor.visible = this.c5Pips.visible = this.c7Hex.visible = this.c8CoreRim.visible = this.c9Stasis.visible = false;
   }
 
   private clearParticles(): void {
