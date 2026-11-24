@@ -2,7 +2,7 @@ import { Container, type Sprite } from "pixi.js";
 import { ROLE, SOLARIZED, VIEW } from "../config";
 import type { Palette } from "./palette";
 import { DEPTHS } from "./slots";
-import { DISC_RADIUS, GLOW_SIZE, SLEEPY_SIZE, type Textures, centered, mix } from "./textures";
+import { DISC_RADIUS, GLOW_SIZE, type Textures, centered, mix } from "./textures";
 
 const SHADOW_ALPHA = 0.2;
 const EMBERS = 14;
@@ -29,13 +29,12 @@ export class Heartbeat {
   }
 }
 
-/** The root disc with its heart, hollow cutout, shadow, sleeping face, and seared embers. */
+/** The root disc with its heart, hollow cutout, shadow, and seared embers. */
 export class Body {
   readonly shadow: Sprite;
   readonly disc: Sprite;
   readonly hollow: Sprite;
   readonly heart: Sprite;
-  readonly sleepy: Sprite;
   readonly scars = new Container();
   private readonly embers: Sprite[] = [];
   private readonly emberAngle = new Float32Array(EMBERS);
@@ -49,10 +48,8 @@ export class Body {
     this.disc = centered(tex.disc);
     this.hollow = centered(tex.disc);
     this.heart = centered(tex.disc);
-    this.sleepy = centered(tex.sleepy);
     this.shadow.alpha = SHADOW_ALPHA;
     this.hollow.visible = false;
-    this.sleepy.visible = false;
     for (let i = 0; i < EMBERS; i++) {
       const ember = centered(tex.disc, this.scars);
       ember.visible = false;
@@ -79,10 +76,9 @@ export class Body {
     this.disc.tint = palette.body;
     this.hollow.tint = palette.bg;
     this.heart.tint = palette.heart;
-    this.sleepy.tint = palette.sleepy;
   }
 
-  /** Sets whether the hydra has no heads, which fades in the sleeping face. */
+  /** Sets whether the hydra has no heads, which hides the inner heart. */
   setBare(bare: boolean): void {
     this.bare = bare ? 1 : 0;
   }
@@ -92,24 +88,22 @@ export class Body {
     for (let i = 0; i < EMBERS; i++) this.emberAge[i] += dt;
   }
 
-  draw(r: number, beat: number, scaleX = 1, scaleY = 1, hollow = 0, ampScale = 1): void {
+  draw(r: number, beat: number, hollow = 0, ampScale = 1): void {
     const shown = this.shown;
     const swell = 1 + VIEW.beatAmp * ampScale * beat;
-    this.disc.scale.set((r * swell * scaleX) / DISC_RADIUS, (r * swell * scaleY) / DISC_RADIUS);
+    this.disc.scale.set((r * swell) / DISC_RADIUS);
     this.hollow.visible = hollow > 0.02;
-    if (this.hollow.visible) this.hollow.scale.set((r * swell * 0.64 * hollow * scaleX) / DISC_RADIUS, (r * swell * 0.64 * hollow * scaleY) / DISC_RADIUS);
+    if (this.hollow.visible) this.hollow.scale.set((r * swell * 0.64 * hollow) / DISC_RADIUS);
     const heartFade = (1 - shown) * (1 - hollow);
     this.heart.scale.set((r * (0.34 + 0.1 * ampScale * beat) * heartFade) / DISC_RADIUS);
     this.heart.visible = heartFade > 0.03;
-    this.shadow.position.set(0, r * 0.95 * scaleY);
-    this.shadow.scale.set((r * 3.4 * scaleX) / GLOW_SIZE, (r * 0.55) / GLOW_SIZE);
-    this.sleepy.visible = shown > 0.03;
-    this.sleepy.scale.set((shown * r * 1.5 * (1 - 0.18 * hollow)) / SLEEPY_SIZE);
+    this.shadow.position.set(0, r * 0.95);
+    this.shadow.scale.set((r * 3.4) / GLOW_SIZE, (r * 0.55) / GLOW_SIZE);
     for (let i = 0; i < EMBERS; i++) {
       const ember = this.embers[i];
       if (!ember.visible) continue;
       const cool = Math.min(1, this.emberAge[i] / EMBER_COOL);
-      ember.position.set(Math.sin(this.emberAngle[i]) * r * 0.82 * scaleX, -Math.cos(this.emberAngle[i]) * r * 0.82 * scaleY);
+      ember.position.set(Math.sin(this.emberAngle[i]) * r * 0.82, -Math.cos(this.emberAngle[i]) * r * 0.82);
       ember.scale.set((r * (0.18 - 0.06 * cool)) / DISC_RADIUS);
       ember.tint = mix(ROLE.foe, SOLARIZED.base03, 0.55 * cool);
     }

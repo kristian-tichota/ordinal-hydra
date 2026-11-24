@@ -22,7 +22,6 @@ export class Palette {
   readonly ghost = new Uint32Array(HEAD_TONES);
   bg: number = SOLARIZED.base3;
   eye: number = SOLARIZED.base03;
-  sleepy: number = SOLARIZED.base03;
   body = 0;
   heart = 0;
   shadow = 0;
@@ -54,7 +53,6 @@ export class Palette {
     }
     this.bg = bg;
     this.eye = dark ? SOLARIZED.base3 : SOLARIZED.base03;
-    this.sleepy = !dark && darken > 0 ? mix(this.eye, SOLARIZED.base2, Math.min(0.85, darken * 1.25)) : this.eye;
     const bodyHue = coolMix > 0 ? mix(this.hue, frostHue, coolMix) : this.hue;
     let body = mix(bodyHue, ink, dark ? 0.2 : 0.6);
     if (neckDark > 0) body = mix(body, shadowHue, neckDark);

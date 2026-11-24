@@ -108,7 +108,7 @@ export class Necks {
   }
 
   /** Bends every neck toward its node and stores the end tangent for the heads. */
-  draw(slots: Slots, time: number, scale: number, widthScale = 1, waveAmpScale = 1, sag = 0, ceilFlatten = 0): void {
+  draw(slots: Slots, time: number, scale: number, widthScale = 1, waveAmpScale = 1, sag = 0): void {
     const { state, parent, x, y, tangentX, tangentY, radius, restRadius } = slots;
     const wave = time * VIEW.waveHz * TAU;
     const pixel = 1 / (Math.max(0.05, scale) * Math.min(globalThis.devicePixelRatio || 1, 2));
@@ -127,9 +127,8 @@ export class Necks {
       const t0x = fromRoot ? dx / len : tangentX[p];
       const t0y = fromRoot ? dy / len : tangentY[p];
       const arch = sag * Math.abs(dx);
-      const flat = ceilFlatten * Math.max(0, -dy);
       const ax = x0 + t0x * len * 0.4;
-      const ay = y0 + t0y * len * 0.4 - arch * 0.25 - flat * 0.28;
+      const ay = y0 + t0y * len * 0.4 - arch * 0.25;
       let ex = x1 - ax;
       let ey = y1 - ay;
       const el = Math.sqrt(ex * ex + ey * ey) + 1e-6;
@@ -143,7 +142,7 @@ export class Necks {
         ey = tangentY[s];
       }
       const bx = x1 - ex * len * 0.3 - Math.sign(dx) * arch * 0.22;
-      const by = y1 - ey * len * 0.3 - arch * 0.36 - flat * 0.2;
+      const by = y1 - ey * len * 0.3 - arch * 0.36;
       const r = Math.max(0, radius[s]);
       const dying = state[s] === DYING;
       const grown = Math.min(1, r / (restRadius[s] > 0 ? restRadius[s] : dying ? slots.deathRadius[s] : VIEW.knotRadius));

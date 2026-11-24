@@ -7,7 +7,7 @@ import { psiTree } from "../math/psi";
 import type { Fx } from "./fx";
 import { HydraView } from "./hydra";
 import { EXCITED } from "./mood";
-import { DISC_RADIUS, SLEEPY_SIZE, type Textures, centered } from "./textures";
+import { DISC_RADIUS, type Textures, centered } from "./textures";
 import { BRISK, type Field, HUDDLE, IDLE, TOY, Toys, rand } from "./toys";
 import { TreeBuf, buildNumber, buildPsi } from "./tree";
 
@@ -68,7 +68,6 @@ export class GardenShow implements Field {
   private readonly land = new Graphics();
   private readonly hydras = new Container();
   private readonly seeds: Sprite[] = [];
-  private readonly faces: Sprite[] = [];
   private readonly views: (HydraView | null)[] = MILESTONES.map(() => null);
   private readonly toys: Toys;
   private readonly buf = new TreeBuf();
@@ -109,10 +108,7 @@ export class GardenShow implements Field {
   ) {
     this.toys = new Toys(tex, fx, this.hydras);
     this.hydras.sortableChildren = true;
-    for (let i = 0; i < COUNT; i++) {
-      this.seeds.push(centered(tex.disc, this.land));
-      this.faces.push(centered(tex.sleepy, this.land));
-    }
+    for (let i = 0; i < COUNT; i++) this.seeds.push(centered(tex.disc, this.land));
     this.layer.addChild(this.land, this.hydras);
     this.layer.visible = false;
     canvas.addEventListener("pointermove", () => {
@@ -128,7 +124,6 @@ export class GardenShow implements Field {
     this.ink = dark ? SOLARIZED.base1 : SOLARIZED.base01;
     for (const v of this.views) v?.setTheme(dark);
     for (const s of this.seeds) s.tint = dark ? SOLARIZED.base01 : SOLARIZED.base2;
-    for (const f of this.faces) f.tint = SOLARIZED.base03;
     this.toys.setTint(this.ink, dark ? 0x000000 : SOLARIZED.base01);
     this.placed = false;
   }
@@ -275,13 +270,10 @@ export class GardenShow implements Field {
         this.tip[i] = this.bodyY[b] + v.top * k;
       }
       const seed = this.seeds[i];
-      const face = this.faces[i];
-      seed.visible = face.visible = v === null;
+      seed.visible = v === null;
       const r = VIEW.bodyRadius * k * SEED;
       seed.position.set(cx, this.gy[i] - r * 0.6);
       seed.scale.set(r / DISC_RADIUS);
-      face.position.copyFrom(seed.position);
-      face.scale.set((r * 2.2) / SLEEPY_SIZE);
       if (!v) this.tip[i] = this.gy[i] - r * 2;
     }
     this.land.clear();

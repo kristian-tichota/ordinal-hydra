@@ -10,17 +10,21 @@ const TAU = Math.PI * 2;
 const FADE_W = 8;
 const READY_W = 7;
 const INTENSITY_W = 4;
-const CEIL_W = 10;
 const PULSE_RINGS = 3;
 const C1_PERIOD = 1.15;
 const C1_SPAN = 1.15;
 const DROPS = 14;
 const MINUSES = 12;
+const NECK_TICKS = 180;
+const KNOT_RINGS = 96;
+const WAVE_LAG = 0.9;
+const WAVE_SPAN = 5.5;
+const T2 = [0.36, 0.66];
+const T3 = [0.28, 0.52, 0.76];
 
 export interface MotionMod {
   fanScale: number;
   lenScale: number;
-  ceilCompress: number;
   droopBias: number;
   swayScale: number;
 }
@@ -28,6 +32,7 @@ export interface MotionMod {
 /** Smoothly blended visual modifiers and attached vector marks for regular Challenges 1 through 9. */
 export class ChallengeFx {
   readonly under = new Container();
+  readonly mid = new Container();
   readonly over = new Container();
 
   wash = 0;
@@ -36,8 +41,8 @@ export class ChallengeFx {
   dimHeart = 0;
   darkCore = 0;
   hollow = 0;
-  bodyScaleX = 1;
-  bodyScaleY = 1;
+  capped = 0;
+  diamondKnots = 0;
   beatRate = 1;
   beatAmpScale = 1;
   singleBeat = 0;
@@ -45,13 +50,11 @@ export class ChallengeFx {
   waveAmpScale = 1;
   waveRateScale = 1;
   sag = 0;
-  ceilFlatten = 0;
   headWidthScale = 1;
-  knotScale = 1;
   timeScale = 1;
   extraStrain = 0;
   wearyBias = 0;
-  readonly motion: MotionMod = { fanScale: 1, lenScale: 1, ceilCompress: 0, droopBias: 0, swayScale: 1 };
+  readonly motion: MotionMod = { fanScale: 1, lenScale: 1, droopBias: 0, swayScale: 1 };
 
   private id = 0;
   private shown = 0;
@@ -60,32 +63,29 @@ export class ChallengeFx {
   private readonly presence = new Spring();
   private readonly ready = new Spring();
   private readonly intensity = new Spring();
-  private readonly ceilY = new Spring();
-  private readonly ceilX = new Spring();
-  private readonly ceilHalf = new Spring();
-  private ceilInit = false;
   private dark = false;
   private accent: number = SOLARIZED.base01;
   private warnAccent: number = ROLE.foe;
   private bodyColor: number = ROLE.hydra;
   private headColor: number = ROLE.hydra;
+  private neckColor: number = ROLE.hydra;
   private eyeColor: number = SOLARIZED.base03;
 
   private readonly readyGlow: Sprite;
   private readonly readyRing: Sprite;
   private readonly pulseRings: Sprite[] = [];
   private readonly c1Collar = new Graphics();
-  private readonly c3Plinth = new Graphics();
+  private readonly c3Ticks = new Graphics();
   private readonly c4Anchor = new Graphics();
-  private readonly c7Hex = new Graphics();
-  private readonly c7Outer = new Graphics();
+  private readonly c5Arcs = new Graphics();
+  private readonly c7Arcs = new Graphics();
   private readonly c8CoreRim = new Graphics();
   private readonly c9Stasis = new Graphics();
 
-  private readonly ceilBar: Sprite;
-  private readonly ceilLeft: Sprite;
-  private readonly ceilRight: Sprite;
-  private readonly ceilShade: Sprite;
+  private readonly neckTickSprites: Sprite[] = [];
+  private readonly knotRingSprites: Sprite[] = [];
+  private shownTicks = 0;
+  private shownRings = 0;
 
   private readonly dropSprites: Sprite[] = [];
   private readonly dropX = new Float32Array(DROPS);
@@ -126,20 +126,25 @@ export class ChallengeFx {
     }
 
     this.buildCollar();
-    this.buildPlinth();
+    this.buildC3Ticks();
     this.buildAnchor();
-    this.buildHex();
+    this.buildC5Arcs();
+    this.buildC7Arcs();
     this.buildCoreRim();
     this.buildStasis();
-    this.under.addChild(this.c1Collar, this.c3Plinth, this.c4Anchor, this.c7Outer, this.c7Hex, this.c9Stasis);
+    this.under.addChild(this.c1Collar, this.c3Ticks, this.c4Anchor, this.c5Arcs, this.c7Arcs, this.c9Stasis);
     this.over.addChild(this.c8CoreRim);
 
-    this.ceilShade = centered(tex.glow, this.over);
-    this.ceilBar = centered(tex.bar, this.over);
-    this.ceilLeft = centered(tex.bar, this.over);
-    this.ceilRight = centered(tex.bar, this.over);
-    this.ceilLeft.rotation = this.ceilRight.rotation = Math.PI / 2;
-    this.ceilShade.visible = this.ceilBar.visible = this.ceilLeft.visible = this.ceilRight.visible = false;
+    for (let i = 0; i < NECK_TICKS; i++) {
+      const s = centered(tex.bar, this.mid);
+      s.visible = false;
+      this.neckTickSprites.push(s);
+    }
+    for (let i = 0; i < KNOT_RINGS; i++) {
+      const s = centered(tex.ring, this.mid);
+      s.visible = false;
+      this.knotRingSprites.push(s);
+    }
 
     for (let i = 0; i < DROPS; i++) {
       const s = centered(tex.drop, this.over);
@@ -176,7 +181,6 @@ export class ChallengeFx {
       if (id > 0) {
         if (this.shown !== id) {
           this.clearParticles();
-          this.ceilInit = false;
           this.pulseClock = C1_PERIOD * 0.85;
           if (this.shown > 0) this.presence.set(0);
         }
@@ -196,6 +200,7 @@ export class ChallengeFx {
     this.warnAccent = mix(ROLE.foe, ink, dark ? 0.22 : 0.28);
     this.bodyColor = palette.body;
     this.headColor = palette.head[0];
+    this.neckColor = palette.neck[0];
     this.eyeColor = palette.eye;
   }
 
@@ -207,7 +212,6 @@ export class ChallengeFx {
       this.presence.set(0);
       this.shown = 0;
       this.clearParticles();
-      this.ceilInit = false;
     }
     const r = Math.max(0, Math.min(1, this.ready.step(this.readyGoal, READY_W, dt)));
     const p = Math.max(0, Math.min(1, this.intensity.step(this.intensityGoal, INTENSITY_W, dt)));
@@ -219,8 +223,8 @@ export class ChallengeFx {
     this.dimHeart = 0;
     this.darkCore = 0;
     this.hollow = 0;
-    this.bodyScaleX = 1;
-    this.bodyScaleY = 1;
+    this.capped = 0;
+    this.diamondKnots = 0;
     this.beatRate = 1;
     this.beatAmpScale = 1;
     this.singleBeat = 0;
@@ -228,15 +232,12 @@ export class ChallengeFx {
     this.waveAmpScale = 1;
     this.waveRateScale = 1;
     this.sag = 0;
-    this.ceilFlatten = 0;
     this.headWidthScale = 1;
-    this.knotScale = 1;
     this.timeScale = 1;
     this.extraStrain = 0;
     this.wearyBias = 0;
     this.motion.fanScale = 1;
     this.motion.lenScale = 1;
-    this.motion.ceilCompress = 0;
     this.motion.droopBias = 0;
     this.motion.swayScale = 1;
 
@@ -253,12 +254,6 @@ export class ChallengeFx {
         this.neckWidthScale = 1 - 0.14 * w;
         break;
       case 3:
-        this.bodyScaleX = 1 + 0.24 * w;
-        this.bodyScaleY = 1 + 0.04 * w;
-        this.neckWidthScale = 1 + 0.55 * w;
-        this.headWidthScale = 1 + 0.22 * w;
-        this.knotScale = 1 + 0.28 * w;
-        this.motion.fanScale = 1 + 0.18 * w;
         break;
       case 4:
         this.sag = 0.22 * w;
@@ -269,8 +264,8 @@ export class ChallengeFx {
         this.beatRate = 1 - 0.28 * w;
         break;
       case 5:
-        this.motion.ceilCompress = 0.26 * w;
-        this.ceilFlatten = 0.3 * w;
+        this.capped = w;
+        this.motion.lenScale = 1 - 0.14 * w;
         break;
       case 6:
         this.wash = (1.05 + 0.25 * p) * w;
@@ -281,13 +276,15 @@ export class ChallengeFx {
         this.wearyBias = 0.35 * w * (1 - 0.8 * r);
         break;
       case 7:
-        this.motion.fanScale = 1 - 0.09 * w;
-        this.motion.lenScale = 1 - 0.12 * w;
-        this.waveAmpScale = 1 - 0.55 * w;
+        this.diamondKnots = w;
+        this.wash = 0.24 * w;
+        this.darken = 0.16 * w;
+        this.motion.lenScale = 1 - 0.1 * w;
+        this.waveAmpScale = 1 - 0.72 * w;
         this.waveRateScale = 1 + 0.45 * w;
-        this.motion.swayScale = 1 - 0.5 * w;
+        this.motion.swayScale = 1 - 0.65 * w;
         this.beatRate = 1 + 0.55 * w;
-        this.extraStrain = 0.45 * w * (1 - 0.85 * r);
+        this.extraStrain = 0.28 * w * (1 - 0.85 * r);
         break;
       case 8:
         this.darken = (0.45 + 0.32 * p) * w;
@@ -326,7 +323,7 @@ export class ChallengeFx {
   }
 
   /** Positions and tints all attached Challenge visuals for the current frame. */
-  draw(slots: Slots, bodyRadius: number, beat: number, camScale: number, dt: number, time: number): void {
+  draw(slots: Slots, bodyRadius: number, beat: number, camScale: number, dt: number, time: number, waveTime: number): void {
     const w = Math.max(0, Math.min(1, this.presence.value));
     const r = Math.max(0, Math.min(1, this.ready.value));
     const p = Math.max(0, Math.min(1, this.intensity.value));
@@ -369,12 +366,13 @@ export class ChallengeFx {
       sprite.alpha = 0.7 * Math.pow(1 - t, 1.35) * w;
     }
 
-    this.c3Plinth.visible = c === 3;
+    this.c3Ticks.visible = c === 3;
     if (c === 3) {
-      this.c3Plinth.scale.set(scale);
-      this.c3Plinth.alpha = 0.78 * w;
-      this.c3Plinth.tint = mix(this.bodyColor, SOLARIZED.blue, 0.75 * r);
+      this.c3Ticks.scale.set(scale * (1 + VIEW.beatAmp * beat));
+      this.c3Ticks.alpha = 0.82 * w;
+      this.c3Ticks.tint = mix(this.bodyColor, SOLARIZED.blue, 0.78 * r);
     }
+    this.drawC3(slots, c === 3 ? w : 0, r, boost, waveTime);
 
     this.c4Anchor.visible = c === 4;
     if (c === 4) {
@@ -383,18 +381,21 @@ export class ChallengeFx {
       this.c4Anchor.tint = mix(mix(this.bodyColor, this.accent, 0.5), SOLARIZED.blue, 0.8 * r);
     }
 
-    this.drawCeiling(slots, bodyRadius, c === 5 ? w : 0, warnColor, boost, dt);
+    this.c5Arcs.visible = c === 5;
+    if (c === 5) {
+      this.c5Arcs.scale.set(scale);
+      this.c5Arcs.alpha = 0.84 * w;
+      this.c5Arcs.tint = warnColor;
+    }
+
     this.drawDrops(slots, bodyRadius, c === 6 ? w : 0, p, r, boost, dt);
 
-    this.c7Hex.visible = this.c7Outer.visible = c === 7;
+    this.c7Arcs.visible = c === 7;
     if (c === 7) {
-      const pulse = 1 + 0.04 * beat;
-      this.c7Hex.scale.set(scale * pulse);
-      this.c7Hex.alpha = 0.86 * w;
-      this.c7Hex.tint = warnColor;
-      this.c7Outer.scale.set(scale * (1 + 0.07 * beat));
-      this.c7Outer.alpha = 0.36 * w;
-      this.c7Outer.tint = warnColor;
+      this.c7Arcs.scale.set(scale * (1 + 0.04 * beat));
+      this.c7Arcs.rotation = time * 0.32;
+      this.c7Arcs.alpha = 0.85 * w;
+      this.c7Arcs.tint = warnColor;
     }
 
     this.c8CoreRim.visible = c === 8 && slots.orderCount > 1;
@@ -417,71 +418,81 @@ export class ChallengeFx {
   /** Expands rest layout bounds so attached Challenge visuals stay framed. */
   padBounds(bounds: Float64Array): void {
     const c = this.id > 0 ? this.id : this.displayed;
-    if (c === 3) {
-      bounds[0] -= R * 1.1;
-      bounds[1] += R * 1.1;
-    } else if (c === 5) {
-      bounds[0] -= 26;
-      bounds[1] += 26;
-      bounds[2] -= 34;
-    } else if (c === 7) {
-      bounds[0] -= R * 0.8;
-      bounds[1] += R * 0.8;
+    if (c === 7 || c === 5) {
+      bounds[0] -= R * 0.5;
+      bounds[1] += R * 0.5;
     }
   }
 
-  private drawCeiling(slots: Slots, bodyRadius: number, w: number, tint: number, boost: number, dt: number): void {
-    const on = w > 0.01;
-    this.ceilBar.visible = this.ceilLeft.visible = this.ceilRight.visible = this.ceilShade.visible = on;
-    if (!on) return;
-    let minX = -bodyRadius * 1.4;
-    let maxX = bodyRadius * 1.4;
-    let minY = -bodyRadius * 1.72;
-    let heads = 0;
-    const { state, leaf, parent, x, y, radius } = slots;
-    for (let n = 0; n < slots.orderCount; n++) {
-      const s = slots.order[n];
-      if (state[s] !== LIVE || parent[s] < 0) continue;
-      const rad = Math.max(4, radius[s]);
-      minX = Math.min(minX, x[s] - rad);
-      maxX = Math.max(maxX, x[s] + rad);
-      if (leaf[s]) {
-        const top = y[s] - rad * 1.38;
-        minY = heads === 0 ? top : Math.min(minY, top);
-        heads++;
+  private drawC3(slots: Slots, w: number, ready: number, boost: number, waveTime: number): void {
+    let ticks = 0;
+    let rings = 0;
+    if (w > 0.01) {
+      const tickTint = mix(this.neckColor, SOLARIZED.blue, 0.75 * ready);
+      const ringTint = mix(this.headColor, SOLARIZED.blue, 0.78 * ready);
+      const wave = waveTime * VIEW.waveHz * TAU;
+      const rootBoost = Math.sqrt(boost);
+      const { state, parent, leaf, x, y, radius, restRadius, thickness, tangentX, tangentY, depth, phase } = slots;
+      for (let n = 0; n < slots.orderCount; n++) {
+        const s = slots.order[n];
+        const p = parent[s];
+        if (state[s] !== LIVE || p < 0) continue;
+        const r = Math.max(0, radius[s]);
+        const grown = Math.min(1, r / (restRadius[s] > 0 ? restRadius[s] : VIEW.knotRadius));
+        if (grown < 0.25) continue;
+        if (!leaf[s] && rings < KNOT_RINGS) {
+          const sprite = this.knotRingSprites[rings++];
+          sprite.visible = true;
+          sprite.position.set(x[s], y[s]);
+          sprite.scale.set((Math.max(4, r) * 1.95) / RING_RADIUS);
+          sprite.tint = ringTint;
+          sprite.alpha = 0.75 * grown * w;
+        }
+        const x0 = x[p];
+        const y0 = y[p];
+        const x1 = x[s];
+        const y1 = y[s];
+        const dx = x1 - x0;
+        const dy = y1 - y0;
+        const len = Math.sqrt(dx * dx + dy * dy);
+        if (len < 22) continue;
+        const fromRoot = parent[p] < 0;
+        const t0x = fromRoot ? dx / len : tangentX[p];
+        const t0y = fromRoot ? dy / len : tangentY[p];
+        const ax = x0 + t0x * len * 0.4;
+        const ay = y0 + t0y * len * 0.4;
+        const bx = x1 - tangentX[s] * len * 0.3;
+        const by = y1 - tangentY[s] * len * 0.3;
+        const amp = Math.min(VIEW.waveAmp, len * 0.05) * grown;
+        const swing = wave - depth[s] * WAVE_LAG + phase[s];
+        const stops = len > 82 ? T3 : T2;
+        const tickLen = (thickness[s] * 2.5 + 3.4 * rootBoost) * grown;
+        const tickThick = 1.85 * rootBoost;
+        for (let k = 0; k < stops.length && ticks < NECK_TICKS; k++) {
+          const t = stops[k];
+          const u = 1 - t;
+          const cx = u * u * u * x0 + 3 * u * u * t * ax + 3 * u * t * t * bx + t * t * t * x1;
+          const cy = u * u * u * y0 + 3 * u * u * t * ay + 3 * u * t * t * by + t * t * t * y1;
+          let tx = 3 * u * u * (ax - x0) + 6 * u * t * (bx - ax) + 3 * t * t * (x1 - bx);
+          let ty = 3 * u * u * (ay - y0) + 6 * u * t * (by - ay) + 3 * t * t * (y1 - by);
+          const inv = 1 / (Math.sqrt(tx * tx + ty * ty) + 1e-6);
+          tx *= inv;
+          ty *= inv;
+          const off = amp * Math.sin(Math.PI * t) * Math.sin(swing - t * WAVE_SPAN);
+          const sprite = this.neckTickSprites[ticks++];
+          sprite.visible = true;
+          sprite.position.set(cx - ty * off, cy + tx * off);
+          sprite.rotation = Math.atan2(ty, tx) + Math.PI / 2;
+          sprite.scale.set(tickLen / BAR_LENGTH, tickThick / 12);
+          sprite.tint = tickTint;
+          sprite.alpha = 0.78 * grown * w;
+        }
       }
     }
-    const thick = 3.8 * Math.sqrt(boost);
-    const capLen = 11.5 * Math.sqrt(boost);
-    const goalY = heads > 0 ? Math.min(-bodyRadius * 1.65, minY - 5 * Math.sqrt(boost)) : -bodyRadius * 1.72;
-    const goalX = (minX + maxX) * 0.5;
-    const goalHalf = Math.max(bodyRadius * 2.0, (maxX - minX) * 0.5 + 22);
-    if (!this.ceilInit) {
-      this.ceilY.set(goalY);
-      this.ceilX.set(goalX);
-      this.ceilHalf.set(goalHalf);
-      this.ceilInit = true;
-    }
-    const cy = this.ceilY.step(goalY, CEIL_W, dt);
-    const cx = this.ceilX.step(goalX, CEIL_W, dt);
-    const half = this.ceilHalf.step(goalHalf, CEIL_W, dt);
-    const span = half * 2;
-    this.ceilBar.position.set(cx, cy);
-    this.ceilBar.scale.set(span / BAR_LENGTH, thick / 12);
-    this.ceilBar.tint = tint;
-    this.ceilBar.alpha = 0.88 * w;
-
-    this.ceilLeft.position.set(cx - half + thick * 0.45, cy + capLen * 0.42);
-    this.ceilRight.position.set(cx + half - thick * 0.45, cy + capLen * 0.42);
-    this.ceilLeft.scale.set(capLen / BAR_LENGTH, thick / 12);
-    this.ceilRight.scale.set(capLen / BAR_LENGTH, thick / 12);
-    this.ceilLeft.tint = this.ceilRight.tint = tint;
-    this.ceilLeft.alpha = this.ceilRight.alpha = 0.88 * w;
-
-    this.ceilShade.position.set(cx, cy + 10 * Math.sqrt(boost));
-    this.ceilShade.scale.set((span * 1.05) / GLOW_SIZE, (22 * Math.sqrt(boost)) / GLOW_SIZE);
-    this.ceilShade.tint = tint;
-    this.ceilShade.alpha = (this.dark ? 0.12 : 0.08) * w;
+    for (let i = ticks; i < this.shownTicks; i++) this.neckTickSprites[i].visible = false;
+    for (let i = rings; i < this.shownRings; i++) this.knotRingSprites[i].visible = false;
+    this.shownTicks = ticks;
+    this.shownRings = rings;
   }
 
   private drawDrops(slots: Slots, bodyRadius: number, w: number, intensity: number, ready: number, boost: number, dt: number): void {
@@ -604,10 +615,13 @@ export class ChallengeFx {
     g.moveTo(-rad - 6, 0).lineTo(-rad + 4.5, 0).moveTo(rad - 4.5, 0).lineTo(rad + 6, 0).stroke({ width: 3.4, color: 0xffffff, cap: "round" });
   }
 
-  private buildPlinth(): void {
-    const g = this.c3Plinth;
-    g.ellipse(0, 0, R * 1.56, R * 1.26).stroke({ width: 3.2, color: 0xffffff });
-    g.moveTo(-R * 1.92, R * 1.2).lineTo(R * 1.92, R * 1.2).stroke({ width: 5.2, color: 0xffffff, cap: "round" });
+  private buildC3Ticks(): void {
+    const g = this.c3Ticks;
+    for (let i = 0; i < 5; i++) {
+      const a = Math.PI / 2 + (i * TAU) / 5;
+      g.moveTo(Math.cos(a) * (R * 1.18), Math.sin(a) * (R * 1.18)).lineTo(Math.cos(a) * (R * 1.5), Math.sin(a) * (R * 1.5));
+    }
+    g.stroke({ width: 3.2, color: 0xffffff, cap: "round" });
   }
 
   private buildAnchor(): void {
@@ -620,25 +634,24 @@ export class ChallengeFx {
     g.circle(rad * Math.cos(Math.PI * 0.14), rad * Math.sin(Math.PI * 0.14), 3.6).fill(0xffffff);
   }
 
-  private buildHex(): void {
-    const drawPoly = (g: Graphics, rad: number, width: number, ticks: boolean): void => {
-      for (let i = 0; i < 6; i++) {
-        const a = -Math.PI / 2 + (i * TAU) / 6;
-        const x = Math.cos(a) * rad;
-        const y = Math.sin(a) * rad;
-        if (i === 0) g.moveTo(x, y);
-        else g.lineTo(x, y);
-      }
-      g.closePath().stroke({ width, color: 0xffffff, join: "round" });
-      if (!ticks) return;
-      for (let i = 0; i < 6; i++) {
-        const a = -Math.PI / 2 + (i * TAU) / 6;
-        g.moveTo(Math.cos(a) * rad, Math.sin(a) * rad).lineTo(Math.cos(a) * (R * 1.24), Math.sin(a) * (R * 1.24));
-      }
-      g.stroke({ width: 3.0, color: 0xffffff, cap: "round" });
-    };
-    drawPoly(this.c7Hex, R * 1.66, 3.6, true);
-    drawPoly(this.c7Outer, R * 1.94, 1.8, false);
+  private buildC5Arcs(): void {
+    const g = this.c5Arcs;
+    const span = 1.08;
+    const top = -Math.PI / 2;
+    g.arc(0, 0, R * 1.3, top - span, top + span).stroke({ width: 3.2, color: 0xffffff, cap: "round" });
+    g.arc(0, 0, R * 1.58, top - span * 0.88, top + span * 0.88).stroke({ width: 2.5, color: 0xffffff, cap: "round" });
+  }
+
+  private buildC7Arcs(): void {
+    const g = this.c7Arcs;
+    const rad = R * 1.44;
+    const seg = (34 * Math.PI) / 180;
+    for (let i = 0; i < 6; i++) {
+      const mid = (i * TAU) / 6;
+      g.moveTo(Math.cos(mid - seg / 2) * rad, Math.sin(mid - seg / 2) * rad);
+      g.arc(0, 0, rad, mid - seg / 2, mid + seg / 2);
+    }
+    g.stroke({ width: 3.4, color: 0xffffff, cap: "round" });
   }
 
   private buildCoreRim(): void {
@@ -657,7 +670,7 @@ export class ChallengeFx {
   }
 
   private hideAll(): void {
-    this.c1Collar.visible = this.c3Plinth.visible = this.c4Anchor.visible = this.c7Hex.visible = this.c7Outer.visible = this.c8CoreRim.visible = this.c9Stasis.visible = false;
+    this.c1Collar.visible = this.c3Ticks.visible = this.c4Anchor.visible = this.c5Arcs.visible = this.c7Arcs.visible = this.c8CoreRim.visible = this.c9Stasis.visible = false;
   }
 
   private clearParticles(): void {
@@ -667,6 +680,10 @@ export class ChallengeFx {
     for (const s of this.dropSprites) s.visible = false;
     for (const s of this.minusSprites) s.visible = false;
     for (const s of this.pulseRings) s.visible = false;
+    for (let i = 0; i < this.shownTicks; i++) this.neckTickSprites[i].visible = false;
+    for (let i = 0; i < this.shownRings; i++) this.knotRingSprites[i].visible = false;
+    this.shownTicks = 0;
+    this.shownRings = 0;
   }
 
   private rand(): number {

@@ -8,7 +8,6 @@ export const DISC_RADIUS = 124;
 export const RING_RADIUS = 114;
 export const SPARKLE_RADIUS = 46;
 export const GLOW_SIZE = 256;
-export const SLEEPY_SIZE = 256;
 export const EMBLEM_SIZE = 128;
 export const PILL_RADIUS = 16;
 export const BAR_LENGTH = 128;
@@ -28,11 +27,11 @@ export const HEAD_TONES = 7;
 const PAD = 16;
 const CELL_W = HEAD.w + PAD;
 const CELL_H = HEAD.h + PAD;
-const PER_ROW = 6;
+const PER_ROW = 7;
 
 export interface Textures {
   disc: Texture;
-  sleepy: Texture;
+  diamond: Texture;
   sparkle: Texture;
   ring: Texture;
   pill: Texture;
@@ -132,6 +131,23 @@ function headCutout(g: CanvasRenderingContext2D): void {
   g.fill();
 }
 
+function cappedHead(g: CanvasRenderingContext2D): void {
+  const u = HEAD.unit;
+  const x = HEAD.w / 2;
+  const y = HEAD.midY;
+  g.beginPath();
+  g.moveTo(x - 0.42 * u, y - 0.56 * u);
+  g.lineTo(x + 0.42 * u, y - 0.56 * u);
+  g.lineTo(x + 1.05 * u, y + 0.75 * u);
+  g.quadraticCurveTo(x, y + 0.25 * u, x - 1.05 * u, y + 0.75 * u);
+  g.closePath();
+  g.fillStyle = g.strokeStyle = WHITE;
+  g.lineWidth = 0.35 * u;
+  g.lineJoin = "round";
+  g.stroke();
+  g.fill();
+}
+
 /** Fills the part of the eye ellipse below a lid line that falls by slope per outward unit. */
 function lidded(g: CanvasRenderingContext2D, cx: number, cy: number, side: number, rx: number, ry: number, tilt: number, lid: number, slope: number): void {
   const w = HEAD.unit * 0.4;
@@ -198,6 +214,7 @@ export class HydraAtlas {
   readonly body: Texture;
   readonly cutout: Texture;
   readonly hollow: Texture;
+  readonly capped: Texture;
   readonly eyes: Texture[] = [];
   private readonly canvas = Object.assign(document.createElement("canvas"), { width: PER_ROW * CELL_W, height: 2 * CELL_H });
   private readonly base = Texture.from(this.canvas);
@@ -209,6 +226,7 @@ export class HydraAtlas {
     for (let f = 0; f < FEELS; f++) this.eyes.push(this.cell(1 + f));
     this.cutout = this.cell(1 + FEELS);
     this.hollow = this.cell(2 + FEELS);
+    this.capped = this.cell(3 + FEELS);
     const g = this.canvas.getContext("2d")!;
     const at = (cell: Texture, draw: () => void): void => {
       g.save();
@@ -224,6 +242,7 @@ export class HydraAtlas {
       headCutout(g);
       g.globalCompositeOperation = "source-over";
     });
+    at(this.capped, () => cappedHead(g));
     for (let f = 0; f < FEELS; f++) {
       at(this.eyes[f], () => {
         g.fillStyle = g.strokeStyle = WHITE;
@@ -250,18 +269,13 @@ export function createTextures(): Textures {
       g.arc(128, 128, DISC_RADIUS, 0, Math.PI * 2);
       g.fill();
     }),
-    sleepy: make(SLEEPY_SIZE, SLEEPY_SIZE, (g) => {
-      g.strokeStyle = "rgba(255,255,255,0.7)";
-      g.lineWidth = 10;
-      g.lineCap = "round";
-      for (const x of [84, 172]) {
-        g.beginPath();
-        g.arc(x, 112, 22, Math.PI * 0.15, Math.PI * 0.85);
-        g.stroke();
-      }
-      g.beginPath();
-      g.arc(128, 150, 16, Math.PI * 0.15, Math.PI * 0.85);
+    diamond: make(256, 256, (g) => {
+      g.fillStyle = g.strokeStyle = WHITE;
+      g.lineWidth = 22;
+      g.lineJoin = "round";
+      polygon(g, [128, 22, 234, 128, 128, 234, 22, 128]);
       g.stroke();
+      g.fill();
     }),
     sparkle: make(96, 96, (g) => {
       g.fillStyle = WHITE;

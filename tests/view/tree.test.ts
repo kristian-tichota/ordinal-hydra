@@ -333,8 +333,8 @@ describe("head placement", () => {
     }
   });
 
-  it("widens the fan, tightens it, and compresses vertical reach for Challenge motion modifiers", () => {
-    const sample = (mod: { fanScale: number; lenScale: number; ceilCompress: number; droopBias: number; swayScale: number }): { spanX: number; topY: number } => {
+  it("scales fan spread and neck reach for Challenge motion modifiers", () => {
+    const sample = (mod: { fanScale: number; lenScale: number; droopBias: number; swayScale: number }): { spanX: number; topY: number } => {
       const buf = new TreeBuf();
       buildNumber(buf, 2543, 0, 10);
       const slots = new Slots();
@@ -354,11 +354,9 @@ describe("head placement", () => {
       }
       return { spanX: maxX - minX, topY: -minY };
     };
-    const plain = sample({ fanScale: 1, lenScale: 1, ceilCompress: 0, droopBias: 0, swayScale: 1 });
-    const wide = sample({ fanScale: 1.18, lenScale: 1, ceilCompress: 0, droopBias: 0, swayScale: 1 });
-    const tight = sample({ fanScale: 0.91, lenScale: 0.88, ceilCompress: 0, droopBias: 0, swayScale: 0.5 });
-    const capped = sample({ fanScale: 1, lenScale: 1, ceilCompress: 0.26, droopBias: 0, swayScale: 1 });
-    expect(wide.spanX).toBeGreaterThan(plain.spanX);
+    const plain = sample({ fanScale: 1, lenScale: 1, droopBias: 0, swayScale: 1 });
+    const tight = sample({ fanScale: 0.95, lenScale: 0.92, droopBias: 0, swayScale: 0.35 });
+    const capped = sample({ fanScale: 1, lenScale: 0.78, droopBias: 0, swayScale: 1 });
     expect(tight.spanX).toBeLessThan(plain.spanX);
     expect(capped.topY).toBeLessThan(plain.topY);
   });

@@ -20,7 +20,7 @@ const DEPTH_DAMP = 0.14;
 const CONVERGE = 2;
 const MAX_FAN = 1.48;
 const CALM = new Float32Array(SLOTS);
-const NEUTRAL: MotionMod = { fanScale: 1, lenScale: 1, ceilCompress: 0, droopBias: 0, swayScale: 1 };
+const NEUTRAL: MotionMod = { fanScale: 1, lenScale: 1, droopBias: 0, swayScale: 1 };
 
 function wrap(a: number): number {
   return a - TAU * Math.round(a / TAU);
@@ -65,7 +65,6 @@ export class Motion {
       let goal = wrap(restSeg[s] - base);
       if (rootKid && mod.fanScale !== 1) goal = Math.max(-MAX_FAN, Math.min(MAX_FAN, goal * mod.fanScale));
       if (mod.droopBias !== 0) goal += mod.droopBias * Math.tanh(restSeg[s] * 2.5);
-      if (mod.ceilCompress !== 0) goal += mod.ceilCompress * 0.42 * Math.sin(restSeg[s]);
       if (fresh[s]) {
         bend[s] = goal;
         vbend[s] = 0;
@@ -76,9 +75,7 @@ export class Motion {
       bend[s] = goal + wrap(bend[s] - goal);
       const stiff = 1 + BRISK_GAIN * brisk[s];
       settle(bend, vbend, s, goal, BEND_W * stiff, step);
-      const cos = Math.cos(restSeg[s]);
-      const lenMul = mod.lenScale * (1 - mod.ceilCompress * cos * cos);
-      const reachGoal = restLen[s] * lenMul * (isHead ? 1 + reach[s] : 1);
+      const reachGoal = restLen[s] * mod.lenScale * (isHead ? 1 + reach[s] : 1);
       settle(len, vlen, s, reachGoal, LEN_W * stiff, step);
       const phase = wave - WAVE_K * depth[s] + WAVE_M * restSeg[s];
       const sway = ((WAVE_AMP * swayGain) / (1 + DEPTH_DAMP * Math.max(0, depth[s] - 1))) * (Math.sin(phase) + 0.5 * Math.sin(PHI * phase));
