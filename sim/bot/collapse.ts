@@ -21,6 +21,7 @@ export class CollapsePolicy {
   attempting = false;
   /** Played time at which an attempt gives up. */
   giveUp = Infinity;
+  private kept = 0;
 
   constructor(private readonly journal: Journal) {}
 
@@ -65,7 +66,7 @@ export class CollapsePolicy {
     return true;
   }
 
-  /** Spreads Cardinals, converts ℵ into ℵω for the next Aleph upgrade, and buys automation. */
+  /** Spreads Cardinals, converts ℵ into ℵω, and spends ℵω on Aleph upgrades and automation. */
   spend(s: State): void {
     const c = s.collapse;
     if (canDistribute(s)) distribute(s);
@@ -80,13 +81,15 @@ export class CollapsePolicy {
     }
     const next = ALEPH_UPGRADES.findIndex((u, i) => !u.locked && !hasAleph(s, i + 1) && alephVisible(s, i + 1));
     const cost = next >= 0 ? ALEPH_UPGRADES[next].cost : singularityUnlocked(s) ? singularityCost(s, "nw").toNumber() : Infinity;
-    const least = Math.min(c.points[0].toNumber(), c.points[1].toNumber(), c.points[2].toNumber());
-    if (c.omega.lt(cost) && least >= OMEGA_RESERVE * (cost - c.omega.toNumber())) while (c.omega.lt(cost) && buyOmega(s, cost - c.omega.toNumber() > 4));
-    if (next >= 0) {
-      if (alephAvailable(s, next + 1)) {
-        buyAleph(s, next + 1);
-        this.journal.note(s.playedMs, "aleph", `${next + 1}: ${ALEPH_UPGRADES[next].text}`);
-      }
+    const least = (): number => Math.min(c.points[0].toNumber(), c.points[1].toNumber(), c.points[2].toNumber());
+    if (milestone(s, 10) && least() >= Math.max(2, 2 * this.kept)) {
+      buyOmega(s, true);
+      this.kept = least();
+    }
+    if (c.omega.lt(cost) && least() >= OMEGA_RESERVE * (cost - c.omega.toNumber())) while (c.omega.lt(cost) && buyOmega(s, cost - c.omega.toNumber() > 4));
+    if (next >= 0 && alephAvailable(s, next + 1)) {
+      buyAleph(s, next + 1);
+      this.journal.note(s.playedMs, "aleph", `${next + 1}: ${ALEPH_UPGRADES[next].text}`);
     }
     const far = next < 0 || c.omega.toNumber() * AUTO_SPEND < ALEPH_UPGRADES[next].cost;
     if (!milestone(s, 10) || !far) return;

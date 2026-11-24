@@ -81,7 +81,7 @@ export class Challenges {
   commit(s: State, c: number, deadline = Infinity, list?: readonly number[]): boolean {
     if (!canEnter(s, c)) return false;
     this.loadout.equip(s, c, list);
-    if (!this.loadout.ready(s) || !canEnter(s, c)) {
+    if (!canEnter(s, c)) {
       this.loadout.equip(s, 0);
       return false;
     }

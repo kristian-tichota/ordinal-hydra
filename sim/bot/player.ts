@@ -31,6 +31,7 @@ const ATTEMPT_SHARE = 2;
 const GIVE_UP_SHARE = 1.5;
 const AHEAD_BOOSTS = 3;
 const KEEP_MS = 60_000;
+const KEEP_HORIZON_MS = 10 * 60_000;
 const FIRST_TRY_MS = 2 * 3600e3;
 const LAST_TRY_MS = 24 * 3600e3;
 const RETRY_SHARE = 4;
@@ -40,6 +41,7 @@ const MIN_REPLAN_MS = 10 * 60_000;
 const CHALLENGE_IDS = [1, 2, 3, 4, 5, 6, 7, 8];
 const TIER_3 = 12;
 const AUTO_COMPLETE = 1.5;
+const EASY_COMPLETIONS = [3, 3, 0, 0, 0, 0, 0, 3];
 
 /** A recorded choice: Challenge c with a build, or the main build when 0. */
 interface Step {
@@ -246,10 +248,7 @@ export class Player {
     if (this.trying >= 0 && sluggish(s) > this.trying) {
       this.tryMs = FIRST_TRY_MS;
       this.triedAt = -Infinity;
-    } else if (this.trying >= 0) {
-      this.tryMs = Math.min(2 * this.tryMs, LAST_TRY_MS);
-      this.singularity.want(s);
-    }
+    } else if (this.trying >= 0) this.tryMs = Math.min(2 * this.tryMs, LAST_TRY_MS);
     this.trying = -1;
     col.attempting = false;
     col.giveUp = Infinity;
@@ -265,6 +264,7 @@ export class Player {
     const plain = normal.until(() => normal.collapses > 0, t0 + Math.min(CYCLE_LIMIT_MS, CYCLE_SHARE * this.cycleMs));
     const before = sluggish(s);
     const trial = run(true);
+    if (col.next(s) <= 1) trial.s.completions = [...EASY_COMPLETIONS];
     const reached = trial.until((x) => sluggish(x) > before, Math.min(t0 + CYCLE_LIMIT_MS, t0 + ATTEMPT_SHARE * (plain - t0)));
     this.journal.note(s.playedMs, "cycle", `normal ${((plain - t0) / 3600e3).toFixed(1)} h · milestone ≤ ${col.next(s)} ${((reached - t0) / 3600e3).toFixed(1)} h`);
     if (reached === Infinity && t0 - this.triedAt < RETRY_SHARE * this.tryMs) return;
@@ -283,7 +283,7 @@ export class Player {
     p.collapsing.hold = true;
     let keep = false;
     for (let k = 1; k <= AHEAD_BOOSTS && !keep; k++) {
-      if (p.until((x) => x.boosts >= s.boosts + k, s.playedMs + Math.min(HORIZON_MS, Math.max(KEEP_MS, s.playedMs - this.cycleAt))) === Infinity) break;
+      if (p.until((x) => x.boosts >= s.boosts + k, s.playedMs + Math.min(HORIZON_MS, Math.max(KEEP_HORIZON_MS, s.playedMs - this.cycleAt))) === Infinity) break;
       ratchetCardinals(p.s);
       keep = p.s.collapse.maxCard.toNumber() / p.s.collapse.seconds > now;
     }
@@ -380,7 +380,7 @@ export class Player {
     const boosted = (x: State): boolean => x.boosts > boosts || (capped && x.collapse.peak);
     const completed = (c: number) => (x: State): boolean => x.completions[c - 1] > s.completions[c - 1];
     let boostAt = Infinity;
-    let horizon = t0 + HORIZON_MS;
+    let horizon = capped ? Math.min(t0 + HORIZON_MS, Math.max(t0 + CHUNK_MS, this.collapsing.giveUp)) : t0 + HORIZON_MS;
     for (let chunk = CHUNK_MS, t = t0 + chunk; ; chunk = Math.min(2 * chunk, MAX_CHUNK_MS), t += chunk) {
       const end = Math.min(t, horizon);
       if (boostAt === Infinity) {

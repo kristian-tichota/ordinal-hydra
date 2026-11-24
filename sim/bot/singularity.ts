@@ -11,14 +11,12 @@ const FARM_MS = 8 * 3600e3;
 const REST_MS = 30 * 60_000;
 const STALLED = 3;
 const FLAT_MARKUPS = 3;
-const WANT_MS = 3600e3;
 
 /** Plays the Dark layer and the Singularity, farming decrementy in Challenge 8 for Dark Manifolds. */
 export class SingularityPolicy {
   private shownLevel = 1;
   private farmSince = -1;
   private restUntil = 0;
-  private wantUntil = -Infinity;
   private push = { best: 0, flat: 0, idle: false };
   private high = false;
 
@@ -26,11 +24,6 @@ export class SingularityPolicy {
 
   get farming(): boolean {
     return this.farmSince >= 0;
-  }
-
-  /** Asks for one farming session before the Singularity, to start within the next hour. */
-  want(s: State): void {
-    this.wantUntil = s.playedMs + WANT_MS;
   }
 
   step(s: State): void {
@@ -70,8 +63,7 @@ export class SingularityPolicy {
       return;
     }
     if (!darkUnlocked(s) || s.challenge !== 0 || s.gameMs < this.restUntil || !canEnter(s, EIGHT)) return;
-    if (!singularityUnlocked(s) && s.playedMs > this.wantUntil) return;
-    this.wantUntil = -Infinity;
+    if (!singularityUnlocked(s)) return;
     s.collapse.qol.autoComplete = false;
     enterChallenge(s, EIGHT);
     this.farmSince = s.gameMs;
