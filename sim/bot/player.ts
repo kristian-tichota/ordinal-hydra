@@ -93,6 +93,7 @@ export class Player {
   private kept = { boosts: -1, at: -Infinity, keep: false };
   private triedAt = -Infinity;
   private previewAt = -Infinity;
+  private preview = false;
   private tryMs = FIRST_TRY_MS;
   private trying = -1;
   private cycleAt = -Infinity;
@@ -261,9 +262,10 @@ export class Player {
     this.trying = -1;
     col.attempting = false;
     col.giveUp = Infinity;
-    if (!this.lookahead || col.next(s) === Infinity || this.cycleMs === Infinity) return;
-    const run = (attempt: boolean): Player => {
-      const p = this.fork();
+    if (!this.lookahead || this.preview || col.next(s) === Infinity || this.cycleMs === Infinity) return;
+    const run = (attempt: boolean, look = false): Player => {
+      const p = this.fork(0, undefined, look);
+      p.preview = true;
       p.script = this.script;
       p.collapsing.attempting = attempt;
       return p;
@@ -275,9 +277,10 @@ export class Player {
     const normal = run(false);
     const plain = last ? t0 + this.cycleMs : normal.until(() => normal.collapses > 0, t0 + Math.min(CYCLE_LIMIT_MS, CYCLE_SHARE * this.cycleMs));
     const before = sluggish(s);
-    const trial = run(true);
+    const trial = run(true, !last);
     if (last) trial.s.completions = [...EASY_COMPLETIONS];
-    const reached = trial.until((x) => sluggish(x) > before, last ? t0 + LAST_ATTEMPT_MS : Math.min(t0 + CYCLE_LIMIT_MS, t0 + ATTEMPT_SHARE * (plain - t0)));
+    const span = plain < Infinity ? plain - t0 : this.cycleMs;
+    const reached = trial.until((x) => sluggish(x) > before, last ? t0 + LAST_ATTEMPT_MS : Math.min(t0 + CYCLE_LIMIT_MS, t0 + ATTEMPT_SHARE * span));
     this.journal.note(s.playedMs, "cycle", `normal ${((plain - t0) / 3600e3).toFixed(1)} h · milestone ≤ ${col.next(s)} ${((reached - t0) / 3600e3).toFixed(1)} h`);
     if (reached === Infinity && (last || t0 - this.triedAt < RETRY_SHARE * this.tryMs)) return;
     this.triedAt = t0;
@@ -318,9 +321,9 @@ export class Player {
     return done(s) ? s.playedMs : Infinity;
   }
 
-  /** Copies the player without lookahead, Arena or puzzles, optionally inside Challenge c. */
-  private fork(c = 0, list?: readonly number[]): Player {
-    const p = new Player({ ...this.habits, arena: false, puzzleMs: Infinity, plan: "root" }, false, deserialize(serialize(this.s)), false);
+  /** Copies the player without Arena or puzzles, optionally inside Challenge c or with lookahead. */
+  private fork(c = 0, list?: readonly number[], look = false): Player {
+    const p = new Player({ ...this.habits, arena: false, puzzleMs: Infinity, plan: "root" }, false, deserialize(serialize(this.s)), look);
     p.wall = this.wall;
     p.awakeUntil = this.awakeUntil;
     p.dt = FORK_DT;
