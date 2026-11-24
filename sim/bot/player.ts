@@ -35,7 +35,7 @@ const FIRST_TRY_MS = 2 * 3600e3;
 const LAST_TRY_MS = 24 * 3600e3;
 const RETRY_SHARE = 4;
 const HORIZON_MS = 24 * 3600e3;
-const REPLAN_MS = 6 * 3600e3;
+const REPLAN_MS = 2 * 3600e3;
 const MIN_REPLAN_MS = 10 * 60_000;
 const CHALLENGE_IDS = [1, 2, 3, 4, 5, 6, 7, 8];
 const TIER_3 = 12;
@@ -185,7 +185,7 @@ export class Player {
     }
     this.solve();
     this.tree.step(s);
-    this.incrementy.step(s);
+    if (this.incrementy.step(s)) this.planAt = 0;
     this.singularity.step(s);
     if (this.verse.step(s) || this.singularity.farming) return;
     if (this.omega.step(s)) return;

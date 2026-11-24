@@ -39,8 +39,11 @@ export class IncrementyPolicy {
     }
   }
 
-  step(s: State): void {
+  /** Spends Incrementy and returns whether a one-time upgrade or a Manifold was gained. */
+  step(s: State): boolean {
+    const before = s.iups.reduce((n, v, i) => n + (INCREMENTY_UPGRADES[i].repeat ? 0 : v), 0) + s.manifolds;
     this.spend(s);
     if (canManifold(s)) manifold(s);
+    return s.iups.reduce((n, v, i) => n + (INCREMENTY_UPGRADES[i].repeat ? 0 : v), 0) + s.manifolds > before;
   }
 }
