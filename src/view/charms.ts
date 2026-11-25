@@ -1,12 +1,12 @@
 import { Container, Mesh, MeshGeometry, type Sprite, Texture } from "pixi.js";
-import { CHARMS, ROLE, SOLARIZED, VIEW } from "../config";
+import { ASPECTS, ROLE, SOLARIZED, VIEW } from "../config";
 import { Curve, Discs, hull, ray, stroke, strokeIndices, strokeRows } from "./band";
 import { DYING, LIVE, SLOTS, type Slots } from "./slots";
 import { Spring, settle } from "./spring";
 import { DISC_RADIUS, EMBLEM_SIZE, type Textures, centered, mix } from "./textures";
 
 export const HYDRIA = 0;
-export const LYRE = 1;
+export const SPIRE = 1;
 export const AEGIS = 2;
 export const MOLY = 3;
 
@@ -35,12 +35,12 @@ const GLIDE_W = 14;
 export class Charms {
   readonly layer = new Container();
   private readonly blobs: Sprite[] = [];
-  private readonly lyre: Sprite;
+  private readonly spire: Sprite;
   private readonly moly: Sprite;
-  private readonly shown = new Float32Array(CHARMS.length);
-  private readonly flashed = new Float32Array(CHARMS.length);
-  private readonly px = new Float32Array(CHARMS.length);
-  private readonly py = new Float32Array(CHARMS.length);
+  private readonly shown = new Float32Array(ASPECTS.length);
+  private readonly flashed = new Float32Array(ASPECTS.length);
+  private readonly px = new Float32Array(ASPECTS.length);
+  private readonly py = new Float32Array(ASPECTS.length);
   private readonly from = new Spring();
   private readonly to = new Spring();
   private placed = false;
@@ -74,9 +74,9 @@ export class Charms {
     this.wrap.visible = false;
     this.layer.addChild(this.wrap);
     for (let i = 0; i < BLOBS; i++) this.blobs.push(centered(tex.disc, this.layer));
-    this.lyre = centered(tex.charms[LYRE], this.layer);
+    this.spire = centered(tex.charms[SPIRE], this.layer);
     this.moly = centered(tex.charms[MOLY], this.layer);
-    this.lyre.tint = this.moly.tint = ROLE.hydra;
+    this.spire.tint = this.moly.tint = ROLE.hydra;
   }
 
   setTheme(bg: number): void {
@@ -107,12 +107,12 @@ export class Charms {
   /** Draws the worn charms on a hydra whose body has radius r. */
   draw(slots: Slots, r: number, scale: number, dt: number, time: number): void {
     const { shown, flashed } = this;
-    for (let i = 0; i < CHARMS.length; i++) {
+    for (let i = 0; i < ASPECTS.length; i++) {
       shown[i] += (((this.mask >> i) & 1) - shown[i]) * (1 - Math.exp(-dt * SHOW_W));
       flashed[i] = Math.max(0, flashed[i] - dt * FLASH_FADE);
     }
     this.water(slots, r);
-    this.hold(this.lyre, LYRE, -1, r, time);
+    this.hold(this.spire, SPIRE, -1, r, time);
     this.hold(this.moly, MOLY, 1, r, time + 1.7);
     this.aegis(slots, r, scale, dt);
   }

@@ -1,5 +1,6 @@
 import Decimal from "break_eternity.js";
-import { CHARMS, COLLAPSE, CORE, OPPONENTS, PERKS, type PerkId, ROUTES, SAVE_KEY, SAVE_VERSION, type Style } from "../config";
+import { ASPECTS, COLLAPSE, CORE, LAWS, OPPONENTS, PERKS, type PerkId, ROUTES, SAVE_KEY, SAVE_VERSION, type Style } from "../config";
+import type { GiftMode } from "../math/battle";
 import { OmegaNum } from "../math/hyper";
 import { stepPlayground } from "./playground";
 
@@ -31,7 +32,20 @@ export interface State {
   autoMax: boolean;
   autoMarkup: boolean;
   acc: { succ: number; lim: number; max: number; markup: number; passive: number; perk: number; psi: number };
-  arena: { steady: number; growing: number; pick: number; charms: boolean[]; worn: boolean[]; rage: number; tiers: Record<Style, number>; psiTiers: Record<Style, number>; rest: Record<Style, number> };
+  arena: {
+    steady: number;
+    laws: boolean[];
+    pick: number;
+    gift: number;
+    giftPick: number;
+    brood: boolean;
+    giftMode: GiftMode;
+    aspects: boolean[];
+    aspect: number;
+    tiers: Record<Style, number>;
+    psiTiers: Record<Style, number>;
+    rest: Record<Style, number>;
+  };
   /** Identifiers of solved puzzles. */
   puzzles: string[];
   tree: Tree;
@@ -199,7 +213,20 @@ export function fresh(): State {
     autoMax: true,
     autoMarkup: true,
     acc: { succ: 0, lim: 0, max: 0, markup: 0, passive: 0, perk: 0, psi: 0 },
-    arena: { steady: 0, growing: 0, pick: 0, charms: CHARMS.map(() => false), worn: CHARMS.map(() => false), rage: 0, tiers, psiTiers, rest },
+    arena: {
+      steady: 0,
+      laws: LAWS.map(() => false),
+      pick: 0,
+      gift: 0,
+      giftPick: 0,
+      brood: false,
+      giftMode: "rage",
+      aspects: ASPECTS.map(() => false),
+      aspect: -1,
+      tiers,
+      psiTiers,
+      rest,
+    },
     puzzles: [],
     tree: { root: 0, held: ROUTES.map(() => 0), still: 0, fade: 0, seen: [0, 0, 0, 1, 0], peaks: new Array<number>(6).fill(0), resets: [0, 0, 0] },
     playground: { milestones: [], toys: [] },
@@ -267,7 +294,7 @@ export function serialize(s: State): string {
   return JSON.stringify(s, replace);
 }
 
-const ARENA_REWORK = 3;
+const ARENA_REWORK = 4;
 const PERK_SWITCHES: Readonly<Record<string, PerkId>> = { perkAutoMarkup: "autoMarkup", perkAutoShift: "autoShift", perkSmartMax: "smartMax" };
 
 /** Moves the three perk switches of older saves into the per-perk switches. */
@@ -312,11 +339,11 @@ function moveSandals(raw: unknown): void {
 /** Parses a save and records playground progress it already proves; saves from before the Arena rework restart the Arena. */
 export function deserialize(text: string): State {
   const raw: unknown = JSON.parse(text, revive);
+  moveSandals(raw);
   if (raw && typeof raw === "object" && Number((raw as { version?: unknown }).version ?? 0) < ARENA_REWORK) Reflect.deleteProperty(raw, "arena");
   movePerkSwitches(raw);
   renameOpponents(raw);
   movePuzzles(raw);
-  moveSandals(raw);
   const s = merge(fresh(), raw);
   s.version = SAVE_VERSION;
   stepPlayground(s);

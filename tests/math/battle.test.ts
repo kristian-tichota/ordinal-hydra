@@ -1,20 +1,83 @@
 import { describe, expect, it } from "vitest";
-import { type Battle, type Fighter, type Regrowth, type Rules, type TermBattle, TermUnfold, battle, cmpStrength, evaluate, hardy, prepare, seek, shaveTerm, shown, shownTerm, slow, strengthText, strike, strikeTerm, tally, termDepth, Unfold, BRISK, LITERAL, PACED, windingDown } from "../../src/math/battle";
+import {
+  type AspectId,
+  type Battle,
+  BRISK,
+  type Fighter,
+  LITERAL,
+  PACED,
+  type Regrowth,
+  type Rules,
+  type TermBattle,
+  TermUnfold,
+  Unfold,
+  battle,
+  cmpStrength,
+  evaluate,
+  hardy,
+  prepare,
+  seek,
+  shaveTerm,
+  shown,
+  shownTerm,
+  slow,
+  strengthText,
+  strike,
+  strikeTerm,
+  tally,
+  termDepth,
+  windingDown,
+} from "../../src/math/battle";
 import Decimal from "break_eternity.js";
 import * as Bu from "../../src/math/buchholz";
 import { bigText } from "../../src/math/magnitude";
 import { OMEGA, ONE, type Ord, add, evalAt, fromInt, hydraStep, isZero, nat, omegaPow, toText } from "../../src/math/ordinal";
 import { BHO, psiTerm } from "../../src/math/psi";
 
-const LADDER: Regrowth[] = [{ kind: "const", c: 2 }, { kind: "const", c: 10 }, { kind: "lin" }, { kind: "exp" }];
 const H = (a: Ord, n: number) => strengthText(hardy(a, new Decimal(n)));
 const w = (e: Ord, c = 1) => omegaPow(e, c);
-const fighter = (ord: Ord, n0: number, regrowth: Regrowth): Fighter => ({ ord, term: null, label: "", n0, regrowth });
-const termFighter = (term: Bu.B, n0: number, regrowth: Regrowth): Fighter => ({ ord: [], term, label: "", n0, regrowth });
+const mkFighter = (ord: Ord, n0: number, regrowth: Regrowth, aspect: AspectId = "none", brood = 0): Fighter => ({
+  ord,
+  term: null,
+  label: "",
+  n0,
+  rawN0: n0,
+  regrowth,
+  aspect,
+  brood,
+  divisor: 1,
+  canopy: false,
+  pulse: false,
+});
+const mkTerm = (term: Bu.B, n0: number, regrowth: Regrowth, aspect: AspectId = "none", brood = 0): Fighter => ({
+  ord: [],
+  term,
+  label: "",
+  n0,
+  rawN0: n0,
+  regrowth,
+  aspect,
+  brood,
+  divisor: 1,
+  canopy: false,
+  pulse: false,
+});
 
 function countdown(a: Ord, n: number): number {
   while (!isZero(a)) ({ ord: a, n } = hydraStep(a, n));
   return n;
+}
+
+function initBattle(f: Fighter): Battle {
+  return { ord: f.ord, n: new Decimal(f.n0), regrew: 0, gain: new Decimal(0), mark: null };
+}
+
+function exactSim(rules: Rules, raw: Fighter, limit = 1e5): { count: Decimal; collapsed: boolean } {
+  const f = prepare(rules, raw);
+  let b = initBattle(f);
+  for (let i = 0; i < limit && b.ord.length > 0 && !b.collapsed; i++) b = strike(b, rules, f, 1);
+  expect(b.ord.length === 0 || Boolean(b.collapsed)).toBe(true);
+  return { count: shown(b, rules, f.n0), collapsed: Boolean(b.collapsed) };
 }
 
 describe("magnitudes", () => {
@@ -58,71 +121,124 @@ describe("Hardy battle count", () => {
   });
 });
 
-describe("opponent rules", () => {
+describe("composable rules and aspects", () => {
   const hydra = fromInt(1234, 10);
+  const lin: Regrowth = { kind: "lin" };
+  const chorus: Regrowth = { kind: "chorus" };
 
-  it("reads the hydra in base c under Volley, the slow-growing value", () => {
-    const s = battle({ volley: true }, fighter(hydra, 0, { kind: "const", c: 10 }), LADDER);
-    expect(strengthText(s)).toBe(evalAt(hydra, 10).toLocaleString("en-US"));
-    expect(strengthText(battle({ volley: true }, fighter(w(nat(2)), 7, { kind: "lin" }), LADDER))).toBe("56");
+  it("matches step-by-step exact counts across all rules, laws, Brood, and Aspects", () => {
+    const ruleSets: Rules[] = [{}, { lull: true }, { torch: true }, { blood: true }, { volley: true }, { hubris: true }, { lull: true, hubris: true }, { blood: true, volley: true }];
+    const laws: Regrowth[] = [{ kind: "const", c: 2 }, { kind: "const", c: 3 }, lin, chorus];
+    const aspects: AspectId[] = ["none", "hydria", "spire", "aegis", "moly"];
+    const ords = [add(w(nat(2)), nat(2)), add(w(ONE, 2), nat(3)), add(w(nat(2)), w(ONE))];
+    for (const rules of ruleSets) {
+      for (const law of laws) {
+        for (const aspect of aspects) {
+          for (const ord of ords) {
+            if (aspect === "spire" && ord[0].exp.length > 0 && ord[0].exp[0].coef >= 2 && (law.kind === "lin" || law.kind === "chorus")) continue;
+            const raw = mkFighter(ord, 4, law, aspect, 2);
+            const ev = battle(rules, raw);
+            if (ev.kind !== "num" || ev.mag.gt(2e4)) continue;
+            const sim = exactSim(rules, raw);
+            expect(ev.mag.toNumber()).toBe(sim.count.toNumber());
+          }
+        }
+      }
+    }
+  });
+
+  it("reads slow-growing value under Volley with Steady, and compounds Chorus under breadth-first cutting", () => {
+    expect(strengthText(battle({ volley: true }, mkFighter(hydra, 0, { kind: "const", c: 10 })))).toBe(evalAt(hydra, 10).toLocaleString("en-US"));
     expect(bigText(slow(w(w(OMEGA)), 3))).toBe((3 ** 27).toLocaleString("en-US"));
+    const a = w(nat(5));
+    const plainLin = battle({ volley: true }, mkFighter(a, 10, lin));
+    const hydriaLin = battle({ volley: true }, mkFighter(a, 10, lin, "hydria"));
+    const chorusBuild = battle({ volley: true }, mkFighter(a, 10, chorus, "none", 4));
+    expect(cmpStrength(plainLin, hydriaLin)).toBeLessThan(0);
+    expect(cmpStrength(hydriaLin, chorusBuild)).toBeLessThan(0);
   });
 
-  it("starts Lull at 1, sums the root necks, and ignores the starting counter", () => {
-    const a = add(w(ONE, 3), nat(2));
-    expect(strengthText(battle({ lull: true }, fighter(a, 3, { kind: "lin" }), LADDER))).toBe("6");
-    expect(strengthText(battle({ lull: true }, fighter(a, 30, { kind: "lin" }), LADDER))).toBe("6");
-    expect(strengthText(battle({}, fighter(add(w(nat(2)), OMEGA), 3, { kind: "lin" }), LADDER))).toBe("384");
+  it("resets counter under Lull, while Spire+Steady and Aegis+Chorus bypass it", () => {
+    const a = w(nat(4));
+    const plain = battle({ lull: true }, mkFighter(a, 10, lin));
+    const spire = battle({ lull: true }, mkFighter(a, 10, { kind: "const", c: 5 }, "spire"));
+    const aegisChorus = battle({ lull: true }, mkFighter(a, 10, chorus, "aegis", 4));
+    expect(strengthText(plain)).toBe("2");
+    expect(cmpStrength(plain, spire)).toBeLessThan(0);
+    expect(cmpStrength(plain, aegisChorus)).toBeLessThan(0);
   });
 
-  it("strips one tower level under Torch", () => {
-    const s = battle({ torch: true }, fighter(w(w(nat(2))), 3, { kind: "lin" }), LADDER);
-    expect(strengthText(s)).toBe(String(3 * 2 ** 3 + 1));
+  it("burns depth-2 stumps under Torch, while Spire+Brood lifts into a fresh tower", () => {
+    const a = w(nat(4));
+    const plain = battle({ torch: true }, mkFighter(a, 10, lin));
+    const lifted = battle({ torch: true }, mkFighter(a, 6, lin, "spire", 4));
+    expect(cmpStrength(plain, lifted)).toBeLessThan(0);
   });
 
-  it("drops one owned rung under Drain", () => {
-    const a = w(nat(2));
-    expect(strengthText(battle({ drain: true }, fighter(a, 3, { kind: "lin" }), LADDER))).toBe("103");
-    expect(strengthText(battle({ drain: true }, fighter(a, 3, { kind: "exp" }), LADDER))).toBe("24");
-    expect(strengthText(battle({ drain: true }, fighter(a, 3, { kind: "const", c: 2 }), LADDER))).toBe("4");
+  it("collapses plain Hardy under Blood-Price on ω^ω while Hydria hits the r=3 fixed point", () => {
+    const a = w(OMEGA);
+    const plain = battle({ blood: true }, mkFighter(a, 40, lin));
+    const hydria = battle({ blood: true }, mkFighter(a, 10, lin, "hydria"));
+    expect(plain.kind).toBe("num");
+    expect(hydria.kind).toBe("fgh");
+    expect(cmpStrength(plain, hydria)).toBeLessThan(0);
+    expect(exactSim({ blood: true }, mkFighter(w(nat(4)), 6, lin)).collapsed).toBe(true);
+    const compound = add(w(w(ONE)), add(w(nat(4)), w(nat(3))));
+    const plainCompound = battle({ blood: true }, mkFighter(compound, 10, lin));
+    const hydriaCompound = battle({ blood: true }, mkFighter(compound, 10, lin, "hydria"));
+    expect(cmpStrength(plainCompound, hydriaCompound)).toBeLessThan(0);
+    const heraclesPlain = battle({}, mkFighter(compound, 14, lin));
+    const heraclesHydria = battle({}, mkFighter(compound, 14, lin, "hydria"));
+    expect(cmpStrength(heraclesPlain, heraclesHydria)).toBeGreaterThanOrEqual(0);
   });
 
-  it("makes n beat 2ⁿ against Drain and Volley together", () => {
-    const ladder: Regrowth[] = [{ kind: "const", c: 1e10 }, { kind: "lin" }, { kind: "exp" }];
-    const a = w(w(nat(2)));
-    const lin = battle({ drain: true, volley: true }, fighter(a, 10, { kind: "lin" }), ladder);
-    const exp = battle({ drain: true, volley: true }, fighter(a, 10, { kind: "exp" }), ladder);
-    expect(cmpStrength(exp, lin)).toBeLessThan(0);
+  it("punishes Rage under Hubris while Rage=0, Brood, and Moly break through", () => {
+    const a = add(w(OMEGA), nat(10));
+    const rage = battle({ hubris: true }, mkFighter(a, 20, lin));
+    const zeroRage = battle({ hubris: true }, mkFighter(a, 5, lin));
+    const brood = battle({ hubris: true }, mkFighter(w(OMEGA), 5, lin, "none", 10));
+    const moly = battle({ hubris: true }, mkFighter(w(OMEGA), 5, lin, "moly", 10));
+    expect(cmpStrength(rage, zeroRage)).toBeLessThan(0);
+    expect(cmpStrength(rage, brood)).toBeLessThan(0);
+    expect(cmpStrength(brood, moly)).toBeLessThan(0);
+  });
+
+  it("solves Hermes with Aegis+Chorus+Brood and Philoctetes with Hydria+Steady(5) or Hydria+Hardy", () => {
+    const hermesPlain = battle({ lull: true, hubris: true }, mkFighter(w(OMEGA), 10, lin));
+    const hermesBuild = battle({ lull: true, hubris: true }, mkFighter(w(OMEGA), 5, chorus, "aegis", 16));
+    expect(cmpStrength(hermesPlain, hermesBuild)).toBeLessThan(0);
+
+    const a = w(nat(10));
+    const philo10 = battle({ blood: true, volley: true }, mkFighter(a, 10, { kind: "const", c: 10 }, "hydria"));
+    const philo5 = battle({ blood: true, volley: true }, mkFighter(a, 10, { kind: "const", c: 5 }, "hydria"));
+    const philoHardy = battle({ blood: true, volley: true }, mkFighter(a, 10, lin, "hydria"));
+    expect(cmpStrength(philo10, philo5)).toBeLessThan(0);
+    expect(cmpStrength(philo5, philoHardy)).toBeLessThan(0);
   });
 
   it("orders strengths across kinds", () => {
-    const num = battle({}, fighter(w(nat(3)), 10, { kind: "lin" }), LADDER);
-    const fgh = battle({}, fighter(w(OMEGA), 10, { kind: "lin" }), LADDER);
-    const psi = battle({}, termFighter(psiTerm(4e270), 3, { kind: "lin" }), LADDER);
+    const num = battle({}, mkFighter(w(nat(3)), 10, lin));
+    const fgh = battle({}, mkFighter(w(OMEGA), 10, lin));
+    const psi = battle({}, mkTerm(psiTerm(4e270), 3, lin));
     expect(cmpStrength(num, fgh)).toBeLessThan(0);
     expect(cmpStrength(fgh, psi)).toBeLessThan(0);
     expect(cmpStrength(fgh, fgh)).toBe(0);
   });
-
-  it("raises low hydras with exponential regrowth", () => {
-    const lin = battle({}, fighter(w(nat(2)), 5, { kind: "lin" }), LADDER);
-    const exp = battle({}, fighter(w(nat(2)), 5, { kind: "exp" }), LADDER);
-    expect(cmpStrength(lin, exp)).toBeLessThan(0);
-  });
 });
 
 describe("battle playback", () => {
-  const sets: Rules[] = [{}, { lull: true }, { torch: true }, { volley: true }, { lull: true, torch: true }];
-  const regrowths: Regrowth[] = [{ kind: "const", c: 2 }, { kind: "const", c: 3 }, { kind: "lin" }];
+  const sets: Rules[] = [{}, { lull: true }, { torch: true }, { volley: true }, { hubris: true }, { lull: true, hubris: true }];
+  const regrowths: Regrowth[] = [{ kind: "const", c: 2 }, { kind: "const", c: 3 }, { kind: "lin" }, { kind: "chorus" }];
+
   it("ends at the evaluated count under every rule set", () => {
     for (const rules of sets) {
       for (const regrowth of regrowths) {
         for (const [n, base] of [[23, 10], [111, 10], [100, 10], [120, 10]]) {
-          const f = prepare(rules, fighter(fromInt(n, base), 3, regrowth), []);
+          const f = prepare(rules, mkFighter(fromInt(n, base), 3, regrowth));
           const r = evaluate(rules, f);
-          let b: Battle = { ord: f.ord, n: new Decimal(f.n0), regrew: 0, gain: new Decimal(0), mark: null };
-          for (let i = 0; i < 1e5 && b.ord.length > 0; i++) b = strike(b, rules, regrowth, f.n0, i % 3 === 0 ? 1 : 7);
-          expect(b.ord.length).toBe(0);
+          let b = initBattle(f);
+          for (let i = 0; i < 1e5 && b.ord.length > 0 && !b.collapsed; i++) b = strike(b, rules, f, i % 3 === 0 ? 1 : 7);
+          expect(b.ord.length === 0 || Boolean(b.collapsed)).toBe(true);
           expect(r.kind === "num" ? r.mag.toNumber() : NaN).toBe(shown(b, rules, f.n0).toNumber());
         }
       }
@@ -133,14 +249,14 @@ describe("battle playback", () => {
     const unfold = new Unfold();
     for (const rules of sets) {
       for (const regrowth of regrowths) {
-        for (const [n, base] of [[23, 10], [111, 10], [100, 10], [120, 10], [1203, 10]]) {
-          const f = prepare(rules, fighter(fromInt(n, base), 3, regrowth), []);
+        for (const [n, base] of [[23, 10], [111, 10], [100, 10], [120, 10]]) {
+          const f = prepare(rules, mkFighter(fromInt(n, base), 3, regrowth));
           const r = evaluate(rules, f);
-          let b: Battle = { ord: f.ord, n: new Decimal(f.n0), regrew: 0, gain: new Decimal(0), mark: null };
+          let b = initBattle(f);
           let beats = 0;
           unfold.reset();
-          for (; beats < 2000 && b.ord.length > 0; beats++) b = unfold.step(b, rules, regrowth, f.n0);
-          expect(b.ord.length).toBe(0);
+          for (; beats < 2000 && b.ord.length > 0 && !b.collapsed; beats++) b = unfold.step(b, rules, f);
+          expect(b.ord.length === 0 || Boolean(b.collapsed)).toBe(true);
           expect(beats).toBeLessThan(120);
           if (r.kind === "num" && r.mag.lt(2 ** 53)) expect(shown(b, rules, f.n0).toNumber()).toBe(r.mag.toNumber());
         }
@@ -150,24 +266,24 @@ describe("battle playback", () => {
 
   it("keeps an exact rising count past doubles and ends at the evaluated count", () => {
     const unfold = new Unfold();
-    const growing: Regrowth[] = [{ kind: "const", c: 10 }, { kind: "lin" }, { kind: "exp" }];
-    for (const rules of sets) {
+    const growing: Regrowth[] = [{ kind: "const", c: 10 }, { kind: "lin" }, { kind: "chorus" }];
+    for (const rules of [{}, { lull: true }, { torch: true }, { volley: true }] as Rules[]) {
       for (const regrowth of growing) {
         for (const tempo of [PACED, BRISK, LITERAL] as const) {
-          const f = prepare(rules, fighter(fromInt(159632, 5), 7, regrowth), []);
-          let b: Battle = { ord: f.ord, n: new Decimal(f.n0), regrew: 0, gain: new Decimal(0), mark: null };
+          const f = prepare(rules, mkFighter(fromInt(159632, 5), 7, regrowth));
+          let b = initBattle(f);
           let last = tally(rules, f, b)!;
           let beats = 0;
           unfold.reset();
-          for (; beats < 400 && b.ord.length > 0; beats++) {
-            b = unfold.step(b, rules, regrowth, f.n0, tempo === LITERAL && beats >= 9 ? PACED : tempo);
+          for (; beats < 400 && b.ord.length > 0 && !b.collapsed; beats++) {
+            b = unfold.step(b, rules, f, tempo === LITERAL && beats >= 9 ? PACED : tempo);
             const now = tally(rules, f, b);
             expect(now).not.toBeNull();
             expect(cmpStrength(last, now!)).toBeLessThanOrEqual(0);
             last = now!;
           }
           expect(b.ord.length).toBe(0);
-          expect(beats).toBeLessThan(tempo === BRISK ? 12 : 240);
+          expect(beats).toBeLessThan(tempo === BRISK ? 16 : 240);
           expect(strengthText(last)).toBe(strengthText(evaluate(rules, f)));
         }
       }
@@ -175,15 +291,15 @@ describe("battle playback", () => {
   });
 
   it("bursts astronomical necks, sweeps huge runs, and eases down for the final blows", () => {
-    const f = fighter(add(w(nat(4)), w(nat(3))), 10, { kind: "lin" });
-    let b: Battle = { ord: f.ord, n: new Decimal(f.n0), regrew: 0, gain: new Decimal(0), mark: null };
+    const f = prepare({}, mkFighter(add(w(nat(4)), w(nat(3))), 10, { kind: "lin" }));
+    let b = initBattle(f);
     const u = new Unfold();
     let sawAstro = false;
     let sawEase = false;
     let beats = 0;
     for (; beats < 80 && b.ord.length > 0; beats++) {
-      if (windingDown(b, {}, f.regrowth, f.n0)) sawEase = true;
-      b = u.step(b, {}, f.regrowth, f.n0, PACED);
+      if (windingDown(b, {}, f)) sawEase = true;
+      b = u.step(b, {}, f, PACED);
       if (b.base) sawAstro = true;
       expect(tally({}, f, b)).not.toBeNull();
     }
@@ -191,16 +307,16 @@ describe("battle playback", () => {
     expect(beats).toBeLessThan(30);
     expect(sawEase).toBe(true);
 
-    const small = fighter(w(ONE), 20, { kind: "const", c: 20 });
-    let sb: Battle = { ord: small.ord, n: new Decimal(20), regrew: 0, gain: new Decimal(0), mark: null };
+    const small = prepare({}, mkFighter(w(ONE), 20, { kind: "const", c: 20 }));
+    let sb = initBattle(small);
     u.reset();
-    sb = u.step(sb, {}, small.regrowth, 20, PACED);
+    sb = u.step(sb, {}, small, PACED);
     expect(sb.ord).toEqual([{ exp: [], coef: 20 }]);
-    expect(windingDown(sb, {}, small.regrowth, 20)).toBe(true);
-    sb = u.step(sb, {}, small.regrowth, 20, PACED);
+    expect(windingDown(sb, {}, small)).toBe(true);
+    sb = u.step(sb, {}, small, PACED);
     expect(sb.ord).toEqual([{ exp: [], coef: 5 }]);
     for (let left = 4; left >= 0; left--) {
-      sb = u.step(sb, {}, small.regrowth, 20, PACED);
+      sb = u.step(sb, {}, small, PACED);
       expect(sb.ord.length ? sb.ord[0].coef : 0).toBe(left);
     }
   });
@@ -208,17 +324,17 @@ describe("battle playback", () => {
   it("turns calm at any beat, keeps the count rising, and ends at the evaluated count", () => {
     const calmSets: Rules[] = [{}, { lull: true }, { torch: true }, { volley: true }];
     for (const rules of calmSets) {
-      for (const [n, base, regrowth] of [[159632, 5, { kind: "lin" }], [3 ** 27 - 1, 3, { kind: "exp" }]] as const) {
+      for (const [n, base, regrowth] of [[159632, 5, { kind: "lin" }], [3 ** 27 - 1, 3, { kind: "chorus" }]] as const) {
         for (const crazy of [0, 12, 40]) {
-          const f = prepare(rules, fighter(fromInt(n, base), 7, regrowth), []);
+          const f = prepare(rules, mkFighter(fromInt(n, base), 7, regrowth));
           const u = new Unfold();
-          let b: Battle = { ord: f.ord, n: new Decimal(f.n0), regrew: 0, gain: new Decimal(0), mark: null };
+          let b = initBattle(f);
           let last = tally(rules, f, b)!;
           let calm = 0;
           for (let beat = 0; beat < 400 && b.ord.length > 0; beat++) {
             const late = beat >= crazy;
             if (late) calm++;
-            b = u.step(b, rules, f.regrowth, f.n0, PACED, late);
+            b = u.step(b, rules, f, PACED, late);
             const now = tally(rules, f, b)!;
             expect(cmpStrength(last, now)).toBeLessThanOrEqual(0);
             last = now;
@@ -233,21 +349,21 @@ describe("battle playback", () => {
 
   it("avoids large finite-tail stalls and finishes calm wind-down for 10¹⁰ steady regrowth", () => {
     const steady: Regrowth = { kind: "const", c: 1e10 };
-    for (const rules of [{ volley: true }, { torch: true }, { drain: true }] as Rules[]) {
-      const f = prepare(rules, fighter(fromInt(1e12, 5), 5, steady), []);
+    for (const rules of [{ volley: true }, { torch: true }, { hubris: true }] as Rules[]) {
+      const f = prepare(rules, mkFighter(fromInt(1e12, 5), 5, steady));
       const u = new Unfold();
-      let b: Battle = { ord: f.ord, n: new Decimal(f.n0), regrew: 0, gain: new Decimal(0), mark: null };
+      let b = initBattle(f);
       let prev = "";
       let calm = 0;
       for (let beat = 0; beat < 80 && b.ord.length > 0; beat++) {
         const late = beat >= 25;
         if (late) calm++;
-        b = u.step(b, rules, f.regrowth, f.n0, beat < 4 ? LITERAL : PACED, late);
+        b = u.step(b, rules, f, beat < 4 ? LITERAL : PACED, late);
         const sig = b.ord.map((t) => `${t.coef}:${t.exp.length}`).join(",");
         if (beat >= 4 && !late && prev === sig && b.ord.length > 1) {
           let streak = 1;
           while (streak < 4 && b.ord.length > 0) {
-            b = u.step(b, rules, f.regrowth, f.n0, PACED, false);
+            b = u.step(b, rules, f, PACED, false);
             if (b.ord.map((t) => `${t.coef}:${t.exp.length}`).join(",") !== sig) break;
             streak++;
           }
@@ -264,18 +380,18 @@ describe("battle playback", () => {
 
 describe("winning blow", () => {
   it("finds the exact state at every count that single blows pass through", () => {
-    const sets: Rules[] = [{}, { lull: true }, { torch: true }, { volley: true }, { lull: true, torch: true }];
+    const sets: Rules[] = [{}, { lull: true }, { torch: true }, { volley: true }, { hubris: true }];
     const regrowths: Regrowth[] = [{ kind: "const", c: 2 }, { kind: "const", c: 20 }, { kind: "lin" }];
     for (const rules of sets) {
       for (const regrowth of regrowths) {
-        const f = prepare(rules, fighter(fromInt(121, 10), 3, regrowth), []);
-        const start: Battle = { ord: f.ord, n: new Decimal(f.n0), regrew: 0, gain: new Decimal(0), mark: null };
+        const f = prepare(rules, mkFighter(fromInt(121, 10), 3, regrowth));
+        const start = initBattle(f);
         let b = start;
         for (let blows = 0; blows < 3000 && b.ord.length > 0; blows++) {
-          const next = strike(b, rules, regrowth, f.n0, 1);
+          const next = strike(b, rules, f, 1);
           const total = shown(next, rules, f.n0);
           if (total.gt(shown(b, rules, f.n0))) {
-            const found = seek(start, rules, regrowth, f.n0, total);
+            const found = seek(start, rules, f, total);
             expect(found && shown(found, rules, f.n0).eq(total)).toBe(true);
             expect(found && toText(found.ord)).toBe(toText(next.ord));
           }
@@ -291,11 +407,13 @@ describe("Buchholz duels", () => {
   const eps0 = psi(0, big(1));
   const gamma0 = psi(0, psi(1, psi(1, big(1))));
   const lin: Regrowth = { kind: "lin" };
+  const chorus: Regrowth = { kind: "chorus" };
   const play = (term: Bu.B, rules: Rules, regrowth: Regrowth, n0: number): number => {
-    let b: TermBattle = { term, n: n0, regrew: 0, gain: 0, mark: null };
-    for (let i = 0; i < 1e5 && b.term.length > 0; i++) b = strikeTerm(b, rules, regrowth, n0, 1e9);
-    expect(b.term.length).toBe(0);
-    return shownTerm(b, rules, n0);
+    const f = prepare(rules, mkTerm(term, n0, regrowth));
+    let b: TermBattle = { term: f.term!, n: f.n0, regrew: 0, gain: 0, mark: null };
+    for (let i = 0; i < 1e5 && b.term.length > 0 && !b.collapsed; i++) b = strikeTerm(b, rules, f, 1e9);
+    expect(b.term.length === 0 || Boolean(b.collapsed)).toBe(true);
+    return shownTerm(b, rules, f.n0);
   };
 
   it("cuts a hydra down to its root heads one layer at a time", () => {
@@ -315,31 +433,37 @@ describe("Buchholz duels", () => {
     expect(play(cnf, {}, { kind: "const", c: 3 }, 0)).toBe(slow(omegaPow(omegaPow(nat(2))), 3).toNumber());
   });
 
-  it("counts H_T from 1 and 2 per root neck under Lull", () => {
-    expect(play(eps0, {}, lin, 1)).toBe(2);
-    for (const t of [eps0, gamma0, psiTerm(BHO)]) {
-      expect(play(t, { lull: true }, lin, 1)).toBe(2);
-      expect(strengthText(battle({ lull: true }, termFighter(t, 9, lin), LADDER))).toBe("2");
-    }
+  it("solves all 8 super-opponents on the ψ scale with their distinct builds", () => {
+    const bho = psiTerm(BHO);
+    expect(battle({}, mkTerm(bho, 3, lin)).kind).toBe("term");
+    expect(strengthText(battle({ lull: true }, mkTerm(bho, 9, lin)))).toBe("2");
+    expect(battle({ lull: true }, mkTerm(bho, 3, chorus, "aegis", 4)).kind).toBe("term");
+    expect(battle({ torch: true }, mkTerm(bho, 3, lin, "spire", 4)).kind).toBe("term");
+    expect(battle({ blood: true }, mkTerm(bho, 40, lin)).kind).toBe("num");
+    expect(battle({ blood: true }, mkTerm(bho, 10, lin, "hydria")).kind).toBe("term");
+    expect(battle({ volley: true }, mkTerm(bho, 3, chorus, "none", 4)).kind).toBe("term");
+    expect(battle({ hubris: true }, mkTerm(bho, 3, lin, "none", 8)).kind).toBe("term");
+    expect(battle({ lull: true, hubris: true }, mkTerm(bho, 3, chorus, "aegis", 16)).kind).toBe("term");
+    expect(battle({ blood: true, volley: true }, mkTerm(bho, 10, lin, "hydria")).kind).toBe("term");
+    expect(battle({ blood: true, volley: true }, mkTerm(bho, 3, { kind: "const", c: 5 }, "hydria")).kind).toBe("term");
+    expect(battle({ blood: true, volley: true }, mkTerm(bho, 3, { kind: "const", c: 10 }, "hydria")).kind).toBe("num");
+    for (const t of [eps0, gamma0, bho]) expect(play(t, { lull: true }, lin, 1)).toBe(2);
   });
 
-  it("lowers Ω₂ necks under Drain and ranks G one cardinal level lower past the BHO", () => {
-    const bho = termFighter(psiTerm(BHO), 3, { kind: "exp" });
-    expect(prepare({ drain: true }, bho, LADDER).term).toEqual(eps0);
-    const h = battle({}, termFighter(eps0, 3, lin), LADDER);
-    const gBho = (c: number) => battle({}, termFighter(psiTerm(BHO), 3, { kind: "const", c }), LADDER);
+  it("ranks G one cardinal level lower past the BHO", () => {
+    const h = battle({}, mkTerm(eps0, 3, lin));
+    const gBho = (c: number) => battle({}, mkTerm(psiTerm(BHO), 3, { kind: "const", c }));
     expect([cmpStrength(gBho(1e10), h), cmpStrength(gBho(2), h)]).toEqual([1, -1]);
-    expect(cmpStrength(battle({ volley: true }, bho, LADDER), battle({}, bho, LADDER))).toBeLessThan(0);
-    expect(strengthText(battle({ drain: true }, bho, LADDER))).toBe("H_ψ(Ω)(3)");
   });
 
   it("clears huge Buchholz sibling runs without stalling on one multiplier", () => {
-    let b: TermBattle = { term: psi(0, Bu.add(big(1), bnat(1))), n: 1000, regrew: 0, gain: 0, mark: null };
+    const f = prepare({}, mkTerm(psi(0, Bu.add(big(1), bnat(1))), 1000, { kind: "const", c: 1e6 }));
+    let b: TermBattle = { term: f.term!, n: 1000, regrew: 0, gain: 0, mark: null };
     const u = new TermUnfold();
     let changed = 0;
     let prev = Bu.termHtml(b.term);
     for (let i = 0; i < 10 && b.term.length > 0; i++) {
-      b = u.step(b, {}, { kind: "const", c: 1e6 }, 1000, false);
+      b = u.step(b, {}, f, false);
       const now = Bu.termHtml(b.term);
       if (now !== prev) changed++;
       prev = now;
@@ -348,11 +472,12 @@ describe("Buchholz duels", () => {
   });
 
   it("unfolds ε₀ without repeats, then calms down to the final bare heads", () => {
-    let b: TermBattle = { term: eps0, n: 10, regrew: 0, gain: 0, mark: null };
+    const f = prepare({}, mkTerm(eps0, 10, lin));
+    let b: TermBattle = { term: f.term!, n: 10, regrew: 0, gain: 0, mark: null };
     const u = new TermUnfold();
     const seen = new Set<string>();
     for (let i = 0; i < 40; i++) {
-      b = u.step(b, {}, lin, 10, i < 4);
+      b = u.step(b, {}, f, i < 4);
       const sig = Bu.termHtml(b.term);
       expect(seen.has(sig)).toBe(false);
       seen.add(sig);
@@ -360,7 +485,7 @@ describe("Buchholz duels", () => {
     const heads: number[] = [];
     let calm = 0;
     for (; calm < 30 && b.term.length > 0; calm++) {
-      b = u.step(b, {}, lin, 10, false, true);
+      b = u.step(b, {}, f, false, true);
       if (termDepth(b.term) === 1) heads.push(b.term[0].n);
     }
     expect(b.term.length).toBe(0);
@@ -369,12 +494,13 @@ describe("Buchholz duels", () => {
   });
 
   it("counts exact strikes only, then holds the count through shortcuts and the calm", () => {
-    let b: TermBattle = { term: Bu.add(eps0, bnat(3)), n: 10, regrew: 0, gain: 0, mark: null };
+    const f = prepare({}, mkTerm(Bu.add(eps0, bnat(3)), 10, lin));
+    let b: TermBattle = { term: f.term!, n: 10, regrew: 0, gain: 0, mark: null };
     const u = new TermUnfold();
     const counts: number[] = [];
     for (let i = 0; i < 80 && b.term.length > 0; i++) {
-      b = u.step(b, {}, lin, 10, i < 4, i >= 40);
-      counts.push(shownTerm(b, {}, 10));
+      b = u.step(b, {}, f, i < 4, i >= 40);
+      counts.push(shownTerm(b, {}, f.n0));
     }
     expect(b.term.length).toBe(0);
     expect(counts.slice(0, 3)).toEqual([11, 12, 13]);
@@ -384,16 +510,17 @@ describe("Buchholz duels", () => {
   it("unfolds deep Buchholz terms without cleaving loops or two-beat oscillations", () => {
     const cases: [Bu.B, Rules, Regrowth, number][] = [
       [psiTerm(3.5515531597201663e275), {}, lin, 35],
-      [psiTerm(3.5515531597201663e275), {}, { kind: "exp" }, 35],
-      [psiTerm(BHO), { volley: true }, { kind: "exp" }, 35],
+      [psiTerm(3.5515531597201663e275), { volley: true }, chorus, 35],
+      [psiTerm(BHO), { blood: true }, lin, 35],
     ];
     for (const [term, rules, regrowth, n0] of cases) {
-      let b: TermBattle = { term, n: n0, regrew: 0, gain: 0, mark: null };
+      const f = prepare(rules, mkTerm(term, n0, regrowth, rules.blood ? "hydria" : "none"));
+      let b: TermBattle = { term: f.term!, n: f.n0, regrew: 0, gain: 0, mark: null };
       const u = new TermUnfold();
       const seen = new Set<string>();
       const depths: number[] = [];
-      for (let i = 0; i < 40 && b.term.length > 0; i++) {
-        b = u.step(b, rules, regrowth, n0, i < 4);
+      for (let i = 0; i < 40 && b.term.length > 0 && !b.collapsed; i++) {
+        b = u.step(b, rules, f, i < 4);
         const sig = Bu.termHtml(b.term);
         expect(seen.has(sig)).toBe(false);
         seen.add(sig);

@@ -1,17 +1,16 @@
 import Decimal from "break_eternity.js";
 import type { Container } from "pixi.js";
 import { sound } from "../audio/sound";
-import { ABILITY_CUES, OPPONENTS, ROLE, type RuleId, SOLARIZED, type Style, type TierSpec, VIEW } from "../config";
+import { ABILITY_CUES, ASPECTS, OPPONENTS, ROLE, type RuleId, SOLARIZED, type Style, type TierSpec, VIEW } from "../config";
 import { type DuelResult, goalStrength, opponent, regrowthLabel } from "../game/arena";
-import { BLOW, BRISK, type Battle, type Fighter, HEADS, LITERAL, PACED, type Regrowth, type Rules, type Strength, type TermBattle, TermUnfold, Unfold, VISIBLE, cmpStrength, cutDepth, seek, shaveTerm, shownTerm, strengthHtml, tally, termDepth, weaken, windingDown, windingDownTerm } from "../math/battle";
+import { BLOW, BRISK, type Battle, type Fighter, HEADS, LITERAL, PACED, type Rules, type Strength, type TermBattle, TermUnfold, Unfold, VISIBLE, cmpStrength, cutDepth, seek, shaveTerm, shownTerm, strengthHtml, tally, termDepth, windingDown, windingDownTerm } from "../math/battle";
 import { bigText, numText } from "../math/magnitude";
 import { isSucc, isZero } from "../math/ordinal";
 import { cappedTree } from "../math/psi";
 import { ICON, rewardHtml } from "../ui/format";
 import { replay } from "../ui/dom";
 import type { Ui } from "../ui/ui";
-import { AEGIS } from "./charms";
-import { Feats, charmOf } from "./feats";
+import { Feats } from "./feats";
 import { FoeToken } from "./foe";
 import type { Fx } from "./fx";
 import type { HydraView } from "./hydra";
@@ -22,7 +21,7 @@ import { HOVER, Strikes } from "./strikes";
 import type { Textures } from "./textures";
 import { TreeBuf, buildOrd, buildPsi } from "./tree";
 
-const RULES: readonly RuleId[] = ["drain", "lull", "volley", "torch"];
+const RULES: readonly RuleId[] = ["hubris", "blood", "lull", "volley", "torch"];
 
 const HOME_INSET = 70;
 const HOME_HEIGHT = 0.42;
@@ -47,31 +46,26 @@ const WON_HOLD_MS = 2000;
 const FORWARD = 400;
 const BRIEF_SECONDS = 0.35;
 const LAND_AT = 0.5;
-const LULL_DROWSY_AT = 0.28;
 const SHAVE_MS = 260;
 const SHAVE_BEATS = 8;
 
 const reducedMotion = (): boolean => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** An opponent ability in play, aimed where it began; brace is the hydra paying for the charms that will hold. */
 interface Act {
-  rule: RuleId | "brace";
-  held: boolean;
+  rule: RuleId | "aspect";
   strong: boolean;
   x: number;
   y: number;
-  /** Polar angle of the root neck under the cut. */
   angle: number;
   clock: number;
-  warned: boolean;
   landed: boolean;
 }
 
-function act(rule: RuleId | "brace", held: boolean, strong: boolean): Act {
-  return { rule, held, strong, x: 0, y: 0, angle: 0, clock: 0, warned: false, landed: false };
+function act(rule: RuleId | "aspect", strong: boolean): Act {
+  return { rule, strong, x: 0, y: 0, angle: 0, clock: 0, landed: false };
 }
 
-/** Plays a finished Arena battle on the hydra: the opponent's abilities, then snapshots that each change it visibly, then its result. */
+/** Plays a resolved Arena duel on the hydra canvas. */
 export class DuelShow {
   active = false;
   private readonly play = new Playback();
@@ -82,13 +76,14 @@ export class DuelShow {
   private readonly feats: Feats;
   private readonly buf = new TreeBuf();
   private readonly badge = document.createElement("div");
-  private fighter: Fighter = { ord: [], term: null, label: "", n0: 0, regrowth: { kind: "lin" } };
+  private fighter: Fighter = { ord: [], term: null, label: "", n0: 0, rawN0: 0, regrowth: { kind: "lin" }, aspect: "none", brood: 0, divisor: 1, canopy: false, pulse: false };
   private battle: Battle = { ord: [], n: new Decimal(0), regrew: 0, gain: new Decimal(0), mark: null };
   private tb: TermBattle | null = null;
   private target: Strength | null = null;
   private winState: Battle | null = null;
   private reached = false;
   private n0 = 0;
+  private prevLiveN = 0;
   private goals: Strength[] = [];
   private won: boolean[] = [];
   private goalAt = 0;
@@ -96,11 +91,6 @@ export class DuelShow {
   private climbFrom = 0;
   private style: Style = "heracles";
   private rules: Rules = {};
-  private foe: Rules = {};
-  private regrowth: Regrowth = { kind: "lin" };
-  private rung: Regrowth = { kind: "lin" };
-  private ladder: readonly Regrowth[] = [];
-  private rungLabel: HTMLElement | null = null;
   private readonly queue: Act[] = [];
   private readonly acts: Act[] = [];
   private readonly seen = new Set<RuleId>();
@@ -108,6 +98,7 @@ export class DuelShow {
   private popped = 0;
   private collectPending = false;
   private gained = false;
+  private collapsed = false;
   private live = "";
   private sum = "";
   private finalHtml = "";
@@ -140,7 +131,6 @@ export class DuelShow {
   private readonly faceY = new Spring();
   private countAnim: Animation | null = null;
   private totalAnim: Animation | null = null;
-  private rungAnim: Animation | null = null;
 
   constructor(
     private readonly view: HydraView,
@@ -167,22 +157,19 @@ export class DuelShow {
   start(result: DuelResult, onDone: () => void): void {
     const spec = opponent(result.style);
     const f = result.fighter;
-    const raw = result.raw;
     this.style = result.style;
     this.rules = result.rules;
-    this.foe = spec.rules;
-    this.regrowth = f.regrowth;
-    this.rung = raw.regrowth;
-    this.ladder = result.ladder;
     this.fighter = f;
     this.n0 = f.n0;
+    this.prevLiveN = f.n0;
+    this.collapsed = false;
     this.battle = { ord: f.ord, n: new Decimal(f.n0), regrew: 0, gain: new Decimal(0), mark: null };
-    this.tb = f.term ? { term: raw.term ?? f.term, n: f.n0, regrew: 0, gain: 0, mark: null } : null;
+    this.tb = f.term ? { term: f.term, n: f.n0, regrew: 0, gain: 0, mark: null } : null;
     this.unfold.reset();
     this.termUnfold.reset();
     const tier = result.after > result.before ? spec.tiers[result.before] : result.psiAfter > result.psiBefore ? spec.psiTiers[result.psiBefore] : undefined;
     this.target = tier ? goalStrength(tier.goal) : null;
-    this.winState = this.target?.kind === "num" && !f.term ? seek(this.battle, this.rules, this.regrowth, this.n0, this.target.mag) : null;
+    this.winState = this.target?.kind === "num" && !f.term ? seek(this.battle, this.rules, f, this.target.mag) : null;
     this.reached = false;
     this.goals = [];
     this.won = [];
@@ -218,23 +205,21 @@ export class DuelShow {
     this.strikes.start(this.style, this.tint, emblem);
     this.active = true;
     duel.root.hidden = false;
-    duel.who.innerHTML = `${spec.name} · r(n) = <b>${regrowthLabel(this.rung)}</b>`;
-    this.rungLabel = duel.who.querySelector("b");
-    this.live = numText(raw.n0);
+    const aspName = f.aspect !== "none" ? ` · ${ASPECTS.find((a) => a.id === f.aspect)?.name ?? ""}` : "";
+    duel.who.innerHTML = `${spec.name} · r = <b>${regrowthLabel(f.regrowth)}</b>${aspName}`;
+    this.live = numText(f.rawN0);
     this.write(this.live);
     this.sum = "";
     duel.total.textContent = "";
     duel.verdict.textContent = "";
-    duel.count.classList.toggle("frozen", !!this.rules.volley);
+    duel.count.classList.toggle("frozen", f.canopy && !f.pulse && !this.rules.blood);
     this.show();
   }
 
-  /** Speeds the remaining battle up. */
   hurry(): void {
     this.play.hurry();
   }
 
-  /** Jumps to the result, or closes the result. */
   skip(): void {
     if (this.play.phase === BLOWS) this.finish();
     else if (this.play.phase === HOLD) this.play.endHold();
@@ -258,7 +243,6 @@ export class DuelShow {
     this.strikes.draw(clock, dt, time);
   }
 
-  /** Glides the tool base and syncs strike parameters. */
   private steer(dt: number): void {
     const s = this.strikes;
     const token = this.token;
@@ -279,17 +263,14 @@ export class DuelShow {
     s.sync(this.gap(), this.play.literal || this.easing(), this.rimAngle.value, this.view.scale, dt);
   }
 
-  /** Whether the hydra is winding down into calm full-weight blows. */
   private easing(): boolean {
-    return this.play.calm || (this.tb ? windingDownTerm(this.tb) : windingDown(this.battle, this.rules, this.regrowth, this.n0));
+    return this.play.calm || (this.tb ? windingDownTerm(this.tb) : windingDown(this.battle, this.rules, this.fighter));
   }
 
-  /** Returns the length of the current beat in ms, as the playback times it. */
   private gap(): number {
     return this.play.beatMs;
   }
 
-  /** Lists the goals of a tier ladder above the starting counter; those from index from up to to are newly won. */
   private ladderGoals(tiers: readonly TierSpec[], from: number, to: number): void {
     const start: Strength = { kind: "num", mag: new Decimal(this.n0) };
     tiers.forEach((tier, i) => {
@@ -300,20 +281,17 @@ export class DuelShow {
     });
   }
 
-  /** Queues what happens before the first blow: charms brace, then Drain, Lull, and a held Volley. */
   private opening(): void {
     this.queue.length = 0;
     this.acts.length = 0;
     this.seen.clear();
     this.banked = null;
-    if (RULES.some((r) => this.foe[r] && !this.rules[r])) this.queue.push(act("brace", true, true));
+    if (this.fighter.aspect !== "none") this.queue.push(act("aspect", true));
     for (const rule of RULES) {
-      const held = !this.rules[rule];
-      if (this.foe[rule] && (rule === "drain" || rule === "lull" || (rule === "volley" && held))) this.queue.push(act(rule, held, true));
+      if (this.rules[rule] && (rule === "hubris" || rule === "blood" || rule === "lull")) this.queue.push(act(rule, true));
     }
   }
 
-  /** Advances the abilities in play, starts the next queued one once no strong one plays, and holds the blows while one does. */
   private perform(dt: number): void {
     const acts = this.acts;
     let kept = 0;
@@ -321,10 +299,6 @@ export class DuelShow {
       const a = acts[i];
       const span = a.strong ? ACT_SECONDS : BRIEF_SECONDS;
       a.clock += dt;
-      if (!a.warned && a.rule === "lull" && a.held && a.clock >= span * LULL_DROWSY_AT) {
-        a.warned = true;
-        this.view.feel(SLEEPY, 1.3, NaN, NaN, 0.45);
-      }
       if (!a.landed && a.clock >= span * LAND_AT) this.landAct(a);
       if (a.clock < span) acts[kept++] = a;
     }
@@ -333,68 +307,47 @@ export class DuelShow {
     this.play.stalled = this.holding();
   }
 
-  /** Whether a strong ability is in play. */
   private holding(): boolean {
     for (let i = 0; i < this.acts.length; i++) if (this.acts[i].strong) return true;
     return false;
   }
 
-  /** Starts an ability at the last cut, or at the aegis for a held Volley. */
   private begin(a: Act): void {
-    const aegis = a.rule === "volley" && a.held;
-    a.x = aegis ? this.view.charmX(AEGIS) : this.cutX;
-    a.y = aegis ? this.view.charmY(AEGIS) : this.cutY;
+    a.x = this.cutX;
+    a.y = this.cutY;
     a.angle = this.stumpAngle;
     this.acts.push(a);
-    if (a.rule === "brace") return;
+    if (a.rule === "aspect") return;
     this.seen.add(a.rule);
     sound.play(ABILITY_CUES[a.rule], a.x);
-    this.feats.cast(a.rule, a.held, this.token.restX, this.token.restY, a.x, a.y, a.strong, a.angle);
+    this.feats.cast(a.rule, this.token.restX, this.token.restY, a.x, a.y, a.strong, a.angle);
   }
 
-  /** Applies what an ability does at its peak: its effect, or the charm that holds against it. */
-  private landAct(act: Act): void {
+  private landAct(a: Act): void {
     const view = this.view;
-    act.landed = true;
-    if (act.rule === "brace") {
-      for (const rule of RULES) {
-        if (!this.foe[rule] || this.rules[rule]) continue;
-        view.flashCharm(charmOf(rule));
-        this.stepRung();
+    a.landed = true;
+    if (a.rule === "aspect") {
+      const idx = ASPECTS.findIndex((x) => x.id === this.fighter.aspect);
+      if (idx >= 0) {
+        view.flashCharm(idx);
+        sound.play("ward");
       }
+      view.feel(this.fighter.aspect === "spire" ? SLEEPY : HAPPY, 1.1, NaN, NaN, 1.4);
       return;
     }
-    if (act.held) {
-      sound.play("ward", act.x);
-      this.feats.land(act.rule, this.token.restX, this.token.restY, act.x, act.y, act.strong);
-      return view.feel(act.rule === "lull" ? EXCITED : HAPPY, 1.2, NaN, NaN, 1.8);
-    }
-    if (act.rule === "drain") {
-      this.stepRung();
-      view.setPale(true);
-      view.feel(SAD, 1, NaN, NaN, 2.4);
-      if (this.tb && this.tb.term !== this.fighter.term && this.fighter.term) {
-        this.tb = { ...this.tb, term: this.fighter.term };
-        this.show();
-      }
-    } else if (act.rule === "lull") {
-      view.feel(SLEEPY, 1.6, NaN, NaN, act.strong ? 4 : 3);
+    if (a.rule === "blood") {
+      view.feel(SCARED, 0.8, NaN, NaN, 1.6);
+    } else if (a.rule === "hubris") {
+      view.feel(SAD, 0.9, NaN, NaN, 1.8);
+    } else if (a.rule === "lull") {
+      view.feel(SLEEPY, 1.6, NaN, NaN, a.strong ? 4 : 3);
       this.lulled();
-    } else if (act.rule === "torch") {
-      view.sear(act.angle);
-      view.feel(SCARED, 0.8, act.x, act.y, 1.2);
+    } else if (a.rule === "torch") {
+      view.sear(a.angle);
+      view.feel(SCARED, 0.8, a.x, a.y, 1.2);
     }
   }
 
-  /** Lowers the shown regrowth one owned rung. */
-  private stepRung(): void {
-    this.rung = weaken(this.rung, this.ladder);
-    if (!this.rungLabel) return;
-    this.rungLabel.textContent = regrowthLabel(this.rung);
-    this.rungAnim = this.playAnim(this.rungLabel, this.rungAnim, FALL, FALL_MS);
-  }
-
-  /** Drops the live counter back to its start and banks what it earned in the total. */
   private lulled(): void {
     const el = this.ui.duel.count;
     const html = numText(this.n0);
@@ -419,7 +372,7 @@ export class DuelShow {
     if (ready) this.view.threaten(this.token.x, this.token.y, focus);
     this.steer(dt);
     if (play.strikes()) this.land(focus);
-    if (this.reached) return this.finish();
+    if (this.reached || this.collapsed) return this.finish();
     if (!play.blowOver(this.easing())) return;
     this.beat++;
     this.struck = false;
@@ -427,7 +380,6 @@ export class DuelShow {
     else if (play.long && this.ui.duel.end.hidden) this.ui.duel.end.hidden = false;
   }
 
-  /** Lands one snapshot: the cut falls, the hydra regrows, the counters move, and the opponent's abilities answer. */
   private land(focus: number): void {
     this.struck = true;
     if (focus > 0) {
@@ -443,14 +395,22 @@ export class DuelShow {
     this.arrive();
     this.show();
     const after = this.tb ?? this.battle;
+    if (after.collapsed) {
+      this.collapsed = true;
+      this.view.setPale(true);
+      this.view.feel(SAD, 1.4, NaN, NaN, 2.8);
+      this.count(false, new Decimal(0));
+      return;
+    }
     const cutNeck = stump && (this.tb !== null || this.unfold.kind === BLOW);
     const rested = before.mark !== null && after.mark === null;
     const gained = new Decimal(after.gain).sub(before.gain);
     const neckDone = this.rules.lull ? gained.gt(0) && (rested || (!this.tb && this.unfold.kind !== HEADS)) : !this.tb && this.unfold.clean && this.unfold.kind !== HEADS;
-    this.pop(this.count(neckDone && !!this.rules.lull, rested ? gained.add(this.n0) : null));
-    if (this.foe.torch && cutNeck && !this.reached) this.attempt("torch");
-    if (this.foe.lull && neckDone && !this.reached) this.attempt("lull");
-    if (this.foe.volley && focus > 0 && !this.reached && !(this.style === "apollo" && this.rules.volley)) this.attempt("volley");
+    this.pop(this.count(neckDone && Boolean(this.rules.lull), rested ? gained.add(this.n0) : null));
+    if (this.rules.torch && cutNeck && !this.reached) this.attempt("torch");
+    if (this.rules.lull && neckDone && !this.reached) this.attempt("lull");
+    if (this.rules.blood && after.regrew > 0 && !this.reached) this.attempt("blood");
+    if (this.rules.volley && focus > 0 && !this.reached && this.style !== "apollo") this.attempt("volley");
     const copies = after.regrew;
     this.badge.hidden = copies <= 1;
     if (this.badge.hidden) return;
@@ -460,49 +420,42 @@ export class DuelShow {
     replay(this.badge, "pop");
   }
 
-  /** Plays an ability after a blow: in full the first time, after any other full one; later briefly only where it changes the hydra. */
   private attempt(rule: RuleId): void {
-    const held = !this.rules[rule];
     const strong = !this.seen.has(rule);
-    if (!strong && (held || rule === "volley")) return;
-    if (strong && this.holding()) this.queue.push(act(rule, held, strong));
-    else this.begin(act(rule, held, strong));
+    if (!strong && rule === "volley") return;
+    if (strong && this.holding()) this.queue.push(act(rule, strong));
+    else this.begin(act(rule, strong));
   }
 
-  /** Whether the next blow cuts a head that sits directly on a root neck. */
   private stump(): boolean {
-    if (this.tb) return cutDepth(this.tb.term, this.rules.volley === true) === 2;
+    if (this.tb) return cutDepth(this.tb.term, this.fighter.canopy) === 2;
     const ord = this.battle.ord;
-    const t = ord[this.rules.volley ? 0 : ord.length - 1];
+    const t = ord[this.fighter.canopy ? 0 : ord.length - 1];
     return !!t && !isZero(t.exp) && isSucc(t.exp);
   }
 
-  /** Steps the battle one vivid structural beat: crazy bursts then calm unwinding. */
   private advance(): void {
     const play = this.play;
     if (this.tb) {
       const steps = play.brisk ? 2 : 1;
-      for (let k = 0; k < steps && !this.slain() && !this.passed(); k++) this.tb = this.termUnfold.step(this.tb, this.rules, this.regrowth, this.n0, play.literal, play.calm);
+      for (let k = 0; k < steps && !this.slain() && !this.passed() && !this.tb.collapsed; k++) this.tb = this.termUnfold.step(this.tb, this.rules, this.fighter, play.literal, play.calm);
       return;
     }
     if (this.battle.ord.length === 0) return;
     const tempo = play.literal ? LITERAL : play.brisk ? BRISK : PACED;
-    this.battle = this.unfold.step(this.battle, this.rules, this.regrowth, this.n0, tempo, play.calm);
+    this.battle = this.unfold.step(this.battle, this.rules, this.fighter, tempo, play.calm);
   }
 
-  /** Whether the count has reached the duel's goal. */
   private passed(): boolean {
     if (!this.target || this.reached) return false;
     const s = this.strength();
     return !!s && cmpStrength(s, this.target) >= 0;
   }
 
-  /** Sends one sparkle from the cut to the total when a snapshot moved it. */
   private pop(counted: boolean): void {
     if (counted) this.fx.sparks(this.cutX, this.cutY, 22, ROLE.hydra, this.counterX, this.counterY, 1, SPARK_SECONDS);
   }
 
-  /** Moves the tool along the rim to the next cut and faces that head. */
   private aim(focus: number): void {
     const view = this.view;
     const a = Math.max(-FAN, Math.min(FAN, view.restAngle(focus)));
@@ -524,7 +477,6 @@ export class DuelShow {
     this.strikes.target(view.screenX(focus), view.screenY(focus), this.neckX, this.neckY, view.neckAngle(focus));
   }
 
-  /** Finds the cut point on a neck, CUT_AT of the way from its parent. */
   private neckPoint(focus: number): void {
     const view = this.view;
     const hx = view.screenX(focus);
@@ -537,7 +489,6 @@ export class DuelShow {
     this.neckY = far ? hy - dy * (1 - CUT_AT) : hy;
   }
 
-  /** Lands the opponent's attack at the cut. */
   private cut(focus: number): void {
     this.cutX = this.view.screenX(focus);
     this.cutY = this.view.screenY(focus);
@@ -545,7 +496,6 @@ export class DuelShow {
     this.strikes.hit(this.gap(), slot, this.view.slotKey(slot));
   }
 
-  /** Cuts a Buchholz hydra down to its root heads, a layer or more per beat, while the tool crosses the rim. */
   private descend(): void {
     const tb = this.tb;
     if (!tb) return;
@@ -567,7 +517,6 @@ export class DuelShow {
     this.token.face(this.view.polarX(a, 0), this.view.polarY(a, 0));
   }
 
-  /** Sweeps the tool across the rim while the remaining heads pop and the counter climbs to the final count. */
   private finishing(): void {
     const view = this.view;
     if (this.play.clock < 0) return this.descend();
@@ -620,14 +569,13 @@ export class DuelShow {
     return this.tb ? this.tb.term.length === 0 : isZero(this.battle.ord);
   }
 
-  /** Jumps a won duel to its winning blow: the exact state, or else the first brisk snapshot past the goal. */
   private fastForward(): void {
     if (this.winState) {
       this.battle = this.winState;
       this.reached = true;
     }
     for (let k = 0; k < FORWARD && !this.reached && !this.tb && this.battle.ord.length > 0; k++) {
-      this.battle = this.unfold.step(this.battle, this.rules, this.regrowth, this.n0, BRISK);
+      this.battle = this.unfold.step(this.battle, this.rules, this.fighter, BRISK);
       this.arrive();
     }
     if (!this.reached) return;
@@ -635,7 +583,6 @@ export class DuelShow {
     this.count(false, null);
   }
 
-  /** Marks the won goal reached once the total passes it, and shows the exact winning state where it is known. */
   private arrive(): void {
     if (!this.target || this.reached) return;
     const s = this.strength();
@@ -651,12 +598,11 @@ export class DuelShow {
     this.queue.length = 0;
     this.acts.length = 0;
     this.strikes.abort();
-    if (this.target && !this.reached) this.fastForward();
-    if (this.rungLabel) this.rungLabel.textContent = regrowthLabel(this.regrowth);
+    if (this.target && !this.reached && !this.collapsed) this.fastForward();
     this.sum = "";
     duel.total.textContent = "";
     duel.count.classList.remove("frozen");
-    const over = this.reached || this.slain();
+    const over = this.reached || this.slain() || this.collapsed;
     this.layers = !over && this.tb ? termDepth(this.tb.term) - 1 : 0;
     this.shaved = 0;
     this.descentMs = Math.min(this.layers, SHAVE_BEATS) * SHAVE_MS;
@@ -686,12 +632,11 @@ export class DuelShow {
   }
 
   private show(): void {
-    if (this.tb) buildPsi(this.buf, cappedTree(this.tb.term, VIEW.maxNodes - 1, this.rules.volley === true), this.rules.volley === true);
-    else buildOrd(this.buf, this.battle.ord, VISIBLE, this.rules.volley === true);
+    if (this.tb) buildPsi(this.buf, cappedTree(this.tb.term, VIEW.maxNodes - 1, this.fighter.canopy), this.fighter.canopy);
+    else buildOrd(this.buf, this.battle.ord, VISIBLE, this.fighter.canopy);
     this.view.apply(this.buf);
   }
 
-  /** Reads the center of the element that shows the total: the running total when it is shown, else the live counter. */
   private measureCounter(): void {
     const duel = this.ui.duel;
     const r = (this.sum ? duel.total : duel.count).getBoundingClientRect();
@@ -699,7 +644,6 @@ export class DuelShow {
     this.counterY = r.top + r.height / 2;
   }
 
-  /** Returns the exact count of the current snapshot, or null where it has no closed form. */
   private strength(): Strength | null {
     if (!this.tb) return tally(this.rules, this.fighter, this.battle);
     const c = shownTerm(this.tb, this.rules, this.n0);
@@ -711,10 +655,10 @@ export class DuelShow {
     return reducedMotion() ? null : el.animate(frames, ms);
   }
 
-  private setLive(html: string): void {
+  private setLive(html: string, dropped = false): void {
     this.live = html;
     this.write(html);
-    this.countAnim = this.playAnim(this.ui.duel.count, this.countAnim, TICK, TICK_MS);
+    this.countAnim = this.playAnim(this.ui.duel.count, this.countAnim, dropped ? FALL : TICK, dropped ? FALL_MS : TICK_MS);
   }
 
   private setSum(html: string): void {
@@ -723,7 +667,6 @@ export class DuelShow {
     this.totalAnim = this.playAnim(this.ui.duel.total, this.totalAnim, TICK, TICK_MS);
   }
 
-  /** Writes the live counter and shrinks its font until it fits the stage. */
   private write(html: string): void {
     const el = this.ui.duel.count;
     el.style.fontSize = "";
@@ -732,15 +675,18 @@ export class DuelShow {
     if (width > this.room) el.style.fontSize = `${(parseFloat(getComputedStyle(el).fontSize) * this.room) / width}px`;
   }
 
-  /** Shows the counters and rings at every tier goal the total passes; returns true when the total moved. */
   private count(lulling: boolean, peak: Decimal | null): boolean {
     const s = this.strength();
     const html = s ? strengthHtml(s) : "…";
     const state = this.tb ?? this.battle;
-    const split = !!this.rules.lull || !!this.rules.volley;
-    const live = !split ? html : bigText(peak ?? new Decimal(this.rules.lull && !state.mark ? this.n0 : state.n));
+    const split = Boolean(this.rules.lull || this.fighter.canopy || this.rules.blood);
+    const curVal = peak ?? new Decimal(this.rules.lull && !state.mark ? this.n0 : state.n);
+    const curNum = curVal.isFinite() ? curVal.toNumber() : Infinity;
+    const dropped = Boolean(this.rules.blood && curNum < this.prevLiveN);
+    this.prevLiveN = curNum;
+    const live = !split ? html : bigText(curVal);
     const moved = html !== (split ? this.banked || this.sum || numText(this.n0) : this.live);
-    if (live !== this.live) this.setLive(live);
+    if (live !== this.live) this.setLive(live, dropped);
     if (split && moved) {
       if (lulling) this.banked = html;
       else this.setSum(html);
@@ -750,7 +696,6 @@ export class DuelShow {
     return moved;
   }
 
-  /** Bumps the total once for the tier goals that count s has newly reached, with a gold ring when one of them is newly won. */
   private pass(s: Strength): void {
     const from = this.goalAt;
     let fresh = false;

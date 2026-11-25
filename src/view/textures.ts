@@ -1,5 +1,5 @@
 import { Container, Rectangle, Sprite, Texture } from "pixi.js";
-import { CHARMS, CURRENCY_GLYPHS, EMBLEM_GLYPHS, type Glyph, OPPONENTS, TOYS, TOY_GLYPHS } from "../config";
+import { ASPECTS, CURRENCY_GLYPHS, EMBLEM_GLYPHS, type Glyph, OPPONENTS, TOYS, TOY_GLYPHS } from "../config";
 import { ANGRY, BLINK, EXCITED, FEELS, HAPPY, SAD, SCARED, SLEEPY, WINCE } from "./mood";
 
 type Draw = (g: CanvasRenderingContext2D) => void;
@@ -37,7 +37,7 @@ export interface Textures {
   bar: Texture;
   glow: Texture;
   emblems: Texture[];
-  /** Glyphs of the charms, in the order of CHARMS. */
+  /** Glyphs of the aspects, in the order of ASPECTS. */
   charms: Texture[];
   harpe: Texture;
   venom: Texture;
@@ -281,7 +281,7 @@ export function createTextures(): Textures {
       g.fillRect(0, 0, GLOW_SIZE, GLOW_SIZE);
     }),
     emblems: OPPONENTS.map((o) => emblem(EMBLEM_GLYPHS[o.glyph])),
-    charms: CHARMS.map((c) => emblem(EMBLEM_GLYPHS[c.glyph])),
+    charms: ASPECTS.map((c) => emblem(EMBLEM_GLYPHS[c.glyph])),
     harpe: emblem(EMBLEM_GLYPHS.harpe),
     venom: emblem(EMBLEM_GLYPHS.venom),
     pincer: emblem(EMBLEM_GLYPHS.pincer),

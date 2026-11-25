@@ -1,27 +1,33 @@
-import { CHARMS, GROWING, OPPONENTS, PERKS, PSI_NOTE, RAGE, REGROWTH, STEADY, type Style, type TierSpec } from "../../config";
-import { PERK_IDS, arenaOpen, duelStart, earnedPerk, gateMet, goalStrength, laurels, ownsRung, pickedRung, regrowthLabel, restLeft, startCount, superOpen } from "../../game/arena";
+import { ASPECTS, BROOD, GIFT, LAWS, OPPONENTS, PERKS, PSI_NOTE, REGROWTH, STEADY, type Style, type TierSpec } from "../../config";
+import { PERK_IDS, activeAspectIndex, activeGiftMode, arenaOpen, duelStart, earnedPerk, gateMet, goalStrength, laurels, ownsRung, pickedGift, pickedRung, regrowthLabel, restLeft, startCount, superOpen } from "../../game/arena";
 import type { State } from "../../game/state";
 import { strengthHtml } from "../../math/battle";
 import { numText } from "../../math/magnitude";
 import type { Game } from "../contract";
-import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setTextOf } from "../dom";
+import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText, setTextOf } from "../dom";
 import { ICON, appleCost, emblemSvg, laurelCost } from "../format";
 import { hint } from "../keys";
 import { type View, faint, line, section, setPicked, setToggle, toggle } from "../kit";
 import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
 
-const regrowthHtml = (pick: number): string => `r(n) = ${REGROWTH[pick].label}`;
-const rageText = (rank: number): string => `n₀ = base ${RAGE[rank].label}`;
-const rageStepHtml = (rank: number): string => `${RAGE[rank].label} · ${laurelCost(RAGE[rank].cost)}`;
+const regrowthHtml = (pick: number): string => `r = ${REGROWTH[pick].label}`;
 const restText = (sec: number): string => (sec > 0 ? `${sec} s` : "Duel");
 const shift = (from: string, to: string): string => (from === to ? `= ${to}` : `= ${from} <b class="drop">→ ${to}</b>`);
 
-/** Shows the regrowth and starting counter a duel against style uses, marking what charms, Drain and Lull change. */
-function startHtml(s: State, style: Style): string {
-  const { regrowth, n0 } = duelStart(s, style);
-  return `r(n) ${shift(REGROWTH[pickedRung(s)].label, regrowthLabel(regrowth))} · n₀ ${shift(numText(startCount(s)), numText(n0))}`;
+function giftText(key: number): string {
+  const brood = key >= 100;
+  const val = GIFT[key % 100].value;
+  if (val === 0) return "n₀ = base";
+  return brood ? `n₀ = base · +${val} heads` : `n₀ = base + ${val}`;
 }
+
+function startHtml(s: State, style: Style): string {
+  const d = duelStart(s, style);
+  const head = d.brood > 0 ? ` · +${d.brood} heads` : "";
+  return `r = ${regrowthLabel(d.regrowth)} · n₀ ${shift(numText(startCount(s)), numText(d.n0))}${head}`;
+}
+
 const PSI_KEY = 1000;
 
 function tierHtml(ladder: readonly TierSpec[], tier: number): string {
@@ -33,29 +39,13 @@ function tierHtml(ladder: readonly TierSpec[], tier: number): string {
   return `≥ <span class="label strong">${strengthHtml(goalStrength(goal.goal))}</span>${laurel}${apple}${perk}`;
 }
 
-interface Rung {
+interface Pill {
   b: HTMLButtonElement;
   i: number;
   plain: string;
   priced: string;
 }
 
-/** Appends a row of regrowth rungs; an owned rung is picked on press, the next one is bought. */
-function rungRow(parent: HTMLElement, from: number, count: number, game: Game, buy: () => void): Rung[] {
-  const row = h("div", "picks");
-  parent.append(row);
-  return Array.from({ length: count }, (_, k) => {
-    const i = from + k;
-    const step = REGROWTH[i];
-    const b = button("", () => (ownsRung(game.s, i) ? game.pickRegrowth(i) : buy()));
-    b.innerHTML = step.label;
-    b.setAttribute("aria-pressed", "false");
-    row.append(b);
-    return { b, i, plain: step.label, priced: `${step.label}<small>${laurelCost(step.cost)}</small>` };
-  });
-}
-
-/** Creates a small refund button. */
 function refundButton(act: () => void): HTMLButtonElement {
   const b = button("−", act, "small");
   b.title = "Refund";
@@ -63,30 +53,63 @@ function refundButton(act: () => void): HTMLButtonElement {
   return b;
 }
 
-/** Creates the Duels view: regrowth, charms, Rage, opponents, and perks. */
 function duelsView(game: Game): View {
   const root = h("div");
+
   const regrowth = section(root, "Regrowth");
-  const steady = rungRow(regrowth.box, 0, STEADY.length, game, () => game.buySteady());
-  const growing = rungRow(regrowth.box, STEADY.length, GROWING.length, game, () => game.buyGrowing());
-  const growingRow = growing[0].b.parentElement!;
-  const steadyBack = steady[0].b.parentElement!.appendChild(refundButton(() => game.refundAbility("steady")));
-  const growingBack = growingRow.appendChild(refundButton(() => game.refundAbility("growing")));
-  const charmBox = section(root, "Charms");
-  const charms = CHARMS.map((spec, i) => {
-    const sw = toggle(() => game.useCharm(i));
-    const back = refundButton(() => game.refundAbility("charm", i));
-    const row = faint(line(charmBox.box, spec.name, back, sw));
+  const steadyRow = regrowth.box.appendChild(h("div", "picks"));
+  const steady: Pill[] = STEADY.map((step, i) => {
+    const b = button("", () => (ownsRung(game.s, i) ? game.pickRegrowth(i) : game.buySteady()));
+    b.innerHTML = step.label;
+    b.setAttribute("aria-pressed", "false");
+    steadyRow.append(b);
+    return { b, i, plain: step.label, priced: `${step.label}<small>${laurelCost(step.cost)}</small>` };
+  });
+  const steadyBack = steadyRow.appendChild(refundButton(() => game.refundAbility("steady")));
+  const laws = LAWS.map((spec, i) => {
+    const idx = STEADY.length + i;
+    const sw = toggle(() => {
+      if (!ownsRung(game.s, idx)) game.buyLaw(i);
+      else game.pickRegrowth(pickedRung(game.s) === idx ? game.s.arena.steady : idx);
+    });
+    const back = refundButton(() => game.refundAbility("law", i));
+    const row = faint(line(regrowth.box, `r = ${spec.label}`, back, sw));
+    row.value.textContent = spec.text ?? "";
+    row.value.classList.add("hint");
+    return { spec, i, idx, sw, back, row, priced: laurelCost(spec.cost) };
+  });
+
+  const gift = section(root, "Gift");
+  const giftRow = gift.box.appendChild(h("div", "picks"));
+  const gifts: Pill[] = GIFT.map((step, i) => {
+    const b = button("", () => (i <= game.s.arena.gift ? game.pickGift(i) : game.buyGift()));
+    b.textContent = step.label;
+    b.setAttribute("aria-pressed", "false");
+    giftRow.append(b);
+    return { b, i, plain: step.label, priced: `${step.label}<small>${laurelCost(step.cost)}</small>` };
+  });
+  const giftBack = giftRow.appendChild(refundButton(() => game.refundAbility("gift")));
+  const broodSw = toggle(() => {
+    if (!game.s.arena.brood) game.buyBrood();
+    else game.pickGiftMode(activeGiftMode(game.s) === "brood" ? "rage" : "brood");
+  });
+  const broodBack = refundButton(() => game.refundAbility("brood"));
+  const broodRow = faint(line(gift.box, BROOD.name, broodBack, broodSw));
+  broodRow.value.textContent = BROOD.text;
+  broodRow.value.classList.add("hint");
+  const broodPriced = laurelCost(BROOD.cost);
+
+  const aspectBox = section(root, "Aspects");
+  const aspects = ASPECTS.map((spec, i) => {
+    const sw = toggle(() => game.useAspect(i));
+    const back = refundButton(() => game.refundAbility("aspect", i));
+    const row = faint(line(aspectBox.box, spec.name, back, sw));
     row.value.textContent = spec.text;
     row.value.classList.add("hint");
     row.label.insertAdjacentHTML("afterbegin", emblemSvg(spec.glyph, "g charm"));
-    return { spec, sw, back, row, priced: laurelCost(spec.cost) };
+    return { spec, i, sw, back, row, priced: laurelCost(spec.cost) };
   });
-  const rageButton = button("", () => game.buyRage());
-  const rageBack = refundButton(() => game.refundAbility("rage"));
-  const rage = section(root, "Rage");
-  const ragePicks = put(h("div", "picks"), rageButton, rageBack);
-  rage.box.append(ragePicks);
+
   const foes = h("div", "sec");
   root.append(foes);
   const psiNote = h("p", "faint note", PSI_NOTE);
@@ -106,6 +129,7 @@ function duelsView(game: Game): View {
     const nextHtml = (key: number): string => (key < PSI_KEY ? tierHtml(spec.tiers, key) : tierHtml(spec.psiTiers, key - PSI_KEY));
     return { spec, el, record, start, next, duel, recordText, nextHtml, shownPsi: -1 };
   });
+
   const perks = section(root, "Perks");
   const perkGrid = perks.box.appendChild(h("div", "perks"));
   const perkRows = PERK_IDS.map((id) => {
@@ -115,49 +139,79 @@ function duelsView(game: Game): View {
     return { id, sw };
   });
 
-  const updateRungs = (s: State, rungs: Rung[], level: number, have: number): boolean => {
-    let any = false;
-    for (const { b, i, plain, priced } of rungs) {
-      const owned = ownsRung(s, i);
-      const next = !owned && i === rungs[0].i + level;
-      const shown = owned || (next && gateMet(s, REGROWTH[i].gate));
-      any ||= shown;
+  const updateSteady = (s: State, have: number, pick: number): void => {
+    for (const { b, i, plain, priced } of steady) {
+      const owned = i <= s.arena.steady;
+      const next = i === s.arena.steady + 1;
+      const shown = owned || (next && gateMet(s, STEADY[i].gate));
       setShown(b, shown);
       setClass(b, "owned", owned);
-      setPicked(b, i === s.arena.pick);
+      setPicked(b, i === pick);
       setHtml(b, next ? priced : plain);
-      setOff(b, next && have < REGROWTH[i].cost);
+      setOff(b, next && have < STEADY[i].cost);
     }
-    return any;
+    setShown(steadyBack, s.arena.steady > 0);
   };
 
-  const updateCharms = (s: State, have: number): void => {
+  const updateLaws = (s: State, have: number, pick: number): void => {
+    for (const { spec, i, idx, sw, back, row, priced } of laws) {
+      const owned = s.arena.laws[i];
+      const open = owned || gateMet(s, spec.gate);
+      setShown(row.el, open);
+      if (!open) continue;
+      setShown(back, owned);
+      if (owned) setToggle(sw, pick === idx);
+      else setHtml(sw, priced);
+      setOff(sw, !owned && have < spec.cost);
+    }
+  };
+
+  const updateGift = (s: State, have: number): void => {
+    const ownedRank = s.arena.gift;
+    const pick = pickedGift(s);
+    const nextRank = GIFT[ownedRank + 1];
+    const nextOpen = !!nextRank && gateMet(s, nextRank.gate);
+    const broodOpen = s.arena.brood || gateMet(s, BROOD.gate);
+    const showBox = ownedRank > 0 || nextOpen || broodOpen;
+    setShown(gift.box, showBox);
+    if (!showBox) return;
+    setTextOf(gift.value, (activeGiftMode(s) === "brood" ? 100 : 0) + pick, giftText);
+    for (const { b, i, plain, priced } of gifts) {
+      const owned = i <= ownedRank;
+      const next = i === ownedRank + 1;
+      const shown = owned || (next && nextOpen);
+      setShown(b, shown);
+      setClass(b, "owned", owned);
+      setPicked(b, i === pick);
+      setHtml(b, next ? priced : plain);
+      setOff(b, next && have < GIFT[i].cost);
+    }
+    setShown(giftBack, ownedRank > 0);
+    setShown(broodRow.el, broodOpen);
+    if (broodOpen) {
+      setShown(broodBack, s.arena.brood);
+      if (s.arena.brood) setToggle(broodSw, activeGiftMode(s) === "brood");
+      else setHtml(broodSw, broodPriced);
+      setOff(broodSw, !s.arena.brood && have < BROOD.cost);
+    }
+  };
+
+  const updateAspects = (s: State, have: number): void => {
     let any = false;
-    for (const { spec, sw, back, row, priced } of charms) {
-      const i = CHARMS.indexOf(spec);
-      const owned = s.arena.charms[i];
+    const active = activeAspectIndex(s);
+    for (const { spec, i, sw, back, row, priced } of aspects) {
+      const owned = s.arena.aspects[i];
       const open = owned || gateMet(s, spec.gate);
       any ||= open;
       setShown(row.el, open);
       if (!open) continue;
       setShown(back, owned);
-      if (owned) setToggle(sw, s.arena.worn[i]);
+      if (owned) setToggle(sw, active === i);
       else setHtml(sw, priced);
       setOff(sw, !owned && have < spec.cost);
     }
-    setShown(charmBox.box, any);
-  };
-
-  const updateRage = (s: State, have: number): void => {
-    const rank = s.arena.rage;
-    const up = RAGE[rank + 1];
-    const open = !!up && gateMet(s, up.gate);
-    setShown(rage.box, rank > 0 || open);
-    setTextOf(rage.value, rank, rageText);
-    setShown(rageBack, rank > 0);
-    setShown(rageButton, open);
-    if (up) setHtmlOf(rageButton, rank + 1, rageStepHtml);
-    setOff(rageButton, !up || !open || have < up.cost);
+    setShown(aspectBox.box, any);
+    if (any) setText(aspectBox.value, active >= 0 ? ASPECTS[active].name : "");
   };
 
   const updateFoes = (s: State): void => {
@@ -199,13 +253,12 @@ function duelsView(game: Game): View {
     root,
     update: (s) => {
       const have = laurels(s);
-      setHtmlOf(regrowth.value, s.arena.pick, regrowthHtml);
-      updateRungs(s, steady, s.arena.steady + 1, have);
-      setShown(growingRow, updateRungs(s, growing, s.arena.growing, have));
-      setShown(steadyBack, s.arena.steady > 0);
-      setShown(growingBack, s.arena.growing > 0);
-      updateCharms(s, have);
-      updateRage(s, have);
+      const pick = pickedRung(s);
+      setHtmlOf(regrowth.value, pick, regrowthHtml);
+      updateSteady(s, have, pick);
+      updateLaws(s, have, pick);
+      updateGift(s, have);
+      updateAspects(s, have);
       updateFoes(s);
       updatePerks(s);
     },

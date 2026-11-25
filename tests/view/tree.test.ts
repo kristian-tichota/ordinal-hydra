@@ -89,7 +89,8 @@ describe("tree folding", () => {
 
   it("keeps the cut head itself visible in a hydra far past the cap", () => {
     let b: TermBattle = { term: psiTerm(PSI_START), n: 3, regrew: 0, gain: 0, mark: null };
-    for (let i = 0; i < 120; i++) b = strikeTerm(b, {}, { kind: "lin" }, 3, 1);
+    const tf = { ord: [], term: b.term, label: "", n0: 3, rawN0: 3, regrowth: { kind: "lin" } as const, aspect: "none" as const, brood: 0, divisor: 1, canopy: false, pulse: false };
+    for (let i = 0; i < 120; i++) b = strikeTerm(b, {}, tf, 1);
     const buf = new TreeBuf();
     buildPsi(buf, cappedTree(b.term, VIEW.maxNodes - 1, false), false);
     expect(buf.kids[buf.focus]).toBe(0);
@@ -112,7 +113,7 @@ describe("tree folding", () => {
     buildPsi(buf, cappedTree(b.term, VIEW.maxNodes - 1, false), false);
     const cut = buf.key[buf.focus];
     const parent = buf.key[buf.parent[buf.focus]];
-    b = strikeTerm(b, {}, { kind: "lin" }, 3, 1);
+    b = strikeTerm(b, {}, { ord: [], term: b.term, label: "", n0: 3, rawN0: 3, regrowth: { kind: "lin" }, aspect: "none", brood: 0, divisor: 1, canopy: false, pulse: false }, 1);
     buildPsi(buf, cappedTree(b.term, VIEW.maxNodes - 1, false), false);
     expect(keys()).not.toContain(cut);
     expect(keys()).toContain(parent);
@@ -213,7 +214,7 @@ describe("head placement", () => {
       for (let blow = 0; blow < 6; blow++) {
         buildOrd(buf, b.ord, 12, volley);
         const cut = buf.key[buf.focus];
-        b = strike(b, volley ? { volley } : {}, { kind: "lin" }, 2, 1);
+        b = strike(b, volley ? { volley } : {}, { ord: b.ord, term: null, label: "", n0: 2, rawN0: 2, regrowth: { kind: "lin" }, aspect: "none", brood: 0, divisor: 1, canopy: volley, pulse: false }, 1);
         buildOrd(buf, b.ord, 12, volley);
         expect(Array.from(buf.key.subarray(0, buf.count))).not.toContain(cut);
       }
@@ -229,7 +230,8 @@ describe("head placement", () => {
       return out;
     };
     const before = leafKeys(buf);
-    const next = strike({ ord: fromInt(3 * 16 + 2 * 4 + 3, 4), n: new Decimal(2), regrew: 0, gain: new Decimal(0), mark: null }, { volley: true }, { kind: "lin" }, 2, 1);
+    const ord = fromInt(3 * 16 + 2 * 4 + 3, 4);
+    const next = strike({ ord, n: new Decimal(2), regrew: 0, gain: new Decimal(0), mark: null }, { volley: true }, { ord, term: null, label: "", n0: 2, rawN0: 2, regrowth: { kind: "lin" }, aspect: "none", brood: 0, divisor: 1, canopy: true, pulse: false }, 1);
     buildOrd(buf, next.ord, 12, true);
     expect(leafKeys(buf)).toEqual(before);
   });

@@ -11,7 +11,7 @@ import { canMarkup, singLevel, spentBoosters } from "../game/rules";
 import * as sing from "../game/singularity";
 import { type State, exportSave, fresh, importSave, save } from "../game/state";
 import * as verse from "../game/verse";
-import { strengthText } from "../math/battle";
+import { type GiftMode, strengthText } from "../math/battle";
 import { bigText, setNotation } from "../math/magnitude";
 import { rewardText } from "../ui/format";
 import { type AutoLimit, type Autoprestiger, type Game, type SettingKey, type Switch, TAB, type Ui } from "../ui/ui";
@@ -194,11 +194,14 @@ export class Controller implements Game {
 
   dueling = (): boolean => this.duelShow.active || this.puzzleShow.active;
   buySteady = (): void => void arena.buySteady(this.s);
-  buyGrowing = (): void => void arena.buyGrowing(this.s);
+  buyLaw = (i: number): void => void arena.buyLaw(this.s, i);
   pickRegrowth = (rung: number): void => void arena.pickRegrowth(this.s, rung);
-  useCharm = (i: number): void => void arena.useCharm(this.s, i);
+  buyGift = (): void => void arena.buyGift(this.s);
+  pickGift = (rank: number): void => void arena.pickGift(this.s, rank);
+  buyBrood = (): void => void arena.buyBrood(this.s);
+  pickGiftMode = (mode: GiftMode): void => void arena.pickGiftMode(this.s, mode);
+  useAspect = (i: number): void => void arena.useAspect(this.s, i);
   refundAbility = (kind: Ability, i?: number): void => void arena.refundAbility(this.s, kind, i);
-  buyRage = (): void => void arena.buyRage(this.s);
   togglePerk = (id: PerkId): void => void arena.togglePerk(this.s, id);
   placeLeaf = (r: number, k: number): void => void tree.placeLeaf(this.s, r, k);
   pickLeaf = (r: number, k: number): void => void tree.pickLeaf(this.s, r, k);

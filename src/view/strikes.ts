@@ -13,7 +13,8 @@ const DRIP = 3;
 const FAR = 4;
 const HARPE = 5;
 const BOW = 6;
-const KIND: Record<Style, number> = { heracles: CLUB, orpheus: NOTE, iolaus: BRAND, medea: DRIP, apollo: FAR, hermes: HARPE, philoctetes: BOW };
+const SCALES = 7;
+const KIND: Record<Style, number> = { heracles: CLUB, orpheus: NOTE, iolaus: BRAND, medea: DRIP, apollo: FAR, nemesis: SCALES, hermes: HARPE, philoctetes: BOW };
 
 /** Height in pixels at which Medea's drop hovers over the next head. */
 export const HOVER = 60;
@@ -339,6 +340,7 @@ export class Strikes {
     if (this.kind === CLUB) this.mark(this.hx, this.hy, this.dir + Math.PI / 2, Math.max(16, Math.min(30, CRUSH * this.scale)), 0.3, 0, brief ? 0.22 : 0.35);
     else if (this.kind === BRAND) this.mark(this.cx, this.cy, this.neck, slash * 0.8, 0.3, 0.25, brief ? 0.35 : 0.55);
     else if (this.kind === HARPE) this.mark(this.cx, this.cy, this.neck, slash, 0.25, 0.3, 0.28);
+    else if (this.kind === SCALES) this.mark(this.hx, this.hy, 0, slash * 0.9, 0.28, 0.2, brief ? 0.24 : 0.4);
     this.looping = this.kind === HARPE;
     this.since = 0;
     this.span = this.looping ? this.window * (1 - LOOP_FROM) : ((brief ? BRIEF_BACK : BACK) * gap) / 1000;
@@ -420,6 +422,7 @@ export class Strikes {
       this.ry = by + FLAME_BASE * ts;
       this.rr = 0.5 * SWAY * Math.sin(time * SWAY_HZ);
     } else if (this.kind === HARPE) this.rr = dir - (this.h >= 0 ? 1 : -1) * QUARTER;
+    else if (this.kind === SCALES) this.rr = 0.35 * SWAY * Math.sin(time * SWAY_HZ);
     else if (this.kind === BOW) {
       this.rx = bx + Math.cos(dir) * BELLY * ts;
       this.ry = by + Math.sin(dir) * BELLY * ts;
@@ -492,6 +495,15 @@ export class Strikes {
         this.pr = dir;
         this.psx = 1 + BEND * k * pull;
         this.psy = 1 - PINCH * k * pull;
+        break;
+      }
+      case SCALES: {
+        const lift = smooth(p / RAISE);
+        const drop = clamp01((p - RAISE) / (1 - RAISE)) ** 2;
+        const oy = by - 14 * k * lift;
+        this.px = bx + (tx - bx) * drop;
+        this.py = oy + (ty - oy) * drop;
+        this.pr = this.h * 0.28 * k * (1 - drop) * lift;
         break;
       }
     }

@@ -1,67 +1,31 @@
 Feature: Arena
-  A second game measures the hydra against opponents without resetting the main game.
+  A side game tests composable hydra builds against eight opponents without altering main-game state.
 
-  Scenario: Duel
+  Scenario: Duel and rewards
     Given an unlocked opponent
-    When the player duels
-    Then a copy of the current hydra is slain by the opponent's style
-    And the result is the number of blows withstood
-    And the battle plays as exact snapshots that show each regrowth, then thin runs of copies
-    And the duel plays to its end within about thirty seconds, and the player can end it early
+    When a duel ends past the lowest unwon goal on either ladder
+    Then that one tier pays Laurels or Golden Apples once
+    And the main game pauses during playback
+    And a losing duel rests that opponent for 30 s
+    And no pre-duel count preview or mathematical formula appears in the interface
 
-  Scenario: Records pay two currencies
-    When a result passes the next stamina tier
-    Then the duel wins that one tier, which pays Laurels or Golden Apples once
-    And the main game pauses while the duel plays
-    And the tier pays only when the duel ends
-    And some tiers unlock a perk, which the player can switch off and on
-    And Laurels buy only Arena abilities
-    And Golden Apples buy leaves of the tree
+  Scenario: Composable build axes
+    Given owned Regrowth options, Gift ranks, Brood mode, and Aspects
+    Then the player combines one Regrowth law, one Gift rank as Rage or Brood, and at most one Aspect
+    And owned Steady rungs and Gift ranks dial freely without cooldown
+    And abilities require main-game progress and tight Laurel budgets
+    And refunding an ability returns Laurels immediately and rests all opponents for 2 min
 
-  Scenario: Abilities require main progress
-    Given enough Laurels
-    When the gate of a rung, charm, or Rage step is not met
-    Then it cannot be bought
+  Scenario: Counterintuitive interactions
+    Then opponent rules interact with Regrowth, Gift, and Aspects rather than cancelling one-for-one
+    And lower Steady regrowth, zero Rage, Brood heads, Chorus, and Aspects each unlock wins naive builds miss
+    And each opponent row displays its record, next goal, terse hint, and effective starting parameters
 
-  Scenario: Loadout is visible per opponent
-    Given a picked regrowth rung, worn charms, and Rage
-    Then each opponent row shows its tiers won, its next goal, and the regrowth and starting counter its duel uses
-    And a charm or Drain moves regrowth one owned rung down across both rung rows, ending at 1
-    And Rage is no charm and Lull resets the starting counter to 1
-
-  Scenario: Refunds cost Arena time
-    When the player refunds an ability
-    Then its Laurels return at once
-    And every opponent rests for 2 min
-
-  Scenario: A wrong guess costs time
-    When a duel wins no tier
-    Then the opponent rests for 30 s
-    And no count is shown before a duel
-
-  Scenario: Every rule has a counter
-    Then steady regrowth ignores Lull and Volley
-    And each charm cancels one rule for one rung of regrowth
-    And the player learns rules and counters from terse hints and the duels
-    And every opponent, rule, and charm follows its Greek myth
-    And the best loadout changes as the hydra and the rungs grow
-
-  Scenario: Super-opponents past the ψ jump
+  Scenario: Super-opponents on the ψ scale
     Given a hydra on the ψ scale
-    Then every opponent becomes a super-opponent with a second ladder of new rewards
-    And the interface announces that the rules changed
-    And a cut Ω head grafts r(n) nested copies, so counts follow H and G on Buchholz terms
-    And the duel counter moves only with exact cuts and otherwise holds until the final count
-    And Drain lowers Ω₂ necks, which a new charm cancels
-    And the ladders span the Collapse, the Singularity, and the Omega Challenges
+    Then all eight opponents open a second ladder spanning Collapse, Singularity, and Omega Challenges
+    And cuts follow Buchholz fundamental sequences with Girard-Wainer ranking for slow-growing results
 
-  Scenario: Puzzles ease with progress
-    Then a stronger hydra eventually wins a tier with a weaker loadout
-
-  Scenario: Rewards stay bounded
-    Then perks add convenience and metrics
-
-  Scenario: Inaccessible during Challenges
+  Scenario: Challenge lockout
     When any Challenge or Omega Challenge is active
-    Then the Arena tab is hidden, duels and Arena purchases are blocked, and worn charms are hidden on the hydra
-    And earned perks remain active
+    Then Arena duels, purchases, dialing, and refunds are blocked while earned perks remain active

@@ -47,6 +47,7 @@ export const CUES = {
   arrow: [["breath", 5, 0.4, 0], ["knock", 8, 0.45, 0.07]],
   warp: [["pop", 6, 0.5, 0], ["pop", 9, 0.42, 0.08], ["pop", 11, 0.34, 0.16]],
   ward: [["bell", 14, 0.4, 0]],
+  weigh: [["bell", 4, 0.42, 0], ["knock", 6, 0.45, 0.14]],
   goal: [["bell", 10, 0.45, 0]],
   win: [["bell", 7, 0.5, 0], ["bell", 9, 0.45, 0.11], ["bell", 12, 0.45, 0.22]],
   miss: [["pop", 4, 0.5, 0], ["pop", 2, 0.45, 0.18]],
@@ -61,7 +62,7 @@ export const CUES = {
 
 export type Cue = keyof typeof CUES;
 
-export const ABILITY_CUES: Readonly<Record<RuleId, Cue>> = { drain: "drip", lull: "note", volley: "arrow", torch: "sear" };
+export const ABILITY_CUES: Readonly<Record<RuleId, Cue>> = { blood: "drip", lull: "note", volley: "arrow", torch: "sear", hubris: "weigh" };
 
 export const TOAST_CUES: Readonly<Record<string, Cue>> = { shift: "rise", boost: "rise", collapse: "bloom", singularity: "bloom", manifold: "bloom" };
 

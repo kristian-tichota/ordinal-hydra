@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { CHARMS, CORE, GROWING, OPPONENTS, RAGE, STEADY } from "../../src/config";
+import { ASPECTS, CORE, GIFT, LAWS, OPPONENTS, STEADY } from "../../src/config";
 import { nextPuzzle } from "../../src/game/puzzles";
 import { singLevel } from "../../src/game/rules";
 import { type State, fresh } from "../../src/game/state";
@@ -20,15 +20,19 @@ function veteran(s: State): void {
   s.clicksLeft = CORE.manualClicks;
 }
 
-/** Wins every regular tier but Heracles' later ψ tiers and buys every open ability. */
+/** Wins regular tiers up to Heracles' count and buys core regular abilities within earned Laurels. */
 function seasoned(s: State, heracles: number, psi: boolean): void {
   const a = s.arena;
   for (const o of OPPONENTS) a.tiers[o.id] = o.id === "heracles" ? heracles : o.tiers.length;
-  a.steady = STEADY.length - 1;
-  a.growing = GROWING.length;
-  a.pick = STEADY.length + GROWING.length - 1;
-  a.charms = CHARMS.map((c) => psi || !c.gate.psi);
-  a.rage = psi ? RAGE.length - 1 : RAGE.findIndex((r) => r.gate.psi) - 1;
+  a.steady = STEADY.length - 2;
+  a.laws = LAWS.map(() => true);
+  a.pick = STEADY.length;
+  a.brood = true;
+  a.aspects = ASPECTS.map((x) => psi || !x.gate.psi);
+  a.aspect = -1;
+  a.gift = GIFT.findIndex((g) => g.gate.psi) - 2;
+  a.giftPick = a.gift;
+  a.giftMode = "rage";
 }
 
 /** Builds a plausible save at the entry of a layer, for playing that layer directly; past the start, every puzzle its progress opens is solved. */

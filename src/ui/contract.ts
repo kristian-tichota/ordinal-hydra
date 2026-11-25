@@ -1,6 +1,7 @@
 import type { Lever } from "../game/singularity";
 import type { State } from "../game/state";
 import type { Ability, PerkId, Seat, Style } from "../config";
+import type { GiftMode } from "../math/battle";
 import type { Run, Weapon } from "../game/puzzles";
 
 export type Switch = "autoMax" | "autoMarkup" | "autoShift" | "autoBoost" | "autoBuy" | "autoComplete" | "autoCollapse" | "collapseFirst" | "advancedShift" | "darkMax";
@@ -44,11 +45,14 @@ interface ArenaCommands {
   duel(style: Style): void;
   dueling(): boolean;
   buySteady(): void;
-  buyGrowing(): void;
+  buyLaw(i: number): void;
   pickRegrowth(rung: number): void;
-  useCharm(i: number): void;
+  buyGift(): void;
+  pickGift(rank: number): void;
+  buyBrood(): void;
+  pickGiftMode(mode: GiftMode): void;
+  useAspect(i: number): void;
   refundAbility(kind: Ability, i?: number): void;
-  buyRage(): void;
   togglePerk(id: PerkId): void;
   /** Places or removes leaf k of route r. */
   placeLeaf(r: number, k: number): void;
