@@ -285,9 +285,9 @@ export class OmegaPolicy {
       return true;
     }
     const wait = (Math.min(...goals) - s.decrementy) / rate;
-    r.until = s.playedMs + wait + WARM_MS;
-    r.grewAt = s.playedMs + wait;
-    r.mark = s.decrementy + rate * wait;
+    r.until = s.playedMs + Math.max(wait, WARM_MS);
+    r.grewAt = s.playedMs;
+    r.mark = s.decrementy;
     this.journal.note(s.playedMs, "omega", `farm ${(wait / 60_000).toFixed(0)} min · decrementy ${(rate * 3600e3).toExponential(2)} per hour`);
     return true;
   }
