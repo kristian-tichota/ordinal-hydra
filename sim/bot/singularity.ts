@@ -294,7 +294,7 @@ export function capRate(s: State, shifts: number): number {
 }
 
 /** Returns the Factor Shifts a Challenge 8 climb ends at: 7, 5 when wide, or 6. */
-export function eightTarget(s: State, wide: boolean): number {
+function eightTarget(s: State, wide: boolean): number {
   if (capOp(s, NARROW_SHIFTS) >= shiftCostAt(s, NARROW_SHIFTS)) return DEEP_SHIFTS;
   return wide ? WIDE_SHIFTS : NARROW_SHIFTS;
 }

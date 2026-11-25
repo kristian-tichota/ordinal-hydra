@@ -2,11 +2,11 @@ import { BASELESS } from "../../src/config";
 import { buyUpgrade, canEnter, canMaximize, enterChallenge, exitChallenge, factorShift, markup, maxAll, maximize, successor } from "../../src/game/actions";
 import { enterOmega, exitOmega, omegaOpen } from "../../src/game/omega";
 import { canEnterVerse } from "../../src/game/verse";
-import { base, baselessLevel, canMarkup, has, hasFunction, markupGain, omegaComp, omegaSum, shiftAllowed, shiftCost, upgradeCost } from "../../src/game/rules";
+import { base, baselessLevel, canMarkup, has, hasFunction, markupGain, omegaComp, omegaSum, shiftAllowed, shiftCost, shiftCostAt, upgradeCost } from "../../src/game/rules";
 import type { State } from "../../src/game/state";
 import { harvestDue } from "./collapse";
 import type { Journal } from "./journal";
-import { type SingularityPolicy, eightTarget } from "./singularity";
+import type { SingularityPolicy } from "./singularity";
 
 const FOUR = 4;
 const EIGHT = 8;
@@ -41,6 +41,10 @@ const DYNAMIC = 13;
 /** Omega Challenge 1 completions that give 13 Challenge 8 completions and so Function 51. */
 const BASELESS_OMEGA = 2.85;
 const WIDE = 61;
+const WIDE_SHIFTS = 5;
+const DEEP_SHIFTS = 7;
+/** Markup OP at the base 4 cap relative to the wide base 5 cap: 1e30 against 1e40 pending. */
+const WIDE_DROP = 1e-10;
 const DARK_MS = 24 * 3600e3;
 /** Longest farm while the Incrementyverse waits for more Dark Manifold and ℵω levels. */
 const PORTAL_FARM_MS = 3 * 24 * 3600e3;
@@ -74,7 +78,6 @@ interface Run {
   boostsAt: number;
   capped: boolean;
   until: number;
-  target: number;
 }
 
 interface Mark {
@@ -116,7 +119,7 @@ export class OmegaPolicy {
     if (n === 0) return false;
     if (n === NINE) {
       if (!enterChallenge(s, NINE)) return false;
-      this.run = { n, dark: false, phase: "bank", since: s.playedMs, best: 0, grewAt: s.playedMs, mark: 0, boosts: s.boosts, boostsAt: s.playedMs, capped: false, until: -1, target: 0 };
+      this.run = { n, dark: false, phase: "bank", since: s.playedMs, best: 0, grewAt: s.playedMs, mark: 0, boosts: s.boosts, boostsAt: s.playedMs, capped: false, until: -1 };
       this.journal.note(s.playedMs, "nine", `enter Challenge 9 · ${s.manifolds} Manifolds`);
       return true;
     }
@@ -170,7 +173,7 @@ export class OmegaPolicy {
     const dark = n === DARK_RUN || n === SEVEN_RUN;
     const oc = dark ? 1 : n;
     const phase: Phase = dark ? "dark" : BOOST_FIRST.includes(oc) ? "boost" : EIGHT_FIRST.includes(oc) ? "eight" : "bank";
-    this.run = { n, dark, phase, since: s.playedMs, best: 0, grewAt: s.playedMs, mark: 0, boosts: s.boosts, boostsAt: s.playedMs, capped: false, until: -1, target: 0 };
+    this.run = { n, dark, phase, since: s.playedMs, best: 0, grewAt: s.playedMs, mark: 0, boosts: s.boosts, boostsAt: s.playedMs, capped: false, until: -1 };
     s.collapse.autoBoost = phase === "boost";
     this.sing.inOmega = phase === "eight";
     if (dark) {
@@ -238,13 +241,16 @@ export class OmegaPolicy {
     for (const u of seven ? SEVEN_UPGRADES : DARK_UPGRADES) buyUpgrade(s, u);
     maxAll(s);
     if (!r.capped) {
-      if (r.target === 0) r.target = eightTarget(s, true);
-      while (s.shifts < r.target && shiftAllowed(s) && s.op >= shiftCost(s) && factorShift(s));
+      while (s.shifts < WIDE_SHIFTS && shiftAllowed(s) && s.op >= shiftCost(s) && factorShift(s));
       const b = base(s);
-      const cap = s.ord >= b ** (3 * b + (b === BASELESS.base && hasFunction(s, WIDE) ? b : 0));
-      const more = s.shifts < r.target && shiftAllowed(s) && canMarkup(s) && markupGain(s) >= shiftCost(s);
-      if (canMarkup(s) && (cap ? more : markupGain(s) >= Math.max(100, 2 * s.op)) && s.op < OVERFLOW) {
+      const wide = b === BASELESS.base && hasFunction(s, WIDE);
+      const cap = s.ord >= b ** (3 * b + (wide ? b : 0));
+      const gain = canMarkup(s) ? markupGain(s) : 0;
+      const after = s.shifts + 1 < DEEP_SHIFTS ? gain * (wide ? WIDE_DROP : 1) >= shiftCostAt(s, s.shifts + 1) : true;
+      const more = s.shifts < DEEP_SHIFTS && shiftAllowed(s) && gain >= shiftCost(s) && after;
+      if (canMarkup(s) && (cap ? more : gain >= Math.max(100, 2 * s.op)) && s.op < OVERFLOW) {
         markup(s);
+        if (cap) factorShift(s);
         return true;
       }
       if (s.ord > r.mark * 1.01) {
