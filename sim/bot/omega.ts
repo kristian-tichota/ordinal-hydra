@@ -137,10 +137,9 @@ export class OmegaPolicy {
   private pick(s: State): number {
     if (!(harvestDue(s) || s.collapse.seconds < FRESH_S)) return 0;
     const now = progress(s);
-    const waiting = canEnterVerse(s);
     let pick = 0;
     let pickAt = Infinity;
-    for (const n of waiting ? [DARK_RUN] : [NINE, 1, 2, 3, 4, 5, 6, DARK_RUN, SEVEN_RUN]) {
+    for (const n of [NINE, 1, 2, 3, 4, 5, 6, DARK_RUN, SEVEN_RUN]) {
       if (n === NINE ? !canEnter(s, NINE) : n === DARK_RUN ? !this.darkOpen(s) : n === SEVEN_RUN ? !this.sevenOpen(s) : !omegaOpen(s, n)) continue;
       const last = this.left.get(n);
       const at = last?.at ?? -Infinity;
