@@ -124,6 +124,10 @@ export class OmegaPolicy {
     const pair = n === SEVEN_RUN ? SEVEN_PAIR : dark ? DARK_PAIR : FIRST_PAIR;
     const oc = dark ? 1 : n;
     if (!enterOmega(s, oc, pair)) return false;
+    if (oc === 1) {
+      s.collapse.qol.autoBuy = false;
+      for (const u of DYNAMIC_PATH) buyUpgrade(s, u);
+    }
     this.start(s, n);
     this.journal.note(s.playedMs, "omega", `enter ${oc}${oc === 1 ? ` with Challenges ${pair.join(" and ")}` : ""} · ${omegaComp(s, oc).toFixed(2)} completions`);
     return true;
