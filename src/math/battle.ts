@@ -772,14 +772,16 @@ const DEPTH_LOOP = 2048;
 const DEPTH_SMALL = 1e6;
 const DEPTH_BUDGET = 400;
 
-function evalChorusDepthFirst(alpha: Ord, divisor: number, pulse: boolean, torch: boolean, startN: number): Strength {
+function chorusDepthRange(exp: Ord, lo: number, count: number, divisor: number, pulse: boolean, torch: boolean): Decimal {
+  if (count <= 0) return new Decimal(0);
+  if (isZero(exp)) return new Decimal(count);
   const div = divisor * (pulse ? 2 : 1);
   const heal = pulse ? 1 : 0;
   const memo = new Map<string, Decimal>();
   let budget = DEPTH_BUDGET;
-  const seared = (exp: Ord, r: number): Decimal => {
+  const seared = (e: Ord, r: number): Decimal => {
     let total = new Decimal(1);
-    let cur = exp;
+    let cur = e;
     for (let steps = 0; !isZero(cur); steps++) {
       if (isSucc(cur)) {
         const k = cur[cur.length - 1].coef;
@@ -802,54 +804,58 @@ function evalChorusDepthFirst(alpha: Ord, divisor: number, pulse: boolean, torch
     const r = Math.floor((x + 1) / div);
     return r <= 0 ? heal : heal * (1 + r) + prefix(x + 1 + r) - prefix(x + 1);
   };
-  const blows = (exp: Ord, x: number): Decimal => {
-    if (isZero(exp)) return new Decimal(1);
+  const blows = (e: Ord, x: number): Decimal => {
+    if (isZero(e)) return new Decimal(1);
     const r = Math.floor((x + 1) / div);
-    if (torch) return seared(exp, r);
+    if (torch) return seared(e, r);
     if (r <= 0) return new Decimal(heal);
-    const k = finiteValue(exp);
+    const k = finiteValue(e);
     if (k === 1) return new Decimal(heal + r);
     if (k === 2) return x < DEPTH_SMALL ? new Decimal(square(x)) : floorSum(new Decimal(x + 1), new Decimal(r), div).add(heal * (1 + r));
-    const key = `${ordKey(exp)}:${x}`;
+    const key = `${ordKey(e)}:${x}`;
     const hit = memo.get(key);
     if (hit) return hit;
-    const floor = slow([{ exp, coef: 1 }], r);
+    const floor = slow([{ exp: e, coef: 1 }], r);
     let out: Decimal;
     if (--budget < 0 || floor.gt(EXACT_INT)) out = floor;
-    else if (isSucc(exp)) out = range(pred(exp), x, r).add(heal);
-    else out = blows(fund(exp, r), x).add(heal);
+    else if (isSucc(e)) out = range(pred(e), x, r).add(heal);
+    else out = blows(fund(e, r), x).add(heal);
     memo.set(key, out);
     return out;
   };
-  const range = (exp: Ord, lo: number, count: number): Decimal => {
-    if (count <= 0) return new Decimal(0);
-    const k = finiteValue(exp);
-    if (k !== null && (torch || k === 0)) return new Decimal(count * (k + 1));
-    if (k === 1) return floorSum(new Decimal(lo + 1), new Decimal(count), div).add(heal * count);
-    if (k === 2 && count <= DEPTH_LOOP && lo + count < DEPTH_SMALL) {
+  const range = (e: Ord, start: number, cnt: number): Decimal => {
+    if (cnt <= 0) return new Decimal(0);
+    const k = finiteValue(e);
+    if (k !== null && (torch || k === 0)) return new Decimal(cnt * (k + 1));
+    if (k === 1) return floorSum(new Decimal(start + 1), new Decimal(cnt), div).add(heal * cnt);
+    if (k === 2 && cnt <= DEPTH_LOOP && start + cnt < DEPTH_SMALL) {
       let sum = 0;
-      for (let j = 0; j < count; j++) sum += square(lo + j);
+      for (let j = 0; j < cnt; j++) sum += square(start + j);
       return new Decimal(sum);
     }
-    if (count <= DEPTH_EXACT) {
+    if (cnt <= DEPTH_EXACT) {
       let sum = new Decimal(0);
-      for (let j = 0; j < count; j++) sum = sum.add(blows(exp, lo + j));
+      for (let j = 0; j < cnt; j++) sum = sum.add(blows(e, start + j));
       return sum;
     }
     let sum = new Decimal(0);
-    const top = count - DEPTH_TOP;
-    for (let j = top; j < count; j++) sum = sum.add(blows(exp, lo + j));
+    const top = cnt - DEPTH_TOP;
+    for (let j = top; j < cnt; j++) sum = sum.add(blows(e, start + j));
     const h = (top - 1) / DEPTH_PANELS;
     let area = new Decimal(0);
-    for (let i = 0; i <= DEPTH_PANELS; i++) area = area.add(blows(exp, lo + Math.round(i * h)).mul(i === 0 || i === DEPTH_PANELS ? 1 : i % 2 === 1 ? 4 : 2));
-    return sum.add(area.mul(h / 3)).add(blows(exp, lo).add(blows(exp, lo + top - 1)).div(2)).floor();
+    for (let i = 0; i <= DEPTH_PANELS; i++) area = area.add(blows(e, start + Math.round(i * h)).mul(i === 0 || i === DEPTH_PANELS ? 1 : i % 2 === 1 ? 4 : 2));
+    return sum.add(area.mul(h / 3)).add(blows(e, start).add(blows(e, start + top - 1)).div(2)).floor();
   };
+  return range(exp, lo, count);
+}
+
+function evalChorusDepthFirst(alpha: Ord, divisor: number, pulse: boolean, torch: boolean, startN: number): Strength {
   let sum = new Decimal(startN);
   let bg = rootNecksOrd(alpha);
   for (let i = alpha.length - 1; i >= 0; i--) {
     const t = alpha[i];
     bg -= t.coef;
-    sum = sum.add(isZero(t.exp) ? new Decimal(t.coef) : range(t.exp, bg, t.coef));
+    sum = sum.add(chorusDepthRange(t.exp, bg, t.coef, divisor, pulse, torch));
   }
   return { kind: "num", mag: sum };
 }
@@ -1308,6 +1314,13 @@ export function strengthText(s: Strength): string {
   return `${delta ? `f_${toText(delta)}` : `H_${toText(s.index)}`}(${bigText(s.arg)})`;
 }
 
+export type DuelLevel = 1 | 2 | 3 | 4 | 5;
+
+export interface CanopyTerm {
+  readonly exp: Ord;
+  readonly coef: Decimal;
+}
+
 interface Frame {
   ord: Ord;
   n: Decimal;
@@ -1317,9 +1330,10 @@ interface Frame {
 export interface Battle extends Frame {
   gain: Decimal;
   mark: Ord | null;
-  base?: Ord;
   collapsed?: boolean;
   floor?: Decimal | undefined;
+  exactCount?: Strength | undefined;
+  canopy?: readonly CanopyTerm[] | undefined;
 }
 
 const REGROW_CAP = 2 ** 53;
@@ -1346,9 +1360,16 @@ function dropOne(ord: Ord, i: number): Ord {
   return rest;
 }
 
+function dropMany(ord: Ord, i: number, k: number): Ord {
+  const rest = ord.slice();
+  if (rest[i].coef > k) rest[i] = { exp: rest[i].exp, coef: rest[i].coef - k };
+  else rest.splice(i, 1);
+  return rest;
+}
+
 function settle(b: Battle, n0: number): Battle {
   if (!b.mark || cmp(b.ord, b.mark) !== 0) return b;
-  return { ord: b.ord, n: new Decimal(n0), regrew: b.regrew, gain: b.gain.add(b.n).sub(n0), mark: null, floor: b.floor };
+  return { ord: b.ord, n: new Decimal(n0), regrew: b.regrew, gain: b.gain.add(b.n).sub(n0), mark: null, floor: b.floor, exactCount: b.exactCount };
 }
 
 /** Applies up to many blows under rules and prepared fighter f. */
@@ -1358,11 +1379,9 @@ export function strike(b: Battle, rules: Rules, f: Fighter, many: number): Battl
   const orpheus = Boolean(rules.lull);
   if (isZero(t.exp)) {
     const k = Math.min(many, t.coef);
-    const rest = b.ord.slice();
-    if (t.coef > k) rest[i] = { exp: t.exp, coef: t.coef - k };
-    else rest.splice(i, 1);
-    if (orpheus && !b.mark) return { ord: rest, n: new Decimal(f.n0), regrew: 0, gain: b.gain.add(k), mark: null, floor: b.floor };
-    const next: Battle = { ord: rest, n: b.n.add(k), regrew: 0, gain: b.gain, mark: b.mark, floor: b.floor };
+    const rest = dropMany(b.ord, i, k);
+    if (orpheus && !b.mark) return { ord: rest, n: new Decimal(f.n0), regrew: 0, gain: b.gain.add(k), mark: null, floor: b.floor, exactCount: b.exactCount };
+    const next: Battle = { ord: rest, n: b.n.add(k), regrew: 0, gain: b.gain, mark: b.mark, floor: b.floor, exactCount: b.exactCount };
     return orpheus ? settle(next, f.n0) : next;
   }
   const at = orpheus && !b.mark ? new Decimal(f.n0) : b.n;
@@ -1371,7 +1390,7 @@ export function strike(b: Battle, rules: Rules, f: Fighter, many: number): Battl
   const mark = orpheus && !b.mark ? dropOne(b.ord, i) : b.mark;
   const rest = dropOne(b.ord, i);
   if (torchSucc) {
-    const next: Battle = { ord: natSum(rest, [{ exp: pred(t.exp), coef: 1 }]), n: at.add(1), regrew: 0, gain: b.gain, mark, floor: b.floor };
+    const next: Battle = { ord: natSum(rest, [{ exp: pred(t.exp), coef: 1 }]), n: at.add(1), regrew: 0, gain: b.gain, mark, floor: b.floor, exactCount: b.exactCount };
     return orpheus ? settle(next, f.n0) : next;
   }
   const r = copiesAt(f, b.ord, at);
@@ -1379,10 +1398,10 @@ export function strike(b: Battle, rules: Rules, f: Fighter, many: number): Battl
   const heal = f.pulse ? 1 : 0;
   const nextN = at.sub(drain).add(heal);
   if (rules.blood && nextN.lte(0)) {
-    return { ord: [], n: new Decimal(0), regrew: 0, gain: b.gain.add(orpheus ? at.sub(f.n0) : at), mark: null, collapsed: true, floor: b.floor };
+    return { ord: [], n: new Decimal(0), regrew: 0, gain: b.gain.add(orpheus ? at.sub(f.n0) : at), mark: null, collapsed: true, floor: b.floor, exactCount: b.exactCount };
   }
   const nextOrd = r === 0 ? rest : natSum(rest, fund([{ exp: t.exp, coef: 1 }], r));
-  const next: Battle = { ord: nextOrd, n: nextN, regrew: r, gain: b.gain.add(drain), mark, floor: b.floor };
+  const next: Battle = { ord: nextOrd, n: nextN, regrew: r, gain: b.gain.add(drain), mark, floor: b.floor, exactCount: b.exactCount };
   return orpheus ? settle(next, f.n0) : next;
 }
 
@@ -1395,134 +1414,466 @@ export function shownTerm(b: TermBattle, rules: Rules, n0: number): number {
   return rules.lull ? n0 + b.gain + (b.mark ? b.n - n0 : 0) : b.n + b.gain;
 }
 
-function cutCopies(e: Ord, j: number, n: Decimal, rules: Rules, f: Fighter): Decimal {
-  if (!n.isFinite() || !Number.isFinite(j)) return UNKNOWN;
-  if (rules.blood || f.regrowth.kind === "chorus" || f.pulse) return UNKNOWN;
-  if (f.regrowth.kind === "const") {
-    const r = effRegrowth(f.regrowth.c, f.divisor, false);
-    if (r === 0) return n;
-    return (rules.torch ? slow(e, r).add(1) : slow([{ exp: e, coef: 1 }], r)).mul(j).add(n);
-  }
-  if (!rules.torch) {
-    const s = evalGenHardy([{ exp: e, coef: j }], n, f.divisor, false, false);
-    return s.kind === "num" ? s.mag : UNKNOWN;
-  }
-  const k = finiteValue(e);
-  if (k !== null) return n.add(j * (k + 1));
-  if (j > TORCH_COPIES) return UNKNOWN;
-  let cur = n;
-  for (let m = 0; m < j; m++) {
-    const s = evalGenHardy(e, cur, f.divisor, false, false);
-    if (s.kind !== "num") return UNKNOWN;
-    cur = s.mag.add(1);
-  }
-  return cur;
+/** Classifies a CNF exponent into one of the five discrete Arena blow levels. */
+export function expScale(exp: Ord): DuelLevel {
+  if (exp.length === 0) return 1;
+  const top = exp[0];
+  if (exp.length === 1 && isZero(top.exp)) return top.coef === 1 ? 2 : 3;
+  if (top.exp.length === 1 && isZero(top.exp[0].exp) && top.exp[0].coef === 1) return 4;
+  return 5;
 }
 
-/** Whether strike resolves the next blow itself instead of deferring to consume. */
-function direct(b: Battle, rules: Rules, f: Fighter): boolean {
-  const t = b.ord[f.canopy ? 0 : b.ord.length - 1];
-  if (isZero(t.exp) || (rules.torch && isSucc(t.exp))) return true;
-  return Number.isFinite(copiesAt(f, b.ord, rules.lull && !b.mark ? new Decimal(f.n0) : b.n));
+function stripExp(exp: Ord): Ord | null {
+  if (exp.length > 1) {
+    const drop = exp.length > 10 ? 3 : exp.length > 4 ? 2 : 1;
+    return exp.slice(0, exp.length - drop);
+  }
+  const top = exp[0];
+  if (!top || isZero(top.exp)) return null;
+  if (top.coef > 1) return [{ exp: top.exp, coef: 1 }];
+  const inner = stripExp(top.exp);
+  return inner ? [{ exp: inner, coef: 1 }] : null;
 }
 
-/** Cuts j whole copies of the active term; complex rules try exact short sim before deferring to tally. */
-export function consume(b: Battle, rules: Rules, f: Fighter, j: number): Battle {
-  const i = f.canopy ? 0 : b.ord.length - 1;
+function maxStrength(a: Strength | undefined, b: Strength | undefined): Strength | undefined {
+  if (!a) return b;
+  if (!b) return a;
+  return cmpStrength(a, b) >= 0 ? a : b;
+}
+
+function capStrength(val: Strength | undefined, cap: Strength | undefined): Strength | undefined {
+  if (!val || !cap) return val;
+  return cmpStrength(val, cap) <= 0 ? val : cap;
+}
+
+function advanceStrength(prev: Strength | undefined, added: Ord, cap: Strength | undefined, fallbackArg: Decimal): Strength | undefined {
+  const baseIdx = prev && prev.kind === "fgh" ? prev.index : ZERO;
+  const baseArg = prev && prev.kind === "fgh" ? prev.arg : prev && prev.kind === "num" && prev.mag.isFinite() ? Decimal.max(2, prev.mag) : Decimal.max(2, fallbackArg);
+  const next: Strength = { kind: "fgh", index: natSum(baseIdx, added), arg: baseArg, approx: true };
+  return capStrength(maxStrength(prev, next), cap);
+}
+
+function evalHardySegment(gone: Ord, startN: Decimal, rules: Rules, f: Fighter): { res: Strength; drained: Decimal; collapsed: boolean } {
+  const torch = Boolean(rules.torch);
+  const blood = Boolean(rules.blood);
+  const ctx = genCtx(f, blood, torch);
+  if (!torch) {
+    const res = evalGenHardyCtx(gone, startN, ctx);
+    return { res, drained: ctx.drained, collapsed: ctx.collapsed };
+  }
+  let cur = startN;
+  for (let i = gone.length - 1; i >= 0; i--) {
+    const t = gone[i];
+    if (isZero(t.exp)) {
+      cur = cur.add(t.coef);
+      continue;
+    }
+    const k = finiteValue(t.exp);
+    if (k !== null) {
+      cur = cur.add(t.coef * (k + 1));
+      continue;
+    }
+    for (let j = 0; j < t.coef; j++) {
+      const r = j < TORCH_COPIES ? evalGenHardyCtx(t.exp, cur, ctx) : ({ kind: "fgh", index: add(t.exp, ONE), arg: cur, approx: true } as const);
+      if (ctx.collapsed) return { res: r, drained: ctx.drained, collapsed: true };
+      if (r.kind === "num") {
+        cur = ctx.vanished ? r.mag : r.mag.add(1);
+        ctx.vanished = false;
+        continue;
+      }
+      if (r.kind !== "fgh") return { res: r, drained: ctx.drained, collapsed: false };
+      let index: Ord = ZERO;
+      for (let m = 0; m < i; m++) index = add(index, mulNat(add(gone[m].exp, ONE), gone[m].coef));
+      index = add(index, mulNat(add(t.exp, ONE), t.coef - j - 1));
+      return { res: { kind: "fgh", index: add(index, r.index), arg: r.arg, approx: true }, drained: ctx.drained, collapsed: false };
+    }
+  }
+  return { res: { kind: "num", mag: cur }, drained: ctx.drained, collapsed: false };
+}
+
+/** Cuts k copies of the rightmost term; returns null on Blood-Price collapse. */
+function evalDrop(b: Battle, rules: Rules, f: Fighter, k: number, cap?: Strength): Battle | null {
+  const i = b.ord.length - 1;
   const t = b.ord[i];
-  const k = Math.min(j, t.coef);
-  const rest = b.ord.slice();
-  if (t.coef > k) rest[i] = { exp: t.exp, coef: t.coef - k };
-  else rest.splice(i, 1);
+  const take = Math.min(k, t.coef);
+  if (take <= 0) return b;
+  if (isZero(t.exp)) return strike(b, rules, f, take);
+  const rest = dropMany(b.ord, i, take);
+  const gone: Ord = [{ exp: t.exp, coef: take }];
   const curShown = shown(b, rules, f.n0);
   const floor = curShown.isFinite() ? curShown : b.floor;
-  if (rules.blood || f.regrowth.kind === "chorus" || f.pulse) {
-    if (curShown.isFinite()) {
-      let cur = b;
-      for (let step = 0; step < 256 && cur.ord.length > 0 && !cur.collapsed && direct(cur, rules, f); step++) {
-        cur = strike(cur, rules, f, 1);
-        if (cmp(cur.ord, rest) === 0 || cur.ord.length === 0) return { ...cur, regrew: 0, floor };
+  const lullFresh = Boolean(rules.lull && !b.mark);
+  const at = lullFresh ? new Decimal(f.n0) : b.n;
+
+  if (f.regrowth.kind === "const") {
+    const r = effRegrowth(f.regrowth.c, f.divisor, f.pulse);
+    const heal = f.pulse ? 1 : 0;
+    const drain = rules.blood ? bloodDrain(r) : 0;
+    const net = drain - heal;
+    if (rules.blood && net > 0) {
+      if (!at.isFinite() || at.gt(1e15)) return null;
+      const run: BloodRun = { n: at.toNumber(), count: at, collapsed: false };
+      if (!rules.torch) {
+        if (lullFresh) {
+          const one: BloodRun = { n: f.n0, count: new Decimal(0), collapsed: false };
+          bloodTerm(one, t.exp, 1, r, drain, heal);
+          if (one.collapsed) return null;
+          return { ord: rest, n: new Decimal(f.n0), regrew: 0, gain: b.gain.add(one.count.mul(take)), mark: null, floor, exactCount: b.exactCount };
+        }
+        bloodTerm(run, t.exp, take, r, drain, heal);
+        if (run.collapsed) return null;
+      } else {
+        for (let j = 0; j < Math.min(take, TORCH_COPIES); j++) {
+          const sub: BloodRun = { n: lullFresh ? f.n0 : run.n, count: new Decimal(0), collapsed: false };
+          for (let m = t.exp.length - 1; m >= 0 && !sub.collapsed; m--) bloodTerm(sub, t.exp[m].exp, t.exp[m].coef, r, drain, heal);
+          if (sub.collapsed) return null;
+          run.count = run.count.add(sub.count).add(1);
+          if (!lullFresh) run.n = Math.min(1e15, sub.n + 1);
+        }
+        if (take > TORCH_COPIES) return null;
       }
-      if (cur.collapsed) return { ...cur, floor };
+      if (lullFresh) return { ord: rest, n: new Decimal(f.n0), regrew: 0, gain: b.gain.add(run.count.sub(f.n0)), mark: null, floor, exactCount: b.exactCount };
+      const drained = run.count.sub(run.n);
+      const next: Battle = { ord: rest, n: new Decimal(run.n), regrew: 0, gain: b.gain.add(drained), mark: b.mark, floor, exactCount: b.exactCount };
+      return rules.lull ? settle(next, f.n0) : next;
     }
-    return { ord: rest, n: UNKNOWN, regrew: 0, gain: UNKNOWN, mark: b.mark, floor };
+    const cuts = rules.torch ? torchLimitCuts(gone, r) : nonRootCuts(gone, r);
+    const delta = rules.torch ? torchSum(gone, r, heal) : slow(gone, r).add(f.pulse ? cuts : 0);
+    if (lullFresh) return { ord: rest, n: new Decimal(f.n0), regrew: 0, gain: b.gain.add(delta), mark: null, floor, exactCount: b.exactCount };
+    const drained = drain > 0 ? cuts.mul(drain) : new Decimal(0);
+    const next: Battle = { ord: rest, n: b.n.add(delta).sub(drained), regrew: 0, gain: b.gain.add(drained), mark: b.mark, floor, exactCount: b.exactCount };
+    return rules.lull ? settle(next, f.n0) : next;
   }
+
+  if (f.regrowth.kind === "chorus") {
+    const bg = rootNecksOrd(rest);
+    if (rules.blood) {
+      const rMax = effRegrowth(bg + take, f.divisor, f.pulse);
+      if (bloodDrain(rMax) > (f.pulse ? 1 : 0)) {
+        let cur = b;
+        for (let step = 0; step < 512 && cur.ord.length > 0 && !cur.collapsed; step++) {
+          cur = strike(cur, rules, f, 1);
+          if (cmp(cur.ord, rest) === 0) return { ...cur, regrew: 0, floor };
+        }
+        return null;
+      }
+    }
+    const delta = chorusDepthRange(t.exp, bg, take, f.divisor, f.pulse, Boolean(rules.torch));
+    if (lullFresh) return { ord: rest, n: new Decimal(f.n0), regrew: 0, gain: b.gain.add(delta), mark: null, floor, exactCount: b.exactCount };
+    const next: Battle = { ord: rest, n: b.n.add(delta), regrew: 0, gain: b.gain, mark: b.mark, floor, exactCount: b.exactCount };
+    return rules.lull ? settle(next, f.n0) : next;
+  }
+
+  if (lullFresh) {
+    const one = evalHardySegment([{ exp: t.exp, coef: 1 }], new Decimal(f.n0), rules, f);
+    if (one.collapsed) return null;
+    if (one.res.kind === "num") {
+      const per = one.res.mag.add(one.drained).sub(f.n0);
+      return { ord: rest, n: new Decimal(f.n0), regrew: 0, gain: b.gain.add(per.mul(take)), mark: null, floor, exactCount: b.exactCount };
+    }
+    return { ord: rest, n: UNKNOWN, regrew: 0, gain: UNKNOWN, mark: null, floor, exactCount: capStrength(maxStrength(b.exactCount, one.res), cap) };
+  }
+
+  if (at.isFinite()) {
+    const ev = evalHardySegment(gone, at, rules, f);
+    if (ev.collapsed) return null;
+    if (ev.res.kind === "num") {
+      const next: Battle = { ord: rest, n: ev.res.mag, regrew: 0, gain: b.gain.add(ev.drained), mark: b.mark, floor, exactCount: b.exactCount };
+      return rules.lull ? settle(next, f.n0) : next;
+    }
+    return { ord: rest, n: UNKNOWN, regrew: 0, gain: b.gain.add(ev.drained), mark: b.mark, floor, exactCount: capStrength(maxStrength(b.exactCount, ev.res), cap) };
+  }
+
+  if (rules.blood && !f.pulse && finiteValue(t.exp) === null) return null;
+  const prevS = tally(rules, f, b) ?? undefined;
+  const exactCount = advanceStrength(prevS, gone, cap, new Decimal(f.n0));
+  return { ord: rest, n: UNKNOWN, regrew: 0, gain: b.gain, mark: b.mark, floor, exactCount };
+}
+
+function syncCanopyOrd(terms: readonly CanopyTerm[]): Ord {
+  return terms.map((t) => ({ exp: t.exp, coef: Math.max(1, Math.min(1e300, t.coef.toNumber())) }));
+}
+
+function initCanopyTerms(b: Battle): CanopyTerm[] {
+  return b.canopy ? b.canopy.map((t) => ({ exp: t.exp, coef: t.coef })) : b.ord.map((t) => ({ exp: t.exp, coef: new Decimal(t.coef) }));
+}
+
+function addCanopyTerm(terms: { exp: Ord; coef: Decimal }[], exp: Ord, count: Decimal): void {
+  if (count.lte(0)) return;
+  for (let i = 0; i < terms.length; i++) {
+    const c = cmp(terms[i].exp, exp);
+    if (c === 0) {
+      terms[i].coef = terms[i].coef.add(count);
+      return;
+    }
+    if (c < 0) {
+      terms.splice(i, 0, { exp, coef: count });
+      return;
+    }
+  }
+  terms.push({ exp, coef: count });
+}
+
+function canopyTotalW(terms: readonly CanopyTerm[]): Decimal {
+  let w = new Decimal(0);
+  for (const t of terms) w = w.add(t.coef);
+  return w;
+}
+
+/** Cuts take copies of the tallest canopy term; returns null if finer cuts apply. */
+function canopyCutBatch(b: Battle, rules: Rules, f: Fighter, take: Decimal, level: DuelLevel, cap?: Strength): Battle | null {
+  const terms = initCanopyTerms(b);
+  if (terms.length === 0) return b;
+  const top = terms[0];
+  const k = Decimal.min(take, top.coef);
+  if (k.lte(0)) return b;
+  const curShown = shown(b, rules, f.n0);
+  const floor = curShown.isFinite() ? curShown : b.floor;
+  const orpheus = Boolean(rules.lull);
+
+  if (isZero(top.exp)) {
+    if (top.coef.gt(k)) terms[0] = { exp: top.exp, coef: top.coef.sub(k) };
+    else terms.shift();
+    const ord = syncCanopyOrd(terms);
+    if (orpheus && !b.mark) return { ord, canopy: terms, n: new Decimal(f.n0), regrew: 0, gain: b.gain.add(k), mark: null, floor, exactCount: b.exactCount };
+    const next: Battle = { ord, canopy: terms, n: b.n.add(k), regrew: 0, gain: b.gain, mark: b.mark, floor, exactCount: b.exactCount };
+    return orpheus ? settle(next, f.n0) : next;
+  }
+
+  const torchSucc = Boolean(rules.torch && isSucc(top.exp));
+  if (torchSucc) {
+    if (top.coef.gt(k)) terms[0] = { exp: top.exp, coef: top.coef.sub(k) };
+    else terms.shift();
+    addCanopyTerm(terms, pred(top.exp), k);
+    const ord = syncCanopyOrd(terms);
+    const next: Battle = { ord, canopy: terms, n: b.n.add(k), regrew: 0, gain: b.gain, mark: b.mark, floor, exactCount: b.exactCount };
+    return orpheus ? settle(next, f.n0) : next;
+  }
+
+  const heal = f.pulse ? 1 : 0;
+  const div = f.divisor * (f.pulse ? 2 : 1);
+
+  if (isSucc(top.exp)) {
+    const prevExp = pred(top.exp);
+    if (f.regrowth.kind === "const") {
+      const r = effRegrowth(f.regrowth.c, f.divisor, f.pulse);
+      const drain = rules.blood ? bloodDrain(r) : 0;
+      const net = drain - heal;
+      if (rules.blood && net > 0) {
+        if (k.gt(1) && k.mul(net).gte(b.n)) return null;
+        if (k.eq(1) && b.n.sub(net).lte(0)) {
+          return { ord: [], canopy: [], n: new Decimal(0), regrew: 0, gain: b.gain.add(b.n), mark: null, collapsed: true, floor, exactCount: b.exactCount };
+        }
+      }
+      if (top.coef.gt(k)) terms[0] = { exp: top.exp, coef: top.coef.sub(k) };
+      else terms.shift();
+      addCanopyTerm(terms, prevExp, k.mul(r));
+      const ord = syncCanopyOrd(terms);
+      const nextN = rules.blood ? b.n.sub(k.mul(net)) : f.pulse ? b.n.add(k) : b.n;
+      const nextGain = rules.blood ? b.gain.add(k.mul(drain)) : b.gain;
+      return { ord, canopy: terms, n: nextN, regrew: k.eq(1) ? r : 0, gain: nextGain, mark: b.mark, floor, exactCount: b.exactCount };
+    }
+
+    if (f.regrowth.kind === "chorus") {
+      const w0 = canopyTotalW(terms);
+      if (rules.blood) {
+        const r = w0.gt(1e9) ? 1e9 : effRegrowth(w0.toNumber(), f.divisor, f.pulse);
+        const drain = bloodDrain(r);
+        const net = drain - heal;
+        if (k.gt(1) && !(net === 0 && r <= 1)) return null;
+        if (k.eq(1)) {
+          const nextN = b.n.sub(drain).add(heal);
+          if (nextN.lte(0)) return { ord: [], canopy: [], n: new Decimal(0), regrew: 0, gain: b.gain.add(b.n), mark: null, collapsed: true, floor, exactCount: b.exactCount };
+          if (top.coef.gt(1)) terms[0] = { exp: top.exp, coef: top.coef.sub(1) };
+          else terms.shift();
+          addCanopyTerm(terms, prevExp, new Decimal(r));
+          return { ord: syncCanopyOrd(terms), canopy: terms, n: nextN, regrew: r, gain: b.gain.add(drain), mark: b.mark, floor, exactCount: b.exactCount };
+        }
+      }
+      let w = w0;
+      let spawned = new Decimal(0);
+      if (w.lt(div)) {
+        spawned = new Decimal(0);
+      } else if (w.lt(2 * div)) {
+        spawned = k;
+      } else if (k.lte(64) && w.lt(1e12)) {
+        const kNum = k.toNumber();
+        for (let j = 0; j < kNum; j++) {
+          const r = w.div(div).floor();
+          spawned = spawned.add(r);
+          w = w.add(r).sub(1);
+        }
+      } else {
+        let rem = k;
+        while (rem.gt(0) && w.lt(4 * div)) {
+          const r = w.div(div).floor();
+          spawned = spawned.add(r);
+          w = w.add(r).sub(1);
+          rem = rem.sub(1);
+        }
+        if (rem.gt(0)) {
+          const mult = 1 + 1 / div;
+          const nextW = rem.gt(TOWER_LIMIT) || w.gt(TOWER_LIMIT) ? powBig(mult, rem).mul(w) : w.mul(powBig(mult, rem));
+          spawned = spawned.add(nextW.sub(w));
+          w = nextW;
+        }
+      }
+      if (top.coef.gt(k)) terms[0] = { exp: top.exp, coef: top.coef.sub(k) };
+      else terms.shift();
+      let exactCount = b.exactCount;
+      if (!spawned.isFinite() || !w.isFinite()) {
+        addCanopyTerm(terms, prevExp, Decimal.fromComponents(1, 2, 100));
+        exactCount = advanceStrength(tally(rules, f, b) ?? exactCount, chorusLevel(top.exp), cap, w0.isFinite() ? w0 : new Decimal(f.n0));
+      } else {
+        addCanopyTerm(terms, prevExp, spawned);
+      }
+      const nextN = f.pulse && b.n.isFinite() ? b.n.add(k) : b.n;
+      const regrew = k.eq(1) ? Math.min(1e15, spawned.toNumber()) : 0;
+      return { ord: syncCanopyOrd(terms), canopy: terms, n: nextN, regrew, gain: b.gain, mark: b.mark, floor, exactCount };
+    }
+
+    if (rules.blood) {
+      const r = b.n.gt(1e15) ? 1e15 : effRegrowth(b.n.toNumber(), f.divisor, f.pulse);
+      const drain = bloodDrain(r);
+      const net = drain - heal;
+      if (k.gt(1) && net !== 0) return null;
+      if (k.eq(1)) {
+        const nextN = b.n.sub(drain).add(heal);
+        if (nextN.lte(0)) return { ord: [], canopy: [], n: new Decimal(0), regrew: 0, gain: b.gain.add(b.n), mark: null, collapsed: true, floor, exactCount: b.exactCount };
+        if (top.coef.gt(1)) terms[0] = { exp: top.exp, coef: top.coef.sub(1) };
+        else terms.shift();
+        addCanopyTerm(terms, prevExp, new Decimal(r));
+        return { ord: syncCanopyOrd(terms), canopy: terms, n: nextN, regrew: r, gain: b.gain.add(drain), mark: b.mark, floor, exactCount: b.exactCount };
+      }
+      if (top.coef.gt(k)) terms[0] = { exp: top.exp, coef: top.coef.sub(k) };
+      else terms.shift();
+      addCanopyTerm(terms, prevExp, k.mul(r));
+      return { ord: syncCanopyOrd(terms), canopy: terms, n: b.n, regrew: 0, gain: b.gain.add(k.mul(drain)), mark: b.mark, floor, exactCount: b.exactCount };
+    }
+
+    if (f.pulse) {
+      if (top.coef.gt(k)) terms[0] = { exp: top.exp, coef: top.coef.sub(k) };
+      else terms.shift();
+      const spawned = floorSum(b.n, k, div);
+      addCanopyTerm(terms, prevExp, spawned);
+      const regrew = k.eq(1) ? Math.min(1e15, spawned.toNumber()) : 0;
+      return { ord: syncCanopyOrd(terms), canopy: terms, n: b.n.add(k), regrew, gain: b.gain, mark: b.mark, floor, exactCount: b.exactCount };
+    }
+
+    const r = effRegrowth(b.n.toNumber(), f.divisor, false);
+    if (top.coef.gt(k)) terms[0] = { exp: top.exp, coef: top.coef.sub(k) };
+    else terms.shift();
+    addCanopyTerm(terms, prevExp, k.mul(r));
+    return { ord: syncCanopyOrd(terms), canopy: terms, n: b.n, regrew: k.eq(1) ? r : 0, gain: b.gain, mark: b.mark, floor, exactCount: b.exactCount };
+  }
+
+  const w0 = canopyTotalW(terms);
+  const rawR = f.regrowth.kind === "const" ? new Decimal(f.regrowth.c) : f.regrowth.kind === "chorus" ? w0 : b.n;
+  const effR = rawR.div(div).floor();
+  const rNum = effR.isFinite() && effR.lt(1e15) ? effR.toNumber() : Infinity;
+
+  if (rules.blood) {
+    const drain = Number.isFinite(rNum) ? bloodDrain(rNum) : Infinity;
+    const net = drain - heal;
+    if (k.gt(1) && net !== 0) return null;
+    if (k.eq(1)) {
+      const nextN = b.n.sub(drain).add(heal);
+      if (nextN.lte(0)) return { ord: [], canopy: [], n: new Decimal(0), regrew: 0, gain: b.gain.add(b.n), mark: null, collapsed: true, floor, exactCount: b.exactCount };
+    }
+  }
+
+  if (rNum === 0) {
+    if (top.coef.gt(k)) terms[0] = { exp: top.exp, coef: top.coef.sub(k) };
+    else terms.shift();
+    const nextN = f.pulse ? b.n.add(k) : b.n;
+    return { ord: syncCanopyOrd(terms), canopy: terms, n: nextN, regrew: 0, gain: b.gain, mark: b.mark, floor, exactCount: b.exactCount };
+  }
+
+  if (rNum <= (level === 1 ? 64 : 12)) {
+    if (top.coef.gt(k)) terms[0] = { exp: top.exp, coef: top.coef.sub(k) };
+    else terms.shift();
+    if (f.regrowth.kind === "lin" && f.pulse && !rules.blood && k.lte(GROUPED_CUTS)) {
+      let nCur = b.n;
+      let left = k.toNumber();
+      while (left > 0) {
+        const x = nCur.toNumber();
+        const g = Math.min(left, div - (x % div));
+        addCanopyTerm(terms, fund(top.exp, Math.floor(x / div)), new Decimal(g));
+        nCur = nCur.add(g);
+        left -= g;
+      }
+      return { ord: syncCanopyOrd(terms), canopy: terms, n: nCur, regrew: k.eq(1) ? rNum : 0, gain: b.gain, mark: b.mark, floor, exactCount: b.exactCount };
+    }
+    addCanopyTerm(terms, fund(top.exp, rNum), k);
+    const drain = rules.blood ? bloodDrain(rNum) : 0;
+    const nextN = rules.blood ? b.n.sub(k.mul(drain - heal)) : f.pulse ? b.n.add(k) : b.n;
+    const nextGain = rules.blood ? b.gain.add(k.mul(drain)) : b.gain;
+    return { ord: syncCanopyOrd(terms), canopy: terms, n: nextN, regrew: k.eq(1) ? rNum : 0, gain: nextGain, mark: b.mark, floor, exactCount: b.exactCount };
+  }
+
+  const cleanK = level >= 4 ? 3 : 4;
+  terms.shift();
+  const nextExp = fund(top.exp, cleanK);
+  let nextCoef = k;
+  let exactCount = b.exactCount;
+  if (f.regrowth.kind === "chorus") {
+    const approxW = w0.isFinite() ? w0 : Decimal.fromComponents(1, 2, 100);
+    nextCoef = approxW;
+    exactCount = advanceStrength(tally(rules, f, b) ?? exactCount, chorusLevel(top.exp), cap, approxW);
+  } else {
+    const est = slowAt([{ exp: top.exp, coef: 1 }], effR.isFinite() ? effR : Decimal.fromComponents(1, 2, 10));
+    nextCoef = est.isFinite() ? est.mul(k) : Decimal.fromComponents(1, 2, 100);
+  }
+  addCanopyTerm(terms, nextExp, nextCoef);
+  const nextN = f.pulse && b.n.isFinite() ? b.n.add(k) : b.n;
+  return { ord: syncCanopyOrd(terms), canopy: terms, n: nextN, regrew: 0, gain: b.gain, mark: b.mark, floor, exactCount };
+}
+
+/** Cuts j copies of the active term across all rule sets. */
+export function consume(b: Battle, rules: Rules, f: Fighter, j: number): Battle {
   if (f.canopy) {
-    const r = copiesAt(f, b.ord, b.n);
-    if (!Number.isFinite(r)) return { ord: rest, n: UNKNOWN, regrew: 0, gain: UNKNOWN, mark: b.mark, floor };
-    const per = rules.torch ? slow(t.exp, r).add(1) : slow([{ exp: t.exp, coef: 1 }], r);
-    return { ord: rest, n: b.n, regrew: 0, gain: b.gain.add(per.mul(k)), mark: b.mark, floor };
+    const out = canopyCutBatch(b, rules, f, new Decimal(j), 3);
+    if (out) return out;
+    let cur = b;
+    for (let s = 0; s < 512 && cur.ord.length > 0 && !cur.collapsed; s++) {
+      const step = canopyCutBatch(cur, rules, f, new Decimal(1), 1);
+      if (!step) break;
+      cur = step;
+    }
+    return cur;
   }
-  if (rules.lull && !b.mark) {
-    const one = cutCopies(t.exp, 1, new Decimal(f.n0), rules, f);
-    const gain = one.isFinite() ? b.gain.add(one.sub(f.n0).mul(k)) : UNKNOWN;
-    return { ord: rest, n: one.isFinite() ? new Decimal(f.n0) : UNKNOWN, regrew: 0, gain, mark: null, floor };
-  }
-  const n = cutCopies(t.exp, k, b.n, rules, f);
-  const next: Battle = { ord: rest, n, regrew: 0, gain: n.isFinite() ? b.gain : UNKNOWN, mark: b.mark, floor };
-  return rules.lull ? settle(next, f.n0) : next;
+  const out = evalDrop(b, rules, f, j);
+  if (out) return out;
+  let cur = b;
+  for (let s = 0; s < 512 && cur.ord.length > 0 && !cur.collapsed; s++) cur = strike(cur, rules, f, 1);
+  return cur;
 }
 
 /** Copies of a run that a duel draws one by one. */
 export const VISIBLE = 12;
-const DETAIL = 6;
-const MAX_BURSTS = 5;
-const VOLLEY_BURSTS = 5;
-const ASTRO_DETAIL = 5;
-const ASTRO_SUCC_BURST = 8;
-const ASTRO_LIM_BURST = 4;
-const CALM_SUCC_BURST = 4;
-const LITERAL_HEADS = 4;
 const FINAL_BLOWS = 5;
-const SWEEP = 3;
-
-function calmLower(exp: Ord): Ord {
-  const k = finiteValue(exp);
-  if (k !== null) return nat(k > 4 ? 4 : Math.max(0, k - 1));
-  if (exp.length > 1) return [{ exp: exp[0].exp, coef: 1 }];
-  const top = exp[0];
-  if (top.coef > 1) return [{ exp: top.exp, coef: 1 }];
-  if (finiteValue(top.exp) === 1) return nat(3);
-  return [{ exp: calmLower(top.exp), coef: 1 }];
-}
+const LITERAL_HEADS = 4;
+const DIRECT_R_MAX = 10;
 
 export const BLOW = 0;
 export const HEADS = 1;
 export const COPIES = 2;
 export const NECKS = 3;
+export const STRATUM = 4;
 
-export const LITERAL = 0;
-export const PACED = 1;
-export const BRISK = 2;
-export type Tempo = typeof LITERAL | typeof PACED | typeof BRISK;
-
-function settleAt(b: Battle, mark: Ord, rules: Rules, f: Fighter): Battle {
-  for (let guard = 0; guard < 64 && b.ord.length > 0 && cmp(b.ord, mark) > 0; guard++) {
-    const i = f.canopy ? 0 : b.ord.length - 1;
-    const t = b.ord[i];
-    const kept = mark.find((m) => cmp(m.exp, t.exp) === 0)?.coef ?? 0;
-    b = consume(b, rules, f, t.coef > kept ? t.coef - kept : t.coef);
-  }
-  return b;
-}
-
-/** Steps a battle one snapshot, each a visible grow burst or degrow sweep. */
+/** Steps a battle across five discrete opponent escalation levels using only true visited ordinals. */
 export class Unfold {
-  kind: typeof BLOW | typeof HEADS | typeof COPIES | typeof NECKS = BLOW;
-  private readonly open: { mark: Ord; exp: Ord; astro?: boolean }[] = [];
-  private done: Ord | null = null;
-  private lastExp: Ord | null = null;
-  private unwinding = false;
-  private bursts = 0;
-  private bulkStride = 0;
+  kind: typeof BLOW | typeof HEADS | typeof COPIES | typeof NECKS | typeof STRATUM = BLOW;
+  private expanded: Ord | null = null;
+  private burstBudget = 0;
+  private approachBudget = 0;
+  private finalCache: { key: Fighter; val: Strength } | null = null;
 
   reset(): void {
-    this.open.length = 0;
-    this.done = null;
-    this.lastExp = null;
-    this.unwinding = false;
-    this.bursts = 0;
-    this.bulkStride = 0;
+    this.expanded = null;
+    this.burstBudget = 0;
+    this.approachBudget = 0;
+    this.finalCache = null;
   }
 
   drawn(_b: Battle, _rules: Rules): number {
@@ -1530,233 +1881,390 @@ export class Unfold {
   }
 
   get clean(): boolean {
-    return this.open.length === 0;
+    return this.burstBudget === 0;
   }
 
-  step(b: Battle, rules: Rules, f: Fighter, tempo: Tempo = PACED, calm = false): Battle {
-    const open = this.open;
-    while (open.length > 0 && cmp(b.ord, open[open.length - 1].mark) <= 0) this.done = open.pop()!.exp;
-    if (open.length === 0) {
-      this.unwinding = false;
-      this.bursts = 0;
+  private finalOf(rules: Rules, f: Fighter): Strength {
+    if (this.finalCache && this.finalCache.key === f) return this.finalCache.val;
+    const val = evaluate(rules, f);
+    this.finalCache = { key: f, val };
+    return val;
+  }
+
+  step(b: Battle, rules: Rules, f: Fighter, level: DuelLevel = 1, target: Strength | null = null): Battle {
+    if (b.ord.length === 0 || b.collapsed) return b;
+    const cap = this.finalOf(rules, f);
+    const prevS = tally(rules, f, b);
+    const next = f.canopy ? this.stepCanopy(b, rules, f, level, target, cap) : level === 1 ? this.stepLiteral(b, rules, f, cap) : this.stepDepthFirst(b, rules, f, level, target, cap);
+    if (prevS && !next.collapsed) {
+      const nextS = tally(rules, f, next);
+      if (!nextS || cmpStrength(nextS, prevS) < 0) {
+        return { ...next, exactCount: capStrength(prevS, cap) };
+      }
     }
-    const i = f.canopy ? 0 : b.ord.length - 1;
-    const t = b.ord[i];
-    const brisk = tempo === BRISK;
-    this.kind = HEADS;
-    if (brisk) return this.sweep(b, rules, f, true);
-    const inAstro = b.base !== undefined;
+    return next;
+  }
+
+  private stepLiteral(b: Battle, rules: Rules, f: Fighter, cap: Strength): Battle {
+    const t = b.ord[b.ord.length - 1];
+    this.kind = isZero(t.exp) ? HEADS : BLOW;
+    const at = rules.lull && !b.mark ? new Decimal(f.n0) : b.n;
     const torchSucc = Boolean(rules.torch && isSucc(t.exp));
-    const r = inAstro ? Infinity : copiesAt(f, b.ord, rules.lull && !b.mark ? new Decimal(f.n0) : b.n);
-    const finite = !inAstro && shown(b, rules, f.n0).isFinite() && (torchSucc || Number.isFinite(r));
-    if (tempo === LITERAL) {
-      if (isZero(t.exp)) {
-        if (inAstro) return this.calmAstro(b, rules, f);
-        if (b.ord.length === 1 && t.coef <= FINAL_BLOWS) return strike(b, rules, f, 1);
-        return strike(b, rules, f, t.coef <= LITERAL_HEADS ? 1 : t.coef);
-      }
-      if (!finite) {
-        if (!f.canopy && (inAstro || open.length === 0) && open.length < ASTRO_DETAIL) return this.burstAstro(b, i, t, rules);
-        return inAstro ? this.unwindAstro(b, rules, f) : this.sweep(b, rules, f, false);
-      }
-      this.kind = BLOW;
-      this.lastExp = t.exp;
-      open.push({ mark: dropOne(b.ord, i), exp: t.exp });
+    if (isZero(t.exp) || torchSucc || (at.isFinite() && Number.isFinite(copiesAt(f, b.ord, at)))) {
       return strike(b, rules, f, 1);
     }
-    const topFinite = finiteValue(b.ord[0].exp);
-    const volleyCalm = Boolean(f.canopy && topFinite !== null && (b.ord.length === 1 ? topFinite <= 3 : topFinite <= 2));
-    const lastRoot = !f.canopy && (inAstro ? b.base!.length === 1 && b.base![0].coef === 1 : open.length === 0 ? b.ord.length === 1 && b.ord[0].coef === 1 : open[0].mark.length === 0);
-    if (calm || volleyCalm || (lastRoot && (inAstro || !finite || r <= 1 || (b.ord.length === 1 && (isZero(t.exp) || finiteValue(t.exp) === 1))))) {
-      return this.calmStep(b, rules, f);
-    }
-    if (isZero(t.exp)) {
-      if (inAstro) return this.unwindAstro(b, rules, f);
-      return strike(b, rules, f, t.coef);
-    }
-    if (!finite) {
-      if (inAstro && this.unwinding) return this.unwindAstro(b, rules, f);
-      const repeated = (this.done !== null && cmp(this.done, t.exp) === 0) || open.some((o) => cmp(o.exp, t.exp) === 0);
-      if (!f.canopy && !repeated && (inAstro || open.length === 0) && open.length < ASTRO_DETAIL) return this.burstAstro(b, i, t, rules);
-      if (inAstro) {
-        this.unwinding = true;
-        return this.unwindAstro(b, rules, f);
-      }
-      return this.sweep(b, rules, f, false);
-    }
-    if (this.unwinding && open.length > 0) {
-      this.kind = COPIES;
-      const next = settleAt(b, open[open.length - 1].mark, rules, f);
-      return !f.canopy && !shown(next, rules, f.n0).isFinite() ? this.sweep(next, rules, f, false) : next;
-    }
-    const bigSucc = isSucc(t.exp) && t.exp[t.exp.length - 1].coef > LITERAL_HEADS;
-    const steppingTail = bigSucc && this.lastExp !== null && isSucc(this.lastExp) && cmp(pred(this.lastExp), t.exp) === 0;
-    const tailStop = steppingTail && Boolean(f.canopy || torchSucc);
-    const thinning = (this.done !== null && cmp(this.done, t.exp) === 0) || tailStop;
-    const repeated = f.canopy && open.some((o) => cmp(o.exp, t.exp) === 0);
-    const maxBursts = f.canopy ? VOLLEY_BURSTS : MAX_BURSTS;
-    const literalRun = (r <= 1 || (torchSucc && !bigSucc)) && open.length < 16;
-    let next: Battle;
-    if (!thinning && !repeated && (literalRun || (open.length < DETAIL && this.bursts < maxBursts))) {
-      this.kind = BLOW;
-      if (!literalRun) this.bursts++;
-      this.lastExp = t.exp;
-      open.push({ mark: dropOne(b.ord, i), exp: t.exp });
-      next = strike(b, rules, f, 1);
-    } else if (!f.canopy && b.ord.length === 1 && finiteValue(t.exp) === 1 && t.coef > 1 && (open.length === 0 || (open.length === 1 && open[0].mark.length === 0))) {
-      this.kind = COPIES;
-      this.done = null;
-      next = consume(b, rules, f, t.coef - 1);
-    } else {
-      const cap = open.length >= DETAIL || this.bursts >= maxBursts || tailStop;
-      if (cap) this.unwinding = true;
-      if (tailStop) this.lastExp = null;
-      this.kind = COPIES;
-      next = cap && open.length > 0 ? settleAt(b, open[open.length - 1].mark, rules, f) : consume(b, rules, f, t.coef);
-    }
-    return open.length > 0 && !f.canopy && !shown(next, rules, f.n0).isFinite() ? this.sweep(next, rules, f, false) : next;
+    return this.exactExpandOne(b, rules, f, 1, cap);
   }
 
-  private calmStep(b: Battle, rules: Rules, f: Fighter): Battle {
-    const i = f.canopy ? 0 : b.ord.length - 1;
-    const t = b.ord[i];
-    if (b.base) return b.base.length > 1 || b.base[0].coef > 1 ? this.finishAstro(b, rules, f, true) : this.calmAstro(b, rules, f);
-    if (this.open.length > 0 && this.open[0].mark.length > 0 && !f.canopy) return this.sweep(b, rules, f, false);
-    const topFinite = finiteValue(b.ord[0].exp);
-    const keepVolleyTail = Boolean(f.canopy && topFinite !== null && topFinite <= 3);
-    if (b.ord.length > 1 && !keepVolleyTail) {
-      if (this.bulkStride === 0) this.bulkStride = Math.max(1, Math.ceil((b.ord.length - 1) / 3));
-      this.open.length = 0;
-      this.done = null;
-      this.unwinding = false;
-      this.bursts = 0;
-      this.kind = NECKS;
-      const take = Math.min(this.bulkStride, b.ord.length - 1);
-      for (let k = 0; k < take && b.ord.length > 1; k++) {
-        const idx = f.canopy ? 0 : b.ord.length - 1;
-        b = consume(b, rules, f, b.ord[idx].coef);
-      }
-      return b;
-    }
-    if (isZero(t.exp)) {
-      this.kind = HEADS;
-      if (t.coef <= FINAL_BLOWS) return strike(b, rules, f, 1);
-      return strike(b, rules, f, t.coef - FINAL_BLOWS);
-    }
-    const k = finiteValue(t.exp);
-    const deep = k === null || k > 3;
-    const torchSucc = Boolean(rules.torch && isSucc(t.exp));
-    const r = copiesAt(f, b.ord, rules.lull && !b.mark ? new Decimal(f.n0) : b.n);
-    const finite = shown(b, rules, f.n0).isFinite() && (torchSucc || Number.isFinite(r));
-    if (!finite || (b.ord.length === 1 && deep)) {
-      if (t.coef > 1) {
-        this.reset();
-        this.kind = COPIES;
-        return consume(b, rules, f, t.coef - 1);
-      }
-      if (!finite && f.canopy && b.ord.length > 1) return consume(b, rules, f, t.coef);
-      return this.calmAstro({ ...b, base: b.ord }, rules, f);
-    }
-    if (t.coef > CALM_SUCC_BURST) {
-      this.kind = COPIES;
-      return consume(b, rules, f, t.coef - CALM_SUCC_BURST);
-    }
-    if (t.coef > 2) {
-      this.kind = COPIES;
-      return consume(b, rules, f, t.coef - 2);
-    }
-    if (t.coef === 2) {
-      this.kind = COPIES;
-      return consume(b, rules, f, 1);
-    }
-    this.kind = BLOW;
-    if (!f.canopy) {
-      this.open.length = 0;
-      this.open.push({ mark: [], exp: t.exp });
-    }
-    return strike(b, rules, f, 1);
-  }
-
-  private calmAstro(b: Battle, rules: Rules, f: Fighter): Battle {
-    const cleanOrd = b.base!;
+  private stepDepthFirst(b: Battle, rules: Rules, f: Fighter, level: DuelLevel, target: Strength | null, cap: Strength): Battle {
     const i = b.ord.length - 1;
     const t = b.ord[i];
-    if (b.ord.length > 1) {
-      this.kind = COPIES;
-      return { ...b, ord: b.ord.slice(0, i), regrew: 0 };
-    }
-    if (isZero(t.exp)) {
+    const scale = expScale(t.exp);
+
+    if (scale === 1) {
       this.kind = HEADS;
-      if (t.coef > FINAL_BLOWS) return { ...b, ord: [{ exp: ZERO, coef: FINAL_BLOWS }], regrew: 0 };
-      if (t.coef > 1) return { ...b, ord: [{ exp: ZERO, coef: t.coef - 1 }], regrew: 0 };
-      return this.finishAstro(b, rules, f, true);
+      const cur = shown(b, rules, f.n0);
+      if (target?.kind === "num" && cur.isFinite() && cur.lt(target.mag) && cur.add(t.coef).gte(target.mag)) {
+        const need = Math.max(1, Math.min(t.coef, Math.ceil(target.mag.sub(cur).toNumber())));
+        if (b.ord.length === 1 && need <= FINAL_BLOWS) return strike(b, rules, f, 1);
+        return strike(b, rules, f, need);
+      }
+      if (b.ord.length === 1) {
+        if (t.coef <= FINAL_BLOWS) return strike(b, rules, f, 1);
+        return strike(b, rules, f, t.coef - FINAL_BLOWS);
+      }
+      return strike(b, rules, f, t.coef);
     }
-    const k = finiteValue(t.exp);
-    if (k !== null && k <= 3) {
-      if (t.coef > CALM_SUCC_BURST) {
-        this.kind = COPIES;
-        return { ...b, ord: [{ exp: t.exp, coef: CALM_SUCC_BURST }], regrew: 0 };
-      }
-      if (t.coef > 2) {
-        this.kind = COPIES;
-        return { ...b, ord: [{ exp: t.exp, coef: 2 }], regrew: 0 };
-      }
-      if (t.coef === 2) {
-        this.kind = COPIES;
-        return { ...b, ord: [{ exp: t.exp, coef: 1 }], regrew: 0 };
-      }
+
+    if (scale > level) {
       this.kind = BLOW;
-      const burst = rules.torch ? 1 : k === 1 ? FINAL_BLOWS : CALM_SUCC_BURST;
-      return { ...b, ord: [{ exp: nat(k - 1), coef: burst }], regrew: 0, base: cleanOrd };
+      return this.exactExpandOne(b, rules, f, level, cap);
     }
-    if (t.coef > 1) {
-      this.kind = COPIES;
-      return { ...b, ord: [{ exp: t.exp, coef: 1 }], regrew: 0 };
+
+    const at = rules.lull && !b.mark ? new Decimal(f.n0) : b.n;
+    const r = at.isFinite() ? copiesAt(f, b.ord, at) : Infinity;
+    const trivial = r <= 1 || Boolean(rules.torch && isSucc(t.exp));
+    const fresh = this.expanded === null || cmp(this.expanded, t.exp) !== 0;
+
+    if (level === 5 && scale === 5) {
+      if (b.ord.length === 1 && t.coef === 1) {
+        const nextExp = stripExp(t.exp);
+        if (nextExp) {
+          this.kind = STRATUM;
+          return this.exactStripExp(b, nextExp, rules, f, cap);
+        }
+        this.kind = STRATUM;
+        return this.exactExpandOne(b, rules, f, 5, cap);
+      }
+      if (b.ord.length > 6 && !rules.blood) {
+        const swept = this.sweepTerms(b, rules, f, 5, 3, target, cap);
+        if (swept) {
+          this.kind = STRATUM;
+          return swept;
+        }
+      }
     }
-    this.kind = BLOW;
-    const nextExp = calmLower(t.exp);
-    const burst = rules.torch ? 1 : finiteValue(nextExp) === 3 ? 2 : 1;
-    return { ...b, ord: [{ exp: nextExp, coef: burst }], regrew: 0, base: cleanOrd };
+
+    const allowBurst = level < 5 ? scale === level || (scale === 2 && level === 2 && t.coef === 1 && b.ord.length === 1) : b.ord.length <= 2 && t.coef === 1;
+    if (!trivial && fresh && this.burstBudget < 2 && allowBurst) {
+      this.expanded = t.exp;
+      this.burstBudget++;
+      this.kind = BLOW;
+      return this.exactExpandOne(b, rules, f, level, cap);
+    }
+
+    this.burstBudget = 0;
+    this.expanded = null;
+
+    if (level === 5 && scale < 5 && b.ord.length > 2) {
+      const swept = this.sweepTerms(b, rules, f, 4, 4, target, cap);
+      if (swept) {
+        this.kind = STRATUM;
+        return swept;
+      }
+    }
+
+    let k = t.coef;
+    if (level === 2) k = t.coef > 6 ? t.coef - 5 : t.coef > 3 ? 2 : 1;
+    else if (level === 3 && scale === 3) k = t.coef > 6 ? t.coef - 4 : t.coef > 2 ? Math.ceil(t.coef / 2) : t.coef;
+    else if (level === 4 && scale === 4) k = t.coef > 5 ? t.coef - 3 : t.coef;
+    else if (level === 5 && scale === 5 && t.coef > 1 && b.ord.length === 1) k = t.coef - 1;
+
+    const next = evalDrop(b, rules, f, k, cap);
+    if (next === null) return this.approachCollapse(b, rules, f, k, level, cap);
+
+    if (target !== null) {
+      const sNext = tally(rules, f, next);
+      if (sNext && cmpStrength(sNext, target) >= 0) {
+        if (k > 1) {
+          const one = evalDrop(b, rules, f, 1, cap);
+          const sOne = one ? tally(rules, f, one) : null;
+          if (one && sOne && cmpStrength(sOne, target) < 0) {
+            let lo = 1;
+            let hi = k;
+            while (hi - lo > 1) {
+              const mid = Math.floor((lo + hi) / 2);
+              const m = evalDrop(b, rules, f, mid, cap);
+              const sm = m ? tally(rules, f, m) : null;
+              if (m && sm && cmpStrength(sm, target) < 0) lo = mid;
+              else hi = mid;
+            }
+            this.kind = scale <= 2 ? COPIES : scale === 3 ? NECKS : STRATUM;
+            return evalDrop(b, rules, f, lo, cap) ?? one;
+          }
+        }
+        const sCur = tally(rules, f, b);
+        if (k === 1 && !trivial && level < 5 && this.approachBudget < 4 && sCur && cmpStrength(sCur, target) < 0) {
+          this.approachBudget++;
+          this.kind = BLOW;
+          return this.exactExpandOne(b, rules, f, level, cap);
+        }
+      }
+    }
+
+    this.kind = scale <= 2 ? COPIES : scale === 3 ? NECKS : STRATUM;
+    return next;
   }
 
-  private burstAstro(b: Battle, i: number, t: Term, rules: Rules): Battle {
+  private sweepTerms(b: Battle, rules: Rules, f: Fighter, maxScale: DuelLevel, maxCount: number, target: Strength | null, cap: Strength): Battle | null {
+    let cur = b;
+    let took = 0;
+    while (took < maxCount && cur.ord.length > 1 && expScale(cur.ord[cur.ord.length - 1].exp) <= maxScale) {
+      const next = evalDrop(cur, rules, f, cur.ord[cur.ord.length - 1].coef, cap);
+      if (!next) break;
+      if (target) {
+        const s = tally(rules, f, next);
+        if (s && cmpStrength(s, target) >= 0) return took > 0 ? cur : null;
+      }
+      cur = next;
+      took++;
+    }
+    return took >= 2 ? cur : null;
+  }
+
+  private approachCollapse(b: Battle, rules: Rules, f: Fighter, k: number, level: DuelLevel, cap: Strength): Battle {
+    if (k > 1) {
+      let lo = 0;
+      let hi = k;
+      while (hi - lo > 1) {
+        const mid = Math.floor((lo + hi) / 2);
+        if (evalDrop(b, rules, f, mid, cap) !== null) lo = mid;
+        else hi = mid;
+      }
+      if (lo > 0) {
+        this.kind = COPIES;
+        return evalDrop(b, rules, f, lo, cap)!;
+      }
+    }
+    this.kind = BLOW;
+    return this.exactExpandOne(b, rules, f, Math.min(level, 2) as DuelLevel, cap);
+  }
+
+  private exactStripExp(b: Battle, newExp: Ord, rules: Rules, f: Fighter, cap: Strength): Battle {
+    const i = b.ord.length - 1;
+    const t = b.ord[i];
+    const at = rules.lull && !b.mark ? new Decimal(f.n0) : b.n;
+    const r = copiesAt(f, b.ord, at);
+    if (r <= 1) return strike(b, rules, f, 1);
+    if (rules.blood && at.isFinite()) {
+      const test = evalDrop(b, rules, f, 1, cap);
+      if (test === null) return this.exactExpandOne(b, rules, f, 2, cap);
+    }
     const rest = dropOne(b.ord, i);
-    const torchSucc = Boolean(rules.torch && isSucc(t.exp));
-    const rep: Ord = torchSucc ? [{ exp: pred(t.exp), coef: 1 }] : fund([{ exp: t.exp, coef: 1 }], isSucc(t.exp) ? ASTRO_SUCC_BURST : ASTRO_LIM_BURST);
-    this.kind = BLOW;
-    this.open.push({ mark: rest, exp: t.exp, astro: true });
-    return { ord: natSum(rest, rep), n: b.n, regrew: torchSucc ? 0 : Infinity, gain: b.gain, mark: b.mark, base: b.base ?? b.ord, floor: b.floor };
-  }
-
-  private unwindAstro(b: Battle, rules: Rules, f: Fighter): Battle {
-    if (this.open.length > 1) {
-      const top = this.open.pop()!;
-      this.done = top.exp;
-      if (cmp(top.mark, this.open[0].mark) <= 0) return this.finishAstro(b, rules, f, false);
-      this.kind = COPIES;
-      return { ...b, ord: top.mark, regrew: 0 };
+    const nextOrd = natSum(rest, [{ exp: newExp, coef: 1 }]);
+    const mark = rules.lull && !b.mark ? rest : b.mark;
+    const curShown = shown(b, rules, f.n0);
+    const floor = curShown.isFinite() ? curShown : b.floor;
+    if (at.isFinite() && !rules.blood && f.regrowth.kind === "const") {
+      const rc = effRegrowth(f.regrowth.c, f.divisor, f.pulse);
+      const heal = f.pulse ? 1 : 0;
+      const fullD = rules.torch ? torchSum([{ exp: t.exp, coef: 1 }], rc, heal) : slow([{ exp: t.exp, coef: 1 }], rc).add(f.pulse ? nonRootTerm(t.exp, rc) : 0);
+      const remD = rules.torch ? torchSum([{ exp: newExp, coef: 1 }], rc, heal) : slow([{ exp: newExp, coef: 1 }], rc).add(f.pulse ? nonRootTerm(newExp, rc) : 0);
+      const delta = Decimal.max(0, fullD.sub(remD));
+      return { ord: nextOrd, n: at.add(delta), regrew: 0, gain: b.gain, mark, floor, exactCount: b.exactCount };
     }
-    return this.finishAstro(b, rules, f, false);
+    if (at.isFinite() && !rules.blood && f.regrowth.kind === "chorus") {
+      const bg = rootNecksOrd(rest);
+      const fullD = chorusDepthRange(t.exp, bg, 1, f.divisor, f.pulse, Boolean(rules.torch));
+      const remD = chorusDepthRange(newExp, bg, 1, f.divisor, f.pulse, Boolean(rules.torch));
+      const delta = Decimal.max(0, fullD.sub(remD));
+      return { ord: nextOrd, n: at.add(delta), regrew: 0, gain: b.gain, mark, floor, exactCount: b.exactCount };
+    }
+    const prevS = tally(rules, f, b) ?? undefined;
+    const exactCount = advanceStrength(prevS, omegaPow(newExp), cap, curShown.isFinite() ? curShown : new Decimal(f.n0));
+    return { ord: nextOrd, n: UNKNOWN, regrew: 0, gain: b.gain, mark, floor, exactCount };
   }
 
-  private finishAstro(b: Battle, rules: Rules, f: Fighter, all: boolean): Battle {
-    const cleanOrd = b.base!;
-    const clean: Battle = { ord: cleanOrd, n: b.n, regrew: 0, gain: b.gain, mark: b.mark, floor: b.floor };
-    this.reset();
-    this.kind = NECKS;
-    const t = cleanOrd[f.canopy ? 0 : cleanOrd.length - 1];
-    const take = all || t.coef <= 1 ? t.coef : t.coef > 4 ? t.coef - 2 : 1;
-    return consume(clean, rules, f, take);
+  private exactExpandOne(b: Battle, rules: Rules, f: Fighter, level: DuelLevel, cap: Strength): Battle {
+    const i = b.ord.length - 1;
+    const t = b.ord[i];
+    if (isZero(t.exp)) return strike(b, rules, f, 1);
+    const at = rules.lull && !b.mark ? new Decimal(f.n0) : b.n;
+    const torchSucc = Boolean(rules.torch && isSucc(t.exp));
+    const r = copiesAt(f, b.ord, at);
+
+    const crowded = level >= 4 && b.ord.length >= 8 && expScale(t.exp) > level;
+    if (!crowded && (torchSucc || (Number.isFinite(r) && r <= DIRECT_R_MAX))) return strike(b, rules, f, 1);
+    if (crowded && (torchSucc || r <= 1)) return strike(b, rules, f, 1);
+
+    const cleanK = crowded ? 1 : level >= 4 ? 3 : 4;
+    const rest = dropOne(b.ord, i);
+    const mark = rules.lull && !b.mark ? rest : b.mark;
+    const floor = shown(b, rules, f.n0).isFinite() ? shown(b, rules, f.n0) : b.floor;
+
+    if (Number.isFinite(r)) {
+      const cut = strike(b, rules, f, 1);
+      if (cut.collapsed) return cut;
+      if (isSucc(t.exp)) {
+        const drop = r - cleanK;
+        if (drop <= 0) return cut;
+        const trimmed = evalDrop(cut, rules, f, drop, cap);
+        if (trimmed) return { ...trimmed, regrew: r };
+        let lo = 0;
+        let hi = drop;
+        while (hi - lo > 1) {
+          const mid = Math.floor((lo + hi) / 2);
+          if (evalDrop(cut, rules, f, mid, cap) !== null) lo = mid;
+          else hi = mid;
+        }
+        return lo > 0 ? { ...evalDrop(cut, rules, f, lo, cap)!, regrew: r } : cut;
+      }
+      if (r <= 12) return cut;
+      if (rules.blood) {
+        const test = evalDrop(b, rules, f, 1, cap);
+        if (test === null) return cut;
+      }
+      const nextExp = fund(t.exp, cleanK);
+      const nextOrd = natSum(rest, [{ exp: nextExp, coef: 1 }]);
+      const fullExp = fund(t.exp, r);
+      if (f.regrowth.kind === "chorus") {
+        const bg = rootNecksOrd(rest);
+        const fullDelta = chorusDepthRange(fullExp, bg, 1, f.divisor, f.pulse, Boolean(rules.torch));
+        const remDelta = chorusDepthRange(nextExp, bg, 1, f.divisor, f.pulse, Boolean(rules.torch));
+        const delta = Decimal.max(0, fullDelta.sub(remDelta));
+        return { ord: nextOrd, n: cut.n.add(delta), regrew: r, gain: cut.gain, mark: cut.mark, floor, exactCount: cut.exactCount };
+      }
+      if (f.regrowth.kind === "const") {
+        const rc = effRegrowth(f.regrowth.c, f.divisor, f.pulse);
+        const heal = f.pulse ? 1 : 0;
+        const fullDelta = rules.torch ? torchSum([{ exp: fullExp, coef: 1 }], rc, heal) : slow([{ exp: fullExp, coef: 1 }], rc);
+        const remDelta = rules.torch ? torchSum([{ exp: nextExp, coef: 1 }], rc, heal) : slow([{ exp: nextExp, coef: 1 }], rc);
+        const delta = Decimal.max(0, fullDelta.sub(remDelta));
+        return { ord: nextOrd, n: cut.n.add(delta), regrew: r, gain: cut.gain, mark: cut.mark, floor, exactCount: cut.exactCount };
+      }
+      if (rules.torch) {
+        const fullK = finiteValue(fullExp);
+        const nextK = finiteValue(nextExp);
+        if (fullK !== null && nextK !== null) {
+          return { ord: nextOrd, n: cut.n.add(fullK - nextK), regrew: r, gain: cut.gain, mark: cut.mark, floor, exactCount: cut.exactCount };
+        }
+        const fullEv = evalHardySegment([{ exp: fullExp, coef: 1 }], cut.n, rules, f);
+        const remEv = evalHardySegment([{ exp: nextExp, coef: 1 }], cut.n, rules, f);
+        if (!fullEv.collapsed && fullEv.res.kind === "num" && remEv.res.kind === "num") {
+          const delta = Decimal.max(0, fullEv.res.mag.sub(remEv.res.mag));
+          return { ord: nextOrd, n: cut.n.add(delta), regrew: r, gain: cut.gain.add(fullEv.drained), mark: cut.mark, floor, exactCount: cut.exactCount };
+        }
+      }
+      const ev = evalHardySegment([{ exp: add(nextExp, ONE), coef: 1 }], cut.n, rules, f);
+      if (ev.collapsed) return cut;
+      if (ev.res.kind === "num") {
+        return { ord: nextOrd, n: ev.res.mag, regrew: r, gain: cut.gain.add(ev.drained), mark: cut.mark, floor, exactCount: cut.exactCount };
+      }
+      return { ord: nextOrd, n: UNKNOWN, regrew: r, gain: cut.gain.add(ev.drained), mark: cut.mark, floor, exactCount: capStrength(maxStrength(cut.exactCount, ev.res), cap) };
+    }
+
+    if (rules.blood && !f.pulse && finiteValue(t.exp) === null) {
+      return { ord: [], n: new Decimal(0), regrew: 0, gain: b.gain, mark: null, collapsed: true, floor, exactCount: b.exactCount };
+    }
+    const prevS = tally(rules, f, b) ?? undefined;
+    if (isSucc(t.exp)) {
+      const p = pred(t.exp);
+      const nextOrd = natSum(rest, [{ exp: p, coef: cleanK }]);
+      const exactCount = advanceStrength(prevS, omegaPow(p), cap, new Decimal(f.n0));
+      return { ord: nextOrd, n: UNKNOWN, regrew: 0, gain: b.gain, mark, floor, exactCount };
+    }
+    const nextExp = fund(t.exp, cleanK);
+    const nextOrd = natSum(rest, [{ exp: nextExp, coef: 1 }]);
+    const exactCount = advanceStrength(prevS, omegaPow(nextExp), cap, new Decimal(f.n0));
+    return { ord: nextOrd, n: UNKNOWN, regrew: 0, gain: b.gain, mark, floor, exactCount };
   }
 
-  private sweep(b: Battle, rules: Rules, f: Fighter, brisk: boolean): Battle {
-    if (b.base) return this.finishAstro(b, rules, f, brisk);
-    const mark = this.open.length > 0 && !f.canopy ? this.open[0].mark : null;
-    this.reset();
-    this.kind = NECKS;
-    if (mark) return settleAt(b, mark, rules, f);
-    for (let runs = brisk ? Math.ceil(b.ord.length / SWEEP) : 1; runs > 0 && b.ord.length > 0; runs--) b = consume(b, rules, f, b.ord[f.canopy ? 0 : b.ord.length - 1].coef);
-    return b;
+  private stepCanopy(b: Battle, rules: Rules, f: Fighter, level: DuelLevel, target: Strength | null, cap: Strength): Battle {
+    const terms = initCanopyTerms(b);
+    const top = terms[0];
+    const scale = expScale(top.exp);
+
+    if (level === 1) {
+      this.kind = scale === 1 ? HEADS : BLOW;
+      return canopyCutBatch(b, rules, f, new Decimal(1), 1, cap) ?? strike(b, rules, f, 1);
+    }
+
+    if (scale === 1) {
+      this.kind = HEADS;
+      const cur = shown(b, rules, f.n0);
+      if (target?.kind === "num" && cur.isFinite() && cur.lt(target.mag) && cur.add(top.coef).gte(target.mag)) {
+        const need = Decimal.max(1, target.mag.sub(cur).ceil());
+        if (need.lte(FINAL_BLOWS)) return canopyCutBatch(b, rules, f, new Decimal(1), level, cap)!;
+        return canopyCutBatch(b, rules, f, need, level, cap)!;
+      }
+      if (top.coef.lte(FINAL_BLOWS)) return canopyCutBatch(b, rules, f, new Decimal(1), level, cap)!;
+      return canopyCutBatch(b, rules, f, top.coef.sub(FINAL_BLOWS), level, cap)!;
+    }
+
+    if (scale > level) {
+      this.kind = BLOW;
+      const take = !rules.blood && top.coef.gt(2) && level >= 2 ? new Decimal(2) : new Decimal(1);
+      return canopyCutBatch(b, rules, f, take, level, cap) ?? canopyCutBatch(b, rules, f, new Decimal(1), 1, cap)!;
+    }
+
+    const fresh = this.expanded === null || cmp(this.expanded, top.exp) !== 0;
+    if (top.coef.gt(1) && top.coef.lt(1e12) && fresh && this.burstBudget < 1 && !rules.blood) {
+      this.expanded = top.exp;
+      this.burstBudget++;
+      this.kind = BLOW;
+      const probe = Decimal.min(top.coef.sub(1), level === 2 ? 2 : 1);
+      const out = canopyCutBatch(b, rules, f, probe, level, cap);
+      if (out) return out;
+    }
+
+    this.burstBudget = 0;
+    this.expanded = null;
+    let take = top.coef;
+    if (level === 2 && top.coef.gt(8) && top.coef.lt(1e12)) take = top.coef.sub(4);
+
+    const next = canopyCutBatch(b, rules, f, take, level, cap);
+    if (!next) {
+      this.kind = BLOW;
+      return canopyCutBatch(b, rules, f, new Decimal(1), 1, cap)!;
+    }
+
+    if (target !== null && take.gt(1) && this.approachBudget < 3) {
+      const sNext = tally(rules, f, next);
+      if (sNext && cmpStrength(sNext, target) >= 0) {
+        const sCur = tally(rules, f, b);
+        if (sCur && cmpStrength(sCur, target) < 0) {
+          let lo = new Decimal(1);
+          let hi = take;
+          for (let step = 0; step < 24 && hi.sub(lo).gt(1); step++) {
+            const mid = hi.gt(lo.mul(4)) ? lo.mul(hi).sqrt().floor() : lo.add(hi).div(2).floor();
+            const m = canopyCutBatch(b, rules, f, mid, level, cap);
+            const sm = m ? tally(rules, f, m) : null;
+            if (m && sm && cmpStrength(sm, target) < 0) lo = mid;
+            else hi = mid;
+          }
+          const near = canopyCutBatch(b, rules, f, lo, level, cap);
+          const sNear = near ? tally(rules, f, near) : null;
+          if (near && sNear && cmpStrength(sNear, target) < 0 && lo.lt(take)) {
+            this.approachBudget++;
+            this.kind = scale <= 2 ? COPIES : NECKS;
+            return near;
+          }
+        }
+      }
+    }
+
+    this.kind = scale <= 2 ? COPIES : scale === 3 ? NECKS : STRATUM;
+    return next;
   }
 }
 
@@ -1764,7 +2272,9 @@ const SEEK_STEPS = 256;
 const SEEK_EVALS = 400;
 
 function totalAfter(b: Battle, rules: Rules, f: Fighter, j: number, goal: Decimal): Decimal | null {
-  const total = shown(j > 0 ? consume(b, rules, f, j) : b, rules, f.n0);
+  const next = evalDrop(b, rules, f, j);
+  if (!next) return null;
+  const total = shown(next, rules, f.n0);
   return total.isFinite() || goal.lte(EXACT_LIMIT) ? total : null;
 }
 
@@ -1834,20 +2344,19 @@ function minus(a: Ord, b: Ord): Ord | null {
   return j === b.length ? out : null;
 }
 
-/** Returns the count of a battle at state b, or null where inside an astronomical shortcut. */
+/** Returns the exact count of a battle at state b. */
 export function tally(rules: Rules, f: Fighter, b: Battle): Strength | null {
-  const c = shown(b, rules, f.n0);
-  if (c.isFinite()) return { kind: "num", mag: c };
-  const rem = b.base ?? b.ord;
-  if (rem.length === 0 || b.collapsed) return evaluate(rules, f);
-  if (rules.blood || f.regrowth.kind === "chorus" || f.pulse) return { kind: "num", mag: b.floor ?? new Decimal(f.n0) };
-  if (f.canopy || f.regrowth.kind === "const") {
-    const total = evaluate(rules, f);
-    const rest = evaluate(rules, { ...f, ord: rem });
-    return total.kind === "num" && rest.kind === "num" ? { kind: "num", mag: Decimal.max(f.n0, total.mag.sub(rest.mag).add(f.n0)) } : null;
+  if (b.ord.length === 0 || b.collapsed) {
+    const c = shown(b, rules, f.n0);
+    if (c.isFinite() && !b.exactCount) return { kind: "num", mag: c };
+    return evaluate(rules, f);
   }
-  const gone = minus(f.ord, rem);
-  return gone && evaluate(rules, { ...f, ord: gone });
+  const c = shown(b, rules, f.n0);
+  if (c.isFinite()) return b.exactCount ? maxStrength({ kind: "num", mag: c }, b.exactCount)! : { kind: "num", mag: c };
+  if (b.exactCount) return b.exactCount;
+  const gone = minus(f.ord, b.ord);
+  if (gone) return evaluate(rules, { ...f, ord: gone });
+  return { kind: "num", mag: b.floor ?? new Decimal(f.n0) };
 }
 
 export interface TermBattle {
@@ -2161,23 +2670,9 @@ export class TermUnfold {
   }
 }
 
-/** Returns true when a battle is down to its final neck or bare heads. */
-export function windingDown(b: Battle, rules: Rules, f: Fighter): boolean {
-  if (b.ord.length === 0) return false;
-  if (b.base && b.base.length === 1 && b.base[0].coef === 1) return true;
-  if (b.base) return false;
-  if (b.ord.length === 1 && isZero(b.ord[0].exp)) return true;
-  const topFinite = finiteValue(b.ord[0].exp);
-  if (f.canopy) return topFinite !== null && (b.ord.length === 1 ? topFinite <= 3 : topFinite <= 2);
-  if (b.ord.length > 2) return false;
-  const top = b.ord[0];
-  if (top.coef > 1) return false;
-  const at = rules.lull && !b.mark ? new Decimal(f.n0) : b.n;
-  const r = copiesAt(f, b.ord, at);
-  if (b.ord.length === 1 && (!shown(b, rules, f.n0).isFinite() || !Number.isFinite(r) || r <= 1)) return true;
-  if (topFinite !== 1) return false;
-  if (b.ord.length === 2 && !isZero(b.ord[1].exp)) return false;
-  return Number.isFinite(r);
+/** Returns true when a battle is down to its final few bare heads. */
+export function windingDown(b: Battle, _rules: Rules, _f: Fighter): boolean {
+  return b.ord.length === 1 && isZero(b.ord[0].exp) && b.ord[0].coef <= FINAL_BLOWS;
 }
 
 /** Returns true when a Buchholz battle is down to shallow bare root heads. */

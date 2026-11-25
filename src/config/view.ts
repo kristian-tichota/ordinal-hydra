@@ -24,6 +24,24 @@ export const ROLE = {
   superFoe: SOLARIZED.magenta,
 } as const;
 
+export interface DuelLevelSpec {
+  readonly roman: string;
+  readonly name: string;
+  readonly spanMs: number;
+  readonly startMs: number;
+  readonly minMs: number;
+  readonly decay: number;
+  readonly holdBeats: number;
+}
+
+export const DUEL_LEVELS: readonly DuelLevelSpec[] = [
+  { roman: "I", name: "Strike", spanMs: 5000, startMs: 760, minMs: 240, decay: 0.84, holdBeats: 2 },
+  { roman: "II", name: "Sweep", spanMs: 5500, startMs: 460, minMs: 180, decay: 0.85, holdBeats: 1 },
+  { roman: "III", name: "Cleave", spanMs: 6000, startMs: 400, minMs: 155, decay: 0.85, holdBeats: 1 },
+  { roman: "IV", name: "Shatter", spanMs: 6000, startMs: 360, minMs: 135, decay: 0.85, holdBeats: 1 },
+  { roman: "V", name: "Raze", spanMs: 7500, startMs: 320, minMs: 120, decay: 0.85, holdBeats: 1 },
+];
+
 export const VIEW = {
   maxNodes: 300,
   headCap: 28,
@@ -54,12 +72,6 @@ export const VIEW = {
   curiosity: 110,
   blinkEvery: 3.6,
   sparkles: 320,
-  duelStepMs: 700,
-  duelDecay: 0.89,
-  duelMinMs: 280,
-  duelLiteralBeats: 4,
-  duelEndMs: 3000,
-  duelCrazyMs: 15000,
   duelMaxMs: 30000,
   duelFinishMs: 1400,
   holdRepeatMs: 125,

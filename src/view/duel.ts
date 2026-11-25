@@ -1,9 +1,9 @@
 import Decimal from "break_eternity.js";
 import type { Container } from "pixi.js";
 import { sound } from "../audio/sound";
-import { ABILITY_CUES, ASPECTS, OPPONENTS, PERKS, ROLE, type RuleId, SOLARIZED, type Style, type TierSpec, VIEW } from "../config";
+import { ABILITY_CUES, ASPECTS, DUEL_LEVELS, OPPONENTS, PERKS, ROLE, type RuleId, SOLARIZED, type Style, type TierSpec, VIEW } from "../config";
 import { type DuelResult, goalStrength, opponent, regrowthLabel } from "../game/arena";
-import { BLOW, BRISK, type Battle, type Fighter, HEADS, LITERAL, PACED, type Rules, type Strength, type TermBattle, TermUnfold, Unfold, VISIBLE, cmpStrength, cutDepth, seek, shaveTerm, shownTerm, strengthHtml, tally, termDepth, windingDown, windingDownTerm } from "../math/battle";
+import { BLOW, type Battle, type DuelLevel, type Fighter, HEADS, NECKS, type Rules, type Strength, type TermBattle, TermUnfold, Unfold, VISIBLE, cmpStrength, cutDepth, seek, shaveTerm, shownTerm, strengthHtml, tally, termDepth, windingDown, windingDownTerm } from "../math/battle";
 import { bigText, numText } from "../math/magnitude";
 import { isSucc, isZero } from "../math/ordinal";
 import { cappedTree } from "../math/psi";
@@ -131,6 +131,7 @@ export class DuelShow {
   private readonly faceY = new Spring();
   private countAnim: Animation | null = null;
   private totalAnim: Animation | null = null;
+  private levelAnim: Animation | null = null;
 
   constructor(
     private readonly view: HydraView,
@@ -212,6 +213,9 @@ export class DuelShow {
     duel.who.innerHTML = `${spec.name}${allies} · r = <b>${regrowthLabel(f.regrowth)}</b>${aspName}`;
     duel.goal.innerHTML = targetText ? `Goal ≥ <b>${targetText}</b>` : "";
     duel.goal.classList.remove("won");
+    if (duel.level) duel.level.hidden = over;
+    this.token.setLevel(1);
+    this.renderLevel(1, false);
     duel.end.hidden = over;
     this.live = numText(f.rawN0);
     this.write(this.live);
@@ -266,11 +270,30 @@ export class DuelShow {
       this.goalY = Math.min(token.lookY - HOVER, canopyY);
     }
     token.glide(this.goalX, this.goalY, dt);
-    s.sync(this.gap(), this.play.literal || this.easing(), this.rimAngle.value, this.view.scale, dt);
+    s.sync(this.gap(), this.play.literal || this.easing(), this.rimAngle.value, this.view.scale, dt, this.play.level);
   }
 
   private easing(): boolean {
-    return this.play.calm || (this.tb ? windingDownTerm(this.tb) : windingDown(this.battle, this.rules, this.fighter));
+    return this.tb ? windingDownTerm(this.tb) : windingDown(this.battle, this.rules, this.fighter);
+  }
+
+  private renderLevel(level: DuelLevel, pulse: boolean): void {
+    const el = this.ui.duel.level;
+    if (!el) return;
+    const spec = DUEL_LEVELS[level - 1];
+    const pips = DUEL_LEVELS.map((d, i) => `<span class="${i + 1 === level ? "lv-pip now" : i + 1 < level ? "lv-pip done" : "lv-pip"}">${d.roman}</span>`).join("");
+    el.innerHTML = `${pips}<span class="lv-name">${spec.name}</span>`;
+    if (pulse) this.levelAnim = this.playAnim(el, this.levelAnim, BUMP, BUMP_MS);
+  }
+
+  private onLevelUp(): void {
+    const lv = this.play.level;
+    this.token.setLevel(lv);
+    this.renderLevel(lv, true);
+    this.fx.ring(this.token.restX, this.token.restY, 40 + 8 * lv, this.tint);
+    if (lv >= 3) this.fx.ring(this.token.restX, this.token.restY, 58 + 10 * lv, this.tint, 0.08);
+    sound.play("rise", this.token.restX, lv - 2, 0.85);
+    this.view.feel(SCARED, 0.55, this.token.restX, this.token.restY, 1.1);
   }
 
   private gap(): number {
@@ -369,6 +392,7 @@ export class DuelShow {
 
   private blows(dt: number): void {
     const play = this.play;
+    if (play.consumeLevelUp()) this.onLevelUp();
     const focus = this.buf.focus;
     const ready = !play.stalled || this.beat > 0;
     if (ready && focus > 0) this.aim(focus);
@@ -377,18 +401,19 @@ export class DuelShow {
     if (play.strikes()) this.land(focus);
     if (this.reached || this.collapsed) return this.finish();
     if (!play.blowOver(this.easing())) return;
+    if (play.consumeLevelUp()) this.onLevelUp();
     this.beat++;
     this.struck = false;
     if (this.slain() || play.spent) this.finish();
-    else if (play.long && this.ui.duel.end.hidden) this.ui.duel.end.hidden = false;
   }
 
   private land(focus: number): void {
+    const lv = this.play.level;
     this.struck = true;
     if (focus > 0) {
       this.cut(focus);
       this.view.hit(focus);
-      sound.play("strike", this.cutX);
+      sound.play("strike", this.cutX, Math.max(0, lv - 2), 0.85 + 0.06 * lv);
       sound.play("cut", this.cutX, Math.min(6, Math.max(0, this.buf.depth[focus]! - 1)));
     }
     const before = this.tb ?? this.battle;
@@ -406,6 +431,10 @@ export class DuelShow {
       this.count(false, new Decimal(0));
       return;
     }
+    if (focus > 0 && lv >= 2 && this.unfold.kind >= HEADS) {
+      this.fx.ring(this.cutX, this.cutY, 18 + 6 * lv, this.tint);
+      if (lv >= 4 && this.unfold.kind >= NECKS) this.fx.ring(this.cutX, this.cutY, 32 + 8 * lv, this.tint, 0.07);
+    }
     const cutNeck = stump && (this.tb !== null || this.unfold.kind === BLOW);
     const rested = before.mark !== null && after.mark === null;
     const gained = new Decimal(after.gain).sub(before.gain);
@@ -419,7 +448,7 @@ export class DuelShow {
     const curbed = (this.fighter.divisor > 1 || this.fighter.pulse) && neck && (this.tb !== null || this.unfold.kind === BLOW);
     this.badge.hidden = copies <= 1 && !curbed;
     if (this.badge.hidden) return;
-    this.badge.textContent = `×${numText(copies)}`;
+    this.badge.textContent = Number.isFinite(copies) ? `×${numText(copies)}` : "×∞";
     this.badge.style.left = `${this.cutX}px`;
     this.badge.style.top = `${this.cutY}px`;
     replay(this.badge, "pop");
@@ -449,13 +478,12 @@ export class DuelShow {
   private advance(): void {
     const play = this.play;
     if (this.tb) {
-      const steps = play.brisk ? 2 : 1;
-      for (let k = 0; k < steps && !this.slain() && !this.passed() && !this.tb.collapsed; k++) this.tb = this.termUnfold.step(this.tb, this.rules, this.fighter, play.literal, play.calm);
+      const steps = play.level >= 4 ? 2 : 1;
+      for (let k = 0; k < steps && !this.slain() && !this.passed() && !this.tb.collapsed; k++) this.tb = this.termUnfold.step(this.tb, this.rules, this.fighter, play.level === 1, play.level >= 5);
       return;
     }
     if (this.battle.ord.length === 0) return;
-    const tempo = play.literal ? LITERAL : play.brisk ? BRISK : PACED;
-    this.battle = this.unfold.step(this.battle, this.rules, this.fighter, tempo, play.calm);
+    this.battle = this.unfold.step(this.battle, this.rules, this.fighter, play.level, this.target);
   }
 
   private passed(): boolean {
@@ -465,7 +493,7 @@ export class DuelShow {
   }
 
   private pop(counted: boolean): void {
-    if (counted) this.fx.sparks(this.cutX, this.cutY, 22, ROLE.hydra, this.counterX, this.counterY, 1, SPARK_SECONDS);
+    if (counted) this.fx.sparks(this.cutX, this.cutY, 22, ROLE.hydra, this.counterX, this.counterY, this.play.level >= 5 ? 3 : this.play.level >= 3 ? 2 : 1, SPARK_SECONDS);
   }
 
   private aim(focus: number): void {
@@ -505,7 +533,7 @@ export class DuelShow {
     this.cutX = this.view.screenX(focus);
     this.cutY = this.view.screenY(focus);
     const slot = this.view.slotOf(focus);
-    this.strikes.hit(this.gap(), slot, this.view.slotKey(slot));
+    this.strikes.hit(this.gap(), slot, this.view.slotKey(slot), this.play.level);
   }
 
   private descend(): void {
@@ -588,7 +616,7 @@ export class DuelShow {
       this.reached = true;
     }
     for (let k = 0; k < FORWARD && !this.reached && !this.tb && this.battle.ord.length > 0; k++) {
-      this.battle = this.unfold.step(this.battle, this.rules, this.fighter, BRISK);
+      this.battle = this.unfold.step(this.battle, this.rules, this.fighter, 5, this.target);
       this.arrive();
     }
     if (!this.reached) return;
@@ -608,6 +636,7 @@ export class DuelShow {
   private finish(): void {
     const duel = this.ui.duel;
     duel.end.hidden = true;
+    if (duel.level) duel.level.hidden = true;
     this.queue.length = 0;
     this.acts.length = 0;
     this.strikes.abort();

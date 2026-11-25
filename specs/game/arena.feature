@@ -38,3 +38,10 @@ Feature: Arena
   Scenario: Challenge lockout
     When any Challenge or Omega Challenge is active
     Then Arena duels, purchases, dialing, and refunds are blocked while earned perks remain active
+
+  Scenario: Leveled duel playback
+    Given an active Arena duel
+    Then playback begins with single literal blows and escalates across five bounded opponent attack levels
+    And each rendered hydra state is an exact ordinal reachable by step-by-step cuts
+    And opponent animations and a level indicator reflect the active attack level
+    And a winning duel stops once the live counter reaches the tier goal

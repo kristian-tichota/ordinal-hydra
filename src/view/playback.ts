@@ -1,4 +1,5 @@
-import { VIEW } from "../config";
+import { DUEL_LEVELS, VIEW } from "../config";
+import type { DuelLevel } from "../math/battle";
 
 export const BLOWS = 0;
 export const FINISH = 1;
@@ -9,54 +10,88 @@ const HOLD_MS = 1500;
 /** Share of a beat at which a blow lands. */
 export const STRIKE_AT = 0.55;
 
-/** Duel animation timing: one snapshot per beat until the hydra falls, then the finish and a held result. */
+/** Leveled duel playback timing across five discrete opponent escalation levels. */
 export class Playback {
   phase: Phase = BLOWS;
   clock = 0;
-  /** Holds the blows while true; the duel time still runs. */
+  /** Holds the blows while true; duel time still advances. */
   stalled = false;
-  private gap: number = VIEW.duelStepMs;
+  level: DuelLevel = 1;
+  private gap = DUEL_LEVELS[0].startMs;
   private elapsed = 0;
+  private levelMs = 0;
+  private levelBeats = 0;
   private struck = false;
-  private rushed = false;
   private hurried = false;
-  private beats = 0;
   private holdMs = HOLD_MS;
+  private escalated = false;
 
-  /** Starts with blows, or straight at the finish when there is nothing to cut. */
+  /** Starts in Level 1, or straight at the finish when nothing remains to cut. */
   start(over: boolean): void {
     this.phase = over ? FINISH : BLOWS;
+    this.level = 1;
     this.elapsed = 0;
-    this.gap = VIEW.duelStepMs;
+    this.levelMs = 0;
+    this.levelBeats = 0;
+    this.gap = DUEL_LEVELS[0].startMs;
     this.clock = 0;
     this.stalled = false;
     this.struck = false;
-    this.rushed = false;
     this.hurried = false;
-    this.beats = 0;
+    this.escalated = false;
   }
 
   advance(dt: number): void {
-    if (this.phase === BLOWS) this.elapsed += dt * 1000;
-    if (this.phase !== BLOWS || !this.stalled) this.clock += dt * 1000;
+    if (this.phase === BLOWS) {
+      const ms = dt * 1000;
+      this.elapsed += ms;
+      if (!this.stalled) {
+        this.levelMs += ms;
+        this.clock += ms;
+      }
+    } else this.clock += dt * 1000;
   }
 
-  /** Returns true once per blow, when it lands. */
+  /** Returns true once per blow when it lands. */
   strikes(): boolean {
     if (this.phase !== BLOWS || this.struck || this.clock < this.gap * STRIKE_AT) return false;
     this.struck = true;
     return true;
   }
 
-  /** Returns true when the current blow is over, adjusting the next beat's speed. */
+  /** Returns true once after the opponent advances to a higher level. */
+  consumeLevelUp(): boolean {
+    if (!this.escalated) return false;
+    this.escalated = false;
+    return true;
+  }
+
+  /** Ends the current beat, ramping cadence or advancing the attack level. */
   blowOver(easing = false): boolean {
     if (this.phase !== BLOWS || this.clock < this.gap) return false;
     this.clock = 0;
     this.struck = false;
-    this.beats++;
-    if (easing && !this.hurried) this.gap = Math.min(VIEW.duelStepMs, this.gap / VIEW.duelDecay);
-    else this.gap = Math.max(VIEW.duelMinMs, this.gap * VIEW.duelDecay);
+    this.levelBeats++;
+    const spec = DUEL_LEVELS[this.level - 1];
+    if (this.level < 5 && this.levelMs >= spec.spanMs && !easing) {
+      this.setLevel((this.level + 1) as DuelLevel);
+      return true;
+    }
+    if (easing && !this.hurried) {
+      this.gap = Math.min(DUEL_LEVELS[0].startMs, this.gap / spec.decay);
+    } else if (this.levelBeats >= spec.holdBeats || this.hurried) {
+      this.gap = Math.max(spec.minMs, this.gap * spec.decay);
+    }
     return true;
+  }
+
+  private setLevel(next: DuelLevel): void {
+    this.level = next;
+    this.levelMs = 0;
+    this.levelBeats = 0;
+    const spec = DUEL_LEVELS[next - 1];
+    this.gap = this.hurried ? spec.minMs : spec.startMs;
+    this.escalated = true;
   }
 
   /** Length of the current beat in ms. */
@@ -64,24 +99,9 @@ export class Playback {
     return this.gap;
   }
 
-  /** True once the blows have run long enough to offer ending the duel early. */
-  get long(): boolean {
-    return this.elapsed >= VIEW.duelEndMs;
-  }
-
-  /** True while every beat is exactly one blow: the first beats of a duel that is not hurried. */
+  /** True during Level 1 literal blows before hurry. */
   get literal(): boolean {
-    return this.beats < VIEW.duelLiteralBeats && !this.hurried;
-  }
-
-  /** True once each blow takes whole root necks: hurried twice. */
-  get brisk(): boolean {
-    return this.rushed;
-  }
-
-  /** True once the crazy phase has elapsed and the duel enters calm wind-down. */
-  get calm(): boolean {
-    return this.elapsed >= VIEW.duelCrazyMs;
+    return this.level === 1 && !this.hurried;
   }
 
   /** True once the blows have used all their time. */
@@ -89,12 +109,15 @@ export class Playback {
     return this.elapsed >= VIEW.duelMaxMs;
   }
 
-  /** Shortens the beats; a second call makes the blows brisk. */
+  /** Speeds the current level to its cap, then escalates on further calls. */
   hurry(): void {
     if (this.phase !== BLOWS) return;
-    this.rushed ||= this.hurried;
-    this.hurried = true;
-    this.gap = VIEW.duelMinMs;
+    if (!this.hurried) {
+      this.hurried = true;
+      this.gap = DUEL_LEVELS[this.level - 1].minMs;
+    } else if (this.level < 5) {
+      this.setLevel((this.level + 1) as DuelLevel);
+    }
   }
 
   /** Enters the finish after leadMs; a killed hydra skips straight to its end. */

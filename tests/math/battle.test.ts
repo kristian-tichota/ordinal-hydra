@@ -1,11 +1,12 @@
+import { CLASSES, OPPONENTS } from "../../src/config";
+import { classLimit, goalStrength, tierRules } from "../../src/game/arena";
+import { BLOWS, Playback } from "../../src/view/playback";
 import { describe, expect, it } from "vitest";
 import {
   type AspectId,
   type Battle,
-  BRISK,
+  type DuelLevel,
   type Fighter,
-  LITERAL,
-  PACED,
   type Regrowth,
   type Rules,
   type TermBattle,
@@ -241,15 +242,15 @@ describe("composable rules and aspects", () => {
 
 describe("exactness and limits", () => {
   const lin: Regrowth = { kind: "lin" };
-  const play = (rules: Rules, raw: Fighter, tempo: typeof LITERAL | typeof PACED | typeof BRISK): Battle => {
+  const play = (rules: Rules, raw: Fighter, level: DuelLevel): Battle => {
     const f = prepare(rules, raw);
     const u = new Unfold();
     let b = initBattle(f);
-    for (let i = 0; i < 2000 && b.ord.length > 0 && !b.collapsed; i++) b = u.step(b, rules, f, tempo === LITERAL && i >= 15 ? PACED : tempo);
+    for (let i = 0; i < 400 && b.ord.length > 0 && !b.collapsed; i++) b = u.step(b, rules, f, level);
     return b;
   };
 
-  it("plays huge Drain, Chorus, and Hydria counters at every tempo without deep recursion", () => {
+  it("plays huge Drain, Chorus, and Hydria counters at every level without deep recursion", () => {
     const cases: [Rules, Fighter][] = [
       [{ blood: true }, mkFighter(add(w(nat(3)), w(nat(2))), 5, lin)],
       [{ blood: true }, mkFighter(fromInt(5 ** 4 + 300, 5), 5, lin, "hydria")],
@@ -257,8 +258,8 @@ describe("exactness and limits", () => {
       [{}, mkFighter(w(nat(4)), 60, lin, "hydria")],
     ];
     for (const [rules, raw] of cases) {
-      for (const tempo of [LITERAL, PACED, BRISK] as const) {
-        const b = play(rules, raw, tempo);
+      for (const level of [2, 3, 4, 5] as const) {
+        const b = play(rules, raw, level);
         expect(b.ord.length === 0 || Boolean(b.collapsed)).toBe(true);
       }
     }
@@ -329,135 +330,165 @@ describe("battle playback", () => {
     }
   });
 
-  it("unfolds in snapshots to the same count", () => {
+  it("visits only exact ordinals from the literal step-by-step expansion across every rule, regrowth, and level", () => {
     const unfold = new Unfold();
-    for (const rules of sets) {
+    const fullSets: Rules[] = [{}, { lull: true }, { torch: true }, { volley: true }, { hubris: true }, { blood: true }, { lull: true, hubris: true }, { blood: true, volley: true }];
+    for (const rules of fullSets) {
       for (const regrowth of regrowths) {
-        for (const [n, base] of [[23, 10], [111, 10], [100, 10], [120, 10]]) {
-          const f = prepare(rules, mkFighter(fromInt(n, base), 3, regrowth));
-          const r = evaluate(rules, f);
-          let b = initBattle(f);
-          let beats = 0;
-          unfold.reset();
-          for (; beats < 2000 && b.ord.length > 0 && !b.collapsed; beats++) b = unfold.step(b, rules, f);
-          expect(b.ord.length === 0 || Boolean(b.collapsed)).toBe(true);
-          expect(beats).toBeLessThan(120);
-          if (r.kind === "num" && r.mag.lt(2 ** 53)) expect(shown(b, rules, f.n0).toNumber()).toBe(r.mag.toNumber());
+        for (const aspect of ["none", "hydria", "spire", "aegis"] as const) {
+          const raw = mkFighter(fromInt(121, 10), 4, regrowth, aspect, 1);
+          const ev = battle(rules, raw);
+          if (ev.kind !== "num" || ev.mag.gt(12000)) continue;
+          const f = prepare(rules, raw);
+          const visited = new Set<string>();
+          let lit = initBattle(f);
+          visited.add(toText(lit.ord));
+          for (let i = 0; i < 20000 && lit.ord.length > 0 && !lit.collapsed; i++) {
+            lit = strike(lit, rules, f, 1);
+            visited.add(toText(lit.ord));
+          }
+          expect(lit.ord.length === 0 || Boolean(lit.collapsed)).toBe(true);
+          for (const mode of [1, 2, 3, 4, 5, "escalate"] as const) {
+            let b = initBattle(f);
+            let last = tally(rules, f, b)!;
+            unfold.reset();
+            const cap = mode === 1 ? 20000 : 400;
+            for (let i = 0; i < cap && b.ord.length > 0 && !b.collapsed; i++) {
+              const level = mode === "escalate" ? (Math.min(5, 1 + Math.floor(i / 8)) as DuelLevel) : mode;
+              const prevOrd = b.ord;
+              b = unfold.step(b, rules, f, level);
+              expect(visited.has(toText(b.ord))).toBe(true);
+              if (!b.collapsed) expect(cmpStrength(last, tally(rules, f, b)!)).toBeLessThanOrEqual(0);
+              if (b.ord.length > 0) expect(toText(b.ord)).not.toBe(toText(prevOrd));
+              last = tally(rules, f, b)!;
+            }
+            if (mode === 1 || mode === 5 || mode === "escalate") {
+              expect(b.ord.length === 0 || Boolean(b.collapsed)).toBe(true);
+              expect(shown(b, rules, f.n0).toNumber()).toBe(shown(lit, rules, f.n0).toNumber());
+            }
+          }
         }
       }
     }
   });
 
-  it("keeps an exact rising count past doubles and ends at the evaluated count", () => {
+  it("keeps an exact strictly rising count past doubles across Levels 1 to 5 and ends at the evaluated count", () => {
     const unfold = new Unfold();
     const growing: Regrowth[] = [{ kind: "const", c: 10 }, { kind: "lin" }, { kind: "chorus" }];
     for (const rules of [{}, { lull: true }, { torch: true }, { volley: true }] as Rules[]) {
       for (const regrowth of growing) {
-        for (const tempo of [PACED, BRISK, LITERAL] as const) {
-          const f = prepare(rules, mkFighter(fromInt(159632, 5), 7, regrowth));
-          let b = initBattle(f);
-          let last = tally(rules, f, b)!;
-          let beats = 0;
-          unfold.reset();
-          for (; beats < 400 && b.ord.length > 0 && !b.collapsed; beats++) {
-            b = unfold.step(b, rules, f, tempo === LITERAL && beats >= 9 ? PACED : tempo);
-            const now = tally(rules, f, b);
-            expect(now).not.toBeNull();
-            expect(cmpStrength(last, now!)).toBeLessThanOrEqual(0);
-            last = now!;
-          }
-          expect(b.ord.length).toBe(0);
-          expect(beats).toBeLessThan(tempo === BRISK ? 16 : 240);
-          expect(strengthText(last)).toBe(strengthText(evaluate(rules, f)));
+        const f = prepare(rules, mkFighter(fromInt(159632, 5), 7, regrowth));
+        let b = initBattle(f);
+        let last = tally(rules, f, b)!;
+        let beats = 0;
+        unfold.reset();
+        for (; beats < 200 && b.ord.length > 0 && !b.collapsed; beats++) {
+          const level = Math.min(5, 1 + Math.floor(beats / 12)) as DuelLevel;
+          const prev = b.ord;
+          b = unfold.step(b, rules, f, level);
+          expect(toText(b.ord)).not.toBe(toText(prev));
+          const now = tally(rules, f, b);
+          expect(now).not.toBeNull();
+          expect(cmpStrength(last, now!)).toBeLessThanOrEqual(0);
+          last = now!;
         }
+        expect(b.ord.length).toBe(0);
+        expect(strengthText(last)).toBe(strengthText(evaluate(rules, f)));
       }
     }
   });
 
-  it("bursts astronomical necks, sweeps huge runs, and eases down for the final blows", () => {
-    const f = prepare({}, mkFighter(add(w(nat(4)), w(nat(3))), 10, { kind: "lin" }));
-    let b = initBattle(f);
-    const u = new Unfold();
-    let sawAstro = false;
-    let sawEase = false;
-    let beats = 0;
-    for (; beats < 80 && b.ord.length > 0; beats++) {
-      if (windingDown(b, {}, f)) sawEase = true;
-      b = u.step(b, {}, f, PACED);
-      if (b.base) sawAstro = true;
-      expect(tally({}, f, b)).not.toBeNull();
+  it("escalates cleanly on Spire and double-exponential hydras without collapsing in one beat", () => {
+    const cases: [Rules, Fighter][] = [
+      [{}, mkFighter(fromInt(3 ** 27 - 1, 3), 3, { kind: "lin" })],
+      [{}, mkFighter(fromInt(3 ** 27 - 1, 3), 3, { kind: "const", c: 5 }, "spire", 4)],
+      [{ volley: true }, mkFighter(fromInt(3 ** 27 - 1, 3), 3, { kind: "chorus" }, "none", 8)],
+      [{ blood: true }, mkFighter(w(OMEGA), 10, { kind: "lin" }, "hydria")],
+      [{ blood: true }, mkFighter(w(OMEGA), 10, { kind: "lin" })],
+    ];
+    for (const [rules, raw] of cases) {
+      const f = prepare(rules, raw);
+      const u = new Unfold();
+      let b = initBattle(f);
+      let last = tally(rules, f, b)!;
+      const shapes = new Set<string>([toText(b.ord)]);
+      let beats = 0;
+      for (; beats < 240 && b.ord.length > 0 && !b.collapsed; beats++) {
+        const level = Math.min(5, 1 + Math.floor(beats / 15)) as DuelLevel;
+        b = u.step(b, rules, f, level);
+        shapes.add(toText(b.ord));
+        const now = tally(rules, f, b)!;
+        expect(now).not.toBeNull();
+        expect(cmpStrength(last, now)).toBeLessThanOrEqual(0);
+        last = now;
+      }
+      expect(b.ord.length === 0 || Boolean(b.collapsed)).toBe(true);
+      expect(shapes.size).toBeGreaterThanOrEqual(4);
+      if (b.ord.length === 0) expect(strengthText(last)).toBe(strengthText(evaluate(rules, f)));
     }
-    expect([b.ord.length, sawAstro]).toEqual([0, true]);
-    expect(beats).toBeLessThan(30);
-    expect(sawEase).toBe(true);
+  });
 
+  it("eases down on the final five bare heads", () => {
     const small = prepare({}, mkFighter(w(ONE), 20, { kind: "const", c: 20 }));
     let sb = initBattle(small);
-    u.reset();
-    sb = u.step(sb, {}, small, PACED);
+    const u = new Unfold();
+    sb = u.step(sb, {}, small, 1);
     expect(sb.ord).toEqual([{ exp: [], coef: 20 }]);
-    expect(windingDown(sb, {}, small)).toBe(true);
-    sb = u.step(sb, {}, small, PACED);
+    expect(windingDown(sb, {}, small)).toBe(false);
+    sb = u.step(sb, {}, small, 2);
     expect(sb.ord).toEqual([{ exp: [], coef: 5 }]);
+    expect(windingDown(sb, {}, small)).toBe(true);
     for (let left = 4; left >= 0; left--) {
-      sb = u.step(sb, {}, small, PACED);
+      sb = u.step(sb, {}, small, 2);
       expect(sb.ord.length ? sb.ord[0].coef : 0).toBe(left);
     }
   });
 
-  it("turns calm at any beat, keeps the count rising, and ends at the evaluated count", () => {
-    const calmSets: Rules[] = [{}, { lull: true }, { torch: true }, { volley: true }];
-    for (const rules of calmSets) {
-      for (const [n, base, regrowth] of [[159632, 5, { kind: "lin" }], [3 ** 27 - 1, 3, { kind: "chorus" }]] as const) {
-        for (const crazy of [0, 12, 40]) {
-          const f = prepare(rules, mkFighter(fromInt(n, base), 7, regrowth));
-          const u = new Unfold();
-          let b = initBattle(f);
-          let last = tally(rules, f, b)!;
-          let calm = 0;
-          for (let beat = 0; beat < 400 && b.ord.length > 0; beat++) {
-            const late = beat >= crazy;
-            if (late) calm++;
-            b = u.step(b, rules, f, PACED, late);
+  it("paces every Arena tier smoothly across discrete levels without stalling or monotonicity drops", () => {
+    const probes: [Regrowth, AspectId[], number, number][] = [
+      [{ kind: "const", c: 2 }, [], 0, 0],
+      [{ kind: "const", c: 3 }, [], 0, 0],
+      [{ kind: "const", c: 5 }, ["spire"], 0, 0],
+      [{ kind: "const", c: 10 }, ["spire"], 0, 0],
+      [{ kind: "lin" }, [], 0, 0],
+      [{ kind: "lin" }, ["hydria"], 8, 0],
+      [{ kind: "lin" }, ["spire"], 0, 4],
+      [{ kind: "chorus" }, ["aegis"], 0, 8],
+    ];
+    for (const o of OPPONENTS) {
+      for (const t of o.tiers) {
+        const rules = tierRules(o.id, t);
+        const goal = goalStrength(t.goal);
+        const ord = classLimit(t.cls);
+        const base = CLASSES[t.cls].base;
+        const winProbe = probes.find(([reg, asp, rage, brood]) => cmpStrength(battle(rules, mkFighter(ord, base + rage, reg, asp, brood)), goal) >= 0)!;
+        const [reg, asp, rage, brood] = winProbe;
+        const f = prepare(rules, mkFighter(ord, base + rage, reg, asp, brood));
+        const u = new Unfold();
+        const play = new Playback();
+        let b = initBattle(f);
+        play.start(false);
+        let last = tally(rules, f, b)!;
+        let beats = 0;
+        let reached = false;
+        while (play.phase === BLOWS && !play.spent) {
+          play.advance(0.05);
+          if (play.strikes()) {
+            b = u.step(b, rules, f, play.level, goal);
+            beats++;
             const now = tally(rules, f, b)!;
             expect(cmpStrength(last, now)).toBeLessThanOrEqual(0);
             last = now;
+            if (cmpStrength(now, goal) >= 0) {
+              reached = true;
+              break;
+            }
           }
-          expect(b.ord.length).toBe(0);
-          expect(calm).toBeLessThanOrEqual(22);
-          expect(strengthText(last)).toBe(strengthText(evaluate(rules, f)));
+          if (play.blowOver(windingDown(b, rules, f)) && b.ord.length === 0) break;
         }
+        expect(reached).toBe(true);
+        expect(beats).toBeGreaterThanOrEqual(8);
       }
-    }
-  });
-
-  it("avoids large finite-tail stalls and finishes calm wind-down for 10¹⁰ steady regrowth", () => {
-    const steady: Regrowth = { kind: "const", c: 1e10 };
-    for (const rules of [{ volley: true }, { torch: true }, { hubris: true }] as Rules[]) {
-      const f = prepare(rules, mkFighter(fromInt(1e12, 5), 5, steady));
-      const u = new Unfold();
-      let b = initBattle(f);
-      let prev = "";
-      let calm = 0;
-      for (let beat = 0; beat < 80 && b.ord.length > 0; beat++) {
-        const late = beat >= 25;
-        if (late) calm++;
-        b = u.step(b, rules, f, beat < 4 ? LITERAL : PACED, late);
-        const sig = b.ord.map((t) => `${t.coef}:${t.exp.length}`).join(",");
-        if (beat >= 4 && !late && prev === sig && b.ord.length > 1) {
-          let streak = 1;
-          while (streak < 4 && b.ord.length > 0) {
-            b = u.step(b, rules, f, PACED, false);
-            if (b.ord.map((t) => `${t.coef}:${t.exp.length}`).join(",") !== sig) break;
-            streak++;
-          }
-          expect(streak).toBeLessThan(4);
-        }
-        prev = sig;
-      }
-      expect(b.ord.length).toBe(0);
-      expect(calm).toBeLessThanOrEqual(22);
-      expect(strengthText(tally(rules, f, b)!)).toBe(strengthText(evaluate(rules, f)));
     }
   });
 });

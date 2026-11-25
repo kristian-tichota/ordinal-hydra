@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { VIEW } from "../../src/config";
+import { DUEL_LEVELS, VIEW } from "../../src/config";
 import { BLOWS, FINISH, HOLD, Playback } from "../../src/view/playback";
 
-function blowLength(play: Playback): number {
+function blowLength(play: Playback, easing = false): number {
   let ms = 0;
-  while (!play.blowOver()) {
+  while (!play.blowOver(easing)) {
     play.advance(0.001);
     ms++;
   }
@@ -15,76 +15,63 @@ describe("duel playback", () => {
   it("lands each blow once, past half of its gap", () => {
     const play = new Playback();
     play.start(false);
-    play.advance((VIEW.duelStepMs * 0.5) / 1000);
+    const start = DUEL_LEVELS[0].startMs;
+    play.advance((start * 0.5) / 1000);
     expect(play.strikes()).toBe(false);
-    play.advance((VIEW.duelStepMs * 0.1) / 1000);
+    play.advance((start * 0.1) / 1000);
     expect(play.strikes()).toBe(true);
     expect(play.strikes()).toBe(false);
   });
 
-  it("speeds blows up down to the minimum gap and eases back when winding down", () => {
+  it("holds opening blows at deliberate speed, accelerates within a level, and eases when winding down", () => {
     const play = new Playback();
     play.start(false);
     const first = blowLength(play);
     const second = blowLength(play);
-    expect(second).toBeLessThan(first);
-    for (let i = 0; i < 60; i++) blowLength(play);
-    const fast = blowLength(play);
-    expect(fast).toBeLessThanOrEqual(VIEW.duelMinMs + 1);
+    const third = blowLength(play);
+    expect(first).toBeCloseTo(DUEL_LEVELS[0].startMs, -1);
+    expect(second).toBeCloseTo(DUEL_LEVELS[0].startMs, -1);
+    expect(third).toBeLessThan(second);
+    for (let i = 0; i < 12 && play.level === 1; i++) blowLength(play);
+    expect(play.beatMs).toBeLessThan(DUEL_LEVELS[0].startMs);
     while (!play.blowOver(true)) play.advance(0.001);
-    expect(play.beatMs).toBeGreaterThan(fast);
-    for (let i = 0; i < 12; i++) while (!play.blowOver(true)) play.advance(0.001);
-    expect(play.beatMs).toBeCloseTo(VIEW.duelStepMs, 5);
+    const eased = play.beatMs;
+    for (let i = 0; i < 20; i++) blowLength(play, true);
+    expect(play.beatMs).toBeGreaterThanOrEqual(eased);
   });
 
-  it("keeps striking past the time that offers an early end", () => {
+  it("escalates cleanly through all five discrete levels and caps at duelMaxMs", () => {
     const play = new Playback();
     play.start(false);
-    play.advance(VIEW.duelEndMs / 1000 - 0.01);
-    expect(play.long).toBe(false);
-    play.advance(0.02);
-    expect(play.long).toBe(true);
-    expect(play.phase).toBe(BLOWS);
-    play.advance(1);
-    expect(play.strikes()).toBe(true);
-  });
-
-  it("turns brisk on a second hurry, calms after the crazy phase, and is spent at the time limit", () => {
-    const play = new Playback();
-    play.start(false);
-    play.hurry();
-    expect(play.brisk).toBe(false);
-    play.hurry();
-    expect(play.brisk).toBe(true);
-    play.start(false);
-    play.advance(VIEW.duelCrazyMs / 1000 - 0.01);
-    expect(play.calm).toBe(false);
-    play.advance(0.02);
-    expect(play.calm).toBe(true);
-    play.start(false);
-    play.advance(VIEW.duelMaxMs / 1000 - 0.01);
-    expect([play.brisk, play.spent]).toEqual([false, false]);
-    play.advance(0.02);
+    const seen = [play.level];
+    while (!play.spent) {
+      blowLength(play);
+      if (play.consumeLevelUp()) seen.push(play.level);
+    }
+    expect(seen).toEqual([1, 2, 3, 4, 5]);
     expect(play.spent).toBe(true);
   });
 
-  it("opens with single blows unless hurried, and holds the blows while stalled", () => {
+  it("speeds up on first hurry, escalates on further hurries, and stalls cleanly", () => {
     const play = new Playback();
     play.start(false);
-    for (let i = 0; i < VIEW.duelLiteralBeats; i++) {
-      expect(play.literal).toBe(true);
-      blowLength(play);
-    }
-    expect(play.literal).toBe(false);
-    play.start(false);
+    expect(play.literal).toBe(true);
     play.hurry();
-    expect(play.literal).toBe(false);
+    expect([play.level, play.literal, play.beatMs]).toEqual([1, false, DUEL_LEVELS[0].minMs]);
+    play.hurry();
+    expect([play.level, play.consumeLevelUp(), play.beatMs]).toEqual([2, true, DUEL_LEVELS[1].minMs]);
+    play.hurry();
+    play.hurry();
+    play.hurry();
+    play.hurry();
+    expect(play.level).toBe(5);
+
     play.start(false);
     play.stalled = true;
-    play.advance(1);
-    expect(play.strikes()).toBe(false);
+    play.advance(2);
+    expect([play.strikes(), play.level]).toEqual([false, 1]);
     play.stalled = false;
-    play.advance((VIEW.duelStepMs * 0.6) / 1000);
+    play.advance((DUEL_LEVELS[0].startMs * 0.6) / 1000);
     expect(play.strikes()).toBe(true);
   });
 

@@ -25,8 +25,8 @@ const BRIEF_BACK = 0.38;
 const BRIEF = 0.5;
 const TAU = Math.PI * 2;
 const QUARTER = Math.PI / 4;
-const SHOTS = 8;
-const MARKS = 4;
+const SHOTS = 16;
+const MARKS = 12;
 const HAND_W = 6;
 const TURN_W = 8;
 const SWAY = 0.2;
@@ -255,8 +255,8 @@ export class Strikes {
     this.neck = neck;
   }
 
-  /** Updates current-frame tool origin, facing, scale, and beat parameters before impact or drawing. */
-  sync(gap: number, literal: boolean, rim: number, scale: number, dt: number): void {
+  /** Updates current-frame tool origin, facing, scale, level, and beat parameters before impact or drawing. */
+  sync(gap: number, literal: boolean, rim: number, scale: number, dt: number, level = 1): void {
     const t = this.token;
     const looking = !Number.isNaN(t.lookX);
     this.gapMs = gap;
@@ -267,7 +267,7 @@ export class Strikes {
     this.by = t.y;
     this.fx = looking ? t.lookX : t.x;
     this.fy = looking ? t.lookY : t.y + 1;
-    this.ts = TOOL_SCALE * (1 - 0.25 * t.away);
+    this.ts = TOOL_SCALE * (1 + 0.1 * (level - 1)) * (1 - 0.25 * t.away);
     this.h = this.hand.step(rim >= 0 ? 1 : -1, HAND_W, dt);
   }
 
@@ -314,8 +314,8 @@ export class Strikes {
     this.arcArrow(s, this.shotSX[i], this.shotSY[i], tx, ty, 0);
   }
 
-  /** Lands the blow, sticking shots to the cut slot. */
-  hit(gap: number, slot: number, slotKey: number): void {
+  /** Lands the blow, placing shots and level-scaled marks at the cut. */
+  hit(gap: number, slot: number, slotKey: number, level = 1): void {
     if (this.flying < 0 && this.launchAt() < 1) this.launch();
     this.pose(1);
     this.ix = this.px;
@@ -336,11 +336,28 @@ export class Strikes {
       this.flying = -1;
     }
     const brief = this.k < 1;
-    const slash = Math.max(18, Math.min(40, SLASH * this.scale));
-    if (this.kind === CLUB) this.mark(this.hx, this.hy, this.dir + Math.PI / 2, Math.max(16, Math.min(30, CRUSH * this.scale)), 0.3, 0, brief ? 0.22 : 0.35);
-    else if (this.kind === BRAND) this.mark(this.cx, this.cy, this.neck, slash * 0.8, 0.3, 0.25, brief ? 0.35 : 0.55);
-    else if (this.kind === HARPE) this.mark(this.cx, this.cy, this.neck, slash, 0.25, 0.3, 0.28);
-    else if (this.kind === SCALES) this.mark(this.hx, this.hy, 0, slash * 0.9, 0.28, 0.2, brief ? 0.24 : 0.4);
+    const lv = level - 1;
+    const lenMul = 1 + 0.42 * lv;
+    const thickMul = 1 + 0.22 * lv;
+    const slash = Math.max(18, Math.min(44, SLASH * this.scale)) * lenMul;
+    const mx = this.kind === BRAND || this.kind === HARPE ? this.cx : this.hx;
+    const my = this.kind === BRAND || this.kind === HARPE ? this.cy : this.hy;
+    const baseAngle = this.kind === CLUB ? this.dir + Math.PI / 2 : this.kind === SCALES ? 0 : this.neck;
+    if (this.kind === CLUB) this.mark(mx, my, baseAngle, Math.max(16, Math.min(34, CRUSH * this.scale)) * lenMul, 0.3 * thickMul, 0, brief ? 0.22 : 0.35);
+    else if (this.kind === BRAND) this.mark(mx, my, baseAngle, slash * 0.85, 0.3 * thickMul, 0.22, brief ? 0.35 : 0.55);
+    else if (this.kind === HARPE) this.mark(mx, my, baseAngle, slash, 0.26 * thickMul, 0.26, 0.3);
+    else if (this.kind === SCALES) this.mark(mx, my, baseAngle, slash * 0.92, 0.28 * thickMul, 0.2, brief ? 0.24 : 0.4);
+    else if (level >= 2) this.mark(mx, my, baseAngle, slash * 0.8, 0.24 * thickMul, 0.2, 0.28);
+    if (level >= 3) this.mark(mx, my, baseAngle + Math.PI / 3, slash * 0.85, 0.26 * thickMul, 0.16, 0.32);
+    if (level >= 5) this.mark(mx, my, baseAngle - Math.PI / 3, slash * 0.95, 0.28 * thickMul, 0.14, 0.36);
+    if (this.kind === FAR && level >= 2) {
+      const spread = 22 * Math.max(0.6, this.scale);
+      for (let side = 1; side < level; side++) {
+        const sign = side % 2 === 1 ? 1 : -1;
+        const off = Math.ceil(side / 2) * spread * sign;
+        this.volleyShot(this.hx + off, this.hy + Math.abs(off) * 0.25);
+      }
+    }
     this.looping = this.kind === HARPE;
     this.since = 0;
     this.span = this.looping ? this.window * (1 - LOOP_FROM) : ((brief ? BRIEF_BACK : BACK) * gap) / 1000;

@@ -155,6 +155,7 @@ export interface DuelOverlay {
   root: HTMLElement;
   who: HTMLElement;
   goal: HTMLElement;
+  level?: HTMLElement;
   count: HTMLElement;
   total: HTMLElement;
   verdict: HTMLElement;
