@@ -47,4 +47,4 @@ The 19 Laurels cover the costliest builds while leaving the 35-Laurel shop parti
 ## Currencies
 
 - **Laurels** (19) buy Arena abilities (35 total cost), each gated by main-game progress.
-- **Golden Apples** (162) buy Tree leaves, which raise the game clock from `0.2×` real time (`tree.md`). Perks unlock at specific tiers and toggle independently in the Perks grid.
+- **Golden Apples** (162) buy Tree leaves, which raise the game clock from `0.2×` real time (`tree.md`). Perks unlock at specific tiers and toggle independently in the Perks sub-tab.

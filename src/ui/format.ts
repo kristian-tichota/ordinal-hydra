@@ -1,8 +1,8 @@
 import Decimal from "break_eternity.js";
-import { CHALLENGE_GLYPHS, CORE, CURRENCY_GLYPHS, type CurrencyId, EMBLEM_GLYPHS, type EmblemId, type Glyph, MARK_GLYPHS, OMEGA_CHALLENGE_GLYPHS, TAB_GLYPHS, type TabGlyphId } from "../config";
+import { CHALLENGE_GLYPHS, CORE, CURRENCY_GLYPHS, type CurrencyId, EMBLEM_GLYPHS, type EmblemId, type Glyph, MARK_GLYPHS, OMEGA_CHALLENGE_GLYPHS, TAB_GLYPHS, type TabGlyphId, type TierGoal } from "../config";
 import { OmegaNum, hugeText, hugeToDecimal, topArrow } from "../math/hyper";
 import { bigText, numText, shownExponent } from "../math/magnitude";
-import { fromInt, toHtml } from "../math/ordinal";
+import { fromInt, parseOrd, toHtml } from "../math/ordinal";
 import { BHO, psiHtml } from "../math/psi";
 
 export type Amount = number | Decimal | OmegaNum;
@@ -121,6 +121,15 @@ export const fnCost = priced(ICON.functions);
 export const omegaCost = priced(ICON.alephOmega);
 export const laurelCost = (n: number): string => ICON.laurels + n;
 export const appleCost = (n: number): string => ICON.apples + n;
+
+/** Formats an Arena tier goal compactly as HTML. */
+export function goalHtml(goal: TierGoal): string {
+  if (typeof goal === "number") return goal >= SHORT_FROM ? shortHtml(goal) : fmt(goal);
+  if ("e" in goal) return `10<sup>${goal.e}</sup>`;
+  if ("ee" in goal) return `10<sup>10<sup>${goal.ee}</sup></sup>`;
+  if ("tower" in goal) return `10↑↑${goal.tower}`;
+  return `f<sub>${toHtml(parseOrd(goal.fgh))}</sub>(10)`;
+}
 
 /** Names the Laurels and Golden Apples a duel won. */
 export function rewardText(laurels: number, apples: number): string {

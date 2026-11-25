@@ -233,6 +233,7 @@ export interface DuelResult extends Loadout {
   after: number;
   /** Whether Zeus trimmed the hydra to the class limit. */
   trimmed: boolean;
+  restMs: number;
   laurels: number;
   apples: number;
   perks: PerkId[];
@@ -257,6 +258,7 @@ export function resolve(s: State, style: Style): DuelResult | null {
     before,
     after: before + (win ? 1 : 0),
     trimmed: weighIn(s, tier.cls).trimmed,
+    restMs: win ? 0 : restFor(s.arena.losses[style] + 1),
     laurels: win ? tier.laurels : 0,
     apples: win ? tier.apples : 0,
     perks: win && tier.perk ? [tier.perk] : [],
@@ -311,18 +313,40 @@ export function applesEarned(s: State): number {
   return earned(s, "apples");
 }
 
-/** Returns the unspent Laurels. */
-export function laurels(s: State): number {
+/** Returns the Laurels currently spent on owned abilities. */
+export function laurelsSpent(s: State): number {
   const a = s.arena;
   let spent = sumCost(STEADY, a.steady) + sumCost(GIFT, a.gift) + (a.brood ? BROOD.cost : 0);
   LAWS.forEach((l, i) => (spent += a.laws[i] ? l.cost : 0));
   ASPECTS.forEach((x, i) => (spent += a.aspects[i] ? x.cost : 0));
-  return laurelsEarned(s) - spent;
+  return spent;
+}
+
+/** Returns the unspent Laurels. */
+export function laurels(s: State): number {
+  return laurelsEarned(s) - laurelsSpent(s);
 }
 
 function restAll(s: State): void {
   const until = s.playedMs + REFUND_REST_MS;
   for (const o of OPPONENTS) s.arena.rest[o.id] = Math.max(s.arena.rest[o.id], until);
+}
+
+/** Refunds all owned Arena abilities and rests every opponent for REFUND_REST_MS. */
+export function refundAll(s: State): boolean {
+  if (!arenaOpen(s) || laurelsSpent(s) === 0) return false;
+  const a = s.arena;
+  a.steady = 0;
+  a.laws.fill(false);
+  a.pick = 0;
+  a.gift = 0;
+  a.giftPick = 0;
+  a.brood = false;
+  a.giftMode = "rage";
+  a.aspects.fill(false);
+  a.worn = 0;
+  restAll(s);
+  return true;
 }
 
 /** Refunds an Arena ability and rests every opponent for REFUND_REST_MS. */

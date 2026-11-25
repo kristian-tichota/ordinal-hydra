@@ -1,13 +1,13 @@
 import Decimal from "break_eternity.js";
 import type { Container } from "pixi.js";
 import { sound } from "../audio/sound";
-import { ABILITY_CUES, ASPECTS, OPPONENTS, ROLE, type RuleId, SOLARIZED, type Style, type TierSpec, VIEW } from "../config";
+import { ABILITY_CUES, ASPECTS, OPPONENTS, PERKS, ROLE, type RuleId, SOLARIZED, type Style, type TierSpec, VIEW } from "../config";
 import { type DuelResult, goalStrength, opponent, regrowthLabel } from "../game/arena";
 import { BLOW, BRISK, type Battle, type Fighter, HEADS, LITERAL, PACED, type Rules, type Strength, type TermBattle, TermUnfold, Unfold, VISIBLE, cmpStrength, cutDepth, seek, shaveTerm, shownTerm, strengthHtml, tally, termDepth, windingDown, windingDownTerm } from "../math/battle";
 import { bigText, numText } from "../math/magnitude";
 import { isSucc, isZero } from "../math/ordinal";
 import { cappedTree } from "../math/psi";
-import { ICON, rewardHtml } from "../ui/format";
+import { ICON, goalHtml, rewardHtml } from "../ui/format";
 import { replay } from "../ui/dom";
 import type { Ui } from "../ui/ui";
 import { Feats } from "./feats";
@@ -189,8 +189,12 @@ export class DuelShow {
     this.finalHtml = strengthHtml(end);
     const gained = result.after > result.before;
     this.gained = gained;
+    const aimed = spec.tiers[result.before];
+    const targetText = aimed ? goalHtml(aimed.goal) : "";
     const reward = gained ? ` · ${rewardHtml(result.laurels, result.apples)}` : "";
-    this.verdict = `${result.after}/${spec.tiers.length}${reward}${result.perks.length ? ` · ${ICON.perk}` : ""}`;
+    const perk = result.perks.length ? ` · ${ICON.perk}${PERKS[result.perks[0]].name}` : "";
+    const miss = !gained && aimed ? ` · Short of ≥ ${targetText} · Rest ${Math.ceil(result.restMs / 1000)} s` : "";
+    this.verdict = `${result.after}/${spec.tiers.length}${reward}${perk}${miss}`;
     this.tint = f.term ? ROLE.superFoe : ROLE.foe;
     this.feats.tint = this.tint;
     const vp = this.ui.viewport();
@@ -204,9 +208,11 @@ export class DuelShow {
     this.active = true;
     duel.root.hidden = false;
     const aspName = f.aspects.map((id) => ` · ${ASPECTS.find((a) => a.id === id)?.name ?? ""}`).join("");
-    const aimed = spec.tiers[result.before];
     const allies = (aimed?.allies ?? []).map((id) => ` + ${opponent(id).name}`).join("");
     duel.who.innerHTML = `${spec.name}${allies} · r = <b>${regrowthLabel(f.regrowth)}</b>${aspName}`;
+    duel.goal.innerHTML = targetText ? `Goal ≥ <b>${targetText}</b>` : "";
+    duel.goal.classList.remove("won");
+    duel.end.hidden = over;
     this.live = numText(f.rawN0);
     this.write(this.live);
     this.sum = "";
@@ -565,6 +571,7 @@ export class DuelShow {
     if (t < 1) return;
     this.play.hold(this.reached ? WON_HOLD_MS : undefined);
     this.write(this.finalHtml);
+    if (this.gained) this.ui.duel.goal.classList.add("won");
     this.ui.duel.verdict.innerHTML = this.verdict;
     this.fx.ring(this.counterX, this.counterY, 90, this.tint);
     this.view.feel(this.gained ? EXCITED : SAD, 1.1, this.counterX, this.counterY, 3.5);
@@ -707,7 +714,10 @@ export class DuelShow {
     let fresh = false;
     for (; this.goalAt < this.goals.length && cmpStrength(s, this.goals[this.goalAt]) >= 0; this.goalAt++) fresh ||= this.won[this.goalAt];
     if (this.goalAt === from) return;
-    if (fresh) this.fx.ring(this.counterX, this.counterY, 110, ROLE.currency);
+    if (fresh) {
+      this.ui.duel.goal.classList.add("won");
+      this.fx.ring(this.counterX, this.counterY, 110, ROLE.currency);
+    }
     sound.play(fresh ? "win" : "goal", this.counterX);
     if (this.sum) this.totalAnim = this.playAnim(this.ui.duel.total, this.totalAnim, BUMP, BUMP_MS);
     else this.countAnim = this.playAnim(this.ui.duel.count, this.countAnim, BUMP, BUMP_MS);

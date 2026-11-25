@@ -187,8 +187,8 @@ export class Controller implements Game {
     }
     pay();
     const foe = arena.opponent(style);
-    const won = result.after > result.before ? ` · ${rewardText(result.laurels, result.apples)}` : "";
-    this.ui.toast(`${foe.name} · ${strengthText(result.strength)} · ${result.after}/${foe.tiers.length}${won}`, "duel");
+    const tail = result.after > result.before ? ` · ${rewardText(result.laurels, result.apples)}` : ` · Rest ${Math.ceil(result.restMs / 1000)} s`;
+    this.ui.toast(`${foe.name} · ${strengthText(result.strength)} · ${result.after}/${foe.tiers.length}${tail}`, "duel");
   };
 
   dueling = (): boolean => this.duelShow.active || this.puzzleShow.active;
@@ -201,6 +201,7 @@ export class Controller implements Game {
   pickGiftMode = (mode: GiftMode): void => void arena.pickGiftMode(this.s, mode);
   useAspect = (i: number): void => void arena.useAspect(this.s, i);
   refundAbility = (kind: Ability, i?: number): void => void arena.refundAbility(this.s, kind, i);
+  refundAllArena = (): void => void arena.refundAll(this.s);
   togglePerk = (id: PerkId): void => void arena.togglePerk(this.s, id);
   placeLeaf = (r: number, k: number): void => void tree.placeLeaf(this.s, r, k);
   pickLeaf = (r: number, k: number): void => void tree.pickLeaf(this.s, r, k);

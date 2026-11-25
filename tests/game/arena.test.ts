@@ -19,6 +19,7 @@ import {
   hydraNumber,
   laurels,
   laurelsEarned,
+  laurelsSpent,
   loadout,
   nextTier,
   payout,
@@ -26,6 +27,7 @@ import {
   pickGiftMode,
   pickRegrowth,
   refundAbility,
+  refundAll,
   resolve,
   restFor,
   restLeft,
@@ -251,7 +253,8 @@ describe("arena", () => {
     const s = fresh();
     s.ord = 49;
     fight(s, "heracles");
-    expect(fight(s, "heracles")!.laurels).toBe(0);
+    const miss = fight(s, "heracles")!;
+    expect([miss.laurels, miss.restMs]).toEqual([0, REST_MS]);
     expect([canDuel(s, "heracles"), restLeft(s, "heracles")]).toEqual([false, REST_MS]);
     expect(fight(s, "heracles")).toBeNull();
     s.playedMs += REST_MS;
@@ -357,6 +360,7 @@ describe("arena", () => {
     Object.assign(s.arena.tiers, { heracles: 4, orpheus: 2, iolaus: 2, nemesis: 1 });
     expect([buySteady(s), buyLaw(s, 0), buyBrood(s), useAspect(s, 0)]).toEqual([true, true, true, true]);
     const left = laurels(s);
+    expect(laurelsSpent(s)).toBe(laurelsEarned(s) - left);
     expect([refundAbility(s, "law", 0), s.arena.pick, laurels(s) - left]).toEqual([true, 1, LAWS[0].cost]);
     expect([refundAbility(s, "aspect", 0), s.arena.aspects[0], s.arena.worn]).toEqual([true, false, 0]);
     expect([refundAbility(s, "brood"), s.arena.brood, s.arena.giftMode]).toEqual([true, false, "rage"]);
@@ -364,6 +368,8 @@ describe("arena", () => {
     expect([laurels(s), s.arena.pick, canDuel(s, "heracles"), restLeft(s, "orpheus")]).toEqual([10, 0, false, REFUND_REST_MS]);
     s.playedMs += REFUND_REST_MS;
     expect(canDuel(s, "heracles")).toBe(true);
+    expect([buySteady(s), buyGift(s), buyBrood(s), useAspect(s, 0)]).toEqual([true, true, true, true]);
+    expect([refundAll(s), refundAll(s), laurelsSpent(s), laurels(s), s.arena.pick, restLeft(s, "heracles")]).toEqual([true, false, 0, 10, 0, REFUND_REST_MS]);
   });
 
   it("runs the game clock at a fifth of real time", () => {

@@ -164,9 +164,10 @@ export function toggle(act: () => void, hint = ""): HTMLButtonElement {
 
 /** Shows a switch as On or Off. */
 export function setToggle(b: HTMLButtonElement, on: boolean): void {
-  if ((b.getAttribute("aria-pressed") === "true") === on) return;
+  const text = on ? "On" : "Off";
+  if ((b.getAttribute("aria-pressed") === "true") === on && b.textContent === text) return;
   b.setAttribute("aria-pressed", on ? "true" : "false");
-  b.textContent = on ? "On" : "Off";
+  b.textContent = text;
 }
 
 /** Marks a selectable button as chosen. */

@@ -42,6 +42,7 @@ interface ChallengeCommands {
 
 /** Duels and Laurel purchases. */
 interface ArenaCommands {
+  readonly lastStyle: Style;
   duel(style: Style): void;
   dueling(): boolean;
   buySteady(): void;
@@ -53,6 +54,7 @@ interface ArenaCommands {
   pickGiftMode(mode: GiftMode): void;
   useAspect(i: number): void;
   refundAbility(kind: Ability, i?: number): void;
+  refundAllArena(): void;
   togglePerk(id: PerkId): void;
   /** Places or removes leaf k of route r. */
   placeLeaf(r: number, k: number): void;
@@ -152,6 +154,7 @@ export interface Game extends MarkupCommands, BoosterCommands, ChallengeCommands
 export interface DuelOverlay {
   root: HTMLElement;
   who: HTMLElement;
+  goal: HTMLElement;
   count: HTMLElement;
   total: HTMLElement;
   verdict: HTMLElement;
