@@ -42,8 +42,8 @@ const DYNAMIC = 13;
 const BASELESS_OMEGA = 2.85;
 const WIDE = 61;
 const DARK_MS = 24 * 3600e3;
-/** Farm length while the Incrementyverse waits for more Dark Manifold and ℵω levels. */
-const PORTAL_FARM_MS = 7 * 24 * 3600e3;
+/** Longest farm while the Incrementyverse waits for more Dark Manifold and ℵω levels. */
+const PORTAL_FARM_MS = 3 * 24 * 3600e3;
 /** Omega Challenges that grow Factor Boosts before banking Incrementy. */
 const BOOST_FIRST = [2, 4];
 /** Omega Challenges that complete Challenge 8 before banking Incrementy. */
@@ -145,7 +145,7 @@ export class OmegaPolicy {
       const last = this.left.get(n);
       const at = last?.at ?? -Infinity;
       const grown = !last || now.top > last.top + 1 || now.manifolds > last.manifolds || now.iups > last.iups || now.dark > last.dark + 1;
-      const due = waiting || (grown && now.at - at >= RETRY_MS) || now.at - at >= LONG_RETRY_MS;
+      const due = (grown && now.at - at >= RETRY_MS) || now.at - at >= LONG_RETRY_MS;
       if (due && at < pickAt) {
         pick = n;
         pickAt = at;
@@ -265,9 +265,10 @@ export class OmegaPolicy {
     if (s.playedMs - r.grewAt < WARM_MS) return true;
     if (r.until < 0) {
       const rate = s.decrementy / Math.max(1, s.playedMs - r.grewAt);
-      const goal = seven ? SUPERLIMINAL : this.sing.farmGoal(s, rate);
+      const limit = canEnterVerse(s) ? PORTAL_FARM_MS : DARK_MS;
+      const goal = seven ? SUPERLIMINAL : this.sing.farmGoal(s, rate, limit);
       const wait = goal > 0 ? (goal - s.decrementy) / rate : 0;
-      r.until = s.playedMs + (canEnterVerse(s) ? PORTAL_FARM_MS : wait <= DARK_MS ? Math.max(0, wait) : 0);
+      r.until = s.playedMs + (wait <= limit ? Math.max(0, wait) : 0);
       this.journal.note(s.playedMs, "omega", `farm ${((r.until - s.playedMs) / 60_000).toFixed(0)} min · decrementy ${(rate * 3600e3).toExponential(2)} per hour`);
     }
     if (s.playedMs >= r.until) this.exit(s, r, `${s.dark.manifolds.toExponential(2)} Dark Manifolds · decrementy ${s.decrementy.toExponential(2)}`);
