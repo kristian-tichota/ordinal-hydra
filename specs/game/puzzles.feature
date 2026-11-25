@@ -8,7 +8,7 @@ Feature: Puzzles
     And late-game puzzles introduce Paired Graft Portals and Dual Hydras with a shared counter
     And each puzzle isolates a distinct structural property of hydra ordinal arithmetic
     And no puzzle solution passes through the start of another puzzle
-    And crowned and late-game puzzles reveal once super-opponents unlock
+    And crowned and late-game puzzles reveal once the main game reaches the ψ scale
 
   Scenario: Lemmas
     When a puzzle is solved for the first time
@@ -17,7 +17,7 @@ Feature: Puzzles
 
   Scenario: Progression map
     Then puzzles stand on a left-to-right map in the Puzzles tab with a dedicated tab icon
-    And plain contests stay in the pre-collapse lane without super-opponent gating
+    And plain contests stay in the pre-collapse lane without ψ gating
     And a puzzle is shown only when its main-game gate and all prerequisites are shown
     And a puzzle opens when all prerequisites are solved
 

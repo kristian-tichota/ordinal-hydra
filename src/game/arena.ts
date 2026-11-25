@@ -1,62 +1,30 @@
 import Decimal from "break_eternity.js";
-import { ASPECTS, type Ability, BROOD, GIFT, type Gate, LAWS, OPPONENTS, type OpponentSpec, PERKS, type PerkId, REFUND_REST_MS, REGROWTH, REST_CAP_MS, REST_MS, STEADY, type Style, type TierGoal, type TierSpec } from "../config";
-import { type AspectId, type Fighter, type GiftMode, type Regrowth, type Rules, type Strength, cmpStrength, evaluate, hardy, prepare, slowKey } from "../math/battle";
-import type { B } from "../math/buchholz";
-import { OMEGA, type Ord, add, fromInt, nat, omegaPow } from "../math/ordinal";
-import { BHO, PSI_START, psiHtml, psiTerm } from "../math/psi";
+import { ASPECTS, type Ability, BROOD, CLASSES, type ClassId, GIFT, type Gate, LAWS, OPPONENTS, type OpponentSpec, PERKS, type PerkId, REFUND_REST_MS, REGROWTH, REST_CAP_MS, REST_MS, STEADY, type Style, type TierGoal, type TierSpec } from "../config";
+import { type AspectId, type Fighter, type GiftMode, type Regrowth, type Rules, type Strength, cmpStrength, evaluate, hardy, prepare } from "../math/battle";
+import { type Ord, add, cmp, evalAt, fromInt, nat, omegaPow, parseOrd } from "../math/ordinal";
+import { psiHtml, psiTerm } from "../math/psi";
 import { base, psiMode } from "./rules";
 import type { State } from "./state";
 
-const W = OMEGA;
-const INDEX: Record<string, Ord> = {
-  "3": nat(3),
-  "4": nat(4),
-  "5": nat(5),
-  "6": nat(6),
-  w: W,
-  "w+1": add(W, nat(1)),
-  "w+2": add(W, nat(2)),
-  w2: omegaPow(nat(1), 2),
-  w3: omegaPow(nat(1), 3),
-  "w^2": omegaPow(nat(2)),
-  "w^w": omegaPow(W),
-};
-
-const memo = { ord: -1, term: [] as B, label: "" };
-
-function termAt(ord: number): typeof memo {
-  if (ord !== memo.ord) {
-    memo.ord = ord;
-    memo.term = psiTerm(ord);
-    memo.label = psiHtml(ord);
-  }
-  return memo;
-}
-
-const GOAL_ARG = new Decimal(3);
 const goals = new WeakMap<object, Strength>();
-
-function psiGoal(ord: number, slow: boolean): Strength {
-  const term = psiTerm(ord);
-  return { kind: "term", term, key: slow ? slowKey(term) : term, label: psiHtml(ord), arg: GOAL_ARG, slow, approx: false, add: 0 };
-}
 
 export function goalStrength(goal: TierGoal): Strength {
   if (typeof goal === "number") return { kind: "num", mag: new Decimal(goal) };
   if ("e" in goal) return { kind: "num", mag: Decimal.pow10(goal.e) };
-  if ("tower" in goal) return { kind: "num", mag: Decimal.fromComponents(1, goal.tower - 1, 10) };
+  if ("ee" in goal) return { kind: "num", mag: Decimal.pow10(Decimal.pow10(goal.ee)) };
+  if ("tower" in goal) return { kind: "num", mag: Decimal.tetrate(10, goal.tower) };
   let out = goals.get(goal);
-  if (!out) goals.set(goal, (out = "fgh" in goal ? { kind: "fgh", index: omegaPow(INDEX[goal.fgh], goal.times ?? 1), arg: new Decimal(10), approx: false } : psiGoal("mark" in goal ? PSI_START * 3 ** goal.mark : BHO * goal.bho, !!goal.slow)));
+  if (!out) goals.set(goal, (out = { kind: "fgh", index: omegaPow(parseOrd(goal.fgh)), arg: new Decimal(10), approx: false }));
   return out;
 }
 
-/** Whether the super-opponents are open. */
-export function superOpen(s: State): boolean {
-  return s.collapse.unlocked || psiMode(s) || OPPONENTS.some((o) => s.arena.psiTiers[o.id] > 0);
+/** Whether the main game has reached the ψ scale. */
+export function psiOpen(s: State): boolean {
+  return s.collapse.unlocked || psiMode(s);
 }
 
 export function gateMet(s: State, gate: Gate): boolean {
-  return s.best.shifts >= (gate.shifts ?? 0) && s.boosts >= (gate.boosts ?? 0) && s.best.markups >= (gate.markups ?? 0) && (!gate.psi || superOpen(s));
+  return s.best.shifts >= (gate.shifts ?? 0) && s.boosts >= (gate.boosts ?? 0) && s.best.markups >= (gate.markups ?? 0) && (!gate.psi || psiOpen(s));
 }
 
 const ordMemo = { ord: -1, over: -1, base: -1, val: [] as Ord };
@@ -70,6 +38,36 @@ export function hydraOrd(s: State): Ord {
     ordMemo.val = add(fromInt(s.ord, b), nat(s.over));
   }
   return ordMemo.val;
+}
+
+const limits = new Map<ClassId, Ord>();
+
+/** Returns the largest hydra written in the class base below ω^bound. */
+export function classLimit(id: ClassId): Ord {
+  let out = limits.get(id);
+  if (!out) {
+    const { base: c, bound } = CLASSES[id];
+    const terms = [];
+    for (let e = evalAt(bound, c) - 1; e >= 0; e--) terms.push({ exp: fromInt(e, c), coef: c - 1 });
+    limits.set(id, (out = terms));
+  }
+  return out;
+}
+
+export interface WeighIn {
+  ord: Ord;
+  base: number;
+  /** Whether Zeus trimmed the hydra to the class limit. */
+  trimmed: boolean;
+}
+
+/** Returns the hydra and base a duel in a class uses: the main hydra, or the class limit above it. */
+export function weighIn(s: State, id: ClassId): WeighIn {
+  if (!psiMode(s)) {
+    const ord = hydraOrd(s);
+    if (cmp(ord, classLimit(id)) <= 0) return { ord, base: base(s), trimmed: false };
+  }
+  return { ord: classLimit(id), base: CLASSES[id].base, trimmed: true };
 }
 
 /** Whether regrowth option i is owned. */
@@ -115,9 +113,9 @@ export function giftValue(s: State): number {
   return GIFT[pickedGift(s)].value;
 }
 
-/** Returns the starting counter before Aspects and opponent rules. */
-export function startCount(s: State): number {
-  return base(s) + (activeGiftMode(s) === "rage" ? giftValue(s) : 0);
+/** Returns the starting counter before Aspects and opponent rules, from a base. */
+export function startCount(s: State, from = base(s)): number {
+  return from + (activeGiftMode(s) === "rage" ? giftValue(s) : 0);
 }
 
 /** Returns the bare root heads added by Brood. */
@@ -125,15 +123,14 @@ export function broodCount(s: State): number {
   return activeGiftMode(s) === "brood" ? giftValue(s) : 0;
 }
 
-/** Returns the current hydra copy before Aspect transforms and opponent rules. */
-export function fighter(s: State): Fighter {
-  const psi = psiMode(s);
-  const t = psi ? termAt(s.ord) : null;
-  const n0 = startCount(s);
+/** Returns the hydra copy weighed in for a class, before Aspect transforms and opponent rules. */
+export function fighter(s: State, id: ClassId): Fighter {
+  const w = weighIn(s, id);
+  const n0 = startCount(s, w.base);
   return {
-    ord: t ? [] : hydraOrd(s),
-    term: t ? t.term : null,
-    label: t ? t.label : "",
+    ord: w.ord,
+    term: null,
+    label: "",
     n0,
     rawN0: n0,
     regrowth: pickedRegrowth(s),
@@ -157,25 +154,32 @@ export function tierRules(style: Style, tier?: TierSpec): Rules {
   return rules;
 }
 
-/** Returns the rules of the duel for an opponent's next goal. */
+/** Returns the rules of the duel for an opponent's next tier. */
 export function duelRules(s: State, style: Style): Rules {
-  return tierRules(style, nextGoal(s, style)?.tier);
+  return tierRules(style, nextTier(s, style) ?? undefined);
+}
+
+/** Returns the class of an opponent's next tier, or its last tier once the ladder is won. */
+export function duelClass(s: State, style: Style): ClassId {
+  const spec = opponent(style);
+  return (nextTier(s, style) ?? spec.tiers[spec.tiers.length - 1]).cls;
 }
 
 export function loadout(s: State, style: Style): Loadout {
   const rules = duelRules(s, style);
-  return { rules, fighter: prepare(rules, fighter(s)) };
+  return { rules, fighter: prepare(rules, fighter(s, duelClass(s, style))) };
 }
 
 /** Returns the effective starting parameters shown on an opponent row. */
-export function duelStart(s: State, style: Style): { regrowth: Regrowth; n0: number; rawN0: number; brood: number; divisor: number; canopy: boolean; pulse: boolean; aspects: AspectId[] } {
+export function duelStart(s: State, style: Style): { regrowth: Regrowth; n0: number; rawN0: number; brood: number; divisor: number; canopy: boolean; pulse: boolean; aspects: AspectId[]; from: number; trimmed: boolean } {
   const rules = duelRules(s, style);
+  const w = weighIn(s, duelClass(s, style));
   const aspects = wornAspects(s);
   const brood = broodCount(s);
-  const rawN0 = aspects.includes("spire") ? 1 : startCount(s);
+  const rawN0 = aspects.includes("spire") ? 1 : startCount(s, w.base);
   const n0 = rules.lull ? 1 : rawN0;
   const divisor = rules.hubris ? Math.max(1, rawN0) : 1;
-  return { regrowth: pickedRegrowth(s), n0, rawN0, brood, divisor, canopy: Boolean(rules.volley || aspects.includes("aegis")), pulse: aspects.includes("hydria"), aspects };
+  return { regrowth: pickedRegrowth(s), n0, rawN0, brood, divisor, canopy: Boolean(rules.volley || aspects.includes("aegis")), pulse: aspects.includes("hydria"), aspects, from: startCount(s, w.base), trimmed: w.trimmed };
 }
 
 export function strengthVs(s: State, style: Style): Strength {
@@ -186,8 +190,8 @@ export function strengthVs(s: State, style: Style): Strength {
 /** Returns the Hardy number of the current hydra at its base. */
 export function hydraNumber(s: State): Strength {
   if (psiMode(s)) {
-    const { term, label } = termAt(s.ord);
-    return { kind: "term", term, key: term, label, arg: new Decimal(base(s)), slow: false, approx: false, add: 0 };
+    const term = psiTerm(s.ord);
+    return { kind: "term", term, key: term, label: psiHtml(s.ord), arg: new Decimal(base(s)), slow: false, approx: false, add: 0 };
   }
   return hardy(hydraOrd(s), new Decimal(base(s)));
 }
@@ -205,17 +209,19 @@ export function arenaOpen(s: State): boolean {
   return s.challenge === 0 && s.omega.active === 0;
 }
 
-export function canDuel(s: State, style: Style): boolean {
-  return arenaOpen(s) && gateMet(s, opponent(style).gate) && restLeft(s, style) === 0;
+/** Returns an opponent's lowest unwon tier, or null once its ladder is won. */
+export function nextTier(s: State, style: Style): TierSpec | null {
+  return opponent(style).tiers[s.arena.tiers[style]] ?? null;
 }
 
-/** Returns the lowest unwon goal of an opponent across both ladders. */
-export function nextGoal(s: State, style: Style): { psi: boolean; tier: TierSpec } | null {
-  const spec = opponent(style);
-  const tier = spec.tiers[s.arena.tiers[style]];
-  const psiTier = spec.psiTiers[s.arena.psiTiers[style]];
-  if (psiTier && (!tier || cmpStrength(goalStrength(psiTier.goal), goalStrength(tier.goal)) < 0)) return { psi: true, tier: psiTier };
-  return tier ? { psi: false, tier } : null;
+/** Whether an opponent's next tier is open: its opponent's and its own progress gates are met. */
+export function tierOpen(s: State, style: Style): boolean {
+  const tier = nextTier(s, style);
+  return !!tier && gateMet(s, opponent(style).gate) && gateMet(s, tier.gate ?? {});
+}
+
+export function canDuel(s: State, style: Style): boolean {
+  return arenaOpen(s) && tierOpen(s, style) && restLeft(s, style) === 0;
 }
 
 export interface DuelResult extends Loadout {
@@ -224,27 +230,23 @@ export interface DuelResult extends Loadout {
   strength: Strength;
   before: number;
   after: number;
-  psiBefore: number;
-  psiAfter: number;
+  /** Whether Zeus trimmed the hydra to the class limit. */
+  trimmed: boolean;
   laurels: number;
   apples: number;
   perks: PerkId[];
 }
 
-/** Resolves a duel against an opponent's next goal without mutating state. */
+/** Resolves a duel against an opponent's next tier without mutating state. */
 export function resolve(s: State, style: Style): DuelResult | null {
   if (!canDuel(s, style)) return null;
-  const raw = fighter(s);
-  const rules = duelRules(s, style);
+  const tier = nextTier(s, style)!;
+  const raw = fighter(s, tier.cls);
+  const rules = tierRules(style, tier);
   const prepared = prepare(rules, raw);
   const strength = evaluate(rules, prepared);
-  const next = nextGoal(s, style);
-  const win = next !== null && cmpStrength(strength, goalStrength(next.tier.goal)) >= 0;
+  const win = cmpStrength(strength, goalStrength(tier.goal)) >= 0;
   const before = s.arena.tiers[style];
-  const after = before + (win && !next.psi ? 1 : 0);
-  const psiBefore = s.arena.psiTiers[style];
-  const psiAfter = psiBefore + (win && next.psi ? 1 : 0);
-  const won = win ? [next.tier] : [];
   return {
     rules,
     fighter: prepared,
@@ -252,23 +254,12 @@ export function resolve(s: State, style: Style): DuelResult | null {
     raw,
     strength,
     before,
-    after,
-    psiBefore,
-    psiAfter,
-    laurels: won.reduce((sum, t) => sum + t.laurels, 0),
-    apples: won.reduce((sum, t) => sum + t.apples, 0),
-    perks: won.flatMap((t) => (t.perk ? [t.perk] : [])),
+    after: before + (win ? 1 : 0),
+    trimmed: weighIn(s, tier.cls).trimmed,
+    laurels: win ? tier.laurels : 0,
+    apples: win ? tier.apples : 0,
+    perks: win && tier.perk ? [tier.perk] : [],
   };
-}
-
-/** Whether a duel result won or aimed at a ψ ladder tier. */
-export function psiLadder(r: DuelResult): boolean {
-  if (r.after > r.before) return false;
-  if (r.psiAfter > r.psiBefore) return true;
-  const spec = opponent(r.style);
-  const tier = spec.tiers[r.before];
-  const psi = spec.psiTiers[r.psiBefore];
-  return !!psi && (!tier || cmpStrength(goalStrength(psi.goal), goalStrength(tier.goal)) < 0);
 }
 
 /** Returns the rest after a given number of consecutive lost duels. */
@@ -278,12 +269,14 @@ export function restFor(losses: number): number {
 
 /** Pays a resolved duel, or rests a losing opponent longer per consecutive loss. */
 export function payout(s: State, r: DuelResult): void {
-  if (r.after === r.before && r.psiAfter === r.psiBefore) {
+  if (r.after === r.before) {
     const losses = ++s.arena.losses[r.style];
     s.arena.rest[r.style] = s.playedMs + restFor(losses);
-  } else s.arena.losses[r.style] = 0;
+  } else {
+    s.arena.losses[r.style] = 0;
+    if (!r.trimmed) s.arena.early[r.style] |= 1 << r.before;
+  }
   s.arena.tiers[r.style] = r.after;
-  s.arena.psiTiers[r.style] = r.psiAfter;
 }
 
 /** Resolves and pays a duel immediately. */
@@ -294,7 +287,7 @@ export function fight(s: State, style: Style): DuelResult | null {
 }
 
 function wonTiers(s: State, o: OpponentSpec): TierSpec[] {
-  return o.tiers.slice(0, s.arena.tiers[o.id]).concat(o.psiTiers.slice(0, s.arena.psiTiers[o.id]));
+  return o.tiers.slice(0, s.arena.tiers[o.id]);
 }
 
 function sumCost(steps: readonly { cost: number }[], level: number): number {

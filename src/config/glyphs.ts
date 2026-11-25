@@ -153,6 +153,7 @@ export const EMBLEM_GLYPHS = {
   ),
   spire: large([0, "M64 10L82 106H46ZM34 106H94V118H34Z"], [8, "M44 48L64 32L84 48"]),
   shield: large([0, "M64 10L112 26C112 78 94 106 64 120C34 106 16 78 16 26Z"]),
+  bolt: large([0, "M76 6L28 72H58L46 122L100 50H70L86 6Z"]),
 } as const satisfies Record<string, Glyph>;
 
 export const TOY_GLYPHS = {

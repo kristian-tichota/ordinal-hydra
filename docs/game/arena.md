@@ -1,13 +1,13 @@
 # Arena
 
-The Arena runs duels on a copy of the current hydra without modifying main-game state, and its rewards raise the main game clock. Arena access MUST remain blocked during Challenges and Omega Challenges while earned perks remain active. Each duel fights for the lowest unwon goal across regular and super ladders, paying Laurels or Golden Apples once when the duel animation ends. The game MUST NOT display a pre-duel count preview or mathematical formulas in Arena hints.
+The Arena runs duels on a copy of the current hydra without modifying main-game state, and its rewards raise the main game clock. Arena access MUST remain blocked during Challenges and Omega Challenges while earned perks remain active. Each duel fights for the opponent's lowest unwon tier, paying Laurels or Golden Apples once when the duel animation ends. The game MUST NOT display a pre-duel count preview or mathematical formulas in Arena hints.
 
 ## Build Axes
 
 A battle starts from state `(α, n)`. Cutting a bare root head adds 1 to `n`; cutting a deeper head grafts `r` copies of the trimmed parent. Players combine three independent axes:
 
 - **Regrowth**: Steady constants (`2, 3, 5, 10`), Hardy (`r = n`), or Chorus (`r = W`, the surviving root neck count). Breadth-first Chorus on `ω^(ω^β)` grows like `f_(2+β)`.
-- **Gift**: Ranks `+0..+64` spent either as Rage (`n₀ = base + k`) or as Brood (`+k` bare root heads, `n₀ = base`). Owned Steady rungs and Gift ranks dial freely without cooldown.
+- **Gift**: Ranks `+0..+16` spent either as Rage (`n₀ = base + k`) or as Brood (`+k` bare root heads, `n₀ = base`). Owned Steady rungs and Gift ranks dial freely without cooldown.
 - **Aspects**: at most one charm and the Spire. Charms: **Hydria** increments `n` on every cut and halves regrowth; **Aegis** forces breadth-first canopy cutting (necks before bare heads). The **Spire** is a form worn beside a charm: it lifts the hydra onto one stem (`ω^α`, Brood heads inside the stem) with `n₀ = 1`.
 
 ## Opponents
@@ -25,19 +25,26 @@ A battle starts from state `(α, n)`. Cutting a bare root head adds 1 to `n`; cu
 
 A regrowth of zero copies removes the cut neck with its subtree. A collapse keeps the count reached before the fatal cut.
 
+## Weight Classes
+
+Every tier belongs to one of four shared classes. The class limit is the largest hydra written in the class base below the bound; a duel against a hydra above the limit, and every duel on the `ψ` scale, uses the limit with the class base as its counter (Zeus trims the hydra, marked by a bolt on the row).
+
+| Class | Base | Bound | Limit |
+| --- | --- | --- | --- |
+| Linear | 10 | `ω²` | `ω·9+9` |
+| Polynomial | 6 | `ω^ω` | `ω^5·5+…+5` |
+| Exponential | 4 | `ω^(ω²)` | 16 terms up to `ω^(ω·3+3)·3` |
+| Double exponential | 3 | `ω^(ω^ω)` | 27 terms up to `ω^(ω²·2+ω·2+2)·2` |
+
 ## Ladders and Allies
 
-Each regular ladder first teaches its opponent's rules, then tiers bring allies: the rules of each ally join the duel, and the tier line shows the ally's token. Heracles' ladder follows the hydra's growth. In every other ladder, no build that first won a tier wins the next tier at the hydra where that tier first opens; the last tiers need three or four coordinated build parts. Goals under equal rules increase; a tier with allies MAY have a lower goal than the tier before it.
+Each ladder first teaches its opponent's rules, then tiers bring allies: the rules of each ally join the duel, and the tier line shows the ally's token. A tier MAY require main progress beyond its opponent's gate. Heracles' ladder follows the hydra's growth. Below the limit, every other tier MUST be won by one build family that the previous tier's answer does not match; at the limit, a weaker family that still needs one insight MAY also win. Goals within a class and rule set increase.
 
-A duel that wins no tier rests that opponent for 30 s, twice as long after each further loss in a row, at most 8 min; a win resets the rest. Saves from before version 6 restart the Arena and free the tree.
-
-## Super-Opponents
-
-On the `ψ` scale the hydra is a Buchholz term `T`, and all eight opponents gain a second ladder spanning Collapse, Singularity, and Omega Challenges. Cutting a `ν + 1` head grafts `r` nested copies of its nearest ancestor of label `≤ ν`, relabelled `ν`. Slow-growing results `G_T(c)` rank against `H_T` by the Girard–Wainer level shift.
+Laurels are scarce while tiers open: the build a tier needs can cost more than the Laurels earned so far, so the order of tiers is part of the puzzle. A duel that wins no tier rests that opponent for 30 s, twice as long after each further loss in a row, at most 8 min; a win resets the rest. Saves from before version 7 restart the Arena and free the tree. Arena tiers end before the first Factor Boost.
 
 ## Game Clock and Currencies
 
 The main game clock starts at `0.2×` real time and increases through the Tree (`tree.md`). Real time drives Arena rest timers, played time, and offline limits.
 
-- **Laurels** (35 total: 27 regular, 8 super) buy all Arena abilities (35 total cost), each gated by main-game progress. Refunding any ability returns Laurels immediately and rests all opponents for 2 min.
-- **Golden Apples** (162 total: 103 regular, 59 super) buy Tree leaves. Perks unlock at specific tiers and toggle independently in the Perks grid.
+- **Laurels** (28) buy all Arena abilities (28 total cost), each gated by main-game progress. Refunding any ability returns Laurels immediately and rests all opponents for 2 min.
+- **Golden Apples** (162) buy Tree leaves. Perks unlock at specific tiers and toggle independently in the Perks grid.

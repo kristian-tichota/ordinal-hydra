@@ -71,7 +71,7 @@ export function inductionCount(s: State): number {
   let n = s.records.achievements.length;
   if (on(s, I + 1)) {
     n += s.puzzles.length;
-    for (const o of OPPONENTS) n += s.arena.tiers[o.id] + s.arena.psiTiers[o.id];
+    for (const o of OPPONENTS) n += s.arena.tiers[o.id];
   }
   if (on(s, I + 5)) n += completionSum(s) + s.nineCompletions;
   return n;

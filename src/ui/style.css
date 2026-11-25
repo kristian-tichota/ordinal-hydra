@@ -286,10 +286,6 @@ button.arm .cur,
   height: 13px;
 }
 
-.foe-row.super .tok {
-  background: var(--super);
-}
-
 .metric {
   margin-top: 8px;
   max-width: 460px;
@@ -2693,4 +2689,22 @@ kbd {
 .foe-row .next .ally svg {
   width: 10px;
   height: 10px;
+}
+
+.foe-row .next.locked {
+  opacity: 0.45;
+}
+
+.foe-row .about .bolt {
+  display: inline-flex;
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 3px;
+  vertical-align: -2px;
+  color: var(--strong);
+}
+
+.foe-row .about .bolt svg {
+  width: 100%;
+  height: 100%;
 }

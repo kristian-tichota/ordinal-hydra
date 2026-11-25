@@ -144,6 +144,48 @@ export function fromInt(n: number, base: number, maxTerms = 64): Ord {
   return terms;
 }
 
+/** Parses CNF text such as "w^(w+1)*2+w^3+5", with w for ω. */
+export function parseOrd(src: string): Ord {
+  let i = 0;
+  const digits = (): number => {
+    let s = "";
+    while (/[0-9]/.test(src[i] ?? "")) s += src[i++];
+    return Number(s);
+  };
+  const atom = (): Ord => {
+    if (src[i] === "(") {
+      i++;
+      const e = sum();
+      i++;
+      return e;
+    }
+    if (src[i] === "w") {
+      i++;
+      if (src[i] !== "^") return OMEGA;
+      i++;
+      return omegaPow(atom());
+    }
+    return nat(digits());
+  };
+  const term = (): Ord => {
+    let a = atom();
+    while (src[i] === "*") {
+      i++;
+      a = mulNat(a, digits());
+    }
+    return a;
+  };
+  const sum = (): Ord => {
+    let out = term();
+    while (src[i] === "+") {
+      i++;
+      out = add(out, term());
+    }
+    return out;
+  };
+  return sum();
+}
+
 /** Evaluates the ordinal with omega replaced by k. */
 export function evalAt(a: Ord, k: number): number {
   let sum = 0;

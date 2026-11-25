@@ -16,10 +16,7 @@ const MIN = 60000;
 /** A state that has won every Arena tier and solved every puzzle. */
 function rich(): State {
   const s = fresh();
-  for (const o of OPPONENTS) {
-    s.arena.tiers[o.id] = o.tiers.length;
-    s.arena.psiTiers[o.id] = o.psiTiers.length;
-  }
+  for (const o of OPPONENTS) s.arena.tiers[o.id] = o.tiers.length;
   s.puzzles = PUZZLES.map((p) => p.id);
   return s;
 }
@@ -141,7 +138,7 @@ describe("tree", () => {
     placeLeaf(t, I, 0);
     placeLeaf(t, I, 1);
     placeLeaf(t, I, 3);
-    const n = 40 + PUZZLES.length + OPPONENTS.reduce((sum, o) => sum + o.tiers.length + o.psiTiers.length, 0);
+    const n = 40 + PUZZLES.length + OPPONENTS.reduce((sum, o) => sum + o.tiers.length, 0);
     expect(clockSpeed(t) / base).toBeCloseTo(TREE.induction.base * Math.pow(1 + TREE.induction.rate / 100, n), 6);
   });
 

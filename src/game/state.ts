@@ -44,7 +44,8 @@ export interface State {
     /** Worn Aspects as a bit mask over ASPECTS. */
     worn: number;
     tiers: Record<Style, number>;
-    psiTiers: Record<Style, number>;
+    /** Tiers won before Zeus trimmed the hydra, as a bit mask per opponent. */
+    early: Record<Style, number>;
     rest: Record<Style, number>;
     /** Consecutive lost duels per opponent. */
     losses: Record<Style, number>;
@@ -186,9 +187,9 @@ function perksOn(): Record<PerkId, boolean> {
 export function fresh(): State {
   const tiers = {} as Record<Style, number>;
   const rest = {} as Record<Style, number>;
-  const psiTiers = {} as Record<Style, number>;
   const losses = {} as Record<Style, number>;
-  for (const o of OPPONENTS) tiers[o.id] = rest[o.id] = psiTiers[o.id] = losses[o.id] = 0;
+  const early = {} as Record<Style, number>;
+  for (const o of OPPONENTS) tiers[o.id] = rest[o.id] = losses[o.id] = early[o.id] = 0;
   return {
     version: SAVE_VERSION,
     ord: 0,
@@ -228,7 +229,7 @@ export function fresh(): State {
       aspects: ASPECTS.map(() => false),
       worn: 0,
       tiers,
-      psiTiers,
+      early,
       rest,
       losses,
     },
@@ -299,7 +300,7 @@ export function serialize(s: State): string {
   return JSON.stringify(s, replace);
 }
 
-const ARENA_REWORK = 6;
+const ARENA_REWORK = 7;
 const PERK_SWITCHES: Readonly<Record<string, PerkId>> = { perkAutoMarkup: "autoMarkup", perkAutoShift: "autoShift", perkSmartMax: "smartMax" };
 
 /** Moves the three perk switches of older saves into the per-perk switches. */
@@ -317,7 +318,7 @@ const RENAMED: Readonly<Record<string, Style>> = { hercules: "heracles", geryon:
 function renameOpponents(raw: unknown): void {
   const arena = (raw as { arena?: Record<string, unknown> } | null)?.arena;
   if (!arena || typeof arena !== "object") return;
-  for (const field of ["tiers", "psiTiers", "rest"]) {
+  for (const field of ["tiers", "rest"]) {
     const record = arena[field] as Record<string, unknown> | undefined;
     if (!record || typeof record !== "object") continue;
     for (const [old, id] of Object.entries(RENAMED)) if (old in record) record[id] = record[old];

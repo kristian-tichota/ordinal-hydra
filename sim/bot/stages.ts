@@ -20,17 +20,17 @@ function veteran(s: State): void {
   s.clicksLeft = CORE.manualClicks;
 }
 
-/** Wins regular tiers up to Heracles' count and buys core regular abilities within earned Laurels. */
-function seasoned(s: State, heracles: number, psi: boolean): void {
+/** Wins every tier, Heracles' up to a count, and owns every ability. */
+function seasoned(s: State, heracles: number): void {
   const a = s.arena;
   for (const o of OPPONENTS) a.tiers[o.id] = o.id === "heracles" ? Math.min(heracles, o.tiers.length) : o.tiers.length;
   a.steady = STEADY.length - 1;
   a.laws = LAWS.map(() => true);
   a.pick = STEADY.length;
   a.brood = true;
-  a.aspects = ASPECTS.map((x) => psi || !x.gate.psi);
+  a.aspects = ASPECTS.map(() => true);
   a.worn = 0;
-  a.gift = GIFT.findIndex((g) => g.gate.psi) - 2;
+  a.gift = GIFT.length - 1;
   a.giftPick = a.gift;
   a.giftMode = "rage";
 }
@@ -47,7 +47,7 @@ function build(name: Stage): State {
   const s = fresh();
   if (name === "start") return s;
   veteran(s);
-  seasoned(s, name === "boosts" ? 9 : name === "collapse" ? 12 : 14, name !== "boosts");
+  seasoned(s, name === "boosts" ? 9 : name === "collapse" ? 12 : 14);
   if (name === "boosts") {
     s.boosts = 12;
     s.upgrades = [...MAIN];

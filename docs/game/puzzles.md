@@ -13,7 +13,7 @@ A puzzle is a hand-cut challenge on one or two foe hydras in the Puzzles tab. Th
 
 ## Progression Map
 
-Puzzles form a left-to-right directed graph across 8 columns. One puzzle opens at the start. A puzzle is shown only when its main-game gate is met and every prerequisite is shown: armed puzzles require a Factor Shift, and `ψ` / late-game puzzles require super-opponents. A puzzle opens once shown and all prerequisites are solved. The `puzzles` query parameter reveals and opens all puzzles.
+Puzzles form a left-to-right directed graph across 8 columns. One puzzle opens at the start. A puzzle is shown only when its main-game gate is met and every prerequisite is shown: armed puzzles require a Factor Shift, and `ψ` / late-game puzzles require the `ψ` scale. A puzzle opens once shown and all prerequisites are solved. The `puzzles` query parameter reveals and opens all puzzles.
 
 | Goal | Count | Mechanic |
 | --- | --- | --- |

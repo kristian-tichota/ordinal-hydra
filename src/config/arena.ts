@@ -1,5 +1,6 @@
 import type { EmblemId } from "./glyphs";
 import type { AspectId, Regrowth, Rules } from "../math/battle";
+import { OMEGA, type Ord, nat, omegaPow } from "../math/ordinal";
 
 export type Style = "heracles" | "orpheus" | "iolaus" | "medea" | "apollo" | "nemesis" | "hermes" | "philoctetes";
 
@@ -29,8 +30,6 @@ export const LAWS: readonly AbilityStep<Regrowth>[] = [
 export const REGROWTH: readonly AbilityStep<Regrowth>[] = [...STEADY, ...LAWS];
 
 export type RuleId = keyof Rules;
-
-export const PSI_NOTE = "On the ψ scale every opponent is a super-opponent";
 
 export interface AspectSpec {
   id: AspectId;
@@ -62,8 +61,6 @@ export const GIFT: readonly AbilityStep<number>[] = [
   { value: 4, label: "+4", cost: 2, gate: { shifts: 2 } },
   { value: 8, label: "+8", cost: 2, gate: { shifts: 4 } },
   { value: 16, label: "+16", cost: 3, gate: { shifts: 5 } },
-  { value: 32, label: "+32", cost: 3, gate: { boosts: 2 } },
-  { value: 64, label: "+64", cost: 4, gate: { psi: true } },
 ];
 
 export const BROOD = { name: "Brood", text: "Starts as bare root heads", cost: 2, gate: { shifts: 2 } as Gate } as const;
@@ -95,15 +92,38 @@ export const PERKS: Record<PerkId, { name: string; text: string }> = {
   challengeTarget: { name: "Cartographer", text: "Challenge goals as ordinals" },
 };
 
-export type TierGoal = number | { e: number } | { tower: number } | { fgh: string; times?: number } | { mark: number; slow?: true } | { bho: number; slow?: true };
+export type ClassId = "linear" | "polynomial" | "exponential" | "doubleExponential";
+
+export interface WeightClass {
+  name: string;
+  /** Base of the class limit and its starting counter. */
+  base: number;
+  /** The limit is the largest hydra written in the base below ω^bound. */
+  bound: Ord;
+}
+
+export const CLASSES: Readonly<Record<ClassId, WeightClass>> = {
+  linear: { name: "Linear", base: 10, bound: nat(2) },
+  polynomial: { name: "Polynomial", base: 6, bound: OMEGA },
+  exponential: { name: "Exponential", base: 4, bound: omegaPow(nat(2)) },
+  doubleExponential: { name: "Double exponential", base: 3, bound: omegaPow(OMEGA) },
+};
+
+export const WEIGH_IN = "Zeus trims the hydra to the class limit";
+
+/** A count goal: a number, 10^e, 10^10^ee, 10↑↑tower, or f at a CNF index applied to 10. */
+export type TierGoal = number | { e: number } | { ee: number } | { tower: number } | { fgh: string };
 
 export interface TierSpec {
   goal: TierGoal;
+  cls: ClassId;
   laurels: number;
   apples: number;
   perk?: PerkId;
   /** Opponents whose rules join this tier. */
   allies?: readonly Style[];
+  /** Main progress this tier requires beyond its opponent's gate. */
+  gate?: Gate;
 }
 
 export interface OpponentSpec {
@@ -114,14 +134,10 @@ export interface OpponentSpec {
   rules: Rules;
   gate: Gate;
   tiers: readonly TierSpec[];
-  psiTiers: readonly TierSpec[];
 }
 
-type Tier = readonly [TierGoal, number, number, (PerkId | undefined)?, (readonly Style[])?];
-
-function tiers(list: readonly Tier[]): TierSpec[] {
-  return list.map(([goal, laurels, apples, perk, allies]) => ({ goal, laurels, apples, ...(perk ? { perk } : {}), ...(allies ? { allies } : {}) }));
-}
+type TierOpts = Pick<TierSpec, "perk" | "allies" | "gate">;
+const tier = (cls: ClassId, goal: TierGoal, laurels: number, apples: number, opts: TierOpts = {}): TierSpec => ({ cls, goal, laurels, apples, ...opts });
 
 export const OPPONENTS: readonly OpponentSpec[] = [
   {
@@ -131,14 +147,13 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     text: "Cuts, nothing more",
     rules: {},
     gate: {},
-    tiers: tiers([
-      [20, 2, 1, "holdRepeat"],
-      [200, 2, 0],
-      [1e4, 2, 1, "target"],
-      [{ fgh: "3" }, 2, 2, "autoMarkup"],
-      [{ fgh: "w" }, 0, 6, "autoShift"],
-    ]),
-    psiTiers: tiers([[{ bho: 1 }, 1, 0], [{ bho: 2 }, 0, 2], [{ bho: 10 }, 0, 3], [{ bho: 20 }, 0, 3], [{ bho: 44 }, 0, 3], [{ bho: 57 }, 0, 4]]),
+    tiers: [
+      tier("linear", 20, 1, 1, { perk: "holdRepeat" }),
+      tier("polynomial", 1000, 2, 2),
+      tier("polynomial", { fgh: "3" }, 2, 3, { perk: "target" }),
+      tier("exponential", { fgh: "w" }, 2, 8, { perk: "autoMarkup" }),
+      tier("doubleExponential", { fgh: "w+2" }, 1, 10, { perk: "autoShift" }),
+    ],
   },
   {
     id: "orpheus",
@@ -147,14 +162,12 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     text: "Sings the counter to sleep",
     rules: { lull: true },
     gate: { markups: 1 },
-    tiers: tiers([
-      [15, 2, 1, "smartMax"],
-      [100, 2, 0],
-      [1e12, 2, 1, "bar"],
-      [{ tower: 5 }, 1, 4],
-      [{ e: 200 }, 0, 9, undefined, ["medea"]],
-    ]),
-    psiTiers: tiers([[{ mark: 7 }, 1, 0], [{ mark: 33 }, 0, 2], [{ bho: 6 }, 0, 2], [{ bho: 28 }, 0, 3]]),
+    tiers: [
+      tier("linear", 30, 1, 1, { perk: "smartMax" }),
+      tier("polynomial", 1000, 1, 2),
+      tier("exponential", { ee: 33 }, 2, 6, { perk: "bar", gate: { shifts: 3 } }),
+      tier("doubleExponential", 100000, 1, 10, { allies: ["medea"], gate: { shifts: 5 } }),
+    ],
   },
   {
     id: "iolaus",
@@ -163,12 +176,11 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     text: "Sears the root stumps",
     rules: { torch: true },
     gate: { shifts: 1 },
-    tiers: tiers([
-      [16, 1, 0, "markupMeter"],
-      [1e20, 2, 3, "headStart"],
-      [{ fgh: "w3" }, 0, 10, undefined, ["medea"]],
-    ]),
-    psiTiers: tiers([[{ mark: 16 }, 1, 0], [{ bho: 1 }, 0, 2], [{ bho: 15 }, 0, 2], [{ bho: 44 }, 0, 3]]),
+    tiers: [
+      tier("polynomial", 25, 1, 1, { perk: "markupMeter" }),
+      tier("exponential", { e: 33 }, 2, 6, { perk: "headStart", gate: { shifts: 3 } }),
+      tier("doubleExponential", { ee: 13 }, 1, 12, { allies: ["orpheus", "medea"], gate: { shifts: 7 } }),
+    ],
   },
   {
     id: "medea",
@@ -177,12 +189,11 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     text: "Regrowth drains the counter; zero ends the duel",
     rules: { blood: true },
     gate: { shifts: 2 },
-    tiers: tiers([
-      [1000, 2, 0],
-      [{ tower: 5 }, 1, 2, "challengeTarget"],
-      [{ fgh: "w" }, 0, 10, undefined, ["nemesis"]],
-    ]),
-    psiTiers: tiers([[{ mark: 25, slow: true }, 1, 0], [{ bho: 3, slow: true }, 0, 2], [{ bho: 20, slow: true }, 0, 2], [{ bho: 57, slow: true }, 0, 3]]),
+    tiers: [
+      tier("polynomial", { tower: 20 }, 2, 4),
+      tier("exponential", { fgh: "w+1" }, 1, 8, { perk: "challengeTarget", allies: ["nemesis"], gate: { shifts: 4 } }),
+      tier("doubleExponential", 397, 1, 12, { allies: ["apollo", "nemesis"], gate: { shifts: 6 } }),
+    ],
   },
   {
     id: "apollo",
@@ -191,12 +202,11 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     text: "Shoots necks before bare heads",
     rules: { volley: true },
     gate: { shifts: 2 },
-    tiers: tiers([
-      [1e4, 1, 1],
-      [1e12, 1, 2, "eta"],
-      [{ tower: 5 }, 0, 8],
-    ]),
-    psiTiers: tiers([[{ mark: 3 }, 1, 0], [{ mark: 39 }, 0, 2], [{ bho: 10 }, 0, 2], [{ bho: 28 }, 0, 2]]),
+    tiers: [
+      tier("polynomial", 5000, 1, 3),
+      tier("exponential", { tower: 1100 }, 1, 8, { perk: "eta", gate: { shifts: 3 } }),
+      tier("doubleExponential", { ee: 222 }, 0, 12, { allies: ["orpheus"], gate: { shifts: 6 } }),
+    ],
   },
   {
     id: "nemesis",
@@ -205,11 +215,10 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     text: "Measures regrowth against your starting counter",
     rules: { hubris: true },
     gate: { shifts: 2 },
-    tiers: tiers([
-      [1000, 1, 1],
-      [{ tower: 5 }, 1, 8, undefined, ["medea"]],
-    ]),
-    psiTiers: tiers([[{ mark: 10 }, 1, 0], [{ bho: 2 }, 0, 2], [{ bho: 15 }, 0, 2], [{ bho: 44 }, 0, 2]]),
+    tiers: [
+      tier("polynomial", { tower: 100 }, 1, 3),
+      tier("exponential", { tower: 4 }, 1, 10, { allies: ["apollo"], gate: { shifts: 5 } }),
+    ],
   },
   {
     id: "hermes",
@@ -218,12 +227,10 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     text: "Lulls the counter, and measures your pride",
     rules: { lull: true, hubris: true },
     gate: { shifts: 4 },
-    tiers: tiers([
-      [1e100, 1, 3],
-      [1e30, 0, 6, undefined, ["medea"]],
-      [{ tower: 8 }, 0, 9],
-    ]),
-    psiTiers: tiers([[{ mark: 18 }, 1, 0], [{ bho: 4 }, 0, 2], [{ bho: 44 }, 0, 3]]),
+    tiers: [
+      tier("exponential", { ee: 33 }, 1, 8),
+      tier("doubleExponential", 4000, 1, 12, { allies: ["medea"], gate: { shifts: 6 } }),
+    ],
   },
   {
     id: "philoctetes",
@@ -232,10 +239,9 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     text: "Bleeds regrowth, then shoots from afar",
     rules: { blood: true, volley: true },
     gate: { shifts: 4 },
-    tiers: tiers([
-      [1e9, 1, 4],
-      [{ fgh: "w^2" }, 0, 11, undefined, ["iolaus"]],
-    ]),
-    psiTiers: tiers([[{ mark: 20, slow: true }, 1, 0], [{ bho: 1, slow: true }, 0, 2], [{ bho: 6, slow: true }, 0, 2], [{ bho: 28, slow: true }, 0, 2]]),
+    tiers: [
+      tier("exponential", 9000000, 1, 8),
+      tier("doubleExponential", { tower: 4 }, 0, 12, { allies: ["iolaus"], gate: { shifts: 7 } }),
+    ],
   },
 ];

@@ -1,5 +1,5 @@
-import { ASPECTS, BROOD, GIFT, LAWS, OPPONENTS, PERKS, PSI_NOTE, REGROWTH, STEADY, type Style, type TierSpec } from "../../config";
-import { PERK_IDS, activeGiftMode, arenaOpen, duelStart, earnedPerk, gateMet, goalStrength, laurels, opponent, ownsRung, pickedGift, pickedRung, regrowthLabel, restLeft, startCount, superOpen, wornMask } from "../../game/arena";
+import { ASPECTS, BROOD, CLASSES, GIFT, LAWS, OPPONENTS, PERKS, REGROWTH, STEADY, type Style, type TierSpec, WEIGH_IN } from "../../config";
+import { PERK_IDS, activeGiftMode, arenaOpen, duelClass, duelStart, earnedPerk, gateMet, goalStrength, laurels, opponent, ownsRung, pickedGift, pickedRung, regrowthLabel, restLeft, startCount, tierOpen, wornMask } from "../../game/arena";
 import type { State } from "../../game/state";
 import { effRegrowth, strengthHtml } from "../../math/battle";
 import { numText } from "../../math/magnitude";
@@ -29,13 +29,14 @@ function regrowthShift(d: ReturnType<typeof duelStart>): string {
   return shift(label, numText(effRegrowth(d.regrowth.c, d.divisor, d.pulse)));
 }
 
+const BOLT = `<i class="bolt" title="${WEIGH_IN}">${emblemSvg("bolt", "")}</i>`;
+
 function startHtml(s: State, style: Style): string {
   const d = duelStart(s, style);
   const head = d.brood > 0 && !d.aspects.includes("spire") ? ` · +${d.brood} heads` : "";
-  return `r ${regrowthShift(d)} · n₀ ${shift(numText(startCount(s)), numText(d.n0))}${head}`;
+  const cls = `${d.trimmed ? BOLT : ""}${CLASSES[duelClass(s, style)].name}`;
+  return `${cls} · r ${regrowthShift(d)} · n₀ ${shift(numText(d.trimmed ? d.from : startCount(s)), numText(d.n0))}${head}`;
 }
-
-const PSI_KEY = 1000;
 
 const wornNames = (mask: number): string =>
   ASPECTS.filter((_, i) => mask & (1 << i))
@@ -125,8 +126,6 @@ function duelsView(game: Game): View {
 
   const foes = h("div", "sec");
   root.append(foes);
-  const psiNote = h("p", "faint note", PSI_NOTE);
-  foes.append(psiNote);
   const cards = OPPONENTS.map((spec) => {
     const el = foes.appendChild(h("div", "foe-row"));
     const name = h("span", "name");
@@ -138,9 +137,9 @@ function duelsView(game: Game): View {
     const start = h("span");
     const about = put(h("div", "about"), h("span", "", spec.text), start);
     put(el, name, record, next, duel, about);
-    const recordText = (key: number): string => `${key % PSI_KEY}/${spec.tiers.length}${key >= PSI_KEY ? ` · ψ ${Math.floor(key / PSI_KEY) - 1}/${spec.psiTiers.length}` : ""}`;
-    const nextHtml = (key: number): string => (key < PSI_KEY ? tierHtml(spec.tiers, key) : tierHtml(spec.psiTiers, key - PSI_KEY));
-    return { spec, el, record, start, next, duel, recordText, nextHtml, shownPsi: -1 };
+    const recordText = (key: number): string => `${key}/${spec.tiers.length}`;
+    const nextHtml = (key: number): string => tierHtml(spec.tiers, key);
+    return { spec, el, record, start, next, duel, recordText, nextHtml };
   });
 
   const perks = section(root, "Perks");
@@ -229,8 +228,6 @@ function duelsView(game: Game): View {
 
   const updateFoes = (s: State): void => {
     const dueling = game.dueling();
-    const psi = superOpen(s);
-    setShown(psiNote, psi);
     for (const card of cards) {
       const { spec, el, record, start, next, duel, recordText, nextHtml } = card;
       const open = gateMet(s, spec.gate);
@@ -238,16 +235,13 @@ function duelsView(game: Game): View {
       if (!open) continue;
       setHtml(start, startHtml(s, spec.id));
       const tier = s.arena.tiers[spec.id];
-      const psiTier = s.arena.psiTiers[spec.id];
       const rest = Math.ceil(restLeft(s, spec.id as Style) / 1000);
-      if (card.shownPsi !== Number(psi)) {
-        card.shownPsi = Number(psi);
-        setClass(el, "super", psi);
-      }
-      setTextOf(record, psi ? (psiTier + 1) * PSI_KEY + tier : tier, recordText);
-      setHtmlOf(next, psi && tier >= spec.tiers.length ? PSI_KEY + psiTier : tier, nextHtml);
+      const ready = tierOpen(s, spec.id);
+      setTextOf(record, tier, recordText);
+      setHtmlOf(next, tier, nextHtml);
+      setClass(next, "locked", !ready && tier < spec.tiers.length);
       setTextOf(duel, rest, restText);
-      setOff(duel, dueling || rest > 0 || !arenaOpen(s));
+      setOff(duel, dueling || rest > 0 || !arenaOpen(s) || !ready);
     }
   };
 

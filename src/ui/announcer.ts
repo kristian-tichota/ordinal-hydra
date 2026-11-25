@@ -1,9 +1,6 @@
 import { ACHIEVEMENT_ROWS, MILESTONES, TOYS } from "../config";
-import { superOpen } from "../game/arena";
 import { playgroundOpen } from "../game/playground";
 import type { State } from "../game/state";
-
-export const SUPER_TOAST = "Super-opponents · new rules on the ψ scale, new rewards";
 
 export interface Announcer {
   update(s: State): void;
@@ -17,13 +14,12 @@ export function achievementName(id: number): string {
 
 const nameOf = (list: readonly { id: string; name: string }[], id: string | undefined): string => list.find((x) => x.id === id)?.name ?? "";
 
-/** Toasts new records, playground milestones and toys, and the opening of the super-opponents since the last update. */
+/** Toasts new records, playground milestones and toys since the last update. */
 export function recordAnnouncer(toast: (text: string, key?: string) => void): Announcer {
   let records: State["records"] | null = null;
   let achievements = 0;
   let rows = 0;
   let best = 0;
-  let open = false;
   let milestones = 0;
   let toys = 0;
   return {
@@ -34,14 +30,9 @@ export function recordAnnouncer(toast: (text: string, key?: string) => void): An
         achievements = r.achievements.length;
         rows = r.rows.length;
         best = r.bestLevel;
-        open = superOpen(s);
         milestones = s.playground.milestones.length;
         toys = s.playground.toys.length;
         return;
-      }
-      if (!open && superOpen(s)) {
-        open = true;
-        toast(SUPER_TOAST);
       }
       for (; rows < r.rows.length; rows++) toast(`Achievement row · ${ACHIEVEMENT_ROWS[r.rows[rows] - 1]?.name ?? ""}`);
       for (; achievements < r.achievements.length; achievements++) toast(`Achievement · ${achievementName(r.achievements[achievements])}`);

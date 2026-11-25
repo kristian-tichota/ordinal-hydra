@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fresh } from "../../src/game/state";
-import { SUPER_TOAST, achievementName, recordAnnouncer } from "../../src/ui/announcer";
+import { achievementName, recordAnnouncer } from "../../src/ui/announcer";
 
 describe("record announcer", () => {
   it("stays quiet on the first update and after the state is replaced", () => {
@@ -26,17 +26,6 @@ describe("record announcer", () => {
     announce.update(s);
     announce.update(s);
     expect(toasts).toEqual(["Achievement row · Factors", `Achievement · ${achievementName(1)}`, `Achievement · ${achievementName(11)}`, "Ordinal Level 3"]);
-  });
-
-  it("toasts the super-opponents once when the hydra first reaches the ψ scale", () => {
-    const toasts: string[] = [];
-    const announce = recordAnnouncer((t) => toasts.push(t));
-    const s = fresh();
-    announce.update(s);
-    s.collapse.unlocked = true;
-    announce.update(s);
-    announce.update(s);
-    expect(toasts).toEqual([SUPER_TOAST]);
   });
 
   it("names achievements by row and column", () => {
