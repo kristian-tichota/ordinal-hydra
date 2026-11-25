@@ -8,6 +8,8 @@ import type { State } from "../../src/game/state";
 import type { Journal } from "./journal";
 
 const OMEGA_RESERVE = 1;
+/** ℵ₂ power before the first ℵω, so Challenge 8 still reaches 3 completions. */
+const OMEGA_POWER = 9990;
 const AUTO_SPEND = 10;
 const FIRST = 16;
 const BULK_FROM = 20;
@@ -155,7 +157,7 @@ export class CollapsePolicy {
       for (let i = 0; i < HALVINGS; i++) buyOmega(s, true);
       this.kept = least();
     }
-    if (c.omega.lt(cost) && least() >= OMEGA_RESERVE * (cost - c.omega.toNumber())) while (c.omega.lt(cost) && buyOmega(s, cost - c.omega.toNumber() > 4));
+    if (c.omega.lt(cost) && c.power[2].gte(OMEGA_POWER) && least() >= OMEGA_RESERVE * (cost - c.omega.toNumber())) while (c.omega.lt(cost) && buyOmega(s, cost - c.omega.toNumber() > 4));
     if (next >= 0 && alephAvailable(s, next + 1)) {
       buyAleph(s, next + 1);
       this.journal.note(s.playedMs, "aleph", `${next + 1}: ${ALEPH_UPGRADES[next].text}`);

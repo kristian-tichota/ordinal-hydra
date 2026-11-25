@@ -1,11 +1,11 @@
 import { BASELESS } from "../../src/config";
-import { buyUpgrade, canEnter, enterChallenge, exitChallenge, factorShift, markup, maxAll } from "../../src/game/actions";
+import { buyUpgrade, canEnter, canMaximize, enterChallenge, exitChallenge, factorShift, markup, maxAll, maximize, successor } from "../../src/game/actions";
 import { enterOmega, exitOmega, omegaOpen } from "../../src/game/omega";
-import { base, baselessLevel, canMarkup, markupGain, omegaComp, omegaSum, shiftAllowed, shiftCost, upgradeCost } from "../../src/game/rules";
+import { base, baselessLevel, canMarkup, hasFunction, markupGain, omegaComp, omegaSum, shiftAllowed, shiftCost, upgradeCost } from "../../src/game/rules";
 import type { State } from "../../src/game/state";
 import { harvestDue } from "./collapse";
 import type { Journal } from "./journal";
-import type { SingularityPolicy } from "./singularity";
+import { type SingularityPolicy, eightTarget } from "./singularity";
 
 const FOUR = 4;
 const EIGHT = 8;
@@ -33,13 +33,15 @@ const DARK_UPGRADES = [1, 5, 9, 13, 2, 3, 6, 7, 11, 15, 19, 23];
 const DYNAMIC_PATH = [1, 5, 9, 13];
 /** Omega Challenge 1 completions that give 13 Challenge 8 completions and so Function 51. */
 const BASELESS_OMEGA = 2.85;
-const DARK_SHIFTS = 5;
+const WIDE = 61;
 const DARK_MS = 24 * 3600e3;
 /** Omega Challenges that grow Factor Boosts before banking Incrementy. */
 const BOOST_FIRST = [2, 4];
 /** Omega Challenges that complete Challenge 8 before banking Incrementy. */
 const EIGHT_FIRST = [3, 4, 5];
 const DARK_RUN = 7;
+const NINE = 9;
+const OVERFLOW = 1e265;
 const MILESTONES = [1, 2, 3, Math.PI, 5, 1.1];
 
 type Phase = "boost" | "eight" | "bank" | "dark";
@@ -62,6 +64,7 @@ interface Run {
   boostsAt: number;
   capped: boolean;
   until: number;
+  target: number;
 }
 
 interface Mark {
@@ -88,17 +91,25 @@ export class OmegaPolicy {
   constructor(
     private readonly journal: Journal,
     private readonly sing: SingularityPolicy,
+    private readonly clicks: number,
   ) {}
 
   /** Returns true while an Omega Challenge or a Baseless climb owns the run. */
   step(s: State): boolean {
     if (this.baseless(s)) return true;
     if (s.omega.active > 0) return this.inside(s);
+    if (this.run?.n === NINE && s.challenge === NINE) return this.nine(s, this.run);
     this.run = null;
     this.sing.inOmega = false;
     if (s.challenge !== 0 || this.sing.farming) return false;
     const n = this.pick(s);
     if (n === 0) return false;
+    if (n === NINE) {
+      if (!enterChallenge(s, NINE)) return false;
+      this.run = { n, dark: false, phase: "bank", since: s.playedMs, best: 0, grewAt: s.playedMs, mark: 0, boosts: s.boosts, boostsAt: s.playedMs, capped: false, until: -1, target: 0 };
+      this.journal.note(s.playedMs, "nine", `enter Challenge 9 · ${s.manifolds} Manifolds`);
+      return true;
+    }
     const dark = n === DARK_RUN;
     const pair = dark ? this.darkPair(s) : FIRST_PAIR;
     const oc = dark ? 1 : n;
@@ -112,8 +123,8 @@ export class OmegaPolicy {
   private pick(s: State): number {
     if (!(harvestDue(s) || s.collapse.seconds < FRESH_S)) return 0;
     const now = progress(s);
-    for (const n of [1, 2, 3, 4, 5, 6, DARK_RUN]) {
-      if (n === DARK_RUN ? !this.darkOpen(s) : !omegaOpen(s, n)) continue;
+    for (const n of [NINE, 1, 2, 3, 4, 5, 6, DARK_RUN]) {
+      if (n === NINE ? !canEnter(s, NINE) : n === DARK_RUN ? !this.darkOpen(s) : !omegaOpen(s, n)) continue;
       const last = this.left.get(n);
       if (!last) return n;
       const grown = now.top > last.top + 1 || now.manifolds > last.manifolds || now.iups > last.iups || now.dark > last.dark + 1;
@@ -140,7 +151,7 @@ export class OmegaPolicy {
     const dark = n === DARK_RUN;
     const oc = dark ? 1 : n;
     const phase: Phase = dark ? "dark" : BOOST_FIRST.includes(oc) ? "boost" : EIGHT_FIRST.includes(oc) ? "eight" : "bank";
-    this.run = { n, dark, phase, since: s.playedMs, best: 0, grewAt: s.playedMs, mark: 0, boosts: s.boosts, boostsAt: s.playedMs, capped: false, until: -1 };
+    this.run = { n, dark, phase, since: s.playedMs, best: 0, grewAt: s.playedMs, mark: 0, boosts: s.boosts, boostsAt: s.playedMs, capped: false, until: -1, target: 0 };
     s.collapse.autoBoost = phase === "boost";
     this.sing.inOmega = phase === "eight";
     if (dark) {
@@ -203,15 +214,17 @@ export class OmegaPolicy {
     for (const u of DARK_UPGRADES) buyUpgrade(s, u);
     maxAll(s);
     if (!r.capped) {
-      while (s.shifts < DARK_SHIFTS && shiftAllowed(s) && s.op >= shiftCost(s) && factorShift(s));
-      if (canMarkup(s) && markupGain(s) >= Math.max(100, 2 * s.op) && s.op < 1e265) markup(s);
+      if (r.target === 0) r.target = eightTarget(s, true);
+      while (s.shifts < r.target && shiftAllowed(s) && s.op >= shiftCost(s) && factorShift(s));
       const b = base(s);
-      r.capped = b === BASELESS.base && s.ord >= b ** (4 * b);
+      const cap = s.ord >= b ** (3 * b + (b === BASELESS.base && hasFunction(s, WIDE) ? b : 0));
+      if (canMarkup(s) && ((cap && s.shifts < r.target) || markupGain(s) >= Math.max(100, 2 * s.op)) && s.op < OVERFLOW) markup(s);
+      r.capped = cap && s.shifts >= r.target;
       if (!r.capped && s.playedMs - r.since > EIGHT_MS) return this.exit(s, r, "no cap");
       if (r.capped) {
         this.sing.darkFarm = true;
         r.grewAt = s.playedMs;
-        this.journal.note(s.playedMs, "omega", `decrementy at ω^(ω4) with ${s.sing.bought.join(",")}`);
+        this.journal.note(s.playedMs, "omega", `decrementy at base ${b} with ${s.sing.bought.join(",")}`);
       }
       return true;
     }
@@ -225,6 +238,24 @@ export class OmegaPolicy {
       this.journal.note(s.playedMs, "omega", `farm ${((r.until - s.playedMs) / 60_000).toFixed(0)} min for ${s.dark.manifolds.toExponential(2)} Dark Manifolds`);
     }
     if (s.playedMs >= r.until) this.exit(s, r, `${s.dark.manifolds.toExponential(2)} Dark Manifolds · decrementy ${s.decrementy.toExponential(2)}`);
+    return true;
+  }
+
+  /** Banks Incrementy in Challenge 9 by hand, where time runs 1e15 times slower and the Dynamic Factor is squared, until it stalls. */
+  private nine(s: State, r: Run): boolean {
+    for (const u of DARK_UPGRADES) buyUpgrade(s, u);
+    for (let i = 0; i < this.clicks; i++) {
+      maxAll(s);
+      if (shiftAllowed(s) && s.op >= shiftCost(s)) factorShift(s);
+      if (canMarkup(s) && (markupGain(s) >= s.op || s.op >= OVERFLOW)) markup(s);
+      else if (canMaximize(s)) maximize(s);
+      else successor(s, true);
+    }
+    if (!this.stale(s, r, s.incrementy.log10().toNumber(), STALE_LOG, STALE_MS)) return true;
+    exitChallenge(s);
+    this.left.set(NINE, progress(s));
+    this.run = null;
+    this.journal.note(s.playedMs, "nine", `exit Challenge 9 · Incrementy 1e${r.best.toFixed(1)} · ${s.manifolds} Manifolds`);
     return true;
   }
 
@@ -263,6 +294,11 @@ export class OmegaPolicy {
   /** Climbs Challenge 4 at base 5 while the next Baseless Milestone is in reach. */
   private baseless(s: State): boolean {
     const level = baselessLevel(s);
+    if (!this.climb && s.challenge === FOUR && level >= BASELESS.thresholds.length && !this.sing.pending) exitChallenge(s);
+    if (this.climb && level >= BASELESS.thresholds.length) {
+      this.journal.first(s.playedMs, `baseless ${level}`);
+      return this.leave(s, 0);
+    }
     if (!s.sing.ever.includes(BASELESS.unlockFunction) || level >= BASELESS.thresholds.length || s.omega.active !== 0) return false;
     if (this.climb) return this.climbing(s, level);
     const stale = s.playedMs - this.leftAt >= CLIMB_RETRY_MS && s.boosts >= this.leftBoosts;

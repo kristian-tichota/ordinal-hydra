@@ -30,16 +30,16 @@ export function nearBuilds(list: readonly number[]): readonly (readonly number[]
   return [...near].filter((d) => BUILT.has(d)).map((d) => BUILT.get(d) as readonly number[]);
 }
 
-/** Community builds per Challenge, weakest first. */
+/** Guide builds per Challenge, weakest first: the Sluggish Milestone 1, 12, and 15 budgets, then the open builds. */
 export const CHALLENGE_BUILDS: Readonly<Record<number, readonly (readonly number[])[]>> = Object.fromEntries(
   Object.entries({
-    1: ["202", "222", "123"],
-    2: ["113", "123", "133"],
-    3: ["313", "323", "423", "424"],
-    4: ["133", "233", "134", "234"],
-    5: ["323", "423", "424"],
-    6: ["240", "243", "244"],
-    7: ["243", "244", "344"],
+    1: ["200", "202", "222", "123"],
+    2: ["120", "113", "123", "133"],
+    3: ["120", "310", "313", "323", "423", "424"],
+    4: ["120", "130", "133", "233", "134", "234"],
+    5: ["120", "310", "323", "423", "424"],
+    6: ["120", "240", "243", "244"],
+    7: ["120", "243", "244", "344"],
     8: ["000"],
   }).map(([c, list]) => [c, list.map(build)]),
 );
