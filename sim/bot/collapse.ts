@@ -1,9 +1,9 @@
 import Decimal from "break_eternity.js";
-import { ALEPH_UPGRADES, COLLAPSE, KEY_UPGRADES, UPGRADES } from "../../src/config";
+import { ALEPH_UPGRADES, BASELESS, COLLAPSE, KEY_UPGRADES, UPGRADES } from "../../src/config";
 import { buyUpgrade, canCollapse, collapse, refund, upgradeAvailable } from "../../src/game/actions";
 import { alephAvailable, alephVisible, assign, boostRate, buyAleph, buyAutoprestiger, buyOmega, canDistribute, distribute, maxAutoprestigers } from "../../src/game/collapse";
-import { boosters, cardExponent, completionSum, has, hasAleph, milestone, sluggish, spentBoosters, treeCardinalMult } from "../../src/game/rules";
-import { singularityCost, singularityUnlocked } from "../../src/game/singularity";
+import { baselessLevel, boosters, cardExponent, completionSum, hadFunction, has, hasAleph, milestone, sluggish, spentBoosters, treeCardinalMult } from "../../src/game/rules";
+import { functionsUnlocked, singularityCost, singularityUnlocked } from "../../src/game/singularity";
 import type { State } from "../../src/game/state";
 import type { Journal } from "./journal";
 
@@ -23,6 +23,8 @@ const HARVEST_GAIN = 10;
 const LATE_GAIN = 2;
 const LONG_S = 24 * 3600;
 const OMEGA_WAIT_S = 3600;
+const BURST_POINTS = 6;
+const BURST_S = 300;
 
 /** Whether a harvest now beats the best Collapse tenfold, or twofold after a day. */
 export function harvestDue(s: State): boolean {
@@ -45,6 +47,7 @@ export class CollapsePolicy {
   settled = true;
   private kept = 0;
   private harvest = false;
+  private bursts = 0;
 
   constructor(private readonly journal: Journal) {}
 
@@ -78,6 +81,12 @@ export class CollapsePolicy {
     const c = s.collapse;
     if (this.hold || !canCollapse(s) || (s.challenge > 0 && !milestone(s, 1.5))) return false;
     const card = c.maxCard.toNumber();
+    if (singularityUnlocked(s) && this.burst(s)) {
+      this.bursts++;
+      collapse(s);
+      this.journal.note(s.playedMs, "burst", `${s.baseless.points} Refund Points`);
+      return true;
+    }
     if (singularityUnlocked(s)) {
       if (s.omega.active > 0 || (!this.harvest && !this.settled)) return false;
       if (!(hasAleph(s, KEEP_ALEPH) ? this.ripe(s) : card >= 1 && c.seconds >= MIN_SECONDS && s.challenge === 0 && !keep())) return false;
@@ -88,11 +97,17 @@ export class CollapsePolicy {
     }
     const boosts = s.boosts;
     const before = sluggish(s);
+    this.bursts = 0;
     collapse(s);
     this.journal.note(s.playedMs, "collapse", `#${count + 1} · ${boosts} boosts · +${card} Cardinals`);
     this.journal.first(s.playedMs, `collapse ${count + 1}`);
     for (let k = before; k < sluggish(s); k++) this.journal.first(s.playedMs, `milestone ${k + 1}`, `≤ ${COLLAPSE.sluggish[k]} boosts`);
     return true;
+  }
+
+  /** Whether a Collapse right after the last one pays a Refund Point that respecs still need. */
+  private burst(s: State): boolean {
+    return this.bursts < BURST_POINTS && functionsUnlocked(s) && hadFunction(s, BASELESS.refundFunction) && baselessLevel(s) < 1 && s.baseless.points < BURST_POINTS && s.collapse.seconds < BURST_S && s.challenge === 0 && s.omega.active === 0 && this.settled;
   }
 
   /** Whether this Collapse waits for the Booster upgrade that unlocks the Singularity. */

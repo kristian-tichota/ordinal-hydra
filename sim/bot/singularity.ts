@@ -1,12 +1,16 @@
-import { ALEPH_UPGRADES, BASELESS, CORE, DARK, DARK_UPGRADES, FUNCTIONS, KEY_UPGRADES, UPGRADES } from "../../src/config";
+import { ALEPH_UPGRADES, BASELESS, CORE, DARK, DARK_UPGRADES, FUNCTIONS, KEY_UPGRADES, OMEGA, SINGULARITY, UPGRADES } from "../../src/config";
 import { canComplete, canEnter, completeChallenge, enterChallenge, exitChallenge, factorShift, markup, maxAll } from "../../src/game/actions";
 import { boostTime } from "../../src/game/collapse";
-import { base, baselessLevel, canMarkup, clockSpeed, darkSacrifice, double, has, dynamicCap, eightGoal, hasAleph, hasFunction, inVerse, manifoldEffect, markupGain, milestone, ordPoints, shiftAllowed, shiftCost, singLevel } from "../../src/game/rules";
-import { buyDark, buyFunction, canBuyFunction, darkUnlocked, functionsUnlocked, getDarkManifolds, raiseSingularity, singularityCost, singularityUnlocked } from "../../src/game/singularity";
+import { base, baselessLevel, canMarkup, clockSpeed, darkSacrifice, double, eightGoal, functionCount, dynamicCap, hasAleph, hasFunction, inVerse, manifoldEffect, markupGain, milestone, omegaComp, ordPoints, shiftAllowed, shiftCost, singLevel } from "../../src/game/rules";
+import { buyDark, buyFunction, canBuyFunction, darkHeld, darkUnlocked, functionsUnlocked, getDarkManifolds, raiseSingularity, singularityCost, singularityUnlocked } from "../../src/game/singularity";
 import { respecFunctions } from "../../src/game/omega";
+import { buyOmega } from "../../src/game/collapse";
+import { log10Of } from "../../src/math/magnitude";
 import type { State } from "../../src/game/state";
 import { harvestDue } from "./collapse";
 import type { Journal } from "./journal";
+
+type Build = readonly number[];
 
 const EIGHT = 8;
 const GROWTH = 1;
@@ -18,9 +22,33 @@ const CHEAP_BOOSTS = 24;
 const NARROW_SHIFTS = 6;
 const WIDE_SHIFTS = 5;
 const WIDE_FUNCTION = 61;
-const GROW = [11, 22, 32, 31, 42, 52, 51, 62, 72, 61, 71, 63, 73, 23, 21, 41];
-const PUSH = [11, 22, 32, 42, 51, 61, 63, 71, 31, 52, 62, 72, 73, 23, 21, 41];
-const PUSH_KEYS = [61, 63];
+/** Decrementy farm builds from the guide: [lowest top level, Functions in buying order]; the last open one applies. */
+const FARM: readonly (readonly [number, Build])[] = [
+  [20, [11, 22, 31]],
+  [23, [11, 22, 31, 42]],
+  [25, [11, 22, 32]],
+  [27, [11, 22, 32, 42]],
+  [31, [11, 22, 31, 32]],
+  [33, [11, 22, 31, 32, 42]],
+  [42, [11, 22, 32, 42, 51, 62]],
+  [48, [11, 22, 31, 32, 42, 51, 62]],
+  [59, [11, 22, 32, 42, 51, 61, 62, 71]],
+];
+/** Every run but a farm: everything except Function 32, which speeds the Challenge 8 drain. */
+const MAIN: Build = [11, 22, 31, 42, 51, 61, 62, 52, 71, 72, 63, 73, 23, 21, 41];
+/** Markup OP at the Challenge 8 cap. */
+const OP_BUILDS: readonly Build[] = [
+  [11, 22, 32, 42, 51, 52, 61, 71],
+  [11, 22, 32, 42, 52],
+  [11, 22, 32, 42],
+];
+/** Challenge 8 goal reduction. */
+const GOAL_BUILDS: readonly Build[] = [
+  [11, 22, 31, 42, 51, 52, 63],
+  [11, 22, 31, 42, 51, 63],
+];
+/** Cheaper Dark Manifold and ℵω levels. */
+const LEVELS: Build = [11, 23, 21];
 const LEVEL_MARKS = [2, 16, 20, 42, 69, 100, 200, 404, 420, 616];
 const STALL_MS = 30_000;
 const TRY_MS = 30 * 60_000;
@@ -36,6 +64,7 @@ const PESSIMISM = 0.5;
 const BUDGET = 1e9;
 const FREE_LEVEL = 3;
 const BANK_STALE_MS = 3600e3;
+const TRICK_RP = 2;
 
 interface Attempt {
   c: number;
@@ -57,6 +86,8 @@ interface Eight {
   shifts: number;
   top: number;
   topAt: number;
+  /** Cap steps: 0 climbing or farming, 1 OP build bought, 2 marked up, 3 goal build bought. */
+  finish: number;
 }
 
 /** Whether only the Function budget keeps Function id from being bought. */
@@ -68,17 +99,8 @@ function onlyCost(s: State, id: number): boolean {
   return ok;
 }
 
-/** Whether set a beats set b at the first list entry where they differ. */
-function better(list: readonly number[], a: readonly number[], b: readonly number[]): boolean {
-  for (const id of list) {
-    const x = a.includes(id);
-    if (x !== b.includes(id)) return x;
-  }
-  return false;
-}
-
 /** Buys a Function list in order, saving for the first cost-blocked entry. */
-function buyList(s: State, list: readonly number[], save = true): number[] {
+function buyList(s: State, list: Build, save = true): number[] {
   const got: number[] = [];
   for (const id of list) {
     if (hasFunction(s, id)) continue;
@@ -88,10 +110,74 @@ function buyList(s: State, list: readonly number[], save = true): number[] {
   return got;
 }
 
-/** Whether the budget alone blocks the next Function of the list. */
-function starved(s: State, list: readonly number[]): boolean {
-  for (const id of list) if (!hasFunction(s, id) && onlyCost(s, id)) return true;
-  return false;
+/** Returns the Functions a fresh respec would buy from the list. */
+function ideal(s: State, list: Build, save = true): number[] {
+  const { bought, ever, spent } = s.sing;
+  s.sing.bought = baselessLevel(s) >= FREE_LEVEL ? [...BASELESS.freeFunctions] : [];
+  s.sing.ever = [...ever];
+  s.sing.spent = 0;
+  buyList(s, list, save);
+  const got = s.sing.bought;
+  s.sing.bought = bought;
+  s.sing.ever = ever;
+  s.sing.spent = spent;
+  return got;
+}
+
+/** Whether a fresh respec buys every Function of the build. */
+function fits(s: State, list: Build): boolean {
+  const got = ideal(s, list);
+  return list.every((id) => got.includes(id));
+}
+
+/** Returns the first build of the list that fits, else the last one. */
+function firstFit(s: State, builds: readonly Build[]): Build {
+  return builds.find((b) => fits(s, b)) ?? builds[builds.length - 1];
+}
+
+/** Returns the guide's farm build for the top level that gains Dark Manifolds fastest. */
+export function farmBuild(s: State): Build {
+  const top = topLevel(s);
+  let best: Build = FARM[0][1];
+  let rate = 0;
+  for (const [from, list] of FARM) {
+    if (top < from || !fits(s, list)) continue;
+    const r = withBuild(s, list, () => capRate(s, false) / darkLog(s));
+    if (r > rate) {
+      rate = r;
+      best = list;
+    }
+  }
+  return best;
+}
+
+/** Returns the highest level the Singularity can be set to. */
+function topLevel(s: State): number {
+  return 1 + s.sing.dm + s.sing.nw + s.manifolds;
+}
+
+/** Returns an ℵ multiplier for the Functions now bought, as the game computes it each tick. */
+function alephMult(s: State, i: number): number {
+  if (s.omega.active === 5) return OMEGA.alephStuck;
+  const pw = s.collapse.power[i];
+  const log = pw.layer === 0 ? Math.log10(pw.mag + 10) : log10Of(pw);
+  const unspent = i === 2 && hasFunction(s, 71) ? 1 + functionCount(s) * SINGULARITY.unspentBoost : 1;
+  const boost = hasFunction(s, 52) ? SINGULARITY.alephBoost : 1;
+  return Math.pow(log * unspent * boost, Math.max(1, 2 - Math.exp(0.5 - 0.5 * omegaComp(s, 5))));
+}
+
+/** Runs f with the Functions of a fresh respec into the build, then restores them. */
+export function withBuild<T>(s: State, list: Build, f: () => T): T {
+  const { bought, ever, spent } = s.sing;
+  s.sing.bought = ideal(s, list);
+  s.sing.ever = [...ever, ...s.sing.bought.filter((id) => !ever.includes(id))];
+  s.sing.spent = 0;
+  for (const id of s.sing.bought) if (!(id === 11 || (id <= BASELESS.freeFunctionMax && baselessLevel(s) >= FREE_LEVEL))) s.sing.spent += FUNCTIONS.find((x) => x.id === id)!.cost;
+  const out = f();
+  s.sing.bought = bought;
+  s.sing.ever = ever;
+  s.sing.spent = spent;
+  return out;
 }
 
 /** Whether Challenge 8 completions alone keep the Singularity locked. */
@@ -106,36 +192,74 @@ function eightCap(s: State, b: number): number {
   return b ** (3 * b + (wide ? b : 0));
 }
 
-/** Returns the Factor Shifts of a Challenge 8 run: base 5 when wide, else 4. */
 function eightShifts(wide: boolean): number {
   return wide ? WIDE_SHIFTS : NARROW_SHIFTS;
 }
 
-/** Returns the OP a Markup at the Challenge 8 cap would pay. */
-function eightOp(s: State, wide: boolean): number {
+/** Returns the OP a Markup at the Challenge 8 cap pays with the Functions now bought. */
+function capOp(s: State, wide: boolean): number {
   const { challenge, upgrades, shifts, ord, over } = s;
+  const mult = s.collapse.mult[2];
   s.challenge = EIGHT;
   s.upgrades = upgrades.filter((u) => UPGRADES[u - 1].free);
   s.shifts = eightShifts(wide);
   s.ord = eightCap(s, base(s));
   s.over = 0;
+  s.collapse.mult[2] = alephMult(s, 2);
   const gain = markupGain(s);
   s.challenge = challenge;
   s.upgrades = upgrades;
   s.shifts = shifts;
   s.ord = ord;
   s.over = over;
+  s.collapse.mult[2] = mult;
   return gain;
 }
 
-/** Returns decrementy per played millisecond at the Challenge 8 cap and level 1. */
-function capRate(s: State, wide: boolean): number {
+/** Returns the Markup OP now with the Functions now bought. */
+function gainNow(s: State): number {
+  if (!canMarkup(s)) return 0;
+  const mult = s.collapse.mult[2];
+  s.collapse.mult[2] = alephMult(s, 2);
+  const gain = markupGain(s);
+  s.collapse.mult[2] = mult;
+  return gain;
+}
+
+/** Returns the Challenge 8 goal after the given completions with the Functions now bought. */
+function goalNow(s: State, done: number): number {
+  const mult = s.collapse.mult[0];
+  s.collapse.mult[0] = alephMult(s, 0);
+  const goal = eightGoal(s, done);
+  s.collapse.mult[0] = mult;
+  return goal;
+}
+
+/** Returns the best OP at the cap over the OP builds and the current Functions. */
+function bestCapOp(s: State, wide: boolean): number {
+  let best = capOp(s, wide);
+  if (s.baseless.points < BASELESS.respecCost) return best;
+  for (const b of OP_BUILDS) best = Math.max(best, withBuild(s, b, () => capOp(s, wide)));
+  return best;
+}
+
+/** Returns the lowest goal of the next completion over the goal builds and the current Functions. */
+function bestGoal(s: State): number {
+  const done = s.completions[EIGHT - 1];
+  let low = goalNow(s, done);
+  if (s.baseless.points < BASELESS.respecCost) return low;
+  for (const b of GOAL_BUILDS) low = Math.min(low, withBuild(s, b, () => goalNow(s, done)));
+  return low;
+}
+
+/** Returns decrementy per played millisecond at the Challenge 8 cap and level 1 with the Functions now bought. */
+export function capRate(s: State, wide: boolean): number {
   const m = s.sing.m;
   const shifts = s.shifts;
   s.sing.m = -(s.sing.dm + s.sing.nw);
   s.shifts = eightShifts(wide);
   const b = base(s);
-  const pending = ordPoints(eightCap(s, b), b, 0);
+  const pending = ordPoints(b ** (3 * b + (wide ? b : 0)), b, 0);
   const lift = (hasFunction(s, 22) ? manifoldEffect(s) : 1) * (hasFunction(s, 32) ? dynamicCap(s) : 1) * (hasFunction(s, 42) ? 4 : 1);
   s.sing.m = m;
   s.shifts = shifts;
@@ -146,7 +270,7 @@ function darkLog(s: State): number {
   return Math.log10(hasFunction(s, 31) ? DARK.manifoldBaseReduced : DARK.manifoldBase);
 }
 
-/** Plays the Dark layer, Singularity levels, Functions, Challenge completions, and decrementy farms. */
+/** Plays the Dark layer, Singularity levels, Functions, Challenge completions, and decrementy farms after the guide. */
 export class SingularityPolicy {
   private shown = 1;
   private peak = 0;
@@ -156,7 +280,6 @@ export class SingularityPolicy {
   private seconds = 0;
   private open = false;
   private narrowAt = 0;
-  private wideSeen = false;
   private bank: { gainAt: number; mark: number } | null = null;
   private banked = false;
   private bankSeconds = 0;
@@ -186,12 +309,32 @@ export class SingularityPolicy {
     }
     if (s.collapse.seconds < this.seconds) this.failed.fill(0);
     this.seconds = s.collapse.seconds;
-    while (raiseSingularity(s, "dm"));
-    while (this.affordNw(s) && raiseSingularity(s, "nw"));
+    this.levels(s);
     this.functions(s);
     this.challenge(s);
     this.banking(s);
     this.level(s);
+  }
+
+  /** Raises Dark Manifold and ℵω levels, through Functions 23 and 21 when they make levels affordable. */
+  private levels(s: State): void {
+    while (raiseSingularity(s, "dm"));
+    while (this.affordNw(s) && raiseSingularity(s, "nw"));
+    if (baselessLevel(s) >= FREE_LEVEL || s.omega.active !== 0 || s.baseless.points < TRICK_RP || !functionsUnlocked(s)) return;
+    const dm = 1e6 * Math.pow(SINGULARITY.darkBaseReduced, s.sing.dm) <= darkHeld(s) && !hasFunction(s, 23);
+    const least = s.collapse.points.reduce((a, b) => (a.lt(b) ? a : b));
+    const omega = s.collapse.omega.add(least.div(2).floor());
+    const nw = !hasFunction(s, 21) && omega.gte(singularityCost(s, "nw").div(Math.pow(SINGULARITY.omegaBase / SINGULARITY.omegaBaseReduced, s.sing.nw)));
+    if (!dm && !nw) return;
+    const got = ideal(s, LEVELS, false);
+    if (!(dm && got.includes(23)) && !(nw && got.includes(21))) return;
+    const before = topLevel(s);
+    respecFunctions(s);
+    for (const id of buyList(s, LEVELS, false)) this.bought(s, id);
+    if (nw && hasFunction(s, 21) && s.collapse.omega.lt(singularityCost(s, "nw"))) buyOmega(s, true);
+    while (raiseSingularity(s, "dm"));
+    while (raiseSingularity(s, "nw"));
+    this.journal.note(s.playedMs, "levels", `Functions ${s.sing.bought.join(",")} · top level ${before} → ${topLevel(s)}`);
   }
 
   /** Banks Incrementy without Factor Boosts at the top level for upgrades and Manifolds until progress stalls. */
@@ -219,10 +362,9 @@ export class SingularityPolicy {
     }
     if (this.banked || s.omega.active !== 0 || s.challenge !== 0 || this.eight || this.run || this.open || !harvestDue(s)) return;
     this.banked = true;
-    const top = 1 + s.sing.dm + s.sing.nw + s.manifolds;
     this.bank = { gainAt: s.playedMs, mark: s.manifolds + s.iups[0] };
     s.collapse.autoBoost = false;
-    this.journal.note(s.playedMs, "bank", `Incrementy at level ${top} · ${s.boosts.toExponential(2)} boosts`);
+    this.journal.note(s.playedMs, "bank", `Incrementy at level ${topLevel(s)} · ${s.boosts.toExponential(2)} boosts`);
   }
 
   private dark(s: State): void {
@@ -240,42 +382,37 @@ export class SingularityPolicy {
     return hasAleph(s, NINE_ALEPH) || singularityCost(s, "nw").lt(ALEPH_UPGRADES[NINE_ALEPH - 1].cost);
   }
 
-  /** Buys the planned Functions and respecs when a fresh start reaches further. */
+  /** Returns the build the current activity wants: the farm build at a farmed cap, else the main build. */
+  private wanted(s: State): Build | null {
+    const e = this.eight;
+    if (s.omega.active !== 0) return MAIN;
+    if (!e) return MAIN;
+    return e.decAt < 0 && e.finish === 0 ? MAIN : null;
+  }
+
+  /** Respecs into the wanted build when buying on cannot reach it, then buys it in order. */
   private functions(s: State): void {
-    const list = this.plan(s);
-    const ideal = this.ideal(s, list);
-    if (better(list, ideal, s.sing.bought) && !this.reachable(s, list, ideal) && respecFunctions(s)) this.journal.note(s.playedMs, "respec", `for ${ideal.join(",")}`);
-    for (const id of buyList(s, list, s.baseless.points < BASELESS.respecCost)) this.bought(s, id);
+    const list = this.wanted(s);
+    if (!list) return;
+    this.into(s, list);
   }
 
-  /** Returns the Challenge 8 push list once its wide cap was reached, else the growth list. */
-  private plan(s: State): readonly number[] {
-    if (!this.wideSeen || has(s, KEY_UPGRADES.omega) || s.omega.active !== 0) return GROW;
-    const push = this.ideal(s, PUSH);
-    return PUSH_KEYS.every((id) => push.includes(id)) ? PUSH : GROW;
-  }
-
-  /** Returns the Functions a fresh respec would buy from the list. */
-  private ideal(s: State, list: readonly number[]): number[] {
-    const { bought, ever, spent } = s.sing;
-    s.sing.bought = baselessLevel(s) >= FREE_LEVEL ? [...BASELESS.freeFunctions] : [];
-    s.sing.ever = [...ever];
-    s.sing.spent = 0;
-    buyList(s, list);
-    const got = s.sing.bought;
-    s.sing.bought = bought;
-    s.sing.ever = ever;
-    s.sing.spent = spent;
-    return got;
+  /** Respecs into the build when buying on cannot reach it, then buys it in order; returns whether it is owned. */
+  private into(s: State, list: Build): boolean {
+    const want = ideal(s, list);
+    const extra = s.sing.bought.some((id) => !want.includes(id) && !(baselessLevel(s) >= FREE_LEVEL && (BASELESS.freeFunctions as readonly number[]).includes(id)));
+    if ((extra || !this.reachable(s, list, want)) && respecFunctions(s)) this.journal.note(s.playedMs, "respec", `for ${want.join(",")}`);
+    for (const id of buyList(s, list)) this.bought(s, id);
+    return want.every((id) => hasFunction(s, id));
   }
 
   /** Whether buying on from the current Functions also reaches every Function of the ideal set. */
-  private reachable(s: State, list: readonly number[], ideal: readonly number[]): boolean {
+  private reachable(s: State, list: Build, want: readonly number[]): boolean {
     const { bought, ever, spent } = s.sing;
     s.sing.bought = [...bought];
     s.sing.ever = [...ever];
     buyList(s, list);
-    const ok = ideal.every((id) => s.sing.bought.includes(id));
+    const ok = want.every((id) => s.sing.bought.includes(id));
     s.sing.bought = bought;
     s.sing.ever = ever;
     s.sing.spent = spent;
@@ -291,7 +428,7 @@ export class SingularityPolicy {
   /** Sets the level: top for records, cheap boosts, and banking; 1 in Challenges; else fastest. */
   private level(s: State): void {
     if (s.omega.active === 6) return;
-    const top = 1 + s.sing.dm + s.sing.nw + s.manifolds;
+    const top = topLevel(s);
     if (top > this.peak) {
       this.peak = top;
       this.set(s, top);
@@ -335,14 +472,8 @@ export class SingularityPolicy {
   private challenge(s: State): void {
     this.open = false;
     if (s.omega.active > 0 && !s.collapse.autoBoost) return;
-    if (this.eight) {
-      this.inEight(s);
-      if (this.eight) return;
-    }
-    if (this.run) {
-      this.attempt(s);
-      if (this.run) return;
-    }
+    if (this.eight) return this.inEight(s);
+    if (this.run) return this.attempt(s);
     if (s.challenge !== 0) return;
     for (let c = 1; c < EIGHT; c++) {
       if (s.completions[c - 1] >= CORE.completions || !this.ready(s, c) || !canEnter(s, c)) continue;
@@ -352,22 +483,25 @@ export class SingularityPolicy {
       return;
     }
     const wide = this.wideOk(s);
-    const gain = eightOp(s, wide) >= eightGoal(s, s.completions[EIGHT - 1]);
+    const gain = bestCapOp(s, wide) >= bestGoal(s);
     const farm = this.farmable(s);
     this.open = gain && this.ready(s, EIGHT) && canEnter(s, EIGHT);
     if ((!gain && !farm) || !this.ready(s, EIGHT) || !canEnter(s, EIGHT)) return;
     if (!enterChallenge(s, EIGHT)) return;
-    this.eight = { since: s.playedMs, last: 0, gain: 0, gainAt: s.playedMs, dec: 0, decAt: -1, farmUntil: -1, farm, wide, shifts: s.shifts, top: 0, topAt: s.playedMs };
-    this.journal.note(s.playedMs, "enter", `Challenge 8${farm ? " · farm" : ""}`);
+    s.collapse.autoShift = !wide;
+    this.eight = { since: s.playedMs, last: 0, gain: 0, gainAt: s.playedMs, dec: 0, decAt: -1, farmUntil: -1, farm, wide, shifts: s.shifts, top: 0, topAt: s.playedMs, finish: 0 };
+    this.journal.note(s.playedMs, "enter", `Challenge 8${farm ? " · farm" : ""}${wide ? " · wide" : ""}`);
   }
 
   private ready(s: State, c: number): boolean {
     return s.boosts >= Math.max(CHEAP_BOOSTS, RETRY * this.failed[c - 1]);
   }
 
-  /** Whether a Challenge 8 farm reaches its Dark Manifold goal in time. */
+  /** Whether a Challenge 8 farm with the farm build reaches its Dark Manifold goal in time. */
   private farmable(s: State): boolean {
-    return this.farmGoal(s, PESSIMISM * capRate(s, false)) > 0;
+    const wide = this.wideOk(s);
+    const rate = s.baseless.points >= TRICK_RP ? withBuild(s, farmBuild(s), () => capRate(s, wide)) : capRate(s, wide);
+    return this.farmGoal(s, PESSIMISM * rate) > 0;
   }
 
   /** Returns the decrementy a farm aims for: many Dark Manifolds, the next level, or 0. */
@@ -375,17 +509,23 @@ export class SingularityPolicy {
     const per = darkLog(s);
     const many = FARM_GAIN * Math.max(1, s.dark.manifolds) * per;
     if (rate * FARM_MS >= many) return many;
-    const next = (singularityCost(s, "dm").toNumber() + darkSacrifice(s)) * per;
+    const next = (this.dmCost(s) + darkSacrifice(s)) * per;
     return rate * this.farmLimit(s) >= next ? next : 0;
   }
 
-  /** Whether the wide cap is owned and was not out of reach at fewer boosts. */
+  /** Returns the Dark Manifolds the next level needs, through Function 23 when a respec can reach it. */
+  private dmCost(s: State): number {
+    const reduced = hasFunction(s, 23) || ((s.baseless.points >= TRICK_RP || baselessLevel(s) >= FREE_LEVEL) && ideal(s, LEVELS, false).includes(23));
+    return 1e6 * Math.pow(reduced ? SINGULARITY.darkBaseReduced : SINGULARITY.darkBase, s.sing.dm);
+  }
+
+  /** Whether the main build holds the wide cap and it was not out of reach at fewer boosts. */
   private wideOk(s: State): boolean {
-    return hasFunction(s, WIDE_FUNCTION) && s.boosts >= RETRY * this.narrowAt;
+    return ideal(s, MAIN).includes(WIDE_FUNCTION) && s.boosts >= RETRY * this.narrowAt;
   }
 
   private farmLimit(s: State): number {
-    return functionsUnlocked(s) && !starved(s, GROW) ? NEXT_FARM_MS : LOCKED_FARM_MS;
+    return functionsUnlocked(s) ? NEXT_FARM_MS : LOCKED_FARM_MS;
   }
 
   /** Completes or leaves a Challenge once its OP stops growing. */
@@ -407,22 +547,24 @@ export class SingularityPolicy {
 
   private leave(s: State, c: number): void {
     const before = s.completions[c - 1];
+    const where = c === EIGHT ? ` · OP ${s.op.toExponential(2)} of ${eightGoal(s, before).toExponential(2)} · base ${base(s)} · pending ${ordPoints(s.ord, base(s), s.over).toExponential(2)}` : "";
     if (canComplete(s)) completeChallenge(s);
     else exitChallenge(s);
     const after = s.completions[c - 1];
     if (after > before) {
-      this.journal.note(s.playedMs, "complete", `Challenge ${c} · ${after}`);
-      this.journal.first(s.playedMs, `challenge ${c}.${after}`);
+      this.journal.note(s.playedMs, "complete", `Challenge ${c} · ${after}${where}`);
+      for (let k = before + 1; k <= after; k++) this.journal.first(s.playedMs, `challenge ${c}.${k}`);
     } else {
       this.failed[c - 1] = Math.max(1, s.boosts);
-      this.journal.note(s.playedMs, "abandon", `Challenge ${c}`);
+      this.journal.note(s.playedMs, "abandon", `Challenge ${c}${where}`);
     }
   }
 
-  /** Climbs to the Challenge 8 cap, farms decrementy there when worth it, then completes. */
+  /** Climbs to the Challenge 8 cap, farms decrementy there when worth it, then marks up and completes through the guide's respecs. */
   private inEight(s: State): void {
     const e = this.eight!;
     if (s.challenge !== EIGHT) return this.endEight(s);
+    if (e.finish > 0) return this.finish(s, e);
     const b = base(s);
     if (s.shifts !== e.shifts) {
       e.shifts = s.shifts;
@@ -441,11 +583,11 @@ export class SingularityPolicy {
       this.narrowAt = Math.max(1, s.boosts);
       this.journal.note(s.playedMs, "narrow", "Challenge 8 at base 4");
     }
-    s.collapse.autoShift = !e.wide || s.shifts < WIDE_SHIFTS;
+    s.collapse.autoShift = !e.wide;
     const capped = s.ord >= eightCap(s, b);
-    if (capped && e.wide && b === WIDE_SHIFTS) this.wideSeen = true;
     if (capped || (stalled && high)) {
       if (!capped && e.wide) this.narrowAt = Math.max(1, s.boosts);
+      if (e.farm && e.decAt < 0 && s.baseless.points >= TRICK_RP) this.into(s, farmBuild(s));
       if (e.decAt < 0) {
         e.dec = s.decrementy;
         e.decAt = s.playedMs;
@@ -453,11 +595,10 @@ export class SingularityPolicy {
       }
       if (e.farmUntil < 0) e.farmUntil = this.farmEnd(s, e);
       if (s.playedMs < e.farmUntil) return;
-      if (canMarkup(s) && markupGain(s) > s.op) markup(s);
-      this.leave(s, EIGHT);
-      return this.endEight(s);
+      e.finish = 1;
+      return this.finish(s, e);
     }
-    if (s.playedMs - e.since > TRY_MS || (stalled && !e.wide && s.collapse.autoShift && !(s.op >= shiftCost(s) && shiftAllowed(s)))) {
+    if (s.playedMs - e.since > TRY_MS || (stalled && !(s.op >= shiftCost(s) && shiftAllowed(s)) && (!e.wide || s.shifts < WIDE_SHIFTS))) {
       this.leave(s, EIGHT);
       return this.endEight(s);
     }
@@ -476,7 +617,31 @@ export class SingularityPolicy {
       }
     }
     maxAll(s);
-    if (s.collapse.autoShift && shiftAllowed(s) && s.op >= shiftCost(s)) factorShift(s);
+    while ((s.collapse.autoShift || s.shifts < WIDE_SHIFTS) && shiftAllowed(s) && s.op >= shiftCost(s) && factorShift(s));
+  }
+
+  /** At the cap: OP build and Markup when the current Functions fall short, then the goal build, then completion. */
+  private finish(s: State, e: Eight): void {
+    const done = s.completions[EIGHT - 1];
+    if (e.finish === 1) {
+      e.finish = 2;
+      const now = canMarkup(s) ? markupGain(s) : 0;
+      const op = firstFit(s, OP_BUILDS);
+      if (now < goalNow(s, done) && s.baseless.points >= BASELESS.respecCost && withBuild(s, op, () => gainNow(s)) >= bestGoal(s)) {
+        this.into(s, op);
+        return;
+      }
+    }
+    if (e.finish === 2) {
+      if (canMarkup(s) && markupGain(s) > s.op) markup(s);
+      e.finish = 3;
+      if (s.op < goalNow(s, done) && s.op >= bestGoal(s)) {
+        this.into(s, firstFit(s, GOAL_BUILDS));
+        return;
+      }
+    }
+    this.leave(s, EIGHT);
+    this.endEight(s);
   }
 
   /** Returns when a farm reaches its goal at the decrementy rate measured at the cap. */
@@ -486,7 +651,7 @@ export class SingularityPolicy {
     const goal = this.farmGoal(s, rate);
     const wait = rate > 0 && goal > 0 ? (goal - s.decrementy) / rate : 0;
     const end = s.playedMs + Math.min(this.farmLimit(s), Math.max(0, wait));
-    this.journal.note(s.playedMs, "farm", `${((end - s.playedMs) / 60_000).toFixed(0)} min for ${s.dark.manifolds.toExponential(2)} → ${(goal / darkLog(s)).toExponential(2)} Dark Manifolds`);
+    this.journal.note(s.playedMs, "farm", `${((end - s.playedMs) / 60_000).toFixed(0)} min for ${s.dark.manifolds.toExponential(2)} → ${(goal / darkLog(s)).toExponential(2)} Dark Manifolds with ${s.sing.bought.join(",")}`);
     return end;
   }
 
