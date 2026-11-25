@@ -30,7 +30,7 @@ export function nearBuilds(list: readonly number[]): readonly (readonly number[]
   return [...near].filter((d) => BUILT.has(d)).map((d) => BUILT.get(d) as readonly number[]);
 }
 
-/** Guide builds per Challenge, weakest first: the Sluggish Milestone 1, 12, and 15 budgets, then the open builds. */
+/** Guide builds per Challenge, the Sluggish Milestone budget builds first. */
 export const CHALLENGE_BUILDS: Readonly<Record<number, readonly (readonly number[])[]>> = Object.fromEntries(
   Object.entries({
     1: ["200", "202", "222", "123"],
@@ -49,7 +49,7 @@ export class Loadout {
   private list: readonly number[] = BUILT.get(MAIN_KEY) as readonly number[];
   main: readonly number[] = this.list;
 
-  /** Refunds and rebuys a list, by default the build for Challenge c or the main run. */
+  /** Refunds and rebuys a list, by default the Challenge c build or the main run. */
   equip(s: State, c: number, list?: readonly number[]): void {
     this.list = list ?? (c > 0 ? (CHALLENGE_BUILDS[c]?.at(-1) ?? this.main) : this.main);
     refund(s);

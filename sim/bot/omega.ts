@@ -31,7 +31,7 @@ const SUPERLIMINAL = 1e100;
 const SUBLIMINAL_ID = 86;
 const SUPERLIMINAL_ID = 87;
 const STALL_MS = 60_000;
-/** Booster upgrades in Omega Challenge 1 with Challenge 8: the Dynamic Factor squared in odd Challenges and its column. */
+/** Booster upgrades for Omega Challenge 1 with Challenge 8, the Dynamic Factor square first. */
 const DARK_UPGRADES = [1, 5, 9, 13, 2, 3, 6, 7, 11, 14, 15, 19, 23];
 const DYNAMIC_PATH = [1, 5, 9, 13];
 /** Omega Challenge 1 completions that give 13 Challenge 8 completions and so Function 51. */
@@ -83,7 +83,7 @@ function progress(s: State): Mark {
   return { at: s.playedMs, top: 1 + s.sing.dm + s.sing.nw + s.manifolds, manifolds: s.manifolds, iups: s.iups[0] + s.iups[2], dark: Math.log10(Math.max(1, s.dark.manifolds)) };
 }
 
-/** Runs Omega Challenges after the guide: Incrementy banks, Challenge 8 inside, the decrementy run in Omega Challenge 1, and Baseless climbs. */
+/** Runs Omega Challenges, Challenge 9, decrementy runs, and Baseless climbs after the guide. */
 export class OmegaPolicy {
   private run: Run | null = null;
   private readonly left = new Map<number, Mark>();
@@ -123,7 +123,7 @@ export class OmegaPolicy {
     return true;
   }
 
-  /** Picks the lowest open Omega Challenge whose last run is old enough and was followed by progress. */
+  /** Picks the first open run whose last try is old enough and was followed by progress. */
   private pick(s: State): number {
     if (!(harvestDue(s) || s.collapse.seconds < FRESH_S)) return 0;
     const now = progress(s);
@@ -143,14 +143,12 @@ export class OmegaPolicy {
     return a.includes(SUBLIMINAL_ID) && !a.includes(SUPERLIMINAL_ID) && this.darkOpen(s);
   }
 
-  /** Whether Omega Challenge 1 with Challenge 8 can square the Dynamic Factor and reach the wide cap. */
+  /** Whether Omega Challenge 1 with Challenge 8 can square the Dynamic Factor. */
   private darkOpen(s: State): boolean {
     if (!omegaOpen(s, 1) || omegaComp(s, 1) < BASELESS_OMEGA) return false;
     const base = Math.round(Math.max(omegaSum(s), 1) * (6 + baselessLevel(s)));
     return DYNAMIC_PATH.reduce((sum, u) => sum + upgradeCost(s, u), 0) <= base;
   }
-
-  /** Returns Challenges 1 and 8, or 7 and 8 once the first pair reached e1e100 decrementy. */
 
   private start(s: State, n: number): void {
     const dark = n === DARK_RUN || n === SEVEN_RUN;
@@ -212,7 +210,7 @@ export class OmegaPolicy {
     return true;
   }
 
-  /** Climbs Challenge 8 inside Omega Challenge 1 to the wide cap without automatic shifts or Markups, then farms decrementy with Function 32. */
+  /** Climbs Challenge 8 inside Omega Challenge 1 to its cap, then farms decrementy with Function 32. */
   private dark(s: State, r: Run): boolean {
     s.autoMarkup = false;
     s.collapse.autoShift = false;
@@ -251,7 +249,7 @@ export class OmegaPolicy {
     return true;
   }
 
-  /** Banks Incrementy in Challenge 9 by hand, where time runs 1e15 times slower and the Dynamic Factor is squared, until it stalls. */
+  /** Banks Incrementy in Challenge 9 by hand until it stalls. */
   private nine(s: State, r: Run): boolean {
     for (const u of DARK_UPGRADES) buyUpgrade(s, u);
     for (let i = 0; i < this.clicks; i++) {
@@ -269,7 +267,7 @@ export class OmegaPolicy {
     return true;
   }
 
-  /** Whether the value grew less than the step since the last mark for longer than the wait. */
+  /** Whether the value grew less than the step for longer than the wait. */
   private stale(s: State, r: Run, value: number, step: number, wait: number): boolean {
     if (value > r.best) r.best = value;
     if (r.best >= r.mark + step) {

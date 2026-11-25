@@ -25,7 +25,7 @@ const NARROW_SHIFTS = 6;
 const WIDE_SHIFTS = 5;
 const DEEP_SHIFTS = 7;
 const WIDE_FUNCTION = 61;
-/** Decrementy farm builds from the guide: [lowest top level, Functions in buying order]; the last open one applies. */
+/** Guide farm builds as [lowest top level, Functions in buying order]. */
 const FARM: readonly (readonly [number, Build])[] = [
   [20, [11, 22, 31]],
   [23, [11, 22, 31, 42]],
@@ -67,7 +67,7 @@ const PESSIMISM = 0.5;
 const BUDGET = 1e9;
 const FREE_LEVEL = 3;
 const BANK_STALE_MS = 3600e3;
-/** Before Aleph upgrade 9: farms and banks once per gap, a farm for at most this long. */
+/** Gap between early farms and banks, and the longest early farm, before Aleph upgrade 9. */
 const EARLY_GAP_MS = 12 * 3600e3;
 const EARLY_FARM_MS = 12 * 3600e3;
 const KEEP_ALEPH = 9;
@@ -108,7 +108,7 @@ interface Eight {
   shifts: number;
   top: number;
   topAt: number;
-  /** Cap steps: 0 climbing or farming, 1 OP build bought, 2 marked up, 3 goal build bought. */
+  /** Cap step: 0 climbing, 1 OP build, 2 marked up, 3 goal build. */
   finish: number;
 }
 
@@ -178,7 +178,7 @@ function topLevel(s: State): number {
   return 1 + s.sing.dm + s.sing.nw + s.manifolds;
 }
 
-/** Returns an ℵ multiplier for the Functions now bought, as the game computes it each tick. */
+/** Returns an ℵ multiplier for the Functions now bought. */
 function alephMult(s: State, i: number): number {
   if (s.omega.active === 5) return OMEGA.alephStuck;
   const pw = s.collapse.power[i];
@@ -214,7 +214,7 @@ function eightCap(s: State, b: number): number {
   return b ** (3 * b + (wide ? b : 0));
 }
 
-/** Returns the Markup OP at the Challenge 8 cap after the given Factor Shifts with the Functions now bought. */
+/** Returns the Markup OP at the Challenge 8 cap after the given Factor Shifts. */
 function capOp(s: State, shifts: number): number {
   const { challenge, upgrades, ord, over } = s;
   const was = s.shifts;
@@ -263,7 +263,7 @@ function bestCapOp(s: State, shifts: number): number {
   return best;
 }
 
-/** Returns the lowest goal of the next completion over the goal builds and the current Functions. */
+/** Returns the lowest next Challenge 8 goal over the goal builds and current Functions. */
 function bestGoal(s: State): number {
   const done = s.completions[EIGHT - 1];
   let low = goalNow(s, done);
@@ -272,7 +272,7 @@ function bestGoal(s: State): number {
   return low;
 }
 
-/** Returns decrementy per played millisecond at the Challenge 8 cap and level 1 with the Functions now bought. */
+/** Returns decrementy per played millisecond at the Challenge 8 cap and level 1. */
 export function capRate(s: State, shifts: number): number {
   const m = s.sing.m;
   const was = s.shifts;
@@ -286,7 +286,7 @@ export function capRate(s: State, shifts: number): number {
   return CORE.decrementyPerMs * Math.pow(pending, 0.2) * Math.pow(double(s), s.dark.ups[GROWTH]) * lift * clockSpeed(s);
 }
 
-/** Returns the Factor Shifts a Challenge 8 climb ends at: 7 when the base 4 cap pays the seventh, else 5 when wide, else 6. */
+/** Returns the Factor Shifts a Challenge 8 climb ends at: 7, 5 when wide, or 6. */
 export function eightTarget(s: State, wide: boolean): number {
   if (capOp(s, NARROW_SHIFTS) >= shiftCostAt(s, NARROW_SHIFTS)) return DEEP_SHIFTS;
   return wide ? WIDE_SHIFTS : NARROW_SHIFTS;
@@ -354,7 +354,7 @@ export class SingularityPolicy {
     this.level(s);
   }
 
-  /** Raises Dark Manifold and ℵω levels, through Functions 23 and 21 when they make levels affordable. */
+  /** Raises Dark Manifold and ℵω levels, through Functions 23 and 21 when they help. */
   private levels(s: State): void {
     while (raiseSingularity(s, "dm"));
     while (this.affordNw(s) && raiseSingularity(s, "nw"));
@@ -375,7 +375,7 @@ export class SingularityPolicy {
     this.journal.note(s.playedMs, "levels", `Functions ${s.sing.bought.join(",")} · top level ${before} → ${topLevel(s)}`);
   }
 
-  /** Banks Incrementy without Factor Boosts at the top level for upgrades and Manifolds until progress stalls. */
+  /** Banks Incrementy without Factor Boosts for upgrades and Manifolds until progress stalls. */
   private banking(s: State): void {
     const b = this.bank;
     if (s.collapse.seconds < this.bankSeconds) this.banked = false;
@@ -422,7 +422,7 @@ export class SingularityPolicy {
     return hasAleph(s, NINE_ALEPH) || singularityCost(s, "nw").lt(ALEPH_UPGRADES[NINE_ALEPH - 1].cost);
   }
 
-  /** Returns the build the current activity wants: the farm build at a farmed cap, else the main build. */
+  /** Returns the build the current activity wants, or null to keep the current one. */
   private wanted(s: State): Build | null {
     const e = this.eight;
     if (s.omega.active !== 0) return this.darkFarm ? farmBuild(s) : MAIN;
@@ -430,14 +430,14 @@ export class SingularityPolicy {
     return e.decAt < 0 && e.finish === 0 ? MAIN : null;
   }
 
-  /** Respecs into the wanted build when buying on cannot reach it, then buys it in order. */
+  /** Moves into the build the current activity wants. */
   private functions(s: State): void {
     const list = this.wanted(s);
     if (!list) return;
     this.into(s, list);
   }
 
-  /** Respecs into the build when buying on cannot reach it, then buys it in order; returns whether it is owned. */
+  /** Respecs when buying on cannot reach the build, buys it, and returns whether it is owned. */
   private into(s: State, list: Build): boolean {
     const want = ideal(s, list);
     const extra = s.sing.bought.some((id) => !want.includes(id) && !(baselessLevel(s) >= FREE_LEVEL && (BASELESS.freeFunctions as readonly number[]).includes(id)));
@@ -543,7 +543,7 @@ export class SingularityPolicy {
     this.journal.note(s.playedMs, "enter", `Challenge 8${farm ? " · farm" : ""} · ${target} shifts`);
   }
 
-  /** Stays in a Challenge until its achievement is earned or the try times out, then retries later. */
+  /** Stays in a Challenge until its achievement is earned or the try times out. */
   private inChore(s: State, k: Chore): void {
     const got = s.records.achievements.includes(k.id);
     if (s.challenge === k.c && !got && s.playedMs < k.until) return;
@@ -559,7 +559,7 @@ export class SingularityPolicy {
     return s.boosts >= Math.max(CHEAP_BOOSTS, RETRY * this.failed[c - 1]);
   }
 
-  /** Whether a Challenge 8 farm with the farm build reaches its Dark Manifold goal in time. */
+  /** Whether a Challenge 8 farm reaches its Dark Manifold goal in time. */
   private farmable(s: State, shifts: number): boolean {
     if (s.omega.active !== 0) return false;
     const rate = s.baseless.points >= TRICK_RP ? withBuild(s, farmBuild(s), () => capRate(s, shifts)) : capRate(s, shifts);
@@ -576,13 +576,13 @@ export class SingularityPolicy {
     return hasAleph(s, KEEP_ALEPH) || s.playedMs < this.farmedAt + EARLY_GAP_MS ? 0 : rate * EARLY_FARM_MS;
   }
 
-  /** Returns the Dark Manifolds the next level needs, through Function 23 when a respec can reach it. */
+  /** Returns the Dark Manifolds the next level needs, through Function 23 when reachable. */
   private dmCost(s: State): number {
     const reduced = hasFunction(s, 23) || ((s.baseless.points >= TRICK_RP || baselessLevel(s) >= FREE_LEVEL) && ideal(s, LEVELS, false).includes(23));
     return 1e6 * Math.pow(reduced ? SINGULARITY.darkBaseReduced : SINGULARITY.darkBase, s.sing.dm);
   }
 
-  /** Whether the main build holds the wide cap and it was not out of reach at fewer boosts. */
+  /** Whether the main build holds the wide cap and it was not out of reach recently. */
   private wideOk(s: State): boolean {
     return ideal(s, MAIN).includes(WIDE_FUNCTION) && s.boosts >= RETRY * this.narrowAt;
   }
@@ -623,7 +623,7 @@ export class SingularityPolicy {
     }
   }
 
-  /** Climbs to the Challenge 8 cap, farms decrementy there when worth it, then marks up and completes through the guide's respecs. */
+  /** Climbs to the Challenge 8 cap, farms decrementy there when worth it, then completes. */
   private inEight(s: State): void {
     const e = this.eight!;
     if (s.challenge !== EIGHT) return this.endEight(s);
@@ -688,7 +688,7 @@ export class SingularityPolicy {
     while ((s.collapse.autoShift || s.shifts < WIDE_SHIFTS) && shiftAllowed(s) && s.op >= shiftCost(s) && factorShift(s));
   }
 
-  /** At the cap: OP build and Markup when the current Functions fall short, then the goal build, then completion. */
+  /** Respecs into the OP build, marks up, respecs into the goal build, and completes. */
   private finish(s: State, e: Eight): void {
     const done = s.completions[EIGHT - 1];
     if (e.finish === 1) {

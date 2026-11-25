@@ -108,7 +108,7 @@ export class CollapsePolicy {
     return true;
   }
 
-  /** Whether a Collapse without kept Factor Boosts beats the best Collapse tenfold or twofold after a day, or the Collapse has run three days. */
+  /** Whether a Collapse without kept Factor Boosts beats the best one enough, or ran three days. */
   private better(s: State, card: number): boolean {
     const c = s.collapse;
     if (s.challenge !== 0 || c.seconds < MIN_SECONDS || card < 1) return false;
@@ -116,7 +116,7 @@ export class CollapsePolicy {
     return card >= HARVEST_GAIN * most || (c.seconds >= LONG_S && card >= LATE_GAIN * most) || c.seconds >= STALE_S;
   }
 
-  /** Whether a Collapse right after the last one pays a Refund Point that respecs still need. */
+  /** Whether a quick Collapse pays a Refund Point that respecs still need. */
   private burst(s: State): boolean {
     return this.bursts < BURST_POINTS && functionsUnlocked(s) && hadFunction(s, BASELESS.refundFunction) && baselessLevel(s) < 1 && s.baseless.points < BURST_POINTS && s.collapse.seconds < BURST_S && s.challenge === 0 && s.omega.active === 0 && this.settled;
   }
