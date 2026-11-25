@@ -590,7 +590,8 @@ export class SingularityPolicy {
     if (rate * FARM_MS >= many) return many;
     const next = (this.dmCost(s) + darkSacrifice(s)) * per;
     if (rate * limit >= next) return next;
-    return hasAleph(s, KEEP_ALEPH) || s.playedMs < this.farmedAt + EARLY_GAP_MS ? 0 : rate * EARLY_FARM_MS;
+    const early = rate * EARLY_FARM_MS;
+    return hasAleph(s, KEEP_ALEPH) || s.playedMs < this.farmedAt + EARLY_GAP_MS || early <= s.dark.manifolds * per ? 0 : early;
   }
 
   /** Returns the Dark Manifolds the next level needs, through Function 23 when reachable. */
