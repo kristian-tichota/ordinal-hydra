@@ -24,12 +24,15 @@ const RETRY_MS = 4 * 3600e3;
 const LONG_RETRY_MS = 48 * 3600e3;
 const FRESH_S = 300;
 const FIRST_PAIR = [1, 2];
-const DARK_PAIRS = [
-  [1, 8],
-  [7, 8],
-];
+const DARK_PAIR = [1, 8];
+const SEVEN_PAIR = [7, 8];
+/** Decrementy that earns Superliminal with Challenges 7 and 8. */
+const SUPERLIMINAL = 1e100;
+const SUBLIMINAL_ID = 86;
+const SUPERLIMINAL_ID = 87;
+const STALL_MS = 60_000;
 /** Booster upgrades in Omega Challenge 1 with Challenge 8: the Dynamic Factor squared in odd Challenges and its column. */
-const DARK_UPGRADES = [1, 5, 9, 13, 2, 3, 6, 7, 11, 15, 19, 23];
+const DARK_UPGRADES = [1, 5, 9, 13, 2, 3, 6, 7, 11, 14, 15, 19, 23];
 const DYNAMIC_PATH = [1, 5, 9, 13];
 /** Omega Challenge 1 completions that give 13 Challenge 8 completions and so Function 51. */
 const BASELESS_OMEGA = 2.85;
@@ -40,6 +43,7 @@ const BOOST_FIRST = [2, 4];
 /** Omega Challenges that complete Challenge 8 before banking Incrementy. */
 const EIGHT_FIRST = [3, 4, 5];
 const DARK_RUN = 7;
+const SEVEN_RUN = 8;
 const NINE = 9;
 const OVERFLOW = 1e265;
 const MILESTONES = [1, 2, 3, Math.PI, 5, 1.1];
@@ -110,8 +114,8 @@ export class OmegaPolicy {
       this.journal.note(s.playedMs, "nine", `enter Challenge 9 · ${s.manifolds} Manifolds`);
       return true;
     }
-    const dark = n === DARK_RUN;
-    const pair = dark ? this.darkPair(s) : FIRST_PAIR;
+    const dark = n === DARK_RUN || n === SEVEN_RUN;
+    const pair = n === SEVEN_RUN ? SEVEN_PAIR : dark ? DARK_PAIR : FIRST_PAIR;
     const oc = dark ? 1 : n;
     if (!enterOmega(s, oc, pair)) return false;
     this.start(s, n);
@@ -123,14 +127,20 @@ export class OmegaPolicy {
   private pick(s: State): number {
     if (!(harvestDue(s) || s.collapse.seconds < FRESH_S)) return 0;
     const now = progress(s);
-    for (const n of [NINE, 1, 2, 3, 4, 5, 6, DARK_RUN]) {
-      if (n === NINE ? !canEnter(s, NINE) : n === DARK_RUN ? !this.darkOpen(s) : !omegaOpen(s, n)) continue;
+    for (const n of [NINE, 1, 2, 3, 4, 5, 6, DARK_RUN, SEVEN_RUN]) {
+      if (n === NINE ? !canEnter(s, NINE) : n === DARK_RUN ? !this.darkOpen(s) : n === SEVEN_RUN ? !this.sevenOpen(s) : !omegaOpen(s, n)) continue;
       const last = this.left.get(n);
       if (!last) return n;
       const grown = now.top > last.top + 1 || now.manifolds > last.manifolds || now.iups > last.iups || now.dark > last.dark + 1;
       if ((grown && now.at - last.at >= RETRY_MS) || now.at - last.at >= LONG_RETRY_MS) return n;
     }
     return 0;
+  }
+
+  /** Whether Superliminal is the one decrementy achievement still missing. */
+  private sevenOpen(s: State): boolean {
+    const a = s.records.achievements;
+    return a.includes(SUBLIMINAL_ID) && !a.includes(SUPERLIMINAL_ID) && this.darkOpen(s);
   }
 
   /** Whether Omega Challenge 1 with Challenge 8 can square the Dynamic Factor and reach the wide cap. */
@@ -141,14 +151,9 @@ export class OmegaPolicy {
   }
 
   /** Returns Challenges 1 and 8, or 7 and 8 once the first pair reached e1e100 decrementy. */
-  private darkPair(s: State): number[] {
-    return this.left.has(DARK_RUN) && omegaComp(s, 1) >= BASELESS_OMEGA && (this.left.get(DARK_RUN)?.dark ?? 0) > 0 && this.sevenDue ? DARK_PAIRS[1] : DARK_PAIRS[0];
-  }
-
-  private sevenDue = false;
 
   private start(s: State, n: number): void {
-    const dark = n === DARK_RUN;
+    const dark = n === DARK_RUN || n === SEVEN_RUN;
     const oc = dark ? 1 : n;
     const phase: Phase = dark ? "dark" : BOOST_FIRST.includes(oc) ? "boost" : EIGHT_FIRST.includes(oc) ? "eight" : "bank";
     this.run = { n, dark, phase, since: s.playedMs, best: 0, grewAt: s.playedMs, mark: 0, boosts: s.boosts, boostsAt: s.playedMs, capped: false, until: -1, target: 0 };
@@ -213,29 +218,34 @@ export class OmegaPolicy {
     s.collapse.autoShift = false;
     for (const u of DARK_UPGRADES) buyUpgrade(s, u);
     maxAll(s);
+    const seven = s.omega.pair.includes(7);
     if (!r.capped) {
       if (r.target === 0) r.target = eightTarget(s, true);
       while (s.shifts < r.target && shiftAllowed(s) && s.op >= shiftCost(s) && factorShift(s));
       const b = base(s);
       const cap = s.ord >= b ** (3 * b + (b === BASELESS.base && hasFunction(s, WIDE) ? b : 0));
       if (canMarkup(s) && ((cap && s.shifts < r.target) || markupGain(s) >= Math.max(100, 2 * s.op)) && s.op < OVERFLOW) markup(s);
-      r.capped = cap && s.shifts >= r.target;
+      if (s.ord > r.mark * 1.01) {
+        r.mark = s.ord;
+        r.grewAt = s.playedMs;
+      }
+      const stuck = seven && s.ord > 0 && s.playedMs - r.grewAt > STALL_MS;
+      r.capped = (cap && s.shifts >= r.target) || stuck;
       if (!r.capped && s.playedMs - r.since > EIGHT_MS) return this.exit(s, r, "no cap");
       if (r.capped) {
         this.sing.darkFarm = true;
         r.grewAt = s.playedMs;
-        this.journal.note(s.playedMs, "omega", `decrementy at base ${b} with ${s.sing.bought.join(",")}`);
+        this.journal.note(s.playedMs, "omega", `decrementy at base ${b} · ordinal ${s.ord.toExponential(2)}`);
       }
       return true;
     }
-    if (s.decrementy >= 1e100 && s.omega.pair.includes(7)) this.sevenDue = false;
-    else if (s.decrementy >= 1e100) this.sevenDue = true;
     if (s.playedMs - r.grewAt < WARM_MS) return true;
     if (r.until < 0) {
       const rate = s.decrementy / Math.max(1, s.playedMs - r.grewAt);
-      const goal = this.sing.farmGoal(s, rate);
-      r.until = s.playedMs + (goal > 0 ? Math.min(DARK_MS, (goal - s.decrementy) / rate) : 0);
-      this.journal.note(s.playedMs, "omega", `farm ${((r.until - s.playedMs) / 60_000).toFixed(0)} min for ${s.dark.manifolds.toExponential(2)} Dark Manifolds`);
+      const goal = seven ? SUPERLIMINAL : this.sing.farmGoal(s, rate);
+      const wait = goal > 0 ? (goal - s.decrementy) / rate : 0;
+      r.until = s.playedMs + (wait <= DARK_MS ? Math.max(0, wait) : 0);
+      this.journal.note(s.playedMs, "omega", `farm ${((r.until - s.playedMs) / 60_000).toFixed(0)} min · decrementy ${(rate * 3600e3).toExponential(2)} per hour`);
     }
     if (s.playedMs >= r.until) this.exit(s, r, `${s.dark.manifolds.toExponential(2)} Dark Manifolds · decrementy ${s.decrementy.toExponential(2)}`);
     return true;

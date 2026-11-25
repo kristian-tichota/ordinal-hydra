@@ -24,6 +24,7 @@ const KEEP_ALEPH = 9;
 const HARVEST_GAIN = 10;
 const LATE_GAIN = 2;
 const LONG_S = 24 * 3600;
+const STALE_S = 3 * LONG_S;
 const OMEGA_WAIT_S = 3600;
 const BURST_POINTS = 6;
 const BURST_S = 300;
@@ -91,7 +92,7 @@ export class CollapsePolicy {
     }
     if (singularityUnlocked(s)) {
       if (s.omega.active > 0 || (!this.harvest && !this.settled)) return false;
-      if (!(hasAleph(s, KEEP_ALEPH) ? this.ripe(s) : card >= 1 && c.seconds >= MIN_SECONDS && s.challenge === 0 && !keep())) return false;
+      if (!(hasAleph(s, KEEP_ALEPH) ? this.ripe(s) : this.better(s, card))) return false;
       this.harvest = hasAleph(s, KEEP_ALEPH) && !this.harvest;
     } else {
       const secure = s.boosts <= COLLAPSE.sluggish[sluggish(s)];
@@ -105,6 +106,14 @@ export class CollapsePolicy {
     this.journal.first(s.playedMs, `collapse ${count + 1}`);
     for (let k = before; k < sluggish(s); k++) this.journal.first(s.playedMs, `milestone ${k + 1}`, `≤ ${COLLAPSE.sluggish[k]} boosts`);
     return true;
+  }
+
+  /** Whether a Collapse without kept Factor Boosts beats the best Collapse tenfold or twofold after a day, or the Collapse has run three days. */
+  private better(s: State, card: number): boolean {
+    const c = s.collapse;
+    if (s.challenge !== 0 || c.seconds < MIN_SECONDS || card < 1) return false;
+    const most = c.mostOnce.toNumber();
+    return card >= HARVEST_GAIN * most || (c.seconds >= LONG_S && card >= LATE_GAIN * most) || c.seconds >= STALE_S;
   }
 
   /** Whether a Collapse right after the last one pays a Refund Point that respecs still need. */
@@ -176,13 +185,14 @@ export class CollapsePolicy {
     const next = ALEPH_UPGRADES.findIndex((u, i) => !u.locked && !hasAleph(s, i + 1) && alephVisible(s, i + 1));
     const aleph = next >= 0 ? new Decimal(ALEPH_UPGRADES[next].cost) : new Decimal(Infinity);
     const level = singularityCost(s, "nw");
-    const auto = Math.min(c.shiftAuto, c.boostAuto) < AUTO_CAP ? new Decimal(2 * COLLAPSE.autoBulkCost) : new Decimal(Infinity);
+    const ample = Math.min(c.shiftAuto / SHIFTS_PER_BOOST, c.boostAuto) >= AUTO_HEADROOM * Math.max(1, c.bestFbps);
+    const auto = Math.min(c.shiftAuto, c.boostAuto) < AUTO_CAP && !ample ? new Decimal(2 * COLLAPSE.autoBulkCost) : new Decimal(Infinity);
     const want = Decimal.min(Decimal.min(aleph, level), auto);
     if (c.omega.lt(want) && c.omega.add(least.div(2).floor()).gte(want)) buyOmega(s, true);
     if (next >= 0 && alephAvailable(s, next + 1)) {
       buyAleph(s, next + 1);
       this.journal.note(s.playedMs, "aleph", `${next + 1}: ${ALEPH_UPGRADES[next].text}`);
     }
-    if (auto.isFinite() && c.omega.gte(auto) && c.omega.lt(level)) maxAutoprestigers(s);
+    if (auto.isFinite() && c.omega.gte(auto) && c.omega.lt(level) && (next < 0 || c.omega.mul(AUTO_SPEND).lt(aleph))) maxAutoprestigers(s);
   }
 }

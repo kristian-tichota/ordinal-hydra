@@ -19,6 +19,7 @@ import { PLANNERS, TreePolicy } from "./tree";
 const DT = 50;
 const FORK_DT = 250;
 const VERSE_DT = 250;
+const LATE_DT = 250;
 const BURST_MS = 2000;
 const NEAR_PSI_S = 7200;
 const MIN_GAIN = 100;
@@ -196,6 +197,7 @@ export class Player {
       this.dt = VERSE_DT;
       return;
     }
+    if (this.dt === DT && has(s, KEY_UPGRADES.singularity)) this.dt = LATE_DT;
     if (this.incrementy.step(s)) this.planAt = 0;
     const farmed = this.singularity.farming;
     this.singularity.step(s);

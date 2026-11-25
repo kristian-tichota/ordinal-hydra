@@ -67,6 +67,10 @@ const PESSIMISM = 0.5;
 const BUDGET = 1e9;
 const FREE_LEVEL = 3;
 const BANK_STALE_MS = 3600e3;
+/** Before Aleph upgrade 9: farms and banks once per gap, a farm for at most this long. */
+const EARLY_GAP_MS = 12 * 3600e3;
+const EARLY_FARM_MS = 12 * 3600e3;
+const KEEP_ALEPH = 9;
 const TRICK_RP = 2;
 
 /** Achievements earned inside a completed Challenge by staying in it. */
@@ -309,6 +313,8 @@ export class SingularityPolicy {
   private restUntil = 0;
   private push = { best: 0, flat: 0, idle: false };
   private high = false;
+  private farmedAt = -Infinity;
+  private bankedAt = -Infinity;
   private chore: Chore | null = null;
   private readonly choreAt = new Map<number, number>();
   private readonly choreWait = new Map<number, number>();
@@ -392,7 +398,9 @@ export class SingularityPolicy {
       this.journal.note(s.playedMs, "unbank", `${s.manifolds} Manifolds · Incrementy upgrades ${s.iups.slice(0, 3).join("/")}`);
       return;
     }
-    if (this.banked || s.omega.active !== 0 || s.challenge !== 0 || this.eight || this.run || this.open || !harvestDue(s)) return;
+    const early = !hasAleph(s, KEEP_ALEPH) && s.playedMs >= this.bankedAt + EARLY_GAP_MS;
+    if ((this.banked && !early) || s.omega.active !== 0 || s.challenge !== 0 || this.eight || this.run || this.open || !(harvestDue(s) || early)) return;
+    this.bankedAt = s.playedMs;
     this.banked = true;
     this.bank = { gainAt: s.playedMs, mark: s.manifolds + s.iups[0] };
     s.collapse.autoBoost = false;
@@ -564,7 +572,8 @@ export class SingularityPolicy {
     const many = FARM_GAIN * Math.max(1, s.dark.manifolds) * per;
     if (rate * FARM_MS >= many) return many;
     const next = (this.dmCost(s) + darkSacrifice(s)) * per;
-    return rate * this.farmLimit(s) >= next ? next : 0;
+    if (rate * this.farmLimit(s) >= next) return next;
+    return hasAleph(s, KEEP_ALEPH) || s.playedMs < this.farmedAt + EARLY_GAP_MS ? 0 : rate * EARLY_FARM_MS;
   }
 
   /** Returns the Dark Manifolds the next level needs, through Function 23 when a respec can reach it. */
@@ -715,6 +724,7 @@ export class SingularityPolicy {
   }
 
   private endEight(s: State): void {
+    if (this.eight?.farm) this.farmedAt = s.playedMs;
     this.eight = null;
     s.collapse.autoShift = true;
   }
