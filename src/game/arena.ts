@@ -176,10 +176,11 @@ export function duelStart(s: State, style: Style): { regrowth: Regrowth; n0: num
   const w = weighIn(s, duelClass(s, style));
   const aspects = wornAspects(s);
   const brood = broodCount(s);
-  const rawN0 = aspects.includes("spire") ? 1 : startCount(s, w.base);
-  const n0 = rules.lull ? 1 : rawN0;
+  const from = startCount(s, w.base);
+  const rawN0 = from;
+  const n0 = rules.lull || aspects.includes("spire") ? 1 : rawN0;
   const divisor = rules.hubris ? Math.max(1, rawN0) : 1;
-  return { regrowth: pickedRegrowth(s), n0, rawN0, brood, divisor, canopy: Boolean(rules.volley || aspects.includes("aegis")), pulse: aspects.includes("hydria"), aspects, from: startCount(s, w.base), trimmed: w.trimmed };
+  return { regrowth: pickedRegrowth(s), n0, rawN0, brood, divisor, canopy: Boolean(rules.volley || aspects.includes("aegis")), pulse: aspects.includes("hydria"), aspects, from, trimmed: w.trimmed };
 }
 
 export function strengthVs(s: State, style: Style): Strength {
@@ -400,11 +401,10 @@ export function pickGiftMode(s: State, mode: GiftMode): boolean {
 }
 
 function wear(s: State, i: number): void {
-  if (!ASPECTS[i].form) ASPECTS.forEach((x, j) => !x.form && (s.arena.worn &= ~(1 << j)));
-  s.arena.worn |= 1 << i;
+  s.arena.worn = 1 << i;
 }
 
-/** Buys Aspect i, or toggles it once owned; charms replace each other beside the form. */
+/** Buys Aspect i, or toggles it once owned; only one Aspect is worn at a time. */
 export function useAspect(s: State, i: number): boolean {
   if (!arenaOpen(s) || i < 0 || i >= ASPECTS.length) return false;
   if (s.arena.aspects[i]) {

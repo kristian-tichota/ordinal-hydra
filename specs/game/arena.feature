@@ -6,25 +6,26 @@ Feature: Arena
     When a duel ends past the goal of the opponent's lowest unwon tier
     Then that one tier pays Laurels or Golden Apples once
     And the main game pauses during playback
-    And a losing duel rests that opponent for 30 s, doubling with each further loss in a row up to 8 min until a win
+    And a losing duel rests that opponent for 15 s, doubling to at most 30 s until a win
     And no pre-duel count preview or mathematical formula appears in the interface
 
   Scenario: Composable build axes
     Given owned Regrowth options, Gift ranks, Brood mode, and Aspects
-    Then the player combines one Regrowth law, one Gift rank as Rage or Brood, at most one charm, and the Spire form
+    Then the player combines one Regrowth law, one Gift rank as Rage or Brood, and at most one Aspect
     And owned Steady rungs and Gift ranks dial freely without cooldown
     And abilities require main-game progress and cost more Laurels in total than the Arena pays
-    And refunding an ability returns Laurels immediately and rests all opponents for 2 min
+    And refunding an ability returns Laurels immediately and rests all opponents for 15 s
 
-  Scenario: Allies and deep tiers
-    Given a tier that brings allies
+  Scenario: Allies and progression order
+    Given multiple open tiers that may bring allies
     Then the rules of every ally join the duel and the tier line shows each ally's token
-    And outside Heracles' ladder no build that first won a tier wins the next tier where that tier first opens
-    And Laurels cover only the costliest build, so each tier on the route costs exactly the Laurels earned before it
+    And the Arena pays fewer Laurels than all abilities cost, so reasoning about build costs reveals which open tiers to clear first
+    And each tier is solvable on maximized hydras around the Factor Shift where it opens
 
   Scenario: Counterintuitive interactions
     Then opponent rules interact with Regrowth, Gift, and Aspects rather than cancelling one-for-one
-    And lower Steady regrowth, zero Rage, Brood heads, Chorus, and Aspects each unlock wins naive builds miss
+    And Steady constants, Hardy, Chorus, Rage, Brood, and each Aspect each unlock wins other builds miss
+    And Hubris measures the entering counter before Lull or Spire lowers it to 1
     And each opponent row displays its record, next goal, terse hint, and effective starting parameters
     And a regrowth that Hubris or Hydria lowers is marked on the row and on each cut
 
@@ -32,7 +33,7 @@ Feature: Arena
     Given a tier in a shared weight class
     When the hydra exceeds the class limit or reaches the ψ scale
     Then Zeus trims the duel hydra to the class limit with the class base as its counter
-    And the best build family wins well before the limit, and the limit lowers the cheapest winning cost only slightly
+    And no single build sweeps the class limits
 
   Scenario: Challenge lockout
     When any Challenge or Omega Challenge is active

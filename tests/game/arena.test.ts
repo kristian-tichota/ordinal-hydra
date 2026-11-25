@@ -59,9 +59,7 @@ function buildCost(rung: number, worn: number, rank: number, brood: boolean): nu
 function cheapestWin(s: ReturnType<typeof fresh>, style: Style, cap = 99): number {
   const ok = (g: { shifts?: number; markups?: number }): boolean => gateMet(s, g);
   const rungs = REGROWTH.map((_, i) => i).filter((i) => (i < STEADY.length ? STEADY.slice(0, i + 1).every((x) => ok(x.gate)) : ok(LAWS[i - STEADY.length].gate)));
-  const charms = [0, ...ASPECTS.map((a, i) => (!a.form && ok(a.gate) ? 1 << i : 0)).filter(Boolean)];
-  const form = ASPECTS.findIndex((a) => a.form);
-  const worn = ok(ASPECTS[form].gate) ? [...charms, ...charms.map((m) => m | (1 << form))] : charms;
+  const worn = [0, ...ASPECTS.map((a, i) => (ok(a.gate) ? 1 << i : 0)).filter(Boolean)];
   const builds: [number, number, number, boolean, number][] = [];
   for (const rung of rungs) for (const w of worn) for (let rank = 0; rank < GIFT.length && ok(GIFT[rank].gate); rank++) {
     for (const brood of rank > 0 && ok(BROOD.gate) ? [false, true] : [false]) builds.push([rung, w, rank, brood, buildCost(rung, w, rank, brood)]);
@@ -109,7 +107,7 @@ describe("arena", () => {
     }
     const abilityCost = buildCost(STEADY.length - 1, 0, GIFT.length - 1, true) + LAWS.reduce((a, x) => a + x.cost, 0) + ASPECTS.reduce((a, x) => a + x.cost, 0);
     expect(OPPONENTS.length).toBe(8);
-    expect([totalLaurels, totalApples, abilityCost > 2 * totalLaurels]).toEqual([13, 162, true]);
+    expect([totalLaurels, totalApples, abilityCost]).toEqual([19, 162, 35]);
   });
 
   it("trims a hydra above the class limit to the largest hydra in the class base, and every ψ hydra", () => {
@@ -128,23 +126,24 @@ describe("arena", () => {
     for (const id of Object.keys(CLASSES) as ClassId[]) expect([weighIn(s, id).trimmed, weighIn(s, id).base]).toEqual([true, CLASSES[id].base]);
   });
 
-  it("replays a tight route: each tier costs exactly the Laurels earned, no open tier is cheaper, and the limit eases it slightly", () => {
+  it("replays a maximized route whose Laurel costs enforce an unknown tier order", () => {
     const ROUTE: readonly [Style, number, number, number][] = [
-      ["heracles", 52, 0, 0],
-      ["orpheus", 85, 1, 1],
-      ["nemesis", 718, 2, 4],
-      ["orpheus", 1984, 3, 6],
-      ["apollo", 1984, 3, 6],
-      ["medea", 1984, 3, 7],
-      ["iolaus", 1984, 3, 7],
-      ["iolaus", 1984, 3, 10],
-      ["orpheus", 1984, 3, 11],
-      ["hermes", 21747, 4, 11],
-      ["philoctetes", 21747, 4, 12],
-      ["orpheus", 122318, 5, 12],
-      ["medea", 1176196, 6, 12],
-      ["hermes", 1176196, 6, 12],
-      ["iolaus", 1094729305, 7, 13],
+      ["heracles", 50, 0, 0],
+      ["orpheus", 100, 0, 1],
+      ["apollo", 4 * 8 ** 3, 2, 5],
+      ["orpheus", 4 * 8 ** 3, 2, 6],
+      ["iolaus", 4 * 8 ** 3, 2, 9],
+      ["nemesis", 2 * 7 ** 4, 3, 11],
+      ["medea", 2 * 6 ** 7, 4, 7],
+      ["iolaus", 2 * 6 ** 7, 4, 9],
+      ["hermes", 2 * 5 ** 11, 5, 9],
+      ["orpheus", 2 * 5 ** 11, 5, 10],
+      ["philoctetes", 5 ** 10, 5, 14],
+      ["apollo", 5 ** 10, 5, 14],
+      ["philoctetes", 4 ** 16, 6, 12],
+      ["medea", 4 ** 16, 6, 16],
+      ["iolaus", 4 ** 16, 6, 16],
+      ["hermes", 4 ** 16, 6, 19],
     ];
     const won = Object.fromEntries(OPPONENTS.map((o) => [o.id, 0])) as Record<Style, number>;
     const at = (ord: number, shifts: number): ReturnType<typeof fresh> => {
@@ -159,28 +158,66 @@ describe("arena", () => {
       const s = at(ord, shifts);
       const earned = laurelsEarned(s);
       expect(`${style} ${s.arena.tiers[style] + 1}: ${cheapestWin(s, style)}`).toBe(`${style} ${s.arena.tiers[style] + 1}: ${cost}`);
-      expect(earned - cost).toBeGreaterThanOrEqual(0);
-      expect(earned - cost).toBeLessThanOrEqual(1);
-      for (const o of OPPONENTS) if (o.id !== style && o.id !== "heracles" && tierOpen(s, o.id)) expect(`${o.id} below ${cost}: ${cheapestWin(s, o.id, cost - 1)}`).toBe(`${o.id} below ${cost}: Infinity`);
-      const top = at(BIG, 7);
-      top.arena.tiers[style] = s.arena.tiers[style];
-      expect(cost - cheapestWin(top, style)).toBeLessThanOrEqual(3);
+      expect(earned).toBeGreaterThanOrEqual(cost);
       won[style] = style === "heracles" ? 3 : won[style] + 1;
     }
+    const checkBlocked = (ord: number, shifts: number, tiers: Partial<Record<Style, number>>, style: Style): void => {
+      const s = fresh();
+      s.ord = ord;
+      s.shifts = s.best.shifts = shifts;
+      s.best.markups = 1;
+      Object.assign(s.arena.tiers, tiers);
+      expect(cheapestWin(s, style, laurelsEarned(s))).toBe(Infinity);
+    };
+    checkBlocked(4 * 8 ** 3, 2, { heracles: 1, orpheus: 1 }, "orpheus");
+    checkBlocked(4 * 8 ** 3, 2, { heracles: 1, orpheus: 1, apollo: 1 }, "iolaus");
+    checkBlocked(5 ** 10, 5, { heracles: 3, orpheus: 2, apollo: 1, iolaus: 2, nemesis: 1, medea: 1 }, "philoctetes");
+    checkBlocked(5 ** 10, 5, { heracles: 3, orpheus: 2, apollo: 1, iolaus: 2, nemesis: 1, medea: 1 }, "apollo");
+    checkBlocked(4 ** 16, 6, { heracles: 4, orpheus: 3, apollo: 2, iolaus: 2, nemesis: 1, medea: 1, hermes: 1, philoctetes: 1 }, "hermes");
+  });
+
+  it("keeps every non-Heracles tier distinct at the class limits without a dominant build", () => {
+    const s = fresh();
+    s.ord = BIG;
+    s.shifts = s.best.shifts = 7;
+    s.best.markups = 1;
+    const total = laurelsEarned(Object.assign(fresh(), { arena: { ...fresh().arena, tiers: Object.fromEntries(OPPONENTS.map((o) => [o.id, o.tiers.length])) } }));
+    const worn = [0, ...ASPECTS.map((_, i) => 1 << i)];
+    let widest = 0;
+    for (let rung = 0; rung < REGROWTH.length; rung++) {
+      for (const w of worn) {
+        for (let rank = 0; rank < GIFT.length; rank++) {
+          for (const brood of rank > 0 ? [false, true] : [false]) {
+            if (buildCost(rung, w, rank, brood) > total) continue;
+            let wins = 0;
+            Object.assign(s.arena, { steady: rung < STEADY.length ? rung : 0, laws: LAWS.map((_, i) => rung === STEADY.length + i), aspects: ASPECTS.map((_, i) => (w & (1 << i)) !== 0), gift: rank, brood, pick: rung, worn: w, giftPick: rank, giftMode: brood ? "brood" : "rage" });
+            for (const o of OPPONENTS) {
+              if (o.id === "heracles") continue;
+              for (let t = 0; t < o.tiers.length; t++) {
+                s.arena.tiers[o.id] = t;
+                if (cmpStrength(strengthVs(s, o.id), goalStrength(o.tiers[t].goal)) >= 0) wins++;
+              }
+            }
+            if (wins > widest) widest = wins;
+          }
+        }
+      }
+    }
+    expect(widest).toBeLessThanOrEqual(8);
   });
 
   it("opens a tier only once its own progress gate is met and marks tiers won before the trim", () => {
-    const s = armed("orpheus", 4, 122318, 5);
-    s.best.shifts = 4;
-    expect([tierOpen(s, "orpheus"), canDuel(s, "orpheus"), fight(s, "orpheus")]).toEqual([false, false, null]);
-    s.best.shifts = s.shifts = 5;
-    Object.assign(s.arena, { pick: 2, worn: 3, giftMode: "rage", giftPick: 0 });
-    const r = fight(s, "orpheus")!;
-    expect([r.after, r.trimmed, s.arena.early.orpheus]).toEqual([4, false, 0b1000]);
-    const t = armed("orpheus", 4, BIG, 7);
-    Object.assign(t.arena, { pick: 2, worn: 3, giftMode: "rage", giftPick: 0 });
-    const u = fight(t, "orpheus")!;
-    expect([u.after, u.trimmed, t.arena.early.orpheus]).toEqual([4, true, 0]);
+    const s = armed("iolaus", 3, 4 ** 16, 6);
+    s.best.shifts = 5;
+    expect([tierOpen(s, "iolaus"), canDuel(s, "iolaus"), fight(s, "iolaus")]).toEqual([false, false, null]);
+    s.best.shifts = s.shifts = 6;
+    Object.assign(s.arena, { pick: 4, worn: 2, giftMode: "brood", giftPick: 4 });
+    const r = fight(s, "iolaus")!;
+    expect([r.after, r.trimmed, s.arena.early.iolaus]).toEqual([3, false, 0b100]);
+    const t = armed("iolaus", 3, BIG, 7);
+    Object.assign(t.arena, { pick: 4, worn: 2, giftMode: "brood", giftPick: 4 });
+    const u = fight(t, "iolaus")!;
+    expect([u.after, u.trimmed, t.arena.early.iolaus]).toEqual([3, true, 0]);
   });
 
   it("shows the Ordinal Markup number as the Heracles count at regrowth n", () => {
@@ -193,8 +230,8 @@ describe("arena", () => {
     const s = fresh();
     s.ord = 49;
     const first = fight(s, "heracles")!;
-    expect([first.before, first.after, first.laurels, first.apples, first.perks]).toEqual([0, 1, 1, 1, ["holdRepeat"]]);
-    expect([laurels(s), applesEarned(s)]).toEqual([1, 1]);
+    expect([first.before, first.after, first.laurels, first.apples, first.perks]).toEqual([0, 1, 2, 1, ["holdRepeat"]]);
+    expect([laurels(s), applesEarned(s)]).toEqual([2, 1]);
     expect(hasPerk(s, "holdRepeat")).toBe(true);
     expect(hasPerk(s, "smartMax")).toBe(false);
     expect([togglePerk(s, "holdRepeat"), hasPerk(s, "holdRepeat"), earnedPerk(s, "holdRepeat")]).toEqual([true, false, true]);
@@ -207,10 +244,10 @@ describe("arena", () => {
     const r = resolve(s, "heracles")!;
     expect([r.after, s.arena.tiers.heracles, laurels(s)]).toEqual([1, 0, 0]);
     payout(s, r);
-    expect([s.arena.tiers.heracles, laurels(s)]).toEqual([1, 1]);
+    expect([s.arena.tiers.heracles, laurels(s)]).toEqual([1, 2]);
   });
 
-  it("rests an opponent after a lost duel, twice as long after each further loss in a row, until a win", () => {
+  it("rests an opponent after a lost duel, capped at 30 s, until a win", () => {
     const s = fresh();
     s.ord = 49;
     fight(s, "heracles");
@@ -220,9 +257,9 @@ describe("arena", () => {
     s.playedMs += REST_MS;
     expect(canDuel(s, "heracles")).toBe(true);
     fight(s, "heracles");
-    expect(restLeft(s, "heracles")).toBe(2 * REST_MS);
-    expect([1, 2, 3, 5, 6, 9].map(restFor)).toEqual([REST_MS, 2 * REST_MS, 4 * REST_MS, REST_CAP_MS, REST_CAP_MS, REST_CAP_MS]);
-    s.playedMs += 2 * REST_MS;
+    expect(restLeft(s, "heracles")).toBe(REST_CAP_MS);
+    expect([1, 2, 3, 5].map(restFor)).toEqual([REST_MS, REST_CAP_MS, REST_CAP_MS, REST_CAP_MS]);
+    s.playedMs += REST_CAP_MS;
     s.ord = 10 ** 6;
     s.best.markups = s.best.shifts = 2;
     s.arena.laws = [true, false];
@@ -239,7 +276,7 @@ describe("arena", () => {
     expect(buySteady(s)).toBe(false);
     s.best.markups = 1;
     expect(buySteady(s)).toBe(true);
-    expect([s.arena.steady, s.arena.pick, laurels(s)]).toEqual([1, 1, 0]);
+    expect([s.arena.steady, s.arena.pick, laurels(s)]).toEqual([1, 1, 1]);
     expect(pickRegrowth(s, 0)).toBe(true);
     expect(pickRegrowth(s, STEADY.length)).toBe(false);
 
@@ -255,22 +292,22 @@ describe("arena", () => {
     expect([pickGiftMode(s, "rage"), activeGiftMode(s)]).toEqual([true, "rage"]);
   });
 
-  it("wears the Spire beside one charm, swaps charms, and reports start parameters accurately", () => {
+  it("wears one Aspect at a time, lets Hubris read the entering counter before Spire, and reports start parameters accurately", () => {
     const s = fresh();
-    s.best.shifts = 3;
+    s.best.shifts = 4;
     s.best.markups = 1;
     s.arena.tiers.heracles = 4;
-    s.arena.tiers.orpheus = 4;
+    s.arena.tiers.orpheus = 3;
     s.arena.aspects = [true, true, true];
     expect(useAspect(s, 0)).toBe(true);
     expect([wornAspects(s), wornMask(s)]).toEqual([["hydria"], 1]);
     expect(useAspect(s, 1)).toBe(true);
-    expect([wornAspects(s), wornMask(s)]).toEqual([["hydria", "spire"], 3]);
+    expect([wornAspects(s), wornMask(s)]).toEqual([["spire"], 2]);
     expect(duelStart(s, "heracles").n0).toBe(1);
-    expect(duelStart(s, "nemesis").divisor).toBe(1);
+    expect(duelStart(s, "nemesis").divisor).toBe(startCount(s));
     expect(useAspect(s, 2)).toBe(true);
-    expect(wornAspects(s)).toEqual(["spire", "aegis"]);
-    expect([useAspect(s, 1), useAspect(s, 2)]).toEqual([true, true]);
+    expect(wornAspects(s)).toEqual(["aegis"]);
+    expect(useAspect(s, 2)).toBe(true);
     expect([wornAspects(s), wornMask(s)]).toEqual([[], 0]);
     expect(duelStart(s, "orpheus").n0).toBe(1);
     expect(duelStart(s, "heracles").n0).toBe(startCount(s));
@@ -282,8 +319,7 @@ describe("arena", () => {
     s.arena.tiers.heracles = 5;
     s.arena.worn = 2;
     const old = JSON.parse(serialize(s));
-    old.version = 6;
-    old.arena.aspect = 1;
+    old.version = 7;
     old.arena.tiers.heracles = 9;
     const t = deserialize(JSON.stringify(old));
     expect([t.arena.tiers.heracles, t.arena.worn, t.version]).toEqual([0, 0, SAVE_VERSION]);
@@ -325,7 +361,7 @@ describe("arena", () => {
     expect([refundAbility(s, "aspect", 0), s.arena.aspects[0], s.arena.worn]).toEqual([true, false, 0]);
     expect([refundAbility(s, "brood"), s.arena.brood, s.arena.giftMode]).toEqual([true, false, "rage"]);
     expect([refundAbility(s, "steady"), refundAbility(s, "steady"), refundAbility(s, "gift")]).toEqual([true, false, false]);
-    expect([laurels(s), s.arena.pick, canDuel(s, "heracles"), restLeft(s, "orpheus")]).toEqual([11, 0, false, REFUND_REST_MS]);
+    expect([laurels(s), s.arena.pick, canDuel(s, "heracles"), restLeft(s, "orpheus")]).toEqual([10, 0, false, REFUND_REST_MS]);
     s.playedMs += REFUND_REST_MS;
     expect(canDuel(s, "heracles")).toBe(true);
   });

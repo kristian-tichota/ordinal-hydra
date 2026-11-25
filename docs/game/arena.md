@@ -8,7 +8,7 @@ A battle starts from state `(α, n)`. Cutting a bare root head adds 1 to `n`; cu
 
 - **Regrowth**: Steady constants (`2, 3, 5, 10`), Hardy (`r = n`), or Chorus (`r = W`, the surviving root neck count). Breadth-first Chorus on `ω^(ω^β)` grows like `f_(2+β)`.
 - **Gift**: Ranks `+0..+16` spent either as Rage (`n₀ = base + k`) or as Brood (`+k` bare root heads, `n₀ = base`). Owned Steady rungs and Gift ranks dial freely without cooldown.
-- **Aspects**: at most one charm and the Spire. Charms: **Hydria** increments `n` on every cut and halves regrowth; **Aegis** forces breadth-first canopy cutting (necks before bare heads). The **Spire** is a form worn beside a charm: it lifts the hydra onto one stem (`ω^α`, Brood heads inside the stem) with `n₀ = 1`.
+- **Aspects**: at most one active Aspect. **Hydria** increments `n` on every cut and halves regrowth; **Spire** lifts the hydra onto one stem (`ω^α`, Brood heads inside the stem) with `n₀ = 1`; **Aegis** forces breadth-first canopy cutting (necks before bare heads).
 
 ## Opponents
 
@@ -19,7 +19,7 @@ A battle starts from state `(α, n)`. Cutting a bare root head adds 1 to `n`; cu
 | Iolaus | Torch | Depth-2 cuts add 1 to `n` without grafting copies |
 | Medea | Blood-Price | Regrowing `r` drains `⌈r/3⌉` from `n`; `n ≤ 0` collapses the duel |
 | Apollo | Volley | Breadth-first canopy cutting (necks before bare heads) |
-| Nemesis | Hubris | Divides regrowth by entering `n₀` (captured before Lull) |
+| Nemesis | Hubris | Divides regrowth by entering `n₀` (captured before Lull and Spire) |
 | Hermes | Lull, Hubris | Resets `n` per root neck and divides regrowth by entering `n₀` |
 | Philoctetes | Blood-Price, Volley | Breadth-first cutting with counter drain on regrowth |
 
@@ -38,13 +38,13 @@ Every tier belongs to one of four shared classes. The class limit is the largest
 
 ## Ladders and Allies
 
-Each ladder first teaches its opponent's rules, then tiers bring allies: the rules of each ally join the duel, and the tier line shows the ally's token. A tier MAY require main progress beyond its opponent's gate. Heracles' ladder follows the hydra's growth and pays no Laurels after its first tier. Below the limit, every other tier MUST stay won only by its intended build family; at the limit, its cheapest winning build MAY cost at most 3 Laurels less. Goals within a class and rule set increase.
+Each ladder first teaches its opponent's rules, then tiers bring allies: the rules of each ally join the duel, and the tier line shows the ally's token. A tier MAY require main progress beyond its opponent's gate. Heracles' ladder follows the hydra's growth and pays no Laurels after its first tier. Goals within a class and rule set increase, remain clean powers or hierarchy milestones, and stay winnable on maximized hydras around the shift where they open.
 
-## Laurel Route
+## Laurel Economy
 
-The 13 Laurels cover only the costliest winning build, so abilities are bought and refunded between tiers. Along the intended route, each tier's cheapest winning build costs exactly the Laurels earned before it (at most one more), and no open tier costs less, so the order of tiers is forced by costs that only solving reveals. A duel that wins no tier rests that opponent for 30 s, twice as long after each further loss in a row, at most 8 min; a win resets the rest. Saves from before version 7 restart the Arena and free the tree. Arena tiers end before the first Factor Boost.
+The 19 Laurels cover the costliest builds while leaving the 35-Laurel shop partially unbought, so abilities are swapped between tiers and the order of open tiers follows from build costs. A losing duel rests that opponent for 15 s, doubling to at most 30 s on consecutive losses; a win resets the rest. Refunding any ability returns Laurels immediately and rests all opponents for 15 s. Saves from before version 8 restart the Arena and free the tree. Arena tiers end before the first Factor Boost.
 
 ## Currencies
 
-- **Laurels** (13) buy Arena abilities (44 total cost), each gated by main-game progress. Refunding any ability returns Laurels immediately and rests all opponents for 2 min.
+- **Laurels** (19) buy Arena abilities (35 total cost), each gated by main-game progress.
 - **Golden Apples** (162) buy Tree leaves, which raise the game clock from `0.2×` real time (`tree.md`). Perks unlock at specific tiers and toggle independently in the Perks grid.

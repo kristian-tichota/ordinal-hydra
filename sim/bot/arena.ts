@@ -1,5 +1,5 @@
 import { ASPECTS, BROOD, GIFT, LAWS, OPPONENTS, REGROWTH, STEADY, type Style } from "../../src/config";
-import { buyBrood, buyGift, buyLaw, buySteady, canDuel, duelRules, fight, gateMet, goalStrength, laurels, laurelsEarned, nextTier, ownsRung, pickRegrowth, refundAbility, strengthVs, useAspect, weighIn } from "../../src/game/arena";
+import { buyBrood, buyGift, buyLaw, buySteady, canDuel, fight, gateMet, goalStrength, laurels, laurelsEarned, nextTier, ownsRung, pickRegrowth, refundAbility, strengthVs, useAspect, weighIn } from "../../src/game/arena";
 import type { State } from "../../src/game/state";
 import { type GiftMode, cmpStrength, strengthText } from "../../src/math/battle";
 import { type Ord, cmp } from "../../src/math/ordinal";
@@ -23,26 +23,24 @@ function buildCost(b: Build): number {
   return c + giftCost(b.rank) + (b.mode === "brood" ? BROOD.cost : 0);
 }
 
-/** Lists builds whose abilities pass their gates, with the largest Gift rank a budget allows unless the rules punish Rage. */
-function builds(s: State, budget: number, rageLadder: boolean): Build[] {
+/** Lists builds whose abilities pass their gates within a Laurel budget. */
+function builds(s: State, budget: number): Build[] {
   const out: Build[] = [];
   const rungs = REGROWTH.map((_, i) => i).filter((i) => (i < STEADY.length ? STEADY.slice(1, i + 1).every((x) => gateMet(s, x.gate)) : gateMet(s, LAWS[i - STEADY.length].gate)));
-  const charms = [0, ...ASPECTS.map((a, i) => (!a.form && gateMet(s, a.gate) ? 1 << i : 0)).filter(Boolean)];
-  const form = ASPECTS.findIndex((a) => a.form);
-  const worn = gateMet(s, ASPECTS[form].gate) ? [...charms, ...charms.map((m) => m | (1 << form))] : charms;
+  const worn = [0, ...ASPECTS.map((a, i) => (gateMet(s, a.gate) ? 1 << i : 0)).filter(Boolean)];
   let ranks = 0;
   while (ranks + 1 < GIFT.length && gateMet(s, GIFT[ranks + 1].gate)) ranks++;
   for (const rung of rungs) {
     for (const w of worn) {
       const base: Build = { rung, worn: w, rank: 0, mode: "rage" };
       if (buildCost(base) > budget) continue;
+      out.push(base);
       const modes: GiftMode[] = gateMet(s, BROOD.gate) ? ["rage", "brood"] : ["rage"];
       for (const mode of modes) {
-        let top = mode === "brood" ? 1 : 0;
-        while (top + 1 <= ranks && buildCost({ ...base, rank: top + 1, mode }) <= budget) top++;
-        if (buildCost({ ...base, rank: top, mode }) > budget) continue;
-        if (mode === "rage" && rageLadder) for (let r = 0; r <= top; r++) out.push({ ...base, rank: r, mode });
-        else out.push({ ...base, rank: top, mode: top > 0 ? mode : "rage" });
+        for (let r = 1; r <= ranks; r++) {
+          const cand: Build = { ...base, rank: r, mode };
+          if (buildCost(cand) <= budget) out.push(cand);
+        }
       }
     }
   }
@@ -121,8 +119,7 @@ const RESEARCH_MS = 300_000;
 function winningBuild(s: State, id: Style): Build | null {
   const tier = nextTier(s, id)!;
   const goal = goalStrength(tier.goal);
-  const rules = duelRules(s, id);
-  const list = builds(s, laurelsEarned(s), Boolean(rules.hubris || rules.lull));
+  const list = builds(s, laurelsEarned(s));
   let best: Build | null = null;
   let bestCost = Infinity;
   for (const b of list) {

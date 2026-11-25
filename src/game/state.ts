@@ -300,7 +300,7 @@ export function serialize(s: State): string {
   return JSON.stringify(s, replace);
 }
 
-const ARENA_REWORK = 7;
+const ARENA_REWORK = 8;
 const PERK_SWITCHES: Readonly<Record<string, PerkId>> = { perkAutoMarkup: "autoMarkup", perkAutoShift: "autoShift", perkSmartMax: "smartMax" };
 
 /** Moves the three perk switches of older saves into the per-perk switches. */

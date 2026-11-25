@@ -264,9 +264,10 @@ describe("exactness and limits", () => {
     }
   });
 
-  it("cuts every head at counter 1 into exactly one more head", () => {
+  it("cuts every head at counter 1 into one head, or vanishes under Hubris", () => {
     for (const ord of [nat(400), add(w(nat(3)), nat(300)), fromInt(3 ** 27 - 1, 3)]) {
-      for (const rules of [{}, { hubris: true }, { lull: true }, { lull: true, hubris: true }] as Rules[]) expect(strengthText(battle(rules, mkFighter(ord, 9, lin, "spire")))).toBe("2");
+      for (const rules of [{}, { lull: true }] as Rules[]) expect(strengthText(battle(rules, mkFighter(ord, 9, lin, "spire")))).toBe("2");
+      for (const rules of [{ hubris: true }, { lull: true, hubris: true }] as Rules[]) expect(strengthText(battle(rules, mkFighter(ord, 9, lin, "spire")))).toBe("1");
     }
     expect(strengthText(battle({ torch: true }, mkFighter(nat(400), 9, lin, "spire", 4)))).toBe("406");
   });

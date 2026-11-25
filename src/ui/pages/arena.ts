@@ -33,7 +33,7 @@ const BOLT = `<i class="bolt" title="${WEIGH_IN}">${emblemSvg("bolt", "")}</i>`;
 
 function startHtml(s: State, style: Style): string {
   const d = duelStart(s, style);
-  const head = d.brood > 0 && !d.aspects.includes("spire") ? ` · +${d.brood} heads` : "";
+  const head = d.brood > 0 ? ` · +${d.brood} heads` : "";
   const cls = `${d.trimmed ? BOLT : ""}${CLASSES[duelClass(s, style)].name}`;
   return `${cls} · r ${regrowthShift(d)} · n₀ ${shift(numText(d.trimmed ? d.from : startCount(s)), numText(d.n0))}${head}`;
 }

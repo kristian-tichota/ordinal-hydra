@@ -145,6 +145,7 @@ export function prepare(rules: Rules, f: Fighter): Fighter {
   let ord = f.ord;
   let term = f.term;
   let label = f.label;
+  const rawN0 = f.n0;
   let n0 = f.n0;
   if (f.brood > 0) {
     if (term) term = Bu.natAdd(term, Bu.nat(f.brood));
@@ -160,7 +161,6 @@ export function prepare(rules: Rules, f: Fighter): Fighter {
     }
     n0 = 1;
   }
-  const rawN0 = n0;
   const divisor = rules.hubris ? Math.max(1, rawN0) : 1;
   const canopy = Boolean(rules.volley || f.aspects.includes("aegis"));
   const pulse = f.aspects.includes("hydria");
