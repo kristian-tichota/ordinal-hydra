@@ -1,9 +1,10 @@
 import { COLLAPSE, CORE, KEY_UPGRADES, UPGRADES } from "../../src/config";
 import { canBoost, canEnter, canMaximize, factorBoost, factorShift, markup, maxAll, maximize, ratchetCardinals, successor } from "../../src/game/actions";
-import { austere, base, boosters, inChal, milestone, sluggish, canMarkup, completionSum, has, markupGain, passiveOp, shiftAllowed, shiftCost, spentBoosters, tier1Mult } from "../../src/game/rules";
+import { austere, base, boosters, hadFunction, inChal, milestone, sluggish, canMarkup, completionSum, has, markupGain, passiveOp, shiftAllowed, shiftCost, spentBoosters, tier1Mult } from "../../src/game/rules";
 import { type State, deserialize, fresh, serialize } from "../../src/game/state";
 import { nextPuzzle } from "../../src/game/puzzles";
 import { offline, play } from "../../src/game/tick";
+import { canEnterVerse } from "../../src/game/verse";
 import { duelAll } from "./arena";
 import { Challenges } from "./challenges";
 import { CollapsePolicy } from "./collapse";
@@ -20,6 +21,10 @@ const DT = 50;
 const FORK_DT = 250;
 const VERSE_DT = 250;
 const LATE_DT = 250;
+const PORTAL_PREVIEW_MS = 4 * 3600e3;
+const PORTAL_RETRY_MS = 12 * 3600e3;
+/** The Function a running Incrementyverse buys once Doublers outgrow their cost. */
+const VERSE_ESCAPE = 113;
 const BURST_MS = 2000;
 const NEAR_PSI_S = 7200;
 const MIN_GAIN = 100;
@@ -103,6 +108,7 @@ export class Player {
   private lastCap = Infinity;
   private manual = true;
   private dt = DT;
+  private portalAt = -Infinity;
 
   constructor(
     private readonly habits: Habits = ACTIVE,
@@ -193,7 +199,7 @@ export class Player {
     }
     this.solve();
     this.tree.step(s);
-    if (this.verse.step(s)) {
+    if ((s.verse.active || this.portal()) && this.verse.step(s)) {
       this.dt = VERSE_DT;
       return;
     }
@@ -293,6 +299,20 @@ export class Player {
     this.trying = before;
     col.attempting = true;
     col.giveUp = t0 + (reached === Infinity ? this.tryMs : GIVE_UP_SHARE * (reached - t0));
+  }
+
+  /** Whether a copy that enters the Incrementyverse now outgrows the Doubler cost within the preview. */
+  private portal(): boolean {
+    const s = this.s;
+    if (!canEnterVerse(s)) return false;
+    if (this.preview) return true;
+    if (s.playedMs < this.portalAt) return false;
+    this.portalAt = s.playedMs + PORTAL_RETRY_MS;
+    const p = this.fork();
+    p.preview = true;
+    const ok = p.until((x) => hadFunction(x, VERSE_ESCAPE), s.playedMs + PORTAL_PREVIEW_MS) < Infinity;
+    this.journal.note(s.playedMs, "portal", `${ok ? "enter" : "wait"} at level ${s.sing.dm + s.sing.nw + s.manifolds + 1}`);
+    return ok;
   }
 
   /** Returns whether one of the next three Factor Boosts raises Cardinals per second. */

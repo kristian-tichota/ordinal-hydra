@@ -19,7 +19,6 @@ const GRIND_S = 48 * 3600;
 const AUTO_HEADROOM = 10;
 const HALVINGS = 3;
 const SHIFTS_PER_BOOST = 8;
-const AUTO_CAP = 1e10;
 const KEEP_ALEPH = 9;
 const HARVEST_GAIN = 10;
 const LATE_GAIN = 2;
@@ -186,7 +185,7 @@ export class CollapsePolicy {
     const aleph = next >= 0 ? new Decimal(ALEPH_UPGRADES[next].cost) : new Decimal(Infinity);
     const level = singularityCost(s, "nw");
     const ample = Math.min(c.shiftAuto / SHIFTS_PER_BOOST, c.boostAuto) >= AUTO_HEADROOM * Math.max(1, c.bestFbps);
-    const auto = Math.min(c.shiftAuto, c.boostAuto) < AUTO_CAP && !ample ? new Decimal(2 * COLLAPSE.autoBulkCost) : new Decimal(Infinity);
+    const auto = ample ? new Decimal(Infinity) : new Decimal(2 * COLLAPSE.autoBulkCost);
     const want = Decimal.min(Decimal.min(aleph, level), auto);
     if (c.omega.lt(want) && c.omega.add(least.div(2).floor()).gte(want)) buyOmega(s, true);
     if (next >= 0 && alephAvailable(s, next + 1)) {

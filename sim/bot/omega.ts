@@ -33,6 +33,8 @@ const SUPERLIMINAL_ID = 87;
 const STALL_MS = 60_000;
 /** Booster upgrades for Omega Challenge 1 with Challenge 8, the Dynamic Factor square first. */
 const DARK_UPGRADES = [1, 5, 9, 13, 2, 3, 6, 7, 11, 14, 15, 19, 23];
+/** Challenge 7 adds Challenges 3 to 5, so base 5 below 1e270 OP comes first. */
+const SEVEN_UPGRADES = [2, 6, 10, ...DARK_UPGRADES];
 const DYNAMIC_PATH = [1, 5, 9, 13];
 /** Omega Challenge 1 completions that give 13 Challenge 8 completions and so Function 51. */
 const BASELESS_OMEGA = 2.85;
@@ -214,9 +216,9 @@ export class OmegaPolicy {
   private dark(s: State, r: Run): boolean {
     s.autoMarkup = false;
     s.collapse.autoShift = false;
-    for (const u of DARK_UPGRADES) buyUpgrade(s, u);
-    maxAll(s);
     const seven = s.omega.pair.includes(7);
+    for (const u of seven ? SEVEN_UPGRADES : DARK_UPGRADES) buyUpgrade(s, u);
+    maxAll(s);
     if (!r.capped) {
       if (r.target === 0) r.target = eightTarget(s, true);
       while (s.shifts < r.target && shiftAllowed(s) && s.op >= shiftCost(s) && factorShift(s));
@@ -228,7 +230,7 @@ export class OmegaPolicy {
         r.grewAt = s.playedMs;
       }
       const stuck = seven && s.ord > 0 && s.playedMs - r.grewAt > STALL_MS;
-      r.capped = (cap && s.shifts >= r.target) || stuck;
+      r.capped = (cap && (s.shifts >= r.target || !shiftAllowed(s))) || stuck;
       if (!r.capped && s.playedMs - r.since > EIGHT_MS) return this.exit(s, r, "no cap");
       if (r.capped) {
         this.sing.darkFarm = true;
