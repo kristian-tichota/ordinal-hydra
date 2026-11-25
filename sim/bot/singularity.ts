@@ -82,6 +82,7 @@ const CHORES: readonly { id: number; c: number }[] = [
 ];
 const CHORE_MS = 30 * 60_000;
 const CHORE_RETRY_MS = 24 * 3600e3;
+const CHORE_RETRY_MAX_MS = 48 * 3600e3;
 
 interface Chore {
   id: number;
@@ -578,7 +579,7 @@ export class SingularityPolicy {
     if (s.challenge === k.c && !got && s.playedMs < k.until) return;
     if (s.challenge === k.c) exitChallenge(s);
     this.chore = null;
-    const wait = 2 * (this.choreWait.get(k.id) ?? CHORE_RETRY_MS / 2);
+    const wait = Math.min(CHORE_RETRY_MAX_MS, 2 * (this.choreWait.get(k.id) ?? CHORE_RETRY_MS / 2));
     this.choreWait.set(k.id, wait);
     this.choreAt.set(k.id, s.playedMs + wait);
     this.journal.note(s.playedMs, got ? "achieve" : "abandon", `Challenge ${k.c} · achievement ${k.id}`);
