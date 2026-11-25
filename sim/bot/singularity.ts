@@ -527,8 +527,10 @@ export class SingularityPolicy {
 
   /** Runs Challenges 1 to 8 for completions once the Singularity is unlocked. */
   private challenge(s: State): void {
-    this.open = false;
-    if (s.omega.active > 0 && !this.inOmega) return;
+    if (s.omega.active > 0 && !this.inOmega) {
+      this.open = false;
+      return;
+    }
     if (this.eight) return this.inEight(s);
     if (this.run) return this.attempt(s);
     if (this.chore) return this.inChore(s, this.chore);
@@ -744,6 +746,7 @@ export class SingularityPolicy {
   private endEight(s: State): void {
     if (this.eight?.farm) this.farmedAt = s.playedMs;
     this.eight = null;
+    this.eightAt = 0;
     s.collapse.autoShift = true;
   }
 
