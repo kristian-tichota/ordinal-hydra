@@ -243,13 +243,17 @@ export class OmegaPolicy {
       while (s.shifts < r.target && shiftAllowed(s) && s.op >= shiftCost(s) && factorShift(s));
       const b = base(s);
       const cap = s.ord >= b ** (3 * b + (b === BASELESS.base && hasFunction(s, WIDE) ? b : 0));
-      if (canMarkup(s) && ((cap && s.shifts < r.target) || markupGain(s) >= Math.max(100, 2 * s.op)) && s.op < OVERFLOW) markup(s);
+      const more = s.shifts < r.target && shiftAllowed(s) && canMarkup(s) && markupGain(s) >= shiftCost(s);
+      if (canMarkup(s) && (cap ? more : markupGain(s) >= Math.max(100, 2 * s.op)) && s.op < OVERFLOW) {
+        markup(s);
+        return true;
+      }
       if (s.ord > r.mark * 1.01) {
         r.mark = s.ord;
         r.grewAt = s.playedMs;
       }
       const stuck = seven && s.ord > 0 && s.playedMs - r.grewAt > STALL_MS;
-      r.capped = (cap && (s.shifts >= r.target || !shiftAllowed(s))) || stuck;
+      r.capped = (cap && !more) || stuck;
       if (!r.capped && s.playedMs - r.since > EIGHT_MS) return this.exit(s, r, "no cap");
       if (r.capped) {
         this.sing.darkFarm = true;

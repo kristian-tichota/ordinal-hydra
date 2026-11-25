@@ -3,6 +3,7 @@ import { ACTIVE, DAILY } from "./bot/habits";
 import { Player } from "./bot/player";
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { deserialize, fresh, serialize } from "../src/game/state";
+import { exitChallenge } from "../src/game/actions";
 import { STAGES, type Stage, stage } from "./bot/stages";
 
 const args = process.argv.slice(2);
@@ -16,6 +17,7 @@ const plan = om ? "root" : args.includes("--plan") ? args[args.indexOf("--plan")
 const flag = (name: string): string | undefined => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
 const load = flag("--load");
 const start = load ? deserialize(readFileSync(load, "utf8")) : stage(from);
+if (load) exitChallenge(start);
 if (om) {
   const blank = fresh();
   start.arena = blank.arena;
