@@ -2,7 +2,7 @@ import Decimal from "break_eternity.js";
 import { ALEPH_UPGRADES, BASELESS, COLLAPSE, KEY_UPGRADES, UPGRADES } from "../../src/config";
 import { buyUpgrade, canCollapse, collapse, refund, upgradeAvailable } from "../../src/game/actions";
 import { alephAvailable, alephVisible, assign, boostRate, buyAleph, buyAutoprestiger, buyOmega, canDistribute, distribute, maxAutoprestigers } from "../../src/game/collapse";
-import { baselessLevel, boosters, cardExponent, completionSum, hadFunction, has, hasAleph, milestone, sluggish, spentBoosters, treeCardinalMult } from "../../src/game/rules";
+import { baselessLevel, boostMult, boosters, cardExponent, completionSum, hadFunction, has, hasAleph, milestone, sluggish, spentBoosters, treeCardinalMult } from "../../src/game/rules";
 import { functionsUnlocked, singularityCost, singularityUnlocked } from "../../src/game/singularity";
 import type { State } from "../../src/game/state";
 import type { Journal } from "./journal";
@@ -28,13 +28,13 @@ const OMEGA_WAIT_S = 3600;
 const BURST_POINTS = 6;
 const BURST_S = 300;
 
-/** Whether a harvest now beats the best Collapse tenfold, or twofold after a day. */
+/** Whether a harvest beats the best Collapse enough, or the Collapse ran three days. */
 export function harvestDue(s: State): boolean {
   const c = s.collapse;
   if (!hasAleph(s, KEEP_ALEPH) || c.seconds < MIN_SECONDS) return false;
   const kept = Math.floor(s.boosts * COLLAPSE.keepBoosts);
   const gain = Math.pow(Math.max(kept - COLLAPSE.cardOffset, 1), cardExponent(0)) * treeCardinalMult(s);
-  return gain >= (c.seconds >= LONG_S ? LATE_GAIN : HARVEST_GAIN) * c.mostOnce.toNumber();
+  return gain >= (c.seconds >= LONG_S ? LATE_GAIN : HARVEST_GAIN) * c.mostOnce.toNumber() || c.seconds >= STALE_S;
 }
 
 /** Plays the Collapse layer: when to collapse, where Cardinals go, and what ℵω buys. */
@@ -184,7 +184,7 @@ export class CollapsePolicy {
     const next = ALEPH_UPGRADES.findIndex((u, i) => !u.locked && !hasAleph(s, i + 1) && alephVisible(s, i + 1));
     const aleph = next >= 0 ? new Decimal(ALEPH_UPGRADES[next].cost) : new Decimal(Infinity);
     const level = singularityCost(s, "nw");
-    const ample = Math.min(c.shiftAuto / SHIFTS_PER_BOOST, c.boostAuto) >= AUTO_HEADROOM * Math.max(1, c.bestFbps);
+    const ample = Math.min(c.shiftAuto / SHIFTS_PER_BOOST, c.boostAuto) >= AUTO_HEADROOM * Math.max(1, c.bestFbps / boostMult(s));
     const auto = ample ? new Decimal(Infinity) : new Decimal(2 * COLLAPSE.autoBulkCost);
     const want = Decimal.min(Decimal.min(aleph, level), auto);
     if (c.omega.lt(want) && c.omega.add(least.div(2).floor()).gte(want)) buyOmega(s, true);
