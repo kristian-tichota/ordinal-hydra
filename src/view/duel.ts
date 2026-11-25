@@ -76,7 +76,7 @@ export class DuelShow {
   private readonly feats: Feats;
   private readonly buf = new TreeBuf();
   private readonly badge = document.createElement("div");
-  private fighter: Fighter = { ord: [], term: null, label: "", n0: 0, rawN0: 0, regrowth: { kind: "lin" }, aspect: "none", brood: 0, divisor: 1, canopy: false, pulse: false };
+  private fighter: Fighter = { ord: [], term: null, label: "", n0: 0, rawN0: 0, regrowth: { kind: "lin" }, aspects: [], brood: 0, divisor: 1, canopy: false, pulse: false };
   private battle: Battle = { ord: [], n: new Decimal(0), regrew: 0, gain: new Decimal(0), mark: null };
   private tb: TermBattle | null = null;
   private target: Strength | null = null;
@@ -205,8 +205,10 @@ export class DuelShow {
     this.strikes.start(this.style, this.tint, emblem);
     this.active = true;
     duel.root.hidden = false;
-    const aspName = f.aspect !== "none" ? ` · ${ASPECTS.find((a) => a.id === f.aspect)?.name ?? ""}` : "";
-    duel.who.innerHTML = `${spec.name} · r = <b>${regrowthLabel(f.regrowth)}</b>${aspName}`;
+    const aspName = f.aspects.map((id) => ` · ${ASPECTS.find((a) => a.id === id)?.name ?? ""}`).join("");
+    const aimed = psiLadder(result) ? spec.psiTiers[result.psiBefore] : spec.tiers[result.before];
+    const allies = (aimed?.allies ?? []).map((id) => ` + ${opponent(id).name}`).join("");
+    duel.who.innerHTML = `${spec.name}${allies} · r = <b>${regrowthLabel(f.regrowth)}</b>${aspName}`;
     this.live = numText(f.rawN0);
     this.write(this.live);
     this.sum = "";
@@ -286,7 +288,7 @@ export class DuelShow {
     this.acts.length = 0;
     this.seen.clear();
     this.banked = null;
-    if (this.fighter.aspect !== "none") this.queue.push(act("aspect", true));
+    if (this.fighter.aspects.length > 0) this.queue.push(act("aspect", true));
     for (const rule of RULES) {
       if (this.rules[rule] && (rule === "hubris" || rule === "blood" || rule === "lull")) this.queue.push(act(rule, true));
     }
@@ -327,12 +329,9 @@ export class DuelShow {
     const view = this.view;
     a.landed = true;
     if (a.rule === "aspect") {
-      const idx = ASPECTS.findIndex((x) => x.id === this.fighter.aspect);
-      if (idx >= 0) {
-        view.flashCharm(idx);
-        sound.play("ward");
-      }
-      view.feel(this.fighter.aspect === "spire" ? SLEEPY : HAPPY, 1.1, NaN, NaN, 1.4);
+      ASPECTS.forEach((x, i) => this.fighter.aspects.includes(x.id) && view.flashCharm(i));
+      sound.play("ward");
+      view.feel(this.fighter.aspects.length === 1 && this.fighter.aspects[0] === "spire" ? SLEEPY : HAPPY, 1.1, NaN, NaN, 1.4);
       return;
     }
     if (a.rule === "blood") {

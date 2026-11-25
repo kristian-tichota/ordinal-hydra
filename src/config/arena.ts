@@ -33,21 +33,24 @@ export type RuleId = keyof Rules;
 export const PSI_NOTE = "On the ψ scale every opponent is a super-opponent";
 
 export interface AspectSpec {
-  id: Exclude<AspectId, "none">;
+  id: AspectId;
   name: string;
   glyph: EmblemId;
   text: string;
   cost: number;
   gate: Gate;
+  /** Worn beside one other Aspect instead of replacing it. */
+  form?: true;
 }
 
 export const ASPECTS: readonly AspectSpec[] = [
   { id: "hydria", name: "Hydria", text: "Every cut raises the counter; regrowth halves", glyph: "hydria", cost: 2, gate: { shifts: 2 } },
-  { id: "spire", name: "Spire", text: "Lifts the hydra onto one drowsy stem", glyph: "spire", cost: 3, gate: { shifts: 3 } },
+  { id: "spire", name: "Spire", text: "Lifts the hydra onto one drowsy stem", glyph: "spire", cost: 3, gate: { shifts: 3 }, form: true },
   { id: "aegis", name: "Aegis", text: "Shields bare heads until every neck falls", glyph: "shield", cost: 3, gate: { shifts: 3 } },
 ];
 
 export const REST_MS = 30000;
+export const REST_CAP_MS = 480000;
 export const REFUND_REST_MS = 120000;
 
 export type Ability = "steady" | "law" | "gift" | "brood" | "aspect";
@@ -99,6 +102,8 @@ export interface TierSpec {
   laurels: number;
   apples: number;
   perk?: PerkId;
+  /** Opponents whose rules join this tier. */
+  allies?: readonly Style[];
 }
 
 export interface OpponentSpec {
@@ -112,8 +117,10 @@ export interface OpponentSpec {
   psiTiers: readonly TierSpec[];
 }
 
-function tiers(list: readonly [TierGoal, number, number, PerkId?][]): TierSpec[] {
-  return list.map(([goal, laurels, apples, perk]) => (perk ? { goal, laurels, apples, perk } : { goal, laurels, apples }));
+type Tier = readonly [TierGoal, number, number, (PerkId | undefined)?, (readonly Style[])?];
+
+function tiers(list: readonly Tier[]): TierSpec[] {
+  return list.map(([goal, laurels, apples, perk, allies]) => ({ goal, laurels, apples, ...(perk ? { perk } : {}), ...(allies ? { allies } : {}) }));
 }
 
 export const OPPONENTS: readonly OpponentSpec[] = [
@@ -125,8 +132,11 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     rules: {},
     gate: {},
     tiers: tiers([
-      [20, 1, 1, "holdRepeat"], [50, 1, 0], [200, 1, 1], [1000, 1, 0, "target"], [{ fgh: "3" }, 2, 0], [{ fgh: "w" }, 1, 0, "autoMarkup"], [{ fgh: "w+1" }, 0, 2],
-      [{ fgh: "w2" }, 0, 3], [{ fgh: "w^2" }, 0, 3], [{ mark: 0 }, 0, 3, "autoShift"], [{ mark: 3 }, 0, 4], [{ mark: 12 }, 0, 4], [{ mark: 25 }, 0, 4], [{ mark: 38 }, 0, 4],
+      [20, 2, 1, "holdRepeat"],
+      [200, 2, 0],
+      [1e4, 2, 1, "target"],
+      [{ fgh: "3" }, 2, 2, "autoMarkup"],
+      [{ fgh: "w" }, 0, 6, "autoShift"],
     ]),
     psiTiers: tiers([[{ bho: 1 }, 1, 0], [{ bho: 2 }, 0, 2], [{ bho: 10 }, 0, 3], [{ bho: 20 }, 0, 3], [{ bho: 44 }, 0, 3], [{ bho: 57 }, 0, 4]]),
   },
@@ -137,7 +147,13 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     text: "Sings the counter to sleep",
     rules: { lull: true },
     gate: { markups: 1 },
-    tiers: tiers([[15, 1, 1, "smartMax"], [100, 1, 0], [1e4, 2, 0, "bar"], [1e12, 1, 1], [{ tower: 4 }, 0, 2], [{ fgh: "3" }, 0, 3], [{ fgh: "4" }, 0, 4]]),
+    tiers: tiers([
+      [15, 2, 1, "smartMax"],
+      [100, 2, 0],
+      [1e12, 2, 1, "bar"],
+      [{ tower: 5 }, 1, 4],
+      [{ e: 200 }, 0, 9, undefined, ["medea"]],
+    ]),
     psiTiers: tiers([[{ mark: 7 }, 1, 0], [{ mark: 33 }, 0, 2], [{ bho: 6 }, 0, 2], [{ bho: 28 }, 0, 3]]),
   },
   {
@@ -147,7 +163,11 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     text: "Sears the root stumps",
     rules: { torch: true },
     gate: { shifts: 1 },
-    tiers: tiers([[16, 1, 0, "markupMeter"], [150, 1, 1], [{ fgh: "4" }, 1, 0, "headStart"], [{ fgh: "w" }, 0, 2], [{ fgh: "w2" }, 0, 3], [{ fgh: "w^2" }, 0, 4]]),
+    tiers: tiers([
+      [16, 1, 0, "markupMeter"],
+      [1e20, 2, 3, "headStart"],
+      [{ fgh: "w3" }, 0, 10, undefined, ["medea"]],
+    ]),
     psiTiers: tiers([[{ mark: 16 }, 1, 0], [{ bho: 1 }, 0, 2], [{ bho: 15 }, 0, 2], [{ bho: 44 }, 0, 3]]),
   },
   {
@@ -157,7 +177,11 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     text: "Regrowth drains the counter; zero ends the duel",
     rules: { blood: true },
     gate: { shifts: 2 },
-    tiers: tiers([[100, 1, 0], [1e4, 1, 1, "challengeTarget"], [{ fgh: "4" }, 1, 0], [{ fgh: "w" }, 1, 2], [{ fgh: "w2" }, 0, 4], [{ fgh: "w^2" }, 0, 4]]),
+    tiers: tiers([
+      [1000, 2, 0],
+      [{ tower: 5 }, 1, 2, "challengeTarget"],
+      [{ fgh: "w" }, 0, 10, undefined, ["nemesis"]],
+    ]),
     psiTiers: tiers([[{ mark: 25, slow: true }, 1, 0], [{ bho: 3, slow: true }, 0, 2], [{ bho: 20, slow: true }, 0, 2], [{ bho: 57, slow: true }, 0, 3]]),
   },
   {
@@ -166,8 +190,12 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     glyph: "arrow",
     text: "Shoots necks before bare heads",
     rules: { volley: true },
-    gate: { shifts: 3 },
-    tiers: tiers([[1e5, 1, 1], [{ tower: 4 }, 1, 1, "eta"], [{ fgh: "3" }, 1, 2], [{ fgh: "3", times: 2 }, 0, 3], [{ fgh: "4" }, 0, 4]]),
+    gate: { shifts: 2 },
+    tiers: tiers([
+      [1e4, 1, 1],
+      [1e12, 1, 2, "eta"],
+      [{ tower: 5 }, 0, 8],
+    ]),
     psiTiers: tiers([[{ mark: 3 }, 1, 0], [{ mark: 39 }, 0, 2], [{ bho: 10 }, 0, 2], [{ bho: 28 }, 0, 2]]),
   },
   {
@@ -176,8 +204,11 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     glyph: "scales",
     text: "Measures regrowth against your starting counter",
     rules: { hubris: true },
-    gate: { shifts: 3 },
-    tiers: tiers([[1e4, 1, 1], [{ fgh: "4" }, 1, 0], [{ fgh: "w" }, 0, 2], [{ fgh: "w2" }, 0, 3], [{ fgh: "w^w" }, 0, 4]]),
+    gate: { shifts: 2 },
+    tiers: tiers([
+      [1000, 1, 1],
+      [{ tower: 5 }, 1, 8, undefined, ["medea"]],
+    ]),
     psiTiers: tiers([[{ mark: 10 }, 1, 0], [{ bho: 2 }, 0, 2], [{ bho: 15 }, 0, 2], [{ bho: 44 }, 0, 2]]),
   },
   {
@@ -187,7 +218,11 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     text: "Lulls the counter, and measures your pride",
     rules: { lull: true, hubris: true },
     gate: { shifts: 4 },
-    tiers: tiers([[1e100, 1, 0], [{ fgh: "3" }, 1, 3], [{ fgh: "3", times: 2 }, 0, 4], [{ fgh: "4" }, 0, 4]]),
+    tiers: tiers([
+      [1e100, 1, 3],
+      [1e30, 0, 6, undefined, ["medea"]],
+      [{ tower: 8 }, 0, 9],
+    ]),
     psiTiers: tiers([[{ mark: 18 }, 1, 0], [{ bho: 4 }, 0, 2], [{ bho: 44 }, 0, 3]]),
   },
   {
@@ -197,7 +232,10 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     text: "Bleeds regrowth, then shoots from afar",
     rules: { blood: true, volley: true },
     gate: { shifts: 4 },
-    tiers: tiers([[150, 1, 1], [1e4, 0, 4], [1e12, 0, 5]]),
+    tiers: tiers([
+      [1e9, 1, 4],
+      [{ fgh: "w^2" }, 0, 11, undefined, ["iolaus"]],
+    ]),
     psiTiers: tiers([[{ mark: 20, slow: true }, 1, 0], [{ bho: 1, slow: true }, 0, 2], [{ bho: 6, slow: true }, 0, 2], [{ bho: 28, slow: true }, 0, 2]]),
   },
 ];

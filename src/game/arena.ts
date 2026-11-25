@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { ASPECTS, type Ability, BROOD, GIFT, type Gate, LAWS, OPPONENTS, type OpponentSpec, PERKS, type PerkId, REFUND_REST_MS, REGROWTH, REST_MS, STEADY, type Style, type TierGoal, type TierSpec } from "../config";
+import { ASPECTS, type Ability, BROOD, GIFT, type Gate, LAWS, OPPONENTS, type OpponentSpec, PERKS, type PerkId, REFUND_REST_MS, REGROWTH, REST_CAP_MS, REST_MS, STEADY, type Style, type TierGoal, type TierSpec } from "../config";
 import { type AspectId, type Fighter, type GiftMode, type Regrowth, type Rules, type Strength, cmpStrength, evaluate, hardy, prepare, slowKey } from "../math/battle";
 import type { B } from "../math/buchholz";
 import { OMEGA, type Ord, add, fromInt, nat, omegaPow } from "../math/ordinal";
@@ -11,9 +11,13 @@ const W = OMEGA;
 const INDEX: Record<string, Ord> = {
   "3": nat(3),
   "4": nat(4),
+  "5": nat(5),
+  "6": nat(6),
   w: W,
   "w+1": add(W, nat(1)),
+  "w+2": add(W, nat(2)),
   w2: omegaPow(nat(1), 2),
+  w3: omegaPow(nat(1), 3),
   "w^2": omegaPow(nat(2)),
   "w^w": omegaPow(W),
 };
@@ -93,20 +97,17 @@ export function activeGiftMode(s: State): GiftMode {
   return s.arena.brood && s.arena.giftMode === "brood" ? "brood" : "rage";
 }
 
-export function activeAspectIndex(s: State): number {
-  const i = s.arena.aspect;
-  return i >= 0 && i < ASPECTS.length && s.arena.aspects[i] ? i : -1;
-}
-
-export function activeAspect(s: State): AspectId {
-  const i = activeAspectIndex(s);
-  return i >= 0 ? ASPECTS[i].id : "none";
-}
-
-/** Returns the worn aspect as a bit mask over ASPECTS. */
+/** Returns the worn Aspects that are owned, as a bit mask over ASPECTS. */
 export function wornMask(s: State): number {
-  const i = activeAspectIndex(s);
-  return i >= 0 ? 1 << i : 0;
+  let mask = 0;
+  ASPECTS.forEach((_, i) => s.arena.aspects[i] && s.arena.worn & (1 << i) && (mask |= 1 << i));
+  return mask;
+}
+
+/** Returns the worn Aspects in ASPECTS order. */
+export function wornAspects(s: State): AspectId[] {
+  const mask = wornMask(s);
+  return ASPECTS.filter((_, i) => mask & (1 << i)).map((a) => a.id);
 }
 
 /** Returns the gift value spent as Rage or Brood. */
@@ -136,7 +137,7 @@ export function fighter(s: State): Fighter {
     n0,
     rawN0: n0,
     regrowth: pickedRegrowth(s),
-    aspect: activeAspect(s),
+    aspects: wornAspects(s),
     brood: broodCount(s),
     divisor: 1,
     canopy: false,
@@ -149,20 +150,32 @@ export interface Loadout {
   fighter: Fighter;
 }
 
-export function loadout(s: State, style: Style): Loadout {
+/** Returns the rules of an opponent joined by the allies of one of its tiers. */
+export function tierRules(style: Style, tier?: TierSpec): Rules {
   const rules: Rules = { ...opponent(style).rules };
+  for (const ally of tier?.allies ?? []) Object.assign(rules, opponent(ally).rules);
+  return rules;
+}
+
+/** Returns the rules of the duel for an opponent's next goal. */
+export function duelRules(s: State, style: Style): Rules {
+  return tierRules(style, nextGoal(s, style)?.tier);
+}
+
+export function loadout(s: State, style: Style): Loadout {
+  const rules = duelRules(s, style);
   return { rules, fighter: prepare(rules, fighter(s)) };
 }
 
 /** Returns the effective starting parameters shown on an opponent row. */
-export function duelStart(s: State, style: Style): { regrowth: Regrowth; n0: number; rawN0: number; brood: number; divisor: number; canopy: boolean; pulse: boolean; aspect: AspectId } {
-  const rules = opponent(style).rules;
-  const aspect = activeAspect(s);
+export function duelStart(s: State, style: Style): { regrowth: Regrowth; n0: number; rawN0: number; brood: number; divisor: number; canopy: boolean; pulse: boolean; aspects: AspectId[] } {
+  const rules = duelRules(s, style);
+  const aspects = wornAspects(s);
   const brood = broodCount(s);
-  const rawN0 = aspect === "spire" ? 1 : startCount(s);
+  const rawN0 = aspects.includes("spire") ? 1 : startCount(s);
   const n0 = rules.lull ? 1 : rawN0;
   const divisor = rules.hubris ? Math.max(1, rawN0) : 1;
-  return { regrowth: pickedRegrowth(s), n0, rawN0, brood, divisor, canopy: Boolean(rules.volley || aspect === "aegis"), pulse: aspect === "hydria", aspect };
+  return { regrowth: pickedRegrowth(s), n0, rawN0, brood, divisor, canopy: Boolean(rules.volley || aspects.includes("aegis")), pulse: aspects.includes("hydria"), aspects };
 }
 
 export function strengthVs(s: State, style: Style): Strength {
@@ -222,7 +235,7 @@ export interface DuelResult extends Loadout {
 export function resolve(s: State, style: Style): DuelResult | null {
   if (!canDuel(s, style)) return null;
   const raw = fighter(s);
-  const rules: Rules = { ...opponent(style).rules };
+  const rules = duelRules(s, style);
   const prepared = prepare(rules, raw);
   const strength = evaluate(rules, prepared);
   const next = nextGoal(s, style);
@@ -258,9 +271,17 @@ export function psiLadder(r: DuelResult): boolean {
   return !!psi && (!tier || cmpStrength(goalStrength(psi.goal), goalStrength(tier.goal)) < 0);
 }
 
-/** Pays a resolved duel or rests an opponent that won no tier. */
+/** Returns the rest after a given number of consecutive lost duels. */
+export function restFor(losses: number): number {
+  return Math.min(REST_CAP_MS, REST_MS * 2 ** Math.max(0, losses - 1));
+}
+
+/** Pays a resolved duel, or rests a losing opponent longer per consecutive loss. */
 export function payout(s: State, r: DuelResult): void {
-  if (r.after === r.before && r.psiAfter === r.psiBefore) s.arena.rest[r.style] = s.playedMs + REST_MS;
+  if (r.after === r.before && r.psiAfter === r.psiBefore) {
+    const losses = ++s.arena.losses[r.style];
+    s.arena.rest[r.style] = s.playedMs + restFor(losses);
+  } else s.arena.losses[r.style] = 0;
   s.arena.tiers[r.style] = r.after;
   s.arena.psiTiers[r.style] = r.psiAfter;
 }
@@ -324,7 +345,7 @@ export function refundAbility(s: State, kind: Ability, i = 0): boolean {
     a.giftMode = "rage";
   } else if (kind === "aspect" && i >= 0 && i < ASPECTS.length && a.aspects[i]) {
     a.aspects[i] = false;
-    if (a.aspect === i) a.aspect = -1;
+    a.worn &= ~(1 << i);
   } else return false;
   if (!ownsRung(s, a.pick)) for (a.pick = REGROWTH.length - 1; !ownsRung(s, a.pick); a.pick--);
   restAll(s);
@@ -385,22 +406,28 @@ export function pickGiftMode(s: State, mode: GiftMode): boolean {
   return true;
 }
 
-/** Buys Aspect i, or equips or removes it exclusively once owned. */
+function wear(s: State, i: number): void {
+  if (!ASPECTS[i].form) ASPECTS.forEach((x, j) => !x.form && (s.arena.worn &= ~(1 << j)));
+  s.arena.worn |= 1 << i;
+}
+
+/** Buys Aspect i, or toggles it once owned; charms replace each other beside the form. */
 export function useAspect(s: State, i: number): boolean {
   if (!arenaOpen(s) || i < 0 || i >= ASPECTS.length) return false;
   if (s.arena.aspects[i]) {
-    s.arena.aspect = s.arena.aspect === i ? -1 : i;
+    if (s.arena.worn & (1 << i)) s.arena.worn &= ~(1 << i);
+    else wear(s, i);
     return true;
   }
   if (!affordable(s, ASPECTS[i])) return false;
   s.arena.aspects[i] = true;
-  s.arena.aspect = i;
+  wear(s, i);
   return true;
 }
 
 export function earnedPerk(s: State, id: PerkId): boolean {
   for (const o of OPPONENTS) {
-    const n = s.arena.tiers[o.id];
+    const n = Math.min(s.arena.tiers[o.id], o.tiers.length);
     for (let i = 0; i < n; i++) if (o.tiers[i].perk === id) return true;
   }
   return false;

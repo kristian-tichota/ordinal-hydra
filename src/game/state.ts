@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { ASPECTS, COLLAPSE, CORE, LAWS, OPPONENTS, PERKS, type PerkId, ROUTES, SAVE_KEY, SAVE_VERSION, STEADY, type Style } from "../config";
+import { ASPECTS, COLLAPSE, CORE, LAWS, OPPONENTS, PERKS, type PerkId, ROUTES, SAVE_KEY, SAVE_VERSION, type Style } from "../config";
 import type { GiftMode } from "../math/battle";
 import { OmegaNum } from "../math/hyper";
 import { stepPlayground } from "./playground";
@@ -41,10 +41,13 @@ export interface State {
     brood: boolean;
     giftMode: GiftMode;
     aspects: boolean[];
-    aspect: number;
+    /** Worn Aspects as a bit mask over ASPECTS. */
+    worn: number;
     tiers: Record<Style, number>;
     psiTiers: Record<Style, number>;
     rest: Record<Style, number>;
+    /** Consecutive lost duels per opponent. */
+    losses: Record<Style, number>;
   };
   /** Identifiers of solved puzzles. */
   puzzles: string[];
@@ -184,7 +187,8 @@ export function fresh(): State {
   const tiers = {} as Record<Style, number>;
   const rest = {} as Record<Style, number>;
   const psiTiers = {} as Record<Style, number>;
-  for (const o of OPPONENTS) tiers[o.id] = rest[o.id] = psiTiers[o.id] = 0;
+  const losses = {} as Record<Style, number>;
+  for (const o of OPPONENTS) tiers[o.id] = rest[o.id] = psiTiers[o.id] = losses[o.id] = 0;
   return {
     version: SAVE_VERSION,
     ord: 0,
@@ -222,10 +226,11 @@ export function fresh(): State {
       brood: false,
       giftMode: "rage",
       aspects: ASPECTS.map(() => false),
-      aspect: -1,
+      worn: 0,
       tiers,
       psiTiers,
       rest,
+      losses,
     },
     puzzles: [],
     tree: { root: 0, held: ROUTES.map(() => 0), still: 0, fade: 0, seen: [0, 0, 0, 1, 0], peaks: new Array<number>(6).fill(0), resets: [0, 0, 0] },
@@ -294,7 +299,7 @@ export function serialize(s: State): string {
   return JSON.stringify(s, replace);
 }
 
-const ARENA_REWORK = 4;
+const ARENA_REWORK = 6;
 const PERK_SWITCHES: Readonly<Record<string, PerkId>> = { perkAutoMarkup: "autoMarkup", perkAutoShift: "autoShift", perkSmartMax: "smartMax" };
 
 /** Moves the three perk switches of older saves into the per-perk switches. */
@@ -336,7 +341,7 @@ function moveSandals(raw: unknown): void {
   obj.tree = { root: level };
 }
 
-/** Restarts the Arena of a pre-rework save and frees its tree. */
+/** Restarts the Arena of a save from before the current ladders and frees its tree. */
 function restartArena(raw: unknown): void {
   const obj = raw as { version?: unknown; arena?: unknown; tree?: { root?: unknown; held?: unknown } } | null;
   if (!obj || typeof obj !== "object" || Number(obj.version ?? 0) >= ARENA_REWORK) return;
@@ -347,27 +352,11 @@ function restartArena(raw: unknown): void {
   }
 }
 
-const ARENA_TRIM = 5;
-const OLD_STEADY = 6;
-
-/** Drops Steady rungs past 10 and the Moly from a version 4 save. */
-function trimArena(raw: unknown): void {
-  const obj = raw as { version?: unknown; arena?: { steady?: unknown; pick?: unknown; aspects?: unknown; aspect?: unknown } } | null;
-  const a = obj?.arena;
-  if (!a || typeof a !== "object" || Number(obj.version ?? 0) >= ARENA_TRIM) return;
-  const top = STEADY.length - 1;
-  if (typeof a.steady === "number") a.steady = Math.min(a.steady, top);
-  if (typeof a.pick === "number") a.pick = a.pick >= OLD_STEADY ? a.pick - OLD_STEADY + STEADY.length : Math.min(a.pick, top);
-  if (Array.isArray(a.aspects)) a.aspects = a.aspects.slice(0, ASPECTS.length);
-  if (typeof a.aspect === "number" && a.aspect >= ASPECTS.length) a.aspect = -1;
-}
-
 /** Parses a save and records playground progress it already proves; saves from before the Arena rework restart the Arena. */
 export function deserialize(text: string): State {
   const raw: unknown = JSON.parse(text, revive);
   moveSandals(raw);
   restartArena(raw);
-  trimArena(raw);
   movePerkSwitches(raw);
   renameOpponents(raw);
   movePuzzles(raw);

@@ -31,32 +31,34 @@ import {
 import Decimal from "break_eternity.js";
 import * as Bu from "../../src/math/buchholz";
 import { bigText } from "../../src/math/magnitude";
-import { OMEGA, ONE, type Ord, add, evalAt, fromInt, hydraStep, isZero, nat, omegaPow, toText } from "../../src/math/ordinal";
+import { OMEGA, ONE, type Ord, add, evalAt, fromInt, hydraStep, isZero, mulNat as mulOrd, nat, omegaPow, toText } from "../../src/math/ordinal";
 import { BHO, psiTerm } from "../../src/math/psi";
 
 const H = (a: Ord, n: number) => strengthText(hardy(a, new Decimal(n)));
 const w = (e: Ord, c = 1) => omegaPow(e, c);
-const mkFighter = (ord: Ord, n0: number, regrowth: Regrowth, aspect: AspectId = "none", brood = 0): Fighter => ({
+type Worn = AspectId | "none" | readonly AspectId[];
+const wornList = (a: Worn): AspectId[] => (a === "none" ? [] : typeof a === "string" ? [a] : [...a]);
+const mkFighter = (ord: Ord, n0: number, regrowth: Regrowth, aspect: Worn = "none", brood = 0): Fighter => ({
   ord,
   term: null,
   label: "",
   n0,
   rawN0: n0,
   regrowth,
-  aspect,
+  aspects: wornList(aspect),
   brood,
   divisor: 1,
   canopy: false,
   pulse: false,
 });
-const mkTerm = (term: Bu.B, n0: number, regrowth: Regrowth, aspect: AspectId = "none", brood = 0): Fighter => ({
+const mkTerm = (term: Bu.B, n0: number, regrowth: Regrowth, aspect: Worn = "none", brood = 0): Fighter => ({
   ord: [],
   term,
   label: "",
   n0,
   rawN0: n0,
   regrowth,
-  aspect,
+  aspects: wornList(aspect),
   brood,
   divisor: 1,
   canopy: false,
@@ -126,16 +128,30 @@ describe("composable rules and aspects", () => {
   const lin: Regrowth = { kind: "lin" };
   const chorus: Regrowth = { kind: "chorus" };
 
-  it("matches step-by-step exact counts across all rules, laws, Brood, and Aspects", () => {
-    const ruleSets: Rules[] = [{}, { lull: true }, { torch: true }, { blood: true }, { volley: true }, { hubris: true }, { lull: true, hubris: true }, { blood: true, volley: true }];
-    const laws: Regrowth[] = [{ kind: "const", c: 2 }, { kind: "const", c: 3 }, lin, chorus];
-    const aspects: AspectId[] = ["none", "hydria", "spire", "aegis"];
-    const ords = [add(w(nat(2)), nat(2)), add(w(ONE, 2), nat(3)), add(w(nat(2)), w(ONE))];
+  it("matches step-by-step exact counts across rule and ally sets, laws, Brood, and worn Aspects", () => {
+    const ruleSets: Rules[] = [
+      {},
+      { lull: true },
+      { torch: true },
+      { blood: true },
+      { volley: true },
+      { hubris: true },
+      { lull: true, hubris: true },
+      { blood: true, volley: true },
+      { lull: true, blood: true },
+      { torch: true, blood: true },
+      { blood: true, hubris: true },
+      { lull: true, blood: true, hubris: true },
+      { torch: true, blood: true, volley: true },
+    ];
+    const laws: Regrowth[] = [{ kind: "const", c: 2 }, { kind: "const", c: 3 }, { kind: "const", c: 10 }, lin, chorus];
+    const aspects: Worn[] = ["none", "hydria", "spire", "aegis", ["spire", "hydria"], ["spire", "aegis"]];
+    const ords = [add(w(nat(2)), nat(2)), add(w(ONE, 2), nat(3)), add(w(nat(2)), w(ONE)), add(w(mulOrd(OMEGA, 2)), add(w(ONE), nat(1)))];
     for (const rules of ruleSets) {
       for (const law of laws) {
         for (const aspect of aspects) {
-          for (const ord of ords) {
-            const raw = mkFighter(ord, 4, law, aspect, 2);
+          for (const [ord, n0] of ords.flatMap((o) => [[o, 1], [o, 5]] as const)) {
+            const raw = mkFighter(ord, n0, law, aspect, 2);
             const ev = battle(rules, raw);
             if (ev.kind !== "num" || ev.mag.gt(2e4)) continue;
             const sim = exactSim(rules, raw);
@@ -271,7 +287,7 @@ describe("exactness and limits", () => {
 
   it("counts depth-first Chorus exactly on large runs", () => {
     for (const ord of [add(w(nat(2), 70), nat(25)), add(w(nat(3), 20), nat(4))]) {
-      for (const aspect of ["none", "hydria", "spire"] as AspectId[]) {
+      for (const aspect of ["none", "hydria", "spire"] as Worn[]) {
         const raw = mkFighter(ord, 4, { kind: "chorus" }, aspect, 2);
         expect(strengthText(battle({}, raw))).toBe(exactSim({}, raw, 1e7).count.toNumber().toLocaleString("en-US"));
       }

@@ -2682,3 +2682,15 @@ kbd {
     transition: none;
   }
 }
+
+.foe-row .next .ally {
+  width: 15px;
+  height: 15px;
+  margin-right: 3px;
+  vertical-align: -3px;
+}
+
+.foe-row .next .ally svg {
+  width: 10px;
+  height: 10px;
+}

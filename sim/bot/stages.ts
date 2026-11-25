@@ -23,13 +23,13 @@ function veteran(s: State): void {
 /** Wins regular tiers up to Heracles' count and buys core regular abilities within earned Laurels. */
 function seasoned(s: State, heracles: number, psi: boolean): void {
   const a = s.arena;
-  for (const o of OPPONENTS) a.tiers[o.id] = o.id === "heracles" ? heracles : o.tiers.length;
+  for (const o of OPPONENTS) a.tiers[o.id] = o.id === "heracles" ? Math.min(heracles, o.tiers.length) : o.tiers.length;
   a.steady = STEADY.length - 1;
   a.laws = LAWS.map(() => true);
   a.pick = STEADY.length;
   a.brood = true;
   a.aspects = ASPECTS.map((x) => psi || !x.gate.psi);
-  a.aspect = -1;
+  a.worn = 0;
   a.gift = GIFT.findIndex((g) => g.gate.psi) - 2;
   a.giftPick = a.gift;
   a.giftMode = "rage";

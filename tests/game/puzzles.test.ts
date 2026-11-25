@@ -175,7 +175,7 @@ describe("cut", () => {
           const chain: Hy[] = [];
           if (p.loose === 0) for (let at = p.hydra; ; at = at.kids[at.kids.length - 1]!) if (chain.push(at) && at.kids.length === 0) break;
           p = play(p, { weapon: "club", chain });
-          b = strikeTerm(b, {}, { ord: [], term: b.term, label: "", n0, rawN0: n0, regrowth: { kind: "lin" }, aspect: "none", brood: 0, divisor: 1, canopy: false, pulse: false }, 1);
+          b = strikeTerm(b, {}, { ord: [], term: b.term, label: "", n0, rawN0: n0, regrowth: { kind: "lin" }, aspects: [], brood: 0, divisor: 1, canopy: false, pulse: false }, 1);
           expect(Bu.cmp(Bu.natAdd(term(p.hydra), Bu.nat(p.loose)), b.term)).toBe(0);
           expect(p.n).toBe(b.n);
         }

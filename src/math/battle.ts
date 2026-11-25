@@ -4,7 +4,7 @@ import { bigText, powBig } from "./magnitude";
 import { OMEGA, ONE, type Ord, type Term, ZERO, add, cmp, finiteValue, fund, isSucc, isZero, mulNat, nat, natSum, omegaPow, pred, toHtml, toText } from "./ordinal";
 
 export type Regrowth = { kind: "const"; c: number } | { kind: "lin" } | { kind: "chorus" };
-export type AspectId = "none" | "hydria" | "spire" | "aegis";
+export type AspectId = "hydria" | "spire" | "aegis";
 export type GiftMode = "rage" | "brood";
 
 /** A count: a number, or H or G at an index, ranked by key. */
@@ -30,7 +30,7 @@ export interface Fighter {
   n0: number;
   rawN0: number;
   regrowth: Regrowth;
-  aspect: AspectId;
+  aspects: readonly AspectId[];
   brood: number;
   divisor: number;
   canopy: boolean;
@@ -150,7 +150,8 @@ export function prepare(rules: Rules, f: Fighter): Fighter {
     if (term) term = Bu.natAdd(term, Bu.nat(f.brood));
     else ord = natSum(ord, nat(f.brood));
   }
-  if (f.aspect === "spire") {
+  const spire = f.aspects.includes("spire");
+  if (spire) {
     if (term) {
       term = [{ v: 0, a: term, n: 1 }];
       label = Bu.termHtml(term);
@@ -161,8 +162,8 @@ export function prepare(rules: Rules, f: Fighter): Fighter {
   }
   const rawN0 = n0;
   const divisor = rules.hubris ? Math.max(1, rawN0) : 1;
-  const canopy = Boolean(rules.volley || f.aspect === "aegis");
-  const pulse = f.aspect === "hydria";
+  const canopy = Boolean(rules.volley || f.aspects.includes("aegis"));
+  const pulse = f.aspects.includes("hydria");
   const startN = rules.lull ? 1 : n0;
   return { ...f, ord, term, label, n0: startN, rawN0, divisor, canopy, pulse };
 }
@@ -231,6 +232,8 @@ interface GenCtx {
   depth: number;
   drained: Decimal;
   collapsed: boolean;
+  seared?: boolean;
+  vanished?: boolean;
 }
 
 function genRegrow(n: Decimal, ctx: GenCtx): Decimal {
@@ -252,6 +255,11 @@ function omegaRun(count: Decimal, n: Decimal, ctx: GenCtx): Decimal {
   const total = count.toNumber();
   while (done < total && x <= HALF_SAFE) {
     const r = Math.floor(Math.floor(x / ctx.divisor) / half);
+    if (r === 0 && ctx.seared) {
+      ctx.vanished = true;
+      ctx.drained = ctx.drained.add(drained);
+      return new Decimal(x + heal);
+    }
     const drain = ctx.blood && r > 0 ? Math.ceil(r / 3) : 0;
     const next = x - drain + heal;
     if (ctx.blood && next <= 0) {
@@ -305,7 +313,10 @@ function genStep(gamma: Ord, n: Decimal, ctx: GenCtx): Decimal {
       return n;
     }
     if (drain.gt(0)) ctx.drained = ctx.drained.add(drain);
-    if (rDec.lte(0)) return nextN;
+    if (rDec.lte(0)) {
+      if (ctx.seared) ctx.vanished = true;
+      return nextN;
+    }
     if (g === 1) return nextN.add(rDec);
     if (g === 2) return omegaRun(rDec, nextN, ctx);
     if (rDec.eq(1)) {
@@ -358,7 +369,7 @@ function genIterate(delta: Ord, count: number, n: Decimal, ctx: GenCtx): Decimal
       let cur = n;
       while (done < count && cur.lt(TOWER_LIMIT)) {
         cur = genStep(delta, cur, ctx);
-        if (ctx.collapsed) return cur;
+        if (ctx.collapsed || ctx.vanished) return cur;
         done++;
       }
       return done < count ? cur.layeradd10(count - done) : cur;
@@ -368,7 +379,7 @@ function genIterate(delta: Ord, count: number, n: Decimal, ctx: GenCtx): Decimal
   let cur = n;
   for (let i = 0; i < count; i++) {
     cur = genStep(delta, cur, ctx);
-    if (ctx.collapsed) return cur;
+    if (ctx.collapsed || ctx.vanished) return cur;
   }
   return cur;
 }
@@ -383,11 +394,11 @@ function evalGenHardyCtx(alpha: Ord, n0: Decimal, ctx: GenCtx): Strength {
       if (t.coef <= 64) {
         for (; done < t.coef; done++) {
           cur = genStep(t.exp, cur, ctx);
-          if (ctx.collapsed) return { kind: "num", mag: cur };
+          if (ctx.collapsed || ctx.vanished) return { kind: "num", mag: cur };
         }
       } else {
         cur = genIterate(t.exp, t.coef, cur, ctx);
-        if (ctx.collapsed) return { kind: "num", mag: cur };
+        if (ctx.collapsed || ctx.vanished) return { kind: "num", mag: cur };
       }
     } catch (e) {
       if (e !== OVERFLOW) throw e;
@@ -410,6 +421,10 @@ function evalGenHardyCtx(alpha: Ord, n0: Decimal, ctx: GenCtx): Strength {
 }
 
 const GEN_BUDGET = 1500;
+
+function genCtx(f: Fighter, blood: boolean, seared: boolean): GenCtx {
+  return { divisor: f.divisor, pulse: f.pulse, blood, left: GEN_BUDGET, depth: 0, drained: new Decimal(0), collapsed: false, seared };
+}
 
 function evalGenHardy(alpha: Ord, n0: Decimal, divisor: number, pulse: boolean, blood: boolean): Strength {
   const ctx: GenCtx = { divisor, pulse, blood, left: GEN_BUDGET, depth: 0, drained: new Decimal(0), collapsed: false };
@@ -770,7 +785,7 @@ function evalChorusDepthFirst(alpha: Ord, divisor: number, pulse: boolean, torch
         const k = cur[cur.length - 1].coef;
         total = total.add(k);
         cur = dropTail(cur, k);
-      } else if (r <= 0) return total.add(heal);
+      } else if (r <= 0) return total.sub(1).add(heal);
       else if (steps > CUT_WALK) return total.add(slow(cur, r));
       else {
         total = total.add(heal);
@@ -839,6 +854,74 @@ function evalChorusDepthFirst(alpha: Ord, divisor: number, pulse: boolean, torch
   return { kind: "num", mag: sum };
 }
 
+interface BloodRun {
+  n: number;
+  count: Decimal;
+  collapsed: boolean;
+}
+
+/** Cuts k copies of ω^exp under constant regrowth and Blood-Price until a fatal dive. */
+function bloodTerm(run: BloodRun, exp: Ord, k: number, r: number, drain: number, heal: number): void {
+  if (isZero(exp)) {
+    run.n = Math.min(1e15, run.n + k);
+    run.count = run.count.add(k);
+    return;
+  }
+  const net = drain - heal;
+  const gain = slow([{ exp, coef: 1 }], r);
+  const cuts = nonRootTerm(exp, r);
+  const step = gain.add(cuts.mul(heal - drain)).toNumber();
+  for (let j = 0; j < k; j++) {
+    if (firstDiveCuts(exp, r, Math.min(256, Math.ceil(run.n / net))) * net >= run.n) {
+      run.count = run.count.add(heal * Math.floor((run.n - 1) / net));
+      run.collapsed = true;
+      return;
+    }
+    run.count = run.count.add(gain).add(cuts.mul(heal));
+    run.n = Math.min(1e15, run.n + step);
+    if (j >= 64 && step >= 0) {
+      run.count = run.count.add(gain.add(cuts.mul(heal)).mul(k - j - 1));
+      run.n = Math.min(1e15, run.n + step * (k - j - 1));
+      return;
+    }
+  }
+}
+
+const EXACT_BLOWS = 4096;
+
+/** Returns the successor steps a Torch neck ω^exp takes before its first limit step. */
+function torchLead(exp: Ord): number {
+  const last = exp[exp.length - 1];
+  return last && isZero(last.exp) ? last.coef : 0;
+}
+
+/** Returns the +1 steps of one Torch neck ω^exp, its last bare head included. */
+function torchGain(exp: Ord, r: number): Decimal {
+  if (r === 0) {
+    const lead = torchLead(exp);
+    return new Decimal(lead + (exp.length === (lead > 0 ? 1 : 0) ? 1 : 0));
+  }
+  return slow(exp, r).add(1);
+}
+
+/** Returns the limit steps of the Torch necks of alpha under constant regrowth r. */
+function torchLimitCuts(alpha: Ord, r: number): Decimal {
+  let total = new Decimal(0);
+  for (const t of alpha) {
+    if (isZero(t.exp)) continue;
+    const one = r === 0 ? new Decimal(dropTail(t.exp, torchLead(t.exp)).length > 0 ? 1 : 0) : nonRootCuts(t.exp, r);
+    total = total.add(one.mul(t.coef));
+  }
+  return total;
+}
+
+/** Returns the +1 steps and heals of the Torch necks of alpha. */
+function torchSum(alpha: Ord, r: number, heal: number): Decimal {
+  let sum = new Decimal(0);
+  for (const t of alpha) sum = sum.add((isZero(t.exp) ? new Decimal(1) : torchGain(t.exp, r)).mul(t.coef));
+  return heal > 0 ? sum.add(torchLimitCuts(alpha, r).mul(heal)) : sum;
+}
+
 function simulateExact(rules: Rules, f: Fighter, stepBudget = 800): { blows: number; finished: boolean } {
   let b: Battle = { ord: f.ord, n: new Decimal(f.n0), regrew: 0, gain: new Decimal(0), mark: null };
   for (let i = 0; i < stepBudget && b.ord.length > 0 && !b.collapsed; i++) b = strike(b, rules, f, 1);
@@ -905,7 +988,7 @@ function psiExact(rules: Rules, f: Fighter): Strength | null {
 function psiBattle(rules: Rules, f: Fighter): Strength {
   const exact = psiExact(rules, f);
   if (exact) return exact;
-  const spire = f.aspect === "spire";
+  const spire = f.aspects.includes("spire");
   const baseTerm = spire ? f.term![0].a.filter((s) => s.a.length > 0 || s.v > 0) : f.term!.filter((s) => s.a.length > 0 || s.v > 0);
   const core = baseTerm.length > 0 ? baseTerm : f.term!;
   const coreLabel = Bu.termHtml(core);
@@ -1006,38 +1089,42 @@ export function evaluate(rules: Rules, f: Fighter): Strength {
 
   if (f.regrowth.kind === "const") {
     const r = effRegrowth(f.regrowth.c, f.divisor, f.pulse);
-    if (blood) {
-      const net = bloodDrain(r) - (f.pulse ? 1 : 0);
-      if (net > 0) {
-        if (f.canopy) {
-          const cuts = nonRootCuts(ord, r);
-          if (cuts.mul(net).gte(startN)) return { kind: "num", mag: new Decimal(startN + (f.pulse ? Math.floor((startN - 1) / net) : 0)) };
-          return { kind: "num", mag: slow(ord, r).add(startN).add(f.pulse ? cuts : 0) };
-        }
-        let curN = startN;
-        let sum = new Decimal(startN);
-        for (let i = ord.length - 1; i >= 0; i--) {
-          const t = ord[i];
-          if (isZero(t.exp)) {
-            if (!lull) curN += t.coef;
-            sum = sum.add(t.coef);
-            continue;
-          }
-          const entryN = lull ? 1 : curN;
-          if (firstDiveCuts(t.exp, r, Math.min(256, Math.ceil(entryN / net))) * net >= entryN) return { kind: "num", mag: sum.add(f.pulse ? Math.floor((entryN - 1) / net) : 0) };
-          const gain = torch ? slow(t.exp, r).add(1) : slow([{ exp: t.exp, coef: 1 }], r);
-          const cuts = torch ? nonRootCuts(t.exp, r) : nonRootTerm(t.exp, r);
-          sum = sum.add(gain.add(f.pulse ? cuts : 0).mul(t.coef));
-          if (!lull) curN = Math.min(1e15, curN + gain.toNumber());
-        }
-        return { kind: "num", mag: sum };
+    const heal = f.pulse ? 1 : 0;
+    const drain = blood ? bloodDrain(r) : 0;
+    const net = drain - heal;
+    if (net > 0 && (r <= 2 || (f.canopy && torch))) {
+      const sim = simulateExact(rules, f, EXACT_BLOWS);
+      if (sim.finished) return { kind: "num", mag: new Decimal(sim.blows) };
+    }
+    if (net > 0) {
+      if (f.canopy) {
+        const cuts = torch ? torchLimitCuts(ord, r) : nonRootCuts(ord, r);
+        if (cuts.mul(net).gte(startN)) return { kind: "num", mag: new Decimal(startN + heal * Math.floor((startN - 1) / net)) };
+        return { kind: "num", mag: (torch ? torchSum(ord, r, heal) : slow(ord, r).add(f.pulse ? cuts : 0)).add(startN) };
       }
+      const run: BloodRun = { n: startN, count: new Decimal(startN), collapsed: false };
+      for (let i = ord.length - 1; i >= 0 && !run.collapsed; i--) {
+        const t = ord[i];
+        if (!torch || isZero(t.exp)) {
+          if (lull && !isZero(t.exp)) {
+            const one: BloodRun = { n: startN, count: new Decimal(0), collapsed: false };
+            bloodTerm(one, t.exp, 1, r, drain, heal);
+            run.count = run.count.add(one.collapsed ? one.count : one.count.mul(t.coef));
+            run.collapsed = one.collapsed;
+          } else bloodTerm(run, t.exp, t.coef, r, drain, heal);
+          continue;
+        }
+        for (let j = 0; j < Math.min(t.coef, TORCH_COPIES) && !run.collapsed; j++) {
+          const sub: BloodRun = { n: lull ? startN : run.n, count: new Decimal(0), collapsed: false };
+          for (let m = t.exp.length - 1; m >= 0 && !sub.collapsed; m--) bloodTerm(sub, t.exp[m].exp, t.exp[m].coef, r, drain, heal);
+          run.count = run.count.add(sub.count).add(sub.collapsed ? 0 : 1);
+          run.collapsed = sub.collapsed;
+          if (!lull) run.n = Math.min(1e15, sub.n + 1);
+        }
+      }
+      return { kind: "num", mag: run.count };
     }
-    if (torch) {
-      let sum = new Decimal(startN);
-      for (const t of ord) sum = sum.add((isZero(t.exp) ? new Decimal(1) : slow(t.exp, r).add(1).add(f.pulse ? nonRootCuts(t.exp, r) : 0)).mul(t.coef));
-      return { kind: "num", mag: sum };
-    }
+    if (torch) return { kind: "num", mag: torchSum(ord, r, heal).add(startN) };
     return { kind: "num", mag: slow(ord, r).add(startN).add(f.pulse ? nonRootCuts(ord, r) : 0) };
   }
 
@@ -1053,41 +1140,66 @@ export function evaluate(rules: Rules, f: Fighter): Strength {
       if (sim.finished) return { kind: "num", mag: new Decimal(sim.blows) };
     }
     if (blood && bloodDrain(r0) > (f.pulse ? 1 : 0)) {
+      const sim = simulateExact(rules, f, EXACT_BLOWS);
+      if (sim.finished) return { kind: "num", mag: new Decimal(sim.blows) };
       const net = bloodDrain(r0) - (f.pulse ? 1 : 0);
       return { kind: "num", mag: new Decimal(startN + (f.pulse ? Math.floor((startN - 1) / net) : 0)) };
     }
     return evalChorusDepthFirst(ord, f.divisor, f.pulse, torch, startN);
   }
 
+  if (lull && f.canopy && effRegrowth(startN, f.divisor, f.pulse) === 0) {
+    const sim = simulateExact(rules, f, EXACT_BLOWS);
+    if (sim.finished) return { kind: "num", mag: new Decimal(sim.blows) };
+  }
+
   if (f.canopy) {
-    if (blood) return evalCanopyBloodHardy(ord, startN, f.divisor, f.pulse);
-    if (f.pulse && !torch) return evalCanopyPulseHardy(ord, startN, f.divisor);
-    const r = effRegrowth(startN, f.divisor, f.pulse);
     if (torch) {
-      let sum = new Decimal(startN);
-      for (const t of ord) sum = sum.add((isZero(t.exp) ? new Decimal(1) : slow(t.exp, r).add(1)).mul(t.coef));
-      return { kind: "num", mag: sum };
+      const sim = simulateExact(rules, f, EXACT_BLOWS);
+      if (sim.finished) return { kind: "num", mag: new Decimal(sim.blows) };
+      const ctx = genCtx(f, blood, true);
+      let cur = new Decimal(startN);
+      let tail = new Decimal(0);
+      for (const t of ord) {
+        if (isZero(t.exp)) {
+          tail = tail.add(t.coef);
+          continue;
+        }
+        for (let j = 0; j < Math.min(t.coef, TORCH_COPIES); j++) {
+          const r = evalGenHardyCtx(t.exp, cur, ctx);
+          if (ctx.collapsed) return { kind: "num", mag: (r.kind === "num" ? r.mag : cur).add(tail).add(ctx.drained) };
+          if (r.kind !== "num") return { kind: "fgh", index: r.kind === "fgh" ? r.index : t.exp, arg: r.kind === "fgh" ? r.arg : cur, approx: true };
+          cur = r.mag;
+          if (!ctx.vanished) tail = tail.add(1);
+          ctx.vanished = false;
+        }
+      }
+      return { kind: "num", mag: cur.add(tail).add(ctx.drained) };
     }
+    if (blood) return evalCanopyBloodHardy(ord, startN, f.divisor, f.pulse);
+    if (f.pulse) return evalCanopyPulseHardy(ord, startN, f.divisor);
+    const r = effRegrowth(startN, f.divisor, f.pulse);
     return { kind: "num", mag: slow(ord, r).add(startN) };
   }
 
   if (torch) {
     if (lull) {
-      let sum = new Decimal(1);
-      for (const t of ord) {
+      let sum = new Decimal(startN);
+      for (let i = ord.length - 1; i >= 0; i--) {
+        const t = ord[i];
         if (isZero(t.exp)) {
           sum = sum.add(t.coef);
           continue;
         }
-        const ctx: GenCtx = { divisor: f.divisor, pulse: f.pulse, blood, left: GEN_BUDGET, depth: 0, drained: new Decimal(0), collapsed: false };
-        const r = evalGenHardyCtx(t.exp, new Decimal(1), ctx);
-        if (ctx.collapsed) return { kind: "num", mag: sum.add(r.kind === "num" ? r.mag.add(ctx.drained).sub(1) : 0) };
+        const ctx = genCtx(f, blood, true);
+        const r = evalGenHardyCtx(t.exp, new Decimal(startN), ctx);
+        if (ctx.collapsed) return { kind: "num", mag: sum.add(r.kind === "num" ? r.mag.add(ctx.drained).sub(startN) : 0) };
         if (r.kind !== "num") return r;
-        sum = sum.add(r.mag.add(ctx.drained).mul(t.coef));
+        sum = sum.add(r.mag.add(ctx.drained).sub(startN).add(ctx.vanished ? 0 : 1).mul(t.coef));
       }
       return { kind: "num", mag: sum };
     }
-    const ctx: GenCtx = { divisor: f.divisor, pulse: f.pulse, blood, left: GEN_BUDGET, depth: 0, drained: new Decimal(0), collapsed: false };
+    const ctx = genCtx(f, blood, true);
     let cur = new Decimal(startN);
     for (let i = ord.length - 1; i >= 0; i--) {
       const t = ord[i];
@@ -1104,7 +1216,8 @@ export function evaluate(rules: Rules, f: Fighter): Strength {
         const r = j < TORCH_COPIES ? evalGenHardyCtx(t.exp, cur, ctx) : ({ kind: "fgh", index: add(t.exp, nat(1)), arg: cur, approx: true } as const);
         if (ctx.collapsed) return { kind: "num", mag: (r.kind === "num" ? r.mag : cur).add(ctx.drained) };
         if (r.kind === "num") {
-          cur = r.mag.add(1);
+          cur = ctx.vanished ? r.mag : r.mag.add(1);
+          ctx.vanished = false;
           continue;
         }
         if (r.kind !== "fgh") return r;
@@ -1118,17 +1231,18 @@ export function evaluate(rules: Rules, f: Fighter): Strength {
   }
 
   if (lull) {
-    let sum = new Decimal(1);
-    for (const t of ord) {
+    let sum = new Decimal(startN);
+    for (let i = ord.length - 1; i >= 0; i--) {
+      const t = ord[i];
       if (isZero(t.exp)) {
         sum = sum.add(t.coef);
         continue;
       }
-      const ctx: GenCtx = { divisor: f.divisor, pulse: f.pulse, blood, left: GEN_BUDGET, depth: 0, drained: new Decimal(0), collapsed: false };
-      const one = evalGenHardyCtx([{ exp: t.exp, coef: 1 }], new Decimal(1), ctx);
-      if (ctx.collapsed) return { kind: "num", mag: sum.add(one.kind === "num" ? one.mag.add(ctx.drained).sub(1) : 0) };
+      const ctx = genCtx(f, blood, false);
+      const one = evalGenHardyCtx([{ exp: t.exp, coef: 1 }], new Decimal(startN), ctx);
+      if (ctx.collapsed) return { kind: "num", mag: sum.add(one.kind === "num" ? one.mag.add(ctx.drained).sub(startN) : 0) };
       if (one.kind !== "num") return one;
-      sum = sum.add(one.mag.add(ctx.drained).sub(1).mul(t.coef));
+      sum = sum.add(one.mag.add(ctx.drained).sub(startN).mul(t.coef));
     }
     return { kind: "num", mag: sum };
   }
@@ -1265,7 +1379,7 @@ export function strike(b: Battle, rules: Rules, f: Fighter, many: number): Battl
   const heal = f.pulse ? 1 : 0;
   const nextN = at.sub(drain).add(heal);
   if (rules.blood && nextN.lte(0)) {
-    return { ord: [], n: new Decimal(0), regrew: 0, gain: b.gain.add(at), mark: null, collapsed: true, floor: b.floor };
+    return { ord: [], n: new Decimal(0), regrew: 0, gain: b.gain.add(orpheus ? at.sub(f.n0) : at), mark: null, collapsed: true, floor: b.floor };
   }
   const nextOrd = r === 0 ? rest : natSum(rest, fund([{ exp: t.exp, coef: 1 }], r));
   const next: Battle = { ord: nextOrd, n: nextN, regrew: r, gain: b.gain.add(drain), mark, floor: b.floor };
@@ -1825,7 +1939,7 @@ export function strikeTerm(b: TermBattle, rules: Rules, f: Fighter, many: number
   const drain = rules.blood ? bloodDrain(r) : 0;
   const heal = f.pulse ? 1 : 0;
   const n = at - drain + heal;
-  if (rules.blood && n <= 0) return { term: [], n: 0, regrew: 0, gain: b.gain + at, mark: null, collapsed: true };
+  if (rules.blood && n <= 0) return { term: [], n: 0, regrew: 0, gain: b.gain + (orpheus ? at - f.n0 : at), mark: null, collapsed: true };
   let term: Bu.B;
   if (head.v === 0) {
     const p = path[last - 1].sum[path[last - 1].i];
@@ -1965,7 +2079,7 @@ export class TermUnfold {
       this.cleaves = 0;
       const r = regrownTerm(f, b.term, n);
       if (rules.blood && n - bloodDrain(r) + (f.pulse ? 1 : 0) <= 0) {
-        return { term: [], n: 0, regrew: 0, gain: b.gain + n, mark: null, collapsed: true };
+        return { term: [], n: 0, regrew: 0, gain: b.gain + (orpheus ? n - f.n0 : n), mark: null, collapsed: true };
       }
       if (last >= GRAFT_DEPTH - 4) {
         const drop = 4 + (this.prunes++ % 4) * 2;
@@ -1998,7 +2112,7 @@ export class TermUnfold {
     const r = regrownTerm(f, b.term, n);
     const torch = Boolean(rules.torch && last === 1);
     if (!torch && rules.blood && n - bloodDrain(r) + (f.pulse ? 1 : 0) <= 0) {
-      return { term: [], n: 0, regrew: 0, gain: b.gain + n, mark: null, collapsed: true };
+      return { term: [], n: 0, regrew: 0, gain: b.gain + (orpheus ? n - f.n0 : n), mark: null, collapsed: true };
     }
     if (this.cleaveDepth !== last) {
       this.cleaveDepth = last;

@@ -1,10 +1,10 @@
 import { ASPECTS, BROOD, GIFT, LAWS, OPPONENTS, PERKS, PSI_NOTE, REGROWTH, STEADY, type Style, type TierSpec } from "../../config";
-import { PERK_IDS, activeAspectIndex, activeGiftMode, arenaOpen, duelStart, earnedPerk, gateMet, goalStrength, laurels, ownsRung, pickedGift, pickedRung, regrowthLabel, restLeft, startCount, superOpen } from "../../game/arena";
+import { PERK_IDS, activeGiftMode, arenaOpen, duelStart, earnedPerk, gateMet, goalStrength, laurels, opponent, ownsRung, pickedGift, pickedRung, regrowthLabel, restLeft, startCount, superOpen, wornMask } from "../../game/arena";
 import type { State } from "../../game/state";
 import { effRegrowth, strengthHtml } from "../../math/battle";
 import { numText } from "../../math/magnitude";
 import type { Game } from "../contract";
-import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText, setTextOf } from "../dom";
+import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setTextOf } from "../dom";
 import { ICON, appleCost, emblemSvg, laurelCost } from "../format";
 import { hint } from "../keys";
 import { type View, faint, line, section, setPicked, setToggle, toggle } from "../kit";
@@ -12,7 +12,7 @@ import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
 
 const regrowthHtml = (pick: number): string => `r = ${REGROWTH[pick].label}`;
-const restText = (sec: number): string => (sec > 0 ? `${sec} s` : "Duel");
+const restText = (sec: number): string => (sec <= 0 ? "Duel" : sec < 60 ? `${sec} s` : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`);
 const shift = (from: string, to: string): string => (from === to ? `= ${to}` : `= ${from} <b class="drop">→ ${to}</b>`);
 
 function giftText(key: number): string {
@@ -31,11 +31,16 @@ function regrowthShift(d: ReturnType<typeof duelStart>): string {
 
 function startHtml(s: State, style: Style): string {
   const d = duelStart(s, style);
-  const head = d.brood > 0 && d.aspect !== "spire" ? ` · +${d.brood} heads` : "";
+  const head = d.brood > 0 && !d.aspects.includes("spire") ? ` · +${d.brood} heads` : "";
   return `r ${regrowthShift(d)} · n₀ ${shift(numText(startCount(s)), numText(d.n0))}${head}`;
 }
 
 const PSI_KEY = 1000;
+
+const wornNames = (mask: number): string =>
+  ASPECTS.filter((_, i) => mask & (1 << i))
+    .map((a) => a.name)
+    .join(" · ");
 
 function tierHtml(ladder: readonly TierSpec[], tier: number): string {
   const goal = ladder[tier];
@@ -43,7 +48,8 @@ function tierHtml(ladder: readonly TierSpec[], tier: number): string {
   const perk = goal.perk ? ` · ${ICON.perk}${PERKS[goal.perk].name}` : "";
   const laurel = goal.laurels > 0 ? ` · +${laurelCost(goal.laurels)}` : "";
   const apple = goal.apples > 0 ? ` · +${appleCost(goal.apples)}` : "";
-  return `≥ <span class="label strong">${strengthHtml(goalStrength(goal.goal))}</span>${laurel}${apple}${perk}`;
+  const allies = (goal.allies ?? []).map((id) => `<i class="tok ally" title="${opponent(id).name}">${emblemSvg(opponent(id).glyph, "")}</i>`).join("");
+  return `${allies}≥ <span class="label strong">${strengthHtml(goalStrength(goal.goal))}</span>${laurel}${apple}${perk}`;
 }
 
 interface Pill {
@@ -205,7 +211,7 @@ function duelsView(game: Game): View {
 
   const updateAspects = (s: State, have: number): void => {
     let any = false;
-    const active = activeAspectIndex(s);
+    const worn = wornMask(s);
     for (const { spec, i, sw, back, row, priced } of aspects) {
       const owned = s.arena.aspects[i];
       const open = owned || gateMet(s, spec.gate);
@@ -213,12 +219,12 @@ function duelsView(game: Game): View {
       setShown(row.el, open);
       if (!open) continue;
       setShown(back, owned);
-      if (owned) setToggle(sw, active === i);
+      if (owned) setToggle(sw, (worn & (1 << i)) !== 0);
       else setHtml(sw, priced);
       setOff(sw, !owned && have < spec.cost);
     }
     setShown(aspectBox.box, any);
-    if (any) setText(aspectBox.value, active >= 0 ? ASPECTS[active].name : "");
+    if (any) setTextOf(aspectBox.value, worn, wornNames);
   };
 
   const updateFoes = (s: State): void => {

@@ -1,5 +1,5 @@
 import { ASPECTS, BROOD, GIFT, LAWS, OPPONENTS, REGROWTH, STEADY, type Style } from "../../src/config";
-import { buyBrood, buyGift, buyLaw, buySteady, canDuel, fight, gateMet, goalStrength, opponent, ownsRung, pickRegrowth, strengthVs, useAspect } from "../../src/game/arena";
+import { buyBrood, buyGift, buyLaw, buySteady, canDuel, duelRules, fight, gateMet, goalStrength, ownsRung, pickRegrowth, strengthVs, useAspect } from "../../src/game/arena";
 import { base, psiMode } from "../../src/game/rules";
 import type { State } from "../../src/game/state";
 import { type GiftMode, type Strength, cmpStrength, strengthText } from "../../src/math/battle";
@@ -11,10 +11,10 @@ const failedCache = new WeakMap<State, Map<Style, string>>();
 function equipBest(s: State, id: Style): Strength {
   let best: Strength | null = null;
   let pick = s.arena.pick;
-  let aspect = s.arena.aspect;
+  let worn = s.arena.worn;
   let giftPick = s.arena.giftPick;
   let giftMode: GiftMode = s.arena.giftMode;
-  const rules = opponent(id).rules;
+  const rules = duelRules(s, id);
   const regrowthOpts: number[] = [];
   if (rules.blood) {
     for (let r = 0; r <= s.arena.steady; r++) if (r <= 2 || r === s.arena.steady) regrowthOpts.push(r);
@@ -22,12 +22,14 @@ function equipBest(s: State, id: Style): Strength {
     regrowthOpts.push(s.arena.steady);
   }
   for (let i = 0; i < LAWS.length; i++) if (s.arena.laws[i]) regrowthOpts.push(STEADY.length + i);
-  const aspectOpts: number[] = [-1];
+  const aspectOpts: number[] = [0];
+  const forms = ASPECTS.map((x, i) => (x.form && s.arena.aspects[i] ? 1 << i : 0)).reduce((a, b) => a | b, 0);
   for (let i = 0; i < ASPECTS.length; i++) {
-    if (!s.arena.aspects[i]) continue;
+    if (!s.arena.aspects[i] || ASPECTS[i].form) continue;
     if (ASPECTS[i].id === "aegis" && rules.volley) continue;
-    aspectOpts.push(i);
+    aspectOpts.push(1 << i);
   }
+  if (forms) for (const m of aspectOpts.slice()) aspectOpts.push(m | forms);
   const giftOpts: [GiftMode, number][] = [];
   if (s.arena.gift === 0 || rules.hubris || rules.lull) giftOpts.push(["rage", 0]);
   if (s.arena.gift > 0) {
@@ -38,14 +40,14 @@ function equipBest(s: State, id: Style): Strength {
     for (const a of aspectOpts) {
       for (const [mode, rank] of giftOpts) {
         s.arena.pick = r;
-        s.arena.aspect = a;
+        s.arena.worn = a;
         s.arena.giftMode = mode;
         s.arena.giftPick = rank;
         const x = strengthVs(s, id);
         if (!best || cmpStrength(x, best) > 0) {
           best = x;
           pick = r;
-          aspect = a;
+          worn = a;
           giftMode = mode;
           giftPick = rank;
         }
@@ -53,7 +55,7 @@ function equipBest(s: State, id: Style): Strength {
     }
   }
   s.arena.pick = pick;
-  s.arena.aspect = aspect;
+  s.arena.worn = worn;
   s.arena.giftMode = giftMode;
   s.arena.giftPick = giftPick;
   return best!;
@@ -62,7 +64,7 @@ function equipBest(s: State, id: Style): Strength {
 /** Equips the default naive build: Hardy or top Steady, max Rage, no Aspect. */
 function equipTop(s: State, id: Style): Strength {
   s.arena.pick = s.arena.laws[0] ? STEADY.length : s.arena.steady;
-  s.arena.aspect = -1;
+  s.arena.worn = 0;
   s.arena.giftMode = "rage";
   s.arena.giftPick = s.arena.gift;
   return strengthVs(s, id);
@@ -70,7 +72,7 @@ function equipTop(s: State, id: Style): Strength {
 
 function buildTag(s: State): string {
   const parts = [`r=${REGROWTH[s.arena.pick].label}`];
-  if (s.arena.aspect >= 0) parts.push(ASPECTS[s.arena.aspect].name);
+  ASPECTS.forEach((x, i) => s.arena.worn & (1 << i) && parts.push(x.name));
   if (s.arena.giftPick > 0) parts.push(`${GIFT[s.arena.giftPick].label}${s.arena.giftMode === "brood" ? "B" : "R"}`);
   return parts.join("+");
 }
@@ -147,7 +149,7 @@ function spend(s: State, journal: Journal, tuned: boolean): boolean {
 /** Duels each opponent when its loadout wins a tier, then spends Laurels. */
 export function duelAll(s: State, journal: Journal, tuned = true): void {
   const pick = s.arena.pick;
-  const aspect = s.arena.aspect;
+  const worn = s.arena.worn;
   const giftPick = s.arena.giftPick;
   const giftMode = s.arena.giftMode;
   const psi = psiMode(s);
@@ -178,7 +180,7 @@ export function duelAll(s: State, journal: Journal, tuned = true): void {
     if (!spend(s, journal, tuned)) break;
   }
   s.arena.pick = ownsRung(s, pick) ? pick : s.arena.pick;
-  s.arena.aspect = aspect >= 0 && s.arena.aspects[aspect] ? aspect : -1;
+  s.arena.worn = worn;
   s.arena.giftPick = Math.min(giftPick, s.arena.gift);
   s.arena.giftMode = s.arena.brood ? giftMode : "rage";
 }
