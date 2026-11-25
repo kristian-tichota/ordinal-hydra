@@ -44,7 +44,7 @@ const BASELESS_OMEGA = 2.85;
 const WIDE = 61;
 const WIDE_SHIFTS = 5;
 const DEEP_SHIFTS = 7;
-/** Markup OP at the base 4 cap relative to the wide base 5 cap: 1e30 against 1e40 pending. */
+/** Markup OP at the base 4 cap relative to the wide base 5 cap. */
 const WIDE_DROP = 1e-10;
 const DARK_MS = 24 * 3600e3;
 /** Longest farm while the Incrementyverse waits for more Dark Manifold and ℵω levels. */
@@ -235,7 +235,7 @@ export class OmegaPolicy {
     return true;
   }
 
-  /** Climbs Challenge 8 inside Omega Challenge 1 to its cap, then farms decrementy with Function 32. */
+  /** Climbs Challenge 8 inside Omega Challenge 1 to its cap, then farms decrementy. */
   private dark(s: State, r: Run): boolean {
     s.autoMarkup = false;
     s.collapse.autoShift = false;

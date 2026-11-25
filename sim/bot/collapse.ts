@@ -107,7 +107,7 @@ export class CollapsePolicy {
     return true;
   }
 
-  /** Whether a Collapse without kept Factor Boosts beats the best one enough, or ran three days. */
+  /** Whether a Collapse without kept Factor Boosts beats the best one, or ran three days. */
   private better(s: State, card: number): boolean {
     const c = s.collapse;
     if (s.challenge !== 0 || c.seconds < MIN_SECONDS || card < 1) return false;

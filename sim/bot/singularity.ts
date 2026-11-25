@@ -293,7 +293,7 @@ export function capRate(s: State, shifts: number): number {
   return CORE.decrementyPerMs * Math.pow(pending, 0.2) * Math.pow(double(s), s.dark.ups[GROWTH]) * lift * clockSpeed(s);
 }
 
-/** Returns the Factor Shifts a Challenge 8 climb ends at: 7, 5 when wide, or 6. */
+/** Returns the Factor Shifts a Challenge 8 climb ends at. */
 function eightTarget(s: State, wide: boolean): number {
   if (capOp(s, NARROW_SHIFTS) >= shiftCostAt(s, NARROW_SHIFTS)) return DEEP_SHIFTS;
   return wide ? WIDE_SHIFTS : NARROW_SHIFTS;
@@ -456,7 +456,7 @@ export class SingularityPolicy {
     this.builtKey = key;
   }
 
-  /** Respecs when buying on cannot reach the build, buys it, and returns whether it is owned. */
+  /** Respecs if needed, buys the build, and returns whether it is owned. */
   private into(s: State, list: Build): boolean {
     const want = ideal(s, list);
     const extra = s.sing.bought.some((id) => !want.includes(id) && !(baselessLevel(s) >= FREE_LEVEL && (BASELESS.freeFunctions as readonly number[]).includes(id)));
@@ -612,7 +612,7 @@ export class SingularityPolicy {
     return 1e6 * Math.pow(reduced ? SINGULARITY.darkBaseReduced : SINGULARITY.darkBase, s.sing.dm);
   }
 
-  /** Whether the main build holds the wide cap and it was not out of reach recently. */
+  /** Whether the main build holds the wide cap and it was reachable recently. */
   private wideOk(s: State): boolean {
     return ideal(s, MAIN).includes(WIDE_FUNCTION) && s.boosts >= RETRY * this.narrowAt;
   }
