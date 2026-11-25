@@ -41,14 +41,16 @@ The header shows `H_α(b)`, the length of the Kirby–Paris battle that starts a
 
 Flags: `--om` (Ordinal Markup reference: clock ×1, no Arena, puzzles, or tree leaves), `--casual`, `--no-arena`, `--sleep` (8 h offline per day), `--from boosts|collapse|singularity|omega|verse`, `--plan <name>` (tree planner in `sim/bot/tree.ts`), `--no-puzzles`, `--save <dir>` (a save at each first milestone), `--load <save>`, and `--quiet`. The bot is deterministic: `npm run gate` replays four pinned runs and fails when their output changes, so a gameplay-neutral change MUST pass it.
 
-Continuous play from a new save, in hours (`--om` against the default; the reference run stopped after Sluggish Milestone 15):
+Continuous play from a new save, in hours (`--om` against the default; the reference run was measured to the Omega Challenges):
 
 | Event | Reference | Strongest |
 | --- | --- | --- |
-| Base 3, first Factor Boost | 11.0, 14.0 | 4.8, 5.4 |
-| Factor Boost 12, 18, 24 | 28.8, 68.8, 186.6 | 10.0, 23.6, 45.6 |
-| First Collapse | 261.8 | 52.8 |
-| Sluggish Milestones ≤ 20, 15, 12, 10, 1 | 356, 404, –, –, – | 102, 118, 171, 205, 240 |
-| Singularity, level 20 | – | 245, 297 |
+| Base 3, first Factor Boost | 11.0, 14.0 | 4.6, 5.2 |
+| Factor Boost 12, 18, 24 | 28.8, 68.8, 186.6 | 9.8, 23.5, 45.4 |
+| First Collapse | 261.8 | 52.6 |
+| Sluggish Milestones ≤ 20, 15, 12, 10, 1 | 353, 401, 483, 577, 605 | 106, 124, 132, 159, 175 |
+| Singularity, level 20, 42 | 622, 909, 1205 | 181, 243, 299 |
+| Omega Challenges, level 100 | 4023, – | 456, 520 |
+| Level 616 and the 90 portal achievements | – | 1441 |
 
-Neither mode reaches Booster upgrade 24 (37 Challenge completions, Challenge 8 ×16), so the Omega Challenges and the Incrementyverse are measured from prepared saves: `--from verse` ends the game after 84.8 h (reference) and 21.8 h (strongest). Factor Shifts 2 to 4 are slower than the reference because the clock starts at ×0.2.
+Past the portal achievements, best Incrementy stays below 10⁵⁴⁰ and the Dark Manifold and ℵω levels below the about 238 that the Incrementyverse needs for Doublers to outgrow their cost, so no run reaches the end from a new save. From a prepared portal save, `--from verse` ends the game after 84.8 h (reference) and 23.3 h (strongest). Factor Shifts 2 to 4 are slower than the reference because the clock starts at ×0.2.
