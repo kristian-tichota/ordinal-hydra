@@ -129,13 +129,12 @@ describe("composable rules and aspects", () => {
   it("matches step-by-step exact counts across all rules, laws, Brood, and Aspects", () => {
     const ruleSets: Rules[] = [{}, { lull: true }, { torch: true }, { blood: true }, { volley: true }, { hubris: true }, { lull: true, hubris: true }, { blood: true, volley: true }];
     const laws: Regrowth[] = [{ kind: "const", c: 2 }, { kind: "const", c: 3 }, lin, chorus];
-    const aspects: AspectId[] = ["none", "hydria", "spire", "aegis", "moly"];
+    const aspects: AspectId[] = ["none", "hydria", "spire", "aegis"];
     const ords = [add(w(nat(2)), nat(2)), add(w(ONE, 2), nat(3)), add(w(nat(2)), w(ONE))];
     for (const rules of ruleSets) {
       for (const law of laws) {
         for (const aspect of aspects) {
           for (const ord of ords) {
-            if (aspect === "spire" && ord[0].exp.length > 0 && ord[0].exp[0].coef >= 2 && (law.kind === "lin" || law.kind === "chorus")) continue;
             const raw = mkFighter(ord, 4, law, aspect, 2);
             const ev = battle(rules, raw);
             if (ev.kind !== "num" || ev.mag.gt(2e4)) continue;
@@ -192,15 +191,13 @@ describe("composable rules and aspects", () => {
     expect(cmpStrength(heraclesPlain, heraclesHydria)).toBeGreaterThanOrEqual(0);
   });
 
-  it("punishes Rage under Hubris while Rage=0, Brood, and Moly break through", () => {
+  it("punishes Rage under Hubris while Rage=0 and Brood break through", () => {
     const a = add(w(OMEGA), nat(10));
     const rage = battle({ hubris: true }, mkFighter(a, 20, lin));
     const zeroRage = battle({ hubris: true }, mkFighter(a, 5, lin));
     const brood = battle({ hubris: true }, mkFighter(w(OMEGA), 5, lin, "none", 10));
-    const moly = battle({ hubris: true }, mkFighter(w(OMEGA), 5, lin, "moly", 10));
     expect(cmpStrength(rage, zeroRage)).toBeLessThan(0);
     expect(cmpStrength(rage, brood)).toBeLessThan(0);
-    expect(cmpStrength(brood, moly)).toBeLessThan(0);
   });
 
   it("solves Hermes with Aegis+Chorus+Brood and Philoctetes with Hydria+Steady(5) or Hydria+Hardy", () => {
@@ -223,6 +220,76 @@ describe("composable rules and aspects", () => {
     expect(cmpStrength(num, fgh)).toBeLessThan(0);
     expect(cmpStrength(fgh, psi)).toBeLessThan(0);
     expect(cmpStrength(fgh, fgh)).toBe(0);
+  });
+});
+
+describe("exactness and limits", () => {
+  const lin: Regrowth = { kind: "lin" };
+  const play = (rules: Rules, raw: Fighter, tempo: typeof LITERAL | typeof PACED | typeof BRISK): Battle => {
+    const f = prepare(rules, raw);
+    const u = new Unfold();
+    let b = initBattle(f);
+    for (let i = 0; i < 2000 && b.ord.length > 0 && !b.collapsed; i++) b = u.step(b, rules, f, tempo === LITERAL && i >= 15 ? PACED : tempo);
+    return b;
+  };
+
+  it("plays huge Drain, Chorus, and Hydria counters at every tempo without deep recursion", () => {
+    const cases: [Rules, Fighter][] = [
+      [{ blood: true }, mkFighter(add(w(nat(3)), w(nat(2))), 5, lin)],
+      [{ blood: true }, mkFighter(fromInt(5 ** 4 + 300, 5), 5, lin, "hydria")],
+      [{ volley: true }, mkFighter(w(nat(3)), 3, { kind: "chorus" }, "none", 60)],
+      [{}, mkFighter(w(nat(4)), 60, lin, "hydria")],
+    ];
+    for (const [rules, raw] of cases) {
+      for (const tempo of [LITERAL, PACED, BRISK] as const) {
+        const b = play(rules, raw, tempo);
+        expect(b.ord.length === 0 || Boolean(b.collapsed)).toBe(true);
+      }
+    }
+  });
+
+  it("cuts every head at counter 1 into exactly one more head", () => {
+    for (const ord of [nat(400), add(w(nat(3)), nat(300)), fromInt(3 ** 27 - 1, 3)]) {
+      for (const rules of [{}, { hubris: true }, { lull: true }, { lull: true, hubris: true }] as Rules[]) expect(strengthText(battle(rules, mkFighter(ord, 9, lin, "spire")))).toBe("2");
+    }
+    expect(strengthText(battle({ torch: true }, mkFighter(nat(400), 9, lin, "spire", 4)))).toBe("406");
+  });
+
+  it("counts whole blows: Torch runs past 256 copies, cut counts on limits, and Drain with Hydria rising in n₀", () => {
+    expect(strengthText(battle({ torch: true }, mkFighter(w(ONE, 300), 5, lin)))).toBe("605");
+    const pulse = battle({}, mkFighter(w(OMEGA), 4, { kind: "const", c: 10 }, "hydria"));
+    expect(pulse.kind === "num" && pulse.mag.eq(pulse.mag.floor())).toBe(true);
+    expect(strengthText(pulse)).toBe(exactSim({}, mkFighter(w(OMEGA), 4, { kind: "const", c: 10 }, "hydria")).count.toNumber().toLocaleString("en-US"));
+    let last = battle({ blood: true }, mkFighter(w(nat(2)), 119, lin, "hydria"));
+    for (let n0 = 120; n0 <= 140; n0++) {
+      const next = battle({ blood: true }, mkFighter(w(nat(2)), n0, lin, "hydria"));
+      expect(cmpStrength(last, next)).toBeLessThan(0);
+      last = next;
+    }
+    for (const n0 of [5, 20, 60]) expect(strengthText(battle({ blood: true }, mkFighter(w(nat(2)), n0, lin, "hydria")))).toBe(exactSim({ blood: true }, mkFighter(w(nat(2)), n0, lin, "hydria"), 1e7).count.toNumber().toLocaleString("en-US"));
+  });
+
+  it("counts depth-first Chorus exactly on large runs", () => {
+    for (const ord of [add(w(nat(2), 70), nat(25)), add(w(nat(3), 20), nat(4))]) {
+      for (const aspect of ["none", "hydria", "spire"] as AspectId[]) {
+        const raw = mkFighter(ord, 4, { kind: "chorus" }, aspect, 2);
+        expect(strengthText(battle({}, raw))).toBe(exactSim({}, raw, 1e7).count.toNumber().toLocaleString("en-US"));
+      }
+    }
+  });
+
+  it("grows breadth-first Chorus like the fast-growing level two above each exponent, without a jump", () => {
+    const at = (ord: Ord, brood: number) => battle({ volley: true }, mkFighter(ord, 3, { kind: "chorus" }, "none", brood));
+    for (const ord of [w(OMEGA), w(w(nat(2)))]) {
+      let prev = at(ord, 490);
+      for (let brood = 491; brood <= 510; brood++) {
+        const next = at(ord, brood);
+        expect(cmpStrength(prev, next)).toBeLessThan(0);
+        prev = next;
+      }
+    }
+    expect(strengthText(at(w(w(nat(2))), 600))).toMatch(/^f_4\(/);
+    expect(cmpStrength(at(w(OMEGA), 600), { kind: "fgh", index: w(nat(4)), arg: new Decimal(10), approx: false })).toBeLessThan(0);
   });
 });
 

@@ -302,7 +302,7 @@ export class HydraView {
     this.slots.kill(slot);
   }
 
-  /** Sets the worn charms as a bit mask over CHARMS. */
+  /** Sets the worn charms as a bit mask over ASPECTS. */
   setCharms(mask: number): void {
     this.charms.set(mask);
   }

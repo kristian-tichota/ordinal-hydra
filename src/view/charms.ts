@@ -8,7 +8,6 @@ import { DISC_RADIUS, EMBLEM_SIZE, type Textures, centered, mix } from "./textur
 export const HYDRIA = 0;
 export const SPIRE = 1;
 export const AEGIS = 2;
-export const MOLY = 3;
 
 const SHOW_W = 9;
 const FLASH_FADE = 1.8;
@@ -31,12 +30,11 @@ const WRAP_SPAN = 0.3;
 const WRAP_TAPER = 0.6;
 const GLIDE_W = 14;
 
-/** The worn charms on the hydra: water on the root necks, a lyre and a moly flower held at the body, and the aegis over the largest heads. */
+/** Draws the worn charms: Hydria water, the held Spire, and the Aegis over bare heads. */
 export class Charms {
   readonly layer = new Container();
   private readonly blobs: Sprite[] = [];
   private readonly spire: Sprite;
-  private readonly moly: Sprite;
   private readonly shown = new Float32Array(ASPECTS.length);
   private readonly flashed = new Float32Array(ASPECTS.length);
   private readonly px = new Float32Array(ASPECTS.length);
@@ -44,6 +42,7 @@ export class Charms {
   private readonly from = new Spring();
   private readonly to = new Spring();
   private placed = false;
+  private cover = 0;
   private mask = 0;
   private readonly discs = new Discs(SLOTS + 1);
   private readonly curve = new Curve(SAMPLES);
@@ -75,8 +74,7 @@ export class Charms {
     this.layer.addChild(this.wrap);
     for (let i = 0; i < BLOBS; i++) this.blobs.push(centered(tex.disc, this.layer));
     this.spire = centered(tex.charms[SPIRE], this.layer);
-    this.moly = centered(tex.charms[MOLY], this.layer);
-    this.spire.tint = this.moly.tint = ROLE.hydra;
+    this.spire.tint = ROLE.hydra;
   }
 
   setTheme(bg: number): void {
@@ -85,7 +83,7 @@ export class Charms {
     this.wrap.tint = mix(ROLE.hydra, bg, 0.35);
   }
 
-  /** Sets the worn charms as a bit mask over CHARMS. */
+  /** Sets the worn charms as a bit mask over ASPECTS. */
   set(mask: number): void {
     this.mask = mask;
   }
@@ -95,7 +93,7 @@ export class Charms {
     this.flashed[i] = 1;
   }
 
-  /** Returns the world x where charm i acts: the body for the Hydria, the held lyre or flower, or the thick end of the aegis. */
+  /** Returns the world x where charm i acts. */
   x(i: number): number {
     return this.px[i];
   }
@@ -113,7 +111,6 @@ export class Charms {
     }
     this.water(slots, r);
     this.hold(this.spire, SPIRE, -1, r, time);
-    this.hold(this.moly, MOLY, 1, r, time + 1.7);
     this.aegis(slots, r, scale, dt);
   }
 
@@ -150,53 +147,55 @@ export class Charms {
     sprite.scale.set((HELD * grown) / EMBLEM_SIZE);
   }
 
-  /** Lays the aegis along a soft hull of the heads that stay, gliding to it, thinning toward the smallest. */
+  /** Lays the aegis over the bare root heads; it fades once no root neck remains. */
   private aegis(slots: Slots, r: number, scale: number, dt: number): void {
     const { discs, curve } = this;
     const grown = this.shown[AEGIS];
-    const { state, leaf, parent, x, y, radius } = slots;
+    const { state, leaf, parent, depth, x, y, radius } = slots;
     let lo = Infinity;
     let hi = -Infinity;
+    let necks = 0;
     discs.count = 0;
     discs.add(0, 0, Math.max(1, r));
     for (let n = 0; n < slots.orderCount && grown > 0.02; n++) {
       const s = slots.order[n];
-      if (state[s] !== LIVE || !leaf[s] || parent[s] < 0) continue;
+      if (state[s] !== LIVE || parent[s] < 0) continue;
+      if (!leaf[s]) {
+        if (depth[s] === 1) necks++;
+        continue;
+      }
       const size = Math.max(0, radius[s]);
       if (size > 0) discs.add(x[s], y[s], size * REACH + BAND_GAP * Math.min(1, size / GAP_RAMP));
-      if (size > 2) {
+      if (size > 2 && depth[s] === 1) {
         const a = Math.atan2(x[s], -y[s]);
         lo = Math.min(lo, a);
         hi = Math.max(hi, a);
       }
     }
-    this.wrap.visible = discs.count > 1 && lo <= hi;
+    this.cover += ((necks > 0 ? 1 : 0) - this.cover) * (1 - Math.exp(-dt * SHOW_W));
+    this.wrap.visible = discs.count > 1 && lo <= hi && grown * this.cover > 0.02;
     if (!this.wrap.visible) {
       this.placed = false;
       this.glided = false;
       return;
     }
-    const stop = Math.max(hi, lo + WRAP_SPAN);
+    const stop = Math.min(lo, hi - WRAP_SPAN);
     if (!this.placed) {
-      this.from.set(lo);
+      this.from.set(hi);
       this.to.set(stop);
     }
     this.placed = true;
     const hit = this.hit;
-    const f = Math.max(lo, Math.min(stop, this.from.step(lo, FOLLOW, dt)));
-    const t = Math.max(lo, Math.min(stop, this.to.step(stop, FOLLOW, dt)));
+    const f = Math.min(hi, Math.max(stop, this.from.step(hi, FOLLOW, dt)));
+    const t = Math.min(hi, Math.max(stop, this.to.step(stop, FOLLOW, dt)));
     ray(discs, f, SOFT, hit);
-    const a0 = hit[2] - WRAP_LEAD;
-    ray(discs, Math.max(t, f + WRAP_SPAN * 0.5), SOFT, hit);
-    hull(discs, a0, hit[2], SOFT, SAMPLES, curve);
-    curve.x[SAMPLES - 1] = hit[0];
-    curve.y[SAMPLES - 1] = hit[1];
-    curve.nx[SAMPLES - 1] = Math.sin(hit[2]);
-    curve.ny[SAMPLES - 1] = -Math.cos(hit[2]);
+    const a0 = hit[2] + WRAP_LEAD;
+    ray(discs, Math.min(t, f - WRAP_SPAN * 0.5), SOFT, hit);
+    hull(discs, a0, hit[2] - WRAP_LEAD, SOFT, SAMPLES, curve);
     this.ease(dt);
     const pixel = 1 / (Math.max(0.05, scale) * Math.min(globalThis.devicePixelRatio || 1, 2));
-    const width = BAND * grown * (1 + FLASH * this.flashed[AEGIS]);
-    stroke(this.glide, width, WRAP_TAPER, pixel, this.wrapPositions, this.wrapUvs, this.wrapStart);
+    const width = BAND * grown * this.cover * (1 + FLASH * this.flashed[AEGIS]);
+    stroke(this.glide, width, WRAP_TAPER, pixel, this.wrapPositions, this.wrapUvs, this.wrapStart, -1);
     this.wrapGeometry.buffers[0].update();
     this.wrapGeometry.buffers[1].update();
     this.px[AEGIS] = this.wrapStart[0];

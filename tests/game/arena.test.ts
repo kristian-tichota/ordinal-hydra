@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ASPECTS, BROOD, GIFT, LAWS, OPPONENTS, REFUND_REST_MS, REST_MS, STEADY } from "../../src/config";
+import { ASPECTS, BROOD, GIFT, LAWS, OPPONENTS, REFUND_REST_MS, REGROWTH, REST_MS, SAVE_VERSION, STEADY } from "../../src/config";
 import {
   activeAspect,
   activeGiftMode,
@@ -32,6 +32,7 @@ import {
   wornMask,
 } from "../../src/game/arena";
 import { deserialize, fresh, serialize } from "../../src/game/state";
+import { apples, lemmas } from "../../src/game/tree";
 import { play } from "../../src/game/tick";
 import { cmpStrength, strengthText } from "../../src/math/battle";
 import { BHO } from "../../src/math/psi";
@@ -69,7 +70,7 @@ describe("arena", () => {
     s.arena.steady = STEADY.length - 1;
     s.arena.laws = [true, true];
     s.arena.pick = STEADY.length;
-    s.arena.aspects = [true, true, true, true];
+    s.arena.aspects = [true, true, true];
     s.arena.brood = true;
     s.arena.gift = 5;
     s.arena.giftPick = 5;
@@ -178,8 +179,38 @@ describe("arena", () => {
     old.version = 3;
     old.arena = { steady: 3, growing: 2, pick: 4, rage: 2, charms: [true], worn: [true], tiers: { heracles: 9 } };
     const t = deserialize(JSON.stringify(old));
-    expect([t.arena.tiers.heracles, t.arena.steady, t.version]).toEqual([0, 0, 4]);
+    expect([t.arena.tiers.heracles, t.arena.steady, t.version]).toEqual([0, 0, SAVE_VERSION]);
     expect(deserialize(serialize(s)).arena.tiers.heracles).toBe(5);
+  });
+
+  it("drops Steady rungs past 10 and the Moly from a version 4 save and keeps the picked law", () => {
+    const v4 = JSON.parse(serialize(fresh()));
+    v4.version = 4;
+    v4.arena.steady = 5;
+    v4.arena.pick = 7;
+    const t = deserialize(JSON.stringify(v4));
+    expect([t.arena.steady, REGROWTH[t.arena.pick].label]).toEqual([STEADY.length - 1, "W"]);
+    v4.arena.pick = 4;
+    v4.arena.aspects = [true, true, true, true];
+    v4.arena.aspect = 3;
+    const u = deserialize(JSON.stringify(v4));
+    expect([u.arena.pick, u.arena.aspects.length, u.arena.aspect]).toEqual([STEADY.length - 1, ASPECTS.length, -1]);
+  });
+
+  it("frees the tree of a save from before version 4 so no currency goes negative", () => {
+    const v3 = JSON.parse(serialize(fresh()));
+    v3.version = 3;
+    v3.arena = { steady: 5, tiers: { heracles: 12, orpheus: 7, medea: 6 }, psiTiers: { heracles: 3 } };
+    v3.tree.root = 4;
+    v3.tree.held = v3.tree.held.map(() => 0b111);
+    const v2 = JSON.parse(serialize(fresh()));
+    v2.version = 2;
+    v2.arena = { boons: [0, 0, 0, 0, 0, 3, 0], tiers: { hercules: 9 } };
+    delete v2.tree;
+    for (const old of [v3, v2]) {
+      const t = deserialize(JSON.stringify(old));
+      expect([apples(t), laurels(t), lemmas(t) >= 0, t.tree.root, t.tree.held.every((h) => h === 0)]).toEqual([0, 0, true, 0, true]);
+    }
   });
 
   it("moves records saved under former opponent ids", () => {
@@ -201,7 +232,7 @@ describe("arena", () => {
     expect([refundAbility(s, "aspect", 0), s.arena.aspects[0], s.arena.aspect]).toEqual([true, false, -1]);
     expect([refundAbility(s, "brood"), s.arena.brood, s.arena.giftMode]).toEqual([true, false, "rage"]);
     expect([refundAbility(s, "steady"), refundAbility(s, "steady"), refundAbility(s, "gift")]).toEqual([true, false, false]);
-    expect([laurels(s), s.arena.pick, canDuel(s, "heracles"), restLeft(s, "orpheus")]).toEqual([8, 0, false, REFUND_REST_MS]);
+    expect([laurels(s), s.arena.pick, canDuel(s, "heracles"), restLeft(s, "orpheus")]).toEqual([7, 0, false, REFUND_REST_MS]);
     s.playedMs += REFUND_REST_MS;
     expect(canDuel(s, "heracles")).toBe(true);
   });

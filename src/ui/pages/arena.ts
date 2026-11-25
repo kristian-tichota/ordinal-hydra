@@ -1,7 +1,7 @@
 import { ASPECTS, BROOD, GIFT, LAWS, OPPONENTS, PERKS, PSI_NOTE, REGROWTH, STEADY, type Style, type TierSpec } from "../../config";
 import { PERK_IDS, activeAspectIndex, activeGiftMode, arenaOpen, duelStart, earnedPerk, gateMet, goalStrength, laurels, ownsRung, pickedGift, pickedRung, regrowthLabel, restLeft, startCount, superOpen } from "../../game/arena";
 import type { State } from "../../game/state";
-import { strengthHtml } from "../../math/battle";
+import { effRegrowth, strengthHtml } from "../../math/battle";
 import { numText } from "../../math/magnitude";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText, setTextOf } from "../dom";
@@ -22,10 +22,17 @@ function giftText(key: number): string {
   return brood ? `n₀ = base · +${val} heads` : `n₀ = base + ${val}`;
 }
 
+function regrowthShift(d: ReturnType<typeof duelStart>): string {
+  const label = regrowthLabel(d.regrowth);
+  if (d.divisor <= 1 && !d.pulse) return `= ${label}`;
+  if (d.regrowth.kind !== "const") return `= ${label} <b class="drop">↓</b>`;
+  return shift(label, numText(effRegrowth(d.regrowth.c, d.divisor, d.pulse)));
+}
+
 function startHtml(s: State, style: Style): string {
   const d = duelStart(s, style);
-  const head = d.brood > 0 ? ` · +${d.brood} heads` : "";
-  return `r = ${regrowthLabel(d.regrowth)} · n₀ ${shift(numText(startCount(s)), numText(d.n0))}${head}`;
+  const head = d.brood > 0 && d.aspect !== "spire" ? ` · +${d.brood} heads` : "";
+  return `r ${regrowthShift(d)} · n₀ ${shift(numText(startCount(s)), numText(d.n0))}${head}`;
 }
 
 const PSI_KEY = 1000;

@@ -24,7 +24,7 @@ function veteran(s: State): void {
 function seasoned(s: State, heracles: number, psi: boolean): void {
   const a = s.arena;
   for (const o of OPPONENTS) a.tiers[o.id] = o.id === "heracles" ? heracles : o.tiers.length;
-  a.steady = STEADY.length - 2;
+  a.steady = STEADY.length - 1;
   a.laws = LAWS.map(() => true);
   a.pick = STEADY.length;
   a.brood = true;

@@ -2,7 +2,7 @@ import Decimal from "break_eternity.js";
 import type { Container } from "pixi.js";
 import { sound } from "../audio/sound";
 import { ABILITY_CUES, ASPECTS, OPPONENTS, ROLE, type RuleId, SOLARIZED, type Style, type TierSpec, VIEW } from "../config";
-import { type DuelResult, goalStrength, opponent, regrowthLabel } from "../game/arena";
+import { type DuelResult, goalStrength, opponent, psiLadder, regrowthLabel } from "../game/arena";
 import { BLOW, BRISK, type Battle, type Fighter, HEADS, LITERAL, PACED, type Rules, type Strength, type TermBattle, TermUnfold, Unfold, VISIBLE, cmpStrength, cutDepth, seek, shaveTerm, shownTerm, strengthHtml, tally, termDepth, windingDown, windingDownTerm } from "../math/battle";
 import { bigText, numText } from "../math/magnitude";
 import { isSucc, isZero } from "../math/ordinal";
@@ -191,7 +191,7 @@ export class DuelShow {
     const gained = result.after > result.before || result.psiAfter > result.psiBefore;
     this.gained = gained;
     const reward = gained ? ` · ${rewardHtml(result.laurels, result.apples)}` : "";
-    const record = f.term ? `ψ ${result.psiAfter}/${spec.psiTiers.length}` : `${result.after}/${spec.tiers.length}`;
+    const record = psiLadder(result) ? `ψ ${result.psiAfter}/${spec.psiTiers.length}` : `${result.after}/${spec.tiers.length}`;
     this.verdict = `${record}${reward}${result.perks.length ? ` · ${ICON.perk}` : ""}`;
     this.tint = f.term ? ROLE.superFoe : ROLE.foe;
     this.feats.tint = this.tint;
@@ -390,6 +390,7 @@ export class DuelShow {
     }
     const before = this.tb ?? this.battle;
     const stump = this.stump();
+    const neck = this.neckAhead();
     this.stumpAngle = focus > 0 ? this.view.rootAngle(focus) : 0;
     this.advance();
     this.arrive();
@@ -412,7 +413,8 @@ export class DuelShow {
     if (this.rules.blood && after.regrew > 0 && !this.reached) this.attempt("blood");
     if (this.rules.volley && focus > 0 && !this.reached && this.style !== "apollo") this.attempt("volley");
     const copies = after.regrew;
-    this.badge.hidden = copies <= 1;
+    const curbed = (this.fighter.divisor > 1 || this.fighter.pulse) && neck && (this.tb !== null || this.unfold.kind === BLOW);
+    this.badge.hidden = copies <= 1 && !curbed;
     if (this.badge.hidden) return;
     this.badge.textContent = `×${numText(copies)}`;
     this.badge.style.left = `${this.cutX}px`;
@@ -425,6 +427,13 @@ export class DuelShow {
     if (!strong && rule === "volley") return;
     if (strong && this.holding()) this.queue.push(act(rule, strong));
     else this.begin(act(rule, strong));
+  }
+
+  private neckAhead(): boolean {
+    if (this.tb) return this.tb.term.length > 0 && cutDepth(this.tb.term, this.fighter.canopy) > 1;
+    const ord = this.battle.ord;
+    const t = ord[this.fighter.canopy ? 0 : ord.length - 1];
+    return !!t && !isZero(t.exp);
   }
 
   private stump(): boolean {
@@ -684,7 +693,7 @@ export class DuelShow {
     const curNum = curVal.isFinite() ? curVal.toNumber() : Infinity;
     const dropped = Boolean(this.rules.blood && curNum < this.prevLiveN);
     this.prevLiveN = curNum;
-    const live = !split ? html : bigText(curVal);
+    const live = !split ? html : curVal.isFinite() ? bigText(curVal) : this.live;
     const moved = html !== (split ? this.banked || this.sum || numText(this.n0) : this.live);
     if (live !== this.live) this.setLive(live, dropped);
     if (split && moved) {

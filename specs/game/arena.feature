@@ -20,6 +20,7 @@ Feature: Arena
     Then opponent rules interact with Regrowth, Gift, and Aspects rather than cancelling one-for-one
     And lower Steady regrowth, zero Rage, Brood heads, Chorus, and Aspects each unlock wins naive builds miss
     And each opponent row displays its record, next goal, terse hint, and effective starting parameters
+    And a regrowth that Hubris or Hydria lowers is marked on the row and on each cut
 
   Scenario: Super-opponents on the ψ scale
     Given a hydra on the ψ scale

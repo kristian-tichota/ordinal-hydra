@@ -93,12 +93,9 @@ const BUY_PLAN: readonly { kind: "steady" | "law" | "gift" | "brood" | "aspect";
   { kind: "aspect", index: 1 },
   { kind: "law", index: 1 },
   { kind: "aspect", index: 2 },
-  { kind: "aspect", index: 3 },
   { kind: "steady", index: 3 },
   { kind: "gift", index: 4 },
-  { kind: "steady", index: 4 },
   { kind: "gift", index: 5 },
-  { kind: "steady", index: 5 },
   { kind: "gift", index: 6 },
   { kind: "gift", index: 7 },
 ];

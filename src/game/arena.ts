@@ -41,9 +41,8 @@ export function goalStrength(goal: TierGoal): Strength {
   if (typeof goal === "number") return { kind: "num", mag: new Decimal(goal) };
   if ("e" in goal) return { kind: "num", mag: Decimal.pow10(goal.e) };
   if ("tower" in goal) return { kind: "num", mag: Decimal.fromComponents(1, goal.tower - 1, 10) };
-  if ("fgh" in goal) return { kind: "fgh", index: omegaPow(INDEX[goal.fgh]), arg: new Decimal(10), approx: false };
   let out = goals.get(goal);
-  if (!out) goals.set(goal, (out = psiGoal("mark" in goal ? PSI_START * 3 ** goal.mark : BHO * goal.bho, !!goal.slow)));
+  if (!out) goals.set(goal, (out = "fgh" in goal ? { kind: "fgh", index: omegaPow(INDEX[goal.fgh], goal.times ?? 1), arg: new Decimal(10), approx: false } : psiGoal("mark" in goal ? PSI_START * 3 ** goal.mark : BHO * goal.bho, !!goal.slow)));
   return out;
 }
 
@@ -247,6 +246,16 @@ export function resolve(s: State, style: Style): DuelResult | null {
     apples: won.reduce((sum, t) => sum + t.apples, 0),
     perks: won.flatMap((t) => (t.perk ? [t.perk] : [])),
   };
+}
+
+/** Whether a duel result won or aimed at a ψ ladder tier. */
+export function psiLadder(r: DuelResult): boolean {
+  if (r.after > r.before) return false;
+  if (r.psiAfter > r.psiBefore) return true;
+  const spec = opponent(r.style);
+  const tier = spec.tiers[r.before];
+  const psi = spec.psiTiers[r.psiBefore];
+  return !!psi && (!tier || cmpStrength(goalStrength(psi.goal), goalStrength(tier.goal)) < 0);
 }
 
 /** Pays a resolved duel or rests an opponent that won no tier. */

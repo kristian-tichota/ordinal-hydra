@@ -6,9 +6,9 @@ The Arena runs duels on a copy of the current hydra without modifying main-game 
 
 A battle starts from state `(α, n)`. Cutting a bare root head adds 1 to `n`; cutting a deeper head grafts `r` copies of the trimmed parent. Players combine three independent axes:
 
-- **Regrowth**: Steady constants (`2, 3, 5, 10, 100, 10¹⁰`), Hardy (`r = n`), or Chorus (`r = W`, the surviving root neck count).
+- **Regrowth**: Steady constants (`2, 3, 5, 10`), Hardy (`r = n`), or Chorus (`r = W`, the surviving root neck count). Breadth-first Chorus on `ω^(ω^β)` grows like `f_(2+β)`.
 - **Gift**: Ranks `+0..+64` spent either as Rage (`n₀ = base + k`) or as Brood (`+k` bare root heads, `n₀ = base`). Owned Steady rungs and Gift ranks dial freely without cooldown.
-- **Aspects** (at most one active): **Hydria** increments `n` on every cut and halves regrowth; **Spire** lifts the hydra onto one stem (`ω^α`) with `n₀ = 1`; **Aegis** forces breadth-first canopy cutting (necks before bare heads); **Moly** unfurls the largest neck once at `n₀` before opponent rules apply.
+- **Aspects** (at most one active): **Hydria** increments `n` on every cut and halves regrowth; **Spire** lifts the hydra onto one stem (`ω^α`) with `n₀ = 1`; **Aegis** forces breadth-first canopy cutting (necks before bare heads).
 
 ## Opponents
 
@@ -31,5 +31,5 @@ On the `ψ` scale the hydra is a Buchholz term `T`, and all eight opponents gain
 
 The main game clock starts at `0.2×` real time and increases through the Tree (`tree.md`). Real time drives Arena rest timers, played time, and offline limits.
 
-- **Laurels** (43 total: 35 regular, 8 super) buy all Arena abilities (43 total cost), each gated by main-game progress. Refunding any ability returns Laurels immediately and rests all opponents for 2 min.
+- **Laurels** (35 total: 27 regular, 8 super) buy all Arena abilities (35 total cost), each gated by main-game progress. Refunding any ability returns Laurels immediately and rests all opponents for 2 min.
 - **Golden Apples** (162 total: 103 regular, 59 super) buy Tree leaves. Perks unlock at specific tiers and toggle independently in the Perks grid.

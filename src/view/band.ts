@@ -186,13 +186,13 @@ function row(pos: Float32Array, uv: Float32Array, at: number, mx: number, my: nu
 }
 
 /** Writes a band outside the curve, round at its start and pointed at its end. */
-export function stroke(c: Curve, width: number, taper: number, pixel: number, pos: Float32Array, uv: Float32Array, start: Float64Array): void {
+export function stroke(c: Curve, width: number, taper: number, pixel: number, pos: Float32Array, uv: Float32Array, start: Float64Array, turn = 1): void {
   const total = c.measure();
   const hw0 = width * 0.5;
   const mx0 = c.x[0] + c.nx[0] * hw0;
   const my0 = c.y[0] + c.ny[0] * hw0;
-  const tx = -c.ny[0];
-  const ty = c.nx[0];
+  const tx = -c.ny[0] * turn;
+  const ty = c.nx[0] * turn;
   for (let k = 0; k < CAP; k++) {
     const a = (Math.PI / 2) * (k / CAP);
     const back = hw0 * Math.cos(a);

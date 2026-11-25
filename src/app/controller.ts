@@ -188,7 +188,7 @@ export class Controller implements Game {
     pay();
     const foe = arena.opponent(style);
     const won = result.after > result.before || result.psiAfter > result.psiBefore ? ` · ${rewardText(result.laurels, result.apples)}` : "";
-    const record = result.fighter.term ? `ψ ${result.psiAfter}/${foe.psiTiers.length}` : `${result.after}/${foe.tiers.length}`;
+    const record = arena.psiLadder(result) ? `ψ ${result.psiAfter}/${foe.psiTiers.length}` : `${result.after}/${foe.tiers.length}`;
     this.ui.toast(`${foe.name} · ${strengthText(result.strength)} · ${record}${won}`, "duel");
   };
 

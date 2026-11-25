@@ -1,10 +1,10 @@
 import Decimal from "break_eternity.js";
 import * as Bu from "./buchholz";
 import { bigText, powBig } from "./magnitude";
-import { ONE, type Ord, type Term, ZERO, add, cmp, finiteValue, fund, isSucc, isZero, mulNat, nat, natSum, omegaPow, pred, toHtml, toText } from "./ordinal";
+import { OMEGA, ONE, type Ord, type Term, ZERO, add, cmp, finiteValue, fund, isSucc, isZero, mulNat, nat, natSum, omegaPow, pred, toHtml, toText } from "./ordinal";
 
 export type Regrowth = { kind: "const"; c: number } | { kind: "lin" } | { kind: "chorus" };
-export type AspectId = "none" | "hydria" | "spire" | "aegis" | "moly";
+export type AspectId = "none" | "hydria" | "spire" | "aegis";
 export type GiftMode = "rage" | "brood";
 
 /** A count: a number, or H or G at an index, ranked by key. */
@@ -49,8 +49,9 @@ interface HardyCtx {
 }
 
 function hStep(gamma: Ord, n: Decimal, ctx: HardyCtx): Decimal {
-  if (--ctx.left < 0 || ctx.depth > MAX_DEPTH) throw OVERFLOW;
   const g = finiteValue(gamma);
+  if (n.lte(1)) return n.eq(1) ? new Decimal(2) : g === 0 ? new Decimal(1) : n;
+  if (--ctx.left < 0 || ctx.depth > MAX_DEPTH) throw OVERFLOW;
   if (g === 0) return n.add(1);
   if (g === 1) return n.mul(2);
   if (g === 2) return n.mul(powBig(2, n));
@@ -127,14 +128,6 @@ function ordDepth(alpha: Ord): number {
   return d;
 }
 
-/** Expands the largest non-bare root neck by one fundamental-sequence step at n. */
-export function unfurlOrd(alpha: Ord, n: number): Ord {
-  if (alpha.length === 0 || isZero(alpha[0].exp)) return alpha;
-  const t = alpha[0];
-  const rest = t.coef > 1 ? [{ exp: t.exp, coef: t.coef - 1 }, ...alpha.slice(1)] : alpha.slice(1);
-  return natSum(rest, fund([{ exp: t.exp, coef: 1 }], Math.max(1, n)));
-}
-
 /** Applies Hubris division and Hydria halving to a raw regrowth count. */
 export function effRegrowth(raw: number, divisor: number, pulse: boolean): number {
   let r = Math.floor(raw / Math.max(1, divisor));
@@ -147,7 +140,7 @@ export function bloodDrain(r: number): number {
   return r > 0 ? Math.ceil(r / 3) : 0;
 }
 
-/** Prepares a fighter by applying Brood, Aspect transforms, Hubris, and Lull. */
+/** Prepares a fighter by applying Brood, the Spire, Hubris, and Lull. */
 export function prepare(rules: Rules, f: Fighter): Fighter {
   let ord = f.ord;
   let term = f.term;
@@ -157,7 +150,6 @@ export function prepare(rules: Rules, f: Fighter): Fighter {
     if (term) term = Bu.natAdd(term, Bu.nat(f.brood));
     else ord = natSum(ord, nat(f.brood));
   }
-  if (f.aspect === "moly" && !term) ord = unfurlOrd(ord, n0);
   if (f.aspect === "spire") {
     if (term) {
       term = [{ v: 0, a: term, n: 1 }];
@@ -175,21 +167,39 @@ export function prepare(rules: Rules, f: Fighter): Fighter {
   return { ...f, ord, term, label, n0: startN, rawN0, divisor, canopy, pulse };
 }
 
+const CUT_WALK = 4096;
+
+/** Returns the non-bare cuts that clear one neck ω^exp under constant regrowth r. */
 function nonRootTerm(exp: Ord, r: number): Decimal {
   if (isZero(exp)) return new Decimal(0);
   if (r === 0) return new Decimal(1);
-  const k = finiteValue(exp);
-  if (k !== null) return r === 1 ? new Decimal(k) : powBig(r, k).sub(1).div(r - 1);
-  if (r === 1) {
-    let cur = exp;
-    let steps = 0;
-    while (!isZero(cur) && steps < 400) {
-      steps++;
-      cur = isSucc(cur) ? pred(cur) : fund(cur, 1);
-    }
-    return new Decimal(steps);
+  if (r > 1) {
+    const heads = slow([{ exp, coef: 1 }], r);
+    if (heads.gt(EXACT_INT)) return heads.sub(1).div(r - 1).floor();
   }
-  return slow([{ exp, coef: 1 }], r).div(r - 1);
+  let total = new Decimal(0);
+  let mult = new Decimal(1);
+  let cur = exp;
+  for (let steps = 0; !isZero(cur); steps++) {
+    if (steps > CUT_WALK) {
+      const rest = r === 1 ? new Decimal(steps) : slow([{ exp: cur, coef: 1 }], r).sub(1).div(r - 1).floor();
+      return total.add(mult.mul(rest));
+    }
+    if (isSucc(cur)) {
+      const k = cur[cur.length - 1].coef;
+      if (r === 1) total = total.add(mult.mul(k));
+      else {
+        const grow = powBig(r, k);
+        total = total.add(mult.mul(grow.sub(1).div(r - 1)));
+        mult = mult.mul(grow);
+      }
+      cur = dropTail(cur, k);
+    } else {
+      total = total.add(mult);
+      cur = fund(cur, r);
+    }
+  }
+  return total;
 }
 
 function nonRootCuts(alpha: Ord, r: number): Decimal {
@@ -229,50 +239,106 @@ function genRegrow(n: Decimal, ctx: GenCtx): Decimal {
   return r;
 }
 
+const HALF_SAFE = 2 ** 52;
+
+/** Cuts count root necks ω from counter n, with drain and heal per cut. */
+function omegaRun(count: Decimal, n: Decimal, ctx: GenCtx): Decimal {
+  if (count.lte(0) || ctx.collapsed) return n;
+  const heal = ctx.pulse ? 1 : 0;
+  const half = ctx.pulse ? 2 : 1;
+  let x = n.toNumber();
+  let done = 0;
+  let drained = 0;
+  const total = count.toNumber();
+  while (done < total && x <= HALF_SAFE) {
+    const r = Math.floor(Math.floor(x / ctx.divisor) / half);
+    const drain = ctx.blood && r > 0 ? Math.ceil(r / 3) : 0;
+    const next = x - drain + heal;
+    if (ctx.blood && next <= 0) {
+      ctx.collapsed = true;
+      ctx.drained = ctx.drained.add(drained);
+      return new Decimal(x);
+    }
+    if (next + r === x) {
+      ctx.drained = ctx.drained.add(drained).add(count.sub(done).mul(drain));
+      return new Decimal(x);
+    }
+    drained += drain;
+    x = next + r;
+    done++;
+  }
+  ctx.drained = ctx.drained.add(drained);
+  if (done >= total) return new Decimal(x);
+  const d = ctx.divisor * half;
+  const q = 1 + (ctx.blood ? 2 / 3 : 1) / d;
+  const c = count.sub(done);
+  const from = done === 0 ? n : new Decimal(x);
+  const lift = heal / (q - 1);
+  const out = powBig(q, c).mul(from.add(lift)).sub(lift);
+  if (ctx.blood) ctx.drained = ctx.drained.add(out.sub(from).sub(c.mul(heal)).div((q - 1) * 3 * d));
+  return out;
+}
+
+function dropTail(e: Ord, m: number): Ord {
+  const out = e.slice();
+  const last = out[out.length - 1];
+  if (last.coef > m) out[out.length - 1] = { exp: last.exp, coef: last.coef - m };
+  else out.pop();
+  return out;
+}
+
 function genStep(gamma: Ord, n: Decimal, ctx: GenCtx): Decimal {
   if (ctx.collapsed) return n;
   if (--ctx.left < 0 || ctx.depth > MAX_DEPTH) throw OVERFLOW;
-  if (ctx.blood && n.lte(0)) {
-    ctx.collapsed = true;
-    return new Decimal(0);
-  }
-  const g = finiteValue(gamma);
-  if (g === 0) return n.add(1);
-  const rDec = genRegrow(n, ctx);
-  const drain = ctx.blood && rDec.gt(0) ? rDec.div(3).ceil() : new Decimal(0);
-  const nextN = n.sub(drain).add(ctx.pulse ? 1 : 0);
-  if (ctx.blood && nextN.lte(0)) {
-    ctx.collapsed = true;
-    return n;
-  }
-  if (drain.gt(0)) ctx.drained = ctx.drained.add(drain);
-  if (rDec.lte(0)) return nextN;
-  if (g === 1) return nextN.add(rDec);
-  if (ctx.blood && !ctx.pulse && g === null && rDec.gte(3)) {
-    ctx.collapsed = true;
-    return nextN;
-  }
-  const d = ctx.divisor * (ctx.pulse ? 2 : 1);
-  if (g === 2) {
-    const minSafe = ctx.blood ? Math.max(6 * d, 32) : Math.max(2 * d, 16);
-    if (rDec.gt(64) && nextN.gte(minSafe)) return nextN.mul(powBig(ctx.blood ? 1 + 2 / (3 * d) : 1 + 1 / d, rDec));
-  }
-  const rNum = rDec.toNumber();
-  if (!(rNum < EXACT_LIMIT)) throw OVERFLOW;
-  ctx.depth++;
-  let out: Decimal;
-  if (isSucc(gamma)) out = genIterate(pred(gamma), rNum, nextN, ctx);
-  else {
-    if (rNum > 1000 && !ctx.blood) throw OVERFLOW;
-    if (rNum > 1000 && ctx.blood && !ctx.pulse) {
+  for (;;) {
+    if (ctx.blood && n.lte(0)) {
+      ctx.collapsed = true;
+      return new Decimal(0);
+    }
+    const g = finiteValue(gamma);
+    if (g === 0) return n.add(1);
+    const rDec = genRegrow(n, ctx);
+    const drain = ctx.blood && rDec.gt(0) ? rDec.div(3).ceil() : new Decimal(0);
+    const nextN = n.sub(drain).add(ctx.pulse ? 1 : 0);
+    if (ctx.blood && nextN.lte(0)) {
+      ctx.collapsed = true;
+      return n;
+    }
+    if (drain.gt(0)) ctx.drained = ctx.drained.add(drain);
+    if (rDec.lte(0)) return nextN;
+    if (g === 1) return nextN.add(rDec);
+    if (g === 2) return omegaRun(rDec, nextN, ctx);
+    if (rDec.eq(1)) {
+      if (--ctx.left < 0) throw OVERFLOW;
+      if (isSucc(gamma) && nextN.eq(n)) {
+        const tail = gamma[gamma.length - 1].coef;
+        if (drain.gt(0)) ctx.drained = ctx.drained.add(tail - 1);
+        gamma = dropTail(gamma, tail);
+      } else gamma = isSucc(gamma) ? pred(gamma) : fund(gamma, 1);
+      n = nextN;
+      continue;
+    }
+    if (ctx.blood && !ctx.pulse && ctx.divisor === 1 && g === null && rDec.gte(3)) {
       ctx.collapsed = true;
       return nextN;
     }
-    if (rNum > 1000 && ctx.blood && ctx.pulse) throw OVERFLOW;
-    out = genStep(fund(gamma, rNum), nextN, ctx);
+    const rNum = rDec.toNumber();
+    if (!(rNum < EXACT_LIMIT)) throw OVERFLOW;
+    ctx.depth++;
+    let out: Decimal;
+    if (isSucc(gamma)) out = genIterate(pred(gamma), rNum, nextN, ctx);
+    else {
+      if (rNum > 1000 && !ctx.blood) throw OVERFLOW;
+      if (rNum > 1000 && ctx.blood && !ctx.pulse) {
+        ctx.collapsed = true;
+        return nextN;
+      }
+      if (rNum > 1000 && ctx.blood && ctx.pulse) throw OVERFLOW;
+      out = genStep(fund(gamma, rNum), nextN, ctx);
+    }
+    ctx.depth--;
+    return out;
   }
-  ctx.depth--;
-  return out;
 }
 
 function genIterate(delta: Ord, count: number, n: Decimal, ctx: GenCtx): Decimal {
@@ -283,17 +349,9 @@ function genIterate(delta: Ord, count: number, n: Decimal, ctx: GenCtx): Decimal
   }
   const d = finiteValue(delta);
   if (d === 0) return n.add(count);
-  const div = ctx.divisor * (ctx.pulse ? 2 : 1);
-  if (d === 1) {
-    const minSafe = ctx.blood ? Math.max(6 * div, 32) : Math.max(2 * div, 16);
-    if (count > 64 && n.gte(minSafe)) return n.mul(powBig(ctx.blood ? 1 + 2 / (3 * div) : 1 + 1 / div, count));
-    if (count > 200 && genRegrow(n, ctx).lte(0)) {
-      if (!ctx.pulse) return n;
-      const climb = Math.min(count, Math.max(0, 2 * ctx.divisor - n.toNumber()));
-      return genIterate(delta, count - climb, n.add(climb), ctx);
-    }
-  }
+  if (d === 1) return omegaRun(new Decimal(count), n, ctx);
   if (d === 2) {
+    const div = ctx.divisor * (ctx.pulse ? 2 : 1);
     const minSafe = ctx.blood ? Math.max(6 * div, 32) : Math.max(2 * div, 16);
     if (n.gte(minSafe)) {
       let done = 0;
@@ -335,7 +393,11 @@ function evalGenHardyCtx(alpha: Ord, n0: Decimal, ctx: GenCtx): Strength {
       if (e !== OVERFLOW) throw e;
       ctx.depth = 0;
       const rest: Term[] = alpha.slice(0, i);
-      rest.push({ exp: t.exp, coef: t.coef - done });
+      const r = genRegrow(cur, ctx).toNumber();
+      if (!isSucc(t.exp) && r >= 1 && r < EXACT_LIMIT) {
+        if (t.coef - done > 1) rest.push({ exp: t.exp, coef: t.coef - done - 1 });
+        rest.push({ exp: fund(t.exp, r), coef: 1 });
+      } else rest.push({ exp: t.exp, coef: t.coef - done });
       if (ctx.blood && !ctx.pulse) {
         const finite = rest.filter((x) => finiteValue(x.exp) !== null);
         if (finite.length === 0) return { kind: "num", mag: cur };
@@ -355,6 +417,19 @@ function evalGenHardy(alpha: Ord, n0: Decimal, divisor: number, pulse: boolean, 
   if (res.kind === "num" && ctx.drained.gt(0)) return { kind: "num", mag: res.mag.add(ctx.drained) };
   return res;
 }
+
+/** Returns the Hardy index that breadth-first Chorus regrowth on ω^exp grows like. */
+export function chorusLevel(exp: Ord): Ord {
+  let out: Ord = ZERO;
+  for (const t of exp) {
+    if (!isZero(t.exp)) out = add(out, omegaPow(add(nat(2), t.exp), t.coef));
+    else out = add(out, t.coef === 1 ? OMEGA : omegaPow(nat(2), t.coef - 1));
+  }
+  return out;
+}
+
+const CHORUS_STEPS = 600;
+const CHORUS_FUND = 500;
 
 function evalChorusCanopy(alpha: Ord, divisor: number, pulse: boolean, nStart: number): Strength {
   const div = divisor * (pulse ? 2 : 1);
@@ -376,16 +451,20 @@ function evalChorusCanopy(alpha: Ord, divisor: number, pulse: boolean, nStart: n
     }
     terms.push({ exp, coef: count });
   };
+  const finish = (): Strength => {
+    let index: Ord = ZERO;
+    for (const t of terms) if (!isZero(t.exp)) index = add(index, chorusLevel(t.exp));
+    const out = hardy(index, w);
+    return out.kind === "num" ? { kind: "num", mag: out.mag.add(nStart).add(pulseBonus) } : { ...out, approx: true };
+  };
   let steps = 0;
   while (terms.length > 0 && !isZero(terms[0].exp)) {
-    if (++steps > 600) {
-      const top = terms[0].exp;
-      return { kind: "fgh", index: isSucc(top) ? omegaPow(pred(top)) : omegaPow(top), arg: w, approx: true };
-    }
-    const top = terms.shift()!;
+    if (++steps > CHORUS_STEPS || !w.isFinite()) return finish();
+    const top = terms[0];
     const exp = top.exp;
     const k = top.coef;
     if (isSucc(exp)) {
+      terms.shift();
       const prev = pred(exp);
       if (w.lt(div)) {
         w = w.sub(k);
@@ -422,25 +501,46 @@ function evalChorusCanopy(alpha: Ord, divisor: number, pulse: boolean, nStart: n
           spawned = spawned.add(nextW.sub(w));
           w = nextW;
         }
-        if (!w.isFinite()) return { kind: "fgh", index: isSucc(prev) ? omegaPow(prev) : omegaPow(exp), arg: new Decimal(10), approx: true };
         addTerm(prev, spawned);
         if (pulse) pulseBonus = pulseBonus.add(k);
       }
     } else {
       const r = w.div(div).floor();
       if (r.lte(0)) {
+        terms.shift();
         w = w.sub(k);
         if (pulse) pulseBonus = pulseBonus.add(k);
         continue;
       }
       const rNum = r.toNumber();
-      if (rNum > 500) return { kind: "fgh", index: omegaPow(exp), arg: w, approx: true };
+      if (rNum > CHORUS_FUND) return finish();
+      terms.shift();
       addTerm(fund(exp, rNum), k);
       if (pulse) pulseBonus = pulseBonus.add(k);
     }
   }
   return { kind: "num", mag: w.add(nStart).add(pulseBonus) };
 }
+
+/** Returns the sum of floor((a + j) / d) over j below m. */
+function floorSum(a: Decimal, m: Decimal, d: number): Decimal {
+  const prefix = (x: Decimal): Decimal => {
+    const q = x.div(d).floor();
+    return q.mul(q.sub(1)).mul(d).div(2).add(q.mul(x.sub(q.mul(d))));
+  };
+  return prefix(a.add(m)).sub(prefix(a));
+}
+
+/** Evaluates the slow-growing value G_alpha(c) for a counter of any size. */
+function slowAt(alpha: Ord, c: Decimal): Decimal {
+  if (c.lt(EXACT_INT)) return slow(alpha, c.toNumber());
+  let sum = new Decimal(0);
+  for (const t of alpha) sum = sum.add(c.pow(slowAt(t.exp, c)).mul(t.coef));
+  return sum;
+}
+
+const EXACT_INT = 2 ** 53;
+const GROUPED_CUTS = 4096;
 
 function evalCanopyPulseHardy(alpha: Ord, n0: number, divisor: number): Strength {
   const div = 2 * divisor;
@@ -466,41 +566,50 @@ function evalCanopyPulseHardy(alpha: Ord, n0: number, divisor: number): Strength
     }
     terms.push({ exp, coef: count });
   };
+  const finish = (): Strength => {
+    for (const t of terms) {
+      const r = n.div(div).floor();
+      const heads = slowAt([{ exp: t.exp, coef: 1 }], r);
+      const cuts = r.lt(EXACT_INT) ? nonRootTerm(t.exp, r.toNumber()) : heads.div(r.sub(1));
+      n = n.add(cuts.mul(t.coef));
+      bare = bare.add(heads.mul(t.coef));
+    }
+    return { kind: "num", mag: n.add(bare) };
+  };
   while (terms.length > 0 && isZero(terms[terms.length - 1].exp)) bare = bare.add(terms.pop()!.coef);
   let steps = 0;
   while (terms.length > 0) {
-    if (++steps > 600) return { kind: "fgh", index: omegaPow(terms[0].exp), arg: n, approx: true };
-    const top = terms.shift()!;
+    if (++steps > CHORUS_STEPS) return finish();
+    const top = terms[0];
     const exp = top.exp;
     const k = top.coef;
     if (isSucc(exp)) {
-      const prev = pred(exp);
-      let spawned: Decimal;
-      if (k.lte(64) && n.lt(1e12)) {
-        spawned = new Decimal(0);
-        for (let i = 0; i < k.toNumber(); i++) {
-          spawned = spawned.add(n.div(div).floor());
-          n = n.add(1);
-        }
-      } else {
-        spawned = k.mul(n.add(k.sub(1).div(2))).div(div).floor();
-        n = n.add(k);
-      }
-      addTerm(prev, spawned);
-    } else {
-      const r = n.div(div).floor();
-      if (r.lte(0)) {
-        const skip = Decimal.min(k, Math.max(1, div - n.toNumber()));
-        n = n.add(skip);
-        if (k.gt(skip)) addTerm(exp, k.sub(skip));
-        continue;
-      }
-      const rNum = r.toNumber();
-      if (rNum > 500) return { kind: "num", mag: n.pow(powBig(2, r)) };
-      const take = k.gt(16) ? k : new Decimal(1);
-      addTerm(fund(exp, rNum), take);
-      n = n.add(take);
-      if (k.gt(take)) addTerm(exp, k.sub(take));
+      terms.shift();
+      addTerm(pred(exp), floorSum(n, k, div));
+      n = n.add(k);
+      continue;
+    }
+    const r = n.div(div).floor();
+    if (r.lte(0)) {
+      terms.shift();
+      const skip = Decimal.min(k, Math.max(1, div - n.toNumber()));
+      n = n.add(skip);
+      if (k.gt(skip)) addTerm(exp, k.sub(skip));
+      continue;
+    }
+    if (r.toNumber() > CHORUS_FUND) return finish();
+    terms.shift();
+    if (k.gt(GROUPED_CUTS)) {
+      addTerm(fund(exp, r.toNumber()), k);
+      n = n.add(k);
+      continue;
+    }
+    for (let left = k.toNumber(); left > 0; ) {
+      const x = n.toNumber();
+      const g = Math.min(left, div - (x % div));
+      addTerm(fund(exp, Math.floor(x / div)), new Decimal(g));
+      n = n.add(g);
+      left -= g;
     }
   }
   return { kind: "num", mag: n.add(bare) };
@@ -635,75 +744,97 @@ function evalChorusCanopyBlood(alpha: Ord, startN: number, divisor: number, puls
   return { kind: "num", mag: blows.add(bare) };
 }
 
-function sumFloorDiv(start: number, count: number, div: number): Decimal {
-  if (count <= 0) return new Decimal(0);
-  if (div <= 1) return new Decimal(count).mul(2 * start + count - 1).div(2);
-  const full = Math.floor(count / div);
-  const rem = count - full * div;
-  const q0 = Math.floor(start / div);
-  const r0 = start - q0 * div;
-  let total = new Decimal(0);
-  if (full > 0) {
-    const firstBlock = q0 * div + r0;
-    total = total.add(new Decimal(full).mul(2 * firstBlock + (full - 1) * div).div(2));
-  }
-  const tailStart = start + full * div;
-  for (let j = 0; j < rem; j++) total = total.add(Math.floor((tailStart + j) / div));
-  return total;
+function ordKey(a: Ord): string {
+  let out = "";
+  for (const t of a) out += `${t.coef}(${ordKey(t.exp)})`;
+  return out;
 }
+
+const DEPTH_TOP = 8;
+const DEPTH_EXACT = 64;
+const DEPTH_PANELS = 4;
+const DEPTH_LOOP = 2048;
+const DEPTH_SMALL = 1e6;
+const DEPTH_BUDGET = 400;
 
 function evalChorusDepthFirst(alpha: Ord, divisor: number, pulse: boolean, torch: boolean, startN: number): Strength {
   const div = divisor * (pulse ? 2 : 1);
+  const heal = pulse ? 1 : 0;
   const memo = new Map<string, Decimal>();
-  let budget = 128;
-  const neckBlows = (exp: Ord, bg: number): Decimal => {
-    if (isZero(exp)) return new Decimal(1);
-    const k = finiteValue(exp);
-    if (torch && k !== null) return new Decimal(k + 1);
-    const r = Math.floor((bg + 1) / div);
-    if (r <= 0) return new Decimal(pulse ? 1 : 0);
-    if (k === 1) return new Decimal(r + (pulse ? 1 : 0));
-    if (k === 2) {
-      const inner = sumFloorDiv(bg + 1, r, div);
-      return inner.add(pulse ? r + 1 : 0);
+  let budget = DEPTH_BUDGET;
+  const seared = (exp: Ord, r: number): Decimal => {
+    let total = new Decimal(1);
+    let cur = exp;
+    for (let steps = 0; !isZero(cur); steps++) {
+      if (isSucc(cur)) {
+        const k = cur[cur.length - 1].coef;
+        total = total.add(k);
+        cur = dropTail(cur, k);
+      } else if (r <= 0) return total.add(heal);
+      else if (steps > CUT_WALK) return total.add(slow(cur, r));
+      else {
+        total = total.add(heal);
+        cur = fund(cur, r);
+      }
     }
-    if (k === null) return slow([{ exp, coef: 1 }], Math.max(2, r)).add(pulse ? 1 : 0);
-    const key = `${k}:${bg}`;
+    return total;
+  };
+  const prefix = (y: number): number => {
+    const q = Math.floor(y / div);
+    return (q * (q - 1) * div) / 2 + q * (y - q * div);
+  };
+  const square = (x: number): number => {
+    const r = Math.floor((x + 1) / div);
+    return r <= 0 ? heal : heal * (1 + r) + prefix(x + 1 + r) - prefix(x + 1);
+  };
+  const blows = (exp: Ord, x: number): Decimal => {
+    if (isZero(exp)) return new Decimal(1);
+    const r = Math.floor((x + 1) / div);
+    if (torch) return seared(exp, r);
+    if (r <= 0) return new Decimal(heal);
+    const k = finiteValue(exp);
+    if (k === 1) return new Decimal(heal + r);
+    if (k === 2) return x < DEPTH_SMALL ? new Decimal(square(x)) : floorSum(new Decimal(x + 1), new Decimal(r), div).add(heal * (1 + r));
+    const key = `${ordKey(exp)}:${x}`;
     const hit = memo.get(key);
     if (hit) return hit;
+    const floor = slow([{ exp, coef: 1 }], r);
     let out: Decimal;
-    const prev = pred(exp);
-    if (k <= 4 && r <= 16 && budget > 0) {
-      budget--;
-      out = new Decimal(pulse ? 1 : 0);
-      for (let j = 0; j < r; j++) out = out.add(neckBlows(prev, bg + j));
-    } else {
-      const mid = Math.min(1e9, bg + Math.floor(r / 2));
-      out = neckBlows(prev, mid).mul(r).add(pulse ? 1 : 0);
-    }
-    if (memo.size < 256) memo.set(key, out);
+    if (--budget < 0 || floor.gt(EXACT_INT)) out = floor;
+    else if (isSucc(exp)) out = range(pred(exp), x, r).add(heal);
+    else out = blows(fund(exp, r), x).add(heal);
+    memo.set(key, out);
     return out;
+  };
+  const range = (exp: Ord, lo: number, count: number): Decimal => {
+    if (count <= 0) return new Decimal(0);
+    const k = finiteValue(exp);
+    if (k !== null && (torch || k === 0)) return new Decimal(count * (k + 1));
+    if (k === 1) return floorSum(new Decimal(lo + 1), new Decimal(count), div).add(heal * count);
+    if (k === 2 && count <= DEPTH_LOOP && lo + count < DEPTH_SMALL) {
+      let sum = 0;
+      for (let j = 0; j < count; j++) sum += square(lo + j);
+      return new Decimal(sum);
+    }
+    if (count <= DEPTH_EXACT) {
+      let sum = new Decimal(0);
+      for (let j = 0; j < count; j++) sum = sum.add(blows(exp, lo + j));
+      return sum;
+    }
+    let sum = new Decimal(0);
+    const top = count - DEPTH_TOP;
+    for (let j = top; j < count; j++) sum = sum.add(blows(exp, lo + j));
+    const h = (top - 1) / DEPTH_PANELS;
+    let area = new Decimal(0);
+    for (let i = 0; i <= DEPTH_PANELS; i++) area = area.add(blows(exp, lo + Math.round(i * h)).mul(i === 0 || i === DEPTH_PANELS ? 1 : i % 2 === 1 ? 4 : 2));
+    return sum.add(area.mul(h / 3)).add(blows(exp, lo).add(blows(exp, lo + top - 1)).div(2)).floor();
   };
   let sum = new Decimal(startN);
   let bg = rootNecksOrd(alpha);
   for (let i = alpha.length - 1; i >= 0; i--) {
     const t = alpha[i];
-    if (isZero(t.exp)) {
-      sum = sum.add(t.coef);
-      bg -= t.coef;
-      continue;
-    }
-    const reps = Math.min(t.coef, 64);
-    if (t.coef <= 64) {
-      for (let j = 0; j < reps; j++) {
-        bg--;
-        sum = sum.add(neckBlows(t.exp, bg));
-      }
-    } else {
-      const midBg = bg - Math.ceil(t.coef / 2);
-      bg -= t.coef;
-      sum = sum.add(neckBlows(t.exp, Math.max(0, midBg)).mul(t.coef));
-    }
+    bg -= t.coef;
+    sum = sum.add(isZero(t.exp) ? new Decimal(t.coef) : range(t.exp, bg, t.coef));
   }
   return { kind: "num", mag: sum };
 }
@@ -757,7 +888,23 @@ function rootNecksTerm(t: Bu.B): number {
   return n;
 }
 
+const PSI_EXACT_BLOWS = 64;
+const PSI_EXACT_DEPTH = 4;
+
+/** Plays a short Buchholz duel blow by blow, or returns null when it runs long. */
+function psiExact(rules: Rules, f: Fighter): Strength | null {
+  let b: TermBattle = { term: f.term!, n: f.n0, regrew: 0, gain: 0, mark: null };
+  for (let i = 0; i < PSI_EXACT_BLOWS; i++) {
+    if (b.term.length === 0 || b.collapsed) return { kind: "num", mag: new Decimal(shownTerm(b, rules, f.n0)) };
+    if (termDepth(b.term) > PSI_EXACT_DEPTH) return null;
+    b = strikeTerm(b, rules, f, PSI_EXACT_BLOWS);
+  }
+  return null;
+}
+
 function psiBattle(rules: Rules, f: Fighter): Strength {
+  const exact = psiExact(rules, f);
+  if (exact) return exact;
   const spire = f.aspect === "spire";
   const baseTerm = spire ? f.term![0].a.filter((s) => s.a.length > 0 || s.v > 0) : f.term!.filter((s) => s.a.length > 0 || s.v > 0);
   const core = baseTerm.length > 0 ? baseTerm : f.term!;
@@ -767,7 +914,6 @@ function psiBattle(rules: Rules, f: Fighter): Strength {
   const blood = Boolean(rules.blood);
   const startN = f.n0;
   const w0 = rootNecksTerm(f.term!);
-  const moly = f.aspect === "moly";
   const torchDown = torch && !spire;
 
   const makeH = (arg: number, approx = false): Strength => ({
@@ -785,7 +931,7 @@ function psiBattle(rules: Rules, f: Fighter): Strength {
     term: core,
     key: slowKey(core),
     label: coreLabel,
-    arg: new Decimal(moly && arg >= 2 ? Math.max(arg, f.rawN0) : arg),
+    arg: new Decimal(arg),
     slow: true,
     approx: false,
     add: addN,
@@ -839,9 +985,8 @@ function psiBattle(rules: Rules, f: Fighter): Strength {
   const effectiveN = startN + f.brood;
   if (blood) {
     if (!f.pulse) return { kind: "num", mag: new Decimal(effectiveN) };
-    if (effectiveN >= 6 * f.divisor) return makeH(Math.max(3, Math.floor(effectiveN / (2 * f.divisor))), true);
-    if (effectiveN >= 4 * f.divisor) return { kind: "num", mag: new Decimal(effectiveN + 100) };
-    return { kind: "num", mag: new Decimal(effectiveN) };
+    const fixed = Math.min(3, Math.floor(effectiveN / (2 * f.divisor)));
+    return fixed >= 2 ? makeG(fixed, effectiveN) : { kind: "num", mag: new Decimal(effectiveN) };
   }
 
   const r = effRegrowth(effectiveN, f.divisor, f.pulse);
@@ -950,9 +1095,13 @@ export function evaluate(rules: Rules, f: Fighter): Strength {
         cur = cur.add(t.coef);
         continue;
       }
-      const reps = Math.min(t.coef, 256);
-      for (let j = 0; j < reps; j++) {
-        const r = evalGenHardyCtx(t.exp, cur, ctx);
+      const k = finiteValue(t.exp);
+      if (k !== null) {
+        cur = cur.add(t.coef * (k + 1));
+        continue;
+      }
+      for (let j = 0; j < t.coef; j++) {
+        const r = j < TORCH_COPIES ? evalGenHardyCtx(t.exp, cur, ctx) : ({ kind: "fgh", index: add(t.exp, nat(1)), arg: cur, approx: true } as const);
         if (ctx.collapsed) return { kind: "num", mag: (r.kind === "num" ? r.mag : cur).add(ctx.drained) };
         if (r.kind === "num") {
           cur = r.mag.add(1);
@@ -992,9 +1141,25 @@ export function battle(rules: Rules, f: Fighter): Strength {
   return evaluate(rules, prepare(rules, f));
 }
 
-/** Orders counts: numbers below symbols, symbols by Hardy index, then argument. */
-export function cmpStrength(a: Strength, b: Strength): number {
-  if (a.kind === "num" || b.kind === "num") return a.kind !== b.kind ? (a.kind === "num" ? -1 : 1) : (a as { mag: Decimal }).mag.cmp((b as { mag: Decimal }).mag);
+const settledFgh = new WeakMap<object, Strength>();
+
+/** Applies the lowest terms of an H symbol while the result fits a Decimal. */
+function settled(s: Strength): Strength {
+  if (s.kind !== "fgh") return s;
+  let out = settledFgh.get(s);
+  if (!out) {
+    const h = hardy(s.index, s.arg);
+    settledFgh.set(s, (out = h.kind === "num" ? h : { ...h, approx: s.approx }));
+  }
+  return out;
+}
+
+/** Orders counts: numbers below symbols past Decimal range, symbols by Hardy index, then argument. */
+export function cmpStrength(x: Strength, y: Strength): number {
+  const a = settled(x);
+  const b = settled(y);
+  if (a.kind === "num" && b.kind === "num") return a.mag.cmp(b.mag);
+  if (a.kind === "num" || b.kind === "num") return a.kind === "num" ? -1 : 1;
   if (a.kind === "fgh" && b.kind === "fgh") return cmp(a.index, b.index) || a.arg.cmp(b.arg);
   const ka = a.kind === "term" ? a.key : ordTerm(a.index);
   const kb = b.kind === "term" ? b.key : ordTerm(b.index);
@@ -1140,6 +1305,13 @@ function cutCopies(e: Ord, j: number, n: Decimal, rules: Rules, f: Fighter): Dec
   return cur;
 }
 
+/** Whether strike resolves the next blow itself instead of deferring to consume. */
+function direct(b: Battle, rules: Rules, f: Fighter): boolean {
+  const t = b.ord[f.canopy ? 0 : b.ord.length - 1];
+  if (isZero(t.exp) || (rules.torch && isSucc(t.exp))) return true;
+  return Number.isFinite(copiesAt(f, b.ord, rules.lull && !b.mark ? new Decimal(f.n0) : b.n));
+}
+
 /** Cuts j whole copies of the active term; complex rules try exact short sim before deferring to tally. */
 export function consume(b: Battle, rules: Rules, f: Fighter, j: number): Battle {
   const i = f.canopy ? 0 : b.ord.length - 1;
@@ -1153,7 +1325,7 @@ export function consume(b: Battle, rules: Rules, f: Fighter, j: number): Battle 
   if (rules.blood || f.regrowth.kind === "chorus" || f.pulse) {
     if (curShown.isFinite()) {
       let cur = b;
-      for (let step = 0; step < 256 && cur.ord.length > 0 && !cur.collapsed; step++) {
+      for (let step = 0; step < 256 && cur.ord.length > 0 && !cur.collapsed && direct(cur, rules, f); step++) {
         cur = strike(cur, rules, f, 1);
         if (cmp(cur.ord, rest) === 0 || cur.ord.length === 0) return { ...cur, regrew: 0, floor };
       }
@@ -1476,14 +1648,6 @@ export class Unfold {
 
 const SEEK_STEPS = 256;
 const SEEK_EVALS = 400;
-
-function dropTail(e: Ord, m: number): Ord {
-  const out = e.slice();
-  const last = out[out.length - 1];
-  if (last.coef > m) out[out.length - 1] = { exp: last.exp, coef: last.coef - m };
-  else out.pop();
-  return out;
-}
 
 function totalAfter(b: Battle, rules: Rules, f: Fighter, j: number, goal: Decimal): Decimal | null {
   const total = shown(j > 0 ? consume(b, rules, f, j) : b, rules, f.n0);

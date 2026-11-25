@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { ASPECTS, COLLAPSE, CORE, LAWS, OPPONENTS, PERKS, type PerkId, ROUTES, SAVE_KEY, SAVE_VERSION, type Style } from "../config";
+import { ASPECTS, COLLAPSE, CORE, LAWS, OPPONENTS, PERKS, type PerkId, ROUTES, SAVE_KEY, SAVE_VERSION, STEADY, type Style } from "../config";
 import type { GiftMode } from "../math/battle";
 import { OmegaNum } from "../math/hyper";
 import { stepPlayground } from "./playground";
@@ -336,11 +336,38 @@ function moveSandals(raw: unknown): void {
   obj.tree = { root: level };
 }
 
+/** Restarts the Arena of a pre-rework save and frees its tree. */
+function restartArena(raw: unknown): void {
+  const obj = raw as { version?: unknown; arena?: unknown; tree?: { root?: unknown; held?: unknown } } | null;
+  if (!obj || typeof obj !== "object" || Number(obj.version ?? 0) >= ARENA_REWORK) return;
+  Reflect.deleteProperty(obj, "arena");
+  if (obj.tree && typeof obj.tree === "object") {
+    obj.tree.root = 0;
+    Reflect.deleteProperty(obj.tree, "held");
+  }
+}
+
+const ARENA_TRIM = 5;
+const OLD_STEADY = 6;
+
+/** Drops Steady rungs past 10 and the Moly from a version 4 save. */
+function trimArena(raw: unknown): void {
+  const obj = raw as { version?: unknown; arena?: { steady?: unknown; pick?: unknown; aspects?: unknown; aspect?: unknown } } | null;
+  const a = obj?.arena;
+  if (!a || typeof a !== "object" || Number(obj.version ?? 0) >= ARENA_TRIM) return;
+  const top = STEADY.length - 1;
+  if (typeof a.steady === "number") a.steady = Math.min(a.steady, top);
+  if (typeof a.pick === "number") a.pick = a.pick >= OLD_STEADY ? a.pick - OLD_STEADY + STEADY.length : Math.min(a.pick, top);
+  if (Array.isArray(a.aspects)) a.aspects = a.aspects.slice(0, ASPECTS.length);
+  if (typeof a.aspect === "number" && a.aspect >= ASPECTS.length) a.aspect = -1;
+}
+
 /** Parses a save and records playground progress it already proves; saves from before the Arena rework restart the Arena. */
 export function deserialize(text: string): State {
   const raw: unknown = JSON.parse(text, revive);
   moveSandals(raw);
-  if (raw && typeof raw === "object" && Number((raw as { version?: unknown }).version ?? 0) < ARENA_REWORK) Reflect.deleteProperty(raw, "arena");
+  restartArena(raw);
+  trimArena(raw);
   movePerkSwitches(raw);
   renameOpponents(raw);
   movePuzzles(raw);
