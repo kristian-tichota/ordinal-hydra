@@ -1,7 +1,8 @@
 import { BASELESS } from "../../src/config";
 import { buyUpgrade, canEnter, canMaximize, enterChallenge, exitChallenge, factorShift, markup, maxAll, maximize, successor } from "../../src/game/actions";
 import { enterOmega, exitOmega, omegaOpen } from "../../src/game/omega";
-import { base, baselessLevel, canMarkup, hasFunction, markupGain, omegaComp, omegaSum, shiftAllowed, shiftCost, upgradeCost } from "../../src/game/rules";
+import { canEnterVerse } from "../../src/game/verse";
+import { base, baselessLevel, canMarkup, has, hasFunction, markupGain, omegaComp, omegaSum, shiftAllowed, shiftCost, upgradeCost } from "../../src/game/rules";
 import type { State } from "../../src/game/state";
 import { harvestDue } from "./collapse";
 import type { Journal } from "./journal";
@@ -36,10 +37,13 @@ const DARK_UPGRADES = [1, 5, 9, 13, 2, 3, 6, 7, 11, 14, 15, 19, 23];
 /** Challenge 7 adds Challenges 3 to 5, so base 5 below 1e270 OP comes first. */
 const SEVEN_UPGRADES = [2, 6, 10, ...DARK_UPGRADES];
 const DYNAMIC_PATH = [1, 5, 9, 13];
+const DYNAMIC = 13;
 /** Omega Challenge 1 completions that give 13 Challenge 8 completions and so Function 51. */
 const BASELESS_OMEGA = 2.85;
 const WIDE = 61;
 const DARK_MS = 24 * 3600e3;
+/** Farm length while the Incrementyverse waits for more Dark Manifold and ℵω levels. */
+const PORTAL_FARM_MS = 7 * 24 * 3600e3;
 /** Omega Challenges that grow Factor Boosts before banking Incrementy. */
 const BOOST_FIRST = [2, 4];
 /** Omega Challenges that complete Challenge 8 before banking Incrementy. */
@@ -129,7 +133,7 @@ export class OmegaPolicy {
   private pick(s: State): number {
     if (!(harvestDue(s) || s.collapse.seconds < FRESH_S)) return 0;
     const now = progress(s);
-    for (const n of [NINE, 1, 2, 3, 4, 5, 6, DARK_RUN, SEVEN_RUN]) {
+    for (const n of canEnterVerse(s) ? [DARK_RUN] : [NINE, 1, 2, 3, 4, 5, 6, DARK_RUN, SEVEN_RUN]) {
       if (n === NINE ? !canEnter(s, NINE) : n === DARK_RUN ? !this.darkOpen(s) : n === SEVEN_RUN ? !this.sevenOpen(s) : !omegaOpen(s, n)) continue;
       const last = this.left.get(n);
       if (!last) return n;
@@ -172,6 +176,10 @@ export class OmegaPolicy {
     const done = omegaComp(s, n);
     if (done > 0) this.journal.first(s.playedMs, `omega ${n}`, `${done.toFixed(2)} completions`);
     if (done >= MILESTONES[n - 1]) this.journal.first(s.playedMs, `omega ${n} achievement`, `${done.toFixed(2)} completions`);
+    if (n === 1 && !r.dark) {
+      for (const u of DYNAMIC_PATH) buyUpgrade(s, u);
+      s.collapse.qol.autoBuy = has(s, DYNAMIC);
+    }
     if (r.phase === "boost") return this.boost(s, r);
     if (r.phase === "eight") return this.eight(s, r);
     if (r.phase === "dark") return this.dark(s, r);
@@ -242,9 +250,10 @@ export class OmegaPolicy {
     if (s.playedMs - r.grewAt < WARM_MS) return true;
     if (r.until < 0) {
       const rate = s.decrementy / Math.max(1, s.playedMs - r.grewAt);
-      const goal = seven ? SUPERLIMINAL : this.sing.farmGoal(s, rate);
+      const limit = canEnterVerse(s) ? PORTAL_FARM_MS : DARK_MS;
+      const goal = seven ? SUPERLIMINAL : this.sing.farmGoal(s, rate, limit);
       const wait = goal > 0 ? (goal - s.decrementy) / rate : 0;
-      r.until = s.playedMs + (wait <= DARK_MS ? Math.max(0, wait) : 0);
+      r.until = s.playedMs + (wait <= limit ? Math.max(0, wait) : 0);
       this.journal.note(s.playedMs, "omega", `farm ${((r.until - s.playedMs) / 60_000).toFixed(0)} min · decrementy ${(rate * 3600e3).toExponential(2)} per hour`);
     }
     if (s.playedMs >= r.until) this.exit(s, r, `${s.dark.manifolds.toExponential(2)} Dark Manifolds · decrementy ${s.decrementy.toExponential(2)}`);
@@ -290,6 +299,7 @@ export class OmegaPolicy {
   private exit(s: State, r: Run, what: string): boolean {
     const n = s.omega.active;
     exitOmega(s);
+    s.collapse.qol.autoBuy = true;
     s.collapse.autoBoost = true;
     s.collapse.autoShift = true;
     s.autoMarkup = true;

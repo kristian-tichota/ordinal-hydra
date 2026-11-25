@@ -1,7 +1,7 @@
 import { ALEPH_UPGRADES, BASELESS, CORE, DARK, DARK_UPGRADES, FUNCTIONS, KEY_UPGRADES, OMEGA, SINGULARITY, UPGRADES } from "../../src/config";
 import { canComplete, canEnter, completeChallenge, enterChallenge, exitChallenge, factorShift, markup, maxAll } from "../../src/game/actions";
 import { boostTime } from "../../src/game/collapse";
-import { base, baselessLevel, canMarkup, shiftCostAt, clockSpeed, darkSacrifice, double, eightGoal, functionCount, dynamicCap, hasAleph, hasFunction, inVerse, manifoldEffect, markupGain, milestone, omegaComp, ordPoints, shiftAllowed, shiftCost, singLevel } from "../../src/game/rules";
+import { base, baselessLevel, canMarkup, completionSum, shiftCostAt, clockSpeed, darkSacrifice, double, eightGoal, functionCount, dynamicCap, hasAleph, hasFunction, inVerse, manifoldEffect, markupGain, milestone, omegaComp, ordPoints, shiftAllowed, shiftCost, singLevel } from "../../src/game/rules";
 import { buyDark, buyFunction, canBuyFunction, darkHeld, darkUnlocked, functionsUnlocked, getDarkManifolds, raiseSingularity, singularityCost, singularityUnlocked } from "../../src/game/singularity";
 import { respecFunctions } from "../../src/game/omega";
 import { buyOmega } from "../../src/game/collapse";
@@ -72,6 +72,8 @@ const EARLY_GAP_MS = 12 * 3600e3;
 const EARLY_FARM_MS = 12 * 3600e3;
 const KEEP_ALEPH = 9;
 const TRICK_RP = 2;
+/** Played time between expensive re-evaluations: the fastest level and Challenge 8 entry. */
+const RECHECK_MS = 30_000;
 
 /** Achievements earned inside a completed Challenge by staying in it. */
 const CHORES: readonly { id: number; c: number }[] = [
@@ -314,6 +316,10 @@ export class SingularityPolicy {
   private push = { best: 0, flat: 0, idle: false };
   private high = false;
   private farmedAt = -Infinity;
+  private builtKey = "";
+  private fastAt = -Infinity;
+  private fastLevel = 1;
+  private eightAt = -Infinity;
   private bankedAt = -Infinity;
   private chore: Chore | null = null;
   private readonly choreAt = new Map<number, number>();
@@ -434,7 +440,10 @@ export class SingularityPolicy {
   private functions(s: State): void {
     const list = this.wanted(s);
     if (!list) return;
+    const key = `${list.join()}|${s.sing.bought.join()}|${functionCount(s)}|${completionSum(s)}|${s.baseless.points >= BASELESS.respecCost}|${baselessLevel(s)}|${s.records.achievements.length}|${s.collapse.bestFbps >= SINGULARITY.fourthShiftFbps}`;
+    if (key === this.builtKey) return;
     this.into(s, list);
+    this.builtKey = key;
   }
 
   /** Respecs when buying on cannot reach the build, buys it, and returns whether it is owned. */
@@ -484,7 +493,13 @@ export class SingularityPolicy {
     else if (s.challenge > 0 || this.eight || this.pinned || (s.omega.active === 1 && s.omega.pair.includes(EIGHT))) this.set(s, 1);
     else if (bank) this.set(s, Math.min(top, Math.ceil(s.ord / BHO) + 1));
     else if (s.omega.active === 0 && s.boosts < CHEAP_BOOSTS) this.set(s, top);
-    else this.set(s, this.fastest(s, top));
+    else {
+      if (s.playedMs >= this.fastAt || this.fastLevel > top) {
+        this.fastLevel = this.fastest(s, top);
+        this.fastAt = s.playedMs + RECHECK_MS;
+      }
+      this.set(s, this.fastLevel);
+    }
   }
 
   private set(s: State, level: number): void {
@@ -531,6 +546,8 @@ export class SingularityPolicy {
       this.journal.note(s.playedMs, "enter", `Challenge ${k.c} for achievement ${k.id}`);
       return;
     }
+    if (s.playedMs < this.eightAt) return;
+    this.eightAt = s.playedMs + RECHECK_MS;
     const target = eightTarget(s, this.wideOk(s));
     const wide = target === WIDE_SHIFTS;
     const gain = bestCapOp(s, target) >= bestGoal(s);
@@ -567,12 +584,12 @@ export class SingularityPolicy {
   }
 
   /** Returns the decrementy a farm aims for: many Dark Manifolds, the next level, or 0. */
-  farmGoal(s: State, rate: number): number {
+  farmGoal(s: State, rate: number, limit = this.farmLimit(s)): number {
     const per = darkLog(s);
     const many = FARM_GAIN * Math.max(1, s.dark.manifolds) * per;
     if (rate * FARM_MS >= many) return many;
     const next = (this.dmCost(s) + darkSacrifice(s)) * per;
-    if (rate * this.farmLimit(s) >= next) return next;
+    if (rate * limit >= next) return next;
     return hasAleph(s, KEEP_ALEPH) || s.playedMs < this.farmedAt + EARLY_GAP_MS ? 0 : rate * EARLY_FARM_MS;
   }
 
