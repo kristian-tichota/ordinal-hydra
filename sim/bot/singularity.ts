@@ -7,6 +7,7 @@ import { respecFunctions } from "../../src/game/omega";
 import { buyOmega } from "../../src/game/collapse";
 import { log10Of } from "../../src/math/magnitude";
 import type { State } from "../../src/game/state";
+import { BHO } from "../../src/math/psi";
 import { harvestDue } from "./collapse";
 import type { Journal } from "./journal";
 
@@ -288,6 +289,13 @@ export class SingularityPolicy {
   private push = { best: 0, flat: 0, idle: false };
   private high = false;
 
+  /** Whether Challenge completions run inside an Omega Challenge. */
+  inOmega = false;
+  /** Whether the level stays at 1 outside Challenges. */
+  pinned = false;
+  /** Whether Omega Challenge 1 farms decrementy with the farm build at the cap. */
+  darkFarm = false;
+
   constructor(private readonly journal: Journal) {}
 
   /** Whether Challenge completions are being run or are still worth a try. */
@@ -385,7 +393,7 @@ export class SingularityPolicy {
   /** Returns the build the current activity wants: the farm build at a farmed cap, else the main build. */
   private wanted(s: State): Build | null {
     const e = this.eight;
-    if (s.omega.active !== 0) return MAIN;
+    if (s.omega.active !== 0) return this.darkFarm ? farmBuild(s) : MAIN;
     if (!e) return MAIN;
     return e.decAt < 0 && e.finish === 0 ? MAIN : null;
   }
@@ -440,8 +448,9 @@ export class SingularityPolicy {
       return;
     }
     const bank = this.bank !== null || (s.omega.active > 0 && !s.collapse.autoBoost);
-    if (s.challenge > 0 || this.eight) this.set(s, 1);
-    else if (bank || (s.omega.active === 0 && s.boosts < CHEAP_BOOSTS)) this.set(s, top);
+    if (s.challenge > 0 || this.eight || this.pinned || (s.omega.active === 1 && s.omega.pair.includes(EIGHT))) this.set(s, 1);
+    else if (bank) this.set(s, Math.min(top, Math.ceil(s.ord / BHO) + 1));
+    else if (s.omega.active === 0 && s.boosts < CHEAP_BOOSTS) this.set(s, top);
     else this.set(s, this.fastest(s, top));
   }
 
@@ -471,7 +480,7 @@ export class SingularityPolicy {
   /** Runs Challenges 1 to 8 for completions once the Singularity is unlocked. */
   private challenge(s: State): void {
     this.open = false;
-    if (s.omega.active > 0 && !s.collapse.autoBoost) return;
+    if (s.omega.active > 0 && !this.inOmega) return;
     if (this.eight) return this.inEight(s);
     if (this.run) return this.attempt(s);
     if (s.challenge !== 0) return;
@@ -499,13 +508,14 @@ export class SingularityPolicy {
 
   /** Whether a Challenge 8 farm with the farm build reaches its Dark Manifold goal in time. */
   private farmable(s: State): boolean {
+    if (s.omega.active !== 0) return false;
     const wide = this.wideOk(s);
     const rate = s.baseless.points >= TRICK_RP ? withBuild(s, farmBuild(s), () => capRate(s, wide)) : capRate(s, wide);
     return this.farmGoal(s, PESSIMISM * rate) > 0;
   }
 
   /** Returns the decrementy a farm aims for: many Dark Manifolds, the next level, or 0. */
-  private farmGoal(s: State, rate: number): number {
+  farmGoal(s: State, rate: number): number {
     const per = darkLog(s);
     const many = FARM_GAIN * Math.max(1, s.dark.manifolds) * per;
     if (rate * FARM_MS >= many) return many;

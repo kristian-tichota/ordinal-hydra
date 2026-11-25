@@ -119,7 +119,7 @@ export class Player {
     this.collapsing = new CollapsePolicy(this.journal);
     this.incrementy = new IncrementyPolicy();
     this.singularity = new SingularityPolicy(this.journal);
-    this.omega = new OmegaPolicy(this.journal);
+    this.omega = new OmegaPolicy(this.journal, this.singularity);
     this.verse = new VersePolicy(this.journal, Math.max(1, Math.round((habits.clicksPerSecond * habits.glanceMs) / 1000)));
     const planner = PLANNERS[habits.plan];
     if (!planner) throw new Error(`unknown plan ${habits.plan}`);
