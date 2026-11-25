@@ -1,6 +1,7 @@
 import { BASELESS } from "../../src/config";
 import { buyUpgrade, canEnter, canMaximize, enterChallenge, exitChallenge, factorShift, markup, maxAll, maximize, successor } from "../../src/game/actions";
 import { enterOmega, exitOmega, omegaOpen } from "../../src/game/omega";
+import { darkCost } from "../../src/game/singularity";
 import { canEnterVerse } from "../../src/game/verse";
 import { base, baselessLevel, canMarkup, has, hasFunction, markupGain, omegaComp, omegaSum, shiftAllowed, shiftCost, shiftCostAt, upgradeCost } from "../../src/game/rules";
 import type { State } from "../../src/game/state";
@@ -47,6 +48,9 @@ const DEEP_SHIFTS = 7;
 /** Markup OP at the base 4 cap relative to the wide base 5 cap. */
 const WIDE_DROP = 1e-10;
 const DARK_MS = 24 * 3600e3;
+/** Longest decrementy run, across its farm segments. */
+const DARK_TOTAL_MS = 7 * 24 * 3600e3;
+const GROWTH = 1;
 /** Longest farm while the Incrementyverse waits for more Dark Manifold and ℵω levels. */
 const PORTAL_FARM_MS = 3 * 24 * 3600e3;
 /** Omega Challenges that grow Factor Boosts before banking Incrementy. */
@@ -265,20 +269,26 @@ export class OmegaPolicy {
       if (r.capped) {
         this.sing.darkFarm = true;
         r.grewAt = s.playedMs;
+        r.mark = s.decrementy;
         this.journal.note(s.playedMs, "omega", `decrementy at base ${b} · ordinal ${s.ord.toExponential(2)}`);
       }
       return true;
     }
-    if (s.playedMs - r.grewAt < WARM_MS) return true;
-    if (r.until < 0) {
-      const rate = s.decrementy / Math.max(1, s.playedMs - r.grewAt);
-      const limit = canEnterVerse(s) ? PORTAL_FARM_MS : DARK_MS;
-      const goal = seven ? SUPERLIMINAL : this.sing.farmGoal(s, rate, limit);
-      const wait = goal > 0 ? (goal - s.decrementy) / rate : 0;
-      r.until = s.playedMs + (wait <= limit ? Math.max(0, wait) : 0);
-      this.journal.note(s.playedMs, "omega", `farm ${((r.until - s.playedMs) / 60_000).toFixed(0)} min · decrementy ${(rate * 3600e3).toExponential(2)} per hour`);
+    if (s.playedMs - r.grewAt < WARM_MS || s.playedMs < r.until) return true;
+    const rate = (s.decrementy - r.mark) / Math.max(1, s.playedMs - r.grewAt);
+    const limit = Math.min(canEnterVerse(s) ? PORTAL_FARM_MS : DARK_MS, r.since + DARK_TOTAL_MS - s.playedMs);
+    const level = seven ? SUPERLIMINAL : this.sing.farmGoal(s, rate, limit);
+    const growth = seven ? 0 : darkCost(s, GROWTH);
+    const goals = [level, growth].filter((g) => g > s.decrementy && (g - s.decrementy) / rate <= limit);
+    if (goals.length === 0 || !(rate > 0)) {
+      this.exit(s, r, `${s.dark.manifolds.toExponential(2)} Dark Manifolds · decrementy ${s.decrementy.toExponential(2)}`);
+      return true;
     }
-    if (s.playedMs >= r.until) this.exit(s, r, `${s.dark.manifolds.toExponential(2)} Dark Manifolds · decrementy ${s.decrementy.toExponential(2)}`);
+    const wait = (Math.min(...goals) - s.decrementy) / rate;
+    r.until = s.playedMs + wait + WARM_MS;
+    r.grewAt = s.playedMs + wait;
+    r.mark = s.decrementy + rate * wait;
+    this.journal.note(s.playedMs, "omega", `farm ${(wait / 60_000).toFixed(0)} min · decrementy ${(rate * 3600e3).toExponential(2)} per hour`);
     return true;
   }
 
