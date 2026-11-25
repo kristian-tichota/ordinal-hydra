@@ -27,7 +27,7 @@ A regrowth of zero copies removes the cut neck with its subtree. A collapse keep
 
 ## Ladders and Allies
 
-Each regular ladder first teaches its opponent's rules, then tiers bring allies: the rules of each ally join the duel, and the tier line shows the ally's token. Heracles' ladder follows the hydra's growth. In every other ladder, no build that first won a tier wins the next tier at the hydra where that tier first opens; the last tiers need three or four coordinated parts (for example Steady 5, Hydria, the Spire, and Brood against Lull with Blood-Price). Goals under equal rules increase; a tier with allies MAY have a lower goal than the tier before it.
+Each regular ladder first teaches its opponent's rules, then tiers bring allies: the rules of each ally join the duel, and the tier line shows the ally's token. Heracles' ladder follows the hydra's growth. In every other ladder, no build that first won a tier wins the next tier at the hydra where that tier first opens; the last tiers need three or four coordinated build parts. Goals under equal rules increase; a tier with allies MAY have a lower goal than the tier before it.
 
 A duel that wins no tier rests that opponent for 30 s, twice as long after each further loss in a row, at most 8 min; a win resets the rest. Saves from before version 6 restart the Arena and free the tree.
 
