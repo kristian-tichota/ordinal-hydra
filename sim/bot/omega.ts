@@ -19,6 +19,7 @@ const BUILD_MS = 2 * 3600e3;
 const BUILD_WINDOW_MS = 10 * 60_000;
 const BUILD_GROWTH = 1.2;
 const EIGHT_MS = 2 * 3600e3;
+const EIGHT_WARM_MS = 2 * 60_000;
 const STALE_MS = 30 * 60_000;
 const STALE_LOG = 0.1;
 const RETRY_MS = 4 * 3600e3;
@@ -176,6 +177,7 @@ export class OmegaPolicy {
     this.run = { n, dark, phase, since: s.playedMs, best: 0, grewAt: s.playedMs, mark: 0, boosts: s.boosts, boostsAt: s.playedMs, capped: false, until: -1 };
     s.collapse.autoBoost = phase === "boost";
     this.sing.inOmega = phase === "eight";
+    this.sing.recheck();
     if (dark) {
       s.autoMarkup = false;
       s.collapse.autoShift = false;
@@ -218,7 +220,7 @@ export class OmegaPolicy {
       r.grewAt = s.playedMs;
       if (s.playedMs - r.since < EIGHT_MS) return false;
     }
-    if (s.playedMs - r.grewAt < WARM_MS) return false;
+    if (s.playedMs - r.grewAt < EIGHT_WARM_MS) return false;
     if (s.challenge !== 0) exitChallenge(s);
     this.next(s, r, "bank");
     return true;
@@ -310,6 +312,7 @@ export class OmegaPolicy {
 
   private next(s: State, r: Run, phase: Phase): void {
     r.phase = phase;
+    this.sing.recheck();
     r.grewAt = s.playedMs;
     r.best = 0;
     r.mark = 0;

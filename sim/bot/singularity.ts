@@ -339,6 +339,11 @@ export class SingularityPolicy {
 
   constructor(private readonly journal: Journal) {}
 
+  /** Makes the next glance re-evaluate Challenge 8 entry. */
+  recheck(): void {
+    this.eightAt = 0;
+  }
+
   /** Whether Challenge completions are being run or are still worth a try. */
   get pending(): boolean {
     return this.run !== null || this.eight !== null || this.chore !== null || this.open;
