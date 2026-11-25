@@ -133,18 +133,25 @@ export class OmegaPolicy {
     return true;
   }
 
-  /** Picks the first open run whose last try is old enough and was followed by progress. */
+  /** Picks the due run that was left longest ago. */
   private pick(s: State): number {
     if (!(harvestDue(s) || s.collapse.seconds < FRESH_S)) return 0;
     const now = progress(s);
-    for (const n of canEnterVerse(s) ? [DARK_RUN] : [NINE, 1, 2, 3, 4, 5, 6, DARK_RUN, SEVEN_RUN]) {
+    const waiting = canEnterVerse(s);
+    let pick = 0;
+    let pickAt = Infinity;
+    for (const n of waiting ? [DARK_RUN] : [NINE, 1, 2, 3, 4, 5, 6, DARK_RUN, SEVEN_RUN]) {
       if (n === NINE ? !canEnter(s, NINE) : n === DARK_RUN ? !this.darkOpen(s) : n === SEVEN_RUN ? !this.sevenOpen(s) : !omegaOpen(s, n)) continue;
       const last = this.left.get(n);
-      if (!last) return n;
-      const grown = now.top > last.top + 1 || now.manifolds > last.manifolds || now.iups > last.iups || now.dark > last.dark + 1;
-      if ((grown && now.at - last.at >= RETRY_MS) || now.at - last.at >= LONG_RETRY_MS) return n;
+      const at = last?.at ?? -Infinity;
+      const grown = !last || now.top > last.top + 1 || now.manifolds > last.manifolds || now.iups > last.iups || now.dark > last.dark + 1;
+      const due = waiting || (grown && now.at - at >= RETRY_MS) || now.at - at >= LONG_RETRY_MS;
+      if (due && at < pickAt) {
+        pick = n;
+        pickAt = at;
+      }
     }
-    return 0;
+    return pick;
   }
 
   /** Whether Superliminal is the one decrementy achievement still missing. */
@@ -254,10 +261,9 @@ export class OmegaPolicy {
     if (s.playedMs - r.grewAt < WARM_MS) return true;
     if (r.until < 0) {
       const rate = s.decrementy / Math.max(1, s.playedMs - r.grewAt);
-      const limit = canEnterVerse(s) ? PORTAL_FARM_MS : DARK_MS;
-      const goal = seven ? SUPERLIMINAL : this.sing.farmGoal(s, rate, limit);
+      const goal = seven ? SUPERLIMINAL : this.sing.farmGoal(s, rate);
       const wait = goal > 0 ? (goal - s.decrementy) / rate : 0;
-      r.until = s.playedMs + (wait <= limit ? Math.max(0, wait) : 0);
+      r.until = s.playedMs + (canEnterVerse(s) ? PORTAL_FARM_MS : wait <= DARK_MS ? Math.max(0, wait) : 0);
       this.journal.note(s.playedMs, "omega", `farm ${((r.until - s.playedMs) / 60_000).toFixed(0)} min · decrementy ${(rate * 3600e3).toExponential(2)} per hour`);
     }
     if (s.playedMs >= r.until) this.exit(s, r, `${s.dark.manifolds.toExponential(2)} Dark Manifolds · decrementy ${s.decrementy.toExponential(2)}`);
