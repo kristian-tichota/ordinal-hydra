@@ -23,7 +23,7 @@ A battle starts from state `(α, n)`. Cutting a bare root head adds 1 to `n`; cu
 | Hermes | Lull, Hubris | Resets `n` per root neck and divides regrowth by entering `n₀` |
 | Philoctetes | Blood-Price, Volley | Breadth-first cutting with counter drain on regrowth |
 
-A regrowth of zero copies removes the cut neck with its subtree. A collapse keeps the count reached before the fatal cut.
+A regrowth of zero copies removes the cut neck with its subtree; a collapse keeps the count reached before the fatal cut.
 
 ## Weight Classes
 
@@ -38,13 +38,13 @@ Every tier belongs to one of four shared classes. The class limit is the largest
 
 ## Ladders and Allies
 
-Each ladder first teaches its opponent's rules, then tiers bring allies: the rules of each ally join the duel, and the tier line shows the ally's token. A tier MAY require main progress beyond its opponent's gate. Heracles' ladder follows the hydra's growth. Below the limit, every other tier MUST be won by one build family that the previous tier's answer does not match; at the limit, a weaker family that still needs one insight MAY also win. Goals within a class and rule set increase.
+Each ladder first teaches its opponent's rules, then tiers bring allies: the rules of each ally join the duel, and the tier line shows the ally's token. A tier MAY require main progress beyond its opponent's gate. Heracles' ladder follows the hydra's growth and pays no Laurels after its first tier. Below the limit, every other tier MUST stay won only by its intended build family; at the limit, its cheapest winning build MAY cost at most 3 Laurels less. Goals within a class and rule set increase.
 
-Laurels are scarce while tiers open: the build a tier needs can cost more than the Laurels earned so far, so the order of tiers is part of the puzzle. A duel that wins no tier rests that opponent for 30 s, twice as long after each further loss in a row, at most 8 min; a win resets the rest. Saves from before version 7 restart the Arena and free the tree. Arena tiers end before the first Factor Boost.
+## Laurel Route
 
-## Game Clock and Currencies
+The 13 Laurels cover only the costliest winning build, so abilities are bought and refunded between tiers. Along the intended route, each tier's cheapest winning build costs exactly the Laurels earned before it (at most one more), and no open tier costs less, so the order of tiers is forced by costs that only solving reveals. A duel that wins no tier rests that opponent for 30 s, twice as long after each further loss in a row, at most 8 min; a win resets the rest. Saves from before version 7 restart the Arena and free the tree. Arena tiers end before the first Factor Boost.
 
-The main game clock starts at `0.2×` real time and increases through the Tree (`tree.md`). Real time drives Arena rest timers, played time, and offline limits.
+## Currencies
 
-- **Laurels** (28) buy all Arena abilities (28 total cost), each gated by main-game progress. Refunding any ability returns Laurels immediately and rests all opponents for 2 min.
-- **Golden Apples** (162) buy Tree leaves. Perks unlock at specific tiers and toggle independently in the Perks grid.
+- **Laurels** (13) buy Arena abilities (44 total cost), each gated by main-game progress. Refunding any ability returns Laurels immediately and rests all opponents for 2 min.
+- **Golden Apples** (162) buy Tree leaves, which raise the game clock from `0.2×` real time (`tree.md`). Perks unlock at specific tiers and toggle independently in the Perks grid.
