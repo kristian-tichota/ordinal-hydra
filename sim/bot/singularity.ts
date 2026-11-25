@@ -1,7 +1,7 @@
 import { ALEPH_UPGRADES, BASELESS, CORE, DARK, DARK_UPGRADES, FUNCTIONS, KEY_UPGRADES, OMEGA, SINGULARITY, UPGRADES } from "../../src/config";
 import { canComplete, canEnter, completeChallenge, enterChallenge, exitChallenge, factorShift, markup, maxAll } from "../../src/game/actions";
 import { boostTime } from "../../src/game/collapse";
-import { base, baselessLevel, canMarkup, completionSum, shiftCostAt, clockSpeed, darkSacrifice, double, eightGoal, functionCount, dynamicCap, hasAleph, hasFunction, inVerse, manifoldEffect, markupGain, milestone, omegaComp, ordPoints, shiftAllowed, shiftCost, singLevel } from "../../src/game/rules";
+import { base, baselessLevel, canMarkup, completionSum, has, shiftCostAt, clockSpeed, darkSacrifice, double, eightGoal, functionCount, dynamicCap, hasAleph, hasFunction, inVerse, manifoldEffect, markupGain, milestone, omegaComp, ordPoints, shiftAllowed, shiftCost, singLevel } from "../../src/game/rules";
 import { buyDark, buyFunction, canBuyFunction, darkHeld, darkUnlocked, functionsUnlocked, getDarkManifolds, raiseSingularity, singularityCost, singularityUnlocked } from "../../src/game/singularity";
 import { respecFunctions } from "../../src/game/omega";
 import { buyOmega } from "../../src/game/collapse";
@@ -173,6 +173,11 @@ export function farmBuild(s: State): Build {
     }
   }
   return best;
+}
+
+/** Whether Challenge 8 ×16 is done and only Factor Boosts stand before the Omega Challenges. */
+function boostingForOmega(s: State): boolean {
+  return !has(s, KEY_UPGRADES.omega) && completionSum(s) >= (UPGRADES[KEY_UPGRADES.omega - 1].completions ?? Infinity);
 }
 
 /** Returns the highest level the Singularity can be set to. */
@@ -405,7 +410,7 @@ export class SingularityPolicy {
       return;
     }
     const early = !hasAleph(s, KEEP_ALEPH) && s.playedMs >= this.bankedAt + EARLY_GAP_MS;
-    if ((this.banked && !early) || s.omega.active !== 0 || s.challenge !== 0 || this.eight || this.run || this.open || !(harvestDue(s) || early)) return;
+    if (boostingForOmega(s) || (this.banked && !early) || s.omega.active !== 0 || s.challenge !== 0 || this.eight || this.run || this.open || !(harvestDue(s) || early)) return;
     this.bankedAt = s.playedMs;
     this.banked = true;
     this.bank = { gainAt: s.playedMs, mark: s.manifolds + s.iups[0] };
@@ -548,7 +553,7 @@ export class SingularityPolicy {
       this.journal.note(s.playedMs, "enter", `Challenge ${k.c} for achievement ${k.id}`);
       return;
     }
-    if (s.playedMs < this.eightAt) return;
+    if (s.playedMs < this.eightAt || boostingForOmega(s)) return;
     this.eightAt = s.playedMs + RECHECK_MS;
     const target = eightTarget(s, this.wideOk(s));
     const wide = target === WIDE_SHIFTS;
