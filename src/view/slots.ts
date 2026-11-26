@@ -9,6 +9,14 @@ export const UNPAINTED = 255;
 export const DEPTHS = 64;
 const TABLE = 4096;
 const TAU = Math.PI * 2;
+const CUT_AT = 0.62;
+const FALL_PUSH = 34;
+
+/** A carried duel frame: the node each new node splits from, and the node a removed key merges into. */
+export interface Carry {
+  readonly src: Int16Array;
+  mergeOf(key: number): number;
+}
 
 /** Pooled hydra nodes in typed arrays, matched across rebuilds by path key. */
 export class Slots {
@@ -49,6 +57,13 @@ export class Slots {
   readonly fuseY = new Float32Array(SLOTS);
   /** A dying slot's radius when it began to die. */
   readonly deathRadius = new Float32Array(SLOTS);
+  /** Whether a dying slot falls away rigidly with the piece above its cut. */
+  readonly falling = new Uint8Array(SLOTS);
+  /** The cut point a falling piece hangs from, and its velocity. */
+  readonly fallX = new Float32Array(SLOTS);
+  readonly fallY = new Float32Array(SLOTS);
+  readonly fallVX = new Float32Array(SLOTS);
+  readonly fallVY = new Float32Array(SLOTS);
 
   readonly order = new Int16Array(SLOTS);
   orderCount = 0;
@@ -78,8 +93,8 @@ export class Slots {
     for (let i = 0; i < SLOTS; i++) this.free[i] = SLOTS - 1 - i;
   }
 
-  /** Matches tree nodes to live slots by key; unmatched slots die, fusing into new nodes when asked. */
-  match(buf: TreeBuf, fuse = false): void {
+  /** Matches tree nodes to live slots by key; unmatched slots die, fusing into new nodes when asked, or splitting and falling as a carried frame says. */
+  match(buf: TreeBuf, fuse = false, carry: Carry | null = null): void {
     const stamp = ++this.stamp;
     for (let i = 0; i < buf.count; i++) {
       const p = i === 0 ? -1 : this.slotOf[buf.parent[i]];
@@ -132,7 +147,70 @@ export class Slots {
       this.restRadius[s] = 0;
     }
     if (fuse) this.fuse(buf, stamp);
+    else if (carry) this.carry(buf, carry, stamp);
     this.index();
+  }
+
+  /** Starts each new copy on the node it splits from; removed pieces merge into a grown node or fall from their cut. */
+  private carry(buf: TreeBuf, carry: Carry, stamp: number): void {
+    const { state, parent, born, died, into, fusing, x, y, key } = this;
+    for (let i = 1; i < buf.count; i++) {
+      const t = this.slotOf[i];
+      const j = carry.src[i];
+      const u = j >= 0 ? this.slotOf[j] : -1;
+      if (t < 0 || u < 0 || born[t] !== stamp || state[u] !== LIVE) continue;
+      x[t] = x[u];
+      y[t] = y[u];
+      this.radius[t] = this.radius[u];
+      this.growth[t] = 0;
+      this.len[t] = this.len[u];
+      this.vlen[t] = 0;
+      this.bend[t] = this.bend[u];
+      this.vbend[t] = 0;
+      this.turn[t] = this.turn[u];
+      this.tangentX[t] = this.tangentX[u];
+      this.tangentY[t] = this.tangentY[u];
+      this.phase[t] = this.phase[u];
+      this.fresh[t] = 0;
+    }
+    for (let s = 0; s < SLOTS; s++) {
+      const p = parent[s];
+      if (died[s] !== stamp || p < 0 || died[p] === stamp) continue;
+      const m = carry.mergeOf(key[s]);
+      const t = m >= 0 ? this.slotOf[m] : -1;
+      if (t >= 0) {
+        into[s] = t;
+        this.intoKey[s] = key[t];
+        fusing[s] = 1;
+        continue;
+      }
+      if (state[p] !== LIVE) continue;
+      const bx = x[p] + (x[s] - x[p]) * CUT_AT;
+      const by = y[p] + (y[s] - y[p]) * CUT_AT;
+      const dx = x[s] - bx;
+      const dy = y[s] - by;
+      const d = Math.sqrt(dx * dx + dy * dy) + 1e-6;
+      this.falling[s] = 1;
+      this.fallX[s] = bx;
+      this.fallY[s] = by;
+      this.fallVX[s] = (dx / d) * FALL_PUSH;
+      this.fallVY[s] = (dy / d) * FALL_PUSH;
+    }
+    for (let s = 0; s < SLOTS; s++) {
+      if (died[s] !== stamp) continue;
+      let a = parent[s];
+      while (a >= 0 && died[a] === stamp && parent[a] >= 0 && died[parent[a]] === stamp) a = parent[a];
+      if (a < 0 || died[a] !== stamp) continue;
+      this.falling[s] = this.falling[a];
+      into[s] = into[a];
+      this.intoKey[s] = this.intoKey[a];
+      fusing[s] = fusing[a];
+    }
+    for (let s = 0; s < SLOTS; s++) {
+      if (died[s] !== stamp || into[s] < 0) continue;
+      this.fuseX[s] = x[into[s]];
+      this.fuseY[s] = y[into[s]];
+    }
   }
 
   /** Transitions a live slot directly to dying for progressive sweep removal. */
@@ -278,6 +356,7 @@ export class Slots {
     this.fresh[s] = 1;
     this.into[s] = -1;
     this.fusing[s] = 0;
+    this.falling[s] = 0;
     this.born[s] = this.stamp;
     this.tangentX[s] = 0;
     this.tangentY[s] = -1;

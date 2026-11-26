@@ -10,7 +10,7 @@ import { HAPPY, type Interest, Moods, WINCE } from "./mood";
 import { Motion } from "./motion";
 import { Necks } from "./necks";
 import { Palette, toneOf } from "./palette";
-import { DYING, FREE, LIVE, SLOTS, Slots, UNPAINTED } from "./slots";
+import { type Carry, DYING, FREE, LIVE, SLOTS, Slots, UNPAINTED } from "./slots";
 import { Spring } from "./spring";
 import type { Textures } from "./textures";
 import type { TreeBuf } from "./tree";
@@ -146,10 +146,10 @@ export class HydraView {
     this.necks.commitTones();
   }
 
-  /** Matches the new tree against live nodes by key; unmatched nodes retract, or fuse into new nodes when asked. */
-  apply(buf: TreeBuf, fuse = false): void {
+  /** Matches the new tree against live nodes by key; unmatched nodes retract, fuse into new nodes when asked, or split and fall as a carried frame says. */
+  apply(buf: TreeBuf, fuse = false, carry: Carry | null = null): void {
     const slots = this.slots;
-    slots.match(buf, fuse);
+    slots.match(buf, fuse, carry);
     for (let i = 0; i < buf.count; i++) if (slots.slotOf[i] >= 0) this.paint(slots.slotOf[i]);
     this.moods.dress(slots);
     this.necks.commitTones();

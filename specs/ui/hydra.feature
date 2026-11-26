@@ -42,6 +42,8 @@ Feature: Hydra view
 
   Scenario: Lively duels
     Then every beat of a duel changes the hydra visibly
+    And a blow changes only the cut neck: its head falls away and fades, its copies split off it and glide into place
+    And copies that fold into a counted head first split off, at most three, then fold back into it
     And a regrowth too large to draw appears once and falls in the next beat
     And the counter shows an exact count as a number or a Hardy symbol
     And a duel shows each ability briefly, then speeds up to about four legible blows per second

@@ -7,6 +7,7 @@ const FOCUS_LEAF_MAX = 10;
 const FOCUS_BRANCH_MAX = 8;
 const SIDE_LEAF_MAX = 6;
 const SIDE_BRANCH_MAX = 5;
+const LIFT = 3;
 
 function mixKey(a: number, b: number): number {
   let h = Math.imul(a ^ (b + 0x9e3779b9), 0x85ebca6b);
@@ -44,16 +45,20 @@ export class Folder {
   private forced = 0;
   private focusLeaf = -1;
   private focusOut = -1;
+  private lifted = false;
 
-  fold(buf: TreeBuf, cap: number, expand = false): void {
+  /** Folds buf to cap; the focus run at depth lift shows up to three more copies; returns whether it did. */
+  fold(buf: TreeBuf, cap: number, expand = false, lift = 0): boolean {
     const n = buf.count;
-    if (n <= 1) return;
+    this.lifted = false;
+    if (n <= 1) return false;
     this.summarize(buf, n);
     this.groupRuns(buf, n);
     this.markPath(buf, expand);
     const opened = this.openLevels(cap);
-    this.splitRuns(cap, opened, expand);
+    this.splitRuns(buf, cap, opened, expand, lift);
     this.rewrite(buf, n);
+    return this.lifted;
   }
 
   /** Links children and sums subtree leaves bottom-up. */
@@ -179,7 +184,7 @@ export class Folder {
   }
 
   /** Expands runs deepest level first within cap; when expand is set, large runs also partially expand. */
-  private splitRuns(cap: number, total: number, expand: boolean): void {
+  private splitRuns(buf: TreeBuf, cap: number, total: number, expand: boolean, lift: number): void {
     let usedNodes = expand ? this.subNodes(0) : 0;
     const passes = expand ? 2 : 1;
     for (let l = this.levels - 1; l >= 0; l--) {
@@ -204,9 +209,11 @@ export class Folder {
           const fitHeads = 1 + reserved + Math.floor(Math.max(0, cap - total) / e);
           const fitNodes = 1 + Math.floor(Math.max(0, MAX - usedNodes) / sn);
           const limit = exact ? this.run[c] : onFocus ? (e === 1 ? FOCUS_LEAF_MAX : FOCUS_BRANCH_MAX) : e === 1 ? SIDE_LEAF_MAX : SIDE_BRANCH_MAX;
-          const k = Math.min(Math.floor(this.run[c]), limit, fitHeads, fitNodes);
+          const fit = Math.min(Math.floor(this.run[c]), limit, fitHeads, fitNodes);
+          const k = onFocus && lift > 0 && buf.depth[c] === lift ? Math.min(Math.floor(this.run[c]), Math.max(1, fit) + LIFT, fitNodes) : fit;
           if (k <= 1) continue;
-          total += (k - 1 - reserved) * e;
+          this.lifted ||= k > fit;
+          total += Math.max(0, fit - 1 - reserved) * e;
           usedNodes += (k - 1) * sn;
           this.show[c] = k;
         }

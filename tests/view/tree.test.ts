@@ -5,6 +5,7 @@ import { type Battle, type TermBattle, strike, strikeTerm } from "../../src/math
 import { fromInt } from "../../src/math/ordinal";
 import { PSI_START, cappedTree, psiTerm, psiTree } from "../../src/math/psi";
 import { Camera } from "../../src/view/camera";
+import { Lineage } from "../../src/view/lineage";
 import { Motion } from "../../src/view/motion";
 import { DYING, FREE, LIVE, SLOTS, Slots } from "../../src/view/slots";
 import { TreeBuf, buildNumber, buildOrd, buildPsi } from "../../src/view/tree";
@@ -219,6 +220,38 @@ describe("head placement", () => {
         expect(Array.from(buf.key.subarray(0, buf.count))).not.toContain(cut);
       }
     }
+  });
+
+  it("keeps every uncut node of a duel frame, drops the cut head, and splits copies off the shortened neck", () => {
+    const buf = new TreeBuf();
+    const line = new Lineage();
+    const slots = new Slots();
+    const ord = fromInt(32, 4);
+    const fighter = { ord, term: null, label: "", n0: 3, rawN0: 3, regrowth: { kind: "const", c: 3 } as const, aspects: [], brood: 0, divisor: 1, canopy: false, pulse: false };
+    buildOrd(buf, ord, 12, false);
+    line.carry(buf, -1);
+    slots.match(buf, false, line);
+    const before = new Set(buf.key.subarray(0, buf.count));
+    const cut = buf.focus;
+    const cutKey = buf.key[cut];
+    const next = strike({ ord, n: new Decimal(3), regrew: 0, gain: new Decimal(0), mark: null }, {}, fighter, 1);
+    buildOrd(buf, next.ord, 12, false);
+    line.carry(buf, cut);
+    slots.match(buf, false, line);
+    const keys = Array.from(buf.key.subarray(0, buf.count));
+    expect(keys.filter((k) => before.has(k))).toHaveLength(before.size - 1);
+    expect(keys).not.toContain(cutKey);
+    const born = keys.map((k, i) => (before.has(k) ? -1 : i)).filter((i) => i > 0);
+    expect(born).toHaveLength(4);
+    for (const i of born) {
+      const src = line.src[i];
+      expect(before.has(buf.key[src])).toBe(true);
+      expect(slots.x[slots.slotOf[i]]).toBe(slots.x[slots.slotOf[src]]);
+      expect(slots.len[slots.slotOf[i]]).toBe(slots.len[slots.slotOf[src]]);
+    }
+    let falling = 0;
+    for (let s = 0; s < SLOTS; s++) if (slots.state[s] === DYING && slots.falling[s] === 1) falling++;
+    expect(falling).toBe(1);
   });
 
   it("preserves later sibling-run keys when an earlier run grows or is cut by Volley", () => {

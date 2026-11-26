@@ -33,6 +33,8 @@ export class TreeBuf {
   count = 0;
   truncated = false;
   focus = -1;
+  /** Whether the last fold showed extra copies of a focus run. */
+  lifted = false;
   readonly parent = new Int16Array(MAX);
   readonly depth = new Uint8Array(MAX);
   readonly kind = new Uint8Array(MAX);
@@ -166,8 +168,8 @@ export class TreeBuf {
     }
   }
 
-  fold(cap: number, expand = false): void {
-    this.folder.fold(this, cap, expand);
+  fold(cap: number, expand = false, lift = 0): void {
+    this.lifted = this.folder.fold(this, cap, expand, lift);
   }
 
   layout(): void {
@@ -175,10 +177,10 @@ export class TreeBuf {
   }
 }
 
-function finish(buf: TreeBuf, largestFirst?: boolean, byPlace = false): void {
+function finish(buf: TreeBuf, largestFirst?: boolean, byPlace = false, lift = 0): void {
   buf.rekey(byPlace);
   if (largestFirst !== undefined) buf.focus = buf.nextCut(largestFirst);
-  buf.fold(VIEW.headCap, largestFirst !== undefined);
+  buf.fold(VIEW.headCap, largestFirst !== undefined, lift);
   buf.layout();
 }
 
@@ -253,15 +255,15 @@ export function buildNumber(buf: TreeBuf, ord: number, over: number, base: numbe
   finish(buf);
 }
 
-/** Builds a duel frame; focus marks the head that the next blow cuts; drawn copies of the run under the blade show singly unless negative. */
-export function buildOrd(buf: TreeBuf, ord: Ord, cap: number, largestFirst: boolean, drawn = -1): void {
+/** Builds a duel frame; focus marks the head that the next blow cuts; drawn copies of the run under the blade show singly unless negative; the focus run at depth lift shows a few more copies. */
+export function buildOrd(buf: TreeBuf, ord: Ord, cap: number, largestFirst: boolean, drawn = -1, lift = 0): void {
   const compact = drawn < 0 && ordNodes(ord, cap, MAX - 32) > MAX - 32;
   addTerms(buf, buf.reset(), ord, cap, drawn < 0 ? -1 : largestFirst ? 0 : ord.length - 1, drawn, compact);
-  finish(buf, largestFirst);
+  finish(buf, largestFirst, false, lift);
 }
 
-/** Builds a Buchholz hydra keyed by sibling position; largestFirst marks the head the next blow cuts. */
-export function buildPsi(buf: TreeBuf, tree: PNode, largestFirst?: boolean): void {
+/** Builds a Buchholz hydra keyed by sibling position; largestFirst marks the head the next blow cuts; the focus run at depth lift shows a few more copies. */
+export function buildPsi(buf: TreeBuf, tree: PNode, largestFirst?: boolean, lift = 0): void {
   addPsi(buf, buf.reset(), tree);
-  finish(buf, largestFirst, true);
+  finish(buf, largestFirst, true, lift);
 }

@@ -12,6 +12,7 @@ import { replay } from "../ui/dom";
 import type { Ui } from "../ui/ui";
 import { Feats } from "./feats";
 import { FoeToken } from "./foe";
+import { Lineage } from "./lineage";
 import type { Fx } from "./fx";
 import type { HydraView } from "./hydra";
 import { EXCITED, HAPPY, SAD, SCARED, SLEEPY } from "./mood";
@@ -48,6 +49,7 @@ const BRIEF_SECONDS = 0.35;
 const LAND_AT = 0.5;
 const SHAVE_MS = 260;
 const SHAVE_BEATS = 8;
+const REFOLD_MS = 360;
 
 const reducedMotion = (): boolean => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -75,6 +77,8 @@ export class DuelShow {
   private readonly strikes: Strikes;
   private readonly feats: Feats;
   private readonly buf = new TreeBuf();
+  private readonly lineage = new Lineage();
+  private refoldMs = 0;
   private readonly badge = document.createElement("div");
   private fighter: Fighter = { ord: [], term: null, label: "", n0: 0, rawN0: 0, regrowth: { kind: "lin" }, aspects: [], brood: 0, divisor: 1, canopy: false, pulse: false };
   private battle: Battle = { ord: [], n: new Decimal(0), regrew: 0, gain: new Decimal(0), mark: null };
@@ -180,6 +184,8 @@ export class DuelShow {
     this.reach = this.goals.filter((g) => cmpStrength(end, g) >= 0).length;
     this.beat = 0;
     this.struck = false;
+    this.lineage.reset();
+    this.refoldMs = 0;
     this.opening();
     const over = this.slain();
     this.play.start(over);
@@ -392,6 +398,7 @@ export class DuelShow {
 
   private blows(dt: number): void {
     const play = this.play;
+    if (this.refoldMs > 0 && (this.refoldMs -= dt * 1000) <= 0) this.show();
     if (play.consumeLevelUp()) this.onLevelUp();
     const focus = this.buf.focus;
     const ready = !play.stalled || this.beat > 0;
@@ -422,7 +429,7 @@ export class DuelShow {
     this.stumpAngle = focus > 0 ? this.view.rootAngle(focus) : 0;
     this.advance();
     this.arrive();
-    this.show();
+    this.show(focus);
     const after = this.tb ?? this.battle;
     if (after.collapsed) {
       this.collapsed = true;
@@ -635,6 +642,7 @@ export class DuelShow {
 
   private finish(): void {
     const duel = this.ui.duel;
+    this.refoldMs = 0;
     duel.end.hidden = true;
     if (duel.level) duel.level.hidden = true;
     this.queue.length = 0;
@@ -673,10 +681,14 @@ export class DuelShow {
     this.onDone();
   }
 
-  private show(): void {
-    if (this.tb) buildPsi(this.buf, cappedTree(this.tb.term, VIEW.maxNodes - 1, this.fighter.canopy), this.fighter.canopy);
-    else buildOrd(this.buf, this.battle.ord, VISIBLE, this.fighter.canopy);
-    this.view.apply(this.buf);
+  /** Rebuilds the hydra, carrying node identity from the last frame; cut is that frame's index of the head just cut. */
+  private show(cut = -1): void {
+    const lift = cut > 0 ? Math.max(0, this.buf.depth[cut]! - 1) : 0;
+    if (this.tb) buildPsi(this.buf, cappedTree(this.tb.term, VIEW.maxNodes - 1, this.fighter.canopy), this.fighter.canopy, lift);
+    else buildOrd(this.buf, this.battle.ord, VISIBLE, this.fighter.canopy, -1, lift);
+    this.lineage.carry(this.buf, cut);
+    this.view.apply(this.buf, false, this.lineage);
+    this.refoldMs = this.buf.lifted ? Math.min(REFOLD_MS, this.gap() * 0.7) : 0;
   }
 
   private measureCounter(): void {
