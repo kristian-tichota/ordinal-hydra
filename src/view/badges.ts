@@ -7,6 +7,8 @@ import { PILL_RADIUS, type Textures } from "./textures";
 const TAGS = 40;
 const PILL_SCALE = 0.5;
 const MIN_WIDTH = 36;
+const BUMP_S = 0.32;
+const BUMP_SCALE = 0.45;
 const SMALL = Array.from({ length: VIEW.maxNodes + 1 }, (_, n) => `×${n}`);
 
 /** Formats a copy count as ×n, or as ×m.de from 10^4 on. */
@@ -25,6 +27,10 @@ export class Badges {
   private readonly slot = new Int16Array(TAGS);
   private readonly nudge = new Float64Array(TAGS);
   private readonly shown = new Float64Array(TAGS);
+  /** Per slot: the last labeled count and key, and the pulse left after the count fell. */
+  private readonly last = new Float64Array(SLOTS);
+  private readonly lastKey = new Int32Array(SLOTS);
+  private readonly bump = new Float32Array(SLOTS);
   private count = 0;
 
   constructor(tex: Textures) {
@@ -51,6 +57,9 @@ export class Badges {
     this.count = 0;
     for (let s = 0; s < SLOTS && this.count < TAGS; s++) {
       if (slots.state[s] !== LIVE || slots.copies[s] <= VIEW.lensCopies) continue;
+      if (this.lastKey[s] === slots.key[s] && slots.copies[s] < this.last[s]) this.bump[s] = 1;
+      this.last[s] = slots.copies[s];
+      this.lastKey[s] = slots.key[s];
       const i = this.count++;
       const text = this.texts[i];
       const pill = this.pills[i];
@@ -73,10 +82,13 @@ export class Badges {
     }
   }
 
-  /** Follows each labeled node; head labels sit at the upper right of the head. */
-  place(slots: Slots, camera: Camera): void {
+  /** Follows each labeled node; head labels sit at the upper right of the head; a label whose count fell swells once. */
+  place(slots: Slots, camera: Camera, step = 0): void {
     for (let i = 0; i < this.count; i++) {
       const s = this.slot[i];
+      const bump = this.bump[s];
+      if (bump > 0) this.bump[s] = Math.max(0, bump - step / BUMP_S);
+      const swell = 1 + BUMP_SCALE * Math.sin(Math.PI * bump);
       const text = this.texts[i];
       const pill = this.pills[i];
       const g = slots.state[s] === LIVE ? Math.min(1, slots.radius[s] / Math.max(1, slots.restRadius[s])) : 0;
@@ -89,8 +101,8 @@ export class Badges {
       const sy = camera.y + slots.y[s] * camera.scale - off;
       text.position.set(sx, sy);
       pill.position.set(sx, sy);
-      text.scale.set(ease);
-      pill.scale.set(PILL_SCALE * ease);
+      text.scale.set(ease * swell);
+      pill.scale.set(PILL_SCALE * ease * swell);
       text.alpha = pill.alpha = ease;
     }
   }

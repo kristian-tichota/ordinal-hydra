@@ -407,7 +407,7 @@ export class HydraView {
     this.motion.step(slots, step, this.waveTime, this.moods.lean, this.moods.reach, this.moods.brisk, ch.motion);
     this.drop();
     this.beat.update(this.beatTime, slots.maxDepth, ch.singleBeat, ch.beatAmpScale);
-    this.necks.draw(slots, this.waveTime, camera.scale, ch.neckWidthScale, ch.waveAmpScale, ch.sag);
+    this.necks.draw(slots, this.waveTime, camera.scale, ch.neckWidthScale, ch.waveAmpScale, ch.sag, step);
     this.moods.stepFace(slots, step);
     this.heads.draw(slots, this.beat, this.moods, ch.hollow, ch.headScale, ch.headWidthScale);
     const root = this.motion.root;
@@ -416,7 +416,7 @@ export class HydraView {
     ch.draw(slots, bodyRadius, this.beat.pulse[0], camera.scale, step, time);
     this.charms.draw(slots, bodyRadius, camera.scale, step, time);
     this.necks.upload(slots.extent);
-    this.badges.place(slots, camera);
+    this.badges.place(slots, camera, step);
   }
 
   /** Eases palette wash and Challenge color grading smoothly every frame. */

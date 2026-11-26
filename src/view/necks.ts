@@ -20,6 +20,10 @@ const LENS_GAP = 2.4;
 const LENS_WIDTH = 0.55;
 const LENS_ALPHA = 0.7;
 const LENS_FLOATS = FLOATS * 2;
+const LENS_OPEN_S = 0.35;
+const LENS_DROP_S = 0.6;
+const LENS_DROP_G = 240;
+const LENS_DRIFT = 26;
 
 const T = new Float64Array(SEG + 1);
 const C0 = new Float64Array(SEG + 1);
@@ -76,7 +80,10 @@ export class Necks {
   private readonly tone = new Uint8Array(SLOTS);
   private readonly alpha = new Float32Array(SLOTS).fill(1);
   private readonly strands = new Uint8Array(SLOTS);
-  private readonly lensAlpha = new Float32Array(SLOTS);
+  /** Per strand: how far it has opened, seconds since it dropped off (negative while attached), and its written alpha. */
+  private readonly lensOpen = new Float32Array(SLOTS * 2);
+  private readonly lensDrop = new Float32Array(SLOTS * 2).fill(-1);
+  private readonly lensAlpha = new Float32Array(SLOTS * 2);
   private readonly geometry: MeshGeometry;
   private readonly lensGeometry: MeshGeometry;
   private readonly strip = document.createElement("canvas");
@@ -116,7 +123,7 @@ export class Necks {
   setTone(s: number, tone: number): void {
     this.tone[s] = tone;
     this.writeUv(s, tone, this.alpha[s]);
-    if (this.strands[s] > 0) this.writeLensUv(s, tone, this.lensAlpha[s]);
+    for (let b = s * 2; b < s * 2 + 2; b++) if (this.lensOpen[b] > 0) this.writeLensUv(b, tone, this.lensAlpha[b]);
   }
 
   private writeUv(s: number, tone: number, alpha: number): void {
@@ -124,27 +131,28 @@ export class Necks {
     this.uvsDirty = true;
   }
 
-  private writeLensUv(s: number, tone: number, alpha: number): void {
-    fillUv(this.lensUvs, s * LENS_FLOATS, VERTS * 2, tone, alpha);
+  private writeLensUv(b: number, tone: number, alpha: number): void {
+    fillUv(this.lensUvs, b * FLOATS, VERTS, tone, alpha);
     this.lensUvsDirty = true;
   }
 
   clear(s: number): void {
     this.positions.fill(0, s * FLOATS, (s + 1) * FLOATS);
     this.alpha[s] = 1;
-    this.setStrands(s, 0);
+    this.strands[s] = 0;
+    for (let b = s * 2; b < s * 2 + 2; b++) this.dropStrand(b);
   }
 
-  /** Collapses the lens strands of s past count. */
-  private setStrands(s: number, count: number): void {
-    if (this.strands[s] === count) return;
-    if (count < this.strands[s]) this.lensPositions.fill(0, s * LENS_FLOATS + count * FLOATS, (s + 1) * LENS_FLOATS);
-    this.strands[s] = count;
-    this.lensAlpha[s] = -1;
+  /** Removes strand block b at once. */
+  private dropStrand(b: number): void {
+    this.lensPositions.fill(0, b * FLOATS, (b + 1) * FLOATS);
+    this.lensOpen[b] = 0;
+    this.lensDrop[b] = -1;
+    this.lensAlpha[b] = -1;
   }
 
   /** Bends every neck toward its node and stores the end tangent for the heads. */
-  draw(slots: Slots, time: number, scale: number, widthScale = 1, waveAmpScale = 1, sag = 0): void {
+  draw(slots: Slots, time: number, scale: number, widthScale = 1, waveAmpScale = 1, sag = 0, step = 0): void {
     const { state, parent, x, y, tangentX, tangentY, radius, restRadius } = slots;
     const wave = time * VIEW.waveHz * TAU;
     const pixel = 1 / (Math.max(0.05, scale) * Math.min(globalThis.devicePixelRatio || 1, 2));
@@ -195,21 +203,38 @@ export class Necks {
       const swing = wave - slots.depth[s] * WAVE_LAG + slots.phase[s];
       this.ribbon(this.positions, s * FLOATS, x0, y0, ax, ay, bx, by, x1, y1, w0, Math.max(pixel, w0 * TAPER), amp, swing);
       const k = slots.copies[s];
-      const count = k >= 2 && k <= VIEW.lensCopies ? Math.round(k) - 1 : 0;
-      this.setStrands(s, count);
-      if (count === 0) continue;
-      const fade = nextAlpha * LENS_ALPHA;
-      if (Math.abs(fade - this.lensAlpha[s]) > 0.015) {
-        this.lensAlpha[s] = fade;
-        this.writeLensUv(s, this.tone[s], fade);
-      }
+      this.strands[s] = k >= 2 && k <= VIEW.lensCopies ? Math.round(k) - 1 : 0;
+      if (this.strands[s] === 0 && this.lensOpen[s * 2] === 0 && this.lensOpen[s * 2 + 1] === 0) continue;
       const lw = Math.max(pixel, w0 * LENS_WIDTH, grown);
       const bow = (w0 * 0.9 + LENS_GAP * grown) * LENS_BOW;
       const nx = -dy / len;
       const ny = dx / len;
-      for (let j = 0; j < count; j++) {
-        const o = j === 0 ? bow : -bow;
-        this.ribbon(this.lensPositions, s * LENS_FLOATS + j * FLOATS, x0, y0, ax + nx * o, ay + ny * o, bx + nx * o, by + ny * o, x1, y1, lw, lw, amp, swing);
+      for (let j = 0; j < 2; j++) {
+        const b = s * 2 + j;
+        const side = j === 0 ? 1 : -1;
+        let fade = nextAlpha * LENS_ALPHA;
+        let ox = 0;
+        let oy = 0;
+        if (j < this.strands[s]) {
+          this.lensDrop[b] = -1;
+          this.lensOpen[b] = Math.min(1, this.lensOpen[b] + step / LENS_OPEN_S);
+        } else if (this.lensOpen[b] > 0) {
+          const t = (this.lensDrop[b] = Math.max(0, this.lensDrop[b]) + step);
+          if (t >= LENS_DROP_S) {
+            this.dropStrand(b);
+            continue;
+          }
+          fade *= 1 - t / LENS_DROP_S;
+          ox = side * nx * LENS_DRIFT * t;
+          oy = side * ny * LENS_DRIFT * t + 0.5 * LENS_DROP_G * t * t;
+        } else continue;
+        const u = this.lensOpen[b];
+        const o = side * bow * u * u * (3 - 2 * u);
+        if (Math.abs(fade - this.lensAlpha[b]) > 0.015) {
+          this.lensAlpha[b] = fade;
+          this.writeLensUv(b, this.tone[s], fade);
+        }
+        this.ribbon(this.lensPositions, b * FLOATS, x0 + ox, y0 + oy, ax + nx * o + ox, ay + ny * o + oy, bx + nx * o + ox, by + ny * o + oy, x1 + ox, y1 + oy, lw, lw, amp, swing);
       }
     }
     this.commitTones();
