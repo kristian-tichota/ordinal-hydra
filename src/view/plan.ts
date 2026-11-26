@@ -9,7 +9,7 @@ export const FULL = 0;
 export const WHOLE = 1;
 
 /** Highest playback rate of a duel that fits its time. */
-export const RATE_MAX = 12;
+export const RATE_MAX = 45;
 
 const NONE: readonly Term[] = [];
 const STAND_S = 0.4;

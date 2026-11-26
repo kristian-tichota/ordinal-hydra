@@ -85,6 +85,8 @@ const SLASH_R = 35;
 const SLASH_W = 4.2;
 const SLASH_SEGS = 8;
 const SWIPE_S = 0.36;
+const HELD = 0.8;
+const AIM_W = 14;
 const GROW_FROM = 0.5;
 const SWIPE_SIZE = 1.35;
 const AEGIS_GAP = 18;
@@ -205,6 +207,8 @@ export class Fronds {
   aegis = false;
   /** Whether the opponent holds a blade at the hydra. */
   armed = false;
+  /** Share of the attack that holds at the cutting edge instead of swinging once per beat. */
+  hold = 0;
   /** Whether the runs stand on one active Spire trunk above the body. */
   lift = false;
   /** Whether the trunk stands before and after the beat: 0 or 1. */
@@ -274,6 +278,10 @@ export class Fronds {
   private ty = 0;
   private ta = 0;
   private ts = 1;
+  private ax = 0;
+  private ay = 0;
+  private aa = 0;
+  private as = 1;
   private cover = 0;
   private readonly outerExps: Ord[] = [];
   private readonly ob = new Float64Array(OUTER_MAX);
@@ -473,6 +481,11 @@ export class Fronds {
     this.oy = this.y - (this.lift ? TRUNK * this.scale * this.stand : 0);
     this.os = this.scale * (this.lift ? LIFT : this.loose);
     this.updateAim(t);
+    const near = this.hold > 0 ? 1 - Math.exp(-dt * AIM_W) : 1;
+    this.ax += (this.tx - this.ax) * near;
+    this.ay += (this.ty - this.ay) * near;
+    this.aa += (this.ta - this.aa) * near;
+    this.as += (this.ts - this.as) * near;
     let necks = 0;
     const counts = t < this.flip ? this.cb : this.ca;
     for (let k = 0; k < this.n; k++) if (this.exps[k].length > 0 && counts[k] > 0) necks = 1;
@@ -942,22 +955,25 @@ export class Fronds {
     this.ts = clamp(s, 0.62, 1.12);
   }
 
-  /** Draws one crescent arc per beat, or one glide across the runs of a group sweep. */
+  /** Draws one crescent arc per beat or one glide across a group sweep; a held arc replaces both at speed. */
   private drawSlash(t: number): void {
     const kind = this.kind;
+    const swing = 1 - this.hold;
+    if (this.hold > 0.01) this.drawCrescent(this.ax, this.ay, this.aa, this.as, 0.5, HELD * this.hold);
+    if (swing <= 0.01) return;
     if (kind >= CUT && kind <= MOVE) {
       const p = clamp((t - (this.hit - 0.16)) / 0.38, 0, 1);
       if (p <= 0 || p >= 1) return;
-      this.drawCrescent(this.tx, this.ty, this.ta, this.ts, p, 1);
+      this.drawCrescent(this.tx, this.ty, this.ta, this.ts, p, swing);
       return;
     }
     if (kind === SWEEP && this.tipCount > 1 && !(this.lift && this.activeBase)) {
-      const env = clamp(t / 0.1, 0, 1) * clamp((0.96 - t) / 0.14, 0, 1);
+      const env = clamp(t / 0.1, 0, 1) * clamp((0.96 - t) / 0.14, 0, 1) * swing;
       if (env > 0.01) this.drawMultiSweep(t, env);
       return;
     }
     const p = (t * this.dur) / SWIPE_S;
-    if (p > 0 && p < 1) this.drawCrescent(this.tx, this.ty, this.ta, this.ts * SWIPE_SIZE, p, 1);
+    if (p > 0 && p < 1) this.drawCrescent(this.tx, this.ty, this.ta, this.ts * SWIPE_SIZE, p, swing);
   }
 
   /** Draws one tapered curved arc sweeping smoothly across (cx, cy) perpendicular to ang. */
@@ -1399,7 +1415,7 @@ export class Fronds {
     this.copy(this.exps[this.src], had >= SHOWN ? 1 - go : 1, exp, leaf ? go : 0);
     if (!this.torch || this.f >= 1) return;
     const f = this.f;
-    this.pen.disc(this.tx, this.ty - ease(f) * 14 * S, (7 - 4 * f) * S, FOE, 0, 1 - ease(f));
+    this.pen.disc(this.tx, this.ty - ease(f) * 14 * S, (7 - 4 * f) * S, FOE, 0, (1 - ease(f)) * (1 - this.hold));
   }
 
   /** Draws a run that drains from the front or grows at the tail. */

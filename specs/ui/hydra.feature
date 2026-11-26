@@ -37,6 +37,7 @@ Feature: Hydra view
     Then each opponent is a flat token in the shared opponent colour that carries its tool as a glyph and pulses softly on impact
     And each beat shows one attack: one eased crescent arc across the cut point, or one continuous glide across the groups that drain in turn
     And no beat repeats its attack, and no mark rests between beats
+    And at high speed the arc holds at the cutting edge and glides between targets instead of flashing
     And a duel shows no particles
 
   Scenario: Duels in the hydra's own shape

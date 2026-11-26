@@ -144,6 +144,8 @@ describe("frond hydra", () => {
     expect(drawn(fronds, 0).strokes.length).toBe(0);
     expect(drawn(fronds, fronds.hit).strokes.length).toBeGreaterThan(2);
     expect(drawn(fronds, 1).strokes.length).toBe(0);
+    fronds.hold = 1;
+    for (const t of [0, 0.5, 1]) expect(drawn(fronds, t).strokes.length).toBeGreaterThan(2);
   });
 
   it("plays every tier, Aspect, and law to the end with finite numbers and within the sprite pool", () => {

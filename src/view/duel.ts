@@ -50,6 +50,10 @@ const GRACE_S = 0.4;
 const BEATS_PER_FRAME = 6;
 const SCOUT_STEPS = 240;
 const SCOUT_MS = 2;
+const SCOUT_TOTAL_MS = 250;
+const SCOUT_BEATS = 4000;
+const HOLD_FROM = 6;
+const HOLD_FULL = 12;
 const QUIET_S = 0.07;
 const LOUD_RATE = 4;
 const CLIMB = 4;
@@ -133,6 +137,8 @@ export class DuelShow {
   /** Beat seconds of the whole duel at rate 1, and of the beats begun. */
   private total = 0;
   private played = 0;
+  private scoutMs = 0;
+  private scoutBeats = 0;
   private rate = 1;
   private refit = false;
   private quiet = 0;
@@ -275,6 +281,9 @@ export class DuelShow {
     this.fits = false;
     this.total = 0;
     this.played = 0;
+    this.scoutMs = 0;
+    this.scoutBeats = 0;
+    fronds.hold = 0;
     this.rate = 1;
     this.refit = false;
     this.quiet = 0;
@@ -449,14 +458,16 @@ export class DuelShow {
   private look(): void {
     if (this.judged) return;
     const horizon = RATE_MAX * (this.endAt - this.elapsed / 1000 - Math.max(0, this.wait));
-    const until = performance.now() + SCOUT_MS;
+    const from = performance.now();
     for (let i = 0; i < SCOUT_STEPS && !this.judged; i++) {
       if (!this.scout.step(this.shadow)) {
         this.judged = true;
         this.fits = this.total <= horizon;
-      } else if ((this.total += this.shadow.dur) > horizon) this.judged = true;
-      if ((i & 7) === 7 && performance.now() > until) break;
+      } else if ((this.total += this.shadow.dur) > horizon || ++this.scoutBeats > SCOUT_BEATS) this.judged = true;
+      if ((i & 3) === 3 && performance.now() - from > SCOUT_MS) break;
     }
+    this.scoutMs += performance.now() - from;
+    if (this.scoutMs > SCOUT_TOTAL_MS) this.judged = true;
   }
 
   /** Advances the battle by one beat and starts its motion. */
@@ -467,7 +478,8 @@ export class DuelShow {
     const rest = this.total - this.played;
     if (this.fits && rest > left * RATE_MAX * 2) this.fits = false;
     let group = 1;
-    this.rate = !this.judged ? 1 : this.fits ? paceRate(rest, left, this.endAt) : 1 + (RATE_MAX - 1) * Math.min(1, this.elapsed / 1000 / Math.max(1, this.endAt - TAIL_S));
+    const climb = 1 + (RATE_MAX - 1) * Math.min(1, this.elapsed / 1000 / Math.max(1, this.endAt - TAIL_S));
+    this.rate = this.fits ? paceRate(rest, left, this.endAt) : this.judged ? climb : Math.min(climb, paceRate(rest, left, this.endAt));
     if (this.judged && !this.fits) {
       const tail = (plan.cost() * SWEEP_S) / RATE_TAIL;
       plan.level = left <= Math.min(TAIL_S, tail) ? WHOLE : FULL;
@@ -478,6 +490,7 @@ export class DuelShow {
     }
     if (this.endAt - this.elapsed / 1000 < -GRACE_S || !plan.step(fronds, group)) return this.finish();
     this.played += fronds.dur;
+    fronds.hold = Math.max(0, Math.min(1, (this.rate - HOLD_FROM) / (HOLD_FULL - HOLD_FROM)));
     if (plan.won) this.finalHtml = strengthHtml(plan.won);
     this.lines.length = 0;
     if (fronds.kind === RUSH) for (const ord of plan.passed) this.lines.push(ord ? spell(ord, " + ") : "");
@@ -572,6 +585,7 @@ export class DuelShow {
     duel.count.classList.remove("frozen");
     this.spell();
     fronds.armed = false;
+    fronds.hold = 0;
     if (spBefore && spAfter) {
       const was = spBefore.promoted ? spBefore.promoted.exp : NONE;
       const left = spAfter.promoted ? spAfter.promoted.exp : NONE;
