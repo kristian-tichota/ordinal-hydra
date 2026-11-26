@@ -365,7 +365,7 @@ export class Plan {
     const before = this.queue;
     if (this.spawn > 0 && cuts > 0) this.queue = before + cuts * this.spawn;
     if (this.counted) {
-      this.battle = { ...this.battle, n: inner.battle.n };
+      this.battle = { ...this.battle, n: inner.battle.n, floor: inner.battle.floor, exactCount: inner.battle.exactCount };
       this.reached = inner.reached;
       this.won = inner.won;
     }
@@ -384,9 +384,10 @@ export class Plan {
 
   /** Replaces the spent stem by the smallest waiting stems as root runs. */
   private settle(): void {
+    const b = this.battle;
     this.inner = null;
     this.lifted = false;
-    this.battle = { ord: this.tail(), n: this.battle.n, regrew: 0, gain: new Decimal(0), mark: null };
+    this.battle = { ord: this.tail(), n: b.n, regrew: 0, gain: new Decimal(0), mark: null, floor: b.floor, exactCount: b.exactCount };
   }
 
   /** Plays the spent stem retracting while the waiting stems stand up as root runs. */

@@ -2,7 +2,7 @@ import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
 import { ASPECTS, CLASSES, OPPONENTS } from "../../src/config";
 import { classLimit, goalStrength, tierRules } from "../../src/game/arena";
-import { type AspectId, type Battle, type Regrowth, Unfold, cmpStrength, evaluate, prepare } from "../../src/math/battle";
+import { type AspectId, type Battle, type Regrowth, Unfold, cmpStrength, evaluate, prepare, tally } from "../../src/math/battle";
 import { OMEGA, type Ord, type Term, cmp, fund, nat, natSum } from "../../src/math/ordinal";
 import { CLEAR, CUT, Fronds, MORPH, MOVE, type Pen, SWEEP, TORCH, UNFOLD } from "../../src/view/frond";
 import { Plan, RATE_MAX, WHOLE, paceRate } from "../../src/view/plan";
@@ -147,7 +147,7 @@ describe("frond hydra", () => {
     for (const t of [0, 0.5, 1]) expect(drawn(fronds, t).strokes.length).toBeGreaterThan(2);
   });
 
-  it("plays every tier, Aspect, and law to the end with finite numbers and within the sprite pool", () => {
+  it("plays every tier, Aspect, and law to the end with finite numbers, within the sprite pool, and without a falling Spire count", () => {
     const worn: AspectId[][] = [[], ...ASPECTS.map((a) => [a.id])];
     const laws: Regrowth[] = [{ kind: "const", c: 10 }, { kind: "lin" }, { kind: "chorus" }];
     let most = 0;
@@ -169,9 +169,13 @@ describe("frond hydra", () => {
           fronds.hydria = f.pulse;
           fronds.aegis = aspects.includes("aegis");
           fronds.armed = true;
+          let count = tally(rules, f, plan.battle);
           for (let beat = 0; beat < 160; beat++) {
             if (beat === 16) plan.level = WHOLE;
             if (!plan.step(fronds, beat < 16 ? 1 : 1 + (beat >> 5))) break;
+            const now = tally(rules, f, plan.battle);
+            if (aspects.includes("spire") && !rules.blood) expect(count && now && cmpStrength(count, now) <= 0).toBe(true);
+            count = now;
             for (const t of [0.25, 0.6, 1]) {
               const pen = drawn(fronds, t);
               expect(pen.bad).toBe(0);
