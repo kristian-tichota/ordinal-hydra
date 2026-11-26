@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import { ASPECTS, CLASSES, OPPONENTS } from "../../src/config";
 import { classLimit, goalStrength, tierRules } from "../../src/game/arena";
 import { type AspectId, type Battle, type Regrowth, Unfold, cmpStrength, prepare, tally } from "../../src/math/battle";
-import { OMEGA, type Ord, type Term, fund, nat, natSum } from "../../src/math/ordinal";
+import { OMEGA, type Ord, type Term, fund, nat, natSum, omegaPow } from "../../src/math/ordinal";
 import { Stride } from "../../src/math/stride";
-import { CLEAR, CUT, Fronds, MORPH, MOVE, type Pen, SWEEP, TORCH, UNFOLD } from "../../src/view/frond";
+import { CLEAR, CUT, Fronds, MORPH, MOVE, type Pen, SWAP, SWEEP, TORCH, UNFOLD } from "../../src/view/frond";
 
 const neck = (heads: number, coef: number): Term => ({ exp: nat(heads), coef });
 
@@ -14,6 +14,7 @@ class Tally implements Pen {
   bad = 0;
   heads: number[][] = [];
   lines: number[][] = [];
+  strokes: number[][] = [];
 
   line(...v: number[]): void {
     this.lines.push(v);
@@ -30,6 +31,7 @@ class Tally implements Pen {
   }
 
   stroke(...v: number[]): void {
+    this.strokes.push(v);
     this.note(v);
   }
 
@@ -89,6 +91,8 @@ describe("frond hydra", () => {
     fronds.sweep([neck(3, 2), neck(2, 2), neck(1, 9), neck(0, 30)], [neck(3, 2)]);
     expect(fronds.kind).toBe(SWEEP);
     expect(fronds.dur).toBeGreaterThan(1.5);
+    fronds.swapTrunk([neck(2, 1)], [neck(3, 1)]);
+    expect(fronds.kind).toBe(SWAP);
     fronds.clear([neck(2, 2)]);
     expect(fronds.kind).toBe(CLEAR);
   });
@@ -113,6 +117,36 @@ describe("frond hydra", () => {
     }
   });
 
+  it("keeps every root neck strictly above the horizontal in standard and canopy modes", () => {
+    const terms = classLimit("doubleExponential");
+    for (const canopy of [false, true]) {
+      const fronds = new Fronds();
+      fronds.canopy = canopy;
+      fronds.rest(terms);
+      const pen = drawn(fronds, 0);
+      const roots = pen.lines.filter((l) => l[0] === 0 && l[1] === 0);
+      expect(roots.length).toBeGreaterThan(6);
+      for (const l of roots) {
+        const ang = Math.atan2(-l[3], l[2]);
+        expect(ang).toBeGreaterThan(0);
+        expect(ang).toBeLessThan(Math.PI);
+      }
+    }
+  });
+
+  it("keeps the attack arc silent at rest and active only across the strike window", () => {
+    const fronds = new Fronds();
+    fronds.armed = true;
+    const before = [neck(2, 2), neck(0, 3)];
+    const after = cutOnce(before, 4);
+    fronds.rest(before);
+    expect(drawn(fronds, 0).strokes.length).toBe(0);
+    fronds.cut(before, after);
+    expect(drawn(fronds, 0).strokes.length).toBe(0);
+    expect(drawn(fronds, fronds.hit).strokes.length).toBeGreaterThan(2);
+    expect(drawn(fronds, 1).strokes.length).toBe(0);
+  });
+
   it("draws every beat of every tier and Aspect with finite numbers and within the sprite pool", () => {
     const worn: AspectId[][] = [[], ...ASPECTS.map((a) => [a.id])];
     const laws: Regrowth[] = [{ kind: "const", c: 10 }, { kind: "lin" }, { kind: "chorus" }];
@@ -129,28 +163,45 @@ describe("frond hydra", () => {
           const unfold = new Unfold();
           const stride = new Stride();
           const fronds = new Fronds();
-          fronds.lift = f.aspects.includes("spire") && law.kind !== "const";
+          const spire = f.aspects.includes("spire");
+          fronds.lift = spire;
           fronds.canopy = f.canopy && !fronds.lift;
           fronds.hydria = f.pulse;
           fronds.aegis = f.aspects.includes("aegis");
+          fronds.armed = true;
           const root = (b: Battle): Term[] => (f.canopy && b.canopy ? b.canopy.map((t) => ({ exp: t.exp, coef: t.coef.toNumber() })) : [...b.ord]);
-          const terms = (b: Battle): readonly Term[] => (!fronds.lift ? root(b) : b.ord.length === 1 && b.ord[0].coef === 1 ? b.ord[0].exp : []);
+          const promoted = (r: Term[]): { exp: readonly Term[]; outer: Term[]; loose: number } => {
+            if (!fronds.lift) return { exp: r, outer: [], loose: 0 };
+            let loose = 0;
+            const sp: Term[] = [];
+            for (const t of r) {
+              if (t.exp.length === 0) loose += t.coef;
+              else sp.push(t);
+            }
+            if (sp.length === 0) return { exp: [], outer: [], loose };
+            const idx = f.canopy ? 0 : sp.length - 1;
+            const outer = sp.flatMap((t, i) => (i !== idx ? [t] : t.coef > 1 ? [{ exp: t.exp, coef: t.coef - 1 }] : []));
+            return { exp: sp[idx].exp, outer, loose };
+          };
           let b: Battle = { ord: f.ord, n: new Decimal(f.n0), regrew: 0, gain: new Decimal(0), mark: null };
           for (let beat = 0; beat < 28 && b.ord.length > 0 && !b.collapsed; beat++) {
-            const was = terms(b);
-            const top = root(b)[f.canopy ? 0 : b.ord.length - 1];
+            const rBefore = root(b);
+            const pBefore = promoted(rBefore);
+            const top = rBefore[f.canopy ? 0 : rBefore.length - 1];
             const razed = beat > 20;
             const whole = stride.whole(top.exp, top.coef, f.canopy, beat > 12);
             b = razed ? unfold.step(b, rules, f, 5, goal) : whole ? unfold.sweep(b, rules, f, goal) : unfold.step(b, rules, f, 1, goal);
             if (whole && beat > 12 && b.ord.length > 0 && !b.collapsed) b = unfold.sweep(b, rules, f, goal);
-            const now = terms(b);
-            fronds.trunkFrom = 1;
-            fronds.trunkTo = b.ord.length > 0 ? 1 : 0;
-            if (b.collapsed) fronds.clear(was);
-            else if (razed || (whole && fronds.lift)) fronds.morph(was, now);
-            else if (whole) fronds.sweep(was, now, 3);
-            else fronds.cut(was, now, Boolean(rules.torch));
-            for (const t of [0.3, 0.6, 1]) {
+            const pAfter = promoted(root(b));
+            fronds.trunkFrom = pBefore.exp.length > 0 ? 1 : 0;
+            fronds.trunkTo = pAfter.exp.length > 0 ? 1 : 0;
+            if (fronds.lift) fronds.setBase(pBefore.outer, pAfter.outer, pBefore.loose, pAfter.loose, false, !whole && pAfter.outer.length > pBefore.outer.length);
+            if (b.collapsed) fronds.clear(pBefore.exp);
+            else if (fronds.lift && whole) fronds.swapTrunk(pBefore.exp, pAfter.exp);
+            else if (razed) fronds.morph(pBefore.exp, pAfter.exp);
+            else if (whole) fronds.sweep(pBefore.exp, pAfter.exp, 3);
+            else fronds.cut(pBefore.exp, pAfter.exp, Boolean(rules.torch) && !fronds.lift);
+            for (const t of [0.25, 0.6, 1]) {
               const pen = drawn(fronds, t);
               expect(pen.bad).toBe(0);
               most = Math.max(most, pen.calls);
@@ -163,20 +214,39 @@ describe("frond hydra", () => {
       }
     }
     expect(beats).toBeGreaterThan(1500);
-    expect(most).toBeLessThan(5500);
+    expect(most).toBeLessThan(4000);
   });
 
-  it("seats the smallest run and its kin by their heads, and taller kinds behind them", () => {
+  it("seats limit necks upright and steps them forward when bare heads clear", () => {
     const tall = (heads: number, coef: number): Term => ({ exp: natSum(OMEGA, nat(heads)), coef });
     const front = (terms: Term[]): number => {
       const fronds = new Fronds();
       fronds.rest(terms);
       const pen = drawn(fronds, 0);
-      const necks = pen.lines.filter((l) => l[0] === 0 && l[1] === 0 && Math.hypot(l[2], l[3]) > 230);
+      const necks = pen.lines.filter((l) => l[0] === 0 && l[1] === 0 && Math.hypot(l[2], l[3]) > 210);
       return Math.min(...necks.map((l) => Math.atan2(-l[3], l[2])));
     };
-    expect(front([tall(1, 2), tall(0, 2), neck(0, 3)])).toBeGreaterThan(1.9);
-    expect(front([tall(1, 2), tall(0, 2)])).toBeLessThan(0.2);
+    const withBare = front([tall(1, 2), tall(0, 2), neck(0, 3)]);
+    const withoutBare = front([tall(1, 2), tall(0, 2)]);
+    expect(withBare).toBeGreaterThan(withoutBare);
+    expect(withoutBare).toBeGreaterThan(0.45);
+    expect(withoutBare).toBeLessThan(0.8);
+  });
+
+  it("keeps lifted Spire active exponent open with compact sibling spires under constant regrowth", () => {
+    const exp = classLimit("polynomial");
+    const spire = omegaPow(exp);
+    const after = cutOnce(spire, 2);
+    const fronds = new Fronds();
+    fronds.lift = true;
+    fronds.trunkFrom = fronds.trunkTo = 1;
+    fronds.setBase([], [{ exp: after[0].exp, coef: 1 }], 0, 0, false, true);
+    fronds.cut(exp, after[0].exp);
+    const mid = drawn(fronds, 0.7);
+    const end = drawn(fronds, 1);
+    expect(mid.bad + end.bad).toBe(0);
+    expect(end.heads.length).toBeGreaterThan(50);
+    expect(fronds.boxMaxX - fronds.boxMinX).toBeGreaterThan(240);
   });
 
   it("plays a chain of cuts as one motion that ends on the last crown", () => {
@@ -193,6 +263,6 @@ describe("frond hydra", () => {
     const tower = drawn(fronds, 1);
     fronds.rest([...Array.from({ length: 9 }, (_, i) => stem(12 - i, Infinity)), stem(3, Infinity)]);
     expect(tower.bad).toBe(0);
-    expect(Math.abs(tower.heads.length - drawn(fronds, 0).heads.length)).toBeLessThan(40);
+    expect(Math.abs(tower.heads.length - drawn(fronds, 0).heads.length)).toBeLessThan(12);
   });
 });

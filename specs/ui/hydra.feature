@@ -34,26 +34,28 @@ Feature: Hydra view
     And nothing gory is shown
 
   Scenario: Opponents
-    Then each opponent is a still, flat token in the shared opponent colour that carries its tool as a glyph
-    And its attack is one blade mark that swings through the head it cuts and glides on to the next
+    Then each opponent is a flat token in the shared opponent colour that carries its tool as a glyph and pulses softly on impact
+    And its attack is one eased crescent arc across the cut point or one continuous glide across draining groups, with no resting mark between beats
     And a duel shows no particles
 
   Scenario: Duels in the hydra's own shape
     When a duel starts
     Then the hydra straightens into a stiff battle pose and returns to its shape after the duel
-    And a duel keeps the hydra's shape, so its ordinal can be read from it
+    And a duel keeps the hydra's shape with progressive depth tones, ringed branch knots, and bounded upper-arc angles
+    And deep outer branches fold into compact buds instead of disappearing, and single-child power towers step at each knot
     And a neck fades toward the background as it shrinks
     And a group of identical necks queues behind the neck that is cut next, each smaller than the one before
     And a group too large to draw fades to a point, at any count
     And every group keeps its place while the groups in front of it empty and refill
-    And a cut neck becomes one of its copies, and the other copies split off it and glide into place
+    And a cut neck becomes one of its copies, and the other copies split off it and glide into place within the beat
     And a group that would repeat what was just shown drains in one sweep
     And a long step-down plays its first and last steps in full, and holds every group in place between
     And a hydra of tall necks fills the fan, and its first tall neck plays its cut and step-down in full
-    And every beat of a large hydra is a cut, a step-down, or groups that drain in turn; no group vanishes in place
+    And every beat of a large hydra is a cut, a step-down, a trunk swap, or groups that drain in turn; no group vanishes in place
+    And a Spire duel always opens the active trunk exponent into the main fan while queuing inactive sibling spires compactly at the base
     And a crown opened at a count too large to draw shows as endless and collapses in one motion
-    And the counter shows an exact count, and a line under it writes the hydra as an ordinal
-    And the motion stays continuous, without counted heads and without changes of tempo
+    And the counter shows an exact count, and a line under it writes the hydra as an ordinal without clipping tall superscripts
+    And the motion stays continuous across beats with live framing, without idle pauses and without changes of tempo
 
   Scenario: Rules hinted, then shown
     Then each opponent and charm carries one terse, suggestive line

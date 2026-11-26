@@ -9,7 +9,7 @@ import { type Ord, type Term, ZERO, cmp, finiteValue, fund, isOne, isSucc, isZer
 import { Stride, crown } from "../math/stride";
 import { ICON, goalHtml, rewardHtml } from "../ui/format";
 import type { Ui } from "../ui/ui";
-import { CLEAR, Fronds, IDLE, RUSH, SWEEP, reach } from "./frond";
+import { CLEAR, Fronds, IDLE, RUSH, SWEEP } from "./frond";
 import type { HydraView } from "./hydra";
 import { Palette } from "./palette";
 import { SpritePen } from "./pen";
@@ -28,9 +28,8 @@ const FALL: Keyframe[] = [{ transform: "translateY(-0.5em) scale(1.25)", opacity
 const BUMP_MS = 280;
 const TICK_MS = 180;
 const FALL_MS = 420;
-const LEAD_S = 0.9;
-const GAP_S = 0.14;
-const RISE_S = 0.6;
+const LEAD_S = 0.55;
+const RISE_S = 0.55;
 const FADE_S = 0.3;
 const STAND_S = 0.4;
 const HOLD_S = 1.5;
@@ -38,15 +37,16 @@ const WON_HOLD_S = 2;
 const LULL_S = 0.32;
 const CUE_S = 0.3;
 const WASH_W = 7;
-const FIT_W_S = 8;
+const FIT_W_S = 5;
+const PULSE_W = 9;
 const PALE = 1;
 const RUSH_FROM = 10;
 const RUSH_MIN = 6;
 const RUSH_UNTIL = 3;
 const RUSH_MAX = 64;
-const RUSH_S = 2.74;
-const UNFOLD_S = 1.2;
-const SWEEP_S = 1.3;
+const RUSH_S = 2.6;
+const UNFOLD_S = 1.15;
+const SWEEP_S = 1.25;
 const GROUP = 3;
 const GROUP_S = 1.8;
 const GROUP_MAX = 8;
@@ -55,9 +55,9 @@ const STAND_IN = 4;
 const ENDLESS = 64;
 const TOWER_FROM = 4;
 const TOWER_TO = 12;
-const CLEAR_S = 2;
+const CLEAR_S = 1.9;
 const HURRY_S = 3.5;
-const MIN_BEAT_S = 0.8;
+const MIN_BEAT_S = 0.75;
 const OPENERS = 2;
 const LADDER = 60;
 const LADDER_COPIES = 6;
@@ -66,15 +66,28 @@ const CLIMB = 4;
 const COUNT_PAD = 28;
 const FORWARD = 400;
 const EXACT = 2 ** 53;
-const FIT_W = 640;
-const FIT_PAD = 16;
-const FOOT = 48;
-const LOW_FOOT = 84;
-const LEFT = 70;
+const FIT_W = 620;
+const FIT_PAD = 20;
 const TOKEN = 22;
 const TOKEN_INSET = 46;
 const GLYPH = 1.45;
 const LINE_TERMS = 6;
+const TONES = 5;
+
+const LIGHT_NECK_INK = [0.58, 0.4, 0.22, 0.06, 0];
+const LIGHT_NECK_BG = [0, 0, 0, 0, 0.12];
+const LIGHT_HEAD_INK = [0.24, 0.12, 0, 0, 0];
+const LIGHT_HEAD_BG = [0, 0, 0, 0.1, 0.18];
+const DARK_NECK_INK = [0.28, 0.1, 0, 0, 0];
+const DARK_NECK_HI = [0, 0, 0.12, 0.28, 0.42];
+const DARK_HEAD_INK = [0.06, 0, 0, 0, 0];
+const DARK_HEAD_HI = [0, 0.1, 0.22, 0.34, 0.46];
+
+interface SpireSplit {
+  readonly promoted: Term | null;
+  readonly outer: readonly Term[];
+  readonly loose: number;
+}
 
 const reducedMotion = (): boolean => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -109,6 +122,27 @@ function ladder(exp: Ord, copies: number): number {
   return steps;
 }
 
+/** Splits root terms into the promoted Spire trunk, compact sibling spires, and loose base heads. */
+function splitSpire(root: readonly Term[], canopy: boolean): SpireSplit {
+  let loose = 0;
+  const spires: Term[] = [];
+  for (let i = 0; i < root.length; i++) {
+    const t = root[i];
+    if (t.exp.length === 0) loose += t.coef;
+    else spires.push(t);
+  }
+  if (spires.length === 0) return { promoted: null, outer: NONE, loose };
+  const idx = canopy ? 0 : spires.length - 1;
+  const promoted = spires[idx];
+  const outer: Term[] = [];
+  for (let i = 0; i < spires.length; i++) {
+    const t = spires[i];
+    if (i !== idx) outer.push(t);
+    else if (t.coef > 1) outer.push({ exp: t.exp, coef: t.coef === Infinity ? Infinity : t.coef - 1 });
+  }
+  return { promoted, outer, loose };
+}
+
 /** Plays a resolved Arena duel as a frond hydra on its own layer. */
 export class DuelShow {
   active = false;
@@ -118,6 +152,8 @@ export class DuelShow {
   private readonly pen: SpritePen;
   private readonly fronds = new Fronds();
   private readonly palette = new Palette();
+  private readonly neckTones = new Uint32Array(TONES);
+  private readonly headTones = new Uint32Array(TONES);
   private readonly token = new Container();
   private readonly disc: Sprite;
   private readonly glyph: Sprite;
@@ -132,6 +168,7 @@ export class DuelShow {
   private dark = false;
   private wash = 0;
   private pale = 0;
+  private tokenPulse = 0;
   private phase = BLOWS;
   private clock = 0;
   private wait = 0;
@@ -142,6 +179,7 @@ export class DuelShow {
   private beats = 0;
   private hurried = false;
   private shownLarge = false;
+  private spire = false;
   private lifted = false;
   private beating = false;
   private struck = false;
@@ -163,7 +201,7 @@ export class DuelShow {
   private goals: Strength[] = [];
   private won: boolean[] = [];
   private goalAt = 0;
-  private reach = 0;
+  private reachCount = 0;
   private climbFrom = 0;
   private rules: Rules = {};
   private banked: string | null = null;
@@ -175,7 +213,6 @@ export class DuelShow {
   private verdict = "";
   private tint: number = ROLE.foe;
   private onDone: () => void = () => undefined;
-  private far = 0;
   private homeX = 0;
   private homeY = 0;
   private goalX = 0;
@@ -227,7 +264,7 @@ export class DuelShow {
     this.ladderGoals(spec.tiers, result.before, result.after);
     this.goalAt = 0;
     const end = this.target ?? result.strength;
-    this.reach = this.goals.filter((g) => cmpStrength(end, g) >= 0).length;
+    this.reachCount = this.goals.filter((g) => cmpStrength(end, g) >= 0).length;
     this.stride.reset();
     this.vast.clear();
     this.tower.length = 0;
@@ -265,7 +302,9 @@ export class DuelShow {
     this.lullIn = 0;
     const root = this.terms(this.battle);
     const fronds = this.fronds;
-    this.lifted = f.aspects.includes("spire") && this.trunk(root) === 1 && (Boolean(this.rules.torch) || this.regrown(this.battle) <= 1);
+    this.spire = f.aspects.includes("spire");
+    const split = this.spire ? splitSpire(root, f.canopy) : null;
+    this.lifted = Boolean(split && split.promoted !== null);
     fronds.lift = this.lifted;
     fronds.reset();
     fronds.canopy = f.canopy && !this.lifted;
@@ -274,11 +313,12 @@ export class DuelShow {
     fronds.armed = !over;
     fronds.rise = 0;
     this.still();
-    this.far = reach(this.shown(root), this.lifted);
     this.homeX = this.view.toScreenX(0);
     this.homeY = this.view.toScreenY(0);
     this.disc.tint = this.tint;
     this.glyph.texture = this.tex.emblems[OPPONENTS.indexOf(spec)];
+    this.tokenPulse = 0;
+    this.token.scale.set(1);
     this.pale = 0;
     this.wash = 0;
     this.paint();
@@ -305,7 +345,7 @@ export class DuelShow {
     fronds.scale = this.goalS;
   }
 
-  /** Lays the duel out in the hydra viewport below the duel header. */
+  /** Lays the duel out from the live frond bounds below the duel header. */
   fit(): void {
     if (!this.active) return;
     const v = this.ui.viewport();
@@ -313,13 +353,15 @@ export class DuelShow {
     box.style.left = `${v.x}px`;
     box.style.width = `${v.w}px`;
     this.room = v.w - COUNT_PAD;
-    const top = Math.min(v.y + v.h * 0.5, Math.max(v.y, box.getBoundingClientRect().bottom));
-    const h = v.y + v.h - top;
-    const foot = this.fighter.canopy ? LOW_FOOT : FOOT;
-    const scale = Math.max(0.1, Math.min(v.w / FIT_W, (h - FIT_PAD) / (this.far + foot)));
+    const top = Math.min(v.y + v.h * 0.52, Math.max(v.y, box.getBoundingClientRect().bottom));
+    const h = Math.max(120, v.y + v.h - top);
+    const f = this.fronds;
+    const bw = Math.max(200, f.boxMaxX - f.boxMinX);
+    const bh = Math.max(180, f.boxMaxY - f.boxMinY);
+    const scale = Math.max(0.12, Math.min(v.w / FIT_W, (v.w - FIT_PAD * 2) / bw, (h - FIT_PAD * 2) / bh));
     this.goalS = scale;
-    this.goalX = v.x + v.w / 2 - LEFT * scale;
-    this.goalY = top + h - foot * scale - FIT_PAD / 2;
+    this.goalX = v.x + v.w / 2 - ((f.boxMinX + f.boxMaxX) / 2) * scale;
+    this.goalY = top + h - FIT_PAD - f.boxMaxY * scale;
     this.token.position.set(v.x + v.w - TOKEN_INSET, top + TOKEN_INSET);
     this.disc.scale.set(TOKEN / DISC_RADIUS);
     this.glyph.scale.set((TOKEN * GLYPH) / EMBLEM_SIZE);
@@ -359,6 +401,13 @@ export class DuelShow {
     fronds.scale += (this.goalS - fronds.scale) * near;
     fronds.x = this.homeX + (this.atX - this.homeX) * k;
     fronds.y = this.homeY + (this.atY - this.homeY) * k;
+    if (this.tokenPulse > 1e-3) {
+      this.tokenPulse *= Math.exp(-dt * PULSE_W);
+      this.token.scale.set(1 + 0.14 * this.tokenPulse);
+    } else if (this.tokenPulse !== 0) {
+      this.tokenPulse = 0;
+      this.token.scale.set(1);
+    }
     if (Math.abs(this.pale - this.wash) > 1e-3) {
       this.wash += (this.pale - this.wash) * (1 - Math.exp(-dt * WASH_W));
       this.paint();
@@ -374,8 +423,19 @@ export class DuelShow {
   private paint(): void {
     const p = this.palette;
     p.set(this.dark, this.wash);
+    const bg = p.bg;
+    const hue = ROLE.hydra;
+    const washMix = (this.dark ? 0.36 : 0.44) * this.wash;
+    for (let i = 0; i < TONES; i++) {
+      let n = this.dark ? mix(hue, SOLARIZED.base02, DARK_NECK_INK[i]) : mix(hue, SOLARIZED.base02, LIGHT_NECK_INK[i]);
+      n = this.dark ? mix(n, SOLARIZED.base2, DARK_NECK_HI[i]) : mix(n, bg, LIGHT_NECK_BG[i]);
+      let h = this.dark ? mix(hue, SOLARIZED.base02, DARK_HEAD_INK[i]) : mix(hue, SOLARIZED.base02, LIGHT_HEAD_INK[i]);
+      h = this.dark ? mix(h, SOLARIZED.base2, DARK_HEAD_HI[i]) : mix(h, bg, LIGHT_HEAD_BG[i]);
+      this.neckTones[i] = mix(n, bg, washMix);
+      this.headTones[i] = mix(h, bg, washMix);
+    }
     const pale = this.dark ? 0.34 : 0.42;
-    this.pen.setColors(p.neck[0], p.head[4], mix(this.tint, p.bg, pale * this.wash), mix(ROLE.hydra, p.bg, this.dark ? 0.3 : 0.45), p.bg);
+    this.pen.setColors(this.neckTones, this.headTones, mix(this.tint, bg, pale * this.wash), mix(ROLE.hydra, bg, this.dark ? 0.3 : 0.45), bg);
   }
 
   private ladderGoals(tiers: readonly TierSpec[], from: number, to: number): void {
@@ -388,7 +448,7 @@ export class DuelShow {
     });
   }
 
-  /** Runs the beats: waits out a gap, then plays one cut, one run, or one chain. */
+  /** Advances consecutive duel beats continuously. */
   private blows(dt: number): number {
     const fronds = this.fronds;
     this.elapsed += dt * 1000;
@@ -403,6 +463,7 @@ export class DuelShow {
     const t = Math.min(1, this.clock / fronds.dur);
     if (!this.struck && t >= fronds.hit && fronds.kind !== IDLE) {
       this.struck = true;
+      this.tokenPulse = 1;
       sound.play("strike", fronds.cutX, 0, fronds.kind >= SWEEP ? 0.97 : 0.91);
       sound.play("cut", fronds.cutX, this.pitch);
     }
@@ -412,11 +473,15 @@ export class DuelShow {
       this.resolve();
     }
     if (this.clock < fronds.dur) return t;
-    this.beating = false;
-    this.wait = GAP_S;
-    this.still();
-    if (this.reached || this.collapsed || this.slain()) this.finish();
-    return 0;
+    const over = this.clock - fronds.dur;
+    if (this.reached || this.collapsed || this.slain()) {
+      this.beating = false;
+      this.still();
+      this.finish();
+      return 0;
+    }
+    this.next(Math.min(over, 0.016));
+    return this.active && this.phase === BLOWS && fronds.dur > 0 ? Math.min(1, this.clock / fronds.dur) : 0;
   }
 
   /** Plays the opening cues in turn and lets a lulled counter fall. */
@@ -428,8 +493,8 @@ export class DuelShow {
     if (this.lullIn > 0 && (this.lullIn -= dt) <= 0) this.lulled();
   }
 
-  /** Advances the battle by one beat and starts its motion: one cut, one chain, or runs swept in turn. */
-  private next(): void {
+  /** Advances the battle by one beat and starts its motion. */
+  private next(carry = 0): void {
     const f = this.fighter;
     const rules = this.rules;
     const fronds = this.fronds;
@@ -438,18 +503,27 @@ export class DuelShow {
     const left = this.endAt - this.elapsed / 1000;
     if (!top || left < MIN_BEAT_S) return this.finish();
     const root = this.terms(before);
-    const was = this.shown(root);
-    const canopy = f.canopy && !this.lifted;
-    const front = this.lifted && was.length > 0 ? was[was.length - 1] : top;
-    this.shownLarge ||= canopy || finiteValue(front.exp) === null;
+    const spBefore = this.spire ? splitSpire(root, f.canopy) : null;
+    if (this.spire && this.lifted && (!spBefore || spBefore.promoted === null)) {
+      this.lifted = false;
+      fronds.lift = false;
+      fronds.canopy = f.canopy;
+    }
+    if (this.lifted && spBefore && spBefore.promoted) {
+      this.nextSpire(before, root, spBefore, left, carry);
+      return;
+    }
+    const was = root;
+    const canopy = f.canopy;
+    this.shownLarge ||= canopy || finiteValue(top.exp) === null;
     const cost = canopy ? ladder(top.exp, this.regrown(before)) : Math.max(1, was.length);
     const reserve = !this.shownLarge && was.some((t) => finiteValue(t.exp) === null) ? SHOWCASE_S : 0;
     const slack = left - Math.ceil(cost / GROUP) * GROUP_S - reserve;
-    const whole = this.stride.whole(front.exp, front.coef, canopy, slack < UNFOLD_S && (this.hurried || this.beats++ >= OPENERS));
+    const whole = this.stride.whole(top.exp, top.coef, canopy, slack < UNFOLD_S && (this.hurried || this.beats++ >= OPENERS));
     const heads = crown(top.exp);
     const veiled = this.blurKey !== "" && top.exp === this.blur;
     const endless = !whole && !veiled && finiteValue(top.exp) === null && !isSucc(top.exp) && this.regrown(before) === Infinity;
-    const chained = !veiled && !whole && !f.canopy && !this.lifted && this.stride.chain > 2 && heads >= RUSH_MIN && heads <= RUSH_MAX && slack >= RUSH_S && (heads > RUSH_FROM || slack < (heads - RUSH_UNTIL) * UNFOLD_S);
+    const chained = !veiled && !whole && !f.canopy && this.stride.chain > 2 && heads >= RUSH_MIN && heads <= RUSH_MAX && slack >= RUSH_S && (heads > RUSH_FROM || slack < (heads - RUSH_UNTIL) * UNFOLD_S);
     const small = reserve > 0 ? was.reduce((n, t) => n + (finiteValue(t.exp) === null ? 0 : 1), 0) : GROUP_MAX;
     const group = slack >= SWEEP_S ? 1 : Math.max(1, Math.min(small, GROUP_MAX, Math.ceil(cost / Math.max(1, Math.floor(left / GROUP_S)))));
     this.from = before;
@@ -465,34 +539,92 @@ export class DuelShow {
       else this.blurKey = "";
     } else if (chained) low = this.stepDown(heads);
     else if (!whole) this.advance(1);
-    else if (this.lifted) this.whittle(was, group);
     else this.drop(group);
     if (endless && !this.reached && !this.battle.collapsed) this.veil(top.exp);
     const under = this.battle.ord[this.battle.ord.length - 1];
     if (this.tower.length > 0 && !veiled && (!under || cmp(under.exp, this.tower[this.tower.length - 1].exp) >= 0)) this.tower.length = 0;
     const rest = this.terms(this.battle);
-    if (this.lifted && this.trunk(rest) < 0) {
-      this.lifted = false;
-      fronds.lift = false;
-      fronds.canopy = f.canopy;
-      this.far = reach(rest);
-      this.age = 0;
-      this.fit();
-      this.still();
+    fronds.trunkFrom = 0;
+    fronds.trunkTo = 0;
+    if (this.battle.collapsed) fronds.armed = false;
+    if (this.battle.collapsed) fronds.clear(was);
+    else if (veiled) fronds.rush(was, rest, heads, low, true);
+    else if (chained) fronds.rush(was, rest, heads, low);
+    else if (whole && !veiled) fronds.sweep(was, rest, group > 1 || rules.torch || f.canopy ? 0 : this.regrown(before));
+    else fronds.cut(was, rest, Boolean(rules.torch));
+    if (fronds.kind === IDLE) fronds.dur = STAND_S;
+    this.fit();
+    this.beating = true;
+    this.clock = carry;
+    this.struck = false;
+    this.flipped = false;
+  }
+
+  /** Advances a lifted Spire duel with the active trunk open. */
+  private nextSpire(before: Battle, root: readonly Term[], spBefore: SpireSplit, left: number, carry: number): void {
+    const f = this.fighter;
+    const rules = this.rules;
+    const fronds = this.fronds;
+    const promoted = spBefore.promoted!;
+    const wasExp = promoted.exp;
+    const baseCut = !f.canopy && spBefore.loose > 0;
+    this.from = before;
+    this.shownLarge = true;
+    if (baseCut) {
+      const whole = this.stride.whole(ZERO, spBefore.loose, false, left < SWEEP_S * 2 && (this.hurried || this.beats++ >= OPENERS));
+      this.single = !whole;
+      this.stumped = false;
+      this.pitch = 0;
+      if (whole) this.drop(1);
+      else this.advance(1);
+      const rest = this.terms(this.battle);
+      const spAfter = splitSpire(rest, f.canopy);
+      fronds.trunkFrom = 1;
+      fronds.trunkTo = spAfter.promoted ? 1 : 0;
+      fronds.setBase(spBefore.outer, spAfter.outer, spBefore.loose, spAfter.loose, true, false);
+      if (this.battle.collapsed) {
+        fronds.armed = false;
+        fronds.clear(wasExp);
+      } else if (whole) fronds.sweep(wasExp, wasExp);
+      else fronds.cut(wasExp, wasExp);
     } else {
-      const now = this.shown(rest);
-      fronds.trunkFrom = this.trunk(root);
-      fronds.trunkTo = this.trunk(rest);
+      const singleTrunk = promoted.coef === 1 && (Boolean(rules.torch) || this.regrown(before) <= 1);
+      const front = singleTrunk && wasExp.length > 0 ? wasExp[wasExp.length - 1] : promoted;
+      const cost = singleTrunk ? Math.max(1, wasExp.length) : Math.max(1, root.length + 2);
+      const slack = left - Math.ceil(cost / GROUP) * GROUP_S;
+      const whole = this.stride.whole(front.exp, front.coef, !singleTrunk && f.canopy, slack < UNFOLD_S && (this.hurried || this.beats++ >= OPENERS));
+      const group = slack >= SWEEP_S ? 1 : Math.max(1, Math.min(GROUP_MAX, Math.ceil(cost / Math.max(1, Math.floor(left / GROUP_S)))));
+      this.single = !whole;
+      this.stumped = !isZero(front.exp) && isSucc(front.exp);
+      this.pitch = isZero(front.exp) ? 0 : this.stumped ? 1 : 2;
+      if (!whole) this.advance(1);
+      else if (singleTrunk) this.whittle(wasExp, group);
+      else this.drop(group);
+      const rest = this.terms(this.battle);
+      const spAfter = splitSpire(rest, f.canopy);
+      const nowExp = spAfter.promoted ? spAfter.promoted.exp : NONE;
+      fronds.trunkFrom = 1;
+      fronds.trunkTo = spAfter.promoted ? 1 : spAfter.loose === 1 && rest.length === 1 ? 2 : 0;
       if (this.battle.collapsed) fronds.armed = false;
-      if (this.battle.collapsed || (this.lifted && rest.length === 0)) fronds.clear(was);
-      else if (veiled) fronds.rush(was, now, heads, low, true);
-      else if (chained) fronds.rush(was, now, heads, low);
-      else if (whole && !veiled) fronds.sweep(was, now, group > 1 || rules.torch || f.canopy || this.lifted ? 0 : this.regrown(before));
-      else fronds.cut(was, now, Boolean(rules.torch) && !this.lifted);
+      if (this.battle.collapsed || rest.length === 0) {
+        fronds.setBase(spBefore.outer, NONE, spBefore.loose, 0, false, false);
+        fronds.clear(wasExp);
+      } else if (!spAfter.promoted) {
+        fronds.setBase(spBefore.outer, NONE, spBefore.loose, spAfter.loose, false, false);
+        fronds.swapTrunk(wasExp, NONE);
+      } else {
+        const sameDown = cmp(nowExp, wasExp) < 0;
+        const spawned = !whole && sameDown && spAfter.promoted.coef > 1;
+        fronds.setBase(spBefore.outer, spAfter.outer, spBefore.loose, spAfter.loose, false, spawned);
+        if (!whole && sameDown) fronds.cut(wasExp, nowExp, false);
+        else if (whole && singleTrunk && sameDown) fronds.sweep(wasExp, nowExp, 0);
+        else fronds.swapTrunk(wasExp, nowExp);
+      }
     }
     if (fronds.kind === IDLE) fronds.dur = STAND_S;
+    this.fit();
     this.beating = true;
-    this.clock = 0;
+    this.clock = carry;
     this.struck = false;
     this.flipped = false;
   }
@@ -517,12 +649,12 @@ export class DuelShow {
     }
   }
 
-  /** Cuts the runs on the trunk one head at a time until count of them are gone. */
+  /** Cuts runs on a single Spire trunk until count runs finish. */
   private whittle(sub: readonly Term[], count: number): void {
     const pivot = count < sub.length ? sub[sub.length - 1 - count].exp : null;
     for (let i = 0; i < WHITTLE && !this.reached && !this.battle.collapsed; i++) {
       const root = this.terms(this.battle);
-      if (this.trunk(root) !== 1) break;
+      if (root.length !== 1 || root[0].coef !== 1 || root[0].exp.length === 0) break;
       const now = root[0].exp;
       if (pivot && cmp(now[now.length - 1].exp, pivot) >= 0) break;
       this.advance(1);
@@ -546,21 +678,15 @@ export class DuelShow {
   /** Shows the hydra at rest. */
   private still(): void {
     const root = this.terms(this.battle);
-    this.fronds.trunkFrom = this.fronds.trunkTo = this.trunk(root);
-    this.fronds.rest(this.shown(root));
-  }
-
-  /** Returns the trunk load of a root: 0, 1, 2, or -1 without one trunk. */
-  private trunk(root: readonly Term[]): number {
-    if (root.length === 0) return 0;
-    if (root.length > 1 || root[0].coef !== 1) return -1;
-    return root[0].exp.length === 0 ? 2 : 1;
-  }
-
-  /** Returns the runs the fronds show: the root runs, or the runs on the trunk. */
-  private shown(root: readonly Term[]): readonly Term[] {
-    if (!this.lifted) return root;
-    return root.length === 1 && root[0].exp.length > 0 ? root[0].exp : NONE;
+    if (this.lifted) {
+      const sp = splitSpire(root, this.fighter.canopy);
+      this.fronds.trunkFrom = this.fronds.trunkTo = sp.promoted ? 1 : 0;
+      this.fronds.setBase(sp.outer, sp.outer, sp.loose, sp.loose, false, false);
+      this.fronds.rest(sp.promoted ? sp.promoted.exp : NONE);
+      return;
+    }
+    this.fronds.trunkFrom = this.fronds.trunkTo = 0;
+    this.fronds.rest(root);
   }
 
   /** Returns the copies a cut neck of b regrows. */
@@ -710,34 +836,38 @@ export class DuelShow {
     this.cues.length = 0;
     this.beating = false;
     const before = this.battle;
-    const root = this.terms(before);
-    const was = this.shown(root);
+    const rootBefore = this.terms(before);
+    const spBefore = this.lifted ? splitSpire(rootBefore, this.fighter.canopy) : null;
     if (this.target && !this.reached && !this.collapsed) this.fastForward();
     const rest = this.terms(this.battle);
-    const dropped = this.lifted && this.trunk(rest) < 0;
-    if (dropped) {
-      this.lifted = false;
-      fronds.lift = false;
-      this.far = reach(rest);
-      this.fit();
-    }
-    const left = this.shown(rest);
+    const spAfter = this.lifted ? splitSpire(rest, this.fighter.canopy) : null;
     const stands = this.reached || rest.length === 0;
     this.sum = "";
     duel.total.textContent = "";
     duel.count.classList.remove("frozen");
     this.spell();
     fronds.armed = false;
-    fronds.trunkFrom = this.trunk(root);
-    fronds.trunkTo = stands ? this.trunk(rest) : 0;
-    if (dropped) this.still();
-    else if (this.reached && this.battle !== before) fronds.morph(was, left);
-    else if (!stands) fronds.clear(left);
-    else this.still();
+    if (this.lifted && spBefore && spAfter) {
+      const was = spBefore.promoted ? spBefore.promoted.exp : NONE;
+      const left = spAfter.promoted ? spAfter.promoted.exp : NONE;
+      fronds.trunkFrom = spBefore.promoted ? 1 : 0;
+      fronds.trunkTo = stands && spAfter.promoted ? 1 : 0;
+      fronds.setBase(spBefore.outer, stands ? spAfter.outer : NONE, spBefore.loose, stands ? spAfter.loose : 0, false, false);
+      if (!stands) fronds.clear(was);
+      else if (this.reached && this.battle !== before) fronds.swapTrunk(was, left);
+      else this.still();
+    } else {
+      fronds.trunkFrom = 0;
+      fronds.trunkTo = 0;
+      if (this.reached && this.battle !== before) fronds.morph(rootBefore, rest);
+      else if (!stands) fronds.clear(rest);
+      else this.still();
+    }
+    this.fit();
     this.phase = FINISH;
     this.clock = 0;
     this.span = fronds.kind === IDLE ? STAND_S : fronds.dur;
-    if (this.reached) this.reach = this.goalAt;
+    if (this.reached) this.reachCount = this.goalAt;
     this.climbFrom = this.goalAt;
   }
 
@@ -746,9 +876,9 @@ export class DuelShow {
     const duel = this.ui.duel;
     this.clock += dt;
     const t = Math.min(1, this.clock / this.span);
-    const steps = Math.min(CLIMB, this.reach - this.climbFrom);
+    const steps = Math.min(CLIMB, this.reachCount - this.climbFrom);
     const step = Math.min(steps, Math.floor(t * (steps + 1)));
-    const until = this.climbFrom + Math.ceil((step * (this.reach - this.climbFrom)) / Math.max(1, steps));
+    const until = this.climbFrom + Math.ceil((step * (this.reachCount - this.climbFrom)) / Math.max(1, steps));
     if (this.goalAt < until) {
       this.setLive(strengthHtml(this.goals[until - 1]));
       this.pass(this.goals[until - 1]);
@@ -804,8 +934,8 @@ export class DuelShow {
     const el = this.ui.duel.count;
     el.style.fontSize = "";
     el.innerHTML = html;
-    const width = el.offsetWidth;
-    if (width > this.room) el.style.fontSize = `${(parseFloat(getComputedStyle(el).fontSize) * this.room) / width}px`;
+    const width = Math.max(el.offsetWidth, el.scrollWidth);
+    if (width > this.room && this.room > 0) el.style.fontSize = `${(parseFloat(getComputedStyle(el).fontSize) * this.room) / width}px`;
   }
 
   private count(lulling: boolean, peak: Decimal | null): void {
