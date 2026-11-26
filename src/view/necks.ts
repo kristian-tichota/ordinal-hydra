@@ -203,7 +203,7 @@ export class Necks {
       const swing = wave - slots.depth[s] * WAVE_LAG + slots.phase[s];
       this.ribbon(this.positions, s * FLOATS, x0, y0, ax, ay, bx, by, x1, y1, w0, Math.max(pixel, w0 * TAPER), amp, swing);
       const k = slots.copies[s];
-      this.strands[s] = k >= 2 && k <= VIEW.lensCopies ? Math.round(k) - 1 : 0;
+      this.strands[s] = k >= 2 && k <= VIEW.lensCopies ? Math.round(k) - 1 : k > VIEW.lensCopies && slots.stub[s] ? 2 : 0;
       if (this.strands[s] === 0 && this.lensOpen[s * 2] === 0 && this.lensOpen[s * 2 + 1] === 0) continue;
       const lw = Math.max(pixel, w0 * LENS_WIDTH, grown);
       const bow = (w0 * 0.9 + LENS_GAP * grown) * LENS_BOW;

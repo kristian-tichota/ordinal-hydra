@@ -32,18 +32,23 @@ describe("tree folding", () => {
     for (let i = 0; i < buf.count; i++) expect(buf.times[i]).toBe(1);
   });
 
-  it("caps visible ends and conserves the head count", () => {
+  it("caps visible ends, conserves the head count, and flags ends that hide a subtree", () => {
     const buf = new TreeBuf();
     buildNumber(buf, 98765432, 0, 10);
     const { ends: shown, heads } = ends(buf);
     expect(shown).toBeLessThanOrEqual(VIEW.headCap);
     expect(heads).toBe(9 * 7 + 8 * 6 + 7 * 5 + 6 * 4 + 5 * 3 + 4 * 2 + 3 + 2);
+    buildNumber(buf, 2 ** 40 - 1, 0, 2);
+    let stubs = 0;
+    for (let i = 0; i < buf.count; i++) if (buf.stub[i]) stubs += buf.kids[i] === 0 ? 1 : NaN;
+    expect(stubs).toBeGreaterThan(0);
   });
 
   it("counts every root head past the cap", () => {
     const buf = new TreeBuf();
     buildNumber(buf, 9, 1000, 10);
     expect(ends(buf)).toEqual({ ends: 1, heads: 1009 });
+    expect(buf.stub.subarray(0, buf.count).every((v) => v === 0)).toBe(true);
     buildNumber(buf, 359, 40, 10);
     expect(ends(buf).heads).toBe(3 * 2 + 5 + 49);
   });

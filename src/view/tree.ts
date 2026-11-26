@@ -41,6 +41,8 @@ export class TreeBuf {
   readonly key = new Int32Array(MAX);
   readonly kids = new Uint16Array(MAX);
   readonly times = new Float64Array(MAX);
+  /** Whether a drawn end stands for a hidden subtree. */
+  readonly stub = new Uint8Array(MAX);
   readonly mult = new Float64Array(MAX);
   readonly angle = new Float32Array(MAX);
   readonly x = new Float32Array(MAX);
@@ -76,6 +78,7 @@ export class TreeBuf {
     this.kind[i] = kind;
     this.key[i] = key;
     this.kids[i] = 0;
+    this.stub[i] = 0;
     this.times[i] = 1;
     this.mult[i] = 1;
     return i;

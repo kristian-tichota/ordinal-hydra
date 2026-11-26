@@ -33,6 +33,8 @@ export class Slots {
   readonly restRadius = new Float32Array(SLOTS);
   readonly thickness = new Float32Array(SLOTS);
   readonly copies = new Float64Array(SLOTS);
+  /** Whether a drawn end stands for a hidden subtree. */
+  readonly stub = new Uint8Array(SLOTS);
   readonly restSeg = new Float64Array(SLOTS);
   readonly restLen = new Float32Array(SLOTS);
 
@@ -124,6 +126,7 @@ export class Slots {
       this.thickness[s] = buf.thick[i];
       if (this.born[s] !== stamp && buf.times[i] > this.copies[s]) this.grew[s] = stamp;
       this.copies[s] = buf.times[i];
+      this.stub[s] = buf.stub[i];
       if (i > 0) {
         const dx = buf.x[i] - buf.x[buf.parent[i]];
         const dy = buf.y[i] - buf.y[buf.parent[i]];

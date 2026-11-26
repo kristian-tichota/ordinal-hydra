@@ -40,6 +40,7 @@ export class Folder {
   private readonly outKey = new Int32Array(MAX);
   private readonly outRank = new Int16Array(MAX);
   private readonly outTimes = new Float64Array(MAX);
+  private readonly outStub = new Uint8Array(MAX);
   private outCount = 0;
   private levels = 0;
   private forced = 0;
@@ -235,6 +236,7 @@ export class Folder {
       buf.key[i] = this.outKey[i];
       buf.rank[i] = this.outRank[i];
       buf.times[i] = this.outTimes[i];
+      buf.stub[i] = this.outStub[i];
     }
     for (let i = 1; i < n; i++) {
       if (this.map[i] >= 0) continue;
@@ -258,6 +260,7 @@ export class Folder {
     this.outRank[m] = rankOverride >= 0 ? rankOverride : buf.rank[i];
     this.outParent[m] = out;
     this.outTimes[m] = copies * (opened || this.first[i] < 0 ? 1 : this.leaves[i]);
+    this.outStub[m] = !opened && this.first[i] >= 0 ? 1 : 0;
     if (!opened) {
       if (onFocus) this.focusOut = m;
       return;
