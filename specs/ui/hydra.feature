@@ -20,8 +20,6 @@ Feature: Hydra view
     Given each head has a temperament from its place in the hydra
     When the player hovers a reset, a growth, or a fight button, presses buttons, rests on or pokes a head, or stays idle
     Then heads show it with eye shapes and posture
-    And in a duel bold heads glare at the opponent and timid heads shrink back
-    And heads flinch at a cut nearby and cheer at a passed goal
 
   Scenario: Challenge visuals
     When a regular Challenge is active
@@ -36,12 +34,15 @@ Feature: Hydra view
     And nothing gory is shown
 
   Scenario: Opponents
-    Then each opponent is a flat token in the shared opponent colour that carries its tool as a glyph
-    And each opponent attacks in its own calm way drawn from its myth
-    And each impact lands on the beat that changes the hydra
+    Then each opponent is a still, flat token in the shared opponent colour that carries its tool as a glyph
+    And its attack is one blade mark that swings through the head it cuts and glides on to the next
+    And a duel shows no particles
 
   Scenario: Duels in the hydra's own shape
-    Then a duel keeps the hydra's shape, so its ordinal can be read from it
+    When a duel starts
+    Then the hydra straightens into a stiff battle pose and returns to its shape after the duel
+    And a duel keeps the hydra's shape, so its ordinal can be read from it
+    And a neck fades toward the background as it shrinks
     And a group of identical necks queues behind the neck that is cut next, each smaller than the one before
     And a group too large to draw fades to a point, at any count
     And every group keeps its place while the groups in front of it empty and refill
@@ -54,11 +55,10 @@ Feature: Hydra view
   Scenario: Rules hinted, then shown
     Then each opponent and charm carries one terse, suggestive line
     And a won duel stops at the blow that reaches the goal and shows that hydra
-    And each ability plays as one glyph and leaves a mark on the hydra
+    And an ability shows in the counter and in what regrows; a seared stump shows one red dot
     And a duel shows only what changes the count, the hydra, or the rules in play
     And the live counter and the running total show apart where they differ
-    And each worn charm shows on the hydra in its own form
-    And against a worn charm the ability is tried and fails in view
+    And each worn charm shows on the dueling hydra: water at the neck bases, a trunk under the hydra, or a band over the bare heads
 
   Scenario: Look
     Then the hydra is a flat teal node-link tree rooted in its body
@@ -74,7 +74,7 @@ Feature: Hydra view
     When the ordinal passes the Bachmann–Howard ordinal
     Then the hydra keeps growing as the exact Buchholz hydra of the shown mark
     And a labelled neck sprouts a mini-hydra of its label: one head for Ω, two for Ω₂
-    And a Buchholz hydra keeps its stalk and settled necks while only its changed tail regrows, in duels too
+    And a Buchholz hydra keeps its stalk and settled necks while only its changed tail regrows
 
   Scenario: Large hydra
     When the tree has more ends than the head cap

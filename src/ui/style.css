@@ -1813,8 +1813,12 @@ body.staged > .badge {
 }
 
 .duel .shape {
-  margin-top: 2px;
-  min-height: 1.3em;
+  margin: 2px auto 0;
+  max-width: calc(100% - 24px);
+  height: 1.5em;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-size: 13px;
   font-weight: 700;
   color: var(--faint);

@@ -10,8 +10,6 @@ export const SPIRE = 1;
 export const AEGIS = 2;
 
 const SHOW_W = 9;
-const FLASH_FADE = 1.8;
-const FLASH = 0.7;
 const BLOBS = VIEW.headCap;
 const HELD = 21;
 const HELD_AT = 1.02;
@@ -36,9 +34,6 @@ export class Charms {
   private readonly blobs: Sprite[] = [];
   private readonly spire: Sprite;
   private readonly shown = new Float32Array(ASPECTS.length);
-  private readonly flashed = new Float32Array(ASPECTS.length);
-  private readonly px = new Float32Array(ASPECTS.length);
-  private readonly py = new Float32Array(ASPECTS.length);
   private readonly from = new Spring();
   private readonly to = new Spring();
   private placed = false;
@@ -88,27 +83,10 @@ export class Charms {
     this.mask = mask;
   }
 
-  /** Swells charm i for a moment. */
-  flash(i: number): void {
-    this.flashed[i] = 1;
-  }
-
-  /** Returns the world x where charm i acts. */
-  x(i: number): number {
-    return this.px[i];
-  }
-
-  y(i: number): number {
-    return this.py[i];
-  }
-
   /** Draws the worn charms on a hydra whose body has radius r. */
   draw(slots: Slots, r: number, scale: number, dt: number, time: number): void {
-    const { shown, flashed } = this;
-    for (let i = 0; i < ASPECTS.length; i++) {
-      shown[i] += (((this.mask >> i) & 1) - shown[i]) * (1 - Math.exp(-dt * SHOW_W));
-      flashed[i] = Math.max(0, flashed[i] - dt * FLASH_FADE);
-    }
+    const shown = this.shown;
+    for (let i = 0; i < ASPECTS.length; i++) shown[i] += (((this.mask >> i) & 1) - shown[i]) * (1 - Math.exp(-dt * SHOW_W));
     this.water(slots, r);
     this.hold(this.spire, SPIRE, -1, r, time);
     this.aegis(slots, r, scale, dt);
@@ -116,7 +94,7 @@ export class Charms {
 
   /** Beads water on the base of every root neck. */
   private water(slots: Slots, r: number): void {
-    const grown = this.shown[HYDRIA] * (1 + FLASH * this.flashed[HYDRIA]);
+    const grown = this.shown[HYDRIA];
     let k = 0;
     for (let n = 0; n < slots.orderCount && k < BLOBS && grown > 0.02; n++) {
       const s = slots.order[n];
@@ -132,18 +110,14 @@ export class Charms {
       blob.scale.set(((slots.thickness[s] * 0.55 + 1.5) * grown * neck) / DISC_RADIUS);
     }
     for (; k < BLOBS; k++) this.blobs[k].visible = false;
-    this.px[HYDRIA] = 0;
-    this.py[HYDRIA] = 0;
   }
 
   /** Places a held charm at one side of the body, leaning outward. */
   private hold(sprite: Sprite, i: number, side: number, r: number, time: number): void {
-    const grown = this.shown[i] * (1 + FLASH * this.flashed[i]);
+    const grown = this.shown[i];
     sprite.visible = grown > 0.02;
-    this.px[i] = side * r * HELD_AT;
-    this.py[i] = r * HELD_DROP;
-    sprite.position.set(this.px[i], this.py[i]);
-    sprite.rotation = side * LEAN + SWAY * Math.sin(time * 1.3) + side * 0.5 * this.flashed[i] * Math.sin(time * 24);
+    sprite.position.set(side * r * HELD_AT, r * HELD_DROP);
+    sprite.rotation = side * LEAN + SWAY * Math.sin(time * 1.3);
     sprite.scale.set((HELD * grown) / EMBLEM_SIZE);
   }
 
@@ -194,12 +168,9 @@ export class Charms {
     hull(discs, a0, hit[2] - WRAP_LEAD, SOFT, SAMPLES, curve);
     this.ease(dt);
     const pixel = 1 / (Math.max(0.05, scale) * Math.min(globalThis.devicePixelRatio || 1, 2));
-    const width = BAND * grown * this.cover * (1 + FLASH * this.flashed[AEGIS]);
-    stroke(this.glide, width, WRAP_TAPER, pixel, this.wrapPositions, this.wrapUvs, this.wrapStart, -1);
+    stroke(this.glide, BAND * grown * this.cover, WRAP_TAPER, pixel, this.wrapPositions, this.wrapUvs, this.wrapStart, -1);
     this.wrapGeometry.buffers[0].update();
     this.wrapGeometry.buffers[1].update();
-    this.px[AEGIS] = this.wrapStart[0];
-    this.py[AEGIS] = this.wrapStart[1];
   }
 
   /** Eases every point and normal of the shown band toward the hull, or snaps on first show. */

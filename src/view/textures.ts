@@ -23,6 +23,14 @@ export const HEAD = {
   tipY: 22,
 } as const;
 
+/** Notched arrowhead frame in texture pixels; origin at (x, h / 2), unit long. */
+export const ARROW = {
+  w: 224,
+  h: 192,
+  unit: 200,
+  x: 100,
+} as const;
+
 export const HEAD_TONES = 7;
 const PAD = 16;
 const CELL_W = HEAD.w + PAD;
@@ -33,6 +41,7 @@ export interface Textures {
   disc: Texture;
   sparkle: Texture;
   ring: Texture;
+  arrow: Texture;
   pill: Texture;
   bar: Texture;
   glow: Texture;
@@ -258,6 +267,20 @@ export function createTextures(): Textures {
       g.lineWidth = 16;
       g.beginPath();
       g.arc(128, 128, RING_RADIUS, 0, Math.PI * 2);
+      g.stroke();
+    }),
+    arrow: make(ARROW.w, ARROW.h, (g) => {
+      const u = ARROW.unit;
+      const y = ARROW.h / 2;
+      g.fillStyle = g.strokeStyle = WHITE;
+      polygon(g, [ARROW.x + 0.56 * u, y, ARROW.x - 0.44 * u, y + 0.43 * u, ARROW.x - 0.24 * u, y, ARROW.x - 0.44 * u, y - 0.43 * u]);
+      g.fill();
+      g.globalCompositeOperation = "destination-out";
+      g.lineWidth = 0.075 * u;
+      g.lineCap = "round";
+      g.beginPath();
+      g.moveTo(ARROW.x + 0.1 * u, y - 0.12 * u);
+      g.lineTo(ARROW.x + 0.1 * u, y + 0.12 * u);
       g.stroke();
     }),
     pill: make(PILL_RADIUS * 3, PILL_RADIUS * 2, (g) => {

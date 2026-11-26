@@ -10,7 +10,7 @@ import { HAPPY, type Interest, Moods, WINCE } from "./mood";
 import { Motion } from "./motion";
 import { Necks } from "./necks";
 import { Palette, toneOf } from "./palette";
-import { type Carry, DYING, FREE, LIVE, SLOTS, Slots, UNPAINTED } from "./slots";
+import { FREE, LIVE, SLOTS, Slots, UNPAINTED } from "./slots";
 import { Spring } from "./spring";
 import type { Textures } from "./textures";
 import type { TreeBuf } from "./tree";
@@ -147,10 +147,10 @@ export class HydraView {
     this.necks.commitTones();
   }
 
-  /** Matches the new tree against live nodes by key; unmatched nodes retract, fuse into new nodes when asked, or split and fall as a carried frame says. */
-  apply(buf: TreeBuf, fuse = false, carry: Carry | null = null): void {
+  /** Matches the new tree against live nodes by key; unmatched nodes retract, or fuse into new nodes when asked. */
+  apply(buf: TreeBuf, fuse = false): void {
     const slots = this.slots;
-    slots.match(buf, fuse, carry);
+    slots.match(buf, fuse);
     for (let i = 0; i < buf.count; i++) if (slots.slotOf[i] >= 0) this.paint(slots.slotOf[i]);
     this.moods.dress(slots);
     this.necks.commitTones();
@@ -221,34 +221,9 @@ export class HydraView {
     return this.camera.scale;
   }
 
-  /** Returns the polar angle of a tree node's rest position about the body. */
-  restAngle(index: number): number {
-    const s = this.slots.slotOf[index];
-    return s < 0 ? 0 : Math.atan2(this.slots.restX[s], -this.slots.restY[s]);
-  }
-
-  /** Returns the live angle of the neck that ends at a tree node. */
-  neckAngle(index: number): number {
-    const s = this.slots.slotOf[index];
-    if (s < 0) return 0;
-    const p = this.slots.parent[s];
-    if (p < 0) return this.slots.restSeg[s];
-    const dx = this.slots.x[s] - this.slots.x[p];
-    const dy = this.slots.y[s] - this.slots.y[p];
-    return dx * dx + dy * dy > 1 ? Math.atan2(dx, -dy) : this.slots.restSeg[s];
-  }
-
   /** Returns the pooled slot index of tree node index. */
   slotOf(index: number): number {
     return index >= 0 ? this.slots.slotOf[index] : -1;
-  }
-
-  slotKey(slot: number): number {
-    return slot >= 0 ? this.slots.key[slot] : 0;
-  }
-
-  slotAlive(slot: number, key: number): boolean {
-    return slot >= 0 && this.slots.state[slot] !== FREE && this.slots.key[slot] === key;
   }
 
   slotScreenX(slot: number): number {
@@ -257,19 +232,6 @@ export class HydraView {
 
   slotScreenY(slot: number): number {
     return this.camera.y + this.slots.y[slot] * this.camera.scale;
-  }
-
-  slotFade(slot: number): number {
-    if (this.slots.state[slot] !== DYING) return 1;
-    return Math.min(1, Math.max(0, this.slots.radius[slot]) / Math.max(1e-3, this.slots.deathRadius[slot]));
-  }
-
-  worldX(sx: number): number {
-    return (sx - this.camera.x) / this.camera.scale;
-  }
-
-  worldY(sy: number): number {
-    return (sy - this.camera.y) / this.camera.scale;
   }
 
   toScreenX(wx: number): number {
@@ -289,37 +251,9 @@ export class HydraView {
     return this.camera.y - Math.cos(angle) * r * this.camera.scale;
   }
 
-  /** Returns target-frame screen x at polar angle and radius. */
-  goalPolarX(angle: number, r: number): number {
-    return this.camera.goalX + Math.sin(angle) * r * this.camera.targetScale;
-  }
-
-  goalPolarY(angle: number, r: number): number {
-    return this.camera.goalY - Math.cos(angle) * r * this.camera.targetScale;
-  }
-
-  /** Transitions a single collected head slot to dying during a sweep finish. */
-  popOne(slot: number): void {
-    this.slots.kill(slot);
-  }
-
   /** Sets the worn charms as a bit mask over ASPECTS. */
   setCharms(mask: number): void {
     this.charms.set(mask);
-  }
-
-  /** Swells charm i for a moment. */
-  flashCharm(i: number): void {
-    this.charms.flash(i);
-  }
-
-  /** Returns the screen x of charm i. */
-  charmX(i: number): number {
-    return this.camera.x + this.charms.x(i) * this.camera.scale;
-  }
-
-  charmY(i: number): number {
-    return this.camera.y + this.charms.y(i) * this.camera.scale;
   }
 
   /** Sends a felt event from a screen point to every head, nearest first; NaN x reaches all at once. */

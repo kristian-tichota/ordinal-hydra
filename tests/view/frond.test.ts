@@ -1,61 +1,175 @@
+import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
-import { type Ord, type Term, fromInt, fund, natSum } from "../../src/math/ordinal";
-import { CUT, DRAIN, Fronds, KEEP } from "../../src/view/frond";
-import { TreeBuf } from "../../src/view/tree";
+import { ASPECTS, CLASSES, OPPONENTS } from "../../src/config";
+import { classLimit, goalStrength, tierRules } from "../../src/game/arena";
+import { type AspectId, type Battle, type Regrowth, Unfold, cmpStrength, prepare, tally } from "../../src/math/battle";
+import { OMEGA, type Ord, type Term, fund, nat, natSum } from "../../src/math/ordinal";
+import { Stride } from "../../src/math/stride";
+import { CLEAR, CUT, Fronds, MORPH, MOVE, type Pen, SWEEP, TORCH, UNFOLD } from "../../src/view/frond";
 
-const neck = (heads: number, coef: number): Term => ({ exp: heads ? [{ exp: [], coef: heads }] : [], coef });
+const neck = (heads: number, coef: number): Term => ({ exp: nat(heads), coef });
 
-function kids(buf: TreeBuf, p: number): number[] {
-  const out: number[] = [];
-  for (let i = 1; i < buf.count; i++) if (buf.parent[i] === p) out.push(i);
-  return out;
+class Tally implements Pen {
+  calls = 0;
+  bad = 0;
+  heads: number[][] = [];
+  lines: number[][] = [];
+
+  line(...v: number[]): void {
+    this.lines.push(v);
+    this.note(v);
+  }
+
+  disc(...v: number[]): void {
+    this.note(v);
+  }
+
+  head(...v: number[]): void {
+    this.heads.push(v);
+    this.note(v);
+  }
+
+  stroke(...v: number[]): void {
+    this.note(v);
+  }
+
+  private note(v: number[]): void {
+    this.calls++;
+    if (v.some((x) => !Number.isFinite(x))) this.bad++;
+  }
+}
+
+function drawn(fronds: Fronds, t: number): Tally {
+  const pen = new Tally();
+  fronds.step(1 / 60, t);
+  fronds.draw(pen, t);
+  return pen;
+}
+
+/** Returns the hydra after one cut of its smallest neck with r copies regrown. */
+function cutOnce(ord: Ord, r: number): Ord {
+  const last = ord[ord.length - 1];
+  const rest = last.coef > 1 ? [...ord.slice(0, -1), { exp: last.exp, coef: last.coef - 1 }] : ord.slice(0, -1);
+  return last.exp.length === 0 ? rest : natSum(rest, fund([{ exp: last.exp, coef: 1 }], r));
 }
 
 describe("frond hydra", () => {
-  it("queues a run behind the copy that is cut next, each copy smaller than the one before", () => {
-    const buf = new TreeBuf();
-    new Fronds().build(buf, [neck(2, 1), neck(1, 40), neck(0, 3)], false);
-    const root = kids(buf, 0);
-    const run = root.filter((i) => buf.kids[i] === 1 || (buf.kids[i] === 0 && buf.radius[i] < 6));
-    expect(root.length).toBeLessThan(40);
-    expect(run.length).toBeGreaterThan(6);
-    for (let k = 1; k < run.length; k++) expect(Math.hypot(buf.x[run[k]], buf.y[run[k]])).toBeLessThan(Math.hypot(buf.x[run[k - 1]], buf.y[run[k - 1]]));
-    expect(buf.kids[buf.focus]).toBe(0);
-    expect(buf.parent[buf.focus]).toBe(0);
+  it("stands the copy that is cut next in front at full size and queues the rest behind it", () => {
+    const fronds = new Fronds();
+    fronds.rest([neck(3, 1), neck(2, 2), neck(1, 1), neck(0, 30)]);
+    const pen = drawn(fronds, 0);
+    const bare = pen.heads.filter((h) => Math.abs(h[2]) < 0.75 && h[3] <= 27 && Math.hypot(h[0], h[1]) > 100);
+    const sizes = bare.map((h) => h[3]).sort((a, b) => b - a);
+    expect(sizes[0]).toBeCloseTo(27);
+    expect(sizes[1] / sizes[0]).toBeCloseTo(0.76);
+    expect(bare.length).toBeLessThan(21);
+    const front = bare.find((h) => h[3] === sizes[0])!;
+    expect(Math.hypot(front[0], front[1])).toBeCloseTo(176);
+    expect(Math.atan2(-front[1], front[0])).toBeCloseTo((4 * Math.PI) / 180, 1);
+    expect(Math.min(...bare.map((h) => h[5]))).toBeLessThan(0.5);
   });
 
-  it("keeps the cut neck as a copy of the run it regrows into, and starts the other copies on it", () => {
-    const buf = new TreeBuf();
+  it("names each beat by what the cut does", () => {
     const fronds = new Fronds();
-    const before: Ord = fromInt(200, 10);
-    fronds.build(buf, before, false);
-    const cut = buf.parent[buf.focus];
-    const cutKey = buf.key[cut];
-    const kept = kids(buf, 0).filter((i) => i !== cut).map((i) => buf.key[i]);
-    const after = natSum(before.slice(0, -1), [...(before[before.length - 1].coef > 1 ? [{ exp: before[before.length - 1].exp, coef: before[before.length - 1].coef - 1 }] : []), ...fund([{ exp: before[before.length - 1].exp, coef: 1 }], 5)]);
-    fronds.build(buf, after, false, CUT, 1);
-    const root = kids(buf, 0);
-    const carrier = root.find((i) => buf.key[i] === cutKey)!;
-    expect(carrier).toBeGreaterThan(0);
-    expect(kids(buf, carrier).length).toBe(1);
-    for (const k of kept) expect(root.some((i) => buf.key[i] === k)).toBe(true);
-    const fresh = root.filter((i) => fronds.src[i] === carrier);
-    expect(fresh.length).toBe(4);
+    const play = (ord: Ord, r: number, torch = false): number => {
+      fronds.cut(ord, cutOnce(ord, r), torch);
+      return fronds.kind;
+    };
+    expect(play([neck(1, 2), neck(0, 3)], 4)).toBe(CUT);
+    expect(play([neck(2, 2), neck(1, 1)], 4)).toBe(UNFOLD);
+    expect(play([neck(2, 2)], 0)).toBe(UNFOLD);
+    expect(play([neck(2, 2)], 1, true)).toBe(TORCH);
+    expect(play([{ exp: OMEGA, coef: 2 }], 5)).toBe(MOVE);
+    expect(play([{ exp: [{ exp: OMEGA, coef: 1 }], coef: 1 }], 3)).toBe(MOVE);
+    fronds.cut([neck(2, 2)], [neck(0, 7)]);
+    expect(fronds.kind).toBe(MORPH);
+    fronds.sweep([neck(2, 2), neck(1, 9)], [neck(2, 2)], 3);
+    expect(fronds.kind).toBe(SWEEP);
+    fronds.clear([neck(2, 2)]);
+    expect(fronds.kind).toBe(CLEAR);
   });
 
-  it("moves a draining run forward and holds root runs in place while a chain steps down", () => {
-    const buf = new TreeBuf();
+  it("ends a beat on the hydra that follows it", () => {
     const fronds = new Fronds();
-    fronds.build(buf, [neck(0, 9)], false);
-    const keys = kids(buf, 0).map((i) => buf.key[i]);
-    fronds.build(buf, [neck(0, 7)], false, DRAIN, 2);
-    const left = kids(buf, 0).map((i) => buf.key[i]);
-    expect(left.length).toBe(7);
-    expect(left.slice(0, keys.length - 2)).toEqual(keys.slice(2));
-    fronds.build(buf, [neck(9, 3), neck(8, 4)], false);
-    const front = kids(buf, 0).map((i) => buf.key[i]);
-    fronds.build(buf, [neck(9, 3), neck(8, 3), neck(7, 4)], false, KEEP);
-    const now = kids(buf, 0).map((i) => buf.key[i]);
-    expect(now.slice(-4)).toEqual(front.slice(-4));
+    const still = new Fronds();
+    for (const [ord, r] of [
+      [[neck(3, 2), neck(1, 3)], 5],
+      [[neck(2, 1), neck(0, 2)], 5],
+      [[{ exp: natSum(OMEGA, nat(2)), coef: 2 }], 4],
+      [[{ exp: OMEGA, coef: 1 }], 6],
+    ] as [Ord, number][]) {
+      const after = cutOnce(ord, r);
+      fronds.cut(ord, after);
+      still.rest(after);
+      const a = drawn(fronds, 1);
+      const b = drawn(still, 0);
+      const heads = (p: Tally): number => p.heads.filter((h) => h[5] > 0.5).length;
+      expect(heads(a)).toBe(heads(b));
+      expect(a.bad).toBe(0);
+    }
+  });
+
+  it("draws every beat of every tier and Aspect with finite numbers and within the sprite pool", () => {
+    const worn: AspectId[][] = [[], ...ASPECTS.map((a) => [a.id])];
+    const laws: Regrowth[] = [{ kind: "const", c: 10 }, { kind: "lin" }, { kind: "chorus" }];
+    let most = 0;
+    let beats = 0;
+    for (const o of OPPONENTS) {
+      for (const tier of o.tiers) {
+        for (let k = 0; k < worn.length * laws.length; k++) {
+          const rules = tierRules(o.id, tier);
+          const base = CLASSES[tier.cls].base;
+          const law = laws[k % laws.length];
+          const f = prepare(rules, { ord: classLimit(tier.cls), term: null, label: "", n0: base, rawN0: base, regrowth: law, aspects: worn[k % worn.length], brood: k, divisor: 1, canopy: false, pulse: false });
+          const goal = goalStrength(tier.goal);
+          const unfold = new Unfold();
+          const stride = new Stride();
+          const fronds = new Fronds();
+          fronds.lift = f.aspects.includes("spire") && law.kind !== "const";
+          fronds.canopy = f.canopy && !fronds.lift;
+          fronds.hydria = f.pulse;
+          fronds.aegis = f.aspects.includes("aegis");
+          const root = (b: Battle): Term[] => (f.canopy && b.canopy ? b.canopy.map((t) => ({ exp: t.exp, coef: t.coef.toNumber() })) : [...b.ord]);
+          const terms = (b: Battle): readonly Term[] => (!fronds.lift ? root(b) : b.ord.length === 1 && b.ord[0].coef === 1 ? b.ord[0].exp : []);
+          let b: Battle = { ord: f.ord, n: new Decimal(f.n0), regrew: 0, gain: new Decimal(0), mark: null };
+          for (let beat = 0; beat < 28 && b.ord.length > 0 && !b.collapsed; beat++) {
+            const was = terms(b);
+            const top = root(b)[f.canopy ? 0 : b.ord.length - 1];
+            const razed = beat > 20;
+            const whole = stride.whole(top.exp, top.coef, f.canopy, razed);
+            b = razed ? unfold.step(b, rules, f, 5, goal) : whole ? unfold.sweep(b, rules, f, goal) : unfold.step(b, rules, f, 1, goal);
+            const now = terms(b);
+            fronds.trunkFrom = 1;
+            fronds.trunkTo = b.ord.length > 0 ? 1 : 0;
+            if (b.collapsed) fronds.clear(was);
+            else if (razed || (whole && fronds.lift)) fronds.morph(was, now);
+            else if (whole) fronds.sweep(was, now, 3);
+            else fronds.cut(was, now, Boolean(rules.torch));
+            for (const t of [0.3, 0.6, 1]) {
+              const pen = drawn(fronds, t);
+              expect(pen.bad).toBe(0);
+              most = Math.max(most, pen.calls);
+            }
+            beats++;
+            const s = tally(rules, f, b);
+            if (s && cmpStrength(s, goal) >= 0) break;
+          }
+        }
+      }
+    }
+    expect(beats).toBeGreaterThan(1500);
+    expect(most).toBeLessThan(5500);
+  });
+
+  it("plays a chain of cuts as one motion that ends on the last crown", () => {
+    const fronds = new Fronds();
+    const stem = (heads: number, coef: number): Term => ({ exp: natSum(OMEGA, nat(heads)), coef });
+    fronds.rush([stem(21, 4), stem(20, 5)], [stem(21, 4), ...Array.from({ length: 17 }, (_, i) => stem(19 - i, 4)), stem(3, 5)], 20, 3);
+    expect(fronds.chainShare(0)).toBe(0);
+    expect(fronds.chainShare(1)).toBe(1);
+    const mid = drawn(fronds, 0.4);
+    const end = drawn(fronds, 1);
+    expect(mid.bad + end.bad).toBe(0);
+    expect(end.calls).toBeGreaterThan(mid.calls / 4);
   });
 });

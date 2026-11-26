@@ -41,7 +41,7 @@ async function boot(): Promise<void> {
   const game = new Controller(s, view, fx);
   const ui = buildUi(game);
   game.ui = ui;
-  game.duelShow = new DuelShow(view, fx, tex, ui, app.stage);
+  game.duelShow = new DuelShow(view, tex, ui, app.stage);
   game.puzzleShow = new PuzzleShow(tex, fx, ui.puzzle, app.canvas);
   game.gardenShow = new GardenShow(tex, fx, app.canvas);
   app.stage.addChildAt(game.puzzleShow.world, 1);

@@ -62,9 +62,8 @@ export class Controller implements Game {
       const top = Math.min(v.y + v.h * 0.5, Math.max(v.y, box.getBoundingClientRect().bottom));
       this.puzzleShow.setViewport(v.x, top, v.w, v.y + v.h - top);
     }
-    if (!this.duelShow.active) return this.view.setViewport(v.x, v.y, v.w, v.h);
-    const top = Math.min(v.y + v.h * 0.5, Math.max(v.y, this.ui.duel.root.getBoundingClientRect().bottom));
-    this.view.setViewport(v.x, top, v.w - 150, v.y + v.h - top);
+    this.view.setViewport(v.x, v.y, v.w, v.h);
+    this.duelShow.fit();
   };
 
   private popHydra(): void {

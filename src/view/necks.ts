@@ -160,15 +160,14 @@ export class Necks {
       const s = slots.order[n];
       const p = parent[s];
       if (state[s] === FREE || p < 0) continue;
-      const cut = slots.falling[s] === 1 && slots.falling[p] === 0;
-      const x0 = cut ? slots.fallX[s] : x[p];
-      const y0 = cut ? slots.fallY[s] : y[p];
+      const x0 = x[p];
+      const y0 = y[p];
       const x1 = x[s];
       const y1 = y[s];
       const dx = x1 - x0;
       const dy = y1 - y0;
       const len = Math.sqrt(dx * dx + dy * dy) + 1e-6;
-      const fromRoot = parent[p] < 0 || cut;
+      const fromRoot = parent[p] < 0;
       const t0x = fromRoot ? dx / len : tangentX[p];
       const t0y = fromRoot ? dy / len : tangentY[p];
       const arch = sag * Math.abs(dx);

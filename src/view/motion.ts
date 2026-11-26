@@ -12,8 +12,6 @@ const BEND_W = 7;
 const LEN_W = 9;
 const RETRACT_W = 14;
 const FUSE_W = 6;
-const FALL_W = 5;
-const FALL_G = 300;
 const WAVE_W = TAU * 0.28;
 const WAVE_K = 0.7;
 const WAVE_M = 1.2;
@@ -95,10 +93,6 @@ export class Motion {
         slots.release(s);
         continue;
       }
-      if (slots.falling[s] === 1) {
-        this.fall(slots, s, step);
-        continue;
-      }
       const fuse = fusing[s] === 1;
       settle(radius, growth, s, 0, fuse ? FUSE_W : SHRINK_W, step);
       if (p < 0) {
@@ -152,26 +146,5 @@ export class Motion {
       slots.release(s);
       if (p >= 0 && kids[p] > 0) kids[p]--;
     }
-  }
-
-  /** Drops a falling piece from its cut under gravity while it fades; the rest of the piece rides it rigidly. */
-  private fall(slots: Slots, s: number, step: number): void {
-    const { state, parent, x, y, radius, growth, turn, bend, len, fallX, fallY, fallVX, fallVY } = slots;
-    settle(radius, growth, s, 0, FALL_W, step);
-    const p = parent[s];
-    if (state[p] === DYING && slots.falling[p] === 1) {
-      const a = turn[p] + bend[s];
-      turn[s] = a;
-      x[s] = x[p] + len[s] * Math.sin(a);
-      y[s] = y[p] - len[s] * Math.cos(a);
-      return;
-    }
-    fallVY[s] += FALL_G * step;
-    const dx = fallVX[s] * step;
-    const dy = fallVY[s] * step;
-    fallX[s] += dx;
-    fallY[s] += dy;
-    x[s] += dx;
-    y[s] += dy;
   }
 }
