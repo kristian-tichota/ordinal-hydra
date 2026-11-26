@@ -90,9 +90,9 @@ export class Plan {
   /** Waiting stems that one cut of a head on the stem adds, and the stems waiting. */
   private spawn = 0;
   private queue = 0;
+  /** Whether cuts of heads on the stem raise the counter: the stem is seared and regrows no stem. */
+  private counted = false;
   private landing = false;
-  /** End of a duel whose stems all end as bare heads: 0 none, 1 standing, 2 swept. */
-  private spent = 0;
   private count = 0;
   private stalls = 0;
   private readonly unfold = new Unfold();
@@ -120,16 +120,19 @@ export class Plan {
     this.blurKey = "";
     this.queue = 0;
     this.landing = false;
-    this.spent = 0;
-    const stem = f.aspects.includes("spire") && !rules.blood && f.ord.length === 1 && f.ord[0].coef === 1 ? f.ord[0].exp : ZERO;
+    const on = Object.entries(rules).filter(([, v]) => v);
+    this.counted = on.length === 1 && on[0][0] === "torch";
+    const calm = on.every(([k]) => k === "lull");
+    const stem = f.aspects.includes("spire") && (calm || this.counted) && f.ord.length === 1 && f.ord[0].coef === 1 ? f.ord[0].exp : ZERO;
     this.stem = stem;
     this.inner = null;
     if (stem.length > 0) {
       const copies = this.regrown(this.battle);
       const c = Number.isFinite(copies) ? copies : 1;
-      this.spawn = rules.torch || c < 2 ? 0 : c - 1;
+      this.spawn = this.counted || c < 2 ? 0 : c - 1;
       this.inner = new Plan();
-      this.inner.start({ ...f, ord: stem, aspects: [], brood: 0, divisor: 1, canopy: false, pulse: false, regrowth: { kind: "const", c } }, {}, null, null);
+      if (this.counted) this.inner.start({ ...f, ord: stem, aspects: [] }, {}, target, null);
+      else this.inner.start({ ...f, ord: stem, aspects: [], brood: 0, divisor: 1, canopy: false, pulse: false, regrowth: { kind: "const", c } }, {}, null, null);
     }
     this.lifted = this.inner !== null;
     this.winState = this.lifted ? null : winState;
@@ -151,9 +154,9 @@ export class Plan {
     this.stalls = from.stalls;
     this.stem = from.stem;
     this.spawn = from.spawn;
+    this.counted = from.counted;
     this.queue = from.queue;
     this.landing = from.landing;
-    this.spent = from.spent;
     if (from.inner) (this.inner ??= new Plan()).copy(from.inner);
     else this.inner = null;
     this.unfold.copy(from.unfold);
@@ -168,8 +171,8 @@ export class Plan {
 
   /** Whether no beat is left: goal reached, hydra gone, or beats without effect. */
   get over(): boolean {
-    if (this.inner || this.spent === 1) return false;
-    return this.spent === 2 || this.reached || Boolean(this.battle.collapsed) || isZero(this.battle.ord) || this.stalls >= STALLS;
+    if (this.inner) return this.reached;
+    return this.reached || Boolean(this.battle.collapsed) || isZero(this.battle.ord) || this.stalls >= STALLS;
   }
 
   /** Engine step kind of the last beat. */
@@ -183,7 +186,7 @@ export class Plan {
 
   /** Returns the runs that fronds shows: the hydra on the stem, or the root runs. */
   runs(): Term[] {
-    return this.inner ? this.inner.runs() : this.spent === 1 ? [{ exp: ZERO, coef: Infinity }] : this.terms(this.battle);
+    return this.inner ? this.inner.runs() : this.terms(this.battle);
   }
 
   /** Sets the form in which fronds draws this plan. */
@@ -206,8 +209,7 @@ export class Plan {
       fronds.armed = true;
       this.line(fronds, 0, 0, false);
     }
-    if (this.inner) return this.crown(fronds, this.inner, group);
-    if (this.spent > 0) return this.raid(fronds);
+    if (this.inner) return !this.reached && this.crown(fronds, this.inner, group);
     const before = this.battle;
     const root = this.terms(before);
     if (root.length === 0 || this.over) return false;
@@ -233,7 +235,7 @@ export class Plan {
   cost(): number {
     if (this.inner) return this.inner.cost() + LAND_COST;
     const root = this.terms(this.battle);
-    if (root.length === 0) return this.spent === 1 ? 1 : 0;
+    if (root.length === 0) return 0;
     return this.fighter.canopy ? ladder(root[0].exp, this.regrown(this.battle)) : root.length;
   }
 
@@ -306,7 +308,7 @@ export class Plan {
       fronds.clear(was);
     } else if (veiled) fronds.rush(was, rest, heads, low, true);
     else if (chained) fronds.rush(was, rest, heads, low);
-    else if (whole) fronds.sweep(was, rest, group > 1 || rules.torch || f.canopy ? 0 : this.regrown(before));
+    else if (whole) fronds.sweep(was, rest, group > 1 || rules.torch || f.canopy || f.aspects.includes("spire") ? 0 : this.regrown(before));
     else {
       fronds.cut(was, rest, Boolean(rules.torch));
       if (fronds.kind === MORPH) fronds.sweep(was, rest);
@@ -361,7 +363,12 @@ export class Plan {
     inner.step(fronds, group);
     const cuts = heads > 0 ? (inner.single ? 1 : group > 1 ? Infinity : heads) : inner.single ? 0 : Infinity;
     const before = this.queue;
-    if (this.spawn > 0 && cuts > 0) this.queue = this.fighter.canopy ? Infinity : before + cuts * this.spawn;
+    if (this.spawn > 0 && cuts > 0) this.queue = before + cuts * this.spawn;
+    if (this.counted) {
+      this.battle = { ...this.battle, n: inner.battle.n };
+      this.reached = inner.reached;
+      this.won = inner.won;
+    }
     this.single = inner.single;
     this.stumped = inner.stumped;
     this.pitch = inner.pitch;
@@ -379,8 +386,7 @@ export class Plan {
   private settle(): void {
     this.inner = null;
     this.lifted = false;
-    if (this.fighter.canopy && this.spawn > 0) this.spent = 1;
-    else this.battle = { ord: this.tail(), n: new Decimal(this.fighter.n0), regrew: 0, gain: new Decimal(0), mark: null };
+    this.battle = { ord: this.tail(), n: this.battle.n, regrew: 0, gain: new Decimal(0), mark: null };
   }
 
   /** Plays the spent stem retracting while the waiting stems stand up as root runs. */
@@ -397,21 +403,6 @@ export class Plan {
     fronds.armed = false;
     this.landing = true;
     fronds.morph(NONE, this.runs());
-  }
-
-  /** Plays the sweep of the bare heads that every stem of a largest-first duel ends as. */
-  private raid(fronds: Fronds): boolean {
-    if (this.spent === 2) return false;
-    const runs = this.runs();
-    this.spent = 2;
-    this.from = this.battle;
-    this.battle = { ord: [], n: this.battle.n, regrew: 0, gain: this.battle.gain, mark: null };
-    this.single = false;
-    this.stumped = false;
-    this.pitch = 0;
-    fronds.trunkFrom = fronds.trunkTo = 0;
-    fronds.sweep(runs, NONE);
-    return true;
   }
 
   /** Returns the root runs left when the first stem is spent: its bare head and the smallest waiting stems. */

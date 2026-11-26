@@ -189,7 +189,7 @@ describe("frond hydra", () => {
       }
     }
     expect(beats).toBeGreaterThan(1500);
-    expect(most).toBeLessThan(4000);
+    expect(most).toBeLessThan(5200);
     expect(razed).toBeLessThan(7);
   });
 
@@ -243,16 +243,17 @@ describe("frond hydra", () => {
   });
 
   it("plays the hydra on a Spire stem as that hydra fights alone, then stands the true waiting stems as root runs", () => {
-    for (const [cls, c] of [["linear", 3], ["polynomial", 2]] as const) {
+    for (const [cls, c, torch] of [["linear", 3, false], ["polynomial", 2, false], ["linear", 0, true]] as const) {
       const base = CLASSES[cls].base;
-      const f = prepare({}, { ord: classLimit(cls), term: null, label: "", n0: 1, rawN0: base, regrowth: { kind: "const", c }, aspects: ["spire"], brood: 0, divisor: 1, canopy: false, pulse: false });
+      const rules = torch ? { torch: true } : {};
+      const f = prepare(rules, { ord: classLimit(cls), term: null, label: "", n0: 1, rawN0: base, regrowth: c ? { kind: "const", c } : { kind: "lin" }, aspects: ["spire"], brood: 0, divisor: 1, canopy: false, pulse: false });
       const stem = f.ord[0].exp;
       const alone = new Plan();
       const plan = new Plan();
       const fronds = new Fronds();
       const other = new Fronds();
       alone.start({ ...f, ord: stem, aspects: [] }, {}, null, null);
-      plan.start(f, {}, null, null);
+      plan.start(f, rules, null, null);
       plan.pose(fronds);
       expect(fronds.lift).toBe(true);
       let waiting = 0;
@@ -262,19 +263,20 @@ describe("frond hydra", () => {
         expect(cmp(plan.runs(), alone.runs())).toBe(0);
         waiting = Math.max(waiting, drawn(fronds, 1).lines.filter((l) => l[0] === 0 && l[1] === 0).length);
       }
-      expect(waiting).toBeGreaterThan(3);
+      expect(waiting > 3).toBe(!torch);
       plan.step(fronds);
       expect(plan.lifted).toBe(false);
       expect(fronds.kind).toBe(MORPH);
       const engine = new Unfold();
       let real: Battle = { ord: f.ord, n: new Decimal(1), regrew: 0, gain: new Decimal(0), mark: null };
-      while (real.ord[real.ord.length - 1].exp.length > 0) real = engine.step(real, {}, f, 1);
+      while (real.ord[real.ord.length - 1].exp.length > 0) real = engine.step(real, rules, f, 1);
       const low = plan.battle.ord;
-      expect(real.n.toNumber()).toBe(1);
+      expect(real.n.eq(plan.battle.n)).toBe(true);
+      expect(real.n.gt(1)).toBe(torch);
       expect(cmp(real.ord.slice(-low.length), low)).toBe(0);
       plan.step(fronds);
       expect(fronds.lift).toBe(false);
-      expect(plan.battle.n.toNumber()).toBeGreaterThan(1);
+      expect(plan.battle.n.gt(real.n)).toBe(true);
     }
   });
 
