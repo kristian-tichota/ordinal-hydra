@@ -57,9 +57,5 @@ export const VIEW = {
   blinkEvery: 3.6,
   sparkles: 320,
   duelMaxMs: 30000,
-  /** Duel time after which a run plays one copy before it drops whole. */
-  duelTightMs: 8000,
-  /** Duel time after which every run drops whole. */
-  duelCalmMs: 16000,
   holdRepeatMs: 125,
 } as const;

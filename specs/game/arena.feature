@@ -42,6 +42,7 @@ Feature: Arena
 
   Scenario: Duel playback
     Given an active Arena duel
-    Then playback shows single cuts, then whole runs, then coarse steps after 16 s or on a click
+    Then playback shows single cuts while time allows, then drains whole runs in turn so that the hydra ends on time
+    And a click shortens the rest of the playback
     And each rendered hydra state is an exact ordinal reachable by step-by-step cuts
     And a winning duel stops once the live counter reaches the tier goal

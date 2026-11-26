@@ -49,6 +49,9 @@ Feature: Hydra view
     And a cut neck becomes one of its copies, and the other copies split off it and glide into place
     And a group that would repeat what was just shown drains in one sweep
     And a long step-down plays its first and last steps in full, and holds every group in place between
+    And a hydra of tall necks fills the fan, and its first tall neck plays its cut and step-down in full
+    And every beat of a large hydra is a cut, a step-down, or groups that drain in turn; no group vanishes in place
+    And a crown opened at a count too large to draw shows as endless and collapses in one motion
     And the counter shows an exact count, and a line under it writes the hydra as an ordinal
     And the motion stays continuous, without counted heads and without changes of tempo
 

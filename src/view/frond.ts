@@ -31,6 +31,10 @@ const FLIP = [0, 0.3, 0.25, 0.25, 0.22, 0.55, 0.97, 0.55, 0.6];
 const SWING_LEAD = [0, 0.08, 0.05, 0.05, 0.04];
 const SWING_SPAN = [1, 0.42, 0.4, 0.4, 0.38];
 const BARE_SWEEP = 1;
+const SWEEP_BASE = 1.15;
+const STAGGER = 0.38;
+const SWEEP_MAX = 2.6;
+const TIPS = 8;
 
 const DEG = Math.PI / 180;
 const TAU = Math.PI * 2;
@@ -156,7 +160,7 @@ export class Fronds {
   /** Share of the beat at which the counter changes. */
   flip = 0;
   /** Screen x of the head under the blade. */
-  tipX = 0;
+  cutX = 0;
   /** Share of the necks that stand, from 0 at the body to 1. */
   rise = 1;
   /** Whether the largest run is cut first. */
@@ -190,6 +194,13 @@ export class Fronds {
   private readonly vb = new Float64Array(RUNS);
   private readonly va = new Float64Array(RUNS);
   private readonly chain = new Uint8Array(RUNS);
+  private readonly order = new Int8Array(RUNS);
+  private readonly tipX = new Float64Array(TIPS);
+  private readonly tipY = new Float64Array(TIPS);
+  private readonly tipA = new Float64Array(TIPS);
+  private drains = 0;
+  private base = SWEEP_BASE;
+  private lag = STAGGER;
   private readonly cvb = new Float64Array(RUNS * DEPTHS);
   private readonly cva = new Float64Array(RUNS * DEPTHS);
   private gone: Ord | null = null;
@@ -202,6 +213,7 @@ export class Fronds {
   private rushTo = 0;
   private rushFront = 0;
   private rushRest = 0;
+  private rushVast = false;
   private bare = -1;
   private quiet = false;
   private f = 0;
@@ -265,21 +277,39 @@ export class Fronds {
     this.set(this.torch ? TORCH : step ? UNFOLD : MOVE);
   }
 
-  /** Plays the run under the blade draining; ghosts is the regrowth shown below it. */
+  /** Plays runs draining in turn from the blade; ghosts is the regrowth shown below one run. */
   sweep(before: readonly Term[], after: readonly Term[], ghosts = 0): void {
     this.load(before, after);
-    const { exps, cb, ca, vb, src, n } = this;
+    const { exps, cb, ca, vb, src, n, order } = this;
     if (src < 0) return this.set(IDLE);
-    for (let k = 0; k < n; k++) if (k !== src && ca[k] < cb[k]) return this.set(MORPH);
+    let drains = 0;
+    order.fill(-1, 0, n);
+    for (let j = 0; j < n; j++) {
+      const k = this.canopy ? j : n - 1 - j;
+      if (ca[k] < cb[k] || (k === src && ca[k] === cb[k])) order[k] = drains++;
+    }
     const from = exps[src];
     const kind = finiteValue(from);
     this.ghosts.length = 0;
     this.ghostCount = ghosts;
-    this.ghostTop = kind !== null ? Math.min(kind - 1, 3) : vb[src] - 1;
-    if (ghosts > 0 && kind !== null) for (let g = this.ghostTop; g >= 0; g--) this.ghosts.push(nat(g));
-    else if (ghosts > 0) for (let g = this.ghostTop, e = from; g >= 0 && isSucc(e); g--) this.ghosts.push((e = pred(e)));
-    this.set(SWEEP);
-    if (from.length === 0) this.dur = BARE_SWEEP;
+    this.ghostTop = kind !== null ? Math.min(kind - 1, 3) : isSucc(from) ? vb[src] - 1 : Math.min(2, vb[src] - 1);
+    if (ghosts > 0 && drains === 1) {
+      if (kind === null && isSucc(from)) for (let g = this.ghostTop, e = from; g >= 0 && isSucc(e); g--) this.ghosts.push((e = pred(e)));
+      else for (let g = this.ghostTop; g >= 0; g--) this.ghosts.push(nat(g));
+    }
+    this.set(drains > 0 ? SWEEP : MORPH);
+    this.drains = drains;
+    this.base = from.length === 0 ? BARE_SWEEP : SWEEP_BASE;
+    this.lag = drains > 1 ? Math.min(STAGGER, (SWEEP_MAX - this.base) / (drains - 1)) : 0;
+    this.dur = this.base + this.lag * (drains - 1);
+    for (let k = 0; k < n; k++) {
+      if (order[k] < 0 || order[k] >= TIPS) continue;
+      this.aim(k, vb[k]);
+      this.tipX[order[k]] = this.tx;
+      this.tipY[order[k]] = this.ty;
+      this.tipA[order[k]] = this.ta;
+    }
+    this.aim(src, vb[src]);
   }
 
   /** Plays any change of the runs in place. */
@@ -294,8 +324,8 @@ export class Fronds {
     this.set(CLEAR);
   }
 
-  /** Plays a chain of cuts that lowers the front crown to `to` heads. */
-  rush(before: readonly Term[], after: readonly Term[], from: number, to: number): void {
+  /** Plays a chain of cuts that lowers the front crown to `to` heads; vast makes every frond endless. */
+  rush(before: readonly Term[], after: readonly Term[], from: number, to: number, vast = false): void {
     this.load(before, after);
     const { exps, cb, src, n, chain } = this;
     if (src < 0 || crown(exps[src]) !== from || to >= from) return this.set(MORPH);
@@ -314,6 +344,8 @@ export class Fronds {
       chain[k] = 1;
       this.rushRest = num(cb[k]);
     }
+    this.rushVast = vast;
+    if (vast) this.rushFront = this.rushRest = Infinity;
     this.set(RUSH);
   }
 
@@ -328,7 +360,7 @@ export class Fronds {
     const kind = this.kind;
     const near = 1 - Math.exp(-dt * BLADE_W);
     const slow = 1 - Math.exp(-dt * SHOW_W);
-    const trunk = !this.lift ? 0 : t < this.hit ? this.trunkFrom : this.trunkTo;
+    const trunk = !this.lift ? 0 : t < (kind >= SWEEP ? 0.9 : this.hit) ? this.trunkFrom : this.trunkTo;
     this.stand += ((trunk > 0 ? 1 : 0) - this.stand) * slow;
     this.bud += ((trunk === 2 ? 1 : 0) - this.bud) * slow;
     this.ox = this.x;
@@ -349,12 +381,18 @@ export class Fronds {
         free = false;
       }
     } else if (live) {
+      if (kind === SWEEP && this.drains > 1) {
+        const j = clamp(Math.round((t * this.dur - 0.5 * this.base) / this.lag), 0, Math.min(this.drains, TIPS) - 1);
+        this.tx = this.tipX[j];
+        this.ty = this.tipY[j];
+        this.ta = this.tipA[j];
+      }
       cut = clamp(t / 0.08, 0, 1) * clamp((0.9 - t) / 0.1, 0, 1);
       turn = SLASH_SWING * Math.sin(TAU * SAW_HZ * t * this.dur) * cut - SLASH_SWING * (1 - cut);
       free = false;
       done = t >= 0.9;
     }
-    if (live) this.tipX = this.ox + this.tx * S;
+    if (live) this.cutX = this.ox + this.tx * S;
     if (done ? this.poised : live) {
       const gx = this.ox + (done ? this.nx : this.tx) * S;
       const gy = this.oy + (done ? this.ny : this.ty) * S;
@@ -460,12 +498,14 @@ export class Fronds {
     }
   }
 
-  /** Assigns a place to each run that has copies, from the smallest run up. */
+  /** Assigns a place to each run that has copies; the smallest run and its kin take places by their heads. */
   private seat(counts: Float64Array, out: Float64Array): void {
     let prev = -1;
+    let front: Ord | null = null;
     for (let k = this.n - 1; k >= 0; k--) {
       if (counts[k] <= 0) continue;
-      prev = Math.max(height(this.exps[k]), prev + 1);
+      front ??= this.exps[k];
+      prev = Math.max(sameStem(this.exps[k], front) ? Math.min(3, crown(this.exps[k])) : 3, prev + 1);
       out[k] = prev;
     }
     if (!this.canopy || prev <= 3) return;
@@ -854,13 +894,14 @@ export class Fronds {
     const mB = num(this.cb[i]);
     const mA = num(this.ca[i]);
     const late = kind === CLEAR ? 0.04 * clamp(this.vb[i] - 3, -1, 6) : 0;
+    const drains = this.ca[i] < this.cb[i] || (kind === SWEEP && this.order[i] >= 0);
+    if (kind === SWEEP && drains) t = (t * this.dur - this.order[i] * this.lag) / this.base;
     const run = kind === CLEAR ? ease((t - 0.05 - late) / 0.6) : ease((t - 0.08) / 0.8);
     const shrink = kind === CLEAR ? ease((t - 0.3 - late) / 0.45) : ease((t - 0.5) / 0.4);
-    const drains = this.ca[i] < this.cb[i] || (kind === SWEEP && i === this.src);
     if (!drains) return this.frond(exp, Math.max(mB, mA), v, 0, 0, 1, limitOf(mB) + (limitOf(mA) - limitOf(mB)) * run);
     if (mB === Infinity) return this.frond(exp, mB, v, 0, ((kind === CLEAR ? 14 : 15) * run) % 1, 1, SHOWN + (Math.min(SHOWN, mA) - SHOWN) * shrink);
     const leaf = exp.length === 0;
-    const p = (mB - mA) * run;
+    const p = Math.max(0, mB - mA) * run;
     for (let k = mB - 1; k >= Math.floor(p); k--) {
       const u = k - p;
       this.place(v, Math.max(0, u), leaf);
@@ -874,8 +915,9 @@ export class Fronds {
     const { n, exps, cb, vb, chain } = this;
     const from = this.rushFrom;
     const level = from + (this.rushTo - from) * this.chainShare(t);
-    const back = this.rushRest > 0 ? from - level : 0;
+    const back = this.rushVast ? Math.min(RUSH_FRONDS, from - level) : this.rushRest > 0 ? from - level : 0;
     const front = vb[this.src];
+    const grown = this.rushVast ? ease(t / 0.22) : 1;
     for (let i = 0; i < n; i++) if (!chain[i] && cb[i] > 0) this.frond(exps[i], num(cb[i]), vb[i] + back, 0, 0, 1, SHOWN);
     this.quiet = true;
     for (let k = RUSH_FRONDS; k >= 0; k--) {
@@ -886,7 +928,7 @@ export class Fronds {
       const blur = e > RUSH_BLUR;
       this.bare = blur ? 64 : heads;
       this.f = blur || heads - e < 1e-3 ? 0 : heads - e;
-      this.frond(this.stem, k ? this.rushRest : this.rushFront, front + k, 0, 0, show, SHOWN);
+      this.frond(this.stem, k ? this.rushRest : this.rushFront, front + k, 0, 0, k ? show * grown : show, 0.5 + (SHOWN - 0.5) * grown);
     }
     this.bare = -1;
     this.quiet = false;

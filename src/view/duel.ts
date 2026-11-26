@@ -5,7 +5,7 @@ import { ABILITY_CUES, ASPECTS, type Cue, OPPONENTS, PERKS, ROLE, type RuleId, S
 import { type DuelResult, goalStrength, opponent, regrowthLabel } from "../game/arena";
 import { BLOW, type Battle, type Fighter, HEADS, type Rules, type Strength, Unfold, cmpStrength, effRegrowth, rootNecksOrd, seek, strengthHtml, tally } from "../math/battle";
 import { bigText, numText } from "../math/magnitude";
-import { type Ord, type Term, cmp, isOne, isSucc, isZero, toText } from "../math/ordinal";
+import { type Ord, type Term, ZERO, cmp, finiteValue, fund, isOne, isSucc, isZero, pred, toText } from "../math/ordinal";
 import { Stride, crown } from "../math/stride";
 import { ICON, goalHtml, rewardHtml } from "../ui/format";
 import type { Ui } from "../ui/ui";
@@ -41,8 +41,27 @@ const WASH_W = 7;
 const FIT_W_S = 8;
 const PALE = 1;
 const RUSH_FROM = 10;
+const RUSH_MIN = 6;
 const RUSH_UNTIL = 3;
 const RUSH_MAX = 64;
+const RUSH_S = 2.74;
+const UNFOLD_S = 1.2;
+const SWEEP_S = 1.3;
+const GROUP = 3;
+const GROUP_S = 1.8;
+const GROUP_MAX = 8;
+const SHOWCASE_S = 11;
+const STAND_IN = 4;
+const ENDLESS = 64;
+const TOWER_FROM = 4;
+const TOWER_TO = 12;
+const CLEAR_S = 2;
+const HURRY_S = 3.5;
+const MIN_BEAT_S = 0.8;
+const OPENERS = 2;
+const LADDER = 60;
+const LADDER_COPIES = 6;
+const WHITTLE = 400;
 const CLIMB = 4;
 const COUNT_PAD = 28;
 const FORWARD = 400;
@@ -82,6 +101,14 @@ function spell(a: Ord, plus: string): string {
   return out;
 }
 
+/** Returns the number of largest-first sweeps that bring a top exponent down to nothing. */
+function ladder(exp: Ord, copies: number): number {
+  const r = Math.max(1, Math.min(LADDER_COPIES, copies));
+  let steps = 1;
+  for (let e = exp; e.length > 0 && steps < LADDER; steps++) e = isSucc(e) ? pred(e) : fund(e, r);
+  return steps;
+}
+
 /** Plays a resolved Arena duel as a frond hydra on its own layer. */
 export class DuelShow {
   active = false;
@@ -98,6 +125,9 @@ export class DuelShow {
   private readonly stride = new Stride();
   private readonly vast = new Set<string>();
   private readonly cues: Cue[] = [];
+  private readonly tower: Term[] = [];
+  private blurKey = "";
+  private blur: Ord = ZERO;
   private readonly lines: string[] = [];
   private dark = false;
   private wash = 0;
@@ -108,7 +138,10 @@ export class DuelShow {
   private span = 0;
   private age = 0;
   private elapsed = 0;
+  private endAt = 0;
+  private beats = 0;
   private hurried = false;
+  private shownLarge = false;
   private lifted = false;
   private beating = false;
   private struck = false;
@@ -197,6 +230,8 @@ export class DuelShow {
     this.reach = this.goals.filter((g) => cmpStrength(end, g) >= 0).length;
     this.stride.reset();
     this.vast.clear();
+    this.tower.length = 0;
+    this.blurKey = "";
     this.onDone = onDone;
     this.finalHtml = strengthHtml(end);
     const gained = result.after > result.before;
@@ -254,7 +289,10 @@ export class DuelShow {
     this.age = 0;
     this.wait = LEAD_S;
     this.elapsed = 0;
+    this.endAt = VIEW.duelMaxMs / 1000 - CLEAR_S;
+    this.beats = 0;
     this.hurried = false;
+    this.shownLarge = false;
     this.beating = false;
     this.climbFrom = 0;
     this.room = this.ui.viewport().w - COUNT_PAD;
@@ -287,8 +325,12 @@ export class DuelShow {
     this.glyph.scale.set((TOKEN * GLYPH) / EMBLEM_SIZE);
   }
 
+  /** Shortens the duel to a few sweeps; a second call ends the beats. */
   hurry(): void {
-    if (this.active && this.phase === BLOWS) this.hurried = true;
+    if (!this.active || this.phase !== BLOWS) return;
+    if (this.hurried) return this.finish();
+    this.hurried = true;
+    this.endAt = Math.min(this.endAt, this.elapsed / 1000 + HURRY_S);
   }
 
   skip(): void {
@@ -361,8 +403,8 @@ export class DuelShow {
     const t = Math.min(1, this.clock / fronds.dur);
     if (!this.struck && t >= fronds.hit && fronds.kind !== IDLE) {
       this.struck = true;
-      sound.play("strike", fronds.tipX, 0, fronds.kind >= SWEEP ? 0.97 : 0.91);
-      sound.play("cut", fronds.tipX, this.pitch);
+      sound.play("strike", fronds.cutX, 0, fronds.kind >= SWEEP ? 0.97 : 0.91);
+      sound.play("cut", fronds.cutX, this.pitch);
     }
     if (fronds.kind === RUSH && this.lines.length > 0) this.shape(this.lines[Math.min(this.lines.length - 1, Math.floor(fronds.chainShare(t) * this.lines.length))]);
     if (!this.flipped && t >= fronds.flip) {
@@ -373,7 +415,7 @@ export class DuelShow {
     this.beating = false;
     this.wait = GAP_S;
     this.still();
-    if (this.reached || this.collapsed || this.slain() || this.elapsed >= VIEW.duelMaxMs) this.finish();
+    if (this.reached || this.collapsed || this.slain()) this.finish();
     return 0;
   }
 
@@ -386,66 +428,112 @@ export class DuelShow {
     if (this.lullIn > 0 && (this.lullIn -= dt) <= 0) this.lulled();
   }
 
-  /** Advances the battle by one beat and starts its motion. */
+  /** Advances the battle by one beat and starts its motion: one cut, one chain, or runs swept in turn. */
   private next(): void {
     const f = this.fighter;
     const rules = this.rules;
     const fronds = this.fronds;
     const before = this.battle;
     const top = this.under();
-    if (!top) return this.finish();
+    const left = this.endAt - this.elapsed / 1000;
+    if (!top || left < MIN_BEAT_S) return this.finish();
     const root = this.terms(before);
-    const hurried = this.hurried || this.elapsed > VIEW.duelCalmMs;
-    const whole = this.stride.whole(top.exp, top.coef, f.canopy, hurried, this.elapsed > VIEW.duelTightMs);
+    const was = this.shown(root);
+    const canopy = f.canopy && !this.lifted;
+    const front = this.lifted && was.length > 0 ? was[was.length - 1] : top;
+    this.shownLarge ||= canopy || finiteValue(front.exp) === null;
+    const cost = canopy ? ladder(top.exp, this.regrown(before)) : Math.max(1, was.length);
+    const reserve = !this.shownLarge && was.some((t) => finiteValue(t.exp) === null) ? SHOWCASE_S : 0;
+    const slack = left - Math.ceil(cost / GROUP) * GROUP_S - reserve;
+    const whole = this.stride.whole(front.exp, front.coef, canopy, slack < UNFOLD_S && (this.hurried || this.beats++ >= OPENERS));
     const heads = crown(top.exp);
-    const chained = !whole && !f.canopy && !this.lifted && this.stride.chain > 2 && heads > RUSH_FROM && heads <= RUSH_MAX;
+    const veiled = this.blurKey !== "" && top.exp === this.blur;
+    const endless = !whole && !veiled && finiteValue(top.exp) === null && !isSucc(top.exp) && this.regrown(before) === Infinity;
+    const chained = !veiled && !whole && !f.canopy && !this.lifted && this.stride.chain > 2 && heads >= RUSH_MIN && heads <= RUSH_MAX && slack >= RUSH_S && (heads > RUSH_FROM || slack < (heads - RUSH_UNTIL) * UNFOLD_S);
+    const small = reserve > 0 ? was.reduce((n, t) => n + (finiteValue(t.exp) === null ? 0 : 1), 0) : GROUP_MAX;
+    const group = slack >= SWEEP_S ? 1 : Math.max(1, Math.min(small, GROUP_MAX, Math.ceil(cost / Math.max(1, Math.floor(left / GROUP_S)))));
     this.from = before;
-    this.single = !whole && !hurried;
+    this.single = !whole || veiled;
     this.stumped = !isZero(top.exp) && isSucc(top.exp);
     this.pitch = isZero(top.exp) ? 0 : this.stumped ? 1 : 2;
     let low = heads;
-    if (chained) low = this.stepDown(heads);
-    else {
-      this.battle = hurried ? this.unfold.step(before, rules, f, 5, this.target) : whole ? this.unfold.sweep(before, rules, f, this.target) : this.unfold.step(before, rules, f, 1, this.target);
-      this.mark(before, this.battle);
-      this.arrive();
-    }
-    const left = this.terms(this.battle);
-    const was = this.shown(root);
-    if (this.lifted && this.trunk(left) < 0) {
+    if (veiled) {
+      this.advance(1);
+      const under = this.battle.ord[this.battle.ord.length - 1];
+      low = under ? crown(under.exp) : 0;
+      if (low === RUSH_UNTIL && !this.reached && !this.battle.collapsed) this.raise();
+      else this.blurKey = "";
+    } else if (chained) low = this.stepDown(heads);
+    else if (!whole) this.advance(1);
+    else if (this.lifted) this.whittle(was, group);
+    else this.drop(group);
+    if (endless && !this.reached && !this.battle.collapsed) this.veil(top.exp);
+    const under = this.battle.ord[this.battle.ord.length - 1];
+    if (this.tower.length > 0 && !veiled && (!under || cmp(under.exp, this.tower[this.tower.length - 1].exp) >= 0)) this.tower.length = 0;
+    const rest = this.terms(this.battle);
+    if (this.lifted && this.trunk(rest) < 0) {
       this.lifted = false;
       fronds.lift = false;
       fronds.canopy = f.canopy;
-      this.far = reach(left);
+      this.far = reach(rest);
       this.age = 0;
       this.fit();
       this.still();
-      fronds.dur = RISE_S;
     } else {
-      const now = this.shown(left);
+      const now = this.shown(rest);
       fronds.trunkFrom = this.trunk(root);
-      fronds.trunkTo = this.trunk(left);
+      fronds.trunkTo = this.trunk(rest);
       if (this.battle.collapsed) fronds.armed = false;
-      if (this.battle.collapsed || (this.lifted && left.length === 0)) fronds.clear(was);
+      if (this.battle.collapsed || (this.lifted && rest.length === 0)) fronds.clear(was);
+      else if (veiled) fronds.rush(was, now, heads, low, true);
       else if (chained) fronds.rush(was, now, heads, low);
-      else if (hurried || (whole && this.lifted)) fronds.morph(was, now);
-      else if (whole) fronds.sweep(was, now, rules.torch || f.canopy ? 0 : this.regrown(before));
+      else if (whole && !veiled) fronds.sweep(was, now, group > 1 || rules.torch || f.canopy || this.lifted ? 0 : this.regrown(before));
       else fronds.cut(was, now, Boolean(rules.torch) && !this.lifted);
     }
+    if (fronds.kind === IDLE) fronds.dur = STAND_S;
     this.beating = true;
     this.clock = 0;
     this.struck = false;
     this.flipped = false;
   }
 
+  /** Advances the battle by one engine step at a level. */
+  private advance(level: 1 | 5): void {
+    const b = this.battle;
+    this.battle = this.unfold.step(b, this.rules, this.fighter, level, this.target);
+    this.mark(b, this.battle);
+    this.arrive();
+  }
+
+  /** Drops up to count runs under the blade, each in one exact step. */
+  private drop(count: number): void {
+    for (let i = 0; i < count && !this.reached && !this.battle.collapsed && this.battle.ord.length > 0; i++) {
+      const b = this.battle;
+      const runs = this.terms(b).length;
+      this.battle = this.unfold.sweep(b, this.rules, this.fighter, this.target);
+      this.mark(b, this.battle);
+      this.arrive();
+      if (!this.fighter.canopy && this.terms(this.battle).length >= runs) break;
+    }
+  }
+
+  /** Cuts the runs on the trunk one head at a time until count of them are gone. */
+  private whittle(sub: readonly Term[], count: number): void {
+    const pivot = count < sub.length ? sub[sub.length - 1 - count].exp : null;
+    for (let i = 0; i < WHITTLE && !this.reached && !this.battle.collapsed; i++) {
+      const root = this.terms(this.battle);
+      if (this.trunk(root) !== 1) break;
+      const now = root[0].exp;
+      if (pivot && cmp(now[now.length - 1].exp, pivot) >= 0) break;
+      this.advance(1);
+    }
+  }
+
   /** Cuts down a chain of crowns to three heads and returns the crown it reached. */
   private stepDown(heads: number): number {
     this.lines.length = 0;
     while (heads > RUSH_UNTIL && !this.reached && !this.battle.collapsed) {
-      const b = this.battle;
-      this.battle = this.unfold.step(b, this.rules, this.fighter, 1, this.target);
-      this.mark(b, this.battle);
-      this.arrive();
+      this.advance(1);
       const top = this.under();
       if (!top || crown(top.exp) !== heads - 1) break;
       heads--;
@@ -480,7 +568,7 @@ export class DuelShow {
     const f = this.fighter;
     const at = this.rules.lull && !b.mark ? new Decimal(f.n0) : b.n;
     const raw = f.regrowth.kind === "const" ? f.regrowth.c : f.regrowth.kind === "chorus" ? rootNecksOrd(b.ord) : at.toNumber();
-    return Number.isFinite(raw) ? effRegrowth(raw, f.divisor, f.pulse) : Infinity;
+    return raw <= EXACT ? effRegrowth(raw, f.divisor, f.pulse) : Infinity;
   }
 
   /** Returns the run under the blade, or null without one. */
@@ -489,15 +577,39 @@ export class DuelShow {
     return terms.length === 0 ? null : terms[this.fighter.canopy ? 0 : terms.length - 1];
   }
 
-  /** Returns the root runs of b; a run past exact counting has an endless count. */
+  /** Returns the shown root runs of b; a run past exact counting has an endless count. */
   private terms(b: Battle): Term[] {
     const src = this.fighter.canopy && b.canopy ? b.canopy : b.ord;
     const out: Term[] = [];
     for (const t of src) {
-      const coef = this.vast.has(toText(t.exp)) ? Infinity : typeof t.coef === "number" ? t.coef : t.coef.toNumber();
-      if (coef > 0) out.push({ exp: t.exp, coef });
+      const key = toText(t.exp);
+      const coef = this.vast.has(key) ? Infinity : typeof t.coef === "number" ? t.coef : t.coef.toNumber();
+      if (coef > 0) out.push({ exp: key === this.blurKey ? this.blur : t.exp, coef });
+    }
+    for (const t of this.tower) {
+      let i = 0;
+      while (i < out.length && cmp(out[i].exp, t.exp) > 0) i++;
+      if (i < out.length && cmp(out[i].exp, t.exp) === 0) out[i] = t;
+      else out.splice(i, 0, t);
     }
     return out;
+  }
+
+  /** Shows the crown that a cut at an endless counter opened as endless. */
+  private veil(cut: Ord): void {
+    const ord = this.battle.ord;
+    const low = ord.length > 0 ? ord[ord.length - 1].exp : ZERO;
+    if (this.fighter.canopy || this.lifted || !isOne(cut[cut.length - 1].exp) || crown(low) !== STAND_IN) return;
+    this.blurKey = toText(low);
+    this.blur = [...low.slice(0, -1), { exp: ZERO, coef: ENDLESS }];
+  }
+
+  /** Stands the endless runs that a collapsed endless crown leaves behind it. */
+  private raise(): void {
+    const stem = this.blur.slice(0, -1);
+    this.blurKey = "";
+    this.tower.length = 0;
+    for (let k = TOWER_TO; k >= TOWER_FROM; k--) this.tower.push({ exp: [...stem, { exp: ZERO, coef: k }], coef: Infinity });
   }
 
   /** Notes the root runs that a cut regrew past exact counting. */
@@ -527,9 +639,9 @@ export class DuelShow {
     const gained = new Decimal(after.gain).sub(before.gain);
     const neckDone = this.rules.lull ? gained.gt(0) && (rested || this.unfold.kind !== HEADS) : this.unfold.clean && this.unfold.kind !== HEADS;
     this.count(neckDone && Boolean(this.rules.lull), rested ? gained.add(this.n0) : null);
-    if (this.fronds.kind >= SWEEP) sound.play("count", this.fronds.tipX);
+    if (this.fronds.kind >= SWEEP) sound.play("count", this.fronds.cutX);
     if (this.reached) return;
-    if (this.rules.torch && this.stumped && this.single && this.unfold.kind === BLOW) sound.play(ABILITY_CUES.torch, this.fronds.tipX);
+    if (this.rules.torch && this.stumped && this.single && this.unfold.kind === BLOW) sound.play(ABILITY_CUES.torch, this.fronds.cutX);
     if (this.rules.lull && neckDone) this.lullIn = LULL_S;
     if (this.rules.blood && after.regrew > 0) sound.play(ABILITY_CUES.blood);
   }
@@ -575,10 +687,7 @@ export class DuelShow {
       this.battle = this.winState;
       this.reached = true;
     }
-    for (let k = 0; k < FORWARD && !this.reached && this.battle.ord.length > 0; k++) {
-      this.battle = this.unfold.step(this.battle, this.rules, this.fighter, 5, this.target);
-      this.arrive();
-    }
+    for (let k = 0; k < FORWARD && !this.reached && this.battle.ord.length > 0; k++) this.advance(5);
     this.mark(before, this.battle);
     if (this.reached) this.count(false, null);
   }

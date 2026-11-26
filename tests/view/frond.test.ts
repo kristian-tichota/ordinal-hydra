@@ -85,6 +85,10 @@ describe("frond hydra", () => {
     expect(fronds.kind).toBe(MORPH);
     fronds.sweep([neck(2, 2), neck(1, 9)], [neck(2, 2)], 3);
     expect(fronds.kind).toBe(SWEEP);
+    expect(fronds.dur).toBeCloseTo(1.15);
+    fronds.sweep([neck(3, 2), neck(2, 2), neck(1, 9), neck(0, 30)], [neck(3, 2)]);
+    expect(fronds.kind).toBe(SWEEP);
+    expect(fronds.dur).toBeGreaterThan(1.5);
     fronds.clear([neck(2, 2)]);
     expect(fronds.kind).toBe(CLEAR);
   });
@@ -136,8 +140,9 @@ describe("frond hydra", () => {
             const was = terms(b);
             const top = root(b)[f.canopy ? 0 : b.ord.length - 1];
             const razed = beat > 20;
-            const whole = stride.whole(top.exp, top.coef, f.canopy, razed);
+            const whole = stride.whole(top.exp, top.coef, f.canopy, beat > 12);
             b = razed ? unfold.step(b, rules, f, 5, goal) : whole ? unfold.sweep(b, rules, f, goal) : unfold.step(b, rules, f, 1, goal);
+            if (whole && beat > 12 && b.ord.length > 0 && !b.collapsed) b = unfold.sweep(b, rules, f, goal);
             const now = terms(b);
             fronds.trunkFrom = 1;
             fronds.trunkTo = b.ord.length > 0 ? 1 : 0;
@@ -161,6 +166,19 @@ describe("frond hydra", () => {
     expect(most).toBeLessThan(5500);
   });
 
+  it("seats the smallest run and its kin by their heads, and taller kinds behind them", () => {
+    const tall = (heads: number, coef: number): Term => ({ exp: natSum(OMEGA, nat(heads)), coef });
+    const front = (terms: Term[]): number => {
+      const fronds = new Fronds();
+      fronds.rest(terms);
+      const pen = drawn(fronds, 0);
+      const necks = pen.lines.filter((l) => l[0] === 0 && l[1] === 0 && Math.hypot(l[2], l[3]) > 230);
+      return Math.min(...necks.map((l) => Math.atan2(-l[3], l[2])));
+    };
+    expect(front([tall(1, 2), tall(0, 2), neck(0, 3)])).toBeGreaterThan(1.9);
+    expect(front([tall(1, 2), tall(0, 2)])).toBeLessThan(0.2);
+  });
+
   it("plays a chain of cuts as one motion that ends on the last crown", () => {
     const fronds = new Fronds();
     const stem = (heads: number, coef: number): Term => ({ exp: natSum(OMEGA, nat(heads)), coef });
@@ -171,5 +189,10 @@ describe("frond hydra", () => {
     const end = drawn(fronds, 1);
     expect(mid.bad + end.bad).toBe(0);
     expect(end.calls).toBeGreaterThan(mid.calls / 4);
+    fronds.rush([stem(64, 1)], [...Array.from({ length: 9 }, (_, i) => stem(12 - i, Infinity)), stem(3, Infinity)], 64, 3, true);
+    const tower = drawn(fronds, 1);
+    fronds.rest([...Array.from({ length: 9 }, (_, i) => stem(12 - i, Infinity)), stem(3, Infinity)]);
+    expect(tower.bad).toBe(0);
+    expect(Math.abs(tower.heads.length - drawn(fronds, 0).heads.length)).toBeLessThan(40);
   });
 });
