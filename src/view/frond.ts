@@ -28,7 +28,7 @@ export const CLEAR = 8;
 export const SWAP = 9;
 
 const DUR = [0, 0.62, 1.05, 0.85, 1.25, 1.15, 2.5, 0.75, 1.85, 1.05];
-const HIT = [0.28, 0.28, 0.24, 0.24, 0.22, 0.25, 0.25, 0.25, 0.25, 0.24];
+const HIT = [0.28, 0.28, 0.24, 0.24, 0.22, 0.16, 0.08, 0.24, 0.25, 0.16];
 const FLIP = [0, 0.28, 0.24, 0.24, 0.22, 0.55, 0.96, 0.55, 0.6, 0.5];
 const BARE_SWEEP = 1;
 const SWEEP_BASE = 1.15;
@@ -84,7 +84,9 @@ const SLASH_ARC = 1.02;
 const SLASH_R = 35;
 const SLASH_W = 4.2;
 const SLASH_SEGS = 8;
-const SWEEP_PASS_HZ = 1.45;
+const SWIPE_S = 0.36;
+const GROW_FROM = 0.5;
+const SWIPE_SIZE = 1.35;
 const AEGIS_GAP = 18;
 const AEGIS_W = 4;
 const AEGIS_PAD = 0.1;
@@ -205,7 +207,7 @@ export class Fronds {
   armed = false;
   /** Whether the runs stand on one active Spire trunk above the body. */
   lift = false;
-  /** Trunk load before and after the beat: 0 none, 1 runs, 2 one bare head. */
+  /** Whether the trunk stands before and after the beat: 0 or 1. */
   trunkFrom = 0;
   trunkTo = 0;
   /** Live frond-unit bounds around the body. */
@@ -219,7 +221,7 @@ export class Fronds {
   private oy = 0;
   private os = 1;
   private stand = 0;
-  private bud = 0;
+  private loose = 1;
   private clock = 0;
   private n = 0;
   private src = -1;
@@ -283,10 +285,6 @@ export class Fronds {
   private looseA = 0;
   private activeBase = false;
   private spawnTrunk = false;
-  private readonly swapOldExps: Ord[] = [];
-  private readonly swapOldC = new Float64Array(RUNS);
-  private readonly swapOldV = new Float64Array(RUNS);
-  private swapOldN = 0;
 
   /** Sets sibling spires and loose base heads for a lifted Spire beat. */
   setBase(outerBefore: readonly Term[], outerAfter: readonly Term[], looseBefore: number, looseAfter: number, activeBase = false, spawnFromTrunk = false): void {
@@ -401,17 +399,9 @@ export class Fronds {
     this.tipCount = tips;
   }
 
-  /** Drains the open Spire trunk fan and opens the next promoted Spire trunk. */
+  /** Turns the open Spire trunk fan into the fan of the next promoted trunk, run by run. */
   swapTrunk(before: readonly Term[], after: readonly Term[]): void {
-    this.load(before, before);
-    this.swapOldN = this.n;
-    this.swapOldExps.length = this.n;
-    for (let i = 0; i < this.n; i++) {
-      this.swapOldExps[i] = this.exps[i];
-      this.swapOldC[i] = this.cb[i];
-      this.swapOldV[i] = this.vb[i];
-    }
-    this.load(after, after);
+    this.load(before, after);
     this.set(SWAP);
   }
 
@@ -477,11 +467,11 @@ export class Fronds {
     const kind = this.kind;
     const slow = 1 - Math.exp(-dt * SHOW_W);
     const trunk = !this.lift ? 0 : t < (kind >= SWEEP ? 0.85 : this.hit) ? this.trunkFrom : this.trunkTo;
-    this.stand += ((trunk > 0 ? 1 : 0) - this.stand) * slow;
-    this.bud += ((trunk === 2 ? 1 : 0) - this.bud) * slow;
+    this.stand += (trunk - this.stand) * slow;
+    this.loose = 1 - (1 - BASE_LOOSE) * this.stand;
     this.ox = this.x;
     this.oy = this.y - (this.lift ? TRUNK * this.scale * this.stand : 0);
-    this.os = this.scale * (this.lift ? LIFT : 1);
+    this.os = this.scale * (this.lift ? LIFT : this.loose);
     this.updateAim(t);
     let necks = 0;
     const counts = t < this.flip ? this.cb : this.ca;
@@ -494,7 +484,6 @@ export class Fronds {
     this.cover = 0;
     this.clock = 0;
     this.stand = this.lift ? 1 : 0;
-    this.bud = 0;
     this.outerN = 0;
     this.outerExps.length = 0;
     this.looseB = 0;
@@ -507,12 +496,10 @@ export class Fronds {
   draw(pen: Pen, t: number): void {
     this.pen = pen;
     const { kind, n, exps, cb, vb, va, src, dst } = this;
-    const S = this.os;
     const hit = this.hit;
     const shift = kind === IDLE ? 0 : ease((t - hit) / (0.94 - hit));
     if (this.lift) this.drawBase(t, shift);
     if (kind === RUSH) this.rushing(t);
-    else if (kind === SWAP) this.swapping(t);
     else if (this.lift && this.activeBase) {
       for (let i = 0; i < n; i++) {
         const m = num(cb[i]);
@@ -526,7 +513,7 @@ export class Fronds {
         if (kind === CUT && i === src) this.cutting(m, v, t);
         else if (kind >= UNFOLD && kind <= MOVE && i === src) this.leaving(exp, m, v, t);
         else if (kind >= UNFOLD && kind <= MOVE && i === dst) this.arriving(exp, m, v, t);
-        else if (kind === SWEEP || kind === MORPH || kind === CLEAR) this.flowing(i, exp, v, t);
+        else if (kind === SWEEP || kind >= MORPH) this.flowing(i, exp, v, t);
         else if (m > 0) this.frond(exp, m, v, 0, 0, 1, SHOWN);
       }
       if (kind === SWEEP && this.ghosts.length > 0) {
@@ -534,18 +521,17 @@ export class Fronds {
         for (let g = 0; g < this.ghosts.length; g++) this.frond(this.ghosts[g], num(this.ghostCount), this.ghostTop - g, 0, 0, show, SHOWN);
       }
     }
+    const B = this.scale;
+    const top = this.y - TRUNK * B * this.stand;
     if (!this.lift) {
-      pen.disc(this.ox, this.oy, BODY * S, NECK, 0, 1, 0);
-      pen.disc(this.ox, this.oy, CORE * S, HEAD, 0, 1, 2);
-    } else if (this.stand > 0.02) {
-      const B = this.scale;
-      if (this.bud > 0.02) pen.head(this.ox, this.oy, Math.PI / 2, HEAD_SIZE * B * this.bud, 0, this.stand * this.bud, 0);
-      const knotAlpha = this.stand * (1 - this.bud);
-      if (knotAlpha > 0.02) {
-        const r = KNOT * TRUNK_W * B * this.stand;
-        pen.disc(this.ox, this.oy, r, NECK, 0, knotAlpha, 0);
-        pen.disc(this.ox, this.oy, r * 0.44, BG, 0, knotAlpha);
-      }
+      if (this.stand > 0.02) pen.line(this.x, this.y, this.x, top, NECK_W * TRUNK_W * B, NECK, 0, this.stand, 0);
+      pen.disc(this.x, this.y, BODY * B, NECK, 0, 1, 0);
+      pen.disc(this.x, this.y, CORE * B, HEAD, 0, 1, 2);
+    }
+    if (this.stand > 0.02) {
+      const r = KNOT * TRUNK_W * B * this.stand;
+      pen.disc(this.x, top, r, NECK, 0, this.stand, 0);
+      pen.disc(this.x, top, r * 0.44, BG, 0, this.stand);
     }
     if (this.cover > 0.02) this.shield(shift);
     if (this.armed && kind !== IDLE) this.drawSlash(t);
@@ -684,7 +670,7 @@ export class Fronds {
   /** Draws loose bare root heads at the Spire base. */
   private drawLooseBase(t: number, clearFade: number): void {
     const pen = this.pen;
-    const B = this.scale * BASE_LOOSE;
+    const B = this.scale * this.loose;
     const mB = num(this.looseB);
     const mA = num(this.looseA);
     const hit = this.hit;
@@ -731,7 +717,7 @@ export class Fronds {
 
   private drawBaseHeads(m: number, from: number, p: number, alpha: number, limit: number): void {
     const pen = this.pen;
-    const B = this.scale * BASE_LOOSE;
+    const B = this.scale * this.loose;
     const last = Math.min(m - 1, Math.floor(limit + p) + 1, SHOWN + 2);
     for (let i = last; i >= from; i--) {
       const u = i - p;
@@ -890,19 +876,13 @@ export class Fronds {
   private updateAim(t: number): void {
     const kind = this.kind;
     if (this.lift && this.activeBase) {
-      const B = this.scale * BASE_LOOSE;
+      const B = this.scale * this.loose;
       const a0 = A_MIN * DEG + this.sway(A_MIN * DEG, 1);
       const len = BARE_LEN * B * this.rise;
       this.tx = this.x + Math.cos(a0) * len;
       this.ty = this.y - Math.sin(a0) * len;
       this.ta = a0;
-      this.ts = BASE_LOOSE;
-      this.cutX = this.tx;
-      return;
-    }
-    if (kind === SWAP && this.swapOldN > 0) {
-      const k = this.swapOldN - 1;
-      this.aimExp(this.swapOldExps[k], this.swapOldV[k]);
+      this.ts = this.loose;
       this.cutX = this.tx;
       return;
     }
@@ -962,7 +942,7 @@ export class Fronds {
     this.ts = clamp(s, 0.62, 1.12);
   }
 
-  /** Draws one eased follow-through crescent arc or a continuous sweep across the active edge. */
+  /** Draws one crescent arc per beat, or one glide across the runs of a group sweep. */
   private drawSlash(t: number): void {
     const kind = this.kind;
     if (kind >= CUT && kind <= MOVE) {
@@ -971,14 +951,13 @@ export class Fronds {
       this.drawCrescent(this.tx, this.ty, this.ta, this.ts, p, 1);
       return;
     }
-    const env = clamp(t / 0.1, 0, 1) * clamp((0.96 - t) / 0.14, 0, 1);
-    if (env <= 0.01) return;
     if (kind === SWEEP && this.tipCount > 1 && !(this.lift && this.activeBase)) {
-      this.drawMultiSweep(t, env);
+      const env = clamp(t / 0.1, 0, 1) * clamp((0.96 - t) / 0.14, 0, 1);
+      if (env > 0.01) this.drawMultiSweep(t, env);
       return;
     }
-    const phase = (t * this.dur * SWEEP_PASS_HZ) % 1;
-    this.drawCrescent(this.tx, this.ty, this.ta, this.ts, phase, env * 0.9);
+    const p = (t * this.dur) / SWIPE_S;
+    if (p > 0 && p < 1) this.drawCrescent(this.tx, this.ty, this.ta, this.ts * SWIPE_SIZE, p, 1);
   }
 
   /** Draws one tapered curved arc sweeping smoothly across (cx, cy) perpendicular to ang. */
@@ -1112,8 +1091,10 @@ export class Fronds {
       if (u < -0.999 || u > limit) continue;
       this.place(v, Math.max(0, u), leaf);
       const fade = u < 0 ? 1 + u : m === Infinity ? clamp((SHOWN - u) / 5, 0, 1) : 1;
+      const grown = clamp((limit - u) * 2, 0, 1);
       if (u < 0) this.pl *= 1 + u * 0.35;
-      this.copy(exp, alpha * fade * clamp((limit - u) * 2, 0, 1), null, 0);
+      else if (grown < 1 && limit < SHOWN) this.pl *= GROW_FROM + (1 - GROW_FROM) * grown;
+      this.copy(exp, alpha * fade * grown, null, 0);
     }
   }
 
@@ -1440,32 +1421,6 @@ export class Fronds {
       this.place(v, Math.max(0, u), leaf);
       if (u < 0) this.pl *= 1 + u * 0.55;
       this.copy(exp, u < 0 ? 1 + u : 1, null, 0);
-    }
-  }
-
-  /** Drains the old Spire fan while opening the newly promoted Spire fan smoothly. */
-  private swapping(t: number): void {
-    const drain = ease(t / 0.54);
-    if (drain < 0.99) {
-      const holdRise = this.rise;
-      this.rise = holdRise * (1 - drain * 0.35);
-      for (let i = 0; i < this.swapOldN; i++) {
-        const m = num(this.swapOldC[i]);
-        if (m <= 0) continue;
-        this.frond(this.swapOldExps[i], m, this.swapOldV[i], 0, m === Infinity ? smoothScroll(drain, 3) % 1 : m * drain, 1 - drain, SHOWN);
-      }
-      this.rise = holdRise;
-    }
-    const open = ease((t - 0.42) / 0.58);
-    if (open > 0.01) {
-      const holdRise = this.rise;
-      this.rise = holdRise * open;
-      for (let i = 0; i < this.n; i++) {
-        const m = num(this.ca[i]);
-        if (m <= 0) continue;
-        this.frond(this.exps[i], m, this.va[i], 0, 0, open, SHOWN);
-      }
-      this.rise = holdRise;
     }
   }
 

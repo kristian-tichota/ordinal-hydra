@@ -35,7 +35,8 @@ Feature: Hydra view
 
   Scenario: Opponents
     Then each opponent is a flat token in the shared opponent colour that carries its tool as a glyph and pulses softly on impact
-    And its attack is one eased crescent arc across the cut point or one continuous glide across draining groups, with no resting mark between beats
+    And each beat shows one attack: one eased crescent arc across the cut point, or one continuous glide across the groups that drain in turn
+    And no beat repeats its attack, and no mark rests between beats
     And a duel shows no particles
 
   Scenario: Duels in the hydra's own shape
@@ -50,12 +51,16 @@ Feature: Hydra view
     And a cut neck becomes one of its copies, and the other copies split off it and glide into place within the beat
     And a group that would repeat what was just shown drains in one sweep
     And a long step-down plays its first and last steps in full, and holds every group in place between
-    And a hydra of tall necks fills the fan, and its first tall neck plays its cut and step-down in full
+    And a hydra of tall necks fills the fan
+    And a duel longer than its time plays the same beats faster: it starts at normal speed and only speeds up
+    And a duel too long for any watchable speed drops whole groups under the blade in its last seconds
+    And a duel never ends with the hydra fading in place, except when the counter collapses
     And every beat of a large hydra is a cut, a step-down, a trunk swap, or groups that drain in turn; no group vanishes in place
     And a Spire duel always opens the active trunk exponent into the main fan while queuing inactive sibling spires compactly at the base
+    And a change of the Spire trunk keeps the shared necks standing and changes only the necks that differ
     And a crown opened at a count too large to draw shows as endless and collapses in one motion
     And the counter shows an exact count, and a line under it writes the hydra as an ordinal without clipping tall superscripts
-    And the motion stays continuous across beats with live framing, without idle pauses and without changes of tempo
+    And the motion stays continuous across beats with live framing, without idle pauses and without drops of tempo
 
   Scenario: Rules hinted, then shown
     Then each opponent and charm carries one terse, suggestive line

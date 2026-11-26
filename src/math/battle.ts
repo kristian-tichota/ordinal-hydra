@@ -840,7 +840,7 @@ function chorusDepthRange(exp: Ord, lo: number, count: number, divisor: number, 
     }
     let sum = new Decimal(0);
     const top = cnt - DEPTH_TOP;
-    for (let j = top; j < cnt; j++) sum = sum.add(blows(e, start + j));
+    for (let d = DEPTH_TOP; d > 0; d--) sum = sum.add(blows(e, start + cnt - d));
     const h = (top - 1) / DEPTH_PANELS;
     let area = new Decimal(0);
     for (let i = 0; i <= DEPTH_PANELS; i++) area = area.add(blows(e, start + Math.round(i * h)).mul(i === 0 || i === DEPTH_PANELS ? 1 : i % 2 === 1 ? 4 : 2));
@@ -1874,6 +1874,15 @@ export class Unfold {
     this.finalCache = null;
   }
 
+  /** Takes over the state of another stepper. */
+  copy(from: Unfold): void {
+    this.kind = from.kind;
+    this.expanded = from.expanded;
+    this.burstBudget = from.burstBudget;
+    this.approachBudget = from.approachBudget;
+    this.finalCache = from.finalCache;
+  }
+
   drawn(_b: Battle, _rules: Rules): number {
     return -1;
   }
@@ -1896,7 +1905,7 @@ export class Unfold {
     return this.held(b, next, rules, f, cap);
   }
 
-  /** Drops the run under the blade in one exact step, short of target and collapse. */
+  /** Drops the run under the blade in one exact step, short of collapse and no further than the target. */
   sweep(b: Battle, rules: Rules, f: Fighter, target: Strength | null = null): Battle {
     if (b.ord.length === 0 || b.collapsed) return b;
     const cap = this.finalOf(rules, f);
@@ -1905,7 +1914,9 @@ export class Unfold {
       const s = target ? tally(rules, f, x) : null;
       return !s || cmpStrength(s, target!) < 0;
     };
-    return this.held(b, f.canopy ? this.sweepTop(b, rules, f, short, cap) : this.sweepLast(b, rules, f, short, cap), rules, f, cap);
+    const cur = shown(b, rules, f.n0);
+    const gap = target?.kind === "num" && cur.isFinite() ? target.mag.sub(cur).sub(1).floor() : new Decimal(0);
+    return this.held(b, f.canopy ? this.sweepTop(b, rules, f, short, cap, gap) : this.sweepLast(b, rules, f, short, cap, gap), rules, f, cap);
   }
 
   private held(b: Battle, next: Battle, rules: Rules, f: Fighter, cap: Strength): Battle {
@@ -1919,26 +1930,39 @@ export class Unfold {
     return next;
   }
 
-  private sweepLast(b: Battle, rules: Rules, f: Fighter, short: (x: Battle | null) => boolean, cap: Strength): Battle {
+  private sweepLast(b: Battle, rules: Rules, f: Fighter, short: (x: Battle | null) => boolean, cap: Strength, gap: Decimal): Battle {
     const t = b.ord[b.ord.length - 1];
     this.kind = isZero(t.exp) ? HEADS : COPIES;
     const whole = evalDrop(b, rules, f, t.coef, cap);
     if (short(whole)) return whole!;
+    if (isZero(t.exp) && gap.gte(1) && gap.lt(t.coef)) {
+      const near = evalDrop(b, rules, f, gap.toNumber(), cap);
+      const hit = near && short(near) ? evalDrop(b, rules, f, gap.toNumber() + 1, cap) : null;
+      if (hit && !short(hit)) return hit;
+      if (near && (short(near) || gap.gt(EXACT_INT))) return near;
+    }
     let lo = 0;
     let hi = t.coef;
     while (hi - lo > 1) {
       const mid = Math.floor((lo + hi) / 2);
+      if (mid <= lo || mid >= hi) break;
       if (short(evalDrop(b, rules, f, mid, cap))) lo = mid;
       else hi = mid;
     }
     return lo > 0 ? evalDrop(b, rules, f, lo, cap)! : this.stepLiteral(b, rules, f, cap);
   }
 
-  private sweepTop(b: Battle, rules: Rules, f: Fighter, short: (x: Battle | null) => boolean, cap: Strength): Battle {
+  private sweepTop(b: Battle, rules: Rules, f: Fighter, short: (x: Battle | null) => boolean, cap: Strength, gap: Decimal): Battle {
     const top = initCanopyTerms(b)[0];
     this.kind = isZero(top.exp) ? HEADS : COPIES;
     const whole = canopyCutBatch(b, rules, f, top.coef, 2, cap);
     if (short(whole)) return whole!;
+    if (isZero(top.exp) && gap.gte(1) && top.coef.gt(gap)) {
+      const near = canopyCutBatch(b, rules, f, gap, 2, cap);
+      const hit = near && short(near) ? canopyCutBatch(b, rules, f, gap.add(1), 2, cap) : null;
+      if (hit && !short(hit)) return hit;
+      if (near && (short(near) || gap.gt(EXACT_INT))) return near;
+    }
     let lo = new Decimal(0);
     let hi = top.coef;
     for (let i = 0; i < 80 && hi.sub(lo).gt(1); i++) {

@@ -40,8 +40,18 @@ export class Stride {
     this.chain = 0;
   }
 
+  /** Takes over the state of another stride. */
+  copy(from: Stride): void {
+    this.frames.length = 0;
+    for (const f of from.frames) this.frames.push({ exp: f.exp, brief: f.brief, shown: f.shown });
+    this.seen.length = 0;
+    for (const s of from.seen) this.seen.push(s);
+    this.last = from.last;
+    this.chain = from.chain;
+  }
+
   /** Returns true when the run under the blade drops whole instead of losing one copy. */
-  whole(exp: Ord, count: number, largestFirst: boolean, hurried: boolean, tight = false): boolean {
+  whole(exp: Ord, count: number, largestFirst: boolean, hurried: boolean): boolean {
     const frames = this.frames;
     while (frames.length > 0 && cmp(frames[frames.length - 1].exp, exp) * (largestFirst ? -1 : 1) < 0) frames.pop();
     let top = frames[frames.length - 1];
@@ -53,7 +63,7 @@ export class Stride {
       top = { exp, brief, shown: 0 };
       frames.push(top);
     }
-    const whole = hurried || (isZero(exp) ? count > LOOSE || (top.brief && count > 1) : top.brief || top.shown >= (tight ? 1 : 2));
+    const whole = hurried || (isZero(exp) ? count > LOOSE || (top.brief && count > 1) : top.brief || top.shown >= 2);
     if (whole || isZero(exp)) {
       this.chain = 0;
       this.last = null;

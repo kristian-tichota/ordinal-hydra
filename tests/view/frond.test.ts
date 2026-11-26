@@ -1,11 +1,10 @@
-import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
 import { ASPECTS, CLASSES, OPPONENTS } from "../../src/config";
 import { classLimit, goalStrength, tierRules } from "../../src/game/arena";
-import { type AspectId, type Battle, type Regrowth, Unfold, cmpStrength, prepare, tally } from "../../src/math/battle";
+import { type AspectId, type Regrowth, cmpStrength, evaluate, prepare } from "../../src/math/battle";
 import { OMEGA, type Ord, type Term, fund, nat, natSum, omegaPow } from "../../src/math/ordinal";
-import { Stride } from "../../src/math/stride";
 import { CLEAR, CUT, Fronds, MORPH, MOVE, type Pen, SWAP, SWEEP, TORCH, UNFOLD } from "../../src/view/frond";
+import { Plan, RATE_MAX, WHOLE, paceRate } from "../../src/view/plan";
 
 const neck = (heads: number, coef: number): Term => ({ exp: nat(heads), coef });
 
@@ -147,74 +146,98 @@ describe("frond hydra", () => {
     expect(drawn(fronds, 1).strokes.length).toBe(0);
   });
 
-  it("draws every beat of every tier and Aspect with finite numbers and within the sprite pool", () => {
+  it("plays every tier, Aspect, and law to the end with finite numbers and within the sprite pool", () => {
     const worn: AspectId[][] = [[], ...ASPECTS.map((a) => [a.id])];
     const laws: Regrowth[] = [{ kind: "const", c: 10 }, { kind: "lin" }, { kind: "chorus" }];
     let most = 0;
     let beats = 0;
+    let razed = 0;
     for (const o of OPPONENTS) {
       for (const tier of o.tiers) {
         for (let k = 0; k < worn.length * laws.length; k++) {
           const rules = tierRules(o.id, tier);
           const base = CLASSES[tier.cls].base;
-          const law = laws[k % laws.length];
-          const f = prepare(rules, { ord: classLimit(tier.cls), term: null, label: "", n0: base, rawN0: base, regrowth: law, aspects: worn[k % worn.length], brood: k, divisor: 1, canopy: false, pulse: false });
-          const goal = goalStrength(tier.goal);
-          const unfold = new Unfold();
-          const stride = new Stride();
+          const aspects = worn[k % worn.length];
+          const n0 = rules.lull || aspects.includes("spire") ? 1 : base;
+          const f = prepare(rules, { ord: classLimit(tier.cls), term: null, label: "", n0, rawN0: base, regrowth: laws[k % laws.length], aspects, brood: k, divisor: 1, canopy: false, pulse: false });
+          const plan = new Plan();
           const fronds = new Fronds();
-          const spire = f.aspects.includes("spire");
-          fronds.lift = spire;
-          fronds.canopy = f.canopy && !fronds.lift;
+          const goal = goalStrength(tier.goal);
+          plan.start(f, rules, k % 2 && cmpStrength(evaluate(rules, f), goal) >= 0 ? goal : null, null);
+          plan.pose(fronds);
           fronds.hydria = f.pulse;
-          fronds.aegis = f.aspects.includes("aegis");
+          fronds.aegis = aspects.includes("aegis");
           fronds.armed = true;
-          const root = (b: Battle): Term[] => (f.canopy && b.canopy ? b.canopy.map((t) => ({ exp: t.exp, coef: t.coef.toNumber() })) : [...b.ord]);
-          const promoted = (r: Term[]): { exp: readonly Term[]; outer: Term[]; loose: number } => {
-            if (!fronds.lift) return { exp: r, outer: [], loose: 0 };
-            let loose = 0;
-            const sp: Term[] = [];
-            for (const t of r) {
-              if (t.exp.length === 0) loose += t.coef;
-              else sp.push(t);
-            }
-            if (sp.length === 0) return { exp: [], outer: [], loose };
-            const idx = f.canopy ? 0 : sp.length - 1;
-            const outer = sp.flatMap((t, i) => (i !== idx ? [t] : t.coef > 1 ? [{ exp: t.exp, coef: t.coef - 1 }] : []));
-            return { exp: sp[idx].exp, outer, loose };
-          };
-          let b: Battle = { ord: f.ord, n: new Decimal(f.n0), regrew: 0, gain: new Decimal(0), mark: null };
-          for (let beat = 0; beat < 28 && b.ord.length > 0 && !b.collapsed; beat++) {
-            const rBefore = root(b);
-            const pBefore = promoted(rBefore);
-            const top = rBefore[f.canopy ? 0 : rBefore.length - 1];
-            const razed = beat > 20;
-            const whole = stride.whole(top.exp, top.coef, f.canopy, beat > 12);
-            b = razed ? unfold.step(b, rules, f, 5, goal) : whole ? unfold.sweep(b, rules, f, goal) : unfold.step(b, rules, f, 1, goal);
-            if (whole && beat > 12 && b.ord.length > 0 && !b.collapsed) b = unfold.sweep(b, rules, f, goal);
-            const pAfter = promoted(root(b));
-            fronds.trunkFrom = pBefore.exp.length > 0 ? 1 : 0;
-            fronds.trunkTo = pAfter.exp.length > 0 ? 1 : 0;
-            if (fronds.lift) fronds.setBase(pBefore.outer, pAfter.outer, pBefore.loose, pAfter.loose, false, !whole && pAfter.outer.length > pBefore.outer.length);
-            if (b.collapsed) fronds.clear(pBefore.exp);
-            else if (fronds.lift && whole) fronds.swapTrunk(pBefore.exp, pAfter.exp);
-            else if (razed) fronds.morph(pBefore.exp, pAfter.exp);
-            else if (whole) fronds.sweep(pBefore.exp, pAfter.exp, 3);
-            else fronds.cut(pBefore.exp, pAfter.exp, Boolean(rules.torch) && !fronds.lift);
+          for (let beat = 0; beat < 160; beat++) {
+            if (beat === 16) plan.level = WHOLE;
+            if (!plan.step(fronds, beat < 16 ? 1 : 1 + (beat >> 5))) break;
             for (const t of [0.25, 0.6, 1]) {
               const pen = drawn(fronds, t);
               expect(pen.bad).toBe(0);
               most = Math.max(most, pen.calls);
             }
             beats++;
-            const s = tally(rules, f, b);
-            if (s && cmpStrength(s, goal) >= 0) break;
           }
+          if (!plan.over) plan.step(fronds, 256);
+          if (plan.over) continue;
+          razed++;
+          plan.raze(fronds);
+          expect(fronds.kind).toBe(SWEEP);
+          expect(drawn(fronds, 0.5).bad).toBe(0);
         }
       }
     }
     expect(beats).toBeGreaterThan(1500);
     expect(most).toBeLessThan(4000);
+    expect(razed).toBeLessThan(7);
+  });
+
+  it("draws one swipe in a sweep of one run", () => {
+    const fronds = new Fronds();
+    fronds.armed = true;
+    for (const count of [30, Infinity]) {
+      fronds.sweep([neck(2, 2), neck(0, count)], [neck(2, 2)]);
+      let swipes = 0;
+      let on = false;
+      for (let i = 0; i <= 100; i++) {
+        const now = drawn(fronds, i / 100).strokes.length > 0;
+        if (now && !on) swipes++;
+        on = now;
+      }
+      expect(swipes).toBe(1);
+    }
+  });
+
+  it("keeps the shared runs standing while the Spire trunk changes", () => {
+    const fronds = new Fronds();
+    const still = new Fronds();
+    for (const stage of [fronds, still]) {
+      stage.lift = true;
+      stage.trunkFrom = stage.trunkTo = 1;
+      stage.reset();
+    }
+    const before = [neck(2, 1), neck(1, 2)];
+    still.rest(before);
+    const shared = drawn(still, 0).heads.filter((h) => h[5] > 0.9).length;
+    fronds.swapTrunk(before, [...before, neck(0, 1)]);
+    for (const t of [0.1, 0.5, 0.9]) expect(drawn(fronds, t).heads.filter((h) => h[5] > 0.9).length).toBeGreaterThanOrEqual(shared);
+  });
+
+  it("paces a long duel from rate 1 to its end on time", () => {
+    for (const total of [20, 60, 150, 300]) {
+      const span = 28;
+      let rest = total;
+      let peak = 0;
+      const first = paceRate(rest, span, span);
+      for (let left = span; left > 0.05 && rest > 0; left -= 1 / 60) {
+        const rate = paceRate(rest, left, span);
+        peak = Math.max(peak, rate);
+        rest -= rate / 60;
+      }
+      expect(first).toBe(1);
+      expect(rest).toBeLessThan(1);
+      expect(peak).toBeLessThanOrEqual(RATE_MAX * 1.05);
+    }
   });
 
   it("seats limit necks upright and steps them forward when bare heads clear", () => {
