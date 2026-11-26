@@ -81,6 +81,14 @@ function ladder(exp: Ord, copies: number): number {
   return steps;
 }
 
+/** Returns true when two battle states hold the same hydra and counters. */
+function same(a: Battle, b: Battle): boolean {
+  if (a === b) return true;
+  if (a.ord.length !== b.ord.length || !a.n.eq(b.n) || !a.gain.eq(b.gain)) return false;
+  for (let i = a.ord.length - 1; i >= 0; i--) if (a.ord[i].coef !== b.ord[i].coef || cmp(a.ord[i].exp, b.ord[i].exp) !== 0) return false;
+  return true;
+}
+
 /** Chooses the beats of a duel and plays each one on a frond hydra. */
 export class Plan {
   battle: Battle = { ord: [], n: new Decimal(0), regrew: 0, gain: new Decimal(0), mark: null };
@@ -214,8 +222,7 @@ export class Plan {
     if (this.lifted && sp?.promoted) this.trunk(fronds, sp, group);
     else this.root(fronds, root, group);
     if (fronds.kind === IDLE) fronds.dur = STAND_S;
-    const now = this.battle;
-    this.stalls = now === before || (now.ord === before.ord && now.n.eq(before.n) && now.gain.eq(before.gain)) || (now.ord.length === before.ord.length && toText(now.ord) === toText(before.ord) && now.n.eq(before.n)) ? this.stalls + 1 : 0;
+    this.stalls = same(before, this.battle) ? this.stalls + 1 : 0;
     return true;
   }
 
