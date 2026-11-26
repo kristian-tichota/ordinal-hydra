@@ -1,5 +1,4 @@
 import { VIEW } from "../config";
-import type { Ord } from "../math/ordinal";
 import type { PNode } from "../math/psi";
 import { Folder } from "./fold";
 import { FanLayout } from "./layout";
@@ -220,30 +219,6 @@ function addDigits(buf: TreeBuf, parent: number, n: number, base: number, extra:
   else for (let i = 0; i < heads; i++) buf.child(parent, PLAIN);
 }
 
-function ordNodes(ord: Ord, cap: number, limit: number): number {
-  let sum = 0;
-  for (let j = 0; j < ord.length; j++) {
-    const t = ord[j];
-    const reps = t.coef > cap ? 1 : t.coef;
-    const sub = 1 + ordNodes(t.exp, cap, limit);
-    sum += reps * sub;
-    if (sum > limit) return sum;
-  }
-  return sum;
-}
-
-function addTerms(buf: TreeBuf, parent: number, ord: Ord, cap: number, at = -1, drawn = -1, compact = false): void {
-  for (let j = 0; j < ord.length; j++) {
-    const t = ord[j];
-    const many = j !== at && (t.coef > cap || (compact && t.coef > 1));
-    for (let i = 0, n = j === at ? drawn : many ? 1 : t.coef; i < n; i++) {
-      const k = buf.child(parent, PLAIN, many ? t.coef : 1);
-      if (k < 0) return;
-      addTerms(buf, k, t.exp, cap, -1, -1, compact);
-    }
-  }
-}
-
 function addPsi(buf: TreeBuf, parent: number, node: PNode): void {
   for (const kid of node.kids) {
     const k = buf.child(parent, kid.label, kid.copies ?? 1);
@@ -256,13 +231,6 @@ function addPsi(buf: TreeBuf, parent: number, node: PNode): void {
 export function buildNumber(buf: TreeBuf, ord: number, over: number, base: number, lump = -1): void {
   addDigits(buf, buf.reset(), ord, base, over, lump);
   finish(buf);
-}
-
-/** Builds a duel frame; focus marks the head that the next blow cuts; drawn copies of the run under the blade show singly unless negative; the focus run at depth lift shows a few more copies. */
-export function buildOrd(buf: TreeBuf, ord: Ord, cap: number, largestFirst: boolean, drawn = -1, lift = 0): void {
-  const compact = drawn < 0 && ordNodes(ord, cap, MAX - 32) > MAX - 32;
-  addTerms(buf, buf.reset(), ord, cap, drawn < 0 ? -1 : largestFirst ? 0 : ord.length - 1, drawn, compact);
-  finish(buf, largestFirst, false, lift);
 }
 
 /** Builds a Buchholz hydra keyed by sibling position; largestFirst marks the head the next blow cuts; the focus run at depth lift shows a few more copies. */

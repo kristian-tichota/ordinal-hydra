@@ -1812,42 +1812,12 @@ body.staged > .badge {
   color: var(--hydra);
 }
 
-.duel .duel-level {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 4px;
-  margin: 5px 0 2px;
-  font-size: 11px;
+.duel .shape {
+  margin-top: 2px;
+  min-height: 1.3em;
+  font-size: 13px;
   font-weight: 700;
   color: var(--faint);
-}
-
-.duel .duel-level .lv-pip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 17px;
-  padding: 0 4px;
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--panel) 80%, transparent);
-  color: var(--faint);
-}
-
-.duel .duel-level .lv-pip.done {
-  color: var(--text);
-}
-
-.duel .duel-level .lv-pip.now {
-  background: var(--foe);
-  color: var(--bg);
-}
-
-.duel .duel-level .lv-name {
-  margin-left: 3px;
-  color: var(--strong);
-  letter-spacing: 0.03em;
 }
 
 .duel .count {

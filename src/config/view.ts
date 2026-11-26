@@ -24,24 +24,6 @@ export const ROLE = {
   superFoe: SOLARIZED.magenta,
 } as const;
 
-export interface DuelLevelSpec {
-  readonly roman: string;
-  readonly name: string;
-  readonly spanMs: number;
-  readonly startMs: number;
-  readonly minMs: number;
-  readonly decay: number;
-  readonly holdBeats: number;
-}
-
-export const DUEL_LEVELS: readonly DuelLevelSpec[] = [
-  { roman: "I", name: "Strike", spanMs: 5000, startMs: 760, minMs: 240, decay: 0.84, holdBeats: 2 },
-  { roman: "II", name: "Sweep", spanMs: 5500, startMs: 460, minMs: 180, decay: 0.85, holdBeats: 1 },
-  { roman: "III", name: "Cleave", spanMs: 6000, startMs: 400, minMs: 155, decay: 0.85, holdBeats: 1 },
-  { roman: "IV", name: "Shatter", spanMs: 6000, startMs: 360, minMs: 135, decay: 0.85, holdBeats: 1 },
-  { roman: "V", name: "Raze", spanMs: 7500, startMs: 320, minMs: 120, decay: 0.85, holdBeats: 1 },
-];
-
 export const VIEW = {
   maxNodes: 300,
   headCap: 28,
@@ -76,5 +58,13 @@ export const VIEW = {
   sparkles: 320,
   duelMaxMs: 30000,
   duelFinishMs: 1400,
+  duelCutMs: 520,
+  duelUnfoldMs: 860,
+  duelSweepMs: 980,
+  duelHurryMs: 600,
+  /** Duel time after which a run plays one copy before it drops whole. */
+  duelTightMs: 8000,
+  /** Duel time after which every run drops whole. */
+  duelCalmMs: 16000,
   holdRepeatMs: 125,
 } as const;

@@ -1,14 +1,11 @@
 import { describe, expect, it } from "vitest";
-import Decimal from "break_eternity.js";
 import { VIEW } from "../../src/config";
-import { type Battle, type TermBattle, strike, strikeTerm } from "../../src/math/battle";
-import { fromInt } from "../../src/math/ordinal";
+import { type TermBattle, strikeTerm } from "../../src/math/battle";
 import { PSI_START, cappedTree, psiTerm, psiTree } from "../../src/math/psi";
 import { Camera } from "../../src/view/camera";
-import { Lineage } from "../../src/view/lineage";
 import { Motion } from "../../src/view/motion";
 import { DYING, FREE, LIVE, SLOTS, Slots } from "../../src/view/slots";
-import { TreeBuf, buildNumber, buildOrd, buildPsi } from "../../src/view/tree";
+import { TreeBuf, buildNumber, buildPsi } from "../../src/view/tree";
 
 function ends(buf: TreeBuf): { ends: number; heads: number } {
   const total = new Float64Array(buf.count);
@@ -86,24 +83,6 @@ describe("tree folding", () => {
     }
   });
 
-  it("maps the duel focus onto a visible node", () => {
-    const buf = new TreeBuf();
-    buildOrd(buf, fromInt(98765432, 10), 9, false);
-    expect(buf.focus).toBeGreaterThan(0);
-    expect(buf.focus).toBeLessThan(buf.count);
-  });
-
-  it("keeps the cut head itself visible in a hydra far past the cap", () => {
-    let b: TermBattle = { term: psiTerm(PSI_START), n: 3, regrew: 0, gain: 0, mark: null };
-    const tf = { ord: [], term: b.term, label: "", n0: 3, rawN0: 3, regrowth: { kind: "lin" } as const, aspects: [], brood: 0, divisor: 1, canopy: false, pulse: false };
-    for (let i = 0; i < 120; i++) b = strikeTerm(b, {}, tf, 1);
-    const buf = new TreeBuf();
-    buildPsi(buf, cappedTree(b.term, VIEW.maxNodes - 1, false), false);
-    expect(buf.kids[buf.focus]).toBe(0);
-    expect(buf.depth[buf.focus]).toBeGreaterThan(1);
-    expect(buf.times[buf.focus]).toBeLessThanOrEqual(3);
-  });
-
   it("keeps a ψ hydra's stalk and necks while its tail grows or is cut", () => {
     const nested = (ks: number[]) => ks.reduce((a, k) => a + PSI_START * 3 ** k, 0);
     const buf = new TreeBuf();
@@ -125,51 +104,6 @@ describe("tree folding", () => {
     expect(keys()).toContain(parent);
   });
 
-  it("expands huge duel multipliers within headCap while conserving head count", () => {
-    const buf = new TreeBuf();
-    const ord = [
-      { exp: [{ exp: [{ exp: [], coef: 1 }], coef: 1 }], coef: 1000 },
-      { exp: [{ exp: [], coef: 1 }], coef: 500 },
-    ];
-    buildOrd(buf, ord, 12, false);
-    const stats = ends(buf);
-    expect(stats.ends).toBeGreaterThan(8);
-    expect(stats.ends).toBeLessThanOrEqual(VIEW.headCap);
-    expect(stats.heads).toBe(1500);
-    expect(buf.times[buf.focus]).toBe(1);
-    for (let i = 0; i < buf.count; i++) {
-      for (let j = i + 1; j < buf.count; j++) {
-        expect(Math.hypot(buf.x[i] - buf.x[j], buf.y[i] - buf.y[j])).toBeGreaterThanOrEqual(buf.radius[i] + buf.radius[j] - 1e-4);
-      }
-    }
-    const cutKey = buf.key[buf.focus];
-    buildOrd(buf, [ord[0], { exp: ord[1].exp, coef: 499 }], 12, false);
-    expect(Array.from(buf.key.subarray(0, buf.count))).not.toContain(cutKey);
-  });
-
-  it("distinguishes compact subtrees by descendant copy counts and keeps the duel focus leaf drawn", () => {
-    const buf = new TreeBuf();
-    buildOrd(buf, fromInt(3 ** 26 - 1, 3), 12, false);
-    expect(buf.kids[buf.focus]).toBe(0);
-    expect(buf.times[buf.focus]).toBe(1);
-
-    const tall = [{ exp: [{ exp: [{ exp: [], coef: 1 }], coef: 1 }, { exp: [], coef: 1e10 }], coef: 1 }];
-    buildOrd(buf, tall, 12, false);
-    expect(buf.kids[buf.focus]).toBe(0);
-    expect(buf.times[buf.focus]).toBe(1);
-    const keyBefore = buf.key[buf.focus];
-    const tallNext = [{ exp: [{ exp: [{ exp: [], coef: 1 }], coef: 1 }, { exp: [], coef: 1e10 - 1 }], coef: 1 }];
-    buildOrd(buf, tallNext, 12, false);
-    expect(buf.key[buf.focus]).not.toBe(keyBefore);
-
-    const a = [{ exp: [{ exp: [], coef: 2 }], coef: 2 }];
-    const b = [{ exp: [{ exp: [], coef: 2 }], coef: 1 }, { exp: [{ exp: [], coef: 1 }], coef: 1 }];
-    buildOrd(buf, a, 1, false);
-    const aHeads = ends(buf).heads;
-    buildOrd(buf, b, 1, false);
-    expect(ends(buf).heads).toBe(3);
-    expect(aHeads).toBe(4);
-  });
 });
 
 function rootKeys(buf: TreeBuf): number[] {
@@ -211,67 +145,6 @@ describe("head placement", () => {
       expect(dying).toBeGreaterThan(2);
       expect(fused).toBe(fuse ? dying : 0);
     }
-  });
-
-  it("cuts the head that the next frame drops", () => {
-    for (const volley of [false, true]) {
-      const buf = new TreeBuf();
-      let b: Battle = { ord: fromInt(59, 4), n: new Decimal(2), regrew: 0, gain: new Decimal(0), mark: null };
-      for (let blow = 0; blow < 6; blow++) {
-        buildOrd(buf, b.ord, 12, volley);
-        const cut = buf.key[buf.focus];
-        b = strike(b, volley ? { volley } : {}, { ord: b.ord, term: null, label: "", n0: 2, rawN0: 2, regrowth: { kind: "lin" }, aspects: [], brood: 0, divisor: 1, canopy: volley, pulse: false }, 1);
-        buildOrd(buf, b.ord, 12, volley);
-        expect(Array.from(buf.key.subarray(0, buf.count))).not.toContain(cut);
-      }
-    }
-  });
-
-  it("keeps every uncut node of a duel frame, drops the cut head, and splits copies off the shortened neck", () => {
-    const buf = new TreeBuf();
-    const line = new Lineage();
-    const slots = new Slots();
-    const ord = fromInt(32, 4);
-    const fighter = { ord, term: null, label: "", n0: 3, rawN0: 3, regrowth: { kind: "const", c: 3 } as const, aspects: [], brood: 0, divisor: 1, canopy: false, pulse: false };
-    buildOrd(buf, ord, 12, false);
-    line.carry(buf, -1);
-    slots.match(buf, false, line);
-    const before = new Set(buf.key.subarray(0, buf.count));
-    const cut = buf.focus;
-    const cutKey = buf.key[cut];
-    const next = strike({ ord, n: new Decimal(3), regrew: 0, gain: new Decimal(0), mark: null }, {}, fighter, 1);
-    buildOrd(buf, next.ord, 12, false);
-    line.carry(buf, cut);
-    slots.match(buf, false, line);
-    const keys = Array.from(buf.key.subarray(0, buf.count));
-    expect(keys.filter((k) => before.has(k))).toHaveLength(before.size - 1);
-    expect(keys).not.toContain(cutKey);
-    const born = keys.map((k, i) => (before.has(k) ? -1 : i)).filter((i) => i > 0);
-    expect(born).toHaveLength(4);
-    for (const i of born) {
-      const src = line.src[i];
-      expect(before.has(buf.key[src])).toBe(true);
-      expect(slots.x[slots.slotOf[i]]).toBe(slots.x[slots.slotOf[src]]);
-      expect(slots.len[slots.slotOf[i]]).toBe(slots.len[slots.slotOf[src]]);
-    }
-    let falling = 0;
-    for (let s = 0; s < SLOTS; s++) if (slots.state[s] === DYING && slots.falling[s] === 1) falling++;
-    expect(falling).toBe(1);
-  });
-
-  it("preserves later sibling-run keys when an earlier run grows or is cut by Volley", () => {
-    const buf = new TreeBuf();
-    buildOrd(buf, fromInt(3 * 16 + 2 * 4 + 3, 4), 12, true);
-    const leafKeys = (b: TreeBuf): number[] => {
-      const out: number[] = [];
-      for (let i = 1; i < b.count; i++) if (b.parent[i] === 0 && b.kids[i] === 0) out.push(b.key[i]);
-      return out;
-    };
-    const before = leafKeys(buf);
-    const ord = fromInt(3 * 16 + 2 * 4 + 3, 4);
-    const next = strike({ ord, n: new Decimal(2), regrew: 0, gain: new Decimal(0), mark: null }, { volley: true }, { ord, term: null, label: "", n0: 2, rawN0: 2, regrowth: { kind: "lin" }, aspects: [], brood: 0, divisor: 1, canopy: true, pulse: false }, 1);
-    buildOrd(buf, next.ord, 12, true);
-    expect(leafKeys(buf)).toEqual(before);
   });
 
   it("keeps staggered head rows stable without overlap as siblings grow", () => {

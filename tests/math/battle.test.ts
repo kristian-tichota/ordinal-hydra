@@ -1,6 +1,6 @@
 import { CLASSES, OPPONENTS } from "../../src/config";
 import { classLimit, goalStrength, tierRules } from "../../src/game/arena";
-import { BLOWS, Playback } from "../../src/view/playback";
+import { Stride } from "../../src/math/stride";
 import { describe, expect, it } from "vitest";
 import {
   type AspectId,
@@ -444,7 +444,7 @@ describe("battle playback", () => {
     }
   });
 
-  it("paces every Arena tier smoothly across discrete levels without stalling or monotonicity drops", () => {
+  it("reaches every Arena tier goal by single cuts and whole runs without a drop in the count", () => {
     const probes: [Regrowth, AspectId[], number, number][] = [
       [{ kind: "const", c: 2 }, [], 0, 0],
       [{ kind: "const", c: 3 }, [], 0, 0],
@@ -455,6 +455,7 @@ describe("battle playback", () => {
       [{ kind: "lin" }, ["spire"], 0, 4],
       [{ kind: "chorus" }, ["aegis"], 0, 8],
     ];
+    let worst = 0;
     for (const o of OPPONENTS) {
       for (const t of o.tiers) {
         const rules = tierRules(o.id, t);
@@ -465,29 +466,54 @@ describe("battle playback", () => {
         const [reg, asp, rage, brood] = winProbe;
         const f = prepare(rules, mkFighter(ord, base + rage, reg, asp, brood));
         const u = new Unfold();
-        const play = new Playback();
+        const stride = new Stride();
         let b = initBattle(f);
-        play.start(false);
         let last = tally(rules, f, b)!;
         let beats = 0;
         let reached = false;
-        while (play.phase === BLOWS && !play.spent) {
-          play.advance(0.05);
-          if (play.strikes()) {
-            b = u.step(b, rules, f, play.level, goal);
-            beats++;
-            const now = tally(rules, f, b)!;
-            expect(cmpStrength(last, now)).toBeLessThanOrEqual(0);
-            last = now;
-            if (cmpStrength(now, goal) >= 0) {
-              reached = true;
-              break;
-            }
+        while (b.ord.length > 0 && !b.collapsed && beats < 400) {
+          const top = f.canopy && b.canopy ? b.canopy[0] : b.ord[f.canopy ? 0 : b.ord.length - 1];
+          const count = typeof top.coef === "number" ? top.coef : top.coef.toNumber();
+          b = beats > 40 ? u.step(b, rules, f, 5, goal) : stride.whole(top.exp, count, f.canopy, false) ? u.sweep(b, rules, f, goal) : u.step(b, rules, f, 1, goal);
+          beats++;
+          const now = tally(rules, f, b)!;
+          expect(cmpStrength(last, now)).toBeLessThanOrEqual(0);
+          last = now;
+          if (cmpStrength(now, goal) >= 0) {
+            reached = true;
+            break;
           }
-          if (play.blowOver(windingDown(b, rules, f)) && b.ord.length === 0) break;
         }
+        worst = Math.max(worst, beats);
         expect(reached).toBe(true);
-        expect(beats).toBeGreaterThanOrEqual(8);
+      }
+    }
+    expect(worst).toBeLessThan(160);
+  });
+
+  it("plays a run in full once, briefly once, then whole", () => {
+    const stride = new Stride();
+    const heads: Ord = [];
+    const neck: Ord = [{ exp: [], coef: 1 }];
+    expect(stride.whole(heads, 3, false, false)).toBe(false);
+    expect(stride.whole(neck, 9, false, false)).toBe(false);
+    expect(stride.whole(heads, 9, false, false)).toBe(true);
+    expect(stride.whole(neck, 8, false, false)).toBe(false);
+    expect(stride.whole(heads, 18, false, false)).toBe(true);
+    expect(stride.whole(neck, 7, false, false)).toBe(true);
+    expect(stride.chain).toBe(0);
+    expect(new Stride().whole(neck, 9, false, true)).toBe(true);
+  });
+
+  it("drops a whole run to the count that single cuts reach", () => {
+    for (const regrowth of [{ kind: "const", c: 3 }, { kind: "lin" }] as Regrowth[]) {
+      for (const rules of [{}, { volley: true }, { torch: true }] as Rules[]) {
+        const f = prepare(rules, mkFighter(fromInt(232, 10), 3, regrowth));
+        let whole = initBattle(f);
+        const u = new Unfold();
+        for (let i = 0; i < 64 && whole.ord.length > 0; i++) whole = u.sweep(whole, rules, f);
+        expect(whole.ord.length).toBe(0);
+        expect(shown(whole, rules, f.n0).toNumber()).toBe((evaluate(rules, f) as { mag: { toNumber(): number } }).mag.toNumber());
       }
     }
   });

@@ -1849,8 +1849,6 @@ export function consume(b: Battle, rules: Rules, f: Fighter, j: number): Battle 
   return cur;
 }
 
-/** Copies of a run that a duel draws one by one. */
-export const VISIBLE = 12;
 const FINAL_BLOWS = 5;
 const LITERAL_HEADS = 4;
 const DIRECT_R_MAX = 10;
@@ -1894,8 +1892,24 @@ export class Unfold {
   step(b: Battle, rules: Rules, f: Fighter, level: DuelLevel = 1, target: Strength | null = null): Battle {
     if (b.ord.length === 0 || b.collapsed) return b;
     const cap = this.finalOf(rules, f);
-    const prevS = tally(rules, f, b);
     const next = f.canopy ? this.stepCanopy(b, rules, f, level, target, cap) : level === 1 ? this.stepLiteral(b, rules, f, cap) : this.stepDepthFirst(b, rules, f, level, target, cap);
+    return this.held(b, next, rules, f, cap);
+  }
+
+  /** Drops the run under the blade in one exact step, short of target and collapse. */
+  sweep(b: Battle, rules: Rules, f: Fighter, target: Strength | null = null): Battle {
+    if (b.ord.length === 0 || b.collapsed) return b;
+    const cap = this.finalOf(rules, f);
+    const short = (x: Battle | null): boolean => {
+      if (!x) return false;
+      const s = target ? tally(rules, f, x) : null;
+      return !s || cmpStrength(s, target!) < 0;
+    };
+    return this.held(b, f.canopy ? this.sweepTop(b, rules, f, short, cap) : this.sweepLast(b, rules, f, short, cap), rules, f, cap);
+  }
+
+  private held(b: Battle, next: Battle, rules: Rules, f: Fighter, cap: Strength): Battle {
+    const prevS = tally(rules, f, b);
     if (prevS && !next.collapsed) {
       const nextS = tally(rules, f, next);
       if (!nextS || cmpStrength(nextS, prevS) < 0) {
@@ -1903,6 +1917,39 @@ export class Unfold {
       }
     }
     return next;
+  }
+
+  private sweepLast(b: Battle, rules: Rules, f: Fighter, short: (x: Battle | null) => boolean, cap: Strength): Battle {
+    const t = b.ord[b.ord.length - 1];
+    this.kind = isZero(t.exp) ? HEADS : COPIES;
+    const whole = evalDrop(b, rules, f, t.coef, cap);
+    if (short(whole)) return whole!;
+    let lo = 0;
+    let hi = t.coef;
+    while (hi - lo > 1) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (short(evalDrop(b, rules, f, mid, cap))) lo = mid;
+      else hi = mid;
+    }
+    return lo > 0 ? evalDrop(b, rules, f, lo, cap)! : this.stepLiteral(b, rules, f, cap);
+  }
+
+  private sweepTop(b: Battle, rules: Rules, f: Fighter, short: (x: Battle | null) => boolean, cap: Strength): Battle {
+    const top = initCanopyTerms(b)[0];
+    this.kind = isZero(top.exp) ? HEADS : COPIES;
+    const whole = canopyCutBatch(b, rules, f, top.coef, 2, cap);
+    if (short(whole)) return whole!;
+    let lo = new Decimal(0);
+    let hi = top.coef;
+    for (let i = 0; i < 80 && hi.sub(lo).gt(1); i++) {
+      const from = Decimal.max(lo, 1);
+      const mid = hi.gt(from.mul(4)) ? from.mul(hi).sqrt().floor() : lo.add(hi).div(2).floor();
+      if (short(canopyCutBatch(b, rules, f, mid, 2, cap))) lo = mid;
+      else hi = mid;
+    }
+    if (lo.gt(0)) return canopyCutBatch(b, rules, f, lo, 2, cap)!;
+    this.kind = isZero(top.exp) ? HEADS : BLOW;
+    return canopyCutBatch(b, rules, f, new Decimal(1), 1, cap) ?? strike(b, rules, f, 1);
   }
 
   private stepLiteral(b: Battle, rules: Rules, f: Fighter, cap: Strength): Battle {

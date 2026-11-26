@@ -40,22 +40,19 @@ Feature: Hydra view
     And each opponent attacks in its own calm way drawn from its myth
     And each impact lands on the beat that changes the hydra
 
-  Scenario: Lively duels
-    Then every beat of a duel changes the hydra visibly
-    And a blow changes only the cut neck: its head falls away and fades, its copies split off it and glide into place
-    And copies that fold into a counted head first split off, at most three, then fold back into it
-    And a regrowth too large to draw appears once and falls in the next beat
-    And the counter shows an exact count as a number or a Hardy symbol
-    And a duel shows each ability briefly, then speeds up to about four legible blows per second
-    And the blade always lands on a drawn head, never on a folded one
-    And a duel unfolds wildly for about fifteen seconds, then slows and calms to its last few heads within about thirty seconds
-    And a calming Buchholz hydra is cut down layer by layer to its root heads
-    And a won duel climbs steadily to its goal over the whole duel
+  Scenario: Duels in the hydra's own shape
+    Then a duel keeps the hydra's shape, so its ordinal can be read from it
+    And a group of identical necks queues behind the neck that is cut next, each smaller than the one before
+    And a group too large to draw fades to a point, at any count
+    And every group keeps its place while the groups in front of it empty and refill
+    And a cut neck becomes one of its copies, and the other copies split off it and glide into place
+    And a group that would repeat what was just shown drains in one sweep
+    And a long step-down plays its first and last steps in full, and holds every group in place between
+    And the counter shows an exact count, and a line under it writes the hydra as an ordinal
+    And the motion stays continuous, without counted heads and without changes of tempo
 
   Scenario: Rules hinted, then shown
     Then each opponent and charm carries one terse, suggestive line
-    And a duel opens with a few single blows, or shares of a run too large to draw
-    And a run too large to draw falls in equal shares, at most twelve, one per beat
     And a won duel stops at the blow that reaches the goal and shows that hydra
     And each ability plays as one glyph and leaves a mark on the hydra
     And a duel shows only what changes the count, the hydra, or the rules in play
