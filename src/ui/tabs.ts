@@ -59,6 +59,8 @@ function writePin(index: number): void {
 export interface Page extends View {
   watch?(s: State): void;
   shown?(open: boolean): void;
+  /** Whether the page fills the stage while it is the current tab. */
+  readonly stage?: boolean;
 }
 
 interface Tab {
@@ -317,6 +319,7 @@ export class Tabs {
       const hint = !tab.pinnable ? "" : isPin ? "Pinned · hold to unpin" : "Hold to pin";
       tab.button.title = tab.utility ? (hint ? `${tab.name} · ${hint}` : tab.name) : hint;
     }
+    setClass(document.body, "staged", !folded && Boolean(this.tabs[this.nav.current]?.page.stage));
     if (!folded) {
       this.tabs[this.nav.current]?.page.update(s);
       if (split) this.tabs[pin].page.update(s);

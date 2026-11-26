@@ -287,6 +287,7 @@ export function treePage(game: Game, confirm: Confirm, viewport: () => Box): Pag
 
   return {
     root,
+    stage: true,
     shown: (open) => {
       if (open && !stage.isConnected) document.body.insertBefore(stage, document.getElementById("app"));
       setShown(stage, open);

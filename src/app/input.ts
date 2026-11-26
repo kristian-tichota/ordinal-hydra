@@ -95,6 +95,7 @@ export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: Per
   hold(ui.holdTargets.markup, game.markup, psiRepeat);
   for (const type of ["pointerup", "pointercancel", "blur"]) window.addEventListener(type, () => window.clearInterval(holdTimer));
 
+  const staged = (): boolean => document.body.classList.contains("staged");
   const actions: Record<Hotkey, () => void> = {
     successor: game.successor,
     maximize: game.maximize,
@@ -106,8 +107,8 @@ export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: Per
     refund: ui.press.refund,
     incrementy: game.maxIncrementy,
     duel: () => game.duel(game.lastStyle),
-    skip: () => (game.puzzleShow.active ? game.puzzleLeave() : game.duelShow.skip()),
-    undo: game.puzzleUndo,
+    skip: () => staged() || (game.puzzleShow.active ? game.puzzleLeave() : game.duelShow.skip()),
+    undo: () => staged() || game.puzzleUndo(),
     theme: game.toggleTheme,
     frames: () => perf.toggle(),
   };

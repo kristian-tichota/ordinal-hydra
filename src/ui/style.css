@@ -1402,7 +1402,9 @@ button.arm::after {
   overflow: hidden;
 }
 
-.tree-stage[hidden] {
+.tree-stage[hidden],
+body.staged > .duel,
+body.staged > .badge {
   display: none;
 }
 

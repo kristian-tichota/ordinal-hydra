@@ -15,6 +15,7 @@ Feature: Arena
     And owned Steady rungs and Gift ranks dial freely without cooldown
     And abilities require main-game progress and cost more Laurels in total than the Arena pays
     And refunding an ability returns Laurels immediately and rests all opponents for 15 s
+    And a refunded ability shows its price again instead of a switch
 
   Scenario: Allies and progression order
     Given multiple open tiers that may bring allies

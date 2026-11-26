@@ -110,6 +110,7 @@ Feature: Hydra view
   Scenario: Side-panel tabs
     Then every page, Puzzles and the Playground included, is a side-panel tab
     And the Playground and a played puzzle use the full stage beside the panel
+    And the Tree tab covers a running duel or puzzle, which returns when the tab closes
     And a puzzle labels its goal, n, and cuts left, and pointing at a head shows what cutting it does
     And Challenges show as a flat list whose rows state rules, reward, goal, and entry without a click
     And Challenge text states shared phrases once and shows other Challenges as glyphs

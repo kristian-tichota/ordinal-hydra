@@ -1,5 +1,5 @@
 import type { State } from "../game/state";
-import { button, h, put, replay, setClass, setHtmlOf, setOff, setShown } from "./dom";
+import { button, h, put, replay, setClass, setHtmlOf, setOff, setShown, setText } from "./dom";
 import type { Guarded } from "./confirm";
 import { type Amount, challengeProse, fmt, prose } from "./format";
 
@@ -164,10 +164,9 @@ export function toggle(act: () => void, hint = ""): HTMLButtonElement {
 
 /** Shows a switch as On or Off. */
 export function setToggle(b: HTMLButtonElement, on: boolean): void {
-  const text = on ? "On" : "Off";
-  if ((b.getAttribute("aria-pressed") === "true") === on && b.textContent === text) return;
-  b.setAttribute("aria-pressed", on ? "true" : "false");
-  b.textContent = text;
+  const pressed = on ? "true" : "false";
+  if (b.getAttribute("aria-pressed") !== pressed) b.setAttribute("aria-pressed", pressed);
+  setText(b, on ? "On" : "Off");
 }
 
 /** Marks a selectable button as chosen. */
