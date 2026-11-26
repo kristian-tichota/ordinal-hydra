@@ -155,8 +155,6 @@ export interface DuelOverlay {
   root: HTMLElement;
   who: HTMLElement;
   goal: HTMLElement;
-  /** The hydra written as an ordinal. */
-  shape?: HTMLElement;
   count: HTMLElement;
   total: HTMLElement;
   verdict: HTMLElement;

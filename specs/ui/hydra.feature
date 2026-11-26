@@ -56,11 +56,11 @@ Feature: Hydra view
     And a duel longer than its time plays the same beats faster: it starts at normal speed and only speeds up
     And a duel too long for any watchable speed drops whole groups under the blade in its last seconds
     And a duel never ends with the hydra fading in place, except when the counter collapses
-    And every beat of a large hydra is a cut, a step-down, a trunk swap, or groups that drain in turn; no group vanishes in place
-    And a Spire duel always opens the active trunk exponent into the main fan while queuing inactive sibling spires compactly at the base
-    And a change of the Spire trunk keeps the shared necks standing and changes only the necks that differ
+    And every beat of a large hydra is a cut, a step-down, or groups that drain in turn; no group vanishes in place
+    And the hydra on a Spire stem fights exactly as it does without the stem, and each cut of a head on the stem adds stems to a queue behind it
+    And when the stem is spent it retracts, and the smallest waiting stems stand up as ordinary necks and fight by the regular rules
     And a crown opened at a count too large to draw shows as endless and collapses in one motion
-    And the counter shows an exact count, and a line under it writes the hydra as an ordinal without clipping tall superscripts
+    And the counter shows an exact count
     And the motion stays continuous across beats with live framing, without idle pauses and without drops of tempo
 
   Scenario: Rules hinted, then shown

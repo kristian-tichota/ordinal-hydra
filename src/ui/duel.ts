@@ -9,11 +9,10 @@ export function duelOverlay(): DuelOverlay {
   const goal = h("div", "goal");
   const count = h("div", "count");
   const total = h("div", "total");
-  const shape = h("div", "shape");
   const verdict = h("div", "verdict");
   const end = button("Skip", () => undefined, "small end", hint("skip"));
   end.hidden = true;
   root.hidden = true;
-  put(root, who, goal, count, total, shape, verdict, end);
-  return { root, who, goal, shape, count, total, verdict, end };
+  put(root, who, goal, count, total, verdict, end);
+  return { root, who, goal, count, total, verdict, end };
 }

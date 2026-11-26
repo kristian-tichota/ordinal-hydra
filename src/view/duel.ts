@@ -5,18 +5,17 @@ import { ABILITY_CUES, ASPECTS, type Cue, OPPONENTS, PERKS, ROLE, type RuleId, S
 import { type DuelResult, goalStrength, opponent, regrowthLabel } from "../game/arena";
 import { BLOW, type Battle, type Fighter, HEADS, type Rules, type Strength, cmpStrength, seek, strengthHtml, tally } from "../math/battle";
 import { bigText, numText } from "../math/magnitude";
-import { type Ord, type Term, isOne, isZero } from "../math/ordinal";
+import { type Term, isZero } from "../math/ordinal";
 import { ICON, goalHtml, rewardHtml } from "../ui/format";
 import type { Ui } from "../ui/ui";
-import { CLEAR, Fronds, IDLE, RUSH, SWEEP } from "./frond";
+import { Fronds, IDLE, SWEEP } from "./frond";
 import type { HydraView } from "./hydra";
 import { Palette } from "./palette";
-import { FULL, Plan, RATE_MAX, WHOLE, paceRate, splitSpire } from "./plan";
+import { FULL, Plan, RATE_MAX, WHOLE, paceRate } from "./plan";
 import { SpritePen } from "./pen";
 import { DISC_RADIUS, EMBLEM_SIZE, type Textures, centered, mix } from "./textures";
 
 const RULES: readonly RuleId[] = ["hubris", "blood", "lull", "volley"];
-const NONE: readonly Term[] = [];
 
 const BLOWS = 0;
 const FINISH = 1;
@@ -63,7 +62,6 @@ const FIT_PAD = 20;
 const TOKEN = 22;
 const TOKEN_INSET = 46;
 const GLYPH = 1.45;
-const LINE_TERMS = 6;
 const TONES = 5;
 
 const LIGHT_NECK_INK = [0.58, 0.4, 0.22, 0.06, 0];
@@ -80,24 +78,6 @@ const reducedMotion = (): boolean => typeof matchMedia === "function" && matchMe
 function smooth(t: number): number {
   const c = Math.max(0, Math.min(1, t));
   return c * c * (3 - 2 * c);
-}
-
-/** Writes an ordinal as a sum, eliding the middle of a long one. */
-function spell(a: Ord, plus: string): string {
-  const n = a.length;
-  if (n === 0) return "0";
-  let out = "";
-  for (let i = 0; i < n; i++) {
-    if (n > LINE_TERMS && i === 2) {
-      out += `${plus}…`;
-      i = n - 4;
-      continue;
-    }
-    const t = a[i];
-    const exp = t.exp.length === 0 ? "" : isOne(t.exp) ? "ω" : `ω<sup>${spell(t.exp, "+")}</sup>`;
-    out += `${i > 0 ? plus : ""}${exp}${exp && t.coef > 1 ? "·" : ""}${exp && t.coef === 1 ? "" : numText(t.coef)}`;
-  }
-  return out;
 }
 
 /** Plays a resolved Arena duel as a frond hydra on its own layer. */
@@ -118,7 +98,6 @@ export class DuelShow {
   private readonly scout = new Plan();
   private readonly shadow = new Fronds();
   private readonly cues: Cue[] = [];
-  private readonly lines: string[] = [];
   private dark = false;
   private wash = 0;
   private pale = 0;
@@ -147,7 +126,6 @@ export class DuelShow {
   private flipped = false;
   private cueIn = 0;
   private lullIn = 0;
-  private shapeHtml = "";
   private fighter: Fighter = { ord: [], term: null, label: "", n0: 0, rawN0: 0, regrowth: { kind: "lin" }, aspects: [], brood: 0, divisor: 1, canopy: false, pulse: false };
   private target: Strength | null = null;
   private n0 = 0;
@@ -243,7 +221,6 @@ export class DuelShow {
     duel.count.classList.toggle("frozen", f.canopy && !f.pulse && !this.rules.blood);
     this.sum = "";
     this.banked = null;
-    this.shapeHtml = "";
     this.cues.length = 0;
     if (f.aspects.length > 0) this.cues.push("ward");
     for (const rule of RULES) if (this.rules[rule]) this.cues.push(ABILITY_CUES[rule]);
@@ -292,7 +269,6 @@ export class DuelShow {
     this.room = this.ui.viewport().w - COUNT_PAD;
     this.live = numText(f.rawN0);
     this.write(this.live);
-    this.spell();
     this.fit();
     this.atX = this.goalX;
     this.atY = this.goalY;
@@ -424,7 +400,6 @@ export class DuelShow {
           sound.play("cut", fronds.cutX, this.plan.pitch);
         }
       }
-      if (fronds.kind === RUSH && this.lines.length > 0) this.shape(this.lines[Math.min(this.lines.length - 1, Math.floor(fronds.chainShare(t) * this.lines.length))]);
       if (!this.flipped && t >= fronds.flip) {
         this.flipped = true;
         this.resolve();
@@ -492,8 +467,6 @@ export class DuelShow {
     this.played += fronds.dur;
     fronds.hold = Math.max(0, Math.min(1, (this.rate - HOLD_FROM) / (HOLD_FULL - HOLD_FROM)));
     if (plan.won) this.finalHtml = strengthHtml(plan.won);
-    this.lines.length = 0;
-    if (fronds.kind === RUSH) for (const ord of plan.passed) this.lines.push(ord ? spell(ord, " + ") : "");
     this.refit = true;
     this.beating = true;
     this.clock = carry;
@@ -506,7 +479,6 @@ export class DuelShow {
     const plan = this.plan;
     const before = plan.from!;
     const after = plan.battle;
-    this.spell();
     if (after.collapsed) {
       this.collapsed = true;
       this.pale = PALE;
@@ -539,22 +511,6 @@ export class DuelShow {
     this.banked = null;
   }
 
-  /** Returns the hydra as an ordinal while its counts are exact. */
-  private spelled(): string {
-    return this.plan.exact ? spell(this.plan.battle.ord, " + ") : "";
-  }
-
-  private spell(): void {
-    this.shape(this.spelled());
-  }
-
-  private shape(html: string): void {
-    if (html === this.shapeHtml) return;
-    this.shapeHtml = html;
-    const el = this.ui.duel.shape;
-    if (el) el.innerHTML = html;
-  }
-
   private slain(): boolean {
     return isZero(this.plan.battle.ord);
   }
@@ -568,40 +524,25 @@ export class DuelShow {
     this.lullIn = 0;
     this.cues.length = 0;
     this.beating = false;
-    const lifted = plan.lifted;
-    const canopy = this.fighter.canopy;
     const before = plan.battle;
-    const rootBefore = plan.terms(before);
-    const spBefore = lifted ? splitSpire(rootBefore, canopy) : null;
+    const shown = plan.runs();
     if (this.target && !plan.reached && !this.collapsed) {
       plan.forward();
+      plan.pose(fronds);
       if (plan.reached) this.count(false, null);
     }
-    const rest = plan.terms(plan.battle);
-    const spAfter = lifted ? splitSpire(rest, canopy) : null;
+    const rest = plan.runs();
     const stands = plan.reached || rest.length === 0;
     this.sum = "";
     duel.total.textContent = "";
     duel.count.classList.remove("frozen");
-    this.spell();
     fronds.armed = false;
     fronds.hold = 0;
-    if (spBefore && spAfter) {
-      const was = spBefore.promoted ? spBefore.promoted.exp : NONE;
-      const left = spAfter.promoted ? spAfter.promoted.exp : NONE;
-      fronds.trunkFrom = spBefore.promoted ? 1 : 0;
-      fronds.trunkTo = stands && spAfter.promoted ? 1 : 0;
-      fronds.setBase(spBefore.outer, stands ? spAfter.outer : NONE, spBefore.loose, stands ? spAfter.loose : 0, false, false);
-      if (!stands) this.raze(was);
-      else if (plan.reached && plan.battle !== before) fronds.swapTrunk(was, left);
-      else plan.still(fronds);
-    } else {
-      fronds.trunkFrom = 0;
-      fronds.trunkTo = 0;
-      if (plan.reached && plan.battle !== before) fronds.morph(rootBefore, rest);
-      else if (!stands) this.raze(rest);
-      else plan.still(fronds);
-    }
+    if (plan.reached && plan.battle !== before) {
+      fronds.trunkFrom = fronds.trunkTo = 0;
+      fronds.morph(shown, rest);
+    } else if (!stands) this.raze(rest);
+    else plan.still(fronds);
     this.fit();
     this.phase = FINISH;
     this.clock = 0;
@@ -629,7 +570,6 @@ export class DuelShow {
       this.setLive(strengthHtml(this.goals[until - 1]));
       this.pass(this.goals[until - 1]);
     }
-    if (this.fronds.kind === CLEAR && t >= this.fronds.flip) this.shape("");
     if (t < 1) return t;
     this.phase = HOLD;
     this.clock = 0;

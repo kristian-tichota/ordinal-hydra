@@ -1,9 +1,10 @@
+import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
 import { ASPECTS, CLASSES, OPPONENTS } from "../../src/config";
 import { classLimit, goalStrength, tierRules } from "../../src/game/arena";
-import { type AspectId, type Regrowth, cmpStrength, evaluate, prepare } from "../../src/math/battle";
-import { OMEGA, type Ord, type Term, fund, nat, natSum, omegaPow } from "../../src/math/ordinal";
-import { CLEAR, CUT, Fronds, MORPH, MOVE, type Pen, SWAP, SWEEP, TORCH, UNFOLD } from "../../src/view/frond";
+import { type AspectId, type Battle, type Regrowth, Unfold, cmpStrength, evaluate, prepare } from "../../src/math/battle";
+import { OMEGA, type Ord, type Term, cmp, fund, nat, natSum } from "../../src/math/ordinal";
+import { CLEAR, CUT, Fronds, MORPH, MOVE, type Pen, SWEEP, TORCH, UNFOLD } from "../../src/view/frond";
 import { Plan, RATE_MAX, WHOLE, paceRate } from "../../src/view/plan";
 
 const neck = (heads: number, coef: number): Term => ({ exp: nat(heads), coef });
@@ -90,8 +91,6 @@ describe("frond hydra", () => {
     fronds.sweep([neck(3, 2), neck(2, 2), neck(1, 9), neck(0, 30)], [neck(3, 2)]);
     expect(fronds.kind).toBe(SWEEP);
     expect(fronds.dur).toBeGreaterThan(1.5);
-    fronds.swapTrunk([neck(2, 1)], [neck(3, 1)]);
-    expect(fronds.kind).toBe(SWAP);
     fronds.clear([neck(2, 2)]);
     expect(fronds.kind).toBe(CLEAR);
   });
@@ -210,21 +209,6 @@ describe("frond hydra", () => {
     }
   });
 
-  it("keeps the shared runs standing while the Spire trunk changes", () => {
-    const fronds = new Fronds();
-    const still = new Fronds();
-    for (const stage of [fronds, still]) {
-      stage.lift = true;
-      stage.trunkFrom = stage.trunkTo = 1;
-      stage.reset();
-    }
-    const before = [neck(2, 1), neck(1, 2)];
-    still.rest(before);
-    const shared = drawn(still, 0).heads.filter((h) => h[5] > 0.9).length;
-    fronds.swapTrunk(before, [...before, neck(0, 1)]);
-    for (const t of [0.1, 0.5, 0.9]) expect(drawn(fronds, t).heads.filter((h) => h[5] > 0.9).length).toBeGreaterThanOrEqual(shared);
-  });
-
   it("paces a long duel from rate 1 to its end on time", () => {
     for (const total of [20, 60, 150, 300]) {
       const span = 28;
@@ -258,20 +242,40 @@ describe("frond hydra", () => {
     expect(withoutBare).toBeLessThan(0.8);
   });
 
-  it("keeps lifted Spire active exponent open with compact sibling spires under constant regrowth", () => {
-    const exp = classLimit("polynomial");
-    const spire = omegaPow(exp);
-    const after = cutOnce(spire, 2);
-    const fronds = new Fronds();
-    fronds.lift = true;
-    fronds.trunkFrom = fronds.trunkTo = 1;
-    fronds.setBase([], [{ exp: after[0].exp, coef: 1 }], 0, 0, false, true);
-    fronds.cut(exp, after[0].exp);
-    const mid = drawn(fronds, 0.7);
-    const end = drawn(fronds, 1);
-    expect(mid.bad + end.bad).toBe(0);
-    expect(end.heads.length).toBeGreaterThan(50);
-    expect(fronds.boxMaxX - fronds.boxMinX).toBeGreaterThan(240);
+  it("plays the hydra on a Spire stem as that hydra fights alone, then stands the true waiting stems as root runs", () => {
+    for (const [cls, c] of [["linear", 3], ["polynomial", 2]] as const) {
+      const base = CLASSES[cls].base;
+      const f = prepare({}, { ord: classLimit(cls), term: null, label: "", n0: 1, rawN0: base, regrowth: { kind: "const", c }, aspects: ["spire"], brood: 0, divisor: 1, canopy: false, pulse: false });
+      const stem = f.ord[0].exp;
+      const alone = new Plan();
+      const plan = new Plan();
+      const fronds = new Fronds();
+      const other = new Fronds();
+      alone.start({ ...f, ord: stem, aspects: [] }, {}, null, null);
+      plan.start(f, {}, null, null);
+      plan.pose(fronds);
+      expect(fronds.lift).toBe(true);
+      let waiting = 0;
+      while (plan.lifted && alone.step(other)) {
+        plan.step(fronds);
+        expect(fronds.kind).toBe(other.kind);
+        expect(cmp(plan.runs(), alone.runs())).toBe(0);
+        waiting = Math.max(waiting, drawn(fronds, 1).lines.filter((l) => l[0] === 0 && l[1] === 0).length);
+      }
+      expect(waiting).toBeGreaterThan(3);
+      plan.step(fronds);
+      expect(plan.lifted).toBe(false);
+      expect(fronds.kind).toBe(MORPH);
+      const engine = new Unfold();
+      let real: Battle = { ord: f.ord, n: new Decimal(1), regrew: 0, gain: new Decimal(0), mark: null };
+      while (real.ord[real.ord.length - 1].exp.length > 0) real = engine.step(real, {}, f, 1);
+      const low = plan.battle.ord;
+      expect(real.n.toNumber()).toBe(1);
+      expect(cmp(real.ord.slice(-low.length), low)).toBe(0);
+      plan.step(fronds);
+      expect(fronds.lift).toBe(false);
+      expect(plan.battle.n.toNumber()).toBeGreaterThan(1);
+    }
   });
 
   it("plays a chain of cuts as one motion that ends on the last crown", () => {

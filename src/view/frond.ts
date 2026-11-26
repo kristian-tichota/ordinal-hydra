@@ -25,11 +25,10 @@ export const SWEEP = 5;
 export const RUSH = 6;
 export const MORPH = 7;
 export const CLEAR = 8;
-export const SWAP = 9;
 
-const DUR = [0, 0.62, 1.05, 0.85, 1.25, 1.15, 2.5, 0.75, 1.85, 1.05];
-const HIT = [0.28, 0.28, 0.24, 0.24, 0.22, 0.16, 0.08, 0.24, 0.25, 0.16];
-const FLIP = [0, 0.28, 0.24, 0.24, 0.22, 0.55, 0.96, 0.55, 0.6, 0.5];
+const DUR = [0, 0.62, 1.05, 0.85, 1.25, 1.15, 2.5, 0.75, 1.85];
+const HIT = [0.28, 0.28, 0.24, 0.24, 0.22, 0.16, 0.08, 0.24, 0.25];
+const FLIP = [0, 0.28, 0.24, 0.24, 0.22, 0.55, 0.96, 0.55, 0.6];
 const BARE_SWEEP = 1;
 const SWEEP_BASE = 1.15;
 const STAGGER = 0.36;
@@ -38,8 +37,8 @@ const TIPS = 16;
 
 const DEG = Math.PI / 180;
 const RUNS = 96;
-const OUTER_MAX = 32;
-const OUTER_SHOWN = 10;
+const WAITING = 10;
+const FLY = 3;
 const DEPTHS = 8;
 const SHOWN = 18;
 const A_MIN = 4;
@@ -100,11 +99,10 @@ const TRUNK = 104;
 const TRUNK_W = 1.3;
 const LIFT = 0.84;
 const BASE_LOOSE = 0.7;
-const SPIRE_A0 = 128;
-const SPIRE_SPAN = 42;
-const SPIRE_DECAY = 0.72;
-const SPIRE_LEN = 76;
-const SPIRE_SCALE = 0.58;
+const WAIT_A0 = 106;
+const WAIT_SPAN = 34;
+const WAIT_LEN = 0.88;
+const WAIT_SCALE = 0.6;
 const AEGIS_MIN = 2.4;
 const AEGIS_SPAN = 0.5;
 
@@ -283,46 +281,17 @@ export class Fronds {
   private aa = 0;
   private as = 1;
   private cover = 0;
-  private readonly outerExps: Ord[] = [];
-  private readonly ob = new Float64Array(OUTER_MAX);
-  private readonly oa = new Float64Array(OUTER_MAX);
-  private readonly ovb = new Float64Array(OUTER_MAX);
-  private readonly ova = new Float64Array(OUTER_MAX);
-  private outerN = 0;
-  private looseB = 0;
-  private looseA = 0;
-  private activeBase = false;
-  private spawnTrunk = false;
+  private waitExp: Ord = ZERO;
+  private waitB = 0;
+  private waitA = 0;
+  private waitNew = false;
 
-  /** Sets sibling spires and loose base heads for a lifted Spire beat. */
-  setBase(outerBefore: readonly Term[], outerAfter: readonly Term[], looseBefore: number, looseAfter: number, activeBase = false, spawnFromTrunk = false): void {
-    const { outerExps, ob, oa, ovb, ova } = this;
-    let i = 0;
-    let j = 0;
-    let n = 0;
-    while ((i < outerBefore.length || j < outerAfter.length) && n < OUTER_MAX) {
-      const c = i >= outerBefore.length ? -1 : j >= outerAfter.length ? 1 : cmp(outerBefore[i].exp, outerAfter[j].exp);
-      outerExps[n] = c >= 0 ? outerBefore[i].exp : outerAfter[j].exp;
-      ob[n] = c >= 0 ? outerBefore[i++].coef : 0;
-      oa[n] = c <= 0 ? outerAfter[j++].coef : 0;
-      n++;
-    }
-    outerExps.length = n;
-    this.outerN = n;
-    let pb = 0;
-    let pa = 0;
-    for (let k = n - 1; k >= 0; k--) {
-      if (ob[k] > 0) ovb[k] = pb++;
-      if (oa[k] > 0) ova[k] = pa++;
-    }
-    for (let k = 0; k < n; k++) {
-      if (ob[k] === 0) ovb[k] = ova[k];
-      if (oa[k] === 0) ova[k] = ovb[k];
-    }
-    this.looseB = looseBefore;
-    this.looseA = looseAfter;
-    this.activeBase = activeBase;
-    this.spawnTrunk = spawnFromTrunk;
+  /** Sets the stems that wait behind the Spire stem before and after the beat; fresh ones leave the stem. */
+  setQueue(exp: Ord, before: number, after: number, fresh: boolean): void {
+    this.waitExp = exp;
+    this.waitB = before;
+    this.waitA = after;
+    this.waitNew = fresh;
     this.computeBounds();
   }
 
@@ -335,7 +304,6 @@ export class Fronds {
   /** Plays one cut of the copy under the blade; torch sears the stump. */
   cut(before: readonly Term[], after: readonly Term[], torch = false): void {
     this.load(before, after);
-    if (this.activeBase) return this.set(CUT);
     const { exps, cb, ca, src, n } = this;
     if (src < 0) return this.set(IDLE);
     const from = exps[src];
@@ -364,16 +332,6 @@ export class Fronds {
   /** Plays runs draining in turn from the blade; ghosts is the regrowth shown below one run. */
   sweep(before: readonly Term[], after: readonly Term[], ghosts = 0): void {
     this.load(before, after);
-    if (this.activeBase) {
-      this.tipCount = 0;
-      this.ghosts.length = 0;
-      this.ghostCount = 0;
-      this.set(SWEEP);
-      this.base = BARE_SWEEP;
-      this.lag = 0;
-      this.dur = BARE_SWEEP;
-      return;
-    }
     const { exps, cb, ca, vb, src, n, order } = this;
     if (src < 0) return this.set(IDLE);
     let drains = 0;
@@ -405,12 +363,6 @@ export class Fronds {
       }
     }
     this.tipCount = tips;
-  }
-
-  /** Turns the open Spire trunk fan into the fan of the next promoted trunk, run by run. */
-  swapTrunk(before: readonly Term[], after: readonly Term[]): void {
-    this.load(before, after);
-    this.set(SWAP);
   }
 
   /** Plays any change of the runs in place. */
@@ -497,12 +449,9 @@ export class Fronds {
     this.cover = 0;
     this.clock = 0;
     this.stand = this.lift ? 1 : 0;
-    this.outerN = 0;
-    this.outerExps.length = 0;
-    this.looseB = 0;
-    this.looseA = 0;
-    this.activeBase = false;
-    this.spawnTrunk = false;
+    this.waitB = 0;
+    this.waitA = 0;
+    this.waitNew = false;
   }
 
   /** Draws the hydra at share t of the beat. */
@@ -511,14 +460,9 @@ export class Fronds {
     const { kind, n, exps, cb, vb, va, src, dst } = this;
     const hit = this.hit;
     const shift = kind === IDLE ? 0 : ease((t - hit) / (0.94 - hit));
-    if (this.lift) this.drawBase(t, shift);
+    if (this.lift || this.stand > 0.02) this.drawBase(t);
     if (kind === RUSH) this.rushing(t);
-    else if (this.lift && this.activeBase) {
-      for (let i = 0; i < n; i++) {
-        const m = num(cb[i]);
-        if (m > 0) this.frond(exps[i], m, vb[i], 0, 0, 1, SHOWN);
-      }
-    } else {
+    else {
       for (let i = 0; i < n; i++) {
         const exp = exps[i];
         const m = num(cb[i]);
@@ -554,93 +498,36 @@ export class Fronds {
     return SWAY * Math.sin(this.clock * 1.1 + pa * 9) * (0.4 + s);
   }
 
-  /** Draws the Spire trunk, compact sibling spires, and any loose base heads. */
-  private drawBase(t: number, shift: number): void {
+  /** Draws the stems that wait behind the Spire stem, and the stem while it stands. */
+  private drawBase(t: number): void {
     const pen = this.pen;
     const B = this.scale;
-    const hit = this.hit;
-    const clearFade = this.kind === CLEAR ? 1 - ease((t - 0.1) / 0.7) : 1;
-    if (this.outerN > 0 && clearFade > 0.01) {
-      for (let k = 0; k < this.outerN; k++) {
-        const exp = this.outerExps[k];
-        const mB = Math.min(this.ob[k], OUTER_SHOWN + 1);
-        const mA = Math.min(this.oa[k], OUTER_SHOWN + 1);
-        const v = this.ovb[k] + (this.ova[k] - this.ovb[k]) * shift;
-        const endlessB = this.ob[k] > OUTER_SHOWN;
-        const endlessA = this.oa[k] > OUTER_SHOWN;
-        if (this.spawnTrunk && this.ova[k] === 0 && this.oa[k] > this.ob[k]) {
-          const had = Math.min(this.ob[k], OUTER_SHOWN);
-          this.drawSpireSlot(exp, had, endlessB, v, clearFade, 0, 1);
-          if (t >= hit) {
-            const added = Math.min(this.oa[k], OUTER_SHOWN) - had;
-            const span = Math.max(0.1, 1 - hit);
-            for (let u = Math.min(this.oa[k], OUTER_SHOWN) - 1; u >= had; u--) {
-              const idx = u - had;
-              const delay = added > 1 ? 0.22 * span * (idx / (added - 1)) : 0;
-              const travel = 0.68 * span;
-              const p = ease((t - hit - delay) / travel);
-              if (p <= 0.01) continue;
-              const targetA = this.spireAngle(v, u);
-              const targetL = this.spireLen(v, u);
-              const targetS = this.spireScale(v, u);
-              const ang = Math.PI / 2 + (targetA - Math.PI / 2) * p;
-              const len = TRUNK + (targetL - TRUNK) * p;
-              const sc = 0.78 + (targetS - 0.78) * p;
-              const fade = endlessA ? clamp((OUTER_SHOWN - u) / 4, 0, 1) : 1;
-              this.drawMiniSpire(exp, ang, len, sc, clearFade * fade * clamp(p * 3, 0, 1));
-            }
-          }
-        } else if (this.kind === SWAP && this.oa[k] < this.ob[k]) {
-          const drain = ease(t / 0.52);
-          const rem = mB + (mA - mB) * drain;
-          this.drawSpireSlot(exp, Math.ceil(rem), endlessB || endlessA, v, clearFade, (mB - mA) * drain, 1);
-        } else if (this.oa[k] < this.ob[k]) {
-          const run = ease((t - 0.08) / 0.8);
-          this.drawSpireSlot(exp, mB, endlessB, v, clearFade, (mB - mA) * run, 1);
-        } else {
-          const run = ease((t - 0.08) / 0.8);
-          const count = mB + (mA - mB) * run;
-          this.drawSpireSlot(exp, Math.ceil(count), endlessA, v, clearFade, 0, count);
-        }
+    const show = (this.lift ? 1 : this.stand) * (this.kind === CLEAR ? 1 - ease((t - 0.1) / 0.7) : 1);
+    const run = ease((t - this.hit) / (0.92 - this.hit));
+    const hadB = Math.min(this.waitB, WAITING);
+    const hadA = Math.min(this.waitA, WAITING);
+    const keep = this.waitA < this.waitB ? hadB + (hadA - hadB) * run : hadB;
+    const far = this.waitB > WAITING ? 1 : this.waitA > WAITING ? run : 0;
+    if (show > 0.01) {
+      for (let u = Math.ceil(keep) - 1; u >= 0; u--) this.waiting(u, 1, show * clamp(keep - u, 0, 1) * (1 - far * clamp((u - WAITING + 5) / 4, 0, 1)));
+      const fresh = this.waitNew && this.waitA > this.waitB ? (hadA > hadB ? hadA - hadB : FLY) : 0;
+      for (let i = fresh - 1; i >= 0 && t > this.hit; i--) {
+        const p = ease((run - (0.3 * i) / fresh) / 0.7);
+        if (p > 0.01) this.waiting(hadA > hadB ? hadB + i : i, p, show * (hadA > hadB ? clamp(p * 3, 0, 1) : Math.sin(p * Math.PI)));
       }
     }
-    if (this.looseB > 0 || this.looseA > 0) this.drawLooseBase(t, clearFade);
-    if (this.stand > 0.02) {
-      pen.line(this.x, this.y, this.ox, this.oy, NECK_W * TRUNK_W * B, NECK, 0, this.stand, 0);
-    }
+    if (!this.lift) return;
+    if (this.stand > 0.02) pen.line(this.x, this.y, this.ox, this.oy, NECK_W * TRUNK_W * B, NECK, 0, this.stand, 0);
     pen.disc(this.x, this.y, BODY * B, NECK, 0, 1, 0);
     pen.disc(this.x, this.y, CORE * B, HEAD, 0, 1, 2);
   }
 
-  private spireAngle(v: number, u: number): number {
-    const a0 = SPIRE_A0 + SPIRE_SPAN * (1 - SPIRE_DECAY ** v);
-    const step = SPIRE_SPAN * (1 - SPIRE_DECAY) * SPIRE_DECAY ** v * 0.82;
-    return (a0 + step * (1 - 0.78 ** u)) * DEG;
-  }
-
-  private spireLen(v: number, u: number): number {
-    const sc = SPIRE_DECAY ** v;
-    const q = 0.78 ** u;
-    return SPIRE_LEN * sc * (0.62 + 0.38 * q);
-  }
-
-  private spireScale(v: number, u: number): number {
-    return SPIRE_SCALE * SPIRE_DECAY ** v * 0.78 ** u;
-  }
-
-  private drawSpireSlot(exp: Ord, count: number, endless: boolean, v: number, alpha: number, advance: number, limit: number): void {
-    const last = Math.min(count - 1, OUTER_SHOWN - 1);
-    for (let i = last; i >= 0; i--) {
-      const u = i - advance;
-      if (u < -0.95 || u > limit) continue;
-      const a = this.spireAngle(v, Math.max(0, u));
-      let len = this.spireLen(v, Math.max(0, u));
-      if (u < 0) len *= 1 + u * 0.45;
-      const sc = this.spireScale(v, Math.max(0, u));
-      const endFade = u < 0 ? 1 + u : endless ? clamp((OUTER_SHOWN - u) / 4, 0, 1) : 1;
-      const limFade = clamp((limit - u) * 2, 0, 1);
-      this.drawMiniSpire(exp, a, len, sc, alpha * endFade * limFade);
-    }
+  /** Draws the waiting stem at place u, share p of the way from the Spire stem to its place. */
+  private waiting(u: number, p: number, alpha: number): void {
+    const q = QUEUE ** u;
+    const a = Math.PI / 2 + ((WAIT_A0 + WAIT_SPAN * (1 - q)) * DEG - Math.PI / 2) * p;
+    const len = TRUNK * (1 + (WAIT_LEN * (0.55 + 0.45 * q) - 1) * p);
+    this.drawMiniSpire(this.waitExp, a, len, 0.9 + (WAIT_SCALE * q - 0.9) * p, alpha);
   }
 
   /** Draws one compact sibling Spire silhouette at angle a and frond length len. */
@@ -678,76 +565,6 @@ export class Fronds {
     const kr = Math.max(1.2, KNOT * 0.85 * B * sc);
     pen.disc(kx, ky, kr, NECK, fade, alpha, 0);
     if (deep && kr > 2.2) pen.disc(kx, ky, kr * 0.42, BG, 0, alpha);
-  }
-
-  /** Draws loose bare root heads at the Spire base. */
-  private drawLooseBase(t: number, clearFade: number): void {
-    const pen = this.pen;
-    const B = this.scale * this.loose;
-    const mB = num(this.looseB);
-    const mA = num(this.looseA);
-    const hit = this.hit;
-    if (this.activeBase && this.kind === CUT) {
-      const p = ease((t - hit) / 0.7);
-      this.drawBaseHeads(mB, 1, p, clearFade, SHOWN);
-      const a0 = A_MIN * DEG + this.sway(A_MIN * DEG, 1);
-      const len = BARE_LEN * B * this.rise;
-      if (t < hit) {
-        const hx = this.x + Math.cos(a0) * len;
-        const hy = this.y - Math.sin(a0) * len;
-        pen.line(this.x, this.y, hx, hy, NECK_W * B, NECK, 0, clearFade, 0);
-        pen.head(hx, hy, a0, HEAD_SIZE * B, 0, clearFade, 0);
-        return;
-      }
-      const f = clamp((t - hit) / 0.46, 0, 1);
-      const ef = ease(f);
-      const hx = this.x + Math.cos(a0) * len;
-      const hy = this.y - Math.sin(a0) * len;
-      pen.head(hx + ef * FALL_X * B, hy + f * f * FALL_Y * B, a0 - ef * FALL_SPIN, HEAD_SIZE * B, 0, clearFade * (1 - ef), 0);
-      const l = len * (1 - ef);
-      if (l > 2) {
-        const ex = this.x + Math.cos(a0) * l;
-        const ey = this.y - Math.sin(a0) * l;
-        pen.line(this.x, this.y, ex, ey, NECK_W * B, NECK, 0, clearFade, 0);
-        pen.disc(ex, ey, (NECK_W * B) / 2, NECK, 0, clearFade, 0);
-      }
-      return;
-    }
-    if (this.activeBase && this.kind === SWEEP) {
-      const run = ease((t - 0.08) / 0.8);
-      if (mB === Infinity) {
-        const shrink = ease((t - 0.5) / 0.4);
-        this.drawBaseHeads(mB, 0, smoothScroll(t, 6) % 1, clearFade, SHOWN + (Math.min(SHOWN, mA) - SHOWN) * shrink);
-      } else {
-        this.drawBaseHeads(mB, 0, Math.max(0, mB - mA) * run, clearFade, SHOWN);
-      }
-      return;
-    }
-    const grow = ease((t - 0.08) / 0.8);
-    const lim = limitOf(mB) + (limitOf(mA) - limitOf(mB)) * grow;
-    this.drawBaseHeads(Math.max(mB, mA), 0, 0, clearFade, lim);
-  }
-
-  private drawBaseHeads(m: number, from: number, p: number, alpha: number, limit: number): void {
-    const pen = this.pen;
-    const B = this.scale * this.loose;
-    const last = Math.min(m - 1, Math.floor(limit + p) + 1, SHOWN + 2);
-    for (let i = last; i >= from; i--) {
-      const u = i - p;
-      if (u < -0.95 || u > limit) continue;
-      const q = QUEUE ** Math.max(0, u);
-      const pa = (A_MIN + FILL * PITCH * (1 - q)) * DEG;
-      const a = pa + this.sway(pa, q);
-      let len = BARE_LEN * (0.6 + 0.4 * q) * B * this.rise;
-      if (u < 0) len *= 1 + u * 0.45;
-      const fade = clamp((1 - q) * 1.15, 0, 1);
-      const aFade = (u < 0 ? 1 + u : m === Infinity ? clamp((SHOWN - u) / 5, 0, 1) : 1) * clamp((limit - u) * 2, 0, 1) * alpha;
-      if (aFade <= 0.01) continue;
-      const hx = this.x + Math.cos(a) * len;
-      const hy = this.y - Math.sin(a) * len;
-      pen.line(this.x, this.y, hx, hy, Math.max(0.7, NECK_W * B * q ** 0.85), NECK, fade, aFade, 0);
-      pen.head(hx, hy, a, HEAD_SIZE * B * q, fade, aFade, 0);
-    }
   }
 
   /** Merges two run lists into one seated table and computes live bounds. */
@@ -832,16 +649,11 @@ export class Fronds {
     }
     if (this.lift) {
       include(0, baseY, 18);
-      for (let k = 0; k < this.outerN; k++) {
-        if (this.oa[k] <= 0 && this.ob[k] <= 0) continue;
-        const v = this.oa[k] > 0 ? this.ova[k] : this.ovb[k];
-        const a = this.spireAngle(v, 0);
-        const r = this.spireLen(v, 0) + 28 * this.spireScale(v, 0);
+      if (this.waitA > 0 || this.waitB > 0) {
+        const a = (WAIT_A0 + WAIT_SPAN) * DEG;
+        const r = TRUNK * WAIT_LEN + 28 * WAIT_SCALE;
         include(Math.cos(a) * r, -Math.sin(a) * r, 12);
-      }
-      if (this.looseA > 0 || this.looseB > 0) {
-        const r = (BARE_LEN + HEAD_SIZE) * BASE_LOOSE;
-        include(Math.cos(A_MIN * DEG) * r, -Math.sin(A_MIN * DEG) * r, 12);
+        include(Math.cos(WAIT_A0 * DEG) * r, -Math.sin(WAIT_A0 * DEG) * r, 12);
       }
     }
     this.boxMinX = minX;
@@ -888,17 +700,6 @@ export class Fronds {
   /** Computes the live swayed tip coordinates of the active cutting target. */
   private updateAim(t: number): void {
     const kind = this.kind;
-    if (this.lift && this.activeBase) {
-      const B = this.scale * this.loose;
-      const a0 = A_MIN * DEG + this.sway(A_MIN * DEG, 1);
-      const len = BARE_LEN * B * this.rise;
-      this.tx = this.x + Math.cos(a0) * len;
-      this.ty = this.y - Math.sin(a0) * len;
-      this.ta = a0;
-      this.ts = this.loose;
-      this.cutX = this.tx;
-      return;
-    }
     if (kind === SWEEP && this.tipCount > 1) {
       for (let j = 0; j < this.tipCount; j++) {
         const k = this.tipRun[j];
@@ -967,7 +768,7 @@ export class Fronds {
       this.drawCrescent(this.tx, this.ty, this.ta, this.ts, p, swing);
       return;
     }
-    if (kind === SWEEP && this.tipCount > 1 && !(this.lift && this.activeBase)) {
+    if (kind === SWEEP && this.tipCount > 1) {
       const env = clamp(t / 0.1, 0, 1) * clamp((0.96 - t) / 0.14, 0, 1) * swing;
       if (env > 0.01) this.drawMultiSweep(t, env);
       return;

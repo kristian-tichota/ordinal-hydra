@@ -1,6 +1,6 @@
 import Decimal from "break_eternity.js";
 import { type Battle, type Fighter, type Rules, type Strength, Unfold, cmpStrength, effRegrowth, rootNecksOrd, tally } from "../math/battle";
-import { type Ord, type Term, ZERO, cmp, finiteValue, fund, isOne, isSucc, isZero, pred, toText } from "../math/ordinal";
+import { type Ord, type Term, ZERO, cmp, finiteValue, fund, isOne, isSucc, isZero, nat, natSum, pred, toText } from "../math/ordinal";
 import { Stride, crown } from "../math/stride";
 import { type Fronds, IDLE, MORPH } from "./frond";
 
@@ -21,39 +21,14 @@ const STAND_IN = 4;
 const ENDLESS = 64;
 const TOWER_FROM = 4;
 const TOWER_TO = 12;
-const WHITTLE = 400;
 const FORWARD = 400;
 const EXACT = 2 ** 53;
 const STALLS = 3;
 const LADDER = 60;
 const LADDER_COPIES = 6;
-
-export interface SpireSplit {
-  readonly promoted: Term | null;
-  readonly outer: readonly Term[];
-  readonly loose: number;
-}
-
-/** Splits root terms into the promoted Spire trunk, compact sibling spires, and loose base heads. */
-export function splitSpire(root: readonly Term[], canopy: boolean): SpireSplit {
-  let loose = 0;
-  const spires: Term[] = [];
-  for (let i = 0; i < root.length; i++) {
-    const t = root[i];
-    if (t.exp.length === 0) loose += t.coef;
-    else spires.push(t);
-  }
-  if (spires.length === 0) return { promoted: null, outer: NONE, loose };
-  const idx = canopy ? 0 : spires.length - 1;
-  const promoted = spires[idx];
-  const outer: Term[] = [];
-  for (let i = 0; i < spires.length; i++) {
-    const t = spires[i];
-    if (i !== idx) outer.push(t);
-    else if (t.coef > 1) outer.push({ exp: t.exp, coef: t.coef === Infinity ? Infinity : t.coef - 1 });
-  }
-  return { promoted, outer, loose };
-}
+const TAIL_STEPS = 600;
+const TAIL_RUNS = 48;
+const LAND_COST = 8;
 
 /** Returns the rate, rising from 1 over span, that plays rest beat seconds in left seconds. */
 export function paceRate(rest: number, left: number, span: number): number {
@@ -105,13 +80,19 @@ export class Plan {
   stumped = false;
   /** Sound pitch class of the last beat. */
   pitch = 0;
-  /** Hydras that a chain of cuts passed, or null where a count is inexact. */
-  readonly passed: (Ord | null)[] = [];
   private fighter!: Fighter;
   private rules: Rules = {};
   private target: Strength | null = null;
   private winState: Battle | null = null;
-  private spire = false;
+  /** Fight of the hydra that the first Spire stem carries, while that stem stands. */
+  private inner: Plan | null = null;
+  private stem: Ord = ZERO;
+  /** Waiting stems that one cut of a head on the stem adds, and the stems waiting. */
+  private spawn = 0;
+  private queue = 0;
+  private landing = false;
+  /** End of a duel whose stems all end as bare heads: 0 none, 1 standing, 2 swept. */
+  private spent = 0;
   private count = 0;
   private stalls = 0;
   private readonly unfold = new Unfold();
@@ -125,7 +106,6 @@ export class Plan {
     this.fighter = f;
     this.rules = rules;
     this.target = target;
-    this.winState = winState;
     this.battle = { ord: f.ord, n: new Decimal(f.n0), regrew: 0, gain: new Decimal(0), mark: null };
     this.from = null;
     this.reached = false;
@@ -138,9 +118,21 @@ export class Plan {
     this.vast.clear();
     this.tower.length = 0;
     this.blurKey = "";
-    this.passed.length = 0;
-    this.spire = f.aspects.includes("spire");
-    this.lifted = this.spire && splitSpire(this.terms(this.battle), f.canopy).promoted !== null;
+    this.queue = 0;
+    this.landing = false;
+    this.spent = 0;
+    const stem = f.aspects.includes("spire") && !rules.blood && f.ord.length === 1 && f.ord[0].coef === 1 ? f.ord[0].exp : ZERO;
+    this.stem = stem;
+    this.inner = null;
+    if (stem.length > 0) {
+      const copies = this.regrown(this.battle);
+      const c = Number.isFinite(copies) ? copies : 1;
+      this.spawn = rules.torch || c < 2 ? 0 : c - 1;
+      this.inner = new Plan();
+      this.inner.start({ ...f, ord: stem, aspects: [], brood: 0, divisor: 1, canopy: false, pulse: false, regrowth: { kind: "const", c } }, {}, null, null);
+    }
+    this.lifted = this.inner !== null;
+    this.winState = this.lifted ? null : winState;
   }
 
   /** Takes over the state of another plan of the same duel. */
@@ -157,7 +149,13 @@ export class Plan {
     this.level = from.level;
     this.count = from.count;
     this.stalls = from.stalls;
-    this.spire = from.spire;
+    this.stem = from.stem;
+    this.spawn = from.spawn;
+    this.queue = from.queue;
+    this.landing = from.landing;
+    this.spent = from.spent;
+    if (from.inner) (this.inner ??= new Plan()).copy(from.inner);
+    else this.inner = null;
     this.unfold.copy(from.unfold);
     this.stride.copy(from.stride);
     this.vast.clear();
@@ -170,21 +168,22 @@ export class Plan {
 
   /** Whether no beat is left: goal reached, hydra gone, or beats without effect. */
   get over(): boolean {
-    return this.reached || Boolean(this.battle.collapsed) || isZero(this.battle.ord) || this.stalls >= STALLS;
+    if (this.inner || this.spent === 1) return false;
+    return this.spent === 2 || this.reached || Boolean(this.battle.collapsed) || isZero(this.battle.ord) || this.stalls >= STALLS;
   }
 
   /** Engine step kind of the last beat. */
   get kind(): number {
-    return this.unfold.kind;
+    return (this.inner ?? this).unfold.kind;
   }
 
   get clean(): boolean {
-    return this.unfold.clean;
+    return (this.inner ?? this).unfold.clean;
   }
 
-  /** Whether every count of the hydra is exact. */
-  get exact(): boolean {
-    return this.vast.size === 0 && this.battle.n.isFinite();
+  /** Returns the runs that fronds shows: the hydra on the stem, or the root runs. */
+  runs(): Term[] {
+    return this.inner ? this.inner.runs() : this.spent === 1 ? [{ exp: ZERO, coef: Infinity }] : this.terms(this.battle);
   }
 
   /** Sets the form in which fronds draws this plan. */
@@ -195,32 +194,26 @@ export class Plan {
 
   /** Shows the hydra at rest. */
   still(fronds: Fronds): void {
-    const root = this.terms(this.battle);
-    if (this.lifted) {
-      const sp = splitSpire(root, this.fighter.canopy);
-      fronds.trunkFrom = fronds.trunkTo = sp.promoted ? 1 : 0;
-      fronds.setBase(sp.outer, sp.outer, sp.loose, sp.loose, false, false);
-      fronds.rest(sp.promoted ? sp.promoted.exp : NONE);
-      return;
-    }
-    fronds.trunkFrom = fronds.trunkTo = 0;
-    fronds.rest(root);
+    fronds.trunkFrom = fronds.trunkTo = this.inner ? 1 : 0;
+    this.line(fronds, this.queue, this.queue, false);
+    fronds.rest(this.runs());
   }
 
   /** Plays the next beat on fronds; a sweep drains up to group runs. */
   step(fronds: Fronds, group = 1): boolean {
+    if (this.landing) {
+      this.landing = false;
+      fronds.armed = true;
+      this.line(fronds, 0, 0, false);
+    }
+    if (this.inner) return this.crown(fronds, this.inner, group);
+    if (this.spent > 0) return this.raid(fronds);
     const before = this.battle;
     const root = this.terms(before);
     if (root.length === 0 || this.over) return false;
-    const sp = this.spire ? splitSpire(root, this.fighter.canopy) : null;
-    if (this.lifted && !sp?.promoted) {
-      this.lifted = false;
-      this.pose(fronds);
-    }
     this.from = before;
     this.count++;
-    if (this.lifted && sp?.promoted) this.trunk(fronds, sp, group);
-    else this.root(fronds, root, group);
+    this.root(fronds, root, group);
     if (fronds.kind === IDLE) fronds.dur = STAND_S;
     this.stalls = same(before, this.battle) ? this.stalls + 1 : 0;
     return true;
@@ -228,28 +221,25 @@ export class Plan {
 
   /** Plays every run that is left draining in one sweep. */
   raze(fronds: Fronds): void {
-    const root = this.terms(this.battle);
-    const sp = this.lifted ? splitSpire(root, this.fighter.canopy) : null;
-    const runs = sp ? (sp.promoted ? sp.promoted.exp : NONE) : root;
-    fronds.trunkFrom = sp?.promoted ? 1 : 0;
+    const runs = this.runs();
+    fronds.trunkFrom = this.inner ? 1 : 0;
     fronds.trunkTo = 0;
-    if (sp) fronds.setBase(sp.outer, NONE, sp.loose, 0, false, false);
+    this.line(fronds, this.queue, 0, false);
     fronds.sweep(runs, NONE);
     if (fronds.kind === IDLE) fronds.clear(runs);
   }
 
   /** Returns the number of whole-run sweeps that end the duel from here. */
   cost(): number {
-    const f = this.fighter;
+    if (this.inner) return this.inner.cost() + LAND_COST;
     const root = this.terms(this.battle);
-    if (root.length === 0) return 0;
-    const trunk = this.lifted ? splitSpire(root, f.canopy).promoted : null;
-    if (trunk) return trunk.coef === 1 && (Boolean(this.rules.torch) || this.regrown(this.battle) <= 1) ? Math.max(1, trunk.exp.length) + root.length - 1 : root.length + 2;
-    return f.canopy ? ladder(root[0].exp, this.regrown(this.battle)) : root.length;
+    if (root.length === 0) return this.spent === 1 ? 1 : 0;
+    return this.fighter.canopy ? ladder(root[0].exp, this.regrown(this.battle)) : root.length;
   }
 
   /** Jumps to the goal, or as far as coarse steps reach. */
   forward(): void {
+    if (this.inner) this.settle();
     const before = this.battle;
     if (this.winState) {
       this.battle = this.winState;
@@ -323,61 +313,6 @@ export class Plan {
     }
   }
 
-  /** Plays a beat of a lifted Spire duel with the active trunk open. */
-  private trunk(fronds: Fronds, sp: SpireSplit, group: number): void {
-    const f = this.fighter;
-    const rules = this.rules;
-    const before = this.battle;
-    const promoted = sp.promoted!;
-    const wasExp = promoted.exp;
-    if (!f.canopy && sp.loose > 0) {
-      const whole = this.stride.whole(ZERO, sp.loose, false, this.hurried());
-      this.single = !whole;
-      this.stumped = false;
-      this.pitch = 0;
-      if (whole) this.drop(1);
-      else this.advance(1);
-      const after = splitSpire(this.terms(this.battle), f.canopy);
-      fronds.trunkFrom = 1;
-      fronds.trunkTo = after.promoted ? 1 : 0;
-      fronds.setBase(sp.outer, after.outer, sp.loose, after.loose, true, false);
-      if (this.battle.collapsed) {
-        fronds.armed = false;
-        fronds.clear(wasExp);
-      } else if (whole) fronds.sweep(wasExp, wasExp);
-      else fronds.cut(wasExp, wasExp);
-      return;
-    }
-    const lone = promoted.coef === 1 && (Boolean(rules.torch) || this.regrown(before) <= 1);
-    const front = lone && wasExp.length > 0 ? wasExp[wasExp.length - 1] : promoted;
-    const whole = this.stride.whole(front.exp, front.coef, !lone && f.canopy, this.hurried());
-    this.single = !whole;
-    this.stumped = !isZero(front.exp) && isSucc(front.exp);
-    this.pitch = isZero(front.exp) ? 0 : this.stumped ? 1 : 2;
-    if (!whole) this.advance(1);
-    else if (lone) this.whittle(wasExp, group);
-    else this.drop(group);
-    const rest = this.terms(this.battle);
-    const after = splitSpire(rest, f.canopy);
-    const nowExp = after.promoted ? after.promoted.exp : NONE;
-    fronds.trunkFrom = 1;
-    fronds.trunkTo = after.promoted ? 1 : 0;
-    if (this.battle.collapsed) {
-      fronds.armed = false;
-      fronds.setBase(sp.outer, NONE, sp.loose, 0, false, false);
-      fronds.clear(wasExp);
-    } else if (!after.promoted) {
-      fronds.setBase(sp.outer, NONE, sp.loose, after.loose, false, false);
-      fronds.swapTrunk(wasExp, NONE);
-    } else {
-      const down = cmp(nowExp, wasExp) < 0;
-      fronds.setBase(sp.outer, after.outer, sp.loose, after.loose, false, !whole && down && after.promoted.coef > 1);
-      if (!whole && down) fronds.cut(wasExp, nowExp, false);
-      else if (whole && lone && down) fronds.sweep(wasExp, nowExp, 0);
-      else fronds.swapTrunk(wasExp, nowExp);
-    }
-  }
-
   /** Advances the battle by one engine step at a level. */
   private advance(level: 1 | 5): void {
     const b = this.battle;
@@ -398,32 +333,105 @@ export class Plan {
     }
   }
 
-  /** Cuts runs on a single Spire trunk until count runs finish. */
-  private whittle(sub: readonly Term[], count: number): void {
-    const pivot = count < sub.length ? sub[sub.length - 1 - count].exp : null;
-    for (let i = 0; i < WHITTLE && !this.reached && !this.battle.collapsed; i++) {
-      const root = this.terms(this.battle);
-      if (root.length !== 1 || root[0].coef !== 1 || root[0].exp.length === 0) break;
-      const now = root[0].exp;
-      if (pivot && cmp(now[now.length - 1].exp, pivot) >= 0) return;
-      this.advance(1);
-    }
-    if (!pivot && !this.over) this.drop(1);
-  }
-
   /** Cuts down a chain of crowns to three heads and returns the crown it reached. */
   private stepDown(heads: number): number {
-    this.passed.length = 0;
     while (heads > RUSH_UNTIL && !this.reached && !this.battle.collapsed) {
       this.advance(1);
       const terms = this.terms(this.battle);
       const top = terms[terms.length - 1];
       if (!top || crown(top.exp) !== heads - 1) break;
       heads--;
-      this.passed.push(this.exact ? this.battle.ord : null);
     }
     this.stride.chain = 0;
     return heads;
+  }
+
+  /** Plays one beat of the hydra on the Spire stem and counts the stems that it adds. */
+  private crown(fronds: Fronds, inner: Plan, group: number): boolean {
+    this.from = this.battle;
+    this.count++;
+    if (inner.over) {
+      this.land(fronds);
+      return true;
+    }
+    const was = inner.runs();
+    const top = was[was.length - 1];
+    const heads = top.exp.length === 0 ? top.coef : 0;
+    inner.level = this.level;
+    inner.step(fronds, group);
+    const cuts = heads > 0 ? (inner.single ? 1 : group > 1 ? Infinity : heads) : inner.single ? 0 : Infinity;
+    const before = this.queue;
+    if (this.spawn > 0 && cuts > 0) this.queue = this.fighter.canopy ? Infinity : before + cuts * this.spawn;
+    this.single = inner.single;
+    this.stumped = inner.stumped;
+    this.pitch = inner.pitch;
+    fronds.trunkFrom = fronds.trunkTo = 1;
+    this.line(fronds, before, this.queue, this.spawn > 0 && cuts > 0);
+    return true;
+  }
+
+  /** Sets the queue of waiting stems behind the Spire stem. */
+  private line(fronds: Fronds, before: number, after: number, spawned: boolean): void {
+    fronds.setQueue(this.stem, before, after, spawned);
+  }
+
+  /** Replaces the spent stem by the smallest waiting stems as root runs. */
+  private settle(): void {
+    this.inner = null;
+    this.lifted = false;
+    if (this.fighter.canopy && this.spawn > 0) this.spent = 1;
+    else this.battle = { ord: this.tail(), n: new Decimal(this.fighter.n0), regrew: 0, gain: new Decimal(0), mark: null };
+  }
+
+  /** Plays the spent stem retracting while the waiting stems stand up as root runs. */
+  private land(fronds: Fronds): void {
+    const queue = this.queue;
+    this.settle();
+    this.pose(fronds);
+    this.line(fronds, queue, 0, false);
+    this.single = false;
+    this.stumped = false;
+    this.pitch = 0;
+    fronds.trunkFrom = 1;
+    fronds.trunkTo = 0;
+    fronds.armed = false;
+    this.landing = true;
+    fronds.morph(NONE, this.runs());
+  }
+
+  /** Plays the sweep of the bare heads that every stem of a largest-first duel ends as. */
+  private raid(fronds: Fronds): boolean {
+    if (this.spent === 2) return false;
+    const runs = this.runs();
+    this.spent = 2;
+    this.from = this.battle;
+    this.battle = { ord: [], n: this.battle.n, regrew: 0, gain: this.battle.gain, mark: null };
+    this.single = false;
+    this.stumped = false;
+    this.pitch = 0;
+    fronds.trunkFrom = fronds.trunkTo = 0;
+    fronds.sweep(runs, NONE);
+    return true;
+  }
+
+  /** Returns the root runs left when the first stem is spent: its bare head and the smallest waiting stems. */
+  private tail(): Ord {
+    const spent: Ord = [{ exp: ZERO, coef: 1 }];
+    if (this.spawn === 0) return spent;
+    const f: Fighter = { ...this.fighter, ord: this.stem, aspects: [], brood: 0, divisor: 1, canopy: false, pulse: false, regrowth: { kind: "const", c: this.spawn + 1 } };
+    const copies = this.spawn + 1;
+    const high = finiteValue(this.stem[0].exp) ?? copies;
+    let tall = 2;
+    while (tall < high && copies ** (tall + 1) <= TAIL_RUNS) tall++;
+    const unfold = new Unfold();
+    const out: Term[] = [];
+    let b: Battle = { ord: high < 2 ? this.stem : [{ exp: nat(tall), coef: 1 }], n: new Decimal(1), regrew: 0, gain: new Decimal(0), mark: null };
+    for (let i = 0; i < TAIL_STEPS && b.ord.length > 0; i++) {
+      const bare = isZero(b.ord[b.ord.length - 1].exp);
+      b = unfold.step(b, {}, f, 1);
+      if (bare) out.push({ exp: b.ord, coef: this.spawn });
+    }
+    return natSum(out.slice(-TAIL_RUNS), spent);
   }
 
   /** Returns the copies a cut neck of b regrows. */

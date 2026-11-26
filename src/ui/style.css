@@ -1812,24 +1812,6 @@ body.staged > .badge {
   color: var(--hydra);
 }
 
-.duel .shape {
-  margin: 0 auto;
-  padding: 0.55em 0 0.1em;
-  max-width: calc(100% - 24px);
-  min-height: 2.2em;
-  line-height: 1.4;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--faint);
-}
-
-.duel .shape sup {
-  font-size: 0.72em;
-}
-
 .duel .count {
   display: inline-block;
   white-space: nowrap;
