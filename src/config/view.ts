@@ -45,6 +45,8 @@ export const DUEL_LEVELS: readonly DuelLevelSpec[] = [
 export const VIEW = {
   maxNodes: 300,
   headCap: 28,
+  /** Largest copy count drawn as lens strands instead of a ×n badge. */
+  lensCopies: 3,
   simHz: 60,
   hudHz: 12,
   ring: 92,

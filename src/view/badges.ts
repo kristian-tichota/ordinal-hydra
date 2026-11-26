@@ -46,11 +46,11 @@ export class Badges {
     for (const t of this.texts) t.tint = bg;
   }
 
-  /** Labels the first live slots that stand for several copies. */
+  /** Labels the first live slots that stand for more copies than lens strands show. */
   assign(slots: Slots, neck: ArrayLike<number>): void {
     this.count = 0;
     for (let s = 0; s < SLOTS && this.count < TAGS; s++) {
-      if (slots.state[s] !== LIVE || slots.copies[s] <= 1) continue;
+      if (slots.state[s] !== LIVE || slots.copies[s] <= VIEW.lensCopies) continue;
       const i = this.count++;
       const text = this.texts[i];
       const pill = this.pills[i];

@@ -74,6 +74,7 @@ export class HydraView {
       this.body.shadow,
       this.challenge.under,
       this.necks.mesh,
+      this.necks.lens,
       this.body.disc,
       this.body.hollow,
       this.body.heart,

@@ -82,7 +82,7 @@ Feature: Hydra view
   Scenario: Large hydra
     When the tree has more ends than the head cap
     Then the shape of one copy is shown before its repeats
-    And a folded branch or head carries a ×n badge
+    And a folded branch or head standing for two or three copies shows each extra copy as a lens strand beside its neck, and more copies show a ×n badge
     And the visible ends stay within the cap
     And crowded heads shrink and stagger instead of lengthening the necks
 
