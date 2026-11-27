@@ -3,9 +3,9 @@ import { Container, type Sprite } from "pixi.js";
 import { sound } from "../audio/sound";
 import { ABILITY_CUES, type Cue, OPPONENTS, PERKS, ROLE, type RuleId, SOLARIZED, type TierSpec, VIEW } from "../config";
 import { type DuelResult, goalStrength, opponent } from "../game/arena";
-import { BLOW, type Battle, type Fighter, HEADS, type Rules, type Strength, cmpStrength, seek, strengthHtml, tally } from "../math/battle";
+import { BLOW, type Battle, type Fighter, HEADS, type Rules, type Strength, bloodDrain, cmpStrength, seek, shown, strengthHtml, tally } from "../math/battle";
 import { bigText, numText } from "../math/magnitude";
-import { type Term, isZero } from "../math/ordinal";
+import { type Term, isSucc, isZero } from "../math/ordinal";
 import { ICON, goalHtml, rewardHtml } from "../ui/format";
 import type { Ui } from "../ui/ui";
 import { Fronds, IDLE, SWEEP } from "./frond";
@@ -63,6 +63,8 @@ const TOKEN = 22;
 const TOKEN_INSET = 46;
 const GLYPH = 1.45;
 const TONES = 5;
+const LESSON_MAX_S = 600;
+const LESSON_BEATS = 64;
 
 const LIGHT_NECK_INK = [0.58, 0.4, 0.22, 0.06, 0];
 const LIGHT_NECK_BG = [0, 0, 0, 0, 0.12];
@@ -78,6 +80,12 @@ const reducedMotion = (): boolean => typeof matchMedia === "function" && matchMe
 function smooth(t: number): number {
   const c = Math.max(0, Math.min(1, t));
   return c * c * (3 - 2 * c);
+}
+
+/** Header lines of a lesson: its name and the rule it shows. */
+export interface LessonCaption {
+  who: string;
+  text: string;
 }
 
 /** Plays a resolved Arena duel as a frond hydra on its own layer. */
@@ -139,6 +147,12 @@ export class DuelShow {
   private banked: string | null = null;
   private gained = false;
   private collapsed = false;
+  private lesson = false;
+  /** Frond-unit box around every state of a lesson. */
+  private boxMinX = 0;
+  private boxMaxX = 0;
+  private boxMinY = 0;
+  private boxMaxY = 0;
   private live = "";
   private sum = "";
   private finalHtml = "";
@@ -177,8 +191,11 @@ export class DuelShow {
     this.paint();
   }
 
-  start(result: DuelResult, onDone: () => void): void {
+  /** Starts a duel; a lesson plays every cut at the base rate under its caption. */
+  start(result: DuelResult, onDone: () => void, lesson: LessonCaption | null = null): void {
     const spec = opponent(result.style);
+    this.lesson = lesson !== null;
+    this.plan.literal = this.lesson;
     const f = result.fighter;
     this.rules = result.rules;
     this.fighter = f;
@@ -192,7 +209,7 @@ export class DuelShow {
     this.scout.copy(this.plan);
     this.goals = [];
     this.won = [];
-    this.ladderGoals(spec.tiers, result.before, result.after);
+    if (!lesson) this.ladderGoals(spec.tiers, result.before, result.after);
     this.goalAt = 0;
     const end = this.target ?? result.strength;
     this.reachCount = this.goals.filter((g) => cmpStrength(end, g) >= 0).length;
@@ -203,14 +220,15 @@ export class DuelShow {
     const aimed = spec.tiers[result.before];
     const targetText = aimed ? goalHtml(aimed.goal) : "";
     const perk = result.perks.length ? ` ${ICON.perk}${PERKS[result.perks[0]].name}` : "";
-    this.verdict = gained ? `${result.after}/${spec.tiers.length} ${rewardHtml(result.laurels, result.apples)}${perk}` : `Lost · rest ${Math.ceil(result.restMs / 1000)} s`;
+    this.verdict = lesson ? "" : gained ? `${result.after}/${spec.tiers.length} ${rewardHtml(result.laurels, result.apples)}${perk}` : `Lost · rest ${Math.ceil(result.restMs / 1000)} s`;
     this.tint = ROLE.foe;
     const over = this.slain();
     const duel = this.ui.duel;
     duel.root.hidden = false;
     const allies = (aimed?.allies ?? []).map((id) => ` + ${opponent(id).name}`).join("");
-    duel.who.textContent = `${spec.name}${allies}`;
-    duel.goal.innerHTML = targetText ? `Σ ≥ <b>${targetText}</b>` : "";
+    duel.who.textContent = lesson ? lesson.who : `${spec.name}${allies}`;
+    if (lesson) duel.goal.textContent = lesson.text;
+    else duel.goal.innerHTML = targetText ? `Σ ≥ <b>${targetText}</b>` : "";
     duel.goal.classList.remove("won");
     duel.end.hidden = over;
     duel.total.textContent = this.rules.lull || this.rules.blood ? `Σ ${numText(f.n0)}` : "";
@@ -249,10 +267,10 @@ export class DuelShow {
     this.age = 0;
     this.wait = LEAD_S;
     this.elapsed = 0;
-    this.endAt = VIEW.duelMaxMs / 1000 - CLEAR_S;
+    this.endAt = lesson ? LESSON_MAX_S : VIEW.duelMaxMs / 1000 - CLEAR_S;
     this.hurried = false;
-    this.judged = over;
-    this.fits = false;
+    this.judged = over || this.lesson;
+    this.fits = this.lesson;
     this.total = 0;
     this.played = 0;
     this.scoutMs = 0;
@@ -266,10 +284,26 @@ export class DuelShow {
     this.room = this.ui.viewport().w - COUNT_PAD;
     this.live = numText(f.rawN0);
     this.write(this.live);
+    if (lesson) this.frame();
     this.fit();
     this.atX = this.goalX;
     this.atY = this.goalY;
     fronds.scale = this.goalS;
+  }
+
+  /** Sets one box around every state of a lesson, so that its hydra stays in place. */
+  private frame(): void {
+    const s = this.shadow;
+    this.boxMinX = s.boxMinX;
+    this.boxMaxX = s.boxMaxX;
+    this.boxMinY = s.boxMinY;
+    this.boxMaxY = s.boxMaxY;
+    for (let i = 0; i < LESSON_BEATS && this.scout.step(s); i++) {
+      this.boxMinX = Math.min(this.boxMinX, s.boxMinX);
+      this.boxMaxX = Math.max(this.boxMaxX, s.boxMaxX);
+      this.boxMinY = Math.min(this.boxMinY, s.boxMinY);
+      this.boxMaxY = Math.max(this.boxMaxY, s.boxMaxY);
+    }
   }
 
   /** Lays the duel out from the live frond bounds below the duel header. */
@@ -283,12 +317,16 @@ export class DuelShow {
     const top = Math.min(v.y + v.h * 0.52, Math.max(v.y, box.getBoundingClientRect().bottom));
     const h = Math.max(120, v.y + v.h - top);
     const f = this.fronds;
-    const bw = Math.max(200, f.boxMaxX - f.boxMinX);
-    const bh = Math.max(180, f.boxMaxY - f.boxMinY);
+    const minX = this.lesson ? this.boxMinX : f.boxMinX;
+    const maxX = this.lesson ? this.boxMaxX : f.boxMaxX;
+    const minY = this.lesson ? this.boxMinY : f.boxMinY;
+    const maxY = this.lesson ? this.boxMaxY : f.boxMaxY;
+    const bw = Math.max(200, maxX - minX);
+    const bh = Math.max(180, maxY - minY);
     const scale = Math.max(0.12, Math.min(v.w / FIT_W, (v.w - FIT_PAD * 2) / bw, (h - FIT_PAD * 2) / bh));
     this.goalS = scale;
-    this.goalX = v.x + v.w / 2 - ((f.boxMinX + f.boxMaxX) / 2) * scale;
-    this.goalY = top + h - FIT_PAD - f.boxMaxY * scale;
+    this.goalX = v.x + v.w / 2 - ((minX + maxX) / 2) * scale;
+    this.goalY = top + h - FIT_PAD - maxY * scale;
     this.token.position.set(v.x + v.w - TOKEN_INSET, top + TOKEN_INSET);
     this.disc.scale.set(TOKEN / DISC_RADIUS);
     this.glyph.scale.set((TOKEN * GLYPH) / EMBLEM_SIZE);
@@ -476,6 +514,7 @@ export class DuelShow {
     const plan = this.plan;
     const before = plan.from!;
     const after = plan.battle;
+    if (this.lesson) this.mark(before, after);
     if (after.collapsed) {
       this.collapsed = true;
       this.pale = PALE;
@@ -492,6 +531,21 @@ export class DuelShow {
     if (this.rules.torch && plan.stumped && plan.single && plan.kind === BLOW) sound.play(ABILITY_CUES.torch, this.fronds.cutX);
     if (this.rules.lull && neckDone) this.lullIn = LULL_S;
     if (this.rules.blood && after.regrew > 0) sound.play(ABILITY_CUES.blood);
+  }
+
+  /** Labels the cut of a lesson beat with its effect on the counter and on the neck. */
+  private mark(before: Battle, after: Battle): void {
+    const top = before.ord[this.fighter.canopy ? 0 : before.ord.length - 1];
+    if (!top) return;
+    const up = shown(after, this.rules, this.n0).sub(shown(before, this.rules, this.n0)).toNumber();
+    const neck = !isZero(top.exp);
+    const seared = neck && Boolean(this.rules.torch) && isSucc(top.exp);
+    const copies = seared ? 1 : this.plan.regrown(before);
+    const drain = this.rules.blood && neck && !seared ? bloodDrain(copies) : 0;
+    let html = after.collapsed || up <= 0 ? "" : `<b class="gain">+${up}</b>`;
+    if (neck && !after.collapsed) html += `<b>×${copies}</b>`;
+    if (drain > 0) html += `<b class="loss">−${drain}</b>`;
+    this.ui.duel.mark(this.fronds.cutX, this.fronds.cutY, html);
   }
 
   /** Lets the counter fall back to its start and shows the banked sum. */
@@ -576,7 +630,7 @@ export class DuelShow {
     this.countAnim = this.playAnim(duel.count, this.countAnim, BUMP, BUMP_MS);
     if (this.gained) duel.goal.classList.add("won");
     duel.verdict.innerHTML = this.verdict;
-    if (!this.gained) sound.play("miss");
+    if (!this.gained && !this.lesson) sound.play("miss");
     return 1;
   }
 

@@ -50,6 +50,7 @@ export const CURRENCY_GLYPHS = {
 export const MARK_GLYPHS = {
   check: small([3.4, "M4.6 12.6L9.8 17.6L19.4 6.8"]),
   perk: small([0, "M12 3L21 12L12 21L3 12Z"]),
+  play: small([0, "M7.5 4.8L19.5 12L7.5 19.2Z"]),
   clock: small([2.2, circle(12, 12, 8.2)], [2.2, "M12 7.4V12L15.2 14"]),
   pin: small([0, "M13.5 4.2L19.8 10.5L18.2 12.1L16.9 10.8L13.6 14.1L15 15.5L13.4 17.1L6.9 10.6L8.5 9L9.9 10.4L13.2 7.1L11.9 5.8Z"], [2.4, "M10.2 13.8L4.8 19.2"]),
   shape: small([2.2, "M12 19V12.5M12 12.5L6.8 7.5M12 12.5L17.2 7.5"], [0, circle(12, 19.2, 2.4)], [0, circle(6.8, 7.2, 2.3)], [0, circle(17.2, 7.2, 2.3)]),

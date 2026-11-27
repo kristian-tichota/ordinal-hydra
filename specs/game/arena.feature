@@ -33,6 +33,13 @@ Feature: Arena
     And an opponent that combines rules names the opponents whose rules it combines
     And a won opponent keeps its hint
 
+  Scenario: Lessons
+    Given the base rule, a regrowth law, Brood, an Aspect, or an opponent with a rule
+    When its lesson is started
+    Then a duel on a small fixed hydra plays every cut at the base rate with that one rule in effect
+    And each cut is labelled with its effect on the counter and on the neck
+    And the lesson pays nothing and rests nobody
+
   Scenario: Weight classes
     Given a tier in a shared weight class
     When the hydra exceeds the class limit or reaches the ψ scale

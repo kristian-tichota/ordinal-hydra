@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { ASPECTS, type Ability, BROOD, CLASSES, type ClassId, GIFT, type Gate, LAWS, OPPONENTS, type OpponentSpec, PERKS, type PerkId, REFUND_REST_MS, REGROWTH, REST_CAP_MS, REST_MS, STEADY, type Style, type TierGoal, type TierSpec } from "../config";
+import { ASPECTS, type Ability, BROOD, CLASSES, type ClassId, GIFT, type Gate, LAWS, type Lesson, OPPONENTS, type OpponentSpec, PERKS, type PerkId, REFUND_REST_MS, REGROWTH, REST_CAP_MS, REST_MS, STEADY, type Style, type TierGoal, type TierSpec } from "../config";
 import { type AspectId, type Fighter, type GiftMode, type Regrowth, type Rules, type Strength, cmpStrength, evaluate, hardy, prepare } from "../math/battle";
 import { type Ord, add, cmp, evalAt, fromInt, nat, omegaPow, parseOrd } from "../math/ordinal";
 import { psiHtml, psiTerm } from "../math/psi";
@@ -246,6 +246,13 @@ export function resolve(s: State, style: Style): DuelResult | null {
     apples: win ? tier.apples : 0,
     perks: win && tier.perk ? [tier.perk] : [],
   };
+}
+
+/** Resolves a lesson: a duel on its fixed hydra under the given rules that pays nothing. */
+export function lessonDuel(style: Style, rules: Rules, l: Lesson): DuelResult {
+  const raw: Fighter = { ord: parseOrd(l.hydra), term: null, label: "", n0: l.start, rawN0: l.start, regrowth: l.regrowth, aspects: l.aspect ? [l.aspect] : [], brood: l.brood ?? 0, divisor: 1, canopy: false, pulse: false };
+  const prepared = prepare(rules, raw);
+  return { rules, fighter: prepared, style, raw, strength: evaluate(rules, prepared), before: 0, after: 0, trimmed: false, restMs: 0, laurels: 0, apples: 0, perks: [] };
 }
 
 /** Returns the rest after a given number of consecutive lost duels. */

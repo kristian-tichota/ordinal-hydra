@@ -1,6 +1,6 @@
 import Decimal from "break_eternity.js";
 import { sound } from "../audio/sound";
-import { type Ability, CORE, KEY_UPGRADES, PERKS, PUZZLES, type PerkId, SOUND, type Seat, type Style } from "../config";
+import { type Ability, CORE, KEY_UPGRADES, type Lesson, PERKS, PUZZLES, type PerkId, SOUND, type Seat, type Style } from "../config";
 import * as act from "../game/actions";
 import * as arena from "../game/arena";
 import * as col from "../game/collapse";
@@ -11,7 +11,7 @@ import { canMarkup, singLevel, spentBoosters } from "../game/rules";
 import * as sing from "../game/singularity";
 import { type State, exportSave, fresh, importSave, save } from "../game/state";
 import * as verse from "../game/verse";
-import { type GiftMode, strengthText } from "../math/battle";
+import { type GiftMode, type Rules, strengthText } from "../math/battle";
 import { bigText, setNotation } from "../math/magnitude";
 import { rewardText } from "../ui/format";
 import { type AutoLimit, type Autoprestiger, type Game, type SettingKey, type Switch, TAB, type Ui } from "../ui/ui";
@@ -188,6 +188,19 @@ export class Controller implements Game {
     const foe = arena.opponent(style);
     const tail = result.after > result.before ? ` · ${rewardText(result.laurels, result.apples)}` : ` · Rest ${Math.ceil(result.restMs / 1000)} s`;
     this.ui.toast(`${foe.name} · ${strengthText(result.strength)} · ${result.after}/${foe.tiers.length}${tail}`, "duel");
+  };
+
+  lesson = (style: Style, rules: Rules, lesson: Lesson, who: string, text: string): void => {
+    if (this.duelShow.active || this.puzzleShow.active) return;
+    this.duelShow.start(
+      arena.lessonDuel(style, rules, lesson),
+      () => {
+        this.dirty = true;
+        this.fit();
+      },
+      { who, text },
+    );
+    this.fit();
   };
 
   dueling = (): boolean => this.duelShow.active || this.puzzleShow.active;

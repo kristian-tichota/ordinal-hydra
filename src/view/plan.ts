@@ -75,6 +75,8 @@ export class Plan {
   /** Whether the runs stand on the open Spire trunk. */
   lifted = false;
   level = FULL;
+  /** Whether every beat is one cut on the real engine. */
+  literal = false;
   /** Whether the last beat cut one copy, and whether that copy was a successor neck. */
   single = false;
   stumped = false;
@@ -123,7 +125,7 @@ export class Plan {
     const on = Object.entries(rules).filter(([, v]) => v);
     this.counted = on.length === 1 && on[0][0] === "torch";
     const calm = on.every(([k]) => k === "lull");
-    const stem = f.aspects.includes("spire") && (calm || this.counted) && f.ord.length === 1 && f.ord[0].coef === 1 ? f.ord[0].exp : ZERO;
+    const stem = !this.literal && f.aspects.includes("spire") && (calm || this.counted) && f.ord.length === 1 && f.ord[0].coef === 1 ? f.ord[0].exp : ZERO;
     this.stem = stem;
     this.inner = null;
     if (stem.length > 0) {
@@ -150,6 +152,7 @@ export class Plan {
     this.won = from.won;
     this.lifted = from.lifted;
     this.level = from.level;
+    this.literal = from.literal;
     this.count = from.count;
     this.stalls = from.stalls;
     this.stem = from.stem;
@@ -279,7 +282,7 @@ export class Plan {
     const rules = this.rules;
     const before = this.battle;
     const top = was[f.canopy ? 0 : was.length - 1];
-    const whole = this.stride.whole(top.exp, top.coef, f.canopy, this.hurried());
+    const whole = !this.literal && this.stride.whole(top.exp, top.coef, f.canopy, this.hurried());
     const heads = crown(top.exp);
     const veiled = this.blurKey !== "" && top.exp === this.blur;
     const endless = !whole && !veiled && finiteValue(top.exp) === null && !isSucc(top.exp) && this.regrown(before) === Infinity;
@@ -427,7 +430,7 @@ export class Plan {
   }
 
   /** Returns the copies a cut neck of b regrows. */
-  private regrown(b: Battle): number {
+  regrown(b: Battle): number {
     const f = this.fighter;
     const at = this.rules.lull && !b.mark ? new Decimal(f.n0) : b.n;
     const raw = f.regrowth.kind === "const" ? f.regrowth.c : f.regrowth.kind === "chorus" ? rootNecksOrd(b.ord) : at.toNumber();

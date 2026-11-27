@@ -1,3 +1,4 @@
+import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
 import { ASPECTS, BROOD, CLASSES, type ClassId, GIFT, LAWS, OPPONENTS, REFUND_REST_MS, REGROWTH, REST_CAP_MS, REST_MS, SAVE_VERSION, STEADY, type Style } from "../../src/config";
 import {
@@ -19,6 +20,7 @@ import {
   laurels,
   laurelsEarned,
   laurelsSpent,
+  lessonDuel,
   loadout,
   nextTier,
   payout,
@@ -43,7 +45,7 @@ import {
 import { deserialize, fresh, serialize } from "../../src/game/state";
 import { apples, lemmas } from "../../src/game/tree";
 import { play } from "../../src/game/tick";
-import { cmpStrength, strengthText } from "../../src/math/battle";
+import { type Battle, cmpStrength, strengthText, strike } from "../../src/math/battle";
 import { toText } from "../../src/math/ordinal";
 import { BHO } from "../../src/math/psi";
 
@@ -118,6 +120,20 @@ describe("arena", () => {
       if (o.text || rules.length === 0) continue;
       expect(rules.length).toBeGreaterThan(1);
       for (const r of rules) expect(owners.has(r)).toBe(true);
+    }
+  });
+
+  it("ends every lesson within a few cuts on the real engine and pays nothing", () => {
+    const lessons = [...OPPONENTS.map((o) => ({ rules: o.rules, lesson: o.lesson })), ...ASPECTS.map((a) => ({ rules: {}, lesson: a.lesson })), { rules: {}, lesson: BROOD.lesson }, ...LAWS.map((l) => ({ rules: {}, lesson: l.lesson! }))];
+    expect(lessons.length).toBe(14);
+    for (const { rules, lesson } of lessons) {
+      const r = lessonDuel("heracles", rules, lesson);
+      let b: Battle = { ord: r.fighter.ord, n: new Decimal(r.fighter.n0), regrew: 0, gain: new Decimal(0), mark: null };
+      let cuts = 0;
+      for (; b.ord.length > 0 && !b.collapsed && cuts < 20; cuts++) b = strike(b, rules, r.fighter, 1);
+      expect(cuts).toBeGreaterThanOrEqual(3);
+      expect(cuts).toBeLessThanOrEqual(12);
+      expect([r.after - r.before, r.laurels, r.apples, r.restMs]).toEqual([0, 0, 0, 0]);
     }
   });
 

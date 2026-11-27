@@ -2,6 +2,10 @@
 
 The Arena runs duels on a copy of the current hydra without modifying main-game state, and its rewards raise the main game clock. Arena access MUST remain blocked during Challenges and Omega Challenges while earned perks remain active. Each duel fights for the opponent's lowest unwon tier, paying Laurels or Golden Apples once when the duel animation ends. The game MUST NOT display a pre-duel count preview or mathematical formulas in Arena hints. One shared line states the base rule: the cut order, the effect of a cut, and `Σ` (the counter ignoring later drops), which the goal is compared with. Every Aspect and opponent hint states only its deviation as a compact plain action in the same terms (counter, regrowth, root head, root neck), without imagery. An opponent row shows its hint and, when Zeus trims, the class bound and base; it shows no effective regrowth or starting counter. An opponent that combines rules names the opponents whose rules it combines, and a won opponent keeps its hint.
 
+## Lessons
+
+The base rule, each regrowth law, Brood, each Aspect, and each opponent with a rule has a lesson: a duel on a small fixed hydra (3 to 12 cuts) that plays every cut at the base rate and labels it with its effect on the counter and on the neck. A lesson uses its own fixed build, pays nothing, and rests nobody.
+
 ## Build Axes
 
 A battle starts from state `(α, n)`. Cutting a bare root head adds 1 to `n`; cutting a deeper head grafts `r` copies of the trimmed parent. Players combine three independent axes:

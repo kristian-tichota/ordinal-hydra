@@ -193,8 +193,9 @@ export class Fronds {
   hit = 0;
   /** Share of the beat at which the counter changes. */
   flip = 0;
-  /** Screen x of the head under the blade. */
+  /** Screen position of the head under the blade. */
   cutX = 0;
+  cutY = 0;
   /** Share of the necks that stand, from 0 at the body to 1. */
   rise = 1;
   /** Whether the largest run is cut first. */
@@ -718,12 +719,14 @@ export class Fronds {
       this.ta = this.tipA[i0] + (this.tipA[i1] - this.tipA[i0]) * frac;
       this.ts = this.tipS[i0] + (this.tipS[i1] - this.tipS[i0]) * frac;
       this.cutX = this.tx;
+      this.cutY = this.ty;
       return;
     }
     const target = this.src >= 0 ? this.src : this.n > 0 ? (this.canopy ? 0 : this.n - 1) : -1;
     if (target < 0) return;
     this.aimExp(this.exps[target], this.vb[target]);
     this.cutX = this.tx;
+    this.cutY = this.ty;
   }
 
   /** Sets live swayed tip coordinates for the first cut head at place v. */

@@ -1,7 +1,7 @@
 import type { Lever } from "../game/singularity";
 import type { State } from "../game/state";
-import type { Ability, PerkId, Seat, Style } from "../config";
-import type { GiftMode } from "../math/battle";
+import type { Ability, Lesson, PerkId, Seat, Style } from "../config";
+import type { GiftMode, Rules } from "../math/battle";
 import type { Run, Weapon } from "../game/puzzles";
 
 export type Switch = "autoMax" | "autoMarkup" | "autoShift" | "autoBoost" | "autoBuy" | "autoComplete" | "autoCollapse" | "collapseFirst" | "advancedShift" | "darkMax";
@@ -44,6 +44,8 @@ interface ChallengeCommands {
 interface ArenaCommands {
   readonly lastStyle: Style;
   duel(style: Style): void;
+  /** Plays a lesson under rules with the given header lines. */
+  lesson(style: Style, rules: Rules, lesson: Lesson, who: string, text: string): void;
   dueling(): boolean;
   buySteady(): void;
   buyLaw(i: number): void;
@@ -161,6 +163,11 @@ export interface DuelOverlay {
   end: HTMLButtonElement;
 }
 
+export interface FightOverlay extends DuelOverlay {
+  /** Shows a fading label at a screen position. */
+  mark(x: number, y: number, html: string): void;
+}
+
 export interface PuzzleOverlay extends DuelOverlay {
   /** Goal value, the line under it, and the line under the cut pips. */
   goal: HTMLElement;
@@ -184,6 +191,6 @@ export interface Ui {
   tabKey(n: number): void;
   press: { boost(): void; refund(): void; collapse(): void };
   holdTargets: { successor: HTMLButtonElement; maximize: HTMLButtonElement; markup: HTMLButtonElement };
-  duel: DuelOverlay;
+  duel: FightOverlay;
   puzzle: PuzzleOverlay;
 }

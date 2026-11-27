@@ -7,11 +7,23 @@ export type Style = "heracles" | "orpheus" | "iolaus" | "medea" | "apollo" | "ne
 /** Main progress an Arena step requires. */
 export type Gate = { shifts?: number; boosts?: number; markups?: number; psi?: boolean };
 
+/** A duel on a small fixed hydra that shows one rule and pays nothing. */
+export interface Lesson {
+  hydra: string;
+  regrowth: Regrowth;
+  start: number;
+  brood?: number;
+  aspect?: AspectId;
+}
+
+const lesson = (hydra: string, regrowth: number | Regrowth, start: number, more: Pick<Lesson, "brood" | "aspect"> = {}): Lesson => ({ hydra, regrowth: typeof regrowth === "number" ? { kind: "const", c: regrowth } : regrowth, start, ...more });
+
 export interface AbilityStep<T> {
   value: T;
   label: string;
   cost: number;
   gate: Gate;
+  lesson?: Lesson;
 }
 
 export const STEADY: readonly AbilityStep<Regrowth>[] = [
@@ -22,8 +34,8 @@ export const STEADY: readonly AbilityStep<Regrowth>[] = [
 ];
 
 export const LAWS: readonly AbilityStep<Regrowth>[] = [
-  { value: { kind: "lin" }, label: "Counter", cost: 4, gate: { shifts: 2 } },
-  { value: { kind: "chorus" }, label: "Root necks + root heads", cost: 5, gate: { shifts: 2 } },
+  { value: { kind: "lin" }, label: "Counter", cost: 4, gate: { shifts: 2 }, lesson: lesson("w*2+1", { kind: "lin" }, 2) },
+  { value: { kind: "chorus" }, label: "Root necks + root heads", cost: 5, gate: { shifts: 2 }, lesson: lesson("w^2+w*2", { kind: "chorus" }, 3) },
 ];
 
 export const REGROWTH: readonly AbilityStep<Regrowth>[] = [...STEADY, ...LAWS];
@@ -37,12 +49,13 @@ export interface AspectSpec {
   text: string;
   cost: number;
   gate: Gate;
+  lesson: Lesson;
 }
 
 export const ASPECTS: readonly AspectSpec[] = [
-  { id: "hydria", name: "Hydria", text: "Any head: counter\u00a0+1; regrowth ÷ 2, rounded down", glyph: "hydria", cost: 3, gate: { shifts: 3 } },
-  { id: "spire", name: "Spire", text: "Whole hydra on one root neck; counter drops to 1 at start", glyph: "spire", cost: 5, gate: { shifts: 2 } },
-  { id: "aegis", name: "Aegis", text: "Largest root neck first, root heads last", glyph: "shield", cost: 5, gate: { shifts: 4 } },
+  { id: "hydria", name: "Hydria", text: "Any head: counter\u00a0+1; regrowth ÷ 2, rounded down", glyph: "hydria", cost: 3, gate: { shifts: 3 }, lesson: lesson("w^2+1", 4, 3, { aspect: "hydria" }) },
+  { id: "spire", name: "Spire", text: "Whole hydra on one root neck; counter drops to 1 at start", glyph: "spire", cost: 5, gate: { shifts: 2 }, lesson: lesson("2", 2, 3, { aspect: "spire" }) },
+  { id: "aegis", name: "Aegis", text: "Largest root neck first, root heads last", glyph: "shield", cost: 5, gate: { shifts: 4 }, lesson: lesson("w^2+w+1", 2, 3, { aspect: "aegis" }) },
 ];
 
 export const REST_MS = 15000;
@@ -60,7 +73,7 @@ export const GIFT: readonly AbilityStep<number>[] = [
   { value: 16, label: "+16", cost: 2, gate: { shifts: 5 } },
 ];
 
-export const BROOD = { name: "Brood", text: "Gift as root heads", cost: 2, gate: { shifts: 2 } as Gate } as const;
+export const BROOD = { name: "Brood", text: "Gift as root heads", cost: 2, gate: { shifts: 2 } as Gate, lesson: lesson("w", 2, 3, { brood: 2 }) } as const;
 
 export const CLOCK_BASE = 0.2;
 
@@ -131,6 +144,7 @@ export interface OpponentSpec {
   text?: string;
   rules: Rules;
   gate: Gate;
+  lesson: Lesson;
   tiers: readonly TierSpec[];
 }
 
@@ -144,6 +158,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     glyph: "club",
     rules: {},
     gate: {},
+    lesson: lesson("w^2+w+1", 2, 3),
     tiers: [
       tier("linear", 20, 2, 1, { perk: "holdRepeat" }),
       tier("polynomial", 1000, 0, 3),
@@ -159,6 +174,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     text: "Counter drops to 1 at start and before each root neck",
     rules: { lull: true },
     gate: { markups: 1 },
+    lesson: lesson("w*2+1", 3, 5),
     tiers: [
       tier("linear", 30, 3, 2, { perk: "smartMax" }),
       tier("polynomial", { e: 30 }, 2, 5, { gate: { shifts: 2 }, perk: "bar" }),
@@ -172,6 +188,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     text: "Head on a root neck: counter\u00a0+1, neck\u00a0×\u00a01",
     rules: { torch: true },
     gate: { shifts: 2 },
+    lesson: lesson("w^w+w", 2, 3),
     tiers: [
       tier("polynomial", 10000, 2, 5, { perk: "markupMeter" }),
       tier("exponential", { fgh: "w" }, 0, 9, { gate: { shifts: 4 } }),
@@ -185,6 +202,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     text: "Counter −⅓ regrowth, rounded up; 0 ends duel",
     rules: { blood: true },
     gate: { shifts: 4 },
+    lesson: lesson("w^w+2", 3, 2),
     tiers: [
       tier("exponential", { fgh: "w" }, 1, 8, { perk: "challengeTarget" }),
       tier("doubleExponential", { fgh: "w" }, 1, 17, { allies: ["nemesis"], gate: { shifts: 6 } }),
@@ -197,6 +215,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     text: "Largest root neck first, root heads last",
     rules: { volley: true },
     gate: { shifts: 2 },
+    lesson: lesson("w^2+w+1", 2, 3),
     tiers: [
       tier("polynomial", { ee: 10 }, 2, 5, { perk: "eta" }),
       tier("exponential", { tower: 10 }, 1, 10, { allies: ["nemesis"], gate: { shifts: 5 } }),
@@ -209,6 +228,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     text: "Regrowth ÷ start counter (before drops), rounded down",
     rules: { hubris: true },
     gate: { shifts: 3 },
+    lesson: lesson("w^2+1", 5, 2),
     tiers: [tier("polynomial", { e: 12 }, 1, 6, { perk: "headStart" })],
   },
   {
@@ -217,6 +237,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     glyph: "caduceus",
     rules: { lull: true, hubris: true },
     gate: { shifts: 5 },
+    lesson: lesson("w*2+1", 5, 2),
     tiers: [
       tier("exponential", { e: 15 }, 1, 8),
       tier("doubleExponential", { fgh: "3" }, 0, 15, { gate: { shifts: 6 } }),
@@ -228,6 +249,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     glyph: "bow",
     rules: { blood: true, volley: true },
     gate: { shifts: 5 },
+    lesson: lesson("w^2+2", 3, 3),
     tiers: [
       tier("exponential", 1000000, 1, 7),
       tier("doubleExponential", 10000000, 1, 11, { gate: { shifts: 6 } }),
