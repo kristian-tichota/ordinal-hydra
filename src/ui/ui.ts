@@ -1,6 +1,6 @@
 import { sound } from "../audio/sound";
 import { TOAST_CUES } from "../config";
-import { applesEarned, arenaOpen } from "../game/arena";
+import { applesEarned } from "../game/arena";
 import { lemmasEarned } from "../game/lemmas";
 import { playgroundOpen } from "../game/playground";
 import { nextPuzzle } from "../game/puzzles";
@@ -67,7 +67,7 @@ export function buildUi(game: Game): Ui {
   tabs.add("Challenges", (s) => challengesUnlocked(s) && !inVerse(s), challengesPage(game, confirm, tabs), TAB_ICON.challenges);
   tabs.add("Collapse", (s) => s.collapse.unlocked, collapse, TAB_ICON.collapse);
   tabs.add("Incrementyverse", inVerse, versePage(game, confirm, tabs), TAB_ICON.verse);
-  tabs.add("Arena", (s) => (begun(s) || s.best.markups > 0) && arenaOpen(s), arenaPage(game, tabs), TAB_ICON.arena);
+  tabs.add("Arena", (s) => begun(s) || s.best.markups > 0, arenaPage(game, tabs), TAB_ICON.arena);
   tabs.add("Puzzles", (s) => begun(s) || s.best.markups > 0, puzzlesPage(game, tabs), TAB_ICON.puzzles);
   tabs.add("Tree", (s) => applesEarned(s) > 0 || lemmasEarned(s) > 0, treePage(game, confirm, viewport), TAB_ICON.tree);
   tabs.add("Playground", playgroundOpen, playgroundPage(game, tabs), TAB_ICON.playground, false, false);

@@ -60,7 +60,8 @@ Feature: Arena
 
   Scenario: Challenge lockout
     When any Challenge or Omega Challenge is active
-    Then Arena duels, purchases, dialing, and refunds are blocked while earned perks remain active
+    Then the Arena tab stays, and its duels, purchases, dialing, and refunds are blocked
+    And earned perks stay active and each one can be switched on or off
 
   Scenario: Duel playback
     Given an active Arena duel

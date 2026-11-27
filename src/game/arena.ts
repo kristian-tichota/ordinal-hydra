@@ -445,7 +445,7 @@ export function hasPerk(s: State, id: PerkId): boolean {
 }
 
 export function togglePerk(s: State, id: PerkId): boolean {
-  if (!arenaOpen(s) || !earnedPerk(s, id)) return false;
+  if (!earnedPerk(s, id)) return false;
   s.settings.perks[id] = !s.settings.perks[id];
   return true;
 }

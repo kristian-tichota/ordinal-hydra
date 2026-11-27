@@ -76,6 +76,8 @@ function hintHtml(spec: OpponentSpec): string {
   return spec.text ?? parts(spec).map(foeTag).join(" + ");
 }
 
+const CLOSED = ' <span class="faint">· closed in Challenges</span>';
+
 /** Returns the header line of a lesson: its name and its setup. */
 function setupText(name: string, l: Lesson): string {
   const gift = l.brood ? ` · Gift +${l.brood}` : "";
@@ -152,7 +154,7 @@ function duelsView(game: Game): View {
   const updateHead = (s: State, open: boolean): void => {
     const earned = laurelsEarned(s);
     const spent = laurelsSpent(s);
-    setHtml(balance.value, earned > 0 ? `<b>${earned - spent}</b> <span class="faint">/ ${earned}</span>` : "<b>0</b>");
+    setHtml(balance.value, (earned > 0 ? `<b>${earned - spent}</b> <span class="faint">/ ${earned}</span>` : "<b>0</b>") + (open ? "" : CLOSED));
     setShown(refund, earned > 0);
     if (earned === 0) return;
     setTextOf(refund, spent, refundAllText);
@@ -357,13 +359,10 @@ function perksView(game: Game): View {
   return {
     root,
     update: (s) => {
-      const open = arenaOpen(s);
       for (const { id, el, sw } of rows) {
         const earned = earnedPerk(s, id);
         setShown(el, earned);
-        if (!earned) continue;
-        setToggle(sw, s.settings.perks[id]);
-        setOff(sw, !open);
+        if (earned) setToggle(sw, s.settings.perks[id]);
       }
     },
   };

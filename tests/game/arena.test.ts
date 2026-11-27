@@ -404,7 +404,7 @@ describe("arena", () => {
     expect([s.playedMs, s.gameMs]).toEqual([1000, 200]);
   });
 
-  it("blocks Arena access during Challenges and Omega Challenges while keeping earned perks active", () => {
+  it("blocks duels and build changes during Challenges and Omega Challenges while perks stay switchable", () => {
     const s = fresh();
     s.best.markups = 1;
     s.best.shifts = 3;
@@ -425,9 +425,10 @@ describe("arena", () => {
       pickGift(s, 0),
       pickGiftMode(s, "rage"),
       refundAbility(s, "steady"),
+      hasPerk(s, "holdRepeat"),
       togglePerk(s, "holdRepeat"),
       hasPerk(s, "holdRepeat"),
-    ]).toEqual([false, false, null, false, false, false, false, false, false, false, false, false, false, true]);
+    ]).toEqual([false, false, null, false, false, false, false, false, false, false, false, false, true, true, false]);
     s.challenge = 0;
     expect([arenaOpen(s), canDuel(s, "heracles")]).toEqual([true, true]);
     s.omega.active = 2;
