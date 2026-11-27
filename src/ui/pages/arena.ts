@@ -43,7 +43,7 @@ function giftText(key: number): string {
   const brood = key >= 100;
   const val = GIFT[key % 100].value;
   if (val === 0) return "Start counter = base";
-  return brood ? `Start counter = base · +${val} root heads` : `Start counter = base + ${val}`;
+  return brood ? `Start counter = base; +${val} root heads` : `Start counter = base + ${val}`;
 }
 
 function trimHtml(id: ClassId): string {
@@ -97,7 +97,7 @@ function ruleHtml(spec: OpponentSpec, tier: number): string {
   const own = hintHtml(spec);
   if (!allies || allies.length === 0) return own;
   const tags = allies.map((id) => foeTag(opponent(id))).join(" + ");
-  return own ? `${own} <span class="allies">+ ${tags}</span>` : tags;
+  return own ? `${own} <span class="allies">· ${tags}</span>` : tags;
 }
 
 function setAction(sw: HTMLButtonElement, owned: boolean, active: boolean, priced: string, canBuy: boolean, open: boolean): void {
@@ -229,7 +229,7 @@ function duelsView(game: Game): View {
     setShown(steadyBack, ownedRank > 0);
     if (ownedRank > 0) {
       steadyBack.style.order = String(ownedRank * 2 + 1);
-      setTitle(steadyBack, refundTitle(`Steady ${STEADY[ownedRank].label}`, STEADY[ownedRank].cost));
+      setTitle(steadyBack, refundTitle(`Regrowth ${STEADY[ownedRank].label}`, STEADY[ownedRank].cost));
       setOff(steadyBack, !open);
     }
   };

@@ -53,8 +53,8 @@ export interface AspectSpec {
 }
 
 export const ASPECTS: readonly AspectSpec[] = [
-  { id: "hydria", name: "Hydria", text: "Any head: counter\u00a0+1; regrowth ÷ 2, rounded down", glyph: "hydria", cost: 3, gate: { shifts: 3 }, lesson: lesson("w^2+1", 4, 3, { aspect: "hydria" }) },
-  { id: "spire", name: "Spire", text: "Whole hydra on one root neck; counter drops to 1 at start", glyph: "spire", cost: 5, gate: { shifts: 2 }, lesson: lesson("2", 2, 3, { aspect: "spire" }) },
+  { id: "hydria", name: "Hydria", text: "Any head: counter\u00a0+1; regrowth ÷ 2, rounded\u00a0down", glyph: "hydria", cost: 3, gate: { shifts: 3 }, lesson: lesson("w^2+1", 4, 3, { aspect: "hydria" }) },
+  { id: "spire", name: "Spire", text: "Whole hydra on one root neck; counter drops to\u00a01 at start", glyph: "spire", cost: 5, gate: { shifts: 2 }, lesson: lesson("2", 2, 3, { aspect: "spire" }) },
   { id: "aegis", name: "Aegis", text: "Largest root neck first, root heads last", glyph: "shield", cost: 5, gate: { shifts: 4 }, lesson: lesson("w^2+w+1", 2, 3, { aspect: "aegis" }) },
 ];
 
@@ -171,7 +171,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "orpheus",
     name: "Orpheus",
     glyph: "note",
-    text: "Counter drops to 1 at start and before each root neck",
+    text: "Counter drops to\u00a01 at start and before each root neck",
     rules: { lull: true },
     gate: { markups: 1 },
     lesson: lesson("w*2+1", 3, 5),
@@ -185,7 +185,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "iolaus",
     name: "Iolaus",
     glyph: "flame",
-    text: "Head on a root neck: counter\u00a0+1, neck\u00a0×\u00a01",
+    text: "Head directly on a root neck: counter\u00a0+1, neck\u00a0×\u00a01",
     rules: { torch: true },
     gate: { shifts: 2 },
     lesson: lesson("w^w+w", 2, 3),
@@ -199,7 +199,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "medea",
     name: "Medea",
     glyph: "drop",
-    text: "Counter −⅓ regrowth, rounded up; 0 ends duel",
+    text: "Counter −⅓ regrowth, rounded\u00a0up; 0\u00a0ends\u00a0duel",
     rules: { blood: true },
     gate: { shifts: 4 },
     lesson: lesson("w^w+2", 3, 2),
@@ -225,7 +225,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "nemesis",
     name: "Nemesis",
     glyph: "scales",
-    text: "Regrowth ÷ start counter (before drops), rounded down",
+    text: "Regrowth ÷ start counter (before\u00a0drops), rounded\u00a0down",
     rules: { hubris: true },
     gate: { shifts: 3 },
     lesson: lesson("w^2+1", 5, 2),
