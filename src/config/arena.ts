@@ -123,6 +123,7 @@ export const DUEL_RULE = "Smallest first · Root head: counter\u00a0+1 · Other 
 
 /** Ending of the base rule once a rule that lowers the counter is revealed. */
 export const DUEL_RULE_DROPS = " ignoring later drops";
+export const TRIM_RULE = "Hydra above the tier bound: cut to the largest below it, in the tier base";
 
 /** A count goal: a number, 10^e, 10^10^ee, 10↑↑tower, or f at a CNF index applied to 10. */
 export type TierGoal = number | { e: number } | { ee: number } | { tower: number } | { fgh: string };

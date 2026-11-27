@@ -23,7 +23,10 @@ const HOLD = 2;
 
 const BUMP: Keyframe[] = [{ transform: "scale(1.3)" }, { transform: "scale(1)" }];
 const TICK: Keyframe[] = [{ transform: "scale(1.12)" }, { transform: "scale(1)" }];
-const FALL: Keyframe[] = [{ transform: "translateY(-0.5em) scale(1.25)", opacity: 0.3 }, { transform: "none", opacity: 1 }];
+const FALL: Keyframe[] = [
+  { transform: "translateY(-0.15em) scale(1.25)", transformOrigin: "50% 0", opacity: 0.3 },
+  { transform: "none", transformOrigin: "50% 0", opacity: 1 },
+];
 const BUMP_MS = 280;
 const TICK_MS = 180;
 const FALL_MS = 420;
@@ -240,7 +243,7 @@ export class DuelShow {
     const aimed = spec.tiers[result.before];
     const targetText = aimed ? goalHtml(aimed.goal) : "";
     const perk = result.perks.length ? ` ${ICON.perk}${PERKS[result.perks[0]].name}` : "";
-    this.verdict = lesson ? "" : gained ? `${result.after}/${spec.tiers.length} ${rewardHtml(result.laurels, result.apples)}${perk}` : `Lost · rest ${Math.ceil(result.restMs / 1000)} s`;
+    this.verdict = lesson ? "" : gained ? `${result.after}/${spec.tiers.length} ${rewardHtml(result.laurels, result.apples)}${perk}` : `<b class="lost">Lost</b> · rest ${Math.ceil(result.restMs / 1000)} s`;
     this.tint = ROLE.foe;
     const over = this.slain();
     const duel = this.ui.duel;
@@ -257,6 +260,7 @@ export class DuelShow {
     duel.total.textContent = this.sumShown && (this.rules.lull || this.rules.blood) ? `Σ ${numText(f.n0)}` : "";
     duel.verdict.textContent = "";
     duel.count.classList.toggle("frozen", f.canopy && !f.pulse && !this.rules.blood);
+    duel.count.classList.remove("lost");
     this.sum = "";
     this.cues.length = 0;
     if (f.aspects.length > 0) this.cues.push("ward");
@@ -282,6 +286,7 @@ export class DuelShow {
     this.homeY = this.view.toScreenY(0);
     this.disc.tint = this.tint;
     this.glyph.texture = this.tex.emblems[OPPONENTS.indexOf(spec)];
+    this.token.visible = !lesson || spec.text !== undefined;
     this.tokenPulse = 0;
     this.token.scale.set(1);
     this.pale = 0;
@@ -717,6 +722,7 @@ export class DuelShow {
     this.clock = 0;
     this.span = this.plan.reached ? WON_HOLD_S : HOLD_S;
     this.write(`Σ ${this.finalHtml}`);
+    duel.count.classList.toggle("lost", !this.gained && !this.lesson);
     this.countAnim = this.playAnim(duel.count, this.countAnim, BUMP, BUMP_MS);
     if (this.gained) duel.goal.classList.add("won");
     duel.verdict.innerHTML = this.verdict;

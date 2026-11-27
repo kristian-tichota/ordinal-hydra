@@ -32,6 +32,9 @@ Feature: Arena
     And each hint states its deviation from that line as a compact plain action in the same terms
     And an opponent that combines rules names the opponents whose rules it combines
     And a won opponent keeps its hint
+    And rows list open tiers first, then gated tiers, then won opponents
+    And regrowth steps and laws form one pick group with exactly one marked option
+    And a lost duel ends on a dimmed total
 
   Scenario: Lessons
     Given the Rules sub-tab, which lists the base rule and each revealed regrowth law, Brood, Aspect, and single-rule opponent
@@ -46,6 +49,7 @@ Feature: Arena
     Given a tier in a shared weight class
     When the hydra exceeds the class limit or reaches the ψ scale
     Then Zeus trims the duel hydra to the class limit with the class base as its counter
+    And the Rules sub-tab states the trim rule while an open tier is trimmed
     And no single build sweeps the class limits
 
   Scenario: Challenge lockout

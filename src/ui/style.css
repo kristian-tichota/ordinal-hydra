@@ -1188,7 +1188,7 @@ button.arm::after {
 .arena-build .picks button.small {
   min-width: 24px;
   padding: 4px 7px;
-  margin-right: 4px;
+  margin-left: auto;
 }
 
 .arena-build .row {
@@ -1303,6 +1303,17 @@ button.arm::after {
   color: var(--text);
 }
 
+.foe-row .prize {
+  margin-left: 4px;
+}
+
+.foe-row sup sup,
+.foe-row sub sup,
+.foe-row sup sub,
+.foe-row sub sub {
+  font-size: 1em;
+}
+
 .foe-row .allies {
   display: inline-block;
   color: var(--faint);
@@ -1317,12 +1328,17 @@ button.arm::after {
   color: var(--strong);
 }
 
-.foe-row.done > :not(.rule) {
+.foe-row.done > :not(.rule),
+.foe-row.done .ally-tag {
   opacity: 0.6;
 }
 
-.foe-row.done {
+.foe-row.gated {
   order: 1;
+}
+
+.foe-row.done {
+  order: 2;
   padding: 4px 0;
   grid-template-columns: auto auto minmax(0, 1fr);
 }
@@ -1866,6 +1882,14 @@ body.staged > .badge {
 
 .duel .count.frozen {
   opacity: 0.5;
+}
+
+.duel .count.lost {
+  color: var(--faint);
+}
+
+.duel .verdict .lost {
+  color: var(--foe);
 }
 
 .duel .verdict {
@@ -2880,7 +2904,7 @@ kbd {
   opacity: 0.45;
 }
 
-.foe-row .cls .bolt {
+.bolt {
   display: inline-flex;
   width: 1.1em;
   height: 1.1em;
@@ -2889,7 +2913,7 @@ kbd {
   color: var(--strong);
 }
 
-.foe-row .cls .bolt svg {
+.bolt svg {
   width: 100%;
   height: 100%;
 }
