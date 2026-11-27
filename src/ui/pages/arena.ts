@@ -1,4 +1,4 @@
-import { ASPECTS, BROOD, CLASSES, GIFT, type Gate, LAWS, OPPONENTS, type OpponentSpec, PERKS, REFUND_REST_MS, REGROWTH, STEADY, type Style, type TierSpec } from "../../config";
+import { ASPECTS, BROOD, CLASSES, DUEL_RULE, GIFT, type Gate, LAWS, OPPONENTS, type OpponentSpec, PERKS, REFUND_REST_MS, REGROWTH, type RuleId, STEADY, type Style, type TierSpec } from "../../config";
 import { PERK_IDS, activeGiftMode, arenaOpen, duelClass, duelStart, earnedPerk, gateMet, laurels, laurelsEarned, laurelsSpent, opponent, ownsRung, pickedGift, pickedRung, regrowthLabel, restLeft, startCount, tierOpen, wornMask } from "../../game/arena";
 import type { State } from "../../game/state";
 import { effRegrowth } from "../../math/battle";
@@ -52,7 +52,7 @@ function giftText(key: number): string {
 function dropReason(d: ReturnType<typeof duelStart>): string {
   const parts: string[] = [];
   if (d.pulse) parts.push("Halved by Hydria");
-  if (d.divisor > 1) parts.push(`Divided by ${d.divisor} (Hubris)`);
+  if (d.divisor > 1) parts.push(`Lowered by the starting counter ${d.divisor}`);
   return parts.join("; ");
 }
 
@@ -88,16 +88,24 @@ function tierHtml(ladder: readonly TierSpec[], tier: number): string {
   return `≥ <span class="label strong">${goalHtml(goal.goal)}</span>${laurel}${apple}${perk}`;
 }
 
+function foeTag(a: OpponentSpec): string {
+  return `<span class="ally-tag" title="${a.name}: ${a.text ?? ""}"><i class="tok ally">${emblemSvg(a.glyph, "")}</i>${a.name}</span>`;
+}
+
+/** Returns the hint of an opponent, or the opponents whose single rules it combines. */
+function hintHtml(spec: OpponentSpec): string {
+  if (spec.text) return spec.text;
+  const parts = OPPONENTS.filter((o) => {
+    const keys = Object.keys(o.rules) as RuleId[];
+    return keys.length === 1 && spec.rules[keys[0]];
+  });
+  return parts.map(foeTag).join(" + ");
+}
+
 function ruleHtml(spec: OpponentSpec, tier: number): string {
   const allies = spec.tiers[tier]?.allies;
-  if (!allies || allies.length === 0) return spec.text;
-  const tags = allies
-    .map((id) => {
-      const a = opponent(id);
-      return `<span class="ally-tag" title="${a.name}: ${a.text}"><i class="tok ally">${emblemSvg(a.glyph, "")}</i>${a.name}</span>`;
-    })
-    .join(" ");
-  return `${spec.text}<span class="allies"> · + ${tags}</span>`;
+  if (!allies || allies.length === 0) return hintHtml(spec);
+  return `${hintHtml(spec)} <span class="allies">· + ${allies.map((id) => foeTag(opponent(id))).join(" ")}</span>`;
 }
 
 function setAction(sw: HTMLButtonElement, owned: boolean, active: boolean, priced: string, canBuy: boolean, open: boolean): void {
@@ -189,6 +197,7 @@ function duelsView(game: Game): View {
   });
 
   const foeSec = section(root, "Opponents");
+  foeSec.box.append(h("div", "duel-rule", DUEL_RULE));
   const foes = foeSec.box.appendChild(h("div", "foe-list"));
   const cards = OPPONENTS.map((spec) => {
     const el = foes.appendChild(h("div", "foe-row"));
@@ -306,12 +315,11 @@ function duelsView(game: Game): View {
       setTextOf(record, tier, recordText);
       setHtmlOf(next, tier, nextHtml);
       setShown(duel, !done);
-      setShown(rule, !done);
       setShown(start, !done);
+      setHtmlOf(rule, tier, ruleText);
       if (done) continue;
       const ready = tierOpen(s, spec.id);
       const rest = Math.ceil(restLeft(s, spec.id) / 1000);
-      setHtmlOf(rule, tier, ruleText);
       setHtml(start, startHtml(s, spec.id));
       setClass(next, "locked", !ready);
       const gate = spec.tiers[tier]?.gate;

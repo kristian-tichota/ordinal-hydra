@@ -1,6 +1,6 @@
 # Arena
 
-The Arena runs duels on a copy of the current hydra without modifying main-game state, and its rewards raise the main game clock. Arena access MUST remain blocked during Challenges and Omega Challenges while earned perks remain active. Each duel fights for the opponent's lowest unwon tier, paying Laurels or Golden Apples once when the duel animation ends. The game MUST NOT display a pre-duel count preview or mathematical formulas in Arena hints.
+The Arena runs duels on a copy of the current hydra without modifying main-game state, and its rewards raise the main game clock. Arena access MUST remain blocked during Challenges and Omega Challenges while earned perks remain active. Each duel fights for the opponent's lowest unwon tier, paying Laurels or Golden Apples once when the duel animation ends. The game MUST NOT display a pre-duel count preview or mathematical formulas in Arena hints. One shared line states the base rule; every law, Aspect, and opponent hint states only its deviation as a plain action in the same terms (counter, regrowth, body, neck, head), without imagery. An opponent that combines rules names the opponents whose rules it combines, and a won opponent keeps its hint.
 
 ## Build Axes
 

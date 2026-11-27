@@ -112,6 +112,16 @@ describe("arena", () => {
     expect([totalLaurels, totalApples, abilityCost]).toEqual([19, 162, 35]);
   });
 
+  it("gives every opponent a hint, or hinted single-rule opponents that cover its rules", () => {
+    const owners = new Map(OPPONENTS.filter((o) => o.text && Object.keys(o.rules).length === 1).map((o) => [Object.keys(o.rules)[0], o.id]));
+    for (const o of OPPONENTS) {
+      if (o.text) continue;
+      const rules = Object.keys(o.rules);
+      expect(rules.length).toBeGreaterThan(1);
+      for (const r of rules) expect(owners.has(r)).toBe(true);
+    }
+  });
+
   it("trims a hydra above the class limit to the largest hydra in the class base, and every ψ hydra", () => {
     expect(toText(classLimit("linear"))).toBe("ω·9+9");
     expect(toText(classLimit("polynomial"))).toBe("ω^5·5+ω^4·5+ω^3·5+ω^2·5+ω·5+5");
