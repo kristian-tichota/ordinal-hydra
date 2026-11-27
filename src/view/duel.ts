@@ -601,11 +601,12 @@ export class DuelShow {
     const gained = new Decimal(after.gain).sub(before.gain);
     const neckDone = this.rules.lull ? gained.gt(0) && (rested || plan.kind !== HEADS) : plan.clean && plan.kind !== HEADS;
     const quiet = plan.reached || this.rate > LOUD_RATE;
-    this.count(rested ? gained.add(this.n0) : null);
+    const lone = this.lesson && Boolean(this.rules.lull) && !before.mark && !after.mark && gained.gt(0);
+    this.count(rested || lone ? gained.add(this.n0) : null);
     if (quiet) return;
     if (this.fronds.kind >= SWEEP) sound.play("count", this.fronds.cutX);
     if (this.rules.torch && plan.stumped && plan.single && plan.kind === BLOW) sound.play(ABILITY_CUES.torch, this.fronds.cutX);
-    if (this.rules.lull && neckDone) {
+    if (this.rules.lull && (neckDone || lone)) {
       this.lullIn = LULL_S;
       if (this.lesson) this.rest = LESSON_REST_S;
     }

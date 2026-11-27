@@ -2703,6 +2703,12 @@ kbd {
     flex-direction: column-reverse;
     align-items: center;
   }
+  body:has(> .duel:not(.puzzle):not([hidden])) .toasts {
+    grid-row: 1 / 2;
+    top: auto;
+    bottom: 0;
+    flex-direction: column;
+  }
 }
 
 .plaque .num {

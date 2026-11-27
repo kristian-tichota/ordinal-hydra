@@ -192,7 +192,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     text: "Head directly on a root neck: counter\u00a0+1, neck\u00a0×\u00a01",
     rules: { torch: true },
     gate: { shifts: 2 },
-    lesson: lesson("w^w+w", 2, 3),
+    lesson: lesson("w^w+w^2", 2, 3),
     tiers: [
       tier("polynomial", 10000, 2, 5, { perk: "markupMeter" }),
       tier("exponential", { fgh: "w" }, 0, 9, { gate: { shifts: 4 } }),
