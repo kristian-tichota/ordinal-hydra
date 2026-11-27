@@ -2626,8 +2626,15 @@ kbd {
     --hardy: clamp(20px, 6.4vw, 30px);
   }
   .foe-row .perk-name,
-  .foe-row:not(.done) .record {
+  .foe-row:not(.done) .record,
+  .duel.lesson .goal,
+  .duel.lesson .verdict {
     display: none;
+  }
+  .duel.lesson .end {
+    position: absolute;
+    top: 26px;
+    right: 12px;
   }
   .foe-row:not(.done) {
     grid-template-columns: auto minmax(0, 1fr) auto;

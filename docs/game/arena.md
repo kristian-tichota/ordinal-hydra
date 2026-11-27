@@ -4,7 +4,7 @@ The Arena runs duels on a copy of the current hydra without modifying main-game 
 
 ## Lessons
 
-The Rules sub-tab lists the base rule and every revealed regrowth law, Brood, Aspect, and single-rule opponent, each with a lesson: a duel on a small fixed hydra (4 to 12 cuts) that plays every cut at the base rate and labels it with its effect on the counter and on the neck. A lesson uses the free regrowth and no other ability, pays nothing, and rests nobody. Lessons MUST NOT combine rules, so that they explain rules without showing tier answers.
+The Rules sub-tab lists the base rule and every revealed regrowth law, Brood, Aspect, and single-rule opponent, each with a lesson: a duel on a small fixed hydra (4 to 12 cuts) that plays every cut at the base rate and labels it with its effect on the counter and on the neck. Its header names the setup; a counter that drops at the start, and a hydra that Brood or the Spire changes, show that change before the first cut. A lesson uses the free regrowth and no other ability, pays nothing, and rests nobody. Lessons MUST NOT combine rules, so that they explain rules without showing tier answers.
 
 ## Build Axes
 

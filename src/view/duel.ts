@@ -5,7 +5,7 @@ import { ABILITY_CUES, type Cue, OPPONENTS, PERKS, ROLE, type RuleId, SOLARIZED,
 import { type DuelResult, goalStrength, opponent } from "../game/arena";
 import { BLOW, type Battle, type Fighter, HEADS, type Rules, type Strength, bloodDrain, cmpStrength, seek, shown, strengthHtml, tally } from "../math/battle";
 import { bigText, numText } from "../math/magnitude";
-import { type Term, isSucc, isZero } from "../math/ordinal";
+import { type Term, cmp, isSucc, isZero } from "../math/ordinal";
 import { ICON, goalHtml, rewardHtml } from "../ui/format";
 import type { Ui } from "../ui/ui";
 import { Fronds, IDLE, SWEEP } from "./frond";
@@ -65,6 +65,8 @@ const GLYPH = 1.45;
 const TONES = 5;
 const LESSON_MAX_S = 600;
 const LESSON_BEATS = 64;
+const LESSON_LEAD_S = 1.1;
+const DROP_LEAD_S = 0.35;
 
 const LIGHT_NECK_INK = [0.58, 0.4, 0.22, 0.06, 0];
 const LIGHT_NECK_BG = [0, 0, 0, 0, 0.12];
@@ -134,6 +136,9 @@ export class DuelShow {
   private flipped = false;
   private cueIn = 0;
   private lullIn = 0;
+  private dropIn = 0;
+  /** Hydra of a lesson before Brood and the Spire apply, until its opening beat. */
+  private intro: readonly Term[] | null = null;
   private fighter: Fighter = { ord: [], term: null, label: "", n0: 0, rawN0: 0, regrowth: { kind: "lin" }, aspects: [], brood: 0, divisor: 1, canopy: false, pulse: false };
   private target: Strength | null = null;
   private n0 = 0;
@@ -144,7 +149,6 @@ export class DuelShow {
   private reachCount = 0;
   private climbFrom = 0;
   private rules: Rules = {};
-  private banked: string | null = null;
   private gained = false;
   private collapsed = false;
   private lesson = false;
@@ -225,6 +229,7 @@ export class DuelShow {
     const over = this.slain();
     const duel = this.ui.duel;
     duel.root.hidden = false;
+    duel.root.classList.toggle("lesson", this.lesson);
     const allies = (aimed?.allies ?? []).map((id) => ` + ${opponent(id).name}`).join("");
     duel.who.textContent = lesson ? lesson.who : `${spec.name}${allies}`;
     if (lesson) duel.goal.textContent = lesson.text;
@@ -235,7 +240,6 @@ export class DuelShow {
     duel.verdict.textContent = "";
     duel.count.classList.toggle("frozen", f.canopy && !f.pulse && !this.rules.blood);
     this.sum = "";
-    this.banked = null;
     this.cues.length = 0;
     if (f.aspects.length > 0) this.cues.push("ward");
     for (const rule of RULES) if (this.rules[rule]) this.cues.push(ABILITY_CUES[rule]);
@@ -251,6 +255,11 @@ export class DuelShow {
     fronds.armed = !over;
     fronds.rise = 0;
     this.plan.still(fronds);
+    this.intro = lesson && cmp(result.raw.ord, f.ord) !== 0 ? result.raw.ord : null;
+    if (this.intro) {
+      fronds.armed = false;
+      fronds.rest(this.intro);
+    }
     this.homeX = this.view.toScreenX(0);
     this.homeY = this.view.toScreenY(0);
     this.disc.tint = this.tint;
@@ -265,7 +274,8 @@ export class DuelShow {
     this.span = STAND_S;
     this.clock = 0;
     this.age = 0;
-    this.wait = LEAD_S;
+    this.wait = lesson ? LESSON_LEAD_S : LEAD_S;
+    this.dropIn = f.n0 === f.rawN0 ? 0 : this.intro ? this.wait : Math.max(0.05, this.wait - DROP_LEAD_S);
     this.elapsed = 0;
     this.endAt = lesson ? LESSON_MAX_S : VIEW.duelMaxMs / 1000 - CLEAR_S;
     this.hurried = false;
@@ -304,6 +314,22 @@ export class DuelShow {
       this.boxMinY = Math.min(this.boxMinY, s.boxMinY);
       this.boxMaxY = Math.max(this.boxMaxY, s.boxMaxY);
     }
+    if (!this.intro) return;
+    s.rest(this.intro);
+    this.boxMinX = Math.min(this.boxMinX, s.boxMinX);
+    this.boxMaxX = Math.max(this.boxMaxX, s.boxMaxX);
+    this.boxMinY = Math.min(this.boxMinY, s.boxMinY);
+    this.boxMaxY = Math.max(this.boxMaxY, s.boxMaxY);
+  }
+
+  /** Whether a lesson is playing. */
+  get teaching(): boolean {
+    return this.active && this.lesson;
+  }
+
+  /** Ends the playback at once. */
+  stop(): void {
+    if (this.active) this.end();
   }
 
   /** Lays the duel out from the live frond bounds below the duel header. */
@@ -461,6 +487,7 @@ export class DuelShow {
       sound.play(this.cues.shift()!);
       this.cueIn = CUE_S;
     }
+    if (this.dropIn > 0 && (this.dropIn -= dt) <= 0) this.fall();
     if (this.lullIn > 0 && (this.lullIn -= dt) <= 0) this.lulled();
   }
 
@@ -484,6 +511,17 @@ export class DuelShow {
   private next(carry = 0): void {
     const plan = this.plan;
     const fronds = this.fronds;
+    if (this.intro) {
+      fronds.armed = false;
+      fronds.morph(this.intro, plan.runs());
+      this.intro = null;
+      this.refit = true;
+      this.beating = true;
+      this.clock = carry;
+      this.struck = true;
+      this.flipped = true;
+      return;
+    }
     const left = Math.max(this.endAt - this.elapsed / 1000, MIN_LEFT_S);
     const rest = this.total - this.played;
     if (this.fits && rest > left * RATE_MAX * 2) this.fits = false;
@@ -498,6 +536,7 @@ export class DuelShow {
         this.rate = Math.max(1, (RATE_TAIL * tail) / group / left);
       }
     }
+    if (this.lesson) fronds.armed = true;
     if (this.endAt - this.elapsed / 1000 < -GRACE_S || !plan.step(fronds, group)) return this.finish();
     this.played += fronds.dur;
     fronds.hold = Math.max(0, Math.min(1, (this.rate - HOLD_FROM) / (HOLD_FULL - HOLD_FROM)));
@@ -518,14 +557,15 @@ export class DuelShow {
     if (after.collapsed) {
       this.collapsed = true;
       this.pale = PALE;
-      this.count(false, new Decimal(0));
+      this.count(new Decimal(0));
       return;
     }
     const rested = before.mark !== null && after.mark === null;
     const gained = new Decimal(after.gain).sub(before.gain);
-    const neckDone = this.rules.lull ? gained.gt(0) && (rested || plan.kind !== HEADS) : plan.clean && plan.kind !== HEADS;
+    const lone = this.lesson && Boolean(this.rules.lull) && before.mark === null && after.mark === null && gained.gt(0);
+    const neckDone = this.rules.lull ? gained.gt(0) && (rested || lone || plan.kind !== HEADS) : plan.clean && plan.kind !== HEADS;
     const quiet = plan.reached || this.rate > LOUD_RATE;
-    this.count(neckDone && Boolean(this.rules.lull) && !quiet, rested ? gained.add(this.n0) : null);
+    this.count(rested || lone ? gained.add(this.n0) : null);
     if (quiet) return;
     if (this.fronds.kind >= SWEEP) sound.play("count", this.fronds.cutX);
     if (this.rules.torch && plan.stumped && plan.single && plan.kind === BLOW) sound.play(ABILITY_CUES.torch, this.fronds.cutX);
@@ -548,19 +588,21 @@ export class DuelShow {
     this.ui.duel.mark(this.fronds.cutX, this.fronds.cutY, html);
   }
 
-  /** Lets the counter fall back to its start and shows the banked sum. */
+  /** Lets the counter fall back to its start under the lull cue. */
   private lulled(): void {
     this.lullIn = 0;
     sound.play(ABILITY_CUES.lull);
+    this.fall();
+  }
+
+  /** Shows the counter falling to the value the duel starts from. */
+  private fall(): void {
+    this.dropIn = 0;
     const html = numText(this.n0);
-    if (html !== this.live) {
-      this.live = html;
-      this.write(html);
-      this.countAnim = this.playAnim(this.ui.duel.count, this.countAnim, FALL, FALL_MS);
-    }
-    if (this.banked === null) return;
-    this.setSum(this.banked);
-    this.banked = null;
+    if (html === this.live) return;
+    this.live = html;
+    this.write(html);
+    this.countAnim = this.playAnim(this.ui.duel.count, this.countAnim, FALL, FALL_MS);
   }
 
   private slain(): boolean {
@@ -581,7 +623,7 @@ export class DuelShow {
     if (this.target && !plan.reached && !this.collapsed) {
       plan.forward();
       plan.pose(fronds);
-      if (plan.reached) this.count(false, null);
+      if (plan.reached) this.count(null);
     }
     const rest = plan.runs();
     const stands = plan.reached || rest.length === 0;
@@ -626,7 +668,7 @@ export class DuelShow {
     this.phase = HOLD;
     this.clock = 0;
     this.span = this.plan.reached ? WON_HOLD_S : HOLD_S;
-    this.write(this.finalHtml);
+    this.write(`Σ ${this.finalHtml}`);
     this.countAnim = this.playAnim(duel.count, this.countAnim, BUMP, BUMP_MS);
     if (this.gained) duel.goal.classList.add("won");
     duel.verdict.innerHTML = this.verdict;
@@ -657,6 +699,7 @@ export class DuelShow {
   }
 
   private setLive(html: string, dropped = false): void {
+    this.ui.duel.count.classList.remove("frozen");
     this.live = html;
     this.write(html);
     this.countAnim = this.playAnim(this.ui.duel.count, this.countAnim, dropped ? FALL : TICK, dropped ? FALL_MS : TICK_MS);
@@ -676,7 +719,7 @@ export class DuelShow {
     if (width > this.room && this.room > 0) el.style.fontSize = `${(parseFloat(getComputedStyle(el).fontSize) * this.room) / width}px`;
   }
 
-  private count(lulling: boolean, peak: Decimal | null): void {
+  private count(peak: Decimal | null): void {
     const s = this.strength();
     const html = s ? strengthHtml(s) : "…";
     const state = this.plan.battle;
@@ -686,15 +729,9 @@ export class DuelShow {
     const dropped = Boolean(this.rules.blood && curNum < this.prevLiveN);
     this.prevLiveN = curNum;
     const live = !split ? html : curVal.isFinite() ? bigText(curVal) : this.live;
-    const moved = html !== (split ? this.banked || this.sum || numText(this.n0) : this.live);
+    const moved = html !== (split ? this.sum || numText(this.n0) : this.live);
     if (live !== this.live) this.setLive(live, dropped);
-    if (split && moved) {
-      if (lulling) this.banked = html;
-      else {
-        this.banked = null;
-        this.setSum(html);
-      }
-    }
+    if (split && moved) this.setSum(html);
     if (s) this.pass(s);
   }
 

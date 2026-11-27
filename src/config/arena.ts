@@ -172,7 +172,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "orpheus",
     name: "Orpheus",
     glyph: "note",
-    text: "Counter drops to\u00a01 at start and before each root neck",
+    text: "Counter drops to\u00a01 at start and after each root neck",
     rules: { lull: true },
     gate: { markups: 1 },
     lesson: lesson("w*2+1", 2, 5),
@@ -229,7 +229,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     text: "Regrowth ÷ start counter (before\u00a0drops), rounded\u00a0down",
     rules: { hubris: true },
     gate: { shifts: 3 },
-    lesson: lesson("w^2+1", 2, 2),
+    lesson: lesson("w^2+w+2", 2, 3),
     tiers: [tier("polynomial", { e: 12 }, 1, 6, { perk: "headStart" })],
   },
   {

@@ -77,8 +77,11 @@ function hintHtml(spec: OpponentSpec): string {
   return spec.text ?? parts(spec).map(foeTag).join(" + ");
 }
 
-function regrowthText(l: Lesson): string {
-  return l.regrowth.kind === "const" ? `regrowth ${l.regrowth.c}` : `regrowth = ${(LAWS.find((x) => x.value.kind === l.regrowth.kind)?.label ?? "").toLowerCase()}`;
+/** Returns the header line of a lesson: its name and its setup. */
+function setupText(name: string, l: Lesson): string {
+  const gift = l.brood ? ` · Gift +${l.brood}` : "";
+  const regrowth = l.regrowth.kind === "const" ? ` · regrowth ${l.regrowth.c}` : "";
+  return `${name}${gift}${regrowth} · start counter ${l.start}`;
 }
 
 
@@ -361,8 +364,8 @@ function perksView(game: Game): View {
 /** Lists the base rule and each revealed single rule with the lesson that shows it. */
 function rulesView(game: Game): View {
   const root = h("div", "arena-rules");
-  const add = (icon: string, name: string, text: string, lesson: Lesson, foe: OpponentSpec, shown: (s: State) => boolean): { el: HTMLElement; shown: (s: State) => boolean } => {
-    const who = `${name} · ${regrowthText(lesson)}`;
+  const add = (icon: string, name: string, text: string, lesson: Lesson, foe: OpponentSpec, shown: (s: State) => boolean): { el: HTMLElement; play: HTMLButtonElement; shown: (s: State) => boolean } => {
+    const who = setupText(name, lesson);
     const play = button("", () => game.lesson(foe.id, foe.rules, lesson, who, text), "small");
     play.innerHTML = ICON.play;
     play.title = "Show the rule";
@@ -372,7 +375,7 @@ function rulesView(game: Game): View {
     head.innerHTML = `${icon}<span class="name">${name}</span>`;
     const el = put(h("div", "row stack"), put(h("div", "grow"), head, h("div", "note", text)), play);
     root.append(el);
-    return { el, shown };
+    return { el, play, shown };
   };
   const plain = OPPONENTS[0];
   const rows = [
@@ -385,7 +388,11 @@ function rulesView(game: Game): View {
   return {
     root,
     update: (s) => {
-      for (const r of rows) setShown(r.el, r.shown(s));
+      const busy = game.dueling() && !game.teaching();
+      for (const r of rows) {
+        setShown(r.el, r.shown(s));
+        setOff(r.play, busy);
+      }
     },
   };
 }

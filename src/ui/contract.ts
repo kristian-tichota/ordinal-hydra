@@ -46,6 +46,8 @@ interface ArenaCommands {
   duel(style: Style): void;
   /** Plays a lesson under rules with the given header lines. */
   lesson(style: Style, rules: Rules, lesson: Lesson, who: string, text: string): void;
+  /** Whether a lesson is playing. */
+  teaching(): boolean;
   dueling(): boolean;
   buySteady(): void;
   buyLaw(i: number): void;

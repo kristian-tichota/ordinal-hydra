@@ -191,7 +191,8 @@ export class Controller implements Game {
   };
 
   lesson = (style: Style, rules: Rules, lesson: Lesson, who: string, text: string): void => {
-    if (this.duelShow.active || this.puzzleShow.active) return;
+    if (this.puzzleShow.active || (this.duelShow.active && !this.duelShow.teaching)) return;
+    this.duelShow.stop();
     this.duelShow.start(
       arena.lessonDuel(style, rules, lesson),
       () => {
@@ -203,6 +204,7 @@ export class Controller implements Game {
     this.fit();
   };
 
+  teaching = (): boolean => this.duelShow.teaching;
   dueling = (): boolean => this.duelShow.active || this.puzzleShow.active;
   buySteady = (): void => void arena.buySteady(this.s);
   buyLaw = (i: number): void => void arena.buyLaw(this.s, i);
