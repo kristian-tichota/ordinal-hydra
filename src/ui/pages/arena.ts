@@ -88,7 +88,7 @@ function ruleHtml(spec: OpponentSpec, tier: number): string {
   const own = hintHtml(spec);
   if (!allies || allies.length === 0) return own;
   const tags = allies.map((id) => foeTag(opponent(id))).join(" + ");
-  return own ? `${own} · <span class="allies">${tags}</span>` : tags;
+  return own ? `${own} <span class="allies">· ${tags}</span>` : tags;
 }
 
 function setAction(sw: HTMLButtonElement, owned: boolean, active: boolean, priced: string, canBuy: boolean, open: boolean): void {
@@ -118,7 +118,7 @@ function pills(row: HTMLElement, steps: readonly { label: string; cost: number; 
     const b = button("", () => act(i));
     b.setAttribute("aria-pressed", "false");
     row.append(b);
-    return { b, i, plain: step.label, priced: `${step.label}<small>${laurelCost(step.cost)}</small>`, gated: `${step.label}<small>${gateShort(step.gate)}</small>` };
+    return { b, i, plain: step.label, priced: `${step.label}<small>${laurelCost(step.cost)}</small>`, gated: `${step.label}<small>· ${gateShort(step.gate)}</small>` };
   });
 }
 
@@ -145,6 +145,19 @@ function refundButton(act: () => void): HTMLButtonElement {
 
 function duelsView(game: Game): View {
   const root = h("div", "arena-build");
+  const refund = button("", () => game.refundAllArena(), "small");
+  refund.title = `Refund all abilities (${REFUND_SEC} s rest)`;
+  const balance = glyphed(line(root, "Laurels", refund), ICON.laurels);
+  balance.el.classList.add("arena-head");
+  const updateHead = (s: State, open: boolean): void => {
+    const earned = laurelsEarned(s);
+    const spent = laurelsSpent(s);
+    setHtml(balance.value, earned > 0 ? `<b>${earned - spent}</b> <span class="faint">/ ${earned}</span>` : "<b>0</b>");
+    setShown(refund, earned > 0);
+    if (earned === 0) return;
+    setTextOf(refund, spent, refundAllText);
+    setOff(refund, spent === 0 || !open);
+  };
 
   const regrowth = section(root, "Regrowth");
   const steadyRow = regrowth.box.appendChild(h("div", "picks"));
@@ -276,7 +289,7 @@ function duelsView(game: Game): View {
   };
 
   const updateFoes = (s: State, open: boolean): void => {
-    const dueling = game.dueling();
+    const dueling = game.dueling() && !game.teaching();
     const last = game.lastStyle;
     let won = 0;
     for (const card of cards) {
@@ -304,9 +317,9 @@ function duelsView(game: Game): View {
       const locked = !ready;
       setClass(duel, "primary", !locked);
       setClass(duel, "locked-btn", locked);
-      const label = rest > 0 ? restText(rest) : locked ? gateShort(gate) : "Duel";
+      const label = locked ? gateShort(gate) : rest > 0 ? restText(rest) : "Duel";
       if (duel.textContent !== label) duel.textContent = label;
-      const tip = rest > 0 ? "Resting" : locked ? gateFull(gate) : last === spec.id ? hint("duel") : "";
+      const tip = locked ? gateFull(gate) : rest > 0 ? "Resting" : last === spec.id ? hint("duel") : "";
       setTitle(duel, tip);
       setOff(duel, dueling || rest > 0 || !open || locked);
     }
@@ -319,6 +332,7 @@ function duelsView(game: Game): View {
       const open = arenaOpen(s);
       const have = laurels(s);
       const pick = pickedRung(s);
+      updateHead(s, open);
       updateSteady(s, have, pick, open);
       updateLaws(s, have, pick, open);
       updateGift(s, have, open);
@@ -356,7 +370,7 @@ function perksView(game: Game): View {
 }
 
 /** Lists the base rule and each revealed single rule with the lesson that shows it. */
-function rulesView(game: Game): View {
+function rulesView(game: Game): View & { count: (s: State) => number } {
   const root = h("div", "arena-rules");
   let on: HTMLButtonElement | null = null;
   const add = (icon: string, name: string, text: string, lesson: Lesson | null, foe: OpponentSpec, shown: (s: State) => boolean): { el: HTMLElement; play: HTMLButtonElement | null; note: HTMLElement; shown: (s: State) => boolean } => {
@@ -401,6 +415,7 @@ function rulesView(game: Game): View {
   ];
   return {
     root,
+    count: (s) => rows.reduce((n, r) => n + (r.play && r.shown(s) ? 1 : 0), 0),
     update: (s) => {
       const busy = game.dueling() && !game.teaching();
       if (on && !game.teaching()) {
@@ -417,34 +432,14 @@ function rulesView(game: Game): View {
   };
 }
 
-/** Creates the Arena tab: Laurel header, Duels, Perks, and Rules. */
+/** Creates the Arena tab: Duels with the Laurel balance, Perks, and Rules. */
 export function arenaPage(game: Game, tabs: Tabs): Page {
-  const page = tabbedPage(
-    tabs,
-    TAB.arena,
-    [
-      { name: "Duels", view: duelsView(game) },
-      { name: "Perks", view: perksView(game), visible: (s) => PERK_IDS.some((id) => earnedPerk(s, id)) },
-      { name: "Rules", view: rulesView(game) },
-    ],
-    (root) => {
-      root.classList.add("arena-page");
-      const refund = button("", () => game.refundAllArena(), "small");
-      refund.title = `Refund all abilities (${REFUND_SEC} s rest)`;
-      const balance = glyphed(line(root, "Laurels", refund), ICON.laurels);
-      balance.el.classList.add("arena-head");
-      return (s) => {
-        const earned = laurelsEarned(s);
-        const spent = laurelsSpent(s);
-        const have = earned - spent;
-        setHtml(balance.value, earned > 0 ? `<b>${have}</b> <span class="faint">/ ${earned}</span>` : "<b>0</b>");
-        setShown(refund, earned > 0);
-        if (earned > 0) {
-          setTextOf(refund, spent, refundAllText);
-          setOff(refund, spent === 0 || !arenaOpen(s));
-        }
-      };
-    },
-  );
+  const rules = rulesView(game);
+  const page = tabbedPage(tabs, TAB.arena, [
+    { name: "Duels", view: duelsView(game) },
+    { name: "Perks", view: perksView(game), visible: (s) => PERK_IDS.some((id) => earnedPerk(s, id)) },
+    { name: "Rules", view: rules, news: rules.count, greet: (s) => laurelsEarned(s) === 0 },
+  ]);
+  page.root.classList.add("arena-page");
   return page;
 }

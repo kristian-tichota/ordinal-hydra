@@ -7,12 +7,17 @@ export interface Subtab {
   name: string;
   view: View;
   visible?: (s: State) => boolean;
+  /** Count of entries; growth marks the sub-tab as new. */
+  news?: (s: State) => number;
+  /** Whether the sub-tab is marked as new from the first update. */
+  greet?: (s: State) => boolean;
 }
 
 /** Sub-tabs inside a page; the strip shows once two are revealed. */
 class Subtabs {
   private readonly nav = h("nav", "subtabs");
   private readonly buttons: HTMLButtonElement[];
+  private readonly seen: number[];
   private current = 0;
 
   constructor(
@@ -30,6 +35,7 @@ class Subtabs {
       e.view.root.setAttribute("role", "tabpanel");
       return b;
     });
+    this.seen = entries.map(() => 0);
     parent.append(this.nav);
     for (const e of entries) parent.append(e.view.root);
     this.select(0);
@@ -48,6 +54,12 @@ class Subtabs {
         this.tabs.flag(this.tab);
       }
       setShown(b, on);
+      const news = this.entries[i].news?.(s) ?? 0;
+      if (on && news > this.seen[i] && i !== this.current) {
+        if (this.tabs.primed) this.tabs.flag(this.tab);
+        if (this.tabs.primed || this.entries[i].greet?.(s)) setClass(b, "new", true);
+      }
+      this.seen[i] = news;
       if (on) {
         shown++;
         if (first < 0) first = i;

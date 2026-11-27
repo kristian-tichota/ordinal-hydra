@@ -35,6 +35,7 @@ Feature: Arena
     And rows list open tiers first, then gated tiers, then won opponents
     And regrowth steps and laws form one pick group with exactly one marked option
     And a lost duel ends on a dimmed total
+    And a refund announces its Laurels and the rest it causes
 
   Scenario: Lessons
     Given the Rules sub-tab, which lists the base rule and each revealed regrowth law, Brood, Aspect, and single-rule opponent
@@ -44,6 +45,8 @@ Feature: Arena
     And the header names the setup, a start drop and a changed hydra show before the first cut, and the result reads as the total
     And the lesson pays nothing and rests nobody
     And no lesson combines rules or shows a rule before its subject is revealed
+    And the Rules sub-tab is marked as new when a rule is revealed, and until the first win
+    And starting a duel ends a running lesson
 
   Scenario: Weight classes
     Given a tier in a shared weight class

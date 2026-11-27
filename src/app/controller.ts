@@ -1,6 +1,6 @@
 import Decimal from "break_eternity.js";
 import { sound } from "../audio/sound";
-import { type Ability, CORE, KEY_UPGRADES, type Lesson, PERKS, PUZZLES, type PerkId, SOUND, type Seat, type Style } from "../config";
+import { type Ability, CORE, KEY_UPGRADES, type Lesson, PERKS, PUZZLES, type PerkId, REFUND_REST_MS, SOUND, type Seat, type Style } from "../config";
 import * as act from "../game/actions";
 import * as arena from "../game/arena";
 import * as col from "../game/collapse";
@@ -165,10 +165,11 @@ export class Controller implements Game {
   exitOmega = (): void => this.redraw(omega.exitOmega(this.s));
 
   duel = (style: Style): void => {
-    if (this.duelShow.active || this.puzzleShow.active) return;
+    if (this.puzzleShow.active || (this.duelShow.active && !this.duelShow.teaching)) return;
     const s = this.s;
     const result = arena.resolve(s, style);
     if (!result) return;
+    this.duelShow.stop();
     this.lastStyle = style;
     const pay = (): void => {
       if (this.s !== s) return;
@@ -186,8 +187,9 @@ export class Controller implements Game {
     }
     pay();
     const foe = arena.opponent(style);
-    const tail = result.after > result.before ? ` · ${rewardText(result.laurels, result.apples)}` : ` · Rest ${Math.ceil(result.restMs / 1000)} s`;
-    this.ui.toast(`${foe.name} · ${strengthText(result.strength)} · ${result.after}/${foe.tiers.length}${tail}`, "duel");
+    const won = result.after > result.before;
+    this.ui.toast(`${foe.name} ${result.after}/${foe.tiers.length} · Σ ${strengthText(result.strength)}${won ? "" : ` · Lost · rest ${Math.ceil(result.restMs / 1000)} s`}`, "duel");
+    if (won) this.ui.toast(rewardText(result.laurels, result.apples), "duel-pay");
   };
 
   lesson = (style: Style, rules: Rules, lesson: Lesson, who: string, text: string): void => {
@@ -204,6 +206,11 @@ export class Controller implements Game {
     this.fit();
   };
 
+  private refunded(act: () => boolean): void {
+    const before = arena.laurels(this.s);
+    if (act()) this.ui.toast(`Refund +${arena.laurels(this.s) - before} · rest ${Math.round(REFUND_REST_MS / 1000)} s`, "refund");
+  }
+
   teaching = (): boolean => this.duelShow.teaching;
   dueling = (): boolean => this.duelShow.active || this.puzzleShow.active;
   buySteady = (): void => void arena.buySteady(this.s);
@@ -214,8 +221,8 @@ export class Controller implements Game {
   buyBrood = (): void => void arena.buyBrood(this.s);
   pickGiftMode = (mode: GiftMode): void => void arena.pickGiftMode(this.s, mode);
   useAspect = (i: number): void => void arena.useAspect(this.s, i);
-  refundAbility = (kind: Ability, i?: number): void => void arena.refundAbility(this.s, kind, i);
-  refundAllArena = (): void => void arena.refundAll(this.s);
+  refundAbility = (kind: Ability, i?: number): void => this.refunded(() => arena.refundAbility(this.s, kind, i));
+  refundAllArena = (): void => this.refunded(() => arena.refundAll(this.s));
   togglePerk = (id: PerkId): void => void arena.togglePerk(this.s, id);
   placeLeaf = (r: number, k: number): void => void tree.placeLeaf(this.s, r, k);
   pickLeaf = (r: number, k: number): void => void tree.pickLeaf(this.s, r, k);

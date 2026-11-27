@@ -123,6 +123,11 @@ sup {
   grid-row: 1;
   pointer-events: none !important;
   min-width: 0;
+  transition: opacity 0.3s;
+}
+
+body:has(> .duel:not(.puzzle):not([hidden])) .hud {
+  opacity: 0.4;
 }
 
 .hardy {
@@ -1151,12 +1156,7 @@ button.arm::after {
   box-shadow: none;
 }
 
-.arena-page .arena-head {
-  margin: 0 0 6px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--line);
-  min-height: 28px;
-}
+
 
 .arena-page .subtabs {
   margin: 4px 0 8px;
@@ -1206,6 +1206,19 @@ button.arm::after {
   font-size: 11.5px;
 }
 
+.arena-build .arena-head {
+  margin: 0 0 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+  min-height: 28px;
+}
+
+.arena-build .arena-head > .name {
+  min-width: 0;
+  font-size: inherit;
+}
+
+.arena-perks .row > button,
 .arena-build .row > button:not(.small) {
   min-width: 50px;
   padding: 3px 9px;
@@ -1325,7 +1338,7 @@ button.arm::after {
   align-items: center;
   gap: 3px;
   font-weight: 600;
-  color: var(--strong);
+  color: var(--text);
 }
 
 .foe-row.done > :not(.rule),
@@ -1874,7 +1887,7 @@ body.staged > .badge {
 }
 
 .duel .total {
-  font-size: 17px;
+  font-size: clamp(17px, 2.4vw, 26px);
   font-weight: 800;
   color: var(--hydra);
   min-height: 1.3em;
