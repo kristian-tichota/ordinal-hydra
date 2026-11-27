@@ -351,7 +351,7 @@ export class Muster {
   private readonly lead = new Int16Array(PAIRS);
   /** Per folding pair: its place among its group, from 0 beside the lead to 1. */
   private readonly far = new Float32Array(PAIRS);
-  /** Per pair: a queue member that folds (1) or unfolds (2), or its rigid part (3, 4). */
+  /** Per pair: queue member folding (1) or unfolding (2), or a rigid part (3, 4). */
   private readonly shade = new Uint8Array(PAIRS);
   private readonly src = new Int16Array(PAIRS);
   private readonly headA = new Int16Array(PAIRS + 1);
