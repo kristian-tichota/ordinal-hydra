@@ -8,7 +8,7 @@ import { bigText, numText } from "../math/magnitude";
 import { type Term, cmp, isSucc, isZero, nat, natSum } from "../math/ordinal";
 import { ICON, goalHtml, rewardHtml } from "../ui/format";
 import type { Ui } from "../ui/ui";
-import { Fronds, IDLE, SOW, SWEEP } from "./frond";
+import { Fronds, IDLE, SOW, SWEEP, WILT } from "./frond";
 import type { HydraView } from "./hydra";
 import { Figure, Muster, Tracer } from "./muster";
 import { Palette } from "./palette";
@@ -36,12 +36,14 @@ const FALL: Keyframe[] = [
 const BUMP_MS = 280;
 const TICK_MS = 180;
 const FALL_MS = 420;
-const LEAD_S = 1.05;
-const ENTER_S = 0.9;
-const LEAVE_S = 0.75;
+const LEAD_S = 1.15;
+const ENTER_S = 1;
+const LEAVE_S = 0.85;
 const EYES_S = 0.09;
 const FADE_S = 0.14;
 const LIFT_S = 1.2;
+const WILT_RATE = 3;
+const ARRIVE: Keyframe[] = [{ opacity: 0 }, { opacity: 0, offset: 0.25 }, { opacity: 1 }];
 const STAND_S = 0.4;
 const HOLD_S = 1.5;
 const WON_HOLD_S = 2;
@@ -143,8 +145,14 @@ export class DuelShow {
   private lifted = false;
   /** Whether the running beat of a lesson is that change. */
   private lifting = false;
-  /** Units of the Gift that a lesson has yet to show as root heads. */
+  /** Units of the Gift that a lesson has yet to show as root heads, and those that have left the counter. */
   private gift = 0;
+  private paid = 0;
+  /** Goal that the change in flight was last paired for. */
+  private aimX = 0;
+  private aimY = 0;
+  private aimS = 0;
+  private boxed = false;
   private last = 0;
   private readonly cues: Cue[] = [];
   private dark = false;
@@ -218,6 +226,7 @@ export class DuelShow {
   private room = 0;
   private countAnim: Animation | null = null;
   private totalAnim: Animation | null = null;
+  private rootAnim: Animation | null = null;
 
   constructor(
     private readonly view: HydraView,
@@ -225,7 +234,7 @@ export class DuelShow {
     private readonly ui: Ui,
     parent: Container,
   ) {
-    this.pen = new SpritePen(tex, view.headShape);
+    this.pen = new SpritePen(tex, view.headShapes);
     this.tracer = new Tracer((role, fade, depth) => this.pen.ink(role, fade, depth));
     this.disc = centered(tex.disc, this.token);
     this.glyph = centered(tex.emblems[0], this.token);
@@ -353,6 +362,9 @@ export class DuelShow {
     this.write(this.live);
     if (lesson) this.frame();
     this.lifted = !this.intro && f.aspects.includes("spire");
+    this.boxed = this.lesson;
+    this.aimS = NaN;
+    if (this.fromView) this.rootAnim = this.playAnim(duel.root, this.rootAnim, ARRIVE, ENTER_S * 1000);
     this.shift = IN;
     this.shifted = 0;
     this.held = true;
@@ -366,9 +378,10 @@ export class DuelShow {
   /** Places the duel hydra and pairs it with the figure the change starts from. */
   private aim(): void {
     const f = this.fronds;
-    this.atX = f.x = this.goalX;
-    this.atY = f.y = this.goalY;
-    f.scale = this.goalS;
+    this.atX = f.x = this.aimX = this.goalX;
+    this.atY = f.y = this.aimY = this.goalY;
+    f.scale = this.aimS = this.goalS;
+    f.poise();
     this.trace(this.there, 0);
     this.muster.set(this.here, this.there, this.lifted);
   }
@@ -433,10 +446,17 @@ export class DuelShow {
     this.stageTop = top;
     const h = Math.max(120, v.y + v.h - top);
     const f = this.fronds;
-    const minX = this.lesson ? this.boxMinX : f.boxMinX;
-    const maxX = this.lesson ? this.boxMaxX : f.boxMaxX;
-    const minY = this.lesson ? this.boxMinY : f.boxMinY;
-    const maxY = this.lesson ? this.boxMaxY : f.boxMaxY;
+    if (!this.lesson && (f.spread || !this.boxed)) {
+      this.boxed = true;
+      this.boxMinX = f.boxMinX;
+      this.boxMaxX = f.boxMaxX;
+      this.boxMinY = f.boxMinY;
+      this.boxMaxY = f.boxMaxY;
+    }
+    const minX = this.boxMinX;
+    const maxX = this.boxMaxX;
+    const minY = this.boxMinY;
+    const maxY = this.boxMaxY;
     const pad = this.lesson ? LESSON_PAD : FIT_PAD;
     const bw = Math.max(200, maxX - minX);
     const bh = Math.max(this.lesson ? LESSON_FLOOR : 180, maxY - minY);
@@ -447,13 +467,13 @@ export class DuelShow {
     this.token.position.set(v.x + v.w - TOKEN_INSET, top + TOKEN_INSET);
     this.disc.scale.set(TOKEN / DISC_RADIUS);
     this.glyph.scale.set((TOKEN * GLYPH) / EMBLEM_SIZE);
-    if (this.shift === IN) this.aim();
+    if (this.shift === IN && (this.goalX !== this.aimX || this.goalY !== this.aimY || this.goalS !== this.aimS)) this.aim();
   }
 
   /** Shortens the rest of the duel; a second call ends the beats. */
   hurry(): void {
     if (!this.active || this.phase !== BLOWS) return;
-    if (this.hurried) return this.finish();
+    if (this.hurried) return this.cut();
     this.hurried = true;
     this.endAt = Math.min(this.endAt, this.elapsed / 1000 + HURRY_S);
   }
@@ -462,8 +482,14 @@ export class DuelShow {
   skip(): void {
     if (!this.active) return;
     if (this.lesson) this.end(true);
-    else if (this.phase === BLOWS) this.finish();
+    else if (this.phase === BLOWS) this.cut();
     else if (this.phase === HOLD) this.clock = this.span;
+  }
+
+  /** Ends the beats at once, or speeds up the death of the hydra. */
+  private cut(): void {
+    if (this.beating && this.fronds.kind === WILT) this.rate = WILT_RATE;
+    else this.finish();
   }
 
   update(dt: number): void {
@@ -508,7 +534,7 @@ export class DuelShow {
     const t = Math.max(0, Math.min(1, (this.shifted - lead) / (ENTER_S - lead)));
     this.view.world.alpha = this.fromView ? 1 - smooth(this.shifted / EYES_S) : 0;
     this.token.alpha = smooth(t * 2);
-    this.muster.draw(this.pen, (this.mustered = t));
+    this.muster.draw(this.pen, (this.mustered = t), false, this.view.world.alpha);
     if (t >= 1) this.shift = STILL;
   }
 
@@ -534,7 +560,7 @@ export class DuelShow {
     world.alpha = smooth((this.shifted - LEAVE_S + EYES_S) / EYES_S);
     this.token.alpha = 1 - smooth(t * 2);
     this.pen.begin();
-    this.muster.draw(this.pen, (this.mustered = t));
+    this.muster.draw(this.pen, (this.mustered = t), false, world.alpha);
     this.pen.end();
     if (this.shifted >= LEAVE_S) this.settle();
   }
@@ -702,6 +728,7 @@ export class DuelShow {
       const box = this.ui.duel.count.getBoundingClientRect();
       fronds.sow(shown, grown, box.left + box.width / 2, box.bottom - box.height * 0.3);
       this.gift = 0;
+      this.paid = 0;
       this.intro = cmp(grown, f.ord) === 0 ? null : grown;
     } else {
       this.trace(this.here, 0);
@@ -722,8 +749,9 @@ export class DuelShow {
 
   /** Shows the counter after k units of the Gift have left it. */
   private pay(k: number): void {
+    if (k === this.paid) return;
+    this.paid = k;
     const html = numText(this.fighter.rawN0 + this.fighter.brood - k);
-    if (html === this.live) return;
     this.live = html;
     this.write(html);
     this.countAnim = this.playAnim(this.ui.duel.count, this.countAnim, TICK, TICK_MS);
@@ -829,6 +857,7 @@ export class DuelShow {
       this.shifted = 0;
       this.fromView = false;
       this.lifted = false;
+      this.aimS = NaN;
       if (stands) plan.still(fronds);
       else fronds.empty();
     } else if (plan.reached && plan.battle !== before) {

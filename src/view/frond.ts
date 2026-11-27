@@ -14,6 +14,8 @@ export interface Pen {
   head(x: number, y: number, angle: number, size: number, fade: number, alpha: number, depth?: number): void;
   /** Draws a line with round ends. */
   stroke(x0: number, y0: number, x1: number, y1: number, width: number, role: number, alpha: number): void;
+  /** Names the place in its queue, from 0 at the front, of the neck drawn next. */
+  queue?(u: number): void;
 }
 
 export const IDLE = 0;
@@ -120,6 +122,7 @@ const SOW_SPAN = 2;
 const SOW_FLY = 0.55;
 const SOW_GROW = 0.5;
 const SOW_TAIL = 0.15;
+const SOW_MOST = 64;
 const SEED = 6.5;
 const SEED_SIZE = 0.4;
 
@@ -225,6 +228,8 @@ export class Fronds {
   hold = 0;
   /** Whether the runs stand on one active Spire trunk above the body. */
   lift = false;
+  /** Whether the live bounds hold any neck. */
+  spread = false;
   /** Whether the trunk stands before and after the beat: 0 or 1. */
   trunkFrom = 0;
   trunkTo = 0;
@@ -307,6 +312,7 @@ export class Fronds {
   private seedX = 0;
   private seedY = 0;
   private seedStep = 0;
+  private seeds = 0;
 
   /** Sets the stems that wait behind the Spire stem before and after the beat; fresh ones leave the stem. */
   setQueue(exp: Ord, before: number, after: number, fresh: boolean): void {
@@ -419,19 +425,23 @@ export class Fronds {
     this.load(before, after);
     this.set(SOW);
     const k = this.n - 1;
-    const seeds = k >= 0 && this.exps[k].length === 0 ? Math.max(0, Math.min(SHOWN, this.ca[k]) - this.cb[k]) : 0;
+    this.seeds = k >= 0 && this.exps[k].length === 0 ? clamp(this.ca[k] - this.cb[k], 0, SOW_MOST) : 0;
     this.seedX = x;
     this.seedY = y;
-    this.seedStep = Math.min(SOW_STEP, SOW_SPAN / Math.max(1, seeds));
-    this.dur = SOW_LEAD + Math.max(0, seeds - 1) * this.seedStep + SOW_FLY + SOW_GROW + SOW_TAIL;
+    this.seedStep = Math.min(SOW_STEP, SOW_SPAN / Math.max(1, this.seeds));
+    this.dur = SOW_LEAD + Math.max(0, this.seeds - 1) * this.seedStep + SOW_FLY + SOW_GROW + SOW_TAIL;
   }
 
   /** Returns the seeds that have left for the body at beat share t. */
   sown(t: number): number {
-    if (this.kind !== SOW) return 0;
-    const k = this.n - 1;
-    const seeds = k >= 0 ? Math.max(0, this.ca[k] - this.cb[k]) : 0;
-    return clamp(Math.floor((t * this.dur - SOW_LEAD) / this.seedStep) + 1, 0, seeds);
+    return this.kind === SOW ? clamp(Math.floor((t * this.dur - SOW_LEAD) / this.seedStep) + 1, 0, this.seeds) : 0;
+  }
+
+  /** Sets the band over the bare root heads to its goal at once. */
+  poise(): void {
+    let necks = 0;
+    for (let k = 0; k < this.n; k++) if (this.exps[k].length > 0 && this.cb[k] > 0) necks = 1;
+    this.cover = this.aegis ? necks : 0;
   }
 
   /** Plays a chain of cuts that lowers the front crown to `to` heads; vast makes every frond endless. */
@@ -696,9 +706,11 @@ export class Fronds {
     };
     const counts = this.kind === IDLE ? this.cb : this.ca;
     const seats = this.kind === IDLE ? this.vb : this.va;
+    let necks = this.lift;
     for (let k = 0; k < this.n; k++) {
       const m = counts[k] > 0 ? num(counts[k]) : num(this.cb[k]);
       if (m <= 0) continue;
+      necks = true;
       const v = counts[k] > 0 ? seats[k] : this.vb[k];
       const exp = this.exps[k];
       const leaf = exp.length === 0;
@@ -725,6 +737,7 @@ export class Fronds {
     this.boxMaxX = maxX;
     this.boxMinY = minY;
     this.boxMaxY = maxY;
+    this.spread = necks;
   }
 
   private set(kind: number): void {
@@ -977,6 +990,7 @@ export class Fronds {
       const grown = clamp((limit - u) * 2, 0, 1);
       if (u < 0) this.pl *= 1 + u * 0.35;
       else if (grown < 1 && limit < SHOWN) this.pl *= GROW_FROM + (1 - GROW_FROM) * grown;
+      this.pen.queue?.(i);
       this.copy(exp, alpha * fade * grown, null, 0);
     }
   }
@@ -1061,6 +1075,7 @@ export class Fronds {
         const sub = s * this.cs;
         if (sub < CROWN_FOLD) continue;
         const copyFade = t.coef > SHOWN ? clamp((cap - 2 - u) / 4, 0, 1) : 1;
+        this.pen.queue?.(u);
         this.limb(x, y, a, s, t.exp, null, this.co, this.cl, this.cs, copyFade * tailFade, depth);
       }
     }
@@ -1199,6 +1214,7 @@ export class Fronds {
       if (lose <= 0.01) continue;
       const ex = x + (hx - x) * lose;
       const ey = y + (hy - y) * lose;
+      pen.queue?.(lone && c <= 4 ? 0 : i);
       pen.line(x, y, ex, ey, Math.max(0.6, STALK_W * S * (s * this.cs) ** 0.85), NECK, fade, this.alpha * far * lose, tone);
       pen.head(ex, ey, ang, hs * lose, fade, this.alpha * far, tone);
     }

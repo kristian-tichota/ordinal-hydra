@@ -12,9 +12,8 @@ import type { Figure } from "./muster";
 import { Necks } from "./necks";
 import { Palette, toneOf } from "./palette";
 import { FREE, LIVE, SLOTS, Slots, UNPAINTED } from "./slots";
-import type { Texture } from "pixi.js";
 import { Spring } from "./spring";
-import type { Textures } from "./textures";
+import type { HydraAtlas, Textures } from "./textures";
 import type { TreeBuf } from "./tree";
 
 const POPS = 96;
@@ -107,9 +106,9 @@ export class HydraView {
     if (id !== prev) this.fit();
   }
 
-  /** Texture of the head silhouette. */
-  get headShape(): Texture {
-    return this.heads.shape;
+  /** Textures of the head silhouette and its eyes. */
+  get headShapes(): HydraAtlas {
+    return this.heads.shapes;
   }
 
   /** Writes the hydra as it was last drawn into a figure in screen pixels. */

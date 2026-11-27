@@ -154,13 +154,21 @@ export class Necks {
 
   /** Writes the drawn neck of slot s into figure node i in screen pixels. */
   pose(s: number, fig: Figure, i: number, cx: number, cy: number, scale: number, colors: ArrayLike<number>): void {
-    const pos = this.positions;
     let mean = 0;
     for (let k = 0; k < BENDS; k++) {
-      const v = s * FLOATS + ((k * SEG) / (BENDS - 1)) * 4;
-      const w = Math.hypot(pos[v] - pos[v + 2], pos[v + 1] - pos[v + 3]) * scale;
+      const v = Math.round((k * SEG) / (BENDS - 1)) * 4;
+      const pos = this.positions;
+      const at = s * FLOATS + v;
+      const w = Math.hypot(pos[at] - pos[at + 2], pos[at + 1] - pos[at + 3]) * scale;
       mean += w / BENDS;
-      fig.bend(i, k, cx + ((pos[v] + pos[v + 2]) / 2) * scale, cy + ((pos[v + 1] + pos[v + 3]) / 2) * scale, w);
+      fig.bend(i, k, cx + ((pos[at] + pos[at + 2]) / 2) * scale, cy + ((pos[at + 1] + pos[at + 3]) / 2) * scale, w);
+      for (let j = 0; j < 2; j++) {
+        const b = s * 2 + j;
+        const lens = this.lensPositions;
+        const la = b * FLOATS + v;
+        if (this.lensOpen[b] <= 0 || this.lensAlpha[b] <= 0.01) continue;
+        fig.strand(i, j, k, cx + ((lens[la] + lens[la + 2]) / 2) * scale, cy + ((lens[la + 1] + lens[la + 3]) / 2) * scale, Math.hypot(lens[la] - lens[la + 2], lens[la + 1] - lens[la + 3]) * scale, this.lensAlpha[b]);
+      }
     }
     fig.width[i] = mean;
     fig.tint[i] = colors[this.tone[s]];

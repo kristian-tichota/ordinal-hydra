@@ -312,7 +312,11 @@ class Sketch implements Brush {
     if (v[6] > 0.01) this.segs.push(v);
   }
 
+  bar(): void {}
+
   dot(): void {}
+
+  eyes(): void {}
 
   arrow(...v: number[]): void {
     if (v[5] > 0.01 && v[3] >= 0.6) this.heads.push(v);

@@ -1,4 +1,4 @@
-import { Container, Sprite, type Texture } from "pixi.js";
+import { Container, Sprite } from "pixi.js";
 import type { Heartbeat } from "./body";
 import type { Moods } from "./mood";
 import { BUST, type Figure } from "./muster";
@@ -80,9 +80,9 @@ export class Heads {
     for (const s of [...this.miniKnot, ...this.stem, ...this.mini, ...this.miniEyes]) s.visible = false;
   }
 
-  /** Texture of the head silhouette. */
-  get shape(): Texture {
-    return this.atlas.body;
+  /** Textures of the head silhouette and its eyes. */
+  get shapes(): HydraAtlas {
+    return this.atlas;
   }
 
   /** Whether slot s was drawn. */
@@ -93,8 +93,18 @@ export class Heads {
   /** Writes the drawn head or knot of slot s into figure node i. */
   pose(s: number, fig: Figure, i: number, scale: number, leaf: boolean): void {
     const core = this.core[s];
-    if (leaf) fig.head(i, core.scale.y * HEAD.unit * BUST * scale, Math.PI / 2 - core.rotation, core.tint, core.alpha);
-    else fig.knot(i, core.scale.x * DISC_RADIUS * scale, core.tint, core.alpha);
+    if (!leaf) return fig.knot(i, core.scale.x * DISC_RADIUS * scale, core.tint, core.alpha);
+    const unit = HEAD.unit * BUST * scale;
+    const fx = Math.sin(core.rotation);
+    const fy = -Math.cos(core.rotation);
+    const ghost = this.ghost[s];
+    const eyes = this.eyes[s];
+    fig.head(i, core.scale.y * unit, Math.PI / 2 - core.rotation, core.tint, core.alpha);
+    if (ghost.visible) fig.shade(i, Math.hypot(ghost.x - core.x, ghost.y - core.y) * scale, ghost.scale.y * unit, ghost.tint, ghost.alpha);
+    if (!eyes.visible) return;
+    const dx = (eyes.x - core.x) * scale;
+    const dy = (eyes.y - core.y) * scale;
+    fig.gaze(i, this.atlas.eyes.indexOf(eyes.texture), dx * -fy + dy * fx, dx * fx + dy * fy, eyes.tint);
   }
 
   setTheme(palette: Palette): void {
