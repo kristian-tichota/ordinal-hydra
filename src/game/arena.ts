@@ -170,19 +170,6 @@ export function loadout(s: State, style: Style): Loadout {
   return { rules, fighter: prepare(rules, fighter(s, duelClass(s, style))) };
 }
 
-/** Returns the effective starting parameters shown on an opponent row. */
-export function duelStart(s: State, style: Style): { regrowth: Regrowth; n0: number; rawN0: number; brood: number; divisor: number; canopy: boolean; pulse: boolean; aspects: AspectId[]; from: number; trimmed: boolean } {
-  const rules = duelRules(s, style);
-  const w = weighIn(s, duelClass(s, style));
-  const aspects = wornAspects(s);
-  const brood = broodCount(s);
-  const from = startCount(s, w.base);
-  const rawN0 = from;
-  const n0 = rules.lull || aspects.includes("spire") ? 1 : rawN0;
-  const divisor = rules.hubris ? Math.max(1, rawN0) : 1;
-  return { regrowth: pickedRegrowth(s), n0, rawN0, brood, divisor, canopy: Boolean(rules.volley || aspects.includes("aegis")), pulse: aspects.includes("hydria"), aspects, from, trimmed: w.trimmed };
-}
-
 export function strengthVs(s: State, style: Style): Strength {
   const l = loadout(s, style);
   return evaluate(l.rules, l.fighter);

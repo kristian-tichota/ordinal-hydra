@@ -1274,15 +1274,8 @@ button.arm::after {
   color: var(--faint);
 }
 
-.foe-row .stats {
-  grid-column: 1 / -1;
-  font-size: 11.5px;
-  line-height: 1.3;
+.foe-row .cls {
   color: var(--text);
-}
-
-.foe-row .stats .drop {
-  color: var(--foe);
 }
 
 .foe-row .allies {
@@ -2827,7 +2820,7 @@ kbd {
   opacity: 0.45;
 }
 
-.foe-row .stats .bolt {
+.foe-row .cls .bolt {
   display: inline-flex;
   width: 1.1em;
   height: 1.1em;
@@ -2836,7 +2829,7 @@ kbd {
   color: var(--strong);
 }
 
-.foe-row .stats .bolt svg {
+.foe-row .cls .bolt svg {
   width: 100%;
   height: 100%;
 }

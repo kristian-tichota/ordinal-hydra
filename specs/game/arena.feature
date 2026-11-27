@@ -27,11 +27,10 @@ Feature: Arena
     Then opponent rules interact with Regrowth, Gift, and Aspects rather than cancelling one-for-one
     And Steady constants, Hardy, Chorus, Rage, Brood, and each Aspect each unlock wins other builds miss
     And Hubris measures the entering counter before Lull or Spire lowers it to 1
-    And each opponent row displays its record, next goal, terse hint, and effective starting parameters
-    And one shared line states the base rule, and each hint states its deviation as a plain action in the same terms
+    And each opponent row displays its record, next goal, weight class, and terse hint, without effective regrowth or starting counter
+    And one shared line states the base rule, and each hint states its deviation as a compact plain action in the same terms
     And an opponent that combines rules names the opponents whose rules it combines
     And a won opponent keeps its hint
-    And a regrowth that Hubris or Hydria lowers is marked on the row and on each cut
 
   Scenario: Weight classes
     Given a tier in a shared weight class

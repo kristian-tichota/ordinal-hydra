@@ -24,7 +24,7 @@ export const STEADY: readonly AbilityStep<Regrowth>[] = [
 
 export const LAWS: readonly AbilityStep<Regrowth>[] = [
   { value: { kind: "lin" }, label: "n", text: "Regrowth = counter", cost: 4, gate: { shifts: 2 } },
-  { value: { kind: "chorus" }, label: "W", text: "Regrowth = necks and heads on the body", cost: 5, gate: { shifts: 2 } },
+  { value: { kind: "chorus" }, label: "W", text: "Regrowth = root necks + root heads", cost: 5, gate: { shifts: 2 } },
 ];
 
 export const REGROWTH: readonly AbilityStep<Regrowth>[] = [...STEADY, ...LAWS];
@@ -41,9 +41,9 @@ export interface AspectSpec {
 }
 
 export const ASPECTS: readonly AspectSpec[] = [
-  { id: "hydria", name: "Hydria", text: "Every cut: counter +1; regrowth halved", glyph: "hydria", cost: 3, gate: { shifts: 3 } },
-  { id: "spire", name: "Spire", text: "Whole hydra on one neck; counter starts at 1", glyph: "spire", cost: 5, gate: { shifts: 2 } },
-  { id: "aegis", name: "Aegis", text: "Largest neck is cut first", glyph: "shield", cost: 5, gate: { shifts: 4 } },
+  { id: "hydria", name: "Hydria", text: "Every cut: counter +1 · regrowth ÷ 2", glyph: "hydria", cost: 3, gate: { shifts: 3 } },
+  { id: "spire", name: "Spire", text: "Hydra on one root neck · counter drops to 1", glyph: "spire", cost: 5, gate: { shifts: 2 } },
+  { id: "aegis", name: "Aegis", text: "Largest root neck cut first", glyph: "shield", cost: 5, gate: { shifts: 4 } },
 ];
 
 export const REST_MS = 15000;
@@ -61,7 +61,7 @@ export const GIFT: readonly AbilityStep<number>[] = [
   { value: 16, label: "+16", cost: 2, gate: { shifts: 5 } },
 ];
 
-export const BROOD = { name: "Brood", text: "Gift becomes heads on the body", cost: 2, gate: { shifts: 2 } as Gate } as const;
+export const BROOD = { name: "Brood", text: "Gift as root heads", cost: 2, gate: { shifts: 2 } as Gate } as const;
 
 export const CLOCK_BASE = 0.2;
 
@@ -107,7 +107,7 @@ export const CLASSES: Readonly<Record<ClassId, WeightClass>> = {
   doubleExponential: { name: "Double exponential", base: 3, bound: omegaPow(OMEGA) },
 };
 
-export const DUEL_RULE = "Head on the body: counter +1 · Head on a neck: r copies of that neck";
+export const DUEL_RULE = "Root head: counter +1 · Other head: neck × regrowth";
 
 /** A count goal: a number, 10^e, 10^10^ee, 10↑↑tower, or f at a CNF index applied to 10. */
 export type TierGoal = number | { e: number } | { ee: number } | { tower: number } | { fgh: string };
@@ -143,7 +143,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "heracles",
     name: "Heracles",
     glyph: "club",
-    text: "No extra rule",
+    text: "No rule",
     rules: {},
     gate: {},
     tiers: [
@@ -158,7 +158,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "orpheus",
     name: "Orpheus",
     glyph: "note",
-    text: "Counter resets to 1 after each neck on the body",
+    text: "Counter drops to 1 at start and after each root neck",
     rules: { lull: true },
     gate: { markups: 1 },
     tiers: [
@@ -171,7 +171,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "iolaus",
     name: "Iolaus",
     glyph: "flame",
-    text: "No regrowth from the body; counter +1 instead",
+    text: "Root regrowth becomes counter +1",
     rules: { torch: true },
     gate: { shifts: 2 },
     tiers: [
@@ -184,7 +184,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "medea",
     name: "Medea",
     glyph: "drop",
-    text: "Regrowth drains the counter; 0 ends the duel",
+    text: "Counter −⅓ of each regrowth · 0 ends duel",
     rules: { blood: true },
     gate: { shifts: 4 },
     tiers: [
@@ -196,7 +196,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "apollo",
     name: "Apollo",
     glyph: "arrow",
-    text: "Cuts the largest neck first",
+    text: "Largest root neck cut first",
     rules: { volley: true },
     gate: { shifts: 2 },
     tiers: [
@@ -208,7 +208,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "nemesis",
     name: "Nemesis",
     glyph: "scales",
-    text: "Higher starting counter, less regrowth",
+    text: "Regrowth ÷ start counter",
     rules: { hubris: true },
     gate: { shifts: 3 },
     tiers: [tier("polynomial", { e: 12 }, 1, 6, { perk: "headStart" })],

@@ -10,7 +10,6 @@ import {
   buySteady,
   canDuel,
   classLimit,
-  duelStart,
   earnedPerk,
   fight,
   gateMet,
@@ -305,7 +304,7 @@ describe("arena", () => {
     expect([pickGiftMode(s, "rage"), activeGiftMode(s)]).toEqual([true, "rage"]);
   });
 
-  it("wears one Aspect at a time, lets Hubris read the entering counter before Spire, and reports start parameters accurately", () => {
+  it("wears one Aspect at a time and lets Hubris read the entering counter before Spire", () => {
     const s = fresh();
     s.best.shifts = 4;
     s.best.markups = 1;
@@ -316,15 +315,14 @@ describe("arena", () => {
     expect([wornAspects(s), wornMask(s)]).toEqual([["hydria"], 1]);
     expect(useAspect(s, 1)).toBe(true);
     expect([wornAspects(s), wornMask(s)]).toEqual([["spire"], 2]);
-    expect(duelStart(s, "heracles").n0).toBe(1);
-    expect(duelStart(s, "nemesis").divisor).toBe(startCount(s));
+    expect(loadout(s, "heracles").fighter.n0).toBe(1);
+    expect(loadout(s, "nemesis").fighter.divisor).toBe(startCount(s));
     expect(useAspect(s, 2)).toBe(true);
     expect(wornAspects(s)).toEqual(["aegis"]);
     expect(useAspect(s, 2)).toBe(true);
     expect([wornAspects(s), wornMask(s)]).toEqual([[], 0]);
-    expect(duelStart(s, "orpheus").n0).toBe(1);
-    expect(duelStart(s, "heracles").n0).toBe(startCount(s));
-    for (const o of OPPONENTS) expect(duelStart(s, o.id).n0).toBe(loadout(s, o.id).fighter.n0);
+    expect(loadout(s, "orpheus").fighter.n0).toBe(1);
+    expect(loadout(s, "heracles").fighter.n0).toBe(startCount(s));
   });
 
   it("restarts the Arena of a save from before the current ladders", () => {

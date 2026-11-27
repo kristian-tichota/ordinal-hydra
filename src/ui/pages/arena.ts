@@ -1,8 +1,6 @@
 import { ASPECTS, BROOD, CLASSES, DUEL_RULE, GIFT, type Gate, LAWS, OPPONENTS, type OpponentSpec, PERKS, REFUND_REST_MS, REGROWTH, type RuleId, STEADY, type Style, type TierSpec } from "../../config";
-import { PERK_IDS, activeGiftMode, arenaOpen, duelClass, duelStart, earnedPerk, gateMet, laurels, laurelsEarned, laurelsSpent, opponent, ownsRung, pickedGift, pickedRung, regrowthLabel, restLeft, startCount, tierOpen, wornMask } from "../../game/arena";
+import { PERK_IDS, activeGiftMode, arenaOpen, duelClass, earnedPerk, gateMet, laurels, laurelsEarned, laurelsSpent, opponent, ownsRung, pickedGift, pickedRung, restLeft, tierOpen, weighIn, wornMask } from "../../game/arena";
 import type { State } from "../../game/state";
-import { effRegrowth } from "../../math/battle";
-import { numText } from "../../math/magnitude";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setTextOf } from "../dom";
 import { ICON, appleCost, emblemSvg, goalHtml, laurelCost, prose } from "../format";
@@ -17,7 +15,6 @@ const BOLT = `<i class="bolt">${emblemSvg("bolt", "")}</i>`;
 
 const regrowthHtml = (pick: number): string => `r = ${REGROWTH[pick].label}`;
 const restText = (sec: number): string => (sec < 60 ? `${sec} s` : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`);
-const shift = (from: string, to: string): string => (from === to ? `= ${to}` : `= ${from} <b class="drop">→ ${to}</b>`);
 const refundTitle = (name: string, cost: number): string => `Refund ${name} (+${cost} Laurel${cost === 1 ? "" : "s"}, ${REFUND_SEC} s rest)`;
 const refundAllText = (spent: number): string => (spent > 0 ? `Refund · ${spent}` : "Refund");
 const wonTotalText = (won: number): string => `${won}/${TOTAL_TIERS}`;
@@ -45,33 +42,15 @@ function gateFull(g?: Gate): string {
 function giftText(key: number): string {
   const brood = key >= 100;
   const val = GIFT[key % 100].value;
-  if (val === 0) return "n₀ = base";
-  return brood ? `n₀ = base · +${val} heads` : `n₀ = base + ${val}`;
+  if (val === 0) return "Start counter = base";
+  return brood ? `Start counter = base · +${val} root heads` : `Start counter = base + ${val}`;
 }
 
-function dropReason(d: ReturnType<typeof duelStart>): string {
-  const parts: string[] = [];
-  if (d.pulse) parts.push("Halved by Hydria");
-  if (d.divisor > 1) parts.push(`Lowered by the starting counter ${d.divisor}`);
-  return parts.join("; ");
-}
-
-function regrowthShift(d: ReturnType<typeof duelStart>): string {
-  const label = regrowthLabel(d.regrowth);
-  if (d.divisor <= 1 && !d.pulse) return `= ${label}`;
-  const why = dropReason(d);
-  if (d.regrowth.kind !== "const") return `= ${label} <b class="drop" title="${why}">↓</b>`;
-  const to = numText(effRegrowth(d.regrowth.c, d.divisor, d.pulse));
-  return label === to ? `= ${to}` : `= ${label} <b class="drop" title="${why}">→ ${to}</b>`;
-}
-
-function startHtml(s: State, style: Style): string {
-  const d = duelStart(s, style);
-  const cls = CLASSES[duelClass(s, style)];
-  const clsTitle = d.trimmed ? `Zeus trims the hydra to the ${cls.name} limit (base ${cls.base})` : `${cls.name} class (base ${cls.base})`;
-  const clsHtml = `<span title="${clsTitle}">${d.trimmed ? BOLT : ""}${cls.name}</span>`;
-  const head = d.brood > 0 ? ` · +${d.brood} heads` : "";
-  return `${clsHtml} · r ${regrowthShift(d)} · n₀ ${shift(numText(d.trimmed ? d.from : startCount(s)), numText(d.n0))}${head}`;
+function classHtml(s: State, style: Style): string {
+  const id = duelClass(s, style);
+  const cls = CLASSES[id];
+  if (!weighIn(s, id).trimmed) return `${cls.name} · `;
+  return `<span title="Zeus trims the hydra to the ${cls.name} limit">${BOLT}${cls.name}, base ${cls.base}</span> · `;
 }
 
 const wornNames = (mask: number): string =>
@@ -207,13 +186,14 @@ function duelsView(game: Game): View {
     const next = h("span", "next");
     const duel = button("Duel", () => game.duel(spec.id), "primary");
     duel.dataset["mood"] = "fight";
-    const rule = h("div", "rule");
-    const start = h("div", "stats");
-    put(el, name, record, next, duel, rule, start);
+    const cls = h("span", "cls");
+    const hintEl = h("span");
+    const rule = put(h("div", "rule"), cls, hintEl);
+    put(el, name, record, next, duel, rule);
     const recordText = (key: number): string => `${key}/${spec.tiers.length}`;
     const nextHtml = (key: number): string => tierHtml(spec.tiers, key);
     const ruleText = (key: number): string => ruleHtml(spec, key);
-    return { spec, el, record, rule, start, next, duel, recordText, nextHtml, ruleText };
+    return { spec, el, record, cls, hintEl, next, duel, recordText, nextHtml, ruleText };
   });
 
   const updateSteady = (s: State, have: number, pick: number, open: boolean): void => {
@@ -304,7 +284,7 @@ function duelsView(game: Game): View {
     const last = game.lastStyle;
     let won = 0;
     for (const card of cards) {
-      const { spec, el, record, rule, start, next, duel, recordText, nextHtml, ruleText } = card;
+      const { spec, el, record, cls, hintEl, next, duel, recordText, nextHtml, ruleText } = card;
       const tier = s.arena.tiers[spec.id];
       won += Math.min(tier, spec.tiers.length);
       const shown = gateMet(s, spec.gate);
@@ -315,12 +295,12 @@ function duelsView(game: Game): View {
       setTextOf(record, tier, recordText);
       setHtmlOf(next, tier, nextHtml);
       setShown(duel, !done);
-      setShown(start, !done);
-      setHtmlOf(rule, tier, ruleText);
+      setShown(cls, !done);
+      setHtmlOf(hintEl, tier, ruleText);
       if (done) continue;
       const ready = tierOpen(s, spec.id);
       const rest = Math.ceil(restLeft(s, spec.id) / 1000);
-      setHtml(start, startHtml(s, spec.id));
+      setHtml(cls, classHtml(s, spec.id));
       setClass(next, "locked", !ready);
       const gate = spec.tiers[tier]?.gate;
       const locked = !ready;
