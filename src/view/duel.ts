@@ -5,11 +5,12 @@ import { ABILITY_CUES, type Cue, OPPONENTS, PERKS, ROLE, type RuleId, SOLARIZED,
 import { type DuelResult, goalStrength, opponent } from "../game/arena";
 import { BLOW, type Battle, type Fighter, HEADS, type Rules, type Strength, bloodDrain, cmpStrength, seek, shown, strengthHtml, tally } from "../math/battle";
 import { bigText, numText } from "../math/magnitude";
-import { type Term, cmp, isSucc, isZero } from "../math/ordinal";
+import { type Term, cmp, isSucc, isZero, nat, natSum } from "../math/ordinal";
 import { ICON, goalHtml, rewardHtml } from "../ui/format";
 import type { Ui } from "../ui/ui";
-import { Fronds, IDLE, SWEEP } from "./frond";
+import { Fronds, IDLE, SOW, SWEEP } from "./frond";
 import type { HydraView } from "./hydra";
+import { Figure, Muster, Tracer } from "./muster";
 import { Palette } from "./palette";
 import { FULL, Plan, RATE_MAX, WHOLE, paceRate } from "./plan";
 import { SpritePen } from "./pen";
@@ -21,6 +22,11 @@ const BLOWS = 0;
 const FINISH = 1;
 const HOLD = 2;
 
+const STILL = 0;
+const IN = 1;
+const OUT = 2;
+const FADE = 3;
+
 const BUMP: Keyframe[] = [{ transform: "scale(1.3)" }, { transform: "scale(1)" }];
 const TICK: Keyframe[] = [{ transform: "scale(1.12)" }, { transform: "scale(1)" }];
 const FALL: Keyframe[] = [
@@ -30,9 +36,12 @@ const FALL: Keyframe[] = [
 const BUMP_MS = 280;
 const TICK_MS = 180;
 const FALL_MS = 420;
-const LEAD_S = 0.55;
-const RISE_S = 0.55;
-const FADE_S = 0.3;
+const LEAD_S = 1.05;
+const ENTER_S = 0.9;
+const LEAVE_S = 0.75;
+const EYES_S = 0.16;
+const FADE_S = 0.14;
+const LIFT_S = 1.2;
 const STAND_S = 0.4;
 const HOLD_S = 1.5;
 const WON_HOLD_S = 2;
@@ -103,8 +112,8 @@ export interface LessonCaption {
 /** Plays a resolved Arena duel as a frond hydra on its own layer. */
 export class DuelShow {
   active = false;
-  /** Share of the main hydra that the duel hides. */
-  cover = 0;
+  /** Whether the duel holds the main hydra still. */
+  held = false;
   private readonly layer = new Container();
   private readonly pen: SpritePen;
   private readonly fronds = new Fronds();
@@ -117,6 +126,26 @@ export class DuelShow {
   private readonly plan = new Plan();
   private readonly scout = new Plan();
   private readonly shadow = new Fronds();
+  private readonly muster = new Muster();
+  private readonly tracer: Tracer;
+  /** Figures that a change runs between, and a spare for the change in flight. */
+  private here = new Figure();
+  private there = new Figure();
+  private spare = new Figure();
+  /** Change in flight between main and duel hydra, its seconds, and its drawn share. */
+  private shift = STILL;
+  private shifted = 0;
+  private mustered = 0;
+  /** Whether the change starts from the main hydra, and whether its end is paired. */
+  private fromView = false;
+  private aimed = false;
+  /** Whether the change in flight sets the hydra onto its Spire neck. */
+  private lifted = false;
+  /** Whether the running beat of a lesson is that change. */
+  private lifting = false;
+  /** Units of the Gift that a lesson has yet to show as root heads. */
+  private gift = 0;
+  private last = 0;
   private readonly cues: Cue[] = [];
   private dark = false;
   private wash = 0;
@@ -126,7 +155,6 @@ export class DuelShow {
   private clock = 0;
   private wait = 0;
   private span = 0;
-  private age = 0;
   private elapsed = 0;
   private endAt = 0;
   private hurried = false;
@@ -182,8 +210,6 @@ export class DuelShow {
   private verdict = "";
   private tint: number = ROLE.foe;
   private onDone: () => void = () => undefined;
-  private homeX = 0;
-  private homeY = 0;
   private goalX = 0;
   private goalY = 0;
   private goalS = 1;
@@ -199,7 +225,8 @@ export class DuelShow {
     private readonly ui: Ui,
     parent: Container,
   ) {
-    this.pen = new SpritePen(tex);
+    this.pen = new SpritePen(tex, view.headShape);
+    this.tracer = new Tracer((role, fade, depth) => this.pen.ink(role, fade, depth));
     this.disc = centered(tex.disc, this.token);
     this.glyph = centered(tex.emblems[0], this.token);
     this.layer.addChild(this.pen.layer, this.token);
@@ -216,6 +243,10 @@ export class DuelShow {
 
   /** Starts a duel; a lesson plays every cut at the base rate under its caption. */
   start(result: DuelResult, onDone: () => void, lesson: LessonCaption | null = null): void {
+    if (this.active) this.end();
+    this.fromView = !this.layer.visible || this.shift === FADE;
+    if (this.fromView) this.view.pose(this.here);
+    else if (this.shift === OUT && this.aimed) this.bake();
     const spec = opponent(result.style);
     this.lesson = lesson !== null;
     this.plan.literal = this.lesson;
@@ -259,6 +290,7 @@ export class DuelShow {
     this.sumShown = from === f.n0;
     duel.total.textContent = this.sumShown && (this.rules.lull || this.rules.blood) ? `Σ ${numText(f.n0)}` : "";
     duel.verdict.textContent = "";
+    duel.mark(0, 0, "");
     duel.count.classList.toggle("frozen", f.canopy && !f.pulse && !this.rules.blood);
     duel.count.classList.remove("lost");
     this.sum = "";
@@ -275,15 +307,14 @@ export class DuelShow {
       stage.aegis = f.aspects.includes("aegis");
     }
     fronds.armed = !over;
-    fronds.rise = 0;
     this.plan.still(fronds);
     this.intro = lesson && cmp(result.raw.ord, f.ord) !== 0 ? result.raw.ord : null;
+    this.gift = this.intro ? f.brood : 0;
+    this.lifting = false;
     if (this.intro) {
       fronds.armed = false;
       fronds.rest(this.intro);
     }
-    this.homeX = this.view.toScreenX(0);
-    this.homeY = this.view.toScreenY(0);
     this.disc.tint = this.tint;
     this.glyph.texture = this.tex.emblems[OPPONENTS.indexOf(spec)];
     this.token.visible = !lesson || spec.text !== undefined;
@@ -296,10 +327,10 @@ export class DuelShow {
     this.phase = over ? FINISH : BLOWS;
     this.span = STAND_S;
     this.clock = 0;
-    this.age = 0;
+    this.last = 0;
     this.wait = lesson ? LESSON_LEAD_S : LEAD_S;
-    this.dropLate = from !== f.n0 && this.intro !== null && f.aspects.includes("spire");
-    this.dropIn = from === f.n0 || this.dropLate ? 0 : this.intro ? this.wait : Math.max(0.05, this.wait - DROP_LEAD_S);
+    this.dropLate = from !== f.n0 && this.intro !== null;
+    this.dropIn = from === f.n0 || this.dropLate ? 0 : Math.max(0.05, this.wait - DROP_LEAD_S);
     this.rest = 0;
     this.early = false;
     this.elapsed = 0;
@@ -321,10 +352,42 @@ export class DuelShow {
     this.live = numText(from);
     this.write(this.live);
     if (lesson) this.frame();
+    this.lifted = !this.intro && f.aspects.includes("spire");
+    this.shift = IN;
+    this.shifted = 0;
+    this.held = true;
+    this.layer.visible = true;
+    this.layer.alpha = 1;
+    this.token.alpha = 0;
+    if (!this.fromView) this.view.world.alpha = 0;
     this.fit();
-    this.atX = this.goalX;
-    this.atY = this.goalY;
-    fronds.scale = this.goalS;
+  }
+
+  /** Places the duel hydra and pairs it with the figure the change starts from. */
+  private aim(): void {
+    const f = this.fronds;
+    this.atX = f.x = this.goalX;
+    this.atY = f.y = this.goalY;
+    f.scale = this.goalS;
+    this.trace(this.there, 0);
+    this.muster.set(this.here, this.there, this.lifted);
+  }
+
+  /** Records the duel hydra at share t of its beat as a figure. */
+  private trace(fig: Figure, t: number): void {
+    const f = this.fronds;
+    f.step(0, t);
+    this.tracer.begin(fig, f.x, f.y);
+    f.draw(this.tracer, t);
+    fig.link();
+  }
+
+  /** Makes the change as last drawn the figure the next change starts from. */
+  private bake(): void {
+    this.muster.bake(this.tracer, this.spare, this.mustered);
+    const fig = this.here;
+    this.here = this.spare;
+    this.spare = fig;
   }
 
   /** Sets one box around every state of a lesson, so that its hydra stays in place. */
@@ -384,6 +447,7 @@ export class DuelShow {
     this.token.position.set(v.x + v.w - TOKEN_INSET, top + TOKEN_INSET);
     this.disc.scale.set(TOKEN / DISC_RADIUS);
     this.glyph.scale.set((TOKEN * GLYPH) / EMBLEM_SIZE);
+    if (this.shift === IN) this.aim();
   }
 
   /** Shortens the rest of the duel; a second call ends the beats. */
@@ -394,32 +458,25 @@ export class DuelShow {
     this.endAt = Math.min(this.endAt, this.elapsed / 1000 + HURRY_S);
   }
 
+  /** Ends a lesson at once; ends the beats of a duel, then its result. */
   skip(): void {
     if (!this.active) return;
-    if (this.phase === BLOWS) this.finish();
+    if (this.lesson) this.end(true);
+    else if (this.phase === BLOWS) this.finish();
     else if (this.phase === HOLD) this.clock = this.span;
   }
 
   update(dt: number): void {
-    const goal = this.active ? 1 : 0;
-    if (this.cover !== goal) {
-      this.cover = Math.max(0, Math.min(1, this.cover + (goal ? dt : -dt) / FADE_S));
-      const k = smooth(this.cover);
-      this.view.world.alpha = 1 - k;
-      this.layer.alpha = k;
-      this.layer.visible = k > 0;
-    }
-    if (!this.active) return;
+    if (!this.active) return this.leaving(dt);
     const fronds = this.fronds;
-    this.age += dt;
-    fronds.rise = Math.min(1, this.age / RISE_S);
-    const k = smooth(fronds.rise);
-    const near = 1 - Math.exp(-dt * FIT_W_S);
-    this.atX += (this.goalX - this.atX) * near;
-    this.atY += (this.goalY - this.atY) * near;
-    fronds.scale += (this.goalS - fronds.scale) * near;
-    fronds.x = this.homeX + (this.atX - this.homeX) * k;
-    fronds.y = this.homeY + (this.atY - this.homeY) * k;
+    if (this.shift !== IN) {
+      const near = 1 - Math.exp(-dt * FIT_W_S);
+      this.atX += (this.goalX - this.atX) * near;
+      this.atY += (this.goalY - this.atY) * near;
+      fronds.scale += (this.goalS - fronds.scale) * near;
+    }
+    fronds.x = this.atX;
+    fronds.y = this.atY;
     if (this.tokenPulse > 1e-3) {
       this.tokenPulse *= Math.exp(-dt * PULSE_W);
       this.token.scale.set(1 + 0.14 * this.tokenPulse);
@@ -433,10 +490,61 @@ export class DuelShow {
     }
     const t = this.phase === BLOWS ? this.blows(dt) : this.phase === FINISH ? this.finishing(dt) : this.holding(dt);
     if (!this.active) return;
-    fronds.step(dt, t);
+    this.last = t;
     this.pen.begin();
-    fronds.draw(this.pen, t);
+    if (this.shift === IN) this.entering(dt);
+    else if (this.lifting) this.muster.draw(this.pen, (this.mustered = t));
+    else {
+      fronds.step(dt, t);
+      fronds.draw(this.pen, t);
+    }
     this.pen.end();
+  }
+
+  /** Draws the hydra on the stage changing into the duel hydra. */
+  private entering(dt: number): void {
+    this.shifted += dt;
+    const t = Math.min(1, this.shifted / ENTER_S);
+    this.view.world.alpha = this.fromView ? 1 - smooth(this.shifted / EYES_S) : 0;
+    this.token.alpha = smooth(t * 2);
+    this.muster.draw(this.pen, (this.mustered = t));
+    if (t >= 1) this.shift = STILL;
+  }
+
+  /** Draws the duel hydra changing back into the main hydra, or fading over it. */
+  private leaving(dt: number): void {
+    if (this.shift === STILL) return;
+    const world = this.view.world;
+    this.shifted += dt;
+    if (!world.visible) return this.settle();
+    if (this.shift === FADE) {
+      const k = smooth(this.shifted / FADE_S);
+      this.layer.alpha = 1 - k;
+      world.alpha = k;
+      if (k >= 1) this.settle();
+      return;
+    }
+    if (!this.aimed) {
+      this.aimed = true;
+      this.view.pose(this.there);
+      this.muster.set(this.here, this.there);
+    }
+    const t = Math.min(1, this.shifted / LEAVE_S);
+    world.alpha = smooth((this.shifted - LEAVE_S + EYES_S) / EYES_S);
+    this.token.alpha = 1 - smooth(t * 2);
+    this.pen.begin();
+    this.muster.draw(this.pen, (this.mustered = t));
+    this.pen.end();
+    if (t >= 1) this.settle();
+  }
+
+  /** Hands the stage back to the main hydra. */
+  private settle(): void {
+    this.shift = STILL;
+    this.held = false;
+    this.layer.visible = false;
+    this.layer.alpha = 1;
+    this.view.world.alpha = 1;
   }
 
   private paint(): void {
@@ -480,6 +588,7 @@ export class DuelShow {
     } else this.clock += dt * this.rate;
     for (let i = 0; this.beating; i++) {
       const t = Math.min(1, this.clock / fronds.dur);
+      if (fronds.kind === SOW) this.pay(fronds.sown(t));
       if (!this.struck && t >= fronds.hit && fronds.kind !== IDLE) {
         this.struck = true;
         this.tokenPulse = 1;
@@ -494,13 +603,14 @@ export class DuelShow {
         this.resolve();
       }
       if (this.clock < fronds.dur) break;
+      this.lifting = false;
       if (this.plan.over || this.collapsed) {
         this.beating = false;
         this.plan.still(fronds);
         this.finish();
         return 0;
       }
-      if (this.dropLate) {
+      if (this.dropLate && !this.intro) {
         this.dropLate = false;
         this.fall();
       }
@@ -508,7 +618,8 @@ export class DuelShow {
         this.wait = this.rest;
         this.rest = 0;
         this.beating = false;
-        this.plan.still(fronds);
+        if (this.intro) fronds.rest(this.intro);
+        else this.plan.still(fronds);
         break;
       }
       this.next(i < BEATS_PER_FRAME ? this.clock - fronds.dur : 0);
@@ -550,18 +661,7 @@ export class DuelShow {
   private next(carry = 0): void {
     const plan = this.plan;
     const fronds = this.fronds;
-    if (this.intro) {
-      fronds.armed = false;
-      fronds.morph(this.intro, plan.runs());
-      this.intro = null;
-      this.rest = LESSON_REST_S;
-      this.refit = true;
-      this.beating = true;
-      this.clock = carry;
-      this.struck = true;
-      this.flipped = true;
-      return;
-    }
+    if (this.intro) return this.open(this.intro, carry);
     const left = Math.max(this.endAt - this.elapsed / 1000, MIN_LEFT_S);
     const rest = this.total - this.played;
     if (this.fits && rest > left * RATE_MAX * 2) this.fits = false;
@@ -580,6 +680,7 @@ export class DuelShow {
     if (this.endAt - this.elapsed / 1000 < -GRACE_S || !plan.step(fronds, group)) return this.finish();
     this.early = this.lesson && Boolean(plan.battle.collapsed);
     if (this.early) fronds.armed = true;
+    if (plan.battle.collapsed) this.rate = 1;
     this.played += fronds.dur;
     fronds.hold = Math.max(0, Math.min(1, (this.rate - HOLD_FROM) / (HOLD_FULL - HOLD_FROM)));
     if (plan.won) this.finalHtml = strengthHtml(plan.won);
@@ -588,6 +689,43 @@ export class DuelShow {
     this.clock = carry;
     this.struck = false;
     this.flipped = false;
+  }
+
+  /** Plays a lesson opening: the Gift as root heads, then the Spire lift. */
+  private open(shown: readonly Term[], carry: number): void {
+    const fronds = this.fronds;
+    const f = this.fighter;
+    fronds.armed = false;
+    if (this.gift > 0) {
+      const grown = natSum(shown, nat(this.gift));
+      const box = this.ui.duel.count.getBoundingClientRect();
+      fronds.sow(shown, grown, box.left + box.width / 2, box.bottom - box.height * 0.3);
+      this.gift = 0;
+      this.intro = cmp(grown, f.ord) === 0 ? null : grown;
+    } else {
+      this.trace(this.here, 0);
+      fronds.rest(this.plan.runs());
+      fronds.dur = LIFT_S;
+      this.trace(this.there, 0);
+      this.muster.set(this.here, this.there, true);
+      this.lifting = true;
+      this.intro = null;
+    }
+    this.rest = LESSON_REST_S;
+    this.refit = true;
+    this.beating = true;
+    this.clock = carry;
+    this.struck = true;
+    this.flipped = true;
+  }
+
+  /** Shows the counter after k units of the Gift have left it. */
+  private pay(k: number): void {
+    const html = numText(this.fighter.rawN0 + this.fighter.brood - k);
+    if (html === this.live) return;
+    this.live = html;
+    this.write(html);
+    this.countAnim = this.playAnim(this.ui.duel.count, this.countAnim, TICK, TICK_MS);
   }
 
   /** Counts the beat that landed and sounds the rules it set off. */
@@ -685,24 +823,26 @@ export class DuelShow {
     duel.count.classList.remove("frozen");
     fronds.armed = false;
     fronds.hold = 0;
-    if (plan.reached && plan.battle !== before) {
+    if (this.shift === IN) {
+      this.bake();
+      this.shifted = 0;
+      this.fromView = false;
+      this.lifted = false;
+      if (stands) plan.still(fronds);
+      else fronds.empty();
+    } else if (plan.reached && plan.battle !== before) {
       fronds.trunkFrom = fronds.trunkTo = 0;
       fronds.morph(shown, rest);
-    } else if (!stands) this.raze(rest);
-    else plan.still(fronds);
+    } else if (!stands) {
+      fronds.armed = true;
+      plan.raze(fronds);
+    } else plan.still(fronds);
     this.fit();
     this.phase = FINISH;
     this.clock = 0;
     this.span = fronds.kind === IDLE ? STAND_S : fronds.dur;
     if (plan.reached) this.reachCount = this.goalAt;
     this.climbFrom = this.goalAt;
-  }
-
-  /** Drains the hydra that is left: under the blade, or in place after a collapse. */
-  private raze(runs: readonly Term[]): void {
-    this.fronds.armed = !this.collapsed;
-    if (this.collapsed) this.fronds.clear(runs);
-    else this.plan.raze(this.fronds);
   }
 
   /** Climbs the counter through the passed goals while the hydra drains, then shows the result. */
@@ -736,10 +876,22 @@ export class DuelShow {
     return 1;
   }
 
-  private end(): void {
+  /** Ends the duel; the hydra changes back, or fades when fast. */
+  private end(fast = false): void {
     this.active = false;
     this.ui.duel.end.hidden = true;
     this.ui.duel.root.hidden = true;
+    if (fast) {
+      this.shift = FADE;
+      this.held = false;
+    } else {
+      if (this.shift === IN || this.lifting) this.bake();
+      else this.trace(this.here, this.last);
+      this.shift = OUT;
+      this.aimed = false;
+    }
+    this.lifting = false;
+    this.shifted = 0;
     this.onDone();
   }
 

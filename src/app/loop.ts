@@ -129,7 +129,7 @@ export function startLoop(app: Application, game: Controller, { view, fx, perf, 
       game.duelShow.update(dt);
       if (game.puzzleShow.active) game.puzzleShow.update(dt, time, pointer.x, pointer.y);
       else if (garden) game.gardenShow.update(dt, time, pointer.x, pointer.y);
-      else if (game.duelShow.cover < 1) view.update(dt, time, pointer.x, pointer.y);
+      else if (!game.duelShow.held) view.update(dt, time, pointer.x, pointer.y);
       fx.update(dt);
     } catch (e) {
       fail(e);

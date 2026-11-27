@@ -42,7 +42,10 @@ Feature: Hydra view
 
   Scenario: Duels in the hydra's own shape
     When a duel starts
-    Then the hydra straightens into a stiff battle pose and returns to its shape after the duel
+    Then every neck of the hydra straightens and glides to a place in the battle pose, and glides back after the duel
+    And necks join or part where the two shapes differ, and no part of the change is a fade of the whole hydra
+    And with the Spire the whole hydra rises on one neck
+    And a skip during the change turns the hydra toward the result
     And a duel keeps the hydra's shape with progressive depth tones, ringed branch knots, and bounded upper-arc angles
     And deep outer branches fold into compact buds instead of disappearing, and single-child power towers step at each knot
     And a neck fades toward the background as it shrinks
@@ -55,7 +58,8 @@ Feature: Hydra view
     And a hydra of tall necks fills the fan
     And a duel longer than its time plays the same beats faster: it starts at normal speed and only speeds up
     And a duel too long for any watchable speed drops whole groups under the blade in its last seconds
-    And a duel never ends with the hydra fading in place, except when the counter collapses
+    And a duel never ends with the hydra fading in place
+    And when the counter reaches 0 the core of the body goes out and every neck sinks to the ground
     And every beat of a large hydra is a cut, a step-down, or groups that drain in turn; no group vanishes in place
     And the hydra on a Spire stem fights exactly as it does without the stem, and each cut of a head on the stem adds stems to a queue behind it
     And when the stem is spent it retracts, and the smallest waiting stems stand up as ordinary necks and fight by the regular rules

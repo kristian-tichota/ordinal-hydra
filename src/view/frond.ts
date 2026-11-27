@@ -25,10 +25,12 @@ export const SWEEP = 5;
 export const RUSH = 6;
 export const MORPH = 7;
 export const CLEAR = 8;
+export const WILT = 9;
+export const SOW = 10;
 
-const DUR = [0, 0.62, 1.05, 0.85, 1.25, 1.15, 2.5, 0.75, 1.85];
-const HIT = [0.28, 0.28, 0.24, 0.24, 0.22, 0.16, 0.08, 0.24, 0.25];
-const FLIP = [0, 0.28, 0.24, 0.24, 0.22, 0.55, 0.96, 0.55, 0.6];
+const DUR = [0, 0.62, 1.05, 0.85, 1.25, 1.15, 2.5, 0.75, 1.85, 2.3, 0];
+const HIT = [0.28, 0.28, 0.24, 0.24, 0.22, 0.16, 0.08, 0.24, 0.25, 0.1, 0];
+const FLIP = [0, 0.28, 0.24, 0.24, 0.22, 0.55, 0.96, 0.55, 0.6, 0.1, 0];
 const BARE_SWEEP = 1;
 const SWEEP_BASE = 1.15;
 const STAGGER = 0.36;
@@ -105,6 +107,21 @@ const WAIT_LEN = 0.88;
 const WAIT_SCALE = 0.6;
 const AEGIS_MIN = 2.4;
 const AEGIS_SPAN = 0.5;
+const HEART_W = 7;
+const WILT_FROM = 0.16;
+const WILT_FALL = 0.5;
+const WILT_LAG = 0.22;
+const WILT_FADE = 0.66;
+const WILT_SHRINK = 0.82;
+const WILT_BELOW = 0.12;
+const SOW_LEAD = 0.15;
+const SOW_STEP = 0.5;
+const SOW_SPAN = 2;
+const SOW_FLY = 0.55;
+const SOW_GROW = 0.5;
+const SOW_TAIL = 0.15;
+const SEED = 6.5;
+const SEED_SIZE = 0.4;
 
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
@@ -196,8 +213,6 @@ export class Fronds {
   /** Screen position of the head under the blade. */
   cutX = 0;
   cutY = 0;
-  /** Share of the necks that stand, from 0 at the body to 1. */
-  rise = 1;
   /** Whether the largest run is cut first. */
   canopy = false;
   /** Whether water beads the base of each root neck. */
@@ -286,6 +301,12 @@ export class Fronds {
   private waitB = 0;
   private waitA = 0;
   private waitNew = false;
+  private dead = false;
+  private heart = 1;
+  private droop = 0;
+  private seedX = 0;
+  private seedY = 0;
+  private seedStep = 0;
 
   /** Sets the stems that wait behind the Spire stem before and after the beat; fresh ones leave the stem. */
   setQueue(exp: Ord, before: number, after: number, fresh: boolean): void {
@@ -378,6 +399,41 @@ export class Fronds {
     this.set(CLEAR);
   }
 
+  /** Plays the whole hydra dying: the core goes out and every neck sinks. */
+  wilt(before: readonly Term[]): void {
+    this.load(before, ZERO);
+    this.set(WILT);
+    this.dead = true;
+  }
+
+  /** Shows the body without necks at once. */
+  empty(): void {
+    this.lift = false;
+    this.stand = 0;
+    this.waitA = this.waitB = 0;
+    this.rest(ZERO);
+  }
+
+  /** Plays seeds from (x, y) to the body, each growing out as a root head. */
+  sow(before: readonly Term[], after: readonly Term[], x: number, y: number): void {
+    this.load(before, after);
+    this.set(SOW);
+    const k = this.n - 1;
+    const seeds = k >= 0 && this.exps[k].length === 0 ? Math.max(0, Math.min(SHOWN, this.ca[k]) - this.cb[k]) : 0;
+    this.seedX = x;
+    this.seedY = y;
+    this.seedStep = Math.min(SOW_STEP, SOW_SPAN / Math.max(1, seeds));
+    this.dur = SOW_LEAD + Math.max(0, seeds - 1) * this.seedStep + SOW_FLY + SOW_GROW + SOW_TAIL;
+  }
+
+  /** Returns the seeds that have left for the body at beat share t. */
+  sown(t: number): number {
+    if (this.kind !== SOW) return 0;
+    const k = this.n - 1;
+    const seeds = k >= 0 ? Math.max(0, this.ca[k] - this.cb[k]) : 0;
+    return clamp(Math.floor((t * this.dur - SOW_LEAD) / this.seedStep) + 1, 0, seeds);
+  }
+
   /** Plays a chain of cuts that lowers the front crown to `to` heads; vast makes every frond endless. */
   rush(before: readonly Term[], after: readonly Term[], from: number, to: number, vast = false): void {
     this.load(before, after);
@@ -443,6 +499,9 @@ export class Fronds {
     const counts = t < this.flip ? this.cb : this.ca;
     for (let k = 0; k < this.n; k++) if (this.exps[k].length > 0 && counts[k] > 0) necks = 1;
     this.cover += ((this.aegis ? necks : 0) - this.cover) * slow;
+    const out = this.dead && (kind !== WILT || t >= this.hit);
+    this.heart += ((out ? 0 : 1) - this.heart) * (1 - Math.exp(-dt * HEART_W));
+    this.droop = kind === WILT ? clamp((t - WILT_FROM) / WILT_FALL, 0, 1) : 0;
   }
 
   /** Resets transient animation state between duels. */
@@ -453,6 +512,9 @@ export class Fronds {
     this.waitB = 0;
     this.waitA = 0;
     this.waitNew = false;
+    this.dead = false;
+    this.heart = 1;
+    this.droop = 0;
   }
 
   /** Draws the hydra at share t of the beat. */
@@ -468,7 +530,9 @@ export class Fronds {
         const exp = exps[i];
         const m = num(cb[i]);
         const v = vb[i] + (va[i] - vb[i]) * shift;
-        if (kind === CUT && i === src) this.cutting(m, v, t);
+        if (kind === WILT) this.frond(exp, m, v, 0, 0, 1 - ease((t - WILT_FADE) / (1 - WILT_FADE)), SHOWN);
+        else if (kind === SOW) this.sowing(i, exp, v, t);
+        else if (kind === CUT && i === src) this.cutting(m, v, t);
         else if (kind >= UNFOLD && kind <= MOVE && i === src) this.leaving(exp, m, v, t);
         else if (kind >= UNFOLD && kind <= MOVE && i === dst) this.arriving(exp, m, v, t);
         else if (kind === SWEEP || kind >= MORPH) this.flowing(i, exp, v, t);
@@ -484,7 +548,7 @@ export class Fronds {
     if (!this.lift) {
       if (this.stand > 0.02) pen.line(this.x, this.y, this.x, top, NECK_W * TRUNK_W * B, NECK, 0, this.stand, 0);
       pen.disc(this.x, this.y, BODY * B, NECK, 0, 1, 0);
-      pen.disc(this.x, this.y, CORE * B, HEAD, 0, 1, 2);
+      pen.disc(this.x, this.y, CORE * B * this.heart, HEAD, 0, 1, 2);
     }
     if (this.stand > 0.02) {
       const r = KNOT * TRUNK_W * B * this.stand;
@@ -520,7 +584,7 @@ export class Fronds {
     if (!this.lift) return;
     if (this.stand > 0.02) pen.line(this.x, this.y, this.ox, this.oy, NECK_W * TRUNK_W * B, NECK, 0, this.stand, 0);
     pen.disc(this.x, this.y, BODY * B, NECK, 0, 1, 0);
-    pen.disc(this.x, this.y, CORE * B, HEAD, 0, 1, 2);
+    pen.disc(this.x, this.y, CORE * B * this.heart, HEAD, 0, 1, 2);
   }
 
   /** Draws the waiting stem at place u, share p of the way from the Spire stem to its place. */
@@ -537,7 +601,7 @@ export class Fronds {
     const pen = this.pen;
     const B = this.scale;
     const ang = a + this.sway(a, sc);
-    const l = len * B * this.rise;
+    const l = len * B;
     const kx = this.x + Math.cos(ang) * l;
     const ky = this.y - Math.sin(ang) * l;
     const fade = clamp((1 - sc) * 1.1, 0, 1);
@@ -545,8 +609,8 @@ export class Fronds {
     const buds = Math.min(4, Math.max(1, exp.length));
     const deep = depthOf(exp) >= 2;
     const span = buds > 1 ? 0.82 : 0;
-    const twig = 22 * B * sc * this.rise;
-    const hs = 10.5 * B * sc * this.rise;
+    const twig = 22 * B * sc;
+    const hs = 10.5 * B * sc;
     for (let j = 0; j < buds; j++) {
       const off = buds === 1 ? 0 : -span / 2 + (span * j) / (buds - 1);
       const ta = ang + off;
@@ -734,11 +798,10 @@ export class Fronds {
     const S = this.os;
     const leafRoot = exp.length === 0;
     this.place(v, 0, leafRoot);
-    const up = this.rise >= 1 ? 1 : ease(this.rise * 1.7 - (0.7 * this.pa) / Math.PI);
     let a = this.pa + this.sway(this.pa, this.ps);
     let s = this.ps;
-    let x = this.ox + Math.cos(a) * this.pl * S * up;
-    let y = this.oy - Math.sin(a) * this.pl * S * up;
+    let x = this.ox + Math.cos(a) * this.pl * S;
+    let y = this.oy - Math.sin(a) * this.pl * S;
     let cur = exp;
     for (let depth = 0; cur.length > 0 && depth < DEPTHS; depth++) {
       const t = cur[cur.length - 1];
@@ -923,11 +986,9 @@ export class Fronds {
     const pen = this.pen;
     const S = this.os;
     const s = this.ps;
-    const up = this.rise >= 1 ? 1 : ease(this.rise * 1.7 - (0.7 * this.pa) / Math.PI);
-    const len = this.pl * S * up;
-    alpha *= up;
+    const a = this.sunk(this.pa + this.sway(this.pa, s));
+    const len = this.pl * S;
     if (alpha <= 0.01 || len < 1 || s < TINY) return;
-    const a = this.pa + this.sway(this.pa, s);
     const x = this.ox + Math.cos(a) * len;
     const y = this.oy - Math.sin(a) * len;
     const fade = clamp((1 - s) * 1.15, 0, 1);
@@ -1140,6 +1201,47 @@ export class Fronds {
       const ey = y + (hy - y) * lose;
       pen.line(x, y, ex, ey, Math.max(0.6, STALK_W * S * (s * this.cs) ** 0.85), NECK, fade, this.alpha * far * lose, tone);
       pen.head(ex, ey, ang, hs * lose, fade, this.alpha * far, tone);
+    }
+  }
+
+  /** Returns neck angle a lowered toward the ground by the wilt share. */
+  private sunk(a: number): number {
+    if (this.droop <= 0) return a;
+    const side = a > Math.PI / 2 ? Math.PI + WILT_BELOW : -WILT_BELOW;
+    const p = smoother((this.droop - WILT_LAG * Math.sin(a)) / (1 - WILT_LAG));
+    this.pl *= 1 - (1 - WILT_SHRINK) * p;
+    return a + (side - a) * p;
+  }
+
+  /** Draws a run of root heads whose new copies arrive as seeds. */
+  private sowing(i: number, exp: Ord, v: number, t: number): void {
+    const had = num(this.cb[i]);
+    const made = num(this.ca[i]);
+    if (exp.length > 0 || made <= had) {
+      if (had > 0) this.frond(exp, had, v, 0, 0, 1, SHOWN);
+      return;
+    }
+    const pen = this.pen;
+    const S = this.os;
+    const last = Math.min(made, SHOWN) - 1;
+    for (let u = last; u >= 0; u--) {
+      this.place(v, u, true);
+      if (u < had) {
+        this.copy(exp, 1, null, 0);
+        continue;
+      }
+      const at = t * this.dur - SOW_LEAD - (u - had) * this.seedStep;
+      if (at <= 0) continue;
+      const fly = smoother(at / SOW_FLY);
+      const out = ease((at - SOW_FLY) / SOW_GROW);
+      const r = SEED * S * (1 - 0.35 * fly);
+      if (out <= 0) {
+        pen.disc(this.seedX + (this.x - this.seedX) * fly, this.seedY + (this.y - this.seedY) * fly, r, HEAD, 0, clamp(at / 0.12, 0, 1), 2);
+        continue;
+      }
+      this.pl *= out;
+      this.ps *= SEED_SIZE + (1 - SEED_SIZE) * out;
+      this.copy(exp, 1, null, 0);
     }
   }
 

@@ -1,6 +1,7 @@
 import { Container, Sprite, Texture } from "pixi.js";
 import { BG, HEAD, NECK, type Pen } from "./frond";
-import { ARROW, BAR_LENGTH, DISC_RADIUS, type Textures, mix } from "./textures";
+import { BUST, type Brush } from "./muster";
+import { ARROW, BAR_LENGTH, DISC_RADIUS, HEAD as HEAD_FRAME, type Textures, mix } from "./textures";
 
 const SPRITES = 6000;
 const TONES = 5;
@@ -8,7 +9,7 @@ const FAR = [0.72, 0.66, 0, 0, 0];
 const BAR_THICK = 12;
 
 /** Pooled sprites that draw frond parts in call order. */
-export class SpritePen implements Pen {
+export class SpritePen implements Pen, Brush {
   readonly layer = new Container();
   /** Sprites the last frame asked for. */
   asked = 0;
@@ -21,7 +22,10 @@ export class SpritePen implements Pen {
   private used = 0;
   private shown = 0;
 
-  constructor(private readonly tex: Textures) {
+  constructor(
+    private readonly tex: Textures,
+    private readonly living: Texture,
+  ) {
     for (let i = 0; i < SPRITES; i++) {
       const s = new Sprite(Texture.WHITE);
       s.scale.set(0);
@@ -56,7 +60,19 @@ export class SpritePen implements Pen {
   }
 
   line(x0: number, y0: number, x1: number, y1: number, width: number, role: number, fade: number, alpha: number, depth = 0): void {
-    const s = this.take(Texture.WHITE, 0, 0.5, role, fade, alpha, depth);
+    this.seg(x0, y0, x1, y1, width, this.ink(role, fade, depth), alpha);
+  }
+
+  disc(x: number, y: number, r: number, role: number, fade: number, alpha: number, depth = 0): void {
+    this.dot(x, y, r, this.ink(role, fade, depth), alpha);
+  }
+
+  head(x: number, y: number, angle: number, size: number, fade: number, alpha: number, depth = 0): void {
+    this.arrow(x, y, angle, size, this.ink(HEAD, fade, depth), alpha);
+  }
+
+  seg(x0: number, y0: number, x1: number, y1: number, width: number, tint: number, alpha: number): void {
+    const s = this.take(Texture.WHITE, 0, 0.5, tint, alpha);
     if (!s) return;
     const dx = x1 - x0;
     const dy = y1 - y0;
@@ -65,25 +81,34 @@ export class SpritePen implements Pen {
     s.scale.set(Math.sqrt(dx * dx + dy * dy) / this.unit, width / this.unit);
   }
 
-  disc(x: number, y: number, r: number, role: number, fade: number, alpha: number, depth = 0): void {
-    const s = this.take(this.tex.disc, 0.5, 0.5, role, fade, alpha, depth);
+  dot(x: number, y: number, r: number, tint: number, alpha: number): void {
+    const s = this.take(this.tex.disc, 0.5, 0.5, tint, alpha);
     if (!s) return;
     s.position.set(x, y);
     s.rotation = 0;
     s.scale.set(r / DISC_RADIUS);
   }
 
-  head(x: number, y: number, angle: number, size: number, fade: number, alpha: number, depth = 0): void {
+  arrow(x: number, y: number, angle: number, size: number, tint: number, alpha: number): void {
     if (size < 0.6) return;
-    const s = this.take(this.tex.arrow, ARROW.x / ARROW.w, 0.5, HEAD, fade, alpha, depth);
+    const s = this.take(this.tex.arrow, ARROW.x / ARROW.w, 0.5, tint, alpha);
     if (!s) return;
     s.position.set(x, y);
     s.rotation = -angle;
     s.scale.set(size / ARROW.unit);
   }
 
+  bust(x: number, y: number, angle: number, size: number, tint: number, alpha: number): void {
+    if (size < 0.6) return;
+    const s = this.take(this.living, 0.5, HEAD_FRAME.midY / HEAD_FRAME.h, tint, alpha);
+    if (!s) return;
+    s.position.set(x, y);
+    s.rotation = Math.PI / 2 - angle;
+    s.scale.set(size / BUST / HEAD_FRAME.unit);
+  }
+
   stroke(x0: number, y0: number, x1: number, y1: number, width: number, role: number, alpha: number): void {
-    const s = this.take(this.tex.bar, 0, 0.5, role, 0, alpha, 0);
+    const s = this.take(this.tex.bar, 0, 0.5, this.ink(role, 0, 0), alpha);
     if (!s) return;
     const dx = x1 - x0;
     const dy = y1 - y0;
@@ -92,15 +117,20 @@ export class SpritePen implements Pen {
     s.scale.set(Math.sqrt(dx * dx + dy * dy) / BAR_LENGTH, width / BAR_THICK);
   }
 
-  private take(texture: Texture, ax: number, ay: number, role: number, fade: number, alpha: number, depth: number): Sprite | null {
+  /** Returns the color of a role at a fade and depth. */
+  ink(role: number, fade: number, depth: number): number {
+    const d = depth < 0 ? 0 : depth >= TONES ? TONES - 1 : depth;
+    const base = role === NECK ? this.neckTones[d] : role === HEAD ? this.headTones[d] : role === BG ? this.bg : this.colors[role];
+    return FAR[role] > 0 && fade > 0 ? mix(base, this.bg, FAR[role] * fade) : base;
+  }
+
+  private take(texture: Texture, ax: number, ay: number, tint: number, alpha: number): Sprite | null {
     this.asked++;
     if (alpha <= 0.01 || this.used >= SPRITES) return null;
     const s = this.sprites[this.used++];
     if (s.texture !== texture) s.texture = texture;
     s.anchor.set(ax, ay);
-    const d = depth < 0 ? 0 : depth >= TONES ? TONES - 1 : depth;
-    const base = role === NECK ? this.neckTones[d] : role === HEAD ? this.headTones[d] : role === BG ? this.bg : this.colors[role];
-    s.tint = FAR[role] > 0 && fade > 0 ? mix(base, this.bg, FAR[role] * fade) : base;
+    s.tint = tint;
     s.alpha = alpha > 1 ? 1 : alpha;
     return s;
   }

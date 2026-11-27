@@ -4,7 +4,8 @@ import { ASPECTS, CLASSES, OPPONENTS } from "../../src/config";
 import { classLimit, goalStrength, tierRules } from "../../src/game/arena";
 import { type AspectId, type Battle, type Regrowth, Unfold, cmpStrength, evaluate, prepare, tally } from "../../src/math/battle";
 import { OMEGA, type Ord, type Term, cmp, fund, nat, natSum } from "../../src/math/ordinal";
-import { CLEAR, CUT, Fronds, MORPH, MOVE, type Pen, SWEEP, TORCH, UNFOLD } from "../../src/view/frond";
+import { CLEAR, CUT, Fronds, MORPH, MOVE, type Pen, SOW, SWEEP, TORCH, UNFOLD, WILT } from "../../src/view/frond";
+import { ARROWHEAD, type Brush, Figure, Muster, Tracer } from "../../src/view/muster";
 import { Plan, RATE_MAX, WHOLE, paceRate } from "../../src/view/plan";
 
 const neck = (heads: number, coef: number): Term => ({ exp: nat(heads), coef });
@@ -299,5 +300,133 @@ describe("frond hydra", () => {
     fronds.rest([...Array.from({ length: 9 }, (_, i) => stem(12 - i, Infinity)), stem(3, Infinity)]);
     expect(tower.bad).toBe(0);
     expect(Math.abs(tower.heads.length - drawn(fronds, 0).heads.length)).toBeLessThan(12);
+  });
+});
+
+/** Records what a change draws. */
+class Sketch implements Brush {
+  segs: number[][] = [];
+  heads: number[][] = [];
+
+  seg(...v: number[]): void {
+    if (v[6] > 0.01) this.segs.push(v);
+  }
+
+  dot(): void {}
+
+  arrow(...v: number[]): void {
+    if (v[5] > 0.01 && v[3] >= 0.6) this.heads.push(v);
+  }
+
+  bust(...v: number[]): void {
+    this.arrow(...v);
+  }
+}
+
+function figure(terms: readonly Term[]): Figure {
+  const fronds = new Fronds();
+  const fig = new Figure();
+  const tracer = new Tracer(() => 0);
+  fronds.rest(terms);
+  fronds.step(0, 0);
+  tracer.begin(fig, fronds.x, fronds.y);
+  fronds.draw(tracer, 0);
+  fig.link();
+  return fig;
+}
+
+function headsOf(fig: Figure): string[] {
+  const out: string[] = [];
+  for (let i = 1; i < fig.count; i++) if (fig.cap[i] === ARROWHEAD) out.push(`${fig.x[i].toFixed(3)},${fig.y[i].toFixed(3)}`);
+  return out.sort();
+}
+
+function sketched(muster: Muster, t: number): Sketch {
+  const sketch = new Sketch();
+  muster.draw(sketch, t);
+  return sketch;
+}
+
+const spots = (sketch: Sketch): string[] => [...new Set(sketch.heads.map((h) => `${h[0].toFixed(3)},${h[1].toFixed(3)}`))].sort();
+
+describe("change between hydras", () => {
+  const small: Term[] = [neck(2, 1), neck(1, 2), neck(0, 3)];
+  const large: Term[] = [{ exp: natSum(OMEGA, nat(2)), coef: 2 }, neck(3, 4), neck(0, 1)];
+
+  it("records every head of a duel hydra", () => {
+    const fronds = new Fronds();
+    fronds.rest(large);
+    expect(headsOf(figure(large)).length).toBe(drawn(fronds, 0).heads.length);
+  });
+
+  it("starts as the first hydra, ends as the second, and keeps every neck attached between", () => {
+    for (const [a, b] of [
+      [small, large],
+      [large, small],
+      [small, []],
+      [[], large],
+    ] as [Term[], Term[]][]) {
+      const from = figure(a);
+      const to = figure(b);
+      const muster = new Muster();
+      muster.set(from, to);
+      expect(spots(sketched(muster, 0))).toEqual([...new Set(headsOf(from))]);
+      expect(spots(sketched(muster, 1))).toEqual([...new Set(headsOf(to))]);
+      const mid = sketched(muster, 0.5);
+      const ends = new Set(mid.segs.map((s) => `${s[2]},${s[3]}`));
+      ends.add("0,0");
+      for (const s of mid.segs) expect(ends.has(`${s[0]},${s[1]}`)).toBe(true);
+      for (const v of [...mid.segs, ...mid.heads]) expect(v.every(Number.isFinite)).toBe(true);
+    }
+  });
+
+  it("sets a whole hydra onto one root neck", () => {
+    const from = figure([neck(0, 2)]);
+    const to = figure([neck(2, 1)]);
+    const muster = new Muster();
+    muster.set(from, to, true);
+    expect(spots(sketched(muster, 0))).toEqual(headsOf(from));
+    expect(spots(sketched(muster, 1))).toEqual(headsOf(to));
+    const mid = sketched(muster, 0.5);
+    const roots = mid.segs.filter((s) => s[0] === 0 && s[1] === 0);
+    expect(roots.length).toBe(1);
+    expect(mid.segs.filter((s) => s[0] === roots[0][2] && s[1] === roots[0][3]).length).toBe(2);
+    expect(mid.heads.length).toBe(2);
+  });
+
+  it("records a change in flight as a figure that the next change starts from", () => {
+    const muster = new Muster();
+    const baked = new Figure();
+    muster.set(figure(small), figure(large));
+    muster.bake(new Tracer(() => 0), baked, 0.5);
+    expect(spots(sketched(muster, 0.5))).toEqual([...new Set(headsOf(baked))]);
+  });
+});
+
+describe("lesson openings and the collapse", () => {
+  it("sinks every neck to the ground and lets it fade when the counter reaches 0", () => {
+    const fronds = new Fronds();
+    fronds.wilt([neck(2, 2), neck(1, 1), neck(0, 3)]);
+    expect(fronds.kind).toBe(WILT);
+    const roots = (t: number): number[][] => drawn(fronds, t).lines.filter((l) => l[0] === 0 && l[1] === 0);
+    expect(roots(0).length).toBe(6);
+    for (const l of roots(0)) expect(l[3]).toBeLessThan(0);
+    expect(roots(0.7).length).toBe(6);
+    for (const l of roots(0.7)) expect(l[3]).toBeGreaterThan(0);
+    expect(drawn(fronds, 1).lines.length).toBe(0);
+  });
+
+  it("sends each unit of the Gift from the counter into the body and grows it out as a root head", () => {
+    const fronds = new Fronds();
+    const still = new Fronds();
+    const after = [neck(1, 1), neck(0, 2)];
+    fronds.sow([neck(1, 1)], after, 40, -300);
+    still.rest(after);
+    expect(fronds.kind).toBe(SOW);
+    expect(fronds.sown(0)).toBe(0);
+    expect(fronds.sown(0.3)).toBe(1);
+    expect(fronds.sown(1)).toBe(2);
+    expect(drawn(fronds, 0).heads.length).toBe(1);
+    expect(drawn(fronds, 1).heads.length).toBe(drawn(still, 0).heads.length);
   });
 });

@@ -8,9 +8,11 @@ import { Charms } from "./charms";
 import { Heads } from "./heads";
 import { HAPPY, type Interest, Moods, WINCE } from "./mood";
 import { Motion } from "./motion";
+import type { Figure } from "./muster";
 import { Necks } from "./necks";
 import { Palette, toneOf } from "./palette";
 import { FREE, LIVE, SLOTS, Slots, UNPAINTED } from "./slots";
+import type { Texture } from "pixi.js";
 import { Spring } from "./spring";
 import type { Textures } from "./textures";
 import type { TreeBuf } from "./tree";
@@ -59,6 +61,7 @@ export class HydraView {
   private lastDim = -1;
   private lastCore = -1;
   private readonly padScratch = new Float64Array(3);
+  private readonly nodeOf = new Int16Array(SLOTS);
 
   /** A foe hydra takes the opponent colour, sways less, and glares at the pointer. */
   constructor(tex: Textures, foe = false, hue?: number) {
@@ -102,6 +105,37 @@ export class HydraView {
     const prev = this.challenge.active;
     if (this.challenge.set(id, ready, intensity)) this.feel(HAPPY, 0.85, NaN, NaN, 1.4);
     if (id !== prev) this.fit();
+  }
+
+  /** Texture of the head silhouette. */
+  get headShape(): Texture {
+    return this.heads.shape;
+  }
+
+  /** Writes the hydra as it was last drawn into a figure in screen pixels. */
+  pose(fig: Figure): void {
+    const { slots, camera, nodeOf } = this;
+    const { state, parent, order, x, y } = slots;
+    fig.begin(camera.x, camera.y);
+    fig.soft = true;
+    this.body.pose(fig, camera.scale);
+    nodeOf.fill(-1);
+    for (let n = 0; n < slots.orderCount; n++) {
+      const s = order[n];
+      if (state[s] === FREE) continue;
+      const p = parent[s];
+      if (p < 0) {
+        nodeOf[s] = 0;
+        continue;
+      }
+      if (nodeOf[p] < 0 || !this.heads.shown(s)) continue;
+      const i = fig.add(nodeOf[p], camera.x + x[s] * camera.scale, camera.y + y[s] * camera.scale, 0, 0, 1);
+      if (i < 0) break;
+      nodeOf[s] = i;
+      this.necks.pose(s, fig, i, camera.x, camera.y, camera.scale, this.palette.neck);
+      this.heads.pose(s, fig, i, camera.scale, slots.leaf[s] === 1);
+    }
+    fig.link();
   }
 
   /** Returns the polar angle of the root neck that holds a tree node. */

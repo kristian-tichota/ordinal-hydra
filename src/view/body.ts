@@ -1,5 +1,6 @@
 import { Container, type Sprite } from "pixi.js";
 import { ROLE, SOLARIZED, VIEW } from "../config";
+import type { Figure } from "./muster";
 import type { Palette } from "./palette";
 import { DEPTHS } from "./slots";
 import { DISC_RADIUS, GLOW_SIZE, type Textures, centered, mix } from "./textures";
@@ -76,6 +77,13 @@ export class Body {
     this.disc.tint = palette.body;
     this.hollow.tint = palette.bg;
     this.heart.tint = palette.heart;
+  }
+
+  /** Writes the drawn body and heart into the root of a figure. */
+  pose(fig: Figure, scale: number): void {
+    const core = this.hollow.visible ? this.hollow : this.heart;
+    fig.knot(0, this.disc.scale.x * DISC_RADIUS * scale, this.disc.tint, 1);
+    if (core.visible) fig.core(0, core.scale.x * DISC_RADIUS * scale, core.tint);
   }
 
   /** Sets whether the hydra has no heads, which hides the inner heart. */

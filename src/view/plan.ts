@@ -308,7 +308,7 @@ export class Plan {
     fronds.trunkTo = 0;
     if (this.battle.collapsed) {
       fronds.armed = false;
-      fronds.clear(was);
+      fronds.wilt(was);
     } else if (veiled) fronds.rush(was, rest, heads, low, true);
     else if (chained) fronds.rush(was, rest, heads, low);
     else if (whole) fronds.sweep(was, rest, group > 1 || rules.torch || f.canopy || f.aspects.includes("spire") ? 0 : this.regrown(before));

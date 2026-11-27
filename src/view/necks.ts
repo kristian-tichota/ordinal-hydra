@@ -1,5 +1,6 @@
 import { Mesh, MeshGeometry, Texture } from "pixi.js";
 import { VIEW } from "../config";
+import { BENDS, type Figure } from "./muster";
 import { TONES } from "./palette";
 import { DYING, FREE, SLOTS, Slots } from "./slots";
 
@@ -149,6 +150,21 @@ export class Necks {
     this.lensOpen[b] = 0;
     this.lensDrop[b] = -1;
     this.lensAlpha[b] = -1;
+  }
+
+  /** Writes the drawn neck of slot s into figure node i in screen pixels. */
+  pose(s: number, fig: Figure, i: number, cx: number, cy: number, scale: number, colors: ArrayLike<number>): void {
+    const pos = this.positions;
+    let mean = 0;
+    for (let k = 0; k < BENDS; k++) {
+      const v = s * FLOATS + ((k * SEG) / (BENDS - 1)) * 4;
+      const w = Math.hypot(pos[v] - pos[v + 2], pos[v + 1] - pos[v + 3]) * scale;
+      mean += w / BENDS;
+      fig.bend(i, k, cx + ((pos[v] + pos[v + 2]) / 2) * scale, cy + ((pos[v + 1] + pos[v + 3]) / 2) * scale, w);
+    }
+    fig.width[i] = mean;
+    fig.tint[i] = colors[this.tone[s]];
+    fig.alpha[i] = this.alpha[s];
   }
 
   /** Bends every neck toward its node and stores the end tangent for the heads. */

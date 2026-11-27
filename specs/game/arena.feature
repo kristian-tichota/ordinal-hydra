@@ -47,6 +47,9 @@ Feature: Arena
     And no lesson combines rules or shows a rule before its subject is revealed
     And the Rules sub-tab is marked as new when a rule is revealed, and until the first win
     And starting a duel ends a running lesson
+    And Brood shows each unit of the Gift leaving the counter and growing out of the body as a root head
+    And the Spire shows every root neck rising on one new neck
+    And Skip ends a lesson at once
 
   Scenario: Weight classes
     Given a tier in a shared weight class

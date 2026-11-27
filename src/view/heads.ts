@@ -1,6 +1,7 @@
-import { Container, Sprite } from "pixi.js";
+import { Container, Sprite, type Texture } from "pixi.js";
 import type { Heartbeat } from "./body";
 import type { Moods } from "./mood";
+import { BUST, type Figure } from "./muster";
 import type { Palette } from "./palette";
 import { FREE, LIVE, SLOTS, Slots } from "./slots";
 import { BAR_LENGTH, DISC_RADIUS, HEAD, HydraAtlas, type Textures, centered } from "./textures";
@@ -77,6 +78,23 @@ export class Heads {
       this.miniEyes.push(eyes);
     }
     for (const s of [...this.miniKnot, ...this.stem, ...this.mini, ...this.miniEyes]) s.visible = false;
+  }
+
+  /** Texture of the head silhouette. */
+  get shape(): Texture {
+    return this.atlas.body;
+  }
+
+  /** Whether slot s was drawn. */
+  shown(s: number): boolean {
+    return this.core[s].visible;
+  }
+
+  /** Writes the drawn head or knot of slot s into figure node i. */
+  pose(s: number, fig: Figure, i: number, scale: number, leaf: boolean): void {
+    const core = this.core[s];
+    if (leaf) fig.head(i, core.scale.y * HEAD.unit * BUST * scale, Math.PI / 2 - core.rotation, core.tint, core.alpha);
+    else fig.knot(i, core.scale.x * DISC_RADIUS * scale, core.tint, core.alpha);
   }
 
   setTheme(palette: Palette): void {
