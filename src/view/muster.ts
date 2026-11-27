@@ -453,7 +453,8 @@ export class Muster {
       const i = wide ? c : Math.floor((c * na) / nb);
       const j = wide ? Math.floor((c * nb) / na) : c;
       const shared = wide ? j : i;
-      const m = this.pair(poolA[i], tipA[i], poolB[j], tipB[j], kind === 1 ? ownB[j] : ownA[i], shared === last ? (wide ? 1 : 2) : 0, run);
+      const loose = wide ? tipB[j] === 1 && poolB[j] === 0 : tipA[i] === 1 && poolA[i] === 0;
+      const m = this.pair(poolA[i], tipA[i], poolB[j], tipB[j], kind === 1 ? ownB[j] : ownA[i], shared !== last || loose ? 0 : wide ? 1 : 2, run);
       if (m < 0) break;
       if (shared !== last) {
         if (run >= 0) this.group(run, m, wide ? 2 : 1);

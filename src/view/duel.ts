@@ -39,7 +39,7 @@ const FALL_MS = 420;
 const LEAD_S = 1.05;
 const ENTER_S = 0.9;
 const LEAVE_S = 0.75;
-const EYES_S = 0.16;
+const EYES_S = 0.09;
 const FADE_S = 0.14;
 const LIFT_S = 1.2;
 const STAND_S = 0.4;
@@ -504,7 +504,8 @@ export class DuelShow {
   /** Draws the hydra on the stage changing into the duel hydra. */
   private entering(dt: number): void {
     this.shifted += dt;
-    const t = Math.min(1, this.shifted / ENTER_S);
+    const lead = this.fromView ? EYES_S : 0;
+    const t = Math.max(0, Math.min(1, (this.shifted - lead) / (ENTER_S - lead)));
     this.view.world.alpha = this.fromView ? 1 - smooth(this.shifted / EYES_S) : 0;
     this.token.alpha = smooth(t * 2);
     this.muster.draw(this.pen, (this.mustered = t));
@@ -529,13 +530,13 @@ export class DuelShow {
       this.view.pose(this.there);
       this.muster.set(this.here, this.there);
     }
-    const t = Math.min(1, this.shifted / LEAVE_S);
+    const t = Math.min(1, this.shifted / (LEAVE_S - EYES_S));
     world.alpha = smooth((this.shifted - LEAVE_S + EYES_S) / EYES_S);
     this.token.alpha = 1 - smooth(t * 2);
     this.pen.begin();
     this.muster.draw(this.pen, (this.mustered = t));
     this.pen.end();
-    if (t >= 1) this.settle();
+    if (this.shifted >= LEAVE_S) this.settle();
   }
 
   /** Hands the stage back to the main hydra. */
