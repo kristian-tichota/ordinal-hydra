@@ -285,7 +285,7 @@ describe("frond hydra", () => {
     }
   });
 
-  it("plays a chain of cuts as one motion that ends on the last crown", () => {
+  it("plays a chain of cuts as one motion that ends on the last crown, with the arc in the cut throughout", () => {
     const fronds = new Fronds();
     const stem = (heads: number, coef: number): Term => ({ exp: natSum(OMEGA, nat(heads)), coef });
     fronds.rush([stem(21, 4), stem(20, 5)], [stem(21, 4), ...Array.from({ length: 17 }, (_, i) => stem(19 - i, 4)), stem(3, 5)], 20, 3);
@@ -297,6 +297,16 @@ describe("frond hydra", () => {
     expect(end.calls).toBeGreaterThan(mid.calls / 4);
     fronds.rush([stem(64, 1)], [...Array.from({ length: 9 }, (_, i) => stem(12 - i, Infinity)), stem(3, Infinity)], 64, 3, true);
     const tower = drawn(fronds, 1);
+    fronds.armed = true;
+    let swipes = 0;
+    let on = false;
+    for (let i = 0; i <= 100; i++) {
+      const now = drawn(fronds, i / 100).strokes.length > 0;
+      if (now && !on) swipes++;
+      if (i >= 30 && i <= 90) expect(now).toBe(true);
+      on = now;
+    }
+    expect(swipes).toBe(1);
     fronds.rest([...Array.from({ length: 9 }, (_, i) => stem(12 - i, Infinity)), stem(3, Infinity)]);
     expect(tower.bad).toBe(0);
     expect(Math.abs(tower.heads.length - drawn(fronds, 0).heads.length)).toBeLessThan(12);

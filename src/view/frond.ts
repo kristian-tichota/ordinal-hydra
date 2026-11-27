@@ -89,6 +89,10 @@ const SLASH_W = 4.2;
 const SLASH_SEGS = 8;
 const SWIPE_S = 0.36;
 const HELD = 0.8;
+const RUSH_FROM = 0.02;
+const RUSH_OPEN = 0.2;
+const RUSH_TO = 0.96;
+const RUSH_IN = 0.36;
 const AIM_W = 14;
 const GROW_FROM = 0.5;
 const SWIPE_SIZE = 1.35;
@@ -835,25 +839,31 @@ export class Fronds {
     this.ts = clamp(s, 0.62, 1.12);
   }
 
-  /** Draws one crescent arc per beat or one glide across a group sweep; a held arc replaces both at speed. */
+  /** Draws one arc per beat, or one glide across a group sweep; at speed the arc swings less and stays. */
   private drawSlash(t: number): void {
     const kind = this.kind;
-    const swing = 1 - this.hold;
-    if (this.hold > 0.01) this.drawCrescent(this.ax, this.ay, this.aa, this.as, 0.5, HELD * this.hold);
-    if (swing <= 0.01) return;
-    if (kind >= CUT && kind <= MOVE) {
-      const p = clamp((t - (this.hit - 0.16)) / 0.38, 0, 1);
-      if (p <= 0 || p >= 1) return;
-      this.drawCrescent(this.tx, this.ty, this.ta, this.ts, p, swing);
-      return;
-    }
+    const hold = this.hold;
     if (kind === SWEEP && this.tipCount > 1) {
-      const env = clamp(t / 0.1, 0, 1) * clamp((0.96 - t) / 0.14, 0, 1) * swing;
+      const env = clamp(t / 0.1, 0, 1) * clamp((0.96 - t) / 0.14, 0, 1) * (1 - hold);
       if (env > 0.01) this.drawMultiSweep(t, env);
+      if (hold > 0.01) this.drawCrescent(this.ax, this.ay, this.aa, this.as, 0.5, HELD * hold);
       return;
     }
-    const p = (t * this.dur) / SWIPE_S;
-    if (p > 0 && p < 1) this.drawCrescent(this.tx, this.ty, this.ta, this.ts * SWIPE_SIZE, p, swing);
+    const p = 0.5 + (this.swing(t) - 0.5) * (1 - hold);
+    const size = kind >= SWEEP ? 1 + (SWIPE_SIZE - 1) * (1 - hold) : 1;
+    if (p > 0 && p < 1) this.drawCrescent(this.ax, this.ay, this.aa, this.as * size, p, 1 - (1 - HELD) * hold);
+  }
+
+  /** Returns the share of the swing done at beat share t; a chain of cuts keeps the arc in the cut. */
+  private swing(t: number): number {
+    const kind = this.kind;
+    if (kind >= CUT && kind <= MOVE) return clamp((t - (this.hit - 0.16)) / 0.38, 0, 1);
+    if (kind !== RUSH) return clamp((t * this.dur) / SWIPE_S, 0, 1);
+    const from = this.rushVast ? RUSH_OPEN : RUSH_FROM;
+    const lead = SWIPE_S / 2 / this.dur;
+    if (t < from + lead) return RUSH_IN * ease((t - from) / lead);
+    if (t > RUSH_TO - lead) return 1 - RUSH_IN * (1 - ease((t - RUSH_TO + lead) / lead));
+    return RUSH_IN + ((1 - 2 * RUSH_IN) * (t - from - lead)) / (RUSH_TO - from - 2 * lead);
   }
 
   /** Draws one tapered curved arc sweeping smoothly across (cx, cy) perpendicular to ang. */
