@@ -236,7 +236,7 @@ export class Fronds {
   lift = false;
   /** Whether the live bounds hold any neck. */
   spread = false;
-  /** Whether a hydra of one root neck shows as a short stem with a large crown. */
+  /** Whether a lone root neck shows as a short stem with a large crown. */
   stemmed = false;
   /** Whether the trunk stands before and after the beat: 0 or 1. */
   trunkFrom = 0;
@@ -447,7 +447,7 @@ export class Fronds {
     return this.kind === SOW ? clamp(Math.floor((t * this.dur - SOW_LEAD) / this.seedStep) + 1, 0, this.seeds) : 0;
   }
 
-  /** Sets the band over the bare root heads and the stem look to their goals at once. */
+  /** Sets the band and the stem look to their goals at once. */
   poise(): void {
     let necks = 0;
     for (let k = 0; k < this.n; k++) if (this.exps[k].length > 0 && this.cb[k] > 0) necks = 1;

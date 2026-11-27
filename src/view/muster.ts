@@ -3,7 +3,6 @@ import { mix } from "./textures";
 
 const NODES = 4096;
 const PAIRS = 8192;
-const CURVED = 640;
 const MARKS = 32;
 const CROWD = 1200;
 const UP = Math.PI / 2;
@@ -25,9 +24,9 @@ export const BENDS = 7;
 /** Length of a head in arrowhead units per unit of its living radius. */
 export const BUST = 2.5;
 
-export const BARE = 0;
+const BARE = 0;
 export const ARROWHEAD = 1;
-export const KNOT = 2;
+const KNOT = 2;
 
 /** Draws hydra parts in explicit colors. */
 export interface Brush {
@@ -96,10 +95,10 @@ export class Figure {
   readonly tails = new Uint8Array(NODES);
   readonly bent = new Uint8Array(NODES);
   /** Per bent neck: share along the chord, offset across it, and width of each sample. */
-  readonly bends = new Float32Array(CURVED * BENDS * 3);
+  readonly bends = new Float32Array(NODES * BENDS * 3);
   /** Per bent neck: two side strands as curves, and their opacity; 0 means none. */
-  readonly strands = new Float32Array(CURVED * 2 * BENDS * 3);
-  readonly strandAlpha = new Float32Array(CURVED * 2);
+  readonly strands = new Float32Array(NODES * 2 * BENDS * 3);
+  readonly strandAlpha = new Float32Array(NODES * 2);
   /** Loose round-ended marks around the body: ends relative to it, width, color, and opacity. */
   marks = 0;
   readonly markAt = new Float32Array(MARKS * 5);
@@ -138,7 +137,7 @@ export class Figure {
     this.tails[i] = 0;
     this.shadeAt[i] = 0;
     this.look[i] = 0;
-    if (i < CURVED) this.strandAlpha[i * 2] = this.strandAlpha[i * 2 + 1] = 0;
+    this.strandAlpha[i * 2] = this.strandAlpha[i * 2 + 1] = 0;
     return i;
   }
 
@@ -180,21 +179,19 @@ export class Figure {
 
   /** Sets curve sample k of neck i from a point and its width. */
   bend(i: number, k: number, x: number, y: number, width: number): void {
-    if (i >= CURVED) return;
     this.bent[i] = 1;
     this.sample(this.bends, (i * BENDS + k) * 3, i, k, x, y, width);
   }
 
   /** Sets curve sample k of side strand j of neck i, and the strand opacity. */
   strand(i: number, j: number, k: number, x: number, y: number, width: number, alpha: number): void {
-    if (i >= CURVED) return;
     this.strandAlpha[i * 2 + j] = alpha;
     this.sample(this.strands, ((i * 2 + j) * BENDS + k) * 3, i, k, x, y, width);
   }
 
   /** Copies the curve and strands of neck j of another figure onto neck i, stretched. */
   curve(i: number, from: Figure, j: number, stretch: number): void {
-    if (i >= CURVED || j >= CURVED || !from.bent[j]) return;
+    if (!from.bent[j]) return;
     const size = BENDS * 3;
     this.bent[i] = 1;
     for (let k = 0; k < size; k++) this.bends[i * size + k] = from.bends[j * size + k] * (k % 3 === 1 ? stretch : 1);

@@ -258,11 +258,12 @@ export class DuelShow {
 
   /** Starts a duel; a lesson plays every cut at the base rate under its caption. */
   start(result: DuelResult, onDone: () => void, lesson: LessonCaption | null = null): void {
-    this.flying = false;
     if (this.active) this.end();
     this.fromView = !this.layer.visible || this.shift === FADE;
-    if (this.fromView) this.view.pose(this.here);
-    else if (this.shift === OUT && this.aimed) this.bake();
+    if (this.fromView) {
+      this.flying = false;
+      this.view.pose(this.here);
+    } else if (this.shift === OUT && this.aimed) this.bake();
     this.closing = false;
     const spec = opponent(result.style);
     this.lesson = lesson !== null;
@@ -485,7 +486,7 @@ export class DuelShow {
     if (this.shift === IN && (this.goalX !== this.aimX || this.goalY !== this.aimY || this.goalS !== this.aimS)) this.aim();
   }
 
-  /** Shortens the rest of the duel; a second call ends the beats. */
+  /** Shortens the rest of the duel; a second call cuts it short. */
   hurry(): void {
     if (!this.active || this.phase !== BLOWS) return;
     if (this.hurried) return this.cut();
@@ -651,6 +652,10 @@ export class DuelShow {
       if (this.clock < fronds.dur) break;
       this.lifting = false;
       if (this.closing) this.intro = null;
+      if (this.closing && this.dropLate) {
+        this.dropLate = false;
+        this.fall();
+      }
       if (this.plan.over || this.collapsed || this.closing) {
         this.beating = false;
         this.plan.still(fronds);
