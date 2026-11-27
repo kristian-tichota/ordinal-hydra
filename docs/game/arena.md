@@ -10,7 +10,7 @@ The Rules sub-tab lists the base rule and every revealed regrowth law, Brood, As
 
 A battle starts from state `(α, n)`. Cutting a bare root head adds 1 to `n`; cutting a deeper head grafts `r` copies of the trimmed parent. Players combine three independent axes:
 
-- **Regrowth**: Steady constants (`2, 3, 5, 10`), Hardy (`r = n`), or Chorus (`r = W`, the surviving root neck count). Breadth-first Chorus on `ω^(ω^β)` grows like `f_(2+β)`.
+- **Regrowth**: Steady constants (`2, 3, 5, 10`), Hardy (`r = n`), or Chorus (`r = W`, the count of root necks and root heads). Breadth-first Chorus on `ω^(ω^β)` grows like `f_(2+β)`.
 - **Gift**: Ranks `+0..+16` spent either as Rage (`n₀ = base + k`) or as Brood (`+k` bare root heads, `n₀ = base`). Owned Steady rungs and Gift ranks dial freely without cooldown.
 - **Aspects**: at most one active Aspect. **Hydria** increments `n` on every cut and halves regrowth; **Spire** lifts the hydra onto one stem (`ω^α`, Brood heads inside the stem) with `n₀ = 1`; **Aegis** forces breadth-first canopy cutting (necks before bare heads).
 

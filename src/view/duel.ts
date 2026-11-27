@@ -70,6 +70,10 @@ const LESSON_REST_S = 0.5;
 const LESSON_FLOOR = 110;
 const LESSON_PAD = 12;
 const DROP_LEAD_S = 0.6;
+const MARK_RISE = 62;
+const MARK_BAND = 70;
+const MARK_LEFT = 80;
+const MARK_RIGHT = 170;
 
 const LIGHT_NECK_INK = [0.58, 0.4, 0.22, 0.06, 0];
 const LIGHT_NECK_BG = [0, 0, 0, 0, 0.12];
@@ -163,6 +167,8 @@ export class DuelShow {
   private collapsed = false;
   private lesson = false;
   /** Frond-unit box around every state of a lesson. */
+  /** Screen y below the duel header. */
+  private stageTop = 0;
   private boxMinX = 0;
   private boxMaxX = 0;
   private boxMinY = 0;
@@ -356,6 +362,7 @@ export class DuelShow {
     box.style.width = `${v.w}px`;
     this.room = v.w - COUNT_PAD;
     const top = Math.min(v.y + v.h * 0.52, Math.max(v.y, box.getBoundingClientRect().bottom));
+    this.stageTop = top;
     const h = Math.max(120, v.y + v.h - top);
     const f = this.fronds;
     const minX = this.lesson ? this.boxMinX : f.boxMinX;
@@ -617,7 +624,11 @@ export class DuelShow {
     let html = after.collapsed || up <= 0 ? "" : `<b class="gain">+${up}</b>`;
     if (neck && !after.collapsed) html += `<b>×${copies}</b>`;
     if (drain > 0) html += `<b class="loss">−${drain}</b>`;
-    this.ui.duel.mark(this.fronds.cutX, this.fronds.cutY, html);
+    const v = this.ui.viewport();
+    const y = Math.max(this.fronds.cutY, this.stageTop + MARK_RISE);
+    const banded = y - MARK_RISE < this.stageTop + MARK_BAND;
+    const x = banded ? Math.max(v.x + MARK_LEFT, Math.min(v.x + v.w - MARK_RIGHT, this.fronds.cutX)) : this.fronds.cutX;
+    this.ui.duel.mark(x, y, html);
   }
 
   /** Lets the counter fall back to its start under the lull cue. */
