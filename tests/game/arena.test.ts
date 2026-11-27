@@ -124,15 +124,17 @@ describe("arena", () => {
   });
 
   it("ends every lesson within a few cuts on the real engine and pays nothing", () => {
-    const lessons = [...OPPONENTS.map((o) => ({ rules: o.rules, lesson: o.lesson })), ...ASPECTS.map((a) => ({ rules: {}, lesson: a.lesson })), { rules: {}, lesson: BROOD.lesson }, ...LAWS.map((l) => ({ rules: {}, lesson: l.lesson! }))];
-    expect(lessons.length).toBe(14);
+    const lessons = [...OPPONENTS.flatMap((o) => (o.lesson ? [{ rules: o.rules, lesson: o.lesson }] : [])), ...ASPECTS.map((a) => ({ rules: {}, lesson: a.lesson })), { rules: {}, lesson: BROOD.lesson }, ...LAWS.map((l) => ({ rules: {}, lesson: l.lesson! }))];
+    expect(OPPONENTS.filter((o) => !o.lesson).every((o) => Object.keys(o.rules).length > 1)).toBe(true);
+    expect(lessons.length).toBe(12);
     for (const { rules, lesson } of lessons) {
       const r = lessonDuel("heracles", rules, lesson);
       let b: Battle = { ord: r.fighter.ord, n: new Decimal(r.fighter.n0), regrew: 0, gain: new Decimal(0), mark: null };
       let cuts = 0;
       for (; b.ord.length > 0 && !b.collapsed && cuts < 20; cuts++) b = strike(b, rules, r.fighter, 1);
-      expect(cuts).toBeGreaterThanOrEqual(3);
+      expect(cuts).toBeGreaterThanOrEqual(4);
       expect(cuts).toBeLessThanOrEqual(12);
+      expect(lesson.regrowth.kind === "const" ? lesson.regrowth.c : 2).toBe(2);
       expect([r.after - r.before, r.laurels, r.apples, r.restMs]).toEqual([0, 0, 0, 0]);
     }
   });

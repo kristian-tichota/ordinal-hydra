@@ -7,7 +7,7 @@ export type Style = "heracles" | "orpheus" | "iolaus" | "medea" | "apollo" | "ne
 /** Main progress an Arena step requires. */
 export type Gate = { shifts?: number; boosts?: number; markups?: number; psi?: boolean };
 
-/** A duel on a small fixed hydra that shows one rule and pays nothing. */
+/** A duel on a small fixed hydra that shows one rule with the free regrowth and pays nothing. */
 export interface Lesson {
   hydra: string;
   regrowth: Regrowth;
@@ -53,7 +53,7 @@ export interface AspectSpec {
 }
 
 export const ASPECTS: readonly AspectSpec[] = [
-  { id: "hydria", name: "Hydria", text: "Any head: counter\u00a0+1; regrowth ÷ 2, rounded\u00a0down", glyph: "hydria", cost: 3, gate: { shifts: 3 }, lesson: lesson("w^2+1", 4, 3, { aspect: "hydria" }) },
+  { id: "hydria", name: "Hydria", text: "Any head: counter\u00a0+1; regrowth ÷ 2, rounded\u00a0down", glyph: "hydria", cost: 3, gate: { shifts: 3 }, lesson: lesson("w^2+1", 2, 3, { aspect: "hydria" }) },
   { id: "spire", name: "Spire", text: "Whole hydra on one root neck; counter drops to\u00a01 at start", glyph: "spire", cost: 5, gate: { shifts: 2 }, lesson: lesson("2", 2, 3, { aspect: "spire" }) },
   { id: "aegis", name: "Aegis", text: "Largest root neck first, root heads last", glyph: "shield", cost: 5, gate: { shifts: 4 }, lesson: lesson("w^2+w+1", 2, 3, { aspect: "aegis" }) },
 ];
@@ -144,7 +144,8 @@ export interface OpponentSpec {
   text?: string;
   rules: Rules;
   gate: Gate;
-  lesson: Lesson;
+  /** Absent for an opponent that combines rules. */
+  lesson?: Lesson;
   tiers: readonly TierSpec[];
 }
 
@@ -174,7 +175,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     text: "Counter drops to\u00a01 at start and before each root neck",
     rules: { lull: true },
     gate: { markups: 1 },
-    lesson: lesson("w*2+1", 3, 5),
+    lesson: lesson("w*2+1", 2, 5),
     tiers: [
       tier("linear", 30, 3, 2, { perk: "smartMax" }),
       tier("polynomial", { e: 30 }, 2, 5, { gate: { shifts: 2 }, perk: "bar" }),
@@ -202,7 +203,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     text: "Counter −⅓ regrowth, rounded\u00a0up; 0\u00a0ends\u00a0duel",
     rules: { blood: true },
     gate: { shifts: 4 },
-    lesson: lesson("w^w+2", 3, 2),
+    lesson: lesson("w^w+1", 2, 2),
     tiers: [
       tier("exponential", { fgh: "w" }, 1, 8, { perk: "challengeTarget" }),
       tier("doubleExponential", { fgh: "w" }, 1, 17, { allies: ["nemesis"], gate: { shifts: 6 } }),
@@ -228,7 +229,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     text: "Regrowth ÷ start counter (before\u00a0drops), rounded\u00a0down",
     rules: { hubris: true },
     gate: { shifts: 3 },
-    lesson: lesson("w^2+1", 5, 2),
+    lesson: lesson("w^2+1", 2, 2),
     tiers: [tier("polynomial", { e: 12 }, 1, 6, { perk: "headStart" })],
   },
   {
@@ -237,7 +238,6 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     glyph: "caduceus",
     rules: { lull: true, hubris: true },
     gate: { shifts: 5 },
-    lesson: lesson("w*2+1", 5, 2),
     tiers: [
       tier("exponential", { e: 15 }, 1, 8),
       tier("doubleExponential", { fgh: "3" }, 0, 15, { gate: { shifts: 6 } }),
@@ -249,7 +249,6 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     glyph: "bow",
     rules: { blood: true, volley: true },
     gate: { shifts: 5 },
-    lesson: lesson("w^2+2", 3, 3),
     tiers: [
       tier("exponential", 1000000, 1, 7),
       tier("doubleExponential", 10000000, 1, 11, { gate: { shifts: 6 } }),

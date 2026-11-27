@@ -34,11 +34,12 @@ Feature: Arena
     And a won opponent keeps its hint
 
   Scenario: Lessons
-    Given the base rule, a regrowth law, Brood, an Aspect, or an opponent with a rule
-    When its lesson is started
-    Then a duel on a small fixed hydra plays every cut at the base rate with that one rule in effect
+    Given the Rules sub-tab, which lists the base rule and each revealed regrowth law, Brood, Aspect, and single-rule opponent
+    When a lesson is started
+    Then a duel on a small fixed hydra plays every cut at the base rate with that one rule and the free regrowth
     And each cut is labelled with its effect on the counter and on the neck
     And the lesson pays nothing and rests nobody
+    And no lesson combines rules or shows a rule before its subject is revealed
 
   Scenario: Weight classes
     Given a tier in a shared weight class

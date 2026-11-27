@@ -81,23 +81,13 @@ function regrowthText(l: Lesson): string {
   return l.regrowth.kind === "const" ? `regrowth ${l.regrowth.c}` : `regrowth = ${(LAWS.find((x) => x.value.kind === l.regrowth.kind)?.label ?? "").toLowerCase()}`;
 }
 
-/** Creates the button that plays a lesson against foe with its rule text as the caption. */
-function playButton(game: Game, name: string, text: string, lesson: Lesson, foe: OpponentSpec = OPPONENTS[0]): HTMLButtonElement {
-  const who = `${name} · ${regrowthText(lesson)}`;
-  const b = button("", () => game.lesson(foe.id, foe.rules, lesson, who, text), "small lesson-play");
-  b.innerHTML = ICON.play;
-  b.title = "Show the rule";
-  b.setAttribute("aria-label", `Show the rule: ${name}`);
-  b.dataset["lesson"] = name;
-  return b;
-}
 
 function ruleHtml(spec: OpponentSpec, tier: number): string {
   const allies = spec.tiers[tier]?.allies;
   const own = hintHtml(spec);
   if (!allies || allies.length === 0) return own;
   const tags = allies.map((id) => foeTag(opponent(id))).join(" + ");
-  return own ? `${own} <span class="allies">· ${tags}</span>` : tags;
+  return own ? `${own} · <span class="allies">${tags}</span>` : tags;
 }
 
 function setAction(sw: HTMLButtonElement, owned: boolean, active: boolean, priced: string, canBuy: boolean, open: boolean): void {
@@ -128,7 +118,6 @@ function refundButton(act: () => void): HTMLButtonElement {
 
 function duelsView(game: Game): View {
   const root = h("div", "arena-build");
-  put(root.appendChild(h("div", "duel-rule")), playButton(game, OPPONENTS[0].name, DUEL_RULE, OPPONENTS[0].lesson), h("span", "", DUEL_RULE));
 
   const regrowth = section(root, "Regrowth");
   const steadyRow = regrowth.box.appendChild(h("div", "picks"));
@@ -149,7 +138,7 @@ function duelsView(game: Game): View {
     });
     const back = refundButton(() => game.refundAbility("law", i));
     back.title = refundTitle(spec.label, spec.cost);
-    const row = line(regrowth.box, spec.label, playButton(game, spec.label, `Regrowth = ${spec.label.toLowerCase()}`, spec.lesson!), back, sw);
+    const row = line(regrowth.box, spec.label, back, sw);
     return { spec, i, idx, sw, back, row, priced: laurelCost(spec.cost) };
   });
 
@@ -170,7 +159,7 @@ function duelsView(game: Game): View {
   });
   const broodBack = refundButton(() => game.refundAbility("brood"));
   broodBack.title = refundTitle(BROOD.name, BROOD.cost);
-  const broodRow = faint(line(gift.box, BROOD.name, playButton(game, BROOD.name, BROOD.text, BROOD.lesson), broodBack, broodSw));
+  const broodRow = faint(line(gift.box, BROOD.name, broodBack, broodSw));
   broodRow.value.textContent = BROOD.text;
   broodRow.value.classList.add("hint");
   const broodPriced = laurelCost(BROOD.cost);
@@ -180,7 +169,7 @@ function duelsView(game: Game): View {
     const sw = toggle(() => game.useAspect(i));
     const back = refundButton(() => game.refundAbility("aspect", i));
     back.title = refundTitle(spec.name, spec.cost);
-    const row = faint(line(aspectBox.box, spec.name, playButton(game, spec.name, spec.text, spec.lesson), back, sw));
+    const row = faint(line(aspectBox.box, spec.name, back, sw));
     row.value.textContent = spec.text;
     row.value.classList.add("hint");
     row.label.insertAdjacentHTML("afterbegin", emblemSvg(spec.glyph, "g charm"));
@@ -197,12 +186,8 @@ function duelsView(game: Game): View {
     const next = h("span", "next");
     const duel = button("Duel", () => game.duel(spec.id), "primary");
     duel.dataset["mood"] = "fight";
-    const rule = h("span");
-    const line2 = h("div", "rule");
-    const ruled = Object.keys(spec.rules).length > 0;
-    if (ruled) line2.append(playButton(game, spec.name, spec.text ?? parts(spec).map((o) => o.text).join(" · "), spec.lesson, spec));
-    line2.append(rule);
-    put(el, name, record, next, duel, line2);
+    const rule = h("div", "rule");
+    put(el, name, record, next, duel, rule);
     const hints = [...spec.tiers.map((_, t) => ruleHtml(spec, t)), hintHtml(spec)];
     const trims = spec.tiers.map((t) => trimHtml(t.cls));
     const recordText = (key: number): string => `${key}/${spec.tiers.length}`;
@@ -211,7 +196,7 @@ function duelsView(game: Game): View {
       const hint = hints[key >> 1];
       return key & 1 ? (hint ? `${trims[key >> 1]} · ${hint}` : trims[key >> 1]) : hint;
     };
-    return { spec, el, record, rule, line2, ruled, hints, next, duel, recordText, nextHtml, ruleText };
+    return { spec, el, record, rule, hints, next, duel, recordText, nextHtml, ruleText };
   });
 
   const updateSteady = (s: State, have: number, pick: number, open: boolean): void => {
@@ -299,7 +284,7 @@ function duelsView(game: Game): View {
     const last = game.lastStyle;
     let won = 0;
     for (const card of cards) {
-      const { spec, el, record, rule, line2, ruled, hints, next, duel, recordText, nextHtml, ruleText } = card;
+      const { spec, el, record, rule, hints, next, duel, recordText, nextHtml, ruleText } = card;
       const tier = s.arena.tiers[spec.id];
       won += Math.min(tier, spec.tiers.length);
       const shown = gateMet(s, spec.gate);
@@ -312,7 +297,7 @@ function duelsView(game: Game): View {
       setShown(duel, !done);
       const at = Math.min(tier, spec.tiers.length);
       const trimmed = !done && weighIn(s, spec.tiers[at].cls).trimmed;
-      setShown(line2, ruled || trimmed || hints[at] !== "");
+      setShown(rule, trimmed || hints[at] !== "");
       setHtmlOf(rule, at * 2 + (trimmed ? 1 : 0), ruleText);
       if (done) continue;
       const ready = tierOpen(s, spec.id);
@@ -373,7 +358,39 @@ function perksView(game: Game): View {
   };
 }
 
-/** Creates the Arena tab: Laurel header, Duels, and Perks. */
+/** Lists the base rule and each revealed single rule with the lesson that shows it. */
+function rulesView(game: Game): View {
+  const root = h("div", "arena-rules");
+  const add = (icon: string, name: string, text: string, lesson: Lesson, foe: OpponentSpec, shown: (s: State) => boolean): { el: HTMLElement; shown: (s: State) => boolean } => {
+    const who = `${name} · ${regrowthText(lesson)}`;
+    const play = button("", () => game.lesson(foe.id, foe.rules, lesson, who, text), "small");
+    play.innerHTML = ICON.play;
+    play.title = "Show the rule";
+    play.setAttribute("aria-label", `Show the rule: ${name}`);
+    play.dataset["lesson"] = name;
+    const head = h("div", "stack-head");
+    head.innerHTML = `${icon}<span class="name">${name}</span>`;
+    const el = put(h("div", "row stack"), put(h("div", "grow"), head, h("div", "note", text)), play);
+    root.append(el);
+    return { el, shown };
+  };
+  const plain = OPPONENTS[0];
+  const rows = [
+    add("", "Duel", DUEL_RULE, plain.lesson!, plain, () => true),
+    ...LAWS.map((l, i) => add("", l.label, `Regrowth = ${l.label.toLowerCase()}`, l.lesson!, plain, (s) => s.arena.laws[i] || gateMet(s, l.gate))),
+    add("", BROOD.name, BROOD.text, BROOD.lesson, plain, (s) => s.arena.brood || gateMet(s, BROOD.gate)),
+    ...ASPECTS.map((a, i) => add(emblemSvg(a.glyph, "g charm"), a.name, a.text, a.lesson, plain, (s) => s.arena.aspects[i] || gateMet(s, a.gate))),
+    ...OPPONENTS.filter((o) => o.lesson && o.text).map((o) => add(`<i class="tok">${emblemSvg(o.glyph, "")}</i>`, o.name, o.text!, o.lesson!, o, (s) => gateMet(s, o.gate))),
+  ];
+  return {
+    root,
+    update: (s) => {
+      for (const r of rows) setShown(r.el, r.shown(s));
+    },
+  };
+}
+
+/** Creates the Arena tab: Laurel header, Duels, Perks, and Rules. */
 export function arenaPage(game: Game, tabs: Tabs): Page {
   const page = tabbedPage(
     tabs,
@@ -381,6 +398,7 @@ export function arenaPage(game: Game, tabs: Tabs): Page {
     [
       { name: "Duels", view: duelsView(game) },
       { name: "Perks", view: perksView(game), visible: (s) => PERK_IDS.some((id) => earnedPerk(s, id)) },
+      { name: "Rules", view: rulesView(game) },
     ],
     (root) => {
       root.classList.add("arena-page");
