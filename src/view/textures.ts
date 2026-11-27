@@ -1,5 +1,5 @@
 import { Container, Rectangle, Sprite, Texture } from "pixi.js";
-import { ASPECTS, CURRENCY_GLYPHS, EMBLEM_GLYPHS, type Glyph, OPPONENTS, TOYS, TOY_GLYPHS } from "../config";
+import { ASPECTS, CURRENCY_GLYPHS, EMBLEM_GLYPHS, type Glyph, KITE, OPPONENTS, TOYS, TOY_GLYPHS } from "../config";
 import { ANGRY, BLINK, EXCITED, FEELS, HAPPY, SAD, SCARED, SLEEPY, WINCE } from "./mood";
 
 type Draw = (g: CanvasRenderingContext2D) => void;
@@ -54,8 +54,9 @@ export interface Textures {
   plus: Texture;
   minus: Texture;
   drop: Texture;
-  /** Glyphs of the toys, in the order of TOYS. */
+  /** Glyphs of the toys, in the order of TOYS; the kite is its sail. */
   toys: Texture[];
+  kiteFace: Texture;
 }
 
 function channel(a: number, b: number, t: number, shift: number): number {
@@ -311,7 +312,8 @@ export function createTextures(): Textures {
     plus: emblem(CURRENCY_GLYPHS.incrementy),
     minus: emblem(CURRENCY_GLYPHS.decrementy),
     drop: emblem(EMBLEM_GLYPHS.drop),
-    toys: TOYS.map((t) => emblem(TOY_GLYPHS[t.id])),
+    toys: TOYS.map((t) => emblem(t.id === "kite" ? KITE.sail : TOY_GLYPHS[t.id])),
+    kiteFace: emblem(KITE.face),
   };
 }
 
