@@ -753,6 +753,7 @@ export class DuelShow {
     } else {
       this.trace(this.here, 0);
       fronds.rest(this.plan.runs());
+      fronds.poise();
       fronds.dur = LIFT_S;
       this.trace(this.there, 0);
       this.muster.set(this.here, this.there, true);
