@@ -119,7 +119,10 @@ export const CLASSES: Readonly<Record<ClassId, WeightClass>> = {
   doubleExponential: { name: "Double exponential", base: 3, bound: omegaPow(OMEGA) },
 };
 
-export const DUEL_RULE = "Smallest first · Root head: counter\u00a0+1 · Other head: its neck × regrowth · Σ = counter ignoring later drops";
+export const DUEL_RULE = "Smallest first · Root head: counter\u00a0+1 · Other head: its neck × regrowth · Σ = counter";
+
+/** Ending of the base rule once a rule that lowers the counter is revealed. */
+export const DUEL_RULE_DROPS = " ignoring later drops";
 
 /** A count goal: a number, 10^e, 10^10^ee, 10↑↑tower, or f at a CNF index applied to 10. */
 export type TierGoal = number | { e: number } | { ee: number } | { tower: number } | { fgh: string };
@@ -175,7 +178,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     text: "Counter drops to\u00a01 at start and after each root neck",
     rules: { lull: true },
     gate: { markups: 1 },
-    lesson: lesson("w*2+1", 2, 5),
+    lesson: lesson("w^2+w", 2, 5),
     tiers: [
       tier("linear", 30, 3, 2, { perk: "smartMax" }),
       tier("polynomial", { e: 30 }, 2, 5, { gate: { shifts: 2 }, perk: "bar" }),

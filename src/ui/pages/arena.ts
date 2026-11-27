@@ -1,9 +1,9 @@
-import { ASPECTS, BROOD, CLASSES, type ClassId, DUEL_RULE, GIFT, type Gate, LAWS, type Lesson, OPPONENTS, type OpponentSpec, PERKS, REFUND_REST_MS, type RuleId, STEADY, type TierSpec } from "../../config";
+import { ASPECTS, BROOD, CLASSES, type ClassId, DUEL_RULE, DUEL_RULE_DROPS, GIFT, type Gate, LAWS, type Lesson, OPPONENTS, type OpponentSpec, PERKS, REFUND_REST_MS, type RuleId, STEADY, type TierSpec } from "../../config";
 import { PERK_IDS, activeGiftMode, arenaOpen, earnedPerk, gateMet, laurels, laurelsEarned, laurelsSpent, opponent, ownsRung, pickedGift, pickedRung, restLeft, tierOpen, weighIn, wornMask } from "../../game/arena";
 import type { State } from "../../game/state";
 import { omegaPow, toHtml } from "../../math/ordinal";
 import type { Game } from "../contract";
-import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setTextOf } from "../dom";
+import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText, setTextOf } from "../dom";
 import { ICON, appleCost, emblemSvg, goalHtml, laurelCost, prose } from "../format";
 import { hint } from "../keys";
 import { type View, faint, glyphed, line, section, setPicked, setToggle, toggle } from "../kit";
@@ -364,18 +364,30 @@ function perksView(game: Game): View {
 /** Lists the base rule and each revealed single rule with the lesson that shows it. */
 function rulesView(game: Game): View {
   const root = h("div", "arena-rules");
-  const add = (icon: string, name: string, text: string, lesson: Lesson, foe: OpponentSpec, shown: (s: State) => boolean): { el: HTMLElement; play: HTMLButtonElement; shown: (s: State) => boolean } => {
+  let on: HTMLButtonElement | null = null;
+  const add = (icon: string, name: string, text: string, lesson: Lesson, foe: OpponentSpec, shown: (s: State) => boolean): { el: HTMLElement; play: HTMLButtonElement; note: HTMLElement; shown: (s: State) => boolean } => {
     const who = setupText(name, lesson);
-    const play = button("", () => game.lesson(foe.id, foe.rules, lesson, who, text), "small");
+    const note = h("div", "note", text);
+    const play = button(
+      "",
+      () => {
+        game.lesson(foe.id, foe.rules, lesson, who, note.textContent ?? "");
+        if (!game.teaching()) return;
+        on?.classList.remove("on");
+        on = play;
+        play.classList.add("on");
+      },
+      "small",
+    );
     play.innerHTML = ICON.play;
     play.title = "Show the rule";
     play.setAttribute("aria-label", `Show the rule: ${name}`);
     play.dataset["lesson"] = name;
     const head = h("div", "stack-head");
     head.innerHTML = `${icon}<span class="name">${name}</span>`;
-    const el = put(h("div", "row stack"), put(h("div", "grow"), head, h("div", "note", text)), play);
+    const el = put(h("div", "row stack"), put(h("div", "grow"), head, note), play);
     root.append(el);
-    return { el, play, shown };
+    return { el, play, note, shown };
   };
   const plain = OPPONENTS[0];
   const rows = [
@@ -389,6 +401,12 @@ function rulesView(game: Game): View {
     root,
     update: (s) => {
       const busy = game.dueling() && !game.teaching();
+      if (on && !game.teaching()) {
+        on.classList.remove("on");
+        on = null;
+      }
+      const drops = ASPECTS.some((a, i) => a.id === "spire" && (s.arena.aspects[i] || gateMet(s, a.gate))) || OPPONENTS.some((o) => (o.rules.lull || o.rules.blood) && gateMet(s, o.gate));
+      setText(rows[0].note, drops ? DUEL_RULE + DUEL_RULE_DROPS : DUEL_RULE);
       for (const r of rows) {
         setShown(r.el, r.shown(s));
         setOff(r.play, busy);

@@ -65,8 +65,11 @@ const GLYPH = 1.45;
 const TONES = 5;
 const LESSON_MAX_S = 600;
 const LESSON_BEATS = 64;
-const LESSON_LEAD_S = 1.1;
-const DROP_LEAD_S = 0.35;
+const LESSON_LEAD_S = 1.3;
+const LESSON_REST_S = 0.5;
+const LESSON_FLOOR = 110;
+const LESSON_PAD = 12;
+const DROP_LEAD_S = 0.6;
 
 const LIGHT_NECK_INK = [0.58, 0.4, 0.22, 0.06, 0];
 const LIGHT_NECK_BG = [0, 0, 0, 0, 0.12];
@@ -137,6 +140,13 @@ export class DuelShow {
   private cueIn = 0;
   private lullIn = 0;
   private dropIn = 0;
+  /** Whether the counter falls when the opening beat of a lesson ends. */
+  private dropLate = false;
+  /** Pause after the running beat of a lesson. */
+  private rest = 0;
+  /** Whether the running beat counts when the blade lands. */
+  private early = false;
+  private sumShown = true;
   /** Hydra of a lesson before Brood and the Spire apply, until its opening beat. */
   private intro: readonly Term[] | null = null;
   private fighter: Fighter = { ord: [], term: null, label: "", n0: 0, rawN0: 0, regrowth: { kind: "lin" }, aspects: [], brood: 0, divisor: 1, canopy: false, pulse: false };
@@ -236,7 +246,9 @@ export class DuelShow {
     else duel.goal.innerHTML = targetText ? `Σ ≥ <b>${targetText}</b>` : "";
     duel.goal.classList.remove("won");
     duel.end.hidden = over;
-    duel.total.textContent = this.rules.lull || this.rules.blood ? `Σ ${numText(f.n0)}` : "";
+    const from = f.rawN0 + (lesson ? f.brood : 0);
+    this.sumShown = from === f.n0;
+    duel.total.textContent = this.sumShown && (this.rules.lull || this.rules.blood) ? `Σ ${numText(f.n0)}` : "";
     duel.verdict.textContent = "";
     duel.count.classList.toggle("frozen", f.canopy && !f.pulse && !this.rules.blood);
     this.sum = "";
@@ -275,7 +287,10 @@ export class DuelShow {
     this.clock = 0;
     this.age = 0;
     this.wait = lesson ? LESSON_LEAD_S : LEAD_S;
-    this.dropIn = f.n0 === f.rawN0 ? 0 : this.intro ? this.wait : Math.max(0.05, this.wait - DROP_LEAD_S);
+    this.dropLate = from !== f.n0 && this.intro !== null && f.aspects.includes("spire");
+    this.dropIn = from === f.n0 || this.dropLate ? 0 : this.intro ? this.wait : Math.max(0.05, this.wait - DROP_LEAD_S);
+    this.rest = 0;
+    this.early = false;
     this.elapsed = 0;
     this.endAt = lesson ? LESSON_MAX_S : VIEW.duelMaxMs / 1000 - CLEAR_S;
     this.hurried = false;
@@ -292,7 +307,7 @@ export class DuelShow {
     this.beating = false;
     this.climbFrom = 0;
     this.room = this.ui.viewport().w - COUNT_PAD;
-    this.live = numText(f.rawN0);
+    this.live = numText(from);
     this.write(this.live);
     if (lesson) this.frame();
     this.fit();
@@ -347,12 +362,13 @@ export class DuelShow {
     const maxX = this.lesson ? this.boxMaxX : f.boxMaxX;
     const minY = this.lesson ? this.boxMinY : f.boxMinY;
     const maxY = this.lesson ? this.boxMaxY : f.boxMaxY;
+    const pad = this.lesson ? LESSON_PAD : FIT_PAD;
     const bw = Math.max(200, maxX - minX);
-    const bh = Math.max(180, maxY - minY);
-    const scale = Math.max(0.12, Math.min(v.w / FIT_W, (v.w - FIT_PAD * 2) / bw, (h - FIT_PAD * 2) / bh));
+    const bh = Math.max(this.lesson ? LESSON_FLOOR : 180, maxY - minY);
+    const scale = Math.max(0.12, Math.min(v.w / FIT_W, (v.w - pad * 2) / bw, (h - pad * 2) / bh));
     this.goalS = scale;
     this.goalX = v.x + v.w / 2 - ((minX + maxX) / 2) * scale;
-    this.goalY = top + h - FIT_PAD - maxY * scale;
+    this.goalY = top + h - pad - maxY * scale;
     this.token.position.set(v.x + v.w - TOKEN_INSET, top + TOKEN_INSET);
     this.disc.scale.set(TOKEN / DISC_RADIUS);
     this.glyph.scale.set((TOKEN * GLYPH) / EMBLEM_SIZE);
@@ -461,7 +477,7 @@ export class DuelShow {
           sound.play("cut", fronds.cutX, this.plan.pitch);
         }
       }
-      if (!this.flipped && t >= fronds.flip) {
+      if (!this.flipped && t >= (this.early ? fronds.hit : fronds.flip)) {
         this.flipped = true;
         this.resolve();
       }
@@ -471,6 +487,17 @@ export class DuelShow {
         this.plan.still(fronds);
         this.finish();
         return 0;
+      }
+      if (this.dropLate) {
+        this.dropLate = false;
+        this.fall();
+      }
+      if (this.rest > 0) {
+        this.wait = this.rest;
+        this.rest = 0;
+        this.beating = false;
+        this.plan.still(fronds);
+        break;
       }
       this.next(i < BEATS_PER_FRAME ? this.clock - fronds.dur : 0);
     }
@@ -515,6 +542,7 @@ export class DuelShow {
       fronds.armed = false;
       fronds.morph(this.intro, plan.runs());
       this.intro = null;
+      this.rest = LESSON_REST_S;
       this.refit = true;
       this.beating = true;
       this.clock = carry;
@@ -538,6 +566,8 @@ export class DuelShow {
     }
     if (this.lesson) fronds.armed = true;
     if (this.endAt - this.elapsed / 1000 < -GRACE_S || !plan.step(fronds, group)) return this.finish();
+    this.early = this.lesson && Boolean(plan.battle.collapsed);
+    if (this.early) fronds.armed = true;
     this.played += fronds.dur;
     fronds.hold = Math.max(0, Math.min(1, (this.rate - HOLD_FROM) / (HOLD_FULL - HOLD_FROM)));
     if (plan.won) this.finalHtml = strengthHtml(plan.won);
@@ -562,14 +592,16 @@ export class DuelShow {
     }
     const rested = before.mark !== null && after.mark === null;
     const gained = new Decimal(after.gain).sub(before.gain);
-    const lone = this.lesson && Boolean(this.rules.lull) && before.mark === null && after.mark === null && gained.gt(0);
-    const neckDone = this.rules.lull ? gained.gt(0) && (rested || lone || plan.kind !== HEADS) : plan.clean && plan.kind !== HEADS;
+    const neckDone = this.rules.lull ? gained.gt(0) && (rested || plan.kind !== HEADS) : plan.clean && plan.kind !== HEADS;
     const quiet = plan.reached || this.rate > LOUD_RATE;
-    this.count(rested || lone ? gained.add(this.n0) : null);
+    this.count(rested ? gained.add(this.n0) : null);
     if (quiet) return;
     if (this.fronds.kind >= SWEEP) sound.play("count", this.fronds.cutX);
     if (this.rules.torch && plan.stumped && plan.single && plan.kind === BLOW) sound.play(ABILITY_CUES.torch, this.fronds.cutX);
-    if (this.rules.lull && neckDone) this.lullIn = LULL_S;
+    if (this.rules.lull && neckDone) {
+      this.lullIn = LULL_S;
+      if (this.lesson) this.rest = LESSON_REST_S;
+    }
     if (this.rules.blood && after.regrew > 0) sound.play(ABILITY_CUES.blood);
   }
 
@@ -598,6 +630,10 @@ export class DuelShow {
   /** Shows the counter falling to the value the duel starts from. */
   private fall(): void {
     this.dropIn = 0;
+    if (!this.sumShown) {
+      this.sumShown = true;
+      if (this.rules.lull || this.rules.blood) this.ui.duel.total.textContent = `Σ ${numText(this.n0)}`;
+    }
     const html = numText(this.n0);
     if (html === this.live) return;
     this.live = html;

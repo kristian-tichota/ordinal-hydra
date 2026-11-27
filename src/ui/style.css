@@ -1212,6 +1212,16 @@ button.arm::after {
   font-size: var(--small);
 }
 
+.duel.lesson .goal {
+  color: var(--text);
+}
+
+.arena-rules button.on {
+  background: var(--strong);
+  color: var(--bg);
+  box-shadow: none;
+}
+
 .duel .cut-mark {
   position: fixed;
   display: inline-flex;
@@ -2627,14 +2637,24 @@ kbd {
   }
   .foe-row .perk-name,
   .foe-row:not(.done) .record,
-  .duel.lesson .goal,
   .duel.lesson .verdict {
     display: none;
   }
+  .duel.lesson .count {
+    position: absolute;
+    top: 100%;
+    left: 14px;
+    font-size: 30px;
+  }
+  .duel.lesson .total {
+    position: absolute;
+    top: calc(100% + 38px);
+    left: 16px;
+  }
   .duel.lesson .end {
     position: absolute;
-    top: 26px;
-    right: 12px;
+    top: calc(100% + 6px);
+    right: 76px;
   }
   .foe-row:not(.done) {
     grid-template-columns: auto minmax(0, 1fr) auto;
