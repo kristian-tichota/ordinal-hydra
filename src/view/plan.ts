@@ -196,6 +196,7 @@ export class Plan {
   pose(fronds: Fronds): void {
     fronds.lift = this.lifted;
     fronds.canopy = this.fighter.canopy && !this.lifted;
+    fronds.stemmed = this.fighter.aspects.includes("spire") && !this.lifted;
   }
 
   /** Shows the hydra at rest. */

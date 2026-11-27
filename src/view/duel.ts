@@ -333,6 +333,7 @@ export class DuelShow {
       fronds.armed = false;
       fronds.rest(this.intro);
     }
+    fronds.poise();
     this.disc.tint = this.tint;
     this.glyph.texture = this.tex.emblems[OPPONENTS.indexOf(spec)];
     this.token.visible = !lesson || spec.text !== undefined;
@@ -416,11 +417,14 @@ export class DuelShow {
   /** Sets one box around every state of a lesson, so that its hydra stays in place. */
   private frame(): void {
     const s = this.shadow;
+    this.plan.still(s);
+    s.poise();
     this.boxMinX = s.boxMinX;
     this.boxMaxX = s.boxMaxX;
     this.boxMinY = s.boxMinY;
     this.boxMaxY = s.boxMaxY;
     for (let i = 0; i < LESSON_BEATS && this.scout.step(s); i++) {
+      s.poise();
       this.boxMinX = Math.min(this.boxMinX, s.boxMinX);
       this.boxMaxX = Math.max(this.boxMaxX, s.boxMaxX);
       this.boxMinY = Math.min(this.boxMinY, s.boxMinY);
@@ -428,6 +432,7 @@ export class DuelShow {
     }
     if (!this.intro) return;
     s.rest(this.intro);
+    s.poise();
     this.boxMinX = Math.min(this.boxMinX, s.boxMinX);
     this.boxMaxX = Math.max(this.boxMaxX, s.boxMaxX);
     this.boxMinY = Math.min(this.boxMinY, s.boxMinY);

@@ -67,6 +67,7 @@ Feature: Hydra view
     And every beat of a large hydra is a cut, a step-down, or groups that drain in turn; no group vanishes in place
     And the hydra on a Spire stem fights exactly as it does without the stem, and each cut of a head on the stem adds stems to a queue behind it
     And when the stem is spent it retracts, and the smallest waiting stems stand up as ordinary necks and fight by the regular rules
+    And a Spire hydra that fights as one root neck keeps that neck in one place, short, under an enlarged crown
     And a crown opened at a count too large to draw shows as endless and collapses in one motion
     And the counter shows an exact count
     And the motion stays continuous across beats with live framing, without idle pauses and without drops of tempo

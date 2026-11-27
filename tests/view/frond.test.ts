@@ -444,3 +444,26 @@ describe("lesson openings and the collapse", () => {
     expect(drawn(fronds, 1).heads.length).toBe(drawn(still, 0).heads.length);
   });
 });
+
+describe("lone Spire neck", () => {
+  it("keeps one place while its crown changes and shows as a short stem", () => {
+    const stemmed = new Fronds();
+    const plain = new Fronds();
+    stemmed.stemmed = true;
+    const tip = (fronds: Fronds, exp: Ord): number[] => {
+      fronds.rest([{ exp, coef: 1 }]);
+      fronds.poise();
+      return drawn(fronds, 0).lines.filter((l) => l[0] === 0 && l[1] === 0)[0];
+    };
+    const a = tip(stemmed, natSum(OMEGA, nat(1)));
+    const b = tip(stemmed, [{ exp: nat(2), coef: 3 }]);
+    expect(Math.atan2(-a[3], a[2])).toBeCloseTo(Math.atan2(-b[3], b[2]), 1);
+    expect(Math.hypot(a[2], a[3])).toBeLessThan(0.6 * Math.hypot(...tip(plain, natSum(OMEGA, nat(1))).slice(2, 4)));
+    stemmed.rest([neck(2, 2)]);
+    stemmed.poise();
+    plain.rest([neck(2, 2)]);
+    const queued = drawn(stemmed, 0).lines[0];
+    const usual = drawn(plain, 0).lines[0];
+    expect(Math.hypot(queued[2], queued[3])).toBeCloseTo(Math.hypot(usual[2], usual[3]), 3);
+  });
+});

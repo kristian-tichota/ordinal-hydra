@@ -114,6 +114,9 @@ const WAIT_SCALE = 0.6;
 const AEGIS_MIN = 2.4;
 const AEGIS_SPAN = 0.5;
 const HEART_W = 7;
+const SOLE_SEAT = 2;
+const SOLE_LEN = 118;
+const SOLE_SIZE = 1.55;
 const WILT_FROM = 0.16;
 const WILT_FALL = 0.5;
 const WILT_LAG = 0.22;
@@ -233,6 +236,8 @@ export class Fronds {
   lift = false;
   /** Whether the live bounds hold any neck. */
   spread = false;
+  /** Whether a hydra of one root neck shows as a short stem with a large crown. */
+  stemmed = false;
   /** Whether the trunk stands before and after the beat: 0 or 1. */
   trunkFrom = 0;
   trunkTo = 0;
@@ -313,6 +318,7 @@ export class Fronds {
   private heart = 1;
   private droop = 0;
   private slack = 1;
+  private sole = 0;
   private seedX = 0;
   private seedY = 0;
   private seedStep = 0;
@@ -441,11 +447,25 @@ export class Fronds {
     return this.kind === SOW ? clamp(Math.floor((t * this.dur - SOW_LEAD) / this.seedStep) + 1, 0, this.seeds) : 0;
   }
 
-  /** Sets the band over the bare root heads to its goal at once. */
+  /** Sets the band over the bare root heads and the stem look to their goals at once. */
   poise(): void {
     let necks = 0;
     for (let k = 0; k < this.n; k++) if (this.exps[k].length > 0 && this.cb[k] > 0) necks = 1;
     this.cover = this.aegis ? necks : 0;
+    this.sole = this.alone(this.kind === IDLE ? this.cb : this.ca) >= 0 ? 1 : 0;
+    this.computeBounds();
+  }
+
+  /** Returns the run that is the one root neck of a stemmed hydra, or -1. */
+  private alone(counts: Float64Array): number {
+    let at = -1;
+    if (!this.stemmed) return -1;
+    for (let k = 0; k < this.n; k++) {
+      if (counts[k] <= 0) continue;
+      if (at >= 0 || counts[k] !== 1 || this.exps[k].length === 0) return -1;
+      at = k;
+    }
+    return at;
   }
 
   /** Plays a chain of cuts that lowers the front crown to `to` heads; vast makes every frond endless. */
@@ -513,6 +533,7 @@ export class Fronds {
     const counts = t < this.flip ? this.cb : this.ca;
     for (let k = 0; k < this.n; k++) if (this.exps[k].length > 0 && counts[k] > 0) necks = 1;
     this.cover += ((this.aegis ? necks : 0) - this.cover) * slow;
+    this.sole += ((this.alone(counts) >= 0 ? 1 : 0) - this.sole) * slow;
     const out = this.dead && (kind !== WILT || t >= this.hit);
     this.heart += ((out ? 0 : 1) - this.heart) * (1 - Math.exp(-dt * HEART_W));
     this.droop = kind === WILT ? clamp((t - WILT_FROM) / WILT_FALL, 0, 1) : 0;
@@ -529,6 +550,7 @@ export class Fronds {
     this.dead = false;
     this.heart = 1;
     this.droop = 0;
+    this.sole = 0;
   }
 
   /** Draws the hydra at share t of the beat. */
@@ -675,6 +697,11 @@ export class Fronds {
 
   /** Assigns a bounded place to each occupied run without leaving center gaps. */
   private seat(counts: Float64Array, out: Float64Array): void {
+    const sole = this.alone(counts);
+    if (sole >= 0) {
+      out[sole] = SOLE_SEAT;
+      return;
+    }
     let prev = -1;
     let front: Ord | null = null;
     let frontSlot = 0;
@@ -945,7 +972,7 @@ export class Fronds {
       this.pa = (a0 + ext * (1 - q)) * DEG;
       this.pl = (leaf ? BARE_LEN : NECK_LEN) * sc * (0.6 + 0.4 * q);
       this.ps = sc * q;
-      return;
+      return this.shorten(leaf);
     }
     const k = Math.max(0, v - 3);
     const sc = BACK ** k;
@@ -955,6 +982,14 @@ export class Fronds {
     this.pa = (a0 + ext * (1 - q)) * DEG;
     this.pl = (leaf ? BARE_LEN : NECK_LEN) * sc * (0.6 + 0.4 * q);
     this.ps = sc * q;
+    this.shorten(leaf);
+  }
+
+  /** Shortens the neck in pa, pl, ps and enlarges its crown by the stem share. */
+  private shorten(leaf: boolean): void {
+    if (leaf || this.sole <= 0) return;
+    this.pl += (SOLE_LEN - this.pl) * this.sole;
+    this.ps += (SOLE_SIZE - this.ps) * this.sole;
   }
 
   /** Sets pose of copy u at place v on a knot. */
