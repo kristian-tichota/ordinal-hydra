@@ -37,6 +37,7 @@ export function startLoop(app: Application, game: Controller, { view, fx, perf, 
   let hudCarry = HUD_MS;
   let saveCarry = 0;
   let time = 0;
+  let viewTime = 0;
   let stale = true;
   let simState = game.s;
   let simOrd = -1;
@@ -129,7 +130,7 @@ export function startLoop(app: Application, game: Controller, { view, fx, perf, 
       game.duelShow.update(dt);
       if (game.puzzleShow.active) game.puzzleShow.update(dt, time, pointer.x, pointer.y);
       else if (garden) game.gardenShow.update(dt, time, pointer.x, pointer.y);
-      else if (!game.duelShow.held) view.update(dt, time, pointer.x, pointer.y);
+      else if (!game.duelShow.held) view.update(dt, (viewTime += dt), pointer.x, pointer.y);
       fx.update(dt);
     } catch (e) {
       fail(e);

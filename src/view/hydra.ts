@@ -116,7 +116,7 @@ export class HydraView {
     const { slots, camera, nodeOf } = this;
     const { state, parent, order, x, y } = slots;
     fig.begin(camera.x, camera.y);
-    fig.soft = true;
+    fig.soft = 1;
     this.body.pose(fig, camera.scale);
     nodeOf.fill(-1);
     for (let n = 0; n < slots.orderCount; n++) {

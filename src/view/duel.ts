@@ -43,7 +43,10 @@ const EYES_S = 0.09;
 const FADE_S = 0.14;
 const LIFT_S = 1.2;
 const WILT_RATE = 3;
+const CLOSE_RATE = 3;
 const ARRIVE: Keyframe[] = [{ opacity: 0 }, { opacity: 0, offset: 0.25 }, { opacity: 1 }];
+const DEPART: Keyframe[] = [{ opacity: 1 }, { opacity: 0 }];
+const DEPART_MS = 220;
 const STAND_S = 0.4;
 const HOLD_S = 1.5;
 const WON_HOLD_S = 2;
@@ -145,9 +148,12 @@ export class DuelShow {
   private lifted = false;
   /** Whether the running beat of a lesson is that change. */
   private lifting = false;
-  /** Units of the Gift that a lesson has yet to show as root heads, and those that have left the counter. */
+  /** Units of the Gift that a lesson has yet to show, and those shown. */
   private gift = 0;
   private paid = 0;
+  /** Whether the change continues another, and whether the running beat is the last. */
+  private flying = false;
+  private closing = false;
   /** Goal that the change in flight was last paired for. */
   private aimX = 0;
   private aimY = 0;
@@ -252,10 +258,12 @@ export class DuelShow {
 
   /** Starts a duel; a lesson plays every cut at the base rate under its caption. */
   start(result: DuelResult, onDone: () => void, lesson: LessonCaption | null = null): void {
+    this.flying = false;
     if (this.active) this.end();
     this.fromView = !this.layer.visible || this.shift === FADE;
     if (this.fromView) this.view.pose(this.here);
     else if (this.shift === OUT && this.aimed) this.bake();
+    this.closing = false;
     const spec = opponent(result.style);
     this.lesson = lesson !== null;
     this.plan.literal = this.lesson;
@@ -287,6 +295,7 @@ export class DuelShow {
     this.tint = ROLE.foe;
     const over = this.slain();
     const duel = this.ui.duel;
+    this.rootAnim?.cancel();
     duel.root.hidden = false;
     duel.root.classList.toggle("lesson", this.lesson);
     const allies = (aimed?.allies ?? []).map((id) => ` + ${opponent(id).name}`).join("");
@@ -383,7 +392,7 @@ export class DuelShow {
     f.scale = this.aimS = this.goalS;
     f.poise();
     this.trace(this.there, 0);
-    this.muster.set(this.here, this.there, this.lifted);
+    this.muster.set(this.here, this.there, this.lifted, this.flying);
   }
 
   /** Records the duel hydra at share t of its beat as a figure. */
@@ -397,7 +406,8 @@ export class DuelShow {
 
   /** Makes the change as last drawn the figure the next change starts from. */
   private bake(): void {
-    this.muster.bake(this.tracer, this.spare, this.mustered);
+    this.flying = true;
+    this.muster.bake(this.spare, this.mustered);
     const fig = this.here;
     this.here = this.spare;
     this.spare = fig;
@@ -486,10 +496,14 @@ export class DuelShow {
     else if (this.phase === HOLD) this.clock = this.span;
   }
 
-  /** Ends the beats at once, or speeds up the death of the hydra. */
+  /** Ends the beats at once, or after a sped-up death or lesson opening. */
   private cut(): void {
-    if (this.beating && this.fronds.kind === WILT) this.rate = WILT_RATE;
-    else this.finish();
+    const kind = this.fronds.kind;
+    if (this.beating && kind === WILT) this.rate = WILT_RATE;
+    else if (this.beating && (this.lifting || kind === SOW)) {
+      this.rate = CLOSE_RATE;
+      this.closing = true;
+    } else this.finish();
   }
 
   update(dt: number): void {
@@ -534,7 +548,7 @@ export class DuelShow {
     const t = Math.max(0, Math.min(1, (this.shifted - lead) / (ENTER_S - lead)));
     this.view.world.alpha = this.fromView ? 1 - smooth(this.shifted / EYES_S) : 0;
     this.token.alpha = smooth(t * 2);
-    this.muster.draw(this.pen, (this.mustered = t), false, this.view.world.alpha);
+    this.muster.draw(this.pen, (this.mustered = t), this.view.world.alpha);
     if (t >= 1) this.shift = STILL;
   }
 
@@ -554,13 +568,13 @@ export class DuelShow {
     if (!this.aimed) {
       this.aimed = true;
       this.view.pose(this.there);
-      this.muster.set(this.here, this.there);
+      this.muster.set(this.here, this.there, false, this.flying);
     }
     const t = Math.min(1, this.shifted / (LEAVE_S - EYES_S));
     world.alpha = smooth((this.shifted - LEAVE_S + EYES_S) / EYES_S);
     this.token.alpha = 1 - smooth(t * 2);
     this.pen.begin();
-    this.muster.draw(this.pen, (this.mustered = t), false, world.alpha);
+    this.muster.draw(this.pen, (this.mustered = t), world.alpha);
     this.pen.end();
     if (this.shifted >= LEAVE_S) this.settle();
   }
@@ -631,7 +645,8 @@ export class DuelShow {
       }
       if (this.clock < fronds.dur) break;
       this.lifting = false;
-      if (this.plan.over || this.collapsed) {
+      if (this.closing) this.intro = null;
+      if (this.plan.over || this.collapsed || this.closing) {
         this.beating = false;
         this.plan.still(fronds);
         this.finish();
@@ -838,6 +853,7 @@ export class DuelShow {
     this.lullIn = 0;
     this.cues.length = 0;
     this.beating = false;
+    this.closing = false;
     const before = plan.battle;
     const shown = plan.runs();
     if (this.target && !plan.reached && !this.collapsed) {
@@ -908,9 +924,14 @@ export class DuelShow {
 
   /** Ends the duel; the hydra changes back, or fades when fast. */
   private end(fast = false): void {
+    const root = this.ui.duel.root;
     this.active = false;
     this.ui.duel.end.hidden = true;
-    this.ui.duel.root.hidden = true;
+    this.rootAnim?.cancel();
+    this.rootAnim = fast || reducedMotion() ? null : root.animate(DEPART, DEPART_MS);
+    if (this.rootAnim) this.rootAnim.onfinish = () => (root.hidden = true);
+    else root.hidden = true;
+    this.flying = false;
     if (fast) {
       this.shift = FADE;
       this.held = false;

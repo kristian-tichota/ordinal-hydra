@@ -412,7 +412,7 @@ describe("change between hydras", () => {
     const muster = new Muster();
     const baked = new Figure();
     muster.set(figure(small), figure(large));
-    muster.bake(new Tracer(() => 0), baked, 0.5);
+    muster.bake(baked, 0.5);
     expect(spots(sketched(muster, 0.5))).toEqual([...new Set(headsOf(baked))]);
   });
 });
@@ -426,7 +426,7 @@ describe("lesson openings and the collapse", () => {
     expect(roots(0).length).toBe(6);
     for (const l of roots(0)) expect(l[3]).toBeLessThan(0);
     expect(roots(0.7).length).toBe(6);
-    for (const l of roots(0.7)) expect(l[3]).toBeGreaterThan(0);
+    for (const l of roots(0.7)) expect(Math.abs(l[3])).toBeLessThan(1);
     expect(drawn(fronds, 1).lines.length).toBe(0);
   });
 

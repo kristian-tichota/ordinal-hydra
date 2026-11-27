@@ -12,7 +12,9 @@ const LAG = 0.07;
 const LAGGED = 3;
 const STIFFEN = 0.45;
 const FOLD = 0.6;
+const FOLD_MOST = 0.85;
 const SWEEP = 0.5;
+const TUCK = 0.75;
 const BLEND = 0.1;
 const SWELL = 0.35;
 const MARK = 0.25;
@@ -61,8 +63,8 @@ function wrap(a: number): number {
 /** A drawn hydra as a tree of capped necks in screen pixels. */
 export class Figure {
   count = 0;
-  /** Whether the necks curve and the heads carry the living silhouette. */
-  soft = false;
+  /** Share by which the necks curve and the heads carry the living silhouette and eyes. */
+  soft = 0;
   readonly parent = new Int16Array(NODES);
   readonly x = new Float64Array(NODES);
   readonly y = new Float64Array(NODES);
@@ -80,12 +82,12 @@ export class Figure {
   readonly bead = new Float32Array(NODES);
   readonly beadAt = new Float32Array(NODES);
   readonly beadTint = new Uint32Array(NODES);
-  /** Per head: distance, size, color, and opacity of the copy behind it; distance 0 means none. */
+  /** Per head: distance, size, color, and opacity of the copy behind it; 0 for none. */
   readonly shadeAt = new Float32Array(NODES);
   readonly shadeSize = new Float32Array(NODES);
   readonly shadeTint = new Uint32Array(NODES);
   readonly shadeAlpha = new Float32Array(NODES);
-  /** Per head: eye expression plus 1, its offsets across and along the head, and its color. */
+  /** Per head: eye expression plus 1, its offsets across and along, and its color. */
   readonly look = new Uint8Array(NODES);
   readonly lookX = new Float32Array(NODES);
   readonly lookY = new Float32Array(NODES);
@@ -113,7 +115,7 @@ export class Figure {
   begin(x: number, y: number): void {
     this.count = 0;
     this.marks = 0;
-    this.soft = false;
+    this.soft = 0;
     this.add(-1, x, y, 0, 0, 1);
   }
 
@@ -190,6 +192,17 @@ export class Figure {
     this.sample(this.strands, ((i * 2 + j) * BENDS + k) * 3, i, k, x, y, width);
   }
 
+  /** Copies the curve and strands of neck j of another figure onto neck i, stretched. */
+  curve(i: number, from: Figure, j: number, stretch: number): void {
+    if (i >= CURVED || j >= CURVED || !from.bent[j]) return;
+    const size = BENDS * 3;
+    this.bent[i] = 1;
+    for (let k = 0; k < size; k++) this.bends[i * size + k] = from.bends[j * size + k] * (k % 3 === 1 ? stretch : 1);
+    for (let k = 0; k < size * 2; k++) this.strands[i * size * 2 + k] = from.strands[j * size * 2 + k] * (k % 3 === 1 ? stretch : 1);
+    this.strandAlpha[i * 2] = from.strandAlpha[j * 2];
+    this.strandAlpha[i * 2 + 1] = from.strandAlpha[j * 2 + 1];
+  }
+
   /** Adds a loose mark between two screen points. */
   loose(x0: number, y0: number, x1: number, y1: number, width: number, tint: number, alpha: number): void {
     const i = this.marks;
@@ -251,8 +264,8 @@ export class Figure {
   }
 }
 
-/** Records the parts of a drawn hydra as a figure. */
-export class Tracer implements Pen, Brush {
+/** Records the parts that a duel hydra draws as a figure. */
+export class Tracer implements Pen {
   private fig!: Figure;
   private rank = 0;
 
@@ -269,72 +282,36 @@ export class Tracer implements Pen, Brush {
   }
 
   line(x0: number, y0: number, x1: number, y1: number, width: number, role: number, fade: number, alpha: number, depth = 0): void {
-    this.seg(x0, y0, x1, y1, width, this.ink(role, fade, depth), alpha);
-  }
-
-  disc(x: number, y: number, r: number, role: number, fade: number, alpha: number, depth = 0): void {
-    if (alpha <= 0.01) return;
-    if (role === WATER) this.drop(x, y, r, this.ink(role, fade, depth));
-    else this.top(this.at(x, y), r, this.ink(role, fade, depth), alpha);
-  }
-
-  head(x: number, y: number, angle: number, size: number, fade: number, alpha: number, depth = 0): void {
-    this.arrow(x, y, angle, size, this.ink(HEAD, fade, depth), alpha);
-  }
-
-  stroke(x0: number, y0: number, x1: number, y1: number, width: number, role: number, alpha: number): void {
-    if (role === WATER) this.bar(x0, y0, x1, y1, width, this.ink(role, 0, 0), alpha);
-  }
-
-  seg(x0: number, y0: number, x1: number, y1: number, width: number, tint: number, alpha: number): void {
     const rank = this.rank;
     this.rank = 0;
     if (alpha <= 0.01) return;
     const p = this.at(x0, y0);
-    const i = p < 0 ? -1 : this.fig.add(p, x1, y1, width, tint, alpha);
+    const i = p < 0 ? -1 : this.fig.add(p, x1, y1, width, this.ink(role, fade, depth), alpha);
     if (i >= 0 && rank > 0) this.fig.tails[i] = 1;
   }
 
-  bar(x0: number, y0: number, x1: number, y1: number, width: number, tint: number, alpha: number): void {
-    if (alpha > 0.01) this.fig.loose(x0, y0, x1, y1, width, tint, alpha);
-  }
-
-  dot(x: number, y: number, r: number, tint: number, alpha: number): void {
-    if (alpha <= 0.01) return;
-    const i = this.at(x, y);
-    if (i < 0) this.drop(x, y, r, tint);
-    else this.top(i, r, tint, alpha);
-  }
-
-  arrow(x: number, y: number, angle: number, size: number, tint: number, alpha: number): void {
-    if (alpha <= 0.01 || size < 0.6) return;
-    const i = this.at(x, y);
-    if (i > 0 && this.fig.cap[i] === BARE) this.fig.head(i, size, angle, tint, alpha);
-  }
-
-  bust(x: number, y: number, angle: number, size: number, tint: number, alpha: number): void {
-    this.arrow(x, y, angle, size, tint, alpha);
-  }
-
-  eyes(): void {}
-
-  /** Sets a disc on node i: the knot, then its core. */
-  private top(i: number, r: number, tint: number, alpha: number): void {
+  disc(x: number, y: number, r: number, role: number, fade: number, alpha: number, depth = 0): void {
     const fig = this.fig;
-    if (i < 0) return;
-    if (fig.cap[i] === KNOT) fig.core(i, r, tint);
+    const tint = this.ink(role, fade, depth);
+    const i = role === WATER ? fig.count - 1 : this.at(x, y);
+    if (alpha <= 0.01 || i < 0) return;
+    if (role === WATER) {
+      if (i < 1) return;
+      fig.bead[i] = r;
+      fig.beadAt[i] = Math.hypot(x - fig.x[fig.parent[i]], y - fig.y[fig.parent[i]]);
+      fig.beadTint[i] = tint;
+    } else if (fig.cap[i] === KNOT) fig.core(i, r, tint);
     else if (fig.cap[i] === BARE) fig.knot(i, r, tint, alpha);
   }
 
-  /** Puts a bead on the newest neck at its distance along it. */
-  private drop(x: number, y: number, r: number, tint: number): void {
-    const fig = this.fig;
-    const i = fig.count - 1;
-    if (i < 1) return;
-    const p = fig.parent[i];
-    fig.bead[i] = r;
-    fig.beadAt[i] = Math.hypot(x - fig.x[p], y - fig.y[p]);
-    fig.beadTint[i] = tint;
+  head(x: number, y: number, angle: number, size: number, fade: number, alpha: number, depth = 0): void {
+    if (alpha <= 0.01 || size < 0.6) return;
+    const i = this.at(x, y);
+    if (i > 0 && this.fig.cap[i] === BARE) this.fig.head(i, size, angle, this.ink(HEAD, fade, depth), alpha);
+  }
+
+  stroke(x0: number, y0: number, x1: number, y1: number, width: number, role: number, alpha: number): void {
+    if (role === WATER && alpha > 0.01) this.fig.loose(x0, y0, x1, y1, width, this.ink(role, 0, 0), alpha);
   }
 
   /** Returns the newest node whose tip is (x, y), or -1. */
@@ -351,6 +328,12 @@ export class Muster {
   private to!: Figure;
   private n = 0;
   private under = 0;
+  private soft = 0;
+  /** Whether the change continues one in flight and starts at speed. */
+  private flying = false;
+  /** Shares of the change in which surplus necks fold and missing necks unfold. */
+  private foldSpan = FOLD;
+  private partSpan = FOLD;
   /** Per pair: its node in each figure, and whether it stands for that tip. */
   private readonly an = new Int16Array(PAIRS);
   private readonly bn = new Int16Array(PAIRS);
@@ -368,11 +351,12 @@ export class Muster {
   private readonly lead = new Int16Array(PAIRS);
   /** Per folding pair: its place among its group, from 0 beside the lead to 1. */
   private readonly far = new Float32Array(PAIRS);
-  /** Per pair: a queue member that folds early (1) or unfolds late (2), or a rigid part of one (3, 4). */
+  /** Per pair: a queue member that folds (1) or unfolds (2), or its rigid part (3, 4). */
   private readonly shade = new Uint8Array(PAIRS);
   private readonly src = new Int16Array(PAIRS);
   private readonly headA = new Int16Array(PAIRS + 1);
   private readonly headB = new Int16Array(PAIRS + 1);
+  private readonly node = new Int16Array(PAIRS);
   private readonly turned = new Float64Array(PAIRS);
   private readonly reach = new Float64Array(PAIRS);
   private readonly lenA = new Float64Array(PAIRS);
@@ -402,9 +386,10 @@ export class Muster {
   private readonly records = [this.an, this.bn, this.av, this.bv, this.ak, this.bk, this.ca, this.cb, this.up, this.far, this.src];
 
   /** Pairs two figures; lift moves every root neck of the first onto one stem. */
-  set(from: Figure, to: Figure, lift = false): void {
+  set(from: Figure, to: Figure, lift = false, flying = false): void {
     this.from = from;
     this.to = to;
+    this.flying = flying;
     this.n = 0;
     this.groups = 0;
     const root = this.pair(0, 0, 0, 0, -1);
@@ -417,18 +402,91 @@ export class Muster {
     } else this.group(root, root + 1, 0);
     for (let g = 0; g < this.groups; g++) this.match(this.groupAt[g], this.groupTo[g], this.groupKind[g]);
     this.measure();
+    let folds = 0;
+    let parts = 0;
+    for (let m = 1; m < this.n; m++) {
+      if (this.extra[m] === 1) folds++;
+      else if (this.extra[m] === 2) parts++;
+    }
+    const share = folds / Math.max(1, folds + parts);
+    this.foldSpan = to.soft > from.soft ? FOLD : FOLD + (FOLD_MOST - FOLD) * share;
+    this.partSpan = to.soft < from.soft ? FOLD : FOLD + (FOLD_MOST - FOLD) * (1 - share);
   }
 
-  /** Draws the change at share t; straight stiffens every neck; under is the opacity of the same picture below. */
-  draw(brush: Brush, t: number, straight = false, under = 0): void {
-    const { from, to, n, an, bn, av, bv, up, px, py, pd, pe, pw, lenA, lenB, relA, relB, extra } = this;
+  /** Draws the change at share t; under is the opacity of the same picture below. */
+  draw(brush: Brush, t: number, under = 0): void {
+    const { from, to, n, up, px, py, pd, pw } = this;
     if (n === 0) return;
     this.under = under;
-    const softA = straight || !from.soft ? 0 : to.soft ? 1 : 1 - ease(t / STIFFEN);
-    const softB = straight || !to.soft ? 0 : from.soft ? 1 : ease((t - (1 - STIFFEN)) / STIFFEN);
-    const soft = from.soft ? softA : softB;
+    this.place(t);
+    const soft = this.soft;
     const step = n > CROWD ? 2 : 1;
-    const e0 = ease(t);
+    for (let m = 1; m < n; m++) {
+      if (pw[m] <= 0.01) continue;
+      const p = up[m];
+      const width = this.width(m);
+      const tint = this.tint(m);
+      const alpha = this.thru(this.alpha(m));
+      const fig = this.bent(m);
+      if (fig && soft > 0.004) {
+        const i = fig === from ? this.an[m] : this.bn[m];
+        this.curve(brush, fig.bends, i * BENDS * 3, fig.len[i], soft, step, px[p], py[p], px[m], py[m], width, tint, alpha);
+        for (let j = 0; j < 2; j++) {
+          const show = fig.strandAlpha[i * 2 + j];
+          const at = (i * 2 + j) * BENDS * 3;
+          if (show > 0.01) this.curve(brush, fig.strands, at, fig.len[i], soft, step, px[p], py[p], px[m], py[m], fig.strands[at + 2], tint, this.thru(show * pw[m] * Math.min(1, 3 * soft)));
+        }
+      } else brush.seg(px[p], py[p], px[m], py[m], width, tint, alpha);
+      const r = this.bead(m);
+      if (r > 0) brush.dot(px[p] + Math.cos(pd[m]) * this.beadAt(m), py[p] - Math.sin(pd[m]) * this.beadAt(m), r, this.beadTint(m), alpha);
+    }
+    for (let m = 1; m < n; m++) if (pw[m] > 0.01) this.knots(brush, m);
+    for (let m = 1; m < n; m++) if (pw[m] > 0.01) this.heads(brush, m);
+    this.knots(brush, 0);
+    this.loose(brush, from, 1 - ease(t / MARK));
+    this.loose(brush, to, ease((t - 1 + MARK) / MARK));
+  }
+
+  /** Records the change at share t as a figure that keeps its look. */
+  bake(fig: Figure, t: number): void {
+    const { from, to, n, up, px, py, pw, node } = this;
+    this.place(t);
+    fig.begin(px[0], py[0]);
+    fig.soft = this.soft;
+    node[0] = 0;
+    this.cap(fig, 0, 0);
+    for (let m = 1; m < n; m++) {
+      const i = pw[m] > 0.01 ? fig.add(node[up[m]], px[m], py[m], this.width(m), this.tint(m), this.alpha(m)) : -1;
+      node[m] = i >= 0 ? i : this.lead[m] >= 0 ? node[this.lead[m]] : node[up[m]];
+      if (i < 0) continue;
+      const src = this.bent(m);
+      const j = src === from ? this.an[m] : this.bn[m];
+      if (src && src.len[j] > 1e-3) fig.curve(i, src, j, Math.hypot(px[m] - px[up[m]], py[m] - py[up[m]]) / src.len[j]);
+      if (this.bead(m) > 0) {
+        fig.bead[i] = this.bead(m);
+        fig.beadAt[i] = this.beadAt(m);
+        fig.beadTint[i] = this.beadTint(m);
+      }
+      this.cap(fig, i, m);
+    }
+    for (const [src, show] of [
+      [from, 1 - ease(t / MARK)],
+      [to, ease((t - 1 + MARK) / MARK)],
+    ] as [Figure, number][]) {
+      const at = src.markAt;
+      for (let i = 0; i < src.marks; i++) fig.loose(px[0] + at[i * 5], py[0] + at[i * 5 + 1], px[0] + at[i * 5 + 2], py[0] + at[i * 5 + 3], at[i * 5 + 4], src.markTint[i], src.markAlpha[i] * show);
+    }
+    fig.link();
+  }
+
+  /** Sets the place, look share, and opacity of every pair at share t. */
+  private place(t: number): void {
+    const { from, to, n, up, px, py, pd, pe, pw, lenA, lenB, relA, relB, extra } = this;
+    const fold = this.foldSpan;
+    const part = this.partSpan;
+    const stiffen = to.soft < from.soft ? ease(t / STIFFEN) : ease((t - 1 + STIFFEN) / STIFFEN);
+    this.soft = from.soft + (to.soft - from.soft) * stiffen;
+    const e0 = this.flying ? t * (2 - t) : ease(t);
     px[0] = from.x[0] + (to.x[0] - from.x[0]) * e0;
     py[0] = from.y[0] + (to.y[0] - from.y[0]) * e0;
     pd[0] = UP;
@@ -437,7 +495,7 @@ export class Muster {
     for (let m = 1; m < n; m++) {
       const p = up[m];
       const u = clamp01((t - LAG * Math.min(LAGGED, this.depth[m] - 1)) / (1 - LAG * LAGGED));
-      const e = ease(u);
+      const e = this.flying ? u * (2 - u) : ease(u);
       const q = this.lead[m];
       const wait = SWEEP * (1 - this.far[m]);
       let turn = relA[m] + (relB[m] - relA[m]) * e;
@@ -445,28 +503,27 @@ export class Muster {
       pe[m] = e;
       pw[m] = 1;
       if (extra[m] === 1) {
-        const g = 1 - smoother((u / FOLD - wait) / (1 - wait));
-        turn = this.turned[q] + (relA[m] - relA[q]) * g;
-        l = this.reach[q] + (lenA[m] - lenA[q]) * g;
-        pw[m] = 1 - ease((u - FOLD) / BLEND);
+        turn = this.turned[q] + (relA[m] - relA[q]) * (1 - smoother((u / fold - wait) / (1 - wait)));
+        l = this.reach[q] + (lenA[m] - lenA[q]) * (1 - ease(u / fold / TUCK));
+        pw[m] = 1 - ease((u - fold) / BLEND);
       } else if (extra[m] === 2) {
-        const g = smoother((u - 1 + FOLD) / FOLD / (1 - wait));
-        turn = this.turned[q] + (relB[m] - relB[q]) * g;
-        l = this.reach[q] + (lenB[m] - lenB[q]) * g;
+        const s = (u - 1 + part) / part;
+        turn = this.turned[q] + (relB[m] - relB[q]) * smoother(s / (1 - wait));
+        l = this.reach[q] + (lenB[m] - lenB[q]) * ease((s - 1 + TUCK) / TUCK);
         pe[m] = 1;
-        pw[m] = ease((u - 1 + FOLD + BLEND) / BLEND);
+        pw[m] = ease((u - 1 + part + BLEND) / BLEND);
       }
       if (this.shade[m] === 1) pe[m] = 0;
       else if (this.shade[m] === 3) {
         turn = relA[m];
         l = lenA[m];
         pe[m] = 0;
-        pw[m] = 1 - ease((u - FOLD) / BLEND);
+        pw[m] = 1 - ease((u - fold) / BLEND);
       } else if (this.shade[m] === 4) {
         turn = relB[m];
         l = lenB[m];
         pe[m] = 1;
-        pw[m] = ease((u - 1 + FOLD + BLEND) / BLEND);
+        pw[m] = ease((u - 1 + part + BLEND) / BLEND);
       }
       this.turned[m] = turn;
       this.reach[m] = l;
@@ -475,54 +532,105 @@ export class Muster {
       px[m] = px[p] + Math.cos(d) * l;
       py[m] = py[p] - Math.sin(d) * l;
     }
-    for (let m = 1; m < n; m++) {
-      if (pw[m] <= 0.01) continue;
-      const e = pe[m];
-      const a = an[m];
-      const b = bn[m];
-      const realA = av[m] === 0;
-      const realB = bv[m] === 0;
-      const wA = realA ? from.width[a] : to.width[b];
-      const wB = realB ? to.width[b] : wA;
-      const tA = realA ? from.tint[a] : to.tint[b];
-      const tB = realB ? to.tint[b] : tA;
-      const oA = realA ? from.alpha[a] : to.alpha[b];
-      const oB = realB ? to.alpha[b] : oA;
-      const width = wA + (wB - wA) * e;
-      const tint = tA === tB ? tA : mix(tA, tB, e);
-      const alpha = this.thru((oA + (oB - oA) * e) * pw[m]);
-      const p = up[m];
-      const fig = realA && from.bent[a] && softA > 0.004 ? from : realB && to.bent[b] && softB > 0.004 ? to : null;
-      if (fig) {
-        const i = fig === from ? a : b;
-        const bow = fig === from ? softA : softB;
-        this.curve(brush, fig.bends, i * BENDS * 3, fig.len[i], bow, step, px[p], py[p], px[m], py[m], width, tint, alpha);
-        for (let j = 0; j < 2; j++) {
-          const show = fig.strandAlpha[i * 2 + j];
-          const at = (i * 2 + j) * BENDS * 3;
-          if (show > 0.01) this.curve(brush, fig.strands, at, fig.len[i], bow, step, px[p], py[p], px[m], py[m], fig.strands[at + 2], tint, this.thru(show * pw[m] * Math.min(1, 3 * bow)));
-        }
-      } else brush.seg(px[p], py[p], px[m], py[m], width, tint, alpha);
-      const rA = realA ? from.bead[a] : 0;
-      const rB = realB ? to.bead[b] : 0;
-      if (rA > 0 || rB > 0) {
-        const at = rA > 0 && rB > 0 ? from.beadAt[a] + (to.beadAt[b] - from.beadAt[a]) * e : rA > 0 ? from.beadAt[a] : to.beadAt[b];
-        brush.dot(px[p] + Math.cos(pd[m]) * at, py[p] - Math.sin(pd[m]) * at, rA + (rB - rA) * e, rA > 0 ? from.beadTint[a] : to.beadTint[b], alpha);
-      }
-    }
-    for (let m = 1; m < n; m++) if (pw[m] > 0.01) this.knots(brush, m);
-    for (let m = 1; m < n; m++) if (pw[m] > 0.01) this.heads(brush, m, soft);
-    this.knots(brush, 0);
-    this.loose(brush, from, 1 - ease(t / MARK));
-    this.loose(brush, to, ease((t - 1 + MARK) / MARK));
   }
 
-  /** Records the change at share t as a figure of stiff necks. */
-  bake(tracer: Tracer, fig: Figure, t: number): void {
-    const e = ease(t);
-    tracer.begin(fig, this.from.x[0] + (this.to.x[0] - this.from.x[0]) * e, this.from.y[0] + (this.to.y[0] - this.from.y[0]) * e);
-    this.draw(tracer, t, true);
-    fig.link();
+  private width(m: number): number {
+    const a = this.av[m] ? this.to.width[this.bn[m]] : this.from.width[this.an[m]];
+    const b = this.bv[m] ? a : this.to.width[this.bn[m]];
+    return a + (b - a) * this.pe[m];
+  }
+
+  private tint(m: number): number {
+    const a = this.av[m] ? this.to.tint[this.bn[m]] : this.from.tint[this.an[m]];
+    const b = this.bv[m] ? a : this.to.tint[this.bn[m]];
+    return a === b ? a : mix(a, b, this.pe[m]);
+  }
+
+  private alpha(m: number): number {
+    const a = this.av[m] ? this.to.alpha[this.bn[m]] : this.from.alpha[this.an[m]];
+    const b = this.bv[m] ? a : this.to.alpha[this.bn[m]];
+    return (a + (b - a) * this.pe[m]) * this.pw[m];
+  }
+
+  /** Returns the figure whose curve the neck of pair m follows, or null. */
+  private bent(m: number): Figure | null {
+    if (!this.av[m] && this.from.bent[this.an[m]]) return this.from;
+    return !this.bv[m] && this.to.bent[this.bn[m]] ? this.to : null;
+  }
+
+  private bead(m: number): number {
+    const a = this.av[m] ? 0 : this.from.bead[this.an[m]];
+    const b = this.bv[m] ? 0 : this.to.bead[this.bn[m]];
+    return a + (b - a) * this.pe[m];
+  }
+
+  private beadAt(m: number): number {
+    const a = this.av[m] ? 0 : this.from.bead[this.an[m]];
+    const b = this.bv[m] ? 0 : this.to.bead[this.bn[m]];
+    const at = this.from.beadAt[this.an[m]];
+    return a > 0 && b > 0 ? at + (this.to.beadAt[this.bn[m]] - at) * this.pe[m] : a > 0 ? at : this.to.beadAt[this.bn[m]];
+  }
+
+  private beadTint(m: number): number {
+    return !this.av[m] && this.from.bead[this.an[m]] > 0 ? this.from.beadTint[this.an[m]] : this.to.beadTint[this.bn[m]];
+  }
+
+  /** Writes the cap that pair m shows now onto node i of a figure. */
+  private cap(fig: Figure, i: number, m: number): void {
+    const { from, to } = this;
+    const a = this.an[m];
+    const b = this.bn[m];
+    const e = this.pe[m];
+    const kind = this.ca[m] === this.cb[m] || this.cb[m] === BARE ? this.ca[m] : this.ca[m] === BARE || e > 0.5 ? this.cb[m] : this.ca[m];
+    if (kind === KNOT) {
+      fig.knot(i, this.knotSize(m), this.capTint(m, KNOT), this.capAlpha(m, KNOT));
+      const iA = this.ca[m] === KNOT ? from.inner[a] : 0;
+      const iB = this.cb[m] === KNOT ? to.inner[b] : 0;
+      if (iA > 0 || iB > 0) fig.core(i, iA + (iB - iA) * e, iA > 0 && iB > 0 ? mix(from.innerTint[a], to.innerTint[b], e) : iA > 0 ? from.innerTint[a] : to.innerTint[b]);
+    } else if (kind === ARROWHEAD) {
+      const size = this.headSize(m);
+      const src = from.soft > 0 && this.ca[m] === ARROWHEAD ? from : to.soft > 0 && this.cb[m] === ARROWHEAD ? to : null;
+      const j = src === from ? a : b;
+      fig.head(i, size, this.headTurn(m), this.capTint(m, ARROWHEAD), this.capAlpha(m, ARROWHEAD));
+      if (!src) return;
+      const k = size / src.size[j];
+      if (src.shadeAt[j] > 0) fig.shade(i, src.shadeAt[j] * k, src.shadeSize[j] * k, src.shadeTint[j], src.shadeAlpha[j]);
+      if (src.look[j] > 0) fig.gaze(i, src.look[j] - 1, src.lookX[j] * k, src.lookY[j] * k, src.lookTint[j]);
+    }
+  }
+
+  private knotSize(m: number): number {
+    const e = this.pe[m];
+    const hasA = this.ca[m] === KNOT;
+    const hasB = this.cb[m] === KNOT;
+    if (hasA && hasB) return this.from.size[this.an[m]] + (this.to.size[this.bn[m]] - this.from.size[this.an[m]]) * e;
+    return hasA ? this.from.size[this.an[m]] * (1 - ease((e - 1 + SWELL) / SWELL)) : this.to.size[this.bn[m]] * ease(e / SWELL);
+  }
+
+  private headSize(m: number): number {
+    const a = this.ca[m] === ARROWHEAD ? this.from.size[this.an[m]] : 0;
+    const b = this.cb[m] === ARROWHEAD ? this.to.size[this.bn[m]] : 0;
+    return a + (b - a) * this.pe[m];
+  }
+
+  private headTurn(m: number): number {
+    const hasA = this.ca[m] === ARROWHEAD;
+    const hasB = this.cb[m] === ARROWHEAD;
+    return this.pd[m] + (hasA && hasB ? this.turnA[m] + (this.turnB[m] - this.turnA[m]) * this.pe[m] : hasA ? this.turnA[m] : this.turnB[m]);
+  }
+
+  private capTint(m: number, kind: number): number {
+    const hasA = this.ca[m] === kind;
+    const hasB = this.cb[m] === kind;
+    return hasA && hasB ? mix(this.from.capTint[this.an[m]], this.to.capTint[this.bn[m]], this.pe[m]) : hasA ? this.from.capTint[this.an[m]] : this.to.capTint[this.bn[m]];
+  }
+
+  private capAlpha(m: number, kind: number): number {
+    const hasA = this.ca[m] === kind;
+    const hasB = this.cb[m] === kind;
+    const a = this.from.capAlpha[this.an[m]];
+    const b = this.to.capAlpha[this.bn[m]];
+    return (hasA && hasB ? a + (b - a) * this.pe[m] : hasA ? a : b) * this.pw[m];
   }
 
   private pair(a: number, tipA: number, b: number, tipB: number, parent: number): number {
@@ -603,7 +711,7 @@ export class Muster {
     }
   }
 
-  /** Pairs k necks, or queues of necks, with the one queue that they share; unpaired queue members become clones. */
+  /** Pairs k necks or queues with the queue they share; unpaired members become clones. */
   private bunch(kind: number, wide: boolean, shared: number, first: number, k: number): void {
     const { poolA, poolB, tipA, tipB, ownA, ownB } = this;
     const own = wide ? this.headB : this.headA;
@@ -636,7 +744,7 @@ export class Muster {
     }
   }
 
-  /** Pairs the queue members at..to of one figure with the node that pair lead holds in the other figure. */
+  /** Pairs queue members at..to of one figure with the other node of pair lead. */
   private clones(lead: number, at: number, to: number, second: boolean): void {
     const start = this.n;
     for (let p = at; p < to; p++) {
@@ -651,7 +759,7 @@ export class Muster {
     if (this.n > start) this.group(start, this.n, second ? 1 : 2);
   }
 
-  /** Closes a run that shares a node: its least-turning or widest pair leads, the others fold. */
+  /** Closes a run that shares a node: its least-turning or widest pair leads the rest. */
   private fold(at: number, to: number, wide: boolean, loose: boolean): void {
     this.group(at, to, wide ? 2 : 1);
     if (to - at < 2 || loose) return;
@@ -741,60 +849,45 @@ export class Muster {
     const { from, to } = this;
     const a = this.an[m];
     const b = this.bn[m];
-    const e = this.pe[m];
     const hasA = this.ca[m] === KNOT;
     const hasB = this.cb[m] === KNOT;
     if (!hasA && !hasB) return;
-    const show = this.pw[m];
+    const e = this.pe[m];
     const x = this.px[m];
     const y = this.py[m];
-    if (hasA && hasB) {
-      brush.dot(x, y, from.size[a] + (to.size[b] - from.size[a]) * e, mix(from.capTint[a], to.capTint[b], e), this.thru((from.capAlpha[a] + (to.capAlpha[b] - from.capAlpha[a]) * e) * show));
-      const iA = from.inner[a];
-      const iB = to.inner[b];
-      if (iA > 0 || iB > 0) brush.dot(x, y, iA + (iB - iA) * e, iA > 0 && iB > 0 ? mix(from.innerTint[a], to.innerTint[b], e) : iA > 0 ? from.innerTint[a] : to.innerTint[b], this.thru(show));
-      return;
-    }
-    const fig = hasA ? from : to;
-    const i = hasA ? a : b;
-    const k = hasA ? 1 - ease((e - 1 + SWELL) / SWELL) : ease(e / SWELL);
-    brush.dot(x, y, fig.size[i] * k, fig.capTint[i], this.thru(fig.capAlpha[i] * show));
-    if (fig.inner[i] > 0) brush.dot(x, y, fig.inner[i] * k, fig.innerTint[i], this.thru(show));
+    const size = this.knotSize(m);
+    const iA = hasA ? from.inner[a] : 0;
+    const iB = hasB ? to.inner[b] : 0;
+    brush.dot(x, y, size, this.capTint(m, KNOT), this.thru(this.capAlpha(m, KNOT)));
+    if (iA <= 0 && iB <= 0) return;
+    const inner = hasA && hasB ? iA + (iB - iA) * e : ((iA + iB) * size) / (hasA ? from.size[a] : to.size[b]);
+    brush.dot(x, y, inner, iA > 0 && iB > 0 ? mix(from.innerTint[a], to.innerTint[b], e) : iA > 0 ? from.innerTint[a] : to.innerTint[b], this.thru(this.pw[m]));
   }
 
-  private heads(brush: Brush, m: number, soft: number): void {
-    const { from, to } = this;
-    const a = this.an[m];
-    const b = this.bn[m];
-    const e = this.pe[m];
+  private heads(brush: Brush, m: number): void {
+    const { from, to, soft } = this;
     const hasA = this.ca[m] === ARROWHEAD;
     const hasB = this.cb[m] === ARROWHEAD;
     if (!hasA && !hasB) return;
-    const sA = hasA ? from.size[a] : 0;
-    const sB = hasB ? to.size[b] : 0;
-    const size = sA + (sB - sA) * e;
-    const turn = this.pd[m] + (hasA && hasB ? this.turnA[m] + (this.turnB[m] - this.turnA[m]) * e : hasA ? this.turnA[m] : this.turnB[m]);
-    const tint = hasA && hasB ? mix(from.capTint[a], to.capTint[b], e) : hasA ? from.capTint[a] : to.capTint[b];
-    const alpha = this.thru((hasA && hasB ? from.capAlpha[a] + (to.capAlpha[b] - from.capAlpha[a]) * e : hasA ? from.capAlpha[a] : to.capAlpha[b]) * this.pw[m]);
+    const size = this.headSize(m);
+    const turn = this.headTurn(m);
+    const tint = this.capTint(m, ARROWHEAD);
+    const alpha = this.thru(this.capAlpha(m, ARROWHEAD));
     const x = this.px[m];
     const y = this.py[m];
-    const fig = from.soft && hasA ? from : to.soft && hasB ? to : null;
-    const i = fig === from ? a : b;
+    const fig = from.soft > 0 && hasA ? from : to.soft > 0 && hasB ? to : null;
+    const i = fig === from ? this.an[m] : this.bn[m];
     const live = Math.min(1, 2 * soft);
     const ax = Math.cos(turn);
     const ay = -Math.sin(turn);
+    const k = fig ? size / fig.size[i] : 1;
     if (fig && soft > 0 && fig.shadeAt[i] > 0) {
-      const back = fig.shadeAt[i] * soft * (size / fig.size[i]);
-      brush.bust(x - ax * back, y - ay * back, turn, (fig.shadeSize[i] * size) / fig.size[i], fig.shadeTint[i], this.thru(fig.shadeAlpha[i] * this.pw[m] * live));
+      const back = fig.shadeAt[i] * soft * k;
+      brush.bust(x - ax * back, y - ay * back, turn, fig.shadeSize[i] * k, fig.shadeTint[i], this.thru(fig.shadeAlpha[i] * this.pw[m] * live));
     }
     if (soft < 1) brush.arrow(x, y, turn, size, tint, alpha * Math.min(1, 2 - 2 * soft));
     if (soft > 0) brush.bust(x, y, turn, size, tint, alpha * live);
-    if (fig && soft > 0 && fig.look[i] > 0) {
-      const k = size / fig.size[i];
-      const across = fig.lookX[i] * k;
-      const along = fig.lookY[i] * k;
-      brush.eyes(x - ay * across + ax * along, y + ax * across + ay * along, turn, size, fig.look[i] - 1, fig.lookTint[i], alpha * live);
-    }
+    if (fig && soft > 0 && fig.look[i] > 0) brush.eyes(x - ay * fig.lookX[i] * k + ax * fig.lookY[i] * k, y + ax * fig.lookX[i] * k + ay * fig.lookY[i] * k, turn, size, fig.look[i] - 1, fig.lookTint[i], alpha * live);
   }
 
   private loose(brush: Brush, fig: Figure, show: number): void {

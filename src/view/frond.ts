@@ -14,7 +14,7 @@ export interface Pen {
   head(x: number, y: number, angle: number, size: number, fade: number, alpha: number, depth?: number): void;
   /** Draws a line with round ends. */
   stroke(x0: number, y0: number, x1: number, y1: number, width: number, role: number, alpha: number): void;
-  /** Names the place in its queue, from 0 at the front, of the neck drawn next. */
+  /** Names the queue place, from 0 at the front, of the neck drawn next. */
   queue?(u: number): void;
 }
 
@@ -119,14 +119,13 @@ const WILT_FALL = 0.5;
 const WILT_LAG = 0.22;
 const WILT_FADE = 0.66;
 const WILT_SHRINK = 0.82;
-const WILT_BELOW = 0.12;
+const WILT_CLOSE = 0.85;
 const SOW_LEAD = 0.15;
 const SOW_STEP = 0.5;
 const SOW_SPAN = 2;
 const SOW_FLY = 0.55;
 const SOW_GROW = 0.5;
 const SOW_TAIL = 0.15;
-const SOW_MOST = 64;
 const SEED = 6.5;
 const SEED_SIZE = 0.4;
 
@@ -313,6 +312,7 @@ export class Fronds {
   private dead = false;
   private heart = 1;
   private droop = 0;
+  private slack = 1;
   private seedX = 0;
   private seedY = 0;
   private seedStep = 0;
@@ -429,7 +429,7 @@ export class Fronds {
     this.load(before, after);
     this.set(SOW);
     const k = this.n - 1;
-    this.seeds = k >= 0 && this.exps[k].length === 0 ? clamp(this.ca[k] - this.cb[k], 0, SOW_MOST) : 0;
+    this.seeds = k >= 0 && this.exps[k].length === 0 ? Math.max(0, Math.min(SHOWN, this.ca[k]) - this.cb[k]) : 0;
     this.seedX = x;
     this.seedY = y;
     this.seedStep = Math.min(SOW_STEP, SOW_SPAN / Math.max(1, this.seeds));
@@ -839,7 +839,7 @@ export class Fronds {
     this.ts = clamp(s, 0.62, 1.12);
   }
 
-  /** Draws one arc per beat, or one glide across a group sweep; at speed the arc swings less and stays. */
+  /** Draws one arc per beat, or one glide across a group sweep. */
   private drawSlash(t: number): void {
     const kind = this.kind;
     const hold = this.hold;
@@ -854,7 +854,7 @@ export class Fronds {
     if (p > 0 && p < 1) this.drawCrescent(this.ax, this.ay, this.aa, this.as * size, p, 1 - (1 - HELD) * hold);
   }
 
-  /** Returns the share of the swing done at beat share t; a chain of cuts keeps the arc in the cut. */
+  /** Returns the share of the swing done at beat share t. */
   private swing(t: number): number {
     const kind = this.kind;
     if (kind >= CUT && kind <= MOVE) return clamp((t - (this.hit - 0.16)) / 0.38, 0, 1);
@@ -1050,7 +1050,7 @@ export class Fronds {
     const hs = 10.5 * S * s;
     const span = buds > 1 ? 0.68 : 0;
     for (let j = 0; j < buds; j++) {
-      const ta = a + (buds === 1 ? 0 : -span / 2 + (span * j) / (buds - 1));
+      const ta = a + (buds === 1 ? 0 : -span / 2 + (span * j) / (buds - 1)) * this.slack;
       const tx = x + Math.cos(ta) * twig;
       const ty = y - Math.sin(ta) * twig;
       if (twig > 1.5) pen.line(x, y, tx, ty, Math.max(0.55, 2.1 * S * s), NECK, fade, alpha, tone);
@@ -1173,7 +1173,7 @@ export class Fronds {
     const alpha = this.alpha * show;
     const sub = s * size;
     if (alpha <= 0.01 || len <= 0 || sub < CROWN_FOLD) return;
-    const ang = a + off;
+    const ang = a + off * this.slack;
     const l = STEM * S * s * len;
     const kx = x + Math.cos(ang) * l;
     const ky = y - Math.sin(ang) * l;
@@ -1208,7 +1208,7 @@ export class Fronds {
       const gr = clamp(grow * (shown + 2) - i, 0, 1);
       if (gr <= 0) continue;
       const far = c > SHOWN ? clamp((CROWN_HEADS - 2 - i) / 4, 0, 1) : 1;
-      const ang = a + this.co;
+      const ang = a + this.co * this.slack;
       const l = STALK * S * s * this.cl * gr;
       const hx = x + Math.cos(ang) * l;
       const hy = y - Math.sin(ang) * l;
@@ -1230,13 +1230,14 @@ export class Fronds {
     }
   }
 
-  /** Returns neck angle a lowered toward the ground by the wilt share. */
+  /** Returns neck angle a lowered to the ground by the wilt share; closes its crown. */
   private sunk(a: number): number {
+    this.slack = 1;
     if (this.droop <= 0) return a;
-    const side = a > Math.PI / 2 ? Math.PI + WILT_BELOW : -WILT_BELOW;
     const p = smoother((this.droop - WILT_LAG * Math.sin(a)) / (1 - WILT_LAG));
     this.pl *= 1 - (1 - WILT_SHRINK) * p;
-    return a + (side - a) * p;
+    this.slack = 1 - WILT_CLOSE * p;
+    return a + ((a > Math.PI / 2 ? Math.PI : 0) - a) * p;
   }
 
   /** Draws a run of root heads whose new copies arrive as seeds. */
