@@ -27,8 +27,9 @@ Feature: Arena
     Then opponent rules interact with Regrowth, Gift, and Aspects rather than cancelling one-for-one
     And Steady constants, Hardy, Chorus, Rage, Brood, and each Aspect each unlock wins other builds miss
     And Hubris measures the entering counter before Lull or Spire lowers it to 1
-    And each opponent row displays its record, next goal, weight class, and terse hint, without effective regrowth or starting counter
-    And one shared line states the base rule, and each hint states its deviation as a compact plain action in the same terms
+    And each opponent row displays its record, next goal, and terse hint, and the class bound and base when Zeus trims, without effective regrowth or starting counter
+    And one shared line states the cut order, the effect of a cut, and the total that the goal is compared with
+    And each hint states its deviation from that line as a compact plain action in the same terms
     And an opponent that combines rules names the opponents whose rules it combines
     And a won opponent keeps its hint
 
@@ -48,3 +49,4 @@ Feature: Arena
     And a click shortens the rest of the playback
     And each rendered hydra state is an exact ordinal reachable by step-by-step cuts
     And a winning duel stops once the live counter reaches the tier goal
+    And the shown total follows every beat at any playback rate

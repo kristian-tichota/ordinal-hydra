@@ -1213,7 +1213,6 @@ button.arm::after {
 }
 
 .arena-build .duel-rule {
-  margin-bottom: 2px;
   font-size: 11.5px;
   line-height: 1.3;
   color: var(--text);
@@ -1292,9 +1291,12 @@ button.arm::after {
   color: var(--strong);
 }
 
+.foe-row.done > :not(.rule) {
+  opacity: 0.6;
+}
+
 .foe-row.done {
   order: 1;
-  opacity: 0.6;
   padding: 4px 0;
   grid-template-columns: auto auto minmax(0, 1fr);
 }
@@ -2604,6 +2606,13 @@ kbd {
 @media (max-width: 860px) {
   :root {
     --hardy: clamp(20px, 6.4vw, 30px);
+  }
+  .foe-row .perk-name,
+  .foe-row:not(.done) .record {
+    display: none;
+  }
+  .foe-row:not(.done) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
   }
   #app,
   #app.fold {

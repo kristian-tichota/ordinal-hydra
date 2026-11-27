@@ -12,7 +12,6 @@ export interface AbilityStep<T> {
   label: string;
   cost: number;
   gate: Gate;
-  text?: string;
 }
 
 export const STEADY: readonly AbilityStep<Regrowth>[] = [
@@ -23,8 +22,8 @@ export const STEADY: readonly AbilityStep<Regrowth>[] = [
 ];
 
 export const LAWS: readonly AbilityStep<Regrowth>[] = [
-  { value: { kind: "lin" }, label: "n", text: "Regrowth = counter", cost: 4, gate: { shifts: 2 } },
-  { value: { kind: "chorus" }, label: "W", text: "Regrowth = root necks + root heads", cost: 5, gate: { shifts: 2 } },
+  { value: { kind: "lin" }, label: "Counter", cost: 4, gate: { shifts: 2 } },
+  { value: { kind: "chorus" }, label: "Root necks + root heads", cost: 5, gate: { shifts: 2 } },
 ];
 
 export const REGROWTH: readonly AbilityStep<Regrowth>[] = [...STEADY, ...LAWS];
@@ -41,9 +40,9 @@ export interface AspectSpec {
 }
 
 export const ASPECTS: readonly AspectSpec[] = [
-  { id: "hydria", name: "Hydria", text: "Every cut: counter +1 · regrowth ÷ 2", glyph: "hydria", cost: 3, gate: { shifts: 3 } },
-  { id: "spire", name: "Spire", text: "Hydra on one root neck · counter drops to 1", glyph: "spire", cost: 5, gate: { shifts: 2 } },
-  { id: "aegis", name: "Aegis", text: "Largest root neck cut first", glyph: "shield", cost: 5, gate: { shifts: 4 } },
+  { id: "hydria", name: "Hydria", text: "Any head: counter\u00a0+1; regrowth ÷ 2, rounded down", glyph: "hydria", cost: 3, gate: { shifts: 3 } },
+  { id: "spire", name: "Spire", text: "Whole hydra on one root neck; counter drops to 1 at start", glyph: "spire", cost: 5, gate: { shifts: 2 } },
+  { id: "aegis", name: "Aegis", text: "Largest root neck first, root heads last", glyph: "shield", cost: 5, gate: { shifts: 4 } },
 ];
 
 export const REST_MS = 15000;
@@ -107,7 +106,7 @@ export const CLASSES: Readonly<Record<ClassId, WeightClass>> = {
   doubleExponential: { name: "Double exponential", base: 3, bound: omegaPow(OMEGA) },
 };
 
-export const DUEL_RULE = "Root head: counter +1 · Other head: neck × regrowth";
+export const DUEL_RULE = "Smallest first · Root head: counter\u00a0+1 · Other head: its neck × regrowth · Σ = counter ignoring later drops";
 
 /** A count goal: a number, 10^e, 10^10^ee, 10↑↑tower, or f at a CNF index applied to 10. */
 export type TierGoal = number | { e: number } | { ee: number } | { tower: number } | { fgh: string };
@@ -128,7 +127,7 @@ export interface OpponentSpec {
   id: Style;
   name: string;
   glyph: EmblemId;
-  /** Hint line; an opponent without one combines the rules of others. */
+  /** Hint line; an opponent with rules and no hint combines the rules of others. */
   text?: string;
   rules: Rules;
   gate: Gate;
@@ -143,7 +142,6 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "heracles",
     name: "Heracles",
     glyph: "club",
-    text: "No rule",
     rules: {},
     gate: {},
     tiers: [
@@ -158,7 +156,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "orpheus",
     name: "Orpheus",
     glyph: "note",
-    text: "Counter drops to 1 at start and after each root neck",
+    text: "Counter drops to 1 at start and before each root neck",
     rules: { lull: true },
     gate: { markups: 1 },
     tiers: [
@@ -171,7 +169,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "iolaus",
     name: "Iolaus",
     glyph: "flame",
-    text: "Root regrowth becomes counter +1",
+    text: "Head on a root neck: counter\u00a0+1, neck\u00a0×\u00a01",
     rules: { torch: true },
     gate: { shifts: 2 },
     tiers: [
@@ -184,7 +182,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "medea",
     name: "Medea",
     glyph: "drop",
-    text: "Counter −⅓ of each regrowth · 0 ends duel",
+    text: "Counter −⅓ regrowth, rounded up; 0 ends duel",
     rules: { blood: true },
     gate: { shifts: 4 },
     tiers: [
@@ -196,7 +194,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "apollo",
     name: "Apollo",
     glyph: "arrow",
-    text: "Largest root neck cut first",
+    text: "Largest root neck first, root heads last",
     rules: { volley: true },
     gate: { shifts: 2 },
     tiers: [
@@ -208,7 +206,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "nemesis",
     name: "Nemesis",
     glyph: "scales",
-    text: "Regrowth ÷ start counter",
+    text: "Regrowth ÷ start counter (before drops), rounded down",
     rules: { hubris: true },
     gate: { shifts: 3 },
     tiers: [tier("polynomial", { e: 12 }, 1, 6, { perk: "headStart" })],

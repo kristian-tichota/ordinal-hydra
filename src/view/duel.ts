@@ -1,8 +1,8 @@
 import Decimal from "break_eternity.js";
 import { Container, type Sprite } from "pixi.js";
 import { sound } from "../audio/sound";
-import { ABILITY_CUES, ASPECTS, type Cue, OPPONENTS, PERKS, ROLE, type RuleId, SOLARIZED, type TierSpec, VIEW } from "../config";
-import { type DuelResult, goalStrength, opponent, regrowthLabel } from "../game/arena";
+import { ABILITY_CUES, type Cue, OPPONENTS, PERKS, ROLE, type RuleId, SOLARIZED, type TierSpec, VIEW } from "../config";
+import { type DuelResult, goalStrength, opponent } from "../game/arena";
 import { BLOW, type Battle, type Fighter, HEADS, type Rules, type Strength, cmpStrength, seek, strengthHtml, tally } from "../math/battle";
 import { bigText, numText } from "../math/magnitude";
 import { type Term, isZero } from "../math/ordinal";
@@ -202,21 +202,18 @@ export class DuelShow {
     this.gained = gained;
     const aimed = spec.tiers[result.before];
     const targetText = aimed ? goalHtml(aimed.goal) : "";
-    const reward = gained ? ` · ${rewardHtml(result.laurels, result.apples)}` : "";
-    const perk = result.perks.length ? ` · ${ICON.perk}${PERKS[result.perks[0]].name}` : "";
-    const miss = !gained && aimed ? ` · Short of ≥ ${targetText} · Rest ${Math.ceil(result.restMs / 1000)} s` : "";
-    this.verdict = `${result.after}/${spec.tiers.length}${reward}${perk}${miss}`;
+    const perk = result.perks.length ? ` ${ICON.perk}${PERKS[result.perks[0]].name}` : "";
+    this.verdict = gained ? `${result.after}/${spec.tiers.length} ${rewardHtml(result.laurels, result.apples)}${perk}` : `Lost · rest ${Math.ceil(result.restMs / 1000)} s`;
     this.tint = ROLE.foe;
     const over = this.slain();
     const duel = this.ui.duel;
     duel.root.hidden = false;
-    const aspName = f.aspects.map((id) => ` · ${ASPECTS.find((a) => a.id === id)?.name ?? ""}`).join("");
     const allies = (aimed?.allies ?? []).map((id) => ` + ${opponent(id).name}`).join("");
-    duel.who.innerHTML = `${spec.name}${allies} · r = <b>${regrowthLabel(f.regrowth)}</b>${aspName}`;
-    duel.goal.innerHTML = targetText ? `Goal ≥ <b>${targetText}</b>` : "";
+    duel.who.textContent = `${spec.name}${allies}`;
+    duel.goal.innerHTML = targetText ? `Σ ≥ <b>${targetText}</b>` : "";
     duel.goal.classList.remove("won");
     duel.end.hidden = over;
-    duel.total.textContent = this.rules.lull || f.canopy || this.rules.blood ? `Σ ${numText(f.n0)}` : "";
+    duel.total.textContent = this.rules.lull || this.rules.blood ? `Σ ${numText(f.n0)}` : "";
     duel.verdict.textContent = "";
     duel.count.classList.toggle("frozen", f.canopy && !f.pulse && !this.rules.blood);
     this.sum = "";
@@ -488,8 +485,9 @@ export class DuelShow {
     const rested = before.mark !== null && after.mark === null;
     const gained = new Decimal(after.gain).sub(before.gain);
     const neckDone = this.rules.lull ? gained.gt(0) && (rested || plan.kind !== HEADS) : plan.clean && plan.kind !== HEADS;
-    this.count(neckDone && Boolean(this.rules.lull), rested ? gained.add(this.n0) : null);
-    if (plan.reached || this.rate > LOUD_RATE) return;
+    const quiet = plan.reached || this.rate > LOUD_RATE;
+    this.count(neckDone && Boolean(this.rules.lull) && !quiet, rested ? gained.add(this.n0) : null);
+    if (quiet) return;
     if (this.fronds.kind >= SWEEP) sound.play("count", this.fronds.cutX);
     if (this.rules.torch && plan.stumped && plan.single && plan.kind === BLOW) sound.play(ABILITY_CUES.torch, this.fronds.cutX);
     if (this.rules.lull && neckDone) this.lullIn = LULL_S;
@@ -628,7 +626,7 @@ export class DuelShow {
     const s = this.strength();
     const html = s ? strengthHtml(s) : "…";
     const state = this.plan.battle;
-    const split = Boolean(this.rules.lull || this.fighter.canopy || this.rules.blood);
+    const split = Boolean(this.rules.lull || this.rules.blood);
     const curVal = peak ?? new Decimal(this.rules.lull && !state.mark ? this.n0 : state.n);
     const curNum = curVal.isFinite() ? curVal.toNumber() : Infinity;
     const dropped = Boolean(this.rules.blood && curNum < this.prevLiveN);
@@ -638,7 +636,10 @@ export class DuelShow {
     if (live !== this.live) this.setLive(live, dropped);
     if (split && moved) {
       if (lulling) this.banked = html;
-      else this.setSum(html);
+      else {
+        this.banked = null;
+        this.setSum(html);
+      }
     }
     if (s) this.pass(s);
   }

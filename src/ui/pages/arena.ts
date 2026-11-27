@@ -1,6 +1,7 @@
-import { ASPECTS, BROOD, CLASSES, DUEL_RULE, GIFT, type Gate, LAWS, OPPONENTS, type OpponentSpec, PERKS, REFUND_REST_MS, REGROWTH, type RuleId, STEADY, type Style, type TierSpec } from "../../config";
-import { PERK_IDS, activeGiftMode, arenaOpen, duelClass, earnedPerk, gateMet, laurels, laurelsEarned, laurelsSpent, opponent, ownsRung, pickedGift, pickedRung, restLeft, tierOpen, weighIn, wornMask } from "../../game/arena";
+import { ASPECTS, BROOD, CLASSES, type ClassId, DUEL_RULE, GIFT, type Gate, LAWS, OPPONENTS, type OpponentSpec, PERKS, REFUND_REST_MS, type RuleId, STEADY, type TierSpec } from "../../config";
+import { PERK_IDS, activeGiftMode, arenaOpen, earnedPerk, gateMet, laurels, laurelsEarned, laurelsSpent, opponent, ownsRung, pickedGift, pickedRung, restLeft, tierOpen, weighIn, wornMask } from "../../game/arena";
 import type { State } from "../../game/state";
+import { omegaPow, toHtml } from "../../math/ordinal";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setTextOf } from "../dom";
 import { ICON, appleCost, emblemSvg, goalHtml, laurelCost, prose } from "../format";
@@ -13,7 +14,6 @@ const TOTAL_TIERS = OPPONENTS.reduce((sum, o) => sum + o.tiers.length, 0);
 const REFUND_SEC = Math.round(REFUND_REST_MS / 1000);
 const BOLT = `<i class="bolt">${emblemSvg("bolt", "")}</i>`;
 
-const regrowthHtml = (pick: number): string => `r = ${REGROWTH[pick].label}`;
 const restText = (sec: number): string => (sec < 60 ? `${sec} s` : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`);
 const refundTitle = (name: string, cost: number): string => `Refund ${name} (+${cost} Laurel${cost === 1 ? "" : "s"}, ${REFUND_SEC} s rest)`;
 const refundAllText = (spent: number): string => (spent > 0 ? `Refund · ${spent}` : "Refund");
@@ -46,25 +46,18 @@ function giftText(key: number): string {
   return brood ? `Start counter = base · +${val} root heads` : `Start counter = base + ${val}`;
 }
 
-function classHtml(s: State, style: Style): string {
-  const id = duelClass(s, style);
+function trimHtml(id: ClassId): string {
   const cls = CLASSES[id];
-  if (!weighIn(s, id).trimmed) return `${cls.name} · `;
-  return `<span title="Zeus trims the hydra to the ${cls.name} limit">${BOLT}${cls.name}, base ${cls.base}</span> · `;
+  return `<span class="cls" title="Zeus trims the hydra to the ${cls.name} limit">${BOLT}&lt; ${toHtml(omegaPow(cls.bound))}, base ${cls.base}</span>`;
 }
-
-const wornNames = (mask: number): string =>
-  ASPECTS.filter((_, i) => mask & (1 << i))
-    .map((a) => a.name)
-    .join(" · ");
 
 function tierHtml(ladder: readonly TierSpec[], tier: number): string {
   const goal = ladder[tier];
   if (!goal) return ICON.check;
-  const perk = goal.perk ? ` · <span title="${PERKS[goal.perk].text}">${ICON.perk}${PERKS[goal.perk].name}</span>` : "";
-  const laurel = goal.laurels > 0 ? ` · +${laurelCost(goal.laurels)}` : "";
-  const apple = goal.apples > 0 ? ` · +${appleCost(goal.apples)}` : "";
-  return `≥ <span class="label strong">${goalHtml(goal.goal)}</span>${laurel}${apple}${perk}`;
+  const perk = goal.perk ? ` <span title="${PERKS[goal.perk].name}: ${PERKS[goal.perk].text}">${ICON.perk}<span class="perk-name">${PERKS[goal.perk].name}</span></span>` : "";
+  const laurel = goal.laurels > 0 ? ` +${laurelCost(goal.laurels)}` : "";
+  const apple = goal.apples > 0 ? ` +${appleCost(goal.apples)}` : "";
+  return `Σ ≥ <span class="label strong">${goalHtml(goal.goal)}</span>${laurel}${apple}${perk}`;
 }
 
 function foeTag(a: OpponentSpec): string {
@@ -83,8 +76,10 @@ function hintHtml(spec: OpponentSpec): string {
 
 function ruleHtml(spec: OpponentSpec, tier: number): string {
   const allies = spec.tiers[tier]?.allies;
-  if (!allies || allies.length === 0) return hintHtml(spec);
-  return `${hintHtml(spec)} <span class="allies">· + ${allies.map((id) => foeTag(opponent(id))).join(" ")}</span>`;
+  const own = hintHtml(spec);
+  if (!allies || allies.length === 0) return own;
+  const tags = allies.map((id) => foeTag(opponent(id))).join(" + ");
+  return own ? `${own} <span class="allies">+ ${tags}</span>` : tags;
 }
 
 function setAction(sw: HTMLButtonElement, owned: boolean, active: boolean, priced: string, canBuy: boolean, open: boolean): void {
@@ -115,6 +110,7 @@ function refundButton(act: () => void): HTMLButtonElement {
 
 function duelsView(game: Game): View {
   const root = h("div", "arena-build");
+  root.append(h("div", "duel-rule", DUEL_RULE));
 
   const regrowth = section(root, "Regrowth");
   const steadyRow = regrowth.box.appendChild(h("div", "picks"));
@@ -134,10 +130,8 @@ function duelsView(game: Game): View {
       else game.pickRegrowth(pickedRung(game.s) === idx ? game.s.arena.steady : idx);
     });
     const back = refundButton(() => game.refundAbility("law", i));
-    back.title = refundTitle(`r = ${spec.label}`, spec.cost);
-    const row = faint(line(regrowth.box, `r = ${spec.label}`, back, sw));
-    row.value.textContent = spec.text ?? "";
-    row.value.classList.add("hint");
+    back.title = refundTitle(spec.label, spec.cost);
+    const row = line(regrowth.box, spec.label, back, sw);
     return { spec, i, idx, sw, back, row, priced: laurelCost(spec.cost) };
   });
 
@@ -176,7 +170,6 @@ function duelsView(game: Game): View {
   });
 
   const foeSec = section(root, "Opponents");
-  foeSec.box.append(h("div", "duel-rule", DUEL_RULE));
   const foes = foeSec.box.appendChild(h("div", "foe-list"));
   const cards = OPPONENTS.map((spec) => {
     const el = foes.appendChild(h("div", "foe-row"));
@@ -186,14 +179,17 @@ function duelsView(game: Game): View {
     const next = h("span", "next");
     const duel = button("Duel", () => game.duel(spec.id), "primary");
     duel.dataset["mood"] = "fight";
-    const cls = h("span", "cls");
-    const hintEl = h("span");
-    const rule = put(h("div", "rule"), cls, hintEl);
+    const rule = h("div", "rule");
     put(el, name, record, next, duel, rule);
+    const hints = [...spec.tiers.map((_, t) => ruleHtml(spec, t)), hintHtml(spec)];
+    const trims = spec.tiers.map((t) => trimHtml(t.cls));
     const recordText = (key: number): string => `${key}/${spec.tiers.length}`;
     const nextHtml = (key: number): string => tierHtml(spec.tiers, key);
-    const ruleText = (key: number): string => ruleHtml(spec, key);
-    return { spec, el, record, cls, hintEl, next, duel, recordText, nextHtml, ruleText };
+    const ruleText = (key: number): string => {
+      const hint = hints[key >> 1];
+      return key & 1 ? (hint ? `${trims[key >> 1]} · ${hint}` : trims[key >> 1]) : hint;
+    };
+    return { spec, el, record, rule, hints, next, duel, recordText, nextHtml, ruleText };
   });
 
   const updateSteady = (s: State, have: number, pick: number, open: boolean): void => {
@@ -234,9 +230,7 @@ function duelsView(game: Game): View {
     const nextRank = GIFT[ownedRank + 1];
     const nextOpen = !!nextRank && gateMet(s, nextRank.gate);
     const broodOpen = s.arena.brood || gateMet(s, BROOD.gate);
-    const showBox = ownedRank > 0 || nextOpen || broodOpen;
-    setShown(gift.box, showBox);
-    if (!showBox) return;
+    setShown(giftRow, ownedRank > 0 || nextOpen);
     setTextOf(gift.value, (activeGiftMode(s) === "brood" ? 100 : 0) + pick, giftText);
     for (const { b, i, plain, priced } of gifts) {
       const owned = i <= ownedRank;
@@ -276,7 +270,6 @@ function duelsView(game: Game): View {
       setAction(sw, owned, (worn & (1 << i)) !== 0, priced, have >= spec.cost, open);
     }
     setShown(aspectBox.box, any);
-    if (any) setTextOf(aspectBox.value, worn, wornNames);
   };
 
   const updateFoes = (s: State, open: boolean): void => {
@@ -284,7 +277,7 @@ function duelsView(game: Game): View {
     const last = game.lastStyle;
     let won = 0;
     for (const card of cards) {
-      const { spec, el, record, cls, hintEl, next, duel, recordText, nextHtml, ruleText } = card;
+      const { spec, el, record, rule, hints, next, duel, recordText, nextHtml, ruleText } = card;
       const tier = s.arena.tiers[spec.id];
       won += Math.min(tier, spec.tiers.length);
       const shown = gateMet(s, spec.gate);
@@ -295,12 +288,13 @@ function duelsView(game: Game): View {
       setTextOf(record, tier, recordText);
       setHtmlOf(next, tier, nextHtml);
       setShown(duel, !done);
-      setShown(cls, !done);
-      setHtmlOf(hintEl, tier, ruleText);
+      const at = Math.min(tier, spec.tiers.length);
+      const trimmed = !done && weighIn(s, spec.tiers[at].cls).trimmed;
+      setShown(rule, trimmed || hints[at] !== "");
+      setHtmlOf(rule, at * 2 + (trimmed ? 1 : 0), ruleText);
       if (done) continue;
       const ready = tierOpen(s, spec.id);
       const rest = Math.ceil(restLeft(s, spec.id) / 1000);
-      setHtml(cls, classHtml(s, spec.id));
       setClass(next, "locked", !ready);
       const gate = spec.tiers[tier]?.gate;
       const locked = !ready;
@@ -321,7 +315,6 @@ function duelsView(game: Game): View {
       const open = arenaOpen(s);
       const have = laurels(s);
       const pick = pickedRung(s);
-      setHtmlOf(regrowth.value, pick, regrowthHtml);
       updateSteady(s, have, pick, open);
       updateLaws(s, have, pick, open);
       updateGift(s, have, open);

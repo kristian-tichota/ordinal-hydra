@@ -75,10 +75,6 @@ export function ownsRung(s: State, i: number): boolean {
   return i < STEADY.length ? i <= s.arena.steady : Boolean(s.arena.laws[i - STEADY.length]);
 }
 
-export function regrowthLabel(r: Regrowth): string {
-  return REGROWTH.find((x) => x.value.kind === r.kind && (r.kind !== "const" || (x.value as { c: number }).c === r.c))?.label ?? "1";
-}
-
 export function pickedRung(s: State): number {
   return ownsRung(s, s.arena.pick) ? s.arena.pick : 0;
 }

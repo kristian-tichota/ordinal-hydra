@@ -144,7 +144,7 @@ export function rewardHtml(laurels: number, apples: number): string {
   const parts: string[] = [];
   if (laurels > 0) parts.push(`+${laurelCost(laurels)}`);
   if (apples > 0) parts.push(`+${appleCost(apples)}`);
-  return parts.join(" · ");
+  return parts.join(" ");
 }
 
 export const challengeName = (c: number): string => `Challenge ${c}`;

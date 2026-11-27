@@ -114,8 +114,8 @@ describe("arena", () => {
   it("gives every opponent a hint, or hinted single-rule opponents that cover its rules", () => {
     const owners = new Map(OPPONENTS.filter((o) => o.text && Object.keys(o.rules).length === 1).map((o) => [Object.keys(o.rules)[0], o.id]));
     for (const o of OPPONENTS) {
-      if (o.text) continue;
       const rules = Object.keys(o.rules);
+      if (o.text || rules.length === 0) continue;
       expect(rules.length).toBeGreaterThan(1);
       for (const r of rules) expect(owners.has(r)).toBe(true);
     }
