@@ -1,0 +1,57 @@
+import { TOYS } from "../../config";
+import { type Field, type Hand, TOY, anyReaches, reaches } from "./field";
+
+const STUCK_AFTER = 1.2;
+const RECRUIT_AFTER = 0.5;
+const RECALL = 6;
+const FETCH_FOR = 5;
+
+/** Sends heads to toys that lie still, and marks toys stuck out of every head's reach. */
+export class Fetch {
+  readonly stuck = new Uint8Array(TOYS.length);
+  readonly stuckFor = new Float32Array(TOYS.length);
+  /** Seconds each toy has lain still, and seconds until a stuck toy calls its nearest heads again. */
+  readonly lie = new Float32Array(TOYS.length);
+  readonly recall = new Float32Array(TOYS.length);
+  readonly lieX = new Float32Array(TOYS.length);
+  readonly lieY = new Float32Array(TOYS.length);
+
+  constructor(private readonly hand: Hand) {}
+
+  /** Tracks how long toy k has lain still and calls heads to it when it settles or sticks. */
+  settle(k: number, lying: boolean, x: number, y: number, dt: number, f: Field): void {
+    const still = lying && this.hand.held !== k;
+    this.lie[k] = still ? this.lie[k] + dt : 0;
+    this.lieX[k] = x;
+    this.lieY[k] = y;
+    this.stuckFor[k] = still && !anyReaches(f, x, y) ? this.stuckFor[k] + dt : 0;
+    this.stuck[k] = this.stuckFor[k] > STUCK_AFTER ? 1 : 0;
+    if (!still) return;
+    if (this.lie[k] >= RECRUIT_AFTER && this.lie[k] - dt < RECRUIT_AFTER) this.recruit(k, x, y, f);
+    if (!this.stuck[k]) return;
+    this.recall[k] -= dt;
+    if (this.recall[k] <= 0) this.recruit(k, x, y, f);
+  }
+
+  /** Sends to toy k the nearest head that reaches it, or else the nearest head, which strains and saddens. */
+  private recruit(k: number, x: number, y: number, f: Field): void {
+    this.recall[k] = RECALL;
+    let best = -1;
+    let bestD = Infinity;
+    let any = -1;
+    let anyD = Infinity;
+    for (let h = 0; h < f.count; h++) {
+      const d = Math.hypot(x - f.x[h], y - f.y[h]);
+      if (d < anyD && f.task[h] !== TOY + k) {
+        anyD = d;
+        any = h;
+      }
+      if (d < bestD && reaches(f, h, x, y)) {
+        bestD = d;
+        best = h;
+      }
+    }
+    const h = best >= 0 ? best : any;
+    if (h >= 0) f.claim(h, TOY + k, FETCH_FOR);
+  }
+}
