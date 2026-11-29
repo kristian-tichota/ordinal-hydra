@@ -35,7 +35,7 @@ export function addCanopyTerm(terms: { exp: Ord; coef: Decimal }[], exp: Ord, co
   terms.push({ exp, coef: count });
 }
 
-/** Cuts k successor necks at Chorus width w; returns the new width and the copies spawned. */
+/** Cuts k successor necks at Chorus width w; returns the new width and spawn. */
 export function chorusSpawn(w: Decimal, k: Decimal, div: number): { w: Decimal; spawned: Decimal } {
   let spawned = new Decimal(0);
   if (k.lte(64) && w.lt(1e12)) {

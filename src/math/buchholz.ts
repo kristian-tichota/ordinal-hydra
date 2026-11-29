@@ -41,7 +41,7 @@ export function cmp(a: B, b: B): number {
   return a.length - b.length;
 }
 
-/** Returns the ordinal sum a + b, absorbing summands of a below the lead of b. */
+/** Returns the ordinal sum a + b, absorbing summands of a below b's lead. */
 export function add(a: B, b: B): B {
   if (b.length === 0) return a;
   const lead = b[0];

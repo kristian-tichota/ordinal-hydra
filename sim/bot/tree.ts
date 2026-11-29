@@ -21,7 +21,7 @@ const NONE: Plan = { apples: [], lemmas: [] };
 const LATE_LEVEL = 100;
 const SPLIT: Plan = { apples: [ROUTE.fixed, ROUTE.dilation], lemmas: [ROUTE.fixed, ROUTE.dilation] };
 
-/** Routes a watching player picks: Induction in the Incrementyverse and in the Omega Challenges from Singularity level 100, Recurrence from a Collapse, Fixed Point with Dilation before. */
+/** Routes a watcher picks: Induction late, Recurrence after a Collapse, else Fixed Point and Dilation. */
 function watcher(s: State): Plan {
   if (inVerse(s) || (has(s, KEY_UPGRADES.omega) && s.sing.most >= LATE_LEVEL)) return one(ROUTE.induction);
   return topLayer(s) >= 3 ? one(ROUTE.recurrence) : SPLIT;
@@ -38,7 +38,7 @@ function routes(list: string): number[] {
   });
 }
 
-/** Returns the planner a name gives: root, watcher, a route list for both currencies, or Apple routes+Lemma routes. */
+/** Returns the planner a name gives: root, watcher, routes, or Apple+Lemma routes. */
 export function plannerOf(name: string): Planner {
   if (name === "root") return () => NONE;
   if (name === "watcher") return watcher;

@@ -1,9 +1,9 @@
 import type { ToyId } from "./glyphs";
 
-/** The first ordinal of a milestone: ω to a power in the current base, a ψ mark index, or the BHO. */
+/** A milestone's first ordinal: a power of ω, a ψ mark index, or the BHO. */
 export type MilestoneGoal = { pow: "2" | "3" | "w" | "w+1" } | { mark: number } | { bho: true };
 
-/** A hydra milestone; sizes count from the starting counter n under r(n) = n and from n₀ under r(n) = c. */
+/** A hydra milestone; sizes count from n for r(n)=n and from n₀ for r(n)=c. */
 export interface MilestoneSpec {
   id: string;
   name: string;
@@ -17,7 +17,7 @@ export interface MilestoneSpec {
   fast: string;
   /** Count under r(n) = c. */
   steady: string;
-  /** Where r(n) = c reaches the size of r(n) = n here: "at" or "near" and a hydra; "" where both rules agree. */
+  /** Where r(n)=c matches r(n)=n: "at" or "near" a hydra; "" when they agree. */
   same: string;
 }
 

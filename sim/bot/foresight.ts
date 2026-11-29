@@ -50,7 +50,7 @@ interface Trial {
   at: number;
 }
 
-/** Plays forked copies of a player ahead to choose builds, Challenges, Sluggish Milestone attempts, and the portal. */
+/** Plays forked players ahead to choose builds, Challenges, milestone attempts, and the portal. */
 export class Foresight {
   planAt = 0;
   preview = false;

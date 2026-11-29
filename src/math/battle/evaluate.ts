@@ -21,7 +21,7 @@ function ordDepth(alpha: Ord): number {
   return d;
 }
 
-/** Plays a duel blow by blow; returns its count, or null when it outlasts the budget. */
+/** Plays a duel blow by blow; returns its count, or null past the budget. */
 function simulateExact(rules: Rules, f: Fighter, stepBudget = 800): Strength | null {
   let b: Battle = { ord: f.ord, n: new Decimal(f.n0), regrew: 0, gain: new Decimal(0), mark: null };
   for (let i = 0; i < stepBudget && b.ord.length > 0 && !b.collapsed; i++) b = strike(b, rules, f, 1);

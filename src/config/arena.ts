@@ -7,7 +7,7 @@ export type Style = "heracles" | "orpheus" | "iolaus" | "medea" | "apollo" | "ne
 /** Main progress an Arena step requires. */
 export type Gate = { shifts?: number; boosts?: number; markups?: number; psi?: boolean };
 
-/** A duel on a small fixed hydra that shows one rule with the free regrowth and pays nothing. */
+/** A duel on a small fixed hydra that shows one rule and pays nothing. */
 export interface Lesson {
   hydra: string;
   regrowth: Regrowth;
@@ -125,7 +125,7 @@ export const DUEL_RULE = "Smallest first · Root head: counter\u00a0+1 · Other 
 export const DUEL_RULE_DROPS = " ignoring later drops";
 export const TRIM_RULE = "Hydra above the tier bound: cut to the largest below it, in the tier base";
 
-/** A count goal: a number, 10^e, 10^10^ee, 10↑↑tower, or f at a CNF index applied to 10. */
+/** A count goal: a number, 10^e, 10^10^ee, 10↑↑tower, or f_α(10). */
 export type TierGoal = number | { e: number } | { ee: number } | { tower: number } | { fgh: string };
 
 export interface TierSpec {

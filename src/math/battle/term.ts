@@ -9,7 +9,7 @@ interface Step {
   i: number;
 }
 
-/** Returns the path from the root to the head the next blow cuts, leftmost first under canopy. */
+/** Returns the path from the root to the next cut head, leftmost first under canopy. */
 function blowPath(term: Bu.B, canopy: boolean): Step[] {
   const path: Step[] = [];
   for (let sum = term, first = canopy; ; first = false) {

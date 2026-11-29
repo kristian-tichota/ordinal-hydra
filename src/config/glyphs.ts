@@ -167,7 +167,7 @@ export const TOY_GLYPHS = {
 
 const SAIL = "M64 8Q87 33 103 65Q81 95 53 120Q37 84 25 46Q47 30 64 8Z";
 
-/** The kite on the canvas: sail, face, tooth (x, y, radius), tail root, and string knot, in sail units. */
+/** The canvas kite in sail units: sail, face, tooth, tail root, and string knot. */
 export const KITE = {
   sail: large([0, SAIL], [6, SAIL]),
   face: large([6.5, "M51 35V46M73 35V46"], [5.5, "M42 59A10 8.5 0 0 0 62 59A10 8.5 0 0 0 82 59"]),

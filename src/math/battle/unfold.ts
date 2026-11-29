@@ -35,7 +35,7 @@ function runKind(scale: DuelLevel): typeof COPIES | typeof NECKS | typeof STRATU
   return scale <= 2 ? COPIES : scale === 3 ? NECKS : STRATUM;
 }
 
-/** Returns the largest count in (lo, hi) that passes ok, or lo; ok must be monotone. */
+/** Returns the largest count in (lo, hi) passing a monotone ok, or lo. */
 function bisect(lo: number, hi: number, ok: (mid: number) => boolean): number {
   while (hi - lo > 1) {
     const mid = Math.floor((lo + hi) / 2);
@@ -93,7 +93,7 @@ export class Unfold {
     return this.held(b, next, rules, f, cap);
   }
 
-  /** Drops the run under the blade in one exact step, short of collapse and no further than the target. */
+  /** Drops the run under the blade in one exact step, short of collapse and target. */
   sweep(b: Battle, rules: Rules, f: Fighter, target: Strength | null = null): Battle {
     if (b.ord.length === 0 || b.collapsed) return b;
     const cap = this.finalOf(rules, f);

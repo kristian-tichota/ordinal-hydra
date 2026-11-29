@@ -10,7 +10,7 @@ const POW: Readonly<Record<"2" | "3" | "w" | "w+1", (b: number) => number>> = { 
 
 const ROW = 10;
 
-/** First-row achievement that proves a milestone, and every one before it, was reached in an earlier session. */
+/** First-row achievement proving a milestone and all before it in an earlier session. */
 const RECORDED: Readonly<Record<string, number>> = { exponential: 3, tower: 4, ackermann: 4, graham: 5, "kirby-paris": 5, feferman: 6, "ackermann-ordinal": 6, tree: 8, bho: 8 };
 
 const group = (pick: (p: PuzzleSpec) => boolean): readonly string[] => PUZZLES.filter(pick).map((p) => p.id);
@@ -33,7 +33,7 @@ export function playgroundOpen(s: State): boolean {
   return s.best.shifts >= OPEN_SHIFTS;
 }
 
-/** Returns a milestone's first ordinal as stored: in base 10 below the ψ jump, else on the ψ scale. */
+/** Returns a milestone's stored first ordinal: base 10 below the ψ jump, else ψ scale. */
 export function firstOrd(at: MilestoneGoal): number {
   if ("pow" in at) return 10 ** POW[at.pow](10);
   return "mark" in at ? PSI_START * 3 ** at.mark : BHO;

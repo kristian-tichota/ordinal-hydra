@@ -48,7 +48,7 @@ export class Challenges {
     this.attempt = null;
   }
 
-  /** Lets an attempt run for half as long as the last Factor Boost took, within bounds. */
+  /** Lets an attempt run half as long as the last Factor Boost, within bounds. */
   pace(boostGapMs: number, late: boolean): void {
     this.budget = Math.min(MAX_BUDGET_MS, Math.max(late ? LATE_MIN_BUDGET_MS : MIN_BUDGET_MS, BUDGET_SHARE * boostGapMs));
   }

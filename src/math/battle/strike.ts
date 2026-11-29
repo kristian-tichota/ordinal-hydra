@@ -69,7 +69,7 @@ function totalAfter(b: Battle, rules: Rules, f: Fighter, j: number, goal: Decima
   return total.isFinite() || goal.lte(EXACT_LIMIT) ? total : null;
 }
 
-/** Returns the battle state at which the running total first reaches goal, or null if non-exact. */
+/** Returns the state where the running total first reaches goal, or null if inexact. */
 export function seek(b: Battle, rules: Rules, f: Fighter, goal: Decimal): Battle | null {
   if (rules.blood || f.regrowth.kind === "chorus" || f.pulse) return null;
   if (f.canopy) {

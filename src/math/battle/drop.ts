@@ -9,7 +9,7 @@ import { advanceStrength, capStrength, maxStrength } from "./strength";
 import { counter, floorOf, settle } from "./blow";
 import { strike, tally } from "./strike";
 
-/** Returns rest after a fresh Lull neck: the counter rests at n₀ and the gain banks. */
+/** Returns rest after a fresh Lull neck: counter back at n₀, gain banked. */
 function freshDrop(b: Battle, f: Fighter, rest: Ord, floor: Decimal | undefined, gain: Decimal): Battle {
   return { ord: rest, n: new Decimal(f.n0), regrew: 0, gain, mark: null, floor, exactCount: b.exactCount };
 }
@@ -142,7 +142,7 @@ function collapsedAt(b: Battle, floor: Decimal | undefined): Battle {
   return { ord: [], canopy: [], n: new Decimal(0), regrew: 0, gain: b.gain.add(b.n), mark: null, collapsed: true, floor, exactCount: b.exactCount };
 }
 
-/** Cuts k copies of the successor neck on top of the canopy; returns null if finer cuts apply. */
+/** Cuts k copies of the top successor neck; returns null if finer cuts apply. */
 function cutCanopySucc(b: Battle, rules: Rules, f: Fighter, terms: CanopyTerm[], k: Decimal, floor: Decimal | undefined, cap?: Strength): Battle | null {
   const top = terms[0];
   const heal = f.pulse ? 1 : 0;

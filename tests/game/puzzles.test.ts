@@ -65,7 +65,7 @@ const PLAIN_TIES: Rank[] = [(m) => -depth(m) * 1000 - neck(m), (m) => depth(m) *
 const MARK_TIES: Rank[] = [(m) => -depth(m) * 10 + label(m), (m) => -depth(m) * 10 - label(m), (m) => depth(m) * 10 + label(m), (m) => depth(m) * 10 - label(m)];
 const orders = <T>(x: T[]): T[][] => (x.length <= 1 ? [x] : x.flatMap((v, i) => orders([...x.slice(0, i), ...x.slice(i + 1)]).map((r) => [v, ...r])));
 
-/** Scripted players: a fixed priority over move classes with one tie-break for plain heads and one for marks. */
+/** Scripted players: fixed move-class priority, one tie-break for plain heads, one for marks. */
 function players(classes: Class[]): ((list: Move[]) => Move)[] {
   const out: ((list: Move[]) => Move)[] = [];
   for (const order of orders(classes)) {

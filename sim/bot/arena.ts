@@ -1,11 +1,11 @@
 import { ASPECTS, BROOD, GIFT, LAWS, OPPONENTS, REGROWTH, STEADY, type Style } from "../../src/config";
-import { buyBrood, buyGift, buyLaw, buySteady, canDuel, fight, gateMet, goalStrength, laurels, laurelsEarned, nextTier, ownsRung, pickRegrowth, refundAbility, strengthVs, sumCost, useAspect, weighIn } from "../../src/game/arena";
+import { buyBrood, buyGift, buyLaw, buySteady, canDuel, fight, gateMet, goalStrength, laurels, laurelsEarned, nextTier, ownsRung, pickRegrowth, refundAll, strengthVs, sumCost, useAspect, weighIn } from "../../src/game/arena";
 import type { State } from "../../src/game/state";
 import { type GiftMode, cmpStrength, strengthText } from "../../src/math/battle";
 import { type Ord, cmp } from "../../src/math/ordinal";
 import type { Journal } from "./journal";
 
-/** A loadout: a regrowth rung, worn Aspects as a mask, a Gift rank, and its mode. */
+/** A loadout: regrowth rung, worn Aspect mask, Gift rank, and mode. */
 interface Build {
   rung: number;
   worn: number;
@@ -103,15 +103,6 @@ function buyInto(s: State, b: Build): void {
   wear(s, b);
 }
 
-/** Refunds every owned ability, which rests every opponent. */
-function refundAll(s: State): void {
-  while (refundAbility(s, "steady"));
-  while (refundAbility(s, "gift"));
-  refundAbility(s, "brood");
-  LAWS.forEach((_, i) => refundAbility(s, "law", i));
-  ASPECTS.forEach((_, i) => refundAbility(s, "aspect", i));
-}
-
 const searched = new WeakMap<State, Map<Style, { ord: Ord | null; key: string; at: number }>>();
 const RESEARCH_MS = 300_000;
 
@@ -198,7 +189,7 @@ function record(s: State, id: Style, journal: Journal): void {
   for (const p of r.perks) journal.first(s.playedMs, `perk ${p}`);
 }
 
-/** Tuned play: for each open tier, wins with owned abilities, buys into a winning build, or respecs into one within the earned Laurels. */
+/** Tuned play: wins each open tier with owned abilities, a purchase, or a respec. */
 function tuned(s: State, journal: Journal): void {
   let memo = searched.get(s);
   if (!memo) searched.set(s, (memo = new Map()));

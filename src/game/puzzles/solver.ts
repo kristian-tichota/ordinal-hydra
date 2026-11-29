@@ -118,7 +118,7 @@ function canWarpLabel(h: Hy, minLabel: number): boolean {
   return false;
 }
 
-/** Returns whether clicks cannot clear the nodes above the root necks; a cut at n = 0 clears several. */
+/** Whether clicks cannot clear the nodes above root necks; a cut at n=0 clears several. */
 const beyond = (p: Pos, clicks: number): boolean => {
   if (owed(p) <= clicks) return false;
   const tz = toZero(p);
@@ -127,7 +127,7 @@ const beyond = (p: Pos, clicks: number): boolean => {
   return false;
 };
 
-/** Returns whether the count can still meet the goal; past n = 0 every `+` root neck adds one. */
+/** Whether the goal stays reachable; past n=0 each `+` root neck adds one. */
 function feasible(p: Pos, goal: Goal): boolean {
   if (goal.kind === "least") return true;
   if (p.n === 0 || (p.hydra2 !== null && !p.frozen)) return true;

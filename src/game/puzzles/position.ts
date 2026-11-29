@@ -20,7 +20,7 @@ export interface Pos {
   readonly freeze: number;
 }
 
-/** A click on a node ending a chain; an empty chain is a loose head, null is a stage tool. */
+/** A click on a node ending a chain; empty chain: loose head; null: stage tool. */
 export interface Move {
   readonly weapon: Tool;
   readonly chain: readonly Hy[] | null;

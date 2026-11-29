@@ -14,7 +14,7 @@ export function setNotation(n: number): void {
   notation = n;
 }
 
-/** Returns the exponent to show for a power of ten e: a multiple of 3 in engineering notation. */
+/** Returns the shown exponent of 10^e: a multiple of 3 in engineering notation. */
 export function shownExponent(e: number): number {
   return notation === 2 ? Math.floor(e / 3) * 3 : e;
 }

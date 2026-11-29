@@ -20,7 +20,7 @@ export function settle(b: Battle, n0: number): Battle {
   return { ord: b.ord, n: new Decimal(n0), regrew: b.regrew, gain: b.gain.add(b.n).sub(n0), mark: null, floor: b.floor, exactCount: b.exactCount };
 }
 
-/** Returns the counter the next blow sees: n₀ on a fresh Lull root neck, else n. */
+/** Returns the counter the next blow sees: n₀ on a fresh Lull neck, else n. */
 export function counter(b: Battle, rules: Rules, f: Fighter): Decimal {
   return rules.lull && !b.mark ? new Decimal(f.n0) : b.n;
 }

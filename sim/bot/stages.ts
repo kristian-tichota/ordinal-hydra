@@ -35,7 +35,7 @@ function seasoned(s: State, heracles: number): void {
   a.giftMode = "rage";
 }
 
-/** Builds a plausible save at the entry of a layer, for playing that layer directly; past the start, every puzzle its progress opens is solved. */
+/** Builds a save at a layer's entry, with every puzzle its progress opens solved. */
 export function stage(name: Stage): State {
   const s = build(name);
   if (name === "start") return s;

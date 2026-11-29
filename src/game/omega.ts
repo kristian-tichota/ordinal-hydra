@@ -8,7 +8,7 @@ export function omegaUnlocked(s: State): boolean {
   return has(s, KEY_UPGRADES.omega);
 }
 
-/** Whether Omega Challenge n is shown and enterable: 4 to 6 need 5e8 Factor Boosts per second at best. */
+/** Whether Omega Challenge n opens; 4 to 6 need a best of 5e8 Factor Boosts/s. */
 export function omegaOpen(s: State, n: number): boolean {
   return omegaUnlocked(s) && n >= 1 && n <= OMEGA.goals.length && (n <= 3 || s.collapse.bestFbps >= OMEGA.secondSetFbps);
 }
@@ -59,7 +59,7 @@ export function buyMaxFunctions(s: State): boolean {
   return true;
 }
 
-/** Raises Dark Manifold and ℵω levels as far as possible and moves every Manifold into the level. */
+/** Raises Dark Manifold and ℵω levels fully and moves every Manifold into the level. */
 export function maximizeSingularity(s: State): boolean {
   if (baselessLevel(s) < 2) return false;
   while (raiseSingularity(s, "dm"));

@@ -66,7 +66,7 @@ export function sit(run: Run, seat: Seat): void {
   run.phase = "play";
 }
 
-/** Returns the phase after a move: won immediately on silhouette match, or on slain count match. */
+/** Returns the phase after a move: won on a silhouette match or slain count match. */
 function judge(run: Run): Phase {
   const { pos, goal, left } = run;
   if (goal.kind === "shape") {
@@ -139,7 +139,7 @@ function act(run: Run, move: Move, id: number): Blow {
   return land(run, move, false, id);
 }
 
-/** Applies the player's click on a node; −1 takes the oldest `+` loose head, −2 takes the oldest `−` loose head. */
+/** Plays the player's click on node id; −1/−2 take the oldest `+`/`−` loose head. */
 export function strike(run: Run, id: number): Blow | null {
   if (!mine(run)) return null;
   if (id === -1) return run.weapon === "club" && run.loose.length > 0 ? act(run, { weapon: "club", chain: LOOSE, side: 0 }, id) : null;

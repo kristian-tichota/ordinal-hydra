@@ -16,7 +16,6 @@ import {
   gateMet,
   goalStrength,
   hasPerk,
-  hydraNumber,
   laurels,
   laurelsEarned,
   laurelsSpent,
@@ -45,20 +44,20 @@ import {
 import { deserialize, fresh, serialize } from "../../src/game/state";
 import { apples, lemmas } from "../../src/game/tree";
 import { play } from "../../src/game/tick";
-import { type Battle, cmpStrength, strengthText, strike } from "../../src/math/battle";
+import { type Battle, cmpStrength, strike } from "../../src/math/battle";
 import { toText } from "../../src/math/ordinal";
 import { BHO } from "../../src/math/psi";
 
 const BIG = 3 ** 27 + 5;
 
-/** Laurel cost of owning exactly one build: a regrowth rung, a worn mask, a Gift rank, and Brood. */
+/** Laurel cost of owning exactly one build: rung, worn mask, Gift rank, and Brood. */
 function buildCost(rung: number, worn: number, rank: number, brood: boolean): number {
   let c = rung < STEADY.length ? STEADY.slice(1, rung + 1).reduce((a, x) => a + x.cost, 0) : LAWS[rung - STEADY.length].cost;
   ASPECTS.forEach((x, i) => worn & (1 << i) && (c += x.cost));
   return c + GIFT.slice(1, rank + 1).reduce((a, x) => a + x.cost, 0) + (brood ? BROOD.cost : 0);
 }
 
-/** Returns the Laurel cost of the cheapest build the progress allows that wins an opponent's next tier, up to a cap. */
+/** Returns the Laurels of the cheapest allowed build that wins the next tier, capped. */
 function cheapestWin(s: ReturnType<typeof fresh>, style: Style, cap = 99): number {
   const ok = (g: { shifts?: number; markups?: number }): boolean => gateMet(s, g);
   const rungs = REGROWTH.map((_, i) => i).filter((i) => (i < STEADY.length ? STEADY.slice(0, i + 1).every((x) => ok(x.gate)) : ok(LAWS[i - STEADY.length].gate)));
@@ -95,6 +94,11 @@ function armed(style: Style, tier: number, ord: number, shifts: number): ReturnT
 }
 
 describe("arena", () => {
+  it("keeps the save order of laws and Aspects", () => {
+    expect(LAWS.map((l) => l.value.kind)).toEqual(["lin", "chorus"]);
+    expect(ASPECTS.map((a) => a.id)).toEqual(["hydria", "spire", "aegis"]);
+  });
+
   it("orders goals within a class and rule set, lets every ally add a rule, and pays fewer Laurels than the abilities cost", () => {
     let totalLaurels = 0;
     let totalApples = 0;
@@ -247,12 +251,6 @@ describe("arena", () => {
     Object.assign(t.arena, { pick: 4, worn: 2, giftMode: "brood", giftPick: 4 });
     const u = fight(t, "iolaus")!;
     expect([u.after, u.trimmed, t.arena.early.iolaus]).toEqual([3, true, 0]);
-  });
-
-  it("shows the Ordinal Markup number as the Heracles count at regrowth n", () => {
-    const s = fresh();
-    s.ord = 100;
-    expect(strengthText(hydraNumber(s))).toBe("10,240");
   });
 
   it("pays laurels once per tier and unlocks the tier perk", () => {

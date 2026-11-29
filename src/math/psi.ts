@@ -9,7 +9,7 @@ export const BHO = PSI_START * 3 ** BHO_INDEX;
 
 const BHO_LOG = Math.log10(PSI_START) + BHO_INDEX * Math.log10(3);
 
-/** Returns log10 of the real magnitude of a stored ordinal; above the BHO each BHO step is a factor 3. */
+/** Returns log10 of a stored ordinal's magnitude; above the BHO each BHO step is ×3. */
 export function realLog(stored: number): number {
   return stored <= BHO ? Math.log10(stored) : BHO_LOG + (stored / BHO - 1) * Math.log10(3);
 }
@@ -200,7 +200,7 @@ const POST = buildPostMarks();
 
 const LOG3 = Math.log10(3);
 
-/** Splits a stored post-BHO ordinal into its mark and slot; exact avoids overflow and empties a slot below floor. */
+/** Splits a stored post-BHO ordinal into mark and slot; exact avoids overflow, floor empties slots. */
 function postMark(ord: number, exact = false, floor = -Infinity): { mark: Post; inner: number } {
   const t = ord / BHO - 1;
   let k = Math.floor(t);
@@ -218,7 +218,7 @@ function postMark(ord: number, exact = false, floor = -Infinity): { mark: Post; 
   return { mark: POST[Math.min(POST.length - 1, k + BHO_INDEX)], inner: inner < PSI_START ? 0 : Math.ceil(inner + 1e265) };
 }
 
-/** Writes a stored ordinal on the ψ scale; past depth nested slots, a slot reads "…". */
+/** Writes a stored ordinal on the ψ scale; slots past depth read "…". */
 export function psiHtml(ord: number, depth = Infinity): string {
   if (ord < BHO * (1 - 1e-9)) return valHtml(decompose(ord, -Infinity), depth);
   if (ord <= BHO * (1 + 1e-9)) return "BHO";
@@ -324,7 +324,7 @@ function kidsOfTerm(b: Bu.B): PNode[] {
   return b.map((t) => (t.n > 1 ? { label: t.v, kids: kidsOfTerm(t.a), copies: t.n } : { label: t.v, kids: kidsOfTerm(t.a) }));
 }
 
-/** Returns the Buchholz term of a stored ordinal without remainders below 10^floor; an empty slot continues the previous mark. */
+/** Returns the Buchholz term of a stored ordinal, dropping remainders below 10^floor. */
 export function psiTerm(ord: number, floor = -Infinity, depth = 0): Bu.B {
   if (ord < BHO * (1 - 1e-9)) return termOfKids(psiTree(ord, floor).kids);
   if (ord <= BHO * (1 + 1e-9)) return Bu.psi(0, OMEGA2);
@@ -351,7 +351,7 @@ function cappedKids(b: Bu.B, left: { n: number }, first: boolean): PNode[] {
   return out.filter((x): x is PNode => x !== null);
 }
 
-/** Builds at most budget nodes of a hydra: the next cut's path first, then right to left. */
+/** Builds at most budget hydra nodes: the next cut's path first, then right to left. */
 export function cappedTree(b: Bu.B, budget: number, largestFirst: boolean): PNode {
   return { label: 0, kids: cappedKids(b, { n: budget }, largestFirst) };
 }

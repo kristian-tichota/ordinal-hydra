@@ -52,7 +52,7 @@ export function singularityUnlocked(s: State): boolean {
   return has(s, KEY_UPGRADES.singularity);
 }
 
-/** Returns what the next level costs: Dark Manifolds to hold, Manifolds to hold, or ℵω to spend. */
+/** Returns the next level's cost: Dark Manifolds or Manifolds to hold, or ℵω to spend. */
 export function singularityCost(s: State, lever: Lever): Decimal {
   if (lever === "m") return new Decimal(s.sing.m + 1);
   if (lever === "dm") return new Decimal(SINGULARITY.darkCost * Math.pow(hasFunction(s, 23) ? SINGULARITY.darkBaseReduced : SINGULARITY.darkBase, s.sing.dm));
