@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { type Battle, type Fighter, type Rules, type Strength, Unfold, cmpStrength, effRegrowth, rootNecksOrd, tally } from "../../math/battle";
+import { type Battle, type Fighter, type Rules, type Strength, Unfold, cmpStrength, copiesAt, counter, tally } from "../../math/battle";
 import { type Ord, type Term, ZERO, cmp, finiteValue, fund, isOne, isSucc, isZero, nat, natSum, pred, toText } from "../../math/ordinal";
 import { Stride, crown } from "../../math/stride";
 import { type Fronds, IDLE, MORPH } from "../frond";
@@ -432,10 +432,7 @@ export class Plan {
 
   /** Returns the copies a cut neck of b regrows. */
   regrown(b: Battle): number {
-    const f = this.fighter;
-    const at = this.rules.lull && !b.mark ? new Decimal(f.n0) : b.n;
-    const raw = f.regrowth.kind === "const" ? f.regrowth.c : f.regrowth.kind === "chorus" ? rootNecksOrd(b.ord) : at.toNumber();
-    return raw <= EXACT ? effRegrowth(raw, f.divisor, f.pulse) : Infinity;
+    return copiesAt(this.fighter, b.ord, counter(b, this.rules, this.fighter));
   }
 
   /** Shows the crown that a cut at an endless counter opened as endless. */
@@ -459,7 +456,7 @@ export class Plan {
   private mark(before: Battle, after: Battle): void {
     for (const k of this.vast) if (!after.ord.some((t) => toText(t.exp) === k)) this.vast.delete(k);
     if (this.fighter.regrowth.kind !== "lin" || this.fighter.canopy) return;
-    const at = this.rules.lull && !before.mark ? new Decimal(this.fighter.n0) : before.n;
+    const at = counter(before, this.rules, this.fighter);
     if (at.isFinite() && at.lte(EXACT)) return;
     for (const t of after.ord) {
       const had = before.ord.find((o) => cmp(o.exp, t.exp) === 0);
