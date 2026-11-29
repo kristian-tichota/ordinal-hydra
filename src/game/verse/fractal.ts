@@ -1,10 +1,9 @@
 import { FRACTAL_UPGRADES, ORB_TARGETS, VERSE } from "../../config";
-import { OmegaNum, arrowIncrease, topArrow, topCount } from "../../math/hyper";
+import { HUGE_ZERO, OmegaNum, arrowIncrease, topArrow, topCount } from "../../math/hyper";
 import { hasFunction } from "../rules";
 import { type State, freshMachine } from "../state";
 import { hasVerseUpgrade, orbCount, orbMult } from "./rules";
 
-const ZERO = new OmegaNum(0);
 const DISCOUNT = 3;
 const goals: OmegaNum[] = [];
 
@@ -114,10 +113,10 @@ export function canFractalShift(s: State): boolean {
 export function fractalShift(s: State): boolean {
   if (!canFractalShift(s)) return false;
   const v = s.verse;
-  v.incrementy = ZERO;
-  v.ord = ZERO;
-  v.multifolds = ZERO;
-  v.iups = [ZERO, ZERO, ZERO];
+  v.incrementy = HUGE_ZERO;
+  v.ord = HUGE_ZERO;
+  v.multifolds = HUGE_ZERO;
+  v.iups = [HUGE_ZERO, HUGE_ZERO, HUGE_ZERO];
   v.engine = [freshMachine(1)];
   for (let i = 0; i < DISCOUNT; i++) v.feups[i] = 0;
   v.shifts++;

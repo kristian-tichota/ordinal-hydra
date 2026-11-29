@@ -4,6 +4,8 @@ import { bigText, numText } from "./magnitude";
 
 export { OmegaNum };
 
+export const HUGE_ZERO = new OmegaNum(0);
+
 const MSI = Number.MAX_SAFE_INTEGER;
 
 /** Returns the arrow count of the outermost operator, 0 for a plain number. */

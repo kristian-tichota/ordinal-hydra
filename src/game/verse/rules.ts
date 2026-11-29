@@ -1,15 +1,13 @@
 import { FUNCTIONS, type FunctionSpec, ORB_TARGETS, VERSE, VERSE_UPGRADES } from "../../config";
-import { OmegaNum } from "../../math/hyper";
+import { HUGE_ZERO, OmegaNum } from "../../math/hyper";
 import { hasFunction } from "../rules";
 import type { State } from "../state";
 
-const ZERO = new OmegaNum(0);
-const INFINITE = new OmegaNum(Infinity);
 const MULT_BASE = new OmegaNum(VERSE.multBase);
 const DOUBLE_BASE = new OmegaNum(VERSE.doubleBase);
 const POWER_STEP = new OmegaNum(VERSE.powerStep);
 const UPGRADE_MULT = new OmegaNum(VERSE.upgradeMult);
-const LEVEL_GOAL = OmegaNum.pow(3, OmegaNum.pow(3, 3 ** 26 + 10 / 3).add(27));
+export const LEVEL_GOAL = OmegaNum.pow(3, OmegaNum.pow(3, 3 ** 26 + 10 / 3).add(27));
 const PRICES = new Map(FUNCTIONS.filter((f) => isVerseFunction(f.id)).map((f) => [f.id, new OmegaNum(f.big ?? f.cost)]));
 const UPGRADE_COSTS = new Map(VERSE_UPGRADES.map((u) => [u.id, new OmegaNum(u.cost)]));
 
@@ -20,18 +18,18 @@ export function isVerseFunction(id: number): boolean {
 }
 
 export function functionPrice(id: number): OmegaNum {
-  return PRICES.get(id) ?? ZERO;
+  return PRICES.get(id) ?? HUGE_ZERO;
 }
 
 let spentList: readonly number[] | null = null;
 let spentLength = -1;
-let spentSum = ZERO;
+let spentSum = HUGE_ZERO;
 
 /** Returns the functions spent inside the Incrementyverse, the prices of the Functions bought there. */
 export function verseSpent(s: State): OmegaNum {
   const list = s.sing.bought;
   if (list !== spentList || list.length !== spentLength) {
-    let sum = ZERO;
+    let sum = HUGE_ZERO;
     for (const id of list) if (isVerseFunction(id)) sum = sum.add(functionPrice(id));
     spentList = list;
     spentLength = list.length;
@@ -129,7 +127,7 @@ export function automationMult(s: State): OmegaNum {
 
 /** Returns the upgrades per second autobuyer i buys, or zero while locked or off. */
 export function autoSpeed(s: State, i: number, a = automationMult(s)): OmegaNum {
-  if (!hasFunction(s, VERSE.autoFunctions[i]) || !s.verse.auto[i]) return ZERO;
+  if (!hasFunction(s, VERSE.autoFunctions[i]) || !s.verse.auto[i]) return HUGE_ZERO;
   if (i !== 1 || !hasFunction(s, 111)) return a;
   return a.mul(verseFunctions(s).mul(VERSE.unspentSpeed).add(1).pow(hasFunction(s, 112) ? 2 : 1));
 }
@@ -143,9 +141,4 @@ export function verseOrdinalLevel(s: State): number {
   const ord = s.verse.ord;
   if (ord.lt(LEVEL_GOAL)) return VERSE.levels[0];
   return ord.isFinite() ? VERSE.levels[1] : VERSE.levels[2];
-}
-
-/** Returns the Incrementyverse ordinal the next Ordinal Level needs. */
-export function verseLevelGoal(s: State): OmegaNum {
-  return verseOrdinalLevel(s) === VERSE.levels[0] ? LEVEL_GOAL : INFINITE;
 }

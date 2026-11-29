@@ -7,6 +7,8 @@ import { buyFunction, canBuyFunction, functionVisible } from "../../src/game/sin
 import { type State, deserialize, fresh, serialize } from "../../src/game/state";
 import { tick } from "../../src/game/tick";
 import * as V from "../../src/game/verse";
+import { stepEngine } from "../../src/game/verse/fractal";
+import { LEVEL_GOAL } from "../../src/game/verse/rules";
 import { OmegaNum, arrowIncrease, hugeText } from "../../src/math/hyper";
 
 const big = (x: number | string): OmegaNum => new OmegaNum(x);
@@ -156,9 +158,9 @@ describe("fractal engine", () => {
     v.ups = [4];
     v.incrementy = big("eee10");
     expect(V.buyMachine(s, 0) && v.engine[0].own.eq(1)).toBe(true);
-    V.stepEngine(s, 10000);
+    stepEngine(s, 10000);
     expect([v.engine[0].charge.toNumber(), v.incrementy.eq("eee10"), v.iups[1].eq(v.incrementy.logBase(1000).floor())]).toEqual([0, true, true]);
-    V.stepEngine(s, 20000);
+    stepEngine(s, 20000);
     expect(v.incrementy.eq("eeee10")).toBe(true);
     v.engine[0].own = big("1e100");
     const twin = deserialize(serialize(s));
@@ -213,7 +215,7 @@ describe("incrementyverse records", () => {
     s.verse.incrementy = big("10^^10");
     stepRecords(s, 250);
     expect([s.records.achievements.length, s.records.rows.length, ordinalLevel(s), s.records.bestLevel]).toEqual([95, 10, 154, 154]);
-    s.verse.ord = V.verseLevelGoal(s);
+    s.verse.ord = LEVEL_GOAL;
     expect(ordinalLevel(s)).toBe(155);
     s.verse.ord = big(Infinity);
     expect(ordinalLevel(s)).toBe(156);
