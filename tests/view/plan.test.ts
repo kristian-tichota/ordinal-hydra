@@ -5,7 +5,7 @@ import { classLimit, goalStrength, tierRules } from "../../src/game/arena";
 import { type AspectId, type Battle, type Regrowth, Unfold, cmpStrength, evaluate, prepare, tally } from "../../src/math/battle";
 import { cmp } from "../../src/math/ordinal";
 import { Fronds, MORPH, SWEEP } from "../../src/view/frond";
-import { Plan, RATE_MAX, WHOLE, paceRate } from "../../src/view/plan";
+import { Plan, RATE_MAX, WHOLE, paceRate } from "../../src/view/duel/plan";
 import { drawn } from "./tally";
 
 describe("duel plan", () => {

@@ -6,8 +6,8 @@ import { Fronds } from "../frond";
 import type { HydraView } from "../hydra";
 import { Figure, Muster, Tracer } from "../muster";
 import { Palette } from "../palette";
-import { SpritePen } from "../pen";
 import { DISC_RADIUS, EMBLEM_SIZE, type Textures, centered } from "../textures";
+import { SpritePen } from "./pen";
 
 const STILL = 0;
 export const IN = 1;

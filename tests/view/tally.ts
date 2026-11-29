@@ -1,5 +1,6 @@
 import { type Ord, type Term, fund, nat, natSum } from "../../src/math/ordinal";
-import type { Fronds, Pen } from "../../src/view/frond";
+import type { Pen } from "../../src/view/duel/pen";
+import type { Fronds } from "../../src/view/frond";
 
 export const neck = (heads: number, coef: number): Term => ({ exp: nat(heads), coef });
 

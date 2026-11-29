@@ -1,8 +1,24 @@
 import { Container, Sprite, Texture } from "pixi.js";
-import { mix } from "./num";
-import { BG, HEAD, NECK, type Pen } from "./frond";
-import { BUST, type Brush } from "./muster";
-import { ARROW, DISC_RADIUS, HEAD as HEAD_FRAME, type HydraAtlas, type Textures, placeBar } from "./textures";
+import { BUST, type Brush } from "../muster/figure";
+import { mix } from "../num";
+import { ARROW, DISC_RADIUS, HEAD as HEAD_FRAME, type HydraAtlas, type Textures, placeBar } from "../textures";
+
+export const NECK = 0;
+export const HEAD = 1;
+export const FOE = 2;
+export const WATER = 3;
+export const BG = 4;
+
+/** Draws frond parts; fade 0 is the full color of a role, 1 its far tone. */
+export interface Pen {
+  line(x0: number, y0: number, x1: number, y1: number, width: number, role: number, fade: number, alpha: number, depth?: number): void;
+  disc(x: number, y: number, r: number, role: number, fade: number, alpha: number, depth?: number): void;
+  head(x: number, y: number, angle: number, size: number, fade: number, alpha: number, depth?: number): void;
+  /** Draws a line with round ends. */
+  stroke(x0: number, y0: number, x1: number, y1: number, width: number, role: number, alpha: number): void;
+  /** Names the queue place, from 0 at the front, of the neck drawn next. */
+  queue?(u: number): void;
+}
 
 const SPRITES = 8000;
 const TONES = 5;

@@ -1,9 +1,9 @@
 import Decimal from "break_eternity.js";
-import { type Battle, type Fighter, type Rules, type Strength, Unfold, cmpStrength, effRegrowth, rootNecksOrd, tally } from "../math/battle";
-import { type Ord, type Term, ZERO, cmp, finiteValue, fund, isOne, isSucc, isZero, nat, natSum, pred, toText } from "../math/ordinal";
-import { Stride, crown } from "../math/stride";
-import { type Fronds, IDLE, MORPH } from "./frond";
-import { EXACT, clamp01 } from "./num";
+import { type Battle, type Fighter, type Rules, type Strength, Unfold, cmpStrength, effRegrowth, rootNecksOrd, tally } from "../../math/battle";
+import { type Ord, type Term, ZERO, cmp, finiteValue, fund, isOne, isSucc, isZero, nat, natSum, pred, toText } from "../../math/ordinal";
+import { Stride, crown } from "../../math/stride";
+import { type Fronds, IDLE, MORPH } from "../frond";
+import { EXACT, clamp01 } from "../num";
 
 /** Elision levels of a plan: every beat, or whole runs. */
 export const FULL = 0;

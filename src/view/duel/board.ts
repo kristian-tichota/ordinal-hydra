@@ -6,7 +6,7 @@ import { type Battle, type Fighter, type Rules, type Strength, bloodDrain, cmpSt
 import { bigText, numText } from "../../math/magnitude";
 import { isSucc, isZero } from "../../math/ordinal";
 import { DUEL_COUNTER as PULSE, replayAnim } from "../anim";
-import { Plan } from "../plan";
+import { Plan } from "./plan";
 import { DuelStage } from "./stage";
 
 const MARK_RISE = 62;

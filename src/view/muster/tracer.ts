@@ -1,4 +1,4 @@
-import { HEAD, type Pen, WATER } from "../frond";
+import { HEAD, type Pen, WATER } from "../duel/pen";
 import { BARE, type Figure, KNOT } from "./figure";
 
 /** Records the parts that a duel hydra draws as a figure. */

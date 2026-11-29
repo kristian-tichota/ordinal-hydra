@@ -1,6 +1,7 @@
 import { type Ord, type Term, ZERO, cmp, finiteValue, isSucc, pred } from "../../math/ordinal";
+import { type Pen } from "../duel/pen";
 import { clamp, smooth } from "../num";
-import { A_MIN, BACK, BARE_LEN, BODY, CROWN_BACK, CROWN_EVEN, CROWN_HEAD, CROWN_PITCH, CROWN_QUEUE, CROWN_SPAN, DEG, DEPTHS, DUR, FILL, FLIP, HEAD_SIZE, HIT, IDLE, INNER, LIFT, NECK_LEN, PITCH, type Pen, QUEUE, RUNS, RUSH_FRONDS, SHOWN, SOLE_LEN, SOLE_SEAT, SOLE_SIZE, STAGGER, STALK, STEM, SWAY, SWEEP, SWEEP_BASE, TIPS, TOWER_BEND, TRUNK, WAIT_A0, WAIT_LEN, WAIT_SCALE, WAIT_SPAN } from "./consts";
+import { A_MIN, BACK, BARE_LEN, BODY, CROWN_BACK, CROWN_EVEN, CROWN_HEAD, CROWN_PITCH, CROWN_QUEUE, CROWN_SPAN, DEG, DEPTHS, DUR, FILL, FLIP, HEAD_SIZE, HIT, IDLE, INNER, LIFT, NECK_LEN, PITCH, QUEUE, RUNS, RUSH_FRONDS, SHOWN, SOLE_LEN, SOLE_SEAT, SOLE_SIZE, STAGGER, STALK, STEM, SWAY, SWEEP, SWEEP_BASE, TIPS, TOWER_BEND, TRUNK, WAIT_A0, WAIT_LEN, WAIT_SCALE, WAIT_SPAN } from "./consts";
 import { depthOf, drawnCount, height, sameStem, slotOf } from "./runs";
 
 /** State, seating, poses, and live bounds of a frond hydra. */

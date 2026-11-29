@@ -7,8 +7,8 @@ import { type Term, cmp, nat, natSum } from "../../math/ordinal";
 import { DUEL_COUNTER, reducedMotion, replayAnim } from "../anim";
 import { Fronds, IDLE, SOW, SWEEP } from "../frond";
 import { clamp01 } from "../num";
-import { FULL, Plan, RATE_MAX, WHOLE, paceRate } from "../plan";
 import { DuelBoard } from "./board";
+import { FULL, Plan, RATE_MAX, WHOLE, paceRate } from "./plan";
 import { FADE, IN, OUT } from "./stage";
 
 export const BLOWS = 0;
