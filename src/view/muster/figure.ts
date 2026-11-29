@@ -1,4 +1,4 @@
-import { wrap } from "../ease";
+import { wrap } from "../num";
 
 const NODES = 4096;
 const MARKS = 32;

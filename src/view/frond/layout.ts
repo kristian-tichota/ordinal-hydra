@@ -1,5 +1,5 @@
 import { type Ord, type Term, ZERO, cmp, finiteValue, isSucc, pred } from "../../math/ordinal";
-import { clamp, smooth } from "../ease";
+import { clamp, smooth } from "../num";
 import { A_MIN, BACK, BARE_LEN, BODY, CROWN_BACK, CROWN_EVEN, CROWN_HEAD, CROWN_PITCH, CROWN_QUEUE, CROWN_SPAN, DEG, DEPTHS, DUR, FILL, FLIP, HEAD_SIZE, HIT, IDLE, INNER, LIFT, NECK_LEN, PITCH, type Pen, QUEUE, RUNS, RUSH_FRONDS, SHOWN, SOLE_LEN, SOLE_SEAT, SOLE_SIZE, STAGGER, STALK, STEM, SWAY, SWEEP, SWEEP_BASE, TIPS, TOWER_BEND, TRUNK, WAIT_A0, WAIT_LEN, WAIT_SCALE, WAIT_SPAN } from "./consts";
 import { depthOf, height, num, sameStem, slotOf } from "./runs";
 

@@ -1,5 +1,5 @@
 import type { Sprite } from "pixi.js";
-import { clamp } from "../ease";
+import { clamp } from "../num";
 import type { Fetch } from "./fetch";
 import { type Field, type Hand, STRAIN, TOP, TOY, aimAt, reaches, touches } from "./field";
 

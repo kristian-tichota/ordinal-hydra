@@ -5,7 +5,7 @@ import { Body, Heartbeat } from "./body";
 import { Camera } from "./camera";
 import { ChallengeFx } from "./challenge";
 import { Charms } from "./charms";
-import { TAU } from "./ease";
+import { TAU } from "./num";
 import { Heads } from "./heads";
 import { HAPPY, type Interest, Moods, WINCE } from "./mood";
 import { Motion } from "./motion";

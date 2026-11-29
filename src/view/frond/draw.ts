@@ -1,5 +1,5 @@
 import { type Ord, ZERO, cmp } from "../../math/ordinal";
-import { clamp, smooth, smoother } from "../ease";
+import { clamp, smooth, smoother } from "../num";
 import { FrondLayout } from "./layout";
 import { AEGIS_GAP, AEGIS_MIN, AEGIS_PAD, AEGIS_SPAN, AEGIS_STEPS, AEGIS_W, BEAD, BG, BODY, CLEAR, CORE, CROWN_DETAIL, CROWN_FOLD, CROWN_HEAD, CROWN_HEADS, CUT, DEG, DEPTHS, DETAIL, FALL_SPIN, FALL_X, FALL_Y, FLY, FOE, GROW_FROM, HEAD, HEAD_MIN, HEAD_SIZE, HELD, INNER, KNOT, MOVE, NECK, NECK_W, QUEUE, ROOT_FOLD, RUNS, RUSH, RUSH_FROM, RUSH_IN, RUSH_OPEN, RUSH_TO, SHOWN, SLASH_ARC, SLASH_R, SLASH_SEGS, SLASH_W, STALK, STALK_W, STEM, STEMS, STEM_W, SWEEP, SWIPE_S, SWIPE_SIZE, TINY, TRUNK, TRUNK_W, WAITING, WAIT_A0, WAIT_LEN, WAIT_SCALE, WAIT_SPAN, WATER, WILT_CLOSE, WILT_LAG, WILT_SHRINK } from "./consts";
 import { depthOf, hasStems, height } from "./runs";

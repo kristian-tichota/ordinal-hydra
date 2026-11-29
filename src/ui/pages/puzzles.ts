@@ -1,9 +1,8 @@
 import { GOAL_SIGN, PUZZLES, type PuzzleSpec } from "../../config";
 import { nextPuzzle, puzzleOpen, puzzleShown } from "../../game/puzzles";
-import { roman } from "../../view/roman";
 import type { Game } from "../contract";
 import { button, h, put, replay, setClass, setHtml, setOff, setShown, setText } from "../dom";
-import { ICON, emblemSvg } from "../format";
+import { ICON, emblemSvg, roman } from "../format";
 import { card, section, setPicked } from "../kit";
 import { silhouetteHtml } from "../puzzle";
 import { type Page, TAB, type Tabs } from "../tabs";

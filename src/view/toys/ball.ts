@@ -1,6 +1,6 @@
 import type { Sprite } from "pixi.js";
 import { sound } from "../../audio/sound";
-import { clamp } from "../ease";
+import { clamp } from "../num";
 import type { Fetch } from "./fetch";
 import { BALL, BRISK, type Field, GRAVITY, type Hand, STRAIN, THROW_MAX, TOY, aimAt, partner, rand, reaches, shade, slope, sweep } from "./field";
 

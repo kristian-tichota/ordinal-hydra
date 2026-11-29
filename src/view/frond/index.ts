@@ -1,6 +1,6 @@
 import { type Ord, type Term, ZERO, cmp, finiteValue, isSucc, nat, pred } from "../../math/ordinal";
 import { crown } from "../../math/stride";
-import { clamp, smooth, smoother } from "../ease";
+import { clamp, smooth, smoother } from "../num";
 import { FrondDraw } from "./draw";
 import { AIM_W, BARE_SWEEP, BASE_LOOSE, BG, BODY, CLEAR, CORE, CUT, FALL_SPIN, FALL_X, FALL_Y, FOE, GHOST, HEAD, HEAD_SIZE, HEART_W, IDLE, KNOT, LIFT, MORPH, MOVE, NECK, NECK_W, type Pen, RUSH, RUSH_BLUR, RUSH_FRONDS, SEED, SEED_SIZE, SHOWN, SHOW_W, SOW, SOW_FLY, SOW_GROW, SOW_LEAD, SOW_SPAN, SOW_STEP, SOW_TAIL, STAGGER, SWEEP, SWEEP_BASE, SWEEP_MAX, TIPS, TORCH, TRUNK, TRUNK_W, UNFOLD, WILT, WILT_FADE, WILT_FALL, WILT_FROM } from "./consts";
 import { limitOf, num, sameStem, smoothScroll } from "./runs";

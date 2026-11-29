@@ -1,5 +1,5 @@
 import type { Sprite } from "pixi.js";
-import { clamp, wrap } from "../ease";
+import { clamp, wrap } from "../num";
 import { LURE_BEND, LURE_REACH } from "../mood";
 import { GLOW_SIZE } from "../textures";
 

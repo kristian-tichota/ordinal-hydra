@@ -1,7 +1,7 @@
 import type { Container, Sprite } from "pixi.js";
 import { sound } from "../../audio/sound";
 import { SOLARIZED, TOYS } from "../../config";
-import { clamp } from "../ease";
+import { clamp } from "../num";
 import type { Fx } from "../fx";
 import { type Textures, centered } from "../textures";
 import { Ball } from "./ball";

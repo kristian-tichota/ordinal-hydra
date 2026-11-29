@@ -1,6 +1,6 @@
 import { Container, type Sprite } from "pixi.js";
 import { KITE as KITE_SHAPE } from "../../config";
-import { clamp } from "../ease";
+import { clamp } from "../num";
 import { BAR_LENGTH, DISC_RADIUS, EMBLEM_SIZE, type Textures, centered } from "../textures";
 import { type Field, KITE, TOY, aimAt, partner, rand } from "./field";
 

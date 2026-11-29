@@ -1,7 +1,7 @@
 import { Container, Mesh, MeshGeometry, type Sprite, Texture } from "pixi.js";
 import { ASPECTS, ROLE, SOLARIZED, VIEW } from "../config";
 import { Curve, Discs, hull, ray, stroke, strokeIndices, strokeRows } from "./band";
-import { mix } from "./ease";
+import { mix } from "./num";
 import { DYING, LIVE, SLOTS, type Slots } from "./slots";
 import { Spring, settle } from "./spring";
 import { DISC_RADIUS, EMBLEM_SIZE, type Textures, centered } from "./textures";

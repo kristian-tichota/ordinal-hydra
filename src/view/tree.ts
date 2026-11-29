@@ -1,6 +1,6 @@
 import { VIEW } from "../config";
 import type { PNode } from "../math/psi";
-import { childKey } from "./ease";
+import { childKey } from "./num";
 import { Folder } from "./fold";
 import { FanLayout } from "./layout";
 

@@ -1,5 +1,5 @@
 import { VIEW } from "../config";
-import { TAU } from "./ease";
+import { TAU } from "./num";
 import type { TreeBuf } from "./tree";
 
 export const SLOTS = VIEW.maxNodes + 260;

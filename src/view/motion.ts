@@ -1,5 +1,5 @@
 import type { MotionMod } from "./challenge";
-import { TAU, wrap } from "./ease";
+import { TAU, wrap } from "./num";
 import { DYING, FREE, LIVE, SLOTS, Slots } from "./slots";
 import { BRISK_GAIN } from "./mood";
 import { settle } from "./spring";

@@ -1,4 +1,4 @@
-import { clamp01, mix, smooth, smoother } from "../ease";
+import { clamp01, mix, smooth, smoother } from "../num";
 import { ARROWHEAD, BARE, BENDS, type Brush, type Figure, KNOT, UP } from "./figure";
 import { Pairs } from "./pairs";
 

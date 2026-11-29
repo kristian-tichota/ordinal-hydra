@@ -1,4 +1,4 @@
-import { wrap } from "./ease";
+import { wrap } from "./num";
 
 const CUT = 6;
 const FACE = 12;

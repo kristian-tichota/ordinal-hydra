@@ -1,5 +1,5 @@
 import { VIEW } from "../../config";
-import { TAU, clamp01, smooth, wrap } from "../ease";
+import { TAU, clamp01, smooth, wrap } from "../num";
 import { DYING, FREE, SLOTS, Slots } from "../slots";
 import { settle } from "../spring";
 import { ANGRY, BLINK_GAP, BOB_A, BOB_F, BRISK_GAIN, DREAD, DROOP, EXCITED, FEELS, FIGHT, FLARE, GROW, HAPPY, LEAN, LURE_BEND, LURE_REACH, MEH, NEUTRAL, REACH, SAD, SCARED, SIZE, SLEEPY, SWAY_A, SWAY_F, WINCE } from "./feels";

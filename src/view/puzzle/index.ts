@@ -8,7 +8,7 @@ import { silhouetteHtml } from "../../ui/puzzle";
 import { replayAnim } from "../anim";
 import type { Fx } from "../fx";
 import { SLEEPY } from "../mood";
-import { roman } from "../roman";
+import { roman } from "../../ui/format";
 import { RING_RADIUS, type Textures } from "../textures";
 import { FOLD, FOLD2, NONE } from "./board";
 import { PuzzleMarks, TOKEN } from "./marks";

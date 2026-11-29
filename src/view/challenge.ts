@@ -1,7 +1,7 @@
 import { Container, Graphics, type Sprite } from "pixi.js";
 import { ROLE, SOLARIZED, VIEW } from "../config";
 import { Drift } from "./drift";
-import { TAU, mix } from "./ease";
+import { TAU, mix } from "./num";
 import type { Palette } from "./palette";
 import { LIVE, SLOTS, type Slots } from "./slots";
 import { Spring } from "./spring";

@@ -1,6 +1,6 @@
 import { Container, type Sprite } from "pixi.js";
 import { ROLE, SOLARIZED, VIEW } from "../config";
-import { mix } from "./ease";
+import { mix } from "./num";
 import type { Figure } from "./muster";
 import type { Palette } from "./palette";
 import { DEPTHS } from "./slots";

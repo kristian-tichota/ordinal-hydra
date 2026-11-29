@@ -1,5 +1,5 @@
 import { VIEW } from "../config";
-import { childKey } from "./ease";
+import { childKey } from "./num";
 import type { TreeBuf } from "./tree";
 
 const MAX = VIEW.maxNodes;

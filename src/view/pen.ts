@@ -1,5 +1,5 @@
 import { Container, Sprite, Texture } from "pixi.js";
-import { mix } from "./ease";
+import { mix } from "./num";
 import { BG, HEAD, NECK, type Pen } from "./frond";
 import { BUST, type Brush } from "./muster";
 import { ARROW, BAR_LENGTH, DISC_RADIUS, HEAD as HEAD_FRAME, type HydraAtlas, type Textures } from "./textures";

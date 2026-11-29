@@ -1,5 +1,5 @@
 import { VIEW } from "../../config";
-import { clamp01, smooth } from "../ease";
+import { clamp01, smooth } from "../num";
 import { DYING, FREE, SLOTS, Slots } from "../slots";
 import { BHO, OMEGA } from "../tree";
 import { BLINK, BOB_F, CURIOUS, EXCITED, type Interest, NEUTRAL, SLEEPY, SWAY_F } from "./feels";

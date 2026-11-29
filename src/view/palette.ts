@@ -1,5 +1,5 @@
 import { ROLE, SOLARIZED } from "../config";
-import { mix } from "./ease";
+import { mix } from "./num";
 import { HEAD_TONES } from "./textures";
 import { OMEGA, BHO } from "./tree";
 

@@ -1,4 +1,4 @@
-import { TAU, wrap } from "../ease";
+import { TAU, wrap } from "../num";
 import { ARROWHEAD, BARE, type Figure, UP } from "./figure";
 
 const PAIRS = 8192;

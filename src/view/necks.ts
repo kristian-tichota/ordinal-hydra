@@ -1,6 +1,6 @@
 import { Mesh, MeshGeometry, Texture } from "pixi.js";
 import { VIEW } from "../config";
-import { TAU } from "./ease";
+import { TAU } from "./num";
 import { BENDS, type Figure } from "./muster";
 import { TONES } from "./palette";
 import { DYING, FREE, SLOTS, Slots } from "./slots";

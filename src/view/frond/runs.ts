@@ -1,6 +1,6 @@
 import { type Ord, cmp, finiteValue } from "../../math/ordinal";
 import { crown } from "../../math/stride";
-import { smooth } from "../ease";
+import { smooth } from "../num";
 import { SHOWN } from "./consts";
 
 /** Returns the drawn size of a run: its count, or Infinity past the drawn copies. */

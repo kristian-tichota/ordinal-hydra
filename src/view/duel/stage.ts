@@ -1,7 +1,7 @@
 import { Container, type Sprite } from "pixi.js";
 import { ROLE, SOLARIZED } from "../../config";
 import type { Ui } from "../../ui/ui";
-import { mix, smooth } from "../ease";
+import { mix, smooth } from "../num";
 import { Fronds } from "../frond";
 import type { HydraView } from "../hydra";
 import { Figure, Muster, Tracer } from "../muster";
