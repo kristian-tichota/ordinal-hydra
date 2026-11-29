@@ -2,7 +2,8 @@ import Decimal from "break_eternity.js";
 import { expect } from "vitest";
 import type * as Bu from "../../../src/math/buchholz";
 import { type AspectId, type Battle, type Fighter, type Regrowth, type Rules, prepare } from "../../../src/math/battle/core";
-import { shown, strike } from "../../../src/math/battle/strike";
+import { shown } from "../../../src/math/battle/blow";
+import { strike } from "../../../src/math/battle/strike";
 import { type Ord, omegaPow } from "../../../src/math/ordinal";
 
 export type Worn = AspectId | "none" | readonly AspectId[];

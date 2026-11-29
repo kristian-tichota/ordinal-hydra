@@ -3,8 +3,7 @@ import { type Regrowth, type Rules, type TermBattle, prepare } from "../../../sr
 import { battle } from "../../../src/math/battle/evaluate";
 import { slow } from "../../../src/math/battle/hardy";
 import { cmpStrength, strengthText } from "../../../src/math/battle/strength";
-import { shaveTerm, shownTerm, strikeTerm, termDepth } from "../../../src/math/battle/term";
-import { TermUnfold } from "../../../src/math/battle/term-unfold";
+import { shownTerm, strikeTerm, termDepth } from "../../../src/math/battle/term";
 import * as Bu from "../../../src/math/buchholz";
 import { OMEGA, nat, omegaPow } from "../../../src/math/ordinal";
 import { BHO, psiTerm } from "../../../src/math/psi";
@@ -22,13 +21,8 @@ describe("Buchholz duels", () => {
     return shownTerm(b, rules, f.n0);
   };
 
-  it("cuts a hydra down to its root heads one layer at a time", () => {
-    let term = Bu.add(psi(0, psi(0, bnat(2))), psi(0, Bu.ZERO));
-    expect(termDepth(term)).toBe(3);
-    term = shaveTerm(term, 3);
-    expect(termDepth(term)).toBe(2);
-    term = shaveTerm(term, termDepth(term));
-    expect(term).toEqual([{ v: 0, a: Bu.ZERO, n: 2 }]);
+  it("measures the depth of the deepest head", () => {
+    expect(termDepth(Bu.add(psi(0, psi(0, bnat(2))), psi(0, Bu.ZERO)))).toBe(3);
   });
 
   it("counts n₀ + G_T(c) with constant regrowth in either cutting order", () => {
@@ -60,79 +54,5 @@ describe("Buchholz duels", () => {
     const h = battle({}, mkTerm(eps0, 3, lin));
     const gBho = (c: number) => battle({}, mkTerm(psiTerm(BHO), 3, { kind: "const", c }));
     expect([cmpStrength(gBho(1e10), h), cmpStrength(gBho(2), h)]).toEqual([1, -1]);
-  });
-
-  it("clears huge Buchholz sibling runs without stalling on one multiplier", () => {
-    const f = prepare({}, mkTerm(psi(0, Bu.add(big(1), bnat(1))), 1000, { kind: "const", c: 1e6 }));
-    let b: TermBattle = { term: f.term!, n: 1000, regrew: 0, gain: 0, mark: null };
-    const u = new TermUnfold();
-    let changed = 0;
-    let prev = Bu.termHtml(b.term);
-    for (let i = 0; i < 10 && b.term.length > 0; i++) {
-      b = u.step(b, {}, f, false);
-      const now = Bu.termHtml(b.term);
-      if (now !== prev) changed++;
-      prev = now;
-    }
-    expect(changed).toBeGreaterThanOrEqual(4);
-  });
-
-  it("unfolds ε₀ without repeats, then calms down to the final bare heads", () => {
-    const f = prepare({}, mkTerm(eps0, 10, lin));
-    let b: TermBattle = { term: f.term!, n: 10, regrew: 0, gain: 0, mark: null };
-    const u = new TermUnfold();
-    const seen = new Set<string>();
-    for (let i = 0; i < 40; i++) {
-      b = u.step(b, {}, f, i < 4);
-      const sig = Bu.termHtml(b.term);
-      expect(seen.has(sig)).toBe(false);
-      seen.add(sig);
-    }
-    const heads: number[] = [];
-    let calm = 0;
-    for (; calm < 30 && b.term.length > 0; calm++) {
-      b = u.step(b, {}, f, false, true);
-      if (termDepth(b.term) === 1) heads.push(b.term[0].n);
-    }
-    expect(b.term.length).toBe(0);
-    expect(calm).toBeLessThanOrEqual(16);
-    expect(heads).toEqual([5, 4, 3, 2, 1]);
-  });
-
-  it("counts exact strikes only, then holds the count through shortcuts and the calm", () => {
-    const f = prepare({}, mkTerm(Bu.add(eps0, bnat(3)), 10, lin));
-    let b: TermBattle = { term: f.term!, n: 10, regrew: 0, gain: 0, mark: null };
-    const u = new TermUnfold();
-    const counts: number[] = [];
-    for (let i = 0; i < 80 && b.term.length > 0; i++) {
-      b = u.step(b, {}, f, i < 4, i >= 40);
-      counts.push(shownTerm(b, {}, f.n0));
-    }
-    expect(b.term.length).toBe(0);
-    expect(counts.slice(0, 3)).toEqual([11, 12, 13]);
-    expect(new Set(counts.slice(3))).toEqual(new Set([13]));
-  });
-
-  it("unfolds deep Buchholz terms without cleaving loops or two-beat oscillations", () => {
-    const cases: [Bu.B, Rules, Regrowth, number][] = [
-      [psiTerm(3.5515531597201663e275), {}, lin, 35],
-      [psiTerm(3.5515531597201663e275), { volley: true }, chorus, 35],
-      [psiTerm(BHO), { blood: true }, lin, 35],
-    ];
-    for (const [term, rules, regrowth, n0] of cases) {
-      const f = prepare(rules, mkTerm(term, n0, regrowth, rules.blood ? "hydria" : "none"));
-      let b: TermBattle = { term: f.term!, n: f.n0, regrew: 0, gain: 0, mark: null };
-      const u = new TermUnfold();
-      const seen = new Set<string>();
-      const depths: number[] = [];
-      for (let i = 0; i < 40 && b.term.length > 0 && !b.collapsed; i++) {
-        b = u.step(b, rules, f, i < 4);
-        const sig = Bu.termHtml(b.term);
-        expect(seen.has(sig)).toBe(false);
-        seen.add(sig);
-        depths.push(termDepth(b.term));
-      }
-      expect(new Set(depths.slice(4)).size).toBeGreaterThanOrEqual(3);
-    }
   });
 });

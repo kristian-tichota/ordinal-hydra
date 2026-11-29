@@ -1,13 +1,14 @@
 import Decimal from "break_eternity.js";
 import * as Bu from "../buchholz";
 import { type Ord, isZero } from "../ordinal";
-import { type Battle, type Fighter, type Rules, type Strength, TORCH_COPIES, type TermBattle, bloodDrain, effRegrowth, prepare, rootNecksOrd, rootNecksTerm } from "./core";
+import { BLOOD_CAP, type Battle, type Fighter, type Rules, type Strength, TORCH_COPIES, type TermBattle, bloodDrain, effRegrowth, prepare, rootNecksOrd, rootNecksTerm } from "./core";
 import { evalCanopyBloodHardy, evalCanopyPulseHardy, evalChorusCanopy, evalChorusCanopyBlood } from "./canopy";
 import { evalChorusDepthFirst } from "./chorus";
-import { type BloodRun, bloodTerm, nonRootCuts, torchLimitCuts, torchSum } from "./cuts";
+import { type BloodRun, bloodTerm, bloodTorch, nonRootCuts, torchLimitCuts, torchSum } from "./cuts";
 import { evalGenHardy, evalGenHardyCtx, evalHardySegment, genCtx, slow } from "./hardy";
 import { slowKey } from "./strength";
-import { shown, strike } from "./strike";
+import { shown } from "./blow";
+import { strike } from "./strike";
 import { shownTerm, strikeTerm, termDepth } from "./term";
 
 const EXACT_BLOWS = 4096;
@@ -134,6 +135,77 @@ function psiBattle(rules: Rules, f: Fighter): Strength {
   return makeH(r, f.divisor > 1 || f.pulse);
 }
 
+/** Evaluates a CNF fighter whose regrowth is the constant c. */
+function evalConst(rules: Rules, f: Fighter, c: number): Strength {
+  const ord = f.ord;
+  const lull = Boolean(rules.lull);
+  const torch = Boolean(rules.torch);
+  const blood = Boolean(rules.blood);
+  const startN = f.n0;
+  const r = effRegrowth(c, f.divisor, f.pulse);
+  const heal = f.pulse ? 1 : 0;
+  const drain = blood ? bloodDrain(r) : 0;
+  const net = drain - heal;
+  if (net > 0 && (r <= 2 || (f.canopy && torch))) {
+    const sim = simulateExact(rules, f, EXACT_BLOWS);
+    if (sim) return sim;
+  }
+  if (net > 0) {
+    if (f.canopy) {
+      const cuts = torch ? torchLimitCuts(ord, r) : nonRootCuts(ord, r);
+      if (cuts.mul(net).gte(startN)) return num(startN + heal * Math.floor((startN - 1) / net));
+      return { kind: "num", mag: (torch ? torchSum(ord, r, heal) : slow(ord, r).add(f.pulse ? cuts : 0)).add(startN) };
+    }
+    const run: BloodRun = { n: startN, count: new Decimal(startN), collapsed: false };
+    for (let i = ord.length - 1; i >= 0 && !run.collapsed; i--) {
+      const t = ord[i];
+      if (!torch || isZero(t.exp)) {
+        if (lull && !isZero(t.exp)) {
+          const one: BloodRun = { n: startN, count: new Decimal(0), collapsed: false };
+          bloodTerm(one, t.exp, 1, r, drain, heal);
+          run.count = run.count.add(one.collapsed ? one.count : one.count.mul(t.coef));
+          run.collapsed = one.collapsed;
+        } else bloodTerm(run, t.exp, t.coef, r, drain, heal);
+        continue;
+      }
+      for (let j = 0; j < Math.min(t.coef, TORCH_COPIES) && !run.collapsed; j++) {
+        const sub = bloodTorch(t.exp, lull ? startN : run.n, r, drain, heal);
+        run.count = run.count.add(sub.count).add(sub.collapsed ? 0 : 1);
+        run.collapsed = sub.collapsed;
+        if (!lull) run.n = Math.min(BLOOD_CAP, sub.n + 1);
+      }
+    }
+    return { kind: "num", mag: run.count };
+  }
+  if (torch) return { kind: "num", mag: torchSum(ord, r, heal).add(startN) };
+  return { kind: "num", mag: slow(ord, r).add(startN).add(f.pulse ? nonRootCuts(ord, r) : 0) };
+}
+
+/** Evaluates a CNF fighter under Chorus regrowth. */
+function evalChorus(rules: Rules, f: Fighter): Strength {
+  const ord = f.ord;
+  const torch = Boolean(rules.torch);
+  const blood = Boolean(rules.blood);
+  const startN = f.n0;
+  if (f.canopy && !torch) {
+    if (blood) return evalChorusCanopyBlood(ord, startN, f.divisor, f.pulse);
+    return evalChorusCanopy(ord, f.divisor, f.pulse, startN);
+  }
+  const w0 = rootNecksOrd(ord);
+  const r0 = effRegrowth(w0, f.divisor, f.pulse);
+  if (ordDepth(ord) <= 3 && w0 <= 24) {
+    const sim = simulateExact(rules, f, 800);
+    if (sim) return sim;
+  }
+  if (blood && bloodDrain(r0) > (f.pulse ? 1 : 0)) {
+    const sim = simulateExact(rules, f, EXACT_BLOWS);
+    if (sim) return sim;
+    const net = bloodDrain(r0) - (f.pulse ? 1 : 0);
+    return num(startN + (f.pulse ? Math.floor((startN - 1) / net) : 0));
+  }
+  return evalChorusDepthFirst(ord, f.divisor, f.pulse, torch, startN);
+}
+
 /** Evaluates a prepared fighter under the opponent's cutting rules. */
 export function evaluate(rules: Rules, f: Fighter): Strength {
   if (f.term) return psiBattle(rules, f);
@@ -143,66 +215,8 @@ export function evaluate(rules: Rules, f: Fighter): Strength {
   const blood = Boolean(rules.blood);
   const startN = f.n0;
 
-  if (f.regrowth.kind === "const") {
-    const r = effRegrowth(f.regrowth.c, f.divisor, f.pulse);
-    const heal = f.pulse ? 1 : 0;
-    const drain = blood ? bloodDrain(r) : 0;
-    const net = drain - heal;
-    if (net > 0 && (r <= 2 || (f.canopy && torch))) {
-      const sim = simulateExact(rules, f, EXACT_BLOWS);
-      if (sim) return sim;
-    }
-    if (net > 0) {
-      if (f.canopy) {
-        const cuts = torch ? torchLimitCuts(ord, r) : nonRootCuts(ord, r);
-        if (cuts.mul(net).gte(startN)) return num(startN + heal * Math.floor((startN - 1) / net));
-        return { kind: "num", mag: (torch ? torchSum(ord, r, heal) : slow(ord, r).add(f.pulse ? cuts : 0)).add(startN) };
-      }
-      const run: BloodRun = { n: startN, count: new Decimal(startN), collapsed: false };
-      for (let i = ord.length - 1; i >= 0 && !run.collapsed; i--) {
-        const t = ord[i];
-        if (!torch || isZero(t.exp)) {
-          if (lull && !isZero(t.exp)) {
-            const one: BloodRun = { n: startN, count: new Decimal(0), collapsed: false };
-            bloodTerm(one, t.exp, 1, r, drain, heal);
-            run.count = run.count.add(one.collapsed ? one.count : one.count.mul(t.coef));
-            run.collapsed = one.collapsed;
-          } else bloodTerm(run, t.exp, t.coef, r, drain, heal);
-          continue;
-        }
-        for (let j = 0; j < Math.min(t.coef, TORCH_COPIES) && !run.collapsed; j++) {
-          const sub: BloodRun = { n: lull ? startN : run.n, count: new Decimal(0), collapsed: false };
-          for (let m = t.exp.length - 1; m >= 0 && !sub.collapsed; m--) bloodTerm(sub, t.exp[m].exp, t.exp[m].coef, r, drain, heal);
-          run.count = run.count.add(sub.count).add(sub.collapsed ? 0 : 1);
-          run.collapsed = sub.collapsed;
-          if (!lull) run.n = Math.min(1e15, sub.n + 1);
-        }
-      }
-      return { kind: "num", mag: run.count };
-    }
-    if (torch) return { kind: "num", mag: torchSum(ord, r, heal).add(startN) };
-    return { kind: "num", mag: slow(ord, r).add(startN).add(f.pulse ? nonRootCuts(ord, r) : 0) };
-  }
-
-  if (f.regrowth.kind === "chorus") {
-    if (f.canopy && !torch) {
-      if (blood) return evalChorusCanopyBlood(ord, startN, f.divisor, f.pulse);
-      return evalChorusCanopy(ord, f.divisor, f.pulse, startN);
-    }
-    const w0 = rootNecksOrd(ord);
-    const r0 = effRegrowth(w0, f.divisor, f.pulse);
-    if (ordDepth(ord) <= 3 && w0 <= 24) {
-      const sim = simulateExact(rules, f, 800);
-      if (sim) return sim;
-    }
-    if (blood && bloodDrain(r0) > (f.pulse ? 1 : 0)) {
-      const sim = simulateExact(rules, f, EXACT_BLOWS);
-      if (sim) return sim;
-      const net = bloodDrain(r0) - (f.pulse ? 1 : 0);
-      return num(startN + (f.pulse ? Math.floor((startN - 1) / net) : 0));
-    }
-    return evalChorusDepthFirst(ord, f.divisor, f.pulse, torch, startN);
-  }
+  if (f.regrowth.kind === "const") return evalConst(rules, f, f.regrowth.c);
+  if (f.regrowth.kind === "chorus") return evalChorus(rules, f);
 
   if (lull && f.canopy && effRegrowth(startN, f.divisor, f.pulse) === 0) {
     const sim = simulateExact(rules, f, EXACT_BLOWS);

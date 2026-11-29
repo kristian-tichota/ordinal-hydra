@@ -3,13 +3,19 @@ import { describe, expect, it } from "vitest";
 import { hardy, slow } from "../../../src/math/battle/hardy";
 import { strengthText } from "../../../src/math/battle/strength";
 import { bigText } from "../../../src/math/magnitude";
-import { OMEGA, ONE, type Ord, add, hydraStep, isZero, nat } from "../../../src/math/ordinal";
+import { OMEGA, ONE, type Ord, add, fund, isSucc, isZero, nat, pred } from "../../../src/math/ordinal";
 import { w } from "./fighters";
 
 const H = (a: Ord, n: number) => strengthText(hardy(a, new Decimal(n)));
 
+/** Steps H_α(n) down to H_0: successors raise n, limits take the n-th fundamental term. */
 function countdown(a: Ord, n: number): number {
-  while (!isZero(a)) ({ ord: a, n } = hydraStep(a, n));
+  while (!isZero(a)) {
+    if (isSucc(a)) {
+      a = pred(a);
+      n++;
+    } else a = fund(a, n);
+  }
   return n;
 }
 

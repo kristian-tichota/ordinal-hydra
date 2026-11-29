@@ -12,7 +12,8 @@ export const TOWER_LIMIT = Decimal.fromComponents(1, 3, 300);
 export const CUT_WALK = 4096;
 export const GROUPED_CUTS = 4096;
 export const TORCH_COPIES = 4096;
-export const REGROW_CAP = 2 ** 53;
+export const BLOOD_CAP = 1e15;
+export const COPIES_CAP = 1e15;
 export const FINAL_BLOWS = 5;
 export const UNKNOWN = new Decimal(Infinity);
 

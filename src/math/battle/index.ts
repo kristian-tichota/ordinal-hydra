@@ -3,6 +3,7 @@ export { bloodDrain, effRegrowth, prepare, rootNecksOrd } from "./core";
 export { evaluate } from "./evaluate";
 export { hardy } from "./hardy";
 export { cmpStrength, slowKey, strengthHtml, strengthText } from "./strength";
-export { copiesAt, counter, seek, shown, strike, tally } from "./strike";
+export { copiesAt, counter, shown } from "./blow";
+export { seek, strike, tally } from "./strike";
 export { strikeTerm } from "./term";
 export { BLOW, HEADS, Unfold } from "./unfold";

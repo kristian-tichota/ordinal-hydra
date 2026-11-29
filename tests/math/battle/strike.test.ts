@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { type Regrowth, type Rules, prepare } from "../../../src/math/battle/core";
 import { evaluate } from "../../../src/math/battle/evaluate";
-import { seek, shown, strike } from "../../../src/math/battle/strike";
+import { shown } from "../../../src/math/battle/blow";
+import { seek, strike } from "../../../src/math/battle/strike";
 import { fromInt, toText } from "../../../src/math/ordinal";
 import { initBattle, mkFighter } from "./fighters";
 

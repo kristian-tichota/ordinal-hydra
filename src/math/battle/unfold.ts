@@ -7,15 +7,16 @@ import { canopyCutBatch, evalDrop, initCanopyTerms } from "./drop";
 import { evaluate } from "./evaluate";
 import { evalHardySegment, slow } from "./hardy";
 import { advanceStrength, capStrength, cmpStrength, maxStrength } from "./strength";
-import { copiesAt, counter, expScale, floorOf, shown, strike, tally } from "./strike";
+import { copiesAt, counter, expScale, floorOf, shown } from "./blow";
+import { strike, tally } from "./strike";
 
 const DIRECT_R_MAX = 10;
 
 export const BLOW = 0;
 export const HEADS = 1;
-export const COPIES = 2;
-export const NECKS = 3;
-export const STRATUM = 4;
+const COPIES = 2;
+const NECKS = 3;
+const STRATUM = 4;
 
 function stripExp(exp: Ord): Ord | null {
   if (exp.length > 1) {
@@ -43,6 +44,11 @@ function bisect(lo: number, hi: number, ok: (mid: number) => boolean): number {
     else hi = mid;
   }
   return lo;
+}
+
+/** Returns the cut battle with nextOrd in place of the expanded neck. */
+function expanded(cut: Battle, nextOrd: Ord, r: number, floor: Decimal | undefined, n: Decimal, gain: Decimal, exactCount = cut.exactCount): Battle {
+  return { ord: nextOrd, n, regrew: r, gain, mark: cut.mark, floor, exactCount };
 }
 
 /** Steps a battle across five discrete opponent escalation levels using only true visited ordinals. */
@@ -367,32 +373,31 @@ export class Unfold {
       const nextExp = fund(t.exp, cleanK);
       const nextOrd = natSum(rest, [{ exp: nextExp, coef: 1 }]);
       const fullExp = fund(t.exp, r);
-      const expanded = (n: Decimal, gain: Decimal, exactCount = cut.exactCount): Battle => ({ ord: nextOrd, n, regrew: r, gain, mark: cut.mark, floor, exactCount });
       if (f.regrowth.kind === "chorus") {
         const bg = rootNecksOrd(rest);
         const fullDelta = chorusDepthRange(fullExp, bg, 1, f.divisor, f.pulse, Boolean(rules.torch));
         const remDelta = chorusDepthRange(nextExp, bg, 1, f.divisor, f.pulse, Boolean(rules.torch));
-        return expanded(cut.n.add(Decimal.max(0, fullDelta.sub(remDelta))), cut.gain);
+        return expanded(cut, nextOrd, r, floor, cut.n.add(Decimal.max(0, fullDelta.sub(remDelta))), cut.gain);
       }
       if (f.regrowth.kind === "const") {
         const rc = effRegrowth(f.regrowth.c, f.divisor, f.pulse);
         const heal = f.pulse ? 1 : 0;
         const fullDelta = rules.torch ? torchSum([{ exp: fullExp, coef: 1 }], rc, heal) : slow([{ exp: fullExp, coef: 1 }], rc);
         const remDelta = rules.torch ? torchSum([{ exp: nextExp, coef: 1 }], rc, heal) : slow([{ exp: nextExp, coef: 1 }], rc);
-        return expanded(cut.n.add(Decimal.max(0, fullDelta.sub(remDelta))), cut.gain);
+        return expanded(cut, nextOrd, r, floor, cut.n.add(Decimal.max(0, fullDelta.sub(remDelta))), cut.gain);
       }
       if (rules.torch) {
         const fullK = finiteValue(fullExp);
         const nextK = finiteValue(nextExp);
-        if (fullK !== null && nextK !== null) return expanded(cut.n.add(fullK - nextK), cut.gain);
+        if (fullK !== null && nextK !== null) return expanded(cut, nextOrd, r, floor, cut.n.add(fullK - nextK), cut.gain);
         const fullEv = evalHardySegment([{ exp: fullExp, coef: 1 }], cut.n, rules, f);
         const remEv = evalHardySegment([{ exp: nextExp, coef: 1 }], cut.n, rules, f);
-        if (!fullEv.collapsed && fullEv.res.kind === "num" && remEv.res.kind === "num") return expanded(cut.n.add(Decimal.max(0, fullEv.res.mag.sub(remEv.res.mag))), cut.gain.add(fullEv.drained));
+        if (!fullEv.collapsed && fullEv.res.kind === "num" && remEv.res.kind === "num") return expanded(cut, nextOrd, r, floor, cut.n.add(Decimal.max(0, fullEv.res.mag.sub(remEv.res.mag))), cut.gain.add(fullEv.drained));
       }
       const ev = evalHardySegment([{ exp: add(nextExp, ONE), coef: 1 }], cut.n, rules, f);
       if (ev.collapsed) return cut;
-      if (ev.res.kind === "num") return expanded(ev.res.mag, cut.gain.add(ev.drained));
-      return expanded(UNKNOWN, cut.gain.add(ev.drained), capStrength(maxStrength(cut.exactCount, ev.res), cap));
+      if (ev.res.kind === "num") return expanded(cut, nextOrd, r, floor, ev.res.mag, cut.gain.add(ev.drained));
+      return expanded(cut, nextOrd, r, floor, UNKNOWN, cut.gain.add(ev.drained), capStrength(maxStrength(cut.exactCount, ev.res), cap));
     }
 
     if (rules.blood && !f.pulse && finiteValue(t.exp) === null) {

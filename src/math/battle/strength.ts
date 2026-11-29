@@ -76,7 +76,7 @@ function termCount(s: Extract<Strength, { kind: "term" }>, arg: string, label: s
 }
 
 /** Turns sub- and superscripts into plain text. */
-export function plainText(html: string): string {
+function plainText(html: string): string {
   return html.replace(/<sub>(.*?)<\/sub>/g, "_$1").replace(/<sup>/g, "^(").replace(/<\/sup>/g, ")");
 }
 

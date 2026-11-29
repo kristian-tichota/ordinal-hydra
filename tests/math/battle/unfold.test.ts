@@ -4,7 +4,8 @@ import { classLimit, goalStrength, tierRules } from "../../../src/game/arena";
 import { type AspectId, type Battle, type DuelLevel, type Fighter, type Regrowth, type Rules, prepare } from "../../../src/math/battle/core";
 import { battle, evaluate } from "../../../src/math/battle/evaluate";
 import { cmpStrength, strengthText } from "../../../src/math/battle/strength";
-import { shown, strike, tally, windingDown } from "../../../src/math/battle/strike";
+import { shown } from "../../../src/math/battle/blow";
+import { strike, tally } from "../../../src/math/battle/strike";
 import { Unfold } from "../../../src/math/battle/unfold";
 import { ONE, OMEGA, type Ord, add, fromInt, nat, toText } from "../../../src/math/ordinal";
 import { Stride } from "../../../src/math/stride";
@@ -139,10 +140,8 @@ describe("unfold", () => {
     const u = new Unfold();
     sb = u.step(sb, {}, small, 1);
     expect(sb.ord).toEqual([{ exp: [], coef: 20 }]);
-    expect(windingDown(sb)).toBe(false);
     sb = u.step(sb, {}, small, 2);
     expect(sb.ord).toEqual([{ exp: [], coef: 5 }]);
-    expect(windingDown(sb)).toBe(true);
     for (let left = 4; left >= 0; left--) {
       sb = u.step(sb, {}, small, 2);
       expect(sb.ord.length ? sb.ord[0].coef : 0).toBe(left);

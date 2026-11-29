@@ -254,52 +254,64 @@ function ids(n: Hy, out: number[]): number[] {
 
 /** Cuts the head ending a chain of three or more nodes; portals redirect regrowth. */
 export function cut(chain: readonly Hy[], r: number, sear = false, other: Hy | null = null): Cut {
+  return chain[chain.length - 1]!.label === 0 ? cutPlain(chain, r, sear, other) : cutMarked(chain, r, other);
+}
+
+/** Cuts a plain head: its trimmed parent regrows r copies, or one when seared. */
+function cutPlain(chain: readonly Hy[], r: number, sear: boolean, other: Hy | null): Cut {
   const d = chain.length - 1;
   const head = chain[d]!;
   const fresh = new Set<number>();
   const stages: Hy[] = [];
   const parent = chain[d - 1]!;
-  if (head.label === 0) {
-    const trimmed = node(
-      parent.label,
-      parent.kids.filter((k) => k !== head),
-      parent.id,
-      parent.portal,
-    );
-    const copies = sear ? 1 : r;
-    const anchor = chain[d - 2]!;
-    const removed = swap(chain, d - 1, []);
-    const exitInCur = !sear && anchor.portal === PORTAL_IN && hasPortal(removed, PORTAL_OUT);
-    const exitInOther = !sear && anchor.portal === PORTAL_IN && other !== null && hasPortal(other, PORTAL_OUT);
-    if ((exitInCur || exitInOther) && copies > 0) {
-      const warped: Hy[] = [];
-      const otherStages: Hy[] | undefined = exitInOther ? [] : undefined;
-      for (let i = 0; i < copies; i++) {
-        warped.push(clone(trimmed, fresh));
-        if (exitInCur) stages.push(attachToExit(removed, warped));
-        else {
-          stages.push(removed);
-          otherStages!.push(attachToExit(other!, warped));
-        }
-      }
-      return {
-        rule: PLAIN,
-        stages,
-        ...(otherStages ? { otherStages } : {}),
-        anchor: anchor.id,
-        sources: ids(trimmed, []),
-        fresh,
-        warped: true,
-      };
-    }
-    const run: Hy[] = [];
-    if (copies === 0) stages.push(removed);
+  const trimmed = node(
+    parent.label,
+    parent.kids.filter((k) => k !== head),
+    parent.id,
+    parent.portal,
+  );
+  const copies = sear ? 1 : r;
+  const anchor = chain[d - 2]!;
+  const removed = swap(chain, d - 1, []);
+  const exitInCur = !sear && anchor.portal === PORTAL_IN && hasPortal(removed, PORTAL_OUT);
+  const exitInOther = !sear && anchor.portal === PORTAL_IN && other !== null && hasPortal(other, PORTAL_OUT);
+  if ((exitInCur || exitInOther) && copies > 0) {
+    const warped: Hy[] = [];
+    const otherStages: Hy[] | undefined = exitInOther ? [] : undefined;
     for (let i = 0; i < copies; i++) {
-      run.push(i === 0 ? trimmed : clone(trimmed, fresh));
-      stages.push(swap(chain, d - 1, run));
+      warped.push(clone(trimmed, fresh));
+      if (exitInCur) stages.push(attachToExit(removed, warped));
+      else {
+        stages.push(removed);
+        otherStages!.push(attachToExit(other!, warped));
+      }
     }
-    return { rule: PLAIN, stages, anchor: anchor.id, sources: ids(trimmed, []), fresh, warped: false };
+    return {
+      rule: PLAIN,
+      stages,
+      ...(otherStages ? { otherStages } : {}),
+      anchor: anchor.id,
+      sources: ids(trimmed, []),
+      fresh,
+      warped: true,
+    };
   }
+  const run: Hy[] = [];
+  if (copies === 0) stages.push(removed);
+  for (let i = 0; i < copies; i++) {
+    run.push(i === 0 ? trimmed : clone(trimmed, fresh));
+    stages.push(swap(chain, d - 1, run));
+  }
+  return { rule: PLAIN, stages, anchor: anchor.id, sources: ids(trimmed, []), fresh, warped: false };
+}
+
+/** Cuts a labelled head: a lowered copy of its ancestry grafts r times. */
+function cutMarked(chain: readonly Hy[], r: number, other: Hy | null): Cut {
+  const d = chain.length - 1;
+  const head = chain[d]!;
+  const fresh = new Set<number>();
+  const stages: Hy[] = [];
+  const parent = chain[d - 1]!;
   const u = head.label - 1;
   let j = d - 1;
   while (j > 1 && chain[j]!.label > u) j--;

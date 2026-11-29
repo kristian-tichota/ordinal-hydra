@@ -1,16 +1,16 @@
 import * as Bu from "../buchholz";
-import { type Fighter, REGROW_CAP, type Rules, type TermBattle, bloodDrain, effRegrowth, rootNecksTerm } from "./core";
+import { EXACT_INT, type Fighter, type Rules, type TermBattle, bloodDrain, effRegrowth, rootNecksTerm } from "./core";
 
 const GRAFT_CAP = 16;
-export const GRAFT_DEPTH = 20;
+const GRAFT_DEPTH = 20;
 
-export interface Step {
+interface Step {
   sum: Bu.B;
   i: number;
 }
 
 /** Returns the path from the root to the head the next blow cuts, leftmost first under canopy. */
-export function blowPath(term: Bu.B, canopy: boolean): Step[] {
+function blowPath(term: Bu.B, canopy: boolean): Step[] {
   const path: Step[] = [];
   for (let sum = term, first = canopy; ; first = false) {
     const i = first ? 0 : sum.length - 1;
@@ -21,7 +21,7 @@ export function blowPath(term: Bu.B, canopy: boolean): Step[] {
   return path;
 }
 
-export function replaceOne(sum: Bu.B, i: number, rep: Bu.B): Bu.B {
+function replaceOne(sum: Bu.B, i: number, rep: Bu.B): Bu.B {
   const rest = sum.slice();
   const t = sum[i];
   if (t.n > 1) rest[i] = { v: t.v, a: t.a, n: t.n - 1 };
@@ -29,7 +29,7 @@ export function replaceOne(sum: Bu.B, i: number, rep: Bu.B): Bu.B {
   return Bu.natAdd(rest, rep);
 }
 
-export function rebuild(path: readonly Step[], d: number, rep: Bu.B, stop: number): Bu.B {
+function rebuild(path: readonly Step[], d: number, rep: Bu.B, stop: number): Bu.B {
   let sum = replaceOne(path[d].sum, path[d].i, rep);
   for (let e = d - 1; e >= stop; e--) {
     const p = path[e].sum[path[e].i];
@@ -38,13 +38,13 @@ export function rebuild(path: readonly Step[], d: number, rep: Bu.B, stop: numbe
   return sum;
 }
 
-export function settleTerm(b: TermBattle, n0: number): TermBattle {
+function settleTerm(b: TermBattle, n0: number): TermBattle {
   if (!b.mark || Bu.cmp(b.term, b.mark) !== 0) return b;
   return { term: b.term, n: n0, regrew: b.regrew, gain: b.gain + b.n - n0, mark: null };
 }
 
-export function regrownTerm(f: Fighter, term: Bu.B, n: number): number {
-  const raw = f.regrowth.kind === "const" ? f.regrowth.c : f.regrowth.kind === "chorus" ? rootNecksTerm(term) : Math.min(n, REGROW_CAP);
+function regrownTerm(f: Fighter, term: Bu.B, n: number): number {
+  const raw = f.regrowth.kind === "const" ? f.regrowth.c : f.regrowth.kind === "chorus" ? rootNecksTerm(term) : Math.min(n, EXACT_INT);
   return effRegrowth(raw, f.divisor, f.pulse);
 }
 
@@ -99,21 +99,6 @@ export function strikeTerm(b: TermBattle, rules: Rules, f: Fighter, many: number
   return orpheus ? settleTerm(next, f.n0) : next;
 }
 
-export function dropAll(sum: Bu.B, i: number): Bu.B {
-  const rest = sum.slice();
-  rest.splice(i, 1);
-  return rest;
-}
-
-export function rebuildAll(path: readonly Step[], d: number, rep: Bu.B, stop: number): Bu.B {
-  let sum = Bu.natAdd(dropAll(path[d].sum, path[d].i), rep);
-  for (let e = d - 1; e >= stop; e--) {
-    const p = path[e].sum[path[e].i];
-    sum = replaceOne(path[e].sum, path[e].i, [{ v: p.v, a: sum, n: 1 }]);
-  }
-  return sum;
-}
-
 export function shownTerm(b: TermBattle, rules: Rules, n0: number): number {
   return rules.lull ? n0 + b.gain + (b.mark ? b.n - n0 : 0) : b.n + b.gain;
 }
@@ -123,16 +108,4 @@ export function termDepth(b: Bu.B): number {
   let d = 0;
   for (const t of b) d = Math.max(d, 1 + termDepth(t.a));
   return d;
-}
-
-/** Cuts every head at depth d and merges neighbouring bare heads. */
-export function shaveTerm(b: Bu.B, d: number): Bu.B {
-  const out: Bu.BTerm[] = [];
-  for (const t of b) {
-    const next: Bu.BTerm = t.a.length === 0 ? t : { v: t.v, a: d > 2 ? shaveTerm(t.a, d - 1) : Bu.ZERO, n: t.n };
-    const last = out[out.length - 1];
-    if (last && last.v === next.v && last.a.length === 0 && next.a.length === 0) out[out.length - 1] = { v: last.v, a: Bu.ZERO, n: last.n + next.n };
-    else out.push(next);
-  }
-  return out;
 }

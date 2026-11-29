@@ -1,38 +1,10 @@
 import Decimal from "break_eternity.js";
 import { type Ord, type Term, ZERO, cmp, fund, isSucc, isZero, natSum, pred } from "../ordinal";
-import { type Battle, type DuelLevel, EXACT_LIMIT, FINAL_BLOWS, type Fighter, REGROW_CAP, type Rules, type Strength, bloodDrain, dropCopies, dropTail, effRegrowth, rootNecksOrd } from "./core";
+import { copiesAt, counter, settle, shown } from "./blow";
+import { type Battle, EXACT_LIMIT, type Fighter, type Rules, type Strength, bloodDrain, dropCopies, dropTail } from "./core";
 import { canopyCutBatch, evalDrop } from "./drop";
 import { evaluate } from "./evaluate";
 import { maxStrength } from "./strength";
-
-function rawCopiesOrd(f: Fighter, ord: Ord, n: Decimal): number {
-  if (f.regrowth.kind === "const") return f.regrowth.c;
-  if (f.regrowth.kind === "chorus") return rootNecksOrd(ord);
-  const x = n.toNumber();
-  return x <= REGROW_CAP ? x : Infinity;
-}
-
-export function copiesAt(f: Fighter, ord: Ord, n: Decimal): number {
-  const raw = rawCopiesOrd(f, ord, n);
-  if (!Number.isFinite(raw)) return Infinity;
-  return effRegrowth(raw, f.divisor, f.pulse);
-}
-
-export function settle(b: Battle, n0: number): Battle {
-  if (!b.mark || cmp(b.ord, b.mark) !== 0) return b;
-  return { ord: b.ord, n: new Decimal(n0), regrew: b.regrew, gain: b.gain.add(b.n).sub(n0), mark: null, floor: b.floor, exactCount: b.exactCount };
-}
-
-/** Returns the counter the next blow sees: n₀ on a fresh Lull root neck, else n. */
-export function counter(b: Battle, rules: Rules, f: Fighter): Decimal {
-  return rules.lull && !b.mark ? new Decimal(f.n0) : b.n;
-}
-
-/** Returns the running total when finite, else the last finite one. */
-export function floorOf(b: Battle, rules: Rules, f: Fighter): Decimal | undefined {
-  const cur = shown(b, rules, f.n0);
-  return cur.isFinite() ? cur : b.floor;
-}
 
 /** Applies up to many blows under rules and prepared fighter f. */
 export function strike(b: Battle, rules: Rules, f: Fighter, many: number): Battle {
@@ -67,22 +39,8 @@ export function strike(b: Battle, rules: Rules, f: Fighter, many: number): Battl
   return orpheus ? settle(next, f.n0) : next;
 }
 
-/** Returns the running total of a battle, monotonic even under Lull or Blood-Price. */
-export function shown(b: Battle, rules: Rules, n0: number): Decimal {
-  return rules.lull ? b.gain.add(n0).add(b.mark ? b.n.sub(n0) : 0) : b.n.add(b.gain);
-}
-
-/** Classifies a CNF exponent into one of the five discrete Arena blow levels. */
-export function expScale(exp: Ord): DuelLevel {
-  if (exp.length === 0) return 1;
-  const top = exp[0];
-  if (exp.length === 1 && isZero(top.exp)) return top.coef === 1 ? 2 : 3;
-  if (top.exp.length === 1 && isZero(top.exp[0].exp) && top.exp[0].coef === 1) return 4;
-  return 5;
-}
-
 /** Cuts j copies of the active term across all rule sets. */
-export function consume(b: Battle, rules: Rules, f: Fighter, j: number): Battle {
+function consume(b: Battle, rules: Rules, f: Fighter, j: number): Battle {
   if (f.canopy) {
     const out = canopyCutBatch(b, rules, f, new Decimal(j), 3);
     if (out) return out;
@@ -192,7 +150,3 @@ export function tally(rules: Rules, f: Fighter, b: Battle): Strength | null {
   return { kind: "num", mag: b.floor ?? new Decimal(f.n0) };
 }
 
-/** Returns true when a battle is down to its final few bare heads. */
-export function windingDown(b: Battle): boolean {
-  return b.ord.length === 1 && isZero(b.ord[0].exp) && b.ord[0].coef <= FINAL_BLOWS;
-}

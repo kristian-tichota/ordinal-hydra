@@ -1,7 +1,7 @@
 import Decimal from "break_eternity.js";
 import { powBig } from "../magnitude";
 import { type Ord, fund, isSucc, isZero, pred } from "../ordinal";
-import { CUT_WALK, EXACT_INT, dropTail } from "./core";
+import { BLOOD_CAP, CUT_WALK, EXACT_INT, dropTail } from "./core";
 import { slow } from "./hardy";
 
 /** Returns the non-bare cuts that clear one neck ω^exp under constant regrowth r. */
@@ -67,7 +67,7 @@ export interface BloodRun {
 /** Cuts k copies of ω^exp under constant regrowth and Blood-Price until a fatal dive. */
 export function bloodTerm(run: BloodRun, exp: Ord, k: number, r: number, drain: number, heal: number): void {
   if (isZero(exp)) {
-    run.n = Math.min(1e15, run.n + k);
+    run.n = Math.min(BLOOD_CAP, run.n + k);
     run.count = run.count.add(k);
     return;
   }
@@ -82,13 +82,20 @@ export function bloodTerm(run: BloodRun, exp: Ord, k: number, r: number, drain: 
       return;
     }
     run.count = run.count.add(gain).add(cuts.mul(heal));
-    run.n = Math.min(1e15, run.n + step);
+    run.n = Math.min(BLOOD_CAP, run.n + step);
     if (j >= 64 && step >= 0) {
       run.count = run.count.add(gain.add(cuts.mul(heal)).mul(k - j - 1));
-      run.n = Math.min(1e15, run.n + step * (k - j - 1));
+      run.n = Math.min(BLOOD_CAP, run.n + step * (k - j - 1));
       return;
     }
   }
+}
+
+/** Plays one Torch neck ω^exp from counter n under constant regrowth and Blood-Price. */
+export function bloodTorch(exp: Ord, n: number, r: number, drain: number, heal: number): BloodRun {
+  const sub: BloodRun = { n, count: new Decimal(0), collapsed: false };
+  for (let m = exp.length - 1; m >= 0 && !sub.collapsed; m--) bloodTerm(sub, exp[m].exp, exp[m].coef, r, drain, heal);
+  return sub;
 }
 
 /** Returns the successor steps a Torch neck ω^exp takes before its first limit step. */
