@@ -1,4 +1,4 @@
-import { KEY_UPGRADES, LEAVES, OPPONENTS, ROUTE, TOP, TREE } from "../../config";
+import { CLOCK_BASE, KEY_UPGRADES, LEAVES, OPPONENTS, ROUTE, TOP, TREE } from "../../config";
 import type { State } from "../state";
 import { completionSum, hadFunction, has, inVerse, singLevel } from "./status";
 
@@ -128,6 +128,11 @@ export function rootClock(s: State): number {
 /** Returns the tree's clock factor: the root times every route. */
 export function treeClock(s: State): number {
   return rootClock(s) * dilation(s) * recurrence(s) * fixedPoint(s) * induction(s);
+}
+
+/** Returns game seconds per real second: the base clock raised by the tree. */
+export function clockSpeed(s: State): number {
+  return CLOCK_BASE * treeClock(s);
 }
 
 export function treeTierMult(s: State): number {

@@ -7,7 +7,7 @@ import { hasPerk } from "./arena";
 import { stepCollapse } from "./collapse";
 import { stepOmega } from "./omega";
 import { stepRecords } from "./records";
-import { NINE, base, canMarkup, clockSpeed, double, inAnyChal, challengeGoal, has, hasAleph, functionCount, hasFunction, inChal, inVerse, incrementyRateLog, manifoldEffect, markupGain, milestone, ordCap, psiDriftRate, singLevel, dynamicCap, ordPoints, passiveOp, rawDynamicCap, shiftAllowed, shiftCost, tier1Mult, tier2Speed, treeDynamicSpeed } from "./rules";
+import { NINE, base, eightCapOrd, canMarkup, clockSpeed, double, inAnyChal, challengeGoal, has, hasAleph, functionCount, hasFunction, inChal, inVerse, incrementyRateLog, manifoldEffect, markupGain, milestone, ordCap, psiDriftRate, singLevel, dynamicCap, ordPoints, passiveOp, rawDynamicCap, shiftAllowed, shiftCost, tier1Mult, tier2Speed, treeDynamicSpeed } from "./rules";
 import type { State } from "./state";
 import { stepTree } from "./tree";
 import { stepVerse } from "./verse";
@@ -212,7 +212,7 @@ export function tick(s: State, ms: number, away = false): void {
   if (inChal(s, 8)) s.decrementy += decrementyRate(s, b) * ms;
   if (s.boostUnlocked && s.limAuto === 0) s.limAuto = 1;
   const wide = b === SINGULARITY.cappedEight && hasFunction(s, 61);
-  const eightCap = b ** (3 * b + (wide ? b : 0));
+  const eightCap = eightCapOrd(b, wide);
   const tipped = s.ord >= eightCap;
   tierOne(s, ms, b);
   if (inChal(s, 8) && !tipped && ordPoints(s.ord, b, s.over) >= CORE.challengeEightCapOp * (wide ? SINGULARITY.wideEightOp : 1)) s.ord = eightCap;

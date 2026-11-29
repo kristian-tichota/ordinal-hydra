@@ -3,11 +3,11 @@ import { buyUpgrade, canEnter, canMaximize, enterChallenge, exitChallenge, facto
 import { enterOmega, exitOmega, omegaOpen } from "../../src/game/omega";
 import { darkCost } from "../../src/game/singularity";
 import { canEnterVerse } from "../../src/game/verse";
-import { base, baselessLevel, canMarkup, has, hasFunction, markupGain, omegaComp, omegaSum, shiftAllowed, shiftCost, shiftCostAt, upgradeCost } from "../../src/game/rules";
+import { EIGHT, NINE, base, baselessLevel, canMarkup, eightCapOrd, has, hasFunction, markupGain, omegaComp, omegaSum, shiftAllowed, shiftCost, shiftCostAt, upgradeCost } from "../../src/game/rules";
 import type { State } from "../../src/game/state";
 import { harvestDue } from "./collapse";
 import type { Journal } from "./journal";
-import { CHEAP_BOOSTS, DEEP_SHIFTS, EIGHT, GROWTH, NINE, WIDE_FUNCTION, WIDE_SHIFTS, eightCapOrd, topLevel } from "./shared";
+import { CHEAP_BOOSTS, DEEP_SHIFTS, GROWTH, WIDE_FUNCTION, WIDE_SHIFTS, topLevel } from "./shared";
 import type { SingularityPolicy } from "./singularity";
 
 const FOUR = 4;

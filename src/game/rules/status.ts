@@ -1,13 +1,7 @@
-import { BASELESS, CLOCK_BASE, COLLAPSE, KEY_UPGRADES, OMEGA, SINGULARITY } from "../../config";
+import { BASELESS, COLLAPSE, KEY_UPGRADES, OMEGA, SINGULARITY } from "../../config";
 import { log10Of } from "../../math/magnitude";
 import { BHO } from "../../math/psi";
 import type { State } from "../state";
-import { treeClock } from "./tree";
-
-/** Returns game seconds per real second: the base clock raised by the tree. */
-export function clockSpeed(s: State): number {
-  return CLOCK_BASE * treeClock(s);
-}
 
 export function has(s: State, upgrade: number): boolean {
   return s.upgrades.includes(upgrade);
@@ -26,6 +20,7 @@ export function incrementyExtended(s: State): boolean {
   return has(s, KEY_UPGRADES.extend);
 }
 
+export const EIGHT = 8;
 export const NINE = 9;
 
 /** True inside the Incrementyverse, where the main game is frozen. */

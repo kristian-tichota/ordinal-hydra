@@ -1,9 +1,9 @@
 import { BASELESS, CORE, DARK, KEY_UPGRADES, OMEGA, SINGULARITY, UPGRADES } from "../../src/config";
-import { base, canMarkup, clockSpeed, completionSum, double, dynamicCap, eightGoal, functionCount, has, hasFunction, manifoldEffect, markupGain, milestone, omegaComp, ordPoints, shiftCostAt } from "../../src/game/rules";
+import { EIGHT, base, canMarkup, clockSpeed, completionSum, double, dynamicCap, eightCapOrd, eightGoal, functionCount, has, hasFunction, manifoldEffect, markupGain, milestone, omegaComp, ordPoints, shiftCostAt } from "../../src/game/rules";
 import type { State } from "../../src/game/state";
 import { log10Of } from "../../src/math/magnitude";
 import { type Build, FARM, GOAL_BUILDS, OP_BUILDS, fits, withBuild } from "./functions";
-import { DEEP_SHIFTS, EIGHT, GROWTH, WIDE_FUNCTION, WIDE_SHIFTS, eightCapOrd, topLevel } from "./shared";
+import { DEEP_SHIFTS, GROWTH, WIDE_FUNCTION, WIDE_SHIFTS, topLevel } from "./shared";
 
 export const NARROW_SHIFTS = 6;
 

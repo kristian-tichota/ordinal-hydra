@@ -73,6 +73,11 @@ export function boostBulk(s: State): number {
   return n;
 }
 
+/** Returns the Challenge 8 ordinal cap at base b, one power of b wider when wide. */
+export function eightCapOrd(b: number, wide: boolean): number {
+  return b ** (3 * b + (wide ? b : 0));
+}
+
 /** Returns the Challenge 8 goal after the given completions. */
 export function eightGoal(s: State, done: number): number {
   return (Math.pow(2, (done * (done + 1)) / 2) * CORE.challengeEightGoal) / (hasFunction(s, 63) ? s.collapse.mult[0] : 1);

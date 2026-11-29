@@ -2,7 +2,7 @@ import { ALEPH_UPGRADES, BASELESS, CORE, DARK_UPGRADES, FUNCTIONS, SINGULARITY }
 import { canComplete, canEnter, completeChallenge, enterChallenge, exitChallenge, factorShift, markup, maxAll } from "../../src/game/actions";
 import { boostTime, buyOmega } from "../../src/game/collapse";
 import { respecFunctions } from "../../src/game/omega";
-import { base, baselessLevel, canMarkup, completionSum, darkSacrifice, eightGoal, functionCount, hasAleph, hasFunction, inVerse, markupGain, ordPoints, shiftAllowed, shiftCost, singLevel } from "../../src/game/rules";
+import { EIGHT, NINE, base, baselessLevel, canMarkup, completionSum, darkSacrifice, eightCapOrd, eightGoal, functionCount, hasAleph, hasFunction, inVerse, markupGain, ordPoints, shiftAllowed, shiftCost, singLevel } from "../../src/game/rules";
 import { buyDark, buyFunction, darkHeld, darkUnlocked, functionsUnlocked, getDarkManifolds, raiseSingularity, singularityCost, singularityUnlocked } from "../../src/game/singularity";
 import type { State } from "../../src/game/state";
 import { BHO } from "../../src/math/psi";
@@ -10,7 +10,7 @@ import { harvestDue } from "./collapse";
 import { bestCapOp, bestGoal, boostingForOmega, capRate, darkLog, eightBlocks, eightCap, eightTarget, farmBuild, gainNow, goalNow } from "./eight";
 import { type Build, FREE_LEVEL, GOAL_BUILDS, LEVELS, MAIN, OP_BUILDS, buyList, firstFit, ideal, reaches, withBuild } from "./functions";
 import type { Journal } from "./journal";
-import { BURST_MS, CHEAP_BOOSTS, EIGHT, GROWTH, KEEP_ALEPH, MIN_GAIN, NINE, WIDE_FUNCTION, WIDE_SHIFTS, topLevel } from "./shared";
+import { BURST_MS, CHEAP_BOOSTS, GROWTH, KEEP_ALEPH, MIN_GAIN, WIDE_FUNCTION, WIDE_SHIFTS, topLevel } from "./shared";
 
 const LEGACY_FARM_MS = 8 * 3600e3;
 const REST_MS = 30 * 60_000;
@@ -543,7 +543,7 @@ export class SingularityPolicy {
   private climb(s: State): void {
     const b = base(s);
     const p = this.push;
-    if (s.ord >= b ** (3 * b)) p.idle = true;
+    if (s.ord >= eightCapOrd(b, false)) p.idle = true;
     else if (s.decrementy > STALLED && canMarkup(s)) {
       if (s.ord > p.best * 1.01) {
         p.best = s.ord;
