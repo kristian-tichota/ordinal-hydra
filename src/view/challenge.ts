@@ -1,5 +1,6 @@
 import { Container, Graphics, type Sprite } from "pixi.js";
 import { ROLE, SOLARIZED, VIEW } from "../config";
+import { Drift } from "./drift";
 import { TAU, mix } from "./ease";
 import type { Palette } from "./palette";
 import { LIVE, SLOTS, type Slots } from "./slots";
@@ -76,25 +77,8 @@ export class ChallengeFx {
   private readonly c7Hex = new Graphics();
   private readonly c8CoreRim = new Graphics();
 
-  private readonly dropSprites: Sprite[] = [];
-  private readonly dropX = new Float32Array(DROPS);
-  private readonly dropY = new Float32Array(DROPS);
-  private readonly dropVy = new Float32Array(DROPS);
-  private readonly dropAge = new Float32Array(DROPS);
-  private readonly dropLife = new Float32Array(DROPS);
-  private readonly dropSize = new Float32Array(DROPS);
-  private dropSpawn = 0;
-  private dropNext = 0;
-
-  private readonly minusSprites: Sprite[] = [];
-  private readonly minusX = new Float32Array(MINUSES);
-  private readonly minusY = new Float32Array(MINUSES);
-  private readonly minusVy = new Float32Array(MINUSES);
-  private readonly minusAge = new Float32Array(MINUSES);
-  private readonly minusLife = new Float32Array(MINUSES);
-  private readonly minusSize = new Float32Array(MINUSES);
-  private minusSpawn = 0;
-  private minusNext = 0;
+  private readonly drops: Drift;
+  private readonly minus: Drift;
   private seed = 1;
 
   private pulseClock = 0;
@@ -125,16 +109,8 @@ export class ChallengeFx {
     this.c3Plus.visible = false;
     this.over.addChild(this.c5Pips, this.c8CoreRim);
 
-    for (let i = 0; i < DROPS; i++) {
-      const s = centered(tex.drop, this.over);
-      s.visible = false;
-      this.dropSprites.push(s);
-    }
-    for (let i = 0; i < MINUSES; i++) {
-      const s = centered(tex.minus, this.over);
-      s.visible = false;
-      this.minusSprites.push(s);
-    }
+    this.drops = new Drift(DROPS, tex.drop, this.over);
+    this.minus = new Drift(MINUSES, tex.minus, this.over);
     this.hideAll();
   }
 
@@ -184,7 +160,7 @@ export class ChallengeFx {
   }
 
   /** Advances transitions and updates scalar visual modifiers for the current frame. */
-  step(dt: number, time: number): void {
+  step(dt: number): void {
     const goal = this.id > 0 ? 1 : 0;
     const w = Math.max(0, Math.min(1, this.presence.step(goal, FADE_W, dt)));
     if (goal === 0 && w < 0.005) {
@@ -305,7 +281,6 @@ export class ChallengeFx {
       this.pulseAge[i] += dt;
       if (this.pulseAge[i] >= C1_SPAN) this.pulseAge[i] = -1;
     }
-    void time;
   }
 
   /** Positions and tints all attached Challenge visuals for the current frame. */
@@ -389,7 +364,6 @@ export class ChallengeFx {
       this.c8CoreRim.tint = markColor;
     }
     this.drawMinus(slots, bodyRadius, c === 8 ? w : 0, p, r, boost, dt);
-
   }
 
   /** Expands rest layout bounds so attached Challenge visuals stay framed. */
@@ -403,105 +377,63 @@ export class ChallengeFx {
 
   private drawDrops(slots: Slots, bodyRadius: number, w: number, intensity: number, ready: number, boost: number, dt: number): void {
     if (w > 0.05) {
-      this.dropSpawn -= dt;
-      if (this.dropSpawn <= 0) {
-        this.dropSpawn = 0.22 - 0.05 * intensity + this.rand() * 0.11;
+      this.drops.wait -= dt;
+      if (this.drops.wait <= 0) {
+        this.drops.wait = 0.22 - 0.05 * intensity + this.rand() * 0.11;
         this.spawnDrop(slots, bodyRadius, boost);
       }
     }
-    const tint = mix(this.headColor, SOLARIZED.blue, 0.65 * ready);
-    for (let i = 0; i < DROPS; i++) {
-      const sprite = this.dropSprites[i];
-      if (this.dropLife[i] <= 0) {
-        sprite.visible = false;
-        continue;
-      }
-      this.dropAge[i] += dt;
-      const t = this.dropAge[i] / this.dropLife[i];
-      if (t >= 1) {
-        this.dropLife[i] = 0;
-        sprite.visible = false;
-        continue;
-      }
-      this.dropY[i] += this.dropVy[i] * dt;
-      const fade = Math.min(1, t / 0.16) * Math.pow(1 - t, 1.15);
-      sprite.visible = w > 0.01;
-      sprite.position.set(this.dropX[i], this.dropY[i]);
-      sprite.scale.set((this.dropSize[i] * (1 - 0.25 * t)) / EMBLEM_SIZE);
-      sprite.tint = tint;
-      sprite.alpha = 0.68 * fade * w;
-    }
+    this.drops.draw(dt, w, mix(this.headColor, SOLARIZED.blue, 0.65 * ready), 0.16, 1.15, 0.25, 0.68);
   }
 
   private spawnDrop(slots: Slots, bodyRadius: number, boost: number): void {
-    const i = this.dropNext;
-    this.dropNext = (i + 1) % DROPS;
+    const d = this.drops;
+    const i = d.slot();
     const heads = this.collectLiveHeads(slots);
     if (heads > 0 && this.rand() < 0.68) {
       const s = this.liveHeads[Math.floor(this.rand() * heads)];
-      this.dropX[i] = slots.x[s] + (this.rand() - 0.5) * slots.radius[s] * 0.9;
-      this.dropY[i] = slots.y[s] + slots.radius[s] * 0.55;
+      d.x[i] = slots.x[s] + (this.rand() - 0.5) * slots.radius[s] * 0.9;
+      d.y[i] = slots.y[s] + slots.radius[s] * 0.55;
     } else {
-      this.dropX[i] = (this.rand() - 0.5) * bodyRadius * 1.3;
-      this.dropY[i] = bodyRadius * 0.68;
+      d.x[i] = (this.rand() - 0.5) * bodyRadius * 1.3;
+      d.y[i] = bodyRadius * 0.68;
     }
-    this.dropVy[i] = (28 + this.rand() * 18) * Math.sqrt(boost);
-    this.dropAge[i] = 0;
-    this.dropLife[i] = 1.2 + this.rand() * 0.45;
-    this.dropSize[i] = (6.8 + this.rand() * 2.8) * boost;
+    d.vy[i] = (28 + this.rand() * 18) * Math.sqrt(boost);
+    d.age[i] = 0;
+    d.life[i] = 1.2 + this.rand() * 0.45;
+    d.size[i] = (6.8 + this.rand() * 2.8) * boost;
   }
 
   private drawMinus(slots: Slots, bodyRadius: number, w: number, intensity: number, ready: number, boost: number, dt: number): void {
     if (w > 0.05) {
-      this.minusSpawn -= dt;
-      if (this.minusSpawn <= 0) {
-        this.minusSpawn = 0.3 - 0.12 * intensity + this.rand() * 0.12;
+      this.minus.wait -= dt;
+      if (this.minus.wait <= 0) {
+        this.minus.wait = 0.3 - 0.12 * intensity + this.rand() * 0.12;
         this.spawnMinus(slots, bodyRadius, boost);
       }
     }
     const baseTint = this.dark ? mix(SOLARIZED.base1, SOLARIZED.violet, 0.32) : mix(this.eyeColor, SOLARIZED.violet, 0.28);
-    const tint = mix(baseTint, SOLARIZED.blue, 0.72 * ready);
-    for (let i = 0; i < MINUSES; i++) {
-      const sprite = this.minusSprites[i];
-      if (this.minusLife[i] <= 0) {
-        sprite.visible = false;
-        continue;
-      }
-      this.minusAge[i] += dt;
-      const t = this.minusAge[i] / this.minusLife[i];
-      if (t >= 1) {
-        this.minusLife[i] = 0;
-        sprite.visible = false;
-        continue;
-      }
-      this.minusY[i] += this.minusVy[i] * dt;
-      const fade = Math.min(1, t / 0.2) * Math.pow(1 - t, 1.1);
-      sprite.visible = w > 0.01;
-      sprite.position.set(this.minusX[i], this.minusY[i]);
-      sprite.scale.set(this.minusSize[i] / EMBLEM_SIZE);
-      sprite.tint = tint;
-      sprite.alpha = (0.56 + 0.24 * intensity) * fade * w;
-    }
+    this.minus.draw(dt, w, mix(baseTint, SOLARIZED.blue, 0.72 * ready), 0.2, 1.1, 0, 0.56 + 0.24 * intensity);
   }
 
   private spawnMinus(slots: Slots, bodyRadius: number, boost: number): void {
-    const i = this.minusNext;
-    this.minusNext = (i + 1) % MINUSES;
+    const m = this.minus;
+    const i = m.slot();
     const heads = this.collectLiveHeads(slots);
     if (heads > 0 && this.rand() < 0.72) {
       const s = this.liveHeads[Math.floor(this.rand() * heads)];
-      this.minusX[i] = slots.x[s] + (this.rand() - 0.5) * 44;
-      this.minusY[i] = slots.y[s] + (this.rand() - 0.5) * 28;
+      m.x[i] = slots.x[s] + (this.rand() - 0.5) * 44;
+      m.y[i] = slots.y[s] + (this.rand() - 0.5) * 28;
     } else {
       const a = this.rand() * TAU;
       const rad = bodyRadius * (1.2 + this.rand() * 0.9);
-      this.minusX[i] = Math.cos(a) * rad;
-      this.minusY[i] = Math.sin(a) * rad * 0.7 - bodyRadius * 0.2;
+      m.x[i] = Math.cos(a) * rad;
+      m.y[i] = Math.sin(a) * rad * 0.7 - bodyRadius * 0.2;
     }
-    this.minusVy[i] = (18 + this.rand() * 14) * Math.sqrt(boost);
-    this.minusAge[i] = 0;
-    this.minusLife[i] = 1.65 + this.rand() * 0.65;
-    this.minusSize[i] = (9.5 + this.rand() * 3.5) * boost;
+    m.vy[i] = (18 + this.rand() * 14) * Math.sqrt(boost);
+    m.age[i] = 0;
+    m.life[i] = 1.65 + this.rand() * 0.65;
+    m.size[i] = (9.5 + this.rand() * 3.5) * boost;
   }
 
   private collectLiveHeads(slots: Slots): number {
@@ -553,11 +485,9 @@ export class ChallengeFx {
   }
 
   private clearParticles(): void {
-    this.dropLife.fill(0);
-    this.minusLife.fill(0);
+    this.drops.clear();
+    this.minus.clear();
     this.pulseAge.fill(-1);
-    for (const s of this.dropSprites) s.visible = false;
-    for (const s of this.minusSprites) s.visible = false;
     for (const s of this.pulseRings) s.visible = false;
   }
 

@@ -365,7 +365,7 @@ export class HydraView {
     const step = Math.min(dt, MAX_STEP);
     camera.step(step, this.scene);
     this.body.fade(step);
-    ch.step(step, time);
+    ch.step(step);
     this.fadeWash(step);
     this.waveTime += step * ch.waveRateScale * ch.timeScale;
     this.beatTime += step * ch.beatRate * ch.timeScale;
