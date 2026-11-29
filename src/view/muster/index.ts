@@ -1,6 +1,6 @@
 import { clamp01, mix, smooth, smoother } from "../num";
 import { ARROWHEAD, BARE, BENDS, type Brush, type Figure, KNOT, UP } from "./figure";
-import { Pairs } from "./pairs";
+import { PAIRS, Pairs } from "./pairs";
 
 export { ARROWHEAD, BENDS, BUST, type Brush, Figure } from "./figure";
 export { Tracer } from "./tracer";
@@ -18,7 +18,19 @@ const SWELL = 0.35;
 const MARK = 0.25;
 
 /** Changes one figure into another by pairing their necks in angular order. */
-export class Muster extends Pairs {
+export class Muster {
+  private readonly p = new Pairs();
+  private from!: Figure;
+  private to!: Figure;
+  private readonly node = new Int16Array(PAIRS);
+  private readonly turned = new Float64Array(PAIRS);
+  private readonly reach = new Float64Array(PAIRS);
+  private readonly px = new Float64Array(PAIRS);
+  private readonly py = new Float64Array(PAIRS);
+  private readonly pd = new Float64Array(PAIRS);
+  /** Per pair this frame: the share of its looks that has changed, and its opacity. */
+  private readonly pe = new Float32Array(PAIRS);
+  private readonly pw = new Float32Array(PAIRS);
   private under = 0;
   private soft = 0;
   /** Whether the change continues one in flight and starts at speed. */
@@ -32,23 +44,12 @@ export class Muster extends Pairs {
     this.from = from;
     this.to = to;
     this.flying = flying;
-    this.n = 0;
-    this.groups = 0;
-    const root = this.pair(0, 0, 0, 0, -1);
-    if (lift && to.necks(0) === 1 && from.necks(0) > 0) {
-      this.ak[root] = -1;
-      const stem = this.pair(0, 1, to.kids[to.kidAt[0]], 0, root);
-      this.ak[stem] = 0;
-      this.bk[root] = -1;
-      this.group(stem, stem + 1, 0);
-    } else this.group(root, root + 1, 0);
-    for (let g = 0; g < this.groups; g++) this.match(this.groupAt[g], this.groupTo[g], this.groupKind[g]);
-    this.measure();
+    this.p.build(from, to, lift);
     let folds = 0;
     let parts = 0;
-    for (let m = 1; m < this.n; m++) {
-      if (this.extra[m] === 1) folds++;
-      else if (this.extra[m] === 2) parts++;
+    for (let m = 1; m < this.p.n; m++) {
+      if (this.p.extra[m] === 1) folds++;
+      else if (this.p.extra[m] === 2) parts++;
     }
     const share = folds / Math.max(1, folds + parts);
     this.foldSpan = to.soft > from.soft ? FOLD : FOLD + (FOLD_MOST - FOLD) * share;
@@ -57,7 +58,8 @@ export class Muster extends Pairs {
 
   /** Draws the change at share t; under is the opacity of the same picture below. */
   draw(brush: Brush, t: number, under = 0): void {
-    const { from, to, n, up, px, py, pd, pw } = this;
+    const { from, to, px, py, pd, pw } = this;
+    const { n, up } = this.p;
     if (n === 0) return;
     this.under = under;
     this.place(t);
@@ -71,7 +73,7 @@ export class Muster extends Pairs {
       const alpha = this.thru(this.alpha(m));
       const fig = this.bent(m);
       if (fig && soft > 0.004) {
-        const i = fig === from ? this.an[m] : this.bn[m];
+        const i = fig === from ? this.p.an[m] : this.p.bn[m];
         this.curve(brush, fig.bends, i * BENDS * 3, fig.len[i], soft, step, px[p], py[p], px[m], py[m], width, tint, alpha);
         for (let j = 0; j < 2; j++) {
           const show = fig.strandAlpha[i * 2 + j];
@@ -91,7 +93,8 @@ export class Muster extends Pairs {
 
   /** Records the change at share t as a figure that keeps its look. */
   bake(fig: Figure, t: number): void {
-    const { from, to, n, up, px, py, pw, node } = this;
+    const { from, to, px, py, pw, node } = this;
+    const { n, up } = this.p;
     this.place(t);
     fig.begin(px[0], py[0]);
     fig.soft = this.soft;
@@ -99,10 +102,10 @@ export class Muster extends Pairs {
     this.cap(fig, 0, 0);
     for (let m = 1; m < n; m++) {
       const i = pw[m] > 0.01 ? fig.add(node[up[m]], px[m], py[m], this.width(m), this.tint(m), this.alpha(m)) : -1;
-      node[m] = i >= 0 ? i : this.lead[m] >= 0 ? node[this.lead[m]] : node[up[m]];
+      node[m] = i >= 0 ? i : this.p.lead[m] >= 0 ? node[this.p.lead[m]] : node[up[m]];
       if (i < 0) continue;
       const src = this.bent(m);
-      const j = src === from ? this.an[m] : this.bn[m];
+      const j = src === from ? this.p.an[m] : this.p.bn[m];
       if (src && src.len[j] > 1e-3) fig.curve(i, src, j, Math.hypot(px[m] - px[up[m]], py[m] - py[up[m]]) / src.len[j]);
       if (this.bead(m) > 0) {
         fig.bead[i] = this.bead(m);
@@ -123,7 +126,8 @@ export class Muster extends Pairs {
 
   /** Sets the place, look share, and opacity of every pair at share t. */
   private place(t: number): void {
-    const { from, to, n, up, px, py, pd, pe, pw, lenA, lenB, relA, relB, extra } = this;
+    const { from, to, px, py, pd, pe, pw } = this;
+    const { n, up, lenA, lenB, relA, relB, extra } = this.p;
     const fold = this.foldSpan;
     const part = this.partSpan;
     const stiffen = to.soft < from.soft ? smooth(t / STIFFEN) : smooth((t - 1 + STIFFEN) / STIFFEN);
@@ -136,10 +140,10 @@ export class Muster extends Pairs {
     pw[0] = 1;
     for (let m = 1; m < n; m++) {
       const p = up[m];
-      const u = clamp01((t - LAG * Math.min(LAGGED, this.depth[m] - 1)) / (1 - LAG * LAGGED));
+      const u = clamp01((t - LAG * Math.min(LAGGED, this.p.depth[m] - 1)) / (1 - LAG * LAGGED));
       const e = this.flying ? u * (2 - u) : smooth(u);
-      const q = this.lead[m];
-      const wait = SWEEP * (1 - this.far[m]);
+      const q = this.p.lead[m];
+      const wait = SWEEP * (1 - this.p.far[m]);
       let turn = relA[m] + (relB[m] - relA[m]) * e;
       let l = lenA[m] + (lenB[m] - lenA[m]) * e;
       pe[m] = e;
@@ -155,13 +159,13 @@ export class Muster extends Pairs {
         pe[m] = 1;
         pw[m] = smooth((u - 1 + part + BLEND) / BLEND);
       }
-      if (this.shade[m] === 1) pe[m] = 0;
-      else if (this.shade[m] === 3) {
+      if (this.p.shade[m] === 1) pe[m] = 0;
+      else if (this.p.shade[m] === 3) {
         turn = relA[m];
         l = lenA[m];
         pe[m] = 0;
         pw[m] = 1 - smooth((u - fold) / BLEND);
-      } else if (this.shade[m] === 4) {
+      } else if (this.p.shade[m] === 4) {
         turn = relB[m];
         l = lenB[m];
         pe[m] = 1;
@@ -177,61 +181,61 @@ export class Muster extends Pairs {
   }
 
   private width(m: number): number {
-    const a = this.av[m] ? this.to.width[this.bn[m]] : this.from.width[this.an[m]];
-    const b = this.bv[m] ? a : this.to.width[this.bn[m]];
+    const a = this.p.av[m] ? this.to.width[this.p.bn[m]] : this.from.width[this.p.an[m]];
+    const b = this.p.bv[m] ? a : this.to.width[this.p.bn[m]];
     return a + (b - a) * this.pe[m];
   }
 
   private tint(m: number): number {
-    const a = this.av[m] ? this.to.tint[this.bn[m]] : this.from.tint[this.an[m]];
-    const b = this.bv[m] ? a : this.to.tint[this.bn[m]];
+    const a = this.p.av[m] ? this.to.tint[this.p.bn[m]] : this.from.tint[this.p.an[m]];
+    const b = this.p.bv[m] ? a : this.to.tint[this.p.bn[m]];
     return a === b ? a : mix(a, b, this.pe[m]);
   }
 
   private alpha(m: number): number {
-    const a = this.av[m] ? this.to.alpha[this.bn[m]] : this.from.alpha[this.an[m]];
-    const b = this.bv[m] ? a : this.to.alpha[this.bn[m]];
+    const a = this.p.av[m] ? this.to.alpha[this.p.bn[m]] : this.from.alpha[this.p.an[m]];
+    const b = this.p.bv[m] ? a : this.to.alpha[this.p.bn[m]];
     return (a + (b - a) * this.pe[m]) * this.pw[m];
   }
 
   /** Returns the figure whose curve the neck of pair m follows, or null. */
   private bent(m: number): Figure | null {
-    if (!this.av[m] && this.from.bent[this.an[m]]) return this.from;
-    return !this.bv[m] && this.to.bent[this.bn[m]] ? this.to : null;
+    if (!this.p.av[m] && this.from.bent[this.p.an[m]]) return this.from;
+    return !this.p.bv[m] && this.to.bent[this.p.bn[m]] ? this.to : null;
   }
 
   private bead(m: number): number {
-    const a = this.av[m] ? 0 : this.from.bead[this.an[m]];
-    const b = this.bv[m] ? 0 : this.to.bead[this.bn[m]];
+    const a = this.p.av[m] ? 0 : this.from.bead[this.p.an[m]];
+    const b = this.p.bv[m] ? 0 : this.to.bead[this.p.bn[m]];
     return a + (b - a) * this.pe[m];
   }
 
   private beadAt(m: number): number {
-    const a = this.av[m] ? 0 : this.from.bead[this.an[m]];
-    const b = this.bv[m] ? 0 : this.to.bead[this.bn[m]];
-    const at = this.from.beadAt[this.an[m]];
-    return a > 0 && b > 0 ? at + (this.to.beadAt[this.bn[m]] - at) * this.pe[m] : a > 0 ? at : this.to.beadAt[this.bn[m]];
+    const a = this.p.av[m] ? 0 : this.from.bead[this.p.an[m]];
+    const b = this.p.bv[m] ? 0 : this.to.bead[this.p.bn[m]];
+    const at = this.from.beadAt[this.p.an[m]];
+    return a > 0 && b > 0 ? at + (this.to.beadAt[this.p.bn[m]] - at) * this.pe[m] : a > 0 ? at : this.to.beadAt[this.p.bn[m]];
   }
 
   private beadTint(m: number): number {
-    return !this.av[m] && this.from.bead[this.an[m]] > 0 ? this.from.beadTint[this.an[m]] : this.to.beadTint[this.bn[m]];
+    return !this.p.av[m] && this.from.bead[this.p.an[m]] > 0 ? this.from.beadTint[this.p.an[m]] : this.to.beadTint[this.p.bn[m]];
   }
 
   /** Writes the cap that pair m shows now onto node i of a figure. */
   private cap(fig: Figure, i: number, m: number): void {
     const { from, to } = this;
-    const a = this.an[m];
-    const b = this.bn[m];
+    const a = this.p.an[m];
+    const b = this.p.bn[m];
     const e = this.pe[m];
-    const kind = this.ca[m] === this.cb[m] || this.cb[m] === BARE ? this.ca[m] : this.ca[m] === BARE || e > 0.5 ? this.cb[m] : this.ca[m];
+    const kind = this.p.ca[m] === this.p.cb[m] || this.p.cb[m] === BARE ? this.p.ca[m] : this.p.ca[m] === BARE || e > 0.5 ? this.p.cb[m] : this.p.ca[m];
     if (kind === KNOT) {
       fig.knot(i, this.knotSize(m), this.capTint(m, KNOT), this.capAlpha(m, KNOT));
-      const iA = this.ca[m] === KNOT ? from.inner[a] : 0;
-      const iB = this.cb[m] === KNOT ? to.inner[b] : 0;
+      const iA = this.p.ca[m] === KNOT ? from.inner[a] : 0;
+      const iB = this.p.cb[m] === KNOT ? to.inner[b] : 0;
       if (iA > 0 || iB > 0) fig.core(i, iA + (iB - iA) * e, iA > 0 && iB > 0 ? mix(from.innerTint[a], to.innerTint[b], e) : iA > 0 ? from.innerTint[a] : to.innerTint[b]);
     } else if (kind === ARROWHEAD) {
       const size = this.headSize(m);
-      const src = from.soft > 0 && this.ca[m] === ARROWHEAD ? from : to.soft > 0 && this.cb[m] === ARROWHEAD ? to : null;
+      const src = from.soft > 0 && this.p.ca[m] === ARROWHEAD ? from : to.soft > 0 && this.p.cb[m] === ARROWHEAD ? to : null;
       const j = src === from ? a : b;
       fig.head(i, size, this.headTurn(m), this.capTint(m, ARROWHEAD), this.capAlpha(m, ARROWHEAD));
       if (!src) return;
@@ -243,35 +247,35 @@ export class Muster extends Pairs {
 
   private knotSize(m: number): number {
     const e = this.pe[m];
-    const hasA = this.ca[m] === KNOT;
-    const hasB = this.cb[m] === KNOT;
-    if (hasA && hasB) return this.from.size[this.an[m]] + (this.to.size[this.bn[m]] - this.from.size[this.an[m]]) * e;
-    return hasA ? this.from.size[this.an[m]] * (1 - smooth((e - 1 + SWELL) / SWELL)) : this.to.size[this.bn[m]] * smooth(e / SWELL);
+    const hasA = this.p.ca[m] === KNOT;
+    const hasB = this.p.cb[m] === KNOT;
+    if (hasA && hasB) return this.from.size[this.p.an[m]] + (this.to.size[this.p.bn[m]] - this.from.size[this.p.an[m]]) * e;
+    return hasA ? this.from.size[this.p.an[m]] * (1 - smooth((e - 1 + SWELL) / SWELL)) : this.to.size[this.p.bn[m]] * smooth(e / SWELL);
   }
 
   private headSize(m: number): number {
-    const a = this.ca[m] === ARROWHEAD ? this.from.size[this.an[m]] : 0;
-    const b = this.cb[m] === ARROWHEAD ? this.to.size[this.bn[m]] : 0;
+    const a = this.p.ca[m] === ARROWHEAD ? this.from.size[this.p.an[m]] : 0;
+    const b = this.p.cb[m] === ARROWHEAD ? this.to.size[this.p.bn[m]] : 0;
     return a + (b - a) * this.pe[m];
   }
 
   private headTurn(m: number): number {
-    const hasA = this.ca[m] === ARROWHEAD;
-    const hasB = this.cb[m] === ARROWHEAD;
-    return this.pd[m] + (hasA && hasB ? this.turnA[m] + (this.turnB[m] - this.turnA[m]) * this.pe[m] : hasA ? this.turnA[m] : this.turnB[m]);
+    const hasA = this.p.ca[m] === ARROWHEAD;
+    const hasB = this.p.cb[m] === ARROWHEAD;
+    return this.pd[m] + (hasA && hasB ? this.p.turnA[m] + (this.p.turnB[m] - this.p.turnA[m]) * this.pe[m] : hasA ? this.p.turnA[m] : this.p.turnB[m]);
   }
 
   private capTint(m: number, kind: number): number {
-    const hasA = this.ca[m] === kind;
-    const hasB = this.cb[m] === kind;
-    return hasA && hasB ? mix(this.from.capTint[this.an[m]], this.to.capTint[this.bn[m]], this.pe[m]) : hasA ? this.from.capTint[this.an[m]] : this.to.capTint[this.bn[m]];
+    const hasA = this.p.ca[m] === kind;
+    const hasB = this.p.cb[m] === kind;
+    return hasA && hasB ? mix(this.from.capTint[this.p.an[m]], this.to.capTint[this.p.bn[m]], this.pe[m]) : hasA ? this.from.capTint[this.p.an[m]] : this.to.capTint[this.p.bn[m]];
   }
 
   private capAlpha(m: number, kind: number): number {
-    const hasA = this.ca[m] === kind;
-    const hasB = this.cb[m] === kind;
-    const a = this.from.capAlpha[this.an[m]];
-    const b = this.to.capAlpha[this.bn[m]];
+    const hasA = this.p.ca[m] === kind;
+    const hasB = this.p.cb[m] === kind;
+    const a = this.from.capAlpha[this.p.an[m]];
+    const b = this.to.capAlpha[this.p.bn[m]];
     return (hasA && hasB ? a + (b - a) * this.pe[m] : hasA ? a : b) * this.pw[m];
   }
 
@@ -307,10 +311,10 @@ export class Muster extends Pairs {
 
   private knots(brush: Brush, m: number): void {
     const { from, to } = this;
-    const a = this.an[m];
-    const b = this.bn[m];
-    const hasA = this.ca[m] === KNOT;
-    const hasB = this.cb[m] === KNOT;
+    const a = this.p.an[m];
+    const b = this.p.bn[m];
+    const hasA = this.p.ca[m] === KNOT;
+    const hasB = this.p.cb[m] === KNOT;
     if (!hasA && !hasB) return;
     const e = this.pe[m];
     const x = this.px[m];
@@ -326,8 +330,8 @@ export class Muster extends Pairs {
 
   private heads(brush: Brush, m: number): void {
     const { from, to, soft } = this;
-    const hasA = this.ca[m] === ARROWHEAD;
-    const hasB = this.cb[m] === ARROWHEAD;
+    const hasA = this.p.ca[m] === ARROWHEAD;
+    const hasB = this.p.cb[m] === ARROWHEAD;
     if (!hasA && !hasB) return;
     const size = this.headSize(m);
     const turn = this.headTurn(m);
@@ -336,7 +340,7 @@ export class Muster extends Pairs {
     const x = this.px[m];
     const y = this.py[m];
     const fig = from.soft > 0 && hasA ? from : to.soft > 0 && hasB ? to : null;
-    const i = fig === from ? this.an[m] : this.bn[m];
+    const i = fig === from ? this.p.an[m] : this.p.bn[m];
     const live = Math.min(1, 2 * soft);
     const ax = Math.cos(turn);
     const ay = -Math.sin(turn);

@@ -1,57 +1,48 @@
 import { TAU, wrap } from "../num";
 import { ARROWHEAD, BARE, type Figure, UP } from "./figure";
 
-const PAIRS = 8192;
+export const PAIRS = 8192;
 const WIDE = 1e3;
 
-/** Pairs the necks of two figures in angular order, group by group. */
+/** Pair tables that match the necks of two figures in angular order, group by group. */
 export class Pairs {
-  protected from!: Figure;
-  protected to!: Figure;
-  protected n = 0;
+  private from!: Figure;
+  private to!: Figure;
+  n = 0;
   /** Per pair: its node in each figure, and whether it stands for that tip. */
-  protected readonly an = new Int16Array(PAIRS);
-  protected readonly bn = new Int16Array(PAIRS);
-  protected readonly av = new Uint8Array(PAIRS);
-  protected readonly bv = new Uint8Array(PAIRS);
+  readonly an = new Int16Array(PAIRS);
+  readonly bn = new Int16Array(PAIRS);
+  readonly av = new Uint8Array(PAIRS);
+  readonly bv = new Uint8Array(PAIRS);
   /** Per pair: the node whose necks hang on it in each figure, or -1. */
-  protected readonly ak = new Int16Array(PAIRS);
-  protected readonly bk = new Int16Array(PAIRS);
-  protected readonly ca = new Uint8Array(PAIRS);
-  protected readonly cb = new Uint8Array(PAIRS);
-  protected readonly up = new Int16Array(PAIRS);
-  protected readonly depth = new Uint8Array(PAIRS);
+  private readonly ak = new Int16Array(PAIRS);
+  private readonly bk = new Int16Array(PAIRS);
+  readonly ca = new Uint8Array(PAIRS);
+  readonly cb = new Uint8Array(PAIRS);
+  readonly up = new Int16Array(PAIRS);
+  readonly depth = new Uint8Array(PAIRS);
   /** Per pair: 1 folds onto its lead pair early, 2 unfolds from it late. */
-  protected readonly extra = new Uint8Array(PAIRS);
-  protected readonly lead = new Int16Array(PAIRS);
+  readonly extra = new Uint8Array(PAIRS);
+  readonly lead = new Int16Array(PAIRS);
   /** Per folding pair: its place among its group, from 0 beside the lead to 1. */
-  protected readonly far = new Float32Array(PAIRS);
+  readonly far = new Float32Array(PAIRS);
   /** Per pair: queue member folding (1) or unfolding (2), or a rigid part (3, 4). */
-  protected readonly shade = new Uint8Array(PAIRS);
+  readonly shade = new Uint8Array(PAIRS);
   private readonly src = new Int16Array(PAIRS);
   private readonly headA = new Int16Array(PAIRS + 1);
   private readonly headB = new Int16Array(PAIRS + 1);
-  protected readonly node = new Int16Array(PAIRS);
-  protected readonly turned = new Float64Array(PAIRS);
-  protected readonly reach = new Float64Array(PAIRS);
-  protected readonly lenA = new Float64Array(PAIRS);
-  protected readonly lenB = new Float64Array(PAIRS);
-  protected readonly relA = new Float64Array(PAIRS);
-  protected readonly relB = new Float64Array(PAIRS);
+  readonly lenA = new Float64Array(PAIRS);
+  readonly lenB = new Float64Array(PAIRS);
+  readonly relA = new Float64Array(PAIRS);
+  readonly relB = new Float64Array(PAIRS);
   private readonly da = new Float64Array(PAIRS);
   private readonly db = new Float64Array(PAIRS);
-  protected readonly turnA = new Float64Array(PAIRS);
-  protected readonly turnB = new Float64Array(PAIRS);
-  protected readonly px = new Float64Array(PAIRS);
-  protected readonly py = new Float64Array(PAIRS);
-  protected readonly pd = new Float64Array(PAIRS);
-  /** Per pair this frame: the share of its looks that has changed, and its opacity. */
-  protected readonly pe = new Float32Array(PAIRS);
-  protected readonly pw = new Float32Array(PAIRS);
-  protected readonly groupAt = new Int16Array(PAIRS);
-  protected readonly groupTo = new Int16Array(PAIRS);
-  protected readonly groupKind = new Uint8Array(PAIRS);
-  protected groups = 0;
+  readonly turnA = new Float64Array(PAIRS);
+  readonly turnB = new Float64Array(PAIRS);
+  private readonly groupAt = new Int16Array(PAIRS);
+  private readonly groupTo = new Int16Array(PAIRS);
+  private readonly groupKind = new Uint8Array(PAIRS);
+  private groups = 0;
   private readonly poolA = new Int16Array(PAIRS);
   private readonly poolB = new Int16Array(PAIRS);
   private readonly tipA = new Uint8Array(PAIRS);
@@ -60,7 +51,25 @@ export class Pairs {
   private readonly ownB = new Int16Array(PAIRS);
   private readonly records = [this.an, this.bn, this.av, this.bv, this.ak, this.bk, this.ca, this.cb, this.up, this.far, this.src];
 
-  protected pair(a: number, tipA: number, b: number, tipB: number, parent: number): number {
+  /** Pairs the necks of two figures; lift moves every root neck of the first onto one stem. */
+  build(from: Figure, to: Figure, lift: boolean): void {
+    this.from = from;
+    this.to = to;
+    this.n = 0;
+    this.groups = 0;
+    const root = this.pair(0, 0, 0, 0, -1);
+    if (lift && to.necks(0) === 1 && from.necks(0) > 0) {
+      this.ak[root] = -1;
+      const stem = this.pair(0, 1, to.kids[to.kidAt[0]], 0, root);
+      this.ak[stem] = 0;
+      this.bk[root] = -1;
+      this.group(stem, stem + 1, 0);
+    } else this.group(root, root + 1, 0);
+    for (let g = 0; g < this.groups; g++) this.match(this.groupAt[g], this.groupTo[g], this.groupKind[g]);
+    this.measure();
+  }
+
+  private pair(a: number, tipA: number, b: number, tipB: number, parent: number): number {
     const m = this.n;
     if (m >= PAIRS) return -1;
     this.n++;
@@ -81,7 +90,7 @@ export class Pairs {
     return m;
   }
 
-  protected group(at: number, to: number, kind: number): void {
+  private group(at: number, to: number, kind: number): void {
     if (this.groups >= PAIRS) return;
     this.groupAt[this.groups] = at;
     this.groupTo[this.groups] = to;
@@ -89,7 +98,7 @@ export class Pairs {
   }
 
   /** Pairs the necks under one group; kind names the figure whose node the group shares. */
-  protected match(at: number, to: number, kind: number): void {
+  private match(at: number, to: number, kind: number): void {
     const { from, to: goal, poolA, poolB, tipA, tipB, ownA, ownB } = this;
     let na = 0;
     let nb = 0;
@@ -221,7 +230,7 @@ export class Pairs {
   }
 
   /** Sets the length and the turn of every pair at both ends of the change. */
-  protected measure(): void {
+  private measure(): void {
     const { from, to, n, an, bn, av, bv, up, da, db } = this;
     da[0] = db[0] = UP;
     this.lenA[0] = this.lenB[0] = 0;
