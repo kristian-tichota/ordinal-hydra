@@ -168,7 +168,7 @@ export class Kite {
     }
   }
 
-  /** Trails the kite tail from its root: each joint follows the one before it, sinks, and ripples. */
+  /** Trails the kite tail: each joint follows the one before, sinks, and ripples. */
   private trail(x: number, y: number, size: number, dt: number, time: number, s: number): void {
     const { tailX, tailY } = this;
     const seg = size * TAIL_SEG;

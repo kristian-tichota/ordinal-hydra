@@ -7,13 +7,13 @@ export const PROMPT = "confirm";
 
 export interface Toasts {
   readonly root: HTMLElement;
-  /** Shows a message; a message with a key replaces the live message with the same key; an action adds a button that runs it and closes the message. */
+  /** Shows a message, replacing one with the same key; an action adds a button. */
   show(text: string, key?: string, action?: { label: string; act: () => void }): void;
   /** The latest messages other than prompts, newest first, each with its time in ms. */
   recent(): readonly { at: number; text: string }[];
 }
 
-/** Creates the toast stack, which keeps the newest few messages; onShow sees each new unkeyed or non-prompt toast. */
+/** Creates the toast stack of the newest few messages; onShow sees each new toast. */
 export function toastStack(onShow: (toast: HTMLElement) => void): Toasts {
   const root = h("div", "toasts");
   root.setAttribute("role", "status");

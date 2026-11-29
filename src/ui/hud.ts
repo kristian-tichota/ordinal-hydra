@@ -49,7 +49,7 @@ function clockHint(s: State): string {
   return parts.join(" · ");
 }
 
-/** Creates the Hardy expression and its ψ step rate, scaled down to fit its line; a very long ordinal switches to an abbreviated form. */
+/** Creates the Hardy expression line, scaled to fit and abbreviated when very long. */
 function hardyLine(): { root: HTMLElement; rate: HTMLElement; show(full: string, short: string): void } {
   const root = h("div", "hardy");
   const box = root.appendChild(h("span", "hardy-fit"));
@@ -109,14 +109,14 @@ function linkChip(chip: HTMLElement, tab: number, open: (tab: number) => void): 
   });
 }
 
-/** Creates the Hardy expression line and its writer for the shown ordinal and ψ step rate. */
+/** Creates the Hardy expression line and its writer for the shown ordinal. */
 function hardyText(): { root: HTMLElement; update(s: State, shown: number): void } {
   const hardy = hardyLine();
   let ord = NaN;
   let over = NaN;
   let hardyBase = NaN;
 
-  /** Writes the Hardy expression of the shown ordinal, so fast resets and growth do not flicker. */
+  /** Writes the Hardy expression of the shown ordinal, steady through fast changes. */
   const updateHardy = (s: State, shown: number): void => {
     const b = base(s);
     if (shown === ord && s.over === over && b === hardyBase) return;
@@ -130,7 +130,7 @@ function hardyText(): { root: HTMLElement; update(s: State, shown: number): void
     hardy.show(`H<sub>${toHtml(ordinal, 4)}</sub>(${b})${number}`, `H<sub>${toHtml(ordinal, 2, 2)}</sub>(${b})${number}`);
   };
 
-  /** Shows the ψ steps per real second that Tier 2 and the drift add, or the cap that stops them. */
+  /** Shows the ψ steps per real second, or the cap that stops them. */
   const updateRate = (s: State): void => {
     const psi = psiMode(s);
     const capped = psi && s.ord >= ordCap(s);
@@ -152,7 +152,7 @@ function hardyText(): { root: HTMLElement; update(s: State, shown: number): void
   };
 }
 
-/** Creates the game speed chip; it rings gold while a leaf raises it and bounces on a rise. */
+/** Creates the game speed chip, gold while a leaf raises it, bouncing on a rise. */
 function clockChip(): { el: HTMLElement; update(s: State): void } {
   const el = h("span", "chip clock");
   let speed = -1;
@@ -263,7 +263,7 @@ function goalMetric(): { root: HTMLElement; update(s: State): void } {
   };
 }
 
-/** Creates the header: Hardy expression, currency and Challenge chips, and goal metrics; a chip opens its tab. */
+/** Creates the header: Hardy expression, chips that open their tabs, and goal metrics. */
 export function buildHud(open: (tab: number) => void): Hud {
   const root = h("header", "hud");
   const hardy = hardyText();

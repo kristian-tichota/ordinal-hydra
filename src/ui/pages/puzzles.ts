@@ -97,7 +97,7 @@ function legendFlags(s: State): boolean[] {
   return flags;
 }
 
-/** Creates a node button per puzzle on the map; enter and leave follow hover and focus. */
+/** Creates a node button per puzzle; enter and leave follow hover and focus. */
 function mapNodes(game: Game, map: HTMLElement, enter: (spec: PuzzleSpec, b: HTMLButtonElement) => void, leave: (spec: PuzzleSpec) => void): MapNode[] {
   return PUZZLES.map((spec, i) => {
     const num = roman(i + 1);

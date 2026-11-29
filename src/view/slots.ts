@@ -80,7 +80,7 @@ export class Slots {
     for (let i = 0; i < SLOTS; i++) this.free[i] = SLOTS - 1 - i;
   }
 
-  /** Matches tree nodes to live slots by key; unmatched slots die, fusing into new nodes when asked. */
+  /** Matches tree nodes to slots by key; unmatched slots die, or fuse when asked. */
   match(buf: TreeBuf, fuse = false): void {
     const stamp = ++this.stamp;
     for (let i = 0; i < buf.count; i++) {
@@ -138,7 +138,7 @@ export class Slots {
     this.index();
   }
 
-  /** Sends each removed subtree into the tip of the nearest new or grown node; a new node starts where they gather. */
+  /** Sends each removed subtree into the tip of the nearest new or grown node. */
   private fuse(buf: TreeBuf, stamp: number): void {
     const cands = this.collectTargets(buf, stamp);
     this.aimDying(stamp, cands);
@@ -147,7 +147,7 @@ export class Slots {
     this.pinFuse(stamp);
   }
 
-  /** Marks the tips of new or grown nodes and their ancestors as fuse targets; returns their count. */
+  /** Marks new or grown nodes and their ancestors as fuse targets; returns their count. */
   private collectTargets(buf: TreeBuf, stamp: number): number {
     const { parent, born, targetAt, tip, candTip, candParent, candFresh } = this;
     for (let i = 0; i < buf.count; i++) tip[i] = i;
@@ -175,7 +175,7 @@ export class Slots {
     return cands;
   }
 
-  /** Aims each removed node with a live parent at the nearest target tip below its target ancestor. */
+  /** Aims each removed node at the nearest target tip below its target ancestor. */
   private aimDying(stamp: number, cands: number): void {
     const { parent, died, targetAt, into, fusing, x, y, restX, restY, candTip, candParent, candFresh } = this;
     for (let s = 0; s < SLOTS; s++) {

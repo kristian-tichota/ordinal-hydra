@@ -18,7 +18,7 @@ const nineText = (n: number): string => `${n} ✓`;
 const idHtml = (c: number): string => `${challengeSvg(c)}${c}`;
 const COLUMN_FROM = 6;
 
-/** Creates one row per Challenge with Challenges 6 to 8 as columns, Challenge 9 last once Aleph 10 is owned. */
+/** Creates one row per Challenge, with Challenge 9 last once Aleph 10 is owned. */
 function challengeRows(game: Game, confirm: Confirm): View {
   const root = h("div");
   root.append(h("p", "chal-note", CHALLENGE_REWARDS));

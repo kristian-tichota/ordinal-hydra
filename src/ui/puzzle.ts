@@ -132,7 +132,7 @@ function cell(board: HTMLElement, label: string, variable: boolean, ...parts: HT
   board.append(put(h("div", "pz-cell"), h("div", variable ? "pz-lab var" : "pz-lab", label), ...parts));
 }
 
-/** Creates the hidden puzzle overlay: a scoreboard of goal, n, and cuts left, the turn, the verdict, and controls. */
+/** Creates the hidden puzzle overlay: scoreboard, turn, verdict, and controls. */
 export function puzzleOverlay(game: Game): PuzzleOverlay {
   const root = h("div", "duel puzzle");
   const who = h("div", "who");

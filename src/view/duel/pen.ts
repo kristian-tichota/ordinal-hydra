@@ -9,7 +9,7 @@ export const FOE = 2;
 export const WATER = 3;
 export const BG = 4;
 
-/** Draws frond parts; fade 0 is the full color of a role, 1 its far tone. */
+/** Draws frond parts; fade runs from a role's full color at 0 to far tone. */
 export interface Pen {
   line(x0: number, y0: number, x1: number, y1: number, width: number, role: number, fade: number, alpha: number, depth?: number): void;
   disc(x: number, y: number, r: number, role: number, fade: number, alpha: number, depth?: number): void;

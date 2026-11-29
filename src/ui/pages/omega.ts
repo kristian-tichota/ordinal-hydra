@@ -53,7 +53,7 @@ function pairPicker(): Picker {
   };
 }
 
-/** Creates the Omega Challenges view: total completions, the entry option, and one row per Omega Challenge. */
+/** Creates the Omega Challenges view: completions, the entry option, and one row each. */
 export function omegaView(game: Game, confirm: Confirm): View {
   const root = h("div");
   const total = line(root, "Completions");

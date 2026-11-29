@@ -250,7 +250,7 @@ export class Heads {
     }
   }
 
-  /** Grows the mini-hydra of a node's label from a base point: a knot and one necked head per unit, sharing the host's face. */
+  /** Grows a label mini-hydra from a base point: one necked head per unit. */
   private sprout(s: number, label: number, bx: number, by: number, dir: number, unit: number, fade: number, eye: number, gazeX: number, gazeY: number, bob: number, hollow = 0): void {
     if (this.knots >= MINI_KNOTS) return;
     const knot = this.miniKnot[this.knots++];

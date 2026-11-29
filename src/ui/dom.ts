@@ -101,7 +101,7 @@ const endOneShot = (e: AnimationEvent): void => {
   if (e.currentTarget instanceof Element) e.currentTarget.classList.remove(e.animationName);
 };
 
-/** Restarts a one-shot animation class whose keyframes share its name, and drops it at the end. */
+/** Restarts a one-shot animation class named like its keyframes, dropping it after. */
 export function replay(node: HTMLElement, cls: string): void {
   node.classList.remove(cls);
   void node.offsetWidth;

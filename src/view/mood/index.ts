@@ -140,7 +140,7 @@ export class Moods extends Stimuli {
     return threat;
   }
 
-  /** Adds the impulses that reach head s; keeps the strongest local one in hitBest, hitX, hitY. */
+  /** Adds the impulses that reach head s and keeps the strongest local one. */
   private scoreImpulses(s: number, hx: number, hy: number, time: number): void {
     const sc = this.score;
     let best = 0;
@@ -213,7 +213,7 @@ export class Moods extends Stimuli {
 
   }
 
-  /** Adds petting, flinching, pokes, and lure joy to the scores of head s; returns its pointer distance. */
+  /** Adds petting, flinching, pokes, and lure joy to head s; returns its pointer distance. */
   private scorePointer(s: number, hx: number, hy: number, r: number, dt: number, menace: boolean, warm: number, pep: number): number {
     const sc = this.score;
     const { px, py } = this;
@@ -242,7 +242,7 @@ export class Moods extends Stimuli {
     return pd;
   }
 
-  /** Picks the expression of head s from its scores, with hysteresis and a blink between changes. */
+  /** Picks the expression of head s from its scores, with hysteresis and a blink. */
   private chooseFeel(slots: Slots, s: number, dt: number, idleDt: number): number {
     const { state } = slots;
     const sc = this.score;
@@ -267,7 +267,7 @@ export class Moods extends Stimuli {
     return f;
   }
 
-  /** Chooses what head s looks at and stores its gaze; keeps the target in lookX, lookY, lookW. */
+  /** Chooses and stores what head s looks at, keeping the target for its pose. */
   private gaze(slots: Slots, s: number, f: number, idleDt: number): void {
     const { state, x, y, turn } = slots;
     const { px, py, ax, ay, tx, ty, att } = this;

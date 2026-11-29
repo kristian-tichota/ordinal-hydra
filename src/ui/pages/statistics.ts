@@ -14,7 +14,7 @@ function ago(ms: number): string {
 }
 
 
-/** Creates the quiet Statistics view: totals and records read from the state, and the latest messages. */
+/** Creates the Statistics view: totals and records from the state, and recent messages. */
 export function statisticsView(recent: () => readonly { at: number; text: string }[]): View {
   const root = h("div", "stats");
   const played = line(root, "Time played");

@@ -28,7 +28,7 @@ const TOKEN_W = 9;
 const HOVER_PAD = 6;
 const EMPTY_ROOT = node(0);
 
-/** Plays a puzzle on one or two foe hydras: portals, staged cuts, tools, Crab replies, and sweep. */
+/** Plays a puzzle on one or two foe hydras, from first cut to verdict. */
 export class PuzzleShow extends PuzzleMarks {
   active = false;
   private stages: readonly Hy[] = [];
@@ -267,7 +267,7 @@ export class PuzzleShow extends PuzzleMarks {
     else this.write();
   }
 
-  /** Sounds a blow: a pop pitched by the cut head's depth, a lower one for a falling head. */
+  /** Sounds a blow, pitched by the depth of the cut head. */
   private voice(blow: Blow, x: number, depth: number, warped: boolean): void {
     if (blow.move.weapon === "drain" || blow.cut?.rule === MARK) return sound.play("drip", x);
     if (blow.move.weapon === "brand") return sound.play("sear", x);
@@ -275,7 +275,7 @@ export class PuzzleShow extends PuzzleMarks {
     sound.play(blow.cut ? "cut" : "fall", x, blow.cut ? Math.min(6, Math.max(0, depth - 1)) : 0);
   }
 
-  /** Shows the position at rest, then starts the final sweep, celebrates a shape win, or starts the Crab's turn. */
+  /** Shows the position at rest, then sweeps, celebrates, or starts the Crab's turn. */
   private settle(): void {
     const run = this.run!;
     this.stages = [];

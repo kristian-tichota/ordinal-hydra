@@ -178,7 +178,7 @@ export class HydraView {
     this.necks.commitTones();
   }
 
-  /** Matches the new tree against live nodes by key; unmatched nodes retract, or fuse into new nodes when asked. */
+  /** Matches the new tree to live nodes by key; unmatched nodes retract or fuse. */
   apply(buf: TreeBuf, fuse = false): void {
     const slots = this.slots;
     slots.match(buf, fuse);
@@ -230,7 +230,7 @@ export class HydraView {
     return this.slots.restLen[slot] * this.camera.scale;
   }
 
-  /** Draws a head toward a screen point by pull and turns its gaze to another by look; positive joy cheers it, negative saddens it. */
+  /** Draws a head toward a point and turns its gaze; joy cheers or saddens it. */
   lure(slot: number, x: number, y: number, pull: number, gazeX: number, gazeY: number, look: number, joy: number, brisk = 0): void {
     const c = this.camera;
     this.moods.lure(slot, (x - c.x) / c.scale, (y - c.y) / c.scale, pull, (gazeX - c.x) / c.scale, (gazeY - c.y) / c.scale, look, joy, brisk);
@@ -273,7 +273,7 @@ export class HydraView {
     return this.camera.y + wy * this.camera.scale;
   }
 
-  /** Returns the screen x of a point at polar angle and world radius about the body. */
+  /** Returns the screen x of a point at an angle and radius about the body. */
   polarX(angle: number, r: number): number {
     return this.camera.x + Math.sin(angle) * r * this.camera.scale;
   }
@@ -287,7 +287,7 @@ export class HydraView {
     this.charms.set(mask);
   }
 
-  /** Sends a felt event from a screen point to every head, nearest first; NaN x reaches all at once. */
+  /** Sends a felt event from a screen point, or everywhere when x is NaN. */
   feel(feel: number, amp: number, x: number, y: number, life: number): void {
     const c = this.camera;
     this.moods.impulse(feel, amp, (x - c.x) / c.scale, (y - c.y) / c.scale, life);
@@ -302,7 +302,7 @@ export class HydraView {
     this.moods.unattend();
   }
 
-  /** Marks the opponent at a screen point and the tree node it cuts next; renewed every frame. */
+  /** Marks the opponent at a screen point and the node it cuts next, each frame. */
   threaten(x: number, y: number, index: number): void {
     this.moods.threaten(x, y, index > 0 ? this.slots.slotOf[index] : -1);
   }

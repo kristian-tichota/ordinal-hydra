@@ -43,7 +43,7 @@ function leadPower(ord: number, base: number): number {
   return p > ord ? p / base : p;
 }
 
-/** Chooses the shown ordinal: holds it through brief drops and hides terms that change over five times a second. */
+/** Chooses the shown ordinal: holds brief drops and hides terms that change too fast. */
 export class Pace {
   ord = 0;
   over = 0;
@@ -51,7 +51,7 @@ export class Pace {
   psi = false;
   /** log10 of the magnitude below which a ψ remainder is hidden. */
   floor = -Infinity;
-  /** Exponent of the root run that shows as one counted head: 0 for loose heads, -1 for none. */
+  /** Exponent of the root run shown as one counted head, or -1 for none. */
   lump = -1;
   tier = 0;
 
@@ -104,7 +104,7 @@ export class Pace {
     return this.show(dt, manual !== STEADY);
   }
 
-  /** Holds the shown ordinal above a lower live one, then drops to the highest value seen since. */
+  /** Holds the shown ordinal above a lower live one, then drops to the highest since. */
   private wait(ord: number, over: number, base: number, psi: boolean, height: number, dt: number): void {
     if (!this.waiting || height >= this.bHeight) {
       this.bOrd = ord;
@@ -152,7 +152,7 @@ export class Pace {
     this.loose[this.bucket] = 0;
   }
 
-  /** Raises the tier at once and lowers it halfway per dwell, from the growth of the last second. */
+  /** Sets the tier from recent growth: up at once, down halfway per dwell. */
   private retier(dt: number): void {
     const span = (BUCKETS - 1) * BUCKET_SECONDS + this.bucketAge;
     let sum = -Infinity;
@@ -177,7 +177,7 @@ export class Pace {
     this.counting = !this.ePsi && this.tier > 0 && rate - this.tier * step < (this.counting ? COUNT_OFF : COUNT_ON);
   }
 
-  /** Shows the held ordinal without its fast terms, at most once per gap unless quick; a slow tier counts up in one head of the tier below. */
+  /** Shows the held ordinal without its fast terms, at most once per gap unless quick. */
   private show(dt: number, quick: boolean): boolean {
     let ord = this.eOrd;
     let over = this.eOver;

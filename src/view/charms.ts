@@ -174,7 +174,7 @@ export class Charms {
     this.wrapGeometry.buffers[1].update();
   }
 
-  /** Eases every point and normal of the shown band toward the hull, or snaps on first show. */
+  /** Eases the band's points and normals toward the hull, snapping on first show. */
   private ease(dt: number): void {
     const { curve, glide, vx, vy, vnx, vny } = this;
     glide.count = curve.count;

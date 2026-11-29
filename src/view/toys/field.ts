@@ -102,7 +102,7 @@ export function slope(f: Field, x: number): number {
   return (f.floor(x + 2) - f.floor(x - 2)) / 4;
 }
 
-/** Writes a pull target, a look target, and a mood (−1 sad, BRISK for a throw) into out; returns the pull. */
+/** Writes a pull target, a look target, and a mood into out; returns the pull. */
 export function aimAt(out: Float32Array, x: number, y: number, lx: number, ly: number, pull: number, mood = 0): number {
   out[0] = x;
   out[1] = y;
@@ -123,7 +123,7 @@ export function partner(f: Field, h: number, cells: number): number {
   return found;
 }
 
-/** Returns the distance from point (px, py) to the segment from (ax, ay) to (bx, by). */
+/** Returns the distance from point (px, py) to the segment from a to b. */
 export function sweep(ax: number, ay: number, bx: number, by: number, px: number, py: number): number {
   const dx = bx - ax;
   const dy = by - ay;
@@ -146,7 +146,7 @@ export function nearest(f: Field, x: number, y: number): number {
   return best;
 }
 
-/** Lays a soft shadow on the floor below a toy, smaller and fainter the higher the toy flies. */
+/** Lays a soft floor shadow below a toy, smaller and fainter the higher it flies. */
 export function shade(sprite: Sprite, x: number, ground: number, height: number, r: number, f: Field): void {
   const near = clamp(1 - height / (SHADE_FADE * f.scale), 0.45, 1);
   const w = ((r * 2.8) / GLOW_SIZE) * (0.6 + 0.4 * near);

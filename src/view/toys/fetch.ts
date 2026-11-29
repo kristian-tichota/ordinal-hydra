@@ -10,7 +10,7 @@ const FETCH_FOR = 5;
 export class Fetch {
   readonly stuck = new Uint8Array(TOYS.length);
   readonly stuckFor = new Float32Array(TOYS.length);
-  /** Seconds each toy has lain still, and seconds until a stuck toy calls its nearest heads again. */
+  /** Seconds each toy has lain still, and until a stuck toy calls heads again. */
   readonly lie = new Float32Array(TOYS.length);
   readonly recall = new Float32Array(TOYS.length);
   readonly lieX = new Float32Array(TOYS.length);
@@ -33,7 +33,7 @@ export class Fetch {
     if (this.recall[k] <= 0) this.recruit(k, x, y, f);
   }
 
-  /** Sends to toy k the nearest head that reaches it, or else the nearest head, which strains and saddens. */
+  /** Sends the nearest head that reaches toy k, else the nearest head, to fetch it. */
   private recruit(k: number, x: number, y: number, f: Field): void {
     this.recall[k] = RECALL;
     let best = -1;

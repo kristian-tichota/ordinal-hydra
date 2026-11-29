@@ -29,7 +29,7 @@ export class FrondLayout {
   aegis = false;
   /** Whether the opponent holds a blade at the hydra. */
   armed = false;
-  /** Share of the attack that holds at the cutting edge instead of swinging once per beat. */
+  /** Share of the attack that holds at the cutting edge instead of swinging. */
   hold = 0;
   /** Whether the runs stand on one active Spire trunk above the body. */
   lift = false;

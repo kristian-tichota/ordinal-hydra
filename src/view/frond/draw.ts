@@ -31,7 +31,7 @@ export class FrondDraw extends FrondLayout {
     pen.disc(this.x, this.y, CORE * B * this.heart, HEAD, 0, 1, 2);
   }
 
-  /** Draws the waiting stem at place u, share p of the way from the Spire stem to its place. */
+  /** Draws waiting stem u, share p of its way out from the Spire stem. */
   private waiting(u: number, p: number, alpha: number): void {
     const q = QUEUE ** u;
     const a = Math.PI / 2 + ((WAIT_A0 + WAIT_SPAN * (1 - q)) * DEG - Math.PI / 2) * p;

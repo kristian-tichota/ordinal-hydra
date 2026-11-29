@@ -86,7 +86,7 @@ export class TreeBuf {
     return i;
   }
 
-  /** Hashes subtree shapes and keys each node by its parent's key and its rank within its run, or by its sibling position. */
+  /** Keys each node by its parent's key and its rank in its run. */
   rekey(byPlace = false): void {
     const n = this.count;
     const { parent, first, next, shape, key, rank, mult } = this;
@@ -134,7 +134,7 @@ export class TreeBuf {
     }
   }
 
-  /** Returns the head the next blow cuts: the newest copy down the first or last root run, then down last runs. */
+  /** Returns the head the next blow cuts: the newest copy down the cut runs. */
   nextCut(largestFirst: boolean): number {
     if (this.count <= 1) return -1;
     const { first, next, shape, rank } = this;
@@ -153,7 +153,7 @@ export class TreeBuf {
     return node;
   }
 
-  /** Fills perm[0, size) with join orders: the j-th copy lands at a seeded position among the first j. */
+  /** Fills perm with join orders: copy j takes a seeded place among the first j. */
   private shuffle(seed: number, size: number): void {
     const perm = this.perm;
     for (let j = 0; j < size; j++) {
@@ -220,13 +220,13 @@ function addPsi(buf: TreeBuf, parent: number, node: PNode): void {
   }
 }
 
-/** Builds the hydra of ord written in base, with over extra heads on the root; the root run of exponent lump shows as one counted head. */
+/** Builds the hydra of ord in base, over extra root heads, and counted run lump. */
 export function buildNumber(buf: TreeBuf, ord: number, over: number, base: number, lump = -1): void {
   addDigits(buf, buf.reset(), ord, base, over, lump);
   finish(buf);
 }
 
-/** Builds a Buchholz hydra keyed by sibling position; largestFirst marks the head the next blow cuts; the focus run at depth lift shows a few more copies. */
+/** Builds a Buchholz hydra keyed by sibling position, opening the focus run at depth lift. */
 export function buildPsi(buf: TreeBuf, tree: PNode, largestFirst?: boolean, lift = 0): void {
   addPsi(buf, buf.reset(), tree);
   finish(buf, largestFirst, true, lift);

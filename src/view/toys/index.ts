@@ -124,7 +124,7 @@ export class Toys {
     this.hand.grabY = y;
   }
 
-  /** Lets go of the held toy: a slow release tosses the ball up and spins the top, a fast one throws. */
+  /** Lets go of the held toy, which each toy handles in its own way. */
   release(f: Field): void {
     const hand = this.hand;
     const k = hand.held;
@@ -215,7 +215,7 @@ export class Toys {
     return best;
   }
 
-  /** Writes where head h, playing toy k, aims its neck and gaze and whether it is sad; returns the pull. */
+  /** Writes where head h playing toy k aims its neck and gaze; returns the pull. */
   aim(k: number, h: number, f: Field, out: Float32Array): number {
     switch (k) {
       case BALL:

@@ -1,6 +1,6 @@
 type Values = Float32Array | Float64Array;
 
-/** Advances entry i of a critically damped spring toward goal by the exact solution over dt. */
+/** Advances entry i of a critically damped spring toward goal exactly over dt. */
 export function settle(x: Values, v: Values, i: number, goal: number, omega: number, dt: number): void {
   const e = Math.exp(-omega * dt);
   const y = x[i] - goal;

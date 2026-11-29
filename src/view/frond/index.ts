@@ -10,7 +10,7 @@ export { CLEAR, CUT, IDLE, MORPH, MOVE, SOW, SWEEP, TORCH, UNFOLD, WILT } from "
 
 /** Draws a duel hydra as fronds and plays one beat between two of its states. */
 export class Fronds extends FrondDraw {
-  /** Sets the stems that wait behind the Spire stem before and after the beat; fresh ones leave the stem. */
+  /** Sets the stems waiting behind the Spire stem before and after the beat. */
   setQueue(exp: Ord, before: number, after: number, fresh: boolean): void {
     this.waitExp = exp;
     this.waitB = before;
@@ -53,7 +53,7 @@ export class Fronds extends FrondDraw {
     this.set(this.torch ? TORCH : step ? UNFOLD : MOVE);
   }
 
-  /** Plays runs draining in turn from the blade; ghosts is the regrowth shown below one run. */
+  /** Plays runs draining in turn; ghosts is the regrowth shown below one run. */
   sweep(before: readonly Term[], after: readonly Term[], ghosts = 0): void {
     this.load(before, after);
     const { exps, cb, ca, vb, src, n, order } = this;
@@ -142,7 +142,7 @@ export class Fronds extends FrondDraw {
     this.computeBounds();
   }
 
-  /** Plays a chain of cuts that lowers the front crown to `to` heads; vast makes every frond endless. */
+  /** Plays a chain of cuts down to `to` heads; vast makes every frond endless. */
   rush(before: readonly Term[], after: readonly Term[], from: number, to: number, vast = false): void {
     this.load(before, after);
     const { exps, cb, ca, src, n, chain } = this;

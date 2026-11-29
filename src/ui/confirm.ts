@@ -20,11 +20,11 @@ export interface GuardSpec {
   enabled?: (s: State) => boolean;
   cls?: string;
   hint?: string;
-  /** What the action resets, or empty when it resets nothing now; such an action asks only while reset confirmation is on, and its prompt names this. */
+  /** What the action resets now, or empty; its prompt names it while confirmation is on. */
   resets?: string | ((s: State) => string);
 }
 
-/** Arms a guarded button on the first press and acts on the second; an action that resets the run says what it resets. */
+/** Arms a guarded button on the first press and acts on the second. */
 export class Confirm {
   private armed: HTMLButtonElement | null = null;
   private armedAt = 0;

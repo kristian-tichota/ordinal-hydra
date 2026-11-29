@@ -51,7 +51,7 @@ export class Pairs {
   private readonly ownB = new Int16Array(PAIRS);
   private readonly records = [this.an, this.bn, this.av, this.bv, this.ak, this.bk, this.ca, this.cb, this.up, this.far, this.src];
 
-  /** Pairs the necks of two figures; lift moves every root neck of the first onto one stem. */
+  /** Pairs the necks of two figures; lift moves the first's root necks onto one stem. */
   build(from: Figure, to: Figure, lift: boolean): void {
     this.from = from;
     this.to = to;

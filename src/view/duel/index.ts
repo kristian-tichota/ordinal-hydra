@@ -206,7 +206,7 @@ export class DuelShow extends DuelBeats {
     this.fit();
   }
 
-  /** Sets one box around every state of a lesson, so that its hydra stays in place. */
+  /** Sets one box around every state of a lesson, so its hydra stays put. */
   private frame(): void {
     const s = this.shadow;
     this.plan.still(s);

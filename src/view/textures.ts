@@ -142,7 +142,7 @@ function headCutout(g: CanvasRenderingContext2D): void {
   g.fill();
 }
 
-/** Fills the part of the eye ellipse below a lid line that falls by slope per outward unit. */
+/** Fills the eye ellipse below a lid line that slopes outward. */
 function lidded(g: CanvasRenderingContext2D, cx: number, cy: number, side: number, rx: number, ry: number, tilt: number, lid: number, slope: number): void {
   const w = HEAD.unit * 0.4;
   g.save();

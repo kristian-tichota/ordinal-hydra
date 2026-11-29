@@ -29,7 +29,7 @@ export class Motion {
   calm = 1;
   private readonly activeKids = new Int16Array(SLOTS);
 
-  /** Advances every used slot by step seconds; children ride their parent rigidly; lean and reach offset each joint's rest, and brisk stiffens a joint. */
+  /** Advances every used slot; lean and reach offset each rest, and brisk stiffens joints. */
   step(slots: Slots, step: number, time: number, lean: Float64Array, reach: Float32Array, brisk: Float32Array = CALM, mod: MotionMod = NEUTRAL): void {
     this.root = -1;
     const wave = time * WAVE_W;

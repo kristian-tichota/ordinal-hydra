@@ -19,7 +19,7 @@ export interface TabState {
   readonly folded: boolean;
 }
 
-/** Applies a short click on tab i: opens, switches, focuses the pinned tab, closes the tab beside an open pin, or folds. */
+/** Applies a short click on tab i: opens, switches, focuses, closes, or folds. */
 export function tabClick(s: TabState, i: number, pinOpen = s.pinned >= 0): TabState {
   if (s.folded) return { current: i, pinned: s.pinned, folded: false };
   if (i === s.current && pinOpen && s.pinned !== i) return { current: s.pinned, pinned: s.pinned, folded: false };
@@ -27,7 +27,7 @@ export function tabClick(s: TabState, i: number, pinOpen = s.pinned >= 0): TabSt
   return { current: i, pinned: s.pinned, folded: false };
 }
 
-/** Applies a pin toggle on tab i: unpins i, or pins i alongside the active tab. */
+/** Toggles the pin of tab i, pinning it beside the active tab. */
 export function tabPin(s: TabState, i: number): TabState {
   if (s.pinned === i) return { current: s.current, pinned: -1, folded: s.folded };
   if (s.folded) return { current: i, pinned: i, folded: false };
@@ -56,7 +56,7 @@ function writePin(index: number): void {
   }
 }
 
-/** A tab's content; update runs while it is open, watch on every update, shown when it becomes or stops being the current tab. */
+/** A tab's content; update runs while open, watch always, and shown on tab changes. */
 export interface Page extends View {
   watch?(s: State): void;
   shown?(open: boolean): void;

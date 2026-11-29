@@ -27,7 +27,7 @@ export class Badges {
   private readonly slot = new Int16Array(TAGS);
   private readonly nudge = new Float64Array(TAGS);
   private readonly shown = new Float64Array(TAGS);
-  /** Per slot: the last labeled count and key, and the pulse left after the count fell. */
+  /** Per slot: the last labeled count and key, and the pulse after a fall. */
   private readonly last = new Float64Array(SLOTS);
   private readonly lastKey = new Int32Array(SLOTS);
   private readonly bump = new Float32Array(SLOTS);
@@ -52,7 +52,7 @@ export class Badges {
     for (const t of this.texts) t.tint = bg;
   }
 
-  /** Labels the first live slots, stubs excepted, that stand for more copies than lens strands show. */
+  /** Labels live slots, stubs excepted, that stand for more copies than strands show. */
   assign(slots: Slots, neck: ArrayLike<number>): void {
     this.count = 0;
     for (let s = 0; s < SLOTS && this.count < TAGS; s++) {
@@ -82,7 +82,7 @@ export class Badges {
     }
   }
 
-  /** Follows each labeled node; head labels sit at the upper right of the head; a label whose count fell swells once. */
+  /** Places labels at the upper right of their heads; a falling count swells once. */
   place(slots: Slots, camera: Camera, step = 0): void {
     for (let i = 0; i < this.count; i++) {
       const s = this.slot[i];

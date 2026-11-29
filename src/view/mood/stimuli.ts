@@ -94,10 +94,10 @@ export class Stimuli {
   protected readonly lureGY = new Float32Array(SLOTS);
   protected readonly lureLook = new Float32Array(SLOTS);
   protected readonly lureJoy = new Float32Array(SLOTS);
-  /** How briskly each head's neck follows its lure, 0 calm to 1 a throw; the joints read it too. */
+  /** How briskly each neck follows its lure, from 0 calm to 1 a throw. */
   readonly brisk = new Float32Array(SLOTS);
 
-  /** Assigns a temperament to every head that is new to its slot or respawned; siblings glance at newborns. */
+  /** Gives each new or respawned head a temperament; siblings glance at newborns. */
   dress(slots: Slots): void {
     const { state, key, leaf, depth, kind, angle, parent, fresh } = slots;
     let newborns = 0;
@@ -139,7 +139,7 @@ export class Stimuli {
     }
   }
 
-  /** Records a felt event at a world point, or everywhere when x is NaN; range 0 reaches every head. */
+  /** Records a felt event at a world point, or everywhere when x is NaN. */
   impulse(feel: number, amp: number, x: number, y: number, life: number, range = 0): void {
     const i = this.nextImpulse;
     this.nextImpulse = (i + 1) % IMPULSES;
@@ -152,7 +152,7 @@ export class Stimuli {
     this.range[i] = range;
   }
 
-  /** Draws one head toward a world point by pull and turns its gaze to another by look; positive joy cheers it, negative saddens it. */
+  /** Draws a head toward a world point and turns its gaze; joy cheers or saddens. */
   lure(s: number, x: number, y: number, pull: number, gazeX: number, gazeY: number, look: number, joy: number, brisk = 0): void {
     this.brisk[s] = brisk;
     this.lureX[s] = x;
@@ -176,7 +176,7 @@ export class Stimuli {
     this.attending = false;
   }
 
-  /** Marks the opponent at a screen point and the slot it cuts next; fades unless renewed each frame. */
+  /** Marks the opponent and the slot it cuts next; fades unless renewed each frame. */
   threaten(x: number, y: number, slot: number): void {
     this.threatX = x;
     this.threatY = y;

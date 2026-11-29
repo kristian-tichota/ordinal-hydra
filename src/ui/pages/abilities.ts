@@ -58,7 +58,7 @@ interface Pill {
   gated: string;
 }
 
-/** Appends one pill per step to a row; an owned pill picks its step and the next pill buys it. */
+/** Appends one pill per step; an owned pill picks its step, the next buys it. */
 function pills(row: HTMLElement, steps: readonly { label: string; cost: number; gate: Gate }[], act: (i: number) => void): Pill[] {
   return steps.map((step, i) => {
     const b = button("", () => act(i));
@@ -68,7 +68,7 @@ function pills(row: HTMLElement, steps: readonly { label: string; cost: number; 
   });
 }
 
-/** Shows the owned steps and the next one: priced, or named by its gate while that is unmet. */
+/** Shows the owned steps and the next one, priced or named by its gate. */
 function setPills(list: readonly Pill[], steps: readonly { cost: number; gate: Gate }[], s: State, rank: number, pick: number, have: number, open: boolean): void {
   for (const { b, i, plain, priced, gated } of list) {
     const owned = i <= rank;

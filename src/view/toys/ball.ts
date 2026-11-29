@@ -29,16 +29,16 @@ export class Ball {
   ballVY = 0;
   ballSpin = 0;
   ballWait = 0;
-  /** Head the ball flies to, the flight time left, and where that head waits for it. */
+  /** Head the ball flies to, its flight time left, and where that head waits. */
   ballCatcher = -1;
   ballT = 0;
   ballAX = 0;
   ballAY = 0;
-  /** Head that holds the ball in its mouth before a throw, the hold time left, and the head it throws to. */
+  /** Head holding the ball before a throw, the hold time left, and the receiver. */
   ballHolder = -1;
   ballHold = 0;
   ballNext = -1;
-  /** Where the holder's head stood when it caught the ball; its wind-up moves relative to this point. */
+  /** Where the holder's head caught the ball; its wind-up moves relative to this point. */
   ballHX = 0;
   ballHY = 0;
   serve = 0;
@@ -168,7 +168,7 @@ export class Ball {
     shade(this.shadow, this.ballX, ground, ground - r - this.ballY, r, f);
   }
 
-  /** Moves the ball by share k toward the mouth of head h: just past the head along its neck. */
+  /** Moves the ball by share k toward the mouth of head h. */
   private mouth(h: number, r: number, f: Field, k: number): void {
     const dx = f.x[h] - f.px[h];
     const dy = f.y[h] - f.py[h];
@@ -177,7 +177,7 @@ export class Ball {
     this.ballY += (f.y[h] + (dy / d) * (f.r[h] * 0.6 + r * 0.5) - this.ballY) * k;
   }
 
-  /** Head h catches the ball and holds it for a moment, choosing whom to throw it to next. */
+  /** Head h catches the ball, holds it a moment, and picks the next receiver. */
   private catchBall(h: number, f: Field): void {
     const c = partner(f, h, 2.5);
     this.ballHolder = h;
@@ -205,7 +205,7 @@ export class Ball {
     return aimAt(out, this.ballHX + side * LEAD * reach, this.ballHY - RISE * reach, tx, ty, 1, BRISK);
   }
 
-  /** Sends the ball on an arc to head c, rarely wide of it; c waits for it. */
+  /** Sends the ball on an arc to head c, rarely wide; c waits for it. */
   private pass(c: number, f: Field): void {
     const g = GRAVITY * f.scale;
     const wide = Math.random() < MISS_ODDS ? rand(3, 4.5) * (Math.random() < 0.5 ? -1 : 1) : rand(-0.3, 0.3);

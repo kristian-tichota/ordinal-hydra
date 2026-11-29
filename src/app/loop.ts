@@ -145,7 +145,7 @@ class Loop {
     return s.ord !== this.simOrd || s.over !== this.simOver ? TOUCHED : STEADY;
   }
 
-  /** Returns the stage this frame shows: a puzzle, a duel, the Playground, or the main hydra. */
+  /** Returns the stage this frame shows: puzzle, duel, Playground, or main hydra. */
   private scene(): number {
     const game = this.game;
     return game.puzzleShow.active ? PUZZLE : game.duelShow.active ? DUEL : game.gardenShow.open ? GARDEN : MAIN;

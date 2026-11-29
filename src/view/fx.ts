@@ -68,7 +68,7 @@ export class Fx {
     this.spawn(RING, x, y, size, RING_SECONDS, tint, delay);
   }
 
-  /** Sends a glyph of the given size over seconds along a path bowed sideways by bow of its length, after delay seconds; it fades in and out. */
+  /** Flies a glyph along a bowed path after a delay, fading in and out. */
   glyph(texture: Texture, x: number, y: number, tx: number, ty: number, size: number, seconds: number, tint: number, bow = 0, delay = 0, rotation = 0, tangent = false): void {
     const i = this.spawn(GLYPH, x, y, size, seconds, tint, delay);
     const s = this.sprites[i];

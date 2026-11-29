@@ -26,7 +26,7 @@ function moveTo(el: HTMLElement, x: number, y: number): void {
   if (el.style.top !== top) el.style.top = top;
 }
 
-/** Creates the Playground tab: milestones reached and toys in the panel, a label under each hydra and a card above the picked one on stage. */
+/** Creates the Playground tab: milestones and toys in the panel, labels on stage. */
 export function playgroundPage(game: Game, tabs: Tabs): Page {
   const root = h("section", "page");
   const miles = section(root, "Milestones");
@@ -61,7 +61,7 @@ export function playgroundPage(game: Game, tabs: Tabs): Page {
   let seen = -1;
   const reachedAt = (s: State, m: MilestoneSpec): boolean => s.playground.milestones.includes(m.id);
 
-  /** Fills the card for milestone i and sets it above its hydra, or beside it where there is no room above. */
+  /** Fills the card of milestone i and sets it above or beside its hydra. */
   const showCard = (i: number): void => {
     const m = MILESTONES[i];
     const spot = game.playgroundSpot(i);

@@ -10,7 +10,7 @@ const SIDE_LEAF_MAX = 6;
 const SIDE_BRANCH_MAX = 5;
 const LIFT = 3;
 
-/** Caps visible ends: the focus path opens first, then levels breadth-first, then runs expand within budget. */
+/** Caps visible ends: the focus path first, then levels breadth-first, then runs. */
 export class Folder {
   private readonly leaves = new Float64Array(MAX);
   private readonly first = new Int16Array(MAX);
@@ -42,7 +42,7 @@ export class Folder {
   private focusOut = -1;
   private lifted = false;
 
-  /** Folds buf to cap; the focus run at depth lift shows up to three more copies; returns whether it did. */
+  /** Folds buf to the cap, opening the focus run; returns whether it folded. */
   fold(buf: TreeBuf, cap: number, expand = false, lift = 0): boolean {
     const n = buf.count;
     this.lifted = false;
@@ -82,7 +82,7 @@ export class Folder {
     }
   }
 
-  /** Marks each run of identical adjacent siblings with its first member as lead and its first-joined member as eldest. */
+  /** Marks each run of identical siblings with its lead and its eldest member. */
   private groupRuns(buf: TreeBuf, n: number): void {
     const { shape, rank } = buf;
     for (let p = 0; p < n; p++) {
@@ -178,7 +178,7 @@ export class Folder {
     return total;
   }
 
-  /** Expands runs deepest level first within cap; when expand is set, large runs also partially expand. */
+  /** Expands runs deepest level first within the cap, partly opening large runs when asked. */
   private splitRuns(buf: TreeBuf, cap: number, total: number, expand: boolean, lift: number): void {
     let usedNodes = expand ? this.subNodes(0) : 0;
     const passes = expand ? 2 : 1;

@@ -70,7 +70,7 @@ function fillUv(uvs: Float32Array, at: number, verts: number, tone: number, alph
   }
 }
 
-/** Tapered cubic ribbons from every node to its parent, drawn as one mesh; a neck standing for two or three copies adds lens strands that bow out beside it. */
+/** Tapered ribbons from every node to its parent in one mesh, with lens strands. */
 export class Necks {
   readonly mesh: Mesh;
   readonly lens: Mesh;
@@ -81,7 +81,7 @@ export class Necks {
   private readonly tone = new Uint8Array(SLOTS);
   private readonly alpha = new Float32Array(SLOTS).fill(1);
   private readonly strands = new Uint8Array(SLOTS);
-  /** Per strand: how far it has opened, seconds since it dropped off (negative while attached), and its written alpha. */
+  /** Per strand: how far it opened, seconds since it dropped off, and its alpha. */
   private readonly lensOpen = new Float32Array(SLOTS * 2);
   private readonly lensDrop = new Float32Array(SLOTS * 2).fill(-1);
   private readonly lensAlpha = new Float32Array(SLOTS * 2);

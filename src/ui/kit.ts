@@ -92,7 +92,7 @@ export interface ChallengeRow {
 
 const rulesHtml = (rule: string): string => rule.split(" · ").map((r) => `<span>${challengeProse(r)}</span>`).join(" ");
 
-/** Appends a Challenge row: glyph, completions, reward with its value, goal, and entry over the rules. */
+/** Appends a Challenge row: glyph, completions, reward, goal, and entry over the rules. */
 export function challengeRow(parent: HTMLElement, idHtml: string, rule: string, reward: string, entry: Guarded): ChallengeRow {
   const el = h("div", "chal");
   const id = h("span", "chal-id");
@@ -140,7 +140,7 @@ export function lock(u: Upgrade): void {
 
 const shownOnce = new WeakSet<HTMLElement>();
 
-/** Shows an upgrade as bought, flashing a purchase seen live, and enables it while it can be bought. */
+/** Shows an upgrade as bought, flashing live purchases, and enables it while affordable. */
 export function setUpgrade(u: Upgrade, can: boolean, bought: boolean): void {
   if (bought && shownOnce.has(u.el) && !u.el.classList.contains("bought")) replay(u.el, "got");
   shownOnce.add(u.el);

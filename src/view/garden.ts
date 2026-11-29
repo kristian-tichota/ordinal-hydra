@@ -34,10 +34,10 @@ const TOY_ODDS = 1;
 const GLANCE = 0.45;
 const GLANCE_CELLS = 3;
 
-/** Height of the rolling ground above its lowest line, as a share of the hill, at u in [0, 1] across the stage. */
+/** Height of the rolling ground, as a share of the hill, at u across. */
 const hill = (u: number): number => 0.55 + 0.3 * Math.sin(TAU * u + 0.4) + 0.15 * Math.sin(Math.PI * 5 * u + 1.1);
 
-/** The playground: one hydra per reached milestone in a row along a rolling ground, toys, and heads that choose how to play. */
+/** The playground: a row of milestone hydras on rolling ground, with toys and pastimes. */
 export class GardenShow implements Field {
   /** True while the playground's tab is open. */
   open = false;
@@ -202,7 +202,7 @@ export class GardenShow implements Field {
     return this.ground - this.rise * hill(Math.min(1, Math.max(0, u)));
   }
 
-  /** Returns the foot of milestone i's hydra, below its body, and the top of its hydra, or null while the garden is off stage. */
+  /** Returns the foot and top of milestone i's hydra, or null while off stage. */
   spot(i: number): { x: number; foot: number; top: number } | null {
     return this.placed && this.onStage ? { x: this.cx[i], foot: this.gy[i] + VIEW.bodyRadius * this.scale * (1 - SINK), top: this.tip[i] } : null;
   }
@@ -239,7 +239,7 @@ export class GardenShow implements Field {
     if (cursor !== this.cursor) this.canvas.style.cursor = this.cursor = cursor;
   }
 
-  /** Lays out the row along the rolling ground at one shared scale, the ground line, and the seeds. */
+  /** Lays out the row of hydras, the ground line, and the seeds at one scale. */
   private place(): void {
     this.placed = true;
     this.left = this.viewX + PAD;
@@ -326,7 +326,7 @@ export class GardenShow implements Field {
     for (let i = 0; i < COUNT; i++) if (this.headN[i] > 0) this.headY[i] /= this.headN[i];
   }
 
-  /** Picks the next pastime of head h: mostly rest, sometimes a huddle with a neighbouring hydra, or a toy, nearer toys more often. */
+  /** Picks the next pastime of head h: mostly rest, sometimes a huddle or a toy. */
   private choose(h: number): void {
     const near = this.neighbour(this.spec[h]);
     let toys = 0;
@@ -351,7 +351,7 @@ export class GardenShow implements Field {
     this.claim(h, TOY + k, rand(3, 6));
   }
 
-  /** Returns one of the two reached hydras nearest hydra i along the row, the nearer more often, or −1. */
+  /** Returns one of the two reached hydras nearest hydra i, or −1. */
   private neighbour(i: number): number {
     let a = -1;
     let b = -1;
@@ -436,7 +436,7 @@ export class GardenShow implements Field {
     v.lure(this.slot[h], this.tx[h], this.ty[h], this.pullOf[h] * w, lookX, lookY, look, joy * w, quick * w);
   }
 
-  /** Picks up the toy under a screen point, or else selects the reached milestone there and pokes its hydra; elsewhere it clears the selection. */
+  /** Picks up the toy at a point, or selects and pokes the milestone hydra there. */
   press(x: number, y: number): void {
     if (this.toys.grab(x, y, this)) return;
     const i = Math.floor((x - this.left) / this.cell);

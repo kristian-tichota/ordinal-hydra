@@ -264,7 +264,7 @@ export class PuzzleMarks extends PuzzleBoard {
     this.minusMark.scale.set((VIEW.bodyRadius * this.view2.scale * 0.92) / EMBLEM_SIZE);
   }
 
-  /** Writes what cutting the aimed node does: ×n regrown copies, ±1 on n for a falling head, or a lowered label. */
+  /** Writes what cutting the aimed node does: regrown copies, a change of n, or Drain. */
   protected label(id: number, side: Side): void {
     const run = this.run!;
     const p = run.pos;

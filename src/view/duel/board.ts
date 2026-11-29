@@ -45,7 +45,7 @@ export class DuelBoard extends DuelStage {
     });
   }
 
-  /** Labels the cut of a lesson beat with its effect on the counter and on the neck. */
+  /** Labels the cut of a lesson beat with its effect on counter and neck. */
   protected mark(before: Battle, after: Battle): void {
     const top = before.ord[this.fighter.canopy ? 0 : before.ord.length - 1];
     if (!top) return;

@@ -30,7 +30,7 @@ const TAIL_STEPS = 600;
 const TAIL_RUNS = 48;
 const LAND_COST = 8;
 
-/** Returns the rate, rising from 1 over span, that plays rest beat seconds in left seconds. */
+/** Returns the rate, rising from 1 over span, that plays rest seconds in left. */
 export function paceRate(rest: number, left: number, span: number): number {
   if (rest <= left) return 1;
   const x = clamp01(1 - left / span);
@@ -89,10 +89,10 @@ export class Plan {
   /** Fight of the hydra that the first Spire stem carries, while that stem stands. */
   private inner: Plan | null = null;
   private stem: Ord = ZERO;
-  /** Waiting stems that one cut of a head on the stem adds, and the stems waiting. */
+  /** Stems that one cut on the stem adds, and the stems now waiting. */
   private spawn = 0;
   private queue = 0;
-  /** Whether cuts of heads on the stem raise the counter: the stem is seared and regrows no stem. */
+  /** Whether cuts on the stem raise the counter because the seared stem regrows none. */
   private counted = false;
   private landing = false;
   private count = 0;
@@ -255,7 +255,7 @@ export class Plan {
     this.mark(before, this.battle);
   }
 
-  /** Returns the shown root runs of b; a run past exact counting has an endless count. */
+  /** Returns the shown root runs of b; runs past exact counting are endless. */
   terms(b: Battle): Term[] {
     const src = this.fighter.canopy && b.canopy ? b.canopy : b.ord;
     const out: Term[] = [];
@@ -352,7 +352,7 @@ export class Plan {
     return heads;
   }
 
-  /** Plays one beat of the hydra on the Spire stem and counts the stems that it adds. */
+  /** Plays one beat of the hydra on the Spire stem and counts added stems. */
   private crown(fronds: Fronds, inner: Plan, group: number): boolean {
     this.from = this.battle;
     this.count++;
@@ -410,7 +410,7 @@ export class Plan {
     fronds.morph(NONE, this.runs());
   }
 
-  /** Returns the root runs left when the first stem is spent: its bare head and the smallest waiting stems. */
+  /** Returns the root runs left once the stem is spent, smallest waiting stems included. */
   private tail(): Ord {
     const spent: Ord = [{ exp: ZERO, coef: 1 }];
     if (this.spawn === 0) return spent;
