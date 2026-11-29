@@ -4,12 +4,12 @@
 
 - Beyond `ε₀` the labels follow the Ordinal Markup scale. Growth is not a hydra operation there; duels play the Buchholz battle.
 - Slow-growing counts on Buchholz hydras are ranked by an estimate of the Girard–Wainer level shift.
-- The pacing bot plays from a new save into the Singularity layer; Booster upgrade 24 is not reached, so the Omega Challenges and the Incrementyverse are played from prepared saves (`--from`).
-- Arena tiers end before the first Factor Boost; `ψ`-scale tiers on exact Buchholz hydras are planned.
+- From a new save the pacing bot reaches the Incrementyverse portal but not the `10⁵⁴⁰` best Incrementy that entry needs; the Incrementyverse is played from a prepared save (`--from verse`).
+- Arena tiers end before the first Factor Boost. Past their bounds, Zeus trims every hydra to its class limit; a separate `ψ`-stage Arena is proposed.
 
 ## Next Layers
 
-1. An ending in the Incrementyverse that lifts the hydra through labels 3 to `ω`, up to `ψ₀(ε_(Ω_ω+1))`.
+1. An ending that lifts the hydra past label 2 through transfinite labels, from the Singularity to the Incrementyverse, up to the extended Buchholz ordinal.
 
 ## Arena Extensions
 

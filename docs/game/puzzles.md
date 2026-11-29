@@ -20,7 +20,7 @@ Puzzles form a left-to-right directed graph across 8 columns. One puzzle opens a
 | count ≥ T | 9 | Scarce cuts, portals, and Dual Hydras |
 | count = T | 5 | Counter value at each harvest and Drain firewalls; T lies strictly below budget maximum |
 | count ≤ T | 2 | Brand or Crab contest |
-| at most K cuts | 1 | Crowned hydra at `n₀ = 1` where final count is invariant |
+| at most K cuts | 1 | Hydra with labelled heads at `n₀ = 1` where final count is invariant |
 | Target silhouette | 3 | Exact tree sculpting using Freeze, portals, Drain, Brand, and Dual Hydras |
 
 ## Tools, Portals, and Dual Hydras
