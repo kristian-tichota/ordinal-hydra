@@ -23,7 +23,6 @@ const SHAPE = ["tapple", "tlemma"];
 
 const clockText = (centi: number): string => times(centi / 100, 2);
 const purseHtml = (key: number): string => `${appleCost(Math.floor(key / PRICE_KEY))} ${ICON.lemmas}${key % PRICE_KEY}`;
-const factorText = (centi: number): string => times(centi / 100, 2);
 const rootText = (n: number): string => `${n}/${ROOT.costs.length}`;
 
 /** Renders a price in Golden Apples and Lemmas, leaving out a zero part. */
@@ -303,7 +302,7 @@ export function treePage(game: Game, confirm: Confirm, viewport: () => Box): Pag
       if (stage.hidden) return;
       layout();
       const clocks = routeClocks(s);
-      labels.forEach((l, r) => setTextOf(l.factor, Math.round(clocks[r] * 100), factorText));
+      labels.forEach((l, r) => setTextOf(l.factor, Math.round(clocks[r] * 100), clockText));
       setText(rootLevel, rootText(s.tree.root));
       setClass(rootNode, "tn-held", s.tree.root > 0);
       const next = ROOT.costs[s.tree.root];

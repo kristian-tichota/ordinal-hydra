@@ -5,6 +5,7 @@ import { ICON } from "./format";
 import type { View } from "./kit";
 
 export const TAB = { markup: 0, boosters: 1, challenges: 2, collapse: 3, verse: 4, arena: 5, puzzles: 6, tree: 7, playground: 8, options: 9 } as const;
+export type TabId = keyof typeof TAB;
 
 const DENSE_TABS = 6;
 const SPLIT_MIN_PX = 1120;
@@ -63,13 +64,21 @@ export interface Page extends View {
   readonly stage?: boolean;
 }
 
-interface Tab {
+export interface TabSpec {
   readonly name: string;
-  readonly utility: boolean;
-  readonly button: HTMLButtonElement;
-  readonly page: Page;
   readonly visible: (s: State) => boolean;
+  readonly page: Page;
+  readonly icon: string;
+  /** Shows only the icon. */
+  readonly utility?: boolean;
+  /** Whether the tab may stay open beside another; true by default. */
+  readonly pinnable?: boolean;
+}
+
+interface Tab extends TabSpec {
+  readonly utility: boolean;
   readonly pinnable: boolean;
+  readonly button: HTMLButtonElement;
 }
 
 /** Marks a tab button as selected. */
@@ -126,9 +135,11 @@ export class Tabs {
     return this.isPrimed;
   }
 
-  /** Adds a tab shown while visible holds; utility tabs show only their icon; an unpinnable tab never stays open beside another. */
-  add(name: string, visible: (s: State) => boolean, page: Page, icon = "", utility = false, pinnable = true): void {
+  /** Adds tab id, which MUST follow the order of TAB. */
+  add(id: TabId, spec: TabSpec): void {
     const i = this.tabs.length;
+    if (TAB[id] !== i) throw new Error(`Tab ${id} added at position ${i}`);
+    const { name, page, icon, utility = false, pinnable = true } = spec;
     let suppressClick = false;
     const b = button("", () => {
       if (suppressClick) {
@@ -144,11 +155,9 @@ export class Tabs {
       b.innerHTML = `${pinMark}${icon}`;
       b.classList.add("gear");
       b.setAttribute("aria-label", name);
-    } else if (icon) {
+    } else {
       b.innerHTML = `${pinMark}${icon}<span>${name}</span>`;
       b.classList.add("tab-icon");
-    } else {
-      b.innerHTML = `${pinMark}<span>${name}</span>`;
     }
     if (pinnable) this.bindHold(b, i, () => {
       suppressClick = true;
@@ -165,7 +174,7 @@ export class Tabs {
     page.root.setAttribute("aria-label", name);
     this.strip.append(b);
     this.pages.append(page.root);
-    this.tabs.push({ name, utility, button: b, page, visible, pinnable });
+    this.tabs.push({ ...spec, utility, pinnable, button: b });
     this.opened.push(false);
     this.revealed.push(false);
   }

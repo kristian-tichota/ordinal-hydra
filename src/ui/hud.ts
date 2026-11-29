@@ -10,7 +10,7 @@ import type { OmegaNum } from "../math/hyper";
 import { add, fromInt, nat, toHtml } from "../math/ordinal";
 import { psiHtml } from "../math/psi";
 import { h, put, replay, setClass, setHtml, setHtmlOf, setShown, setText } from "./dom";
-import { ICON, challengeName, challengeSvg, duration, fmt, omegaChallengeSvg, speedHtml, times } from "./format";
+import { ICON, appleCost, challengeName, challengeSvg, duration, fmt, laurelCost, omegaChallengeSvg, speedHtml, times } from "./format";
 import { begun, eta, nextGoal, progress, targetHtml } from "./status";
 import { TAB } from "./tabs";
 
@@ -33,8 +33,6 @@ export interface Hud {
 
 const challengeChipHtml = (c: number): string => `${challengeSvg(c)}${challengeName(c)}`;
 const opChipHtml = (op: number): string => `${ICON.op}${fmt(op)} OP`;
-const laurelHtml = (n: number): string => ICON.laurels + n;
-const appleHtml = (n: number): string => ICON.apples + n;
 const BOUNCE = 1.05;
 const verseChipHtml = (x: OmegaNum): string => ICON.incrementy + fmt(x);
 const etaText = (sec: number): string => `≈ ${duration(sec)}`;
@@ -271,9 +269,9 @@ export function buildHud(open: (tab: number) => void): Hud {
       setShown(verseChip, frozen);
       if (frozen) setHtmlOf(verseChip, s.verse.incrementy, verseChipHtml);
       setShown(laurelChip, laurelsEarned(s) > 0);
-      setHtmlOf(laurelChip, laurels(s), laurelHtml);
+      setHtmlOf(laurelChip, laurels(s), laurelCost);
       setShown(appleChip, applesEarned(s) > 0);
-      setHtmlOf(appleChip, apples(s), appleHtml);
+      setHtmlOf(appleChip, apples(s), appleCost);
       setShown(challengeChip, s.challenge > 0);
       setHtmlOf(challengeChip, s.challenge, challengeChipHtml);
       setClass(challengeChip, "ready", canComplete(s));
