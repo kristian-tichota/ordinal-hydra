@@ -1,6 +1,6 @@
 import Decimal from "break_eternity.js";
 import type { Container } from "pixi.js";
-import { ABILITY_CUES, OPPONENTS, PERKS, ROLE, type RuleId, VIEW } from "../../config";
+import { ABILITY_CUES, OPPONENTS, type OpponentSpec, PERKS, ROLE, type RuleId, VIEW } from "../../config";
 import { type DuelResult, goalStrength, opponent } from "../../game/arena";
 import { type Battle, cmpStrength, seek, strengthHtml } from "../../math/battle";
 import { numText } from "../../math/magnitude";
@@ -55,6 +55,16 @@ export class DuelShow extends DuelBeats {
     } else if (this.shift === OUT && this.aimed) this.bake();
     this.closing = false;
     const spec = opponent(result.style);
+    this.arm(result, onDone, lesson, spec);
+    const over = this.slain();
+    this.header(result, lesson, spec, over);
+    this.prepare(result, lesson, spec, over);
+    this.restart(result, lesson, over);
+    this.launch(result);
+  }
+
+  /** Sets the battle, plan, goal ladder, and result line of a duel. */
+  private arm(result: DuelResult, onDone: () => void, lesson: LessonCaption | null, spec: OpponentSpec): void {
     this.lesson = lesson !== null;
     this.plan.literal = this.lesson;
     const f = result.fighter;
@@ -78,12 +88,16 @@ export class DuelShow extends DuelBeats {
     this.finalHtml = strengthHtml(end);
     const gained = result.after > result.before;
     this.gained = gained;
-    const aimed = spec.tiers[result.before];
-    const targetText = aimed ? goalHtml(aimed.goal) : "";
     const perk = result.perks.length ? ` ${ICON.perk}${PERKS[result.perks[0]].name}` : "";
     this.verdict = lesson ? "" : gained ? `${result.after}/${spec.tiers.length} ${rewardHtml(result.laurels, result.apples)}${perk}` : `<b class="lost">Lost</b> · rest ${Math.ceil(result.restMs / 1000)} s`;
     this.tint = ROLE.foe;
-    const over = this.slain();
+  }
+
+  /** Writes the duel header, counter, and opening cues. */
+  private header(result: DuelResult, lesson: LessonCaption | null, spec: OpponentSpec, over: boolean): void {
+    const f = result.fighter;
+    const aimed = spec.tiers[result.before];
+    const targetText = aimed ? goalHtml(aimed.goal) : "";
     const duel = this.ui.duel;
     this.rootAnim?.cancel();
     duel.root.hidden = false;
@@ -107,6 +121,11 @@ export class DuelShow extends DuelBeats {
     for (const rule of RULES) if (this.rules[rule]) this.cues.push(ABILITY_CUES[rule]);
     this.cueIn = CUE_S;
     this.lullIn = 0;
+  }
+
+  /** Poses the duel hydra, its shadow, and its token for the first beat. */
+  private prepare(result: DuelResult, lesson: LessonCaption | null, spec: OpponentSpec, over: boolean): void {
+    const f = result.fighter;
     const fronds = this.fronds;
     for (const stage of [fronds, this.shadow]) {
       this.plan.pose(stage);
@@ -132,6 +151,12 @@ export class DuelShow extends DuelBeats {
     this.pale = 0;
     this.wash = 0;
     this.paint();
+  }
+
+  /** Resets the beat clock, the pacing look-ahead, and the counter. */
+  private restart(result: DuelResult, lesson: LessonCaption | null, over: boolean): void {
+    const f = result.fighter;
+    const from = f.rawN0 + (lesson ? f.brood : 0);
     this.active = true;
     this.phase = over ? FINISH : BLOWS;
     this.span = STAND_S;
@@ -151,7 +176,7 @@ export class DuelShow extends DuelBeats {
     this.played = 0;
     this.scoutMs = 0;
     this.scoutBeats = 0;
-    fronds.hold = 0;
+    this.fronds.hold = 0;
     this.rate = 1;
     this.refit = false;
     this.quiet = 0;
@@ -161,6 +186,12 @@ export class DuelShow extends DuelBeats {
     this.live = numText(from);
     this.write(this.live);
     if (lesson) this.frame();
+  }
+
+  /** Starts the change from the main hydra into the duel hydra. */
+  private launch(result: DuelResult): void {
+    const duel = this.ui.duel;
+    const f = result.fighter;
     this.lifted = !this.intro && f.aspects.includes("spire");
     this.boxed = this.lesson;
     this.aimS = NaN;
