@@ -5,7 +5,7 @@ import { log10Of } from "../../src/math/magnitude";
 import { type Build, FARM, GOAL_BUILDS, OP_BUILDS, fits, withBuild } from "./functions";
 import { DEEP_SHIFTS, GROWTH, WIDE_FUNCTION, WIDE_SHIFTS, topLevel } from "./shared";
 
-export const NARROW_SHIFTS = 6;
+const NARROW_SHIFTS = 6;
 
 /** Returns the guide's farm build for the top level that gains Dark Manifolds fastest. */
 export function farmBuild(s: State): Build {

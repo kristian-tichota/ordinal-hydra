@@ -126,7 +126,7 @@ export function rootClock(s: State): number {
 }
 
 /** Returns the tree's clock factor: the root times every route. */
-export function treeClock(s: State): number {
+function treeClock(s: State): number {
   return rootClock(s) * dilation(s) * recurrence(s) * fixedPoint(s) * induction(s);
 }
 
