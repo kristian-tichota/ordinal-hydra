@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { PUZZLES, type PuzzleSpec } from "../../src/config";
-import { type Goal, type Move, type Pos, type Run, begin, chance, enter, forced, freeze, goalOf, moves, nextPuzzle, play, puzzleOpen, puzzleShown, reply, sing, sit, slain, solvable, startPos, strike, total, undo, wonPos } from "../../src/game/puzzles";
+import { type Goal, type Move, type Pos, begin, goalOf, moves, play, slain, startPos, total, wonPos } from "../../src/game/puzzles/position";
+import { nextPuzzle, puzzleOpen, puzzleShown } from "../../src/game/puzzles/progress";
+import { type Run, enter, freeze, reply, sing, sit, strike, undo } from "../../src/game/puzzles/run";
+import { chance, forced, solvable } from "../../src/game/puzzles/solver";
 import { lemmasEarned } from "../../src/game/lemmas";
 import { fresh } from "../../src/game/state";
-import { type TermBattle, strikeTerm } from "../../src/math/battle";
+import type { TermBattle } from "../../src/math/battle/core";
+import { strikeTerm } from "../../src/math/battle/term";
 import * as Bu from "../../src/math/buchholz";
 import { type Hy, parse } from "../../src/math/cut";
 
