@@ -1,6 +1,7 @@
 import { Container, Rectangle, Sprite, Texture } from "pixi.js";
 import { ASPECTS, CURRENCY_GLYPHS, EMBLEM_GLYPHS, type Glyph, KITE, OPPONENTS, TOYS, TOY_GLYPHS } from "../config";
 import { ANGRY, BLINK, EXCITED, FEELS, HAPPY, SAD, SCARED, SLEEPY, WINCE } from "./mood";
+import { TAU } from "./num";
 
 type Draw = (g: CanvasRenderingContext2D) => void;
 
@@ -136,7 +137,7 @@ function lidded(g: CanvasRenderingContext2D, cx: number, cy: number, side: numbe
   polygon(g, [cx - side * w, lid + slope * w, cx + side * w, lid - slope * w, cx + side * w, cy + w, cx - side * w, cy + w]);
   g.clip();
   g.beginPath();
-  g.ellipse(cx, cy, rx, ry, tilt, 0, Math.PI * 2);
+  g.ellipse(cx, cy, rx, ry, tilt, 0, TAU);
   g.fill();
   g.restore();
 }
@@ -153,11 +154,11 @@ function eye(g: CanvasRenderingContext2D, feel: number, side: number): void {
       g.stroke();
       return;
     case EXCITED:
-      g.ellipse(cx, cy - 0.02 * u, 0.12 * u, 0.29 * u, side * 0.12, 0, Math.PI * 2);
+      g.ellipse(cx, cy - 0.02 * u, 0.12 * u, 0.29 * u, side * 0.12, 0, TAU);
       g.fill();
       g.globalCompositeOperation = "destination-out";
       g.beginPath();
-      g.arc(cx - side * 0.03 * u, cy - 0.13 * u, 0.05 * u, 0, Math.PI * 2);
+      g.arc(cx - side * 0.03 * u, cy - 0.13 * u, 0.05 * u, 0, TAU);
       g.fill();
       g.globalCompositeOperation = "source-over";
       return;
@@ -167,10 +168,10 @@ function eye(g: CanvasRenderingContext2D, feel: number, side: number): void {
       return lidded(g, cx, cy + 0.08 * u, side, 0.1 * u, 0.21 * u, -side * 0.1, cy - 0.02 * u, -1);
     case SCARED:
       g.lineWidth = 0.055 * u;
-      g.arc(cx, cy, 0.15 * u, 0, Math.PI * 2);
+      g.arc(cx, cy, 0.15 * u, 0, TAU);
       g.stroke();
       g.beginPath();
-      g.arc(cx, cy, 0.055 * u, 0, Math.PI * 2);
+      g.arc(cx, cy, 0.055 * u, 0, TAU);
       g.fill();
       return;
     case SLEEPY:
@@ -182,10 +183,10 @@ function eye(g: CanvasRenderingContext2D, feel: number, side: number): void {
       g.stroke();
       return;
     case BLINK:
-      g.ellipse(cx, cy + 0.07 * u, 0.12 * u, 0.04 * u, 0, 0, Math.PI * 2);
+      g.ellipse(cx, cy + 0.07 * u, 0.12 * u, 0.04 * u, 0, 0, TAU);
       break;
     default:
-      g.ellipse(cx, cy, 0.08 * u, 0.24 * u, side * 0.12, 0, Math.PI * 2);
+      g.ellipse(cx, cy, 0.08 * u, 0.24 * u, side * 0.12, 0, TAU);
   }
   g.fill();
 }
@@ -244,7 +245,7 @@ export function createTextures(): Textures {
     disc: make(256, 256, (g) => {
       g.fillStyle = WHITE;
       g.beginPath();
-      g.arc(128, 128, DISC_RADIUS, 0, Math.PI * 2);
+      g.arc(128, 128, DISC_RADIUS, 0, TAU);
       g.fill();
     }),
     sparkle: make(96, 96, (g) => {
@@ -256,7 +257,7 @@ export function createTextures(): Textures {
       g.strokeStyle = WHITE;
       g.lineWidth = 16;
       g.beginPath();
-      g.arc(128, 128, RING_RADIUS, 0, Math.PI * 2);
+      g.arc(128, 128, RING_RADIUS, 0, TAU);
       g.stroke();
     }),
     arrow: make(ARROW.w, ARROW.h, (g) => {

@@ -1,7 +1,7 @@
 import { Container, Graphics, type Sprite } from "pixi.js";
 import { ROLE, SOLARIZED, VIEW } from "../config";
 import { Drift } from "./drift";
-import { TAU, mix } from "./num";
+import { TAU, clamp01, mix } from "./num";
 import type { Palette } from "./palette";
 import { LIVE, SLOTS, type Slots } from "./slots";
 import { Spring } from "./spring";
@@ -126,7 +126,7 @@ export class ChallengeFx {
 
   /** Returns the blended readiness in [0, 1]. */
   get readyWeight(): number {
-    return Math.max(0, Math.min(1, this.ready.value));
+    return clamp01(this.ready.value);
   }
 
   /** Sets the active Challenge id (0 through 9), completion readiness, and live mechanical intensity. */
@@ -144,7 +144,7 @@ export class ChallengeFx {
       this.id = id;
     }
     this.readyGoal = id > 0 && ready ? 1 : 0;
-    this.intensityGoal = id > 0 ? Math.max(0, Math.min(1, intensity)) : 0;
+    this.intensityGoal = id > 0 ? clamp01(intensity) : 0;
     return crossedReady;
   }
 
@@ -162,14 +162,14 @@ export class ChallengeFx {
   /** Advances transitions and updates scalar visual modifiers for the current frame. */
   step(dt: number): void {
     const goal = this.id > 0 ? 1 : 0;
-    const w = Math.max(0, Math.min(1, this.presence.step(goal, FADE_W, dt)));
+    const w = clamp01(this.presence.step(goal, FADE_W, dt));
     if (goal === 0 && w < 0.005) {
       this.presence.set(0);
       this.shown = 0;
       this.clearParticles();
     }
-    const r = Math.max(0, Math.min(1, this.ready.step(this.readyGoal, READY_W, dt)));
-    const p = Math.max(0, Math.min(1, this.intensity.step(this.intensityGoal, INTENSITY_W, dt)));
+    const r = clamp01(this.ready.step(this.readyGoal, READY_W, dt));
+    const p = clamp01(this.intensity.step(this.intensityGoal, INTENSITY_W, dt));
     const c = w > 0.005 ? this.shown : 0;
 
     this.wash = 0;
@@ -285,9 +285,9 @@ export class ChallengeFx {
 
   /** Positions and tints all attached Challenge visuals for the current frame. */
   draw(slots: Slots, bodyRadius: number, beat: number, camScale: number, dt: number, time: number): void {
-    const w = Math.max(0, Math.min(1, this.presence.value));
-    const r = Math.max(0, Math.min(1, this.ready.value));
-    const p = Math.max(0, Math.min(1, this.intensity.value));
+    const w = clamp01(this.presence.value);
+    const r = clamp01(this.ready.value);
+    const p = clamp01(this.intensity.value);
     const c = w > 0.005 ? this.shown : 0;
     const scale = bodyRadius / R;
     const boost = Math.min(2.6, 1 / Math.max(0.32, camScale));

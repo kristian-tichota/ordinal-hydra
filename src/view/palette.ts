@@ -4,6 +4,8 @@ import { HEAD_TONES } from "./textures";
 import { OMEGA, BHO } from "./tree";
 
 export const TONES = 8;
+/** Rate at which a hydra eases to and from its pale wash. */
+export const WASH_W = 7;
 const PALE = 0.42;
 const DEPTH_TONES = HEAD_TONES - 2;
 const OMEGA_TONE = DEPTH_TONES;

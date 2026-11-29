@@ -31,7 +31,6 @@ import { toastStack } from "./toasts";
 import { portalTransition } from "./transition";
 
 export type { AutoLimit, Autoprestiger, Game, SettingKey, Switch, Ui } from "./contract";
-export { duration } from "./format";
 export { HOTKEYS, type Hotkey, keyCode } from "./keys";
 export { TAB } from "./tabs";
 

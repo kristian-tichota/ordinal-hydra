@@ -1,13 +1,12 @@
 import { VIEW } from "../config";
 import type { PNode } from "../math/psi";
-import { childKey } from "./num";
+import { EXACT, childKey } from "./num";
 import { Folder } from "./fold";
 import { FanLayout } from "./layout";
 
 const MAX = VIEW.maxNodes;
 const MAX_DEPTH = 60;
 const ROOT_KEY = 0x51ed270b;
-const EXACT = 2 ** 53;
 const NOISE = 2 ** -50;
 const LOOSE_HEADS = 24;
 

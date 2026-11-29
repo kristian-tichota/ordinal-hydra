@@ -3,7 +3,7 @@ import { type PuzzleSpec, ROLE, SOLARIZED, VIEW } from "../../config";
 import { type Side, aim, slain } from "../../game/puzzles";
 import type { PuzzleOverlay } from "../../ui/contract";
 import { replay, setClass, setShown, setText } from "../../ui/dom";
-import { reducedMotion, replayAnim } from "../anim";
+import { PUZZLE_COUNTER as PULSE, reducedMotion, replayAnim } from "../anim";
 import { Spring } from "../spring";
 import { DISC_RADIUS, EMBLEM_SIZE, GLOW_SIZE, PILL_RADIUS, RING_RADIUS, type Textures, centered } from "../textures";
 import { FOLD, FOLD2, PuzzleBoard } from "./board";
@@ -17,8 +17,6 @@ const SOLVED = "Solved";
 const MISSED = "Missed";
 const SPENT = "Out of cuts";
 const OVERGROWN = "Overgrown";
-const TICK: Keyframe[] = [{ transform: "scale(1.16)" }, { transform: "scale(1)" }];
-const FALL: Keyframe[] = [{ transform: "translateY(-0.4em) scale(1.2)", opacity: 0.35 }, { transform: "none", opacity: 1 }];
 
 /** Marks around the foe hydras: portals, polarity, aim tag, Crab token, badge, and counters. */
 export class PuzzleMarks extends PuzzleBoard {
@@ -166,14 +164,14 @@ export class PuzzleMarks extends PuzzleBoard {
     o.count.textContent = String(display);
     setClass(o.count, "frozen", pos.frozen && !this.judged);
     if (this.prevDisplay >= 0 && display !== this.prevDisplay) {
-      this.countAnim = replayAnim(o.count, this.countAnim, display > this.prevDisplay ? TICK : FALL, display > this.prevDisplay ? 170 : 340);
+      this.countAnim = replayAnim(o.count, this.countAnim, display > this.prevDisplay ? PULSE.tick : PULSE.fall, display > this.prevDisplay ? PULSE.tickMs : PULSE.fallMs);
     }
     this.prevDisplay = display;
 
     const showTotal = pos.bank > 0 && !addBank;
     o.total.textContent = addBank ? "final n" : pos.frozen && !this.judged ? "frozen" : showTotal ? `+${pos.bank} banked` : "regrowth";
     setClass(o.total, "strong", showTotal || (pos.frozen && !this.judged));
-    if (showTotal && pos.bank !== this.prevBank) this.totalAnim = replayAnim(o.total, this.totalAnim, TICK, 180);
+    if (showTotal && pos.bank !== this.prevBank) this.totalAnim = replayAnim(o.total, this.totalAnim, PULSE.tick, PULSE.bankMs);
     this.prevBank = pos.bank;
 
     const showTurn = !this.judged && run.phase === "play" && run.seat !== null;

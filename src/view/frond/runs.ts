@@ -4,7 +4,7 @@ import { smooth } from "../num";
 import { SHOWN } from "./consts";
 
 /** Returns the drawn size of a run: its count, or Infinity past the drawn copies. */
-export function num(count: number): number {
+export function drawnCount(count: number): number {
   return count <= SHOWN ? count : Infinity;
 }
 

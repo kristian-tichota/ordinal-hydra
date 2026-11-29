@@ -1,7 +1,7 @@
 import { Container, type Sprite } from "pixi.js";
 import { ROLE, SOLARIZED } from "../../config";
 import type { Ui } from "../../ui/ui";
-import { mix, smooth } from "../num";
+import { clamp01, mix, smooth } from "../num";
 import { Fronds } from "../frond";
 import type { HydraView } from "../hydra";
 import { Figure, Muster, Tracer } from "../muster";
@@ -181,7 +181,7 @@ export class DuelStage {
   protected entering(dt: number): void {
     this.shifted += dt;
     const lead = this.fromView ? EYES_S : 0;
-    const t = Math.max(0, Math.min(1, (this.shifted - lead) / (ENTER_S - lead)));
+    const t = clamp01((this.shifted - lead) / (ENTER_S - lead));
     this.view.world.alpha = this.fromView ? 1 - smooth(this.shifted / EYES_S) : 0;
     this.token.alpha = smooth(t * 2);
     this.muster.draw(this.pen, (this.mustered = t), this.view.world.alpha);

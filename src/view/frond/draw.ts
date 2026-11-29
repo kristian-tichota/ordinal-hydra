@@ -140,34 +140,31 @@ export class FrondDraw extends FrondLayout {
     const tailF = Math.max(0, headF - span);
     const S = this.os;
     const wMax = SLASH_W * S + 0.8;
-    const sampleX = (f: number): number => {
-      const i0 = Math.floor(f);
-      const i1 = Math.min(n - 1, i0 + 1);
-      return this.tipX[i0] + (this.tipX[i1] - this.tipX[i0]) * smooth(f - i0);
-    };
-    const sampleY = (f: number): number => {
-      const i0 = Math.floor(f);
-      const i1 = Math.min(n - 1, i0 + 1);
-      return this.tipY[i0] + (this.tipY[i1] - this.tipY[i0]) * smooth(f - i0);
-    };
-    const leadX = sampleX(headF);
-    const leadY = sampleY(headF);
+    const leadX = this.tipAt(this.tipX, headF);
+    const leadY = this.tipAt(this.tipY, headF);
     if (headF - tailF <= 0.04) {
       this.drawCrescent(leadX, leadY, this.ta, this.ts, clamp(progress * 2.5, 0.1, 0.9), env * 0.88);
       return;
     }
-    let px = sampleX(tailF);
-    let py = sampleY(tailF);
+    let px = this.tipAt(this.tipX, tailF);
+    let py = this.tipAt(this.tipY, tailF);
     for (let i = 1; i <= SLASH_SEGS; i++) {
       const frac = i / SLASH_SEGS;
       const f = tailF + (headF - tailF) * frac;
-      const qx = sampleX(f);
-      const qy = sampleY(f);
+      const qx = this.tipAt(this.tipX, f);
+      const qy = this.tipAt(this.tipY, f);
       const taper = Math.sin(frac * Math.PI * 0.85);
       this.pen.stroke(px, py, qx, qy, wMax * (0.28 + 0.72 * taper), FOE, env * 0.9 * (0.3 + 0.7 * frac));
       px = qx;
       py = qy;
     }
+  }
+
+  /** Samples tip coordinates at fractional index f, easing between neighbours. */
+  private tipAt(tips: Float64Array, f: number): number {
+    const i0 = Math.floor(f);
+    const i1 = Math.min(this.tipCount - 1, i0 + 1);
+    return tips[i0] + (tips[i1] - tips[i0]) * smooth(f - i0);
   }
 
   /** Draws a run at place v from copy `from`, advanced by p, up to limit. */

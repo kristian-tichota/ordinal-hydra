@@ -7,6 +7,7 @@ import { psiTree } from "../math/psi";
 import type { Fx } from "./fx";
 import { HydraView } from "./hydra";
 import { EXCITED } from "./mood";
+import { TAU } from "./num";
 import { DISC_RADIUS, type Textures, centered } from "./textures";
 import { BRISK, type Field, HUDDLE, IDLE, TOY, Toys, rand } from "./toys";
 import { TreeBuf, buildNumber, buildPsi } from "./tree";
@@ -34,7 +35,7 @@ const GLANCE = 0.45;
 const GLANCE_CELLS = 3;
 
 /** Height of the rolling ground above its lowest line, as a share of the hill, at u in [0, 1] across the stage. */
-const hill = (u: number): number => 0.55 + 0.3 * Math.sin(Math.PI * 2 * u + 0.4) + 0.15 * Math.sin(Math.PI * 5 * u + 1.1);
+const hill = (u: number): number => 0.55 + 0.3 * Math.sin(TAU * u + 0.4) + 0.15 * Math.sin(Math.PI * 5 * u + 1.1);
 
 /** The playground: one hydra per reached milestone in a row along a rolling ground, toys, and heads that choose how to play. */
 export class GardenShow implements Field {
@@ -298,7 +299,7 @@ export class GardenShow implements Field {
         this.task[h] = IDLE;
         this.timer[h] = rand(0.5, 3);
         this.weight[h] = 0;
-        this.turn[h] = rand(0, Math.PI * 2);
+        this.turn[h] = rand(0, TAU);
       }
     }
     this.toys.forget();

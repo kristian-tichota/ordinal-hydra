@@ -1,5 +1,5 @@
 import type { Sprite } from "pixi.js";
-import { clamp } from "../num";
+import { TAU, clamp } from "../num";
 import type { Fetch } from "./fetch";
 import { type Field, GRAVITY, type Hand, HOOP, STRAIN, TOY, aimAt, partner, rand, reaches, shade, touches } from "./field";
 
@@ -96,7 +96,7 @@ export class Hoop {
       const arc = 70 * s + 0.3 * Math.abs(tx - this.hoopX0);
       this.hoopX = this.hoopX0 + (tx - this.hoopX0) * t;
       this.hoopY = this.hoopY0 + (ty - this.hoopY0) * t - arc * 4 * t * (1 - t);
-      squash = 0.55 + 0.45 * Math.abs(Math.cos(t * Math.PI * 2));
+      squash = 0.55 + 0.45 * Math.abs(Math.cos(t * TAU));
       if (t >= 1) this.hold(c, f);
     } else {
       this.hoopVY += GRAVITY * s * dt;

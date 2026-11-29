@@ -6,9 +6,9 @@ import { DYING, LIVE, SLOTS, type Slots } from "./slots";
 import { Spring, settle } from "./spring";
 import { DISC_RADIUS, EMBLEM_SIZE, type Textures, centered } from "./textures";
 
-export const HYDRIA = 0;
-export const SPIRE = 1;
-export const AEGIS = 2;
+const HYDRIA = 0;
+const SPIRE = 1;
+const AEGIS = 2;
 
 const SHOW_W = 9;
 const BLOBS = VIEW.headCap;

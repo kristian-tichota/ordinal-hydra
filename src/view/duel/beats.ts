@@ -4,10 +4,11 @@ import { ABILITY_CUES, type Cue } from "../../config";
 import { BLOW, HEADS, type Strength, strengthHtml } from "../../math/battle";
 import { numText } from "../../math/magnitude";
 import { type Term, cmp, nat, natSum } from "../../math/ordinal";
-import { reducedMotion, replayAnim } from "../anim";
+import { DUEL_COUNTER, reducedMotion, replayAnim } from "../anim";
 import { Fronds, IDLE, SOW, SWEEP } from "../frond";
+import { clamp01 } from "../num";
 import { FULL, Plan, RATE_MAX, WHOLE, paceRate } from "../plan";
-import { BUMP, BUMP_MS, DuelBoard, TICK, TICK_MS } from "./board";
+import { DuelBoard } from "./board";
 import { FADE, IN, OUT } from "./stage";
 
 export const BLOWS = 0;
@@ -200,7 +201,7 @@ export class DuelBeats extends DuelBoard {
     if (this.early) fronds.armed = true;
     if (plan.battle.collapsed) this.rate = 1;
     this.played += fronds.dur;
-    fronds.hold = Math.max(0, Math.min(1, (this.rate - HOLD_FROM) / (HOLD_FULL - HOLD_FROM)));
+    fronds.hold = clamp01((this.rate - HOLD_FROM) / (HOLD_FULL - HOLD_FROM));
     if (plan.won) this.finalHtml = strengthHtml(plan.won);
     this.refit = true;
     this.beating = true;
@@ -246,7 +247,7 @@ export class DuelBeats extends DuelBoard {
     const html = numText(this.fighter.rawN0 + this.fighter.brood - k);
     this.live = html;
     this.write(html);
-    this.countAnim = replayAnim(this.ui.duel.count, this.countAnim, TICK, TICK_MS);
+    this.countAnim = replayAnim(this.ui.duel.count, this.countAnim, DUEL_COUNTER.tick, DUEL_COUNTER.tickMs);
   }
 
   /** Counts the beat that landed and sounds the rules it set off. */
@@ -349,7 +350,7 @@ export class DuelBeats extends DuelBoard {
     this.span = this.plan.reached ? WON_HOLD_S : HOLD_S;
     this.write(`Σ ${this.finalHtml}`);
     duel.count.classList.toggle("lost", !this.gained && !this.lesson);
-    this.countAnim = replayAnim(duel.count, this.countAnim, BUMP, BUMP_MS);
+    this.countAnim = replayAnim(duel.count, this.countAnim, DUEL_COUNTER.bump, DUEL_COUNTER.bumpMs);
     if (this.gained) duel.goal.classList.add("won");
     duel.verdict.innerHTML = this.verdict;
     if (!this.gained && !this.lesson) sound.play("miss");

@@ -5,19 +5,10 @@ import { goalStrength } from "../../game/arena";
 import { type Battle, type Fighter, type Rules, type Strength, bloodDrain, cmpStrength, shown, strengthHtml, tally } from "../../math/battle";
 import { bigText, numText } from "../../math/magnitude";
 import { isSucc, isZero } from "../../math/ordinal";
-import { replayAnim } from "../anim";
+import { DUEL_COUNTER as PULSE, replayAnim } from "../anim";
 import { Plan } from "../plan";
 import { DuelStage } from "./stage";
 
-export const BUMP: Keyframe[] = [{ transform: "scale(1.3)" }, { transform: "scale(1)" }];
-export const TICK: Keyframe[] = [{ transform: "scale(1.12)" }, { transform: "scale(1)" }];
-const FALL: Keyframe[] = [
-  { transform: "translateY(-0.15em) scale(1.25)", transformOrigin: "50% 0", opacity: 0.3 },
-  { transform: "none", transformOrigin: "50% 0", opacity: 1 },
-];
-export const BUMP_MS = 280;
-export const TICK_MS = 180;
-const FALL_MS = 420;
 const MARK_RISE = 62;
 const MARK_BAND = 70;
 const MARK_LEFT = 80;
@@ -84,7 +75,7 @@ export class DuelBoard extends DuelStage {
     if (html === this.live) return;
     this.live = html;
     this.write(html);
-    this.countAnim = replayAnim(this.ui.duel.count, this.countAnim, FALL, FALL_MS);
+    this.countAnim = replayAnim(this.ui.duel.count, this.countAnim, PULSE.fall, PULSE.fallMs);
   }
 
   private strength(): Strength | null {
@@ -95,13 +86,13 @@ export class DuelBoard extends DuelStage {
     this.ui.duel.count.classList.remove("frozen");
     this.live = html;
     this.write(html);
-    this.countAnim = replayAnim(this.ui.duel.count, this.countAnim, dropped ? FALL : TICK, dropped ? FALL_MS : TICK_MS);
+    this.countAnim = replayAnim(this.ui.duel.count, this.countAnim, dropped ? PULSE.fall : PULSE.tick, dropped ? PULSE.fallMs : PULSE.tickMs);
   }
 
   private setSum(html: string): void {
     this.sum = html;
     this.ui.duel.total.innerHTML = `Σ ${html}`;
-    this.totalAnim = replayAnim(this.ui.duel.total, this.totalAnim, TICK, TICK_MS);
+    this.totalAnim = replayAnim(this.ui.duel.total, this.totalAnim, PULSE.tick, PULSE.tickMs);
   }
 
   protected write(html: string): void {
@@ -135,7 +126,7 @@ export class DuelBoard extends DuelStage {
     if (this.goalAt === from) return;
     if (fresh) this.ui.duel.goal.classList.add("won");
     sound.play(fresh ? "win" : "goal");
-    if (this.sum) this.totalAnim = replayAnim(this.ui.duel.total, this.totalAnim, BUMP, BUMP_MS);
-    else this.countAnim = replayAnim(this.ui.duel.count, this.countAnim, BUMP, BUMP_MS);
+    if (this.sum) this.totalAnim = replayAnim(this.ui.duel.total, this.totalAnim, PULSE.bump, PULSE.bumpMs);
+    else this.countAnim = replayAnim(this.ui.duel.count, this.countAnim, PULSE.bump, PULSE.bumpMs);
   }
 }

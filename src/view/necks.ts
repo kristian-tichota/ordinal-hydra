@@ -1,6 +1,6 @@
 import { Mesh, MeshGeometry, Texture } from "pixi.js";
 import { VIEW } from "../config";
-import { TAU } from "./num";
+import { TAU, clamp01 } from "./num";
 import { BENDS, type Figure } from "./muster";
 import { TONES } from "./palette";
 import { DYING, FREE, SLOTS, Slots } from "./slots";
@@ -63,7 +63,7 @@ function ribbonIndices(blocks: number): Uint32Array {
 }
 
 function fillUv(uvs: Float32Array, at: number, verts: number, tone: number, alpha: number): void {
-  const u = (tone * ALPHA_STEPS + 0.5 + Math.max(0, Math.min(1, alpha)) * (ALPHA_STEPS - 2)) / STRIP_W;
+  const u = (tone * ALPHA_STEPS + 0.5 + clamp01(alpha) * (ALPHA_STEPS - 2)) / STRIP_W;
   for (let i = 0; i < verts; i++) {
     uvs[at + i * 2] = u;
     uvs[at + i * 2 + 1] = i % 2 === 0 ? EDGE : 1 - EDGE;

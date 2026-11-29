@@ -3,9 +3,9 @@ import { crown } from "../../math/stride";
 import { clamp, smooth, smoother } from "../num";
 import { FrondDraw } from "./draw";
 import { AIM_W, BARE_SWEEP, BASE_LOOSE, BG, BODY, CLEAR, CORE, CUT, FALL_SPIN, FALL_X, FALL_Y, FOE, GHOST, HEAD, HEAD_SIZE, HEART_W, IDLE, KNOT, LIFT, MORPH, MOVE, NECK, NECK_W, type Pen, RUSH, RUSH_BLUR, RUSH_FRONDS, SEED, SEED_SIZE, SHOWN, SHOW_W, SOW, SOW_FLY, SOW_GROW, SOW_LEAD, SOW_SPAN, SOW_STEP, SOW_TAIL, STAGGER, SWEEP, SWEEP_BASE, SWEEP_MAX, TIPS, TORCH, TRUNK, TRUNK_W, UNFOLD, WILT, WILT_FADE, WILT_FALL, WILT_FROM } from "./consts";
-import { limitOf, num, sameStem, smoothScroll } from "./runs";
+import { drawnCount, limitOf, sameStem, smoothScroll } from "./runs";
 
-export { BG, CLEAR, CUT, FOE, HEAD, IDLE, MORPH, MOVE, NECK, type Pen, RUSH, SOW, SWEEP, TORCH, UNFOLD, WATER, WILT } from "./consts";
+export { BG, CLEAR, CUT, HEAD, IDLE, MORPH, MOVE, NECK, type Pen, SOW, SWEEP, TORCH, UNFOLD, WATER, WILT } from "./consts";
 
 /** Draws a duel hydra as fronds and plays one beat between two of its states. */
 export class Fronds extends FrondDraw {
@@ -150,7 +150,7 @@ export class Fronds extends FrondDraw {
     this.stem = top.slice(0, -1);
     this.rushFrom = from;
     this.rushTo = to;
-    this.rushFront = num(cb[src]);
+    this.rushFront = drawnCount(cb[src]);
     this.rushFrontTo = this.rushFront;
     this.rushRestFrom = 0;
     this.rushRest = 0;
@@ -160,12 +160,12 @@ export class Fronds extends FrondDraw {
     for (let k = 0; k < n; k++) {
       if (!sameStem(exps[k], top)) continue;
       const c = crown(exps[k]);
-      if (c === to && ca[k] > 0) this.rushFrontTo = num(ca[k]);
+      if (c === to && ca[k] > 0) this.rushFrontTo = drawnCount(ca[k]);
       if (c > to && c <= from + 1) {
-        if (cb[k] > 0 && c === from + 1) this.rushRestFrom = num(cb[k]);
+        if (cb[k] > 0 && c === from + 1) this.rushRestFrom = drawnCount(cb[k]);
         if (ca[k] > 0) {
           chain[k] = 1;
-          if (c === to + 1) this.rushRest = num(ca[k]);
+          if (c === to + 1) this.rushRest = drawnCount(ca[k]);
           if (c > maxAfter) maxAfter = c;
         }
       }
@@ -237,7 +237,7 @@ export class Fronds extends FrondDraw {
     else {
       for (let i = 0; i < n; i++) {
         const exp = exps[i];
-        const m = num(cb[i]);
+        const m = drawnCount(cb[i]);
         const v = vb[i] + (va[i] - vb[i]) * shift;
         if (kind === WILT) this.frond(exp, m, v, 0, 0, 1 - smooth((t - WILT_FADE) / (1 - WILT_FADE)), SHOWN);
         else if (kind === SOW) this.sowing(i, exp, v, t);
@@ -249,7 +249,7 @@ export class Fronds extends FrondDraw {
       }
       if (kind === SWEEP && this.ghosts.length > 0) {
         const show = GHOST * Math.sin(smooth((t - 0.08) / 0.8) * Math.PI);
-        for (let g = 0; g < this.ghosts.length; g++) this.frond(this.ghosts[g], num(this.ghostCount), this.ghostTop - g, 0, 0, show, SHOWN);
+        for (let g = 0; g < this.ghosts.length; g++) this.frond(this.ghosts[g], drawnCount(this.ghostCount), this.ghostTop - g, 0, 0, show, SHOWN);
       }
     }
     const B = this.scale;
@@ -270,8 +270,8 @@ export class Fronds extends FrondDraw {
 
   /** Draws a run of root heads whose new copies arrive as seeds. */
   private sowing(i: number, exp: Ord, v: number, t: number): void {
-    const had = num(this.cb[i]);
-    const made = num(this.ca[i]);
+    const had = drawnCount(this.cb[i]);
+    const made = drawnCount(this.ca[i]);
     if (exp.length > 0 || made <= had) {
       if (had > 0) this.frond(exp, had, v, 0, 0, 1, SHOWN);
       return;
@@ -353,7 +353,7 @@ export class Fronds extends FrondDraw {
     const ta = fa + (this.pa - fa) * go;
     const tl = fl + (this.pl - fl) * go;
     const ts = fs + (this.ps - fs) * go;
-    const made = num(this.ca[this.dst]);
+    const made = drawnCount(this.ca[this.dst]);
     const cap = Math.min(made, SHOWN + 2);
     const extra = Math.max(1, cap - 1 - had);
     for (let i = cap - 1; i > had; i--) {
@@ -382,8 +382,8 @@ export class Fronds extends FrondDraw {
   /** Draws a run that drains from the front or grows at the tail. */
   private flowing(i: number, exp: Ord, v: number, t: number): void {
     const kind = this.kind;
-    const mB = num(this.cb[i]);
-    const mA = num(this.ca[i]);
+    const mB = drawnCount(this.cb[i]);
+    const mA = drawnCount(this.ca[i]);
     const late = kind === CLEAR ? 0.04 * clamp(this.vb[i] - 3, -1, 6) : 0;
     const drains = this.ca[i] < this.cb[i] || (kind === SWEEP && this.order[i] >= 0);
     if (kind === SWEEP && drains) t = (t * this.dur - this.order[i] * this.lag) / this.base;
@@ -412,7 +412,7 @@ export class Fronds extends FrondDraw {
     for (let i = 0; i < n; i++) {
       if (chain[i] || cb[i] <= 0) continue;
       const v = vb[i] + (va[i] - vb[i]) * share;
-      this.frond(exps[i], num(cb[i]), v, 0, 0, 1, SHOWN);
+      this.frond(exps[i], drawnCount(cb[i]), v, 0, 0, 1, SHOWN);
     }
     this.quiet = true;
     const restCount = this.rushRestFrom > 0 ? this.rushRestFrom : this.rushRest;

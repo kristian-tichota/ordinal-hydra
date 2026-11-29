@@ -1,4 +1,6 @@
 export const TAU = Math.PI * 2;
+/** First integer past which doubles lose exact steps of one. */
+export const EXACT = 2 ** 53;
 
 export function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;

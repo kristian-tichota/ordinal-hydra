@@ -5,7 +5,7 @@ import { type Hy, MARK, node } from "../../math/cut";
 import type { PuzzleOverlay } from "../../ui/contract";
 import { setHtml, setShown } from "../../ui/dom";
 import { silhouetteHtml } from "../../ui/puzzle";
-import { replayAnim } from "../anim";
+import { PUZZLE_COUNTER, replayAnim } from "../anim";
 import type { Fx } from "../fx";
 import { SLEEPY } from "../mood";
 import { roman } from "../../ui/format";
@@ -27,7 +27,6 @@ const SWEEP_STEP = 0.07;
 const TOKEN_W = 9;
 const HOVER_PAD = 6;
 const EMPTY_ROOT = node(0);
-const BUMP: Keyframe[] = [{ transform: "scale(1.32)" }, { transform: "scale(1)" }];
 
 /** Plays a puzzle on one or two foe hydras: portals, staged cuts, tools, Crab replies, and sweep. */
 export class PuzzleShow extends PuzzleMarks {
@@ -310,7 +309,7 @@ export class PuzzleShow extends PuzzleMarks {
 
   private celebrate(pale: boolean): void {
     const run = this.run!;
-    this.countAnim = replayAnim(this.overlay.count, this.countAnim, BUMP, 280);
+    this.countAnim = replayAnim(this.overlay.count, this.countAnim, PUZZLE_COUNTER.bump, PUZZLE_COUNTER.bumpMs);
     this.fx.ring(this.counterX(), this.counterY(), 120, ROLE.currency);
     this.fx.ring(this.counterX(), this.counterY(), 84, ROLE.hydra, 0.08);
     this.fx.sparks(this.view.screenX(0), this.view.screenY(0), 26, ROLE.currency, this.counterX(), this.counterY(), 10, 0.72);

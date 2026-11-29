@@ -5,13 +5,13 @@ import { Body, Heartbeat } from "./body";
 import { Camera } from "./camera";
 import { ChallengeFx } from "./challenge";
 import { Charms } from "./charms";
-import { TAU } from "./num";
+import { TAU, clamp01 } from "./num";
 import { Heads } from "./heads";
 import { HAPPY, type Interest, Moods, WINCE } from "./mood";
 import { Motion } from "./motion";
 import type { Figure } from "./muster";
 import { Necks } from "./necks";
-import { Palette, toneOf } from "./palette";
+import { Palette, WASH_W, toneOf } from "./palette";
 import { FREE, LIVE, SLOTS, Slots, UNPAINTED } from "./slots";
 import { Spring } from "./spring";
 import type { HydraAtlas, Textures } from "./textures";
@@ -19,7 +19,6 @@ import type { TreeBuf } from "./tree";
 
 const POPS = 96;
 const MAX_STEP = 0.05;
-const WASH_W = 7;
 const FOE_CALM = 0.3;
 
 /** The hydra on stage: pooled nodes on springs, necks, heads and badges. */
@@ -29,7 +28,6 @@ export class HydraView {
   readonly popX = new Float32Array(POPS);
   readonly popY = new Float32Array(POPS);
   readonly popTint = new Uint32Array(POPS);
-  readonly popSlot = new Int16Array(POPS);
   rim = 0;
   /** World bounds of the rest layout: left, right, and top edges. */
   left = 0;
@@ -159,7 +157,7 @@ export class HydraView {
   private repaint(): void {
     const palette = this.palette;
     const ch = this.challenge;
-    const w = Math.max(Math.max(0, Math.min(1, this.wash.value)), ch.wash);
+    const w = Math.max(clamp01(this.wash.value), ch.wash);
     this.lastWash = w;
     this.lastDarken = ch.darken;
     this.lastCool = ch.cool;
@@ -343,19 +341,17 @@ export class HydraView {
   /** Inserts the head of slot s into the recorded heads, kept sorted by x. */
   private record(s: number): void {
     if (this.popCount >= POPS) return;
-    const { popX, popY, popTint, popSlot } = this;
+    const { popX, popY, popTint } = this;
     const sx = this.camera.x + this.slots.x[s] * this.camera.scale;
     let i = this.popCount++;
     for (; i > 0 && popX[i - 1] > sx; i--) {
       popX[i] = popX[i - 1];
       popY[i] = popY[i - 1];
       popTint[i] = popTint[i - 1];
-      popSlot[i] = popSlot[i - 1];
     }
     popX[i] = sx;
     popY[i] = this.camera.y + this.slots.y[s] * this.camera.scale;
     popTint[i] = this.palette.head[this.slots.look[s] & 15];
-    popSlot[i] = s;
   }
 
   update(dt: number, time: number, pointerX: number, pointerY: number): void {
@@ -395,7 +391,7 @@ export class HydraView {
       this.wash.step(this.washGoal, WASH_W, dt);
     }
     const ch = this.challenge;
-    const w = Math.max(Math.max(0, Math.min(1, this.wash.value)), ch.wash);
+    const w = Math.max(clamp01(this.wash.value), ch.wash);
     if (
       Math.abs(w - this.lastWash) > 1e-3 ||
       Math.abs(ch.darken - this.lastDarken) > 1e-3 ||
