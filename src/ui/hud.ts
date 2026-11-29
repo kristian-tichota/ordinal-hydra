@@ -96,74 +96,27 @@ function hardyLine(): { root: HTMLElement; rate: HTMLElement; show(full: string,
   };
 }
 
-/** Creates the header: Hardy expression, OP, Laurel, and Challenge chips, and goal metrics; a chip opens the tab it belongs to. */
-export function buildHud(open: (tab: number) => void): Hud {
-  const root = h("header", "hud");
-  const hardy = hardyLine();
-  const chips = h("div", "chips");
-  const opChip = h("span", "chip");
-  let textAt = -Infinity;
-  const clockChip = h("span", "chip clock");
-  const verseChip = h("span", "chip");
-  const laurelChip = h("span", "chip");
-  const appleChip = h("span", "chip");
-  const challengeChip = h("span", "chip warn");
-  const omegaChip = h("span", "chip warn");
-  const metric = h("div", "metric");
-  const goalLine = h("div", "line");
-  const goalName = h("span");
-  const target = h("span", "label strong");
-  const until = h("span");
-  const bar = h("div", "bar");
-  const fill = h("i");
-  const meter = h("div", "line note");
-  const rate = h("span");
-  const best = h("span", "faint");
-  put(goalLine, goalName, target, until);
-  put(bar, fill);
-  put(meter, rate, best);
-  put(metric, goalLine, bar, meter);
-  put(chips, opChip, clockChip, verseChip, laurelChip, appleChip, challengeChip, omegaChip);
-  put(root, hardy.root, chips, metric);
-  const link = (chip: HTMLElement, tab: number): void => {
-    chip.classList.add("link");
-    chip.setAttribute("role", "button");
-    chip.tabIndex = 0;
-    chip.addEventListener("click", () => open(tab));
-    chip.addEventListener("keydown", (e) => {
-      if (e.key !== "Enter" && e.key !== " ") return;
-      e.preventDefault();
-      open(tab);
-    });
-  };
-  link(opChip, TAB.markup);
-  link(verseChip, TAB.verse);
-  link(laurelChip, TAB.arena);
-  link(appleChip, TAB.tree);
-  link(challengeChip, TAB.challenges);
-  link(omegaChip, TAB.challenges);
+/** Makes a chip open a tab on a click or on Enter and Space. */
+function linkChip(chip: HTMLElement, tab: number, open: (tab: number) => void): void {
+  chip.classList.add("link");
+  chip.setAttribute("role", "button");
+  chip.tabIndex = 0;
+  chip.addEventListener("click", () => open(tab));
+  chip.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    open(tab);
+  });
+}
 
+/** Creates the Hardy expression line and its writer for the shown ordinal and ψ step rate. */
+function hardyText(): { root: HTMLElement; update(s: State, shown: number): void } {
+  const hardy = hardyLine();
   let ord = NaN;
   let over = NaN;
   let hardyBase = NaN;
-  let filled = NaN;
-  let omega = -1;
-  let pairA = -1;
-  let pairB = -1;
-  let goalCost = NaN;
-  let goalOp = NaN;
-  let goalMult = NaN;
-  let goalBase = NaN;
-  let speed = -1;
-  let bounced = -1;
 
-  const setFill = (p: number): void => {
-    if (p === filled) return;
-    filled = p;
-    fill.style.width = `${(p * 100).toFixed(1)}%`;
-  };
-
-  /** Writes the Hardy expression of the shown ordinal, so fast resets and fast growth do not make it flicker. */
+  /** Writes the Hardy expression of the shown ordinal, so fast resets and growth do not flicker. */
   const updateHardy = (s: State, shown: number): void => {
     const b = base(s);
     if (shown === ord && s.over === over && b === hardyBase) return;
@@ -190,32 +143,87 @@ export function buildHud(open: (tab: number) => void): Hud {
     hardy.rate.title = `ψ steps per second: ${tier} ${times(psiStepRate(s), 2)} × game speed ${times(clockSpeed(s), 2)}`;
   };
 
-  /** Shows the game speed; it rings gold while a conditional leaf raises it and bounces when it rises by a twentieth. */
-  const updateClock = (s: State): void => {
-    setShown(clockChip, begun(s) && !inVerse(s));
-    const centi = Math.round(clockSpeed(s) * 100);
-    setClass(clockChip, "boost", clockLifted(s));
-    if (centi === speed) return;
-    if (bounced >= 0 && centi >= bounced * BOUNCE) replay(clockChip, "rise");
-    if (bounced < 0 || centi >= bounced * BOUNCE || centi < bounced) bounced = centi;
-    speed = centi;
-    setHtml(clockChip, `${ICON.clock}${times(centi / 100, 2)}`);
-    clockChip.title = clockHint(s);
+  return {
+    root: hardy.root,
+    update: (s, shown) => {
+      updateHardy(s, shown);
+      updateRate(s);
+    },
   };
+}
 
-  const updateOmega = (s: State): void => {
-    const o = s.omega;
-    setShown(omegaChip, o.active > 0);
-    if (o.active === omega && o.pair[0] === pairA && o.pair[1] === pairB) return;
-    omega = o.active;
-    pairA = o.pair[0];
-    pairB = o.pair[1];
-    setHtml(
-      omegaChip,
-      pairA > 0
-        ? `${omegaChallengeSvg(omega)}Omega Challenge ${omega} · ${challengeSvg(pairA)}${pairA} + ${challengeSvg(pairB)}${pairB}`
-        : `${omegaChallengeSvg(omega)}Omega Challenge ${omega}`,
-    );
+/** Creates the game speed chip; it rings gold while a leaf raises it and bounces on a rise. */
+function clockChip(): { el: HTMLElement; update(s: State): void } {
+  const el = h("span", "chip clock");
+  let speed = -1;
+  let bounced = -1;
+  return {
+    el,
+    update: (s) => {
+      setShown(el, begun(s) && !inVerse(s));
+      const centi = Math.round(clockSpeed(s) * 100);
+      setClass(el, "boost", clockLifted(s));
+      if (centi === speed) return;
+      if (bounced >= 0 && centi >= bounced * BOUNCE) replay(el, "rise");
+      if (bounced < 0 || centi >= bounced * BOUNCE || centi < bounced) bounced = centi;
+      speed = centi;
+      setHtml(el, `${ICON.clock}${times(centi / 100, 2)}`);
+      el.title = clockHint(s);
+    },
+  };
+}
+
+/** Creates the chip of the active Omega Challenge and its pair. */
+function omegaChip(): { el: HTMLElement; update(s: State): void } {
+  const el = h("span", "chip warn");
+  let omega = -1;
+  let pairA = -1;
+  let pairB = -1;
+  return {
+    el,
+    update: (s) => {
+      const o = s.omega;
+      setShown(el, o.active > 0);
+      if (o.active === omega && o.pair[0] === pairA && o.pair[1] === pairB) return;
+      omega = o.active;
+      pairA = o.pair[0];
+      pairB = o.pair[1];
+      setHtml(
+        el,
+        pairA > 0
+          ? `${omegaChallengeSvg(omega)}Omega Challenge ${omega} · ${challengeSvg(pairA)}${pairA} + ${challengeSvg(pairB)}${pairB}`
+          : `${omegaChallengeSvg(omega)}Omega Challenge ${omega}`,
+      );
+    },
+  };
+}
+
+/** Creates the goal line, progress bar, and Markup meter under the chips. */
+function goalMetric(): { root: HTMLElement; update(s: State): void } {
+  const root = h("div", "metric");
+  const goalLine = h("div", "line");
+  const goalName = h("span");
+  const target = h("span", "label strong");
+  const until = h("span");
+  const bar = h("div", "bar");
+  const fill = h("i");
+  const meter = h("div", "line note");
+  const rate = h("span");
+  const best = h("span", "faint");
+  put(goalLine, goalName, target, until);
+  put(bar, fill);
+  put(meter, rate, best);
+  put(root, goalLine, bar, meter);
+  let filled = NaN;
+  let goalCost = NaN;
+  let goalOp = NaN;
+  let goalMult = NaN;
+  let goalBase = NaN;
+
+  const setFill = (p: number): void => {
+    if (p === filled) return;
+    filled = p;
+    fill.style.width = `${(p * 100).toFixed(1)}%`;
   };
 
   const updateTarget = (s: State, cost: number): void => {
@@ -229,27 +237,54 @@ export function buildHud(open: (tab: number) => void): Hud {
     setHtml(target, targetHtml(s, cost));
   };
 
-  const updateMetric = (s: State): void => {
-    const goal = nextGoal(s);
-    const showTarget = !!goal && hasPerk(s, s.challenge > 0 ? "challengeTarget" : "target");
-    const showBar = !!goal && hasPerk(s, "bar");
-    const showEta = !!goal && hasPerk(s, "eta");
-    setShown(goalLine, showTarget || showEta);
-    setShown(target, showTarget);
-    setShown(until, showEta);
-    setShown(bar, showBar);
-    if (goal) {
-      setText(goalName, goal.name);
-      if (showTarget) updateTarget(s, goal.cost);
-      if (showEta) setHtmlOf(until, Math.ceil(eta(s, goal.cost)), etaText);
-      if (showBar) setFill(progress(s, goal.cost));
-    }
-    const metered = hasPerk(s, "markupMeter") && s.op < CORE.overflowOp && s.run.ms > 1000;
-    setShown(meter, metered);
-    if (!metered) return;
-    setHtmlOf(rate, markupGain(s) / (s.run.ms / 1000), meterHtml);
-    setHtmlOf(best, s.run.bestRate, bestHtml);
+  return {
+    root,
+    update: (s) => {
+      const goal = nextGoal(s);
+      const showTarget = !!goal && hasPerk(s, s.challenge > 0 ? "challengeTarget" : "target");
+      const showBar = !!goal && hasPerk(s, "bar");
+      const showEta = !!goal && hasPerk(s, "eta");
+      setShown(goalLine, showTarget || showEta);
+      setShown(target, showTarget);
+      setShown(until, showEta);
+      setShown(bar, showBar);
+      if (goal) {
+        setText(goalName, goal.name);
+        if (showTarget) updateTarget(s, goal.cost);
+        if (showEta) setHtmlOf(until, Math.ceil(eta(s, goal.cost)), etaText);
+        if (showBar) setFill(progress(s, goal.cost));
+      }
+      const metered = hasPerk(s, "markupMeter") && s.op < CORE.overflowOp && s.run.ms > 1000;
+      setShown(meter, metered);
+      if (!metered) return;
+      setHtmlOf(rate, markupGain(s) / (s.run.ms / 1000), meterHtml);
+      setHtmlOf(best, s.run.bestRate, bestHtml);
+    },
   };
+}
+
+/** Creates the header: Hardy expression, currency and Challenge chips, and goal metrics; a chip opens its tab. */
+export function buildHud(open: (tab: number) => void): Hud {
+  const root = h("header", "hud");
+  const hardy = hardyText();
+  const chips = h("div", "chips");
+  const opChip = h("span", "chip");
+  let textAt = -Infinity;
+  const clock = clockChip();
+  const verseChip = h("span", "chip");
+  const laurelChip = h("span", "chip");
+  const appleChip = h("span", "chip");
+  const challengeChip = h("span", "chip warn");
+  const omega = omegaChip();
+  const metric = goalMetric();
+  put(chips, opChip, clock.el, verseChip, laurelChip, appleChip, challengeChip, omega.el);
+  put(root, hardy.root, chips, metric.root);
+  linkChip(opChip, TAB.markup, open);
+  linkChip(verseChip, TAB.verse, open);
+  linkChip(laurelChip, TAB.arena, open);
+  linkChip(appleChip, TAB.tree, open);
+  linkChip(challengeChip, TAB.challenges, open);
+  linkChip(omega.el, TAB.challenges, open);
 
   return {
     root,
@@ -262,8 +297,7 @@ export function buildHud(open: (tab: number) => void): Hud {
       setShown(opChip, !frozen && (begun(s) || canMarkup(s)));
       if (now - textAt >= (psi ? PSI_TEXT_MS : TEXT_MS)) {
         textAt = now;
-        updateHardy(s, shown);
-        updateRate(s);
+        hardy.update(s, shown);
         setHtmlOf(opChip, s.op, opChipHtml);
       }
       setShown(verseChip, frozen);
@@ -275,9 +309,9 @@ export function buildHud(open: (tab: number) => void): Hud {
       setShown(challengeChip, s.challenge > 0);
       setHtmlOf(challengeChip, s.challenge, challengeChipHtml);
       setClass(challengeChip, "ready", canComplete(s));
-      updateClock(s);
-      updateOmega(s);
-      updateMetric(s);
+      clock.update(s);
+      omega.update(s);
+      metric.update(s);
     },
   };
 }
