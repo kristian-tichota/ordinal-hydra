@@ -283,7 +283,8 @@ function wonTiers(s: State, o: OpponentSpec): TierSpec[] {
   return o.tiers.slice(0, s.arena.tiers[o.id]);
 }
 
-function sumCost(steps: readonly { cost: number }[], level: number): number {
+/** Returns the Laurels of ladder steps 1 to level. */
+export function sumCost(steps: readonly { cost: number }[], level: number): number {
   let sum = 0;
   for (let i = 1; i <= level; i++) sum += steps[i].cost;
   return sum;

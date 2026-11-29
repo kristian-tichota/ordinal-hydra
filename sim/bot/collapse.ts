@@ -6,6 +6,7 @@ import { baselessLevel, boostMult, boosters, cardExponent, completionSum, hadFun
 import { functionsUnlocked, singularityCost, singularityUnlocked } from "../../src/game/singularity";
 import type { State } from "../../src/game/state";
 import type { Journal } from "./journal";
+import { KEEP_ALEPH } from "./shared";
 
 const OMEGA_RESERVE = 1;
 /** ℵ₂ power before the first ℵω, so Challenge 8 still reaches 3 completions. */
@@ -19,7 +20,6 @@ const GRIND_S = 48 * 3600;
 const AUTO_HEADROOM = 10;
 const HALVINGS = 3;
 const SHIFTS_PER_BOOST = 8;
-const KEEP_ALEPH = 9;
 const HARVEST_GAIN = 10;
 const LATE_GAIN = 2;
 const LONG_S = 24 * 3600;
@@ -35,6 +35,11 @@ export function harvestDue(s: State): boolean {
   const kept = Math.floor(s.boosts * COLLAPSE.keepBoosts);
   const gain = Math.pow(Math.max(kept - COLLAPSE.cardOffset, 1), cardExponent(0)) * treeCardinalMult(s);
   return gain >= (c.seconds >= LONG_S ? LATE_GAIN : HARVEST_GAIN) * c.mostOnce.toNumber() || c.seconds >= STALE_S;
+}
+
+/** Returns the index of the next visible Aleph upgrade not yet bought, or -1. */
+function nextAleph(s: State): number {
+  return ALEPH_UPGRADES.findIndex((u, i) => !u.locked && !hasAleph(s, i + 1) && alephVisible(s, i + 1));
 }
 
 /** Plays the Collapse layer: when to collapse, where Cardinals go, and what ℵω buys. */
@@ -158,7 +163,7 @@ export class CollapsePolicy {
       c.qol.eightAt = EIGHT_TARGET;
     }
     if (singularityUnlocked(s)) return this.spendLate(s);
-    const next = ALEPH_UPGRADES.findIndex((u, i) => !u.locked && !hasAleph(s, i + 1) && alephVisible(s, i + 1));
+    const next = nextAleph(s);
     const cost = next >= 0 ? ALEPH_UPGRADES[next].cost : Infinity;
     const least = (): number => Math.min(c.points[0].toNumber(), c.points[1].toNumber(), c.points[2].toNumber());
     if (milestone(s, 10) && least() >= Math.max(2, 2 * this.kept)) {
@@ -166,10 +171,7 @@ export class CollapsePolicy {
       this.kept = least();
     }
     if (c.omega.lt(cost) && c.power[2].gte(OMEGA_POWER) && least() >= OMEGA_RESERVE * (cost - c.omega.toNumber())) while (c.omega.lt(cost) && buyOmega(s, cost - c.omega.toNumber() > 4));
-    if (next >= 0 && alephAvailable(s, next + 1)) {
-      buyAleph(s, next + 1);
-      this.journal.note(s.playedMs, "aleph", `${next + 1}: ${ALEPH_UPGRADES[next].text}`);
-    }
+    this.buyAleph(s, next);
     const far = next < 0 || c.omega.toNumber() * AUTO_SPEND < ALEPH_UPGRADES[next].cost;
     const ample = Math.min(c.shiftAuto / SHIFTS_PER_BOOST, c.boostAuto) >= AUTO_HEADROOM * Math.max(1, c.bestFbps);
     if (!milestone(s, 10) || !far || ample) return;
@@ -177,21 +179,24 @@ export class CollapsePolicy {
     else for (let i = 0; i < BULK_FROM && buyAutoprestiger(s, c.shiftAuto <= c.boostAuto ? "shiftAuto" : "boostAuto"); i++);
   }
 
+  private buyAleph(s: State, next: number): void {
+    if (next < 0 || !alephAvailable(s, next + 1)) return;
+    buyAleph(s, next + 1);
+    this.journal.note(s.playedMs, "aleph", `${next + 1}: ${ALEPH_UPGRADES[next].text}`);
+  }
+
   /** Halves ℵ into ℵω only to buy an Aleph upgrade, a level, or autobuyers. */
   private spendLate(s: State): void {
     const c = s.collapse;
     const least = Decimal.min(Decimal.min(c.points[0], c.points[1]), c.points[2]);
-    const next = ALEPH_UPGRADES.findIndex((u, i) => !u.locked && !hasAleph(s, i + 1) && alephVisible(s, i + 1));
+    const next = nextAleph(s);
     const aleph = next >= 0 ? new Decimal(ALEPH_UPGRADES[next].cost) : new Decimal(Infinity);
     const level = singularityCost(s, "nw");
     const ample = Math.min(c.shiftAuto / SHIFTS_PER_BOOST, c.boostAuto) >= AUTO_HEADROOM * Math.max(1, c.bestFbps / boostMult(s));
     const auto = ample ? new Decimal(Infinity) : new Decimal(2 * COLLAPSE.autoBulkCost);
     const want = Decimal.min(Decimal.min(aleph, level), auto);
     if (c.omega.lt(want) && c.omega.add(least.div(2).floor()).gte(want)) buyOmega(s, true);
-    if (next >= 0 && alephAvailable(s, next + 1)) {
-      buyAleph(s, next + 1);
-      this.journal.note(s.playedMs, "aleph", `${next + 1}: ${ALEPH_UPGRADES[next].text}`);
-    }
+    this.buyAleph(s, next);
     if (auto.isFinite() && c.omega.gte(auto) && c.omega.lt(level) && (next < 0 || c.omega.mul(AUTO_SPEND).lt(aleph))) maxAutoprestigers(s);
   }
 }

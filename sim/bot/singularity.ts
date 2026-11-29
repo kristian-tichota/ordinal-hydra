@@ -1,57 +1,21 @@
-import { ALEPH_UPGRADES, BASELESS, CORE, DARK, DARK_UPGRADES, FUNCTIONS, KEY_UPGRADES, OMEGA, SINGULARITY, UPGRADES } from "../../src/config";
+import { ALEPH_UPGRADES, BASELESS, CORE, DARK_UPGRADES, FUNCTIONS, SINGULARITY } from "../../src/config";
 import { canComplete, canEnter, completeChallenge, enterChallenge, exitChallenge, factorShift, markup, maxAll } from "../../src/game/actions";
-import { boostTime } from "../../src/game/collapse";
-import { base, baselessLevel, canMarkup, completionSum, has, shiftCostAt, clockSpeed, darkSacrifice, double, eightGoal, functionCount, dynamicCap, hasAleph, hasFunction, inVerse, manifoldEffect, markupGain, milestone, omegaComp, ordPoints, shiftAllowed, shiftCost, singLevel } from "../../src/game/rules";
-import { buyDark, buyFunction, canBuyFunction, darkHeld, darkUnlocked, functionsUnlocked, getDarkManifolds, raiseSingularity, singularityCost, singularityUnlocked } from "../../src/game/singularity";
+import { boostTime, buyOmega } from "../../src/game/collapse";
 import { respecFunctions } from "../../src/game/omega";
-import { buyOmega } from "../../src/game/collapse";
-import { log10Of } from "../../src/math/magnitude";
+import { base, baselessLevel, canMarkup, completionSum, darkSacrifice, eightGoal, functionCount, hasAleph, hasFunction, inVerse, markupGain, ordPoints, shiftAllowed, shiftCost, singLevel } from "../../src/game/rules";
+import { buyDark, buyFunction, darkHeld, darkUnlocked, functionsUnlocked, getDarkManifolds, raiseSingularity, singularityCost, singularityUnlocked } from "../../src/game/singularity";
 import type { State } from "../../src/game/state";
 import { BHO } from "../../src/math/psi";
 import { harvestDue } from "./collapse";
+import { bestCapOp, bestGoal, boostingForOmega, capRate, darkLog, eightBlocks, eightCap, eightTarget, farmBuild, gainNow, goalNow } from "./eight";
+import { type Build, FREE_LEVEL, GOAL_BUILDS, LEVELS, MAIN, OP_BUILDS, buyList, firstFit, ideal, reaches, withBuild } from "./functions";
 import type { Journal } from "./journal";
+import { BURST_MS, CHEAP_BOOSTS, EIGHT, GROWTH, KEEP_ALEPH, MIN_GAIN, NINE, WIDE_FUNCTION, WIDE_SHIFTS, topLevel } from "./shared";
 
-type Build = readonly number[];
-
-const EIGHT = 8;
-const NINE = 9;
-const GROWTH = 1;
 const LEGACY_FARM_MS = 8 * 3600e3;
 const REST_MS = 30 * 60_000;
 const STALLED = 3;
 const FLAT_MARKUPS = 3;
-const CHEAP_BOOSTS = 24;
-const NARROW_SHIFTS = 6;
-const WIDE_SHIFTS = 5;
-const DEEP_SHIFTS = 7;
-const WIDE_FUNCTION = 61;
-/** Guide farm builds as [lowest top level, Functions in buying order]. */
-const FARM: readonly (readonly [number, Build])[] = [
-  [20, [11, 22, 31]],
-  [23, [11, 22, 31, 42]],
-  [25, [11, 22, 32]],
-  [27, [11, 22, 32, 42]],
-  [31, [11, 22, 31, 32]],
-  [33, [11, 22, 31, 32, 42]],
-  [42, [11, 22, 32, 42, 51, 62]],
-  [48, [11, 22, 31, 32, 42, 51, 62]],
-  [59, [11, 22, 32, 42, 51, 61, 62, 71]],
-];
-/** Every run but a farm: everything except Function 32, which speeds the Challenge 8 drain. */
-const MAIN: Build = [11, 22, 31, 42, 51, 61, 62, 52, 71, 72, 63, 73, 23, 21, 41];
-/** Markup OP at the Challenge 8 cap. */
-const OP_BUILDS: readonly Build[] = [
-  [11, 22, 32, 42, 51, 52, 61, 71],
-  [11, 22, 32, 42, 52],
-  [11, 22, 32, 42],
-];
-/** Challenge 8 goal reduction. */
-const GOAL_BUILDS: readonly Build[] = [
-  [11, 22, 31, 42, 51, 52, 63],
-  [11, 22, 31, 42, 51, 63],
-];
-/** Cheaper Dark Manifold and ℵω levels. */
-const LEVELS: Build = [11, 23, 21];
 const LEVEL_MARKS = [2, 16, 20, 42, 69, 100, 200, 404, 420, 616];
 const STALL_MS = 30_000;
 const TRY_MS = 30 * 60_000;
@@ -60,17 +24,12 @@ const FARM_MS = 3600e3;
 const FARM_GAIN = 16;
 const LOCKED_FARM_MS = 96 * 3600e3;
 const NEXT_FARM_MS = 24 * 3600e3;
-const BURST_MS = 2000;
-const MIN_GAIN = 100;
 const NINE_ALEPH = 10;
 const PESSIMISM = 0.5;
-const BUDGET = 1e9;
-const FREE_LEVEL = 3;
 const BANK_STALE_MS = 3600e3;
 /** Gap between early farms and banks, and the longest early farm, before Aleph upgrade 9. */
 const EARLY_GAP_MS = 12 * 3600e3;
 const EARLY_FARM_MS = 12 * 3600e3;
-const KEEP_ALEPH = 9;
 const TRICK_RP = 2;
 /** Played time between expensive re-evaluations: the fastest level and Challenge 8 entry. */
 const RECHECK_MS = 30_000;
@@ -113,195 +72,6 @@ interface Eight {
   topAt: number;
   /** Cap step: 0 climbing, 1 OP build, 2 marked up, 3 goal build. */
   finish: number;
-}
-
-/** Whether only the Function budget keeps Function id from being bought. */
-function onlyCost(s: State, id: number): boolean {
-  const spent = s.sing.spent;
-  s.sing.spent -= BUDGET;
-  const ok = canBuyFunction(s, id);
-  s.sing.spent = spent;
-  return ok;
-}
-
-/** Buys a Function list in order, saving for the first cost-blocked entry. */
-function buyList(s: State, list: Build, save = true): number[] {
-  const got: number[] = [];
-  for (const id of list) {
-    if (hasFunction(s, id)) continue;
-    if (buyFunction(s, id)) got.push(id);
-    else if (save && onlyCost(s, id)) break;
-  }
-  return got;
-}
-
-/** Returns the Functions a fresh respec would buy from the list. */
-function ideal(s: State, list: Build, save = true): number[] {
-  const { bought, ever, spent } = s.sing;
-  s.sing.bought = baselessLevel(s) >= FREE_LEVEL ? [...BASELESS.freeFunctions] : [];
-  s.sing.ever = [...ever];
-  s.sing.spent = 0;
-  buyList(s, list, save);
-  const got = s.sing.bought;
-  s.sing.bought = bought;
-  s.sing.ever = ever;
-  s.sing.spent = spent;
-  return got;
-}
-
-/** Whether a fresh respec buys every Function of the build. */
-function fits(s: State, list: Build): boolean {
-  const got = ideal(s, list);
-  return list.every((id) => got.includes(id));
-}
-
-/** Returns the first build of the list that fits, else the last one. */
-function firstFit(s: State, builds: readonly Build[]): Build {
-  return builds.find((b) => fits(s, b)) ?? builds[builds.length - 1];
-}
-
-/** Returns the guide's farm build for the top level that gains Dark Manifolds fastest. */
-export function farmBuild(s: State): Build {
-  const top = topLevel(s);
-  let best: Build = FARM[0][1];
-  let rate = 0;
-  for (const [from, list] of FARM) {
-    if (top < from || !fits(s, list)) continue;
-    const r = withBuild(s, list, () => capRate(s, NARROW_SHIFTS) / darkLog(s));
-    if (r > rate) {
-      rate = r;
-      best = list;
-    }
-  }
-  return best;
-}
-
-/** Whether Challenge 8 ×16 is done and only Factor Boosts stand before the Omega Challenges. */
-function boostingForOmega(s: State): boolean {
-  return !has(s, KEY_UPGRADES.omega) && completionSum(s) >= (UPGRADES[KEY_UPGRADES.omega - 1].completions ?? Infinity);
-}
-
-/** Returns the highest level the Singularity can be set to. */
-function topLevel(s: State): number {
-  return 1 + s.sing.dm + s.sing.nw + s.manifolds;
-}
-
-/** Returns an ℵ multiplier for the Functions now bought. */
-function alephMult(s: State, i: number): number {
-  if (s.omega.active === 5) return OMEGA.alephStuck;
-  const pw = s.collapse.power[i];
-  const log = pw.layer === 0 ? Math.log10(pw.mag + 10) : log10Of(pw);
-  const unspent = i === 2 && hasFunction(s, 71) ? 1 + functionCount(s) * SINGULARITY.unspentBoost : 1;
-  const boost = hasFunction(s, 52) ? SINGULARITY.alephBoost : 1;
-  return Math.pow(log * unspent * boost, Math.max(1, 2 - Math.exp(0.5 - 0.5 * omegaComp(s, 5))));
-}
-
-/** Runs f with the Functions of a fresh respec into the build, then restores them. */
-export function withBuild<T>(s: State, list: Build, f: () => T): T {
-  const { bought, ever, spent } = s.sing;
-  s.sing.bought = ideal(s, list);
-  s.sing.ever = [...ever, ...s.sing.bought.filter((id) => !ever.includes(id))];
-  s.sing.spent = 0;
-  for (const id of s.sing.bought) if (!(id === 11 || (id <= BASELESS.freeFunctionMax && baselessLevel(s) >= FREE_LEVEL))) s.sing.spent += FUNCTIONS.find((x) => x.id === id)!.cost;
-  const out = f();
-  s.sing.bought = bought;
-  s.sing.ever = ever;
-  s.sing.spent = spent;
-  return out;
-}
-
-/** Whether Challenge 8 completions alone keep the Singularity locked. */
-function eightBlocks(s: State): boolean {
-  const need = (UPGRADES[KEY_UPGRADES.singularity - 1].completions ?? 0) - 7 * CORE.completions;
-  return milestone(s, 1.5) && s.completions.slice(0, 7).every((n) => n >= CORE.completions) && s.completions[7] < need;
-}
-
-/** Returns the Challenge 8 ordinal cap at base b, wider with Function 61. */
-function eightCap(s: State, b: number): number {
-  const wide = b === WIDE_SHIFTS && hasFunction(s, WIDE_FUNCTION);
-  return b ** (3 * b + (wide ? b : 0));
-}
-
-/** Returns the Markup OP at the Challenge 8 cap after the given Factor Shifts. */
-function capOp(s: State, shifts: number): number {
-  const { challenge, upgrades, ord, over } = s;
-  const was = s.shifts;
-  const mult = s.collapse.mult[2];
-  s.challenge = EIGHT;
-  s.upgrades = upgrades.filter((u) => UPGRADES[u - 1].free);
-  s.shifts = shifts;
-  const b = base(s);
-  s.ord = b ** (3 * b + (shifts === WIDE_SHIFTS ? b : 0));
-  s.over = 0;
-  s.collapse.mult[2] = alephMult(s, 2);
-  const gain = markupGain(s);
-  s.challenge = challenge;
-  s.upgrades = upgrades;
-  s.shifts = was;
-  s.ord = ord;
-  s.over = over;
-  s.collapse.mult[2] = mult;
-  return gain;
-}
-
-/** Returns the Markup OP now with the Functions now bought. */
-function gainNow(s: State): number {
-  if (!canMarkup(s)) return 0;
-  const mult = s.collapse.mult[2];
-  s.collapse.mult[2] = alephMult(s, 2);
-  const gain = markupGain(s);
-  s.collapse.mult[2] = mult;
-  return gain;
-}
-
-/** Returns the Challenge 8 goal after the given completions with the Functions now bought. */
-function goalNow(s: State, done: number): number {
-  const mult = s.collapse.mult[0];
-  s.collapse.mult[0] = alephMult(s, 0);
-  const goal = eightGoal(s, done);
-  s.collapse.mult[0] = mult;
-  return goal;
-}
-
-/** Returns the best OP at the cap over the OP builds and the current Functions. */
-function bestCapOp(s: State, shifts: number): number {
-  let best = capOp(s, shifts);
-  if (s.baseless.points < BASELESS.respecCost) return best;
-  for (const b of OP_BUILDS) best = Math.max(best, withBuild(s, b, () => capOp(s, shifts)));
-  return best;
-}
-
-/** Returns the lowest next Challenge 8 goal over the goal builds and current Functions. */
-function bestGoal(s: State): number {
-  const done = s.completions[EIGHT - 1];
-  let low = goalNow(s, done);
-  if (s.baseless.points < BASELESS.respecCost) return low;
-  for (const b of GOAL_BUILDS) low = Math.min(low, withBuild(s, b, () => goalNow(s, done)));
-  return low;
-}
-
-/** Returns decrementy per played millisecond at the Challenge 8 cap and level 1. */
-export function capRate(s: State, shifts: number): number {
-  const m = s.sing.m;
-  const was = s.shifts;
-  s.sing.m = -(s.sing.dm + s.sing.nw);
-  s.shifts = shifts;
-  const b = base(s);
-  const pending = ordPoints(b ** (3 * b + (shifts === WIDE_SHIFTS ? b : 0)), b, 0);
-  const lift = (hasFunction(s, 22) ? manifoldEffect(s) : 1) * (hasFunction(s, 32) ? dynamicCap(s) : 1) * (hasFunction(s, 42) ? 4 : 1);
-  s.sing.m = m;
-  s.shifts = was;
-  return CORE.decrementyPerMs * Math.pow(pending, 0.2) * Math.pow(double(s), s.dark.ups[GROWTH]) * lift * clockSpeed(s);
-}
-
-/** Returns the Factor Shifts a Challenge 8 climb ends at. */
-function eightTarget(s: State, wide: boolean): number {
-  if (capOp(s, NARROW_SHIFTS) >= shiftCostAt(s, NARROW_SHIFTS)) return DEEP_SHIFTS;
-  return wide ? WIDE_SHIFTS : NARROW_SHIFTS;
-}
-
-function darkLog(s: State): number {
-  return Math.log10(hasFunction(s, 31) ? DARK.manifoldBaseReduced : DARK.manifoldBase);
 }
 
 /** Plays the Dark layer, Singularity levels, Functions, Challenge completions, and decrementy farms after the guide. */
@@ -461,22 +231,9 @@ export class SingularityPolicy {
   private into(s: State, list: Build): boolean {
     const want = ideal(s, list);
     const extra = s.sing.bought.some((id) => !want.includes(id) && !(baselessLevel(s) >= FREE_LEVEL && (BASELESS.freeFunctions as readonly number[]).includes(id)));
-    if ((extra || !this.reachable(s, list, want)) && respecFunctions(s)) this.journal.note(s.playedMs, "respec", `for ${want.join(",")}`);
+    if ((extra || !reaches(s, list, want)) && respecFunctions(s)) this.journal.note(s.playedMs, "respec", `for ${want.join(",")}`);
     for (const id of buyList(s, list)) this.bought(s, id);
     return want.every((id) => hasFunction(s, id));
-  }
-
-  /** Whether buying on from the current Functions also reaches every Function of the ideal set. */
-  private reachable(s: State, list: Build, want: readonly number[]): boolean {
-    const { bought, ever, spent } = s.sing;
-    s.sing.bought = [...bought];
-    s.sing.ever = [...ever];
-    buyList(s, list);
-    const ok = want.every((id) => s.sing.bought.includes(id));
-    s.sing.bought = bought;
-    s.sing.ever = ever;
-    s.sing.spent = spent;
-    return ok;
   }
 
   private bought(s: State, id: number): void {

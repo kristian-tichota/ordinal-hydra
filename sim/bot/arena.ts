@@ -1,5 +1,5 @@
 import { ASPECTS, BROOD, GIFT, LAWS, OPPONENTS, REGROWTH, STEADY, type Style } from "../../src/config";
-import { buyBrood, buyGift, buyLaw, buySteady, canDuel, fight, gateMet, goalStrength, laurels, laurelsEarned, nextTier, ownsRung, pickRegrowth, refundAbility, strengthVs, useAspect, weighIn } from "../../src/game/arena";
+import { buyBrood, buyGift, buyLaw, buySteady, canDuel, fight, gateMet, goalStrength, laurels, laurelsEarned, nextTier, ownsRung, pickRegrowth, refundAbility, strengthVs, sumCost, useAspect, weighIn } from "../../src/game/arena";
 import type { State } from "../../src/game/state";
 import { type GiftMode, cmpStrength, strengthText } from "../../src/math/battle";
 import { type Ord, cmp } from "../../src/math/ordinal";
@@ -13,8 +13,8 @@ interface Build {
   mode: GiftMode;
 }
 
-const giftCost = (rank: number): number => GIFT.slice(1, rank + 1).reduce((a, g) => a + g.cost, 0);
-const steadyCost = (rung: number): number => STEADY.slice(1, rung + 1).reduce((a, g) => a + g.cost, 0);
+const giftCost = (rank: number): number => sumCost(GIFT, rank);
+const steadyCost = (rung: number): number => sumCost(STEADY, rung);
 
 /** Returns the Laurels the abilities of a build cost when bought from nothing. */
 function buildCost(b: Build): number {

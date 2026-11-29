@@ -7,11 +7,10 @@ import { base, baselessLevel, canMarkup, has, hasFunction, markupGain, omegaComp
 import type { State } from "../../src/game/state";
 import { harvestDue } from "./collapse";
 import type { Journal } from "./journal";
+import { CHEAP_BOOSTS, DEEP_SHIFTS, EIGHT, GROWTH, NINE, WIDE_FUNCTION, WIDE_SHIFTS, eightCapOrd, topLevel } from "./shared";
 import type { SingularityPolicy } from "./singularity";
 
 const FOUR = 4;
-const EIGHT = 8;
-const CHEAP_BOOSTS = 24;
 const WARM_MS = 20_000;
 const WAIT_MS = 15 * 60_000;
 const CLIMB_SLACK = 2;
@@ -42,15 +41,11 @@ const DYNAMIC_PATH = [1, 5, 9, 13];
 const DYNAMIC = 13;
 /** Omega Challenge 1 completions that give 13 Challenge 8 completions and so Function 51. */
 const BASELESS_OMEGA = 2.85;
-const WIDE = 61;
-const WIDE_SHIFTS = 5;
-const DEEP_SHIFTS = 7;
 /** Markup OP at the base 4 cap relative to the wide base 5 cap. */
 const WIDE_DROP = 1e-10;
 const DARK_MS = 24 * 3600e3;
 /** Longest decrementy run, across its farm segments. */
 const DARK_TOTAL_MS = 7 * 24 * 3600e3;
-const GROWTH = 1;
 /** Longest farm while the Incrementyverse waits for more Dark Manifold and ℵω levels. */
 const PORTAL_FARM_MS = 3 * 24 * 3600e3;
 /** Omega Challenges that grow Factor Boosts before banking Incrementy. */
@@ -59,7 +54,6 @@ const BOOST_FIRST = [2, 4];
 const EIGHT_FIRST = [3, 4, 5];
 const DARK_RUN = 7;
 const SEVEN_RUN = 8;
-const NINE = 9;
 const OVERFLOW = 1e265;
 const MILESTONES = [1, 2, 3, Math.PI, 5, 1.1];
 
@@ -94,7 +88,7 @@ interface Mark {
 }
 
 function progress(s: State): Mark {
-  return { at: s.playedMs, top: 1 + s.sing.dm + s.sing.nw + s.manifolds, manifolds: s.manifolds, iups: s.iups[0] + s.iups[2], dark: Math.log10(Math.max(1, s.dark.manifolds)) };
+  return { at: s.playedMs, top: topLevel(s), manifolds: s.manifolds, iups: s.iups[0] + s.iups[2], dark: Math.log10(Math.max(1, s.dark.manifolds)) };
 }
 
 /** Runs Omega Challenges, Challenge 9, decrementy runs, and Baseless climbs after the guide. */
@@ -249,8 +243,8 @@ export class OmegaPolicy {
     if (!r.capped) {
       while (s.shifts < WIDE_SHIFTS && shiftAllowed(s) && s.op >= shiftCost(s) && factorShift(s));
       const b = base(s);
-      const wide = b === BASELESS.base && hasFunction(s, WIDE);
-      const cap = s.ord >= b ** (3 * b + (wide ? b : 0));
+      const wide = b === BASELESS.base && hasFunction(s, WIDE_FUNCTION);
+      const cap = s.ord >= eightCapOrd(b, wide);
       const gain = canMarkup(s) ? markupGain(s) : 0;
       const after = s.shifts + 1 < DEEP_SHIFTS ? gain * (wide ? WIDE_DROP : 1) >= shiftCostAt(s, s.shifts + 1) : true;
       const more = s.shifts < DEEP_SHIFTS && shiftAllowed(s) && gain >= shiftCost(s) && after;
