@@ -1,5 +1,5 @@
-import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
+import { pacing } from "./spawn";
 
 const PINS: readonly { args: string; md5: string }[] = [
   { args: "40", md5: "1695c10b2cc5" },
@@ -8,15 +8,9 @@ const PINS: readonly { args: string; md5: string }[] = [
   { args: "48 --from omega", md5: "c699ad4a0ae8" },
 ];
 
-/** Plays one pacing run quietly and returns the md5 of its output. */
-function run(args: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ["--import", "tsx", "sim/pacing.ts", ...args.split(" "), "--quiet"], { stdio: ["ignore", "pipe", "inherit"] });
-    const hash = createHash("md5");
-    child.stdout.on("data", (chunk: Buffer) => hash.update(chunk));
-    child.on("error", reject);
-    child.on("close", (code) => (code === 0 ? resolve(hash.digest("hex")) : reject(new Error(`sim ${args} exited with ${code}`))));
-  });
+/** Plays one pacing run and returns the md5 of its output. */
+async function run(args: string): Promise<string> {
+  return createHash("md5").update(await pacing(args.split(" "))).digest("hex");
 }
 
 const results = await Promise.all(PINS.map((p) => run(p.args)));

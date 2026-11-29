@@ -1,5 +1,5 @@
-import { spawn } from "node:child_process";
 import { availableParallelism } from "node:os";
+import { pacing } from "./spawn";
 
 const PLANS = ["watcher", "dilation", "recurrence", "fixed", "induction", "fixed,dilation", "root"];
 
@@ -20,14 +20,8 @@ if (plans.length === 0) plans.push(...PLANS);
 const scenes = only ? SCENES.filter((_, i) => only.includes(i)) : SCENES;
 
 /** Plays one pacing run and returns its report lines. */
-function run(scene: string, plan: string): Promise<string[]> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ["--import", "tsx", "sim/pacing.ts", ...scene.split(" "), "--quiet", "--plan", plan], { stdio: ["ignore", "pipe", "inherit"] });
-    let out = "";
-    child.stdout.on("data", (chunk: Buffer) => (out += chunk.toString()));
-    child.on("error", reject);
-    child.on("close", (code) => (code === 0 ? resolve(out.trim().split("\n")) : reject(new Error(`${scene} ${plan} exited with ${code}`))));
-  });
+async function run(scene: string, plan: string): Promise<string[]> {
+  return (await pacing([...scene.split(" "), "--plan", plan])).toString().trim().split("\n");
 }
 
 /** Runs tasks with at most limit at once. */
