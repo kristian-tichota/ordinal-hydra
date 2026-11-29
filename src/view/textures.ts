@@ -11,8 +11,8 @@ export const SPARKLE_RADIUS = 46;
 export const GLOW_SIZE = 256;
 export const EMBLEM_SIZE = 128;
 export const PILL_RADIUS = 16;
-export const BAR_LENGTH = 128;
-export const BAR_THICK = 12;
+const BAR_LENGTH = 128;
+const BAR_THICK = 12;
 
 /** Head outline in head units: tip, wing corners, and the notch control between them. */
 export const HEAD_SHAPE = { tipY: -1.3, wingX: 1.05, wingY: 0.75, notchY: 0.25 } as const;

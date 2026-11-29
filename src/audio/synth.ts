@@ -11,7 +11,7 @@ export function stepHz(step: number): number {
   return SOUND_ROOT * 2 ** (octave + PENTATONIC[degree]! / 12);
 }
 
-/** Renders a voice at its reference step, normalized to a peak of 1, with silent ends. */
+/** Renders a voice at its reference step, peak-normalized, with silent ends. */
 export function render(v: Voice, rate: number): Float32Array<ArrayBuffer> {
   const len = Math.max(1, Math.round(v.length * rate));
   const out = new Float32Array(len);
