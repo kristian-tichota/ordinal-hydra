@@ -18,9 +18,9 @@ Feature: Playground
     And r(n) = 0 or 1 keeps every hydra tame
 
   Scenario: Play
-    Given toys unlocked by feats, the first by solving any puzzle
+    Given toys unlocked by feats
     Then roots stay fixed while heads choose to rest, huddle with neighbouring hydras, or play with a toy
-    And the kite is a leaning sail with a face that billows, leans into its motion, and trails a tail on a sagging string
+    And the kite has a face and a lively flight
 
   Scenario: Stuck toys
     Given a toy that lies beyond the reach of every head

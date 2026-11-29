@@ -24,12 +24,12 @@ Each plaque states the size of its hydra under two regrowth rules:
 | --- | --- |
 | Ball | Solve a puzzle |
 | Bubbles | Solve every armed puzzle |
-| Hoop | Solve every contest puzzle |
-| Kite | Win every Arena tier below the `ψ` jump |
+| Hoop | Solve every contest |
+| Kite | Win every Arena tier |
 | Top | Win every Double exponential tier before Zeus trims the hydra |
 
 Roots stay fixed. Every few seconds each head chooses a pastime: mostly rest, sometimes a huddle with heads of a neighbouring hydra, or play with an unlocked toy, a nearer toy more often. A resting head glances at a ball or hoop that flies past. A playing head bends and stretches only its own neck toward the toy and looks at it. Heads pass the hoop and the kite between hydras, pop bubbles, and spin the fallen top. A head catches the ball in its mouth, sometimes holds it still for a moment, swings down and back, then thrusts up toward another head and lets go at the top of the thrust; the receiver waits where the ball will land. Heads move on stiffer springs while they throw. The kite is a leaning sail with a `:3` face and one tooth. It leans into its motion, billows, and shakes in a gust every 6 to 11 s; its tail of two small sails trails behind it, and its string sags.
 
 ## Stuck Toys
 
-When a ball, hoop, or top comes to rest, nearby resting heads look at it and the nearest head that reaches it fetches it. A toy beyond every neck's bend and stretch stays there: the nearest head strains toward it and turns sad, and the nearest heads are called again every few seconds. The player picks the toy up and drags it: a slow release tosses the ball up, hangs the hoop on the nearest head, or spins the top; a fast release throws.
+When a ball, hoop, or top comes to rest, nearby resting heads look at it and the nearest head that reaches it fetches it. A toy beyond every neck's bend and stretch stays there: the nearest head strains toward it and turns sad, and the nearest heads are called again every few seconds. The player picks a toy up and drags it. On release the ball flies to the nearest head when slow and is thrown when fast, the hoop hangs on a head it is released beside or is thrown, and the top spins where it is set down.
