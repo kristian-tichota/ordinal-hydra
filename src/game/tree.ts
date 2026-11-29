@@ -28,7 +28,7 @@ export function heldCost(held: readonly number[], purse: Purse): number {
 }
 
 /** Returns how many routes hold a currency in a held set: the tax factor on that currency. */
-export function taxOf(held: readonly number[], purse: Purse): number {
+function taxOf(held: readonly number[], purse: Purse): number {
   let routes = 0;
   for (let r = 0; r < ROUTES.length; r++) if (ROUTES[r].leaves.some((leaf, k) => leaf[purse] > 0 && ((held[r] >> k) & 1) === 1)) routes++;
   return routes;

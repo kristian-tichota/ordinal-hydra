@@ -334,7 +334,7 @@ export function psiTerm(ord: number, floor = -Infinity, depth = 0): Bu.B {
 }
 
 /** Builds the hydra of a Buchholz term; a node's label is its cardinal level. */
-export function treeOfTerm(b: Bu.B): PNode {
+function treeOfTerm(b: Bu.B): PNode {
   return { label: 0, kids: kidsOfTerm(b) };
 }
 

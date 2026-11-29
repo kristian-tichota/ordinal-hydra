@@ -143,16 +143,6 @@ export function hasPortal(root: Hy, portal: 1 | 2): boolean {
   return false;
 }
 
-/** Returns the node carrying the given portal role, or null. */
-export function findPortal(root: Hy, portal: 1 | 2): Hy | null {
-  if (root.portal === portal) return root;
-  for (const k of root.kids) {
-    const hit = findPortal(k, portal);
-    if (hit) return hit;
-  }
-  return null;
-}
-
 /** Returns the canonical silhouette key after recombining loose plain root heads. */
 export function fullShapeKey(root: Hy, loose: number): string {
   if (loose === 0) return root.shapeKey;

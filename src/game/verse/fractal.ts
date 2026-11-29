@@ -18,12 +18,12 @@ export function fractalBase(s: State): number {
 }
 
 /** Returns Function 141's Fractal Engine factor. */
-export function shiftBoost(s: State): number {
+function shiftBoost(s: State): number {
   const fs = s.verse.shifts;
   return Math.max(2, fs - (fs <= 5.5 ? 2 : 0)) * 0.5;
 }
 
-export function machineMult(s: State, level: number): number {
+function machineMult(s: State, level: number): number {
   const v = s.verse;
   const fs = v.shifts;
   return (

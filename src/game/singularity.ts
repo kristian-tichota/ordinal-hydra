@@ -90,7 +90,7 @@ export function functionsUnlocked(s: State): boolean {
   return s.sing.most >= SINGULARITY.functionsAt;
 }
 
-export function functionSpec(id: number): FunctionSpec {
+function functionSpec(id: number): FunctionSpec {
   return FUNCTIONS.find((f) => f.id === id)!;
 }
 

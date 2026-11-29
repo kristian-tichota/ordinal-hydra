@@ -79,7 +79,7 @@ export function inductionCount(s: State): number {
 }
 
 /** Returns the layers reached from Collapse on: Collapse, Singularity, Omega Challenges, and the Incrementyverse. */
-export function layersFromCollapse(s: State): number {
+function layersFromCollapse(s: State): number {
   return Number(s.collapse.unlocked) + Number(topLayer(s) === 4) + Number(has(s, KEY_UPGRADES.omega)) + Number(hadFunction(s, PORTAL));
 }
 

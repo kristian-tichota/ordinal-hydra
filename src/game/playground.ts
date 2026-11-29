@@ -40,7 +40,7 @@ export function firstOrd(at: MilestoneGoal): number {
 }
 
 /** Tests whether the live ordinal has reached a milestone's first ordinal. */
-export function goalMet(s: State, at: MilestoneGoal): boolean {
+function goalMet(s: State, at: MilestoneGoal): boolean {
   const psi = psiMode(s);
   if ("pow" in at) {
     const b = base(s);
