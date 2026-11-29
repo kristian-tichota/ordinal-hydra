@@ -10,7 +10,7 @@ export type Purse = "apples" | "lemmas";
 
 const SEEN = { shifts: 0, boosts: 1, completions: 2, sing: 3, collapse: 4, fractal: 5, verse: 6 } as const;
 
-/** Returns a held set's cost in one currency: routes holding that currency times its base costs. */
+/** Returns a held set's cost in one currency: holding routes times base costs. */
 export function heldCost(held: readonly number[], purse: Purse): number {
   let routes = 0;
   let sum = 0;
@@ -27,7 +27,7 @@ export function heldCost(held: readonly number[], purse: Purse): number {
   return routes * sum;
 }
 
-/** Returns how many routes hold a currency in a held set: the tax factor on that currency. */
+/** Returns how many routes hold a currency: the tax factor on that currency. */
 function taxOf(held: readonly number[], purse: Purse): number {
   let routes = 0;
   for (let r = 0; r < ROUTES.length; r++) if (ROUTES[r].leaves.some((leaf, k) => leaf[purse] > 0 && ((held[r] >> k) & 1) === 1)) routes++;
@@ -50,7 +50,7 @@ export function lemmas(s: State): number {
   return lemmasEarned(s) - heldCost(s.tree.held, "lemmas");
 }
 
-/** Whether leaf k of route r has support: layer 1 always, except a first Lemma leaf that needs the first Apple leaf; a later layer when the layer below holds a leaf; the top when both leaves below are held. */
+/** Whether leaf k of route r has support from the leaves below it. */
 export function supported(r: number, held: number, k: number): boolean {
   if (k === TOP) return ((held >> (TOP - 2)) & 3) === 3;
   if (k === 1 && ROUTES[r].lemmasNeedBase) return (held & 1) === 1;
@@ -58,7 +58,7 @@ export function supported(r: number, held: number, k: number): boolean {
   return layer === 0 || ((held >> (2 * layer - 2)) & 3) !== 0;
 }
 
-/** Returns the leaves that must be held before leaf k of route r opens, or none when any leaf of the layer below opens it. */
+/** Returns the leaves leaf k of route r specifically needs, or none. */
 export function needs(r: number, k: number): number[] {
   if (k === TOP) return [TOP - 2, TOP - 1];
   return k === 1 && ROUTES[r].lemmasNeedBase ? [0] : [];
@@ -70,7 +70,7 @@ function withLeaf(s: State, r: number, k: number): number[] {
   return next;
 }
 
-/** Returns what placing leaf k of route r costs now in each currency, the tax on held leaves included. */
+/** Returns the cost of placing leaf k of route r, tax on held leaves included. */
 export function leafPrice(s: State, r: number, k: number): { apples: number; lemmas: number } {
   const next = withLeaf(s, r, k);
   return {
@@ -79,7 +79,7 @@ export function leafPrice(s: State, r: number, k: number): { apples: number; lem
   };
 }
 
-/** Returns the tax factors placing leaf k of route r leaves on each currency: the routes that would hold it. */
+/** Returns the tax factors on each currency after placing leaf k of route r. */
 export function leafTax(s: State, r: number, k: number): { apples: number; lemmas: number } {
   const next = withLeaf(s, r, k);
   const spec = ROUTES[r].leaves[k];
@@ -98,14 +98,14 @@ export function placeLeaf(s: State, r: number, k: number): boolean {
   return true;
 }
 
-/** Returns the held leaves of a route left after removing leaf k and every leaf that loses its support. */
+/** Returns a route's held leaves after removing leaf k and every unsupported leaf. */
 function without(r: number, held: number, k: number): number {
   let left = held & ~(1 << k);
   for (let j = 0; j < LEAVES; j++) if (((left >> j) & 1) === 1 && !supported(r, left, j)) left &= ~(1 << j);
   return left;
 }
 
-/** Returns the reset removing a set of leaves causes: 1 Factor Shift, 2 Factor Boost, 3 Collapse, capped by the largest reset reached; 4 inside the Incrementyverse. */
+/** Returns the reset that removing a set of leaves causes, capped by the deepest reached. */
 function resetOf(s: State, removed: number): Reset {
   if (inVerse(s)) return RESET.verse;
   let depth = 0;
@@ -129,7 +129,7 @@ function reset(s: State, kind: Reset): void {
   else resetRun(s);
 }
 
-/** Removes leaf k of route r and every leaf that loses its support; their currency returns at once and the run resets by the deepest leaf removed, or the Incrementyverse ordinal inside. */
+/** Removes leaf k of route r and unsupported leaves, refunds them, and resets the run. */
 export function pickLeaf(s: State, r: number, k: number): boolean {
   if (!holds(s, r, k)) return false;
   const kind = pickReset(s, r, k);
@@ -169,7 +169,7 @@ function milestoneLayer(s: State): number {
   return layer;
 }
 
-/** Whether a milestone clears Fixed Point's rise; its Lemma leaves exempt Factor Shifts and Challenge completions. */
+/** Whether a milestone clears Fixed Point's rise, net of its Lemma leaf exemptions. */
 function interrupts(s: State, layer: number): boolean {
   if (layer === MILESTONE.shift) return !holds(s, ROUTE.fixed, 5);
   if (layer === MILESTONE.completion) return !holds(s, ROUTE.fixed, 3);

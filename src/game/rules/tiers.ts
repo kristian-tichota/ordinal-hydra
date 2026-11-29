@@ -89,7 +89,7 @@ export function psiDriftRate(s: State): number {
   return Math.max(CORE.psiDriftMin, Math.log10(Math.max(1, tier1Mult(s))) / CORE.psiDriftDivisor);
 }
 
-/** Returns ψ steps per game second: one per Tier 2 tick, plus the passive Tier 1 drift. */
+/** Returns ψ steps per game second: Tier 2 ticks plus the passive Tier 1 drift. */
 export function psiStepRate(s: State): number {
   if (inChal(s, 1)) return 0;
   const runMax = (has(s, 2) || milestone(s, 1.5)) && s.autoMax;

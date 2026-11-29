@@ -127,7 +127,7 @@ function validInBase(x: number, b: number): boolean {
   return true;
 }
 
-/** Converts an OP amount to the ordinal that pays it in base b, as in Ordinal Markup. */
+/** Converts an OP amount to the ordinal that pays it in base b. */
 export function opToOrd(x: number, b: number, trim = 0): number {
   if (x <= 1e-12 || trim >= 12) return 0;
   if (x === 5e270 && b === 3) return 3 ** 27;

@@ -21,20 +21,20 @@ function inside(s: State): boolean {
   return s.challenge > 0 || s.omega.active > 0;
 }
 
-/** Returns the highest reset layer reached: 1 Factor Shift, 2 Factor Boost, 3 Collapse, 4 Singularity. */
+/** Returns the highest reset layer reached: Shift 1, Boost 2, Collapse 3, Singularity 4. */
 export function topLayer(s: State): number {
   if (singLevel(s) > 1 || s.sing.most > 1) return 4;
   if (s.collapse.unlocked) return 3;
   return s.boostUnlocked ? 2 : 1;
 }
 
-/** Returns the most recent peak of run kind i (0 shifts, 1 boosts), or the best of the last three with the Lemma leaf. */
+/** Returns the last peak of run kind i, or the best of three with Lemmas. */
 export function peakOf(s: State, i: number): number {
   const p = s.tree.peaks;
   return on(s, R + 5) ? Math.max(p[3 * i], p[3 * i + 1], p[3 * i + 2]) : p[3 * i];
 }
 
-/** Whether the current run is still below the last run's peak; never inside the Incrementyverse, where the main game stands still. */
+/** Whether the current run is below the last run's peak, never inside the Incrementyverse. */
 export function belowPeak(s: State): boolean {
   if (inVerse(s)) return false;
   if (s.boostUnlocked && s.shifts < peakOf(s, 0)) return true;
@@ -67,7 +67,7 @@ function fixedPoint(s: State): number {
   return 1 + (peak - 1) * riseShare(s);
 }
 
-/** Returns the count Induction multiplies by: achievements, and with Lemma leaves puzzles, Arena tiers, and Challenge completions. */
+/** Returns the count Induction multiplies by: achievements plus what its Lemma leaves add. */
 export function inductionCount(s: State): number {
   let n = s.records.achievements.length;
   if (on(s, I + 1)) {

@@ -73,7 +73,7 @@ export function boostBulk(s: State): number {
   return n;
 }
 
-/** Returns the Challenge 8 ordinal cap at base b, one power of b wider when wide. */
+/** Returns the Challenge 8 ordinal cap at base b, b times higher when wide. */
 export function eightCapOrd(b: number, wide: boolean): number {
   return b ** (3 * b + (wide ? b : 0));
 }

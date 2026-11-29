@@ -79,7 +79,7 @@ export interface Tree {
   still: number;
   /** Real milliseconds since the run was last below a peak. */
   fade: number;
-  /** Shifts, boosts, completions, Singularity level, Collapse seconds, Fractal Shifts, and whether the Incrementyverse runs, at the last step. */
+  /** Progress counters at the last step, compared to detect milestones. */
   seen: number[];
   /** The three most recent peaks of shift and boost runs. */
   peaks: number[];
@@ -331,7 +331,7 @@ export function save(s: State): void {
   store(SAVE_KEY, serialize(s));
 }
 
-/** Loads the save; an unreadable save is kept under its own key before a fresh start. */
+/** Loads the save, keeping an unreadable save under its own key. */
 export function load(): State {
   let text: string | null = null;
   try {

@@ -89,7 +89,7 @@ const GOAL_LOGS = OMEGA.goals.map((goal) => Math.log10(goal));
 const compKeys = new Float64Array(3 * OMEGA.goals.length).fill(NaN);
 const comps = new Float64Array(OMEGA.goals.length);
 
-/** Returns Omega Challenge n's completions: log of the best Incrementy over log of the goal, or 0 below one. */
+/** Returns Omega Challenge n's completions: log best Incrementy over log goal, 0 below one. */
 export function omegaComp(s: State, n: number): number {
   const b = s.omega.best[n - 1];
   const k = 3 * (n - 1);
@@ -122,7 +122,7 @@ export function baselessLevel(s: State): number {
   return k;
 }
 
-/** Challenges 6 to 8 reset OP on Markup, cap clicks, and lock the Quadrupler and upgrades. */
+/** Whether Challenges 6 to 8 apply: Markup resets OP, clicks cap, upgrades lock. */
 export function austere(s: State): boolean {
   return inChal(s, 6) || inChal(s, 8);
 }

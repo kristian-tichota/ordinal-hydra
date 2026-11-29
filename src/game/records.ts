@@ -126,7 +126,7 @@ export function nextLevelOrd(s: State): number {
   return Infinity;
 }
 
-/** Unlocks achievement rows, achievements, and playground milestones, and records the best Ordinal Level, four times per second. */
+/** Unlocks achievements and playground milestones, and records the best Ordinal Level. */
 export function stepRecords(s: State, ms: number): void {
   const r = s.records;
   r.ms += ms;
