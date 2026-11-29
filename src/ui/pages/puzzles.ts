@@ -1,5 +1,6 @@
 import { GOAL_SIGN, PUZZLES, type PuzzleSpec } from "../../config";
 import { nextPuzzle, puzzleOpen, puzzleShown } from "../../game/puzzles";
+import type { State } from "../../game/state";
 import type { Game } from "../contract";
 import { button, h, put, replay, setClass, setHtml, setOff, setShown, setText } from "../dom";
 import { ICON, emblemSvg, roman } from "../format";
@@ -52,6 +53,85 @@ function detailTagsHtml(spec: PuzzleSpec): string {
   return tags.join("");
 }
 
+interface MapNode {
+  spec: PuzzleSpec;
+  b: HTMLButtonElement;
+  name: string;
+  wasWon: boolean;
+}
+
+interface MapEdge {
+  path: SVGPathElement;
+  from: PuzzleSpec;
+  to: PuzzleSpec;
+}
+
+/** Legend entries in the order of legendFlags: an icon and a label each. */
+const LEGEND: readonly [string, string][] = [
+  [`<i class="badge-dot">${emblemSvg("pincer", "g")}</i>`, "Contest"],
+  [`<i class="badge-dot">${emblemSvg("flame", "g")}</i>`, "Brand"],
+  [`<i class="badge-dot">${emblemSvg("note", "g")}</i>`, "Note"],
+  [`<i class="badge-dot rose">${emblemSvg("drop", "g")}</i>`, "Drain"],
+  [`<i class="badge-dot act">${emblemSvg("arrow", "g")}</i>`, "Freeze"],
+  [`<i class="badge-dot act">${ICON.portal}</i>`, "Portal"],
+  [`<i class="badge-dot ink">${ICON.dual}</i>`, "Dual +/−"],
+  [`<i class="shape-dot">${ICON.shape}</i>`, "Target"],
+  [`<i class="psi-dot"></i>`, "ψ"],
+];
+
+/** Returns, in LEGEND order, whether any shown puzzle has each mechanic. */
+function legendFlags(s: State): boolean[] {
+  const flags = LEGEND.map(() => false);
+  for (const spec of PUZZLES) {
+    if (!puzzleShown(s, spec)) continue;
+    flags[0] ||= spec.kind === "contest";
+    flags[1] ||= (spec.brand ?? 0) > 0;
+    flags[2] ||= (spec.note ?? 0) > 0;
+    flags[3] ||= (spec.drain ?? 0) > 0;
+    flags[4] ||= (spec.freeze ?? 0) > 0;
+    flags[5] ||= hasPortal(spec);
+    flags[6] ||= isDual(spec);
+    flags[7] ||= spec.goal === "shape";
+    flags[8] ||= spec.gate.psi === true;
+  }
+  return flags;
+}
+
+/** Creates a node button per puzzle on the map; enter and leave follow hover and focus. */
+function mapNodes(game: Game, map: HTMLElement, enter: (spec: PuzzleSpec, b: HTMLButtonElement) => void, leave: (spec: PuzzleSpec) => void): MapNode[] {
+  return PUZZLES.map((spec, i) => {
+    const num = roman(i + 1);
+    const name = `Puzzle ${num}`;
+    const cls = ["node", spec.gate.psi ? "psi" : "", spec.at[0] === COLS - 1 ? "crown" : ""].filter(Boolean).join(" ");
+    const b = map.appendChild(button("", () => game.puzzle(spec.id), cls));
+    b.innerHTML = `<span class="sign">${signOf(spec)}</span><span class="num">${num}</span>${badgesHtml(spec)}`;
+    b.style.left = `${((spec.at[0] + 0.5) / COLS) * 100}%`;
+    b.style.top = `calc(var(--pz-row) * ${spec.at[1] + 0.5})`;
+    b.setAttribute("aria-label", name);
+    b.setAttribute("aria-pressed", "false");
+    b.dataset["mood"] = "fight";
+    b.addEventListener("pointerenter", () => enter(spec, b));
+    b.addEventListener("pointerleave", () => leave(spec));
+    b.addEventListener("focus", () => enter(spec, b));
+    b.addEventListener("blur", () => leave(spec));
+    return { spec, b, name, wasWon: false };
+  });
+}
+
+/** Draws a curve from each puzzle to every puzzle that it opens. */
+function mapEdges(lines: SVGSVGElement, nodes: readonly MapNode[], byId: Map<string, MapNode>): MapEdge[] {
+  return nodes.flatMap(({ spec }) =>
+    spec.after.map((id) => {
+      const from = byId.get(id)!.spec;
+      const path = lines.appendChild(document.createElementNS(SVG, "path"));
+      const bend = (midX(spec) - midX(from)) / 2;
+      path.setAttribute("d", `M${midX(from)} ${midY(from)}C${midX(from) + bend} ${midY(from)} ${midX(spec) - bend} ${midY(spec)} ${midX(spec)} ${midY(spec)}`);
+      if (spec.gate.psi) path.classList.add("psi");
+      return { path, from, to: spec };
+    }),
+  );
+}
+
 /** Creates the Puzzles tab page: active card, progress bar, constellation map, and legend. */
 export function puzzlesPage(game: Game, tabs: Tabs): Page {
   const root = h("section", "page");
@@ -83,59 +163,70 @@ export function puzzlesPage(game: Game, tabs: Tabs): Page {
   let prevShown = -1;
   let primedNodes = false;
 
-  const nodes = PUZZLES.map((spec, i) => {
-    const num = roman(i + 1);
-    const name = `Puzzle ${num}`;
-    const cls = ["node", spec.gate.psi ? "psi" : "", spec.at[0] === COLS - 1 ? "crown" : ""].filter(Boolean).join(" ");
-    const b = map.appendChild(button("", () => game.puzzle(spec.id), cls));
-    b.innerHTML = `<span class="sign">${signOf(spec)}</span><span class="num">${num}</span>${badgesHtml(spec)}`;
-    b.style.left = `${((spec.at[0] + 0.5) / COLS) * 100}%`;
-    b.style.top = `calc(var(--pz-row) * ${spec.at[1] + 0.5})`;
-    b.setAttribute("aria-label", name);
-    b.setAttribute("aria-pressed", "false");
-    b.dataset["mood"] = "fight";
-    b.addEventListener("pointerenter", () => {
+  const nodes = mapNodes(
+    game,
+    map,
+    (spec, b) => {
       if (!b.disabled) hovered = spec;
-    });
-    b.addEventListener("pointerleave", () => {
+    },
+    (spec) => {
       if (hovered === spec) hovered = null;
-    });
-    b.addEventListener("focus", () => {
-      if (!b.disabled) hovered = spec;
-    });
-    b.addEventListener("blur", () => {
-      if (hovered === spec) hovered = null;
-    });
-    return { spec, b, name, wasWon: false };
-  });
-
-  const byId = new Map(nodes.map((n) => [n.spec.id, n]));
-  const edges = nodes.flatMap(({ spec }) =>
-    spec.after.map((id) => {
-      const from = byId.get(id)!.spec;
-      const path = lines.appendChild(document.createElementNS(SVG, "path"));
-      const bend = (midX(spec) - midX(from)) / 2;
-      path.setAttribute("d", `M${midX(from)} ${midY(from)}C${midX(from) + bend} ${midY(from)} ${midX(spec) - bend} ${midY(spec)} ${midX(spec)} ${midY(spec)}`);
-      if (spec.gate.psi) path.classList.add("psi");
-      return { path, from, to: spec };
-    }),
+    },
   );
-
+  const byId = new Map(nodes.map((n) => [n.spec.id, n]));
+  const edges = mapEdges(lines, nodes, byId);
   const legend = head.box.appendChild(h("div", "puzzle-legend"));
-  const legendItem = (iconHtml: string, label: string): HTMLElement => {
+  const legendItems = LEGEND.map(([iconHtml, label]) => {
     const item = h("span", "leg-item");
     item.innerHTML = `${iconHtml}<span>${label}</span>`;
     return legend.appendChild(item);
+  });
+
+  /** Marks each shown node won, open, locked, or picked; returns the solved and shown counts. */
+  const updateNodes = (s: State): [number, number] => {
+    const run = game.puzzleRun();
+    let won = 0;
+    let shown = 0;
+    for (const node of nodes) {
+      const { spec, b } = node;
+      const on = puzzleShown(s, spec);
+      setShown(b, on);
+      if (!on) continue;
+      shown++;
+      const solved = s.puzzles.includes(spec.id);
+      const open = puzzleOpen(s, spec);
+      if (solved) won++;
+      if (primedNodes && solved && !node.wasWon) replay(b, "just-won");
+      node.wasWon = solved;
+      setClass(b, "won", solved);
+      setClass(b, "open", open && !solved);
+      setOff(b, !open);
+      setPicked(b, run?.spec.id === spec.id);
+    }
+    primedNodes = true;
+    return [won, shown];
   };
-  const legContest = legendItem(`<i class="badge-dot">${emblemSvg("pincer", "g")}</i>`, "Contest");
-  const legBrand = legendItem(`<i class="badge-dot">${emblemSvg("flame", "g")}</i>`, "Brand");
-  const legNote = legendItem(`<i class="badge-dot">${emblemSvg("note", "g")}</i>`, "Note");
-  const legDrain = legendItem(`<i class="badge-dot rose">${emblemSvg("drop", "g")}</i>`, "Drain");
-  const legFreeze = legendItem(`<i class="badge-dot act">${emblemSvg("arrow", "g")}</i>`, "Freeze");
-  const legPortal = legendItem(`<i class="badge-dot act">${ICON.portal}</i>`, "Portal");
-  const legDual = legendItem(`<i class="badge-dot ink">${ICON.dual}</i>`, "Dual +/−");
-  const legShape = legendItem(`<i class="shape-dot">${ICON.shape}</i>`, "Target");
-  const legPsi = legendItem(`<i class="psi-dot"></i>`, "ψ");
+
+  /** Shows the played, hovered, or next puzzle on the card. */
+  const updateCard = (s: State): void => {
+    const run = game.puzzleRun();
+    const preview = run?.spec ?? hovered ?? nextPuzzle(s);
+    shownSpec = preview;
+    setShown(now.el, preview !== null);
+    if (!preview) return;
+    const entry = byId.get(preview.id)!;
+    const isActive = run?.spec.id === preview.id;
+    const isSolved = s.puzzles.includes(preview.id);
+    setClass(now.el, "active", isActive);
+    setClass(now.el, "psi", preview.gate.psi === true);
+    setHtml(title, preview.gate.psi ? `${entry.name}<span class="psi-tag">ψ</span>` : entry.name);
+    setHtml(tags, detailTagsHtml(preview));
+    setShown(silBox, preview.goal === "shape");
+    if (preview.goal === "shape") setHtml(silBox, silhouetteHtml(preview));
+    setShown(statusMark, isSolved);
+    setShown(playBtn, !isActive && puzzleOpen(s, preview));
+    setText(playBtn, isSolved ? "Replay" : "Play");
+  };
 
   return {
     root,
@@ -146,46 +237,7 @@ export function puzzlesPage(game: Game, tabs: Tabs): Page {
       prevShown = shown;
     },
     update: (s) => {
-      const run = game.puzzleRun();
-      let won = 0;
-      let shown = 0;
-      let hasContest = false;
-      let hasBrand = false;
-      let hasNote = false;
-      let hasDrain = false;
-      let hasFreeze = false;
-      let hasPort = false;
-      let hasDual = false;
-      let hasShape = false;
-      let hasPsi = false;
-
-      for (const node of nodes) {
-        const { spec, b } = node;
-        const on = puzzleShown(s, spec);
-        setShown(b, on);
-        if (!on) continue;
-        shown++;
-        hasContest ||= spec.kind === "contest";
-        hasBrand ||= (spec.brand ?? 0) > 0;
-        hasNote ||= (spec.note ?? 0) > 0;
-        hasDrain ||= (spec.drain ?? 0) > 0;
-        hasFreeze ||= (spec.freeze ?? 0) > 0;
-        hasPort ||= hasPortal(spec);
-        hasDual ||= isDual(spec);
-        hasShape ||= spec.goal === "shape";
-        hasPsi ||= spec.gate.psi === true;
-        const solved = s.puzzles.includes(spec.id);
-        const open = puzzleOpen(s, spec);
-        if (solved) won++;
-        if (primedNodes && solved && !node.wasWon) replay(b, "just-won");
-        node.wasWon = solved;
-        setClass(b, "won", solved);
-        setClass(b, "open", open && !solved);
-        setOff(b, !open);
-        setPicked(b, run?.spec.id === spec.id);
-      }
-      primedNodes = true;
-
+      const [won, shown] = updateNodes(s);
       for (const { path, from, to } of edges) {
         const on = puzzleShown(s, from) && puzzleShown(s, to);
         path.style.display = on ? "" : "none";
@@ -194,38 +246,13 @@ export function puzzlesPage(game: Game, tabs: Tabs): Page {
         setClass(path, "lit", fromWon);
         setClass(path, "done", fromWon && toWon);
       }
-
       setText(head.value, `${won}/${shown}`);
       fill.style.width = `${shown > 0 ? (won / shown) * 100 : 0}%`;
       setClass(bar, "all-won", shown > 0 && won === shown);
-
-      setShown(legContest, hasContest);
-      setShown(legBrand, hasBrand);
-      setShown(legNote, hasNote);
-      setShown(legDrain, hasDrain);
-      setShown(legFreeze, hasFreeze);
-      setShown(legPortal, hasPort);
-      setShown(legDual, hasDual);
-      setShown(legShape, hasShape);
-      setShown(legPsi, hasPsi);
-      setShown(legend, hasContest || hasBrand || hasNote || hasDrain || hasFreeze || hasPort || hasDual || hasShape || hasPsi);
-
-      const preview = run?.spec ?? hovered ?? nextPuzzle(s);
-      shownSpec = preview;
-      setShown(now.el, preview !== null);
-      if (!preview) return;
-      const entry = byId.get(preview.id)!;
-      const isActive = run?.spec.id === preview.id;
-      const isSolved = s.puzzles.includes(preview.id);
-      setClass(now.el, "active", isActive);
-      setClass(now.el, "psi", preview.gate.psi === true);
-      setHtml(title, preview.gate.psi ? `${entry.name}<span class="psi-tag">ψ</span>` : entry.name);
-      setHtml(tags, detailTagsHtml(preview));
-      setShown(silBox, preview.goal === "shape");
-      if (preview.goal === "shape") setHtml(silBox, silhouetteHtml(preview));
-      setShown(statusMark, isSolved);
-      setShown(playBtn, !isActive && puzzleOpen(s, preview));
-      setText(playBtn, isSolved ? "Replay" : "Play");
+      const flags = legendFlags(s);
+      legendItems.forEach((item, i) => setShown(item, flags[i]));
+      setShown(legend, flags.some(Boolean));
+      updateCard(s);
     },
   };
 }

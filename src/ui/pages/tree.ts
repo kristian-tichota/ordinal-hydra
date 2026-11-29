@@ -132,14 +132,10 @@ function rise(x1: number, y1: number, x2: number, y2: number): string {
   return `M${f1(x1)} ${f1(y1)}L${f1(x2)} ${f1(y2)}`;
 }
 
-/** Creates the Tree tab: the panel holds the purse, clock, root, and route states; the stage shows the skill tree with a card on hover. */
-export function treePage(game: Game, confirm: Confirm, viewport: () => Box): Page {
-  const root = h("section", "page");
-  const head = section(root, "Tree");
-  const clock = faint(line(head.box, "Clock"));
-  const rootView = rootRow(game, head.box);
-  const routeLines = ROUTES.map((spec) => faint(line(head.box, spec.name)).value);
+type Point = { x: number; y: number };
 
+/** Creates the stage, its edge layer, the route labels, and the hover card. */
+function treeShell(): { stage: HTMLElement; svg: SVGSVGElement; labels: { el: HTMLElement; factor: HTMLElement }[]; tip: HTMLElement } {
   const stage = h("div", "tree-stage");
   stage.hidden = true;
   const svg = document.createElementNS(SVG, "svg");
@@ -153,15 +149,20 @@ export function treePage(game: Game, confirm: Confirm, viewport: () => Box): Pag
   });
   const tip = stage.appendChild(h("div", "card tree-tip"));
   tip.hidden = true;
-  let hovered: Node | null = null;
+  return { stage, svg, labels, tip };
+}
 
+/** Creates the root button on the stage and returns it with its level label. */
+function rootButton(game: Game, stage: HTMLElement): { rootNode: HTMLButtonElement; rootLevel: HTMLElement } {
   const rootNode = stage.appendChild(button("", () => game.raiseRoot(), "tnode troot"));
   rootNode.innerHTML = `${glyphSvg(TAB_GLYPHS.tree, "g")}<small class="tnode-price"></small>`;
   rootNode.setAttribute("aria-label", ROOT.name);
   rootNode.title = `${ROOT.name} · ${ROOT.text}`;
-  const rootLevel = rootNode.querySelector("small")!;
-  const rootSpot = { x: 0, y: 0 };
+  return { rootNode, rootLevel: rootNode.querySelector("small")! };
+}
 
+/** Creates a guarded button per leaf on the stage; show and hide follow hover and focus. */
+function leafNodes(game: Game, confirm: Confirm, stage: HTMLElement, show: (node: Node) => void, hide: (node: Node) => void): Node[] {
   const nodes: Node[] = [];
   ROUTES.forEach((spec, r) => {
     for (let k = 0; k < LEAVES; k++) {
@@ -177,25 +178,21 @@ export function treePage(game: Game, confirm: Confirm, viewport: () => Box): Pag
       guard.el.innerHTML = glyphSvg(TREE_GLYPHS[leaf.glyph], "g");
       const price = guard.el.appendChild(h("small", "tnode-price"));
       const node: Node = { r, k, guard, price, x: 0, y: 0 };
-      const show = (): void => {
-        hovered = node;
-        placeTip();
-      };
-      const hide = (): void => {
-        if (hovered === node) hovered = null;
-        tip.hidden = true;
-      };
-      guard.el.addEventListener("pointerenter", show);
-      guard.el.addEventListener("focus", show);
-      guard.el.addEventListener("pointerleave", hide);
-      guard.el.addEventListener("blur", hide);
+      const enter = (): void => show(node);
+      const leave = (): void => hide(node);
+      guard.el.addEventListener("pointerenter", enter);
+      guard.el.addEventListener("focus", enter);
+      guard.el.addEventListener("pointerleave", leave);
+      guard.el.addEventListener("blur", leave);
       stage.append(guard.el);
       nodes.push(node);
     }
   });
-  const at = (r: number, k: number): Node => nodes[r * LEAVES + k];
-  const forks = ROUTES.map(() => [0, 1, 2].map(() => ({ x: 0, y: 0 })));
+  return nodes;
+}
 
+/** Creates the edges of the tree: stems through the forks, branches to leaves, and rises to the tops. */
+function treeEdges(svg: SVGSVGElement, at: (r: number, k: number) => Node, forks: Point[][], rootSpot: Point): Edge[] {
   const edges: Edge[] = [];
   const edge = (lit: Edge["lit"], d: Edge["d"]): void => {
     const path = document.createElementNS(SVG, "path");
@@ -211,9 +208,54 @@ export function treePage(game: Game, confirm: Confirm, viewport: () => Box): Pag
     for (let k = 0; k < TOP; k++) edge((s) => holds(s, r, k), () => branch(fk[k >> 1].x, fk[k >> 1].y, at(r, k).x, at(r, k).y));
     for (const k of [TOP - 2, TOP - 1]) edge((s) => holds(s, r, k) && holds(s, r, TOP), () => rise(at(r, k).x, at(r, k).y, at(r, TOP).x, at(r, TOP).y));
   });
+  return edges;
+}
+
+/** Shows the price, or the held and locked look, of one leaf. */
+function updateNode(s: State, n: Node): void {
+  const { r, k, guard, price } = n;
+  const b = guard.el;
+  const held = holds(s, r, k);
+  const open = held || supported(r, s.tree.held[r], k);
+  setClass(b, "tn-held", held);
+  setClass(b, "tn-locked", !open);
+  setClass(b, "tn-ready", !held && canPlace(s, r, k));
+  setShown(price, !held && open);
+  if (held || !open) return;
+  const p = leafPrice(s, r, k);
+  setHtmlOf(price, p.apples * PRICE_KEY + p.lemmas, priceHtml);
+}
+
+/** Creates the Tree tab: the panel holds the purse, clock, root, and routes; the stage shows the tree. */
+export function treePage(game: Game, confirm: Confirm, viewport: () => Box): Page {
+  const root = h("section", "page");
+  const head = section(root, "Tree");
+  const clock = faint(line(head.box, "Clock"));
+  const rootView = rootRow(game, head.box);
+  const routeLines = ROUTES.map((spec) => faint(line(head.box, spec.name)).value);
+  const { stage, svg, labels, tip } = treeShell();
+  let hovered: Node | null = null;
+  const { rootNode, rootLevel } = rootButton(game, stage);
+  const rootSpot = { x: 0, y: 0 };
+  const nodes = leafNodes(
+    game,
+    confirm,
+    stage,
+    (node) => {
+      hovered = node;
+      placeTip();
+    },
+    (node) => {
+      if (hovered === node) hovered = null;
+      tip.hidden = true;
+    },
+  );
+  const at = (r: number, k: number): Node => nodes[r * LEAVES + k];
+  const forks = ROUTES.map(() => [0, 1, 2].map(() => ({ x: 0, y: 0 })));
+  const edges = treeEdges(svg, at, forks, rootSpot);
 
   let laid = "";
-  /** Places the stage over the viewport, a stem per route, and the leaves beside their stems; runs only when the viewport changes. */
+  /** Places the stage over the viewport, a stem per route, and the leaves beside their stems. */
   const layout = (): void => {
     const box = viewport();
     const key = `${box.x}|${box.y}|${box.w}|${box.h}`;
@@ -256,7 +298,7 @@ export function treePage(game: Game, confirm: Confirm, viewport: () => Box): Pag
     for (const e of edges) e.path.setAttribute("d", e.d());
   };
 
-  /** Sets the hover card beside the hovered leaf, away from its stem, flipping when it would leave the stage. */
+  /** Sets the hover card beside the hovered leaf, away from its stem, flipping at the stage edge. */
   const placeTip = (): void => {
     if (!hovered) return;
     setHtml(tip, tipHtml(game.s, hovered.r, hovered.k));
@@ -268,20 +310,6 @@ export function treePage(game: Game, confirm: Confirm, viewport: () => Box): Pag
     if (left + TIP_W > stage.clientWidth - 8) left = hovered.x - reach - TIP_W;
     tip.style.left = `${Math.max(8, left)}px`;
     tip.style.top = `${Math.max(8, Math.min(stage.clientHeight - tip.offsetHeight - 8, hovered.y - 30))}px`;
-  };
-
-  const updateNode = (s: State, n: Node): void => {
-    const { r, k, guard, price } = n;
-    const b = guard.el;
-    const held = holds(s, r, k);
-    const open = held || supported(r, s.tree.held[r], k);
-    setClass(b, "tn-held", held);
-    setClass(b, "tn-locked", !open);
-    setClass(b, "tn-ready", !held && canPlace(s, r, k));
-    setShown(price, !held && open);
-    if (held || !open) return;
-    const p = leafPrice(s, r, k);
-    setHtmlOf(price, p.apples * PRICE_KEY + p.lemmas, priceHtml);
   };
 
   return {
