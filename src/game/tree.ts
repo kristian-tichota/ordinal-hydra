@@ -109,13 +109,13 @@ function without(r: number, held: number, k: number): number {
 function resetOf(s: State, removed: number): Reset {
   if (inVerse(s)) return RESET.verse;
   let depth = 0;
-  for (let k = 0; k < LEAVES; k++) if (((removed >> k) & 1) === 1) depth = Math.max(depth, LEAF_RESET[k]);
+  for (let k = 0; k < LEAVES; k++) if (((removed >> k) & 1) === 1) depth = Math.max(depth, leafReset(k));
   return Math.min(depth, topLayer(s), RESET.collapse) as Reset;
 }
 
 export const RESET = { shift: 1, boost: 2, collapse: 3, verse: 4 } as const;
 export type Reset = (typeof RESET)[keyof typeof RESET];
-const LEAF_RESET: readonly Reset[] = [1, 1, 2, 2, 2, 2, 3];
+const leafReset = (k: number): Reset => (k === TOP ? RESET.collapse : k < 2 ? RESET.shift : RESET.boost);
 
 /** Returns the reset removing leaf k of route r causes. */
 export function pickReset(s: State, r: number, k: number): Reset {

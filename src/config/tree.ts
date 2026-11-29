@@ -9,6 +9,7 @@ export interface LeafSpec {
 }
 
 export interface RouteSpec {
+  id: RouteId;
   name: string;
   text: string;
   /** Whether the first Lemma leaf opens only once the first Apple leaf is held. */
@@ -23,8 +24,6 @@ export const ROOT = { name: "Root", text: "Clock ×(level + 1)", costs: [1, 1, 2
 export const LEAVES = 7;
 export const TOP = 6;
 
-export const ROUTE = { dilation: 0, recurrence: 1, fixed: 2, induction: 3 } as const;
-
 /** Effect sizes of the tree's leaves, by route. */
 export const TREE = {
   dilation: { clock: 1.3, challenge: 1.15, tiers: 1.5, flat: 1.1, outside: 1.15, perLeaf: 1.1 },
@@ -32,6 +31,8 @@ export const TREE = {
   fixed: { rampMin: 90, low: 1.6, high: 3.3, top: 4.4, dynamic: 3 },
   induction: { base: 1.25, rate: 0.25, high: 0.4, incrementy: 2, layer: 1.15 },
 } as const;
+
+export type RouteId = keyof typeof TREE;
 
 const TOP_COST = { apples: 50, lemmas: 12 };
 const D = TREE.dilation;
@@ -47,6 +48,7 @@ const r2 = (x: number): number => Math.round(x * 100) / 100;
 
 export const ROUTES: readonly RouteSpec[] = [
   {
+    id: "dilation",
     name: "Dilation",
     text: "A constant clock factor",
     lemmasNeedBase: false,
@@ -61,6 +63,7 @@ export const ROUTES: readonly RouteSpec[] = [
     ],
   },
   {
+    id: "recurrence",
     name: "Recurrence",
     text: "Faster while a run re-climbs to the last run's peak",
     lemmasNeedBase: true,
@@ -75,6 +78,7 @@ export const ROUTES: readonly RouteSpec[] = [
     ],
   },
   {
+    id: "fixed",
     name: "Fixed Point",
     text: "Rises with time since the last milestone",
     lemmasNeedBase: true,
@@ -89,6 +93,7 @@ export const ROUTES: readonly RouteSpec[] = [
     ],
   },
   {
+    id: "induction",
     name: "Induction",
     text: "Grows with every achievement",
     lemmasNeedBase: true,
@@ -103,3 +108,6 @@ export const ROUTES: readonly RouteSpec[] = [
     ],
   },
 ];
+
+/** Index of each route in ROUTES. */
+export const ROUTE = Object.fromEntries(ROUTES.map((r, i) => [r.id, i])) as Record<RouteId, number>;
