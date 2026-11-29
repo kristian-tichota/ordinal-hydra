@@ -5,8 +5,6 @@ export interface Term {
 
 export type Ord = readonly Term[];
 
-export type Tree = Tree[];
-
 export const ZERO: Ord = [];
 export const ONE: Ord = [{ exp: ZERO, coef: 1 }];
 export const OMEGA: Ord = [{ exp: ONE, coef: 1 }];
@@ -109,17 +107,13 @@ export function fund(a: Ord, n: number): Ord {
   return rest;
 }
 
-export function hydraStep(a: Ord, n: number): { ord: Ord; n: number } {
-  return isSucc(a) ? { ord: pred(a), n: n + 1 } : { ord: fund(a, n), n };
-}
-
-const EXACT_LIMIT = 2 ** 53;
+const EXACT_INT = 2 ** 53;
 
 /** Converts a hereditary base-b integer to its ordinal with base replaced by omega. */
 export function fromInt(n: number, base: number, maxTerms = 64): Ord {
   const terms: Term[] = [];
   let rest = Math.floor(n + 1e-9);
-  const noise = n >= EXACT_LIMIT ? n * 2 ** -50 : 0;
+  const noise = n >= EXACT_INT ? n * 2 ** -50 : 0;
   while (rest >= 1 && rest > noise && terms.length < maxTerms) {
     if (rest < base) {
       terms.push({ exp: ZERO, coef: rest });
@@ -127,7 +121,7 @@ export function fromInt(n: number, base: number, maxTerms = 64): Ord {
     }
     let e = 0;
     let p = 1;
-    if (rest < EXACT_LIMIT) {
+    if (rest < EXACT_INT) {
       while (p * base <= rest) {
         p *= base;
         e++;
@@ -209,42 +203,6 @@ export function ceilOrd(x: number, b: number): Ord {
   if (c >= b) return omegaPow(ceilOrd(e + 1, b));
   return evalAt(tail, 10) >= unit ? omegaPow(exp, c) : [...omegaPow(exp, c), ...tail];
 }
-
-export function fromTree(t: Tree): Ord {
-  const values = t.map(fromTree).sort((x, y) => cmp(y, x));
-  const out: Term[] = [];
-  for (const v of values) {
-    const last = out[out.length - 1];
-    if (last && cmp(last.exp, v) === 0) out[out.length - 1] = { exp: v, coef: last.coef + 1 };
-    else out.push({ exp: v, coef: 1 });
-  }
-  return out;
-}
-
-export function toTree(a: Ord): Tree {
-  const kids: Tree = [];
-  for (const t of a) for (let i = 0; i < t.coef; i++) kids.push(toTree(t.exp));
-  return kids;
-}
-
-/** Cuts the rightmost head; the grandparent then holds n copies of the trimmed parent. */
-export function chop(root: Tree, n: number): Tree {
-  const copy = (t: Tree): Tree => t.map(copy);
-  const out = copy(root);
-  let grand: Tree | null = null;
-  let parent = out;
-  while (parent[parent.length - 1].length > 0) {
-    grand = parent;
-    parent = parent[parent.length - 1];
-  }
-  parent.pop();
-  if (grand) {
-    grand.pop();
-    for (let i = 0; i < n; i++) grand.push(copy(parent));
-  }
-  return out;
-}
-
 
 function coefText(c: number): string {
   return c < 1e6 ? String(Math.round(c)) : c.toExponential(2).replace("e+", "e");
