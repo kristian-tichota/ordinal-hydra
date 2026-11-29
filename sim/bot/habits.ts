@@ -9,7 +9,7 @@ export interface Habits {
   tuned: boolean;
   /** Real milliseconds the player takes per open puzzle; Infinity skips puzzles. */
   puzzleMs: number;
-  /** Planner name in PLANNERS for the tree. */
+  /** Tree planner name, parsed by plannerOf. */
   plan: string;
 }
 

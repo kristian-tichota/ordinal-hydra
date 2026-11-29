@@ -1,15 +1,16 @@
 import { spawn } from "node:child_process";
 import { availableParallelism } from "node:os";
 
-const PLANS = ["watcher", "dilation", "recurrence", "fixed", "induction", "root"];
+const PLANS = ["watcher", "dilation", "recurrence", "fixed", "induction", "fixed,dilation", "root"];
 
 /** A pacing run and the milestones whose first times it compares. */
 const SCENES: readonly { args: string; marks: readonly string[] }[] = [
   { args: "40 --casual", marks: ["shift 5", "shift 6", "shift 7", "boost 1", "boost 6", "boost 12", "boost 15"] },
   { args: "150", marks: ["shift 7", "boost 1", "boost 10", "boost 15", "boost 18", "boost 20"] },
   { args: "24 --from collapse", marks: ["collapse 1", "boost 10", "boost 15", "boost 18", "boost 20"] },
-  { args: "24 --from singularity", marks: ["singularity 6", "singularity 8", "collapse 2", "collapse 3"] },
-  { args: "24 --from omega", marks: ["singularity 55", "singularity 58", "singularity 60", "omega 1"] },
+  { args: "150 --from singularity", marks: ["singularity 69", "omega 1", "omega 3", "singularity 100"] },
+  { args: "300 --from omega", marks: ["omega 1", "omega 3", "singularity 200", "omega 5", "baseless 4", "omega 6"] },
+  { args: "30 --from verse", marks: ["fractal shift 1", "fractal shift 4", "fractal shift 8", "end"] },
 ];
 
 const args = process.argv.slice(2);

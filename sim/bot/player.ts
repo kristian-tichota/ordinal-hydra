@@ -15,7 +15,7 @@ import { SingularityPolicy } from "./singularity";
 import { VersePolicy } from "./verse";
 import { Journal, clock } from "./journal";
 import { CHALLENGE_BUILDS, Loadout, nearBuilds } from "./loadouts";
-import { PLANNERS, TreePolicy } from "./tree";
+import { TreePolicy, plannerOf } from "./tree";
 
 const DT = 50;
 const FORK_DT = 250;
@@ -128,9 +128,7 @@ export class Player {
     this.singularity = new SingularityPolicy(this.journal);
     this.omega = new OmegaPolicy(this.journal, this.singularity, Math.max(1, Math.round((habits.clicksPerSecond * habits.glanceMs) / 1000)));
     this.verse = new VersePolicy(this.journal, Math.max(1, Math.round((habits.clicksPerSecond * habits.glanceMs) / 1000)));
-    const planner = PLANNERS[habits.plan];
-    if (!planner) throw new Error(`unknown plan ${habits.plan}`);
-    this.tree = new TreePolicy(planner, this.journal);
+    this.tree = new TreePolicy(plannerOf(habits.plan), this.journal);
     this.nextSolve = start.playedMs + habits.puzzleMs;
     this.awakeUntil = start.playedMs + habits.awakeMs;
   }
