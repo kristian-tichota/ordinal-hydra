@@ -1,26 +1,11 @@
-import { VIEW } from "../config";
-import { TAU, clamp01, smooth, wrap } from "./ease";
-import { DYING, FREE, SLOTS, Slots } from "./slots";
-import { settle } from "./spring";
-import { BHO, OMEGA } from "./tree";
+import { VIEW } from "../../config";
+import { TAU, clamp01, smooth, wrap } from "../ease";
+import { DYING, FREE, SLOTS, Slots } from "../slots";
+import { settle } from "../spring";
+import { ANGRY, BLINK_GAP, BOB_A, BOB_F, BRISK_GAIN, DREAD, DROOP, EXCITED, FEELS, FIGHT, FLARE, GROW, HAPPY, LEAN, LURE_BEND, LURE_REACH, MEH, NEUTRAL, REACH, SAD, SCARED, SIZE, SLEEPY, SWAY_A, SWAY_F, WINCE } from "./feels";
+import { IMPULSES, KICK, Stimuli } from "./stimuli";
 
-export const NEUTRAL = 0;
-export const BLINK = 1;
-export const HAPPY = 2;
-export const EXCITED = 3;
-export const ANGRY = 4;
-export const SAD = 5;
-export const SCARED = 6;
-export const SLEEPY = 7;
-export const WINCE = 8;
-export const FEELS = 9;
-
-export const CURIOUS = 0;
-export const GROW = 1;
-export const DREAD = 2;
-export const FIGHT = 3;
-export const MEH = 4;
-export type Interest = typeof CURIOUS | typeof GROW | typeof DREAD | typeof FIGHT | typeof MEH;
+export { ANGRY, BLINK, BRISK_GAIN, CURIOUS, DREAD, EXCITED, FEELS, FIGHT, GROW, HAPPY, type Interest, LURE_BEND, LURE_REACH, MEH, NEUTRAL, SAD, SCARED, SLEEPY, WINCE } from "./feels";
 
 const LAG = 0.35;
 const MAX_TURN = 0.75;
@@ -32,270 +17,39 @@ const BASE = 0.3;
 const HYSTERESIS = 0.12;
 const DWELL = 0.4;
 const BLINK_SECONDS = 0.13;
-const IMPULSES = 16;
 const WAVE = 700;
 const ATTACK = 14;
 const THREAT_R = 150;
 const THREAT_FADE = 3;
 const NEWBORN = 1.4;
-const DOZE = 30;
-const DOZE_SPAN = 25;
-const ASLEEP = 0.92;
 const PET_SPEED = 45;
 const SWIPE_SPEED = 1100;
-const KICK = 2.2;
 const REACT_LAG = 0.18;
 const MENACE = 0.9;
 const MENACE_SWAY = 0.3;
 const MENACE_REACH = 220;
-/** Largest bend, in radians, and stretch, in neck lengths, of a lured head. */
-export const LURE_BEND = 1.1;
-export const LURE_REACH = 0.9;
-/** Extra spring rate, as a multiple, of a head moving briskly. */
-export const BRISK_GAIN = 2;
 const LURE_SHRINK = -0.35;
 
-/** Rows indexed by expression: posture and the two idle oscillations. */
-const REACH = [0, 0, 0.04, 0.06, 0.1, -0.08, -0.16, -0.1, -0.12];
-const FLARE = [1, 1, 1.02, 1.04, 1.14, 0.95, 0.9, 1, 0.94];
-const SIZE = [1, 1, 1.02, 1.06, 1.02, 0.95, 0.9, 0.97, 0.94];
-const LEAN = [0.03, 0, 0.05, 0.06, 0.12, 0, -0.16, 0, -0.1];
-const DROOP = [0, 0, 0, 0, 0, 0.3, 0.08, 0.4, 0];
-const SWAY_A = [0.03, 0, 0.1, 0.14, 0.1, 0.03, 0.035, 0.06, 0];
-const SWAY_F = [0.35, 0.35, 0.9, 2.4, 0.7, 0.25, 9, 0.2, 0.35];
-const BOB_A = [0, 0, 0.1, 0.18, 0.04, 0.04, 0.03, 0.05, 0];
-const BOB_F = [0.3, 0.3, 1.8, 3.4, 0.7, 0.3, 8, 0.2, 0.3];
-const BLINK_GAP = [1, 1, 1.4, 0.6, 1.6, 0.8, 4, 0.7, 1];
-
-function mix32(k: number): number {
-  k ^= k >>> 16;
-  k = Math.imul(k, 0x85ebca6b);
-  k ^= k >>> 13;
-  k = Math.imul(k, 0xc2b2ae35);
-  k ^= k >>> 16;
-  return k >>> 0;
-}
-
 /** Per-head temperament, expression, gaze and posture, driven by interface, pointer and duel stimuli. */
-export class Moods {
-  readonly feel = new Uint8Array(SLOTS);
+export class Moods extends Stimuli {
   /** Absolute head rotation. */
   readonly face = new Float32Array(SLOTS);
   /** Head offset along its facing, in head radii. */
   readonly bob = new Float32Array(SLOTS);
-  readonly flare = new Float32Array(SLOTS).fill(1);
-  readonly size = new Float32Array(SLOTS).fill(1);
-  /** Eye shift across and along the head, each in [−1, 1]. */
-  readonly eyeX = new Float32Array(SLOTS);
-  readonly eyeY = new Float32Array(SLOTS);
-  /** Neck bend and length offsets read by the joint springs. */
-  readonly lean = new Float64Array(SLOTS);
-  readonly reach = new Float32Array(SLOTS);
-
   /** Makes every head glare at the pointer and stills its idle motion. */
   menace = false;
-
-  readonly bold = new Float32Array(SLOTS);
-  readonly pep = new Float32Array(SLOTS);
-  readonly warm = new Float32Array(SLOTS);
-  readonly nosy = new Float32Array(SLOTS);
-  private readonly lag = new Float32Array(SLOTS);
-  private readonly known = new Int32Array(SLOTS);
-  private readonly born = new Float64Array(SLOTS);
-  private readonly dwell = new Float32Array(SLOTS);
-  private readonly blink = new Float32Array(SLOTS);
-  private readonly look = new Float64Array(SLOTS);
-  private readonly vlook = new Float64Array(SLOTS);
-  private readonly veyeX = new Float32Array(SLOTS);
-  private readonly veyeY = new Float32Array(SLOTS);
-  private readonly vflare = new Float32Array(SLOTS);
-  private readonly vsize = new Float32Array(SLOTS);
-  private readonly vreach = new Float32Array(SLOTS);
-  private readonly leanGoal = new Float64Array(SLOTS);
-  private readonly vlean = new Float64Array(SLOTS);
-  private readonly swayA = new Float32Array(SLOTS);
-  private readonly vswayA = new Float32Array(SLOTS);
-  private readonly swayF = new Float32Array(SLOTS);
-  private readonly vswayF = new Float32Array(SLOTS);
-  private readonly swayPh = new Float32Array(SLOTS);
-  private readonly bobA = new Float32Array(SLOTS);
-  private readonly vbobA = new Float32Array(SLOTS);
-  private readonly bobF = new Float32Array(SLOTS);
-  private readonly vbobF = new Float32Array(SLOTS);
-  private readonly bobPh = new Float32Array(SLOTS);
-  private readonly poke = new Float32Array(SLOTS);
-  private readonly pet = new Float32Array(SLOTS);
-  private readonly flinch = new Float32Array(SLOTS);
-  private readonly glanceT = new Float32Array(SLOTS);
-  private readonly glanceWait = new Float32Array(SLOTS);
-  private readonly glanceSlot = new Int16Array(SLOTS).fill(-1);
   private readonly glanceA = new Float32Array(SLOTS);
   private readonly gazeX = new Float32Array(SLOTS);
   private readonly gazeY = new Float32Array(SLOTS);
   private readonly gazeW = new Float32Array(SLOTS);
   private readonly gazeAway = new Float32Array(SLOTS);
   private readonly score = new Float32Array(FEELS);
-
-  private readonly kind = new Uint8Array(IMPULSES);
-  private readonly ix = new Float32Array(IMPULSES);
-  private readonly iy = new Float32Array(IMPULSES);
-  private readonly t0 = new Float64Array(IMPULSES);
-  private readonly amp = new Float32Array(IMPULSES);
-  private readonly life = new Float32Array(IMPULSES);
-  private readonly range = new Float32Array(IMPULSES);
-  private nextImpulse = 0;
-
-  private time = 0;
-  private idle = 0;
-  private attendX = 0;
-  private attendY = 0;
-  private interest: Interest = CURIOUS;
-  private attending = false;
   private readonly attention = new Float64Array(1);
   private readonly vattention = new Float64Array(1);
-  private threatX = 0;
-  private threatY = 0;
-  private threatSlot = -1;
-  private threat = 0;
   private strain = 0;
-  private strained = false;
-  private extraStrain = 0;
-  private weary = 0;
-  private readyEase = 0;
-  private timeScale = 1;
   private lastPX = NaN;
-  private readonly lureX = new Float32Array(SLOTS);
-  private readonly lureY = new Float32Array(SLOTS);
-  private readonly lurePull = new Float32Array(SLOTS);
-  private readonly lureGX = new Float32Array(SLOTS);
-  private readonly lureGY = new Float32Array(SLOTS);
-  private readonly lureLook = new Float32Array(SLOTS);
-  private readonly lureJoy = new Float32Array(SLOTS);
-  /** How briskly each head's neck follows its lure, 0 calm to 1 a throw; the joints read it too. */
-  readonly brisk = new Float32Array(SLOTS);
   private lastPY = NaN;
   private speed = 0;
-
-  /** Assigns a temperament to every head that is new to its slot or respawned; siblings glance at newborns. */
-  dress(slots: Slots): void {
-    const { state, key, leaf, depth, kind, angle, parent, fresh } = slots;
-    let newborns = 0;
-    for (let s = 0; s < SLOTS; s++) {
-      if (state[s] === FREE || !leaf[s] || (this.known[s] === key[s] && !fresh[s])) continue;
-      this.known[s] = key[s];
-      const h = mix32(key[s]);
-      const young = clamp01((depth[s] - 1) / 4);
-      const flank = clamp01(Math.abs(angle[s]) / VIEW.fan);
-      const crowned = kind[s] === OMEGA ? 1 : 0;
-      const rose = kind[s] === BHO ? 1 : 0;
-      this.bold[s] = clamp01(0.2 + 0.55 * (h & 255) / 255 - 0.2 * young + 0.15 * flank + 0.3 * crowned);
-      this.pep[s] = clamp01(0.25 + 0.5 * ((h >>> 8) & 255) / 255 + 0.25 * young - 0.25 * rose);
-      this.warm[s] = clamp01(0.15 + 0.7 * ((h >>> 16) & 255) / 255 + 0.2 * crowned + 0.1 * rose);
-      this.nosy[s] = clamp01(0.25 + 0.5 * (h >>> 24) / 255 + 0.2 * flank + 0.1 * young);
-      this.lag[s] = ((h >>> 4) & 15) / 15;
-      this.born[s] = this.time;
-      this.feel[s] = NEUTRAL;
-      this.dwell[s] = 0;
-      this.blink[s] = 0.5 + Math.random() * VIEW.blinkEvery;
-      this.look[s] = this.vlook[s] = 0;
-      this.eyeX[s] = this.eyeY[s] = this.veyeX[s] = this.veyeY[s] = 0;
-      this.flare[s] = this.size[s] = 1;
-      this.vflare[s] = this.vsize[s] = 0;
-      this.reach[s] = this.vreach[s] = 0;
-      this.lean[s] = this.leanGoal[s] = this.vlean[s] = 0;
-      this.swayA[s] = this.bobA[s] = this.vswayA[s] = this.vbobA[s] = 0;
-      this.swayF[s] = SWAY_F[NEUTRAL];
-      this.bobF[s] = BOB_F[NEUTRAL];
-      this.vswayF[s] = this.vbobF[s] = 0;
-      this.swayPh[s] = (h & 1023) / 163;
-      this.bobPh[s] = ((h >>> 10) & 1023) / 163;
-      this.poke[s] = this.pet[s] = this.flinch[s] = 0;
-      this.lurePull[s] = this.lureLook[s] = this.lureJoy[s] = this.brisk[s] = 0;
-      this.glanceT[s] = 0;
-      this.glanceWait[s] = 1 + Math.random() * 3;
-      this.glanceSlot[s] = -1;
-      if (newborns++ < 8 && parent[s] >= 0) this.greet(slots, s);
-    }
-  }
-
-  /** Records a felt event at a world point, or everywhere when x is NaN; range 0 reaches every head. */
-  impulse(feel: number, amp: number, x: number, y: number, life: number, range = 0): void {
-    const i = this.nextImpulse;
-    this.nextImpulse = (i + 1) % IMPULSES;
-    this.kind[i] = feel;
-    this.ix[i] = x;
-    this.iy[i] = y;
-    this.t0[i] = this.time;
-    this.amp[i] = amp;
-    this.life[i] = life;
-    this.range[i] = range;
-  }
-
-  /** Draws one head toward a world point by pull and turns its gaze to another by look; positive joy cheers it, negative saddens it. */
-  lure(s: number, x: number, y: number, pull: number, gazeX: number, gazeY: number, look: number, joy: number, brisk = 0): void {
-    this.brisk[s] = brisk;
-    this.lureX[s] = x;
-    this.lureY[s] = y;
-    this.lurePull[s] = pull;
-    this.lureGX[s] = gazeX;
-    this.lureGY[s] = gazeY;
-    this.lureLook[s] = look;
-    this.lureJoy[s] = joy;
-  }
-
-  /** Points every curious head at an interface element, in screen coordinates. */
-  attend(x: number, y: number, interest: Interest): void {
-    this.attendX = x;
-    this.attendY = y;
-    this.interest = interest;
-    this.attending = true;
-  }
-
-  unattend(): void {
-    this.attending = false;
-  }
-
-  /** Marks the opponent at a screen point and the slot it cuts next; fades unless renewed each frame. */
-  threaten(x: number, y: number, slot: number): void {
-    this.threatX = x;
-    this.threatY = y;
-    this.threatSlot = slot;
-    this.threat = 1;
-    this.idle = 0;
-  }
-
-  /** Pokes the head nearest a world point; it bounces and reacts by temperament. */
-  prod(slots: Slots, x: number, y: number): void {
-    const s = this.nearest(slots, x, y, 2.2);
-    if (s < 0) return;
-    this.poke[s] = 1;
-    this.vreach[s] = Math.min(3.5, this.vreach[s] + KICK);
-  }
-
-  setStrain(on: boolean): void {
-    this.strained = on;
-  }
-
-  /** Sets Challenge mood modifiers: added strain, fatigue bias, readiness relief, and animation pace. */
-  setChallengeMood(extraStrain: number, weary: number, readyEase: number, timeScale: number): void {
-    this.extraStrain = extraStrain;
-    this.weary = weary;
-    this.readyEase = readyEase;
-    this.timeScale = timeScale;
-  }
-
-  wake(): void {
-    if (this.idle > DOZE) this.impulse(EXCITED, 0.8, NaN, NaN, 1.2);
-    this.idle = 0;
-  }
-
-  /** Returns the eye texture index of slot s this frame. */
-  eye(s: number): number {
-    const f = this.feel[s];
-    if (this.blink[s] < 0) return BLINK;
-    if (f === SLEEPY && this.drowse(s) > ASLEEP) return BLINK;
-    return f;
-  }
 
   /** Advances stimuli, expressions, and neck posture from screen-space pointer coordinates. */
   stepPose(slots: Slots, dt: number, time: number, camX: number, camY: number, scale: number, screenPX: number, screenPY: number): void {
@@ -563,22 +317,6 @@ export class Moods {
     this.stepFace(slots, dt);
   }
 
-  private drowse(s: number): number {
-    return smooth((this.idle - DOZE * (1 + 0.6 * this.pep[s])) / DOZE_SPAN);
-  }
-
-  /** Turns the newborn's sibling heads toward it for a moment. */
-  private greet(slots: Slots, born: number): void {
-    const { state, parent, leaf } = slots;
-    const p = parent[born];
-    for (let s = 0; s < SLOTS; s++) {
-      if (s === born || state[s] === FREE || !leaf[s] || parent[s] !== p || this.known[s] !== slots.key[s]) continue;
-      this.glanceSlot[s] = born;
-      this.glanceT[s] = 1.2;
-      this.glanceWait[s] = 1.2 + Math.random() * 2;
-    }
-  }
-
   /** Chooses the next idle glance: a nearby head, the body, or a look aside. */
   private pickGlance(slots: Slots, s: number): void {
     const nosy = this.nosy[s];
@@ -598,21 +336,5 @@ export class Moods {
       return;
     }
     this.glanceA[s] = (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.7);
-  }
-
-  private nearest(slots: Slots, x: number, y: number, radii: number): number {
-    const { state, leaf, parent, radius } = slots;
-    let found = -1;
-    let bestD = Infinity;
-    for (let n = 0; n < slots.orderCount; n++) {
-      const s = slots.order[n];
-      if (state[s] === FREE || state[s] === DYING || !leaf[s] || parent[s] < 0) continue;
-      const d = Math.hypot(slots.x[s] - x, slots.y[s] - y);
-      if (d < radius[s] * radii && d < bestD) {
-        bestD = d;
-        found = s;
-      }
-    }
-    return found;
   }
 }
