@@ -10,6 +10,7 @@ import { replayAnim, reducedMotion } from "./anim";
 import type { Fx } from "./fx";
 import { HydraView } from "./hydra";
 import { SLEEPY } from "./mood";
+import { roman } from "./roman";
 import { Spring } from "./spring";
 import { DISC_RADIUS, EMBLEM_SIZE, GLOW_SIZE, PILL_RADIUS, RING_RADIUS, type Textures, centered } from "./textures";
 import { TreeBuf } from "./tree";
@@ -45,14 +46,6 @@ const OVERGROWN = "Overgrown";
 const TICK: Keyframe[] = [{ transform: "scale(1.16)" }, { transform: "scale(1)" }];
 const BUMP: Keyframe[] = [{ transform: "scale(1.32)" }, { transform: "scale(1)" }];
 const FALL: Keyframe[] = [{ transform: "translateY(-0.4em) scale(1.2)", opacity: 0.35 }, { transform: "none", opacity: 1 }];
-const ROMAN: readonly [number, string][] = [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
-
-function roman(n: number): string {
-  let out = "";
-  for (const [value, mark] of ROMAN) for (; n >= value; n -= value) out += mark;
-  return out;
-}
-
 const keyOf = (id: number): number => (Math.imul(id + 7, 0x9e3779b1) ^ 0x5bd1e995) | 0;
 
 interface PortalAnchor {

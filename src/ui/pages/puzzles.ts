@@ -1,5 +1,6 @@
 import { GOAL_SIGN, PUZZLES, type PuzzleSpec } from "../../config";
 import { nextPuzzle, puzzleOpen, puzzleShown } from "../../game/puzzles";
+import { roman } from "../../view/roman";
 import type { Game } from "../contract";
 import { button, h, put, replay, setClass, setHtml, setOff, setShown, setText } from "../dom";
 import { ICON, emblemSvg } from "../format";
@@ -11,13 +12,6 @@ const COLS = 1 + Math.max(...PUZZLES.map((p) => p.at[0]));
 const ROWS = 1 + Math.max(...PUZZLES.map((p) => p.at[1]));
 const UNIT = 100;
 const SVG = "http://www.w3.org/2000/svg";
-const ROMAN: readonly [number, string][] = [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
-
-function roman(n: number): string {
-  let out = "";
-  for (const [value, mark] of ROMAN) for (; n >= value; n -= value) out += mark;
-  return out;
-}
 
 const hasPortal = (spec: PuzzleSpec): boolean => spec.hydra.includes("<") || (spec.hydra2?.includes("<") ?? false);
 const isDual = (spec: PuzzleSpec): boolean => spec.hydra2 !== undefined;
