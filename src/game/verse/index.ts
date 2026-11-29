@@ -34,6 +34,10 @@ export function enterVerse(s: State): boolean {
   return true;
 }
 
+export function resetVerseOrdinal(s: State): void {
+  s.verse.ord = new OmegaNum(0);
+}
+
 export function canBuyVerseIncrementy(s: State, i: number): boolean {
   return s.verse.active && i >= 0 && i < IUP_COSTS.length && hasFunction(s, VERSE.autoFunctions[i]) && s.verse.incrementy.gte(verseIupCost(s, i));
 }

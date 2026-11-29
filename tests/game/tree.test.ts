@@ -3,6 +3,7 @@ import { CORE, LEAVES, OPPONENTS, PUZZLES, ROOT, ROUTE, ROUTES, TOP, TREE } from
 import { applesEarned } from "../../src/game/arena";
 import { lemmasEarned } from "../../src/game/lemmas";
 import { boostCost, boosters, cardinalGain, challengeGoal, clockSpeed, shiftCost, tier1Mult, treeIncrementyLog } from "../../src/game/rules";
+import { OmegaNum } from "../../src/math/hyper";
 import { type State, deserialize, fresh, serialize } from "../../src/game/state";
 import { tick } from "../../src/game/tick";
 import { RESET, apples, heldCost, leafPrice, lemmas, pickLeaf, pickReset, placeLeaf, raiseRoot, stepTree } from "../../src/game/tree";
@@ -73,6 +74,17 @@ describe("tree", () => {
     expect([pickLeaf(s, D, 2), s.shifts, s.op, s.tree.held[D], s.tree.resets[RESET.boost - 1]]).toEqual([true, 0, 0, 0b1111001, 5000]);
   });
 
+  it("resets only the Incrementyverse ordinal for a removal inside", () => {
+    const s = rich();
+    placeLeaf(s, D, 0);
+    s.collapse.unlocked = true;
+    s.shifts = 7;
+    s.verse.active = true;
+    s.verse.ord = new OmegaNum(1e20);
+    expect(pickReset(s, D, 0)).toBe(RESET.verse);
+    expect([pickLeaf(s, D, 0), s.shifts, s.verse.ord.toNumber(), s.tree.held[D]]).toEqual([true, 7, 0, 0]);
+  });
+
   it("raises the clock by the root and Dilation", () => {
     const s = rich();
     for (let i = 0; i < ROOT.costs.length; i++) raiseRoot(s);
@@ -102,6 +114,9 @@ describe("tree", () => {
     expect(clockSpeed(s) / base).toBeCloseTo(TREE.recurrence.amplitude, 9);
     s.boosts = 30;
     expect(clockSpeed(s)).toBeCloseTo(base, 9);
+    s.boosts = 4;
+    s.verse.active = true;
+    expect(clockSpeed(s)).toBeCloseTo(base, 9);
   });
 
   it("raises Fixed Point until a milestone, which its Lemma leaves can exempt", () => {
@@ -122,6 +137,10 @@ describe("tree", () => {
     stepTree(s, 0);
     expect(clockSpeed(s) / base).toBeCloseTo(TREE.fixed.low, 9);
     s.boosts = 1;
+    stepTree(s, 0);
+    expect(clockSpeed(s)).toBeCloseTo(base, 9);
+    stepTree(s, TREE.fixed.rampMin * MIN);
+    s.verse.shifts = 1;
     stepTree(s, 0);
     expect(clockSpeed(s)).toBeCloseTo(base, 9);
   });

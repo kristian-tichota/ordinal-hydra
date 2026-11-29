@@ -16,12 +16,12 @@ Feature: Tree
     When the player removes a leaf
     Then its currency returns at once
     And the run resets by the depth of the leaf, up to the largest reset reached
+    And inside the Incrementyverse only its ordinal resets
 
   Scenario: Each route leads somewhere
-    Then a constant route leads while milestones come fast
-    And a rising route leads at walls
-    And a re-climb route leads after a Collapse
-    And an achievement route leads in the late game
+    Then the rising and constant routes together lead before the first Collapse
+    And a re-climb route leads from a Collapse into the Omega Challenges
+    And an achievement route leads in the late Omega Challenges and the Incrementyverse
     And switching routes at resets beats staying on one route
 
   Scenario: Thresholds stay

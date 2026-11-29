@@ -1,6 +1,6 @@
 import { KEY_UPGRADES, LEAVES, OPPONENTS, ROUTE, TOP, TREE } from "../../config";
 import type { State } from "../state";
-import { completionSum, hadFunction, has, singLevel } from "./status";
+import { completionSum, hadFunction, has, inVerse, singLevel } from "./status";
 
 const D = ROUTE.dilation * LEAVES;
 const R = ROUTE.recurrence * LEAVES;
@@ -34,8 +34,9 @@ export function peakOf(s: State, i: number): number {
   return on(s, R + 5) ? Math.max(p[3 * i], p[3 * i + 1], p[3 * i + 2]) : p[3 * i];
 }
 
-/** Whether the current run is still below the last run's peak. */
+/** Whether the current run is still below the last run's peak; never inside the Incrementyverse, where the main game stands still. */
 export function belowPeak(s: State): boolean {
+  if (inVerse(s)) return false;
   if (s.boostUnlocked && s.shifts < peakOf(s, 0)) return true;
   return s.boosts < peakOf(s, 1);
 }

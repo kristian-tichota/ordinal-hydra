@@ -78,11 +78,11 @@ export interface Tree {
   still: number;
   /** Real milliseconds since the run was last below a peak. */
   fade: number;
-  /** Shifts, boosts, completions, Singularity level, and Collapse seconds at the last step. */
+  /** Shifts, boosts, completions, Singularity level, Collapse seconds, Fractal Shifts, and whether the Incrementyverse runs, at the last step. */
   seen: number[];
   /** The three most recent peaks of shift and boost runs. */
   peaks: number[];
-  /** Played milliseconds at the last Factor Shift, Factor Boost, and Collapse reset. */
+  /** Played milliseconds at the last Factor Shift, Factor Boost, Collapse, and Incrementyverse ordinal reset. */
   resets: number[];
 }
 
@@ -234,7 +234,7 @@ export function fresh(): State {
       losses,
     },
     puzzles: [],
-    tree: { root: 0, held: ROUTES.map(() => 0), still: 0, fade: 0, seen: [0, 0, 0, 1, 0], peaks: new Array<number>(6).fill(0), resets: [0, 0, 0] },
+    tree: { root: 0, held: ROUTES.map(() => 0), still: 0, fade: 0, seen: [0, 0, 0, 1, 0, 0, 0], peaks: new Array<number>(6).fill(0), resets: [0, 0, 0, 0] },
     playground: { milestones: [], toys: [] },
     best: { shifts: 0, markups: 0 },
     run: { ms: 0, bestRate: 0 },

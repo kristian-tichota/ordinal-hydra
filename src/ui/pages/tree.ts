@@ -17,8 +17,8 @@ const LABEL_ROOM = 58;
 const TIP_GAP = 14;
 const TIP_W = 250;
 const LAYER_NAMES = ["Layer 1", "Layer 2", "Layer 3", "Top"];
-const RESET_TEXT: Record<Reset, string> = { [RESET.shift]: "the ordinal, OP, and autoclickers", [RESET.boost]: RUN_RESET, [RESET.collapse]: "everything a Collapse resets" };
-const RESET_NAME: Record<Reset, string> = { [RESET.shift]: "Factor Shift", [RESET.boost]: "Factor Boost", [RESET.collapse]: "Collapse" };
+const RESET_TEXT: Record<Reset, string> = { [RESET.shift]: "the ordinal, OP, and autoclickers", [RESET.boost]: RUN_RESET, [RESET.collapse]: "everything a Collapse resets", [RESET.verse]: "the Incrementyverse ordinal" };
+const RESET_NAME: Record<Reset, string> = { [RESET.shift]: "Factor Shift", [RESET.boost]: "Factor Boost", [RESET.collapse]: "Collapse", [RESET.verse]: "Incrementyverse ordinal" };
 const SHAPE = ["tapple", "tlemma"];
 
 const clockText = (centi: number): string => times(centi / 100, 2);

@@ -2,10 +2,10 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 
 const PINS: readonly { args: string; md5: string }[] = [
-  { args: "40", md5: "bdbe733f5037" },
+  { args: "40", md5: "1695c10b2cc5" },
   { args: "12 --from collapse", md5: "9cb428d7f8cf" },
-  { args: "24 --from singularity", md5: "f53c7d27a27f" },
-  { args: "48 --from omega", md5: "20ec2fd6bee1" },
+  { args: "24 --from singularity", md5: "23a374e1855f" },
+  { args: "48 --from omega", md5: "c699ad4a0ae8" },
 ];
 
 /** Plays one pacing run quietly and returns the md5 of its output. */

@@ -4,10 +4,11 @@ import { applesEarned } from "./arena";
 import { lemmasEarned } from "./lemmas";
 import { belowPeak, completionSum, holds, inVerse, singLevel, topLayer } from "./rules";
 import type { State } from "./state";
+import { resetVerseOrdinal } from "./verse";
 
 export type Purse = "apples" | "lemmas";
 
-const SEEN = { shifts: 0, boosts: 1, completions: 2, sing: 3, collapse: 4 } as const;
+const SEEN = { shifts: 0, boosts: 1, completions: 2, sing: 3, collapse: 4, fractal: 5, verse: 6 } as const;
 
 /** Returns a held set's cost in one currency: routes holding that currency times its base costs. */
 export function heldCost(held: readonly number[], purse: Purse): number {
@@ -104,14 +105,15 @@ function without(r: number, held: number, k: number): number {
   return left;
 }
 
-/** Returns the reset removing a set of leaves causes: 1 Factor Shift, 2 Factor Boost, 3 Collapse, capped by the largest reset reached. */
+/** Returns the reset removing a set of leaves causes: 1 Factor Shift, 2 Factor Boost, 3 Collapse, capped by the largest reset reached; 4 inside the Incrementyverse. */
 function resetOf(s: State, removed: number): Reset {
+  if (inVerse(s)) return RESET.verse;
   let depth = 0;
   for (let k = 0; k < LEAVES; k++) if (((removed >> k) & 1) === 1) depth = Math.max(depth, LEAF_RESET[k]);
   return Math.min(depth, topLayer(s), RESET.collapse) as Reset;
 }
 
-export const RESET = { shift: 1, boost: 2, collapse: 3 } as const;
+export const RESET = { shift: 1, boost: 2, collapse: 3, verse: 4 } as const;
 export type Reset = (typeof RESET)[keyof typeof RESET];
 const LEAF_RESET: readonly Reset[] = [1, 1, 2, 2, 2, 2, 3];
 
@@ -121,14 +123,15 @@ export function pickReset(s: State, r: number, k: number): Reset {
 }
 
 function reset(s: State, kind: Reset): void {
-  if (kind === RESET.collapse) resetCollapse(s);
+  if (kind === RESET.verse) resetVerseOrdinal(s);
+  else if (kind === RESET.collapse) resetCollapse(s);
   else if (kind === RESET.boost) resetBoost(s);
   else resetRun(s);
 }
 
-/** Removes leaf k of route r and every leaf that loses its support; their currency returns at once and the run resets by the deepest leaf removed. */
+/** Removes leaf k of route r and every leaf that loses its support; their currency returns at once and the run resets by the deepest leaf removed, or the Incrementyverse ordinal inside. */
 export function pickLeaf(s: State, r: number, k: number): boolean {
-  if (!holds(s, r, k) || inVerse(s)) return false;
+  if (!holds(s, r, k)) return false;
   const kind = pickReset(s, r, k);
   s.tree.held[r] = without(r, s.tree.held[r], k);
   reset(s, kind);
@@ -151,7 +154,7 @@ function pushPeak(s: State, i: number, peak: number): void {
   p[3 * i] = peak;
 }
 
-const MILESTONE = { shift: 1, completion: 2, boost: 3, collapse: 4, singularity: 5 } as const;
+const MILESTONE = { shift: 1, completion: 2, boost: 3, collapse: 4, singularity: 5, fractal: 6 } as const;
 
 /** Returns the largest milestone the counters show since the last step, or 0. */
 function milestoneLayer(s: State): number {
@@ -162,6 +165,7 @@ function milestoneLayer(s: State): number {
   if (s.boosts > seen[SEEN.boosts]) layer = MILESTONE.boost;
   if (s.collapse.seconds < seen[SEEN.collapse]) layer = MILESTONE.collapse;
   if (singLevel(s) > seen[SEEN.sing]) layer = MILESTONE.singularity;
+  if (s.verse.shifts > seen[SEEN.fractal]) layer = MILESTONE.fractal;
   return layer;
 }
 
@@ -184,6 +188,7 @@ export function stepTree(s: State, real: number): void {
   if (boosted || s.shifts > seen[SEEN.shifts]) t.resets[RESET.shift - 1] = s.playedMs;
   if (boosted) t.resets[RESET.boost - 1] = s.playedMs;
   if (collapsed) t.resets[RESET.collapse - 1] = s.playedMs;
+  if (s.verse.shifts > seen[SEEN.fractal] || Number(s.verse.active) > seen[SEEN.verse]) t.resets[RESET.verse - 1] = s.playedMs;
   t.still += real;
   if (layer > 0 && interrupts(s, layer)) t.still = 0;
   t.fade = belowPeak(s) ? 0 : t.fade + real;
@@ -192,4 +197,6 @@ export function stepTree(s: State, real: number): void {
   seen[SEEN.completions] = completionSum(s) + s.nineCompletions;
   seen[SEEN.sing] = singLevel(s);
   seen[SEEN.collapse] = s.collapse.seconds;
+  seen[SEEN.fractal] = s.verse.shifts;
+  seen[SEEN.verse] = Number(s.verse.active);
 }

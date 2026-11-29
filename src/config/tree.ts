@@ -30,7 +30,7 @@ export const TREE = {
   dilation: { clock: 1.3, challenge: 1.15, tiers: 1.5, flat: 1.1, outside: 1.15, perLeaf: 1.1 },
   recurrence: { base: 1.25, below: 1.6, amplitude: 1.75, fadeMin: 2, cardinals: 2, top: 1.25 },
   fixed: { rampMin: 90, low: 1.6, high: 3.3, top: 4.4, dynamic: 3 },
-  induction: { base: 1.25, rate: 0.25, high: 0.3, incrementy: 2, layer: 1.12 },
+  induction: { base: 1.25, rate: 0.25, high: 0.4, incrementy: 2, layer: 1.15 },
 } as const;
 
 const TOP_COST = { apples: 50, lemmas: 12 };
