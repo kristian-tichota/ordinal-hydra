@@ -1,5 +1,6 @@
 import { VIEW } from "../config";
 import type { PNode } from "../math/psi";
+import { childKey } from "./ease";
 import { Folder } from "./fold";
 import { FanLayout } from "./layout";
 
@@ -13,13 +14,6 @@ const LOOSE_HEADS = 24;
 export const PLAIN = 0;
 export const OMEGA = 1;
 export const BHO = 2;
-
-function childKey(parentKey: number, index: number): number {
-  let h = Math.imul(parentKey ^ (index + 0x9e3779b9), 0x85ebca6b);
-  h ^= h >>> 13;
-  h = Math.imul(h, 0xc2b2ae35);
-  return (h ^ (h >>> 16)) | 0;
-}
 
 function multHash(n: number): number {
   const lo = n >>> 0;

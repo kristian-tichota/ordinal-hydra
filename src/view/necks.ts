@@ -1,5 +1,6 @@
 import { Mesh, MeshGeometry, Texture } from "pixi.js";
 import { VIEW } from "../config";
+import { TAU } from "./ease";
 import { BENDS, type Figure } from "./muster";
 import { TONES } from "./palette";
 import { DYING, FREE, SLOTS, Slots } from "./slots";
@@ -12,7 +13,6 @@ const ROWS = 8;
 const ALPHA_STEPS = 16;
 const STRIP_W = TONES * ALPHA_STEPS;
 const EDGE = 0.5 / ROWS;
-const TAU = Math.PI * 2;
 const WAVE_LAG = 0.9;
 const WAVE_SPAN = 5.5;
 const TAPER = 0.75;

@@ -1,12 +1,11 @@
+import { TAU, clamp01, mix, smooth, smoother, wrap } from "./ease";
 import { HEAD, type Pen, WATER } from "./frond";
-import { mix } from "./textures";
 
 const NODES = 4096;
 const PAIRS = 8192;
 const MARKS = 32;
 const CROWD = 1200;
 const UP = Math.PI / 2;
-const TAU = Math.PI * 2;
 const LAG = 0.07;
 const LAGGED = 3;
 const STIFFEN = 0.45;
@@ -39,24 +38,6 @@ export interface Brush {
   bust(x: number, y: number, angle: number, size: number, tint: number, alpha: number): void;
   /** Draws the eyes of a living head in expression look. */
   eyes(x: number, y: number, angle: number, size: number, look: number, tint: number, alpha: number): void;
-}
-
-function clamp01(v: number): number {
-  return v < 0 ? 0 : v > 1 ? 1 : v;
-}
-
-function ease(t: number): number {
-  const c = clamp01(t);
-  return c * c * (3 - 2 * c);
-}
-
-function smoother(t: number): number {
-  const c = clamp01(t);
-  return c * c * c * (c * (c * 6 - 15) + 10);
-}
-
-function wrap(a: number): number {
-  return a - TAU * Math.round(a / TAU);
 }
 
 /** A drawn hydra as a tree of capped necks in screen pixels. */
@@ -440,8 +421,8 @@ export class Muster {
     for (let m = 1; m < n; m++) if (pw[m] > 0.01) this.knots(brush, m);
     for (let m = 1; m < n; m++) if (pw[m] > 0.01) this.heads(brush, m);
     this.knots(brush, 0);
-    this.loose(brush, from, 1 - ease(t / MARK));
-    this.loose(brush, to, ease((t - 1 + MARK) / MARK));
+    this.loose(brush, from, 1 - smooth(t / MARK));
+    this.loose(brush, to, smooth((t - 1 + MARK) / MARK));
   }
 
   /** Records the change at share t as a figure that keeps its look. */
@@ -467,8 +448,8 @@ export class Muster {
       this.cap(fig, i, m);
     }
     for (const [src, show] of [
-      [from, 1 - ease(t / MARK)],
-      [to, ease((t - 1 + MARK) / MARK)],
+      [from, 1 - smooth(t / MARK)],
+      [to, smooth((t - 1 + MARK) / MARK)],
     ] as [Figure, number][]) {
       const at = src.markAt;
       for (let i = 0; i < src.marks; i++) fig.loose(px[0] + at[i * 5], py[0] + at[i * 5 + 1], px[0] + at[i * 5 + 2], py[0] + at[i * 5 + 3], at[i * 5 + 4], src.markTint[i], src.markAlpha[i] * show);
@@ -481,9 +462,9 @@ export class Muster {
     const { from, to, n, up, px, py, pd, pe, pw, lenA, lenB, relA, relB, extra } = this;
     const fold = this.foldSpan;
     const part = this.partSpan;
-    const stiffen = to.soft < from.soft ? ease(t / STIFFEN) : ease((t - 1 + STIFFEN) / STIFFEN);
+    const stiffen = to.soft < from.soft ? smooth(t / STIFFEN) : smooth((t - 1 + STIFFEN) / STIFFEN);
     this.soft = from.soft + (to.soft - from.soft) * stiffen;
-    const e0 = this.flying ? t * (2 - t) : ease(t);
+    const e0 = this.flying ? t * (2 - t) : smooth(t);
     px[0] = from.x[0] + (to.x[0] - from.x[0]) * e0;
     py[0] = from.y[0] + (to.y[0] - from.y[0]) * e0;
     pd[0] = UP;
@@ -492,7 +473,7 @@ export class Muster {
     for (let m = 1; m < n; m++) {
       const p = up[m];
       const u = clamp01((t - LAG * Math.min(LAGGED, this.depth[m] - 1)) / (1 - LAG * LAGGED));
-      const e = this.flying ? u * (2 - u) : ease(u);
+      const e = this.flying ? u * (2 - u) : smooth(u);
       const q = this.lead[m];
       const wait = SWEEP * (1 - this.far[m]);
       let turn = relA[m] + (relB[m] - relA[m]) * e;
@@ -501,26 +482,26 @@ export class Muster {
       pw[m] = 1;
       if (extra[m] === 1) {
         turn = this.turned[q] + (relA[m] - relA[q]) * (1 - smoother((u / fold - wait) / (1 - wait)));
-        l = this.reach[q] + (lenA[m] - lenA[q]) * (1 - ease(u / fold / TUCK));
-        pw[m] = 1 - ease((u - fold) / BLEND);
+        l = this.reach[q] + (lenA[m] - lenA[q]) * (1 - smooth(u / fold / TUCK));
+        pw[m] = 1 - smooth((u - fold) / BLEND);
       } else if (extra[m] === 2) {
         const s = (u - 1 + part) / part;
         turn = this.turned[q] + (relB[m] - relB[q]) * smoother(s / (1 - wait));
-        l = this.reach[q] + (lenB[m] - lenB[q]) * ease((s - 1 + TUCK) / TUCK);
+        l = this.reach[q] + (lenB[m] - lenB[q]) * smooth((s - 1 + TUCK) / TUCK);
         pe[m] = 1;
-        pw[m] = ease((u - 1 + part + BLEND) / BLEND);
+        pw[m] = smooth((u - 1 + part + BLEND) / BLEND);
       }
       if (this.shade[m] === 1) pe[m] = 0;
       else if (this.shade[m] === 3) {
         turn = relA[m];
         l = lenA[m];
         pe[m] = 0;
-        pw[m] = 1 - ease((u - fold) / BLEND);
+        pw[m] = 1 - smooth((u - fold) / BLEND);
       } else if (this.shade[m] === 4) {
         turn = relB[m];
         l = lenB[m];
         pe[m] = 1;
-        pw[m] = ease((u - 1 + part + BLEND) / BLEND);
+        pw[m] = smooth((u - 1 + part + BLEND) / BLEND);
       }
       this.turned[m] = turn;
       this.reach[m] = l;
@@ -601,7 +582,7 @@ export class Muster {
     const hasA = this.ca[m] === KNOT;
     const hasB = this.cb[m] === KNOT;
     if (hasA && hasB) return this.from.size[this.an[m]] + (this.to.size[this.bn[m]] - this.from.size[this.an[m]]) * e;
-    return hasA ? this.from.size[this.an[m]] * (1 - ease((e - 1 + SWELL) / SWELL)) : this.to.size[this.bn[m]] * ease(e / SWELL);
+    return hasA ? this.from.size[this.an[m]] * (1 - smooth((e - 1 + SWELL) / SWELL)) : this.to.size[this.bn[m]] * smooth(e / SWELL);
   }
 
   private headSize(m: number): number {

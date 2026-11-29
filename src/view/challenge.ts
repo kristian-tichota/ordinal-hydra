@@ -1,12 +1,12 @@
 import { Container, Graphics, type Sprite } from "pixi.js";
 import { ROLE, SOLARIZED, VIEW } from "../config";
+import { TAU, mix } from "./ease";
 import type { Palette } from "./palette";
 import { LIVE, SLOTS, type Slots } from "./slots";
 import { Spring } from "./spring";
-import { EMBLEM_SIZE, GLOW_SIZE, RING_RADIUS, type Textures, centered, mix } from "./textures";
+import { EMBLEM_SIZE, GLOW_SIZE, RING_RADIUS, type Textures, centered } from "./textures";
 
 const R = VIEW.bodyRadius;
-const TAU = Math.PI * 2;
 const FADE_W = 8;
 const READY_W = 7;
 const INTENSITY_W = 4;

@@ -1,4 +1,5 @@
 import { VIEW } from "../config";
+import { childKey } from "./ease";
 import type { TreeBuf } from "./tree";
 
 const MAX = VIEW.maxNodes;
@@ -8,13 +9,6 @@ const FOCUS_BRANCH_MAX = 8;
 const SIDE_LEAF_MAX = 6;
 const SIDE_BRANCH_MAX = 5;
 const LIFT = 3;
-
-function mixKey(a: number, b: number): number {
-  let h = Math.imul(a ^ (b + 0x9e3779b9), 0x85ebca6b);
-  h ^= h >>> 13;
-  h = Math.imul(h, 0xc2b2ae35);
-  return (h ^ (h >>> 16)) | 0;
-}
 
 /** Caps visible ends: the focus path opens first, then levels breadth-first, then runs expand within budget. */
 export class Folder {
@@ -256,7 +250,7 @@ export class Folder {
     if (salt === 0 && this.map[i] < 0) this.map[i] = m;
     this.outDepth[m] = buf.depth[i];
     this.outKind[m] = buf.kind[i];
-    this.outKey[m] = salt === 0 ? buf.key[i] : mixKey(buf.key[i], salt);
+    this.outKey[m] = salt === 0 ? buf.key[i] : childKey(buf.key[i], salt);
     this.outRank[m] = rankOverride >= 0 ? rankOverride : buf.rank[i];
     this.outParent[m] = out;
     this.outTimes[m] = copies * (opened || this.first[i] < 0 ? 1 : this.leaves[i]);
@@ -278,14 +272,14 @@ export class Folder {
         const rep = this.eldest[a];
         const baseKey = buf.key[rep] ^ salt;
         this.emit(buf, rep, b, m, this.run[b] - (shown - 1), false, salt, 0);
-        for (let q = 1; q < shown - 1; q++) this.emit(buf, rep, b, m, 1, false, mixKey(baseKey, q), q);
+        for (let q = 1; q < shown - 1; q++) this.emit(buf, rep, b, m, 1, false, childKey(baseKey, q), q);
         if (this.members[a] === this.run[b]) {
           let newest = a;
           for (let d = a, k = this.members[a]; k > 0 && d >= 0; k--, d = this.next[d]) if (buf.rank[d] > buf.rank[newest]) newest = d;
           this.emit(buf, newest, b, m, 1, hit, salt, shown - 1);
         } else {
           const tipTag = (Math.floor(this.run[b]) % 0x7fffffff) | 0;
-          this.emit(buf, rep, b, m, 1, hit, mixKey(baseKey, tipTag), shown - 1);
+          this.emit(buf, rep, b, m, 1, hit, childKey(baseKey, tipTag), shown - 1);
         }
       } else {
         this.emit(buf, this.eldest[a], b, m, this.run[b], hit, salt, -1);

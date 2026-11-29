@@ -59,17 +59,6 @@ export interface Textures {
   kiteFace: Texture;
 }
 
-function channel(a: number, b: number, t: number, shift: number): number {
-  const x = (a >> shift) & 255;
-  const y = (b >> shift) & 255;
-  return Math.round(x + (y - x) * t) << shift;
-}
-
-/** Blends two 0xRRGGBB colors; t = 0 gives a, t = 1 gives b. */
-export function mix(a: number, b: number, t: number): number {
-  return channel(a, b, t, 16) | channel(a, b, t, 8) | channel(a, b, t, 0);
-}
-
 /** Formats a 0xRRGGBB color as a CSS hex string. */
 export function css(color: number): string {
   return `#${color.toString(16).padStart(6, "0")}`;

@@ -1,6 +1,7 @@
+import { wrap } from "./ease";
+
 const CUT = 6;
 const FACE = 12;
-const TAU = Math.PI * 2;
 const CAP = 6;
 const COLS = 4;
 
@@ -105,8 +106,7 @@ export function hull(d: Discs, a0: number, a1: number, tau: number, count: numbe
 }
 
 function polar(theta: number): number {
-  const off = Math.atan2(HIT[0], -HIT[1]) - theta;
-  return off - TAU * Math.round(off / TAU);
+  return wrap(Math.atan2(HIT[0], -HIT[1]) - theta);
 }
 
 /** Writes where the ray at polar angle theta leaves the hull, and its normal angle. */

@@ -6,6 +6,7 @@ import { type Hy, MARK, PORTAL_IN, PORTAL_OUT, node } from "../math/cut";
 import type { PuzzleOverlay } from "../ui/contract";
 import { replay, setClass, setHtml, setShown, setText } from "../ui/dom";
 import { silhouetteHtml } from "../ui/puzzle";
+import { replayAnim, reducedMotion } from "./anim";
 import type { Fx } from "./fx";
 import { HydraView } from "./hydra";
 import { SLEEPY } from "./mood";
@@ -52,7 +53,6 @@ function roman(n: number): string {
   return out;
 }
 
-const reducedMotion = (): boolean => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const keyOf = (id: number): number => (Math.imul(id + 7, 0x9e3779b1) ^ 0x5bd1e995) | 0;
 
 interface PortalAnchor {
@@ -460,11 +460,6 @@ export class PuzzleShow {
     replay(this.badge, "pop");
   }
 
-  private playAnim(el: HTMLElement, prev: Animation | null, frames: Keyframe[], ms: number): Animation | null {
-    prev?.cancel();
-    return reducedMotion() ? null : el.animate(frames, ms);
-  }
-
   /** Shows the position at rest, then starts the final sweep, celebrates a shape win, or starts the Crab's turn. */
   private settle(): void {
     const run = this.run!;
@@ -499,7 +494,7 @@ export class PuzzleShow {
 
   private celebrate(pale: boolean): void {
     const run = this.run!;
-    this.countAnim = this.playAnim(this.overlay.count, this.countAnim, BUMP, 280);
+    this.countAnim = replayAnim(this.overlay.count, this.countAnim, BUMP, 280);
     this.fx.ring(this.counterX(), this.counterY(), 120, ROLE.currency);
     this.fx.ring(this.counterX(), this.counterY(), 84, ROLE.hydra, 0.08);
     this.fx.sparks(this.view.screenX(0), this.view.screenY(0), 26, ROLE.currency, this.counterX(), this.counterY(), 10, 0.72);
@@ -642,14 +637,14 @@ export class PuzzleShow {
     o.count.textContent = String(display);
     setClass(o.count, "frozen", pos.frozen && !this.judged);
     if (this.prevDisplay >= 0 && display !== this.prevDisplay) {
-      this.countAnim = this.playAnim(o.count, this.countAnim, display > this.prevDisplay ? TICK : FALL, display > this.prevDisplay ? 170 : 340);
+      this.countAnim = replayAnim(o.count, this.countAnim, display > this.prevDisplay ? TICK : FALL, display > this.prevDisplay ? 170 : 340);
     }
     this.prevDisplay = display;
 
     const showTotal = pos.bank > 0 && !addBank;
     o.total.textContent = addBank ? "final n" : pos.frozen && !this.judged ? "frozen" : showTotal ? `+${pos.bank} banked` : "regrowth";
     setClass(o.total, "strong", showTotal || (pos.frozen && !this.judged));
-    if (showTotal && pos.bank !== this.prevBank) this.totalAnim = this.playAnim(o.total, this.totalAnim, TICK, 180);
+    if (showTotal && pos.bank !== this.prevBank) this.totalAnim = replayAnim(o.total, this.totalAnim, TICK, 180);
     this.prevBank = pos.bank;
 
     const showTurn = !this.judged && run.phase === "play" && run.seat !== null;

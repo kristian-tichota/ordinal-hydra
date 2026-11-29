@@ -1,4 +1,5 @@
 import { VIEW } from "../config";
+import { TAU, clamp01, smooth, wrap } from "./ease";
 import { DYING, FREE, SLOTS, Slots } from "./slots";
 import { settle } from "./spring";
 import { BHO, OMEGA } from "./tree";
@@ -21,7 +22,6 @@ export const FIGHT = 3;
 export const MEH = 4;
 export type Interest = typeof CURIOUS | typeof GROW | typeof DREAD | typeof FIGHT | typeof MEH;
 
-const TAU = Math.PI * 2;
 const LAG = 0.35;
 const MAX_TURN = 0.75;
 const HEAD_W = 4;
@@ -66,19 +66,6 @@ const SWAY_F = [0.35, 0.35, 0.9, 2.4, 0.7, 0.25, 9, 0.2, 0.35];
 const BOB_A = [0, 0, 0.1, 0.18, 0.04, 0.04, 0.03, 0.05, 0];
 const BOB_F = [0.3, 0.3, 1.8, 3.4, 0.7, 0.3, 8, 0.2, 0.3];
 const BLINK_GAP = [1, 1, 1.4, 0.6, 1.6, 0.8, 4, 0.7, 1];
-
-function wrap(a: number): number {
-  return a - TAU * Math.round(a / TAU);
-}
-
-function clamp01(v: number): number {
-  return v < 0 ? 0 : v > 1 ? 1 : v;
-}
-
-function smooth(v: number): number {
-  const t = clamp01(v);
-  return t * t * (3 - 2 * t);
-}
 
 function mix32(k: number): number {
   k ^= k >>> 16;

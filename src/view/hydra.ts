@@ -5,6 +5,7 @@ import { Body, Heartbeat } from "./body";
 import { Camera } from "./camera";
 import { ChallengeFx } from "./challenge";
 import { Charms } from "./charms";
+import { TAU } from "./ease";
 import { Heads } from "./heads";
 import { HAPPY, type Interest, Moods, WINCE } from "./mood";
 import { Motion } from "./motion";
@@ -20,7 +21,6 @@ const POPS = 96;
 const MAX_STEP = 0.05;
 const WASH_W = 7;
 const FOE_CALM = 0.3;
-const TAU = Math.PI * 2;
 
 /** The hydra on stage: pooled nodes on springs, necks, heads and badges. */
 export class HydraView {

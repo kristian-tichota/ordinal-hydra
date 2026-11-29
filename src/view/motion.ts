@@ -1,9 +1,9 @@
 import type { MotionMod } from "./challenge";
+import { TAU, wrap } from "./ease";
 import { DYING, FREE, LIVE, SLOTS, Slots } from "./slots";
 import { BRISK_GAIN } from "./mood";
 import { settle } from "./spring";
 
-const TAU = Math.PI * 2;
 const PHI = (1 + Math.sqrt(5)) / 2;
 const GONE = 0.4;
 const GROW_W = 11;
@@ -21,10 +21,6 @@ const CONVERGE = 2;
 const MAX_FAN = 1.48;
 const CALM = new Float32Array(SLOTS);
 const NEUTRAL: MotionMod = { fanScale: 1, lenScale: 1, droopBias: 0, swayScale: 1 };
-
-function wrap(a: number): number {
-  return a - TAU * Math.round(a / TAU);
-}
 
 /** Bends each joint and extends each neck toward its rest by critically damped springs. */
 export class Motion {

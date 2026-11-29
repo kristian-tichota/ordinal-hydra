@@ -1,4 +1,5 @@
 import { VIEW } from "../config";
+import { TAU } from "./ease";
 import type { TreeBuf } from "./tree";
 
 export const SLOTS = VIEW.maxNodes + 260;
@@ -8,7 +9,6 @@ export const DYING = 2;
 export const UNPAINTED = 255;
 export const DEPTHS = 64;
 const TABLE = 4096;
-const TAU = Math.PI * 2;
 
 /** Pooled hydra nodes in typed arrays, matched across rebuilds by path key. */
 export class Slots {

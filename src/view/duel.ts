@@ -8,13 +8,15 @@ import { bigText, numText } from "../math/magnitude";
 import { type Term, cmp, isSucc, isZero, nat, natSum } from "../math/ordinal";
 import { ICON, goalHtml, rewardHtml } from "../ui/format";
 import type { Ui } from "../ui/ui";
+import { replayAnim, reducedMotion } from "./anim";
+import { mix, smooth } from "./ease";
 import { Fronds, IDLE, SOW, SWEEP, WILT } from "./frond";
 import type { HydraView } from "./hydra";
 import { Figure, Muster, Tracer } from "./muster";
 import { Palette } from "./palette";
 import { FULL, Plan, RATE_MAX, WHOLE, paceRate } from "./plan";
 import { SpritePen } from "./pen";
-import { DISC_RADIUS, EMBLEM_SIZE, type Textures, centered, mix } from "./textures";
+import { DISC_RADIUS, EMBLEM_SIZE, type Textures, centered } from "./textures";
 
 const RULES: readonly RuleId[] = ["hubris", "blood", "lull", "volley"];
 
@@ -100,13 +102,6 @@ const DARK_NECK_INK = [0.28, 0.1, 0, 0, 0];
 const DARK_NECK_HI = [0, 0, 0.12, 0.28, 0.42];
 const DARK_HEAD_INK = [0.06, 0, 0, 0, 0];
 const DARK_HEAD_HI = [0, 0.1, 0.22, 0.34, 0.46];
-
-const reducedMotion = (): boolean => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-function smooth(t: number): number {
-  const c = Math.max(0, Math.min(1, t));
-  return c * c * (3 - 2 * c);
-}
 
 /** Header lines of a lesson: its name and the rule it shows. */
 export interface LessonCaption {
@@ -375,7 +370,7 @@ export class DuelShow {
     this.lifted = !this.intro && f.aspects.includes("spire");
     this.boxed = this.lesson;
     this.aimS = NaN;
-    if (this.fromView) this.rootAnim = this.playAnim(duel.root, this.rootAnim, ARRIVE, ENTER_S * 1000);
+    if (this.fromView) this.rootAnim = replayAnim(duel.root, this.rootAnim, ARRIVE, ENTER_S * 1000);
     this.shift = IN;
     this.shifted = 0;
     this.held = true;
@@ -780,7 +775,7 @@ export class DuelShow {
     const html = numText(this.fighter.rawN0 + this.fighter.brood - k);
     this.live = html;
     this.write(html);
-    this.countAnim = this.playAnim(this.ui.duel.count, this.countAnim, TICK, TICK_MS);
+    this.countAnim = replayAnim(this.ui.duel.count, this.countAnim, TICK, TICK_MS);
   }
 
   /** Counts the beat that landed and sounds the rules it set off. */
@@ -848,7 +843,7 @@ export class DuelShow {
     if (html === this.live) return;
     this.live = html;
     this.write(html);
-    this.countAnim = this.playAnim(this.ui.duel.count, this.countAnim, FALL, FALL_MS);
+    this.countAnim = replayAnim(this.ui.duel.count, this.countAnim, FALL, FALL_MS);
   }
 
   private slain(): boolean {
@@ -920,7 +915,7 @@ export class DuelShow {
     this.span = this.plan.reached ? WON_HOLD_S : HOLD_S;
     this.write(`Σ ${this.finalHtml}`);
     duel.count.classList.toggle("lost", !this.gained && !this.lesson);
-    this.countAnim = this.playAnim(duel.count, this.countAnim, BUMP, BUMP_MS);
+    this.countAnim = replayAnim(duel.count, this.countAnim, BUMP, BUMP_MS);
     if (this.gained) duel.goal.classList.add("won");
     duel.verdict.innerHTML = this.verdict;
     if (!this.gained && !this.lesson) sound.play("miss");
@@ -961,22 +956,17 @@ export class DuelShow {
     return tally(this.rules, this.fighter, this.plan.battle);
   }
 
-  private playAnim(el: HTMLElement, prev: Animation | null, frames: Keyframe[], ms: number): Animation | null {
-    prev?.cancel();
-    return reducedMotion() ? null : el.animate(frames, ms);
-  }
-
   private setLive(html: string, dropped = false): void {
     this.ui.duel.count.classList.remove("frozen");
     this.live = html;
     this.write(html);
-    this.countAnim = this.playAnim(this.ui.duel.count, this.countAnim, dropped ? FALL : TICK, dropped ? FALL_MS : TICK_MS);
+    this.countAnim = replayAnim(this.ui.duel.count, this.countAnim, dropped ? FALL : TICK, dropped ? FALL_MS : TICK_MS);
   }
 
   private setSum(html: string): void {
     this.sum = html;
     this.ui.duel.total.innerHTML = `Σ ${html}`;
-    this.totalAnim = this.playAnim(this.ui.duel.total, this.totalAnim, TICK, TICK_MS);
+    this.totalAnim = replayAnim(this.ui.duel.total, this.totalAnim, TICK, TICK_MS);
   }
 
   private write(html: string): void {
@@ -1010,7 +1000,7 @@ export class DuelShow {
     if (this.goalAt === from) return;
     if (fresh) this.ui.duel.goal.classList.add("won");
     sound.play(fresh ? "win" : "goal");
-    if (this.sum) this.totalAnim = this.playAnim(this.ui.duel.total, this.totalAnim, BUMP, BUMP_MS);
-    else this.countAnim = this.playAnim(this.ui.duel.count, this.countAnim, BUMP, BUMP_MS);
+    if (this.sum) this.totalAnim = replayAnim(this.ui.duel.total, this.totalAnim, BUMP, BUMP_MS);
+    else this.countAnim = replayAnim(this.ui.duel.count, this.countAnim, BUMP, BUMP_MS);
   }
 }

@@ -1,5 +1,6 @@
 import { type Ord, type Term, ZERO, cmp, finiteValue, isSucc, nat, pred } from "../math/ordinal";
 import { crown } from "../math/stride";
+import { clamp, smooth, smoother } from "./ease";
 
 export const NECK = 0;
 export const HEAD = 1;
@@ -132,20 +133,6 @@ const SOW_TAIL = 0.15;
 const SEED = 6.5;
 const SEED_SIZE = 0.4;
 
-function clamp(v: number, lo: number, hi: number): number {
-  return v < lo ? lo : v > hi ? hi : v;
-}
-
-function ease(t: number): number {
-  const c = clamp(t, 0, 1);
-  return c * c * (3 - 2 * c);
-}
-
-function smoother(t: number): number {
-  const c = clamp(t, 0, 1);
-  return c * c * c * (c * (c * 6 - 15) + 10);
-}
-
 /** Returns the drawn size of a run: its count, or Infinity past the drawn copies. */
 function num(count: number): number {
   return count <= SHOWN ? count : Infinity;
@@ -187,8 +174,7 @@ function hasStems(exp: Ord): boolean {
 
 /** Returns a smooth scroll integral from 0 to turns with zero velocity at both ends. */
 function smoothScroll(t: number, turns: number): number {
-  const c = clamp(t, 0, 1);
-  return turns * (c * c * (3 - 2 * c));
+  return turns * smooth(t);
 }
 
 /** Returns the reach of a hydra from its body in frond units. */
@@ -558,7 +544,7 @@ export class Fronds {
     this.pen = pen;
     const { kind, n, exps, cb, vb, va, src, dst } = this;
     const hit = this.hit;
-    const shift = kind === IDLE ? 0 : ease((t - hit) / (0.94 - hit));
+    const shift = kind === IDLE ? 0 : smooth((t - hit) / (0.94 - hit));
     if (this.lift || this.stand > 0.02) this.drawBase(t);
     if (kind === RUSH) this.rushing(t);
     else {
@@ -566,7 +552,7 @@ export class Fronds {
         const exp = exps[i];
         const m = num(cb[i]);
         const v = vb[i] + (va[i] - vb[i]) * shift;
-        if (kind === WILT) this.frond(exp, m, v, 0, 0, 1 - ease((t - WILT_FADE) / (1 - WILT_FADE)), SHOWN);
+        if (kind === WILT) this.frond(exp, m, v, 0, 0, 1 - smooth((t - WILT_FADE) / (1 - WILT_FADE)), SHOWN);
         else if (kind === SOW) this.sowing(i, exp, v, t);
         else if (kind === CUT && i === src) this.cutting(m, v, t);
         else if (kind >= UNFOLD && kind <= MOVE && i === src) this.leaving(exp, m, v, t);
@@ -575,7 +561,7 @@ export class Fronds {
         else if (m > 0) this.frond(exp, m, v, 0, 0, 1, SHOWN);
       }
       if (kind === SWEEP && this.ghosts.length > 0) {
-        const show = GHOST * Math.sin(ease((t - 0.08) / 0.8) * Math.PI);
+        const show = GHOST * Math.sin(smooth((t - 0.08) / 0.8) * Math.PI);
         for (let g = 0; g < this.ghosts.length; g++) this.frond(this.ghosts[g], num(this.ghostCount), this.ghostTop - g, 0, 0, show, SHOWN);
       }
     }
@@ -603,8 +589,8 @@ export class Fronds {
   private drawBase(t: number): void {
     const pen = this.pen;
     const B = this.scale;
-    const show = (this.lift ? 1 : this.stand) * (this.kind === CLEAR ? 1 - ease((t - 0.1) / 0.7) : 1);
-    const run = ease((t - this.hit) / (0.92 - this.hit));
+    const show = (this.lift ? 1 : this.stand) * (this.kind === CLEAR ? 1 - smooth((t - 0.1) / 0.7) : 1);
+    const run = smooth((t - this.hit) / (0.92 - this.hit));
     const hadB = Math.min(this.waitB, WAITING);
     const hadA = Math.min(this.waitA, WAITING);
     const keep = this.waitA < this.waitB ? hadB + (hadA - hadB) * run : hadB;
@@ -613,7 +599,7 @@ export class Fronds {
       for (let u = Math.ceil(keep) - 1; u >= 0; u--) this.waiting(u, 1, show * clamp(keep - u, 0, 1) * (1 - far * clamp((u - WAITING + 5) / 4, 0, 1)));
       const fresh = this.waitNew && this.waitA > this.waitB ? (hadA > hadB ? hadA - hadB : FLY) : 0;
       for (let i = fresh - 1; i >= 0 && t > this.hit; i--) {
-        const p = ease((run - (0.3 * i) / fresh) / 0.7);
+        const p = smooth((run - (0.3 * i) / fresh) / 0.7);
         if (p > 0.01) this.waiting(hadA > hadB ? hadB + i : i, p, show * (hadA > hadB ? clamp(p * 3, 0, 1) : Math.sin(p * Math.PI)));
       }
     }
@@ -821,7 +807,7 @@ export class Fronds {
       const f = this.lag > 0 ? clamp((t * this.dur - 0.25 * this.base) / this.lag, 0, this.tipCount - 1) : 0;
       const i0 = Math.floor(f);
       const i1 = Math.min(this.tipCount - 1, i0 + 1);
-      const frac = ease(f - i0);
+      const frac = smooth(f - i0);
       this.tx = this.tipX[i0] + (this.tipX[i1] - this.tipX[i0]) * frac;
       this.ty = this.tipY[i0] + (this.tipY[i1] - this.tipY[i0]) * frac;
       this.ta = this.tipA[i0] + (this.tipA[i1] - this.tipA[i0]) * frac;
@@ -888,8 +874,8 @@ export class Fronds {
     if (kind !== RUSH) return clamp((t * this.dur) / SWIPE_S, 0, 1);
     const from = this.rushVast ? RUSH_OPEN : RUSH_FROM;
     const lead = SWIPE_S / 2 / this.dur;
-    if (t < from + lead) return RUSH_IN * ease((t - from) / lead);
-    if (t > RUSH_TO - lead) return 1 - RUSH_IN * (1 - ease((t - RUSH_TO + lead) / lead));
+    if (t < from + lead) return RUSH_IN * smooth((t - from) / lead);
+    if (t > RUSH_TO - lead) return 1 - RUSH_IN * (1 - smooth((t - RUSH_TO + lead) / lead));
     return RUSH_IN + ((1 - 2 * RUSH_IN) * (t - from - lead)) / (RUSH_TO - from - 2 * lead);
   }
 
@@ -926,7 +912,7 @@ export class Fronds {
   private drawMultiSweep(t: number, env: number): void {
     const n = this.tipCount;
     const progress = clamp((t - 0.06) / 0.86, 0, 1);
-    const headF = ease(progress) * (n - 1);
+    const headF = smooth(progress) * (n - 1);
     const span = Math.min(1.25, Math.max(0.45, (n - 1) * 0.48));
     const tailF = Math.max(0, headF - span);
     const S = this.os;
@@ -934,12 +920,12 @@ export class Fronds {
     const sampleX = (f: number): number => {
       const i0 = Math.floor(f);
       const i1 = Math.min(n - 1, i0 + 1);
-      return this.tipX[i0] + (this.tipX[i1] - this.tipX[i0]) * ease(f - i0);
+      return this.tipX[i0] + (this.tipX[i1] - this.tipX[i0]) * smooth(f - i0);
     };
     const sampleY = (f: number): number => {
       const i0 = Math.floor(f);
       const i1 = Math.min(n - 1, i0 + 1);
-      return this.tipY[i0] + (this.tipY[i1] - this.tipY[i0]) * ease(f - i0);
+      return this.tipY[i0] + (this.tipY[i1] - this.tipY[i0]) * smooth(f - i0);
     };
     const leadX = sampleX(headF);
     const leadY = sampleY(headF);
@@ -1141,7 +1127,7 @@ export class Fronds {
     const bare = pb.exp.length === 0;
     const loneB = n === 1;
     const loneA = m === 1;
-    const step = bare ? ease(this.f * 1.6) : ease((this.g - 0.15) / 0.6);
+    const step = bare ? smooth(this.f * 1.6) : smooth((this.g - 0.15) / 0.6);
     for (let j = 0; j < n - 1; j++) {
       const t = exp[j];
       const v = vb[base + j];
@@ -1166,7 +1152,7 @@ export class Fronds {
       this.blend(vB, u, loneB, c, va[kept], u - 1, loneA, c - 1, false, step, depth);
       this.limb(x, y, a, s, pb.exp, null, this.co, this.cl, this.cs, c > SHOWN ? clamp((STEMS - 2 - u) / 4, 0, 1) : 1, depth);
     }
-    const grow = ease((this.g - 0.28) / 0.64);
+    const grow = smooth((this.g - 0.28) / 0.64);
     if (fresh && la.exp.length > 0) {
       const r = la.coef;
       const vD = va[base + m - 1];
@@ -1181,7 +1167,7 @@ export class Fronds {
       return this.limb(x, y, a, s, pb.exp, la.exp, this.co, this.cl, this.cs, 1, depth);
     }
     if (fresh) this.tuft(x, y, a, s, la.coef, loneA, loneA, false, grow, depth);
-    const keep = 1 - ease((this.g - 0.14) / 0.32);
+    const keep = 1 - smooth((this.g - 0.14) / 0.32);
     const gone = fresh ? ZERO : this.lost;
     if (keep <= 0.02 || gone === null) return;
     this.cpose(vB, 0, false, loneB, c, depth);
@@ -1236,7 +1222,7 @@ export class Fronds {
     const tone = Math.min(4, depth + 1);
     const shown = Math.min(c, CROWN_HEADS);
     const f = fall ? this.f : 0;
-    const step = ease(f * 1.55);
+    const step = smooth(f * 1.55);
     for (let i = shown - 1; i >= 0; i--) {
       if (fall && i > 0) this.blend(0, i, lone, c, 0, i - 1, loneTo, c - 1, true, step, depth);
       else this.cpose(0, i, true, lone, c, depth);
@@ -1251,7 +1237,7 @@ export class Fronds {
       if (hs < HEAD_MIN) continue;
       if (fall && i === 0 && f > 0 && !this.quiet) {
         if (f >= 0.99) continue;
-        const ef = ease(f);
+        const ef = smooth(f);
         pen.head(hx + ef * FALL_X * S * s, hy + f * f * FALL_Y * S * s, ang - ef * FALL_SPIN, hs, fade, this.alpha * (1 - ef), tone);
         continue;
       }
@@ -1295,7 +1281,7 @@ export class Fronds {
       const at = t * this.dur - SOW_LEAD - (u - had) * this.seedStep;
       if (at <= 0) continue;
       const fly = smoother(at / SOW_FLY);
-      const out = ease((at - SOW_FLY) / SOW_GROW);
+      const out = smooth((at - SOW_FLY) / SOW_GROW);
       const r = SEED * S * (1 - 0.35 * fly);
       if (out <= 0) {
         pen.disc(this.seedX + (this.x - this.seedX) * fly, this.seedY + (this.y - this.seedY) * fly, r, HEAD, 0, clamp(at / 0.12, 0, 1), 2);
@@ -1311,11 +1297,11 @@ export class Fronds {
     const pen = this.pen;
     const S = this.os;
     const hit = this.hit;
-    this.frond(ZERO, m, v, 1, ease((t - hit) / 0.68), 1, SHOWN);
+    this.frond(ZERO, m, v, 1, smooth((t - hit) / 0.68), 1, SHOWN);
     this.place(v, 0, true);
     if (t < hit) return this.copy(ZERO, 1, null, 0);
     const f = clamp((t - hit) / 0.48, 0, 1);
-    const ef = ease(f);
+    const ef = smooth(f);
     const a = this.pa + this.sway(this.pa, this.ps);
     const len = this.pl * S;
     if (f < 0.99) {
@@ -1332,13 +1318,13 @@ export class Fronds {
   /** Draws the run that loses its front copy. */
   private leaving(exp: Ord, m: number, v: number, t: number): void {
     const hit = this.hit;
-    this.frond(exp, m, v, 1, ease((t - hit) / 0.72), 1, SHOWN);
+    this.frond(exp, m, v, 1, smooth((t - hit) / 0.72), 1, SHOWN);
     if (t >= hit && this.dst >= 0) return;
     this.place(this.vb[this.src], 0, false);
     if (t < hit) return this.copy(exp, 1, null, 0);
     this.f = clamp((t - hit) / 0.46, 0, 1);
     this.g = 0;
-    this.pl *= 1 - ease(this.f);
+    this.pl *= 1 - smooth(this.f);
     this.copy(exp, 1, this.gone, 0);
   }
 
@@ -1351,7 +1337,7 @@ export class Fronds {
     if (t < hit) return;
     const leaf = exp.length === 0;
     const span = Math.max(0.1, 1 - hit);
-    const go = ease((t - hit) / (0.64 * span));
+    const go = smooth((t - hit) / (0.64 * span));
     this.place(this.vb[this.src], 0, false);
     const fa = this.pa;
     const fl = this.pl;
@@ -1367,7 +1353,7 @@ export class Fronds {
       const idx = i - had - 1;
       const delay = 0.1 * span + (extra > 1 ? 0.24 * span * (idx / (extra - 1)) : 0);
       const travel = 0.6 * span;
-      const tt = ease((t - hit - delay) / travel);
+      const tt = smooth((t - hit - delay) / travel);
       if (tt <= 0) continue;
       this.place(v, i, leaf);
       this.pa = ta + (this.pa - ta) * tt;
@@ -1383,7 +1369,7 @@ export class Fronds {
     this.copy(this.exps[this.src], had >= SHOWN ? 1 - go : 1, exp, leaf ? go : 0);
     if (!this.torch || this.f >= 1) return;
     const f = this.f;
-    this.pen.disc(this.tx, this.ty - ease(f) * 14 * S, (7 - 4 * f) * S, FOE, 0, (1 - ease(f)) * (1 - this.hold));
+    this.pen.disc(this.tx, this.ty - smooth(f) * 14 * S, (7 - 4 * f) * S, FOE, 0, (1 - smooth(f)) * (1 - this.hold));
   }
 
   /** Draws a run that drains from the front or grows at the tail. */
@@ -1394,8 +1380,8 @@ export class Fronds {
     const late = kind === CLEAR ? 0.04 * clamp(this.vb[i] - 3, -1, 6) : 0;
     const drains = this.ca[i] < this.cb[i] || (kind === SWEEP && this.order[i] >= 0);
     if (kind === SWEEP && drains) t = (t * this.dur - this.order[i] * this.lag) / this.base;
-    const run = kind === CLEAR ? ease((t - 0.05 - late) / 0.62) : ease((t - 0.06) / 0.84);
-    const shrink = kind === CLEAR ? ease((t - 0.3 - late) / 0.45) : ease((t - 0.5) / 0.42);
+    const run = kind === CLEAR ? smooth((t - 0.05 - late) / 0.62) : smooth((t - 0.06) / 0.84);
+    const shrink = kind === CLEAR ? smooth((t - 0.3 - late) / 0.45) : smooth((t - 0.5) / 0.42);
     if (!drains) return this.frond(exp, Math.max(mB, mA), v, 0, 0, 1, limitOf(mB) + (limitOf(mA) - limitOf(mB)) * run);
     if (mB === Infinity) return this.frond(exp, mB, v, 0, smoothScroll(clamp(t, 0, 1), kind === CLEAR ? 5 : 6) % 1, 1, SHOWN + (Math.min(SHOWN, mA) - SHOWN) * shrink);
     const leaf = exp.length === 0;
@@ -1415,7 +1401,7 @@ export class Fronds {
     const from = this.rushFrom;
     const level = from + (this.rushTo - from) * share;
     const front = vb[this.src];
-    const grown = this.rushVast ? ease(t / 0.24) : 1;
+    const grown = this.rushVast ? smooth(t / 0.24) : 1;
     for (let i = 0; i < n; i++) {
       if (chain[i] || cb[i] <= 0) continue;
       const v = vb[i] + (va[i] - vb[i]) * share;
@@ -1423,7 +1409,7 @@ export class Fronds {
     }
     this.quiet = true;
     const restCount = this.rushRestFrom > 0 ? this.rushRestFrom : this.rushRest;
-    const restFade = this.rushRestFrom > 0 ? 1 : ease(t / 0.28);
+    const restFade = this.rushRestFrom > 0 ? 1 : smooth(t / 0.28);
     for (let k = this.rushLimit; k >= 0; k--) {
       const e = level + k;
       const show = clamp(from + 2 - e, 0, 1);

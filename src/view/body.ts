@@ -1,9 +1,10 @@
 import { Container, type Sprite } from "pixi.js";
 import { ROLE, SOLARIZED, VIEW } from "../config";
+import { mix } from "./ease";
 import type { Figure } from "./muster";
 import type { Palette } from "./palette";
 import { DEPTHS } from "./slots";
-import { DISC_RADIUS, GLOW_SIZE, type Textures, centered, mix } from "./textures";
+import { DISC_RADIUS, GLOW_SIZE, type Textures, centered } from "./textures";
 
 const SHADOW_ALPHA = 0.2;
 const EMBERS = 14;

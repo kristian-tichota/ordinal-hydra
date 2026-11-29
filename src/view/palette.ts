@@ -1,5 +1,6 @@
 import { ROLE, SOLARIZED } from "../config";
-import { HEAD_TONES, mix } from "./textures";
+import { mix } from "./ease";
+import { HEAD_TONES } from "./textures";
 import { OMEGA, BHO } from "./tree";
 
 export const TONES = 8;

@@ -1,6 +1,7 @@
 import { Container, type Sprite } from "pixi.js";
 import { sound } from "../audio/sound";
 import { KITE as KITE_SHAPE, SOLARIZED, TOYS } from "../config";
+import { clamp, wrap } from "./ease";
 import type { Fx } from "./fx";
 import { LURE_BEND, LURE_REACH } from "./mood";
 import { BAR_LENGTH, DISC_RADIUS, EMBLEM_SIZE, GLOW_SIZE, RING_RADIUS, type Textures, centered } from "./textures";
@@ -101,8 +102,6 @@ export interface Field {
 }
 
 export const rand = (a: number, b: number): number => a + Math.random() * (b - a);
-const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
-const wrap = (a: number): number => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 
 /** Tests whether head h reaches a point within its neck's bend and stretch limits. */
 function reaches(f: Field, h: number, x: number, y: number): boolean {
