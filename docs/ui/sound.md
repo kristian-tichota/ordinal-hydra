@@ -3,7 +3,7 @@
 ## Synthesis
 
 - `src/audio/synth.ts` renders five voices into sample buffers when a gesture first unlocks audio: pop, bell, knock, tick, and breath. No audio files exist.
-- A voice is a sum of decaying sine partials with an optional pitch glide and noise burst, filtered by a two-pole low-pass. Each buffer is normalized to a peak of 1.
+- A voice is a sum of decaying sine partials with an optional pitch glide and noise burst, filtered by a two-pole low-pass and a one-pole high-pass. Each buffer is normalized to a peak of 1.
 - Notes play the buffer at a playback rate that sets the pitch. Pitches are steps of a G major pentatonic scale from 196 Hz, so overlapping notes stay consonant.
 - All notes pass through one gain bus and a gentle compressor. At most 24 notes sound at once, and one cue repeats at most every 35 ms.
 
