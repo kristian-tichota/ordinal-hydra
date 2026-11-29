@@ -251,6 +251,13 @@ export class Controller implements Game {
     if (next) this.puzzle(next.id);
   };
 
+  puzzleLeave = (): void => {
+    if (!this.puzzleShow.active) return;
+    this.puzzleShow.close();
+    this.dirty = true;
+    this.fit();
+  };
+
   playground = (open: boolean): void => {
     this.gardenShow.open = open;
     if (open) this.gardenShow.sync(this.s);
@@ -258,17 +265,9 @@ export class Controller implements Game {
     this.fit();
   };
 
-
   playgroundPick = (i: number): void => this.gardenShow.pick(i);
   playgroundPicked = (): number => this.gardenShow.picked;
   playgroundSpot = (i: number): { x: number; foot: number; top: number } | null => this.gardenShow.spot(i);
-
-  puzzleLeave = (): void => {
-    if (!this.puzzleShow.active) return;
-    this.puzzleShow.close();
-    this.dirty = true;
-    this.fit();
-  };
 
   collapse = (): void => {
     if (act.canCollapse(this.s)) this.collapsed(() => act.collapse(this.s));
