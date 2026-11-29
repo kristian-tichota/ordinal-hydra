@@ -8,46 +8,32 @@ Feature: Puzzles
     And late-game puzzles introduce Paired Graft Portals and Dual Hydras with a shared counter
     And each puzzle isolates a distinct structural property of hydra ordinal arithmetic
     And no puzzle solution passes through the start of another puzzle
-    And crowned and late-game puzzles reveal once the main game reaches the ψ scale
-
-  Scenario: Lemmas
-    When a puzzle is solved for the first time
-    Then it pays Lemmas by its difficulty
-    And Lemmas buy leaves of the tree
 
   Scenario: Progression map
     Then puzzles stand on a left-to-right map in the Puzzles tab with a dedicated tab icon
-    And plain contests stay in the pre-collapse lane without ψ gating
-    And a puzzle is shown only when its main-game gate and all prerequisites are shown
-    And a puzzle opens when all prerequisites are solved
+    And a puzzle shows once its main-game gate is met and its prerequisites show, and opens once its prerequisites are solved
+    And plain contests stay in the pre-collapse lane, while crowned and late-game puzzles wait for the ψ scale
 
-  Scenario: Paired Graft Portals
-    Given a live portal entry node and portal exit node
-    When a non-seared cut would attach regrowth to the entry node
-    Then the regrowth attaches to the exit node instead across the same or paired hydra
-    And cloned nodes drop portal markers
+  Scenario: Lemmas
+    When a puzzle is solved for the first time
+    Then it pays Lemmas by its difficulty, and Lemmas buy leaves of the tree
 
-  Scenario: Drain and Freeze tools
-    When Drain targets any labelled leaf head or internal knot
-    Then that node's label decreases by one without regrowth
-    When Freeze activates
-    Then the live counter locks for the remainder of the attempt and positive raises bank instead
+  Scenario: Portals and tools
+    Then regrowth aimed at a live portal entry attaches to its exit instead, in the same or the paired hydra
+    And Drain lowers any labelled node by one without regrowth
+    And Freeze locks the live counter for the rest of the attempt
 
   Scenario: Target silhouette and Dual Hydras
-    When a puzzle defines a target silhouette
-    Then matching the canonical target shape wins immediately without sweeping root heads
-    When a puzzle pairs a positive and negative hydra on a shared counter
-    Then negative root heads and Brands lower the shared counter down to zero
+    Then matching a target silhouette wins at once, without sweeping root heads
+    And on Dual Hydras the negative hydra lowers the shared counter, never below zero
 
   Scenario: Exhaustive verification
-    Then exhaustive search proves each puzzle solvable and tight within 32 cuts
-    And each key move is the unique winning move at its position
+    Then exhaustive search proves each puzzle solvable and tight, with a unique winning key move
     And late-game mechanics and tools are strictly required by their puzzles
-    And scripted heuristics fail on every puzzle past the introductory set
+    And scripted heuristics fail on every puzzle outside a small gentle set
 
   Scenario: Contest play
     Given an optimal alternating opponent
-    When the player selects first or second turn order
     Then exactly one turn order forces a win
 
   Scenario: Late verdict and free retries

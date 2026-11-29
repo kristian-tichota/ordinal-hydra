@@ -25,7 +25,7 @@ Puzzles form a left-to-right directed graph across 8 columns. One puzzle opens a
 
 ## Tools, Portals, and Dual Hydras
 
-- Brand: a plain head on a root neck falls without regrowth and shifts `n` by `+1` on `+` (or banks `+1` when frozen) and `−1` on `−`.
+- Brand: a plain head on a root neck falls without regrowth and shifts `n` by `+1` on `+` (or banks `+1` when frozen) and `−1` on `−` (none when frozen or at `0`).
 - Drain: lowers any labelled node (leaf head or internal knot) by 1 without regrowth.
 - Note: drops `n` to 1 while `Σ` banks `n − 1`; disabled when frozen.
 - Freeze: locks `n` for the remainder of the attempt.
@@ -39,6 +39,6 @@ A puzzle pays Lemmas once, on its first solve: 1 in map columns 1–3, 2 in colu
 
 ## Verification and Interface
 
-`tests/game/puzzles.test.ts` exhaustively proves every puzzle solvable, tight, dependent on its unique key move and required mechanics, free of start-state collisions, and undefeated by scripted priority heuristics past the four introductory puzzles.
+`tests/game/puzzles.test.ts` exhaustively proves every puzzle solvable within at most 32 cuts, tight, dependent on its unique key move and required mechanics, and free of start-state collisions. Scripted priority heuristics MUST fail on every puzzle except four gentle ones.
 
-The stage renders one or two foe `HydraView` instances with animated portal rings and directional conduit, `+`/`−` body polarity emblems, target silhouette SVG previews, cut budget pips, regrowth badges, and tool effects.
+A puzzle shows a scoreboard of three labelled cells: the goal, the live `n`, and the cuts left. Pointing at a head tags the effect of cutting it: `×n` regrown copies, `+1` or `−1` on `n` for a head that falls, or `label −1` for Drain. Tool buttons carry their names and a one-line effect on hover.
