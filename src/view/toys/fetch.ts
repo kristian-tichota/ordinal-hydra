@@ -6,7 +6,7 @@ const RECRUIT_AFTER = 0.5;
 const RECALL = 6;
 const FETCH_FOR = 5;
 
-/** Sends heads to toys that lie still, and marks toys stuck out of every head's reach. */
+/** Sends heads to toys lying still and marks toys stuck out of reach. */
 export class Fetch {
   readonly stuck = new Uint8Array(TOYS.length);
   readonly stuckFor = new Float32Array(TOYS.length);
@@ -18,7 +18,7 @@ export class Fetch {
 
   constructor(private readonly hand: Hand) {}
 
-  /** Tracks how long toy k has lain still and calls heads to it when it settles or sticks. */
+  /** Tracks how long toy k lies still; calls heads when it settles or sticks. */
   settle(k: number, lying: boolean, x: number, y: number, dt: number, f: Field): void {
     const still = lying && this.hand.held !== k;
     this.lie[k] = still ? this.lie[k] + dt : 0;

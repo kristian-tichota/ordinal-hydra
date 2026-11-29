@@ -39,7 +39,7 @@ const LOUD_RATE = 4;
 const CLIMB = 4;
 const LESSON_REST_S = 0.5;
 
-/** Runs the beats of a duel at a fitting rate, resolves each, then finishes and ends it. */
+/** Runs duel beats at a fitting rate, resolves each, then finishes and ends the duel. */
 export class DuelBeats extends DuelBoard {
   protected readonly scout = new Plan();
   protected readonly shadow = new Fronds();

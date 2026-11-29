@@ -192,7 +192,7 @@ export class Ball {
     f.cheer(h);
   }
 
-  /** Aims the holder from where it caught the ball: it may hold still a while, then sinks down and back, away from the receiver, then thrusts up toward the receiver, and the ball leaves at the top of the thrust. */
+  /** Aims the holder: a pause, a sink away from the receiver, then a throwing thrust. */
   private windUp(h: number, f: Field, out: Float32Array): number {
     const c = this.ballNext;
     const self = c < 0 || c === h;
@@ -205,7 +205,7 @@ export class Ball {
     return aimAt(out, this.ballHX + side * LEAD * reach, this.ballHY - RISE * reach, tx, ty, 1, BRISK);
   }
 
-  /** Sends the ball on a ballistic arc that meets head c where that head stands now, or rarely wide of it; c waits for it. */
+  /** Sends the ball on an arc to head c, rarely wide of it; c waits for it. */
   private pass(c: number, f: Field): void {
     const g = GRAVITY * f.scale;
     const wide = Math.random() < MISS_ODDS ? rand(3, 4.5) * (Math.random() < 0.5 ? -1 : 1) : rand(-0.3, 0.3);

@@ -35,7 +35,7 @@ const DARK_NECK_HI = [0, 0, 0.12, 0.28, 0.42];
 const DARK_HEAD_INK = [0.06, 0, 0, 0, 0];
 const DARK_HEAD_HI = [0, 0.1, 0.22, 0.34, 0.46];
 
-/** The duel layer: its frond hydra, token, tones, layout, and change from and to the main hydra. */
+/** The duel layer: frond hydra, token, tones, layout, and the change with the main hydra. */
 export class DuelStage {
   active = false;
   /** Whether the duel holds the main hydra still. */

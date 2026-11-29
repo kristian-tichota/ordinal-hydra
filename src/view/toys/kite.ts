@@ -20,7 +20,7 @@ const LEAN = 0.0013;
 const LEAN_MAX = 0.26;
 const BAR_THICK = 12;
 
-/** The kite: flown on a string by one head, handed to another, and blown by gusts. */
+/** The kite: flown by one head, handed to another, and blown by gusts. */
 export class Kite {
   /** Sail, face, and tooth of the kite. */
   readonly body = new Container();
@@ -43,7 +43,7 @@ export class Kite {
   gustIn = 6;
   gustSide = 1;
 
-  /** String, tail, and bows join the layer now; the body joins it when the caller adds it. */
+  /** Adds string, tail, and bows to the layer; the caller adds the body later. */
   constructor(tex: Textures, layer: Container) {
     for (let i = 0; i < STRING + TAIL - 1; i++) {
       const bar = centered(tex.bar, layer);

@@ -20,7 +20,7 @@ const OVERGROWN = "Overgrown";
 const TICK: Keyframe[] = [{ transform: "scale(1.16)" }, { transform: "scale(1)" }];
 const FALL: Keyframe[] = [{ transform: "translateY(-0.4em) scale(1.2)", opacity: 0.35 }, { transform: "none", opacity: 1 }];
 
-/** Marks around the foe hydras and the overlay: portals, polarity, aim tag, Crab token, badge, and counters. */
+/** Marks around the foe hydras: portals, polarity, aim tag, Crab token, badge, and counters. */
 export class PuzzleMarks extends PuzzleBoard {
   private readonly portalArc = new Graphics();
   private readonly portalInGlow: Sprite;

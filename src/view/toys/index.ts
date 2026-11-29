@@ -159,7 +159,7 @@ export class Toys {
     if (this.on[TOP]) this.top.step(dt, time, f);
   }
 
-  /** Returns how much toy k draws head h: 1 beside it, falling off over a few hydra spacings. */
+  /** Returns how strongly toy k draws head h: 1 beside it, less with distance. */
   appeal(k: number, h: number, f: Field): number {
     let x = f.px[h];
     let y = f.py[h];
@@ -190,7 +190,7 @@ export class Toys {
     return 1 / (1 + d * d);
   }
 
-  /** Writes into out the toy in flight or just come to rest; returns how strongly it catches the eye. */
+  /** Writes the eye-catching toy into out; returns how strongly it catches the eye. */
   focus(out: Float32Array): number {
     const fetch = this.fetch;
     if (this.on[BALL] && this.hand.held !== BALL && (this.ball.ballHolder >= 0 || fetch.lie[BALL] === 0)) {
