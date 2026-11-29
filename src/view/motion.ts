@@ -31,10 +31,17 @@ export class Motion {
 
   /** Advances every used slot by step seconds; children ride their parent rigidly; lean and reach offset each joint's rest, and brisk stiffens a joint. */
   step(slots: Slots, step: number, time: number, lean: Float64Array, reach: Float32Array, brisk: Float32Array = CALM, mod: MotionMod = NEUTRAL): void {
-    const { state, parent, x, y, radius, growth, restRadius, deathRadius, bend, vbend, len, vlen, turn, restSeg, restLen, fresh, depth, leaf, into, intoKey, fusing, fuseX, fuseY, key } = slots;
     this.root = -1;
     const wave = time * WAVE_W;
-    const swayGain = this.calm * mod.swayScale;
+    this.countKids(slots);
+    this.stepLive(slots, step, wave, this.calm * mod.swayScale, lean, reach, brisk, mod);
+    this.stepDying(slots, step, wave);
+    this.releaseGone(slots);
+  }
+
+  /** Counts the live children of every slot. */
+  private countKids(slots: Slots): void {
+    const { state, parent } = slots;
     const kids = this.activeKids;
     kids.fill(0, 0, slots.extent);
     for (let n = 0; n < slots.orderCount; n++) {
@@ -43,7 +50,11 @@ export class Motion {
       const p = parent[s];
       if (p >= 0 && state[p] !== FREE) kids[p]++;
     }
+  }
 
+  /** Springs every live joint toward its rest and places it on its parent. */
+  private stepLive(slots: Slots, step: number, wave: number, swayGain: number, lean: Float64Array, reach: Float32Array, brisk: Float32Array, mod: MotionMod): void {
+    const { state, parent, x, y, radius, growth, restRadius, bend, vbend, len, vlen, turn, restSeg, restLen, fresh, depth, leaf } = slots;
     for (let n = 0; n < slots.orderCount; n++) {
       const s = slots.order[n];
       if (state[s] !== LIVE) continue;
@@ -80,7 +91,11 @@ export class Motion {
       x[s] = x[p] + len[s] * Math.sin(a);
       y[s] = y[p] - len[s] * Math.cos(a);
     }
+  }
 
+  /** Shrinks every dying joint into its parent or into the node it fuses with. */
+  private stepDying(slots: Slots, step: number, wave: number): void {
+    const { state, parent, x, y, radius, growth, deathRadius, bend, vbend, len, vlen, turn, restSeg, depth, into, intoKey, fusing, fuseX, fuseY, key } = slots;
     for (let n = 0; n < slots.orderCount; n++) {
       const s = slots.order[n];
       if (state[s] !== DYING) continue;
@@ -134,7 +149,12 @@ export class Motion {
       x[s] = x[p] + len[s] * Math.sin(a);
       y[s] = y[p] - len[s] * Math.cos(a);
     }
+  }
 
+  /** Frees dying slots that have shrunk away and carry no children. */
+  private releaseGone(slots: Slots): void {
+    const kids = this.activeKids;
+    const { state, parent, radius } = slots;
     for (let n = slots.orderCount - 1; n >= 0; n--) {
       const s = slots.order[n];
       if (state[s] !== DYING || radius[s] >= GONE || kids[s] > 0) continue;

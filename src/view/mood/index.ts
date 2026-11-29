@@ -48,6 +48,23 @@ export class Moods extends Stimuli {
   private readonly vattention = new Float64Array(1);
   private strain = 0;
   private lastPX = NaN;
+  /** Per frame: pointer, attended point, threat point, and attention weight in world units. */
+  private px = 0;
+  private py = 0;
+  private ax = 0;
+  private ay = 0;
+  private tx = 0;
+  private ty = 0;
+  private att = 0;
+  /** Per head: its threat, strongest impulse and where, pointer distance, and gaze target. */
+  private threatNow = 0;
+  private hitBest = 0;
+  private hitX = NaN;
+  private hitY = NaN;
+  private pointD = 0;
+  private lookX = NaN;
+  private lookY = NaN;
+  private lookW = 0;
   private lastPY = NaN;
   private speed = 0;
 
@@ -62,229 +79,309 @@ export class Moods extends Stimuli {
     }
     this.lastPX = screenPX;
     this.lastPY = screenPY;
-    const px = (screenPX - camX) / scale;
-    const py = (screenPY - camY) / scale;
+    this.px = (screenPX - camX) / scale;
+    this.py = (screenPY - camY) / scale;
     this.threat *= Math.exp(-dt * THREAT_FADE);
     if (this.threat < 0.01) this.threatSlot = -1;
     this.strain = approach(this.strain, this.strained ? 1 : 0, 2, dt);
     settle(this.attention, this.vattention, 0, this.attending ? 1 : 0, ATTEND_W, dt);
-    const att = Math.max(0, this.attention[0]);
-    const ax = (this.attendX - camX) / scale;
-    const ay = (this.attendY - camY) / scale;
-    const tx = (this.threatX - camX) / scale;
-    const ty = (this.threatY - camY) / scale;
-    const { state, parent, leaf, x, y, radius, angle, turn, restLen, restSeg } = slots;
-    const sc = this.score;
+    this.att = Math.max(0, this.attention[0]);
+    this.ax = (this.attendX - camX) / scale;
+    this.ay = (this.attendY - camY) / scale;
+    this.tx = (this.threatX - camX) / scale;
+    this.ty = (this.threatY - camY) / scale;
+    const { state, parent, leaf } = slots;
     for (let n = 0; n < slots.orderCount; n++) {
       const s = slots.order[n];
       const p = parent[s];
       if (state[s] === FREE || p < 0 || !leaf[s]) continue;
-      const hx = x[s];
-      const hy = y[s];
-      const r = Math.max(1, radius[s]);
-      const menace = this.menace;
-      const bold = menace ? 1 : this.bold[s];
-      const pep = this.pep[s];
-      const warm = menace ? 0 : this.warm[s];
-      const nosy = this.nosy[s];
-      sc.fill(0);
-      sc[NEUTRAL] = BASE;
-      if (menace) sc[ANGRY] += MENACE;
-
-      let gx = NaN;
-      let gy = NaN;
-      let gw = 0;
-      let away = 1;
-      let threat = 0;
-      if (this.threat > 0.01) {
-        threat = this.threat * clamp01(1.3 - Math.hypot(tx - hx, ty - hy) / THREAT_R);
-        if (s === this.threatSlot) threat = this.threat;
-        else if (this.threatSlot >= 0 && parent[this.threatSlot] === p) threat = Math.max(threat, this.threat * 0.6);
-        sc[ANGRY] += threat * bold * 1.3;
-        sc[SCARED] += threat * (1 - bold) * 1.3;
-      }
-
-      let best = 0;
-      let bx = NaN;
-      let by = NaN;
-      const lagged = time - this.lag[s] * REACT_LAG;
-      for (let i = 0; i < IMPULSES; i++) {
-        if (this.amp[i] <= 0) continue;
-        let fall = 1;
-        let delay = 0;
-        const local = !Number.isNaN(this.ix[i]);
-        if (local) {
-          const d = Math.hypot(this.ix[i] - hx, this.iy[i] - hy);
-          delay = d / WAVE;
-          if (this.range[i] > 0) fall = clamp01(1 - d / this.range[i]);
-        }
-        const age = lagged - this.t0[i] - delay;
-        if (age < 0 || fall <= 0) continue;
-        if (age > this.life[i] * 5) {
-          if (time - this.t0[i] > this.life[i] * 8) this.amp[i] = 0;
-          continue;
-        }
-        const v = this.amp[i] * fall * (1 - Math.exp(-age * ATTACK)) * Math.exp(-age / this.life[i]);
-        sc[this.kind[i]] += v;
-        if (local && v > best) {
-          best = v;
-          bx = this.ix[i];
-          by = this.iy[i];
-        }
-      }
-
-      if (att > 0.02) {
-        const a = att * (0.35 + 0.65 * nosy);
-        switch (this.interest) {
-          case GROW:
-            sc[HAPPY] += a * 0.6 * (0.5 + warm);
-            sc[EXCITED] += a * 0.4 * pep;
-            break;
-          case DREAD:
-            sc[SCARED] += a * (1 - bold) * 1.1;
-            sc[ANGRY] += a * bold * 0.8;
-            break;
-          case FIGHT:
-            sc[ANGRY] += a * bold;
-            sc[SCARED] += a * (1 - bold) * 0.6;
-            break;
-          case MEH:
-            sc[SAD] += a * 0.35;
-            break;
-          default:
-            sc[EXCITED] += a * 0.55 * nosy;
-        }
-      }
-
-      const strain = this.strain * (1 - 0.85 * this.readyEase) + this.extraStrain;
-      sc[ANGRY] += strain * bold * 0.35;
-      sc[SAD] += strain * (1 - bold) * 0.3 + this.weary * 0.65;
-      sc[HAPPY] += this.readyEase * 0.25 * (0.4 + 0.6 * warm);
-      const nb = 1 - (time - this.born[s]) / NEWBORN;
-      if (nb > 0) sc[this.threat > 0.2 ? ANGRY : EXCITED] += nb * (0.5 + 0.5 * pep);
-
-      const pd = Math.hypot(px - hx, py - hy);
-      const near = pd < r * 1.6;
-      this.pet[s] = clamp01(this.pet[s] + (near && this.speed < PET_SPEED ? dt * 1.5 : -dt * 2));
-      if (pd < r * 2 && this.speed > SWIPE_SPEED && this.flinch[s] < 0.2) {
-        this.flinch[s] = 1;
-        this.vreach[s] -= KICK;
-      }
-      this.poke[s] = Math.max(0, this.poke[s] - dt * 1.2);
-      this.flinch[s] = Math.max(0, this.flinch[s] - dt * 3);
-      sc[EXCITED] += this.poke[s] * (0.4 + 0.8 * warm);
-      sc[ANGRY] += this.poke[s] * (1 - warm) * 0.9;
-      if (!menace) {
-        sc[HAPPY] += this.pet[s] > 0.4 ? this.pet[s] * 1.2 : 0;
-        sc[SLEEPY] += this.drowse(s) * 1.2;
-      }
-      sc[WINCE] += this.flinch[s];
-      const joy = this.lureJoy[s];
-      if (joy > 0) {
-        sc[HAPPY] += joy * (0.4 + 0.6 * warm);
-        sc[EXCITED] += joy * (0.2 + 0.7 * pep);
-      } else if (joy < 0) sc[SAD] -= joy * 1.3;
-
-      let f = this.feel[s];
-      if (state[s] === DYING) {
-        f = WINCE;
-      } else {
-        let top = NEUTRAL;
-        for (let k = HAPPY; k < FEELS; k++) if (sc[k] > sc[top]) top = k;
-        this.dwell[s] += dt;
-        if (top !== f && (top === WINCE || (sc[top] > sc[f] + HYSTERESIS && this.dwell[s] > DWELL))) {
-          f = top;
-          this.dwell[s] = 0;
-          if (top !== WINCE && this.blink[s] > 0) this.blink[s] = -1e-3;
-        }
-      }
-      this.feel[s] = f;
-      this.blink[s] -= idleDt;
-      const shut = BLINK_SECONDS * (f === SLEEPY ? 3 : 1);
-      if (this.blink[s] < -shut) this.blink[s] = VIEW.blinkEvery * (0.5 + Math.random()) * BLINK_GAP[f];
-
-      if (threat > 0.12) {
-        gx = tx;
-        gy = ty;
-        gw = 1;
-        if (f === SCARED) away = -0.6;
-      } else if (best > 0.25) {
-        gx = bx;
-        gy = by;
-        gw = Math.min(1, best * 1.5);
-      } else if (att * (0.3 + nosy) > 0.35) {
-        gx = ax;
-        gy = ay;
-        gw = att * (0.4 + 0.6 * nosy);
-        if (f === SCARED) away = -0.6;
-      } else if (this.lureLook[s] > 0.05) {
-        gx = this.lureGX[s];
-        gy = this.lureGY[s];
-        gw = this.lureLook[s];
-      } else if (menace) {
-        gx = px;
-        gy = py;
-        gw = 1;
-      } else if (pd < VIEW.curiosity * 1.3) {
-        gx = px;
-        gy = py;
-        gw = (1 - pd / (VIEW.curiosity * 1.3)) * (0.5 + 0.5 * nosy);
-      } else {
-        this.glanceWait[s] -= idleDt;
-        this.glanceT[s] -= idleDt;
-        if (this.glanceWait[s] <= 0) this.pickGlance(slots, s);
-        if (this.glanceT[s] > 0) {
-          const o = this.glanceSlot[s];
-          if (o >= 0 && state[o] !== FREE) {
-            gx = x[o];
-            gy = y[o];
-          } else {
-            const a = turn[s] + this.glanceA[s];
-            gx = hx + Math.sin(a) * 200;
-            gy = hy - Math.cos(a) * 200;
-          }
-          gw = 0.8;
-        }
-      }
-      this.gazeX[s] = gx;
-      this.gazeY[s] = gy;
-      this.gazeW[s] = gw;
-      this.gazeAway[s] = away;
-
-      let relP = 0;
-      let leanW = gw;
-      if (leanW > 0) {
-        leanW *= smooth(Math.hypot(gx - hx, gy - hy) / (r * 2.5));
-        relP = wrap(Math.atan2(gx - x[p], y[p] - gy) - turn[s]);
-      }
-      const lively = (menace ? MENACE_SWAY : 0.7 + 0.6 * pep) * this.timeScale;
-      settle(this.swayA, this.vswayA, s, SWAY_A[f] * lively, POSE_W, dt);
-      settle(this.swayF, this.vswayF, s, SWAY_F[f] * (0.85 + 0.3 * pep), POSE_W, dt);
-      settle(this.bobA, this.vbobA, s, BOB_A[f] * lively, POSE_W, dt);
-      settle(this.bobF, this.vbobF, s, BOB_F[f] * (0.85 + 0.3 * pep), POSE_W, dt);
-      this.swayPh[s] = (this.swayPh[s] + idleDt * TAU * this.swayF[s]) % TAU;
-      this.bobPh[s] = (this.bobPh[s] + idleDt * TAU * this.bobF[s]) % TAU;
-      settle(this.flare, this.vflare, s, FLARE[f], POSE_W, dt);
-      settle(this.size, this.vsize, s, SIZE[f], POSE_W, dt);
-      const lunge = menace ? 0.14 * clamp01(1 - pd / MENACE_REACH) : 0;
-      let reachGoal = REACH[f] + lunge + (f === HAPPY ? this.pet[s] * 0.08 : 0);
-      const bias = (this.known[s] & 1 ? 1 : -1) * 0.04;
-      const out = Math.tanh((angle[s] + bias) * 3);
-      this.leanGoal[s] = LEAN[f] * leanW * Math.sin(relP) + DROOP[f] * out;
-      const pull = this.lurePull[s];
-      if (pull > 0) {
-        const dx = this.lureX[s] - x[p];
-        const dy = this.lureY[s] - y[p];
-        const rest = turn[p] + wrap(restSeg[s] - (parent[p] < 0 ? 0 : restSeg[p]));
-        const bend = Math.max(-LURE_BEND, Math.min(LURE_BEND, wrap(Math.atan2(dx, -dy) - rest)));
-        const stretch = Math.max(LURE_SHRINK, Math.min(LURE_REACH, Math.hypot(dx, dy) / Math.max(1, restLen[s]) - 1));
-        this.leanGoal[s] += (bend - this.leanGoal[s]) * pull;
-        reachGoal += (stretch - reachGoal) * pull;
-      }
-      const poseW = POSE_W * (1 + BRISK_GAIN * this.brisk[s]);
-      settle(this.reach, this.vreach, s, reachGoal, poseW, dt);
-      settle(this.lean, this.vlean, s, this.leanGoal[s], poseW, dt);
+      const f = this.express(slots, s, p, dt, idleDt, time);
+      this.gaze(slots, s, f, idleDt);
+      this.pose(slots, s, p, f, dt, idleDt);
     }
+  }
+
+  /** Scores every expression for head s and returns the one it shows. */
+  private express(slots: Slots, s: number, p: number, dt: number, idleDt: number, time: number): number {
+    const { x, y, radius } = slots;
+    const hx = x[s];
+    const hy = y[s];
+    const r = Math.max(1, radius[s]);
+    const menace = this.menace;
+    const bold = menace ? 1 : this.bold[s];
+    const pep = this.pep[s];
+    const warm = menace ? 0 : this.warm[s];
+    const nosy = this.nosy[s];
+    const sc = this.score;
+    sc.fill(0);
+    sc[NEUTRAL] = BASE;
+    if (menace) sc[ANGRY] += MENACE;
+    this.threatNow = this.scoreThreat(slots, s, p, hx, hy, bold);
+    this.scoreImpulses(s, hx, hy, time);
+    this.scoreMood(s, time, bold, pep, warm, nosy);
+    this.pointD = this.scorePointer(s, hx, hy, r, dt, menace, warm, pep);
+    return this.chooseFeel(slots, s, dt, idleDt);
+  }
+
+  /** Adds the threat that head s feels to its anger or fear; returns that threat. */
+  private scoreThreat(slots: Slots, s: number, p: number, hx: number, hy: number, bold: number): number {
+    const { parent } = slots;
+    const { tx, ty } = this;
+    const sc = this.score;
+    let threat = 0;
+    if (this.threat > 0.01) {
+      threat = this.threat * clamp01(1.3 - Math.hypot(tx - hx, ty - hy) / THREAT_R);
+      if (s === this.threatSlot) threat = this.threat;
+      else if (this.threatSlot >= 0 && parent[this.threatSlot] === p) threat = Math.max(threat, this.threat * 0.6);
+      sc[ANGRY] += threat * bold * 1.3;
+      sc[SCARED] += threat * (1 - bold) * 1.3;
+    }
+
+    return threat;
+  }
+
+  /** Adds the impulses that reach head s; keeps the strongest local one in hitBest, hitX, hitY. */
+  private scoreImpulses(s: number, hx: number, hy: number, time: number): void {
+    const sc = this.score;
+    let best = 0;
+    let bx = NaN;
+    let by = NaN;
+    const lagged = time - this.lag[s] * REACT_LAG;
+    for (let i = 0; i < IMPULSES; i++) {
+      if (this.amp[i] <= 0) continue;
+      let fall = 1;
+      let delay = 0;
+      const local = !Number.isNaN(this.ix[i]);
+      if (local) {
+        const d = Math.hypot(this.ix[i] - hx, this.iy[i] - hy);
+        delay = d / WAVE;
+        if (this.range[i] > 0) fall = clamp01(1 - d / this.range[i]);
+      }
+      const age = lagged - this.t0[i] - delay;
+      if (age < 0 || fall <= 0) continue;
+      if (age > this.life[i] * 5) {
+        if (time - this.t0[i] > this.life[i] * 8) this.amp[i] = 0;
+        continue;
+      }
+      const v = this.amp[i] * fall * (1 - Math.exp(-age * ATTACK)) * Math.exp(-age / this.life[i]);
+      sc[this.kind[i]] += v;
+      if (local && v > best) {
+        best = v;
+        bx = this.ix[i];
+        by = this.iy[i];
+      }
+    }
+
+    this.hitBest = best;
+    this.hitX = bx;
+    this.hitY = by;
+  }
+
+  /** Adds attention, strain, weariness, readiness, and newborn excitement to the scores of head s. */
+  private scoreMood(s: number, time: number, bold: number, pep: number, warm: number, nosy: number): void {
+    const sc = this.score;
+    const att = this.att;
+    if (att > 0.02) {
+      const a = att * (0.35 + 0.65 * nosy);
+      switch (this.interest) {
+        case GROW:
+          sc[HAPPY] += a * 0.6 * (0.5 + warm);
+          sc[EXCITED] += a * 0.4 * pep;
+          break;
+        case DREAD:
+          sc[SCARED] += a * (1 - bold) * 1.1;
+          sc[ANGRY] += a * bold * 0.8;
+          break;
+        case FIGHT:
+          sc[ANGRY] += a * bold;
+          sc[SCARED] += a * (1 - bold) * 0.6;
+          break;
+        case MEH:
+          sc[SAD] += a * 0.35;
+          break;
+        default:
+          sc[EXCITED] += a * 0.55 * nosy;
+      }
+    }
+
+    const strain = this.strain * (1 - 0.85 * this.readyEase) + this.extraStrain;
+    sc[ANGRY] += strain * bold * 0.35;
+    sc[SAD] += strain * (1 - bold) * 0.3 + this.weary * 0.65;
+    sc[HAPPY] += this.readyEase * 0.25 * (0.4 + 0.6 * warm);
+    const nb = 1 - (time - this.born[s]) / NEWBORN;
+    if (nb > 0) sc[this.threat > 0.2 ? ANGRY : EXCITED] += nb * (0.5 + 0.5 * pep);
+
+  }
+
+  /** Adds petting, flinching, pokes, and lure joy to the scores of head s; returns its pointer distance. */
+  private scorePointer(s: number, hx: number, hy: number, r: number, dt: number, menace: boolean, warm: number, pep: number): number {
+    const sc = this.score;
+    const { px, py } = this;
+    const pd = Math.hypot(px - hx, py - hy);
+    const near = pd < r * 1.6;
+    this.pet[s] = clamp01(this.pet[s] + (near && this.speed < PET_SPEED ? dt * 1.5 : -dt * 2));
+    if (pd < r * 2 && this.speed > SWIPE_SPEED && this.flinch[s] < 0.2) {
+      this.flinch[s] = 1;
+      this.vreach[s] -= KICK;
+    }
+    this.poke[s] = Math.max(0, this.poke[s] - dt * 1.2);
+    this.flinch[s] = Math.max(0, this.flinch[s] - dt * 3);
+    sc[EXCITED] += this.poke[s] * (0.4 + 0.8 * warm);
+    sc[ANGRY] += this.poke[s] * (1 - warm) * 0.9;
+    if (!menace) {
+      sc[HAPPY] += this.pet[s] > 0.4 ? this.pet[s] * 1.2 : 0;
+      sc[SLEEPY] += this.drowse(s) * 1.2;
+    }
+    sc[WINCE] += this.flinch[s];
+    const joy = this.lureJoy[s];
+    if (joy > 0) {
+      sc[HAPPY] += joy * (0.4 + 0.6 * warm);
+      sc[EXCITED] += joy * (0.2 + 0.7 * pep);
+    } else if (joy < 0) sc[SAD] -= joy * 1.3;
+
+    return pd;
+  }
+
+  /** Picks the expression of head s from its scores, with hysteresis and a blink between changes. */
+  private chooseFeel(slots: Slots, s: number, dt: number, idleDt: number): number {
+    const { state } = slots;
+    const sc = this.score;
+    let f = this.feel[s];
+    if (state[s] === DYING) {
+      f = WINCE;
+    } else {
+      let top = NEUTRAL;
+      for (let k = HAPPY; k < FEELS; k++) if (sc[k] > sc[top]) top = k;
+      this.dwell[s] += dt;
+      if (top !== f && (top === WINCE || (sc[top] > sc[f] + HYSTERESIS && this.dwell[s] > DWELL))) {
+        f = top;
+        this.dwell[s] = 0;
+        if (top !== WINCE && this.blink[s] > 0) this.blink[s] = -1e-3;
+      }
+    }
+    this.feel[s] = f;
+    this.blink[s] -= idleDt;
+    const shut = BLINK_SECONDS * (f === SLEEPY ? 3 : 1);
+    if (this.blink[s] < -shut) this.blink[s] = VIEW.blinkEvery * (0.5 + Math.random()) * BLINK_GAP[f];
+
+    return f;
+  }
+
+  /** Chooses what head s looks at and stores its gaze; keeps the target in lookX, lookY, lookW. */
+  private gaze(slots: Slots, s: number, f: number, idleDt: number): void {
+    const { state, x, y, turn } = slots;
+    const { px, py, ax, ay, tx, ty, att } = this;
+    const threat = this.threatNow;
+    const best = this.hitBest;
+    const bx = this.hitX;
+    const by = this.hitY;
+    const pd = this.pointD;
+    const menace = this.menace;
+    const nosy = this.nosy[s];
+    const hx = x[s];
+    const hy = y[s];
+    let gx = NaN;
+    let gy = NaN;
+    let gw = 0;
+    let away = 1;
+    if (threat > 0.12) {
+      gx = tx;
+      gy = ty;
+      gw = 1;
+      if (f === SCARED) away = -0.6;
+    } else if (best > 0.25) {
+      gx = bx;
+      gy = by;
+      gw = Math.min(1, best * 1.5);
+    } else if (att * (0.3 + nosy) > 0.35) {
+      gx = ax;
+      gy = ay;
+      gw = att * (0.4 + 0.6 * nosy);
+      if (f === SCARED) away = -0.6;
+    } else if (this.lureLook[s] > 0.05) {
+      gx = this.lureGX[s];
+      gy = this.lureGY[s];
+      gw = this.lureLook[s];
+    } else if (menace) {
+      gx = px;
+      gy = py;
+      gw = 1;
+    } else if (pd < VIEW.curiosity * 1.3) {
+      gx = px;
+      gy = py;
+      gw = (1 - pd / (VIEW.curiosity * 1.3)) * (0.5 + 0.5 * nosy);
+    } else {
+      this.glanceWait[s] -= idleDt;
+      this.glanceT[s] -= idleDt;
+      if (this.glanceWait[s] <= 0) this.pickGlance(slots, s);
+      if (this.glanceT[s] > 0) {
+        const o = this.glanceSlot[s];
+        if (o >= 0 && state[o] !== FREE) {
+          gx = x[o];
+          gy = y[o];
+        } else {
+          const a = turn[s] + this.glanceA[s];
+          gx = hx + Math.sin(a) * 200;
+          gy = hy - Math.cos(a) * 200;
+        }
+        gw = 0.8;
+      }
+    }
+    this.gazeX[s] = gx;
+    this.gazeY[s] = gy;
+    this.gazeW[s] = gw;
+    this.gazeAway[s] = away;
+
+    this.lookX = gx;
+    this.lookY = gy;
+    this.lookW = gw;
+  }
+
+  /** Springs the sway, bob, flare, size, lean, and reach of head s toward expression f. */
+  private pose(slots: Slots, s: number, p: number, f: number, dt: number, idleDt: number): void {
+    const { parent, x, y, radius, angle, turn, restLen, restSeg } = slots;
+    const hx = x[s];
+    const hy = y[s];
+    const r = Math.max(1, radius[s]);
+    const menace = this.menace;
+    const pep = this.pep[s];
+    const pd = this.pointD;
+    const gx = this.lookX;
+    const gy = this.lookY;
+    const gw = this.lookW;
+    let relP = 0;
+    let leanW = gw;
+    if (leanW > 0) {
+      leanW *= smooth(Math.hypot(gx - hx, gy - hy) / (r * 2.5));
+      relP = wrap(Math.atan2(gx - x[p], y[p] - gy) - turn[s]);
+    }
+    const lively = (menace ? MENACE_SWAY : 0.7 + 0.6 * pep) * this.timeScale;
+    settle(this.swayA, this.vswayA, s, SWAY_A[f] * lively, POSE_W, dt);
+    settle(this.swayF, this.vswayF, s, SWAY_F[f] * (0.85 + 0.3 * pep), POSE_W, dt);
+    settle(this.bobA, this.vbobA, s, BOB_A[f] * lively, POSE_W, dt);
+    settle(this.bobF, this.vbobF, s, BOB_F[f] * (0.85 + 0.3 * pep), POSE_W, dt);
+    this.swayPh[s] = (this.swayPh[s] + idleDt * TAU * this.swayF[s]) % TAU;
+    this.bobPh[s] = (this.bobPh[s] + idleDt * TAU * this.bobF[s]) % TAU;
+    settle(this.flare, this.vflare, s, FLARE[f], POSE_W, dt);
+    settle(this.size, this.vsize, s, SIZE[f], POSE_W, dt);
+    const lunge = menace ? 0.14 * clamp01(1 - pd / MENACE_REACH) : 0;
+    let reachGoal = REACH[f] + lunge + (f === HAPPY ? this.pet[s] * 0.08 : 0);
+    const bias = (this.known[s] & 1 ? 1 : -1) * 0.04;
+    const out = Math.tanh((angle[s] + bias) * 3);
+    this.leanGoal[s] = LEAN[f] * leanW * Math.sin(relP) + DROOP[f] * out;
+    const pull = this.lurePull[s];
+    if (pull > 0) {
+      const dx = this.lureX[s] - x[p];
+      const dy = this.lureY[s] - y[p];
+      const rest = turn[p] + wrap(restSeg[s] - (parent[p] < 0 ? 0 : restSeg[p]));
+      const bend = Math.max(-LURE_BEND, Math.min(LURE_BEND, wrap(Math.atan2(dx, -dy) - rest)));
+      const stretch = Math.max(LURE_SHRINK, Math.min(LURE_REACH, Math.hypot(dx, dy) / Math.max(1, restLen[s]) - 1));
+      this.leanGoal[s] += (bend - this.leanGoal[s]) * pull;
+      reachGoal += (stretch - reachGoal) * pull;
+    }
+    const poseW = POSE_W * (1 + BRISK_GAIN * this.brisk[s]);
+    settle(this.reach, this.vreach, s, reachGoal, poseW, dt);
+    settle(this.lean, this.vlean, s, this.leanGoal[s], poseW, dt);
   }
 
   /** Updates head facing, eyes, and bob from current-frame positions and neck tangents. */

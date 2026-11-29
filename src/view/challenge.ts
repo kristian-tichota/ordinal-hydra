@@ -178,7 +178,13 @@ export class ChallengeFx {
     const r = clamp01(this.ready.step(this.readyGoal, READY_W, dt));
     const p = clamp01(this.intensity.step(this.intensityGoal, INTENSITY_W, dt));
     const c = w > 0.005 ? this.shown : 0;
+    this.resetMods();
+    this.applyRule(c, w, r, p);
+    this.stepPulses(c, dt);
+  }
 
+  /** Sets every visual modifier to its neutral value. */
+  private resetMods(): void {
     this.wash = 0;
     this.darken = 0;
     this.cool = 0;
@@ -204,7 +210,10 @@ export class ChallengeFx {
     this.motion.lenScale = 1;
     this.motion.droopBias = 0;
     this.motion.swayScale = 1;
+  }
 
+  /** Sets the visual modifiers of Challenge c at presence w, readiness r, and intensity p. */
+  private applyRule(c: number, w: number, r: number, p: number): void {
     switch (c) {
       case 1:
         this.singleBeat = w;
@@ -274,7 +283,10 @@ export class ChallengeFx {
         this.wearyBias = 0.6 * w * (1 - 0.8 * r);
         break;
     }
+  }
 
+  /** Starts and ages the pulse rings of Challenge 1. */
+  private stepPulses(c: number, dt: number): void {
     if (c === 1) {
       this.pulseClock += dt;
       if (this.pulseClock >= C1_PERIOD) {

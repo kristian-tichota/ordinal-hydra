@@ -140,7 +140,16 @@ export class Slots {
 
   /** Sends each removed subtree into the tip of the nearest new or grown node; a new node starts where they gather. */
   private fuse(buf: TreeBuf, stamp: number): void {
-    const { parent, born, died, targetAt, into, fusing, fuseX, fuseY, x, y, restX, restY, restLen, tip, candTip, candParent, candFresh } = this;
+    const cands = this.collectTargets(buf, stamp);
+    this.aimDying(stamp, cands);
+    this.inheritAims(stamp);
+    this.startFresh(buf, stamp);
+    this.pinFuse(stamp);
+  }
+
+  /** Marks the tips of new or grown nodes and their ancestors as fuse targets; returns their count. */
+  private collectTargets(buf: TreeBuf, stamp: number): number {
+    const { parent, born, targetAt, tip, candTip, candParent, candFresh } = this;
     for (let i = 0; i < buf.count; i++) tip[i] = i;
     for (let i = buf.count - 1; i > 0; i--) tip[buf.parent[i]] = tip[i];
     let cands = 0;
@@ -163,6 +172,12 @@ export class Slots {
         }
       }
     }
+    return cands;
+  }
+
+  /** Aims each removed node with a live parent at the nearest target tip below its target ancestor. */
+  private aimDying(stamp: number, cands: number): void {
+    const { parent, died, targetAt, into, fusing, x, y, restX, restY, candTip, candParent, candFresh } = this;
     for (let s = 0; s < SLOTS; s++) {
       if (died[s] !== stamp) continue;
       into[s] = -1;
@@ -194,6 +209,11 @@ export class Slots {
       this.intoKey[s] = this.key[best];
       fusing[s] = 1;
     }
+  }
+
+  /** Lets removed nodes without an aim follow their nearest aimed removed ancestor. */
+  private inheritAims(stamp: number): void {
+    const { parent, died, into, fusing } = this;
     for (let s = 0; s < SLOTS; s++) {
       if (died[s] !== stamp || into[s] >= 0) continue;
       let a = parent[s];
@@ -203,6 +223,11 @@ export class Slots {
       this.intoKey[s] = this.intoKey[a];
       fusing[s] = fusing[a];
     }
+  }
+
+  /** Starts each new node where the removed nodes fusing into it gather. */
+  private startFresh(buf: TreeBuf, stamp: number): void {
+    const { parent, born, died, into, x, y, restLen, tip } = this;
     for (let i = 1; i < buf.count; i++) {
       const t = this.slotOf[i];
       const pt = t < 0 ? -1 : parent[t];
@@ -242,6 +267,11 @@ export class Slots {
         this.turn[t] = this.turn[pt];
       }
     }
+  }
+
+  /** Records where each fusing node heads. */
+  private pinFuse(stamp: number): void {
+    const { died, into, fuseX, fuseY, x, y } = this;
     for (let s = 0; s < SLOTS; s++) {
       if (died[s] !== stamp || into[s] < 0) continue;
       const t = into[s];
