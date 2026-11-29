@@ -1,5 +1,5 @@
 import { h, setHtml, setHtmlOf, setShown, setTextOf } from "../dom";
-import { duration, fmt } from "../format";
+import { duration, escapeHtml, fmt } from "../format";
 import { type View, line, section } from "../kit";
 import { achievementCountText } from "./achievements";
 
@@ -13,7 +13,6 @@ function ago(ms: number): string {
   return m < 1 ? "now" : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h`;
 }
 
-const escapeHtml = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
 /** Creates the quiet Statistics view: totals and records read from the state, and the latest messages. */
 export function statisticsView(recent: () => readonly { at: number; text: string }[]): View {

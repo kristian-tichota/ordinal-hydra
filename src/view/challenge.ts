@@ -1,5 +1,6 @@
 import { Container, Graphics, type Sprite } from "pixi.js";
 import { ROLE, SOLARIZED, VIEW } from "../config";
+import type { State } from "../game/state";
 import { Drift } from "./drift";
 import { TAU, clamp01, mix } from "./num";
 import type { Palette } from "./palette";
@@ -16,6 +17,12 @@ const C1_PERIOD = 1.15;
 const C1_SPAN = 1.15;
 const DROPS = 14;
 const MINUSES = 12;
+
+/** Returns how strongly the active Challenge shows: decrementy in 8, lost dynamic in 6. */
+export function challengeIntensity(s: State): number {
+  const c = s.challenge;
+  return c === 8 ? Math.min(1, Math.log1p(Math.max(0, s.decrementy)) / Math.log1p(25)) : c === 6 ? 1 - Math.min(1, s.dynamic) : 0;
+}
 
 export interface MotionMod {
   fanScale: number;

@@ -3,10 +3,11 @@ import { VIEW } from "../config";
 import { canComplete } from "../game/actions";
 import { arenaOpen, wornMask } from "../game/arena";
 import { base, psiMode } from "../game/rules";
-import { save } from "../game/state";
+import { type State, save } from "../game/state";
 import { offline, play } from "../game/tick";
 import { psiTree } from "../math/psi";
 import { awayText, holdings } from "../ui/status";
+import { challengeIntensity } from "../view/challenge";
 import type { Fx } from "../view/fx";
 import type { HydraView } from "../view/hydra";
 import { type Manual, Pace, RESET, STEADY, TOUCHED } from "../view/pace";
@@ -21,6 +22,11 @@ const SAVE_MS = 10000;
 const OFFLINE_MS = 1000;
 const MAX_SIM_STEPS = 6;
 
+const MAIN = 0;
+const DUEL = 1;
+const PUZZLE = 2;
+const GARDEN = 3;
+
 interface Scene {
   view: HydraView;
   fx: Fx;
@@ -29,133 +35,167 @@ interface Scene {
 }
 
 /** Runs the fixed-rate simulation, hydra rebuilds, interface updates, and autosave every frame; returns the pace. */
-export function startLoop(app: Application, game: Controller, { view, fx, perf, pointer }: Scene): Pace {
-  const buf = new TreeBuf();
-  const pace = new Pace();
-  let wall = Date.now();
-  let simCarry = 0;
-  let hudCarry = HUD_MS;
-  let saveCarry = 0;
-  let time = 0;
-  let viewTime = 0;
-  let stale = true;
-  let simState = game.s;
-  let simOrd = -1;
-  let simOver = -1;
+export function startLoop(app: Application, game: Controller, scene: Scene): Pace {
+  const loop = new Loop(app, game, scene);
+  // Workaround: Pixi's ticker stops for good once a listener throws, so frames catch and render here.
+  app.ticker.remove(app.render, app);
+  app.ticker.add((ticker: Ticker) => loop.frame(ticker));
+  return loop.pace;
+}
 
-  const simulate = (now: number): void => {
-    const s = game.s;
-    const elapsed = now - wall;
-    wall = now;
-    if (game.duelShow.active) return;
+/** One frame of the game: simulation, the stage shown, the interface, autosave, and render. */
+class Loop {
+  readonly pace = new Pace();
+  private readonly buf = new TreeBuf();
+  private readonly view: HydraView;
+  private readonly fx: Fx;
+  private readonly perf: PerfGraph;
+  private readonly pointer: Pointer;
+  private wall = Date.now();
+  private simCarry = 0;
+  private hudCarry = HUD_MS;
+  private saveCarry = 0;
+  private time = 0;
+  private viewTime = 0;
+  private stale = true;
+  private simState: State;
+  private simOrd = -1;
+  private simOver = -1;
+  private failed = false;
+
+  constructor(
+    private readonly app: Application,
+    private readonly game: Controller,
+    { view, fx, perf, pointer }: Scene,
+  ) {
+    this.view = view;
+    this.fx = fx;
+    this.perf = perf;
+    this.pointer = pointer;
+    this.simState = game.s;
+  }
+
+  frame(ticker: Ticker): void {
+    const started = performance.now();
+    const now = Date.now();
+    const acted = this.manual();
+    try {
+      this.simulate(now);
+    } catch (e) {
+      this.fail(e);
+    }
+    const dt = Math.min(0.1, ticker.deltaMS / 1000);
+    this.time += dt;
+    const s = this.game.s;
+    this.simState = s;
+    this.simOrd = s.ord;
+    this.simOver = s.over;
+    try {
+      this.stage(dt, acted);
+    } catch (e) {
+      this.fail(e);
+    }
+    this.hudCarry += ticker.deltaMS;
+    if (this.hudCarry >= HUD_MS) {
+      this.hudCarry = 0;
+      try {
+        this.refreshHud(now);
+      } catch (e) {
+        this.fail(e);
+      }
+    }
+    this.saveCarry += ticker.deltaMS;
+    if (this.saveCarry >= SAVE_MS) {
+      this.saveCarry = 0;
+      save(this.game.s);
+    }
+    this.perf.record(ticker.deltaMS, performance.now() - started);
+    try {
+      this.app.render();
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  private simulate(now: number): void {
+    const s = this.game.s;
+    const elapsed = now - this.wall;
+    this.wall = now;
+    if (this.game.duelShow.active) return;
     if (elapsed > OFFLINE_MS) {
       s.lastTick = now - elapsed;
       const before = holdings(s);
       const away = offline(s, now);
-      if (away > 0) game.ui.toast(awayText(away, before, s));
-      game.dirty = true;
+      if (away > 0) this.game.ui.toast(awayText(away, before, s));
+      this.game.dirty = true;
       return;
     }
-    simCarry += elapsed;
-    for (let steps = 0; simCarry >= SIM_MS && steps < MAX_SIM_STEPS; steps++) {
+    this.simCarry += elapsed;
+    for (let steps = 0; this.simCarry >= SIM_MS && steps < MAX_SIM_STEPS; steps++) {
       play(s, SIM_MS);
-      simCarry -= SIM_MS;
+      this.simCarry -= SIM_MS;
     }
-    if (simCarry >= SIM_MS) simCarry = 0;
-  };
+    if (this.simCarry >= SIM_MS) this.simCarry = 0;
+  }
 
   /** Classifies a change of the ordinal made outside the simulation. */
-  const manual = (): Manual => {
-    const s = game.s;
-    if (s !== simState || s.ord < simOrd) return RESET;
-    return s.ord !== simOrd || s.over !== simOver ? TOUCHED : STEADY;
-  };
+  private manual(): Manual {
+    const s = this.game.s;
+    if (s !== this.simState || s.ord < this.simOrd) return RESET;
+    return s.ord !== this.simOrd || s.over !== this.simOver ? TOUCHED : STEADY;
+  }
 
-  const rebuild = (): void => {
+  /** Returns the stage this frame shows: a puzzle, a duel, the Playground, or the main hydra. */
+  private scene(): number {
+    const game = this.game;
+    return game.puzzleShow.active ? PUZZLE : game.duelShow.active ? DUEL : game.gardenShow.open ? GARDEN : MAIN;
+  }
+
+  /** Paces the shown ordinal, rebuilds the main hydra, and steps the stage on show. */
+  private stage(dt: number, acted: Manual): void {
+    const { game, pace, view, pointer } = this;
+    const s = game.s;
+    const psi = psiMode(s);
+    const changed = pace.step(s.ord, s.over, psi ? 3 : base(s), psi, dt, acted);
+    this.stale ||= changed;
+    const scene = this.scene();
+    game.gardenShow.setShown(scene === GARDEN);
+    view.world.visible = scene === MAIN || scene === DUEL;
+    if (scene === MAIN && (game.dirty || this.stale)) {
+      this.rebuild();
+      game.dirty = false;
+      this.stale = false;
+    }
+    game.duelShow.update(dt);
+    if (scene === PUZZLE) game.puzzleShow.update(dt, this.time, pointer.x, pointer.y);
+    else if (scene === GARDEN) game.gardenShow.update(dt, this.time, pointer.x, pointer.y);
+    else if (!game.duelShow.held) view.update(dt, (this.viewTime += dt), pointer.x, pointer.y);
+    this.fx.update(dt);
+  }
+
+  private rebuild(): void {
+    const { pace, buf } = this;
     if (pace.psi) buildPsi(buf, psiTree(pace.ord, pace.floor));
     else buildNumber(buf, pace.ord, pace.over, pace.base, pace.lump);
-    view.apply(buf, true);
-  };
+    this.view.apply(buf, true);
+  }
 
-  const refreshHud = (now: number): void => {
+  private refreshHud(now: number): void {
+    const { game, view } = this;
     const s = game.s;
     game.ui.update();
     if (game.gardenShow.open) game.gardenShow.sync(s);
     game.fit();
     const c = s.challenge;
-    const intensity = c === 8 ? Math.min(1, Math.log1p(Math.max(0, s.decrementy)) / Math.log1p(25)) : c === 6 ? 1 - Math.min(1, s.dynamic) : 0;
-    view.setChallenge(c, canComplete(s), intensity);
+    view.setChallenge(c, canComplete(s), challengeIntensity(s));
     view.setStrain(c > 0 || s.omega.active > 0);
     view.setCharms(arenaOpen(s) ? wornMask(s) : 0);
     s.lastTick = now;
-  };
+  }
 
-  let failed = false;
   /** Reports the first error of any frame once and lets the frame go on. */
-  const fail = (e: unknown): void => {
-    if (!failed) reportError(e);
-    failed = true;
-  };
-
-  // Workaround: Pixi's ticker stops for good once a listener throws, so frames catch and render here.
-  app.ticker.remove(app.render, app);
-  app.ticker.add((ticker: Ticker) => {
-    const started = performance.now();
-    const now = Date.now();
-    const acted = manual();
-    try {
-      simulate(now);
-    } catch (e) {
-      fail(e);
-    }
-    const dt = Math.min(0.1, ticker.deltaMS / 1000);
-    time += dt;
-
-    const s = game.s;
-    simState = s;
-    simOrd = s.ord;
-    simOver = s.over;
-    try {
-      const psi = psiMode(s);
-      const changed = pace.step(s.ord, s.over, psi ? 3 : base(s), psi, dt, acted);
-      stale ||= changed;
-      const garden = game.gardenShow.open && !game.duelShow.active && !game.puzzleShow.active;
-      game.gardenShow.setShown(garden);
-      view.world.visible = !garden && !game.puzzleShow.active;
-      if (!game.duelShow.active && !game.puzzleShow.active && !garden && (game.dirty || stale)) {
-        rebuild();
-        game.dirty = false;
-        stale = false;
-      }
-      game.duelShow.update(dt);
-      if (game.puzzleShow.active) game.puzzleShow.update(dt, time, pointer.x, pointer.y);
-      else if (garden) game.gardenShow.update(dt, time, pointer.x, pointer.y);
-      else if (!game.duelShow.held) view.update(dt, (viewTime += dt), pointer.x, pointer.y);
-      fx.update(dt);
-    } catch (e) {
-      fail(e);
-    }
-
-    hudCarry += ticker.deltaMS;
-    if (hudCarry >= HUD_MS) {
-      hudCarry = 0;
-      try {
-        refreshHud(now);
-      } catch (e) {
-        fail(e);
-      }
-    }
-    saveCarry += ticker.deltaMS;
-    if (saveCarry >= SAVE_MS) {
-      saveCarry = 0;
-      save(game.s);
-    }
-    perf.record(ticker.deltaMS, performance.now() - started);
-    try {
-      app.render();
-    } catch (e) {
-      fail(e);
-    }
-  });
-  return pace;
+  private fail(e: unknown): void {
+    if (!this.failed) reportError(e);
+    this.failed = true;
+  }
 }
