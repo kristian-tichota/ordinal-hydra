@@ -13,5 +13,5 @@
 
 ## Arena Extensions
 
-- More opponents can be added in `src/config/arena.ts` with a style function in `src/math/battle.ts`.
+- More opponents can be added in `src/config/arena.ts` with its rules in `src/math/battle/`.
 - Candidate styles: a counter that rises on every blow, and a Goodstein opponent that raises the base on every blow.
