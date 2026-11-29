@@ -1,7 +1,7 @@
 import { Container, Mesh, MeshGeometry, type Sprite, Texture } from "pixi.js";
 import { ASPECTS, ROLE, SOLARIZED, VIEW } from "../config";
 import { Curve, Discs, hull, ray, stroke, strokeIndices, strokeRows } from "./band";
-import { mix } from "./num";
+import { approach, mix } from "./num";
 import { DYING, LIVE, SLOTS, type Slots } from "./slots";
 import { Spring, settle } from "./spring";
 import { DISC_RADIUS, EMBLEM_SIZE, type Textures, centered } from "./textures";
@@ -87,7 +87,7 @@ export class Charms {
   /** Draws the worn charms on a hydra whose body has radius r. */
   draw(slots: Slots, r: number, scale: number, dt: number, time: number): void {
     const shown = this.shown;
-    for (let i = 0; i < ASPECTS.length; i++) shown[i] += (((this.mask >> i) & 1) - shown[i]) * (1 - Math.exp(-dt * SHOW_W));
+    for (let i = 0; i < ASPECTS.length; i++) shown[i] = approach(shown[i], (this.mask >> i) & 1, SHOW_W, dt);
     this.water(slots, r);
     this.hold(this.spire, SPIRE, -1, r, time);
     this.aegis(slots, r, scale, dt);
@@ -147,7 +147,7 @@ export class Charms {
         hi = Math.max(hi, a);
       }
     }
-    this.cover += ((necks > 0 ? 1 : 0) - this.cover) * (1 - Math.exp(-dt * SHOW_W));
+    this.cover = approach(this.cover, necks > 0 ? 1 : 0, SHOW_W, dt);
     this.wrap.visible = discs.count > 1 && lo <= hi && grown * this.cover > 0.02;
     if (!this.wrap.visible) {
       this.placed = false;

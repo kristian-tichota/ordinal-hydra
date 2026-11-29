@@ -1,6 +1,6 @@
 import { type Ord, type Term, ZERO, cmp, finiteValue, isSucc, nat, pred } from "../../math/ordinal";
 import { crown } from "../../math/stride";
-import { clamp, smooth, smoother } from "../num";
+import { approach, clamp, smooth, smoother } from "../num";
 import { FrondDraw } from "./draw";
 import { AIM_W, BARE_SWEEP, BASE_LOOSE, BG, BODY, CLEAR, CORE, CUT, FALL_SPIN, FALL_X, FALL_Y, FOE, GHOST, HEAD, HEAD_SIZE, HEART_W, IDLE, KNOT, LIFT, MORPH, MOVE, NECK, NECK_W, type Pen, RUSH, RUSH_BLUR, RUSH_FRONDS, SEED, SEED_SIZE, SHOWN, SHOW_W, SOW, SOW_FLY, SOW_GROW, SOW_LEAD, SOW_SPAN, SOW_STEP, SOW_TAIL, STAGGER, SWEEP, SWEEP_BASE, SWEEP_MAX, TIPS, TORCH, TRUNK, TRUNK_W, UNFOLD, WILT, WILT_FADE, WILT_FALL, WILT_FROM } from "./consts";
 import { drawnCount, limitOf, sameStem, smoothScroll } from "./runs";
@@ -208,7 +208,7 @@ export class Fronds extends FrondDraw {
     this.cover += ((this.aegis ? necks : 0) - this.cover) * slow;
     this.sole += ((this.alone(counts) >= 0 ? 1 : 0) - this.sole) * slow;
     const out = this.dead && (kind !== WILT || t >= this.hit);
-    this.heart += ((out ? 0 : 1) - this.heart) * (1 - Math.exp(-dt * HEART_W));
+    this.heart = approach(this.heart, out ? 0 : 1, HEART_W, dt);
     this.droop = kind === WILT ? clamp((t - WILT_FROM) / WILT_FALL, 0, 1) : 0;
   }
 

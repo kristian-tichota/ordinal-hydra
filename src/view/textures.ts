@@ -12,6 +12,10 @@ export const GLOW_SIZE = 256;
 export const EMBLEM_SIZE = 128;
 export const PILL_RADIUS = 16;
 export const BAR_LENGTH = 128;
+export const BAR_THICK = 12;
+
+/** Head outline in head units: tip, wing corners, and the notch control between them. */
+export const HEAD_SHAPE = { tipY: -1.3, wingX: 1.05, wingY: 0.75, notchY: 0.25 } as const;
 
 const WHITE = "#ffffff";
 
@@ -65,6 +69,13 @@ export function css(color: number): string {
   return `#${color.toString(16).padStart(6, "0")}`;
 }
 
+/** Lays a bar sprite from (x, y) at angle, length long and width thick. */
+export function placeBar(bar: Sprite, x: number, y: number, angle: number, length: number, width: number): void {
+  bar.position.set(x, y);
+  bar.rotation = angle;
+  bar.scale.set(length / BAR_LENGTH, width / BAR_THICK);
+}
+
 /** Creates a sprite anchored at its center, optionally inside parent. */
 export function centered(texture: Texture, parent?: Container): Sprite {
   const s = new Sprite(texture);
@@ -104,9 +115,10 @@ function star(g: CanvasRenderingContext2D, cx: number, cy: number, outer: number
 
 function headPath(g: CanvasRenderingContext2D, x: number, y: number, u: number): void {
   g.beginPath();
-  g.moveTo(x, y - 1.3 * u);
-  g.lineTo(x + 1.05 * u, y + 0.75 * u);
-  g.quadraticCurveTo(x, y + 0.25 * u, x - 1.05 * u, y + 0.75 * u);
+  const { tipY, wingX, wingY, notchY } = HEAD_SHAPE;
+  g.moveTo(x, y + tipY * u);
+  g.lineTo(x + wingX * u, y + wingY * u);
+  g.quadraticCurveTo(x, y + notchY * u, x - wingX * u, y + wingY * u);
   g.closePath();
 }
 
@@ -280,10 +292,10 @@ export function createTextures(): Textures {
       g.roundRect(0, 0, PILL_RADIUS * 3, PILL_RADIUS * 2, PILL_RADIUS);
       g.fill();
     }),
-    bar: make(BAR_LENGTH, 16, (g) => {
+    bar: make(BAR_LENGTH, BAR_THICK + 4, (g) => {
       g.fillStyle = WHITE;
       g.beginPath();
-      g.roundRect(0, 2, BAR_LENGTH, 12, 6);
+      g.roundRect(0, 2, BAR_LENGTH, BAR_THICK, BAR_THICK / 2);
       g.fill();
     }),
     glow: make(GLOW_SIZE, GLOW_SIZE, (g) => {

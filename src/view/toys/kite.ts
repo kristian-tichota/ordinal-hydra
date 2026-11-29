@@ -1,7 +1,7 @@
 import { Container, type Sprite } from "pixi.js";
 import { KITE as KITE_SHAPE } from "../../config";
-import { clamp } from "../num";
-import { BAR_LENGTH, DISC_RADIUS, EMBLEM_SIZE, type Textures, centered } from "../textures";
+import { approach, clamp } from "../num";
+import { DISC_RADIUS, EMBLEM_SIZE, type Textures, centered, placeBar } from "../textures";
 import { type Field, KITE, TOY, aimAt, partner, rand } from "./field";
 
 const GLYPH_KITE = 118;
@@ -18,7 +18,6 @@ const STRING = 6;
 const STRING_SAG = 0.07;
 const LEAN = 0.0013;
 const LEAN_MAX = 0.26;
-const BAR_THICK = 12;
 
 /** The kite: flown by one head, handed to another, and blown by gusts. */
 export class Kite {
@@ -129,7 +128,7 @@ export class Kite {
     const from = this.kiteX;
     this.kiteX += (gx - this.kiteX) * ease;
     this.kiteY += (gy - this.kiteY) * ease;
-    if (dt > 0) this.kiteVX += ((this.kiteX - from) / dt - this.kiteVX) * (1 - Math.exp(-dt * 5));
+    if (dt > 0) this.kiteVX = approach(this.kiteVX, (this.kiteX - from) / dt, 5, dt);
     const size = KITE_SIZE * s;
     const k = size / GLYPH_KITE;
     const puff = Math.sin(2.9 * time) * (1 + 1.5 * blow);
@@ -163,9 +162,7 @@ export class Kite {
       const qx = x0 + dx * u + side * bow * 0.6;
       const qy = y0 + dy * u + bow * 0.4;
       const bar = this.strings[i - 1];
-      bar.position.set(px, py);
-      bar.rotation = Math.atan2(qy - py, qx - px);
-      bar.scale.set(Math.hypot(qx - px, qy - py) / BAR_LENGTH, Math.max(1, 1.6 * s) / BAR_THICK);
+      placeBar(bar, px, py, Math.atan2(qy - py, qx - px), Math.hypot(qx - px, qy - py), Math.max(1, 1.6 * s));
       px = qx;
       py = qy;
     }
@@ -198,9 +195,7 @@ export class Kite {
       const qy = tailY[i] + ny * wave;
       const bar = this.tail[i - 1];
       const angle = Math.atan2(qy - py, qx - px);
-      bar.position.set(px, py);
-      bar.rotation = angle;
-      bar.scale.set(Math.hypot(qx - px, qy - py) / BAR_LENGTH, (size * (0.04 - 0.02 * (i / TAIL))) / BAR_THICK);
+      placeBar(bar, px, py, angle, Math.hypot(qx - px, qy - py), size * (0.04 - 0.02 * (i / TAIL)));
       if (i % 3 === 0 && i / 3 <= BOWS) {
         const bow = this.bows[i / 3 - 1];
         bow.position.set(qx, qy);

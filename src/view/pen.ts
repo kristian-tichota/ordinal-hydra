@@ -2,12 +2,11 @@ import { Container, Sprite, Texture } from "pixi.js";
 import { mix } from "./num";
 import { BG, HEAD, NECK, type Pen } from "./frond";
 import { BUST, type Brush } from "./muster";
-import { ARROW, BAR_LENGTH, DISC_RADIUS, HEAD as HEAD_FRAME, type HydraAtlas, type Textures } from "./textures";
+import { ARROW, DISC_RADIUS, HEAD as HEAD_FRAME, type HydraAtlas, type Textures, placeBar } from "./textures";
 
 const SPRITES = 8000;
 const TONES = 5;
 const FAR = [0.72, 0.66, 0, 0, 0];
-const BAR_THICK = 12;
 
 /** Pooled sprites that draw frond parts in call order. */
 export class SpritePen implements Pen, Brush {
@@ -112,9 +111,7 @@ export class SpritePen implements Pen, Brush {
     if (!s) return;
     const dx = x1 - x0;
     const dy = y1 - y0;
-    s.position.set(x0, y0);
-    s.rotation = Math.atan2(dy, dx);
-    s.scale.set(Math.sqrt(dx * dx + dy * dy) / BAR_LENGTH, width / BAR_THICK);
+    placeBar(s, x0, y0, Math.atan2(dy, dx), Math.sqrt(dx * dx + dy * dy), width);
   }
 
   stroke(x0: number, y0: number, x1: number, y1: number, width: number, role: number, alpha: number): void {

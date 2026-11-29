@@ -22,6 +22,11 @@ export function smoother(t: number): number {
   return c * c * c * (c * (c * 6 - 15) + 10);
 }
 
+/** Moves x toward goal by the share that easing at rate covers in dt. */
+export function approach(x: number, goal: number, rate: number, dt: number): number {
+  return x + (goal - x) * (1 - Math.exp(-dt * rate));
+}
+
 /** Wraps an angle into [−π, π]. */
 export function wrap(a: number): number {
   return a - TAU * Math.round(a / TAU);

@@ -1,6 +1,7 @@
 import type { EmblemId, PuzzleSpec } from "../config";
 import type { Run } from "../game/puzzles";
 import { type Hy, parse } from "../math/cut";
+import { HEAD_SHAPE } from "../view/textures";
 import { TreeBuf } from "../view/tree";
 import type { Game, PuzzleOverlay } from "./contract";
 import { button, h, put, setClass, setHtml, setOff, setShown } from "./dom";
@@ -24,7 +25,8 @@ function headPath(cx: number, cy: number, r: number, angle: number): string {
   const s = Math.sin(angle);
   const c = Math.cos(angle);
   const pt = (lx: number, ly: number): string => `${R1(cx + lx * c - ly * s)} ${R1(cy + lx * s + ly * c)}`;
-  return `M${pt(0, -1.3 * r)}L${pt(1.05 * r, 0.75 * r)}Q${pt(0, 0.25 * r)} ${pt(-1.05 * r, 0.75 * r)}Z`;
+  const { tipY, wingX, wingY, notchY } = HEAD_SHAPE;
+  return `M${pt(0, tipY * r)}L${pt(wingX * r, wingY * r)}Q${pt(0, notchY * r)} ${pt(-wingX * r, wingY * r)}Z`;
 }
 
 function renderTreeSvg(specStr: string, cooling: boolean): string {

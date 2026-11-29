@@ -1,6 +1,6 @@
 import { Container, type Sprite } from "pixi.js";
 import { ROLE, SOLARIZED, VIEW } from "../config";
-import { mix } from "./num";
+import { approach, mix } from "./num";
 import type { Figure } from "./muster";
 import type { Palette } from "./palette";
 import { DEPTHS } from "./slots";
@@ -93,7 +93,7 @@ export class Body {
   }
 
   fade(dt: number): void {
-    this.shown += (this.bare - this.shown) * (1 - Math.exp(-dt * 9));
+    this.shown = approach(this.shown, this.bare, 9, dt);
     for (let i = 0; i < EMBERS; i++) this.emberAge[i] += dt;
   }
 

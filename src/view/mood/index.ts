@@ -1,5 +1,5 @@
 import { VIEW } from "../../config";
-import { TAU, clamp01, smooth, wrap } from "../num";
+import { TAU, approach, clamp01, smooth, wrap } from "../num";
 import { DYING, FREE, SLOTS, Slots } from "../slots";
 import { settle } from "../spring";
 import { ANGRY, BLINK_GAP, BOB_A, BOB_F, BRISK_GAIN, DREAD, DROOP, EXCITED, FEELS, FIGHT, FLARE, GROW, HAPPY, LEAN, LURE_BEND, LURE_REACH, MEH, NEUTRAL, REACH, SAD, SCARED, SIZE, SLEEPY, SWAY_A, SWAY_F, WINCE } from "./feels";
@@ -58,7 +58,7 @@ export class Moods extends Stimuli {
     this.idle += idleDt;
     if (Number.isFinite(this.lastPX) && dt > 0) {
       const v = Math.hypot(screenPX - this.lastPX, screenPY - this.lastPY) / dt;
-      this.speed += (v - this.speed) * (1 - Math.exp(-dt * 12));
+      this.speed = approach(this.speed, v, 12, dt);
     }
     this.lastPX = screenPX;
     this.lastPY = screenPY;
@@ -66,7 +66,7 @@ export class Moods extends Stimuli {
     const py = (screenPY - camY) / scale;
     this.threat *= Math.exp(-dt * THREAT_FADE);
     if (this.threat < 0.01) this.threatSlot = -1;
-    this.strain += ((this.strained ? 1 : 0) - this.strain) * (1 - Math.exp(-dt * 2));
+    this.strain = approach(this.strain, this.strained ? 1 : 0, 2, dt);
     settle(this.attention, this.vattention, 0, this.attending ? 1 : 0, ATTEND_W, dt);
     const att = Math.max(0, this.attention[0]);
     const ax = (this.attendX - camX) / scale;

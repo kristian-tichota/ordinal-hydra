@@ -1,5 +1,5 @@
 import type { Sprite } from "pixi.js";
-import { clamp } from "../num";
+import { approach, clamp } from "../num";
 import type { Fetch } from "./fetch";
 import { type Field, type Hand, STRAIN, TOP, TOY, aimAt, reaches, touches } from "./field";
 
@@ -58,7 +58,7 @@ export class Top {
       this.topX = clamp(this.topX + Math.sin(time * 0.3) * 14 * s * this.topSpin * dt, f.left + size, f.right - size);
       this.topTilt = 0.06 * Math.sin(this.topPhase * 0.15) * (1 + 3 * (1 - this.topSpin));
     } else {
-      this.topTilt += (1.3 - this.topTilt) * (1 - Math.exp(-dt * 6));
+      this.topTilt = approach(this.topTilt, 1.3, 6, dt);
     }
     const y = ground - size * 0.5;
     for (let h = 0; h < f.count && this.topSpin < 0.7; h++) {

@@ -4,7 +4,7 @@ import type { Moods } from "./mood";
 import { BUST, type Figure } from "./muster";
 import type { Palette } from "./palette";
 import { FREE, LIVE, SLOTS, Slots } from "./slots";
-import { BAR_LENGTH, DISC_RADIUS, HEAD, HydraAtlas, type Textures, centered } from "./textures";
+import { DISC_RADIUS, HEAD, HydraAtlas, type Textures, centered, placeBar } from "./textures";
 import { PLAIN } from "./tree";
 
 const HEAD_ANCHOR = HEAD.midY / HEAD.h;
@@ -23,7 +23,6 @@ const STEM = 1.6;
 const SPLAY = 1.8;
 const KNOT_UNIT = 2.6;
 const TURN = 1;
-const BAR_THICK = 12;
 
 /** Per-node sprites: knot discs, arrowheads with eyes and a ghost copy, and label mini-hydras. */
 export class Heads {
@@ -275,9 +274,7 @@ export class Heads {
       stem.visible = true;
       stem.alpha = fade;
       stem.tint = this.neckTint[s];
-      stem.position.set(bx, by);
-      stem.rotation = a - Math.PI / 2;
-      stem.scale.set(stemLen / BAR_LENGTH, (0.13 * unit) / BAR_THICK);
+      placeBar(stem, bx, by, a - Math.PI / 2, stemLen, 0.13 * unit);
       const mini = this.mini[i];
       mini.visible = true;
       mini.alpha = fade;

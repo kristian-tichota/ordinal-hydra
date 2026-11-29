@@ -10,6 +10,7 @@ import type { Ui } from "../../ui/ui";
 import { replayAnim } from "../anim";
 import { SOW, WILT } from "../frond";
 import type { HydraView } from "../hydra";
+import { approach } from "../num";
 import { WASH_W } from "../palette";
 import type { Textures } from "../textures";
 import { BLOWS, CUE_S, DuelBeats, FINISH, HOLD, STAND_S } from "./beats";
@@ -254,7 +255,7 @@ export class DuelShow extends DuelBeats {
       this.token.scale.set(1);
     }
     if (Math.abs(this.pale - this.wash) > 1e-3) {
-      this.wash += (this.pale - this.wash) * (1 - Math.exp(-dt * WASH_W));
+      this.wash = approach(this.wash, this.pale, WASH_W, dt);
       this.paint();
     }
     const t = this.phase === BLOWS ? this.blows(dt) : this.phase === FINISH ? this.finishing(dt) : this.holding(dt);
