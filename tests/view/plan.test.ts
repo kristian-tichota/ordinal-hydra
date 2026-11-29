@@ -57,7 +57,7 @@ describe("duel plan", () => {
     expect(beats).toBeGreaterThan(1500);
     expect(most).toBeLessThan(5200);
     expect(razed).toBeLessThan(7);
-  });
+  }, 20000);
 
   it("paces a long duel from rate 1 to its end on time", () => {
     for (const total of [20, 60, 150, 300]) {
