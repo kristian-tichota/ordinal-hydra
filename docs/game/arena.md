@@ -42,13 +42,10 @@ Every tier belongs to one of four shared classes. The class limit is the largest
 
 ## Ladders and Allies
 
-Each ladder first teaches its opponent's rules, then tiers bring allies: the rules of each ally join the duel, and the tier line shows the ally's token. A tier MAY require main progress beyond its opponent's gate. Heracles' ladder follows the hydra's growth and pays no Laurels after its first tier. Goals within a class and rule set increase, remain clean powers or hierarchy milestones, and stay winnable on maximized hydras around the shift where they open.
-
-## Laurel Economy
-
-The 19 Laurels cover the costliest builds while leaving the 35-Laurel shop partially unbought, so abilities are swapped between tiers and the order of open tiers follows from build costs. A losing duel rests that opponent for 15 s, doubling to at most 30 s on consecutive losses; a win resets the rest. Refunding any ability returns Laurels immediately and rests all opponents for 15 s. Saves from before version 8 restart the Arena and free the tree. Arena tiers end before the first Factor Boost.
+All 20 tiers open before the first Factor Boost. Each ladder first teaches its opponent's rules, then tiers bring allies: the rules of each ally join the duel, and the tier line shows the ally's token. A tier MAY require main progress beyond its opponent's gate. Heracles' ladder follows the hydra's growth and pays no Laurels after its first tier. Goals within a class and rule set increase, remain clean powers or hierarchy milestones, and stay winnable on maximized hydras around the shift where they open.
 
 ## Currencies
 
-- **Laurels** (19) buy Arena abilities (35 total cost), each gated by main-game progress.
-- **Golden Apples** (162) buy Tree leaves, which raise the game clock from `0.2×` real time (`tree.md`). Perks unlock at specific tiers and toggle independently in the Perks sub-tab.
+- **Laurels** (19 in total) buy Arena abilities, each gated by main-game progress. The abilities cost 35 Laurels, so abilities are swapped between tiers and the order of open tiers follows from build costs.
+- **Golden Apples** (162 in total) buy Tree leaves, which raise the game clock from `0.2×` real time (`tree.md`). Perks unlock at specific tiers and toggle independently in the Perks sub-tab.
+- A losing duel rests that opponent for 15 s, doubling to at most 30 s on consecutive losses; a win resets the rest. Refunding any ability returns Laurels immediately and rests all opponents for 15 s. Saves from before version 8 restart the Arena and free the tree.
