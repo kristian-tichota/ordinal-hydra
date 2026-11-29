@@ -1,4 +1,4 @@
-import { ACHIEVEMENT_ROWS, PORTAL_ACHIEVEMENTS, VERSE } from "../config";
+import { ACHIEVEMENT_ROWS, ORDINAL_LEVELS, PORTAL_ACHIEVEMENTS, VERSE } from "../config";
 import { OmegaNum } from "../math/hyper";
 import { BHO, PSI_START } from "../math/psi";
 import { stepPlayground } from "./playground";
@@ -98,32 +98,13 @@ export function achievementId(row: number, col: number): number {
 const owned = new Uint8Array(achievementId(ROWS.length, 0));
 const rowOwned = new Uint8Array(ROWS.length);
 
-/** Ordinal Level thresholds on the stored ordinal, highest first; levels 120, 122, and 124 coincide with 125 in doubles. */
-const LEVELS: readonly [number, (b: number) => number][] = (
-  [
-    [1, () => 0], [2, (b) => b], [3, (b) => 2 * b], [4, (b) => 3 * b], [5, (b) => 4 * b], [6, (b) => b ** 2], [7, (b) => 2 * b ** 2],
-    [8, (b) => b ** 3], [9, (b) => b ** 4], [10, (b) => b ** 10], [11, (b) => b ** b], [12, (b) => 2 * b ** b], [13, (b) => b ** (b + 1)],
-    [14, (b) => 2 * b ** (b + 1)], [15, (b) => b ** (b + 2)], [16, (b) => b ** (b + 3)], [17, (b) => b ** (2 * b)], [18, (b) => b ** (2 * b + 1)],
-    [19, (b) => b ** (3 * b)], [20, (b) => b ** (b * b)], [21, (b) => b ** (b * b) + b * b], [22, (b) => b ** (b * b + 1)], [23, (b) => b ** (b * b + b)],
-    [24, (b) => b ** (2 * b * b)], [25, (b) => b ** (3 * b * b)], [26, (b) => b ** b ** 3], [27, (b) => b ** (2 * b ** 3)], [28, (b) => b ** b ** 4],
-    [29, (b) => b ** b ** 5], [30, (b) => b ** b ** b], [31, (b) => b ** b ** b + b * b], [32, (b) => b ** (b ** b + 1)], [33, (b) => b ** (b ** b + b)],
-    [34, (b) => b ** (2 * b ** b)], [51, () => 4e270], [67, () => 5e270], [68, () => 8e270], [70, () => 1.2e271], [77, () => 1.3e271], [78, () => 2.4e271],
-    [90, () => 3.6e271], [94, () => 3.7e271], [95, () => 3.8e271], [96, () => 4e271], [97, () => 7.2e271], [98, () => 7.6e271], [100, () => 1.08e272],
-    [102, () => 1.09e272], [103, () => 2.16e272], [104, () => 3.24e272], [105, () => 3 ** 6 * PSI_START], [106, () => 3 ** 7 * PSI_START],
-    [107, () => 3 ** 11 * PSI_START], [108, () => (3 ** 11 * 4 + 108) * 1e270], [109, () => (3 ** 11 * 8 + 108) * 1e270], [110, () => 3 ** 12 * PSI_START],
-    [111, () => (3 ** 12 * 4 + 1) * 1e270], [112, () => 3 ** 13 * PSI_START], [113, () => 3 ** 15 * PSI_START], [114, () => 3 ** 16 * PSI_START],
-    [115, () => 3 ** 24 * PSI_START], [116, () => 3 ** 25 * PSI_START], [117, () => 3 ** 38 * PSI_START], [118, () => 3 ** 38 * 8e270],
-    [119, () => (3 ** 38 * 8 + 3 ** 12 * 4) * 1e270], [125, () => 3 ** 39 * PSI_START], [150, () => BHO], [151, () => 2 * BHO], [152, () => 41 * BHO],
-    [153, () => 86 * BHO], [154, () => 342 * BHO],
-  ] as [number, (b: number) => number][]
-).reverse();
 
 const thresholds = new Map<number, Float64Array>();
 
 function levelOrds(b: number): Float64Array {
   let table = thresholds.get(b);
   if (!table) {
-    table = Float64Array.from(LEVELS, ([, threshold]) => threshold(b));
+    table = Float64Array.from(ORDINAL_LEVELS, ([, threshold]) => threshold(b));
     thresholds.set(b, table);
   }
   return table;
@@ -132,7 +113,7 @@ function levelOrds(b: number): Float64Array {
 export function ordinalLevel(s: State): number {
   if (inVerse(s)) return verseOrdinalLevel(s);
   const ords = levelOrds(base(s));
-  for (let i = 0; i < LEVELS.length; i++) if (s.ord >= ords[i]) return LEVELS[i][0];
+  for (let i = 0; i < ORDINAL_LEVELS.length; i++) if (s.ord >= ords[i]) return ORDINAL_LEVELS[i][0];
   return 1;
 }
 
@@ -141,7 +122,7 @@ export function nextLevelOrd(s: State): number {
   if (inVerse(s)) return Infinity;
   const level = ordinalLevel(s);
   const ords = levelOrds(base(s));
-  for (let i = LEVELS.length - 1; i >= 0; i--) if (LEVELS[i][0] > level) return ords[i];
+  for (let i = ORDINAL_LEVELS.length - 1; i >= 0; i--) if (ORDINAL_LEVELS[i][0] > level) return ords[i];
   return Infinity;
 }
 
