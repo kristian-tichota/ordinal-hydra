@@ -41,8 +41,9 @@ export class SpritePen implements Pen, Brush {
   constructor(
     private readonly tex: Textures,
     private readonly living: HydraAtlas,
+    private readonly pool = SPRITES,
   ) {
-    for (let i = 0; i < SPRITES; i++) {
+    for (let i = 0; i < pool; i++) {
       const s = new Sprite(Texture.WHITE);
       s.scale.set(0);
       this.layer.addChild(s);
@@ -152,7 +153,7 @@ export class SpritePen implements Pen, Brush {
 
   private take(texture: Texture, ax: number, ay: number, tint: number, alpha: number): Sprite | null {
     this.asked++;
-    if (alpha <= 0.01 || this.used >= SPRITES) return null;
+    if (alpha <= 0.01 || this.used >= this.pool) return null;
     const s = this.sprites[this.used++];
     if (s.texture !== texture) s.texture = texture;
     s.anchor.set(ax, ay);
