@@ -18,11 +18,12 @@ Feature: Dummy
   Scenario: Hover preview
     When the pointer rests on a head
     Then the head to be cut, the part that regrows, and the place the copies attach are marked
+    And the new copies fade in as faint ghosts where the cut will place them
     And a tag shows the copies regrown or the change of the counter
 
   Scenario: Unrolling regrowth
     When a head is cut
-    Then the head drops away and each copy leaves its original in turn and glides into place
+    Then the head drops away and each copy leaves its original in turn and glides onto its ghost
     And a cut that would overgrow the stage is refused
 
   Scenario: Free retries

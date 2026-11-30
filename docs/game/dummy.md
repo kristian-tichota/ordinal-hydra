@@ -6,7 +6,7 @@ The Dummy tab opens once a puzzle is solved or an Arena tier is won. While it is
 
 - The dummy is a stitched cloth hydra on a post, in pastel tints of the hydra colour (lightened and greyed, in both themes): rods with a running stitch, button knots, the hydra's arrowhead heads and slit eyes with a stitched edge, and a body with a stitched ring and cross. Labels sprout as mini-hydras, as on the main hydra. It never sways or changes mood; each head blinks slowly every 6 to 10 s.
 - Every change glides from the drawn pose to the new layout. A cut head drops and fades; each regrown copy leaves its original in turn, in a pastel tint of the action colour, and settles into its place. The camera holds while the dummy fits.
-- Pointing at a target previews the action: the cut head fades, the part that regrows turns pastel blue (faded when it regrows zero times), a ring marks where the copies attach, and a tag shows `×r`, `+1`, or `label −1`. Grow shows a ghost head, Prune fades the branch, Label shows the next mini-hydra. Refused actions show a pale ring.
+- Pointing at a target previews the action: the cut head fades, the part that regrows turns pastel blue (faded when it regrows zero times), a ring marks where the copies attach, and a tag shows `×r`, `+1`, or `label −1`. After a short rest the new copies fade in as eyeless pastel ghosts where they will land; a click unrolls the real copies onto them. The ghost fades out and back in between heads, hides while a change moves, and never shows for a refused cut. Grow shows a ghost head, Prune fades the branch, Label shows the next mini-hydra. Refused actions show a pale ring.
 
 ## Tools
 
