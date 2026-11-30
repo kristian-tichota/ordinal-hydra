@@ -10,7 +10,7 @@ import { hint } from "./keys";
 import { setPicked } from "./kit";
 
 const toolHtml = (glyph: EmblemId, name: string, n: number): string => `${emblemSvg(glyph, "g")}${name} <b>×${n}</b>`;
-const TOOL_HINT = {
+export const TOOL_HINT = {
   brand: "Brand: a head on a root neck falls without regrowing; n + 1",
   drain: "Drain: lowers a label by one without regrowing",
   note: "Note: n drops to 1; the rest is banked",

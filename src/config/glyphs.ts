@@ -68,6 +68,7 @@ export const TAB_GLYPHS = {
   puzzles: small([2.0, "M4 8.4H8.3A2.5 2.5 0 1 1 11.3 8.4H15.6V12.7A2.5 2.5 0 1 1 15.6 15.7V20H4V15.6A2.2 2.2 0 1 0 4 12.8Z"]),
   tree: small([2.0, "M12 20.4V13.2M12 13.2L5 8.2M12 13.2L9.4 4.6M12 13.2L14.6 4.6M12 13.2L19 8.2"]),
   playground: small([2.0, "M3.6 20H20.4M7.6 20C7.6 15 5.6 12.6 5.6 8.8M16.4 20C16.4 15 18.4 12.6 18.4 8.8"], [0, circle(5.6, 6.6, 2.2)], [0, circle(18.4, 6.6, 2.2)], [0, circle(12, 15.4, 2.6)]),
+  dummy: small([2.2, "M12 20.4V9.6M7 20.4H17M7.2 13.4H16.8"], [2.0, circle(12, 5.6, 2.8)]),
 } as const satisfies Record<string, Glyph>;
 
 const FLAG = "M6.5 20V4.5H18L15.2 8.6L18 12.7H6.5";

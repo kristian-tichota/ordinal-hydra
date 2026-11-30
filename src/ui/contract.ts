@@ -3,6 +3,7 @@ import type { State } from "../game/state";
 import type { Ability, Lesson, PerkId, Seat, Style } from "../config";
 import type { GiftMode, Rules } from "../math/battle";
 import type { Run, Weapon } from "../game/puzzles";
+import type { DummyInfo, DummyTool } from "../game/dummy";
 
 export type Switch = "autoMax" | "autoMarkup" | "autoShift" | "autoBoost" | "autoBuy" | "autoComplete" | "autoCollapse" | "collapseFirst" | "advancedShift" | "darkMax";
 export type AutoLimit = "completeAt" | "eightAt" | "collapseAfter";
@@ -93,6 +94,19 @@ interface PlaygroundCommands {
   playgroundSpot(i: number): { x: number; foot: number; top: number } | null;
 }
 
+/** Dummy: a training hydra built and cut by hand. */
+interface DummyCommands {
+  /** Shows the dummy on stage while its tab is open. */
+  dummy(open: boolean): void;
+  dummyTool(tool: DummyTool): void;
+  dummyLaw(i: number): void;
+  /** Dials the counter by delta. */
+  dummyStep(delta: number): void;
+  dummyUndo(): void;
+  dummyReset(): void;
+  dummyInfo(): DummyInfo;
+}
+
 /** Collapse, Cardinals, Aleph Upgrades, and Tier 3. */
 interface CollapseCommands {
   collapse(): void;
@@ -160,7 +174,7 @@ interface DebugCommands {
 }
 
 /** Live state and the commands the interface invokes. */
-export interface Game extends MarkupCommands, BoosterCommands, ChallengeCommands, ArenaCommands, PuzzleCommands, PlaygroundCommands, CollapseCommands, SingularityCommands, VerseCommands, OptionCommands, DebugCommands {
+export interface Game extends MarkupCommands, BoosterCommands, ChallengeCommands, ArenaCommands, PuzzleCommands, PlaygroundCommands, DummyCommands, CollapseCommands, SingularityCommands, VerseCommands, OptionCommands, DebugCommands {
   s: State;
   /** Lets the hydra celebrate a notice shown at a screen point. */
   cheer(x: number, y: number): void;

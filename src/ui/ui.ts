@@ -1,6 +1,7 @@
 import { sound } from "../audio/sound";
 import { TOAST_CUES } from "../config";
 import { applesEarned } from "../game/arena";
+import { dummyOpen } from "../game/dummy";
 import { lemmasEarned } from "../game/lemmas";
 import { playgroundOpen } from "../game/playground";
 import { nextPuzzle } from "../game/puzzles";
@@ -18,6 +19,7 @@ import { buildHud } from "./hud";
 import { arenaPage } from "./pages/arena";
 import { boostersPage } from "./pages/boosters";
 import { challengesPage } from "./pages/challenges";
+import { dummyPage } from "./pages/dummy";
 import { collapsePage } from "./pages/collapse";
 import { markupPage } from "./pages/markup";
 import { optionsPage } from "./pages/options";
@@ -72,6 +74,7 @@ export function buildUi(game: Game): Ui {
   tabs.add("puzzles", { name: "Puzzles", visible: opened, page: puzzlesPage(game, tabs), icon: TAB_ICON.puzzles });
   tabs.add("tree", { name: "Tree", visible: (s) => applesEarned(s) > 0 || lemmasEarned(s) > 0, page: treePage(game, confirm, viewport), icon: TAB_ICON.tree });
   tabs.add("playground", { name: "Playground", visible: playgroundOpen, page: playgroundPage(game, tabs), icon: TAB_ICON.playground, pinnable: false });
+  tabs.add("dummy", { name: "Dummy", visible: dummyOpen, page: dummyPage(game), icon: TAB_ICON.dummy, pinnable: false });
   tabs.add("options", { name: "Options", visible: () => true, page: optionsPage(game, confirm, tabs, toasts.recent), icon: ICON.gear, utility: true });
   const duel = duelOverlay();
   const puzzle = puzzleOverlay(game);

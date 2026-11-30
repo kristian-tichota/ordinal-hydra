@@ -26,6 +26,7 @@ const MAIN = 0;
 const DUEL = 1;
 const PUZZLE = 2;
 const GARDEN = 3;
+const DUMMY = 4;
 
 interface Scene {
   view: HydraView;
@@ -145,10 +146,10 @@ class Loop {
     return s.ord !== this.simOrd || s.over !== this.simOver ? TOUCHED : STEADY;
   }
 
-  /** Returns the stage this frame shows: puzzle, duel, Playground, or main hydra. */
+  /** Returns the stage this frame shows: puzzle, duel, Playground, dummy, or main hydra. */
   private scene(): number {
     const game = this.game;
-    return game.puzzleShow.active ? PUZZLE : game.duelShow.active ? DUEL : game.gardenShow.open ? GARDEN : MAIN;
+    return game.puzzleShow.active ? PUZZLE : game.duelShow.active ? DUEL : game.gardenShow.open ? GARDEN : game.dummyShow.open ? DUMMY : MAIN;
   }
 
   /** Paces the shown ordinal, rebuilds the main hydra, and steps the stage on show. */
@@ -160,6 +161,7 @@ class Loop {
     this.stale ||= changed;
     const scene = this.scene();
     game.gardenShow.setShown(scene === GARDEN);
+    game.dummyShow.setShown(scene === DUMMY);
     view.world.visible = scene === MAIN || scene === DUEL;
     if (scene === MAIN && (game.dirty || this.stale)) {
       this.rebuild();
@@ -169,6 +171,7 @@ class Loop {
     game.duelShow.update(dt);
     if (scene === PUZZLE) game.puzzleShow.update(dt, this.time, pointer.x, pointer.y);
     else if (scene === GARDEN) game.gardenShow.update(dt, this.time, pointer.x, pointer.y);
+    else if (scene === DUMMY) game.dummyShow.update(dt, pointer.x, pointer.y);
     else if (!game.duelShow.held) view.update(dt, (this.viewTime += dt), pointer.x, pointer.y);
     this.fx.update(dt);
   }
@@ -185,6 +188,7 @@ class Loop {
     const s = game.s;
     game.ui.update();
     if (game.gardenShow.open) game.gardenShow.sync(s);
+    if (game.dummyShow.open) game.dummyShow.sync(s);
     game.fit();
     const c = s.challenge;
     view.setChallenge(c, canComplete(s), challengeIntensity(s));

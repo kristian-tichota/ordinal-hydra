@@ -68,6 +68,7 @@ export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: Per
   canvas.addEventListener("pointerdown", (e) => {
     if (game.puzzleShow.active) return game.puzzleShow.click(e.clientX, e.clientY);
     if (game.gardenShow.shown) return game.gardenShow.press(e.clientX, e.clientY);
+    if (game.dummyShow.shown) return game.dummyShow.click(e.clientX, e.clientY);
     if (game.duelShow.active) return game.duelShow.hurry();
     view.poke(e.clientX, e.clientY);
     sound.play("poke", e.clientX);
@@ -108,7 +109,7 @@ export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: Per
     incrementy: game.maxIncrementy,
     duel: () => game.duel(game.lastStyle),
     skip: () => staged() || (game.puzzleShow.active ? game.puzzleLeave() : game.duelShow.skip()),
-    undo: () => staged() || game.puzzleUndo(),
+    undo: () => staged() || (game.dummyShow.shown ? game.dummyUndo() : game.puzzleUndo()),
     theme: game.toggleTheme,
     frames: () => perf.toggle(),
   };

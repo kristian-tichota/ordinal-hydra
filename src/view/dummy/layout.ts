@@ -1,0 +1,274 @@
+import { DUMMY_LOOK as LOOK, DUMMY_MOTION as M, VIEW } from "../../config";
+import type { Cut, Hy } from "../../math/cut";
+import { smooth } from "../num";
+import { Spring } from "../spring";
+import { TreeBuf } from "../tree";
+
+const MAX = VIEW.maxNodes;
+const MIN_DUR = 0.01;
+const REFIT = 1.3;
+const COPIES = 64;
+/** Share of the fall after which a knot left bare shows as a head. */
+const BUD = 0.45;
+
+/** The dummy's laid-out tree by node ids, gliding from the pose last drawn to the next layout. */
+export class DummyLayout {
+  protected buf = new TreeBuf();
+  protected ids = new Int32Array(MAX);
+  protected indexOf = new Map<number, number>();
+  /** World position, alpha, and growth of each node this frame. */
+  protected readonly px = new Float32Array(MAX);
+  protected readonly py = new Float32Array(MAX);
+  protected readonly drawn = new Float32Array(MAX);
+  protected readonly grown = new Float32Array(MAX);
+  /** Share of the copy tint on a copy that is still unrolling. */
+  protected readonly fresh = new Float32Array(MAX);
+  /** Whether a knot that became a head still shows as a knot. */
+  protected readonly knotted = new Uint8Array(MAX);
+  /** Nodes that left with the last change: position, alpha, and their links. */
+  protected gone = 0;
+  protected readonly gx = new Float32Array(MAX);
+  protected readonly gy = new Float32Array(MAX);
+  protected readonly gAlpha = new Float32Array(MAX);
+  protected readonly g0x = new Float32Array(MAX);
+  protected readonly g0y = new Float32Array(MAX);
+  /** Leaving parent, or −1 when the parent stays. */
+  protected readonly gUp = new Int16Array(MAX);
+  /** Staying parent, or −1 when the parent leaves too. */
+  protected readonly gLive = new Int16Array(MAX);
+  protected readonly gFall = new Uint8Array(MAX);
+  protected readonly gLeaf = new Uint8Array(MAX);
+  protected readonly gLabel = new Uint8Array(MAX);
+  protected readonly gRadius = new Float32Array(MAX);
+  protected readonly camX = new Spring();
+  protected readonly camY = new Spring();
+  protected readonly camS = new Spring();
+  protected clock = 0;
+  /** Time at which the last change comes to rest. */
+  protected settle = 0;
+  protected placed = false;
+  protected vx = 0;
+  protected vy = 0;
+  protected vw = 800;
+  protected vh = 600;
+  /** Times at which the copies of the last cut leave their originals. */
+  protected readonly copyAt = new Float32Array(COPIES);
+  protected copies = 0;
+  private back = new TreeBuf();
+  private backIds = new Int32Array(MAX);
+  private backIndex = new Map<number, number>();
+  private readonly fromX = new Float32Array(MAX);
+  private readonly fromY = new Float32Array(MAX);
+  private readonly oldX = new Float32Array(MAX);
+  private readonly oldY = new Float32Array(MAX);
+  private readonly delay = new Float32Array(MAX);
+  private readonly dur = new Float32Array(MAX);
+  /** 1 for a node that grows out of its parent, 2 for a copy that waits on its original. */
+  private readonly entry = new Uint8Array(MAX);
+  /** Whether a knot became a head with this change. */
+  private readonly bare = new Uint8Array(MAX);
+  private readonly goneOf = new Int16Array(MAX);
+  private readonly gAnchor = new Int16Array(MAX);
+  private goalX = 0;
+  private goalY = 0;
+  private goalS = 1;
+
+  setViewport(x: number, y: number, w: number, h: number): void {
+    if (x === this.vx && y === this.vy && w === this.vw && h === this.vh) return;
+    this.vx = x;
+    this.vy = y;
+    this.vw = w;
+    this.vh = h;
+    if (this.placed) this.frame(true);
+  }
+
+  /** Lays out root and glides to it; copies of a cut unroll from their originals and the head of fall drops. */
+  protected load(root: Hy, cut: Cut | null, fall: number): void {
+    const oldBuf = this.buf;
+    const oldIds = this.ids;
+    const oldIndex = this.indexOf;
+    const oldCount = this.placed ? oldBuf.count : 0;
+    this.buf = this.back;
+    this.ids = this.backIds;
+    this.indexOf = this.backIndex;
+    this.back = oldBuf;
+    this.backIds = oldIds;
+    this.backIndex = oldIndex;
+    this.oldX.set(this.px);
+    this.oldY.set(this.py);
+    this.build(root);
+    const order = cut ? stageOrder(cut) : null;
+    const leaving = cut ? Math.max(1, cut.stages.length - 1) : 1;
+    const step = Math.min(M.step, M.span / leaving);
+    const { buf, ids, fromX, fromY, delay, dur, entry } = this;
+    for (let i = 0; i < buf.count; i++) {
+      const old = oldIndex.get(ids[i]);
+      entry[i] = 0;
+      this.bare[i] = old !== undefined && old < oldCount && oldBuf.kids[old] > 0 && buf.kids[i] === 0 ? 1 : 0;
+      if (old !== undefined && old < oldCount) {
+        fromX[i] = this.oldX[old];
+        fromY[i] = this.oldY[old];
+        delay[i] = cut ? M.lead : 0;
+        dur[i] = M.glide;
+      } else if (cut && cut.fresh.has(ids[i])) {
+        entry[i] = 2;
+        delay[i] = M.first + ((order!.get(ids[i]) ?? 1) - 1) * step;
+        dur[i] = M.unroll;
+      } else {
+        entry[i] = oldCount > 0 ? 1 : 0;
+        fromX[i] = buf.x[i];
+        fromY[i] = buf.y[i];
+        delay[i] = 0;
+        dur[i] = oldCount > 0 ? M.grow : MIN_DUR;
+      }
+    }
+    for (let i = 0; i < buf.count; i++) if (entry[i] === 2) this.leaveFrom(i, cut!.fresh.get(ids[i])!);
+    this.copies = 0;
+    if (cut) for (let k = 1; k < cut.stages.length && this.copies < COPIES; k++) this.copyAt[this.copies++] = M.first + (k - 1) * step;
+    this.collect(oldBuf, oldIds, oldCount, fall);
+    this.clock = 0;
+    this.settle = this.gone > 0 ? Math.max(M.fall, M.fade) : 0;
+    for (let i = 0; i < buf.count; i++) this.settle = Math.max(this.settle, delay[i] + dur[i]);
+    this.frame(!this.placed);
+    if (!this.placed) this.advance(0);
+    this.placed = true;
+  }
+
+  /** Builds the tree buffer of root, keyed by node id. */
+  private build(root: Hy): void {
+    const { buf, ids, indexOf } = this;
+    buf.reset();
+    indexOf.clear();
+    ids[0] = root.id;
+    indexOf.set(root.id, 0);
+    const walk = (n: Hy, parent: number): void => {
+      for (const k of n.kids) {
+        const i = buf.child(parent, k.label);
+        if (i < 0) continue;
+        ids[i] = k.id;
+        indexOf.set(k.id, i);
+        walk(k, i);
+      }
+    };
+    walk(root, 0);
+    buf.rekey(true);
+    buf.layout();
+  }
+
+  /** Starts a copy where its original stands when the copy leaves. */
+  private leaveFrom(i: number, source: number): void {
+    const s = this.indexOf.get(source);
+    if (s === undefined || this.entry[s] === 2) {
+      const p = this.buf.parent[i];
+      this.fromX[i] = this.buf.x[p];
+      this.fromY[i] = this.buf.y[p];
+      return;
+    }
+    const e = smooth((this.delay[i] - this.delay[s]) / Math.max(MIN_DUR, this.dur[s]));
+    this.fromX[i] = this.fromX[s] + (this.buf.x[s] - this.fromX[s]) * e;
+    this.fromY[i] = this.fromY[s] + (this.buf.y[s] - this.fromY[s]) * e;
+  }
+
+  /** Records the nodes of the old tree that the new one lacks. */
+  private collect(oldBuf: TreeBuf, oldIds: Int32Array, oldCount: number, fall: number): void {
+    this.gone = 0;
+    this.goneOf[0] = -1;
+    for (let o = 1; o < oldCount; o++) {
+      if (this.indexOf.has(oldIds[o])) {
+        this.goneOf[o] = -1;
+        continue;
+      }
+      const j = this.gone++;
+      this.goneOf[o] = j;
+      const p = oldBuf.parent[o];
+      const live = this.indexOf.get(oldIds[p]);
+      this.gLive[j] = live ?? -1;
+      this.gUp[j] = live === undefined ? this.goneOf[p] : -1;
+      this.gAnchor[j] = live ?? (this.gUp[j] >= 0 ? this.gAnchor[this.gUp[j]] : 0);
+      this.g0x[j] = this.oldX[o];
+      this.g0y[j] = this.oldY[o];
+      this.gFall[j] = oldIds[o] === fall ? 1 : 0;
+      this.gLeaf[j] = oldBuf.kids[o] === 0 ? 1 : 0;
+      this.gLabel[j] = oldBuf.kind[o];
+      this.gRadius[j] = oldBuf.radius[o];
+    }
+  }
+
+  /** Steps the change and the camera by dt. */
+  protected advance(dt: number): void {
+    this.clock += dt;
+    const t = this.clock;
+    const { buf, px, py, drawn, grown, fromX, fromY, delay, dur, entry } = this;
+    for (let i = 0; i < buf.count; i++) {
+      const e = smooth((t - delay[i]) / Math.max(MIN_DUR, dur[i]));
+      const p = buf.parent[i];
+      const ox = entry[i] === 1 && p >= 0 ? px[p] : fromX[i];
+      const oy = entry[i] === 1 && p >= 0 ? py[p] : fromY[i];
+      px[i] = ox + (buf.x[i] - ox) * e;
+      py[i] = oy + (buf.y[i] - oy) * e;
+      drawn[i] = entry[i] === 2 && t < delay[i] ? 0 : 1;
+      const bud = smooth((t - M.fall * BUD) / M.grow);
+      grown[i] = entry[i] === 1 ? 0.25 + 0.75 * e : this.bare[i] ? 0.4 + 0.6 * bud : 1;
+      this.knotted[i] = this.bare[i] && t < M.fall * BUD ? 1 : 0;
+      this.fresh[i] = entry[i] === 2 ? 1 - smooth((t - delay[i] - dur[i] * 0.6) / (dur[i] * 0.6)) : 0;
+    }
+    for (let j = 0; j < this.gone; j++) {
+      if (this.gFall[j]) {
+        const f = smooth(t / M.fall);
+        this.gx[j] = this.g0x[j] + LOOK.fallX * f;
+        this.gy[j] = this.g0y[j] + LOOK.fallY * f * f;
+        this.gAlpha[j] = 1 - f;
+        continue;
+      }
+      const f = smooth(t / M.fade);
+      const a = this.gAnchor[j];
+      this.gx[j] = this.g0x[j] + (px[a] - this.g0x[j]) * f;
+      this.gy[j] = this.g0y[j] + (py[a] - this.g0y[j]) * f;
+      this.gAlpha[j] = 1 - f;
+    }
+    this.camX.step(this.goalX, M.camera, dt);
+    this.camY.step(this.goalY, M.camera, dt);
+    this.camS.step(this.goalS, M.camera, dt);
+  }
+
+  /** Frames the target layout; holds the camera while the hydra fits unless snap is set. */
+  private frame(snap: boolean): void {
+    const { buf } = this;
+    let minX = -LOOK.foot * 1.6;
+    let maxX = LOOK.foot * 1.6;
+    let minY = -VIEW.bodyRadius * 1.5;
+    const maxY = LOOK.post + LOOK.postWidth;
+    for (let i = 1; i < buf.count; i++) {
+      const r = buf.radius[i];
+      const pad = r * (buf.kids[i] === 0 ? 1.6 : 1.4) + (buf.kind[i] > 0 ? r * 3 : 0);
+      minX = Math.min(minX, buf.x[i] - pad);
+      maxX = Math.max(maxX, buf.x[i] + pad);
+      minY = Math.min(minY, buf.y[i] - pad);
+    }
+    const pad = LOOK.pad;
+    const s = Math.min(LOOK.maxScale, (this.vw - 2 * pad) / (maxX - minX), (this.vh - 2 * pad) / (maxY - minY));
+    const x = this.vx + this.vw / 2 - ((minX + maxX) / 2) * s;
+    const y = this.vy + this.vh / 2 - ((minY + maxY) / 2) * s;
+    const g = this.goalS;
+    const fits = this.goalX + minX * g >= this.vx + pad * 0.5 && this.goalX + maxX * g <= this.vx + this.vw - pad * 0.5 && this.goalY + minY * g >= this.vy + pad * 0.5 && this.goalY + maxY * g <= this.vy + this.vh;
+    if (!snap && fits && s < g * REFIT) return;
+    this.goalX = x;
+    this.goalY = y;
+    this.goalS = s;
+    if (!snap) return;
+    this.camX.set(x);
+    this.camY.set(y);
+    this.camS.set(s);
+  }
+}
+
+/** Returns the stage at which each fresh node of a cut first appears. */
+function stageOrder(cut: Cut): Map<number, number> {
+  const order = new Map<number, number>();
+  const walk = (n: Hy, k: number): void => {
+    if (cut.fresh.has(n.id) && !order.has(n.id)) order.set(n.id, k);
+    for (const c of n.kids) walk(c, k);
+  };
+  for (let k = 1; k < cut.stages.length; k++) walk(cut.stages[k]!, k);
+  return order;
+}

@@ -4,6 +4,7 @@ import { type Ability, CORE, KEY_UPGRADES, type Lesson, PERKS, PUZZLES, type Per
 import * as act from "../game/actions";
 import * as arena from "../game/arena";
 import * as col from "../game/collapse";
+import type { DummyInfo, DummyTool } from "../game/dummy";
 import { type Run, type Weapon, nextPuzzle, puzzleOpen } from "../game/puzzles";
 import * as tree from "../game/tree";
 import * as omega from "../game/omega";
@@ -18,6 +19,7 @@ import { rewardText } from "../ui/format";
 import { awayText, holdings } from "../ui/status";
 import { type AutoLimit, type Autoprestiger, type Game, type SettingKey, type Switch, TAB, type Ui } from "../ui/ui";
 import type { DuelShow } from "../view/duel";
+import type { DummyShow } from "../view/dummy";
 import type { Fx } from "../view/fx";
 import type { GardenShow } from "../view/garden";
 import type { Pace } from "../view/pace";
@@ -36,6 +38,7 @@ export class Controller implements Game {
   duelShow!: DuelShow;
   puzzleShow!: PuzzleShow;
   gardenShow!: GardenShow;
+  dummyShow!: DummyShow;
   pace: Pace | null = null;
 
   constructor(
@@ -52,11 +55,13 @@ export class Controller implements Game {
     this.duelShow.setTheme(this.s.settings.dark);
     this.puzzleShow.setTheme(this.s.settings.dark);
     this.gardenShow.setTheme(this.s.settings.dark);
+    this.dummyShow.setTheme(this.s.settings.dark);
   };
 
   fit = (): void => {
     const v = this.ui.viewport();
     this.gardenShow.setViewport(v.x, v.y, v.w, v.h);
+    this.dummyShow.setViewport(v.x, v.y, v.w, v.h);
     if (this.puzzleShow.active) {
       const box = this.ui.puzzle.root;
       box.style.left = `${v.x}px`;
@@ -271,6 +276,20 @@ export class Controller implements Game {
   playgroundPick = (i: number): void => this.gardenShow.pick(i);
   playgroundPicked = (): number => this.gardenShow.picked;
   playgroundSpot = (i: number): { x: number; foot: number; top: number } | null => this.gardenShow.spot(i);
+
+  dummy = (open: boolean): void => {
+    this.dummyShow.open = open;
+    if (open) this.dummyShow.sync(this.s);
+    else this.dirty = true;
+    this.fit();
+  };
+
+  dummyTool = (tool: DummyTool): void => this.dummyShow.setTool(tool);
+  dummyLaw = (i: number): void => this.dummyShow.setLaw(i);
+  dummyStep = (delta: number): void => this.dummyShow.step(delta);
+  dummyUndo = (): void => this.dummyShow.undo();
+  dummyReset = (): void => this.dummyShow.reset();
+  dummyInfo = (): DummyInfo => this.dummyShow.info;
 
   collapse = (): void => {
     if (act.canCollapse(this.s)) this.collapsed(() => act.collapse(this.s));
