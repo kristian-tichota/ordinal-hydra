@@ -69,7 +69,7 @@ export class Player {
     this.collapsing = new CollapsePolicy(this.journal);
     this.incrementy = new IncrementyPolicy();
     this.singularity = new SingularityPolicy(this.journal);
-    this.omega = new OmegaPolicy(this.journal, this.singularity, Math.max(1, Math.round((habits.clicksPerSecond * habits.glanceMs) / 1000)));
+    this.omega = new OmegaPolicy(this.journal, this.singularity, Math.max(1, Math.round((habits.clicksPerSecond * habits.glanceMs) / 1000)), this.collapsing);
     this.verse = new VersePolicy(this.journal, Math.max(1, Math.round((habits.clicksPerSecond * habits.glanceMs) / 1000)));
     this.tree = new TreePolicy(plannerOf(habits.plan), this.journal);
     this.nextSolve = start.playedMs + habits.puzzleMs;

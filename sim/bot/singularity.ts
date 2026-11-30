@@ -10,7 +10,7 @@ import { harvestDue } from "./collapse";
 import { bestCapOp, bestGoal, boostingForOmega, capRate, darkLog, eightBlocks, eightCap, eightTarget, farmBuild, gainNow, goalNow } from "./eight";
 import { type Build, FREE_LEVEL, GOAL_BUILDS, LEVELS, MAIN, OP_BUILDS, buyList, firstFit, ideal, reaches, withBuild } from "./functions";
 import type { Journal } from "./journal";
-import { BURST_MS, CHEAP_BOOSTS, GROWTH, KEEP_ALEPH, MIN_GAIN, WIDE_FUNCTION, WIDE_SHIFTS, topLevel } from "./shared";
+import { BURST_MS, CHEAP_BOOSTS, GROWTH, KEEP_ALEPH, MIN_GAIN, WIDE_FUNCTION, WIDE_SHIFTS, endgame, gateReached, topLevel } from "./shared";
 
 const LEGACY_FARM_MS = 8 * 3600e3;
 const REST_MS = 30 * 60_000;
@@ -204,8 +204,9 @@ export class SingularityPolicy {
     getDarkManifolds(s);
   }
 
-  /** Whether ℵω may buy a level: Aleph upgrade 10 first once levels cost more. */
+  /** Whether ℵω may buy a level: Aleph upgrade 10 first once levels cost more; in the endgame only once the entry level is in reach. */
   private affordNw(s: State): boolean {
+    if (endgame(s)) return gateReached(s);
     return hasAleph(s, NINE_ALEPH) || singularityCost(s, "nw").lt(ALEPH_UPGRADES[NINE_ALEPH - 1].cost);
   }
 

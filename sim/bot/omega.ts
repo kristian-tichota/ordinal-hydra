@@ -1,13 +1,14 @@
-import { BASELESS } from "../../src/config";
+import { BASELESS, SINGULARITY } from "../../src/config";
 import { buyUpgrade, canEnter, canMaximize, enterChallenge, exitChallenge, factorShift, markup, maxAll, maximize, successor } from "../../src/game/actions";
 import { enterOmega, exitOmega, omegaOpen } from "../../src/game/omega";
 import { darkCost } from "../../src/game/singularity";
 import { portalOpen } from "../../src/game/verse";
 import { EIGHT, NINE, base, baselessLevel, canMarkup, eightCapOrd, has, hasFunction, markupGain, omegaComp, omegaSum, shiftAllowed, shiftCost, shiftCostAt, upgradeCost } from "../../src/game/rules";
 import type { State } from "../../src/game/state";
-import { harvestDue } from "./collapse";
+import { type CollapsePolicy, harvestDue } from "./collapse";
 import type { Journal } from "./journal";
-import { CHEAP_BOOSTS, DEEP_SHIFTS, GROWTH, WIDE_FUNCTION, WIDE_SHIFTS, topLevel } from "./shared";
+import { darkLog } from "./eight";
+import { CHEAP_BOOSTS, DEEP_SHIFTS, GROWTH, WIDE_FUNCTION, WIDE_SHIFTS, endgame, topLevel } from "./shared";
 import type { SingularityPolicy } from "./singularity";
 
 const FOUR = 4;
@@ -56,6 +57,12 @@ const DARK_RUN = 7;
 const SEVEN_RUN = 8;
 const OVERFLOW = 1e265;
 const MILESTONES = [1, 2, 3, Math.PI, 5, 1.1];
+/** Omega Challenges whose rewards stop paying in the endgame: 1 with Challenges 1 and 2, 3, 4, and 6. */
+const ENDGAME_SKIP = [1, 3, 4, 6];
+/** Played time after a harvest during which endgame Omega Challenges may start. */
+const ENDGAME_WINDOW_MS = 45 * 3600e3;
+/** Exponent of decrementy in its own growth rate during a farm (Dark Manifold effect and Dark upgrade 2). */
+const FEEDBACK = 0.49;
 
 type Phase = "boost" | "eight" | "bank" | "dark";
 
@@ -104,6 +111,7 @@ export class OmegaPolicy {
     private readonly journal: Journal,
     private readonly sing: SingularityPolicy,
     private readonly clicks: number,
+    private readonly collapsing: CollapsePolicy,
   ) {}
 
   /** Returns true while an Omega Challenge or a Baseless climb owns the run. */
@@ -138,10 +146,13 @@ export class OmegaPolicy {
   /** Picks the due run that was left longest ago. */
   private pick(s: State): number {
     if (!(harvestDue(s) || s.collapse.seconds < FRESH_S)) return 0;
+    const late = endgame(s);
+    if (late && s.playedMs - this.collapsing.harvestedAt > ENDGAME_WINDOW_MS) return 0;
     const now = progress(s);
     let pick = 0;
     let pickAt = Infinity;
     for (const n of [NINE, 1, 2, 3, 4, 5, 6, DARK_RUN, SEVEN_RUN]) {
+      if (late && ENDGAME_SKIP.includes(n)) continue;
       if (n === NINE ? !canEnter(s, NINE) : n === DARK_RUN ? !this.darkOpen(s) : n === SEVEN_RUN ? !this.sevenOpen(s) : !omegaOpen(s, n)) continue;
       const last = this.left.get(n);
       const at = last?.at ?? -Infinity;
@@ -270,6 +281,15 @@ export class OmegaPolicy {
     }
     if (s.playedMs - r.grewAt < WARM_MS || s.playedMs < r.until) return true;
     const rate = (s.decrementy - r.mark) / Math.max(1, s.playedMs - r.grewAt);
+    if (!seven && endgame(s) && rate > 0) {
+      const wait = this.untilLevel(s, rate);
+      if (wait <= PORTAL_FARM_MS) {
+        r.until = s.playedMs + Math.min(Math.max(wait, WARM_MS), DARK_MS);
+        r.grewAt = s.playedMs;
+        r.mark = s.decrementy;
+        return true;
+      }
+    }
     const limit = Math.min(portalOpen(s) ? PORTAL_FARM_MS : DARK_MS, r.since + DARK_TOTAL_MS - s.playedMs);
     const level = seven ? SUPERLIMINAL : this.sing.farmGoal(s, rate, limit);
     const growth = seven ? 0 : darkCost(s, GROWTH);
@@ -284,6 +304,19 @@ export class OmegaPolicy {
     r.mark = s.decrementy;
     this.journal.note(s.playedMs, "omega", `farm ${(wait / 60_000).toFixed(0)} min · decrementy ${(rate * 3600e3).toExponential(2)} per hour`);
     return true;
+  }
+
+  /** Returns played ms until the next Dark Manifold level while decrementy grows as rate·(D/D₀)^FEEDBACK. */
+  private untilLevel(s: State, rate: number): number {
+    const per = darkLog(s);
+    const held = s.dark.manifolds * per;
+    const next = SINGULARITY.darkCost * Math.pow(SINGULARITY.darkBaseReduced, s.sing.dm) * per;
+    const x = s.decrementy;
+    const from = Math.max(x, held);
+    const k = rate / Math.pow(Math.max(from, 1), FEEDBACK);
+    const catchUp = x < held ? (held - x) / rate : 0;
+    const climb = (Math.pow(next, 1 - FEEDBACK) - Math.pow(from, 1 - FEEDBACK)) / ((1 - FEEDBACK) * k);
+    return catchUp + Math.max(0, climb);
   }
 
   /** Banks Incrementy in Challenge 9 by hand until it stalls. */

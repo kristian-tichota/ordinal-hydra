@@ -23,6 +23,7 @@ import {
 } from "../../src/game/verse";
 import { topArrow } from "../../src/math/hyper";
 import type { Journal } from "./journal";
+import { gateReached } from "./shared";
 
 /** Unspent Functions that keep Function 101's doubler factor above the Doubler's ×1000 cost step. */
 const KEEP = 1503;
@@ -60,7 +61,7 @@ export class VersePolicy {
   /** Returns true while the main game is frozen. */
   step(s: State): boolean {
     if (!s.verse.active) {
-      if (!portalOpen(s)) return false;
+      if (!portalOpen(s) || s.omega.active !== 0 || !gateReached(s)) return false;
       while (raiseSingularity(s, "dm"));
       while (raiseSingularity(s, "nw"));
       if (!canEnterVerse(s)) return false;

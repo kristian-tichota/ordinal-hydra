@@ -6,7 +6,7 @@ import { baselessLevel, boostMult, boosters, cardExponent, completionSum, hadFun
 import { functionsUnlocked, singularityCost, singularityUnlocked } from "../../src/game/singularity";
 import type { State } from "../../src/game/state";
 import type { Journal } from "./journal";
-import { KEEP_ALEPH } from "./shared";
+import { KEEP_ALEPH, endgame } from "./shared";
 
 const OMEGA_RESERVE = 1;
 /** ℵ₂ power before the first ℵω, so Challenge 8 still reaches 3 completions. */
@@ -25,6 +25,8 @@ const LATE_GAIN = 2;
 const LONG_S = 24 * 3600;
 const STALE_S = 3 * LONG_S;
 const OMEGA_WAIT_S = 3600;
+/** Played time an endgame Collapse builds Factor Boosts before its harvest. */
+const ENDGAME_HARVEST_MS = 60 * 3600e3;
 const BURST_POINTS = 6;
 const BURST_S = 300;
 
@@ -32,9 +34,13 @@ const BURST_S = 300;
 export function harvestDue(s: State): boolean {
   const c = s.collapse;
   if (!hasAleph(s, KEEP_ALEPH) || c.seconds < MIN_SECONDS) return false;
+  return keptGain(s) >= (c.seconds >= LONG_S ? LATE_GAIN : HARVEST_GAIN) * c.mostOnce.toNumber() || c.seconds >= STALE_S;
+}
+
+/** Returns the Cardinals a harvest of the kept Factor Boosts pays. */
+function keptGain(s: State): number {
   const kept = Math.floor(s.boosts * COLLAPSE.keepBoosts);
-  const gain = Math.pow(Math.max(kept - COLLAPSE.cardOffset, 1), cardExponent(0)) * treeCardinalMult(s);
-  return gain >= (c.seconds >= LONG_S ? LATE_GAIN : HARVEST_GAIN) * c.mostOnce.toNumber() || c.seconds >= STALE_S;
+  return Math.pow(Math.max(kept - COLLAPSE.cardOffset, 1), cardExponent(0)) * treeCardinalMult(s);
 }
 
 /** Returns the index of the next visible Aleph upgrade not yet bought, or -1. */
@@ -54,6 +60,10 @@ export class CollapsePolicy {
   settled = true;
   private kept = 0;
   private harvest = false;
+  /** Played time of the last harvest Collapse. */
+  harvestedAt = -Infinity;
+  private runFrom = 0;
+  private runSeconds = Infinity;
   private bursts = 0;
 
   constructor(private readonly journal: Journal) {}
@@ -97,6 +107,7 @@ export class CollapsePolicy {
     if (singularityUnlocked(s)) {
       if (s.omega.active > 0 || (!this.harvest && !this.settled)) return false;
       if (!(hasAleph(s, KEEP_ALEPH) ? this.ripe(s) : this.better(s, card))) return false;
+      if (this.harvest) this.harvestedAt = s.playedMs;
       this.harvest = hasAleph(s, KEEP_ALEPH) && !this.harvest;
     } else {
       const secure = s.boosts <= COLLAPSE.sluggish[sluggish(s)];
@@ -138,7 +149,15 @@ export class CollapsePolicy {
   private ripe(s: State): boolean {
     const c = s.collapse;
     if (this.harvest) return c.seconds >= MIN_SECONDS && c.maxCard.gte(1);
+    if (endgame(s)) return s.challenge === 0 && this.runMs(s) >= ENDGAME_HARVEST_MS && keptGain(s) > c.mostOnce.toNumber();
     return s.challenge === 0 && harvestDue(s) && !this.nearOmega(s);
+  }
+
+  /** Returns the played time since the current Collapse began. */
+  private runMs(s: State): number {
+    if (s.collapse.seconds < this.runSeconds) this.runFrom = s.playedMs - s.collapse.seconds * 1000;
+    this.runSeconds = s.collapse.seconds;
+    return s.playedMs - this.runFrom;
   }
 
   /** Whether Booster upgrade 24 comes within as long again as this Collapse has run. */
@@ -189,6 +208,10 @@ export class CollapsePolicy {
   private spendLate(s: State): void {
     const c = s.collapse;
     const least = Decimal.min(Decimal.min(c.points[0], c.points[1]), c.points[2]);
+    if (endgame(s)) {
+      if (least.div(2).floor().gte(c.omega)) buyOmega(s, true);
+      return;
+    }
     const next = nextAleph(s);
     const aleph = next >= 0 ? new Decimal(ALEPH_UPGRADES[next].cost) : new Decimal(Infinity);
     const level = singularityCost(s, "nw");
