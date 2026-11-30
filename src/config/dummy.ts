@@ -1,0 +1,70 @@
+/** Build limits: nodes above the body, edges from the body to the deepest head, and the highest label. */
+export interface DummyLimit {
+  nodes: number;
+  depth: number;
+  label: number;
+}
+
+/** Limits before any milestone. */
+export const DUMMY_START: DummyLimit = { nodes: 8, depth: 2, label: 0 };
+
+/** Limits each reached Playground milestone grants; the largest of each field applies. */
+export const DUMMY_LIMITS: Readonly<Record<string, DummyLimit>> = {
+  exponential: { nodes: 10, depth: 2, label: 0 },
+  tower: { nodes: 12, depth: 2, label: 0 },
+  ackermann: { nodes: 14, depth: 3, label: 0 },
+  graham: { nodes: 16, depth: 3, label: 0 },
+  "kirby-paris": { nodes: 18, depth: 5, label: 1 },
+  feferman: { nodes: 20, depth: 5, label: 1 },
+  "ackermann-ordinal": { nodes: 22, depth: 6, label: 1 },
+  tree: { nodes: 24, depth: 6, label: 1 },
+  bho: { nodes: 28, depth: 7, label: 2 },
+};
+
+/** The dummy a fresh session starts from, in the notation of `parse`. */
+export const DUMMY_FIRST = "0(00)0(0)0";
+
+/** Most nodes a cut may leave above the body; larger regrowth is refused. */
+export const DUMMY_DRAWN = 240;
+
+/** Highest counter the player dials. */
+export const DUMMY_COUNTER_MAX = 12;
+
+/** Undo steps kept. */
+export const DUMMY_HISTORY = 96;
+
+/** Seconds of the regrowth unrolling and other changes. */
+export const DUMMY_MOTION = {
+  /** Existing nodes start gliding after this lead. */
+  lead: 0.12,
+  glide: 0.72,
+  /** The first copy leaves its original after this lead. */
+  first: 0.22,
+  /** Gap between copies, shrunk so that all copies leave within span. */
+  step: 0.26,
+  span: 1.3,
+  unroll: 0.78,
+  grow: 0.42,
+  fall: 0.55,
+  fade: 0.42,
+  /** Rate of the camera ease. */
+  camera: 3.2,
+} as const;
+
+/** Shape of the dummy in world units. */
+export const DUMMY_LOOK = {
+  post: 76,
+  foot: 34,
+  postWidth: 9,
+  rod: 5,
+  /** Head size per laid-out head radius. */
+  head: 0.88,
+  peg: 6.6,
+  pin: 2.3,
+  core: 9,
+  ghost: 62,
+  pad: 56,
+  maxScale: 1.3,
+  fallX: 12,
+  fallY: 46,
+} as const;
