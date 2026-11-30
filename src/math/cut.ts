@@ -1,3 +1,6 @@
+import * as Bu from "./buchholz";
+import { type Ord, ZERO, natSum, omegaPow } from "./ordinal";
+
 export type Portal = 0 | 1 | 2;
 export const PORTAL_IN = 1;
 export const PORTAL_OUT = 2;
@@ -128,6 +131,20 @@ export function parse(spec: string): Hy {
 export function spec(root: Hy): string {
   const mark = root.portal === PORTAL_IN ? "<" : root.portal === PORTAL_OUT ? ">" : "";
   return mark + root.kids.map((k) => k.key).join("");
+}
+
+/** Returns the Kirby–Paris ordinal of a plain hydra: the natural sum of ω to the ordinal of each child. */
+export function ordOf(root: Hy): Ord {
+  let out: Ord = ZERO;
+  for (const k of root.kids) out = natSum(out, omegaPow(ordOf(k)));
+  return out;
+}
+
+/** Returns the Buchholz term of a hydra: the natural sum of D_ν over each child of label ν. */
+export function termOf(root: Hy): Bu.B {
+  let out: Bu.B = Bu.ZERO;
+  for (const k of root.kids) out = Bu.natAdd(out, Bu.psi(k.label, termOf(k)));
+  return out;
 }
 
 /** Splits off plain bare root heads without portals, returning the root and count. */

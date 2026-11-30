@@ -153,14 +153,14 @@ function bigHtml(v: number): string {
   return v === 1 ? "Ω" : `Ω<sub>${v}</sub>`;
 }
 
-function powHtml(base: string, e: B): string {
-  return e.length === 1 && e[0].v === 0 && e[0].a.length === 0 && e[0].n === 1 ? base : `${base}<sup>${termHtml(e)}</sup>`;
+function powHtml(base: string, e: B, depth: number): string {
+  return e.length === 1 && e[0].v === 0 && e[0].a.length === 0 && e[0].n === 1 ? base : `${base}<sup>${termHtml(e, depth - 1)}</sup>`;
 }
 
 /** Formats D_v(a) as a collapse, or as a power of Ω_v or ω. */
-function summandHtml(v: number, a: B): string {
-  if (a.some((s) => s.v > v)) return `ψ${v > 0 ? `<sub>${v}</sub>` : ""}(${termHtml(a)})`;
-  if (v === 0) return powHtml("ω", a);
+function summandHtml(v: number, a: B, depth: number): string {
+  if (a.some((s) => s.v > v)) return `ψ${v > 0 ? `<sub>${v}</sub>` : ""}(${termHtml(a, depth - 1)})`;
+  if (v === 0) return powHtml("ω", a, depth);
   let e: B = ONE;
   let low: B = ZERO;
   for (const s of a) {
@@ -168,11 +168,12 @@ function summandHtml(v: number, a: B): string {
     else e = add(e, mul(s.a.some((x) => x.v > v) ? psi(v, s.a) : omegaPow(s.a), nat(s.n)));
   }
   const factor = low.length > 0 ? omegaPow(low)[0] : null;
-  return powHtml(bigHtml(v), e) + (factor ? summandHtml(factor.v, factor.a) : "");
+  return powHtml(bigHtml(v), e, depth) + (factor ? summandHtml(factor.v, factor.a, depth) : "");
 }
 
-/** Formats a term in Buchholz notation with powers of Ω and ω. */
-export function termHtml(b: B): string {
+/** Formats a term in Buchholz notation with powers of Ω and ω; slots nested past depth read "…". */
+export function termHtml(b: B, depth = Infinity): string {
   if (b.length === 0) return "0";
-  return b.map((t) => (t.v === 0 && t.a.length === 0 ? String(t.n) : summandHtml(t.v, t.a) + (t.n > 1 ? String(t.n) : ""))).join("+");
+  if (depth <= 0) return "…";
+  return b.map((t) => (t.v === 0 && t.a.length === 0 ? String(t.n) : summandHtml(t.v, t.a, depth) + (t.n > 1 ? String(t.n) : ""))).join("+");
 }
