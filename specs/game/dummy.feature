@@ -1,0 +1,28 @@
+Feature: Dummy
+  A training hydra on the stage that the player builds and cuts by hand, built only from what the save has encountered.
+
+  Scenario: Opening
+    Given a solved puzzle or a won Arena tier
+    Then the Dummy tab appears and its stage replaces the main hydra while it is current
+    And the main game keeps running and the dummy pays nothing
+
+  Scenario: Look
+    Then the dummy is a stiff ink hydra on a post with eyeless heads, pinned knots, and no moods
+
+  Scenario: Encountered unlocks
+    Then Label opens with labelled hydras, Brand with Brand puzzles or a Torch opponent, Drain with Drain puzzles
+    And regrowth offers 0, 1, the Steady rungs whose Arena gates are met, and the counter law once the save has met it
+    And the build limit grows with each Playground milestone reached
+
+  Scenario: Hover preview
+    When the pointer rests on a head
+    Then the head to be cut, the part that regrows, and the place the copies attach are marked
+    And a tag shows the copies regrown or the change of the counter
+
+  Scenario: Unrolling regrowth
+    When a head is cut
+    Then the head drops away and each copy leaves its original in turn and glides into place
+    And a cut that would overgrow the stage is refused
+
+  Scenario: Free retries
+    Then Undo steps back and Reset returns to the last build without cost

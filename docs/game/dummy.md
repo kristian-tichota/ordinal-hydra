@@ -1,0 +1,41 @@
+# Dummy
+
+The Dummy tab opens once a puzzle is solved or an Arena tier is won. While it is the current tab, a training hydra replaces the main hydra on stage and the main game keeps running. The dummy is built and cut by hand; it pays nothing and changes no game state. The panel carries only tool and law names, the size, and the counter.
+
+## Look and Motion
+
+- The dummy is ink on a post: straight rods, pinned knots, eyeless head silhouettes, and a hollow body. Labels sprout as mini-hydras, as on the main hydra. It never sways, breathes, or changes mood.
+- Every change glides from the drawn pose to the new layout. A cut head drops and fades; each regrown copy leaves its original in turn, in the action colour, and settles into its place. The camera holds while the dummy fits.
+- Pointing at a target previews the action: the cut head fades, the part that regrows turns blue (pale when it regrows zero times), a ring marks where the copies attach, and a tag shows `×r`, `+1`, or `label −1`. Grow shows a ghost head, Prune fades the branch, Label shows the next mini-hydra. Refused actions show a pale ring.
+
+## Tools
+
+| Tool | Effect | Opens with |
+| --- | --- | --- |
+| Grow | Adds a head to a node | Always |
+| Prune | Removes a node with all above it | Always |
+| Label | Steps a label two or more edges above the body, then back to plain | A labelled hydra encountered |
+| Cut | Cuts a head under the regrowth law; a root head raises `n` by 1 | Always |
+| Brand | A plain head on a root neck falls without regrowth; `n` + 1 | An armed puzzle with Brand, or a Torch opponent beaten |
+| Drain | Lowers a label by one without regrowth | A puzzle with Drain solved and labels open |
+
+Cuts follow the puzzle engine (`src/math/cut.ts`): a plain head regrows `r` copies of its trimmed parent, a labelled head grafts `r` nested copies under the Buchholz rule. A cut that would leave more than 240 nodes is refused. Undo (`Z`) steps back; Reset returns to the last build and its counter.
+
+## Regrowth
+
+`r` is 0, 1, every Steady rung whose Arena gate is met (2, 3, 5, 10), the counter law `r = n` (its Arena gate, or any solved puzzle), and `r =` root necks + root heads (its Arena gate). The counter `n` shows under the counter law, where the player dials it from 0 to 12.
+
+## Size Limit
+
+The build limit is the largest that any reached Playground milestone grants (`src/config/dummy.ts`); regrowth may exceed it, but Grow may not.
+
+| Milestone | Nodes | Depth | Labels |
+| --- | --- | --- | --- |
+| none | 8 | 2 | — |
+| `ω²`, `ω³` | 10, 12 | 2 | — |
+| `ω^ω`, `ω^(ω+1)` | 14, 16 | 3 | — |
+| `ε₀`, `Γ₀` | 18, 20 | 5 | `Ω` |
+| Ackermann ordinal, TREE(3) | 22, 24 | 6 | `Ω` |
+| Bachmann–Howard | 28 | 7 | `Ω`, `Ω₂` |
+
+A solved puzzle with labelled heads also opens its labels. The build is kept in the browser and dropped when it no longer fits the save.
