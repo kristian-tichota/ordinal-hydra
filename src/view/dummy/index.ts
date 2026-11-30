@@ -147,12 +147,12 @@ export class DummyShow extends DummyDraw {
     else sound.play(hit.cut ? "cut" : "fall", sx, hit.cut ? Math.min(6, Math.max(0, this.buf.depth[i] - 1)) : 0);
   }
 
-  update(dt: number, px: number, py: number): void {
+  update(dt: number, time: number, px: number, py: number): void {
     if (!this.onStage) return;
     this.advance(dt);
     while (this.copiesPlayed < this.copies && this.clock >= this.copyAt[this.copiesPlayed]) sound.play("grow", NaN, Math.min(6, this.copiesPlayed++));
     this.hover(px, py);
-    this.draw();
+    this.draw(time);
   }
 
   private commit(hydra: Hy, n: number, cut: Hit["cut"], fall: number, build: boolean): void {

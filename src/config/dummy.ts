@@ -56,15 +56,23 @@ export const DUMMY_LOOK = {
   post: 76,
   foot: 34,
   postWidth: 9,
-  rod: 5,
+  rod: 7,
   /** Head size per laid-out head radius. */
   head: 0.88,
   peg: 6.6,
   pin: 2.3,
-  core: 9,
   ghost: 62,
   pad: 56,
   maxScale: 1.3,
   fallX: 12,
   fallY: 46,
+  /** Default skin: 0 stitched cloth, 1 burlap, 2 wood grain. */
+  skin: 0,
+  /** Pastel mixes: toward the light tone, toward grey, and the rod and seam shades. */
+  pastelLight: { light: 0.5, grey: 0.3, rod: 0.12, seam: 0.38 },
+  pastelDark: { light: 0.58, grey: 0.22, rod: 0.14, seam: 0.45 },
+  eyeAlpha: 0.9,
+  blinkEvery: 6,
+  blinkSpread: 4,
+  blinkHold: 0.3,
 } as const;

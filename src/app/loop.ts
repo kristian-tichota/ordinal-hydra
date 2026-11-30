@@ -171,7 +171,7 @@ class Loop {
     game.duelShow.update(dt);
     if (scene === PUZZLE) game.puzzleShow.update(dt, this.time, pointer.x, pointer.y);
     else if (scene === GARDEN) game.gardenShow.update(dt, this.time, pointer.x, pointer.y);
-    else if (scene === DUMMY) game.dummyShow.update(dt, pointer.x, pointer.y);
+    else if (scene === DUMMY) game.dummyShow.update(dt, this.time, pointer.x, pointer.y);
     else if (!game.duelShow.held) view.update(dt, (this.viewTime += dt), pointer.x, pointer.y);
     this.fx.update(dt);
   }
