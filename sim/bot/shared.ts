@@ -1,5 +1,6 @@
 import Decimal from "break_eternity.js";
 import { SINGULARITY, VERSE } from "../../src/config";
+import { clockSpeed } from "../../src/game/rules";
 import type { State } from "../../src/game/state";
 
 export const CHEAP_BOOSTS = 24;
@@ -11,6 +12,14 @@ export const KEEP_ALEPH = 9;
 export const BURST_MS = 2000;
 export const MIN_GAIN = 100;
 export const TIER_3 = 12;
+
+/** Game clock the late-game durations were tuned at. */
+const TUNED_CLOCK = 5;
+
+/** Returns played ms covering the game time that ms covers at the tuned clock, for clocks down to ×1. */
+export function span(s: State, ms: number): number {
+  return (ms * TUNED_CLOCK) / Math.max(1, clockSpeed(s));
+}
 
 /** Singularity level of the last level achievement, where only Dark Manifold and ℵω levels still grow. */
 const ENDGAME_LEVEL = 616;

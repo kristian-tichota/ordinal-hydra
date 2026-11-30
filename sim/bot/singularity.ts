@@ -10,7 +10,7 @@ import { harvestDue } from "./collapse";
 import { bestCapOp, bestGoal, boostingForOmega, capRate, darkLog, eightBlocks, eightCap, eightTarget, farmBuild, gainNow, goalNow } from "./eight";
 import { type Build, FREE_LEVEL, GOAL_BUILDS, LEVELS, MAIN, OP_BUILDS, buyList, firstFit, ideal, reaches, withBuild } from "./functions";
 import type { Journal } from "./journal";
-import { BURST_MS, CHEAP_BOOSTS, GROWTH, KEEP_ALEPH, MIN_GAIN, WIDE_FUNCTION, WIDE_SHIFTS, endgame, gateReached, topLevel } from "./shared";
+import { BURST_MS, CHEAP_BOOSTS, GROWTH, KEEP_ALEPH, MIN_GAIN, WIDE_FUNCTION, WIDE_SHIFTS, endgame, gateReached, span, topLevel } from "./shared";
 
 const LEGACY_FARM_MS = 8 * 3600e3;
 const REST_MS = 30 * 60_000;
@@ -179,13 +179,13 @@ export class SingularityPolicy {
         b.mark = mark;
         b.gainAt = s.playedMs;
       }
-      if (s.playedMs - b.gainAt < BANK_STALE_MS) return;
+      if (s.playedMs - b.gainAt < span(s, BANK_STALE_MS)) return;
       this.bank = null;
       s.collapse.autoBoost = true;
       this.journal.note(s.playedMs, "unbank", `${s.manifolds} Manifolds · Incrementy upgrades ${s.iups.slice(0, 3).join("/")}`);
       return;
     }
-    const early = !hasAleph(s, KEEP_ALEPH) && s.playedMs >= this.bankedAt + EARLY_GAP_MS;
+    const early = !hasAleph(s, KEEP_ALEPH) && s.playedMs >= this.bankedAt + span(s, EARLY_GAP_MS);
     if (boostingForOmega(s) || (this.banked && !early) || s.omega.active !== 0 || s.challenge !== 0 || this.eight || this.run || this.open || !(harvestDue(s) || early)) return;
     this.bankedAt = s.playedMs;
     this.banked = true;
@@ -313,7 +313,7 @@ export class SingularityPolicy {
     }
     for (const k of CHORES) {
       if (s.omega.active !== 0 || s.records.achievements.includes(k.id) || s.completions[k.c - 1] < CORE.completions || s.playedMs < (this.choreAt.get(k.id) ?? 0) || !enterChallenge(s, k.c)) continue;
-      this.chore = { ...k, until: s.playedMs + CHORE_MS };
+      this.chore = { ...k, until: s.playedMs + span(s, CHORE_MS) };
       this.journal.note(s.playedMs, "enter", `Challenge ${k.c} for achievement ${k.id}`);
       return;
     }
@@ -337,7 +337,7 @@ export class SingularityPolicy {
     if (s.challenge === k.c && !got && s.playedMs < k.until) return;
     if (s.challenge === k.c) exitChallenge(s);
     this.chore = null;
-    const wait = Math.min(CHORE_RETRY_MAX_MS, 2 * (this.choreWait.get(k.id) ?? CHORE_RETRY_MS / 2));
+    const wait = Math.min(span(s, CHORE_RETRY_MAX_MS), 2 * (this.choreWait.get(k.id) ?? span(s, CHORE_RETRY_MS) / 2));
     this.choreWait.set(k.id, wait);
     this.choreAt.set(k.id, s.playedMs + wait);
     this.journal.note(s.playedMs, got ? "achieve" : "abandon", `Challenge ${k.c} · achievement ${k.id}`);
@@ -358,11 +358,11 @@ export class SingularityPolicy {
   farmGoal(s: State, rate: number, limit = this.farmLimit(s)): number {
     const per = darkLog(s);
     const many = FARM_GAIN * Math.max(1, s.dark.manifolds) * per;
-    if (rate * FARM_MS >= many) return many;
+    if (rate * span(s, FARM_MS) >= many) return many;
     const next = (this.dmCost(s) + darkSacrifice(s)) * per;
     if (rate * limit >= next) return next;
-    const early = rate * EARLY_FARM_MS;
-    return hasAleph(s, KEEP_ALEPH) || s.playedMs < this.farmedAt + EARLY_GAP_MS || early <= s.dark.manifolds * per ? 0 : early;
+    const early = rate * span(s, EARLY_FARM_MS);
+    return hasAleph(s, KEEP_ALEPH) || s.playedMs < this.farmedAt + span(s, EARLY_GAP_MS) || early <= s.dark.manifolds * per ? 0 : early;
   }
 
   /** Returns the Dark Manifolds the next level needs, through Function 23 when reachable. */
@@ -377,7 +377,7 @@ export class SingularityPolicy {
   }
 
   private farmLimit(s: State): number {
-    return functionsUnlocked(s) ? NEXT_FARM_MS : LOCKED_FARM_MS;
+    return functionsUnlocked(s) ? span(s, NEXT_FARM_MS) : span(s, LOCKED_FARM_MS);
   }
 
   /** Completes or leaves a Challenge once its OP stops growing. */
@@ -392,7 +392,7 @@ export class SingularityPolicy {
       r.best = lg;
       r.bestAt = s.playedMs;
     }
-    if (s.playedMs - r.bestAt < STALL_MS && s.playedMs - r.since < TRY_MS) return;
+    if (s.playedMs - r.bestAt < span(s, STALL_MS) && s.playedMs - r.since < span(s, TRY_MS)) return;
     this.leave(s, r.c);
     this.run = null;
   }
@@ -427,7 +427,7 @@ export class SingularityPolicy {
       e.top = s.ord;
       e.topAt = s.playedMs;
     }
-    const stalled = s.playedMs - e.topAt > STALL_MS;
+    const stalled = s.playedMs - e.topAt > span(s, STALL_MS);
     const high = ordPoints(s.ord, b, s.over) >= CORE.challengeEightCapOp;
     if (e.wide && s.shifts >= WIDE_SHIFTS && stalled && !high) {
       e.wide = false;
@@ -455,7 +455,7 @@ export class SingularityPolicy {
       e.finish = 1;
       return this.finish(s, e);
     }
-    if (s.playedMs - e.since > TRY_MS || (stalled && !(s.op >= shiftCost(s) && shiftAllowed(s)) && (!e.wide || s.shifts < WIDE_SHIFTS))) {
+    if (s.playedMs - e.since > span(s, TRY_MS) || (stalled && !(s.op >= shiftCost(s) && shiftAllowed(s)) && (!e.wide || s.shifts < WIDE_SHIFTS))) {
       this.leave(s, EIGHT);
       return this.endEight(s);
     }

@@ -8,7 +8,7 @@ import type { State } from "../../src/game/state";
 import { type CollapsePolicy, harvestDue } from "./collapse";
 import type { Journal } from "./journal";
 import { darkLog } from "./eight";
-import { CHEAP_BOOSTS, DEEP_SHIFTS, GROWTH, WIDE_FUNCTION, WIDE_SHIFTS, endgame, topLevel } from "./shared";
+import { CHEAP_BOOSTS, DEEP_SHIFTS, GROWTH, WIDE_FUNCTION, WIDE_SHIFTS, endgame, span, topLevel } from "./shared";
 import type { SingularityPolicy } from "./singularity";
 
 const FOUR = 4;
@@ -147,7 +147,7 @@ export class OmegaPolicy {
   private pick(s: State): number {
     if (!(harvestDue(s) || s.collapse.seconds < FRESH_S)) return 0;
     const late = endgame(s);
-    if (late && s.playedMs - this.collapsing.harvestedAt > ENDGAME_WINDOW_MS) return 0;
+    if (late && s.playedMs - this.collapsing.harvestedAt > span(s, ENDGAME_WINDOW_MS)) return 0;
     const now = progress(s);
     let pick = 0;
     let pickAt = Infinity;
@@ -157,7 +157,7 @@ export class OmegaPolicy {
       const last = this.left.get(n);
       const at = last?.at ?? -Infinity;
       const grown = !last || now.top > last.top + 1 || now.manifolds > last.manifolds || now.iups > last.iups || now.dark > last.dark + 1;
-      const due = (grown && now.at - at >= RETRY_MS) || now.at - at >= LONG_RETRY_MS;
+      const due = (grown && now.at - at >= span(s, RETRY_MS)) || now.at - at >= span(s, LONG_RETRY_MS);
       if (due && at < pickAt) {
         pick = n;
         pickAt = at;
@@ -213,11 +213,11 @@ export class OmegaPolicy {
   /** Builds Factor Boosts while they grow fast. */
   private boost(s: State, r: Run): boolean {
     s.collapse.autoBoost = true;
-    if (s.playedMs - r.boostsAt >= BUILD_WINDOW_MS) {
+    if (s.playedMs - r.boostsAt >= span(s, BUILD_WINDOW_MS)) {
       const slow = s.boosts < BUILD_GROWTH * Math.max(r.boosts, CHEAP_BOOSTS);
       r.boosts = s.boosts;
       r.boostsAt = s.playedMs;
-      if ((slow && s.challenge === 0) || s.playedMs - r.since > BUILD_MS) this.next(s, r, EIGHT_FIRST.includes(s.omega.active) ? "eight" : "bank");
+      if ((slow && s.challenge === 0) || s.playedMs - r.since > span(s, BUILD_MS)) this.next(s, r, EIGHT_FIRST.includes(s.omega.active) ? "eight" : "bank");
     }
     return false;
   }
@@ -227,9 +227,9 @@ export class OmegaPolicy {
     this.sing.inOmega = true;
     if (s.challenge !== 0 || this.sing.pending) {
       r.grewAt = s.playedMs;
-      if (s.playedMs - r.since < EIGHT_MS) return false;
+      if (s.playedMs - r.since < span(s, EIGHT_MS)) return false;
     }
-    if (s.playedMs - r.grewAt < EIGHT_WARM_MS) return false;
+    if (s.playedMs - r.grewAt < span(s, EIGHT_WARM_MS)) return false;
     if (s.challenge !== 0) exitChallenge(s);
     this.next(s, r, "bank");
     return true;
@@ -240,7 +240,7 @@ export class OmegaPolicy {
     this.sing.inOmega = false;
     s.collapse.autoBoost = false;
     if (s.challenge !== 0) exitChallenge(s);
-    if (this.stale(s, r, s.incrementy.log10().toNumber(), STALE_LOG, STALE_MS)) this.exit(s, r, `Incrementy 1e${r.best.toFixed(1)}`);
+    if (this.stale(s, r, s.incrementy.log10().toNumber(), STALE_LOG, span(s, STALE_MS))) this.exit(s, r, `Incrementy 1e${r.best.toFixed(1)}`);
     return true;
   }
 
@@ -268,9 +268,9 @@ export class OmegaPolicy {
         r.mark = s.ord;
         r.grewAt = s.playedMs;
       }
-      const stuck = seven && s.ord > 0 && s.playedMs - r.grewAt > STALL_MS;
+      const stuck = seven && s.ord > 0 && s.playedMs - r.grewAt > span(s, STALL_MS);
       r.capped = (cap && !more) || stuck;
-      if (!r.capped && s.playedMs - r.since > EIGHT_MS) return this.exit(s, r, "no cap");
+      if (!r.capped && s.playedMs - r.since > span(s, EIGHT_MS)) return this.exit(s, r, "no cap");
       if (r.capped) {
         this.sing.darkFarm = true;
         r.grewAt = s.playedMs;
@@ -283,14 +283,14 @@ export class OmegaPolicy {
     const rate = (s.decrementy - r.mark) / Math.max(1, s.playedMs - r.grewAt);
     if (!seven && endgame(s) && rate > 0) {
       const wait = this.untilLevel(s, rate);
-      if (wait <= PORTAL_FARM_MS) {
-        r.until = s.playedMs + Math.min(Math.max(wait, WARM_MS), DARK_MS);
+      if (wait <= span(s, PORTAL_FARM_MS)) {
+        r.until = s.playedMs + Math.min(Math.max(wait, WARM_MS), span(s, DARK_MS));
         r.grewAt = s.playedMs;
         r.mark = s.decrementy;
         return true;
       }
     }
-    const limit = Math.min(portalOpen(s) ? PORTAL_FARM_MS : DARK_MS, r.since + DARK_TOTAL_MS - s.playedMs);
+    const limit = Math.min(portalOpen(s) ? span(s, PORTAL_FARM_MS) : span(s, DARK_MS), r.since + span(s, DARK_TOTAL_MS) - s.playedMs);
     const level = seven ? SUPERLIMINAL : this.sing.farmGoal(s, rate, limit);
     const growth = seven ? 0 : darkCost(s, GROWTH);
     const goals = [level, growth].filter((g) => g > s.decrementy && (g - s.decrementy) / rate <= limit);
@@ -329,7 +329,7 @@ export class OmegaPolicy {
       else if (canMaximize(s)) maximize(s);
       else successor(s, true);
     }
-    if (!this.stale(s, r, s.incrementy.log10().toNumber(), STALE_LOG, STALE_MS)) return true;
+    if (!this.stale(s, r, s.incrementy.log10().toNumber(), STALE_LOG, span(s, STALE_MS))) return true;
     exitChallenge(s);
     this.left.set(NINE, progress(s));
     this.run = null;
@@ -381,7 +381,7 @@ export class OmegaPolicy {
     }
     if (!s.sing.ever.includes(BASELESS.unlockFunction) || level >= BASELESS.thresholds.length || s.omega.active !== 0) return false;
     if (this.climb) return this.climbing(s, level);
-    const stale = s.playedMs - this.leftAt >= CLIMB_RETRY_MS && s.boosts >= this.leftBoosts;
+    const stale = s.playedMs - this.leftAt >= span(s, CLIMB_RETRY_MS) && s.boosts >= this.leftBoosts;
     if (s.challenge !== 0 || (s.boosts < this.needBoosts && !stale) || !canEnter(s, FOUR) || !enterChallenge(s, FOUR)) return false;
     this.climb = { since: s.playedMs, ord: 0, at: -1 };
     this.journal.note(s.playedMs, "baseless", `climb Challenge 4 for milestone ${level + 1}`);
@@ -407,7 +407,7 @@ export class OmegaPolicy {
     const goal = BASELESS.thresholds[level];
     const rate = (s.ord - c.ord) / Math.max(1, s.playedMs - c.at);
     const eta = rate > 0 ? (goal - s.ord) / rate : Infinity;
-    if (s.playedMs - c.at < WARM_MS || eta <= WAIT_MS) return true;
+    if (s.playedMs - c.at < WARM_MS || eta <= span(s, WAIT_MS)) return true;
     return this.leave(s, eta);
   }
 
@@ -418,7 +418,7 @@ export class OmegaPolicy {
     this.leftAt = s.playedMs;
     this.leftBoosts = s.boosts;
     const boosts = Math.max(CHEAP_BOOSTS, s.boosts);
-    this.needBoosts = Number.isFinite(eta) ? Math.max(boosts * CLIMB_SLACK, (boosts * eta) / WAIT_MS) : boosts * CLIMB_SLACK;
+    this.needBoosts = Number.isFinite(eta) ? Math.max(boosts * CLIMB_SLACK, (boosts * eta) / span(s, WAIT_MS)) : boosts * CLIMB_SLACK;
     this.journal.note(s.playedMs, "baseless", `leave at ${s.boosts.toExponential(2)} boosts · retry at ${this.needBoosts.toExponential(2)}`);
     return false;
   }

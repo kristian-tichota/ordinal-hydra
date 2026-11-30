@@ -4,8 +4,8 @@ import { pacing } from "./spawn";
 const PINS: readonly { args: string; md5: string }[] = [
   { args: "40", md5: "1695c10b2cc5" },
   { args: "12 --from collapse", md5: "9cb428d7f8cf" },
-  { args: "24 --from singularity", md5: "d36160000e8c" },
-  { args: "48 --from omega", md5: "c699ad4a0ae8" },
+  { args: "24 --from singularity", md5: "5ea8e5d3e54d" },
+  { args: "48 --from omega", md5: "1f4cc42ab0fa" },
 ];
 
 /** Plays one pacing run and returns the md5 of its output. */

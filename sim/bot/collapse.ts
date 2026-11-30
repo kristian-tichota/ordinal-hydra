@@ -6,7 +6,7 @@ import { baselessLevel, boostMult, boosters, cardExponent, completionSum, hadFun
 import { functionsUnlocked, singularityCost, singularityUnlocked } from "../../src/game/singularity";
 import type { State } from "../../src/game/state";
 import type { Journal } from "./journal";
-import { KEEP_ALEPH, endgame } from "./shared";
+import { KEEP_ALEPH, endgame, span } from "./shared";
 
 const OMEGA_RESERVE = 1;
 /** ℵ₂ power before the first ℵω, so Challenge 8 still reaches 3 completions. */
@@ -149,7 +149,7 @@ export class CollapsePolicy {
   private ripe(s: State): boolean {
     const c = s.collapse;
     if (this.harvest) return c.seconds >= MIN_SECONDS && c.maxCard.gte(1);
-    if (endgame(s)) return s.challenge === 0 && this.runMs(s) >= ENDGAME_HARVEST_MS && keptGain(s) > c.mostOnce.toNumber();
+    if (endgame(s)) return s.challenge === 0 && this.runMs(s) >= span(s, ENDGAME_HARVEST_MS) && keptGain(s) > c.mostOnce.toNumber();
     return s.challenge === 0 && harvestDue(s) && !this.nearOmega(s);
   }
 

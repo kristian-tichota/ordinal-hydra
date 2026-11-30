@@ -34,7 +34,7 @@ describe("pacing bot", () => {
   });
 
   it("reaches level 20 for Functions and farms decrementy", () => {
-    const p = new Player(ACTIVE, false, stage("singularity")).run(2);
+    const p = new Player(ACTIVE, false, stage("singularity")).run(6);
     expect(p.journal.at("singularity 20")).toBeDefined();
     expect(p.journal.at("function 42")).toBeDefined();
     expect(p.s.dark.manifolds).toBeGreaterThan(1e7);
@@ -42,7 +42,7 @@ describe("pacing bot", () => {
 
   it("runs Omega Challenges once they open", () => {
     const p = new Player(ACTIVE, false, stage("omega"));
-    expect(p.until((s) => s.omega.active > 0, 2 * 3600e3)).toBeLessThan(Infinity);
+    expect(p.until((s) => s.omega.active > 0, 6 * 3600e3)).toBeLessThan(Infinity);
   });
 
   it("enters the Incrementyverse and spends there", () => {
