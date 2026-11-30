@@ -76,7 +76,4 @@ export const DUMMY_LOOK = {
   pastelLight: { light: 0.5, grey: 0.3, rod: 0.12, seam: 0.38 },
   pastelDark: { light: 0.58, grey: 0.22, rod: 0.14, seam: 0.45 },
   eyeAlpha: 0.9,
-  blinkEvery: 6,
-  blinkSpread: 4,
-  blinkHold: 0.3,
 } as const;

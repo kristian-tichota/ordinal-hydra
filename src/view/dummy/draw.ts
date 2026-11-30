@@ -1,7 +1,7 @@
 import { BitmapText, Container, NineSliceSprite, type Sprite } from "pixi.js";
 import { DUMMY_LOOK as LOOK, DUMMY_MOTION as M, ROLE, SOLARIZED, VIEW } from "../../config";
 import { SpritePen } from "../duel/pen";
-import { BLINK, NEUTRAL } from "../mood";
+import { NEUTRAL } from "../mood";
 import { BUST } from "../muster/figure";
 import { mix, smooth } from "../num";
 import { type HydraAtlas, PILL_RADIUS, RING_RADIUS, type Textures, centered } from "../textures";
@@ -20,8 +20,6 @@ const RING_PAD = 6;
 const SPREAD = 1.85;
 const DEPTH_FADE = 0.04;
 const DEPTH_FADE_MAX = 0.2;
-const HASH = 0x9e3779b1;
-const UNIT = 4294967296;
 
 /** Draws the dummy: a stiff pastel cloth hydra on a post, with hover marks, rings, and a tag. */
 export class DummyDraw extends DummyLayout {
@@ -38,7 +36,6 @@ export class DummyDraw extends DummyLayout {
   protected refused = false;
   protected readonly pen: SpritePen;
   private readonly skin = new DummySkin();
-  private time = 0;
   private readonly aimRing: Sprite;
   private readonly anchorRing: Sprite;
   private readonly tag = new Container();
@@ -113,16 +110,8 @@ export class DummyDraw extends DummyLayout {
     return depth <= 1 ? c : mix(c, this.bg, Math.min(DEPTH_FADE_MAX, DEPTH_FADE * (depth - 1)));
   }
 
-  /** Returns the eyes of the head of an id: open, or shut for a slow blink every few seconds. */
-  private look(id: number): number {
-    const h = (Math.imul(id + 11, HASH) >>> 0) / UNIT;
-    const period = LOOK.blinkEvery + h * LOOK.blinkSpread;
-    return (this.time + h * period) % period < LOOK.blinkHold ? BLINK : NEUTRAL;
-  }
-
-  /** Draws the whole dummy at a running time in seconds. */
-  protected draw(time: number): void {
-    this.time = time;
+  /** Draws the whole dummy for this frame. */
+  protected draw(): void {
     const pen = this.pen;
     const S = this.camS.value;
     const X = this.camX.value;
@@ -170,7 +159,7 @@ export class DummyDraw extends DummyLayout {
       const tint = m === COPY ? this.copy : mix(this.tone(this.cloth, buf.depth[i]), this.copy, this.fresh[i]);
       const dir = this.bearing(this.sx(p), this.sy(p), x, y, buf.angle[i]);
       const r = buf.radius[i] * S * grown[i] * LOOK.head;
-      if (buf.kids[i] === 0 && !this.knotted[i]) this.head(x, y, dir, r, tint, alpha, this.look(this.ids[i]));
+      if (buf.kids[i] === 0 && !this.knotted[i]) this.head(x, y, dir, r, tint, alpha, NEUTRAL);
       else this.peg(x, y, S, tint, alpha);
       const label = i === this.labelAt ? this.labelNext : buf.kind[i];
       const ghost = i === this.labelAt;

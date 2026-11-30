@@ -8,7 +8,7 @@ Feature: Dummy
 
   Scenario: Look
     Then the dummy is a stiff pastel cloth hydra on a post, with the hydra's slit-eyed heads and stitched seams
-    And it never sways or changes mood; its heads only blink slowly
+    And it never changes mood and its eyes stay open
 
   Scenario: Encountered unlocks
     Then Label opens with labelled hydras, Brand with Brand puzzles or a Torch opponent, Drain with Drain puzzles
