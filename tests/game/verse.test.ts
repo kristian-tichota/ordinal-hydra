@@ -73,7 +73,7 @@ describe("incrementyverse entry", () => {
     expect(V.enterVerse(s)).toBe(true);
     const v = s.verse;
     expect([s.omega.active, s.challenge, s.sing.bought, v.iups.map((x) => x.toNumber())]).toEqual([0, 0, [], [108, 180, 60]]);
-    expect(v.incrementy.eq("1e540") && V.verseLevel(s).eq(VERSE.entryLevels + 1)).toBe(true);
+    expect(v.incrementy.eq("1e540") && V.verseLevel(s).eq(VERSE.startLevels + 1)).toBe(true);
     expect(V.enterVerse(s)).toBe(false);
   });
 });
@@ -101,7 +101,7 @@ describe("incrementyverse currencies", () => {
     const v = s.verse;
     expect(v.iups.map((x) => x.toNumber())).toEqual([120, 200, 66]);
     const most = v.multifolds;
-    expect(most.gt(1000) && V.verseLevel(s).eq(most.add(VERSE.entryLevels + 1))).toBe(true);
+    expect(most.gt(1000) && V.verseLevel(s).eq(most.add(VERSE.startLevels + 1))).toBe(true);
     v.incrementy = big("1e540");
     tick(s, 1000);
     expect(v.multifolds.gte(most)).toBe(true);
@@ -144,9 +144,9 @@ describe("incrementyverse functions", () => {
     s.verse.multifolds = big(3000);
     expect([canBuyFunction(s, 81), functionVisible(s, 11), functionVisible(s, 81), functionVisible(s, 91)]).toEqual([true, false, true, false]);
     expect(buyFunction(s, 81) && buyFunction(s, 91) && buyFunction(s, 101)).toBe(true);
-    expect([V.verseFunctions(s).toNumber(), V.doublerFactor(s).toNumber(), canBuyFunction(s, 92), canBuyFunction(s, 41)]).toEqual([746, 248, false, false]);
+    expect([V.verseFunctions(s).toNumber(), V.doublerFactor(s).toNumber(), canBuyFunction(s, 92), canBuyFunction(s, 41)]).toEqual([751, 250, false, false]);
     s.baseless.points = 1;
-    expect(respecFunctions(s) && V.verseFunctions(s).eq(3000 + VERSE.entryLevels + 1)).toBe(true);
+    expect(respecFunctions(s) && V.verseFunctions(s).eq(3000 + VERSE.startLevels + 1)).toBe(true);
   });
 
   it("locks rows after Function 121 and prices Functions as large numbers", () => {

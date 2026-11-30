@@ -1,6 +1,7 @@
 export const VERSE = {
   entryIncrementy: "1e540",
-  entryLevels: 245,
+  entryLevels: 240,
+  startLevels: 250,
   portalFunction: 41,
   firstFunction: 81,
   rowLock: 121,
