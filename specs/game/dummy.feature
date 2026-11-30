@@ -8,6 +8,7 @@ Feature: Dummy
 
   Scenario: Look
     Then the dummy is a stiff pastel cloth hydra on a post, with the hydra's slit-eyed heads and stitched seams
+    And its straight rods sway gently at their knots while the post stays planted
     And it never changes mood and its eyes stay open
 
   Scenario: Encountered unlocks

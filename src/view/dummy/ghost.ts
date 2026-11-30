@@ -3,7 +3,7 @@ import type { Hit } from "../../game/dummy";
 import { approach } from "../num";
 import { TreeBuf } from "../tree";
 import { DummyDraw } from "./draw";
-import { lay } from "./layout";
+import { lay, sway } from "./layout";
 import { rod } from "./skin";
 
 const MAX = VIEW.maxNodes;
@@ -16,6 +16,9 @@ export class DummyGhost extends DummyDraw {
   private readonly ghostIndex = new Map<number, number>();
   private readonly ghostNew = new Uint8Array(MAX);
   private readonly ghostCam = new Float64Array(3);
+  private readonly ghostX = new Float32Array(MAX);
+  private readonly ghostY = new Float32Array(MAX);
+  private readonly ghostTurn = new Float32Array(MAX);
   private ghostLevel = 0;
   private shownHit: Hit | null = null;
   private wantHit: Hit | null = null;
@@ -51,6 +54,9 @@ export class DummyGhost extends DummyDraw {
     const a = this.ghostLevel;
     if (a <= GONE || !this.shownHit) return;
     const g = this.ghost;
+    const gx = this.ghostX;
+    const gy = this.ghostY;
+    sway(g.count, g.parent, g.depth, g.x, g.y, gx, gy, this.ghostTurn, this.wave);
     const X = this.ghostCam[0];
     const Y = this.ghostCam[1];
     const S = this.ghostCam[2];
@@ -58,14 +64,14 @@ export class DummyGhost extends DummyDraw {
     for (let i = 1; i < g.count; i++) {
       if (!this.ghostNew[i]) continue;
       const p = g.parent[i];
-      rod(this.pen, X + g.x[p] * S, Y + g.y[p] * S, X + g.x[i] * S, Y + g.y[i] * S, LOOK.rod * S, S, this.copy, this.copy, alpha);
+      rod(this.pen, X + gx[p] * S, Y + gy[p] * S, X + gx[i] * S, Y + gy[i] * S, LOOK.rod * S, S, this.copy, this.copy, alpha);
     }
     for (let i = 1; i < g.count; i++) {
       if (!this.ghostNew[i]) continue;
       const p = g.parent[i];
-      const x = X + g.x[i] * S;
-      const y = Y + g.y[i] * S;
-      const dir = this.bearing(X + g.x[p] * S, Y + g.y[p] * S, x, y, g.angle[i]);
+      const x = X + gx[i] * S;
+      const y = Y + gy[i] * S;
+      const dir = this.bearing(X + gx[p] * S, Y + gy[p] * S, x, y, g.angle[i]);
       if (g.kids[i] === 0) this.head(x, y, dir, g.radius[i] * S * LOOK.head, this.copy, alpha, -1);
       else this.peg(x, y, S, this.copy, alpha);
       if (g.kind[i] > 0) this.sprout(x, y, dir, g.radius[i] * S, g.kids[i] === 0, g.kind[i], this.copy, alpha, -1);

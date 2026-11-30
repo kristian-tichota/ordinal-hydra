@@ -76,4 +76,7 @@ export const DUMMY_LOOK = {
   pastelLight: { light: 0.5, grey: 0.3, rod: 0.12, seam: 0.38 },
   pastelDark: { light: 0.58, grey: 0.22, rod: 0.14, seam: 0.45 },
   eyeAlpha: 0.9,
+  /** Share of the main hydra's slow wave that turns the rods at their knots, and of its speed. */
+  sway: 0.7,
+  swayRate: 0.6,
 } as const;

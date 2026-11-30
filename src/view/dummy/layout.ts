@@ -1,5 +1,6 @@
 import { DUMMY_LOOK as LOOK, DUMMY_MOTION as M, VIEW } from "../../config";
 import type { Cut, Hy } from "../../math/cut";
+import { WAVE_RATE, waveTurn } from "../motion";
 import { smooth } from "../num";
 import { Spring } from "../spring";
 import { TreeBuf } from "../tree";
@@ -16,9 +17,14 @@ export class DummyLayout {
   protected buf = new TreeBuf();
   protected ids = new Int32Array(MAX);
   protected indexOf = new Map<number, number>();
-  /** World position, alpha, and growth of each node this frame. */
+  /** World position before the sway, alpha, and growth of each node this frame. */
   protected readonly px = new Float32Array(MAX);
   protected readonly py = new Float32Array(MAX);
+  /** World position after the sway, where the node is drawn and picked. */
+  protected readonly wx = new Float32Array(MAX);
+  protected readonly wy = new Float32Array(MAX);
+  /** Phase of the slow wave in radians. */
+  protected wave = 0;
   protected readonly drawn = new Float32Array(MAX);
   protected readonly grown = new Float32Array(MAX);
   /** Share of the copy tint on a copy that is still unrolling. */
@@ -61,6 +67,8 @@ export class DummyLayout {
   private readonly fromY = new Float32Array(MAX);
   private readonly oldX = new Float32Array(MAX);
   private readonly oldY = new Float32Array(MAX);
+  private readonly oldWX = new Float32Array(MAX);
+  private readonly oldWY = new Float32Array(MAX);
   private readonly delay = new Float32Array(MAX);
   private readonly dur = new Float32Array(MAX);
   /** 1 for a node that grows out of its parent, 2 for a copy that waits on its original. */
@@ -73,6 +81,7 @@ export class DummyLayout {
   private goalY = 0;
   private goalS = 1;
   private readonly framing = new Float64Array(3);
+  private readonly turn = new Float32Array(MAX);
 
   setViewport(x: number, y: number, w: number, h: number): void {
     if (x === this.vx && y === this.vy && w === this.vw && h === this.vh) return;
@@ -97,6 +106,8 @@ export class DummyLayout {
     this.backIndex = oldIndex;
     this.oldX.set(this.px);
     this.oldY.set(this.py);
+    this.oldWX.set(this.wx);
+    this.oldWY.set(this.wy);
     lay(this.buf, this.ids, this.indexOf, root);
     const order = cut ? stageOrder(cut) : null;
     const leaving = cut ? Math.max(1, cut.stages.length - 1) : 1;
@@ -165,8 +176,8 @@ export class DummyLayout {
       this.gLive[j] = live ?? -1;
       this.gUp[j] = live === undefined ? this.goneOf[p] : -1;
       this.gAnchor[j] = live ?? (this.gUp[j] >= 0 ? this.gAnchor[this.gUp[j]] : 0);
-      this.g0x[j] = this.oldX[o];
-      this.g0y[j] = this.oldY[o];
+      this.g0x[j] = this.oldWX[o];
+      this.g0y[j] = this.oldWY[o];
       this.gFall[j] = oldIds[o] === fall ? 1 : 0;
       this.gLeaf[j] = oldBuf.kids[o] === 0 ? 1 : 0;
       this.gLabel[j] = oldBuf.kind[o];
@@ -192,6 +203,8 @@ export class DummyLayout {
       this.knotted[i] = this.bare[i] && t < M.fall * BUD ? 1 : 0;
       this.fresh[i] = entry[i] === 2 ? 1 - smooth((t - delay[i] - dur[i] * 0.6) / (dur[i] * 0.6)) : 0;
     }
+    this.wave += dt * WAVE_RATE * LOOK.swayRate;
+    sway(buf.count, buf.parent, buf.depth, px, py, this.wx, this.wy, this.turn, this.wave);
     for (let j = 0; j < this.gone; j++) {
       if (this.gFall[j]) {
         const f = smooth(t / M.fall);
@@ -202,8 +215,8 @@ export class DummyLayout {
       }
       const f = smooth(t / M.fade);
       const a = this.gAnchor[j];
-      this.gx[j] = this.g0x[j] + (px[a] - this.g0x[j]) * f;
-      this.gy[j] = this.g0y[j] + (py[a] - this.g0y[j]) * f;
+      this.gx[j] = this.g0x[j] + (this.wx[a] - this.g0x[j]) * f;
+      this.gy[j] = this.g0y[j] + (this.wy[a] - this.g0y[j]) * f;
       this.gAlpha[j] = 1 - f;
     }
     this.camX.step(this.goalX, M.camera, dt);
@@ -247,6 +260,24 @@ export class DummyLayout {
     out[0] = keep ? this.goalX : x;
     out[1] = keep ? this.goalY : y;
     out[2] = keep ? g : s;
+  }
+}
+
+/** Writes into wx and wy the positions x and y with every rod turned slightly at its knot by the slow wave; the body stays put. */
+export function sway(count: number, parent: Int16Array, depth: Uint8Array, x: Float32Array, y: Float32Array, wx: Float32Array, wy: Float32Array, turn: Float32Array, wave: number): void {
+  wx[0] = x[0];
+  wy[0] = y[0];
+  turn[0] = 0;
+  for (let i = 1; i < count; i++) {
+    const p = parent[i];
+    const dx = x[i] - x[p];
+    const dy = y[i] - y[p];
+    const a = turn[p] + waveTurn(wave, depth[i], Math.atan2(dx, -dy), LOOK.sway);
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    turn[i] = a;
+    wx[i] = wx[p] + dx * c - dy * s;
+    wy[i] = wy[p] + dx * s + dy * c;
   }
 }
 

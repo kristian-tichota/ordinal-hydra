@@ -94,11 +94,11 @@ export class DummyDraw extends DummyLayout {
   }
 
   protected sx(i: number): number {
-    return this.camX.value + this.px[i] * this.camS.value;
+    return this.camX.value + this.wx[i] * this.camS.value;
   }
 
   protected sy(i: number): number {
-    return this.camY.value + this.py[i] * this.camS.value;
+    return this.camY.value + this.wy[i] * this.camS.value;
   }
 
   /** Screen radius of a node, for picking and rings. */
