@@ -22,6 +22,15 @@ const MAX_FAN = 1.48;
 const CALM = new Float32Array(SLOTS);
 const NEUTRAL: MotionMod = { fanScale: 1, lenScale: 1, droopBias: 0, swayScale: 1 };
 
+/** Radians per second of the slow wave that travels across the fan. */
+export const WAVE_RATE = WAVE_W;
+
+/** Returns the turn the slow wave gives a joint at depth whose segment points at seg, at wave radians; gain scales it. */
+export function waveTurn(wave: number, depth: number, seg: number, gain: number): number {
+  const phase = wave - WAVE_K * depth + WAVE_M * seg;
+  return ((WAVE_AMP * gain) / (1 + DEPTH_DAMP * Math.max(0, depth - 1))) * (Math.sin(phase) + 0.5 * Math.sin(PHI * phase));
+}
+
 /** Bends each joint and extends each neck toward its rest by critically damped springs. */
 export class Motion {
   root = -1;
@@ -84,9 +93,7 @@ export class Motion {
       settle(bend, vbend, s, goal, BEND_W * stiff, step);
       const reachGoal = restLen[s] * mod.lenScale * (isHead ? 1 + reach[s] : 1);
       settle(len, vlen, s, reachGoal, LEN_W * stiff, step);
-      const phase = wave - WAVE_K * depth[s] + WAVE_M * restSeg[s];
-      const sway = ((WAVE_AMP * swayGain) / (1 + DEPTH_DAMP * Math.max(0, depth[s] - 1))) * (Math.sin(phase) + 0.5 * Math.sin(PHI * phase));
-      const a = turn[p] + bend[s] + sway;
+      const a = turn[p] + bend[s] + waveTurn(wave, depth[s], restSeg[s], swayGain);
       turn[s] = a;
       x[s] = x[p] + len[s] * Math.sin(a);
       y[s] = y[p] - len[s] * Math.cos(a);
@@ -142,9 +149,7 @@ export class Motion {
       settle(bend, vbend, s, goal, BEND_W, step);
       settle(len, vlen, s, reachGoal, fuse ? LEN_W : RETRACT_W, step);
       const fade = Math.min(1, Math.max(0, radius[s]) / Math.max(1e-3, deathRadius[s]));
-      const phase = wave - WAVE_K * depth[s] + WAVE_M * restSeg[s];
-      const sway = (WAVE_AMP * this.calm * fade / (1 + DEPTH_DAMP * Math.max(0, depth[s] - 1))) * (Math.sin(phase) + 0.5 * Math.sin(PHI * phase));
-      const a = turn[p] + bend[s] + sway;
+      const a = turn[p] + bend[s] + waveTurn(wave, depth[s], restSeg[s], this.calm * fade);
       turn[s] = a;
       x[s] = x[p] + len[s] * Math.sin(a);
       y[s] = y[p] - len[s] * Math.cos(a);
