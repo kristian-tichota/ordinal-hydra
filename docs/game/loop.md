@@ -45,12 +45,13 @@ Continuous play from a new save, in hours (`--om` against the default; the refer
 
 | Event | Reference | Strongest |
 | --- | --- | --- |
-| Base 3, first Factor Boost | 11.0, 14.0 | 4.6, 5.2 |
-| Factor Boost 12, 18, 24 | 28.8, 68.8, 186.6 | 9.8, 23.5, 45.4 |
-| First Collapse | 261.8 | 52.6 |
-| Sluggish Milestones ≤ 20, 15, 12, 10, 1 | 353, 401, 483, 577, 605 | 106, 124, 132, 159, 175 |
-| Singularity, level 20, 42 | 622, 909, 1205 | 181, 243, 299 |
-| Omega Challenges, level 100 | 4023, – | 456, 520 |
-| Level 616 and the 90 portal achievements | – | 1441 |
+| Base 3, first Factor Boost | 11.0, 14.0 | 3.3, 3.8 |
+| Factor Boost 12, 18, 24 | 28.8, 68.8, 186.6 | 7.3, 15.7, 25.9 |
+| First Collapse | 261.8 | 30.0 |
+| Sluggish Milestones ≤ 20, 15, 12, 10, 1 | 353, 401, 483, 577, 605 | 80, 91, 109, 142, 174 |
+| Singularity, level 20, 42 | 622, 909, 1205 | 180, 230, 280 |
+| Omega Challenges, level 100 | 4023, – | 385, 433 |
+| Level 616 | – | 1532 |
+| Incrementyverse, end of the game | – | 2161, 2179 |
 
-Past the portal achievements, the bot reaches 10⁵⁴⁰ best Incrementy and, about 350 h after level 616, the 240 Dark Manifold and ℵω levels the portal needs (measured from a level-616 save). From a prepared portal save, `--from verse` ends the game after 94.4 h (reference) and 20.9 h (strongest). Factor Shifts 2 to 4 are slower than the reference because the clock starts at ×0.2.
+After level 616 the bot needs about 630 h to raise its Dark Manifold and ℵω levels to the 240 the portal needs. From a prepared portal save, `--from verse` ends the game after 94.4 h (reference) and 20.9 h (strongest). Factor Shifts 2 to 4 are slower than the reference because the clock starts at ×0.2.
