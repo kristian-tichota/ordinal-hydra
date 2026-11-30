@@ -1,16 +1,11 @@
 import { COLLAPSE, KEY_UPGRADES, UPGRADES } from "../../src/config";
 import { canEnter, ratchetCardinals } from "../../src/game/actions";
-import { boosters, completionSum, hadFunction, has, milestone, sluggish, spentBoosters } from "../../src/game/rules";
+import { boosters, completionSum, has, milestone, sluggish, spentBoosters } from "../../src/game/rules";
 import type { State } from "../../src/game/state";
-import { canEnterVerse } from "../../src/game/verse";
 import { CHALLENGE_BUILDS, nearBuilds } from "./loadouts";
 import type { Player } from "./player";
-import { TIER_3, topLevel } from "./shared";
+import { TIER_3 } from "./shared";
 
-const PORTAL_PREVIEW_MS = 4 * 3600e3;
-const PORTAL_RETRY_MS = 12 * 3600e3;
-/** The Function a running Incrementyverse buys once Doublers outgrow their cost. */
-const VERSE_ESCAPE = 113;
 const CHUNK_MS = 60_000;
 const MAX_CHUNK_MS = 30 * 60_000;
 const ENOUGH = 3;
@@ -65,7 +60,6 @@ export class Foresight {
   private trying = -1;
   private cycleAt = -Infinity;
   private cycleMs = Infinity;
-  private portalAt = -Infinity;
 
   constructor(private readonly owner: Player) {}
 
@@ -128,20 +122,6 @@ export class Foresight {
     this.trying = before;
     col.attempting = true;
     col.giveUp = t0 + (reached === Infinity ? this.tryMs : GIVE_UP_SHARE * (reached - t0));
-  }
-
-  /** Whether a copy that enters the Incrementyverse now outgrows the Doubler cost within the preview. */
-  portal(): boolean {
-    const { s } = this.owner;
-    if (!canEnterVerse(s)) return false;
-    if (this.preview) return true;
-    if (s.playedMs < this.portalAt) return false;
-    this.portalAt = s.playedMs + PORTAL_RETRY_MS;
-    const p = this.owner.fork();
-    p.foresight.preview = true;
-    const ok = p.until((x) => hadFunction(x, VERSE_ESCAPE), s.playedMs + PORTAL_PREVIEW_MS) < Infinity;
-    this.owner.journal.note(s.playedMs, "portal", `${ok ? "enter" : "wait"} at level ${topLevel(s)}`);
-    return ok;
   }
 
   /** Returns whether one of the next three Factor Boosts raises Cardinals per second. */

@@ -2,7 +2,7 @@ import { BASELESS } from "../../src/config";
 import { buyUpgrade, canEnter, canMaximize, enterChallenge, exitChallenge, factorShift, markup, maxAll, maximize, successor } from "../../src/game/actions";
 import { enterOmega, exitOmega, omegaOpen } from "../../src/game/omega";
 import { darkCost } from "../../src/game/singularity";
-import { canEnterVerse } from "../../src/game/verse";
+import { portalOpen } from "../../src/game/verse";
 import { EIGHT, NINE, base, baselessLevel, canMarkup, eightCapOrd, has, hasFunction, markupGain, omegaComp, omegaSum, shiftAllowed, shiftCost, shiftCostAt, upgradeCost } from "../../src/game/rules";
 import type { State } from "../../src/game/state";
 import { harvestDue } from "./collapse";
@@ -270,7 +270,7 @@ export class OmegaPolicy {
     }
     if (s.playedMs - r.grewAt < WARM_MS || s.playedMs < r.until) return true;
     const rate = (s.decrementy - r.mark) / Math.max(1, s.playedMs - r.grewAt);
-    const limit = Math.min(canEnterVerse(s) ? PORTAL_FARM_MS : DARK_MS, r.since + DARK_TOTAL_MS - s.playedMs);
+    const limit = Math.min(portalOpen(s) ? PORTAL_FARM_MS : DARK_MS, r.since + DARK_TOTAL_MS - s.playedMs);
     const level = seven ? SUPERLIMINAL : this.sing.farmGoal(s, rate, limit);
     const growth = seven ? 0 : darkCost(s, GROWTH);
     const goals = [level, growth].filter((g) => g > s.decrementy && (g - s.decrementy) / rate <= limit);

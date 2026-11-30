@@ -140,7 +140,7 @@ export class Player {
     }
     this.solve();
     this.tree.step(s);
-    if ((s.verse.active || this.foresight.portal()) && this.verse.step(s)) {
+    if (this.verse.step(s)) {
       this.dt = VERSE_DT;
       return;
     }

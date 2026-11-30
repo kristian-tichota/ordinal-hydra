@@ -38,9 +38,9 @@ export function verseSpent(s: State): OmegaNum {
   return spentSum;
 }
 
-/** Returns the Singularity level inside: Multifolds plus Dark Manifold and ℵω levels plus one. */
+/** Returns the Singularity level inside: Multifolds plus the entry level plus one. */
 export function verseLevel(s: State): OmegaNum {
-  return s.verse.multifolds.add(s.sing.dm + s.sing.nw + 1);
+  return s.verse.multifolds.add(VERSE.entryLevels + 1);
 }
 
 export function verseFunctions(s: State): OmegaNum {

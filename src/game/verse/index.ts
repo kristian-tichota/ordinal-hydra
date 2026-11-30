@@ -1,3 +1,3 @@
-export { buyVerseIncrementy, buyVerseUpgrade, canBuyVerseIncrementy, canBuyVerseUpgrade, canEnterVerse, enterVerse, resetVerseOrdinal, stepVerse, toggleVerseAuto } from "./actions";
+export { buyVerseIncrementy, buyVerseUpgrade, canBuyVerseIncrementy, canBuyVerseUpgrade, canEnterVerse, enterVerse, portalOpen, resetVerseOrdinal, stepVerse, toggleVerseAuto } from "./actions";
 export { buyFractalUpgrade, buyMachine, canBuyFractalUpgrade, canBuyMachine, canFractalShift, fractalBase, fractalShift, fractalShiftCost, fractalUpgradeCost, machineCost, machineGoal, machineSpeed, toggleOrb } from "./fractal";
 export { autoSpeed, doublerFactor, functionPrice, hasVerseUpgrade, isVerseFunction, orbCount, orbEffect, orbMult, orbSpeed, verseFunctions, verseIupCost, verseLevel, verseMult, verseOrdinalLevel, verseRate, verseSpent } from "./rules";

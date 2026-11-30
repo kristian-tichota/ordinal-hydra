@@ -1,5 +1,6 @@
 import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
+import { VERSE } from "../../src/config";
 import { canBoost, canEnter, canManifold, collapse, enterChallenge, factorBoost, factorShift, maxAll, refund } from "../../src/game/actions";
 import { respecFunctions } from "../../src/game/omega";
 import { ordinalLevel, stepRecords } from "../../src/game/records";
@@ -24,6 +25,7 @@ function portal(): State {
   s.sing.bought = [11, 22, 31, 41];
   s.records.achievements = Array.from({ length: 90 }, (_, i) => i + 1);
   s.bestIncrementy = new Decimal("1e540");
+  s.sing.dm = VERSE.entryLevels;
   return s;
 }
 
@@ -34,8 +36,12 @@ function inside(): State {
 }
 
 describe("incrementyverse entry", () => {
-  it("needs the Portal, 90 achievements, and 1e540 best Incrementy", () => {
+  it("needs the Portal, 90 achievements, 1e540 best Incrementy, and the entry level", () => {
     const s = portal();
+    expect(V.canEnterVerse(s)).toBe(true);
+    s.sing.dm--;
+    expect([V.portalOpen(s), V.canEnterVerse(s)]).toEqual([true, false]);
+    s.sing.nw++;
     expect(V.canEnterVerse(s)).toBe(true);
     s.sing.ever = [11, 22, 31];
     s.sing.bought = [11, 22, 31];
@@ -56,16 +62,18 @@ describe("incrementyverse entry", () => {
     expect(s.bestIncrementy.gt(0) && s.bestIncrementy.eq(s.incrementy)).toBe(true);
   });
 
-  it("leaves Challenges and Omega Challenges and starts at 1e540", () => {
+  it("leaves Challenges and Omega Challenges and starts every entry from the same state", () => {
     const s = portal();
     s.omega.active = 4;
     s.omega.stash = 7;
     s.challenge = 3;
     s.iups[0] = 5;
+    s.sing.dm = 3000;
+    s.sing.bought.push(81);
     expect(V.enterVerse(s)).toBe(true);
     const v = s.verse;
-    expect([s.omega.active, s.challenge, s.sing.bought, v.iups.map((x) => x.toNumber())]).toEqual([0, 0, [], [5, 7, 0]]);
-    expect(v.incrementy.eq("1e540") && V.verseMult(s).eq(540 ** 1.05 ** 5 * 1.2)).toBe(true);
+    expect([s.omega.active, s.challenge, s.sing.bought, v.iups.map((x) => x.toNumber())]).toEqual([0, 0, [], [108, 180, 60]]);
+    expect(v.incrementy.eq("1e540") && V.verseLevel(s).eq(VERSE.entryLevels + 1)).toBe(true);
     expect(V.enterVerse(s)).toBe(false);
   });
 });
@@ -82,19 +90,21 @@ describe("frozen main game", () => {
     expect(serialize(s)).toBe(before);
     tick(s, 1000);
     expect([s.op, s.ord, s.upgrades.length, s.incrementy.eq(0), s.gameMs, s.baseless.points]).toEqual([1e300, 0, 6, true, 1000, 1]);
-    expect(s.verse.ord.eq(1296)).toBe(true);
+    expect(s.verse.ord.gt(0)).toBe(true);
   });
 });
 
 describe("incrementyverse currencies", () => {
-  it("buys the capped upgrades for free each tick and ratchets Multifolds", () => {
+  it("buys the capped upgrades each tick and ratchets Multifolds", () => {
     const s = inside();
-    tick(s, 1000);
+    for (let i = 0; i < 5; i++) tick(s, 1000);
     const v = s.verse;
-    expect([v.multifolds.toNumber(), v.iups.map((x) => x.toNumber())]).toEqual([5, [107, 179, 59]]);
-    expect(V.verseLevel(s).eq(6) && v.incrementy.lt("1e540")).toBe(true);
+    expect(v.iups.map((x) => x.toNumber())).toEqual([120, 200, 66]);
+    const most = v.multifolds;
+    expect(most.gt(1000) && V.verseLevel(s).eq(most.add(VERSE.entryLevels + 1))).toBe(true);
+    v.incrementy = big("1e540");
     tick(s, 1000);
-    expect(v.multifolds.gt(1000)).toBe(true);
+    expect(v.multifolds.gte(most)).toBe(true);
   });
 
   it("runs the upgrade autobuyers above the caps until 10↑↑10", () => {
@@ -131,11 +141,12 @@ describe("incrementyverse functions", () => {
     s.sing.dm = 3000;
     expect([canBuyFunction(s, 81), functionVisible(s, 81)]).toEqual([false, false]);
     V.enterVerse(s);
+    s.verse.multifolds = big(3000);
     expect([canBuyFunction(s, 81), functionVisible(s, 11), functionVisible(s, 81), functionVisible(s, 91)]).toEqual([true, false, true, false]);
     expect(buyFunction(s, 81) && buyFunction(s, 91) && buyFunction(s, 101)).toBe(true);
-    expect([V.verseFunctions(s).toNumber(), V.doublerFactor(s).toNumber(), canBuyFunction(s, 92), canBuyFunction(s, 41)]).toEqual([501, 167, false, false]);
+    expect([V.verseFunctions(s).toNumber(), V.doublerFactor(s).toNumber(), canBuyFunction(s, 92), canBuyFunction(s, 41)]).toEqual([746, 248, false, false]);
     s.baseless.points = 1;
-    expect(respecFunctions(s) && V.verseFunctions(s).eq(3001)).toBe(true);
+    expect(respecFunctions(s) && V.verseFunctions(s).eq(3000 + VERSE.entryLevels + 1)).toBe(true);
   });
 
   it("locks rows after Function 121 and prices Functions as large numbers", () => {

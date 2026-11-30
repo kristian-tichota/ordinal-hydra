@@ -53,4 +53,4 @@ Continuous play from a new save, in hours (`--om` against the default; the refer
 | Omega Challenges, level 100 | 4023, – | 456, 520 |
 | Level 616 and the 90 portal achievements | – | 1441 |
 
-Past the portal achievements, best Incrementy stays below 10⁵⁴⁰ and the Dark Manifold and ℵω levels below the about 238 that the Incrementyverse needs for Doublers to outgrow their cost, so no run reaches the end from a new save. From a prepared portal save, `--from verse` ends the game after 84.8 h (reference) and 18.8 h (strongest). Factor Shifts 2 to 4 are slower than the reference because the clock starts at ×0.2.
+Past the portal achievements, the bot reaches 10⁵⁴⁰ best Incrementy, but its Dark Manifold and ℵω levels stay near 230, below the 245 the portal needs, so no run reaches the end from a new save. From a prepared portal save, `--from verse` ends the game after 95.4 h (reference) and 21.1 h (strongest). Factor Shifts 2 to 4 are slower than the reference because the clock starts at ×0.2.

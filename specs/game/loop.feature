@@ -53,6 +53,11 @@ Feature: Ordinal loop
     Then the cost tables and time walls match Ordinal Markup
     And offline time is applied on load
 
+  Scenario: Incrementyverse entry
+    Given the portal is open but the Dark Manifold and ℵω levels are below the entry level
+    Then the Incrementyverse cannot be entered
+    And every entry starts from the same state, so waiting longer gives no advantage
+
   Scenario: Incrementyverse ordinal
     Given the player is inside the Incrementyverse
     Then the header and the hydra show the Incrementyverse ordinal as Ordinal Markup writes it, up to ψ(Ω₂Ω2)

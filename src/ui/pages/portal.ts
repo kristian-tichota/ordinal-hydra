@@ -13,12 +13,14 @@ const ENTRY_HTML = fmt(ENTRY);
 const met = (ok: boolean): string => (ok ? " ✓" : "");
 const bestHtml = (best: Decimal): string => `<b>${fmt(best)}</b> / ${ENTRY_HTML}${met(best.gte(ENTRY))}`;
 const achievementsText = (n: number): string => `${n} / ${PORTAL_ACHIEVEMENTS}${met(n >= PORTAL_ACHIEVEMENTS)}`;
+const levelsText = (n: number): string => `${n} / ${VERSE.entryLevels}${met(n >= VERSE.entryLevels)}`;
 
-/** Creates the Portal view: both entry requirements and a two-press entry. */
+/** Creates the Portal view: the entry requirements and a two-press entry. */
 export function portalView(game: Game, confirm: Confirm): View {
   const root = h("div");
   const best = line(root, "Best Incrementy");
   const achievements = line(root, "Achievements");
+  const levels = line(root, "Dark Manifold and ℵω levels");
   const enter = confirm.button("Enter the Incrementyverse", { name: "Incrementyverse", act: () => game.enterVerse(), enabled: canEnterVerse, cls: "gold" });
   root.append(put(h("div", "row"), enter.el));
 
@@ -27,6 +29,7 @@ export function portalView(game: Game, confirm: Confirm): View {
     update: (s) => {
       setHtmlOf(best.value, s.bestIncrementy, bestHtml);
       setTextOf(achievements.value, s.records.achievements.length, achievementsText);
+      setTextOf(levels.value, s.sing.dm + s.sing.nw, levelsText);
       enter.update(s);
     },
   };

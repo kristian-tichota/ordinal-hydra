@@ -9,16 +9,22 @@ import { stepEngine } from "./fractal";
 import { IUP_COSTS, autoSpeed, automationMult, hasVerseUpgrade, isVerseFunction, orbSpeed, verseIupCost, verseMult, verseRate, verseUpgradeCost } from "./rules";
 
 const ENTRY_BEST = new Decimal(VERSE.entryIncrementy);
+const ENTRY_UPGRADES = VERSE.iupCosts.map((c) => Math.floor(ENTRY_BEST.log10().toNumber() / Math.log10(c)));
 const AUTO_STOP = new OmegaNum(VERSE.autoStop);
 const PAY_BELOW = new OmegaNum(VERSE.payBelow);
 const mainFunction = (id: number): boolean => !isVerseFunction(id);
 
 /** True once the Portal Function was bought, with 90 achievements and 1e540 best Incrementy. */
-export function canEnterVerse(s: State): boolean {
+export function portalOpen(s: State): boolean {
   return !s.verse.active && hadFunction(s, VERSE.portalFunction) && s.records.achievements.length >= PORTAL_ACHIEVEMENTS && s.bestIncrementy.gte(ENTRY_BEST);
 }
 
-/** Leaves any Challenge and freezes the main game for good; Incrementy restarts at 1e540. */
+/** True once the portal is open and the Dark Manifold and ℵω levels reach the entry level. */
+export function canEnterVerse(s: State): boolean {
+  return portalOpen(s) && s.sing.dm + s.sing.nw >= VERSE.entryLevels;
+}
+
+/** Leaves any Challenge and freezes the main game for good; every entry starts from the same state. */
 export function enterVerse(s: State): boolean {
   if (!canEnterVerse(s)) return false;
   exitOmega(s);
@@ -26,8 +32,8 @@ export function enterVerse(s: State): boolean {
   const v = s.verse;
   v.active = true;
   v.incrementy = new OmegaNum(VERSE.entryIncrementy);
-  for (let i = 0; i < v.iups.length; i++) v.iups[i] = new OmegaNum(s.iups[i]);
-  s.sing.bought = s.sing.bought.filter(isVerseFunction);
+  for (let i = 0; i < v.iups.length; i++) v.iups[i] = new OmegaNum(ENTRY_UPGRADES[i]);
+  s.sing.bought = [];
   return true;
 }
 

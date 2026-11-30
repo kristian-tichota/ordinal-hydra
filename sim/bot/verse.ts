@@ -8,6 +8,7 @@ import {
   buyVerseUpgrade,
   canBuyMachine,
   canEnterVerse,
+  portalOpen,
   canFractalShift,
   enterVerse,
   fractalShift,
@@ -59,9 +60,10 @@ export class VersePolicy {
   /** Returns true while the main game is frozen. */
   step(s: State): boolean {
     if (!s.verse.active) {
-      if (!canEnterVerse(s)) return false;
+      if (!portalOpen(s)) return false;
       while (raiseSingularity(s, "dm"));
       while (raiseSingularity(s, "nw"));
+      if (!canEnterVerse(s)) return false;
       enterVerse(s);
       this.journal.first(s.playedMs, "incrementyverse");
     }
