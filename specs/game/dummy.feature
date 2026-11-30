@@ -7,7 +7,8 @@ Feature: Dummy
     And the main game keeps running and the dummy pays nothing
 
   Scenario: Look
-    Then the dummy is a stiff ink hydra on a post with eyeless heads, pinned knots, and no moods
+    Then the dummy is a stiff pastel cloth hydra on a post, with the hydra's slit-eyed heads and stitched seams
+    And it never sways or changes mood; its heads only blink slowly
 
   Scenario: Encountered unlocks
     Then Label opens with labelled hydras, Brand with Brand puzzles or a Torch opponent, Drain with Drain puzzles
