@@ -1,6 +1,6 @@
 import { DUMMY_LIMITS, DUMMY_START, LAWS, MILESTONES, OPPONENTS, PUZZLES, STEADY } from "../config";
 import type { Regrowth } from "../math/battle";
-import { termHtml } from "../math/buchholz";
+import { norm, termHtml } from "../math/buchholz";
 import { type Cut, type Hy, chainTo, cut, demote, maxLabel, node, ordOf, parse, termOf } from "../math/cut";
 import { toHtml } from "../math/ordinal";
 import { gateMet } from "./arena";
@@ -62,13 +62,13 @@ const CNF_TERMS = 4;
 const CNF_SHORT = 2;
 const PSI_SHORT = 3;
 
-/** Returns the ordinal a dummy stands for in the game's notation, full and abbreviated: Cantor normal form when plain, else its Buchholz term. */
+/** Returns the ordinal a dummy stands for in the game's notation, full and abbreviated: Cantor normal form when plain, else the normal form of its Buchholz value. */
 export function dummyTerm(root: Hy): readonly [string, string] {
   if (maxLabel(root) === 0) {
     const o = ordOf(root);
     return [toHtml(o, CNF_TERMS), toHtml(o, CNF_SHORT, CNF_SHORT)];
   }
-  const b = termOf(root);
+  const b = norm(termOf(root));
   return [termHtml(b), termHtml(b, PSI_SHORT)];
 }
 
