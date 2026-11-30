@@ -48,9 +48,20 @@ export function dynamicValue(s: State): number {
   return Math.pow(s.dynamic * manifoldEffect(s), dynamicPower(s));
 }
 
+const multKey = { power: NaN, scale: NaN, exponent: 1, factor: 1 };
+
 /** Returns the Tier 2 multiplier for an Incrementy amount given as log10(amount + 10). */
 export function incrementyMultAt(s: State, log: number): number {
-  const m = Math.pow(log, Math.pow(INCREMENTY.powerStep, s.iups[0])) * Math.pow(1.2, s.iups[2]) * INCREMENTY.multBase;
+  const k = multKey;
+  if (s.iups[0] !== k.power) {
+    k.power = s.iups[0];
+    k.exponent = Math.pow(INCREMENTY.powerStep, k.power);
+  }
+  if (s.iups[2] !== k.scale) {
+    k.scale = s.iups[2];
+    k.factor = Math.pow(1.2, k.scale);
+  }
+  const m = Math.pow(log, k.exponent) * k.factor * INCREMENTY.multBase;
   return Math.min(INCREMENTY.multCap, m);
 }
 
@@ -84,10 +95,19 @@ export function incrementyRate(s: State): Decimal {
   return lg === -Infinity ? new Decimal(0) : Decimal.pow10(lg);
 }
 
+const costKeys = INCREMENTY_UPGRADES.map(() => ({ level: NaN, steep: NaN, value: new Decimal(0) }));
+
+/** Returns Incrementy upgrade i's price; the shared result must not be changed in place. */
 export function incrementyCost(s: State, i: number): Decimal {
-  const cost = INCREMENTY_UPGRADES[i].cost;
   const steep = i === 1 && s.omega.active === 4 ? 2 : 1;
-  return INCREMENTY_UPGRADES[i].repeat ? powBig(cost, (s.iups[i] + 1) * steep) : new Decimal(cost);
+  const k = costKeys[i];
+  if (s.iups[i] !== k.level || steep !== k.steep) {
+    const cost = INCREMENTY_UPGRADES[i].cost;
+    k.level = s.iups[i];
+    k.steep = steep;
+    k.value = INCREMENTY_UPGRADES[i].repeat ? powBig(cost, (s.iups[i] + 1) * steep) : new Decimal(cost);
+  }
+  return k.value;
 }
 
 export function manifoldGoal(s: State): number {

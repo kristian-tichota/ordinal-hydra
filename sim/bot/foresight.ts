@@ -1,9 +1,9 @@
 import { COLLAPSE, KEY_UPGRADES, UPGRADES } from "../../src/config";
 import { canEnter, ratchetCardinals } from "../../src/game/actions";
 import { boosters, completionSum, has, milestone, sluggish, spentBoosters } from "../../src/game/rules";
-import type { State } from "../../src/game/state";
+import { type Copy, Fleet, type Goal } from "./fleet";
 import { CHALLENGE_BUILDS, nearBuilds } from "./loadouts";
-import type { Player } from "./player";
+import type { Player, Seed } from "./player";
 import { TIER_3 } from "./shared";
 
 const CHUNK_MS = 60_000;
@@ -41,7 +41,7 @@ interface Step {
 interface Trial {
   c: number;
   list: readonly number[];
-  p: Player;
+  p: Copy;
   at: number;
 }
 
@@ -150,18 +150,25 @@ export class Foresight {
   build(): void {
     const { s } = this.owner;
     if (s.challenge !== 0 || !s.boostUnlocked || s.boosts + 1 >= this.owner.collapsing.cap(s)) return;
-    const boosts = s.boosts;
-    const forks = nearBuilds(this.owner.loadout.main).map((list) => {
-      const p = this.owner.fork();
-      p.loadout.main = list;
-      p.loadout.equip(p.s, 0);
-      return { list, p };
-    });
+    const fleet = new Fleet();
+    try {
+      this.race(fleet);
+    } finally {
+      fleet.close();
+    }
+  }
+
+  private race(fleet: Fleet): void {
+    const { s } = this.owner;
+    const seed = this.owner.seed();
+    const forks = nearBuilds(this.owner.loadout.main).map((list) => ({ list, p: fleet.add(seed, 0, undefined, list) }));
+    const goal: Goal = { kind: "boost", boosts: s.boosts, capped: false };
     const t0 = s.playedMs;
     for (let chunk = CHUNK_MS, t = t0 + chunk; t <= t0 + HORIZON_MS; chunk = Math.min(2 * chunk, MAX_CHUNK_MS), t += chunk) {
       let best: { list: readonly number[]; at: number } | null = null;
+      fleet.prefetch(forks.map((f) => ({ copy: f.p, goal, end: t })));
       for (const f of forks) {
-        const at = f.p.until((x) => x.boosts > boosts, t);
+        const at = f.p.until(goal, t);
         if (at < Infinity && (!best || at < best.at)) best = { list: f.list, at };
       }
       if (best) {
@@ -190,25 +197,38 @@ export class Foresight {
         return true;
       }
     }
+    const fleet = new Fleet();
+    try {
+      return this.choose(fleet, capped);
+    } finally {
+      fleet.close();
+    }
+  }
+
+  private choose(fleet: Fleet, capped: boolean): boolean {
+    const { s } = this.owner;
     const boosts = s.boosts;
     const t0 = s.playedMs;
     const urgent = GATES.some((u) => !has(s, u) && boosters(s) + spentBoosters(s) >= UPGRADES[u - 1].cost && completionSum(s) < (UPGRADES[u - 1].completions ?? 0)) || (s.boosts >= COLLAPSE.bhoBoosts && milestone(s, TIER_3));
-    const trials: Trial[] = [];
+    const seed = this.owner.seed();
+    const main = fleet.add(seed);
+    const forked: Trial[] = [];
     for (const c of CHALLENGE_IDS) {
       if (!canEnter(s, c) || !this.owner.challenges.retry(s, c)) continue;
-      for (const list of CHALLENGE_BUILDS[c] ?? []) {
-        const p = this.owner.fork(c, list);
-        if (p.s.challenge === c) trials.push({ c, list, p, at: Infinity });
-      }
+      for (const list of CHALLENGE_BUILDS[c] ?? []) forked.push({ c, list, p: fleet.add(seed, c, list), at: Infinity });
     }
+    if (forked.length === 0) return false;
+    fleet.settle();
+    const trials = forked.filter((x) => x.p.challenge === x.c);
     if (trials.length === 0) return false;
-    const main = this.owner.fork();
-    const boosted = (x: State): boolean => x.boosts > boosts || (capped && x.collapse.peak);
-    const completed = (c: number) => (x: State): boolean => x.completions[c - 1] > s.completions[c - 1];
+    const boosted: Goal = { kind: "boost", boosts, capped };
+    const completed = (c: number): Goal => ({ kind: "complete", c, done: s.completions[c - 1] });
     let boostAt = Infinity;
     let horizon = capped ? Math.min(t0 + ATTEMPT_HORIZON_MS, Math.max(t0 + CHUNK_MS, this.owner.collapsing.giveUp)) : t0 + HORIZON_MS;
     for (let chunk = CHUNK_MS, t = t0 + chunk; ; chunk = Math.min(2 * chunk, MAX_CHUNK_MS), t += chunk) {
       const end = Math.min(t, horizon);
+      const open = trials.filter((x) => x.at === Infinity && !trials.some((y) => y.c === x.c && y.at < Infinity));
+      fleet.prefetch([...(boostAt === Infinity ? [{ copy: main, goal: boosted, end }] : []), ...open.map((x) => ({ copy: x.p, goal: completed(x.c), end }))]);
       if (boostAt === Infinity) {
         boostAt = main.until(boosted, end);
         if (!urgent) horizon = Math.min(horizon, boostAt);
@@ -225,6 +245,7 @@ export class Foresight {
     let later: Trial | null = null;
     if (boostAt < Infinity && !urgent && pick.at - t0 > QUICK_MS) {
       let best = Infinity;
+      let mainSeed: Seed | undefined;
       pick = null;
       for (const x of ready) {
         const after = x.p.until(boosted, Math.min(best, t0 + 2 * HORIZON_MS));
@@ -232,8 +253,9 @@ export class Foresight {
           best = after;
           pick = x;
         }
-        const first = main.fork(x.c, x.list);
-        if (first.s.challenge !== x.c) continue;
+        const first = fleet.add((mainSeed ??= main.seed()), x.c, x.list);
+        fleet.settle();
+        if (first.challenge !== x.c) continue;
         const then = first.until(completed(x.c), Math.min(best, t0 + 2 * HORIZON_MS));
         if (then < best) {
           best = then;

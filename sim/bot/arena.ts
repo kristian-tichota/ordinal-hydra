@@ -3,10 +3,11 @@ import { buyBrood, buyGift, buyLaw, buySteady, canDuel, fight, gateMet, goalStre
 import type { State } from "../../src/game/state";
 import { type GiftMode, cmpStrength, strengthText } from "../../src/math/battle";
 import { type Ord, cmp } from "../../src/math/ordinal";
+import { duels } from "./fleet";
 import type { Journal } from "./journal";
 
 /** A loadout: regrowth rung, worn Aspect mask, Gift rank, and mode. */
-interface Build {
+export interface Build {
   rung: number;
   worn: number;
   rank: number;
@@ -106,17 +107,22 @@ function buyInto(s: State, b: Build): void {
 const searched = new WeakMap<State, Map<Style, { ord: Ord | null; key: string; at: number }>>();
 const RESEARCH_MS = 300_000;
 
+/** Whether a build wins an opponent's next tier. */
+export function wins(s: State, id: Style, b: Build): boolean {
+  return cmpStrength(trial(s, id, b), goalStrength(nextTier(s, id)!.goal)) >= 0;
+}
+
 /** Finds the cheapest build within the earned Laurels that wins an opponent's next tier. */
 function winningBuild(s: State, id: Style): Build | null {
-  const tier = nextTier(s, id)!;
-  const goal = goalStrength(tier.goal);
   const list = builds(s, laurelsEarned(s));
+  const won = duels(s, id, list);
   let best: Build | null = null;
   let bestCost = Infinity;
-  for (const b of list) {
+  for (let k = 0; k < list.length; k++) {
+    const b = list[k];
     const c = owns(s, b) ? 0 : extraCost(s, b) <= laurels(s) ? extraCost(s, b) : 1000 + buildCost(b);
     if (c >= bestCost) continue;
-    if (cmpStrength(trial(s, id, b), goal) >= 0) {
+    if (won ? won[k] : wins(s, id, b)) {
       best = b;
       bestCost = c;
     }

@@ -44,6 +44,19 @@ export const CHALLENGE_BUILDS: Readonly<Record<number, readonly (readonly number
   }).map(([c, list]) => [c, list.map(build)]),
 );
 
+const LISTS: readonly (readonly number[])[] = [...BUILT.values(), ...Object.values(CHALLENGE_BUILDS).flat()];
+
+/** Returns the index of a known build, so a worker thread finds the same list. */
+export function listId(list: readonly number[]): number {
+  const i = LISTS.indexOf(list);
+  if (i < 0) throw new Error(`unknown build ${list.join(",")}`);
+  return i;
+}
+
+export function listAt(i: number): readonly number[] {
+  return LISTS[i];
+}
+
 /** Holds the Booster upgrade priority list a player follows for the current goal. */
 export class Loadout {
   private list: readonly number[] = BUILT.get(MAIN_KEY) as readonly number[];

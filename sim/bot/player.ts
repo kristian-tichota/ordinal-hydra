@@ -14,7 +14,7 @@ import { OmegaPolicy } from "./omega";
 import { SingularityPolicy } from "./singularity";
 import { VersePolicy } from "./verse";
 import { Journal, clock } from "./journal";
-import { Loadout } from "./loadouts";
+import { Loadout, listAt, listId } from "./loadouts";
 import { BURST_MS, MIN_GAIN, TIER_3 } from "./shared";
 import { TreePolicy, plannerOf } from "./tree";
 
@@ -24,6 +24,17 @@ const VERSE_DT = 250;
 const LATE_DT = 250;
 const NEAR_PSI_S = 7200;
 const NOTED_BOOSTS = 30;
+
+/** What a fork copies from a player, as plain data a worker thread can rebuild. */
+export interface Seed {
+  habits: Habits;
+  state: string;
+  wall: number;
+  awakeUntil: number;
+  main: number;
+  attempting: boolean;
+  giveUp: number;
+}
 
 /** A simulated player that sees what the interface shows and acts at human speed. */
 export class Player {
@@ -201,13 +212,24 @@ export class Player {
 
   /** Copies the player without Arena or puzzles, optionally inside Challenge c or with lookahead. */
   fork(c = 0, list?: readonly number[], look = false): Player {
-    const p = new Player({ ...this.habits, arena: false, puzzleMs: Infinity, plan: "root" }, false, deserialize(serialize(this.s)), look);
-    p.wall = this.wall;
-    p.awakeUntil = this.awakeUntil;
+    return Player.sprout(this.seed(), c, list, look);
+  }
+
+  /** Returns what a fork starts from. */
+  seed(): Seed {
+    const { attempting, giveUp } = this.collapsing;
+    return { habits: { ...this.habits, arena: false, puzzleMs: Infinity, plan: "root" }, state: serialize(this.s), wall: this.wall, awakeUntil: this.awakeUntil, main: listId(this.loadout.main), attempting, giveUp };
+  }
+
+  /** Builds a fork from a seed, optionally inside Challenge c or with lookahead. */
+  static sprout(seed: Seed, c = 0, list?: readonly number[], look = false): Player {
+    const p = new Player({ ...seed.habits }, false, deserialize(seed.state), look);
+    p.wall = seed.wall;
+    p.awakeUntil = seed.awakeUntil;
     p.dt = FORK_DT;
-    p.loadout.main = this.loadout.main;
-    p.collapsing.attempting = this.collapsing.attempting;
-    p.collapsing.giveUp = this.collapsing.giveUp;
+    p.loadout.main = listAt(seed.main);
+    p.collapsing.attempting = seed.attempting;
+    p.collapsing.giveUp = seed.giveUp;
     if (c > 0) p.challenges.commit(p.s, c, Infinity, list);
     return p;
   }

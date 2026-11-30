@@ -97,6 +97,40 @@ export function achievementId(row: number, col: number): number {
 
 const owned = new Uint8Array(achievementId(ROWS.length, 0));
 const rowOwned = new Uint8Array(ROWS.length);
+const ownedFrom = { list: null as readonly number[] | null, length: 0 };
+
+/** Marks the achievements of a list as owned, reading only entries appended since the last call on the same list. */
+function syncOwned(list: readonly number[]): void {
+  const k = ownedFrom;
+  if (list !== k.list || list.length < k.length) {
+    owned.fill(0);
+    rowOwned.fill(0);
+    k.list = list;
+    k.length = 0;
+  }
+  for (let i = k.length; i < list.length; i++) {
+    const id = list[i];
+    if (id < 0 || id >= owned.length || owned[id]) continue;
+    owned[id] = 1;
+    rowOwned[Math.floor((id - 1) / 10)]++;
+  }
+  k.length = list.length;
+}
+
+const rowsFrom = { list: null as readonly number[] | null, length: 0, mask: 0 };
+
+/** Returns the opened rows as bits, reading only entries appended since the last call on the same list. */
+function openedRows(list: readonly number[]): number {
+  const k = rowsFrom;
+  if (list !== k.list || list.length < k.length) {
+    k.list = list;
+    k.length = 0;
+    k.mask = 0;
+  }
+  for (let i = k.length; i < list.length; i++) if (Number.isInteger(list[i]) && list[i] >= 0 && list[i] < 31) k.mask |= 1 << list[i];
+  k.length = list.length;
+  return k.mask;
+}
 
 
 const thresholds = new Map<number, Float64Array>();
@@ -133,15 +167,10 @@ export function stepRecords(s: State, ms: number): void {
   if (r.ms < RECORD_MS) return;
   r.ms = 0;
   const verse = inVerse(s);
-  owned.fill(0);
-  rowOwned.fill(0);
-  for (const id of r.achievements) {
-    if (id < 0 || id >= owned.length || owned[id]) continue;
-    owned[id] = 1;
-    rowOwned[Math.floor((id - 1) / 10)]++;
-  }
+  syncOwned(r.achievements);
+  const opened = openedRows(r.rows);
   for (let row = 0; row < ROWS.length; row++) {
-    if (!r.rows.includes(row + 1)) {
+    if (!(opened & (1 << (row + 1)))) {
       if (!ROWS[row].open(s) && !(verse && row < GRANTED_ROWS)) continue;
       r.rows.push(row + 1);
     }

@@ -111,11 +111,35 @@ export function canMarkup(s: State): boolean {
   return s.ord >= b ** 3 || smallNumber(s.ord, s.over, b) >= markupNumber(s);
 }
 
+/** The factors of passive OP around the ℵ₃ multiplier; flat is 0 when nothing earns it. */
+export interface PassiveParts {
+  five: number;
+  flat: number;
+  base: number;
+  fn: number;
+  omega: number;
+}
+
+/** Fills the passive OP factors at a shift count, so callers can reuse them while ℵ₃ grows. */
+export function passiveParts(s: State, shifts: number, out: PassiveParts): PassiveParts {
+  out.flat = (has(s, 7) ? CORE.passiveOp : 0) + (milestone(s, 15) ? COLLAPSE.passiveOp : 0);
+  if (out.flat === 0) return out;
+  out.five = has(s, 5) ? Math.pow(5, inChal(s, 1) ? 4 : 1) : 1;
+  out.base = has(s, 19) && baseAt(s, shifts) <= 5.5 ? 666666 : 1;
+  out.fn = hasFunction(s, 42) ? 4 : 1;
+  out.omega = Math.max(omegaSum(s), 1);
+  return out;
+}
+
+/** Returns passive OP from its factors and an ℵ₃ multiplier, multiplied in one fixed order. */
+export function passiveFrom(p: PassiveParts, mult: number): number {
+  return p.flat === 0 ? 0 : p.five * mult * p.flat * p.base * p.fn * p.omega;
+}
+
+const passive: PassiveParts = { five: 1, flat: 0, base: 1, fn: 1, omega: 1 };
+
 export function passiveOp(s: State, shifts = s.shifts): number {
-  const flat = (has(s, 7) ? CORE.passiveOp : 0) + (milestone(s, 15) ? COLLAPSE.passiveOp : 0);
-  if (flat === 0) return 0;
-  const five = has(s, 5) ? Math.pow(5, inChal(s, 1) ? 4 : 1) : 1;
-  return five * s.collapse.mult[2] * flat * (has(s, 19) && baseAt(s, shifts) <= 5.5 ? 666666 : 1) * (hasFunction(s, 42) ? 4 : 1) * Math.max(omegaSum(s), 1);
+  return passiveFrom(passiveParts(s, shifts, passive), s.collapse.mult[2]);
 }
 
 export function atPeak(s: State): boolean {

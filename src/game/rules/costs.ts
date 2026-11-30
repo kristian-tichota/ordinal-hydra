@@ -73,9 +73,17 @@ export function boostBulk(s: State): number {
   return n;
 }
 
+const capKey = { b: NaN, wide: false, value: 0 };
+
 /** Returns the Challenge 8 ordinal cap at base b, b times higher when wide. */
 export function eightCapOrd(b: number, wide: boolean): number {
-  return b ** (3 * b + (wide ? b : 0));
+  const k = capKey;
+  if (b !== k.b || wide !== k.wide) {
+    k.b = b;
+    k.wide = wide;
+    k.value = b ** (3 * b + (wide ? b : 0));
+  }
+  return k.value;
 }
 
 /** Returns the Challenge 8 goal after the given completions. */

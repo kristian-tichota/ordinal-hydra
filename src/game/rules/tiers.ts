@@ -68,9 +68,21 @@ function darkTier(s: State): number {
   return tierKey.value;
 }
 
+const potencyKey = { level: NaN, value: 1 };
+
+/** Returns Dark Upgrade 1's factor on decrementy's drain. */
+function potency(s: State): number {
+  const level = s.dark.ups[0];
+  if (level !== potencyKey.level) {
+    potencyKey.level = level;
+    potencyKey.value = Math.pow(DARK.potency, level);
+  }
+  return potencyKey.value;
+}
+
 /** Returns the Tier 1 multiplier without Factors. */
 export function tier1Base(s: State): number {
-  const drain = inChal(s, 8) ? Math.pow(10, s.decrementy * Math.pow(DARK.potency, s.dark.ups[0])) : 1;
+  const drain = inChal(s, 8) ? Math.pow(10, s.decrementy * potency(s)) : 1;
   return (boosterBoost(s) * challengeMult(s) * dynamicValue(s) * quadrupler(s) * treeTierMult(s) * s.collapse.mult[0] * opBoost(s) * darkTier(s)) / drain;
 }
 
