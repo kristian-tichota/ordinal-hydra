@@ -52,3 +52,8 @@ Feature: Ordinal loop
   Scenario: Original pacing
     Then the cost tables and time walls match Ordinal Markup
     And offline time is applied on load
+
+  Scenario: Incrementyverse ordinal
+    Given the player is inside the Incrementyverse
+    Then the header and the hydra show the Incrementyverse ordinal as Ordinal Markup writes it, up to ψ(Ω₂Ω2)
+    And a Fractal Shift restarts it

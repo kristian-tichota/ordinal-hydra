@@ -1,5 +1,6 @@
 import * as Bu from "./buchholz";
-import { OMEGA, ONE, type Ord, isOne, nat, omegaPow, toHtml } from "./ordinal";
+import { OmegaNum } from "./hyper";
+import { OMEGA, ONE, type Ord, fromInt, isOne, nat, omegaPow, toHtml } from "./ordinal";
 
 export const PSI_UNIT = 1e270;
 export const PSI_START = 4e270;
@@ -334,7 +335,7 @@ export function psiTerm(ord: number, floor = -Infinity, depth = 0): Bu.B {
 }
 
 /** Builds the hydra of a Buchholz term; a node's label is its cardinal level. */
-function treeOfTerm(b: Bu.B): PNode {
+export function termTree(b: Bu.B): PNode {
   return { label: 0, kids: kidsOfTerm(b) };
 }
 
@@ -358,6 +359,41 @@ export function cappedTree(b: Bu.B, budget: number, largestFirst: boolean): PNod
 
 /** Builds the Buchholz hydra of a post-epsilon ordinal without remainders below 10^floor. */
 export function psiTree(ord: number, floor = -Infinity): PNode {
-  if (ord >= BHO * (1 - 1e-9)) return treeOfTerm(psiTerm(ord, floor));
+  if (ord >= BHO * (1 - 1e-9)) return termTree(psiTerm(ord, floor));
   return { label: 0, kids: [{ label: 0, kids: termKids(termOf(decompose(ord, floor))) }] };
+}
+
+/** Incrementyverse ordinal slot from which Ordinal Markup writes ψ(Ω₂Ω2), the top of its notation. */
+export const VERSE_TOP = OmegaNum.pow(3, OmegaNum.pow(3, 3 ** 26 + 10 / 3).add(27));
+const VERSE_CNF = 3 ** 27;
+const VERSE_TERMS = 4;
+const VERSE_TOP_TERM = Bu.psi(0, Bu.mul(W2W, Bu.nat(2)));
+
+/** Rewrites a Cantor normal form with Ω in place of ω. */
+function bigCnf(o: Ord): Bu.B {
+  let out: Bu.B = Bu.ZERO;
+  for (const t of o) out = Bu.add(out, Bu.mul(powW(bigCnf(t.exp)), Bu.nat(t.coef)));
+  return out;
+}
+
+/** Returns Ordinal Markup's slot term: base-3 Ω powers below 3²⁷, then nested ψ₁(Ω₂Ω + …). */
+function verseSlot(x: OmegaNum, layer: number): Bu.B {
+  if (x.lt(VERSE_CNF)) return bigCnf(fromInt(Math.max(0, x.toNumber()), 3, VERSE_TERMS));
+  let next = x.logBase(3).sub(27);
+  if (layer === 0) next = next.logBase(3).sub(10 / 3).floor().mul(3);
+  const nest = lift(verseSlot(next.floor().max(0), layer + 1));
+  return layer === 0 ? Bu.add(W2W, lift(nest)) : nest;
+}
+
+let verseOrd: OmegaNum | null = null;
+let verseB: Bu.B = Bu.ZERO;
+
+/** Returns the Buchholz term Ordinal Markup shows for the Incrementyverse ordinal; Ω once it is infinite. */
+export function verseTerm(ord: OmegaNum): Bu.B {
+  if (ord === verseOrd) return verseB;
+  verseOrd = ord;
+  if (!ord.isFinite()) return (verseB = W1);
+  const slot = ord.div(4).floor();
+  verseB = slot.gte(VERSE_TOP) ? VERSE_TOP_TERM : Bu.psi(0, verseSlot(slot, 0));
+  return verseB;
 }

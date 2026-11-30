@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import * as Bu from "../../src/math/buchholz";
 import { slowKey } from "../../src/math/battle";
-import { BHO, MARKS, type PNode, PSI_START, markValue, psiHtml, psiTerm, psiTree } from "../../src/math/psi";
+import { OmegaNum } from "../../src/math/hyper";
+import { BHO, MARKS, type PNode, PSI_START, VERSE_TOP, markValue, psiHtml, psiTerm, psiTree, verseTerm } from "../../src/math/psi";
 
 const strip = (s: string) => s.replace(/<sup>/g, "^(").replace(/<\/sup>/g, ")").replace(/<[^>]+>/g, "");
 const shape = (n: PNode): string => `${["0", "Ω", "Ω₂"][n.label]}${(n.copies ?? 1) > 1 ? `×${n.copies}` : ""}[${n.kids.map(shape).join("")}]`;
@@ -98,5 +99,15 @@ describe("post-epsilon ordinals", () => {
   it("labels ordinals past the BHO with Ordinal Markup's marks", () => {
     const plain = (x: number) => psiHtml(BHO * x).replace(/<\/?su[pb]>/g, "");
     expect([plain(1), plain(2), plain(86), plain(1e6)]).toEqual(["BHO", "ψ(Ω2Ω+ψ1(Ω2Ω))", "ψ(Ω2Ω+ψ1(Ω2Ω+ψ1(Ω2Ω)))", "Hacker Alert "]);
+  });
+
+  it("writes the Incrementyverse ordinal as Ordinal Markup does, rising to ψ(Ω₂Ω2) and Ω", () => {
+    const text = (x: number | string | OmegaNum) => strip(Bu.termHtml(verseTerm(x instanceof OmegaNum ? x : new OmegaNum(x))));
+    expect([text(0), text(12), text(40)]).toEqual(["1", "ψ(Ω)", "ψ(Ω^(2)+1)"]);
+    expect(text("1e1000")).toBe("ψ(Ω2Ω+ψ1(Ω2Ω+ψ1(Ω2Ω+Ω^(2))))");
+    expect([text(VERSE_TOP.mul(4)), text(Infinity)]).toEqual(["ψ(Ω2Ω2)", "Ω"]);
+    const xs = [0, 4, 40, 4 * 3 ** 26, "1e1000", "1e24520", "ee1001493", "ee10008634235", "eee12", VERSE_TOP.mul(4)];
+    const terms = xs.map((x) => verseTerm(x instanceof OmegaNum ? x : new OmegaNum(x)));
+    for (let i = 1; i < terms.length; i++) expect(Bu.cmp(terms[i], terms[i - 1])).toBeGreaterThan(0);
   });
 });

@@ -8,7 +8,7 @@ import { type State, deserialize, fresh, serialize } from "../../src/game/state"
 import { tick } from "../../src/game/tick";
 import * as V from "../../src/game/verse";
 import { stepEngine } from "../../src/game/verse/fractal";
-import { LEVEL_GOAL } from "../../src/game/verse/rules";
+import { VERSE_TOP } from "../../src/math/psi";
 import { OmegaNum, arrowIncrease, hugeText } from "../../src/math/hyper";
 
 const big = (x: number | string): OmegaNum => new OmegaNum(x);
@@ -215,7 +215,7 @@ describe("incrementyverse records", () => {
     s.verse.incrementy = big("10^^10");
     stepRecords(s, 250);
     expect([s.records.achievements.length, s.records.rows.length, ordinalLevel(s), s.records.bestLevel]).toEqual([95, 10, 154, 154]);
-    s.verse.ord = LEVEL_GOAL;
+    s.verse.ord = VERSE_TOP;
     expect(ordinalLevel(s)).toBe(155);
     s.verse.ord = big(Infinity);
     expect(ordinalLevel(s)).toBe(156);

@@ -2,10 +2,11 @@ import type { Application, Ticker } from "pixi.js";
 import { VIEW } from "../config";
 import { canComplete } from "../game/actions";
 import { arenaOpen, wornMask } from "../game/arena";
-import { base, psiMode } from "../game/rules";
+import { base, inVerse, psiMode } from "../game/rules";
 import { type State, save } from "../game/state";
 import { offline, play } from "../game/tick";
-import { psiTree } from "../math/psi";
+import { type B, cmp } from "../math/buchholz";
+import { psiTree, termTree, verseTerm } from "../math/psi";
 import { awayText, holdings } from "../ui/status";
 import { challengeIntensity } from "../view/challenge";
 import type { Fx } from "../view/fx";
@@ -63,6 +64,9 @@ class Loop {
   private simOrd = -1;
   private simOver = -1;
   private failed = false;
+  private verseNext: B | null = null;
+  private verseShown: B | null = null;
+  private verseAt = -Infinity;
 
   constructor(
     private readonly app: Application,
@@ -157,7 +161,7 @@ class Loop {
     const { game, pace, view, pointer } = this;
     const s = game.s;
     const psi = psiMode(s);
-    const changed = pace.step(s.ord, s.over, psi ? 3 : base(s), psi, dt, acted);
+    const changed = inVerse(s) ? this.verseDue() : pace.step(s.ord, s.over, psi ? 3 : base(s), psi, dt, acted);
     this.stale ||= changed;
     const scene = this.scene();
     game.gardenShow.setShown(scene === GARDEN);
@@ -176,9 +180,20 @@ class Loop {
     this.fx.update(dt);
   }
 
+  /** Takes the next Incrementyverse term once the rebuild gap has passed. */
+  private verseDue(): boolean {
+    if (!this.verseNext || this.time - this.verseAt < VIEW.verseGap) return false;
+    this.verseShown = this.verseNext;
+    this.verseNext = null;
+    this.verseAt = this.time;
+    return true;
+  }
+
   private rebuild(): void {
     const { pace, buf } = this;
-    if (pace.psi) buildPsi(buf, psiTree(pace.ord, pace.floor));
+    const s = this.game.s;
+    if (inVerse(s)) buildPsi(buf, termTree(this.verseShown ?? verseTerm(s.verse.ord)));
+    else if (pace.psi) buildPsi(buf, psiTree(pace.ord, pace.floor));
     else buildNumber(buf, pace.ord, pace.over, pace.base, pace.lump);
     this.view.apply(buf, true);
   }
@@ -186,6 +201,10 @@ class Loop {
   private refreshHud(now: number): void {
     const { game, view } = this;
     const s = game.s;
+    if (inVerse(s)) {
+      const t = verseTerm(s.verse.ord);
+      if (!this.verseShown || cmp(t, this.verseNext ?? this.verseShown) !== 0) this.verseNext = t;
+    }
     game.ui.update();
     if (game.gardenShow.open) game.gardenShow.sync(s);
     if (game.dummyShow.open) game.dummyShow.sync(s);

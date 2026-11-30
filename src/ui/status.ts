@@ -1,6 +1,6 @@
 import { BASELESS, CORE, INCREMENTY_UPGRADES } from "../config";
 import { canManifold, incrementyAvailable } from "../game/actions";
-import { base, boostCost, canMarkup, challengeGoal, clockSpeed, hadFunction, inChal, incrementyUnlocked, markupGain, markupMult, passiveOp, psiMode, psiStepRate, shiftAllowed, shiftCost } from "../game/rules";
+import { base, boostCost, canMarkup, challengeGoal, clockSpeed, hadFunction, inChal, inVerse, incrementyUnlocked, markupGain, markupMult, passiveOp, psiMode, psiStepRate, shiftAllowed, shiftCost } from "../game/rules";
 import Decimal from "break_eternity.js";
 import type { State } from "../game/state";
 import { ceilOrd, toHtml } from "../math/ordinal";
@@ -19,6 +19,7 @@ export function begun(s: State): boolean {
 
 /** Returns the finite Challenge goal, next Factor Shift, or next Factor Boost. */
 export function nextGoal(s: State): Goal | null {
+  if (inVerse(s)) return null;
   if (s.challenge > 0) {
     const cost = challengeGoal(s);
     return Number.isFinite(cost) ? { name: challengeName(s.challenge), cost } : null;

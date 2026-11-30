@@ -31,6 +31,8 @@ export const VIEW = {
   lensCopies: 3,
   simHz: 60,
   hudHz: 12,
+  /** Seconds between hydra rebuilds from the Incrementyverse ordinal. */
+  verseGap: 0.2,
   ring: 92,
   ringShrink: 0.86,
   ringMin: 0.5,

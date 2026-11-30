@@ -8,7 +8,8 @@ import { apples } from "../game/tree";
 import { hardy as hardyCount, strengthHtml } from "../math/battle";
 import type { OmegaNum } from "../math/hyper";
 import { add, fromInt, nat, toHtml } from "../math/ordinal";
-import { psiHtml } from "../math/psi";
+import { termHtml } from "../math/buchholz";
+import { psiHtml, verseTerm } from "../math/psi";
 import { h, put, replay, setClass, setHtml, setHtmlOf, setShown, setText } from "./dom";
 import { ICON, appleCost, challengeName, challengeSvg, duration, fmt, laurelCost, omegaChallengeSvg, speedHtml, times } from "./format";
 import { begun, eta, nextGoal, progress, targetHtml } from "./status";
@@ -118,6 +119,11 @@ function hardyText(): { root: HTMLElement; update(s: State, shown: number): void
 
   /** Writes the Hardy expression of the shown ordinal, steady through fast changes. */
   const updateHardy = (s: State, shown: number): void => {
+    if (inVerse(s)) {
+      ord = NaN;
+      const t = verseTerm(s.verse.ord);
+      return hardy.show(`H<sub>${termHtml(t)}</sub>(3)`, `H<sub>${termHtml(t, 3)}</sub>(3)`);
+    }
     const b = base(s);
     if (shown === ord && s.over === over && b === hardyBase) return;
     ord = shown;
@@ -132,7 +138,7 @@ function hardyText(): { root: HTMLElement; update(s: State, shown: number): void
 
   /** Shows the ψ steps per real second, or the cap that stops them. */
   const updateRate = (s: State): void => {
-    const psi = psiMode(s);
+    const psi = psiMode(s) && !inVerse(s);
     const capped = psi && s.ord >= ordCap(s);
     const steps = psi && !capped ? psiStepRate(s) * clockSpeed(s) : 0;
     setShown(hardy.rate, capped || steps > 0);

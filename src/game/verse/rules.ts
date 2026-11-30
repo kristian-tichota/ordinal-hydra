@@ -1,5 +1,6 @@
 import { FUNCTIONS, type FunctionSpec, ORB_TARGETS, VERSE, VERSE_UPGRADES } from "../../config";
 import { HUGE_ZERO, OmegaNum } from "../../math/hyper";
+import { VERSE_TOP } from "../../math/psi";
 import { hasFunction } from "../rules";
 import type { State } from "../state";
 
@@ -7,7 +8,6 @@ const MULT_BASE = new OmegaNum(VERSE.multBase);
 const DOUBLE_BASE = new OmegaNum(VERSE.doubleBase);
 const POWER_STEP = new OmegaNum(VERSE.powerStep);
 const UPGRADE_MULT = new OmegaNum(VERSE.upgradeMult);
-export const LEVEL_GOAL = OmegaNum.pow(3, OmegaNum.pow(3, 3 ** 26 + 10 / 3).add(27));
 const PRICES = new Map(FUNCTIONS.filter((f) => isVerseFunction(f.id)).map((f) => [f.id, new OmegaNum(f.big ?? f.cost)]));
 const UPGRADE_COSTS = new Map(VERSE_UPGRADES.map((u) => [u.id, new OmegaNum(u.cost)]));
 
@@ -139,6 +139,6 @@ export function verseIupCost(s: State, i: number): OmegaNum {
 /** Returns the Ordinal Level inside: 154, 155 past ψ(Ω₂Ω2), or 156 at an infinite ordinal. */
 export function verseOrdinalLevel(s: State): number {
   const ord = s.verse.ord;
-  if (ord.lt(LEVEL_GOAL)) return VERSE.levels[0];
+  if (ord.lt(VERSE_TOP)) return VERSE.levels[0];
   return ord.isFinite() ? VERSE.levels[1] : VERSE.levels[2];
 }
