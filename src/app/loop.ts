@@ -121,7 +121,7 @@ class Loop {
     const s = this.game.s;
     const elapsed = now - this.wall;
     this.wall = now;
-    if (this.game.duelShow.active) return;
+    if (this.game.duelShow.active || this.game.speed === 0) return;
     if (elapsed > OFFLINE_MS) {
       s.lastTick = now - elapsed;
       const before = holdings(s);
@@ -132,7 +132,7 @@ class Loop {
     }
     this.simCarry += elapsed;
     for (let steps = 0; this.simCarry >= SIM_MS && steps < MAX_SIM_STEPS; steps++) {
-      play(s, SIM_MS);
+      play(s, SIM_MS * this.game.speed);
       this.simCarry -= SIM_MS;
     }
     if (this.simCarry >= SIM_MS) this.simCarry = 0;

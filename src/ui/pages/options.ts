@@ -9,6 +9,7 @@ import { type View, line, section, setToggle, toggle } from "../kit";
 import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
 import { achievementsView } from "./achievements";
+import { debugShown, debugSwitch, debugView } from "./debug";
 import { statisticsView } from "./statistics";
 
 
@@ -60,7 +61,9 @@ function settingsView(game: Game, confirm: Confirm): View {
 
   const keys = h("p", "keys");
   keys.innerHTML = KEYS_HTML;
-  section(root, "Keys").box.append(keys);
+  const keysBox = section(root, "Keys").box;
+  keysBox.append(keys);
+  debugSwitch(keysBox.firstElementChild as HTMLElement, game);
 
   return {
     root,
@@ -76,11 +79,12 @@ function settingsView(game: Game, confirm: Confirm): View {
   };
 }
 
-/** Creates the Options tab: Settings, and Achievements and Statistics once one is earned. */
+/** Creates the Options tab: Settings, Achievements and Statistics once one is earned, and the hidden Debug tools. */
 export function optionsPage(game: Game, confirm: Confirm, tabs: Tabs, recent: () => readonly { at: number; text: string }[]): Page {
   return tabbedPage(tabs, TAB.options, [
     { name: "Settings", view: settingsView(game, confirm) },
     { name: "Achievements", view: achievementsView(), visible: earned },
     { name: "Statistics", view: statisticsView(recent), visible: earned },
+    { name: "Debug", view: debugView(game), visible: debugShown },
   ]);
 }

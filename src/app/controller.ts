@@ -9,11 +9,13 @@ import * as tree from "../game/tree";
 import * as omega from "../game/omega";
 import { canMarkup, singLevel, spentBoosters } from "../game/rules";
 import * as sing from "../game/singularity";
-import { type State, exportSave, fresh, importSave, save } from "../game/state";
+import { type State, deserialize, exportSave, fresh, importSave, save } from "../game/state";
+import { away } from "../game/tick";
 import * as verse from "../game/verse";
 import { type GiftMode, type Rules, strengthText } from "../math/battle";
 import { bigText, setNotation } from "../math/magnitude";
 import { rewardText } from "../ui/format";
+import { awayText, holdings } from "../ui/status";
 import { type AutoLimit, type Autoprestiger, type Game, type SettingKey, type Switch, TAB, type Ui } from "../ui/ui";
 import type { DuelShow } from "../view/duel";
 import type { Fx } from "../view/fx";
@@ -28,6 +30,7 @@ const NOTATIONS = 3;
 /** Applies player commands to the state and triggers their visual feedback. */
 export class Controller implements Game {
   dirty = true;
+  speed = 1;
   lastStyle: Style = "heracles";
   ui!: Ui;
   duelShow!: DuelShow;
@@ -367,15 +370,31 @@ export class Controller implements Game {
 
   exportSave = (): string => exportSave(this.s);
 
-  importSave = (text: string): boolean => {
+  importSave = (text: string): boolean => this.replace(() => importSave(text));
+  loadJson = (text: string): boolean => this.replace(() => deserialize(text));
+
+  private replace(read: () => State): boolean {
     try {
-      const next = importSave(text);
+      const next = read();
       next.lastTick = Date.now();
       this.reload(next);
       return true;
     } catch {
       return false;
     }
+  }
+
+  skip = (ms: number): void => {
+    if (this.dueling()) return;
+    const before = holdings(this.s);
+    away(this.s, ms);
+    this.dirty = true;
+    this.ui.toast(awayText(ms, before, this.s, "Skip"), "skip");
+  };
+
+  edit = (change: (s: State) => void): void => {
+    change(this.s);
+    this.dirty = true;
   };
 
   hardReset = (): void => {

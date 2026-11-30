@@ -1,5 +1,6 @@
 import Decimal from "break_eternity.js";
-import { ASPECTS, CORE, GIFT, LAWS, OPPONENTS, STEADY } from "../../src/config";
+import { CORE } from "../../src/config";
+import { winArena } from "../../src/game/debug";
 import { nextPuzzle } from "../../src/game/puzzles";
 import { singLevel } from "../../src/game/rules";
 import { type State, fresh } from "../../src/game/state";
@@ -20,21 +21,6 @@ function veteran(s: State): void {
   s.clicksLeft = CORE.manualClicks;
 }
 
-/** Wins every tier, Heracles' up to a count, and owns every ability. */
-function seasoned(s: State, heracles: number): void {
-  const a = s.arena;
-  for (const o of OPPONENTS) a.tiers[o.id] = o.id === "heracles" ? Math.min(heracles, o.tiers.length) : o.tiers.length;
-  a.steady = STEADY.length - 1;
-  a.laws = LAWS.map(() => true);
-  a.pick = STEADY.length;
-  a.brood = true;
-  a.aspects = ASPECTS.map(() => true);
-  a.worn = 0;
-  a.gift = GIFT.length - 1;
-  a.giftPick = a.gift;
-  a.giftMode = "rage";
-}
-
 /** Builds a save at a layer's entry, with every puzzle its progress opens solved. */
 export function stage(name: Stage): State {
   const s = build(name);
@@ -47,7 +33,7 @@ function build(name: Stage): State {
   const s = fresh();
   if (name === "start") return s;
   veteran(s);
-  seasoned(s, name === "boosts" ? 9 : name === "collapse" ? 12 : 14);
+  winArena(s, name === "boosts" ? 9 : name === "collapse" ? 12 : 14);
   if (name === "boosts") {
     s.boosts = 12;
     s.upgrades = [...MAIN];

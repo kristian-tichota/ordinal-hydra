@@ -12,6 +12,7 @@
     "sim": "tsx sim/pacing.ts",
     "gate": "tsx sim/gate.ts",
     "routes": "tsx sim/routes.ts",
+    "checkpoints": "tsx sim/checkpoints.ts",
     "perf": "node scripts/perf.mjs"
   },
   "dependencies": {

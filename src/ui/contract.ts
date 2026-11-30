@@ -148,8 +148,19 @@ interface OptionCommands {
   toast(text: string, key?: string): void;
 }
 
+/** Playtesting tools: game speed, time skips, whole saves, and direct edits. */
+interface DebugCommands {
+  /** Factor on the real time the loop plays; 0 pauses. */
+  speed: number;
+  /** Plays real milliseconds as time away. */
+  skip(ms: number): void;
+  /** Replaces the state with a plain JSON save; false when unreadable. */
+  loadJson(text: string): boolean;
+  edit(change: (s: State) => void): void;
+}
+
 /** Live state and the commands the interface invokes. */
-export interface Game extends MarkupCommands, BoosterCommands, ChallengeCommands, ArenaCommands, PuzzleCommands, PlaygroundCommands, CollapseCommands, SingularityCommands, VerseCommands, OptionCommands {
+export interface Game extends MarkupCommands, BoosterCommands, ChallengeCommands, ArenaCommands, PuzzleCommands, PlaygroundCommands, CollapseCommands, SingularityCommands, VerseCommands, OptionCommands, DebugCommands {
   s: State;
   /** Lets the hydra celebrate a notice shown at a screen point. */
   cheer(x: number, y: number): void;

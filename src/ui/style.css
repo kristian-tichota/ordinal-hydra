@@ -2652,6 +2652,30 @@ textarea {
   resize: vertical;
 }
 
+.debug .row {
+  flex-wrap: wrap;
+}
+
+.debug select {
+  flex: 1;
+  min-width: 0;
+  padding: 4px var(--gap);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--strong);
+  font: var(--small) ui-monospace, monospace;
+}
+
+.debug .row input[type="number"] {
+  width: 58px;
+  margin: 0 6px 0 2px;
+}
+
+.debug textarea {
+  min-height: 240px;
+}
+
 kbd {
   font: 11px ui-monospace, monospace;
   background: var(--panel);
