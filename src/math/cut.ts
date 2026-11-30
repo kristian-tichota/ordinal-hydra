@@ -18,18 +18,18 @@ export const MARK = 1;
 export const DRAIN = 2;
 export type CutRule = typeof PLAIN | typeof MARK | typeof DRAIN;
 
-/** One cut: its intermediate hydras, anchor, sources, fresh ids, and portal state. */
+/** One cut: its intermediate hydras, anchor, sources, fresh ids with the id each copies, and portal state. */
 export interface Cut {
   readonly rule: CutRule;
   readonly stages: readonly Hy[];
   readonly otherStages?: readonly Hy[];
   readonly anchor: number;
   readonly sources: readonly number[];
-  readonly fresh: ReadonlySet<number>;
+  readonly fresh: ReadonlyMap<number, number>;
   readonly warped: boolean;
 }
 
-const EMPTY_FRESH: ReadonlySet<number> = new Set();
+const EMPTY_FRESH: ReadonlyMap<number, number> = new Map();
 let nextId = 1;
 
 /** Orders nodes as Buchholz summands; the sign follows a − b. */
@@ -84,12 +84,12 @@ export function node(label: number, kids: readonly Hy[] = [], id = nextId++, por
 }
 
 /** Copies a subtree under fresh ids without portal markers. */
-function clone(n: Hy, fresh: Set<number>): Hy {
+function clone(n: Hy, fresh: Map<number, number>): Hy {
   const copy = node(
     n.label,
     n.kids.map((k) => clone(k, fresh)),
   );
-  fresh.add(copy.id);
+  fresh.set(copy.id, n.id);
   return copy;
 }
 
@@ -261,7 +261,7 @@ export function cut(chain: readonly Hy[], r: number, sear = false, other: Hy | n
 function cutPlain(chain: readonly Hy[], r: number, sear: boolean, other: Hy | null): Cut {
   const d = chain.length - 1;
   const head = chain[d]!;
-  const fresh = new Set<number>();
+  const fresh = new Map<number, number>();
   const stages: Hy[] = [];
   const parent = chain[d - 1]!;
   const trimmed = node(
@@ -309,7 +309,7 @@ function cutPlain(chain: readonly Hy[], r: number, sear: boolean, other: Hy | nu
 function cutMarked(chain: readonly Hy[], r: number, other: Hy | null): Cut {
   const d = chain.length - 1;
   const head = chain[d]!;
-  const fresh = new Set<number>();
+  const fresh = new Map<number, number>();
   const stages: Hy[] = [];
   const parent = chain[d - 1]!;
   const u = head.label - 1;
@@ -322,7 +322,7 @@ function cutMarked(chain: readonly Hy[], r: number, other: Hy | null): Cut {
       const kids = o.kids.filter((k) => k !== chain[e + 1]).map((k) => clone(k, fresh));
       kids.push(sub);
       sub = node(e === j ? u : o.label, kids);
-      fresh.add(sub.id);
+      fresh.set(sub.id, o.id);
     }
     return sub;
   };
