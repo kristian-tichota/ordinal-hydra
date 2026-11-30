@@ -106,6 +106,15 @@ export class SpritePen implements Pen, Brush {
     s.scale.set(r / DISC_RADIUS);
   }
 
+  /** Draws a centred texture of radius DISC_RADIUS scaled to radius r. */
+  round(texture: Texture, x: number, y: number, r: number, tint: number, alpha: number): void {
+    const s = this.take(texture, 0.5, 0.5, tint, alpha);
+    if (!s) return;
+    s.position.set(x, y);
+    s.rotation = 0;
+    s.scale.set(r / DISC_RADIUS);
+  }
+
   arrow(x: number, y: number, angle: number, size: number, tint: number, alpha: number): void {
     if (size < 0.6) return;
     const s = this.take(this.tex.arrow, ARROW.x / ARROW.w, 0.5, tint, alpha);
@@ -142,7 +151,8 @@ export class SpritePen implements Pen, Brush {
     return FAR[role] > 0 && fade > 0 ? mix(base, this.bg, FAR[role] * fade) : base;
   }
 
-  private face(texture: Texture, x: number, y: number, angle: number, size: number, tint: number, alpha: number): void {
+  /** Draws a texture in the HEAD frame, like the head silhouette, at the size bust takes. */
+  face(texture: Texture, x: number, y: number, angle: number, size: number, tint: number, alpha: number): void {
     if (size < 0.6) return;
     const s = this.take(texture, 0.5, HEAD_FRAME.midY / HEAD_FRAME.h, tint, alpha);
     if (!s) return;

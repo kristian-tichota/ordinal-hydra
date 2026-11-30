@@ -113,7 +113,8 @@ function star(g: CanvasRenderingContext2D, cx: number, cy: number, outer: number
   g.closePath();
 }
 
-function headPath(g: CanvasRenderingContext2D, x: number, y: number, u: number): void {
+/** Traces the head outline centred at (x, y) in head units u. */
+export function headPath(g: CanvasRenderingContext2D, x: number, y: number, u: number): void {
   g.beginPath();
   const { tipY, wingX, wingY, notchY } = HEAD_SHAPE;
   g.moveTo(x, y + tipY * u);
@@ -122,7 +123,8 @@ function headPath(g: CanvasRenderingContext2D, x: number, y: number, u: number):
   g.closePath();
 }
 
-function head(g: CanvasRenderingContext2D, color: number): void {
+/** Paints the head silhouette into a cell of the HEAD frame. */
+export function head(g: CanvasRenderingContext2D, color: number): void {
   const u = HEAD.unit;
   headPath(g, HEAD.w / 2, HEAD.midY, u);
   g.fillStyle = g.strokeStyle = css(color);
