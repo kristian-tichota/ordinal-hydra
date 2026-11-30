@@ -66,8 +66,6 @@ export const DUMMY_LOOK = {
   maxScale: 1.3,
   fallX: 12,
   fallY: 46,
-  /** Default skin: 0 stitched cloth, 1 burlap, 2 wood grain. */
-  skin: 0,
   /** Pastel mixes: toward the light tone, toward grey, and the rod and seam shades. */
   pastelLight: { light: 0.5, grey: 0.3, rod: 0.12, seam: 0.38 },
   pastelDark: { light: 0.58, grey: 0.22, rod: 0.14, seam: 0.45 },

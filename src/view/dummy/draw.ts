@@ -23,11 +23,9 @@ const DEPTH_FADE_MAX = 0.2;
 const HASH = 0x9e3779b1;
 const UNIT = 4294967296;
 
-/** Draws the dummy: a stiff pastel hydra of cloth or wood on a post, with hover marks, rings, and a tag. */
+/** Draws the dummy: a stiff pastel cloth hydra on a post, with hover marks, rings, and a tag. */
 export class DummyDraw extends DummyLayout {
   readonly layer = new Container();
-  /** Texture of the dummy: STITCH, BURLAP, or GRAIN. */
-  skin: number = LOOK.skin;
   /** Hover mark of each node: QUIET, COPY, AIM, or VANISH. */
   protected readonly mark = new Uint8Array(VIEW.maxNodes);
   /** Node that shows a ghost head, a ghost label, the aim ring, and the anchor ring; −1 for none. */
@@ -39,7 +37,7 @@ export class DummyDraw extends DummyLayout {
   /** Whether the aimed action is refused. */
   protected refused = false;
   private readonly pen: SpritePen;
-  private readonly skins = new DummySkin();
+  private readonly skin = new DummySkin();
   private time = 0;
   private readonly aimRing: Sprite;
   private readonly anchorRing: Sprite;
@@ -132,11 +130,11 @@ export class DummyDraw extends DummyLayout {
     pen.begin();
     const foot = Y + LOOK.post * S;
     pen.bar(X - LOOK.foot * 2.4 * S, foot + LOOK.postWidth * 0.5 * S, X + LOOK.foot * 2.4 * S, foot + LOOK.postWidth * 0.5 * S, 1.6, this.dim, 1);
-    rod(pen, this.skin, X, Y, X, foot, LOOK.postWidth * S, S, this.rod, this.seam, 1);
-    rod(pen, this.skin, X - LOOK.foot * S, foot, X + LOOK.foot * S, foot, LOOK.postWidth * 0.8 * S, S, this.rod, this.seam, 1);
+    rod(pen, X, Y, X, foot, LOOK.postWidth * S, S, this.rod, this.seam, 1);
+    rod(pen, X - LOOK.foot * S, foot, X + LOOK.foot * S, foot, LOOK.postWidth * 0.8 * S, S, this.rod, this.seam, 1);
     this.drawGone(true);
     this.drawRods();
-    pen.round(this.skins.bodies[this.skin]!, X, Y, VIEW.bodyRadius * S, this.cloth, 1);
+    pen.round(this.skin.body, X, Y, VIEW.bodyRadius * S, this.cloth, 1);
     this.drawNodes();
     this.drawGone(false);
     this.drawGhost();
@@ -154,7 +152,7 @@ export class DummyDraw extends DummyLayout {
       const tint = m === COPY ? this.copy : mix(this.tone(this.rod, buf.depth[i]), this.copy, this.fresh[i]);
       const alpha = m === VANISH ? 0.32 : m === AIM ? 0.55 : 1;
       const w = LOOK.rod * (buf.depth[i] === 1 ? 1.2 : 1) * S;
-      rod(pen, this.skin, this.sx(p), this.sy(p), this.sx(i), this.sy(i), w, S, tint, mix(this.seam, tint, m === QUIET ? 0 : 0.5), alpha);
+      rod(pen, this.sx(p), this.sy(p), this.sx(i), this.sy(i), w, S, tint, mix(this.seam, tint, m === QUIET ? 0 : 0.5), alpha);
     }
   }
 
@@ -195,12 +193,12 @@ export class DummyDraw extends DummyLayout {
       const qx = up >= 0 ? X + this.gx[up] * S : live >= 0 ? this.sx(live) : X;
       const qy = up >= 0 ? Y + this.gy[up] * S : live >= 0 ? this.sy(live) : Y;
       if (rods) {
-        if (!this.gFall[j]) rod(pen, this.skin, qx, qy, x, y, LOOK.rod * S, S, this.rod, this.seam, a);
+        if (!this.gFall[j]) rod(pen, qx, qy, x, y, LOOK.rod * S, S, this.rod, this.seam, a);
         else {
           const k = smooth(this.clock / (M.fall * 0.6));
           const ex = X + this.g0x[j] * S;
           const ey = Y + this.g0y[j] * S;
-          if (k < 0.98) rod(pen, this.skin, qx, qy, ex + (qx - ex) * k, ey + (qy - ey) * k, LOOK.rod * S, S, this.rod, this.seam, 1);
+          if (k < 0.98) rod(pen, qx, qy, ex + (qx - ex) * k, ey + (qy - ey) * k, LOOK.rod * S, S, this.rod, this.seam, 1);
         }
         continue;
       }
@@ -240,7 +238,7 @@ export class DummyDraw extends DummyLayout {
   /** Draws a head of the dummy's skin with the hydra's slit eyes, or without eyes when look is −1. */
   private head(x: number, y: number, dir: number, r: number, tint: number, alpha: number, look: number): void {
     const angle = Math.PI / 2 - dir;
-    this.pen.face(this.skins.heads[this.skin]!, x, y, angle, BUST * r, tint, alpha);
+    this.pen.face(this.skin.head, x, y, angle, BUST * r, tint, alpha);
     if (look >= 0) this.pen.eyes(x, y, angle, BUST * r, look, this.eye, alpha * LOOK.eyeAlpha);
   }
 
