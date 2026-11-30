@@ -290,6 +290,7 @@ export class Controller implements Game {
   dummyUndo = (): void => this.dummyShow.undo();
   dummyReset = (): void => this.dummyShow.reset();
   dummyInfo = (): DummyInfo => this.dummyShow.info;
+  dummySpot = (): { x: number; y: number; room: number } | null => this.dummyShow.spot();
 
   collapse = (): void => {
     if (act.canCollapse(this.s)) this.collapsed(() => act.collapse(this.s));

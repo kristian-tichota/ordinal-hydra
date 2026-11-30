@@ -1,6 +1,8 @@
 import { DUMMY_LIMITS, DUMMY_START, LAWS, MILESTONES, OPPONENTS, PUZZLES, STEADY } from "../config";
 import type { Regrowth } from "../math/battle";
-import { type Cut, type Hy, chainTo, cut, demote, maxLabel, node, parse } from "../math/cut";
+import { termHtml } from "../math/buchholz";
+import { type Cut, type Hy, chainTo, cut, demote, maxLabel, node, ordOf, parse, termOf } from "../math/cut";
+import { toHtml } from "../math/ordinal";
 import { gateMet } from "./arena";
 import type { State } from "./state";
 
@@ -22,7 +24,7 @@ export interface DummyKit {
   readonly drain: boolean;
 }
 
-/** What the panel shows: tool, law (LAW_OPTIONS index), counter, size, undo, and the kit. */
+/** What the panel and stage label show: tool, law (LAW_OPTIONS index), counter, size, undo, kit, and terms. */
 export interface DummyInfo {
   tool: DummyTool;
   law: number;
@@ -30,6 +32,11 @@ export interface DummyInfo {
   size: number;
   undo: boolean;
   kit: DummyKit;
+  /** The ordinal of the dummy and of the hovered action's result, each full and abbreviated. */
+  term: readonly [string, string];
+  next: readonly [string, string];
+  /** Share of the result term shown. */
+  level: number;
 }
 
 /** A finished blow: the hydra after it, the counter, and the cut that made it. */
@@ -50,6 +57,20 @@ const PUZZLE_LABEL = new Map(PUZZLES.map((p) => [p.id, Math.max(maxLabel(parse(p
 const BRANDED = new Set(PUZZLES.filter((p) => (p.brand ?? 0) > 0).map((p) => p.id));
 const DRAINED = new Set(PUZZLES.filter((p) => (p.drain ?? 0) > 0).map((p) => p.id));
 const TORCH = OPPONENTS.filter((o) => o.rules.torch).map((o) => o.id);
+
+const CNF_TERMS = 4;
+const CNF_SHORT = 2;
+const PSI_SHORT = 3;
+
+/** Returns the ordinal a dummy stands for in the game's notation, full and abbreviated: Cantor normal form when plain, else its Buchholz term. */
+export function dummyTerm(root: Hy): readonly [string, string] {
+  if (maxLabel(root) === 0) {
+    const o = ordOf(root);
+    return [toHtml(o, CNF_TERMS), toHtml(o, CNF_SHORT, CNF_SHORT)];
+  }
+  const b = termOf(root);
+  return [termHtml(b), termHtml(b, PSI_SHORT)];
+}
 
 /** Whether the save has seen a hydra cut: a puzzle solved or an Arena tier won. */
 export function dummyOpen(s: State): boolean {

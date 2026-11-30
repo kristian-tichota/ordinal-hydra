@@ -2892,6 +2892,35 @@ kbd {
   text-align: center;
 }
 
+.dm-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.dm-term {
+  position: fixed;
+  transform: translateX(-50%);
+  transform-origin: top center;
+  font-size: 13px;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--strong);
+}
+
+.dm-next {
+  position: absolute;
+  left: 100%;
+  top: 0;
+  padding-left: 0.4em;
+  transform-origin: left center;
+  font-weight: 600;
+  color: var(--faint);
+  opacity: 0;
+  transition: opacity 0.1s linear;
+}
+
 .pg-card {
   position: fixed;
   width: 300px;

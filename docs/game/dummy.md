@@ -8,6 +8,10 @@ The Dummy tab opens once a puzzle is solved or an Arena tier is won. While it is
 - Every change glides from the drawn pose to the new layout. A cut head drops and fades; each regrown copy leaves its original in turn, in a pastel tint of the action colour, and settles into its place. The camera holds while the dummy fits.
 - Pointing at a target previews the action: the cut head fades, the part that regrows turns pastel blue (faded when it regrows zero times), a ring marks where the copies attach, and a tag shows `×r`, `+1`, or `label −1`. After a short rest the new copies fade in as eyeless pastel ghosts where they will land; a click unrolls the real copies onto them. The ghost fades out and back in between heads, hides while a change moves, and never shows for a refused cut. Grow shows a ghost head, Prune fades the branch, Label shows the next mini-hydra. Refused actions show a pale ring.
 
+## Ordinal
+
+The ordinal the dummy stands for sits under its post in the Playground's label style: Cantor normal form for a plain dummy (the Kirby–Paris ordinal), the Buchholz term for a labelled one, both in the main game's notation. It changes when a change starts to unroll. While an action is hovered, its result follows after an arrow (`term → next`), fading with the ghost. A long term shrinks to fit and then abbreviates its nested slots to "…".
+
 ## Tools
 
 | Tool | Effect | Opens with |

@@ -2,6 +2,7 @@ import { CURRENCY_GLYPHS } from "../../config";
 import { type DummyTool, LAW_OPTIONS, toolOpen } from "../../game/dummy";
 import type { Game } from "../contract";
 import { button, h, setOff, setShown, setText } from "../dom";
+import { dummyTermLabel } from "../dummy";
 import { emblemSvg, glyphSvg } from "../format";
 import { hint } from "../keys";
 import { line, section, setPicked } from "../kit";
@@ -47,11 +48,16 @@ export function dummyPage(game: Game): Page {
   minus.setAttribute("aria-label", "Lower n");
   plus.setAttribute("aria-label", "Raise n");
   const counter = line(regrowth.box, "n", minus, plus);
+  const term = dummyTermLabel(game);
 
   return {
     root,
-    shown: (open) => game.dummy(open),
+    shown: (open) => {
+      setShown(term.root, open);
+      game.dummy(open);
+    },
     update: () => {
+      term.update();
       const info = game.dummyInfo();
       const kit = info.kit;
       TOOLS.forEach((t, i) => {

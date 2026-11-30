@@ -1,6 +1,6 @@
 import { sound } from "../../audio/sound";
-import { DUMMY_COUNTER_MAX, DUMMY_DRAWN, DUMMY_FIRST, DUMMY_HISTORY, DUMMY_START, SAVE_KEY } from "../../config";
-import { type DummyInfo, type DummyKit, type DummyTool, type Hit, LAW_OPTIONS, copiesOf, fits, grow, kitOf, prune, relabel, sizeOf, strike, toolOpen } from "../../game/dummy";
+import { DUMMY_COUNTER_MAX, DUMMY_DRAWN, DUMMY_FIRST, DUMMY_HISTORY, DUMMY_LOOK as LOOK, DUMMY_START, SAVE_KEY } from "../../config";
+import { type DummyInfo, type DummyKit, type DummyTool, type Hit, LAW_OPTIONS, copiesOf, dummyTerm, fits, grow, kitOf, prune, relabel, sizeOf, strike, toolOpen } from "../../game/dummy";
 import type { State } from "../../game/state";
 import { type Hy, MARK, parse, spec } from "../../math/cut";
 import type { HydraAtlas, Textures } from "../textures";
@@ -11,6 +11,7 @@ const STORE_KEY = `${SAVE_KEY}-dummy`;
 const MIN_REACH = 18;
 const REACH = 1.6;
 const STEADY_TWO = 2;
+const FOOT_GAP = 10;
 const BUILD: ReadonlySet<DummyTool> = new Set(["grow", "prune", "label"]);
 const FIRST_KIT: DummyKit = { ...DUMMY_START, laws: LAW_OPTIONS.map((_, i) => i <= STEADY_TWO), brand: false, drain: false };
 
@@ -36,6 +37,8 @@ export class DummyShow extends DummyGhost {
   private hoverVersion = -1;
   private cursor = "";
   private copiesPlayed = 0;
+  private termFor: Hy | null = null;
+  private readonly foot = { x: 0, y: 0, room: 0 };
 
   constructor(
     tex: Textures,
@@ -47,7 +50,8 @@ export class DummyShow extends DummyGhost {
     this.start = saved ?? { hydra: parse(DUMMY_FIRST), n: 1 };
     this.hydra = this.start.hydra;
     this.n = this.start.n;
-    this.info = { tool: "club", law: saved?.law ?? STEADY_TWO, n: this.n, size: sizeOf(this.hydra), undo: false, kit: this.kit };
+    this.info = { tool: "club", law: saved?.law ?? STEADY_TWO, n: this.n, size: sizeOf(this.hydra), undo: false, kit: this.kit, term: dummyTerm(this.hydra), next: this.nextTerm, level: 0 };
+    this.termFor = this.hydra;
   }
 
   get shown(): boolean {
@@ -154,7 +158,19 @@ export class DummyShow extends DummyGhost {
     while (this.copiesPlayed < this.copies && this.clock >= this.copyAt[this.copiesPlayed]) sound.play("grow", NaN, Math.min(6, this.copiesPlayed++));
     this.hover(px, py);
     this.stepGhost(dt);
+    this.info.level = this.ghostLevel;
+    this.info.next = this.nextTerm;
     this.draw();
+  }
+
+  /** Returns the screen point under the dummy's foot and the stage width, or null while off stage. */
+  spot(): { x: number; y: number; room: number } | null {
+    if (!this.onStage || !this.placed) return null;
+    const at = this.foot;
+    at.x = this.camX.value;
+    at.y = this.camY.value + (LOOK.post + LOOK.postWidth) * this.camS.value + FOOT_GAP;
+    at.room = this.vw;
+    return at;
   }
 
   private commit(hydra: Hy, n: number, cut: Hit["cut"], fall: number, build: boolean): void {
@@ -176,6 +192,10 @@ export class DummyShow extends DummyGhost {
 
   private refresh(): void {
     const info = this.info;
+    if (this.termFor !== this.hydra) {
+      this.termFor = this.hydra;
+      info.term = dummyTerm(this.hydra);
+    }
     info.n = this.n;
     info.size = sizeOf(this.hydra);
     info.undo = this.history.length > 0;
@@ -229,17 +249,22 @@ export class DummyShow extends DummyGhost {
     this.aimAt = this.anchorAt = this.ghostAt = this.labelAt = -1;
     this.refused = false;
     this.setTag("");
-    this.preview(null);
+    this.preview(null, null);
     if (i < 0) return this.setCursor("");
     this.aimAt = i;
     const tool = this.info.tool;
     if (tool === "grow") {
-      this.refused = grow(this.hydra, id, this.kit) === null;
+      const next = grow(this.hydra, id, this.kit);
+      this.refused = next === null;
       this.ghostAt = i;
-    } else if (tool === "prune") this.markBranch(i, VANISH);
-    else if (tool === "label") {
+      this.preview(next, null);
+    } else if (tool === "prune") {
+      this.markBranch(i, VANISH);
+      this.preview(prune(this.hydra, id), null);
+    } else if (tool === "label") {
       this.labelAt = i;
       this.labelNext = this.buf.kind[i] >= this.kit.label ? 0 : this.buf.kind[i] + 1;
+      this.preview(relabel(this.hydra, id, this.kit), null);
     } else this.markHit(i);
     this.setCursor(this.refused ? "not-allowed" : "pointer");
   }
@@ -249,7 +274,7 @@ export class DummyShow extends DummyGhost {
     const tool = this.info.tool;
     const counter = LAW_OPTIONS[this.info.law]!.law.kind === "lin";
     if (!hit) return;
-    if (!this.refused && hit.cut && hit.cut.fresh.size > 0) this.preview(hit);
+    if (!this.refused) this.preview(hit.hydra, hit);
     const c = hit.cut;
     if (tool === "drain") {
       this.labelAt = i;

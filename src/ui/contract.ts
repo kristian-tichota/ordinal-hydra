@@ -105,6 +105,8 @@ interface DummyCommands {
   dummyUndo(): void;
   dummyReset(): void;
   dummyInfo(): DummyInfo;
+  /** Screen point under the dummy's post and the stage width, or null while off stage. */
+  dummySpot(): { x: number; y: number; room: number } | null;
 }
 
 /** Collapse, Cardinals, Aleph Upgrades, and Tier 3. */

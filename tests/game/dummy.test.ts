@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DUMMY_LIMITS, DUMMY_START, MILESTONES } from "../../src/config";
-import { type DummyKit, LAW_OPTIONS, dummyOpen, fits, grow, kitOf, prune, relabel, sizeOf, strike, toolOpen } from "../../src/game/dummy";
+import { type DummyKit, LAW_OPTIONS, dummyOpen, dummyTerm, fits, grow, kitOf, prune, relabel, sizeOf, strike, toolOpen } from "../../src/game/dummy";
 import { fresh } from "../../src/game/state";
 import { type Hy, chainTo, parse, spec } from "../../src/math/cut";
 
@@ -80,6 +80,13 @@ describe("dummy building", () => {
     expect(fits(parse("0(0(1))"), { ...wide, label: 0 })).toBe(false);
     expect(fits(parse("1(0)"), wide)).toBe(false);
     expect(fits(parse("0(0(0(0)))"), wide)).toBe(false);
+  });
+});
+
+describe("dummy terms", () => {
+  it("names a plain dummy in Cantor normal form and a labelled one as a ψ term, each with a short form", () => {
+    expect(dummyTerm(parse("0(0(00)0(0))0(0)0"))).toEqual(["ω<sup>ω<sup>2</sup>+ω</sup>+ω+1", "ω<sup>ω<sup>2</sup>+ω</sup>+ω+…"]);
+    expect(dummyTerm(parse("0(2(0))0(1)0"))).toEqual(["ψ(Ω<sub>2</sub>ω)+ψ(Ω)+1", "ψ(Ω<sub>2</sub>ω)+ψ(Ω)+1"]);
   });
 });
 
