@@ -41,7 +41,7 @@ The header shows `H_α(b)`, the length of the Kirby–Paris battle that starts a
 
 Flags: `--om` (Ordinal Markup reference: clock ×1, no Arena, puzzles, or tree leaves), `--casual`, `--no-arena`, `--sleep` (8 h offline per day), `--from boosts|collapse|singularity|omega|verse`, `--plan <name>` (tree planner in `sim/bot/tree.ts`), `--no-puzzles`, `--save <dir>` (a save at each first milestone), `--load <save>`, and `--quiet`. The bot is deterministic: `npm run gate` replays four pinned runs and fails when their output changes, so a gameplay-neutral change MUST pass it.
 
-Continuous play from a new save, in hours (`--om` against the default; the reference run was measured to the Omega Challenges):
+Continuous play from a new save, in hours of play (`--om` against the default, both to the end of the game):
 
 | Event | Reference | Strongest |
 | --- | --- | --- |
@@ -49,9 +49,9 @@ Continuous play from a new save, in hours (`--om` against the default; the refer
 | Factor Boost 12, 18, 24 | 28.8, 68.8, 186.6 | 7.3, 15.7, 25.9 |
 | First Collapse | 261.8 | 30.0 |
 | Sluggish Milestones ≤ 20, 15, 12, 10, 1 | 353, 401, 483, 577, 605 | 80, 91, 109, 142, 174 |
-| Singularity, level 20, 42 | 622, 909, 1205 | 180, 230, 280 |
-| Omega Challenges, level 100 | 4023, – | 385, 433 |
-| Level 616 | – | 1532 |
-| Incrementyverse, end of the game | – | 2161, 2179 |
+| Singularity, level 20, 42 | 622, 834, 1192 | 180, 241, 305 |
+| Omega Challenges, level 100 | 1931, 2022 | 418, 473 |
+| Level 200, 404, 616 | 4698, 6521, 7162 | 981, 1499, 1643 |
+| Incrementyverse, end of the game | 10049, 10143 | 2104, 2121 |
 
-After level 616 the bot needs about 630 h to raise its Dark Manifold and ℵω levels to the 240 the portal needs. From a prepared portal save, `--from verse` ends the game after 94.4 h (reference) and 20.9 h (strongest). Factor Shifts 2 to 4 are slower than the reference because the clock starts at ×0.2.
+In game time the strongest run needs 9966 h to the end against the reference's 10143 h, so the tree, puzzles, and Arena act almost entirely through the clock. After level 616 both runs spend most of their time raising Dark Manifold and ℵω levels to the 240 the portal needs. From a prepared portal save, `--from verse` ends the game after 94.4 h (reference) and 20.9 h (strongest). Factor Shifts 2 to 4 are slower than the reference because the clock starts at ×0.2.
