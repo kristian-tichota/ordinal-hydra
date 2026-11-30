@@ -72,6 +72,7 @@ export class DummyLayout {
   private goalX = 0;
   private goalY = 0;
   private goalS = 1;
+  private readonly framing = new Float64Array(3);
 
   setViewport(x: number, y: number, w: number, h: number): void {
     if (x === this.vx && y === this.vy && w === this.vw && h === this.vh) return;
@@ -96,7 +97,7 @@ export class DummyLayout {
     this.backIndex = oldIndex;
     this.oldX.set(this.px);
     this.oldY.set(this.py);
-    this.build(root);
+    lay(this.buf, this.ids, this.indexOf, root);
     const order = cut ? stageOrder(cut) : null;
     const leaving = cut ? Math.max(1, cut.stages.length - 1) : 1;
     const step = Math.min(M.step, M.span / leaving);
@@ -132,27 +133,6 @@ export class DummyLayout {
     this.frame(!this.placed);
     if (!this.placed) this.advance(0);
     this.placed = true;
-  }
-
-  /** Builds the tree buffer of root, keyed by node id. */
-  private build(root: Hy): void {
-    const { buf, ids, indexOf } = this;
-    buf.reset();
-    indexOf.clear();
-    ids[0] = root.id;
-    indexOf.set(root.id, 0);
-    const walk = (n: Hy, parent: number): void => {
-      for (const k of n.kids) {
-        const i = buf.child(parent, k.label);
-        if (i < 0) continue;
-        ids[i] = k.id;
-        indexOf.set(k.id, i);
-        walk(k, i);
-      }
-    };
-    walk(root, 0);
-    buf.rekey(true);
-    buf.layout();
   }
 
   /** Starts a copy where its original stands when the copy leaves. */
@@ -233,7 +213,19 @@ export class DummyLayout {
 
   /** Frames the target layout; holds the camera while the hydra fits unless snap is set. */
   private frame(snap: boolean): void {
-    const { buf } = this;
+    const f = this.framing;
+    this.goalFor(this.buf, f, snap);
+    this.goalX = f[0];
+    this.goalY = f[1];
+    this.goalS = f[2];
+    if (!snap) return;
+    this.camX.set(f[0]);
+    this.camY.set(f[1]);
+    this.camS.set(f[2]);
+  }
+
+  /** Writes the camera x, y, and scale that frame buf into out, keeping the current goal while buf fits unless snap is set. */
+  protected goalFor(buf: TreeBuf, out: Float64Array, snap: boolean): void {
     let minX = -LOOK.foot * 1.6;
     let maxX = LOOK.foot * 1.6;
     let minY = -VIEW.bodyRadius * 1.5;
@@ -251,15 +243,31 @@ export class DummyLayout {
     const y = this.vy + this.vh / 2 - ((minY + maxY) / 2) * s;
     const g = this.goalS;
     const fits = this.goalX + minX * g >= this.vx + pad * 0.5 && this.goalX + maxX * g <= this.vx + this.vw - pad * 0.5 && this.goalY + minY * g >= this.vy + pad * 0.5 && this.goalY + maxY * g <= this.vy + this.vh;
-    if (!snap && fits && s < g * REFIT) return;
-    this.goalX = x;
-    this.goalY = y;
-    this.goalS = s;
-    if (!snap) return;
-    this.camX.set(x);
-    this.camY.set(y);
-    this.camS.set(s);
+    const keep = !snap && fits && s < g * REFIT;
+    out[0] = keep ? this.goalX : x;
+    out[1] = keep ? this.goalY : y;
+    out[2] = keep ? g : s;
   }
+}
+
+/** Builds the tree buffer of root keyed by node id and lays it out. */
+export function lay(buf: TreeBuf, ids: Int32Array, indexOf: Map<number, number>, root: Hy): void {
+  buf.reset();
+  indexOf.clear();
+  ids[0] = root.id;
+  indexOf.set(root.id, 0);
+  const walk = (n: Hy, parent: number): void => {
+    for (const k of n.kids) {
+      const i = buf.child(parent, k.label);
+      if (i < 0) continue;
+      ids[i] = k.id;
+      indexOf.set(k.id, i);
+      walk(k, i);
+    }
+  };
+  walk(root, 0);
+  buf.rekey(true);
+  buf.layout();
 }
 
 /** Returns the stage at which each fresh node of a cut first appears. */

@@ -49,6 +49,10 @@ export const DUMMY_MOTION = {
   fade: 0.42,
   /** Rate of the camera ease. */
   camera: 3.2,
+  /** Seconds the pointer rests on a head before its regrowth ghost shows, and the ghost's fade rates in and out. */
+  ghostDwell: 0.12,
+  ghostIn: 4,
+  ghostOut: 14,
 } as const;
 
 /** Shape of the dummy in world units. */
@@ -62,6 +66,8 @@ export const DUMMY_LOOK = {
   peg: 6.6,
   pin: 2.3,
   ghost: 62,
+  /** Alpha of the copies a hovered cut would add. */
+  ghostCopy: 0.55,
   pad: 56,
   maxScale: 1.3,
   fallX: 12,

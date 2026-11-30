@@ -36,7 +36,7 @@ export class DummyDraw extends DummyLayout {
   protected anchorAt = -1;
   /** Whether the aimed action is refused. */
   protected refused = false;
-  private readonly pen: SpritePen;
+  protected readonly pen: SpritePen;
   private readonly skin = new DummySkin();
   private time = 0;
   private readonly aimRing: Sprite;
@@ -50,7 +50,7 @@ export class DummyDraw extends DummyLayout {
   private seam = 0;
   private eye = 0;
   private dim = 0;
-  private copy = 0;
+  protected copy = 0;
   private act: number = SOLARIZED.blue;
 
   constructor(tex: Textures, atlas: HydraAtlas) {
@@ -138,6 +138,7 @@ export class DummyDraw extends DummyLayout {
     this.drawNodes();
     this.drawGone(false);
     this.drawGhost();
+    this.overlay();
     pen.end();
     this.placeRings();
   }
@@ -228,28 +229,31 @@ export class DummyDraw extends DummyLayout {
     this.head(hx, hy, dir, VIEW.headRadius * S * LOOK.head, this.copy, 0.6, -1);
   }
 
+  /** Draws over the dummy before the rings; layers above fill it in. */
+  protected overlay(): void {}
+
   /** Returns the bearing of a rod, clockwise from up; rest is used for a rod of no length. */
-  private bearing(x0: number, y0: number, x1: number, y1: number, rest: number): number {
+  protected bearing(x0: number, y0: number, x1: number, y1: number, rest: number): number {
     const dx = x1 - x0;
     const dy = y1 - y0;
     return dx * dx + dy * dy < 0.25 ? rest : Math.atan2(dx, -dy);
   }
 
   /** Draws a head of the dummy's skin with the hydra's slit eyes, or without eyes when look is −1. */
-  private head(x: number, y: number, dir: number, r: number, tint: number, alpha: number, look: number): void {
+  protected head(x: number, y: number, dir: number, r: number, tint: number, alpha: number, look: number): void {
     const angle = Math.PI / 2 - dir;
     this.pen.face(this.skin.head, x, y, angle, BUST * r, tint, alpha);
     if (look >= 0) this.pen.eyes(x, y, angle, BUST * r, look, this.eye, alpha * LOOK.eyeAlpha);
   }
 
   /** Draws a knot as a button. */
-  private peg(x: number, y: number, S: number, tint: number, alpha: number): void {
+  protected peg(x: number, y: number, S: number, tint: number, alpha: number): void {
     this.pen.dot(x, y, LOOK.peg * S, tint, alpha);
     this.pen.dot(x, y, LOOK.pin * S, this.seam, alpha);
   }
 
   /** Draws a label as a mini-hydra of label heads, from a head tip or beside a knot. */
-  private sprout(x: number, y: number, dir: number, r: number, leaf: boolean, label: number, tint: number, alpha: number): void {
+  protected sprout(x: number, y: number, dir: number, r: number, leaf: boolean, label: number, tint: number, alpha: number, look = NEUTRAL): void {
     const tx = Math.sin(dir);
     const ty = -Math.cos(dir);
     const unit = leaf ? r * 1.08 : r * 2.6;
@@ -263,7 +267,7 @@ export class DummyDraw extends DummyLayout {
       const hx = bx + Math.sin(a) * len;
       const hy = by - Math.cos(a) * len;
       this.pen.bar(bx, by, hx, hy, Math.max(1.6, 0.26 * unit), tint, alpha);
-      this.head(hx, hy, a, 0.82 * unit, tint, alpha, NEUTRAL);
+      this.head(hx, hy, a, 0.82 * unit, tint, alpha, look);
     }
   }
 

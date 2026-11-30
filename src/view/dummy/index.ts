@@ -4,7 +4,8 @@ import { type DummyInfo, type DummyKit, type DummyTool, type Hit, LAW_OPTIONS, c
 import type { State } from "../../game/state";
 import { type Hy, MARK, parse, spec } from "../../math/cut";
 import type { HydraAtlas, Textures } from "../textures";
-import { AIM, COPY, DummyDraw, QUIET, VANISH } from "./draw";
+import { AIM, COPY, QUIET, VANISH } from "./draw";
+import { DummyGhost } from "./ghost";
 
 const STORE_KEY = `${SAVE_KEY}-dummy`;
 const MIN_REACH = 18;
@@ -19,7 +20,7 @@ interface Snap {
 }
 
 /** The training hydra on stage: built and cut by hand, its regrowth unrolling from the originals. */
-export class DummyShow extends DummyDraw {
+export class DummyShow extends DummyGhost {
   /** Whether the Dummy tab asks for the stage. */
   open = false;
   readonly info: DummyInfo;
@@ -152,6 +153,7 @@ export class DummyShow extends DummyDraw {
     this.advance(dt);
     while (this.copiesPlayed < this.copies && this.clock >= this.copyAt[this.copiesPlayed]) sound.play("grow", NaN, Math.min(6, this.copiesPlayed++));
     this.hover(px, py);
+    this.stepGhost(dt);
     this.draw(time);
   }
 
@@ -227,6 +229,7 @@ export class DummyShow extends DummyDraw {
     this.aimAt = this.anchorAt = this.ghostAt = this.labelAt = -1;
     this.refused = false;
     this.setTag("");
+    this.preview(null);
     if (i < 0) return this.setCursor("");
     this.aimAt = i;
     const tool = this.info.tool;
@@ -246,6 +249,7 @@ export class DummyShow extends DummyDraw {
     const tool = this.info.tool;
     const counter = LAW_OPTIONS[this.info.law]!.law.kind === "lin";
     if (!hit) return;
+    if (!this.refused && hit.cut && hit.cut.fresh.size > 0) this.preview(hit);
     const c = hit.cut;
     if (tool === "drain") {
       this.labelAt = i;
