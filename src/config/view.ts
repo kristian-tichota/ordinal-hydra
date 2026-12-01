@@ -27,8 +27,8 @@ export const ROLE = {
 export const VIEW = {
   maxNodes: 300,
   headCap: 28,
-  /** Largest copy count drawn as lens strands instead of a ×n badge. */
-  lensCopies: 3,
+  /** Largest copy count drawn as lens strands instead of a ×n badge; 1 draws none. */
+  lensCopies: 1,
   simHz: 60,
   hudHz: 12,
   /** Seconds between hydra rebuilds from the Incrementyverse ordinal. */

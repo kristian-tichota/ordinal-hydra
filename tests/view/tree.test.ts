@@ -83,6 +83,17 @@ describe("tree folding", () => {
     }
   });
 
+  it("splits a ψ term's copies while they fit the head cap", () => {
+    const head = { label: 0, kids: [] };
+    const buf = new TreeBuf();
+    buildPsi(buf, { label: 0, kids: [{ label: 1, kids: [head, head], copies: 2 }] });
+    expect(buf.count).toBe(7);
+    expect(Math.max(...buf.times.subarray(0, buf.count))).toBe(1);
+    buildPsi(buf, { label: 0, kids: [{ label: 1, kids: [head, head], copies: 40 }] });
+    expect(buf.count).toBeLessThan(VIEW.maxNodes);
+    expect(ends(buf).heads).toBe(80);
+  });
+
   it("keeps a ψ hydra's stalk and necks while its tail grows or is cut", () => {
     const nested = (ks: number[]) => ks.reduce((a, k) => a + PSI_START * 3 ** k, 0);
     const buf = new TreeBuf();

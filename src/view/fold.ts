@@ -41,17 +41,19 @@ export class Folder {
   private focusLeaf = -1;
   private focusOut = -1;
   private lifted = false;
+  private expand = false;
 
-  /** Folds buf to the cap, opening the focus run; returns whether it folded. */
-  fold(buf: TreeBuf, cap: number, expand = false, lift = 0): boolean {
+  /** Folds buf to the cap, opening the focus run; split lets a node standing for copies spread them; returns whether it folded. */
+  fold(buf: TreeBuf, cap: number, expand = false, lift = 0, split = false): boolean {
     const n = buf.count;
     this.lifted = false;
+    this.expand = expand;
     if (n <= 1) return false;
     this.summarize(buf, n);
     this.groupRuns(buf, n);
     this.markPath(buf, expand);
     const opened = this.openLevels(cap);
-    this.splitRuns(buf, cap, opened, expand, lift);
+    this.splitRuns(buf, cap, opened, expand, lift, split);
     this.rewrite(buf, n);
     return this.lifted;
   }
@@ -179,8 +181,8 @@ export class Folder {
   }
 
   /** Expands runs deepest level first within the cap, partly opening large runs when asked. */
-  private splitRuns(buf: TreeBuf, cap: number, total: number, expand: boolean, lift: number): void {
-    let usedNodes = expand ? this.subNodes(0) : 0;
+  private splitRuns(buf: TreeBuf, cap: number, total: number, expand: boolean, lift: number, split: boolean): void {
+    let usedNodes = expand || split ? this.subNodes(0) : 0;
     const passes = expand ? 2 : 1;
     for (let l = this.levels - 1; l >= 0; l--) {
       for (let pass = 0; pass < passes; pass++) {
@@ -190,12 +192,14 @@ export class Folder {
           const onFocus = this.focusLead[c] === 1;
           if (expand && (pass === 0) !== onFocus) continue;
           const exact = this.members[c] === this.run[c];
-          if (!expand && !exact) continue;
+          if (!expand && !exact && !split) continue;
           const e = this.ends(c);
           if (!expand) {
             const cost = (this.run[c] - 1) * e;
-            if (total + cost > cap) continue;
+            const added = split ? (this.run[c] - 1) * this.subNodes(c) : 0;
+            if (total + cost > cap || usedNodes + added > MAX) continue;
             total += cost;
+            usedNodes += added;
             this.show[c] = this.run[c];
             continue;
           }
@@ -278,7 +282,7 @@ export class Folder {
           for (let d = a, k = this.members[a]; k > 0 && d >= 0; k--, d = this.next[d]) if (buf.rank[d] > buf.rank[newest]) newest = d;
           this.emit(buf, newest, b, m, 1, hit, salt, shown - 1);
         } else {
-          const tipTag = (Math.floor(this.run[b]) % 0x7fffffff) | 0;
+          const tipTag = this.expand ? (Math.floor(this.run[b]) % 0x7fffffff) | 0 : shown - 1;
           this.emit(buf, rep, b, m, 1, hit, childKey(baseKey, tipTag), shown - 1);
         }
       } else {

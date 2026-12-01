@@ -163,8 +163,8 @@ export class TreeBuf {
     }
   }
 
-  fold(cap: number, expand = false, lift = 0): void {
-    this.lifted = this.folder.fold(this, cap, expand, lift);
+  fold(cap: number, expand = false, lift = 0, split = false): void {
+    this.lifted = this.folder.fold(this, cap, expand, lift, split);
   }
 
   layout(): void {
@@ -175,7 +175,7 @@ export class TreeBuf {
 function finish(buf: TreeBuf, largestFirst?: boolean, byPlace = false, lift = 0): void {
   buf.rekey(byPlace);
   if (largestFirst !== undefined) buf.focus = buf.nextCut(largestFirst);
-  buf.fold(VIEW.headCap, largestFirst !== undefined, lift);
+  buf.fold(VIEW.headCap, largestFirst !== undefined, lift, byPlace);
   buf.layout();
 }
 
