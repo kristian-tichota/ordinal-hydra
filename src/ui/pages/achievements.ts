@@ -29,9 +29,14 @@ export function achievementsView(): View {
   const detailTip = h("span");
   put(detail, detailName, detailTip);
   list.box.append(detail);
+  let hovered = false;
   const show = (name: string, tip: string): void => {
     detailName.textContent = name;
     detailTip.textContent = ` · ${tip}`;
+  };
+  const pick = (name: string, tip: string): void => {
+    hovered = true;
+    show(name, tip);
   };
 
   const rows: Row[] = ACHIEVEMENT_ROWS.map((spec, row) => {
@@ -41,10 +46,10 @@ export function achievementsView(): View {
     put(head, h("span", "", spec.name), count);
     const strip = h("div", "cells");
     const cells = spec.items.map((item, col) => {
-      const b = button("", () => show(item.name, item.tip));
+      const b = button("", () => pick(item.name, item.tip));
       b.setAttribute("aria-label", item.name);
-      b.addEventListener("pointerenter", () => show(item.name, item.tip));
-      b.addEventListener("focus", () => show(item.name, item.tip));
+      b.addEventListener("pointerenter", () => pick(item.name, item.tip));
+      b.addEventListener("focus", () => pick(item.name, item.tip));
       strip.append(b);
       return { id: achievementId(row, col), b };
     });
@@ -65,7 +70,7 @@ export function achievementsView(): View {
     if (x === nextOrd && b === nextBase) return;
     nextOrd = x;
     nextBase = b;
-    setHtml(next.value, ordinalHtml(x, b));
+    setHtml(next.value, `<b>${ordinalHtml(x, b)}</b>`);
   };
 
   const updateRows = (s: State): void => {
@@ -75,15 +80,21 @@ export function achievementsView(): View {
     owned = r.achievements.length;
     unlocked = r.rows.length;
     setText(list.value, achievementCountText(owned));
+    let target = "";
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
       const open = r.rows.includes(i + 1);
       setShown(row.el, open);
       if (!open) continue;
       let n = 0;
-      for (const { id, b } of row.cells) {
+      for (let col = 0; col < row.cells.length; col++) {
+        const { id, b } = row.cells[col];
         const won = r.achievements.includes(id);
         if (won) n++;
+        else if (!target && !hovered) {
+          target = ACHIEVEMENT_ROWS[i].items[col].name;
+          show(target, ACHIEVEMENT_ROWS[i].items[col].tip);
+        }
         setClass(b, "won", won);
       }
       setText(row.count, `${n} / ${row.cells.length}`);
