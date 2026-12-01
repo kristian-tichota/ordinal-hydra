@@ -23,10 +23,19 @@ function sup(s: string, html: boolean): string {
   return html ? `<sup>${s}</sup>` : `^${s}`;
 }
 
+/** Writes m×10^e with two decimals, carrying a mantissa that rounds up to the next step. */
+export function mantissaText(m: number, e: number, html: boolean): string {
+  const step = notation === 2 ? 3 : 1;
+  if (Number(m.toFixed(2)) >= 10 ** step) {
+    m /= 10 ** step;
+    e += step;
+  }
+  return `${m.toFixed(2)}×10${sup(String(e), html)}`;
+}
+
 function sci(x: number, html: boolean): string {
   const e = shownExponent(Math.floor(Math.log10(x) + 1e-12));
-  const m = x / Math.pow(10, e);
-  return `${m.toFixed(2)}×10${sup(String(e), html)}`;
+  return mantissaText(x / Math.pow(10, e), e, html);
 }
 
 function fixed(x: number): string {
@@ -49,7 +58,7 @@ export function bigText(a: Decimal, html = false): string {
   if (lg.lt(SCI_LOG)) {
     const x = lg.toNumber();
     const e = shownExponent(Math.floor(x));
-    return `${Math.pow(10, x - e).toFixed(2)}×10${sup(String(e), html)}`;
+    return mantissaText(Math.pow(10, x - e), e, html);
   }
   const top = lg.log10();
   if (top.lt(SCI_LOG)) {

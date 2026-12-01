@@ -1,6 +1,6 @@
 import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
-import { addInPlace, log10Of, powBig } from "../../src/math/magnitude";
+import { addInPlace, bigText, log10Of, numText, powBig } from "../../src/math/magnitude";
 
 function seeded(seed: number): () => number {
   return () => {
@@ -39,5 +39,10 @@ describe("magnitude", () => {
     expect([log10Of(new Decimal(1000)), log10Of(new Decimal("1e500")), log10Of(new Decimal(0))]).toEqual([3, 500, -Infinity]);
     expect(powBig(10, 5).toNumber()).toBe(1e5);
     expect(powBig(10, 400).eq(Decimal.pow10(400))).toBe(true);
+  });
+
+  it("carries a mantissa that rounds up to ten", () => {
+    expect(numText(9.999e25)).toBe("1.00×10^26");
+    expect(bigText(new Decimal("9.999e400"))).toBe("1.00×10^401");
   });
 });

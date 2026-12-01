@@ -1,7 +1,7 @@
 import Decimal from "break_eternity.js";
 import { CHALLENGE_GLYPHS, CORE, CURRENCY_GLYPHS, type CurrencyId, EMBLEM_GLYPHS, type EmblemId, type Glyph, MARK_GLYPHS, OMEGA_CHALLENGE_GLYPHS, TAB_GLYPHS, type TabGlyphId, type TierGoal } from "../config";
 import { OmegaNum, hugeText, hugeToDecimal, topArrow } from "../math/hyper";
-import { bigText, numText, shownExponent } from "../math/magnitude";
+import { bigText, mantissaText, numText, shownExponent } from "../math/magnitude";
 import { fromInt, parseOrd, toHtml } from "../math/ordinal";
 import { BHO, psiHtml } from "../math/psi";
 
@@ -59,7 +59,7 @@ export function shortHtml(x: Amount): string {
   if (x < SHORT_FROM || !Number.isFinite(x)) return fmt(x);
   const e = shownExponent(Math.floor(Math.log10(x) + 1e-12));
   const mantissa = x / 10 ** e;
-  return mantissa === 1 ? `10<sup>${e}</sup>` : `${mantissa.toFixed(2)}×10<sup>${e}</sup>`;
+  return mantissa === 1 ? `10<sup>${e}</sup>` : mantissaText(mantissa, e, true);
 }
 
 const PSI_BASE = 3;
