@@ -17,7 +17,7 @@ export const HOTKEYS = {
 
 export type Hotkey = keyof typeof HOTKEYS;
 
-export const TAB_KEYS = { key: "1–7", name: "Tabs" } as const;
+export const TAB_KEYS = { key: "1–9", name: "Tabs" } as const;
 export const PIN_KEY = { key: "Hold tab", name: "Pin" } as const;
 
 /** Returns the KeyboardEvent code of a hotkey. */
