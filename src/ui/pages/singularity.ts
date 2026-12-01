@@ -15,7 +15,7 @@ const threshold =
   (icon: string) =>
   (x: Decimal): string =>
     `≥ ${icon}${shortHtml(x)}`;
-const boostsText = (n: number): string => `Factor Boosts ×${n}`;
+const boostsText = (n: number): string => `Factor Boosts ×${n.toLocaleString("en-US")}`;
 const capText = (level: number): string => `BHO ×${level}`;
 const lowered = (s: State): boolean => singLevel(s) >= 2;
 
