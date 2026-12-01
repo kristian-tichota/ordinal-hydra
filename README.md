@@ -1,17 +1,23 @@
-# Hydra Garden
+# Ordinal Hydra
 
-Hydra Garden is an incremental game about ordinals. The ordinal grows as a Kirby–Paris hydra, a Markup trades it for Ordinal Points, and an Arena measures how many blows the hydra withstands against five opponents.
+Ordinal Hydra is an incremental game about ordinals. The ordinal grows as a Kirby–Paris hydra, and the main game follows Ordinal Markup from the first Markup through Collapse, the Singularity, and Omega Challenges to the Incrementyverse. Side tabs add an Arena with duels against opponents from Greek myth, hand-cut hydra puzzles, an upgrade tree, a Playground, and a training Dummy.
+
+Play it at <https://kristian-tichota.github.io/hydragen/>. Progress saves in the browser.
 
 ## Commands
 
 | Command | Effect |
 | --- | --- |
+| `./run.sh` | Builds the game and opens it in the browser. |
 | `npm install` | Installs the dependencies. |
 | `npm run dev` | Starts the development server. |
 | `npm run build` | Type-checks and builds the game into `dist`. |
-| `npm test` | Runs the unit tests. |
+| `npm run check` | Type-checks and runs the unit tests. |
+| `npm run gate` | Replays the pinned bot runs and compares their results. |
 | `npm run sim` | Runs the headless pacing bot and prints its timeline. |
 | `npm run perf` | Measures frame times of the built game in headless Chromium. |
+
+Every push to `main` runs the tests and publishes the build to GitHub Pages.
 
 ## Controls
 
@@ -25,11 +31,17 @@ Every action has an on-screen button. A click on the hydra performs a Successor.
 | `M` | Max All |
 | `S` | Factor Shift |
 | `B` | Factor Boost |
+| `C` | Collapse |
 | `R` | Refund Booster upgrades |
+| `I` | Incrementy |
 | `D` | Repeat the last duel |
+| `Esc` | Skip a duel or leave a puzzle |
+| `Z` | Undo a cut |
 | `T` | Switch between the light and dark theme |
-| `1`–`5` | Select a tab |
+| `1`–`9` | Open the visible tab at that position |
 | `F3` | Toggle the frame-time graph |
+
+Holding a tab pins it.
 
 ## Credits
 
