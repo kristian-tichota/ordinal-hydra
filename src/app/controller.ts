@@ -396,6 +396,7 @@ export class Controller implements Game {
   private replace(read: () => State): boolean {
     try {
       const next = read();
+      arena.settleLaurels(next);
       next.lastTick = Date.now();
       this.reload(next);
       return true;

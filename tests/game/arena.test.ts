@@ -31,6 +31,7 @@ import {
   resolve,
   restFor,
   restLeft,
+  settleLaurels,
   startCount,
   strengthVs,
   tierOpen,
@@ -394,6 +395,19 @@ describe("arena", () => {
     expect(canDuel(s, "heracles")).toBe(true);
     expect([buySteady(s), buyGift(s), buyBrood(s), useAspect(s, 0)]).toEqual([true, true, true, true]);
     expect([refundAll(s), refundAll(s), laurelsSpent(s), laurels(s), s.arena.pick, restLeft(s, "heracles")]).toEqual([true, false, 0, 10, 0, REFUND_REST_MS]);
+  });
+
+  it("refunds an overspent loaded save without rest", () => {
+    const s = fresh();
+    s.best.shifts = 3;
+    s.best.markups = 1;
+    Object.assign(s.arena.tiers, { heracles: 4, orpheus: 2, iolaus: 2, nemesis: 1 });
+    expect([buySteady(s), buyLaw(s, 0)]).toEqual([true, true]);
+    settleLaurels(s);
+    expect(laurelsSpent(s)).toBeGreaterThan(0);
+    Object.assign(s.arena.tiers, { heracles: 0, orpheus: 0, iolaus: 0, nemesis: 0 });
+    settleLaurels(s);
+    expect([laurelsSpent(s), restLeft(s, "heracles")]).toEqual([0, 0]);
   });
 
   it("runs the game clock at a fifth of real time", () => {

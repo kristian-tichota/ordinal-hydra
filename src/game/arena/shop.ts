@@ -48,10 +48,7 @@ function restAll(s: State): void {
   for (const o of OPPONENTS) s.arena.rest[o.id] = Math.max(s.arena.rest[o.id], until);
 }
 
-/** Refunds all owned Arena abilities and rests every opponent for REFUND_REST_MS. */
-export function refundAll(s: State): boolean {
-  if (!arenaOpen(s) || laurelsSpent(s) === 0) return false;
-  const a = s.arena;
+function clearAbilities(a: State["arena"]): void {
   a.steady = 0;
   a.laws.fill(false);
   a.pick = 0;
@@ -61,8 +58,19 @@ export function refundAll(s: State): boolean {
   a.giftMode = "rage";
   a.aspects.fill(false);
   a.worn = 0;
+}
+
+/** Refunds all owned Arena abilities and rests every opponent for REFUND_REST_MS. */
+export function refundAll(s: State): boolean {
+  if (!arenaOpen(s) || laurelsSpent(s) === 0) return false;
+  clearAbilities(s.arena);
   restAll(s);
   return true;
+}
+
+/** Refunds every ability without rest when a loaded save spends more Laurels than it earned. */
+export function settleLaurels(s: State): void {
+  if (laurels(s) < 0) clearAbilities(s.arena);
 }
 
 /** Refunds an Arena ability and rests every opponent for REFUND_REST_MS. */

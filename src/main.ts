@@ -2,6 +2,7 @@ import { Application } from "pixi.js";
 import { Controller } from "./app/controller";
 import { bindInput } from "./app/input";
 import { startLoop } from "./app/loop";
+import { settleLaurels } from "./game/arena";
 import { load, save } from "./game/state";
 import { offline } from "./game/tick";
 import { awayText, holdings } from "./ui/status";
@@ -18,6 +19,7 @@ import { createTextures } from "./view/textures";
 
 async function boot(): Promise<void> {
   const s = load();
+  settleLaurels(s);
   const before = holdings(s);
   const away = offline(s, Date.now());
   const app = new Application();
