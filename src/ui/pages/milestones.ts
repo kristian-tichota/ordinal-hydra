@@ -19,7 +19,7 @@ function boostsName(n: number): string {
 /** Appends milestone rows: a bold requirement and its effect. */
 function milestoneRows(parent: HTMLElement, names: readonly string[], texts: readonly string[]): HTMLElement[] {
   return texts.map((text, k) => {
-    const row = h("div", "perk slug");
+    const row = h("div", "slug");
     const name = h("b");
     name.innerHTML = names[k];
     const effect = h("span");
