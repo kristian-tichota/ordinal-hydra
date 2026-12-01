@@ -5,7 +5,7 @@ import type { State } from "../../game/state";
 import { type Confirm, RUN_RESET } from "../confirm";
 import type { Game } from "../contract";
 import { h, setClass, setHtmlOf, setShown } from "../dom";
-import { ICON, boldHtml, boosterCost, psiOpHtml, shortHtml, speedHtml } from "../format";
+import { ICON, boosterCost, fmt, psiOpHtml, shortHtml, speedHtml } from "../format";
 import { hint } from "../keys";
 import { type Upgrade, type View, faint, glyphed, grid, line, lock, section, setToggle, setUpgrade, toggle, upgrade } from "../kit";
 import { incrementyReady } from "../status";
@@ -13,8 +13,9 @@ import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
 import { incrementyView } from "./incrementy";
 
-const refundHtml = (spent: number): string => `Refund · ${spent}`;
-const boostsHtml = (n: number): string => `Factor Boost <span class="faint">${n}</span>`;
+const countHtml = (n: number): string => `<b>${shortHtml(n)}</b>`;
+const refundHtml = (spent: number): string => `Refund · ${shortHtml(spent)}`;
+const boostsHtml = (n: number): string => `Factor Boost <span class="faint">${fmt(n)}</span>`;
 const costHtml = (cost: number): string => `<span class="label strong">${psiOpHtml(cost)}</span>`;
 const gainHtml = (n: number): string => `+${n}`;
 
@@ -98,7 +99,7 @@ export function boostersPage(game: Game, confirm: Confirm, tabs: Tabs): Boosters
       const count = glyphed(line(root, "Boosters", refund.el), ICON.boosters);
       const boostRow = line(root, "Factor Boost", boost.el);
       return (s) => {
-        setHtmlOf(count.value, boosters(s), boldHtml);
+        setHtmlOf(count.value, boosters(s), countHtml);
         setHtmlOf(refund.el, spentBoosters(s), refundHtml);
         refund.update(s);
         setHtmlOf(boostRow.label, s.boosts, boostsHtml);
