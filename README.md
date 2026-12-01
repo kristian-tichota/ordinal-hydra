@@ -1,5 +1,7 @@
 # Ordinal Hydra
 
+![The hydra of ω^(ω^(ω^(ω^ω+1)+ω²)·2+ω^(ω²+ω))+ω^(ω^(ω+1))+ω^ω·2+3](docs/ui/hydra.svg)
+
 Ordinal Hydra is an incremental game about ordinals. The ordinal grows as a Kirby–Paris hydra, and the main game follows Ordinal Markup from the first Markup through Collapse, the Singularity, and Omega Challenges to the Incrementyverse. Side tabs add an Arena with duels against opponents from Greek myth, hand-cut hydra puzzles, an upgrade tree, a Playground, and a training Dummy.
 
 Play it at <https://kristian-tichota.github.io/hydragen/>. Progress saves in the browser.
@@ -46,3 +48,7 @@ Holding a tab pins it.
 ## Credits
 
 The main loop follows [Ordinal Markup](https://github.com/PatcailMemer/Ordinal-Markup) by PatcailMemer, published under the MIT License. The hydra silhouette follows the episode "Kill the Mathematical Hydra" of PBS Infinite Series. The palette is Solarized by Ethan Schoonover.
+
+## License
+
+Ordinal Hydra is licensed under the GNU Affero General Public License, version 3. `NOTICE.md` lists the MIT-licensed works it includes.
