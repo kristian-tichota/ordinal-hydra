@@ -115,6 +115,8 @@ Feature: Hydra view
 
   Scenario: Side-panel tabs
     Then every page, Puzzles and the Playground included, is a side-panel tab
+    And an open tab joins its page without a step at any corner
+    And tab names show only while every name fits in full; otherwise every tab shows its glyph and names its page on hover
     And the Playground and a played puzzle use the full stage beside the panel
     And the Tree tab covers a running duel or puzzle, which returns when the tab closes
     And a puzzle labels its goal, n, and cuts left, and pointing at a head shows what cutting it does

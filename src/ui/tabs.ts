@@ -115,6 +115,7 @@ export class Tabs {
   private readonly revealed: boolean[] = [];
   private nav: TabState = { current: TAB.options, pinned: readPin(), folded: true };
   private isPrimed = false;
+  private shownMask = 0;
 
   constructor(
     private readonly app: HTMLElement,
@@ -124,6 +125,7 @@ export class Tabs {
     arrowKeys(this.strip);
     put(this.panel, this.strip, this.pages);
     window.addEventListener("resize", () => this.sync());
+    void document.fonts?.ready.then(() => this.fit());
   }
 
   get folded(): boolean {
@@ -207,6 +209,7 @@ export class Tabs {
 
   update(s: State): void {
     let shown = 0;
+    let mask = 0;
     let changed = false;
     if (this.nav.pinned >= this.tabs.length) {
       this.nav = { ...this.nav, pinned: -1 };
@@ -221,7 +224,10 @@ export class Tabs {
         if (this.isPrimed) setClass(b, "new", true);
       }
       setShown(b, on);
-      if (on) shown++;
+      if (on) {
+        shown++;
+        mask |= 1 << i;
+      }
       if (!on && this.nav.pinned === i) {
         this.nav = { ...this.nav, pinned: -1 };
         writePin(-1);
@@ -235,6 +241,10 @@ export class Tabs {
       page.watch?.(s);
     }
     setClass(this.strip, "dense", shown >= DENSE_TABS);
+    if (mask !== this.shownMask) {
+      this.shownMask = mask;
+      this.fit();
+    }
     if (changed) this.sync(s);
     else if (!this.nav.folded) {
       this.tabs[this.nav.current].page.update(s);
@@ -306,6 +316,18 @@ export class Tabs {
     for (const type of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(type, cancel);
   }
 
+  /** Hides the tab names when they do not fit the open strip. */
+  private fit(): void {
+    if (this.nav.folded) return;
+    this.strip.classList.remove("iconic");
+    let over = this.strip.scrollWidth > this.strip.clientWidth;
+    for (const { button: b, utility } of this.tabs) {
+      const name = b.lastElementChild;
+      if (!utility && !b.hidden && name && name.scrollWidth > name.clientWidth) over = true;
+    }
+    setClass(this.strip, "iconic", over);
+  }
+
   private sync(s = this.state()): void {
     const folded = this.nav.folded;
     const pin = this.activePin(s);
@@ -326,9 +348,10 @@ export class Tabs {
       setClass(tab.button, "pinned", isPin);
       select(tab.button, open);
       const hint = !tab.pinnable ? "" : isPin ? "Pinned · hold to unpin" : "Hold to pin";
-      tab.button.title = tab.utility ? (hint ? `${tab.name} · ${hint}` : tab.name) : hint;
+      tab.button.title = hint ? `${tab.name} · ${hint}` : tab.name;
     }
     setClass(document.body, "staged", !folded && Boolean(this.tabs[this.nav.current]?.page.stage));
+    this.fit();
     if (!folded) {
       this.tabs[this.nav.current]?.page.update(s);
       if (split) this.tabs[pin].page.update(s);
