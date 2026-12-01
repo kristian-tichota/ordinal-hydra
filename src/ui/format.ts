@@ -82,16 +82,18 @@ export const escapeHtml = (text: string): string => text.replace(/&/g, "&amp;").
 const E_NUMBER = /\b\d+(?:\.\d+)?e\d+\b/g;
 const challengeRef = (c: string): string => `<span class="chal-ref">${challengeSvg(Number(c))}${c}</span>`;
 
-/** Escapes text for html and formats its e-notation numbers. */
+const OMEGA_POWER = /ω\^\(([^()]*)\)/g;
+
+/** Escapes text for html and formats its e-notation numbers and ω exponents. */
 export function prose(text: string): string {
-  return escapeHtml(text).replace(E_NUMBER, (m) => fmt(Number(m)));
+  return escapeHtml(text).replace(E_NUMBER, (m) => fmt(Number(m))).replace(OMEGA_POWER, "ω<sup>$1</sup>");
 }
 
 /** Renders Challenge text with short numbers, ω exponents, and Challenges as glyphs. */
 export function challengeProse(text: string): string {
   return escapeHtml(text)
     .replace(E_NUMBER, (m) => shortHtml(Number(m)))
-    .replace(/ω\^\(([^()]*)\)/g, "ω<sup>$1</sup>")
+    .replace(OMEGA_POWER, "ω<sup>$1</sup>")
     .replace(/Challenges (\d)–(\d)/g, (_, a: string, b: string) => `${challengeRef(a)}–${challengeRef(b)}`)
     .replace(/Challenge (\d)/g, (_, c: string) => challengeRef(c));
 }
@@ -108,7 +110,7 @@ export function duration(sec: number): string {
 
 /** Formats a multiplier, with fixed decimals while it stays small. */
 export function times(x: number, digits = -1): string {
-  return digits >= 0 && x < SHORT_FROM ? `×${x.toFixed(digits)}` : `×${fmt(x)}`;
+  return digits >= 0 && x < SHORT_FROM ? `×${x.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}` : `×${fmt(x)}`;
 }
 
 /** Returns a formatter that prefixes a short amount with a currency icon. */

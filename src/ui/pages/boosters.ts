@@ -17,7 +17,7 @@ const countHtml = (n: number): string => `<b>${shortHtml(n)}</b>`;
 const refundHtml = (spent: number): string => `Refund · ${shortHtml(spent)}`;
 const boostsHtml = (n: number): string => `Factor Boost <span class="faint">${fmt(n)}</span>`;
 const costHtml = (cost: number): string => `<span class="label strong">${psiOpHtml(cost)}</span>`;
-const gainHtml = (n: number): string => `+${n}`;
+const gainHtml = (n: number): string => `+${fmt(n)}`;
 
 const triangle = (n: number): number => (n * (n + 1)) / 2;
 

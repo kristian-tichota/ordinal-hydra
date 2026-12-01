@@ -55,7 +55,7 @@ export const CHALLENGES: readonly { rule: string; reward: string }[] = [
   { rule: "Factor Shifts keep the base", reward: "Factor 4" },
   { rule: "At most 2 Factor Shifts", reward: "Factor 5" },
   {
-    rule: "Dynamic Factor drains fast · Markup keeps no OP · no Booster upgrades · 1000 Successor clicks per Markup · no Quadrupler",
+    rule: "Dynamic Factor drains fast · Markup keeps no OP · no Booster upgrades · 1,000 Successor clicks per Markup · no Quadrupler",
     reward: "Factor 6",
   },
   { rule: "Challenges 1–6 at once · Challenge 6 completions multiply Markup OP", reward: "Factor 7" },
