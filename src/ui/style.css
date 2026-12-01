@@ -678,6 +678,11 @@ button.arm::after {
   font-size: 12.5px;
 }
 
+.subtabs.rows {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), 1fr);
+}
+
 .tabs button.new::after,
 .subtabs button.new::after {
   content: "";
@@ -1773,9 +1778,19 @@ body.staged > .badge {
   }
 }
 
+.slug {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  margin: 8px 0;
+  font-size: 13px;
+}
+
 .slug b {
+  flex: none;
   min-width: 72px;
   color: var(--faint);
+  white-space: nowrap;
 }
 
 .slug:not(.won) {

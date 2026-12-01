@@ -13,12 +13,15 @@ export interface Subtab {
   greet?: (s: State) => boolean;
 }
 
+const ROWS_FROM = 6;
+
 /** Sub-tabs inside a page; the strip shows once two are revealed. */
 class Subtabs {
   private readonly nav = h("nav", "subtabs");
   private readonly buttons: HTMLButtonElement[];
   private readonly seen: number[];
   private current = 0;
+  private shown = 0;
 
   constructor(
     parent: HTMLElement,
@@ -67,6 +70,11 @@ class Subtabs {
     }
     if (lost && first >= 0) this.select(first);
     setShown(this.nav, shown > 1);
+    if (shown !== this.shown) {
+      this.shown = shown;
+      setClass(this.nav, "rows", shown >= ROWS_FROM);
+      this.nav.style.setProperty("--cols", String(Math.ceil(shown / 2)));
+    }
   }
 
   update(s: State): void {
