@@ -75,15 +75,15 @@ function rootRow(game: Game, parent: HTMLElement): View {
 function routeState(s: State, r: number): string {
   if (s.tree.held[r] === 0) return ROUTES[r].text;
   if (r === ROUTE.recurrence) {
-    if (!belowPeak(s)) return "at the peak";
+    if (!belowPeak(s)) return "At the peak";
     const shifts = s.boostUnlocked && s.shifts < peakOf(s, 0);
-    return shifts ? `below the peak: ${s.shifts}/${peakOf(s, 0)} Factor Shifts` : `below the peak: ${fmt(s.boosts)}/${fmt(peakOf(s, 1))} Factor Boosts`;
+    return shifts ? `Below the peak: ${s.shifts}/${peakOf(s, 0)} Factor Shifts` : `Below the peak: ${fmt(s.boosts)}/${fmt(peakOf(s, 1))} Factor Boosts`;
   }
   if (r === ROUTE.fixed) {
     const ramp = TREE.fixed.rampMin / (holds(s, ROUTE.fixed, 1) ? 2 : 1);
-    return `rise ${Math.floor(riseShare(s) * ramp)}/${ramp} min`;
+    return `Rise ${Math.floor(riseShare(s) * ramp)}/${ramp} min`;
   }
-  if (r === ROUTE.induction) return `count ${fmt(inductionCount(s))}`;
+  if (r === ROUTE.induction) return `Count ${fmt(inductionCount(s))}`;
   return `${leafCount(s.tree.held[r])}/${LEAVES} leaves`;
 }
 
