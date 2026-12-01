@@ -406,6 +406,12 @@ button.gold {
   background: var(--yellow);
 }
 
+button.gold:disabled {
+  background: color-mix(in srgb, var(--yellow) 18%, var(--panel));
+  color: var(--cur);
+  opacity: 0.8;
+}
+
 button.small {
   padding: 3px 10px;
   font-size: var(--small);
@@ -922,6 +928,10 @@ button.arm::after {
   right: 6px;
   font-size: 10.5px;
   color: var(--faint);
+}
+
+.up:has(> .lv:not([hidden])) {
+  padding-top: 16px;
 }
 
 .up.bought {

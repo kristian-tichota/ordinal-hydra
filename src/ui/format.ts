@@ -110,7 +110,7 @@ export function duration(sec: number): string {
 
 /** Formats a multiplier, with fixed decimals while it stays small. */
 export function times(x: number, digits = -1): string {
-  return digits >= 0 && x < SHORT_FROM ? `×${x.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}` : `×${fmt(x)}`;
+  return digits >= 0 && x < SHORT_FROM ? `×${x.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}` : `×${shortHtml(x)}`;
 }
 
 /** Returns a formatter that prefixes a short amount with a currency icon. */
