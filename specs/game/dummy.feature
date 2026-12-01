@@ -23,7 +23,7 @@ Feature: Dummy
     And a tag shows the copies regrown or the change of the counter
 
   Scenario: Ordinal
-    Then the dummy's ordinal shows under its post, in Cantor normal form when plain and as a Buchholz ψ term when labelled
+    Then the dummy's ordinal shows under its post, in Cantor normal form when plain and as its written Buchholz ψ term when labelled, so different hydras never share a term
     And a hovered action shows the ordinal it leads to after an arrow
 
   Scenario: Unrolling regrowth

@@ -87,6 +87,7 @@ describe("dummy terms", () => {
   it("names a plain dummy in Cantor normal form and a labelled one as a ψ term, each with a short form", () => {
     expect(dummyTerm(parse("0(0(00)0(0))0(0)0"))).toEqual(["ω<sup>ω<sup>2</sup>+ω</sup>+ω+1", "ω<sup>ω<sup>2</sup>+ω</sup>+ω+…"]);
     expect(dummyTerm(parse("0(2(0))0(1)0"))).toEqual(["ψ(Ω<sub>2</sub>ω)+ψ(Ω)+1", "ψ(Ω<sub>2</sub>ω)+ψ(Ω)+1"]);
+    expect(dummyTerm(parse("0(0(2))"))[0]).toBe("ψ(ψ(Ω<sub>2</sub>))");
   });
 });
 

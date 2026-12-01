@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { norm, normal, termHtml } from "../../src/math/buchholz";
+import { normal, termHtml, writtenHtml } from "../../src/math/buchholz";
 import { parse, termOf } from "../../src/math/cut";
 
-const value = (spec: string): string => termHtml(norm(termOf(parse(spec))));
+const written = (spec: string): string => writtenHtml(termOf(parse(spec)));
 
 /** Lists every forest of exactly size nodes with labels below labels, in the notation of parse. */
 function forests(size: number, labels: number): string[] {
@@ -20,23 +20,12 @@ function trees(size: number, labels: number): string[] {
   return out;
 }
 
-describe("Buchholz values", () => {
-  it("collapses a ψ plateau to the term at its end", () => {
-    expect(value("0(0(1))")).toBe("ψ(Ω)");
-    expect(value("0(0(0(1)))")).toBe("ψ(Ω)");
-    expect(value("0(0(2))")).toBe("ψ(Ω)");
-    expect(value("0(0(1)0)")).toBe("ψ(Ω)");
-  });
-
-  it("absorbs smaller summands into a plateau but keeps natural sums of children", () => {
-    expect(value("0(0(1)0(1))")).toBe("ψ(Ω)");
-    expect(value("0(0(2)0(1))")).toBe("ψ(Ω)");
-    expect(value("0(1)0(0(2))")).toBe("ψ(Ω)2");
-  });
-
-  it("raises an argument that outgrows its collapse to the next Ω", () => {
-    expect(value("0(1(0(2)))")).toBe("ψ(Ω<sup>2</sup>)");
-    expect(value("0(1(2))")).toBe("ψ(Ω<sub>2</sub>)");
+describe("written terms", () => {
+  it("keeps a collapse outside normal form as ψ of its written argument", () => {
+    expect(written("0(0(1))")).toBe("ψ(ψ(Ω))");
+    expect(written("0(0(0(1)))")).toBe("ψ(ψ(ψ(Ω)))");
+    expect(written("0(0(2))")).toBe("ψ(ψ(Ω<sub>2</sub>))");
+    expect(written("0(0(1)0)")).toBe("ψ(ψ(Ω)+1)");
   });
 
   it("keeps terms already in normal form", () => {
@@ -46,19 +35,21 @@ describe("Buchholz values", () => {
       ["0(1(0(1)))", "ψ(Ωψ(Ω))"],
       ["0(0(00)0)", "ω<sup>ω<sup>2</sup>+1</sup>"],
     ]) {
-      expect(value(spec!)).toBe(html);
+      expect(written(spec!)).toBe(html);
       expect(termHtml(termOf(parse(spec!)))).toBe(html);
     }
   });
 
-  it("gives every small hydra a normal value that normalises to itself, and keeps normal terms", () => {
+  it("writes every small normal hydra as its term and no two hydras alike", () => {
+    const seen = new Map<string, string>();
     for (let size = 1; size <= 5; size++) {
       for (const spec of forests(size, 3)) {
         const t = termOf(parse(spec));
-        const v = norm(t);
-        expect([spec, normal(v)]).toEqual([spec, true]);
-        expect(norm(v)).toEqual(v);
-        if (normal(t)) expect(v).toEqual(t);
+        const html = writtenHtml(t);
+        if (normal(t)) expect([spec, html]).toEqual([spec, termHtml(t)]);
+        const key = JSON.stringify(t);
+        if (seen.has(html)) expect([spec, seen.get(html)]).toEqual([spec, key]);
+        seen.set(html, key);
       }
     }
   });

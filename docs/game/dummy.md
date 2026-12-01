@@ -10,7 +10,7 @@ The Dummy tab opens once a puzzle is solved or an Arena tier is won. While it is
 
 ## Ordinal
 
-The ordinal the dummy stands for sits under its post in the Playground's label style: Cantor normal form for a plain dummy (the Kirby–Paris ordinal), the normal form of its Buchholz value for a labelled one (`norm` in `src/math/buchholz.ts`), both in the main game's notation. A node on a ψ plateau reads as the plateau's value: `ψ(ψ(Ω₂))` is `ψ(Ω)`. It changes when a change starts to unroll. While an action is hovered, its result follows after an arrow (`term → next`), fading with the ghost. A long term shrinks to fit and then abbreviates its nested slots to "…".
+The ordinal the dummy stands for sits under its post in the Playground's label style: Cantor normal form for a plain dummy (the Kirby–Paris ordinal), the Buchholz term as written for a labelled one, both in the main game's notation. A collapse outside normal form stays written out, so `ψ(ψ(Ω₂))` does not shrink to its value `ψ(Ω)`; a different hydra always shows a different term. It changes when a change starts to unroll. While an action is hovered, its result follows after an arrow (`term → next`), fading with the ghost. A long term shrinks to fit and then abbreviates its nested slots to "…".
 
 ## Tools
 

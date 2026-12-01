@@ -1,6 +1,6 @@
 import { DUMMY_LIMITS, DUMMY_START, LAWS, MILESTONES, OPPONENTS, PUZZLES, STEADY } from "../config";
 import type { Regrowth } from "../math/battle";
-import { norm, termHtml } from "../math/buchholz";
+import { writtenHtml } from "../math/buchholz";
 import { type Cut, type Hy, chainTo, cut, demote, maxLabel, node, ordOf, parse, termOf } from "../math/cut";
 import { toHtml } from "../math/ordinal";
 import { gateMet } from "./arena";
@@ -68,8 +68,8 @@ export function dummyTerm(root: Hy): readonly [string, string] {
     const o = ordOf(root);
     return [toHtml(o, CNF_TERMS), toHtml(o, CNF_SHORT, CNF_SHORT)];
   }
-  const b = norm(termOf(root));
-  return [termHtml(b), termHtml(b, PSI_SHORT)];
+  const b = termOf(root);
+  return [writtenHtml(b), writtenHtml(b, PSI_SHORT)];
 }
 
 /** Whether the save has seen a hydra cut: a puzzle solved or an Arena tier won. */
