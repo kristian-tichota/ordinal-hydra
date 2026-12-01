@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-Ordinal Hydra is licensed under the GNU Affero General Public License, version 3 (see `LICENSE`). It includes material from the projects below, each used under the MIT License.
+Ordinal Hydra is licensed under the GNU Affero General Public License, version 3 or any later version (see `LICENSE`). It includes material from the projects below, each used under the MIT License.
 
 | Project | Copyright |
 | --- | --- |

@@ -51,4 +51,4 @@ The main loop follows [Ordinal Markup](https://github.com/PatcailMemer/Ordinal-M
 
 ## License
 
-Ordinal Hydra is licensed under the GNU Affero General Public License, version 3. `NOTICE.md` lists the MIT-licensed works it includes.
+Ordinal Hydra is licensed under the GNU Affero General Public License, version 3 or any later version. `NOTICE.md` lists the MIT-licensed works it includes.
