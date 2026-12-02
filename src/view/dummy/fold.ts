@@ -178,7 +178,7 @@ export class DummyFold {
       const deep = this.depth[s] >= DEEPEST || this.depth[s] - base >= F.reach;
       const over = !this.path[s] && (this.depth[s] <= base || this.ends + k - 1 > F.ends || this.nodes + k > F.nodes);
       if (deep || over) {
-        this.folded ||= over || this.path[s] === 1;
+        this.folded ||= deep ? this.path[s] === 1 : over;
         continue;
       }
       this.open[s] = 1;
@@ -280,6 +280,7 @@ export class DummyFold {
   private shape(out: Laid): void {
     const { buf, run } = out;
     buf.rekey(true);
+    buf.rank.fill(0, 0, buf.count);
     buf.rings = true;
     buf.straight = true;
     buf.ringAt[0] = 0;

@@ -75,6 +75,15 @@ describe("dummy fold", () => {
     expect(l.indexOf.size).toBe(root.size - 3);
   });
 
+  it("forms no trunk for a far knot past the open depth whose children would overflow", () => {
+    const knot = (m: number): string => `0(${Array.from({ length: m }, (_, k) => (k ? `0(${"0".repeat(k)})` : "0")).join("")})`;
+    const far = `${"0(".repeat(9)}${knot(6)}${")".repeat(9)}`;
+    const root = parse(`0(0(0(0(0(00)0)0)0)0)${far}${[2, 3, 4, 5, 6].map(knot).join("")}`);
+    const nodes = all(root);
+    const focus = nodes.find((n) => n.kids.length === 2 && n.kids.every((k) => k.kids.length === 0) && nodes.some((m) => m.kids.length === 2 && m.kids[0] === n))!;
+    expect(lay(root, focus.id).buf.count).toBeGreaterThan(40);
+  });
+
   it("keeps the window above a trunk from hanging below the body", () => {
     const b = "0(0(00)0(00)0(000)0(0(00))0(00)0)";
     const root = parse(`00(0(0(0(0(${b}${b}0)))))0`);
