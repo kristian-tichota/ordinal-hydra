@@ -11,8 +11,8 @@ import { DummyHover } from "./hover";
 export { arcZone } from "./hover";
 
 const STORE_KEY = `${SAVE_KEY}-dummy`;
-const STEADY_TWO = 2;
-const FIRST_KIT: DummyKit = { ...DUMMY_START, ceiling: FIRST_CEILING, laws: LAW_OPTIONS.map((_, i) => i <= STEADY_TWO) };
+const LAW_TWO = 2;
+const FIRST_KIT: DummyKit = { ...DUMMY_START, ceiling: FIRST_CEILING, laws: LAW_OPTIONS.map((_, i) => i <= LAW_TWO) };
 
 interface Snap {
   hydra: Hy;
@@ -60,7 +60,7 @@ export class DummyShow extends DummyHover {
     this.start = saved ?? { hydra: parse(DUMMY_FIRST), n: 1 };
     this.hydra = this.start.hydra;
     this.n = this.start.n;
-    this.info = { law: saved?.law ?? STEADY_TWO, n: this.n, size: sizeOf(this.hydra), undo: false, kit: this.kit, term: dummyTerm(this.hydra), next: this.nextTerm, level: 0 };
+    this.info = { law: saved?.law ?? LAW_TWO, n: this.n, size: sizeOf(this.hydra), undo: false, kit: this.kit, term: dummyTerm(this.hydra), next: this.nextTerm, level: 0 };
     this.termFor = this.hydra;
   }
 
@@ -111,7 +111,7 @@ export class DummyShow extends DummyHover {
       this.kit = info.kit = kit;
       this.version++;
     }
-    if (!this.kit.laws[info.law]) info.law = STEADY_TWO;
+    if (!this.kit.laws[info.law]) info.law = LAW_TWO;
     if ((changed || !this.checked) && !fits(this.start.hydra, this.kit)) {
       this.start = { hydra: parse(DUMMY_FIRST), n: 1 };
       this.hydra = this.start.hydra;
@@ -419,7 +419,7 @@ function restore(): (Snap & { law: number }) | null {
     if (typeof data.build !== "string") return null;
     const n = typeof data.n === "number" && Number.isInteger(data.n) ? Math.max(0, Math.min(DUMMY_COUNTER_MAX, data.n)) : 1;
     const law = LAW_OPTIONS.findIndex((l) => l.label === data.law);
-    return { hydra: parse(data.build), n, law: law >= 0 ? law : STEADY_TWO };
+    return { hydra: parse(data.build), n, law: law >= 0 ? law : LAW_TWO };
   } catch {
     return null;
   }

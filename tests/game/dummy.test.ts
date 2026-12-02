@@ -119,7 +119,7 @@ describe("dummy cuts", () => {
   it("regrows the trimmed parent by the law", () => {
     const root = parse("0(0(00))0");
     const head = idAt(root, 0, 0, 0);
-    expect(spec(strike(root, 1, head, law("3"))!.hydra)).toBe("0(0(0)0(0)0(0))0");
+    expect(spec(strike(root, 1, head, law("2"))!.hydra)).toBe("0(0(0)0(0))0");
     expect(spec(strike(root, 1, head, law("Counter"))!.hydra)).toBe("0(0(0))0");
     expect(spec(strike(root, 1, head, law("Root necks + root heads"))!.hydra)).toBe("0(0(0)0(0))0");
     expect(spec(strike(root, 1, head, law("0"))!.hydra)).toBe("00");

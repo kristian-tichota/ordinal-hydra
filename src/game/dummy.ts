@@ -1,4 +1,4 @@
-import { DUMMY_CEILINGS, DUMMY_FIRST, DUMMY_LIMITS, DUMMY_START, LAWS, MILESTONES, OPPONENTS, PUZZLES, STEADY } from "../config";
+import { DUMMY_CEILINGS, DUMMY_FIRST, DUMMY_LIMITS, DUMMY_START, LAWS, MILESTONES, OPPONENTS, PUZZLES } from "../config";
 import type { Regrowth } from "../math/battle";
 import { type B, cmp, norm, writtenHtml } from "../math/buchholz";
 import { type Cut, type Hy, chainTo, cut, maxLabel, node, ordOf, parse, termOf } from "../math/cut";
@@ -66,10 +66,9 @@ export interface Hit {
 
 const fixed = (c: number): DummyLaw => ({ label: String(c), law: { kind: "const", c } });
 
-export const LAW_OPTIONS: readonly DummyLaw[] = [fixed(0), fixed(1), ...STEADY.map((s) => ({ label: s.label, law: s.value })), ...LAWS.map((l) => ({ label: l.label, law: l.value }))];
+export const LAW_OPTIONS: readonly DummyLaw[] = [fixed(0), fixed(1), fixed(2), ...LAWS.map((l) => ({ label: l.label, law: l.value }))];
 
-const STEADY_AT = 2;
-const COUNTER_AT = STEADY_AT + STEADY.length;
+const COUNTER_AT = 3;
 const PUZZLE_LABEL = new Map(PUZZLES.map((p) => [p.id, Math.max(maxLabel(parse(p.hydra)), p.hydra2 !== undefined ? maxLabel(parse(p.hydra2)) : 0)]));
 
 /** Returns the ordinal of a hydra in Buchholz normal form. */
@@ -123,8 +122,7 @@ export function kitOf(s: State): DummyKit {
   for (const id of s.playground.milestones) raise(MILESTONE_CEILING.get(id));
   for (const id of s.puzzles) raise(PUZZLE_CEILING.get(id));
   const laws = LAW_OPTIONS.map((_, i) => {
-    if (i < STEADY_AT) return true;
-    if (i < COUNTER_AT) return gateMet(s, STEADY[i - STEADY_AT]!.gate);
+    if (i < COUNTER_AT) return true;
     return gateMet(s, LAWS[i - COUNTER_AT]!.gate) || (i === COUNTER_AT && s.puzzles.length > 0);
   });
   return { nodes, depth, label, ceiling, laws };

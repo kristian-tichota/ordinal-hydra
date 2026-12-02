@@ -35,7 +35,7 @@ Cuts follow the puzzle engine (`src/math/cut.ts`): a plain head regrows `r` copi
 
 ## Regrowth
 
-`r` is 0, 1, every Steady rung whose Arena gate is met (2, 3, 5, 10), the counter law `r = n` (its Arena gate, or any solved puzzle), and `r =` root necks + root heads (its Arena gate). The counter `n` shows under the counter law, where `n` ranges from 0 to 12.
+`r` is 0, 1, 2, the counter law `r = n` (its Arena gate, or any solved puzzle), and `r =` root necks + root heads (its Arena gate). The counter `n` shows under the counter law, where `n` ranges from 0 to 12.
 
 ## Size Limit
 

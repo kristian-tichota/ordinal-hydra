@@ -13,7 +13,7 @@ Feature: Dummy
 
   Scenario: Encountered unlocks
     Then Label opens with labelled hydras
-    And regrowth offers 0, 1, the Steady rungs whose Arena gates are met, and the counter law once the save has met it
+    And regrowth offers 0, 1, 2, and the counter law and the root law once the save has met them
     And the build limit grows with each Playground milestone reached
     And no build passes the largest ordinal the save has met
 
