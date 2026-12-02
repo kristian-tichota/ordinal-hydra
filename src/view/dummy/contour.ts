@@ -11,8 +11,8 @@ const KNOT_LABEL = 3 * VIEW.headRadius;
 const ROOT_LOOSE = 1.9;
 /** Radial width of the bands that outlines compare, in world units. */
 const BAND = 40;
-/** Share of the way along a rod to its next band that a sibling must clear. */
-const ROD = 0.5;
+/** Half the width a rod keeps clear in the bands it crosses, in world units. */
+const ROD_HALF = 9;
 
 /** Returns the ring spacing between depth d − 1 and depth d, as on the main hydra. */
 export function ringStep(d: number): number {
@@ -41,6 +41,7 @@ export class ContourLayout {
   private readonly off = new Float64Array(MAX);
   private readonly acc = new Float64Array(MAX);
   private readonly band = new Int16Array(MAX);
+  private readonly ringOf = new Float64Array(MAX);
   private readonly left = new Float64Array(MAX);
   private readonly right = new Float64Array(MAX);
   private readonly placed = new Float64Array(LEVELS);
@@ -88,6 +89,7 @@ export class ContourLayout {
       buf.radius[i] = r;
       const ring = Math.max(1, g.ring[i]);
       this.band[i] = Math.round(g.ring[i] / BAND);
+      this.ringOf[i] = ring;
       const half = (r * LOOSE + VIEW.gap * 0.5 * s + g.width[i] * 0.5 + (leaf ? buf.kind[i] * r * 0.5 : 0)) / ring;
       this.left[i] = half;
       this.right[i] = half + (g.room[i] + (!leaf && buf.kind[i] > 0 ? KNOT_LABEL * s : 0)) / ring;
@@ -118,7 +120,7 @@ export class ContourLayout {
     for (const c of kids) this.off[c] -= mid;
   }
 
-  /** Returns the least shift that keeps the left outline in lowest clear of the placed outline: on its band, the bands beside it, and the rods between bands. */
+  /** Returns the least shift that keeps the left outline in lowest clear of the placed outline on its band and the bands beside it. */
   private clearance(): number {
     const { placed, lowest } = this;
     let shift = -Infinity;
@@ -126,9 +128,6 @@ export class ContourLayout {
       const low = lowest[k];
       if (!Number.isFinite(low)) continue;
       for (let q = Math.max(0, k - 1); q <= Math.min(LEVELS - 1, k + 1); q++) if (Number.isFinite(placed[q])) shift = Math.max(shift, placed[q] - low);
-      if (k + 1 >= LEVELS || !Number.isFinite(placed[k])) continue;
-      if (Number.isFinite(placed[k + 1]) && placed[k + 1] > placed[k]) shift = Math.max(shift, placed[k] + ROD * (placed[k + 1] - placed[k]) - low);
-      if (Number.isFinite(lowest[k + 1]) && lowest[k + 1] < low) shift = Math.max(shift, placed[k] - low - ROD * (lowest[k + 1] - low));
     }
     return shift;
   }
@@ -140,7 +139,7 @@ export class ContourLayout {
     return (this.off[1] + this.off[lastKid]) / 2;
   }
 
-  /** Writes into lowest the left (or right) outline of the subtree of c per ring band, relative to c's angle and band. */
+  /** Writes into lowest the left (or right) outline of the subtree of c per ring band, relative to c's angle and band, with each rod marked in the bands it crosses. */
   private outline(buf: TreeBuf, c: number, isLeft: boolean): void {
     this.lowest.fill(isLeft ? Infinity : -Infinity);
     const top = this.band[c];
@@ -150,9 +149,32 @@ export class ContourLayout {
       const k = this.band[u] - top;
       if (k < 0 || k >= LEVELS) continue;
       this.lowest[k] = isLeft ? Math.min(this.lowest[k], this.acc[u] - this.left[u]) : Math.max(this.lowest[k], this.acc[u] + this.right[u]);
+      if (u === c) continue;
+      const p = buf.parent[u];
+      for (let q = Math.max(0, this.band[p] - top + 1); q < k; q++) {
+        const r = (q + top) * BAND;
+        const a = this.rodAt(p, u, r);
+        const half = ROD_HALF / Math.max(1, r);
+        this.lowest[q] = isLeft ? Math.min(this.lowest[q], a - half) : Math.max(this.lowest[q], a + half);
+      }
     }
     if (isLeft) return;
     for (let k = 0; k < LEVELS; k++) if (this.lowest[k] === -Infinity) this.lowest[k] = Infinity;
+  }
+
+  /** Returns the angle, relative to the outline's root, of the point at distance r from the body on the straight rod from p to u. */
+  private rodAt(p: number, u: number, r: number): number {
+    const r0 = this.ringOf[p];
+    const r1 = this.ringOf[u];
+    const x0 = Math.sin(this.acc[p]) * r0;
+    const y0 = Math.cos(this.acc[p]) * r0;
+    const dx = Math.sin(this.acc[u]) * r1 - x0;
+    const dy = Math.cos(this.acc[u]) * r1 - y0;
+    const a = dx * dx + dy * dy;
+    const b = 2 * (x0 * dx + y0 * dy);
+    const c = x0 * x0 + y0 * y0 - r * r;
+    const t = a > 0 ? Math.min(1, Math.max(0, (-b + Math.sqrt(Math.max(0, b * b - 4 * a * c))) / (2 * a))) : 0;
+    return Math.atan2(x0 + dx * t, y0 + dy * t);
   }
 
   /** Returns the angular extent of the whole tree below p relative to p's children's offsets. */

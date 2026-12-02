@@ -87,7 +87,7 @@ export class DummyFold {
     const at = this.resolve(root, focus);
     this.choose(at, 0);
     const base = Math.max(0, this.depth[at] - F.window);
-    if (this.folded && base > 0) this.choose(at, base);
+    if (this.folded && base >= 2) this.choose(at, base);
     this.emit(out, root);
     this.shape(out);
   }
@@ -328,6 +328,7 @@ export class DummyFold {
       innerRings.copy(g, i, k, g.ring[tip] - VIEW.ring);
     }
     this.contour.place(inner, innerRings, F.crown);
+    if (this.contour.stretch > 1) this.contour.place(inner, innerRings, Math.min(VIEW.fan, F.crown * this.contour.stretch));
     for (let k = 1; k < inner.count; k++) inner.y[k] += VIEW.ring * this.contour.stretch;
     let left = 0;
     let right = 0;
