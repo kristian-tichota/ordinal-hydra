@@ -83,6 +83,8 @@ export class DummyFold {
   aspect = 1.27;
   /** Front ids of the runs drawn in full in the last remembered picture; they keep that first claim on room. */
   private readonly kept = new Set<number>();
+  /** The runs the last remembered picture was laid with. */
+  private before: number[] = [];
 
   /** Writes the drawn picture of root into out, keeping the node of id focus and its path open. */
   lay(out: Laid, root: Hy, focus: number): void {
@@ -109,8 +111,20 @@ export class DummyFold {
 
   /** Remembers which runs the last picture drew in full. */
   remember(): void {
+    this.before = [...this.kept];
     this.kept.clear();
     for (let s = 1; s < this.count; s++) if (this.split[s]) this.kept.add(this.front[s]!.id);
+  }
+
+  /** Returns the runs the last remembered picture was laid with, so that an undo lays it again the same way. */
+  keptIds(): number[] {
+    return this.before;
+  }
+
+  /** Remembers the runs of an earlier picture again. */
+  restore(ids: readonly number[]): void {
+    this.kept.clear();
+    for (const id of ids) this.kept.add(id);
   }
 
   private add(parent: number, front: Hy, run: number): number {

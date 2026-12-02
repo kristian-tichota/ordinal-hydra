@@ -22,6 +22,7 @@ interface Snap {
 
 interface Step extends Snap {
   focus: number;
+  kept: number[];
 }
 
 /** The training hydra on stage: built and cut by hand, its regrowth unrolling from the originals. */
@@ -125,6 +126,7 @@ export class DummyShow extends DummyGhost {
     this.hydra = last.hydra;
     this.n = last.n;
     this.focus = last.focus;
+    this.fold.restore(last.kept);
     this.load(this.hydra, null, -1, this.focus);
     this.changed();
     sound.play("restore");
@@ -198,7 +200,7 @@ export class DummyShow extends DummyGhost {
   }
 
   private commit(hydra: Hy, n: number, cut: Hit["cut"], fall: number, build: boolean, focus: number): void {
-    this.history.push({ hydra: this.hydra, n: this.n, focus: this.focus });
+    this.history.push({ hydra: this.hydra, n: this.n, focus: this.focus, kept: this.fold.keptIds() });
     if (this.history.length > DUMMY_HISTORY) this.history.shift();
     this.hydra = hydra;
     this.n = n;
