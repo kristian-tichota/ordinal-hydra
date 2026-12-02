@@ -55,6 +55,8 @@ export function dummyTermLabel(game: Game): { root: HTMLElement; update(): void 
   let x = 0;
   let scale = 1;
   let alpha = "";
+  /** Whether the previewed term reads exactly as the current one, so the preview stays hidden. */
+  let same = false;
   return {
     root,
     update: () => {
@@ -86,8 +88,9 @@ export function dummyTermLabel(game: Game): { root: HTMLElement; update(): void 
           k = fit(next, result, "→ ", Math.max(1, (2 * Math.min(cx - spot.left, spot.left + room - cx) - 2 * EDGE) / scale));
         }
         next.style.transform = below ? `translateX(-50%) scale(${k.toFixed(3)})` : k === 1 ? "" : `scale(${k.toFixed(3)})`;
+        same = result[0] !== "" && next.innerHTML === `→ ${now.innerHTML}`;
       }
-      const a = (info.level * NEXT_ALPHA).toFixed(2);
+      const a = (same ? 0 : info.level * NEXT_ALPHA).toFixed(2);
       if (a !== alpha) next.style.opacity = alpha = a;
     },
   };

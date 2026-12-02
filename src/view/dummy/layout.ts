@@ -129,6 +129,7 @@ export class DummyLayout {
     this.oldWX.set(this.wx);
     this.oldWY.set(this.wy);
     this.fold.lay(this.laid, root, focus);
+    this.fold.remember();
     const order = cut ? stageOrder(cut) : null;
     const leaving = cut ? Math.max(1, cut.stages.length - 1) : 1;
     const step = Math.min(M.step, M.span / leaving);

@@ -81,6 +81,8 @@ export class DummyFold {
   private stopped = false;
   /** Width over height of the stage. */
   aspect = 1.27;
+  /** Front ids of the runs drawn in full in the last remembered picture; they keep that first claim on room. */
+  private readonly kept = new Set<number>();
 
   /** Writes the drawn picture of root into out, keeping the node of id focus and its path open. */
   lay(out: Laid, root: Hy, focus: number): void {
@@ -103,6 +105,12 @@ export class DummyFold {
     }
     this.emit(out, root);
     this.shape(out);
+  }
+
+  /** Remembers which runs the last picture drew in full. */
+  remember(): void {
+    this.kept.clear();
+    for (let s = 1; s < this.count; s++) if (this.split[s]) this.kept.add(this.front[s]!.id);
   }
 
   private add(parent: number, front: Hy, run: number): number {
@@ -217,8 +225,8 @@ export class DummyFold {
       this.seen[s] = this.seen[p] && this.open[p] && this.shows(p, s) ? 1 : 0;
       if (this.seen[s] && !(this.path[s] && this.depth[s] <= this.base) && this.run[s] > 1 && this.run[s] <= F.splitMax) this.order[n++] = s;
     }
-    const { depth, dist } = this;
-    this.order.subarray(0, n).sort((a, b) => depth[b] - depth[a] || dist[a] - dist[b] || a - b);
+    const { depth, dist, kept, front } = this;
+    this.order.subarray(0, n).sort((a, b) => Number(kept.has(front[b]!.id)) - Number(kept.has(front[a]!.id)) || depth[b] - depth[a] || dist[a] - dist[b] || a - b);
     for (let j = 0; j < n; j++) {
       const c = this.order[j];
       const more = this.run[c] - 1;
