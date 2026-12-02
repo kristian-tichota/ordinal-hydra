@@ -166,7 +166,7 @@ export class DummyShow extends DummyHover {
   click(x: number, y: number): void {
     const i = this.target(x, y);
     if (i < 0) return this.closeMenu();
-    if (this.zoneOf(x, y) === 2 && this.pick(x, y) !== i) return;
+    if (this.ids[i] === this.menuId && this.inBand(x, y)) return;
     const id = this.ids[i];
     const sx = this.sx(i);
     if (this.buf.stub[i]) {
@@ -292,8 +292,7 @@ export class DummyShow extends DummyHover {
       if (!this.pinned || this.menuId < 0) return this.closeMenu();
       const m = this.indexOf.get(this.menuId);
       if (m === undefined || this.drawn[m] <= 0 || this.buf.stub[m]) return this.closeMenu();
-      const onNode = Math.hypot(this.sx(m) - px, this.sy(m) - py) < this.hitReach(m);
-      if (this.zoneOf(px, py) === 0 && !onNode) return this.closeMenu();
+      if (this.zoneOf(px, py) === 0 && !this.holds(px, py, m)) return this.closeMenu();
       const action = this.menuAction ?? this.defaultAction(m);
       this.syncMenu(m, action);
       this.applyPreview(m, action);

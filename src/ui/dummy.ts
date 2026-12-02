@@ -82,6 +82,8 @@ export function dummyStage(game: Game): { root: HTMLElement; update(): void } {
     if (!root.hidden && e.pointerType === "mouse") game.dummyLeave();
   });
 
+  const shownX = ACTIONS.map(() => Number.NaN);
+  const shownY = ACTIONS.map(() => Number.NaN);
   const syncMenu = (): void => {
     const m = game.dummyMenu();
     if (root.hidden || m.id < 0) return setShown(arc, false);
@@ -91,7 +93,12 @@ export function dummyStage(game: Game): { root: HTMLElement; update(): void } {
       setShown(b, a.has(m));
       if (!a.has(m)) continue;
       setActionState(b, a.can(m), m.aim === a.action);
-      moveTo(b, m.x[k]! - MENU.size / 2, m.y[k]! - MENU.size / 2);
+      const x = Math.round(m.x[k]! - MENU.size / 2);
+      const y = Math.round(m.y[k]! - MENU.size / 2);
+      if (x === shownX[k] && y === shownY[k]) continue;
+      shownX[k] = x;
+      shownY[k] = y;
+      moveTo(b, x, y);
     }
     setShown(arc, true);
   };

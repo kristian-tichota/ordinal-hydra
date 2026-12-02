@@ -1,5 +1,5 @@
 import { BitmapText, Container, NineSliceSprite, type Sprite } from "pixi.js";
-import { DUMMY_FOLD as F, DUMMY_LOOK as LOOK, DUMMY_MOTION as M, ROLE, SOLARIZED, VIEW } from "../../config";
+import { DUMMY_FOLD as F, DUMMY_LOOK as LOOK, DUMMY_MENU, DUMMY_MOTION as M, ROLE, SOLARIZED, VIEW } from "../../config";
 import { SpritePen } from "../duel/pen";
 import { NEUTRAL } from "../mood";
 import { BUST } from "../muster/figure";
@@ -18,6 +18,20 @@ const TAG_SCALE = 0.62;
 const TAG_PAD = 7;
 const RING_PAD = 6;
 const SPREAD = 1.85;
+
+/** Writes into out the base x, y and head x, y, angle of label head j; returns the sprout unit. */
+export function sproutAt(x: number, y: number, dir: number, r: number, leaf: boolean, label: number, j: number, out: Float64Array): number {
+  const tx = Math.sin(dir);
+  const ty = -Math.cos(dir);
+  const unit = leaf ? r * 1.08 : r * 2.6;
+  out[0] = leaf ? x + tx * r * 1.45 : x - ty * r * 1.6;
+  out[1] = leaf ? y + ty * r * 1.45 : y + tx * r * 1.6;
+  const a = (leaf ? dir : dir + Math.PI / 2) + (label === 1 ? 0 : (j / (label - 1) - 0.5) * SPREAD);
+  out[2] = out[0] + Math.sin(a) * 1.65 * unit;
+  out[3] = out[1] - Math.cos(a) * 1.65 * unit;
+  out[4] = a;
+  return unit;
+}
 const DEPTH_FADE = 0.04;
 const DEPTH_FADE_MAX = 0.2;
 const BADGES = 48;
@@ -45,6 +59,10 @@ export class DummyDraw extends DummyLayout {
   /** Screen centre of the tag beside the arc, or NaN for its place beside the aimed node. */
   protected tagX = Number.NaN;
   protected tagY = 0;
+  /** Unit direction along the arc away from its buttons, for a tag wider than a slot. */
+  protected tagUX = 0;
+  protected tagUY = 0;
+  private readonly at = new Float64Array(5);
   protected labelNext = 0;
   protected aimAt = -1;
   protected anchorAt = -1;
@@ -408,20 +426,13 @@ export class DummyDraw extends DummyLayout {
 
   /** Draws a label as a mini-hydra of label heads, from a head tip or beside a knot. */
   protected sprout(x: number, y: number, dir: number, r: number, leaf: boolean, label: number, tint: number, alpha: number, look = NEUTRAL): void {
-    const tx = Math.sin(dir);
-    const ty = -Math.cos(dir);
-    const unit = leaf ? r * 1.08 : r * 2.6;
-    const bx = leaf ? x + tx * r * 1.45 : x - ty * r * 1.6;
-    const by = leaf ? y + ty * r * 1.45 : y + tx * r * 1.6;
-    const base = leaf ? dir : dir + Math.PI / 2;
-    const len = 1.65 * unit;
-    this.pen.dot(bx, by, 0.28 * unit, tint, alpha);
+    const at = this.at;
+    const unit = sproutAt(x, y, dir, r, leaf, label, 0, at);
+    this.pen.dot(at[0]!, at[1]!, 0.28 * unit, tint, alpha);
     for (let j = 0; j < label; j++) {
-      const a = base + (label === 1 ? 0 : (j / (label - 1) - 0.5) * SPREAD);
-      const hx = bx + Math.sin(a) * len;
-      const hy = by - Math.cos(a) * len;
-      this.pen.bar(bx, by, hx, hy, Math.max(1.6, 0.26 * unit), tint, alpha);
-      this.head(hx, hy, a, 0.82 * unit, tint, alpha, look);
+      sproutAt(x, y, dir, r, leaf, label, j, at);
+      this.pen.bar(at[0]!, at[1]!, at[2]!, at[3]!, Math.max(1.6, 0.26 * unit), tint, alpha);
+      this.head(at[2]!, at[3]!, at[4]!, 0.82 * unit, tint, alpha, look);
     }
   }
 
@@ -437,7 +448,11 @@ export class DummyDraw extends DummyLayout {
     if (this.aimAt < 0 || !this.tag.visible) return;
     const r = this.reach(this.aimAt) + RING_PAD;
     if (Number.isNaN(this.tagX)) this.tag.position.set(this.sx(this.aimAt) + r * 0.75, this.sy(this.aimAt) - r * 0.95);
-    else this.tag.position.set(this.tagX - (this.tagPill.width * TAG_SCALE) / 2, this.tagY);
+    else {
+      const w = this.tagPill.width * TAG_SCALE;
+      const push = Math.max(0, w / 2 - DUMMY_MENU.size / 2);
+      this.tag.position.set(this.tagX + this.tagUX * push - w / 2, this.tagY + this.tagUY * push);
+    }
   }
 
   private ring(s: Sprite, i: number, size: number, tint: number): void {
