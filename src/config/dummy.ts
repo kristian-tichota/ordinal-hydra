@@ -142,6 +142,8 @@ export const DUMMY_MENU = {
   pad: 8,
   /** Factor on the open node's pick reach. */
   hold: 1.3,
+  /** Pick reach: least, per node radius, and the core that wins inside an arc's zone. */
+  reach: { min: 18, factor: 1.6, core: 14 },
   /** Turns of π/8 tried on each side of the outward direction. */
   turns: 8,
   /** Costs of a button over a node, rod, label row, or stage edge, and per turn. */

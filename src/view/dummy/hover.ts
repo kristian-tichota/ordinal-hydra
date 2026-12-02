@@ -1,13 +1,10 @@
 import { DUMMY_FOLD as F, DUMMY_LOOK as LOOK, DUMMY_MENU as MENU, VIEW } from "../../config";
 import { DUMMY_ACTIONS, type DummyAction, type DummyMenu } from "../../game/dummy";
-import { wrap } from "../num";
+import { clamp01, wrap } from "../num";
 import { SPROUT_HEAD, sproutAt } from "./draw";
 import { DummyGhost } from "./ghost";
 import { knotAt } from "./layout";
 
-const MIN_REACH = 18;
-const REACH = 1.6;
-const CORE_REACH = 14;
 const TURN = Math.PI / 8;
 const BUTTON = MENU.size / 2;
 const SLOT = MENU.size + MENU.space;
@@ -30,8 +27,13 @@ function toSegment(x: number, y: number, x0: number, y0: number, x1: number, y1:
   const dx = x1 - x0;
   const dy = y1 - y0;
   const len = dx * dx + dy * dy;
-  const t = len > 0 ? Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / len)) : 0;
+  const t = len > 0 ? clamp01(((x - x0) * dx + (y - y0) * dy) / len) : 0;
   return Math.hypot(x - x0 - dx * t, y - y0 - dy * t);
+}
+
+/** Returns the share of a cost that a button at distance d inside reach r pays, from 1 at the centre to 0.5 at the rim. */
+function over(d: number, r: number): number {
+  return d < r ? 1 - (0.5 * d) / r : 0;
 }
 
 /** Hover picking and the action arc geometry for the dummy. */
@@ -73,7 +75,7 @@ export class DummyHover extends DummyGhost {
   }
 
   protected hitReach(i: number): number {
-    return Math.max(MIN_REACH, i === 0 ? this.reach(0) : this.rad[i] * this.camS.value * REACH);
+    return Math.max(MENU.reach.min, i === 0 ? this.reach(0) : this.rad[i] * this.camS.value * MENU.reach.factor);
   }
 
   protected pick(x: number, y: number, skip = -1): number {
@@ -84,7 +86,7 @@ export class DummyHover extends DummyGhost {
     for (let i = 0; i < buf.count; i++) {
       if (i === skip || this.drawn[i] <= 0) continue;
       const d = Math.hypot(this.sx(i) - x, this.sy(i) - y);
-      const r = skip >= 0 ? Math.min(CORE_REACH, i === 0 ? this.reach(0) * 0.7 : this.rad[i] * S) : this.hitReach(i);
+      const r = skip >= 0 ? Math.min(MENU.reach.core, i === 0 ? this.reach(0) * 0.7 : this.rad[i] * S) : this.hitReach(i);
       if (d < r && d < near) {
         near = d;
         best = i;
@@ -118,6 +120,11 @@ export class DummyHover extends DummyGhost {
   protected onArcNode(x: number, y: number, m: number): boolean {
     if (x === this.openX && y === this.openY) return true;
     return Math.hypot(this.sx(m) - x, this.sy(m) - y) < this.hitReach(m) && !this.inBand(x, y);
+  }
+
+  /** Forgets where the arc opened, so only the node's drawn point acts and holds. */
+  protected forgetOpening(): void {
+    this.openX = this.openY = this.arc.ox = this.arc.oy = Number.NaN;
   }
 
   /** Returns whether (x, y) lies in the open arc's sector from the inner edge of its button band outward. */
@@ -157,12 +164,12 @@ export class DummyHover extends DummyGhost {
     for (let k = 0; k < DUMMY_ACTIONS.length; k++) if (this.offered[k] && !this.placedShown[k]) unplaced = true;
     const moved = Math.abs(x - s.x) > 0.5 || Math.abs(y - s.y) > 0.5 || this.vx !== s.l || this.vy !== s.t || this.vw !== s.w || this.vh !== s.h;
     const a = this.arc;
-    const turn = !a.on || unplaced || id !== s.id || (!this.pinned && (moved || version !== s.v));
+    const turn = !a.on || unplaced || id !== s.id || (!this.pinned && (moved || version !== s.v || s.pin));
     if (id !== s.id) {
       a.ox = this.sx(i);
       a.oy = this.sy(i);
     }
-    const follow = !turn && this.clock >= this.settle && (Math.abs(x - a.x) > 0.5 || Math.abs(y - a.y) > 0.5);
+    const follow = !turn && this.menuAction === null && this.clock >= this.settle && (Math.abs(x - a.x) > 0.5 || Math.abs(y - a.y) > 0.5);
     if (turn) this.turnArc(i);
     else if (follow) this.shiftArc(x - a.x, y - a.y);
     if (!turn && !follow && version === s.v && this.pinned === s.pin && action === s.aim) return;
@@ -210,7 +217,7 @@ export class DummyHover extends DummyGhost {
     const p = this.buf.parent[i];
     const out = i === 0 ? Math.PI / 2 : Math.atan2(ny - this.ry(p), nx - this.rx(p));
     this.previews(i, out);
-    const ring = Math.max(this.aimRadius(i) + MENU.gap + BUTTON, ((slots - 1) * SLOT) / MENU.span);
+    const ring = Math.max(this.aimRadius(i) + MENU.gap + BUTTON, this.hitReach(i) + BUTTON + 2, ((slots - 1) * SLOT) / MENU.span);
     const step = SLOT / ring;
     const cx = this.camX.value;
     const cy = this.camY.value;
@@ -293,18 +300,18 @@ export class DummyHover extends DummyGhost {
     const g = this.seg;
     const d = this.dots;
     const at = this.sprouted;
-    let cost = toSegment(x, y, g[0]!, g[1]!, g[2]!, g[3]!) < rod + r ? C.rod : 0;
-    for (let j = 0; j < this.dotCount; j++) if (Math.hypot(x - d[3 * j]!, y - d[3 * j + 1]!) < d[3 * j + 2]! + r) cost += C.rod;
+    let cost = C.rod * over(toSegment(x, y, g[0]!, g[1]!, g[2]!, g[3]!), rod + r);
+    for (let j = 0; j < this.dotCount; j++) cost += C.rod * over(Math.hypot(x - d[3 * j]!, y - d[3 * j + 1]!), d[3 * j + 2]! + r);
     for (let k = 0; k < buf.count; k++) {
       if (this.drawn[k] <= 0) continue;
       const kx = this.rx(k);
       const ky = this.ry(k);
-      if (k !== i && Math.hypot(x - kx, y - ky) < this.reach(k) + r) cost += C.node;
-      if (k > 0 && toSegment(x, y, this.rx(buf.parent[k]), this.ry(buf.parent[k]), kx, ky) < rod + r) cost += C.rod;
+      if (k !== i) cost += C.node * over(Math.hypot(x - kx, y - ky), this.reach(k) + r);
+      if (k > 0) cost += C.rod * over(toSegment(x, y, this.rx(buf.parent[k]), this.ry(buf.parent[k]), kx, ky), rod + r);
       if (k === 0) continue;
       if (this.countAt(k) > F.shadows) {
         const off = this.badgeOff(k);
-        if (Math.hypot(x - kx - off - BADGE_HALF, y - ky + off) < BADGE_HALF + r) cost += C.node;
+        cost += C.node * over(Math.hypot(x - kx - off - BADGE_HALF, y - ky + off), BADGE_HALF + r);
       }
       if (k === i || buf.kind[k] === 0) continue;
       const knot = knotAt(buf, k);
@@ -312,13 +319,13 @@ export class DummyHover extends DummyGhost {
       const dir = Math.atan2(kx - this.rx(p), this.ry(p) - ky);
       for (let j = 0; j < buf.kind[k]; j++) {
         const unit = sproutAt(kx, ky, dir, this.rad[k] * S, !knot, buf.kind[k], j, at);
-        if (Math.hypot(x - at[2]!, y - at[3]!) < SPROUT_HEAD * unit + r) cost += C.rod;
+        cost += C.rod * over(Math.hypot(x - at[2]!, y - at[3]!), SPROUT_HEAD * unit + r);
       }
     }
     const cx = this.camX.value;
     const cy = this.camY.value;
     const foot = cy + (LOOK.post + LOOK.postWidth) * S;
-    if (toSegment(x, y, cx, cy, cx, foot) < LOOK.postWidth * S * 0.5 + r) cost += C.rod;
+    cost += C.rod * over(toSegment(x, y, cx, cy, cx, foot), LOOK.postWidth * S * 0.5 + r);
     if (y + BUTTON > foot + LOOK.footGap) cost += C.label;
     return cost;
   }

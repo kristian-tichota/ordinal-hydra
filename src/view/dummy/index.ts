@@ -214,6 +214,7 @@ export class DummyShow extends DummyHover {
   }
 
   private perform(i: number, action: DummyAction, fromMenu: boolean): void {
+    this.forgetOpening();
     const id = this.ids[i];
     const sx = this.sx(i);
     if (action === "grow" || action === "prune" || action === "label") {
@@ -290,6 +291,7 @@ export class DummyShow extends DummyHover {
   }
 
   private hover(px: number, py: number): void {
+    if (px !== this.openX || py !== this.openY) this.openX = this.openY = Number.NaN;
     if (this.clock < this.settle) {
       if (!this.pinned || this.menuId < 0) return this.closeMenu();
       const m = this.indexOf.get(this.menuId);
