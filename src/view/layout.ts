@@ -31,8 +31,9 @@ export class FanLayout {
   private readonly own = new Float32Array(MAX);
   private readonly pad = new Float32Array(MAX);
   private readonly row = new Uint8Array(MAX);
-  /** Half the extra room of each leaf in share units: the leaf sits that far before its span's middle. */
+  /** Half the extra room of each node in share units: the node sits that far before its span's middle, its children not. */
   private readonly lean = new Float32Array(MAX);
+  private readonly tilt = new Float32Array(MAX);
 
   place(buf: TreeBuf): void {
     const n = buf.count;
@@ -88,7 +89,7 @@ export class FanLayout {
       if (rows > 1) this.reserve[p] = Math.max(this.reserve[p], own * (1 - 1 / rows));
       this.padStagger(buf, i);
       this.share[i] += this.reserve[i];
-      this.lean[i] = leaf ? buf.room[i] / ring / 2 : 0;
+      this.lean[i] = buf.room[i] / ring / 2;
       if (!leaf) this.share[i] += buf.room[i] / ring;
       if (label > 0 && !leaf) this.share[i] += (KNOT_ROOM * buf.scale[i]) / ring;
       this.span[i] = Math.max(own / rows, this.share[i]);
@@ -141,6 +142,7 @@ export class FanLayout {
   /** Splits each node's angle among its children top-down and places nodes on their rings. */
   private spread(buf: TreeBuf, n: number, scale: number): void {
     buf.angle[0] = 0;
+    this.tilt[0] = 0;
     buf.x[0] = 0;
     buf.y[0] = 0;
     for (let i = 0; i < n; i++) {
@@ -152,13 +154,14 @@ export class FanLayout {
       const total = this.share[i];
       if (total <= 0) continue;
       const spread = Math.min(this.span[i], total * (i === 0 ? VIEW.looseRoot : VIEW.loose));
-      let at = buf.angle[i] - spread / (2 * scale) + (this.reserve[i] * spread) / total / scale / 2;
+      let at = buf.angle[i] + this.tilt[i] - spread / (2 * scale) + (this.reserve[i] * spread) / total / scale / 2;
       if (buf.straight && buf.kids[i] === 1) at = buf.angle[i] - (this.span[this.first[i]] * spread) / total / scale / 2;
       const staggered = this.staggers(i);
       for (let c = this.first[i]; c >= 0; c = this.next[c]) {
         at += (this.pad[c] * spread) / total / scale;
         const a = (this.span[c] * spread) / total / scale;
-        buf.angle[c] = at + a / 2 - (this.lean[c] * spread) / total / scale;
+        this.tilt[c] = (this.lean[c] * spread) / total / scale;
+        buf.angle[c] = at + a / 2 - this.tilt[c];
         at += a;
         this.span[c] = a * scale;
         this.offset[c] = staggered && buf.kids[c] === 0 ? this.row[c] * VIEW.staggerStep * this.maxLeafR[i] : 0;

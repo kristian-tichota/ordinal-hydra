@@ -235,7 +235,7 @@ export class DummyShow extends DummyGhost {
     for (let i = 0; i < buf.count; i++) {
       if (this.drawn[i] <= 0 || !this.target(i, tool)) continue;
       const d = Math.hypot(this.sx(i) - x, this.sy(i) - y);
-      const reach = Math.max(MIN_REACH, (i === 0 ? this.reach(0) : buf.radius[i] * S * REACH));
+      const reach = Math.max(MIN_REACH, (i === 0 ? this.reach(0) : this.rad[i] * S * REACH));
       if (d < reach && d < near) {
         near = d;
         best = i;

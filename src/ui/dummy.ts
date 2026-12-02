@@ -8,6 +8,8 @@ const MIN_FIT = 0.4;
 const EDGE = 16;
 const ARROW_GAP = 8;
 const NEXT_ALPHA = 0.62;
+/** Smallest scale of the previewed term beside the current one; below it the preview moves under the term. */
+const BESIDE = 0.8;
 
 /** Returns the deepest nesting of superscripts in html. */
 function tower(html: string): number {
@@ -67,8 +69,14 @@ export function dummyTermLabel(game: Game): { root: HTMLElement; update(): void 
       if (info.next !== result) {
         result = info.next;
         const space = (room / 2 - EDGE) / scale - now.offsetWidth / 2 - ARROW_GAP;
-        const k = result[0] ? fit(next, result, "→ ", Math.max(1, space)) : 1;
-        next.style.transform = k === 1 ? "" : `scale(${k.toFixed(3)})`;
+        next.classList.remove("below");
+        let k = result[0] ? fit(next, result, "→ ", Math.max(1, space)) : 1;
+        const below = k < BESIDE;
+        if (below) {
+          next.classList.add("below");
+          k = fit(next, result, "→ ", (room - 2 * EDGE) / scale);
+        }
+        next.style.transform = below ? `translateX(-50%) scale(${k.toFixed(3)})` : k === 1 ? "" : `scale(${k.toFixed(3)})`;
       }
       const a = (info.level * NEXT_ALPHA).toFixed(2);
       if (a !== alpha) next.style.opacity = alpha = a;

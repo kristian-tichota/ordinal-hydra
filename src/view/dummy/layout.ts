@@ -35,6 +35,9 @@ export class DummyLayout {
   protected wave = 0;
   protected readonly drawn = new Float32Array(MAX);
   protected readonly grown = new Float32Array(MAX);
+  /** Size factor and laid-out radius of each node this frame, easing from the pose last drawn. */
+  protected readonly sc = new Float32Array(MAX);
+  protected readonly rad = new Float32Array(MAX);
   /** Share of the copy tint on a copy that is still unrolling. */
   protected readonly fresh = new Float32Array(MAX);
   /** Whether a knot that became a head still shows as a knot. */
@@ -81,9 +84,11 @@ export class DummyLayout {
   private readonly oldY = new Float32Array(MAX);
   private readonly oldWX = new Float32Array(MAX);
   private readonly oldWY = new Float32Array(MAX);
+  private readonly fromScale = new Float32Array(MAX);
+  private readonly fromRadius = new Float32Array(MAX);
   private readonly delay = new Float32Array(MAX);
   private readonly dur = new Float32Array(MAX);
-  /** 1 for a node that grows out of its parent, 2 for a copy that waits on its original. */
+  /** 1 for a node that grows out of its parent, 2 for a copy that waits on its original, 3 for a node that leaves the stack or stub it was hidden in. */
   private readonly entry = new Uint8Array(MAX);
   /** Whether a knot became a head with this change. */
   private readonly bare = new Uint8Array(MAX);
@@ -130,7 +135,12 @@ export class DummyLayout {
       const from = old.repOf.get(ids[i]);
       entry[i] = 0;
       this.bare[i] = was !== undefined && was < oldCount && knotAt(oldBuf, was) && !knotAt(buf, i) ? 1 : 0;
+      this.fromScale[i] = buf.scale[i];
+      this.fromRadius[i] = buf.radius[i];
       if (from !== undefined && from < oldCount) {
+        entry[i] = was === undefined ? 3 : 0;
+        this.fromScale[i] = oldBuf.scale[from];
+        if (was !== undefined && !this.bare[i]) this.fromRadius[i] = oldBuf.radius[was];
         fromX[i] = this.oldX[from];
         fromY[i] = this.oldY[from];
         delay[i] = cut ? M.lead : 0;
@@ -233,8 +243,10 @@ export class DummyLayout {
       px[i] = ox + (buf.x[i] - ox) * e;
       py[i] = oy + (buf.y[i] - oy) * e;
       drawn[i] = entry[i] === 2 && t < delay[i] ? 0 : 1;
+      this.sc[i] = this.fromScale[i] + (buf.scale[i] - this.fromScale[i]) * e;
+      this.rad[i] = this.fromRadius[i] + (buf.radius[i] - this.fromRadius[i]) * e;
       const bud = smooth((t - M.fall * BUD) / M.grow);
-      grown[i] = entry[i] === 1 ? 0.25 + 0.75 * e : this.bare[i] ? 0.4 + 0.6 * bud : 1;
+      grown[i] = entry[i] === 1 || entry[i] === 3 ? 0.25 + 0.75 * e : this.bare[i] ? 0.4 + 0.6 * bud : 1;
       this.knotted[i] = this.bare[i] && t < M.fall * BUD ? 1 : 0;
       this.fresh[i] = entry[i] === 2 ? 1 - smooth((t - delay[i] - dur[i] * 0.6) / (dur[i] * 0.6)) : 0;
     }

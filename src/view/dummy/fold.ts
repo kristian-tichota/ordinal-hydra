@@ -59,6 +59,13 @@ export class DummyFold {
   private readonly head = new Int32Array(BUCKETS);
   private readonly tail = new Int32Array(BUCKETS);
   private readonly single = new Uint8Array(MAX);
+  /** Per drawn node: whether it lies on the focus path, and its index in the outer or inner layout. */
+  private readonly onPath = new Uint8Array(MAX);
+  private readonly toOuter = new Int16Array(MAX);
+  private readonly toInner = new Int16Array(MAX);
+  /** The picture without the window, and the window laid out from the trunk tip as its own fan. */
+  private readonly outer = new TreeBuf();
+  private readonly inner = new TreeBuf();
   private count = 0;
   private ends = 0;
   private nodes = 0;
@@ -211,6 +218,7 @@ export class DummyFold {
     out.indexOf.set(root.id, 0);
     out.repOf.set(root.id, 0);
     out.run[0] = 1;
+    this.onPath[0] = 1;
     this.emitKids(out, 0, root, 0);
   }
 
@@ -240,6 +248,7 @@ export class DummyFold {
       return parent;
     }
     out.ids[i] = h.id;
+    this.onPath[i] = this.path[s];
     out.indexOf.set(h.id, i);
     out.repOf.set(h.id, i);
     out.run[i] = copies;
@@ -264,14 +273,62 @@ export class DummyFold {
       const chained = p > 0 && buf.kids[p] === 1 && buf.stub[p] === 0 && buf.kind[p] === 0;
       const d = buf.depth[i];
       const rel = d - this.base;
-      const trunk = rel <= 0;
-      const size = trunk ? Math.max(F.trunkMin, F.trunk ** (1 - rel)) : Math.max(F.recedeMin, F.recede ** Math.max(0, rel - F.recedeFrom));
+      const trunk = rel <= 0 && this.onPath[i] === 1;
+      const level = rel > 0 ? rel : d;
+      const size = trunk ? Math.max(F.trunkMin, F.trunk ** (1 - rel)) : Math.max(F.recedeMin, F.recede ** Math.max(0, level - F.recedeFrom));
       this.single[i] = chained ? this.single[p] + 1 : 0;
       buf.scale[i] = size;
-      buf.ringAt[i] = buf.ringAt[p] + (trunk ? ringStep(d) : ringStep(rel) * (this.single[i] > F.chainFrom ? F.chain : 1)) * size;
+      buf.ringAt[i] = buf.ringAt[p] + (trunk ? ringStep(d) : ringStep(level) * (this.single[i] > F.chainFrom ? F.chain : 1)) * size;
       buf.room[i] = Math.min(F.shadows, run[i] - 1) * F.step * size;
     }
-    buf.layout();
+    this.arrange(buf);
     for (let i = 1; i < buf.count; i++) if (buf.stub[i] && buf.kids[i] === 0) buf.radius[i] = VIEW.knotRadius * buf.scale[i];
+  }
+
+  /** Lays out buf; with a trunk, the window above its tip fans out from the tip like a hydra of its own. */
+  private arrange(buf: TreeBuf): void {
+    let tip = -1;
+    for (let i = 1; i < buf.count && this.base > 0; i++) if (this.onPath[i] && buf.depth[i] === this.base) tip = i;
+    if (tip < 0 || buf.kids[tip] === 0) return buf.layout();
+    let end = tip + 1;
+    while (end < buf.count && buf.depth[end] > buf.depth[tip]) end++;
+    const { outer, inner, toOuter, toInner } = this;
+    outer.reset();
+    toOuter[0] = 0;
+    for (let i = 1; i < buf.count; i++) if (i <= tip || i >= end) this.copy(buf, i, outer, (toOuter[i] = outer.child(toOuter[buf.parent[i]], buf.kind[i])), 0);
+    inner.reset();
+    toInner[tip] = 0;
+    for (let i = tip + 1; i < end; i++) this.copy(buf, i, inner, (toInner[i] = inner.child(toInner[buf.parent[i]], buf.kind[i])), buf.ringAt[tip]);
+    outer.layout();
+    inner.layout();
+    for (let i = 0; i < buf.count; i++) {
+      if (i > tip && i < end) continue;
+      const o = toOuter[i];
+      buf.x[i] = outer.x[o];
+      buf.y[i] = outer.y[o];
+      buf.angle[i] = outer.angle[o];
+      buf.radius[i] = outer.radius[o];
+    }
+    const turn = buf.angle[tip];
+    const c = Math.cos(turn);
+    const s = Math.sin(turn);
+    for (let i = tip + 1; i < end; i++) {
+      const k = toInner[i];
+      buf.x[i] = buf.x[tip] + inner.x[k] * c - inner.y[k] * s;
+      buf.y[i] = buf.y[tip] + inner.x[k] * s + inner.y[k] * c;
+      buf.angle[i] = inner.angle[k] + turn;
+      buf.radius[i] = inner.radius[k];
+    }
+    buf.radius[tip] = VIEW.knotRadius * buf.scale[tip];
+  }
+
+  /** Copies the layout inputs of node i of src to node k of dst, measuring rings from minus. */
+  private copy(src: TreeBuf, i: number, dst: TreeBuf, k: number, minus: number): void {
+    dst.stub[k] = src.stub[i];
+    dst.room[k] = src.room[i];
+    dst.scale[k] = src.scale[i];
+    dst.rank[k] = src.rank[i];
+    dst.ringAt[k] = src.ringAt[i] - minus;
+    dst.rings = dst.straight = true;
   }
 }

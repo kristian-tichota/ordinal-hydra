@@ -2989,6 +2989,13 @@ kbd {
   transition: opacity 0.1s linear;
 }
 
+.dm-next.below {
+  left: 50%;
+  top: 100%;
+  padding-left: 0;
+  transform-origin: top center;
+}
+
 .pg-card {
   position: fixed;
   width: 300px;

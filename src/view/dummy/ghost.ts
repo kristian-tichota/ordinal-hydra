@@ -23,7 +23,11 @@ export class DummyGhost extends DummyDraw {
   /** Per ghost node: 1 for a drawn copy, else the copies that join its stack. */
   private readonly ghostNew = new Uint8Array(MAX);
   private readonly ghostJoin = new Uint16Array(MAX);
-  private readonly ghostCam = new Float64Array(3);
+  /** Per preview copy node: the preview node its copy hangs from and that node's id. */
+  private readonly hangAt = new Int16Array(MAX);
+  private readonly ghostAnchor = new Int32Array(MAX);
+  private qx = 0;
+  private qy = 0;
   private readonly ghostX = new Float32Array(MAX);
   private readonly ghostY = new Float32Array(MAX);
   private readonly ghostTurn = new Float32Array(MAX);
@@ -66,41 +70,55 @@ export class DummyGhost extends DummyDraw {
     for (let i = 0; i < this.ghost.count; i++) {
       this.ghostNew[i] = cut!.fresh.has(g.ids[i]) ? 1 : 0;
       this.ghostJoin[i] = 0;
+      if (!this.ghostNew[i]) continue;
+      const p = this.ghost.parent[i];
+      this.hangAt[i] = this.ghostNew[p] ? this.hangAt[p] : p;
+      this.ghostAnchor[i] = g.ids[this.hangAt[i]];
     }
     for (const id of copyRoots(want, cut!.fresh, [])) {
       const at = g.repOf.get(id);
       if (at !== undefined && !g.indexOf.has(id) && !this.ghostNew[at] && g.run[at] > 1 && g.ids[at] !== id) this.ghostJoin[at]++;
     }
-    this.goalFor(this.ghost, this.ghostCam, false);
   }
 
   protected override overlay(): void {
     const a = this.ghostLevel;
     if (a <= GONE || !this.shownResult || !this.ghostCopies) return;
     const g = this.ghost;
-    const gx = this.ghostX;
-    const gy = this.ghostY;
-    sway(g.count, g.parent, g.depth, g.x, g.y, gx, gy, this.ghostTurn, this.wave);
-    const X = this.ghostCam[0];
-    const Y = this.ghostCam[1];
-    const S = this.ghostCam[2];
+    sway(g.count, g.parent, g.depth, g.x, g.y, this.ghostX, this.ghostY, this.ghostTurn, this.wave);
+    const S = this.camS.value;
     const alpha = a * LOOK.ghostCopy;
     for (let i = 1; i < g.count; i++) {
       if (this.ghostJoin[i] > 0) this.ghostShadows(i, alpha);
-      if (!this.ghostNew[i]) continue;
-      const p = g.parent[i];
-      rod(this.pen, X + gx[p] * S, Y + gy[p] * S, X + gx[i] * S, Y + gy[i] * S, LOOK.rod * S * g.scale[i], S, this.copy, this.copy, alpha);
+      if (!this.ghostNew[i] || !this.hang(i)) continue;
+      rod(this.pen, this.qx, this.qy, this.ox, this.oy, LOOK.rod * S * g.scale[i], S, this.copy, this.copy, alpha);
     }
     for (let i = 1; i < g.count; i++) {
-      if (!this.ghostNew[i]) continue;
-      const p = g.parent[i];
-      const x = X + gx[i] * S;
-      const y = Y + gy[i] * S;
-      const dir = this.bearing(X + gx[p] * S, Y + gy[p] * S, x, y, g.angle[i]);
+      if (!this.ghostNew[i] || !this.hang(i)) continue;
+      const x = this.ox;
+      const y = this.oy;
+      const dir = this.bearing(this.qx, this.qy, x, y, g.angle[i]);
       if (!knotAt(g, i)) this.head(x, y, dir, g.radius[i] * S * LOOK.head, this.copy, alpha, -1);
       else this.peg(x, y, S * g.scale[i], this.copy, alpha);
       if (g.kind[i] > 0) this.sprout(x, y, dir, g.radius[i] * S, !knotAt(g, i), g.kind[i], this.copy, alpha, -1);
     }
+  }
+
+  /** Writes into ox, oy the screen point of preview copy node i and into qx, qy that of its parent, hung from the live node that stands for the copy's anchor; false while that node is not drawn. */
+  private hang(i: number): boolean {
+    const live = this.repOf.get(this.ghostAnchor[i]);
+    if (live === undefined || this.drawn[live] <= 0) return false;
+    const g = this.ghost;
+    const a = this.hangAt[i];
+    const p = g.parent[i];
+    const S = this.camS.value;
+    const bx = this.sx(live);
+    const by = this.sy(live);
+    this.ox = bx + (this.ghostX[i] - this.ghostX[a]) * S;
+    this.oy = by + (this.ghostY[i] - this.ghostY[a]) * S;
+    this.qx = bx + (this.ghostX[p] - this.ghostX[a]) * S;
+    this.qy = by + (this.ghostY[p] - this.ghostY[a]) * S;
+    return true;
   }
 
   /** Draws, beside the live front copy, the shadow slots that the copies joining the stack at ghost node i fill. */
@@ -111,10 +129,10 @@ export class DummyGhost extends DummyDraw {
     const p = buf.parent[at];
     const top = Math.min(F.shadows, this.ghostLaid.run[i] - 1);
     const S = this.camS.value;
-    const s = S * buf.scale[at];
+    const s = S * this.sc[at];
     for (let k = Math.max(1, Math.min(top, this.countAt(at))); k <= top; k++) {
       this.orbit(this.sx(p), this.sy(p), this.sx(at), this.sy(at), k * F.step * s);
-      this.shadow(this.sx(p), this.sy(p), this.ox, this.oy, knotAt(buf, at), buf.radius[at] * S * LOOK.head, s, this.copy, alpha);
+      this.shadow(this.sx(p), this.sy(p), this.ox, this.oy, knotAt(buf, at), this.rad[at] * S * LOOK.head, s, this.copy, alpha);
     }
   }
 }

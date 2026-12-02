@@ -25,6 +25,8 @@ const BADGE_SCALE = 0.5;
 const BADGE_MIN = 36;
 const STRAND_BOW = 1.25;
 const STRAND_W = 0.36;
+/** Length of the stub threads per rod width. */
+const STRAND_LEN = 9;
 const COUNTS: string[] = [];
 
 /** Returns the copy count text ×n. */
@@ -136,7 +138,7 @@ export class DummyDraw extends DummyLayout {
 
   /** Screen radius of a node, for picking and rings. */
   protected reach(i: number): number {
-    return (i === 0 ? VIEW.bodyRadius : this.buf.radius[i]) * this.camS.value;
+    return (i === 0 ? VIEW.bodyRadius : this.rad[i]) * this.camS.value;
   }
 
   private tone(c: number, depth: number): number {
@@ -204,10 +206,11 @@ export class DummyDraw extends DummyLayout {
       const px = this.sx(p);
       const py = this.sy(p);
       const tint = this.tone(this.cloth, buf.depth[i] + 1);
-      const s = S * buf.scale[i];
+      const fade = this.mark[i] === VANISH && i !== this.aimAt ? 0.4 : 1;
+      const s = S * this.sc[i];
       for (let k = n; k >= 1; k--) {
         this.orbit(px, py, this.sx(i), this.sy(i), k * F.step * s);
-        this.shadow(px, py, this.ox, this.oy, knotAt(buf, i), buf.radius[i] * S * LOOK.head, s, tint, F.shadowAlpha[k - 1]);
+        this.shadow(px, py, this.ox, this.oy, knotAt(buf, i), this.rad[i] * S * LOOK.head, s, tint, F.shadowAlpha[k - 1] * fade);
       }
     }
     for (let f = 0; f < this.flyers; f++) {
@@ -219,7 +222,7 @@ export class DummyDraw extends DummyLayout {
       const px = this.sx(p);
       const py = this.sy(p);
       const stub = buf.stub[to] === 1;
-      const s = S * buf.scale[to];
+      const s = S * this.sc[to];
       if (stub) {
         this.ox = this.sx(to);
         this.oy = this.sy(to);
@@ -229,7 +232,7 @@ export class DummyDraw extends DummyLayout {
       const y = this.sy(from) + (this.oy - this.sy(from)) * e;
       const end = stub ? 0 : F.shadowAlpha[this.flySlot[f] - 1];
       const tint = mix(this.copy, this.tone(this.cloth, buf.depth[to] + 1), e);
-      this.shadow(px, py, x, y, knotAt(buf, to), buf.radius[to] * S * LOOK.head, s, tint, 1 + (end - 1) * e);
+      this.shadow(px, py, x, y, knotAt(buf, to), this.rad[to] * S * LOOK.head, s, tint, 1 + (end - 1) * e);
     }
   }
 
@@ -242,7 +245,7 @@ export class DummyDraw extends DummyLayout {
       const m = mark[i];
       const tint = m === COPY ? this.copy : mix(this.tone(this.rod, buf.depth[i]), this.copy, this.fresh[i]);
       const alpha = m === VANISH ? 0.32 : m === AIM ? 0.55 : 1;
-      const w = LOOK.rod * (buf.depth[i] === 1 ? 1.2 : 1) * S * buf.scale[i];
+      const w = LOOK.rod * (buf.depth[i] === 1 ? 1.2 : 1) * S * this.sc[i];
       rod(pen, this.sx(p), this.sy(p), this.sx(i), this.sy(i), w, S, tint, mix(this.seam, tint, m === QUIET ? 0 : 0.5), alpha);
       if (buf.stub[i]) this.strands(this.sx(p), this.sy(p), this.sx(i), this.sy(i), w, alpha);
     }
@@ -259,14 +262,18 @@ export class DummyDraw extends DummyLayout {
     const ny = (dx / len) * bow;
     const t = Math.max(1, w * STRAND_W);
     const tint = this.tone(this.rod, 2);
+    const u1 = 0.9;
+    const u0 = Math.max(0.1, u1 - (w * STRAND_LEN) / len);
+    const ua = u0 + (u1 - u0) * 0.3;
+    const ub = u0 + (u1 - u0) * 0.7;
     for (let side = -1; side <= 1; side += 2) {
-      const ax = x0 + dx * 0.32 + nx * side;
-      const ay = y0 + dy * 0.32 + ny * side;
-      const bx = x0 + dx * 0.68 + nx * side;
-      const by = y0 + dy * 0.68 + ny * side;
-      this.pen.bar(x0 + dx * 0.1, y0 + dy * 0.1, ax, ay, t, tint, alpha);
+      const ax = x0 + dx * ua + nx * side;
+      const ay = y0 + dy * ua + ny * side;
+      const bx = x0 + dx * ub + nx * side;
+      const by = y0 + dy * ub + ny * side;
+      this.pen.bar(x0 + dx * u0, y0 + dy * u0, ax, ay, t, tint, alpha);
       this.pen.bar(ax, ay, bx, by, t, tint, alpha);
-      this.pen.bar(bx, by, x0 + dx * 0.9, y0 + dy * 0.9, t, tint, alpha);
+      this.pen.bar(bx, by, x0 + dx * u1, y0 + dy * u1, t, tint, alpha);
     }
   }
 
@@ -287,7 +294,7 @@ export class DummyDraw extends DummyLayout {
         pill.width = Math.max(BADGE_MIN, 2 * text.width + 18);
         pill.pivot.x = pill.width / 2;
       }
-      const off = knotAt(buf, i) ? LOOK.peg * S * buf.scale[i] * 1.6 : buf.radius[i] * S * 0.95;
+      const off = knotAt(buf, i) ? LOOK.peg * S * this.sc[i] * 1.6 : this.rad[i] * S * 0.95;
       const x = this.sx(i) + off + pill.width * BADGE_SCALE * 0.5;
       const y = this.sy(i) - off;
       pill.position.set(x, y);
@@ -309,13 +316,13 @@ export class DummyDraw extends DummyLayout {
       const alpha = m === VANISH ? 0.32 : m === AIM && buf.kids[i] === 0 ? 0.55 : 1;
       const tint = m === COPY ? this.copy : mix(this.tone(this.cloth, buf.depth[i]), this.copy, this.fresh[i]);
       const dir = this.bearing(this.sx(p), this.sy(p), x, y, buf.angle[i]);
-      const r = buf.radius[i] * S * grown[i] * LOOK.head;
+      const r = this.rad[i] * S * grown[i] * LOOK.head;
       const leaf = !knotAt(buf, i);
       if (leaf && !this.knotted[i]) this.head(x, y, dir, r, tint, alpha, NEUTRAL);
-      else this.peg(x, y, S * buf.scale[i], tint, alpha);
+      else this.peg(x, y, S * this.sc[i], tint, alpha);
       const label = i === this.labelAt ? this.labelNext : buf.kind[i];
       const ghost = i === this.labelAt;
-      if (label > 0 || (ghost && buf.kind[i] > 0)) this.sprout(x, y, dir, buf.radius[i] * S, leaf, ghost && label === 0 ? buf.kind[i] : label, ghost ? this.act : tint, ghost && label === 0 ? 0.3 : alpha);
+      if (label > 0 || (ghost && buf.kind[i] > 0)) this.sprout(x, y, dir, this.rad[i] * S, leaf, ghost && label === 0 ? buf.kind[i] : label, ghost ? this.act : tint, ghost && label === 0 ? 0.3 : alpha);
     }
   }
 
@@ -425,7 +432,7 @@ export class DummyDraw extends DummyLayout {
   private ring(s: Sprite, i: number, size: number, tint: number): void {
     s.visible = i >= 0 && this.drawn[i] > 0;
     if (!s.visible) return;
-    const r = knotAt(this.buf, i) && i > 0 ? LOOK.peg * this.camS.value * this.buf.scale[i] * 1.5 : this.reach(i) * size;
+    const r = knotAt(this.buf, i) && i > 0 ? LOOK.peg * this.camS.value * this.sc[i] * 1.5 : this.reach(i) * size;
     s.position.set(this.sx(i), this.sy(i));
     s.scale.set((r + RING_PAD) / RING_RADIUS);
     s.tint = tint;
