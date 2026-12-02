@@ -68,6 +68,13 @@ describe("dummy fold", () => {
     }
   });
 
+  it("forms no trunk for a far branch that only passes the open depth", () => {
+    const root = parse(`0(0(0(0(00)0)0)0)${"0(".repeat(F.reach + 2)}0${")".repeat(F.reach + 2)}0(00)`);
+    const focus = all(root).find((n) => n.kids.length === 2 && n.kids.every((k) => k.kids.length === 0))!;
+    const l = lay(root, focus.id);
+    expect(l.indexOf.size).toBe(root.size - 3);
+  });
+
   it("keeps the window above a trunk from hanging below the body", () => {
     const b = "0(0(00)0(00)0(000)0(0(00))0(00)0)";
     const root = parse(`00(0(0(0(0(${b}${b}0)))))0`);

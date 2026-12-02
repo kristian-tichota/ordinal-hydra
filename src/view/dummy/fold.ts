@@ -72,7 +72,7 @@ export class DummyFold {
   private nodes = 0;
   /** Depth of the window's lowest level; the trunk lies at and below it. */
   private base = 0;
-  /** Whether the last choice left a branch folded. */
+  /** Whether the last choice folded a branch for the limits or stopped the focus path. */
   private folded = false;
 
   /** Writes the drawn picture of root into out, keeping the node of id focus and its path open. */
@@ -175,8 +175,10 @@ export class DummyFold {
       if (this.head[d] < 0) this.tail[d] = -1;
       const k = this.bead[s] ? 1 : this.kids[s];
       if (k === 0) continue;
-      if (this.depth[s] >= DEEPEST || this.depth[s] - base >= F.reach || (!this.path[s] && (this.depth[s] <= base || this.ends + k - 1 > F.ends || this.nodes + k > F.nodes))) {
-        this.folded = true;
+      const deep = this.depth[s] >= DEEPEST || this.depth[s] - base >= F.reach;
+      const over = !this.path[s] && (this.depth[s] <= base || this.ends + k - 1 > F.ends || this.nodes + k > F.nodes);
+      if (deep || over) {
+        this.folded ||= over || this.path[s] === 1;
         continue;
       }
       this.open[s] = 1;
@@ -321,7 +323,7 @@ export class DummyFold {
       left = Math.min(left, inner.x[k] - inner.radius[k]);
       right = Math.max(right, inner.x[k] + inner.radius[k]);
     }
-    outer.width[toOuter[tip]] = right - left;
+    outer.width[toOuter[tip]] = Math.min(right - left, Math.max(0, 1.5 * VIEW.fan * buf.ringAt[tip] - 2 * VIEW.headRadius));
     outer.layout();
     for (let i = 0; i < buf.count; i++) {
       if (i > tip && i < end) continue;

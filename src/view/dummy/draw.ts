@@ -263,7 +263,7 @@ export class DummyDraw extends DummyLayout {
     const t = Math.max(1, w * STRAND_W);
     const tint = this.tone(this.rod, 2);
     const u1 = 0.9;
-    const u0 = Math.max(0.1, u1 - (w * STRAND_LEN) / len);
+    const u0 = Math.max(0.5, u1 - (w * STRAND_LEN) / len);
     const ua = u0 + (u1 - u0) * 0.3;
     const ub = u0 + (u1 - u0) * 0.7;
     for (let side = -1; side <= 1; side += 2) {
