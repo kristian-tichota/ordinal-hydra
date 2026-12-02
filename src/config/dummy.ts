@@ -142,9 +142,9 @@ export const DUMMY_MENU = {
   pad: 8,
   /** Factor on the open node's pick reach. */
   hold: 1.3,
-  /** Width of the line that ties a pinned arc to its node once they part, and its alpha. */
+  /** Width of the line that ties a pinned arc to its node once they part, and its alpha per theme. */
   tether: 2,
-  tetherAlpha: 0.32,
+  tetherAlpha: { light: 0.36, dark: 0.6 },
   /** Pick reach: least, per node radius, and the core that wins inside an arc's zone. */
   reach: { min: 18, factor: 1.6, core: 14 },
   /** Turns of π/8 tried on each side of the outward direction. */

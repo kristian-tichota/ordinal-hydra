@@ -320,7 +320,13 @@ export class DummyShow extends DummyHover {
       this.menuAction = null;
       this.openX = px;
       this.openY = py;
-    } else if (this.pinned && this.zoneOf(px, py) !== 2) this.pinned = false;
+    } else if (this.pinned && this.zoneOf(px, py) !== 2) {
+      this.pinned = false;
+      if (!this.holds(px, py, i)) {
+        this.closeMenu();
+        return this.hover(px, py);
+      }
+    }
     const action = this.menuAction ?? (this.onArcNode(px, py, i) ? this.defaultAction(i) : null);
     this.syncMenu(i, action);
     this.applyPreview(i, action);

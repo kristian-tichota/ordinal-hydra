@@ -97,6 +97,7 @@ export class DummyDraw extends DummyLayout {
   private dim = 0;
   protected copy = 0;
   protected act: number = SOLARIZED.blue;
+  protected tetherAlpha: number = DUMMY_MENU.tetherAlpha.light;
 
   constructor(tex: Textures, atlas: HydraAtlas) {
     super();
@@ -134,6 +135,7 @@ export class DummyDraw extends DummyLayout {
     const grey = dark ? SOLARIZED.base0 : SOLARIZED.base1;
     const shade = dark ? SOLARIZED.base03 : SOLARIZED.base02;
     this.bg = dark ? SOLARIZED.base03 : SOLARIZED.base3;
+    this.tetherAlpha = dark ? DUMMY_MENU.tetherAlpha.dark : DUMMY_MENU.tetherAlpha.light;
     this.cloth = mix(mix(ROLE.hydra, light, P.light), grey, P.grey);
     this.rod = mix(this.cloth, shade, P.rod);
     this.seam = mix(this.cloth, shade, P.seam);

@@ -73,6 +73,9 @@ export const LAW_OPTIONS: readonly DummyLaw[] = [fixed(0), fixed(1), fixed(2), .
 const COUNTER_AT = 3;
 const PUZZLE_LABEL = new Map(PUZZLES.map((p) => [p.id, Math.max(maxLabel(parse(p.hydra)), p.hydra2 !== undefined ? maxLabel(parse(p.hydra2)) : 0)]));
 
+/** Highest label any kit can open. */
+export const LABEL_MAX = Math.max(...Object.values(DUMMY_LIMITS).map((l) => l.label), ...PUZZLE_LABEL.values());
+
 /** Returns the ordinal of a hydra in Buchholz normal form. */
 export const valueOf = (root: Hy): B => norm(termOf(root));
 

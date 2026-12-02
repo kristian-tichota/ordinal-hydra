@@ -1,5 +1,5 @@
-import { DUMMY_FOLD as F, DUMMY_LIMITS, DUMMY_LOOK as LOOK, DUMMY_MENU as MENU, VIEW } from "../../config";
-import { DUMMY_ACTIONS, type DummyAction, type DummyMenu } from "../../game/dummy";
+import { DUMMY_FOLD as F, DUMMY_LOOK as LOOK, DUMMY_MENU as MENU, VIEW } from "../../config";
+import { DUMMY_ACTIONS, type DummyAction, type DummyMenu, LABEL_MAX as PREVIEW_HEADS } from "../../game/dummy";
 import { clamp01, wrap } from "../num";
 import { BADGE_HALF, SPROUT_HEAD, sproutAt } from "./draw";
 import { DummyGhost } from "./ghost";
@@ -8,7 +8,6 @@ import { knotAt } from "./layout";
 const TURN = Math.PI / 8;
 const BUTTON = MENU.size / 2;
 const SLOT = MENU.size + MENU.space;
-const PREVIEW_HEADS = Math.max(...Object.values(DUMMY_LIMITS).map((l) => l.label));
 
 /** Returns 2 on the arc's button band, 1 on the node or inside its sector, else 0. */
 export function arcZone(px: number, py: number, ax: number, ay: number, nr: number, ring: number, band: number, mid: number, half: number): number {
@@ -120,10 +119,13 @@ export class DummyHover extends DummyGhost {
     return Math.hypot(this.sx(m) - x, this.sy(m) - y) < r || (a.on && Math.hypot(a.ox - x, a.oy - y) < r);
   }
 
-  /** Returns whether a click at (x, y) acts on arc node m: at the opening point, or on m and off the band. */
+  /** Returns whether a click at (x, y) acts on arc node m. */
   protected onArcNode(x: number, y: number, m: number): boolean {
     if (x === this.openX && y === this.openY) return true;
-    return Math.hypot(this.sx(m) - x, this.sy(m) - y) < this.hitReach(m) && !this.inBand(x, y);
+    const a = this.arc;
+    const r = this.hitReach(m);
+    const near = Math.hypot(this.sx(m) - x, this.sy(m) - y) < r || (a.on && !this.pinned && (Math.hypot(a.x - x, a.y - y) < r || Math.hypot(a.ox - x, a.oy - y) < r));
+    return near && !this.inBand(x, y);
   }
 
   /** Forgets where the arc opened, so only the node's drawn point acts and holds. */
@@ -194,7 +196,7 @@ export class DummyHover extends DummyGhost {
     }
   }
 
-  /** Draws a faint line from a pinned arc's centre to its node once the node has moved out of reach. */
+  /** Draws a faint line from a pinned arc to its node once the node moves away. */
   protected override overlay(): void {
     super.overlay();
     const m = this.menuId >= 0 ? this.indexOf.get(this.menuId) : undefined;
@@ -202,11 +204,15 @@ export class DummyHover extends DummyGhost {
     if (!a.on || m === undefined || this.drawn[m] <= 0) return;
     const x = this.sx(m);
     const y = this.sy(m);
-    const d = Math.hypot(x - a.x, y - a.y);
-    const r = this.aimRadius(m);
-    if (d <= this.hitReach(m)) return;
-    const k = (d - r) / d;
-    this.pen.bar(a.x, a.y, a.x + (x - a.x) * k, a.y + (y - a.y) * k, MENU.tether, this.act, MENU.tetherAlpha);
+    if (Math.hypot(x - a.x, y - a.y) <= this.hitReach(m)) return;
+    const inner = a.ring - BUTTON;
+    const bx = a.x + Math.cos(a.mid) * inner;
+    const by = a.y + Math.sin(a.mid) * inner;
+    const d = Math.hypot(x - bx, y - by);
+    const span = d - this.aimRadius(m);
+    if (span < BUTTON) return;
+    const k = span / d;
+    this.pen.bar(bx, by, bx + (x - bx) * k, by + (y - by) * k, MENU.tether, this.act, this.tetherAlpha);
   }
 
   /** Turns the arc of node i to its least covering side, preferring outward, then away from the body. */
@@ -220,7 +226,7 @@ export class DummyHover extends DummyGhost {
     const p = this.buf.parent[i];
     const out = i === 0 ? Math.PI / 2 : Math.atan2(ny - this.ry(p), nx - this.rx(p));
     this.previews(i, out);
-    const ring = Math.max(this.aimRadius(i) + MENU.gap + BUTTON, this.hitReach(i) + BUTTON + MENU.pad, ((slots - 1) * SLOT) / MENU.span);
+    const ring = Math.max(this.aimRadius(i) + MENU.gap + BUTTON, this.hitReach(i) + BUTTON + MENU.pad + Math.hypot(this.sx(i) - nx, this.sy(i) - ny), ((slots - 1) * SLOT) / MENU.span);
     const step = SLOT / ring;
     const cx = this.camX.value;
     const cy = this.camY.value;
