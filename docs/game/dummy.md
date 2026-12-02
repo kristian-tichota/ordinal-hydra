@@ -6,7 +6,7 @@ The Dummy tab opens once a puzzle is solved or an Arena tier is won. While it is
 
 - The dummy is a stitched cloth hydra on a post, in pastel tints of the hydra colour (lightened and greyed, in both themes): rods with a running stitch, button knots, the hydra's arrowhead heads and slit eyes with a stitched edge, and a body with a stitched ring and cross. Labels sprout as mini-hydras, as on the main hydra. Its stiff rods turn slightly at their knots in a slow wave across the fan, the main hydra's wave at a smaller amplitude and slower, while the post stays planted; it never changes mood, and its eyes stay open. Hover marks, rings, tags, and ghosts follow the sway, which fades while an action arc is open.
 - Every change glides from the drawn pose to the new layout. A cut head drops and fades; each regrown copy leaves its original in turn, in a pastel tint of the action colour, and settles into its place. The camera holds while the dummy fits.
-- Hovering a head, knot, or body opens an arc of round action symbols around it and previews the aimed action on stage. The arc turns with the hydra: it faces away from the parent unless another side covers less of the dummy, its label sprouts, the Add and Label previews, the post, and the ordinal label. Clicking a knot opens its arc. Hovering a head previews Cut by default: the cut head fades, the part that regrows turns pastel blue (faded when it regrows zero times), a ring marks where the copies attach, a tag beside the Cut symbol shows `×r` or `+1`, and after a short rest the new copies fade in as eyeless pastel ghosts where they will land. Add shows a ghost head, Prune fades the branch, and Label shows the next mini-hydra. Refused actions are faded in the arc and show a pale ring.
+- Hovering a head, knot, or body opens an arc of round symbols for its applicable Add, Label, and Prune around it and previews the aimed action on stage. The arc turns with the hydra: it faces away from the parent unless another side covers less of the dummy, its label sprouts, the Add and Label previews, the post, and the ordinal label. Clicking a knot opens its arc. Hovering a head previews Cut by default: the cut head fades, the part that regrows turns pastel blue (faded when it regrows zero times), a ring marks where the copies attach, a tag at the start of the arc shows `×r` or `+1`, and after a short rest the new copies fade in as eyeless pastel ghosts where they will land. Add shows a ghost head, Prune fades the branch, and Label shows the next mini-hydra. Refused actions are faded in the arc and show a pale ring.
 
 ## Folding
 
@@ -26,7 +26,7 @@ The ordinal the dummy stands for sits under its post in the Playground's label s
 
 | Action | Targets | Effect | Opens with |
 | --- | --- | --- | --- |
-| Cut | Heads (also direct click) | Cuts a head under the regrowth law; a root head raises `n` by 1 | Always |
+| Cut | Heads, by direct click only | Cuts a head under the regrowth law; a root head raises `n` by 1 | Always |
 | Add | Body (also direct click), knots, heads | Adds a head to the node | Always |
 | Label | Knots and heads two or more edges above the body | Steps a label up by one, then back to plain; a step past the ordinal limit returns to plain | A labelled hydra encountered |
 | Prune | Knots and heads | Removes the node with everything above it | Always |

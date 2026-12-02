@@ -2,7 +2,7 @@ import { CURRENCY_GLYPHS, DUMMY_MENU as MENU } from "../config";
 import type { DummyAction, DummyMenu } from "../game/dummy";
 import type { Game } from "./contract";
 import { h, setClass, setShown } from "./dom";
-import { emblemSvg, glyphSvg } from "./format";
+import { glyphSvg } from "./format";
 
 const SHORT_FIT = 0.7;
 const TALL = 3;
@@ -14,7 +14,6 @@ const BESIDE = 0.8;
 const REFIT = 4;
 
 const ACTIONS: readonly { action: DummyAction; html: string; tip: string; has(m: DummyMenu): boolean; can(m: DummyMenu): boolean }[] = [
-  { action: "cut", html: emblemSvg("club", "g"), tip: "Cut: cuts this head under the current regrowth", has: (m) => m.hasCut, can: (m) => m.canCut },
   { action: "grow", html: glyphSvg(CURRENCY_GLYPHS.incrementy, "g"), tip: "Add: adds a head to this node", has: (m) => m.hasGrow, can: (m) => m.canGrow },
   { action: "label", html: "<b>Ω</b>", tip: "Label: raises this label by one, then back to plain", has: (m) => m.hasLabel, can: (m) => m.canLabel },
   { action: "prune", html: glyphSvg(CURRENCY_GLYPHS.decrementy, "g"), tip: "Prune: removes this node and everything above it", has: (m) => m.hasPrune, can: () => true },

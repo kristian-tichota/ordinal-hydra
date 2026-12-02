@@ -143,25 +143,25 @@ describe("dummy cuts", () => {
 });
 
 describe("dummy node actions", () => {
-  const acts = (): DummyActions => ({ hasCut: false, hasGrow: false, hasLabel: false, hasPrune: false, canCut: false, canGrow: false, canLabel: false });
+  const acts = (): DummyActions => ({ hasCut: false, hasGrow: false, hasLabel: false, hasPrune: false, canGrow: false, canLabel: false });
 
   it("offers Add on the body, Cut and Prune on heads, and Label from two edges up", () => {
     const root = parse("0(0)0");
     const a = acts();
-    actionsAt(a, root, root.id, 1, law("2"), wide);
+    actionsAt(a, root, root.id, wide);
     expect([a.hasCut, a.hasGrow, a.hasLabel, a.hasPrune]).toEqual([false, true, false, false]);
-    actionsAt(a, root, idAt(root, 1), 1, law("2"), wide);
+    actionsAt(a, root, idAt(root, 1), wide);
     expect([a.hasCut, a.hasGrow, a.hasLabel, a.hasPrune]).toEqual([true, true, false, true]);
-    actionsAt(a, root, idAt(root, 0, 0), 1, law("2"), wide);
+    actionsAt(a, root, idAt(root, 0, 0), wide);
     expect([a.hasCut, a.hasLabel, a.canLabel]).toEqual([true, true, true]);
-    actionsAt(a, root, idAt(root, 0, 0), 1, law("2"), { ...wide, label: 0 });
+    actionsAt(a, root, idAt(root, 0, 0), { ...wide, label: 0 });
     expect(a.hasLabel).toBe(false);
   });
 
-  it("refuses a cut past the drawn limit and growth past the build limit", () => {
-    const root = parse(`0(${"0".repeat(200)})`);
+  it("refuses growth past the build limit", () => {
+    const root = parse(`0(${"0".repeat(20)})`);
     const a = acts();
-    actionsAt(a, root, idAt(root, 0, 0), 1, law("10"), wide);
-    expect([a.hasCut, a.canCut, a.canGrow]).toEqual([true, false, false]);
+    actionsAt(a, root, idAt(root, 0, 0), wide);
+    expect([a.hasCut, a.canGrow]).toEqual([true, false]);
   });
 });

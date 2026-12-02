@@ -1,4 +1,4 @@
-import { DUMMY_CEILINGS, DUMMY_DRAWN, DUMMY_FIRST, DUMMY_LIMITS, DUMMY_START, LAWS, MILESTONES, OPPONENTS, PUZZLES, STEADY } from "../config";
+import { DUMMY_CEILINGS, DUMMY_FIRST, DUMMY_LIMITS, DUMMY_START, LAWS, MILESTONES, OPPONENTS, PUZZLES, STEADY } from "../config";
 import type { Regrowth } from "../math/battle";
 import { type B, cmp, norm, writtenHtml } from "../math/buchholz";
 import { type Cut, type Hy, chainTo, cut, maxLabel, node, ordOf, parse, termOf } from "../math/cut";
@@ -9,7 +9,7 @@ import type { State } from "./state";
 export type DummyAction = "cut" | "grow" | "label" | "prune";
 
 /** Hover arc order of the actions. */
-export const DUMMY_ACTIONS: readonly DummyAction[] = ["cut", "grow", "label", "prune"];
+export const DUMMY_ACTIONS: readonly DummyAction[] = ["grow", "label", "prune"];
 
 /** Regrowth option labelled as in the Arena. */
 export interface DummyLaw {
@@ -44,7 +44,6 @@ export interface DummyActions {
   hasGrow: boolean;
   hasLabel: boolean;
   hasPrune: boolean;
-  canCut: boolean;
   canGrow: boolean;
   canLabel: boolean;
 }
@@ -195,15 +194,13 @@ export function copiesOf(law: Regrowth, n: number, root: Hy): number {
 }
 
 /** Writes into out the actions node id offers and the kit allows. */
-export function actionsAt(out: DummyActions, root: Hy, id: number, n: number, law: Regrowth, kit: DummyKit): void {
+export function actionsAt(out: DummyActions, root: Hy, id: number, kit: DummyKit): void {
   const chain = chainTo(root, id);
   const depth = chain ? chain.length - 1 : -1;
   out.hasCut = depth >= 1 && chain![depth]!.kids.length === 0;
   out.hasGrow = depth >= 0;
   out.hasLabel = kit.label > 0 && depth >= 2;
   out.hasPrune = depth >= 1;
-  const hit = out.hasCut ? strike(root, n, id, law) : null;
-  out.canCut = hit !== null && sizeOf(hit.hydra) <= DUMMY_DRAWN;
   out.canGrow = out.hasGrow && grow(root, id, kit) !== null;
   out.canLabel = out.hasLabel && relabel(root, id, kit) !== null;
 }

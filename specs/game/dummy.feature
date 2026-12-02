@@ -19,7 +19,7 @@ Feature: Dummy
 
   Scenario: Node hover arc and preview
     When the pointer rests on a head, knot, or body
-    Then an arc of action symbols around that node, turned to cover the least of the dummy, offers its applicable actions among Cut, Add, Label, and Prune
+    Then an arc of action symbols around that node, turned to cover the least of the dummy, offers its applicable actions among Add, Label, and Prune
     And hovering an action previews its effect on the hydra and its resulting ordinal
     And hovering a head previews Cut with its regrown copies as faint ghosts and a copy or counter tag
     And clicking a head directly cuts it and clicking the body directly adds a head

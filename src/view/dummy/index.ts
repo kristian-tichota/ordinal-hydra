@@ -326,7 +326,7 @@ export class DummyShow extends DummyHover {
     if (id !== this.menuCapId || this.version !== this.menuCapVersion) {
       this.menuCapId = id;
       this.menuCapVersion = this.version;
-      actionsAt(this.menu, this.hydra, id, this.n, LAW_OPTIONS[this.info.law]!.law, this.kit);
+      actionsAt(this.menu, this.hydra, id, this.kit);
     }
     this.publishMenu(i, this.version, action);
   }

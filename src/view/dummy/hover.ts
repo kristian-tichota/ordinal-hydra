@@ -39,7 +39,7 @@ function toSegment(x: number, y: number, x0: number, y0: number, x1: number, y1:
 export class DummyHover extends DummyGhost {
   readonly menu: DummyMenu = {
     id: -1, pinned: false, aim: null, x: DUMMY_ACTIONS.map(() => 0), y: DUMMY_ACTIONS.map(() => 0),
-    hasCut: false, hasGrow: false, hasLabel: false, hasPrune: false, canCut: false, canGrow: false, canLabel: false,
+    hasCut: false, hasGrow: false, hasLabel: false, hasPrune: false, canGrow: false, canLabel: false,
   };
   protected menuId = -1;
   protected menuAction: DummyAction | null = null;
@@ -118,10 +118,9 @@ export class DummyHover extends DummyGhost {
     m.pinned = this.pinned;
     m.aim = action;
     this.still = true;
-    this.offered[0] = m.hasCut;
-    this.offered[1] = m.hasGrow;
-    this.offered[2] = m.hasLabel;
-    this.offered[3] = m.hasPrune;
+    this.offered[0] = m.hasGrow;
+    this.offered[1] = m.hasLabel;
+    this.offered[2] = m.hasPrune;
     const x = this.rx(i);
     const y = this.ry(i);
     let unplaced = false;
@@ -153,7 +152,7 @@ export class DummyHover extends DummyGhost {
   private turnArc(i: number): void {
     let count = 0;
     for (let k = 0; k < DUMMY_ACTIONS.length; k++) if (this.offered[k]) count++;
-    const lead = this.offered[0] ? 1 : 0;
+    const lead = this.menu.hasCut ? 1 : 0;
     const slots = count + lead;
     const nx = this.rx(i);
     const ny = this.ry(i);
