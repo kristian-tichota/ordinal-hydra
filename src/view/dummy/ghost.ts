@@ -28,9 +28,9 @@ export class DummyGhost extends DummyDraw {
   private readonly ghostTurn = new Float32Array(MAX);
   private ghostCopies = false;
   private shownResult: Hy | null = null;
-  private want: Hy | null = null;
-  private wantHit: Hit | null = null;
-  private wantFocus = -1;
+  protected want: Hy | null = null;
+  protected wantHit: Hit | null = null;
+  protected wantFocus = -1;
   private dwell = 0;
 
   protected markBranch(i: number, shade: number): void {

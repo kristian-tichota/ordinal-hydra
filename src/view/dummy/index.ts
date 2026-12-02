@@ -8,7 +8,7 @@ import type { HydraAtlas, Textures } from "../textures";
 import { AIM, COPY, QUIET, VANISH } from "./draw";
 import { DummyHover } from "./hover";
 
-export { arcZone, turnAt } from "./hover";
+export { arcZone, pickTurn, turnAt } from "./hover";
 
 const STORE_KEY = `${SAVE_KEY}-dummy`;
 const LAW_TWO = 2;
@@ -183,8 +183,8 @@ export class DummyShow extends DummyHover {
     this.menuAction = null;
     this.openX = x;
     this.openY = y;
-    this.syncMenu(i, null);
     this.applyPreview(i, null);
+    this.syncMenu(i, null);
   }
 
   update(dt: number, px: number, py: number): void {
@@ -228,8 +228,8 @@ export class DummyShow extends DummyHover {
       this.pinned = true;
       this.menuId = id;
       this.menuAction = action;
-      this.syncMenu(at, action);
       this.applyPreview(at, action);
+      this.syncMenu(at, action);
       return;
     }
     const hit = this.aim(i);
@@ -298,8 +298,8 @@ export class DummyShow extends DummyHover {
       if (m === undefined || this.drawn[m] <= 0 || this.buf.stub[m]) return this.closeMenu();
       if (this.zoneOf(px, py) === 0 && !this.holds(px, py, m)) return this.closeMenu();
       const action = this.menuAction ?? (this.onArcNode(px, py, m) ? this.defaultAction(m) : null);
-      this.syncMenu(m, action);
       this.applyPreview(m, action);
+      this.syncMenu(m, action);
       return;
     }
     const i = this.target(px, py);
@@ -329,8 +329,8 @@ export class DummyShow extends DummyHover {
       this.dropArc();
     }
     const action = this.menuAction ?? (this.onArcNode(px, py, i) ? this.defaultAction(i) : null);
-    this.syncMenu(i, action);
     this.applyPreview(i, action);
+    this.syncMenu(i, action);
   }
 
   private syncMenu(i: number, action: DummyAction | null): void {

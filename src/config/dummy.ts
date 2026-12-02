@@ -151,4 +151,7 @@ export const DUMMY_MENU = {
   turns: 8,
   /** Costs of a button over a node, rod, label row, or stage edge, and per turn. */
   cover: { node: 3, rod: 1, label: 3, edge: 100, turn: 0.05 },
+  /** Least cost gain that wins a turn over an earlier one, and that moves an open arc while the camera eases. */
+  tie: 0.01,
+  keep: 0.5,
 } as const;

@@ -2,6 +2,7 @@ import { DUMMY_FOLD as F, DUMMY_LOOK as LOOK, DUMMY_MENU as MENU, VIEW } from ".
 import { DUMMY_ACTIONS, type DummyAction, type DummyMenu, LABEL_MAX as PREVIEW_HEADS } from "../../game/dummy";
 import { clamp01, wrap } from "../num";
 import { BADGE_HALF, SPROUT_HEAD, sproutAt } from "./draw";
+import { Laid } from "./fold";
 import { DummyGhost } from "./ghost";
 import { knotAt } from "./layout";
 
@@ -18,6 +19,13 @@ export function arcZone(px: number, py: number, ax: number, ay: number, nr: numb
   if (Math.abs(wrap(Math.atan2(dy, dx) - mid)) > half) return 0;
   if (Math.abs(d - ring) <= band) return 2;
   return d < ring ? 1 : 0;
+}
+
+/** Returns the earliest index of costs[0..n) that no later entry undercuts by more than tie. */
+export function pickTurn(costs: Float64Array, n: number, tie: number): number {
+  let best = 0;
+  for (let k = 1; k < n; k++) if (costs[k]! < costs[best]! - tie) best = k;
+  return best;
 }
 
 /** Returns the k-th turn step tried: 0, then side, −side, 2·side, −2·side, and so on. */
@@ -62,6 +70,11 @@ export class DummyHover extends DummyGhost {
   private readonly dots = new Float64Array(3 * PREVIEW_HEADS);
   private dotCount = 0;
   private readonly sprouted = new Float64Array(5);
+  private readonly costs = new Float64Array(2 * MENU.turns + 1);
+  private readonly copyLaid = new Laid();
+  private readonly hangOf = new Int16Array(VIEW.maxNodes);
+  private readonly copySeg = new Float64Array(5 * VIEW.maxNodes);
+  private copyCount = 0;
   private readonly sent = { id: -1, v: -1, pin: false, aim: null as DummyAction | null, x: 0, y: 0, l: 0, t: 0, w: 0, h: 0 };
 
   setMenuListener(fn: (() => void) | null): void {
@@ -180,7 +193,7 @@ export class DummyHover extends DummyGhost {
       a.ox = this.sx(i);
       a.oy = this.sy(i);
     }
-    if (turn) this.turnArc(i);
+    if (turn) this.turnArc(i, a.on && !unplaced && id === s.id && version === s.v && !s.pin);
     else if (version === s.v && this.pinned === s.pin && action === s.aim) return;
     s.id = id; s.v = version; s.pin = this.pinned; s.aim = action;
     s.x = x; s.y = y; s.l = this.vx; s.t = this.vy; s.w = this.vw; s.h = this.vh;
@@ -220,8 +233,8 @@ export class DummyHover extends DummyGhost {
     this.pen.bar(bx, by, bx + (x - bx) * k, by + (y - by) * k, MENU.tether, this.act, this.tetherAlpha);
   }
 
-  /** Turns the arc of node i to its least covering side, preferring outward, then away from the body. */
-  private turnArc(i: number): void {
+  /** Turns the arc of node i to its least covering side; keep holds the current turn unless clearly beaten. */
+  private turnArc(i: number, keep: boolean): void {
     let count = 0;
     for (let k = 0; k < DUMMY_ACTIONS.length; k++) if (this.offered[k]) count++;
     const lead = this.tagged ? 1 : 0;
@@ -231,28 +244,19 @@ export class DummyHover extends DummyGhost {
     const p = this.buf.parent[i];
     const out = i === 0 ? Math.PI / 2 : Math.atan2(ny - this.ry(p), nx - this.rx(p));
     this.previews(i, out);
+    this.layCopies();
     const rest = Math.max(this.aimRadius(i) + MENU.gap + BUTTON, this.hitReach(i) + BUTTON + MENU.pad, ((slots - 1) * SLOT) / MENU.span);
     let ring = rest;
     let step = SLOT / ring;
     const cx = this.camX.value;
     const cy = this.camY.value;
     const side = Math.hypot(nx - Math.sin(out) - cx, ny + Math.cos(out) - cy) > Math.hypot(nx + Math.sin(out) - cx, ny - Math.cos(out) - cy) ? 1 : -1;
-    let best = Infinity;
-    let mid = out;
-    for (let k = 0; k <= 2 * MENU.turns; k++) {
-      const t = turnAt(k, side);
-      if (t === -MENU.turns * side) continue;
-      const a = out + t * TURN;
-      let cost = Math.abs(t) * MENU.cover.turn;
-      for (let j = 0; j < slots && cost < best; j++) {
-        const b = a + (j - (slots - 1) / 2) * step;
-        cost += this.cover(i, nx + Math.cos(b) * ring, ny + Math.sin(b) * ring);
-      }
-      if (cost < best) {
-        best = cost;
-        mid = a;
-      }
-    }
+    const n = 2 * MENU.turns;
+    for (let k = 0; k < n; k++) this.costs[k] = this.arcCost(i, out + turnAt(k, side) * TURN, Math.abs(turnAt(k, side)), slots, ring, step);
+    const pick = pickTurn(this.costs, n, MENU.tie);
+    let mid = out + turnAt(pick, side) * TURN;
+    const held = Math.round(wrap(this.arc.mid - out) / TURN);
+    if (keep && this.arcCost(i, out + held * TURN, Math.abs(held), slots, ring, step) <= this.costs[pick]! + MENU.keep) mid = out + held * TURN;
     ring = rest + Math.hypot(this.sx(i) - nx, this.sy(i) - ny);
     step = SLOT / ring;
     const first = mid - ((slots - 1) / 2) * step;
@@ -276,6 +280,49 @@ export class DummyHover extends DummyGhost {
     a.mid = mid;
     a.half = ((slots - 1) / 2) * step + (BUTTON + MENU.pad) / ring;
     a.on = true;
+  }
+
+  /** Returns the cost of node i's arc centred at angle mid, steps turns from outward. */
+  private arcCost(i: number, mid: number, steps: number, slots: number, ring: number, step: number): number {
+    const nx = this.rx(i);
+    const ny = this.ry(i);
+    let cost = steps * MENU.cover.turn;
+    for (let j = 0; j < slots; j++) {
+      const b = mid + (j - (slots - 1) / 2) * step;
+      cost += this.cover(i, nx + Math.cos(b) * ring, ny + Math.sin(b) * ring);
+    }
+    return cost;
+  }
+
+  /** Writes the screen rods and head radii of the regrown copies the previewed cut adds. */
+  private layCopies(): void {
+    this.copyCount = 0;
+    const cut = this.wantHit?.cut;
+    if (!this.want || !cut || cut.fresh.size === 0) return;
+    const g = this.copyLaid;
+    this.fold.lay(g, this.want, this.wantFocus);
+    const b = g.buf;
+    const S = this.camS.value;
+    const hang = this.hangOf;
+    const seg = this.copySeg;
+    for (let i = 0; i < b.count; i++) {
+      if (!cut.fresh.has(g.ids[i])) {
+        hang[i] = i;
+        continue;
+      }
+      const p = b.parent[i];
+      const a = (hang[i] = hang[p]);
+      const live = this.repOf.get(g.ids[a]);
+      if (live === undefined || this.drawn[live] <= 0) continue;
+      const ax = this.rx(live);
+      const ay = this.ry(live);
+      const o = 5 * this.copyCount++;
+      seg[o] = ax + (b.x[p] - b.x[a]) * S;
+      seg[o + 1] = ay + (b.y[p] - b.y[a]) * S;
+      seg[o + 2] = ax + (b.x[i] - b.x[a]) * S;
+      seg[o + 3] = ay + (b.y[i] - b.y[a]) * S;
+      seg[o + 4] = b.radius[i] * S;
+    }
   }
 
   /** Writes the Add ghost segment and Label preview heads of node i, for outward angle out. */
@@ -320,6 +367,11 @@ export class DummyHover extends DummyGhost {
     const at = this.sprouted;
     let cost = C.rod * over(toSegment(x, y, g[0]!, g[1]!, g[2]!, g[3]!), rod + r);
     for (let j = 0; j < this.dotCount; j++) cost += C.rod * over(Math.hypot(x - d[3 * j]!, y - d[3 * j + 1]!), d[3 * j + 2]! + r);
+    const cs = this.copySeg;
+    for (let j = 0; j < 5 * this.copyCount; j += 5) {
+      cost += C.rod * over(toSegment(x, y, cs[j]!, cs[j + 1]!, cs[j + 2]!, cs[j + 3]!), rod + r);
+      cost += C.rod * over(Math.hypot(x - cs[j + 2]!, y - cs[j + 3]!), cs[j + 4]! + r);
+    }
     for (let k = 0; k < buf.count; k++) {
       if (this.drawn[k] <= 0) continue;
       const kx = this.rx(k);
