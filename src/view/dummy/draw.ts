@@ -422,6 +422,11 @@ export class DummyDraw extends DummyLayout {
     }
   }
 
+  protected aimRadius(i: number, size = 1): number {
+    const r = knotAt(this.buf, i) && i > 0 ? LOOK.peg * this.camS.value * this.sc[i] * 1.5 : this.reach(i) * size;
+    return r + RING_PAD;
+  }
+
   private placeRings(): void {
     const tint = this.refused ? this.dim : this.act;
     this.ring(this.aimRing, this.aimAt, 1, tint);
@@ -434,9 +439,8 @@ export class DummyDraw extends DummyLayout {
   private ring(s: Sprite, i: number, size: number, tint: number): void {
     s.visible = i >= 0 && this.drawn[i] > 0;
     if (!s.visible) return;
-    const r = knotAt(this.buf, i) && i > 0 ? LOOK.peg * this.camS.value * this.sc[i] * 1.5 : this.reach(i) * size;
     s.position.set(this.sx(i), this.sy(i));
-    s.scale.set((r + RING_PAD) / RING_RADIUS);
+    s.scale.set(this.aimRadius(i, size) / RING_RADIUS);
     s.tint = tint;
   }
 }

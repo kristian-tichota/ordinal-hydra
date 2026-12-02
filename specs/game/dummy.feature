@@ -12,16 +12,17 @@ Feature: Dummy
     And it never changes mood and its eyes stay open
 
   Scenario: Encountered unlocks
-    Then Label opens with labelled hydras, Brand with Brand puzzles or a Torch opponent, Drain with Drain puzzles
+    Then Label opens with labelled hydras
     And regrowth offers 0, 1, the Steady rungs whose Arena gates are met, and the counter law once the save has met it
     And the build limit grows with each Playground milestone reached
     And no build passes the largest ordinal the save has met
 
-  Scenario: Hover preview
-    When the pointer rests on a head
-    Then the head to be cut, the part that regrows, and the place the copies attach are marked
-    And the new copies fade in as faint ghosts where the cut will place them
-    And a tag shows the copies regrown or the change of the counter
+  Scenario: Node hover menu and preview
+    When the pointer rests on a head, knot, or body
+    Then a hover menu beside that node offers its applicable actions among Cut, Add, Label, and Prune
+    And hovering an action previews its effect on the hydra and its resulting ordinal
+    And hovering a head previews Cut with its regrown copies as faint ghosts and a copy or counter tag
+    And clicking a head directly cuts it and clicking the body directly adds a head
 
   Scenario: Ordinal
     Then the dummy's ordinal shows under its post, in Cantor normal form when plain and as its written Buchholz ψ term when labelled, so different hydras never share a term

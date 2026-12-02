@@ -1,46 +1,64 @@
 import { DUMMY_CEILINGS, DUMMY_FIRST, DUMMY_LIMITS, DUMMY_START, LAWS, MILESTONES, OPPONENTS, PUZZLES, STEADY } from "../config";
 import type { Regrowth } from "../math/battle";
 import { type B, cmp, norm, writtenHtml } from "../math/buchholz";
-import { type Cut, type Hy, chainTo, cut, demote, maxLabel, node, ordOf, parse, termOf } from "../math/cut";
+import { type Cut, type Hy, chainTo, cut, maxLabel, node, ordOf, parse, termOf } from "../math/cut";
 import { toHtml } from "../math/ordinal";
 import { gateMet } from "./arena";
 import type { State } from "./state";
 
-export type DummyTool = "grow" | "prune" | "label" | "club" | "brand" | "drain";
+export type DummyAction = "cut" | "grow" | "label" | "prune";
 
-/** A regrowth the dummy may use, labelled as in the Arena. */
+/** Regrowth option labelled as in the Arena. */
 export interface DummyLaw {
   readonly label: string;
   readonly law: Regrowth;
 }
 
-/** What the save has encountered: build limits, the largest ordinal met, regrowth laws (by LAW_OPTIONS index), and tools. */
+/** Build limits, ordinal ceiling, and regrowth laws the save has met. */
 export interface DummyKit {
   readonly nodes: number;
   readonly depth: number;
   readonly label: number;
   readonly ceiling: B;
   readonly laws: readonly boolean[];
-  readonly brand: boolean;
-  readonly drain: boolean;
 }
 
-/** What the panel and stage label show: tool, law (LAW_OPTIONS index), counter, size, undo, kit, and terms. */
+/** Panel and stage state: law index, counter, size, undo, kit, and terms. */
 export interface DummyInfo {
-  tool: DummyTool;
   law: number;
   n: number;
   size: number;
   undo: boolean;
   kit: DummyKit;
-  /** The ordinal of the dummy and of the hovered action's result, each full and abbreviated. */
   term: readonly [string, string];
   next: readonly [string, string];
-  /** Share of the result term shown. */
   level: number;
 }
 
-/** A finished blow: the hydra after it, the counter, and the cut that made it. */
+/** Hover menu target, anchor bounds, and available actions on the dummy. */
+export interface DummyMenu {
+  id: number;
+  x: number;
+  y: number;
+  r: number;
+  left: number;
+  top: number;
+  room: number;
+  height: number;
+  foot: number;
+  isBody: boolean;
+  pinned: boolean;
+  hasCut: boolean;
+  hasGrow: boolean;
+  hasLabel: boolean;
+  hasPrune: boolean;
+  canCut: boolean;
+  canGrow: boolean;
+  canLabel: boolean;
+  aim: DummyAction | null;
+}
+
+/** Finished blow: resulting hydra, counter, and cut record. */
 export interface Hit {
   readonly hydra: Hy;
   readonly n: number;
@@ -49,15 +67,11 @@ export interface Hit {
 
 const fixed = (c: number): DummyLaw => ({ label: String(c), law: { kind: "const", c } });
 
-/** Every regrowth the dummy offers: 0 and 1, the Steady rungs, then the Arena laws. */
 export const LAW_OPTIONS: readonly DummyLaw[] = [fixed(0), fixed(1), ...STEADY.map((s) => ({ label: s.label, law: s.value })), ...LAWS.map((l) => ({ label: l.label, law: l.value }))];
 
 const STEADY_AT = 2;
 const COUNTER_AT = STEADY_AT + STEADY.length;
 const PUZZLE_LABEL = new Map(PUZZLES.map((p) => [p.id, Math.max(maxLabel(parse(p.hydra)), p.hydra2 !== undefined ? maxLabel(parse(p.hydra2)) : 0)]));
-const BRANDED = new Set(PUZZLES.filter((p) => (p.brand ?? 0) > 0).map((p) => p.id));
-const DRAINED = new Set(PUZZLES.filter((p) => (p.drain ?? 0) > 0).map((p) => p.id));
-const TORCH = OPPONENTS.filter((o) => o.rules.torch).map((o) => o.id);
 
 /** Returns the ordinal of a hydra in Buchholz normal form. */
 export const valueOf = (root: Hy): B => norm(termOf(root));
@@ -92,7 +106,7 @@ export function dummyOpen(s: State): boolean {
   return s.puzzles.length > 0 || OPPONENTS.some((o) => s.arena.tiers[o.id] > 0);
 }
 
-/** Collects the limits, laws, and tools the save has encountered. */
+/** Collects the build limits, ordinal ceiling, and regrowth laws the save has met. */
 export function kitOf(s: State): DummyKit {
   let { nodes, depth, label } = DUMMY_START;
   for (const m of MILESTONES) {
@@ -114,14 +128,7 @@ export function kitOf(s: State): DummyKit {
     if (i < COUNTER_AT) return gateMet(s, STEADY[i - STEADY_AT]!.gate);
     return gateMet(s, LAWS[i - COUNTER_AT]!.gate) || (i === COUNTER_AT && s.puzzles.length > 0);
   });
-  const brand = s.puzzles.some((id) => BRANDED.has(id)) || TORCH.some((id) => s.arena.tiers[id] > 0);
-  const drain = label > 0 && s.puzzles.some((id) => DRAINED.has(id));
-  return { nodes, depth, label, ceiling, laws, brand, drain };
-}
-
-/** Whether a tool is open under a kit. */
-export function toolOpen(kit: DummyKit, tool: DummyTool): boolean {
-  return tool === "label" ? kit.label > 0 : tool === "brand" ? kit.brand : tool === "drain" ? kit.drain : true;
+  return { nodes, depth, label, ceiling, laws };
 }
 
 /** Returns the nodes above the body. */
@@ -186,23 +193,13 @@ export function copiesOf(law: Regrowth, n: number, root: Hy): number {
   return law.kind === "const" ? law.c : law.kind === "lin" ? n : root.kids.length;
 }
 
-/** Applies a cutting tool to the node of an id, or returns null where it does not apply. */
-export function strike(root: Hy, n: number, id: number, tool: DummyTool, law: Regrowth): Hit | null {
+/** Cuts the head of id under law, or returns null. */
+export function strike(root: Hy, n: number, id: number, law: Regrowth): Hit | null {
   const chain = chainTo(root, id);
   if (!chain || chain.length < 2) return null;
   const at = chain[chain.length - 1]!;
-  if (tool === "drain") {
-    if (at.label < 1) return null;
-    const c = demote(chain);
-    return { hydra: c.stages[c.stages.length - 1]!, n, cut: c };
-  }
-  if (at.kids.length > 0 || (tool !== "club" && tool !== "brand")) return null;
+  if (at.kids.length > 0) return null;
   if (chain.length === 2) return { hydra: replace(chain, null), n: n + 1, cut: null };
-  if (tool === "brand") {
-    if (chain.length !== 3 || at.label !== 0) return null;
-    const c = cut(chain, 1, true);
-    return { hydra: c.stages[c.stages.length - 1]!, n: n + 1, cut: c };
-  }
   const c = cut(chain, copiesOf(law, n, root));
   return { hydra: c.stages[c.stages.length - 1]!, n, cut: c };
 }

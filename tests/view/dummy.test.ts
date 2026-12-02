@@ -3,6 +3,7 @@ import { DUMMY_FIRST, DUMMY_FOLD as F, VIEW } from "../../src/config";
 import { sizeOf } from "../../src/game/dummy";
 import { type Hy, parse } from "../../src/math/cut";
 import { DummyFold, Laid } from "../../src/view/dummy/fold";
+import { inMenuZone } from "../../src/view/dummy";
 
 const fold = new DummyFold();
 const lay = (root: Hy, focus = root.id): Laid => {
@@ -102,5 +103,16 @@ describe("dummy fold", () => {
     const step = (i: number): number => l.rings.ring[i] - l.rings.ring[i - 1];
     expect(step(5)).toBeLessThan(step(2) * 0.6);
     expect(step(2)).toBeGreaterThan(0);
+  });
+});
+
+describe("dummy hover menu zone", () => {
+  it("locks inside the menu rect, bridges diagonally from the node, and releases outside", () => {
+    expect(inMenuZone(310, 245, 300, 200, 24, 210, 232, 390, 262)).toBe(2);
+    expect(inMenuZone(340, 222, 300, 200, 24, 210, 232, 390, 262)).toBe(1);
+    expect(inMenuZone(340, 200, 300, 200, 24, 210, 232, 390, 262)).toBe(0);
+    expect(inMenuZone(300, 170, 300, 200, 24, 210, 232, 390, 262)).toBe(0);
+    expect(inMenuZone(340, 180, 300, 200, 24, 210, 138, 390, 168)).toBe(1);
+    expect(inMenuZone(300, 230, 300, 200, 24, 210, 138, 390, 168)).toBe(0);
   });
 });

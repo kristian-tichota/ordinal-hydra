@@ -3,7 +3,7 @@ import type { State } from "../game/state";
 import type { Ability, Lesson, PerkId, Seat, Style } from "../config";
 import type { GiftMode, Rules } from "../math/battle";
 import type { Run, Weapon } from "../game/puzzles";
-import type { DummyInfo, DummyTool } from "../game/dummy";
+import type { DummyAction, DummyInfo, DummyMenu } from "../game/dummy";
 
 export type Switch = "autoMax" | "autoMarkup" | "autoShift" | "autoBoost" | "autoBuy" | "autoComplete" | "autoCollapse" | "collapseFirst" | "advancedShift" | "darkMax";
 export type AutoLimit = "completeAt" | "eightAt" | "collapseAfter";
@@ -98,7 +98,6 @@ interface PlaygroundCommands {
 interface DummyCommands {
   /** Shows the dummy on stage while its tab is open. */
   dummy(open: boolean): void;
-  dummyTool(tool: DummyTool): void;
   dummyLaw(i: number): void;
   /** Dials the counter by delta. */
   dummyStep(delta: number): void;
@@ -107,6 +106,12 @@ interface DummyCommands {
   dummyInfo(): DummyInfo;
   /** Screen point under the dummy's post and the stage width, or null while off stage. */
   dummySpot(): { x: number; y: number; left: number; room: number } | null;
+  dummyMenu(): DummyMenu;
+  dummyMenuRect(left: number, top: number, right: number, bottom: number, on: boolean): void;
+  dummyMenuWatch(fn: (() => void) | null): void;
+  dummyAim(action: DummyAction | null): void;
+  dummyAct(action: DummyAction): void;
+  dummyLeave(): void;
 }
 
 /** Collapse, Cardinals, Aleph Upgrades, and Tier 3. */

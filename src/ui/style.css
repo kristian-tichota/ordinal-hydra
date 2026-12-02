@@ -2996,6 +2996,69 @@ kbd {
   transform-origin: top center;
 }
 
+.dm-menu {
+  position: fixed;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 1px 0 var(--line), 0 8px 20px -10px var(--shade), inset 0 0 0 1px var(--line);
+  pointer-events: auto;
+  white-space: nowrap;
+}
+
+.dm-menu button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: var(--small);
+  line-height: 1.2;
+  background: transparent;
+  box-shadow: none;
+  color: var(--strong);
+}
+
+.dm-menu button .g {
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  vertical-align: 0;
+}
+
+.dm-menu button b {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.dm-menu button.aim:not(:hover):not(.off) {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--act) 55%, transparent);
+}
+
+.dm-menu button:hover:not(.off) {
+  transform: none;
+  background: var(--act);
+  color: var(--base3);
+}
+
+.dm-menu button:active:not(.off) {
+  transform: scale(0.97);
+}
+
+.dm-menu button.off {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.dm-menu button.off:hover,
+.dm-menu button.off:active {
+  transform: none;
+}
+
 .pg-card {
   position: fixed;
   width: 300px;

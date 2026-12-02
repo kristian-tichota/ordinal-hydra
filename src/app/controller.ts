@@ -4,7 +4,7 @@ import { type Ability, CORE, KEY_UPGRADES, type Lesson, PERKS, PUZZLES, type Per
 import * as act from "../game/actions";
 import * as arena from "../game/arena";
 import * as col from "../game/collapse";
-import type { DummyInfo, DummyTool } from "../game/dummy";
+import type { DummyAction, DummyInfo, DummyMenu } from "../game/dummy";
 import { type Run, type Weapon, nextPuzzle, puzzleOpen } from "../game/puzzles";
 import * as tree from "../game/tree";
 import * as omega from "../game/omega";
@@ -40,6 +40,7 @@ export class Controller implements Game {
   gardenShow!: GardenShow;
   dummyShow!: DummyShow;
   pace: Pace | null = null;
+  private dummyWatcher: (() => void) | null = null;
 
   constructor(
     public s: State,
@@ -279,18 +280,28 @@ export class Controller implements Game {
 
   dummy = (open: boolean): void => {
     this.dummyShow.open = open;
-    if (open) this.dummyShow.sync(this.s);
-    else this.dirty = true;
+    if (open) {
+      this.dummyShow.setMenuListener(this.dummyWatcher);
+      this.dummyShow.sync(this.s);
+    } else this.dirty = true;
     this.fit();
   };
 
-  dummyTool = (tool: DummyTool): void => this.dummyShow.setTool(tool);
   dummyLaw = (i: number): void => this.dummyShow.setLaw(i);
   dummyStep = (delta: number): void => this.dummyShow.step(delta);
   dummyUndo = (): void => this.dummyShow.undo();
   dummyReset = (): void => this.dummyShow.reset();
   dummyInfo = (): DummyInfo => this.dummyShow.info;
   dummySpot = (): { x: number; y: number; left: number; room: number } | null => this.dummyShow.spot();
+  dummyMenu = (): DummyMenu => this.dummyShow.menu;
+  dummyMenuRect = (left: number, top: number, right: number, bottom: number, on: boolean): void => this.dummyShow?.setMenuRect(left, top, right, bottom, on);
+  dummyMenuWatch = (fn: (() => void) | null): void => {
+    this.dummyWatcher = fn;
+    this.dummyShow?.setMenuListener(fn);
+  };
+  dummyAim = (action: DummyAction | null): void => this.dummyShow?.aimMenu(action);
+  dummyAct = (action: DummyAction): void => this.dummyShow?.actMenu(action);
+  dummyLeave = (): void => this.dummyShow?.leave();
 
   collapse = (): void => {
     if (act.canCollapse(this.s)) this.collapsed(() => act.collapse(this.s));
