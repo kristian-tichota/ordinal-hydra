@@ -21,6 +21,19 @@ export const DUMMY_LIMITS: Readonly<Record<string, DummyLimit>> = {
   bho: { nodes: 28, depth: 7, label: 2 },
 };
 
+/** The hydra of each Playground milestone's first ordinal, in the notation of `parse`; a build may reach the largest reached. */
+export const DUMMY_CEILINGS: Readonly<Record<string, string>> = {
+  exponential: "0(00)",
+  tower: "0(000)",
+  ackermann: "0(0(0))",
+  graham: "0(00(0))",
+  "kirby-paris": "0(1)",
+  feferman: "0(1(1(1)))",
+  "ackermann-ordinal": "0(1(1(11)))",
+  tree: "0(1(1(1(0))))",
+  bho: "0(2)",
+};
+
 /** The dummy a fresh session starts from, in the notation of `parse`. */
 export const DUMMY_FIRST = "0(00)0(0)0";
 

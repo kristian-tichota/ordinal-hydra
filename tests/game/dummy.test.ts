@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { DUMMY_LIMITS, DUMMY_START, MILESTONES } from "../../src/config";
-import { type DummyKit, LAW_OPTIONS, dummyOpen, dummyTerm, fits, grow, kitOf, prune, relabel, sizeOf, strike, toolOpen } from "../../src/game/dummy";
+import { DUMMY_CEILINGS, DUMMY_LIMITS, DUMMY_START, MILESTONES } from "../../src/config";
+import { type DummyKit, LAW_OPTIONS, dummyOpen, dummyTerm, fits, grow, kitOf, prune, relabel, sizeOf, strike, toolOpen, valueOf } from "../../src/game/dummy";
 import { fresh } from "../../src/game/state";
+import { big, termHtml } from "../../src/math/buchholz";
 import { type Hy, chainTo, parse, spec } from "../../src/math/cut";
 
 const law = (label: string) => LAW_OPTIONS.find((l) => l.label === label)!.law;
 const idAt = (root: Hy, ...path: number[]): number => path.reduce((n, k) => n.kids[k]!, root).id;
-const wide: DummyKit = { nodes: 12, depth: 3, label: 2, laws: LAW_OPTIONS.map(() => true), brand: true, drain: true };
+const wide: DummyKit = { nodes: 12, depth: 3, label: 2, ceiling: big(9), laws: LAW_OPTIONS.map(() => true), brand: true, drain: true };
 
 describe("dummy unlocks", () => {
   it("opens once a hydra has been cut in a puzzle or a duel", () => {
@@ -45,6 +46,25 @@ describe("dummy unlocks", () => {
     const s = fresh();
     s.arena.tiers.iolaus = 1;
     expect(kitOf(s).brand).toBe(true);
+  });
+});
+
+describe("dummy ceiling", () => {
+  it("pins each milestone's hydra to the milestone's first ordinal", () => {
+    for (const m of MILESTONES.filter((x) => x.at)) expect([m.id, termHtml(valueOf(parse(DUMMY_CEILINGS[m.id]!)))]).toEqual([m.id, m.ord]);
+  });
+
+  it("refuses builds past the largest ordinal the save has met", () => {
+    const s = fresh();
+    s.puzzles.push("exact-1");
+    s.playground.milestones.push("exponential", "tower", "ackermann", "graham", "kirby-paris");
+    const kit = kitOf(s);
+    expect(fits(parse("0(1)"), kit)).toBe(true);
+    expect(fits(parse("0(1(1))"), kit)).toBe(false);
+    const eps = parse("0(1)");
+    expect(grow(eps, idAt(eps, 0, 0), kit)).toBeNull();
+    s.playground.milestones.push("feferman");
+    expect(fits(parse("0(1(1))"), kitOf(s))).toBe(true);
   });
 });
 

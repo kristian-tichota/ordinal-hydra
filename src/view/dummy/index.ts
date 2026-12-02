@@ -1,6 +1,7 @@
 import { sound } from "../../audio/sound";
 import { DUMMY_COUNTER_MAX, DUMMY_DRAWN, DUMMY_FIRST, DUMMY_HISTORY, DUMMY_LOOK as LOOK, DUMMY_START, SAVE_KEY } from "../../config";
-import { type DummyInfo, type DummyKit, type DummyTool, type Hit, LAW_OPTIONS, copiesOf, dummyTerm, fits, grow, kitOf, prune, relabel, sizeOf, strike, toolOpen } from "../../game/dummy";
+import { type DummyInfo, type DummyKit, type DummyTool, FIRST_CEILING, type Hit, LAW_OPTIONS, copiesOf, dummyTerm, fits, grow, kitOf, prune, relabel, sizeOf, strike, toolOpen } from "../../game/dummy";
+import { cmp } from "../../math/buchholz";
 import type { State } from "../../game/state";
 import { type Hy, MARK, chainTo, parse, spec } from "../../math/cut";
 import type { HydraAtlas, Textures } from "../textures";
@@ -13,7 +14,7 @@ const REACH = 1.6;
 const STEADY_TWO = 2;
 const FOOT_GAP = 10;
 const BUILD: ReadonlySet<DummyTool> = new Set(["grow", "prune", "label"]);
-const FIRST_KIT: DummyKit = { ...DUMMY_START, laws: LAW_OPTIONS.map((_, i) => i <= STEADY_TWO), brand: false, drain: false };
+const FIRST_KIT: DummyKit = { ...DUMMY_START, ceiling: FIRST_CEILING, laws: LAW_OPTIONS.map((_, i) => i <= STEADY_TWO), brand: false, drain: false };
 
 interface Snap {
   hydra: Hy;
@@ -357,5 +358,5 @@ function restore(): (Snap & { law: number }) | null {
 }
 
 function sameKit(a: DummyKit, b: DummyKit): boolean {
-  return a.nodes === b.nodes && a.depth === b.depth && a.label === b.label && a.brand === b.brand && a.drain === b.drain && a.laws.every((on, i) => on === b.laws[i]);
+  return a.nodes === b.nodes && a.depth === b.depth && a.label === b.label && cmp(a.ceiling, b.ceiling) === 0 && a.brand === b.brand && a.drain === b.drain && a.laws.every((on, i) => on === b.laws[i]);
 }

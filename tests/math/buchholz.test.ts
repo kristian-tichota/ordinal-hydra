@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { normal, termHtml, writtenHtml } from "../../src/math/buchholz";
+import { norm, normal, termHtml, writtenHtml } from "../../src/math/buchholz";
 import { parse, termOf } from "../../src/math/cut";
 
 const written = (spec: string): string => writtenHtml(termOf(parse(spec)));
+const value = (spec: string): string => termHtml(norm(termOf(parse(spec))));
 
 /** Lists every forest of exactly size nodes with labels below labels, in the notation of parse. */
 function forests(size: number, labels: number): string[] {
@@ -50,6 +51,50 @@ describe("written terms", () => {
         const key = JSON.stringify(t);
         if (seen.has(html)) expect([spec, seen.get(html)]).toEqual([spec, key]);
         seen.set(html, key);
+      }
+    }
+  });
+});
+
+describe("Buchholz values", () => {
+  it("collapses a ψ plateau to the term at its end", () => {
+    expect(value("0(0(1))")).toBe("ψ(Ω)");
+    expect(value("0(0(0(1)))")).toBe("ψ(Ω)");
+    expect(value("0(0(2))")).toBe("ψ(Ω)");
+    expect(value("0(0(1)0)")).toBe("ψ(Ω)");
+  });
+
+  it("absorbs smaller summands into a plateau but keeps natural sums of children", () => {
+    expect(value("0(0(1)0(1))")).toBe("ψ(Ω)");
+    expect(value("0(0(2)0(1))")).toBe("ψ(Ω)");
+    expect(value("0(1)0(0(2))")).toBe("ψ(Ω)2");
+  });
+
+  it("raises an argument that outgrows its collapse to the next Ω", () => {
+    expect(value("0(1(0(2)))")).toBe("ψ(Ω<sup>2</sup>)");
+    expect(value("0(1(2))")).toBe("ψ(Ω<sub>2</sub>)");
+  });
+
+  it("keeps terms already in normal form", () => {
+    for (const [spec, html] of [
+      ["0(1(1(1)))", "ψ(Ω<sup>Ω</sup>)"],
+      ["0(2(1))", "ψ(Ω<sub>2</sub>Ω)"],
+      ["0(1(0(1)))", "ψ(Ωψ(Ω))"],
+      ["0(0(00)0)", "ω<sup>ω<sup>2</sup>+1</sup>"],
+    ]) {
+      expect(value(spec!)).toBe(html);
+      expect(termHtml(termOf(parse(spec!)))).toBe(html);
+    }
+  });
+
+  it("gives every small hydra a normal value that normalises to itself, and keeps normal terms", () => {
+    for (let size = 1; size <= 5; size++) {
+      for (const spec of forests(size, 3)) {
+        const t = termOf(parse(spec));
+        const v = norm(t);
+        expect([spec, normal(v)]).toEqual([spec, true]);
+        expect(norm(v)).toEqual(v);
+        if (normal(t)) expect(v).toEqual(t);
       }
     }
   });

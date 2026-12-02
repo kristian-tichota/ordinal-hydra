@@ -135,6 +135,33 @@ export function natAdd(a: B, b: B): B {
   return out;
 }
 
+/** Raises the outermost subterm D_u(c) with u ≥ v and c ≥ top to Ω_(u+1), dropping all that follows it; null when there is none. */
+function lift(sum: B, top: B, v: number): B | null {
+  for (let i = 0; i < sum.length; i++) {
+    const t = sum[i];
+    if (t.v < v) continue;
+    const head = sum.slice(0, i);
+    if (cmp(t.a, top) >= 0) return add(head, big(t.v + 1));
+    const inner = lift(t.a, top, v);
+    if (inner) return add(head, collapse(t.v, inner));
+  }
+  return null;
+}
+
+/** Returns D_v of a normal term as a normal principal term: past a plateau, D_v of the least term above with G_v below it. */
+function collapse(v: number, a: B): B {
+  let b = a;
+  for (let next = lift(b, b, v); next !== null; next = lift(b, b, v)) b = next;
+  return psi(v, b);
+}
+
+/** Returns the value of any term, its sums read as natural sums, in Buchholz normal form. */
+export function norm(b: B): B {
+  let out: B = ZERO;
+  for (const t of b) out = natAdd(out, [{ ...collapse(t.v, norm(t.a))[0], n: t.n }]);
+  return out;
+}
+
 /** Returns the highest label in a term. */
 export function topLabel(b: B): number {
   let top = 0;

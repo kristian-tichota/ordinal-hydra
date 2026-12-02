@@ -15,6 +15,7 @@ Feature: Dummy
     Then Label opens with labelled hydras, Brand with Brand puzzles or a Torch opponent, Drain with Drain puzzles
     And regrowth offers 0, 1, the Steady rungs whose Arena gates are met, and the counter law once the save has met it
     And the build limit grows with each Playground milestone reached
+    And no build passes the largest ordinal the save has met
 
   Scenario: Hover preview
     When the pointer rests on a head

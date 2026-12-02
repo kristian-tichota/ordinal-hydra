@@ -41,6 +41,6 @@ Cuts follow the puzzle engine (`src/math/cut.ts`): a plain head regrows `r` copi
 
 ## Size Limit
 
-The build limit is the largest that any reached Playground milestone grants (`src/config/dummy.ts`); regrowth may exceed it, but Grow may not.
+The build limit is the largest that any reached Playground milestone grants (`src/config/dummy.ts`); regrowth may exceed it, but Grow may not. Grow and Label also refuse a build whose ordinal would pass the largest the save has met: the first ordinal of each reached milestone (`DUMMY_CEILINGS`), each solved puzzle's hydra, and the first dummy. Cuts only lower the ordinal.
 
 A solved puzzle with labelled heads also opens its labels. The build is kept in the browser and dropped when it no longer fits the save.

@@ -1,6 +1,6 @@
-import { DUMMY_LIMITS, DUMMY_START, LAWS, MILESTONES, OPPONENTS, PUZZLES, STEADY } from "../config";
+import { DUMMY_CEILINGS, DUMMY_FIRST, DUMMY_LIMITS, DUMMY_START, LAWS, MILESTONES, OPPONENTS, PUZZLES, STEADY } from "../config";
 import type { Regrowth } from "../math/battle";
-import { writtenHtml } from "../math/buchholz";
+import { type B, cmp, norm, writtenHtml } from "../math/buchholz";
 import { type Cut, type Hy, chainTo, cut, demote, maxLabel, node, ordOf, parse, termOf } from "../math/cut";
 import { toHtml } from "../math/ordinal";
 import { gateMet } from "./arena";
@@ -14,11 +14,12 @@ export interface DummyLaw {
   readonly law: Regrowth;
 }
 
-/** What the save has encountered: build limits, regrowth laws (by LAW_OPTIONS index), and tools. */
+/** What the save has encountered: build limits, the largest ordinal met, regrowth laws (by LAW_OPTIONS index), and tools. */
 export interface DummyKit {
   readonly nodes: number;
   readonly depth: number;
   readonly label: number;
+  readonly ceiling: B;
   readonly laws: readonly boolean[];
   readonly brand: boolean;
   readonly drain: boolean;
@@ -58,6 +59,20 @@ const BRANDED = new Set(PUZZLES.filter((p) => (p.brand ?? 0) > 0).map((p) => p.i
 const DRAINED = new Set(PUZZLES.filter((p) => (p.drain ?? 0) > 0).map((p) => p.id));
 const TORCH = OPPONENTS.filter((o) => o.rules.torch).map((o) => o.id);
 
+/** Returns the ordinal of a hydra in Buchholz normal form. */
+export const valueOf = (root: Hy): B => norm(termOf(root));
+
+/** The largest ordinal before any milestone or puzzle: the first dummy's. */
+export const FIRST_CEILING = valueOf(parse(DUMMY_FIRST));
+const MILESTONE_CEILING = new Map(Object.entries(DUMMY_CEILINGS).map(([id, spec]) => [id, valueOf(parse(spec))]));
+const PUZZLE_CEILING = new Map(
+  PUZZLES.map((p) => {
+    const a = valueOf(parse(p.hydra));
+    const b = p.hydra2 !== undefined ? valueOf(parse(p.hydra2)) : a;
+    return [p.id, cmp(a, b) >= 0 ? a : b];
+  }),
+);
+
 const CNF_TERMS = 4;
 const CNF_SHORT = 2;
 const PSI_SHORT = 3;
@@ -88,6 +103,12 @@ export function kitOf(s: State): DummyKit {
     label = Math.max(label, lim.label);
   }
   for (const id of s.puzzles) label = Math.max(label, PUZZLE_LABEL.get(id) ?? 0);
+  let ceiling = FIRST_CEILING;
+  const raise = (b: B | undefined): void => {
+    if (b && cmp(b, ceiling) > 0) ceiling = b;
+  };
+  for (const id of s.playground.milestones) raise(MILESTONE_CEILING.get(id));
+  for (const id of s.puzzles) raise(PUZZLE_CEILING.get(id));
   const laws = LAW_OPTIONS.map((_, i) => {
     if (i < STEADY_AT) return true;
     if (i < COUNTER_AT) return gateMet(s, STEADY[i - STEADY_AT]!.gate);
@@ -95,7 +116,7 @@ export function kitOf(s: State): DummyKit {
   });
   const brand = s.puzzles.some((id) => BRANDED.has(id)) || TORCH.some((id) => s.arena.tiers[id] > 0);
   const drain = label > 0 && s.puzzles.some((id) => DRAINED.has(id));
-  return { nodes, depth, label, laws, brand, drain };
+  return { nodes, depth, label, ceiling, laws, brand, drain };
 }
 
 /** Whether a tool is open under a kit. */
@@ -113,9 +134,14 @@ export function depthOf(n: Hy): number {
   return d;
 }
 
+/** Whether a hydra's ordinal stays at or below the largest the save has met. */
+export function within(root: Hy, kit: DummyKit): boolean {
+  return cmp(valueOf(root), kit.ceiling) <= 0;
+}
+
 /** Whether a built hydra keeps within a kit's limits with plain root necks. */
 export function fits(root: Hy, kit: DummyKit): boolean {
-  return sizeOf(root) <= kit.nodes && depthOf(root) <= kit.depth && maxLabel(root) <= kit.label && root.kids.every((k) => k.label === 0);
+  return sizeOf(root) <= kit.nodes && depthOf(root) <= kit.depth && maxLabel(root) <= kit.label && root.kids.every((k) => k.label === 0) && within(root, kit);
 }
 
 /** Replaces the node ending a chain, or removes it when rep is null, keeping every id. */
@@ -131,12 +157,13 @@ function replace(chain: readonly Hy[], rep: Hy | null): Hy {
   return cur!;
 }
 
-/** Adds a plain head on a node, or returns null past the kit's limits. */
+/** Adds a plain head on a node, or returns null past the kit's limits or its largest ordinal. */
 export function grow(root: Hy, id: number, kit: DummyKit): Hy | null {
   const chain = chainTo(root, id);
   if (!chain || sizeOf(root) >= kit.nodes || chain.length > kit.depth) return null;
   const at = chain[chain.length - 1]!;
-  return replace(chain, node(at.label, [...at.kids, node(0)], at.id, at.portal));
+  const next = replace(chain, node(at.label, [...at.kids, node(0)], at.id, at.portal));
+  return within(next, kit) ? next : null;
 }
 
 /** Removes a node above the body with everything above it. */
@@ -150,7 +177,8 @@ export function relabel(root: Hy, id: number, kit: DummyKit): Hy | null {
   const chain = chainTo(root, id);
   if (!chain || chain.length < 3 || kit.label < 1) return null;
   const at = chain[chain.length - 1]!;
-  return replace(chain, node(at.label >= kit.label ? 0 : at.label + 1, at.kids, at.id, at.portal));
+  const next = replace(chain, node(at.label >= kit.label ? 0 : at.label + 1, at.kids, at.id, at.portal));
+  return within(next, kit) ? next : null;
 }
 
 /** Returns the copies a cut regrows under a law. */
