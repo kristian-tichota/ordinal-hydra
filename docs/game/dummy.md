@@ -33,7 +33,7 @@ The ordinal the dummy stands for sits under its post in the Playground's label s
 | Brand | A plain head on a root neck falls without regrowth; `n` + 1 | An armed puzzle with Brand, or a Torch opponent beaten |
 | Drain | Lowers a label by one without regrowth | A puzzle with Drain solved and labels open |
 
-Cuts follow the puzzle engine (`src/math/cut.ts`): a plain head regrows `r` copies of its trimmed parent, a labelled head grafts `r` nested copies under the Buchholz rule. A cut that would leave more than `DUMMY_DRAWN` nodes is refused. Undo (`Z`) steps back; Reset returns to the last build and its counter.
+Cuts follow the puzzle engine (`src/math/cut.ts`): a plain head regrows `r` copies of its trimmed parent, a labelled head grafts `r` nested copies under the Buchholz rule. A cut that would leave more than `DUMMY_DRAWN` nodes is refused. Undo (`Z`) steps back to the earlier picture exactly; Reset returns to the last build and its counter.
 
 ## Regrowth
 
