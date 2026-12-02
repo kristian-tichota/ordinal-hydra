@@ -3,7 +3,7 @@ import { DUMMY_FIRST, DUMMY_FOLD as F, VIEW } from "../../src/config";
 import { sizeOf } from "../../src/game/dummy";
 import { type Hy, parse } from "../../src/math/cut";
 import { DummyFold, Laid } from "../../src/view/dummy/fold";
-import { arcZone } from "../../src/view/dummy";
+import { arcZone, turnAt } from "../../src/view/dummy";
 
 const fold = new DummyFold();
 const lay = (root: Hy, focus = root.id): Laid => {
@@ -115,5 +115,10 @@ describe("dummy hover arc zone", () => {
     expect(zone(300, 250)).toBe(0);
     expect(zone(300, 100)).toBe(0);
     expect(zone(360, 200)).toBe(0);
+  });
+
+  it("tries outward first, then alternates sides starting with the preferred one", () => {
+    expect([0, 1, 2, 3, 4].map((k) => turnAt(k, 1))).toEqual([0, 1, -1, 2, -2]);
+    expect([1, 2].map((k) => turnAt(k, -1))).toEqual([-1, 1]);
   });
 });

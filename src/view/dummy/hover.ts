@@ -1,15 +1,14 @@
-import { DUMMY_FOLD as F, DUMMY_LOOK as LOOK, DUMMY_MENU as MENU, VIEW } from "../../config";
+import { DUMMY_FOLD as F, DUMMY_LIMITS, DUMMY_LOOK as LOOK, DUMMY_MENU as MENU, VIEW } from "../../config";
 import { DUMMY_ACTIONS, type DummyAction, type DummyMenu } from "../../game/dummy";
 import { clamp01, wrap } from "../num";
-import { SPROUT_HEAD, sproutAt } from "./draw";
+import { BADGE_HALF, SPROUT_HEAD, sproutAt } from "./draw";
 import { DummyGhost } from "./ghost";
 import { knotAt } from "./layout";
 
 const TURN = Math.PI / 8;
 const BUTTON = MENU.size / 2;
 const SLOT = MENU.size + MENU.space;
-const BADGE_HALF = 11;
-const PREVIEW_HEADS = 2;
+const PREVIEW_HEADS = Math.max(...Object.values(DUMMY_LIMITS).map((l) => l.label));
 
 /** Returns 2 on the arc's button band, 1 on the node or inside its sector, else 0. */
 export function arcZone(px: number, py: number, ax: number, ay: number, nr: number, ring: number, band: number, mid: number, half: number): number {
@@ -20,6 +19,11 @@ export function arcZone(px: number, py: number, ax: number, ay: number, nr: numb
   if (Math.abs(wrap(Math.atan2(dy, dx) - mid)) > half) return 0;
   if (Math.abs(d - ring) <= band) return 2;
   return d < ring ? 1 : 0;
+}
+
+/** Returns the k-th turn step tried: 0, then side, −side, 2·side, −2·side, and so on. */
+export function turnAt(k: number, side: number): number {
+  return (k === 0 ? 0 : k % 2 === 1 ? (k + 1) / 2 : -k / 2) * side;
 }
 
 /** Returns the distance from (x, y) to the segment from (x0, y0) to (x1, y1). */
@@ -169,10 +173,8 @@ export class DummyHover extends DummyGhost {
       a.ox = this.sx(i);
       a.oy = this.sy(i);
     }
-    const follow = !turn && this.menuAction === null && this.clock >= this.settle && (Math.abs(x - a.x) > 0.5 || Math.abs(y - a.y) > 0.5);
     if (turn) this.turnArc(i);
-    else if (follow) this.shiftArc(x - a.x, y - a.y);
-    if (!turn && !follow && version === s.v && this.pinned === s.pin && action === s.aim) return;
+    else if (version === s.v && this.pinned === s.pin && action === s.aim) return;
     s.id = id; s.v = version; s.pin = this.pinned; s.aim = action;
     s.x = x; s.y = y; s.l = this.vx; s.t = this.vy; s.w = this.vw; s.h = this.vh;
     this.onMenu?.();
@@ -185,25 +187,26 @@ export class DummyHover extends DummyGhost {
     this.menuId = this.menu.id = -1;
     this.menu.aim = null;
     this.menu.pinned = this.arc.on = this.still = false;
-    this.tagX = this.openX = Number.NaN;
+    this.tagX = this.openX = this.openY = Number.NaN;
     if (had) {
       this.sent.id = -1;
       this.onMenu?.();
     }
   }
 
-  /** Moves the open arc, its buttons, and its tag by (dx, dy). */
-  private shiftArc(dx: number, dy: number): void {
+  /** Draws a faint line from a pinned arc's centre to its node once the node has moved out of reach. */
+  protected override overlay(): void {
+    super.overlay();
+    const m = this.menuId >= 0 ? this.indexOf.get(this.menuId) : undefined;
     const a = this.arc;
-    const m = this.menu;
-    a.x += dx;
-    a.y += dy;
-    for (let k = 0; k < DUMMY_ACTIONS.length; k++) {
-      m.x[k] += dx;
-      m.y[k] += dy;
-    }
-    this.tagX += dx;
-    this.tagY += dy;
+    if (!a.on || m === undefined || this.drawn[m] <= 0) return;
+    const x = this.sx(m);
+    const y = this.sy(m);
+    const d = Math.hypot(x - a.x, y - a.y);
+    const r = this.aimRadius(m);
+    if (d <= this.hitReach(m)) return;
+    const k = (d - r) / d;
+    this.pen.bar(a.x, a.y, a.x + (x - a.x) * k, a.y + (y - a.y) * k, MENU.tether, this.act, MENU.tetherAlpha);
   }
 
   /** Turns the arc of node i to its least covering side, preferring outward, then away from the body. */
@@ -217,7 +220,7 @@ export class DummyHover extends DummyGhost {
     const p = this.buf.parent[i];
     const out = i === 0 ? Math.PI / 2 : Math.atan2(ny - this.ry(p), nx - this.rx(p));
     this.previews(i, out);
-    const ring = Math.max(this.aimRadius(i) + MENU.gap + BUTTON, this.hitReach(i) + BUTTON + 2, ((slots - 1) * SLOT) / MENU.span);
+    const ring = Math.max(this.aimRadius(i) + MENU.gap + BUTTON, this.hitReach(i) + BUTTON + MENU.pad, ((slots - 1) * SLOT) / MENU.span);
     const step = SLOT / ring;
     const cx = this.camX.value;
     const cy = this.camY.value;
@@ -225,7 +228,7 @@ export class DummyHover extends DummyGhost {
     let best = Infinity;
     let mid = out;
     for (let k = 0; k <= 2 * MENU.turns; k++) {
-      const t = (k === 0 ? 0 : k % 2 === 1 ? (k + 1) / 2 : -k / 2) * side;
+      const t = turnAt(k, side);
       if (t === -MENU.turns * side) continue;
       const a = out + t * TURN;
       let cost = Math.abs(t) * MENU.cover.turn;

@@ -8,7 +8,7 @@ import type { HydraAtlas, Textures } from "../textures";
 import { AIM, COPY, QUIET, VANISH } from "./draw";
 import { DummyHover } from "./hover";
 
-export { arcZone } from "./hover";
+export { arcZone, turnAt } from "./hover";
 
 const STORE_KEY = `${SAVE_KEY}-dummy`;
 const LAW_TWO = 2;

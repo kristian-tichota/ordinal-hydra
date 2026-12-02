@@ -40,6 +40,8 @@ const DEPTH_FADE_MAX = 0.2;
 const BADGES = 48;
 const BADGE_SCALE = 0.5;
 const BADGE_MIN = 36;
+/** Half the width of the narrowest ×n badge on screen. */
+export const BADGE_HALF = (BADGE_MIN * BADGE_SCALE) / 2;
 const STRAND_BOW = 1.25;
 const STRAND_W = 0.36;
 /** Length of the stub threads per rod width. */
@@ -94,7 +96,7 @@ export class DummyDraw extends DummyLayout {
   private eye = 0;
   private dim = 0;
   protected copy = 0;
-  private act: number = SOLARIZED.blue;
+  protected act: number = SOLARIZED.blue;
 
   constructor(tex: Textures, atlas: HydraAtlas) {
     super();

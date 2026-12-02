@@ -31,7 +31,7 @@ The ordinal the dummy stands for sits under its post in the Playground's label s
 | Label | Knots and heads two or more edges above the body | Steps a label up by one, then back to plain; a step past the ordinal limit returns to plain | A labelled hydra encountered |
 | Prune | Knots and heads | Removes the node with everything above it | Always |
 
-Cuts follow the puzzle engine (`src/math/cut.ts`): a plain head regrows `r` copies of its trimmed parent, a labelled head grafts `r` nested copies under the Buchholz rule. A cut that would leave more than `DUMMY_DRAWN` nodes MUST be refused. Repeated Add or Label clicks keep the arc in place while the pointer stays on the clicked symbol; once the pointer leaves it, the arc rejoins its node and turns anew. Undo (`Z`) steps back to the earlier picture exactly; Reset returns to the last build and its counter.
+Cuts follow the puzzle engine (`src/math/cut.ts`): a plain head regrows `r` copies of its trimmed parent, a labelled head grafts `r` nested copies under the Buchholz rule. A cut that would leave more than `DUMMY_DRAWN` nodes MUST be refused. Repeated Add or Label clicks keep the arc in place while the pointer stays on its symbols, with a faint line to the node once the node moves away; once the pointer leaves, the arc rejoins its node and turns anew. Undo (`Z`) steps back to the earlier picture exactly; Reset returns to the last build and its counter.
 
 ## Regrowth
 
