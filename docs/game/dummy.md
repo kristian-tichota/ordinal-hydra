@@ -14,7 +14,8 @@ The picture stays within the drawn limits of `DUMMY_FOLD`; the hydra itself is n
 
 - A run of identical siblings stands as one front copy with up to three paler shadows fanned behind it, and a `×n` badge from four copies on. Runs of at most `splitMax` copies are drawn in full while they fit. Regrown copies peel off the front into the stack one by one.
 - Past the limits, branches far from the focus fold into stubs: a rod between two bowed threads, ending in a button. The focus is where the last change landed; clicking a stub with any tool makes it the focus and opens it.
-- Links deep in a single-child chain shorten, and levels past `recedeFrom` draw smaller and closer, so deeply nested necks recede.
+- Branches nearest the focus open first, and at most `reach` levels open above the trunk. Focus path nodes more than `window` levels below the focus form a trunk: only the path continues, their other branches fold into the trunk node, and the trunk shrinks toward the body. Links deep in a single-child chain shorten, and high levels draw smaller and closer, so deeply nested necks recede.
+- A long ordinal with more than three nested exponents shows abbreviated.
 
 ## Ordinal
 

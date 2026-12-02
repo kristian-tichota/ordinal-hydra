@@ -204,11 +204,10 @@ export class DummyDraw extends DummyLayout {
       const px = this.sx(p);
       const py = this.sy(p);
       const tint = this.tone(this.cloth, buf.depth[i] + 1);
-      const fade = this.mark[i] === VANISH ? 0.5 : 1;
       const s = S * buf.scale[i];
       for (let k = n; k >= 1; k--) {
         this.orbit(px, py, this.sx(i), this.sy(i), k * F.step * s);
-        this.shadow(px, py, this.ox, this.oy, knotAt(buf, i), buf.radius[i] * S * LOOK.head, s, tint, F.shadowAlpha[k - 1] * fade);
+        this.shadow(px, py, this.ox, this.oy, knotAt(buf, i), buf.radius[i] * S * LOOK.head, s, tint, F.shadowAlpha[k - 1]);
       }
     }
     for (let f = 0; f < this.flyers; f++) {

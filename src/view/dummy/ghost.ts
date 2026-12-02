@@ -86,7 +86,7 @@ export class DummyGhost extends DummyDraw {
     const S = this.ghostCam[2];
     const alpha = a * LOOK.ghostCopy;
     for (let i = 1; i < g.count; i++) {
-      if (this.ghostJoin[i] > 0) this.ghostShadows(i, X, Y, S, alpha);
+      if (this.ghostJoin[i] > 0) this.ghostShadows(i, alpha);
       if (!this.ghostNew[i]) continue;
       const p = g.parent[i];
       rod(this.pen, X + gx[p] * S, Y + gy[p] * S, X + gx[i] * S, Y + gy[i] * S, LOOK.rod * S * g.scale[i], S, this.copy, this.copy, alpha);
@@ -103,20 +103,18 @@ export class DummyGhost extends DummyDraw {
     }
   }
 
-  /** Draws the shadow slots that the copies joining the stack at ghost node i fill. */
-  private ghostShadows(i: number, X: number, Y: number, S: number, alpha: number): void {
-    const g = this.ghost;
-    const p = g.parent[i];
-    const run = this.ghostLaid.run[i];
-    const top = Math.min(F.shadows, run - 1);
-    const px = X + this.ghostX[p] * S;
-    const py = Y + this.ghostY[p] * S;
-    const x = X + this.ghostX[i] * S;
-    const y = Y + this.ghostY[i] * S;
-    const s = S * g.scale[i];
-    for (let k = Math.max(1, Math.min(top, run - this.ghostJoin[i])); k <= top; k++) {
-      this.orbit(px, py, x, y, k * F.step * s);
-      this.shadow(px, py, this.ox, this.oy, knotAt(g, i), g.radius[i] * S * LOOK.head, s, this.copy, alpha);
+  /** Draws, beside the live front copy, the shadow slots that the copies joining the stack at ghost node i fill. */
+  private ghostShadows(i: number, alpha: number): void {
+    const at = this.indexOf.get(this.ghostLaid.ids[i]);
+    if (at === undefined || at === 0 || this.drawn[at] <= 0) return;
+    const { buf } = this;
+    const p = buf.parent[at];
+    const top = Math.min(F.shadows, this.ghostLaid.run[i] - 1);
+    const S = this.camS.value;
+    const s = S * buf.scale[at];
+    for (let k = Math.max(1, Math.min(top, this.countAt(at))); k <= top; k++) {
+      this.orbit(this.sx(p), this.sy(p), this.sx(at), this.sy(at), k * F.step * s);
+      this.shadow(this.sx(p), this.sy(p), this.ox, this.oy, knotAt(buf, at), buf.radius[at] * S * LOOK.head, s, this.copy, alpha);
     }
   }
 }

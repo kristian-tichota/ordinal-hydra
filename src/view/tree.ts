@@ -51,6 +51,8 @@ export class TreeBuf {
   /** Distance of each node from the body before scaling, read instead of the depth rings when rings is set. */
   readonly ringAt = new Float32Array(MAX);
   rings = false;
+  /** Whether a lone child continues straight out from its parent instead of packing toward the parent's left. */
+  straight = false;
   private readonly first = new Int16Array(MAX);
   private readonly next = new Int16Array(MAX);
   private readonly perm = new Int16Array(MAX);
@@ -63,6 +65,7 @@ export class TreeBuf {
     this.truncated = false;
     this.focus = -1;
     this.rings = false;
+    this.straight = false;
     return this.push(-1, PLAIN, ROOT_KEY);
   }
 

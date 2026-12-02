@@ -20,6 +20,10 @@ interface Snap {
   n: number;
 }
 
+interface Step extends Snap {
+  focus: number;
+}
+
 /** The training hydra on stage: built and cut by hand, its regrowth unrolling from the originals. */
 export class DummyShow extends DummyGhost {
   /** Whether the Dummy tab asks for the stage. */
@@ -31,7 +35,7 @@ export class DummyShow extends DummyGhost {
   /** Id of the node the picture stays open around: where the last change landed or the last opened stub. */
   private focus = -1;
   private start: Snap;
-  private readonly history: Snap[] = [];
+  private readonly history: Step[] = [];
   private kit = FIRST_KIT;
   private checked = false;
   private version = 0;
@@ -120,6 +124,7 @@ export class DummyShow extends DummyGhost {
     if (!last) return;
     this.hydra = last.hydra;
     this.n = last.n;
+    this.focus = last.focus;
     this.load(this.hydra, null, -1, this.focus);
     this.changed();
     sound.play("restore");
@@ -192,7 +197,7 @@ export class DummyShow extends DummyGhost {
   }
 
   private commit(hydra: Hy, n: number, cut: Hit["cut"], fall: number, build: boolean, focus: number): void {
-    this.history.push({ hydra: this.hydra, n: this.n });
+    this.history.push({ hydra: this.hydra, n: this.n, focus: this.focus });
     if (this.history.length > DUMMY_HISTORY) this.history.shift();
     this.hydra = hydra;
     this.n = n;

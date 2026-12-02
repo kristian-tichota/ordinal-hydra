@@ -2,10 +2,23 @@ import type { Game } from "./contract";
 import { h, setShown } from "./dom";
 
 const SHORT_FIT = 0.7;
+/** Deepest exponent nesting a full term may show; a taller tower shows abbreviated. */
+const TALL = 3;
 const MIN_FIT = 0.4;
 const EDGE = 16;
 const ARROW_GAP = 8;
 const NEXT_ALPHA = 0.62;
+
+/** Returns the deepest nesting of superscripts in html. */
+function tower(html: string): number {
+  let depth = 0;
+  let most = 0;
+  for (let at = html.indexOf("<"); at >= 0; at = html.indexOf("<", at + 1)) {
+    if (html.startsWith("<sup>", at)) most = Math.max(most, ++depth);
+    else if (html.startsWith("</sup>", at)) depth--;
+  }
+  return most;
+}
 
 /** Moves a fixed element to a screen point, writing only on change. */
 function moveTo(el: HTMLElement, x: number, y: number): void {
@@ -15,10 +28,10 @@ function moveTo(el: HTMLElement, x: number, y: number): void {
   if (el.style.top !== top) el.style.top = top;
 }
 
-/** Writes a term, abbreviated when it is far too wide, and returns the scale that fits it into space. */
+/** Writes a term, abbreviated when it is far too wide or tall, and returns the scale that fits it into space. */
 function fit(el: HTMLElement, term: readonly [string, string], prefix: string, space: number): number {
   el.innerHTML = prefix + term[0];
-  if (term[1] !== term[0] && el.offsetWidth * SHORT_FIT > space) el.innerHTML = prefix + term[1];
+  if (term[1] !== term[0] && (el.offsetWidth * SHORT_FIT > space || tower(term[0]) > TALL)) el.innerHTML = prefix + term[1];
   const w = el.offsetWidth;
   return w > space ? Math.max(MIN_FIT, (0.98 * space) / w) : 1;
 }

@@ -6,6 +6,8 @@ import { TreeBuf } from "../tree";
 const MAX = VIEW.maxNodes;
 const CAP = DUMMY_DRAWN + 2;
 const BUCKETS = 256;
+/** Deepest level a drawn node may open at; the tree buffer refuses children past depth 60. */
+const DEEPEST = 58;
 
 /** A drawn dummy: its tree, node ids, drawn index by id, nearest drawn stand-in by id, and copies per drawn node. */
 export class Laid {
@@ -35,7 +37,7 @@ function hide(repOf: Map<number, number>, h: Hy, at: number): void {
   for (const k of h.kids) hide(repOf, k, at);
 }
 
-/** Folds a dummy into its drawn picture: identical siblings stack behind one front copy, branches far from the focus fold into stubs, and long single-child chains shorten. */
+/** Folds a dummy into its drawn picture: identical siblings stack behind one front copy, branches far from the focus fold into stubs, the focus path deep below the focus forms a trunk, and long single-child chains shorten. */
 export class DummyFold {
   private readonly front: Hy[] = [];
   private readonly parent = new Int32Array(CAP);
@@ -49,6 +51,8 @@ export class DummyFold {
   private readonly open = new Uint8Array(CAP);
   private readonly split = new Uint8Array(CAP);
   private readonly path = new Uint8Array(CAP);
+  /** Focus path nodes below the window: drawn with their path child only. */
+  private readonly bead = new Uint8Array(CAP);
   private readonly seen = new Uint8Array(CAP);
   private readonly queue = new Int32Array(CAP);
   private readonly order = new Int32Array(CAP);
@@ -58,6 +62,8 @@ export class DummyFold {
   private count = 0;
   private ends = 0;
   private nodes = 0;
+  /** Depth of the window's lowest level; the trunk lies at and below it. */
+  private base = 0;
 
   /** Writes the drawn picture of root into out, keeping the node of id focus and its path open. */
   lay(out: Laid, root: Hy, focus: number): void {
@@ -78,7 +84,7 @@ export class DummyFold {
     this.first[s] = this.last[s] = this.next[s] = -1;
     this.kids[s] = 0;
     this.run[s] = run;
-    this.open[s] = this.split[s] = this.path[s] = 0;
+    this.open[s] = this.split[s] = this.path[s] = this.bead[s] = 0;
     if (parent < 0) return s;
     if (this.last[parent] < 0) this.first[parent] = s;
     else this.next[this.last[parent]] = s;
@@ -123,9 +129,19 @@ export class DummyFold {
     return b;
   }
 
+  /** Whether stacked node c shows below its open parent s: a bead shows its path child only. */
+  private shows(s: number, c: number): boolean {
+    return !this.bead[s] || this.path[c] === 1;
+  }
+
   /** Opens the focus path, then nodes nearest the focus within the limits, then splits stacks that still fit. */
   private choose(focus: number): void {
-    for (let s = focus; s >= 0; s = this.parent[s]) this.path[s] = 1;
+    const top = this.depth[focus];
+    this.base = Math.max(0, top - F.window);
+    for (let s = focus; s >= 0; s = this.parent[s]) {
+      this.path[s] = 1;
+      this.bead[s] = s > 0 && this.depth[s] < this.base ? 1 : 0;
+    }
     this.head.fill(-1);
     this.tail.fill(-1);
     this.ends = 1;
@@ -139,13 +155,14 @@ export class DummyFold {
       }
       this.head[d] = this.queue[s];
       if (this.head[d] < 0) this.tail[d] = -1;
-      const k = this.kids[s];
-      if (k === 0 || (!this.path[s] && (this.ends + k - 1 > F.ends || this.nodes + k > F.nodes))) continue;
+      const k = this.bead[s] ? 1 : this.kids[s];
+      if (k === 0 || this.depth[s] >= DEEPEST || this.depth[s] - this.base >= F.reach) continue;
+      if (!this.path[s] && (this.depth[s] <= this.base || this.ends + k - 1 > F.ends || this.nodes + k > F.nodes)) continue;
       this.open[s] = 1;
       this.ends += k - 1;
       this.nodes += k;
-      const step = s === focus || !this.path[s] ? 1 : 2;
-      for (let c = this.first[s]; c >= 0; c = this.next[c]) d = Math.min(d, this.enqueue(c, this.path[c] ? 0 : this.dist[s] + step));
+      const off = s === focus || !this.path[s] ? this.dist[s] + 1 : 2 * (top - this.depth[s]) + 1;
+      for (let c = this.first[s]; c >= 0; c = this.next[c]) if (this.shows(s, c)) d = Math.min(d, this.enqueue(c, this.path[c] ? 0 : off));
     }
     this.splitStacks();
   }
@@ -155,8 +172,8 @@ export class DummyFold {
     this.seen[0] = 1;
     for (let s = 1; s < this.count; s++) {
       const p = this.parent[s];
-      this.seen[s] = this.seen[p] && this.open[p] ? 1 : 0;
-      if (this.seen[s] && this.run[s] > 1 && this.run[s] <= F.splitMax) this.order[n++] = s;
+      this.seen[s] = this.seen[p] && this.open[p] && this.shows(p, s) ? 1 : 0;
+      if (this.seen[s] && !this.path[s] && this.run[s] > 1 && this.run[s] <= F.splitMax) this.order[n++] = s;
     }
     const { depth, dist } = this;
     this.order.subarray(0, n).sort((a, b) => depth[b] - depth[a] || dist[a] - dist[b] || a - b);
@@ -175,14 +192,14 @@ export class DummyFold {
   private endsOf(s: number): number {
     if (!this.open[s]) return 1;
     let e = 0;
-    for (let c = this.first[s]; c >= 0; c = this.next[c]) e += (this.split[c] ? this.run[c] : 1) * this.endsOf(c);
+    for (let c = this.first[s]; c >= 0; c = this.next[c]) if (this.shows(s, c)) e += (this.split[c] ? this.run[c] : 1) * this.endsOf(c);
     return e;
   }
 
   private nodesOf(s: number): number {
     if (!this.open[s]) return 1;
     let m = 1;
-    for (let c = this.first[s]; c >= 0; c = this.next[c]) m += (this.split[c] ? this.run[c] : 1) * this.nodesOf(c);
+    for (let c = this.first[s]; c >= 0; c = this.next[c]) if (this.shows(s, c)) m += (this.split[c] ? this.run[c] : 1) * this.nodesOf(c);
     return m;
   }
 
@@ -202,7 +219,10 @@ export class DummyFold {
     const kids = h.kids;
     for (let a = 0, c = this.first[s]; a < kids.length && c >= 0; c = this.next[c]) {
       const b = runEnd(kids, a);
-      if (this.split[c]) for (let k = a; k < b; k++) this.place(out, c, kids[k]!, i, 1);
+      if (!this.shows(s, c)) {
+        for (let k = a; k < b; k++) hide(out.repOf, kids[k]!, i);
+        out.buf.stub[i] = 1;
+      } else if (this.split[c]) for (let k = a; k < b; k++) this.place(out, c, kids[k]!, i, 1);
       else {
         const front = eldest(kids, a, b);
         const j = this.place(out, c, front, i, b - a);
@@ -216,6 +236,7 @@ export class DummyFold {
     const i = out.buf.child(parent, h.label);
     if (i < 0) {
       hide(out.repOf, h, parent);
+      if (parent > 0) out.buf.stub[parent] = 1;
       return parent;
     }
     out.ids[i] = h.id;
@@ -230,22 +251,27 @@ export class DummyFold {
     return i;
   }
 
-  /** Sets ring distances and sizes, receding past a depth and shortening links deep in single-child chains, and room for stack shadows; then lays out. */
+  /** Sets ring distances and sizes, shrinking the trunk toward the body, receding high levels, and shortening links deep in single-child chains, with room for stack shadows; then lays out. */
   private shape(out: Laid): void {
     const { buf, run } = out;
     buf.rekey(true);
     buf.rings = true;
+    buf.straight = true;
     buf.ringAt[0] = 0;
     this.single[0] = 0;
     for (let i = 1; i < buf.count; i++) {
       const p = buf.parent[i];
       const chained = p > 0 && buf.kids[p] === 1 && buf.stub[p] === 0 && buf.kind[p] === 0;
-      const size = F.recede ** Math.max(0, buf.depth[i] - F.recedeFrom);
+      const d = buf.depth[i];
+      const rel = d - this.base;
+      const trunk = rel <= 0;
+      const size = trunk ? Math.max(F.trunkMin, F.trunk ** (1 - rel)) : Math.max(F.recedeMin, F.recede ** Math.max(0, rel - F.recedeFrom));
       this.single[i] = chained ? this.single[p] + 1 : 0;
       buf.scale[i] = size;
-      buf.ringAt[i] = buf.ringAt[p] + ringStep(buf.depth[i]) * size * (this.single[i] > F.chainFrom ? F.chain : 1);
+      buf.ringAt[i] = buf.ringAt[p] + (trunk ? ringStep(d) : ringStep(rel) * (this.single[i] > F.chainFrom ? F.chain : 1)) * size;
       buf.room[i] = Math.min(F.shadows, run[i] - 1) * F.step * size;
     }
     buf.layout();
+    for (let i = 1; i < buf.count; i++) if (buf.stub[i] && buf.kids[i] === 0) buf.radius[i] = VIEW.knotRadius * buf.scale[i];
   }
 }

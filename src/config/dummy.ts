@@ -37,9 +37,16 @@ export const DUMMY_FOLD = {
   /** Single-child knots in a row after which each further link shrinks to the chain share of a ring. */
   chainFrom: 2,
   chain: 0.42,
-  /** Depth after which each level draws smaller and closer by the recede factor. */
+  /** Levels above the trunk after which each level draws smaller and closer by the recede factor, down to recedeMin. */
   recedeFrom: 5,
   recede: 0.86,
+  recedeMin: 0.45,
+  /** Levels below the focus kept whole; deeper focus path nodes form a trunk whose links shrink by the trunk factor toward the body. */
+  window: 3,
+  /** Levels above the trunk that may open; deeper branches fold. */
+  reach: 14,
+  trunk: 0.72,
+  trunkMin: 0.3,
   /** Shadows drawn behind a stacked front copy, their spacing in world units, and their alphas. */
   shadows: 3,
   step: 13,

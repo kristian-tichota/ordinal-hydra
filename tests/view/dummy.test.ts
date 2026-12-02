@@ -58,6 +58,17 @@ describe("dummy fold", () => {
     }
   });
 
+  it("draws only real heads as heads and keeps a deep focus whole", () => {
+    const root = parse(`${"0(".repeat(80)}0${")".repeat(80)}`);
+    const byId = new Map(all(root).map((n) => [n.id, n]));
+    const tip = all(root).find((n) => n.kids.length === 0)!;
+    for (const focus of [root.id, tip.id]) {
+      const l = lay(root, focus);
+      for (let i = 1; i < l.buf.count; i++) if (l.buf.kids[i] === 0 && !l.buf.stub[i]) expect(byId.get(l.ids[i])!.kids.length).toBe(0);
+      for (let i = 1; i < l.buf.count; i++) expect(l.buf.scale[i]).toBeGreaterThanOrEqual(Math.min(F.trunkMin, F.recedeMin));
+    }
+  });
+
   it("shortens links deep in a single-child chain", () => {
     const l = lay(parse("0(0(0(0(0(0)))))"));
     const step = (i: number): number => l.buf.ringAt[i] - l.buf.ringAt[i - 1];

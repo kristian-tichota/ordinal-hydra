@@ -31,6 +31,8 @@ export class FanLayout {
   private readonly own = new Float32Array(MAX);
   private readonly pad = new Float32Array(MAX);
   private readonly row = new Uint8Array(MAX);
+  /** Half the extra room of each leaf in share units: the leaf sits that far before its span's middle. */
+  private readonly lean = new Float32Array(MAX);
 
   place(buf: TreeBuf): void {
     const n = buf.count;
@@ -86,6 +88,8 @@ export class FanLayout {
       if (rows > 1) this.reserve[p] = Math.max(this.reserve[p], own * (1 - 1 / rows));
       this.padStagger(buf, i);
       this.share[i] += this.reserve[i];
+      this.lean[i] = leaf ? buf.room[i] / ring / 2 : 0;
+      if (!leaf) this.share[i] += buf.room[i] / ring;
       if (label > 0 && !leaf) this.share[i] += (KNOT_ROOM * buf.scale[i]) / ring;
       this.span[i] = Math.max(own / rows, this.share[i]);
       this.share[p] += this.span[i];
@@ -100,6 +104,7 @@ export class FanLayout {
       this.share[i] *= shrink;
       this.reserve[i] *= shrink;
       this.pad[i] *= shrink;
+      this.lean[i] *= shrink;
       this.maxLeafR[i] *= shrink;
       if (i === 0) continue;
       buf.radius[i] *= shrink;
@@ -148,11 +153,12 @@ export class FanLayout {
       if (total <= 0) continue;
       const spread = Math.min(this.span[i], total * (i === 0 ? VIEW.looseRoot : VIEW.loose));
       let at = buf.angle[i] - spread / (2 * scale) + (this.reserve[i] * spread) / total / scale / 2;
+      if (buf.straight && buf.kids[i] === 1) at = buf.angle[i] - (this.span[this.first[i]] * spread) / total / scale / 2;
       const staggered = this.staggers(i);
       for (let c = this.first[i]; c >= 0; c = this.next[c]) {
         at += (this.pad[c] * spread) / total / scale;
         const a = (this.span[c] * spread) / total / scale;
-        buf.angle[c] = at + a / 2;
+        buf.angle[c] = at + a / 2 - (this.lean[c] * spread) / total / scale;
         at += a;
         this.span[c] = a * scale;
         this.offset[c] = staggered && buf.kids[c] === 0 ? this.row[c] * VIEW.staggerStep * this.maxLeafR[i] : 0;
