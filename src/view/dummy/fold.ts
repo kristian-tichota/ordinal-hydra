@@ -304,7 +304,7 @@ export class DummyFold {
     for (let i = 1; i < buf.count; i++) if (buf.stub[i] && buf.kids[i] === 0) buf.radius[i] = VIEW.knotRadius * g.scale[i];
   }
 
-  /** Lays out buf; with a trunk, the window above its tip fans out from the tip as a crown of its own, and the tip keeps the crown's width so the root's other branches make way. */
+  /** Lays out buf; with a trunk, the window above its tip fans out as a crown of its own around a centre one ring behind the tip, and the tip keeps the crown's width so the root's other branches make way. */
   private arrange(buf: TreeBuf, g: Rings): void {
     let tip = -1;
     for (let i = 1; i < buf.count && this.base > 0; i++) if (this.onPath[i] && buf.depth[i] === this.base) tip = i;
@@ -325,9 +325,10 @@ export class DummyFold {
     for (let i = tip + 1; i < end; i++) {
       const k = (toInner[i] = inner.child(toInner[buf.parent[i]], buf.kind[i]));
       inner.stub[k] = buf.stub[i];
-      innerRings.copy(g, i, k, g.ring[tip]);
+      innerRings.copy(g, i, k, g.ring[tip] - VIEW.ring);
     }
     this.contour.place(inner, innerRings, F.crown);
+    for (let k = 1; k < inner.count; k++) inner.y[k] += VIEW.ring * this.contour.stretch;
     let left = 0;
     let right = 0;
     for (let k = 1; k < inner.count; k++) {
