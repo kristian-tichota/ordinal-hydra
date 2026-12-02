@@ -19,6 +19,9 @@ const TAG_PAD = 7;
 const RING_PAD = 6;
 const SPREAD = 1.85;
 
+/** Radius of a label head per sprout unit. */
+export const SPROUT_HEAD = 0.82;
+
 /** Writes into out the base x, y and head x, y, angle of label head j; returns the sprout unit. */
 export function sproutAt(x: number, y: number, dir: number, r: number, leaf: boolean, label: number, j: number, out: Float64Array): number {
   const tx = Math.sin(dir);
@@ -298,10 +301,14 @@ export class DummyDraw extends DummyLayout {
     }
   }
 
+  /** Returns the offset right and up from node i to its ×n badge's inner edge. */
+  protected badgeOff(i: number): number {
+    return knotAt(this.buf, i) ? LOOK.peg * this.camS.value * this.sc[i] * 1.6 : this.rad[i] * this.camS.value * 0.95;
+  }
+
   /** Places a ×n badge beside every drawn stack, counting copies as they land. */
   private placeBadges(): void {
     const { buf, drawn } = this;
-    const S = this.camS.value;
     let used = 0;
     for (let i = 1; i < buf.count && used < BADGES; i++) {
       const n = this.countAt(i);
@@ -315,7 +322,7 @@ export class DummyDraw extends DummyLayout {
         pill.width = Math.max(BADGE_MIN, 2 * text.width + 18);
         pill.pivot.x = pill.width / 2;
       }
-      const off = knotAt(buf, i) ? LOOK.peg * S * this.sc[i] * 1.6 : this.rad[i] * S * 0.95;
+      const off = this.badgeOff(i);
       const x = this.sx(i) + off + pill.width * BADGE_SCALE * 0.5;
       const y = this.sy(i) - off;
       pill.position.set(x, y);
@@ -432,7 +439,7 @@ export class DummyDraw extends DummyLayout {
     for (let j = 0; j < label; j++) {
       sproutAt(x, y, dir, r, leaf, label, j, at);
       this.pen.bar(at[0]!, at[1]!, at[2]!, at[3]!, Math.max(1.6, 0.26 * unit), tint, alpha);
-      this.head(at[2]!, at[3]!, at[4]!, 0.82 * unit, tint, alpha, look);
+      this.head(at[2]!, at[3]!, at[4]!, SPROUT_HEAD * unit, tint, alpha, look);
     }
   }
 

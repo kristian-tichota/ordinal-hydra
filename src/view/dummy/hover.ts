@@ -1,7 +1,7 @@
 import { DUMMY_FOLD as F, DUMMY_LOOK as LOOK, DUMMY_MENU as MENU, VIEW } from "../../config";
 import { DUMMY_ACTIONS, type DummyAction, type DummyMenu } from "../../game/dummy";
 import { wrap } from "../num";
-import { sproutAt } from "./draw";
+import { SPROUT_HEAD, sproutAt } from "./draw";
 import { DummyGhost } from "./ghost";
 import { knotAt } from "./layout";
 
@@ -38,11 +38,16 @@ function toSegment(x: number, y: number, x0: number, y0: number, x1: number, y1:
 export class DummyHover extends DummyGhost {
   readonly menu: DummyMenu = {
     id: -1, pinned: false, aim: null, x: DUMMY_ACTIONS.map(() => 0), y: DUMMY_ACTIONS.map(() => 0),
-    hasCut: false, hasGrow: false, hasLabel: false, hasPrune: false, canGrow: false, canLabel: false,
+    hasCut: false, hasGrow: false, hasLabel: false, hasPrune: false, canGrow: false, canLabel: false, nextLabel: 0,
   };
   protected menuId = -1;
   protected menuAction: DummyAction | null = null;
   protected pinned = false;
+  /** Whether the arc keeps a slot for the cut tag. */
+  protected tagged = false;
+  /** Pointer point where the arc opened. */
+  protected openX = Number.NaN;
+  protected openY = Number.NaN;
   /** Open arc: centre, node reach, ring, middle angle, half span, and the node's drawn point when it opened. */
   private readonly arc = { x: 0, y: 0, nr: 0, ring: 0, mid: 0, half: 0, ox: 0, oy: 0, on: false };
   private readonly offered = DUMMY_ACTIONS.map(() => false);
@@ -109,6 +114,12 @@ export class DummyHover extends DummyGhost {
     return Math.hypot(this.sx(m) - x, this.sy(m) - y) < r || (a.on && Math.hypot(a.ox - x, a.oy - y) < r);
   }
 
+  /** Returns whether a click at (x, y) acts on arc node m: at the opening point, or on m and off the band. */
+  protected onArcNode(x: number, y: number, m: number): boolean {
+    if (x === this.openX && y === this.openY) return true;
+    return Math.hypot(this.sx(m) - x, this.sy(m) - y) < this.hitReach(m) && !this.inBand(x, y);
+  }
+
   /** Returns whether (x, y) lies in the open arc's sector from the inner edge of its button band outward. */
   protected inBand(x: number, y: number): boolean {
     const a = this.arc;
@@ -167,7 +178,7 @@ export class DummyHover extends DummyGhost {
     this.menuId = this.menu.id = -1;
     this.menu.aim = null;
     this.menu.pinned = this.arc.on = this.still = false;
-    this.tagX = Number.NaN;
+    this.tagX = this.openX = Number.NaN;
     if (had) {
       this.sent.id = -1;
       this.onMenu?.();
@@ -192,7 +203,7 @@ export class DummyHover extends DummyGhost {
   private turnArc(i: number): void {
     let count = 0;
     for (let k = 0; k < DUMMY_ACTIONS.length; k++) if (this.offered[k]) count++;
-    const lead = this.menu.hasCut ? 1 : 0;
+    const lead = this.tagged ? 1 : 0;
     const slots = count + lead;
     const nx = this.rx(i);
     const ny = this.ry(i);
@@ -257,18 +268,18 @@ export class DummyHover extends DummyGhost {
     g[1] = y + dy * from;
     g[2] = x + dx * to;
     g[3] = y + dy * to;
-    this.dotCount = 0;
-    if (!this.menu.hasLabel) return;
+    const m = this.menu;
+    const heads = !m.canLabel ? 0 : Math.min(PREVIEW_HEADS, m.nextLabel > 0 ? m.nextLabel : this.buf.kind[i]);
     const d = this.dots;
     const at = this.sprouted;
     const r = this.rad[i] * S;
-    for (let j = 0; j < PREVIEW_HEADS; j++) {
-      const unit = sproutAt(x, y, Math.atan2(dx, -dy), r, !knotAt(this.buf, i), PREVIEW_HEADS, j, at);
+    for (let j = 0; j < heads; j++) {
+      const unit = sproutAt(x, y, Math.atan2(dx, -dy), r, !knotAt(this.buf, i), heads, j, at);
       d[3 * j] = at[2]!;
       d[3 * j + 1] = at[3]!;
-      d[3 * j + 2] = 0.82 * unit;
+      d[3 * j + 2] = SPROUT_HEAD * unit;
     }
-    this.dotCount = PREVIEW_HEADS;
+    this.dotCount = heads;
   }
 
   /** Returns the cost of a button centred at (x, y) beside node i. */
@@ -290,18 +301,18 @@ export class DummyHover extends DummyGhost {
       const ky = this.ry(k);
       if (k !== i && Math.hypot(x - kx, y - ky) < this.reach(k) + r) cost += C.node;
       if (k > 0 && toSegment(x, y, this.rx(buf.parent[k]), this.ry(buf.parent[k]), kx, ky) < rod + r) cost += C.rod;
-      if (k === i || k === 0) continue;
-      const knot = knotAt(buf, k);
+      if (k === 0) continue;
       if (this.countAt(k) > F.shadows) {
-        const off = knot ? LOOK.peg * S * this.sc[k] * 1.6 : this.rad[k] * S * 0.95;
+        const off = this.badgeOff(k);
         if (Math.hypot(x - kx - off - BADGE_HALF, y - ky + off) < BADGE_HALF + r) cost += C.node;
       }
-      if (buf.kind[k] === 0) continue;
+      if (k === i || buf.kind[k] === 0) continue;
+      const knot = knotAt(buf, k);
       const p = buf.parent[k];
       const dir = Math.atan2(kx - this.rx(p), this.ry(p) - ky);
       for (let j = 0; j < buf.kind[k]; j++) {
         const unit = sproutAt(kx, ky, dir, this.rad[k] * S, !knot, buf.kind[k], j, at);
-        if (Math.hypot(x - at[2]!, y - at[3]!) < 0.82 * unit + r) cost += C.rod;
+        if (Math.hypot(x - at[2]!, y - at[3]!) < SPROUT_HEAD * unit + r) cost += C.rod;
       }
     }
     const cx = this.camX.value;

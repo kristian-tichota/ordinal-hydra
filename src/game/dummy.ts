@@ -46,6 +46,8 @@ export interface DummyActions {
   hasPrune: boolean;
   canGrow: boolean;
   canLabel: boolean;
+  /** Label the node takes from Label. */
+  nextLabel: number;
 }
 
 /** Hover arc node, pin and aim state, actions, and button centres in DUMMY_ACTIONS order. */
@@ -200,7 +202,10 @@ export function actionsAt(out: DummyActions, root: Hy, id: number, kit: DummyKit
   out.hasLabel = kit.label > 0 && depth >= 2;
   out.hasPrune = depth >= 1;
   out.canGrow = out.hasGrow && grow(root, id, kit) !== null;
-  out.canLabel = out.hasLabel && relabel(root, id, kit) !== null;
+  const next = out.hasLabel ? relabel(root, id, kit) : null;
+  const at = next ? chainTo(next, id) : null;
+  out.canLabel = next !== null;
+  out.nextLabel = at ? at[at.length - 1]!.label : 0;
 }
 
 /** Cuts the head of id under law, or returns null. */

@@ -63,6 +63,11 @@ describe("dummy ceiling", () => {
     const one = relabel(plain, idAt(plain, 0, 0), kit)!;
     expect(spec(one)).toBe("0(1(00))");
     expect(spec(relabel(one, idAt(one, 0, 0), kit)!)).toBe("0(0(00))");
+    const a: DummyActions = { hasCut: false, hasGrow: false, hasLabel: false, hasPrune: false, canGrow: false, canLabel: false, nextLabel: 0 };
+    actionsAt(a, plain, idAt(plain, 0, 0), kit);
+    expect([a.canLabel, a.nextLabel]).toEqual([true, 1]);
+    actionsAt(a, one, idAt(one, 0, 0), kit);
+    expect([a.canLabel, a.nextLabel]).toEqual([true, 0]);
   });
 });
 
@@ -143,7 +148,7 @@ describe("dummy cuts", () => {
 });
 
 describe("dummy node actions", () => {
-  const acts = (): DummyActions => ({ hasCut: false, hasGrow: false, hasLabel: false, hasPrune: false, canGrow: false, canLabel: false });
+  const acts = (): DummyActions => ({ hasCut: false, hasGrow: false, hasLabel: false, hasPrune: false, canGrow: false, canLabel: false, nextLabel: 0 });
 
   it("offers Add on the body, Cut and Prune on heads, and Label from two edges up", () => {
     const root = parse("0(0)0");

@@ -166,7 +166,7 @@ export class DummyShow extends DummyHover {
   click(x: number, y: number): void {
     const i = this.target(x, y);
     if (i < 0) return this.closeMenu();
-    if (this.ids[i] === this.menuId && this.inBand(x, y)) return;
+    if (this.ids[i] === this.menuId && !this.onArcNode(x, y, i)) return;
     const id = this.ids[i];
     const sx = this.sx(i);
     if (this.buf.stub[i]) {
@@ -181,6 +181,8 @@ export class DummyShow extends DummyHover {
     this.pinned = this.clock < this.settle;
     this.menuId = id;
     this.menuAction = null;
+    this.openX = x;
+    this.openY = y;
     this.syncMenu(i, null);
     this.applyPreview(i, null);
   }
@@ -293,7 +295,7 @@ export class DummyShow extends DummyHover {
       const m = this.indexOf.get(this.menuId);
       if (m === undefined || this.drawn[m] <= 0 || this.buf.stub[m]) return this.closeMenu();
       if (this.zoneOf(px, py) === 0 && !this.holds(px, py, m)) return this.closeMenu();
-      const action = this.menuAction ?? this.defaultAction(m);
+      const action = this.menuAction ?? (this.onArcNode(px, py, m) ? this.defaultAction(m) : null);
       this.syncMenu(m, action);
       this.applyPreview(m, action);
       return;
@@ -314,8 +316,10 @@ export class DummyShow extends DummyHover {
       this.pinned = false;
       this.menuId = id;
       this.menuAction = null;
+      this.openX = px;
+      this.openY = py;
     } else if (this.pinned && this.zoneOf(px, py) !== 2) this.pinned = false;
-    const action = this.menuAction ?? this.defaultAction(i);
+    const action = this.menuAction ?? (this.onArcNode(px, py, i) ? this.defaultAction(i) : null);
     this.syncMenu(i, action);
     this.applyPreview(i, action);
   }
@@ -326,6 +330,7 @@ export class DummyShow extends DummyHover {
       this.menuCapId = id;
       this.menuCapVersion = this.version;
       actionsAt(this.menu, this.hydra, id, this.kit);
+      this.tagged = this.menu.hasCut && (this.buf.depth[i] >= 2 || LAW_OPTIONS[this.info.law]!.law.kind === "lin");
     }
     this.publishMenu(i, this.version, action);
   }
@@ -354,8 +359,9 @@ export class DummyShow extends DummyHover {
       const next = relabel(this.hydra, id, this.kit);
       this.refused = next === null;
       if (next) {
+        const at = chainTo(next, id)!;
         this.labelAt = i;
-        this.labelNext = this.buf.kind[i] >= this.kit.label ? 0 : this.buf.kind[i] + 1;
+        this.labelNext = at[at.length - 1]!.label;
       }
       this.preview(next, null, id);
     } else if (action === "cut") this.markHit(i);
