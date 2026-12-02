@@ -91,7 +91,7 @@ export class DummyGhost extends DummyDraw {
     for (let i = 1; i < g.count; i++) {
       if (this.ghostJoin[i] > 0) this.ghostShadows(i, alpha);
       if (!this.ghostNew[i] || !this.hang(i)) continue;
-      rod(this.pen, this.qx, this.qy, this.ox, this.oy, LOOK.rod * S * g.scale[i], S, this.copy, this.copy, alpha);
+      rod(this.pen, this.qx, this.qy, this.ox, this.oy, LOOK.rod * S * this.ghostLaid.rings.scale[i], S, this.copy, this.copy, alpha);
     }
     for (let i = 1; i < g.count; i++) {
       if (!this.ghostNew[i] || !this.hang(i)) continue;
@@ -99,7 +99,7 @@ export class DummyGhost extends DummyDraw {
       const y = this.oy;
       const dir = this.bearing(this.qx, this.qy, x, y, g.angle[i]);
       if (!knotAt(g, i)) this.head(x, y, dir, g.radius[i] * S * LOOK.head, this.copy, alpha, -1);
-      else this.peg(x, y, S * g.scale[i], this.copy, alpha);
+      else this.peg(x, y, S * this.ghostLaid.rings.scale[i], this.copy, alpha);
       if (g.kind[i] > 0) this.sprout(x, y, dir, g.radius[i] * S, !knotAt(g, i), g.kind[i], this.copy, alpha, -1);
     }
   }

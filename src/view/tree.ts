@@ -45,17 +45,6 @@ export class TreeBuf {
   readonly rank = new Int16Array(MAX);
   /** Hash of each subtree's shape, including descendant copy counts. */
   readonly shape = new Int32Array(MAX);
-  /** Extra width each node keeps on its clockwise side and centred around itself, in world units, and the factor on its laid-out size. */
-  readonly room = new Float32Array(MAX);
-  readonly width = new Float32Array(MAX);
-  readonly scale = new Float32Array(MAX).fill(1);
-  /** Distance of each node from the body before scaling, read instead of the depth rings when rings is set. */
-  readonly ringAt = new Float32Array(MAX);
-  rings = false;
-  /** Whether a lone child continues straight out from its parent instead of packing toward the parent's left. */
-  straight = false;
-  /** Half the angle the root's children spread over. */
-  spread: number = VIEW.fan;
   private readonly first = new Int16Array(MAX);
   private readonly next = new Int16Array(MAX);
   private readonly perm = new Int16Array(MAX);
@@ -67,9 +56,6 @@ export class TreeBuf {
     this.count = 0;
     this.truncated = false;
     this.focus = -1;
-    this.rings = false;
-    this.straight = false;
-    this.spread = VIEW.fan;
     return this.push(-1, PLAIN, ROOT_KEY);
   }
 
@@ -85,9 +71,6 @@ export class TreeBuf {
     this.key[i] = key;
     this.kids[i] = 0;
     this.stub[i] = 0;
-    this.room[i] = 0;
-    this.width[i] = 0;
-    this.scale[i] = 1;
     this.times[i] = 1;
     this.mult[i] = 1;
     return i;

@@ -10,7 +10,7 @@ The Dummy tab opens once a puzzle is solved or an Arena tier is won. While it is
 
 ## Folding
 
-The picture stays within the drawn limits of `DUMMY_FOLD`; the hydra itself is never changed.
+The picture stays within the drawn limits of `DUMMY_FOLD`; the hydra itself is never changed. The dummy keeps the main hydra's rings around the body, but sibling branches pack by their outline on each level, so children stay near their parent.
 
 - A run of identical siblings stands as one front copy with up to three paler shadows fanned behind it, and a `×n` badge from four copies on. Runs of at most `splitMax` copies are drawn in full while they fit. Regrown copies peel off the front into the stack one by one.
 - Past the limits, branches far from the focus fold into stubs: a rod between two bowed threads, ending in a button. The focus is where the last change landed; clicking a stub with any tool makes it the focus and opens it.

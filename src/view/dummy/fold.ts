@@ -1,8 +1,8 @@
 import { DUMMY_DRAWN, DUMMY_FOLD as F, VIEW } from "../../config";
 import { type Hy, chainTo } from "../../math/cut";
-import { ringStep } from "../layout";
 import { clamp } from "../num";
 import { TreeBuf } from "../tree";
+import { ContourLayout, Rings, ringStep } from "./contour";
 
 const MAX = VIEW.maxNodes;
 const CAP = DUMMY_DRAWN + 2;
@@ -10,13 +10,14 @@ const BUCKETS = 256;
 /** Deepest level a drawn node may open at; the tree buffer refuses children past depth 60. */
 const DEEPEST = 58;
 
-/** A drawn dummy: its tree, node ids, drawn index by id, nearest drawn stand-in by id, and copies per drawn node. */
+/** A drawn dummy: its tree, node ids, drawn index by id, nearest drawn stand-in by id, copies per drawn node, and layout inputs. */
 export class Laid {
   readonly buf = new TreeBuf();
   readonly ids = new Int32Array(MAX);
   readonly indexOf = new Map<number, number>();
   readonly repOf = new Map<number, number>();
   readonly run = new Uint16Array(MAX);
+  readonly rings = new Rings();
 }
 
 /** Returns the end of the run of identical siblings that starts at kids[a]. */
@@ -67,6 +68,9 @@ export class DummyFold {
   /** The picture without the window, and the window laid out from the trunk tip as its own fan. */
   private readonly outer = new TreeBuf();
   private readonly inner = new TreeBuf();
+  private readonly outerRings = new Rings();
+  private readonly innerRings = new Rings();
+  private readonly contour = new ContourLayout();
   private count = 0;
   private ends = 0;
   private nodes = 0;
@@ -278,12 +282,9 @@ export class DummyFold {
 
   /** Sets ring distances and sizes, shrinking the trunk toward the body, receding high levels, and shortening links deep in single-child chains, with room for stack shadows; then lays out. */
   private shape(out: Laid): void {
-    const { buf, run } = out;
+    const { buf, run, rings: g } = out;
     buf.rekey(true);
-    buf.rank.fill(0, 0, buf.count);
-    buf.rings = true;
-    buf.straight = true;
-    buf.ringAt[0] = 0;
+    g.ring[0] = 0;
     this.single[0] = 0;
     for (let i = 1; i < buf.count; i++) {
       const p = buf.parent[i];
@@ -294,38 +295,47 @@ export class DummyFold {
       const level = rel > 0 ? rel : d;
       const size = trunk ? Math.max(F.trunkMin, F.trunk ** (1 - rel)) : Math.max(F.recedeMin, F.recede ** Math.max(0, level - F.recedeFrom));
       this.single[i] = chained ? this.single[p] + 1 : 0;
-      buf.scale[i] = size;
-      buf.ringAt[i] = buf.ringAt[p] + (trunk ? ringStep(d) : ringStep(level) * (this.single[i] > F.chainFrom ? F.chain : 1)) * size;
-      buf.room[i] = Math.min(F.shadows, run[i] - 1) * F.step * size;
+      g.scale[i] = size;
+      g.ring[i] = g.ring[p] + (trunk ? ringStep(d) : ringStep(level) * (this.single[i] > F.chainFrom ? F.chain : 1)) * size;
+      g.room[i] = Math.min(F.shadows, run[i] - 1) * F.step * size;
+      g.width[i] = 0;
     }
-    this.arrange(buf);
-    for (let i = 1; i < buf.count; i++) if (buf.stub[i] && buf.kids[i] === 0) buf.radius[i] = VIEW.knotRadius * buf.scale[i];
+    this.arrange(buf, g);
+    for (let i = 1; i < buf.count; i++) if (buf.stub[i] && buf.kids[i] === 0) buf.radius[i] = VIEW.knotRadius * g.scale[i];
   }
 
-  /** Lays out buf; with a trunk, the window above its tip fans out from the tip like a hydra of its own, and the tip keeps the window's width so the root's other branches make way. */
-  private arrange(buf: TreeBuf): void {
+  /** Lays out buf; with a trunk, the window above its tip fans out from the tip as a crown of its own, and the tip keeps the crown's width so the root's other branches make way. */
+  private arrange(buf: TreeBuf, g: Rings): void {
     let tip = -1;
     for (let i = 1; i < buf.count && this.base > 0; i++) if (this.onPath[i] && buf.depth[i] === this.base) tip = i;
-    if (tip < 0 || buf.kids[tip] === 0) return buf.layout();
+    if (tip < 0 || buf.kids[tip] === 0) return this.contour.place(buf, g, VIEW.fan);
     let end = tip + 1;
     while (end < buf.count && buf.depth[end] > buf.depth[tip]) end++;
-    const { outer, inner, toOuter, toInner } = this;
+    const { outer, inner, outerRings, innerRings, toOuter, toInner } = this;
     outer.reset();
     toOuter[0] = 0;
-    for (let i = 1; i < buf.count; i++) if (i <= tip || i >= end) this.copy(buf, i, outer, (toOuter[i] = outer.child(toOuter[buf.parent[i]], buf.kind[i])), 0);
+    for (let i = 1; i < buf.count; i++) {
+      if (i > tip && i < end) continue;
+      const o = (toOuter[i] = outer.child(toOuter[buf.parent[i]], buf.kind[i]));
+      outer.stub[o] = buf.stub[i];
+      outerRings.copy(g, i, o, 0);
+    }
     inner.reset();
     toInner[tip] = 0;
-    for (let i = tip + 1; i < end; i++) this.copy(buf, i, inner, (toInner[i] = inner.child(toInner[buf.parent[i]], buf.kind[i])), buf.ringAt[tip]);
-    inner.spread = F.crown;
-    inner.layout();
+    for (let i = tip + 1; i < end; i++) {
+      const k = (toInner[i] = inner.child(toInner[buf.parent[i]], buf.kind[i]));
+      inner.stub[k] = buf.stub[i];
+      innerRings.copy(g, i, k, g.ring[tip]);
+    }
+    this.contour.place(inner, innerRings, F.crown);
     let left = 0;
     let right = 0;
     for (let k = 1; k < inner.count; k++) {
       left = Math.min(left, inner.x[k] - inner.radius[k]);
       right = Math.max(right, inner.x[k] + inner.radius[k]);
     }
-    outer.width[toOuter[tip]] = Math.min(right - left, Math.max(0, 1.5 * VIEW.fan * buf.ringAt[tip] - 2 * VIEW.headRadius));
-    outer.layout();
+    outerRings.width[toOuter[tip]] = Math.min(right - left, Math.max(0, 1.5 * VIEW.fan * g.ring[tip] - 2 * VIEW.headRadius));
+    this.contour.place(outer, outerRings, VIEW.fan);
     for (let i = 0; i < buf.count; i++) {
       if (i > tip && i < end) continue;
       const o = toOuter[i];
@@ -352,16 +362,6 @@ export class DummyFold {
       buf.angle[i] = inner.angle[k] + turn;
       buf.radius[i] = inner.radius[k];
     }
-    buf.radius[tip] = VIEW.knotRadius * buf.scale[tip];
-  }
-
-  /** Copies the layout inputs of node i of src to node k of dst, measuring rings from minus. */
-  private copy(src: TreeBuf, i: number, dst: TreeBuf, k: number, minus: number): void {
-    dst.stub[k] = src.stub[i];
-    dst.room[k] = src.room[i];
-    dst.scale[k] = src.scale[i];
-    dst.rank[k] = src.rank[i];
-    dst.ringAt[k] = src.ringAt[i] - minus;
-    dst.rings = dst.straight = true;
+    buf.radius[tip] = VIEW.knotRadius * g.scale[tip];
   }
 }

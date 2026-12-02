@@ -23,8 +23,9 @@ export class DummyLayout {
   protected indexOf = this.laid.indexOf;
   /** Drawn node standing for each node id, hidden ones included. */
   protected repOf = this.laid.repOf;
-  /** Copies each drawn node stands for. */
+  /** Copies each drawn node stands for, and the layout inputs with each node's size factor. */
   protected run = this.laid.run;
+  protected rings = this.laid.rings;
   /** World position before the sway, alpha, and growth of each node this frame. */
   protected readonly px = new Float32Array(MAX);
   protected readonly py = new Float32Array(MAX);
@@ -121,6 +122,7 @@ export class DummyLayout {
     this.indexOf = this.laid.indexOf;
     this.repOf = this.laid.repOf;
     this.run = this.laid.run;
+    this.rings = this.laid.rings;
     this.oldX.set(this.px);
     this.oldY.set(this.py);
     this.oldWX.set(this.wx);
@@ -135,11 +137,11 @@ export class DummyLayout {
       const from = old.repOf.get(ids[i]);
       entry[i] = 0;
       this.bare[i] = was !== undefined && was < oldCount && knotAt(oldBuf, was) && !knotAt(buf, i) ? 1 : 0;
-      this.fromScale[i] = buf.scale[i];
+      this.fromScale[i] = this.rings.scale[i];
       this.fromRadius[i] = buf.radius[i];
       if (from !== undefined && from < oldCount) {
         entry[i] = was === undefined ? 3 : 0;
-        this.fromScale[i] = oldBuf.scale[from];
+        this.fromScale[i] = old.rings.scale[from];
         if (was !== undefined && knotAt(oldBuf, was) === knotAt(buf, i)) this.fromRadius[i] = oldBuf.radius[was];
         fromX[i] = this.oldX[from];
         fromY[i] = this.oldY[from];
@@ -226,7 +228,7 @@ export class DummyLayout {
       this.gLeaf[j] = knotAt(oldBuf, o) ? 0 : 1;
       this.gLabel[j] = oldBuf.kind[o];
       this.gRadius[j] = oldBuf.radius[o];
-      this.gScale[j] = oldBuf.scale[o];
+      this.gScale[j] = old.rings.scale[o];
     }
   }
 
@@ -243,7 +245,7 @@ export class DummyLayout {
       px[i] = ox + (buf.x[i] - ox) * e;
       py[i] = oy + (buf.y[i] - oy) * e;
       drawn[i] = entry[i] === 2 && t < delay[i] ? 0 : 1;
-      this.sc[i] = this.fromScale[i] + (buf.scale[i] - this.fromScale[i]) * e;
+      this.sc[i] = this.fromScale[i] + (this.rings.scale[i] - this.fromScale[i]) * e;
       this.rad[i] = this.fromRadius[i] + (buf.radius[i] - this.fromRadius[i]) * e;
       const bud = smooth((t - M.fall * BUD) / M.grow);
       grown[i] = entry[i] === 1 || entry[i] === 3 ? 0.25 + 0.75 * e : this.bare[i] ? 0.4 + 0.6 * bud : 1;
