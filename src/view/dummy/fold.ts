@@ -1,6 +1,7 @@
 import { DUMMY_DRAWN, DUMMY_FOLD as F, VIEW } from "../../config";
 import { type Hy, chainTo } from "../../math/cut";
 import { ringStep } from "../layout";
+import { clamp } from "../num";
 import { TreeBuf } from "../tree";
 
 const MAX = VIEW.maxNodes;
@@ -309,7 +310,15 @@ export class DummyFold {
       buf.angle[i] = outer.angle[o];
       buf.radius[i] = outer.radius[o];
     }
-    const turn = buf.angle[tip];
+    let low = Infinity;
+    let high = -Infinity;
+    for (let k = 1; k < inner.count; k++) {
+      low = Math.min(low, inner.angle[k]);
+      high = Math.max(high, inner.angle[k]);
+    }
+    const lo = -VIEW.fan - low;
+    const hi = VIEW.fan - high;
+    const turn = lo > hi ? (lo + hi) / 2 : clamp(buf.angle[tip], lo, hi);
     const c = Math.cos(turn);
     const s = Math.sin(turn);
     for (let i = tip + 1; i < end; i++) {

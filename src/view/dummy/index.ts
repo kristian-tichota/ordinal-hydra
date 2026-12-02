@@ -44,7 +44,7 @@ export class DummyShow extends DummyGhost {
   private cursor = "";
   private copiesPlayed = 0;
   private termFor: Hy | null = null;
-  private readonly foot = { x: 0, y: 0, room: 0 };
+  private readonly foot = { x: 0, y: 0, left: 0, room: 0 };
 
   constructor(
     tex: Textures,
@@ -176,12 +176,13 @@ export class DummyShow extends DummyGhost {
     this.draw();
   }
 
-  /** Returns the screen point under the dummy's foot and the stage width, or null while off stage. */
-  spot(): { x: number; y: number; room: number } | null {
+  /** Returns the screen point under the dummy's foot and the stage's left edge and width, or null while off stage. */
+  spot(): { x: number; y: number; left: number; room: number } | null {
     if (!this.onStage || !this.placed) return null;
     const at = this.foot;
     at.x = this.camX.value;
     at.y = this.camY.value + (LOOK.post + LOOK.postWidth) * this.camS.value + FOOT_GAP;
+    at.left = this.vx;
     at.room = this.vw;
     return at;
   }

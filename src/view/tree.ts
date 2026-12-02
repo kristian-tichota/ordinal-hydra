@@ -47,7 +47,7 @@ export class TreeBuf {
   readonly shape = new Int32Array(MAX);
   /** Extra width each node keeps beside itself, in world units, and the factor on its laid-out size. */
   readonly room = new Float32Array(MAX);
-  readonly scale = new Float32Array(MAX);
+  readonly scale = new Float32Array(MAX).fill(1);
   /** Distance of each node from the body before scaling, read instead of the depth rings when rings is set. */
   readonly ringAt = new Float32Array(MAX);
   rings = false;

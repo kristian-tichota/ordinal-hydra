@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DUMMY_FIRST, DUMMY_FOLD as F } from "../../src/config";
+import { DUMMY_FIRST, DUMMY_FOLD as F, VIEW } from "../../src/config";
 import { sizeOf } from "../../src/game/dummy";
 import { type Hy, parse } from "../../src/math/cut";
 import { DummyFold, Laid } from "../../src/view/dummy/fold";
@@ -67,6 +67,14 @@ describe("dummy fold", () => {
       for (let i = 1; i < l.buf.count; i++) if (l.buf.kids[i] === 0 && !l.buf.stub[i]) expect(byId.get(l.ids[i])!.kids.length).toBe(0);
       for (let i = 1; i < l.buf.count; i++) expect(l.buf.scale[i]).toBeGreaterThanOrEqual(Math.min(F.trunkMin, F.recedeMin));
     }
+  });
+
+  it("keeps the window above a trunk from hanging below the body", () => {
+    const b = "0(0(00)0(00)0(000)0(0(00))0(00)0)";
+    const root = parse(`00(0(0(0(0(${b}${b}0)))))0`);
+    const focus = all(root).find((n) => n.kids.length === 6)!;
+    const l = lay(root, focus.id);
+    for (let i = 1; i < l.buf.count; i++) expect(l.buf.y[i]).toBeLessThan(VIEW.bodyRadius);
   });
 
   it("shortens links deep in a single-child chain", () => {

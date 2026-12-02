@@ -10,6 +10,8 @@ const ARROW_GAP = 8;
 const NEXT_ALPHA = 0.62;
 /** Smallest scale of the previewed term beside the current one; below it the preview moves under the term. */
 const BESIDE = 0.8;
+/** Pixels the room around the foot may change before the terms are fitted again. */
+const REFIT = 4;
 
 /** Returns the deepest nesting of superscripts in html. */
 function tower(html: string): number {
@@ -48,7 +50,8 @@ export function dummyTermLabel(game: Game): { root: HTMLElement; update(): void 
   const next = label.appendChild(h("span", "dm-next"));
   let term: readonly [string, string] | null = null;
   let result: readonly [string, string] | null = null;
-  let room = 0;
+  let half = 0;
+  let right = 0;
   let scale = 1;
   let alpha = "";
   return {
@@ -59,22 +62,24 @@ export function dummyTermLabel(game: Game): { root: HTMLElement; update(): void 
       if (!spot) return;
       moveTo(label, spot.x, spot.y);
       const info = game.dummyInfo();
-      if (info.term !== term || spot.room !== room) {
+      const around = Math.max(1, Math.min(spot.x - spot.left, spot.left + spot.room - spot.x) - EDGE);
+      if (info.term !== term || Math.abs(around - half) > REFIT) {
         term = info.term;
-        room = spot.room;
-        scale = fit(now, term, "", room - 2 * EDGE);
+        half = around;
+        right = Math.max(1, spot.left + spot.room - EDGE - spot.x);
+        scale = fit(now, term, "", 2 * half);
         label.style.transform = scale === 1 ? "translateX(-50%)" : `translateX(-50%) scale(${scale.toFixed(3)})`;
         result = null;
       }
       if (info.next !== result) {
         result = info.next;
-        const space = (room / 2 - EDGE) / scale - now.offsetWidth / 2 - ARROW_GAP;
+        const space = right / scale - now.offsetWidth / 2 - ARROW_GAP;
         next.classList.remove("below");
         let k = result[0] ? fit(next, result, "→ ", Math.max(1, space)) : 1;
         const below = k < BESIDE;
         if (below) {
           next.classList.add("below");
-          k = fit(next, result, "→ ", (room - 2 * EDGE) / scale);
+          k = fit(next, result, "→ ", (2 * half) / scale);
         }
         next.style.transform = below ? `translateX(-50%) scale(${k.toFixed(3)})` : k === 1 ? "" : `scale(${k.toFixed(3)})`;
       }

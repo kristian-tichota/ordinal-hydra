@@ -89,6 +89,7 @@ describe("tree folding", () => {
     buildPsi(buf, { label: 0, kids: [{ label: 1, kids: [head, head], copies: 2 }] });
     expect(buf.count).toBe(7);
     expect(Math.max(...buf.times.subarray(0, buf.count))).toBe(1);
+    expect(Math.min(...buf.radius.subarray(1, buf.count))).toBeGreaterThan(0);
     buildPsi(buf, { label: 0, kids: [{ label: 1, kids: [head, head], copies: 40 }] });
     expect(buf.count).toBeLessThan(VIEW.maxNodes);
     expect(ends(buf).heads).toBe(80);

@@ -140,7 +140,7 @@ export class DummyLayout {
       if (from !== undefined && from < oldCount) {
         entry[i] = was === undefined ? 3 : 0;
         this.fromScale[i] = oldBuf.scale[from];
-        if (was !== undefined && !this.bare[i]) this.fromRadius[i] = oldBuf.radius[was];
+        if (was !== undefined && knotAt(oldBuf, was) === knotAt(buf, i)) this.fromRadius[i] = oldBuf.radius[was];
         fromX[i] = this.oldX[from];
         fromY[i] = this.oldY[from];
         delay[i] = cut ? M.lead : 0;
@@ -289,13 +289,14 @@ export class DummyLayout {
     let minX = -LOOK.foot * 1.6;
     let maxX = LOOK.foot * 1.6;
     let minY = -VIEW.bodyRadius * 1.5;
-    const maxY = LOOK.post + LOOK.postWidth;
+    let maxY = LOOK.post + LOOK.postWidth;
     for (let i = 1; i < buf.count; i++) {
       const r = buf.radius[i];
       const pad = r * (buf.kids[i] === 0 ? 1.6 : 1.4) + (buf.kind[i] > 0 ? r * 3 : 0);
       minX = Math.min(minX, buf.x[i] - pad);
       maxX = Math.max(maxX, buf.x[i] + pad);
       minY = Math.min(minY, buf.y[i] - pad);
+      maxY = Math.max(maxY, buf.y[i] + pad);
     }
     const pad = LOOK.pad;
     const s = Math.min(LOOK.maxScale, (this.vw - 2 * pad) / (maxX - minX), (this.vh - 2 * pad) / (maxY - minY));
