@@ -128,6 +128,11 @@ export class DummyHover extends DummyGhost {
     return near && !this.inBand(x, y);
   }
 
+  /** Marks the arc stale, so the next publish turns it anew and no old centre acts meanwhile. */
+  protected dropArc(): void {
+    this.arc.on = false;
+  }
+
   /** Forgets where the arc opened, so only the node's drawn point acts and holds. */
   protected forgetOpening(): void {
     this.openX = this.openY = this.arc.ox = this.arc.oy = Number.NaN;
@@ -226,8 +231,9 @@ export class DummyHover extends DummyGhost {
     const p = this.buf.parent[i];
     const out = i === 0 ? Math.PI / 2 : Math.atan2(ny - this.ry(p), nx - this.rx(p));
     this.previews(i, out);
-    const ring = Math.max(this.aimRadius(i) + MENU.gap + BUTTON, this.hitReach(i) + BUTTON + MENU.pad + Math.hypot(this.sx(i) - nx, this.sy(i) - ny), ((slots - 1) * SLOT) / MENU.span);
-    const step = SLOT / ring;
+    const rest = Math.max(this.aimRadius(i) + MENU.gap + BUTTON, this.hitReach(i) + BUTTON + MENU.pad, ((slots - 1) * SLOT) / MENU.span);
+    let ring = rest;
+    let step = SLOT / ring;
     const cx = this.camX.value;
     const cy = this.camY.value;
     const side = Math.hypot(nx - Math.sin(out) - cx, ny + Math.cos(out) - cy) > Math.hypot(nx + Math.sin(out) - cx, ny - Math.cos(out) - cy) ? 1 : -1;
@@ -247,6 +253,8 @@ export class DummyHover extends DummyGhost {
         mid = a;
       }
     }
+    ring = rest + Math.hypot(this.sx(i) - nx, this.sy(i) - ny);
+    step = SLOT / ring;
     const first = mid - ((slots - 1) / 2) * step;
     this.tagX = lead ? nx + Math.cos(first) * ring : Number.NaN;
     this.tagY = ny + Math.sin(first) * ring;
@@ -280,11 +288,12 @@ export class DummyHover extends DummyGhost {
     const x = this.rx(i);
     const y = this.ry(i);
     const to = from + (LOOK.ghost + VIEW.headRadius) * S;
+    const m = this.menu;
     g[0] = x + dx * from;
     g[1] = y + dy * from;
     g[2] = x + dx * to;
     g[3] = y + dy * to;
-    const m = this.menu;
+    if (!m.canGrow) g.fill(Number.NaN);
     const heads = !m.canLabel ? 0 : Math.min(PREVIEW_HEADS, m.nextLabel > 0 ? m.nextLabel : this.buf.kind[i]);
     const d = this.dots;
     const at = this.sprouted;

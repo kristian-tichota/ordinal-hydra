@@ -326,6 +326,7 @@ export class DummyShow extends DummyHover {
         this.closeMenu();
         return this.hover(px, py);
       }
+      this.dropArc();
     }
     const action = this.menuAction ?? (this.onArcNode(px, py, i) ? this.defaultAction(i) : null);
     this.syncMenu(i, action);
