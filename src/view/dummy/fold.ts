@@ -72,13 +72,18 @@ export class DummyFold {
   private nodes = 0;
   /** Depth of the window's lowest level; the trunk lies at and below it. */
   private base = 0;
+  /** Whether the last choice left a branch folded. */
+  private folded = false;
 
   /** Writes the drawn picture of root into out, keeping the node of id focus and its path open. */
   lay(out: Laid, root: Hy, focus: number): void {
     this.count = 0;
     this.add(-1, root, 1);
     this.grow(0);
-    this.choose(this.resolve(root, focus));
+    const at = this.resolve(root, focus);
+    this.choose(at, 0);
+    const base = Math.max(0, this.depth[at] - F.window);
+    if (this.folded && base > 0) this.choose(at, base);
     this.emit(out, root);
     this.shape(out);
   }
@@ -142,10 +147,15 @@ export class DummyFold {
     return !this.bead[s] || this.path[c] === 1;
   }
 
-  /** Opens the focus path, then nodes nearest the focus within the limits, then splits stacks that still fit. */
-  private choose(focus: number): void {
+  /** Opens the focus path above a trunk ending at depth base, then nodes nearest the focus within the limits, then splits stacks that still fit. */
+  private choose(focus: number, base: number): void {
     const top = this.depth[focus];
-    this.base = Math.max(0, top - F.window);
+    this.base = base;
+    this.folded = false;
+    this.open.fill(0, 0, this.count);
+    this.split.fill(0, 0, this.count);
+    this.path.fill(0, 0, this.count);
+    this.bead.fill(0, 0, this.count);
     for (let s = focus; s >= 0; s = this.parent[s]) {
       this.path[s] = 1;
       this.bead[s] = s > 0 && this.depth[s] < this.base ? 1 : 0;
@@ -164,8 +174,11 @@ export class DummyFold {
       this.head[d] = this.queue[s];
       if (this.head[d] < 0) this.tail[d] = -1;
       const k = this.bead[s] ? 1 : this.kids[s];
-      if (k === 0 || this.depth[s] >= DEEPEST || this.depth[s] - this.base >= F.reach) continue;
-      if (!this.path[s] && (this.depth[s] <= this.base || this.ends + k - 1 > F.ends || this.nodes + k > F.nodes)) continue;
+      if (k === 0) continue;
+      if (this.depth[s] >= DEEPEST || this.depth[s] - base >= F.reach || (!this.path[s] && (this.depth[s] <= base || this.ends + k - 1 > F.ends || this.nodes + k > F.nodes))) {
+        this.folded = true;
+        continue;
+      }
       this.open[s] = 1;
       this.ends += k - 1;
       this.nodes += k;
@@ -181,7 +194,7 @@ export class DummyFold {
     for (let s = 1; s < this.count; s++) {
       const p = this.parent[s];
       this.seen[s] = this.seen[p] && this.open[p] && this.shows(p, s) ? 1 : 0;
-      if (this.seen[s] && !this.path[s] && this.run[s] > 1 && this.run[s] <= F.splitMax) this.order[n++] = s;
+      if (this.seen[s] && !(this.path[s] && this.depth[s] <= this.base) && this.run[s] > 1 && this.run[s] <= F.splitMax) this.order[n++] = s;
     }
     const { depth, dist } = this;
     this.order.subarray(0, n).sort((a, b) => depth[b] - depth[a] || dist[a] - dist[b] || a - b);
@@ -286,7 +299,7 @@ export class DummyFold {
     for (let i = 1; i < buf.count; i++) if (buf.stub[i] && buf.kids[i] === 0) buf.radius[i] = VIEW.knotRadius * buf.scale[i];
   }
 
-  /** Lays out buf; with a trunk, the window above its tip fans out from the tip like a hydra of its own. */
+  /** Lays out buf; with a trunk, the window above its tip fans out from the tip like a hydra of its own, and the tip keeps the window's width so the root's other branches make way. */
   private arrange(buf: TreeBuf): void {
     let tip = -1;
     for (let i = 1; i < buf.count && this.base > 0; i++) if (this.onPath[i] && buf.depth[i] === this.base) tip = i;
@@ -300,8 +313,16 @@ export class DummyFold {
     inner.reset();
     toInner[tip] = 0;
     for (let i = tip + 1; i < end; i++) this.copy(buf, i, inner, (toInner[i] = inner.child(toInner[buf.parent[i]], buf.kind[i])), buf.ringAt[tip]);
-    outer.layout();
+    inner.spread = F.crown;
     inner.layout();
+    let left = 0;
+    let right = 0;
+    for (let k = 1; k < inner.count; k++) {
+      left = Math.min(left, inner.x[k] - inner.radius[k]);
+      right = Math.max(right, inner.x[k] + inner.radius[k]);
+    }
+    outer.width[toOuter[tip]] = right - left;
+    outer.layout();
     for (let i = 0; i < buf.count; i++) {
       if (i > tip && i < end) continue;
       const o = toOuter[i];

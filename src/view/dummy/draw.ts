@@ -322,7 +322,9 @@ export class DummyDraw extends DummyLayout {
       else this.peg(x, y, S * this.sc[i], tint, alpha);
       const label = i === this.labelAt ? this.labelNext : buf.kind[i];
       const ghost = i === this.labelAt;
-      if (label > 0 || (ghost && buf.kind[i] > 0)) this.sprout(x, y, dir, this.rad[i] * S, leaf, ghost && label === 0 ? buf.kind[i] : label, ghost ? this.act : tint, ghost && label === 0 ? 0.3 : alpha);
+      const asHead = leaf && !this.knotted[i];
+      const lr = asHead ? this.rad[i] * grown[i] : this.knotted[i] ? VIEW.knotRadius * this.sc[i] : this.rad[i];
+      if (label > 0 || (ghost && buf.kind[i] > 0)) this.sprout(x, y, dir, lr * S, asHead, ghost && label === 0 ? buf.kind[i] : label, ghost ? this.act : tint, ghost && label === 0 ? 0.3 : alpha);
     }
   }
 

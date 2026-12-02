@@ -43,6 +43,8 @@ export const DUMMY_FOLD = {
   recedeMin: 0.45,
   /** Levels below the focus kept whole; deeper focus path nodes form a trunk whose links shrink by the trunk factor toward the body. */
   window: 3,
+  /** Half the angle the levels above the trunk tip spread over. */
+  crown: 0.95,
   /** Levels above the trunk that may open; deeper branches fold. */
   reach: 10,
   trunk: 0.72,

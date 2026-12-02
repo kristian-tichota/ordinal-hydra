@@ -25,11 +25,10 @@ const ends = (l: Laid): number => {
 const wide = (n: number): Hy => parse(Array.from({ length: n }, (_, k) => `0(0(${"0".repeat(k + 1)}))`).join(""));
 
 describe("dummy fold", () => {
-  it("draws every node of a build", () => {
-    for (const spec of [DUMMY_FIRST, "0(0(00)0(0(00)))0(0(0(0)0)0)0(0(0)0)0(00)"]) {
+  it("draws every node of a build, whatever the focus", () => {
+    for (const spec of [DUMMY_FIRST, "0(0(00)0(0(00)))0(0(0(0)0)0)0(0(0)0)0(00)", "0(0(0(0(0(0(00)0)0)0)0)0)0(00)0"]) {
       const root = parse(spec);
-      const l = lay(root);
-      expect(l.indexOf.size).toBe(root.size);
+      for (const n of all(root)) expect(lay(root, n.id).indexOf.size).toBe(root.size);
     }
   });
 

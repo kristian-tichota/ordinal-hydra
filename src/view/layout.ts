@@ -83,7 +83,7 @@ export class FanLayout {
       const rows = leaf && this.staggers(p) ? VIEW.staggerRows : 1;
       const label = buf.kind[i];
       const ring = ringOf(buf, i);
-      const own = (2 * buf.radius[i] + VIEW.gap + (leaf ? LEAF_ROOM * label * buf.radius[i] : 0) + buf.room[i]) / ring;
+      const own = (2 * buf.radius[i] + VIEW.gap + (leaf ? LEAF_ROOM * label * buf.radius[i] : 0) + buf.room[i] + buf.width[i]) / ring;
       this.own[i] = own;
       this.row[i] = rows > 1 ? buf.rank[i] & 1 : 0;
       if (rows > 1) this.reserve[p] = Math.max(this.reserve[p], own * (1 - 1 / rows));
@@ -97,7 +97,7 @@ export class FanLayout {
     }
     this.padStagger(buf, 0);
     this.share[0] += this.reserve[0];
-    const need = this.share[0] / (2 * VIEW.fan);
+    const need = this.share[0] / (2 * buf.spread);
     const shrink = need > 1 ? Math.max(VIEW.headMin, need ** -VIEW.headShare) : 1;
     const scale = Math.max(1, need * shrink);
     for (let i = 0; i < n; i++) {
@@ -111,7 +111,7 @@ export class FanLayout {
       buf.radius[i] *= shrink;
       buf.thick[i] *= Math.sqrt(shrink);
     }
-    this.span[0] = 2 * VIEW.fan * scale;
+    this.span[0] = 2 * buf.spread * scale;
     return scale;
   }
 
