@@ -31,5 +31,11 @@ Feature: Dummy
     Then the head drops away and each copy leaves its original in turn and glides onto its ghost
     And a cut that would overgrow the stage is refused
 
+  Scenario: Folding
+    When the dummy outgrows the stage
+    Then identical copies stack behind one front copy with shadows and a count
+    And branches far from the last change fold into stubs that open on a click
+    And deeply nested necks shorten and recede
+
   Scenario: Free retries
     Then Undo steps back and Reset returns to the last build without cost

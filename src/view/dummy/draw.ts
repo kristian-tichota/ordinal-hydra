@@ -1,11 +1,11 @@
 import { BitmapText, Container, NineSliceSprite, type Sprite } from "pixi.js";
-import { DUMMY_LOOK as LOOK, DUMMY_MOTION as M, ROLE, SOLARIZED, VIEW } from "../../config";
+import { DUMMY_FOLD as F, DUMMY_LOOK as LOOK, DUMMY_MOTION as M, ROLE, SOLARIZED, VIEW } from "../../config";
 import { SpritePen } from "../duel/pen";
 import { NEUTRAL } from "../mood";
 import { BUST } from "../muster/figure";
 import { mix, smooth } from "../num";
 import { type HydraAtlas, PILL_RADIUS, RING_RADIUS, type Textures, centered } from "../textures";
-import { DummyLayout } from "./layout";
+import { DummyLayout, knotAt } from "./layout";
 import { DummySkin, rod } from "./skin";
 
 export const QUIET = 0;
@@ -20,6 +20,17 @@ const RING_PAD = 6;
 const SPREAD = 1.85;
 const DEPTH_FADE = 0.04;
 const DEPTH_FADE_MAX = 0.2;
+const BADGES = 48;
+const BADGE_SCALE = 0.5;
+const BADGE_MIN = 36;
+const STRAND_BOW = 1.25;
+const STRAND_W = 0.36;
+const COUNTS: string[] = [];
+
+/** Returns the copy count text ×n. */
+function countText(n: number): string {
+  return (COUNTS[n] ??= `×${n}`);
+}
 
 /** Draws the dummy: a stiff pastel cloth hydra on a post, with hover marks, rings, and a tag. */
 export class DummyDraw extends DummyLayout {
@@ -41,6 +52,15 @@ export class DummyDraw extends DummyLayout {
   private readonly tag = new Container();
   private readonly tagPill: NineSliceSprite;
   private readonly tagText: BitmapText;
+  private readonly badges = new Container();
+  private readonly pills: NineSliceSprite[] = [];
+  private readonly counts: BitmapText[] = [];
+  private readonly shownCount = new Int32Array(BADGES);
+  /** Copies of each drawn stack still on their way this frame. */
+  private readonly pend = new Uint16Array(VIEW.maxNodes);
+  /** Point written by orbit. */
+  protected ox = 0;
+  protected oy = 0;
   private bg: number = SOLARIZED.base3;
   private cloth = 0;
   private rod = 0;
@@ -63,7 +83,18 @@ export class DummyDraw extends DummyLayout {
     this.tagText.position.set(TAG_PAD, 0);
     this.tag.addChild(this.tagPill, this.tagText);
     this.tag.visible = false;
-    this.layer.addChild(this.pen.layer, this.anchorRing, this.aimRing, this.tag);
+    for (let i = 0; i < BADGES; i++) {
+      const pill = new NineSliceSprite({ texture: tex.pill, leftWidth: PILL_RADIUS, rightWidth: PILL_RADIUS, topHeight: PILL_RADIUS, bottomHeight: PILL_RADIUS });
+      pill.pivot.set(0, PILL_RADIUS);
+      pill.scale.set(BADGE_SCALE);
+      const text = new BitmapText({ text: "", style: { fontFamily: "sans-serif", fontSize: 11, fontWeight: "700", fill: 0xffffff } });
+      text.anchor.set(0.5);
+      pill.visible = text.visible = false;
+      this.badges.addChild(pill, text);
+      this.pills.push(pill);
+      this.counts.push(text);
+    }
+    this.layer.addChild(this.pen.layer, this.badges, this.anchorRing, this.aimRing, this.tag);
     this.layer.visible = false;
     this.setTheme(false);
   }
@@ -83,6 +114,8 @@ export class DummyDraw extends DummyLayout {
     this.copy = mix(mix(SOLARIZED.blue, light, P.light * 0.7), grey, P.grey * 0.5);
     this.tagPill.tint = dark ? SOLARIZED.base2 : SOLARIZED.base02;
     this.tagText.tint = dark ? SOLARIZED.base03 : SOLARIZED.base3;
+    for (const p of this.pills) p.tint = this.seam;
+    for (const t of this.counts) t.tint = this.bg;
   }
 
   /** Sets the hover tag text, or hides it when empty. */
@@ -122,6 +155,7 @@ export class DummyDraw extends DummyLayout {
     rod(pen, X, Y, X, foot, LOOK.postWidth * S, S, this.rod, this.seam, 1);
     rod(pen, X - LOOK.foot * S, foot, X + LOOK.foot * S, foot, LOOK.postWidth * 0.8 * S, S, this.rod, this.seam, 1);
     this.drawGone(true);
+    this.drawStacks();
     this.drawRods();
     pen.round(this.skin.body, X, Y, VIEW.bodyRadius * S, this.cloth, 1);
     this.drawNodes();
@@ -130,6 +164,74 @@ export class DummyDraw extends DummyLayout {
     this.overlay();
     pen.end();
     this.placeRings();
+    this.placeBadges();
+  }
+
+  /** Writes into ox, oy the point x, y turned about px, py by an arc of length d. */
+  protected orbit(px: number, py: number, x: number, y: number, d: number): void {
+    const dx = x - px;
+    const dy = y - py;
+    const len = Math.sqrt(dx * dx + dy * dy);
+    const a = len > 1 ? d / len : 0;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    this.ox = px + dx * c - dy * s;
+    this.oy = py + dx * s + dy * c;
+  }
+
+  /** Draws one shadow copy: a rod from px, py ending in an eyeless head or a knot. */
+  protected shadow(px: number, py: number, x: number, y: number, knot: boolean, r: number, S: number, tint: number, alpha: number): void {
+    this.pen.bar(px, py, x, y, LOOK.rod * S * 0.85, tint, alpha);
+    if (knot) this.peg(x, y, S, tint, alpha);
+    else this.head(x, y, this.bearing(px, py, x, y, 0), r, tint, alpha, -1);
+  }
+
+  /** Copies drawn node i stands for at this moment: copies still on their way are not counted yet. */
+  protected countAt(i: number): number {
+    return this.run[i] - this.pend[i];
+  }
+
+  /** Draws the shadows behind each stacked front copy and the copies on their way to a stack. */
+  private drawStacks(): void {
+    const { buf, drawn, pend } = this;
+    const S = this.camS.value;
+    pend.fill(0, 0, buf.count);
+    for (let f = 0; f < this.flyers; f++) if (this.clock < this.flyAt[f] + M.unroll) pend[this.flyTo[f]]++;
+    for (let i = 1; i < buf.count; i++) {
+      const n = Math.min(F.shadows, this.countAt(i) - 1);
+      if (n < 1 || drawn[i] <= 0) continue;
+      const p = buf.parent[i];
+      const px = this.sx(p);
+      const py = this.sy(p);
+      const tint = this.tone(this.cloth, buf.depth[i] + 1);
+      const fade = this.mark[i] === VANISH ? 0.5 : 1;
+      const s = S * buf.scale[i];
+      for (let k = n; k >= 1; k--) {
+        this.orbit(px, py, this.sx(i), this.sy(i), k * F.step * s);
+        this.shadow(px, py, this.ox, this.oy, knotAt(buf, i), buf.radius[i] * S * LOOK.head, s, tint, F.shadowAlpha[k - 1] * fade);
+      }
+    }
+    for (let f = 0; f < this.flyers; f++) {
+      const t = this.clock - this.flyAt[f];
+      if (t < 0 || t >= M.unroll) continue;
+      const e = smooth(t / M.unroll);
+      const to = this.flyTo[f];
+      const p = buf.parent[to];
+      const px = this.sx(p);
+      const py = this.sy(p);
+      const stub = buf.stub[to] === 1;
+      const s = S * buf.scale[to];
+      if (stub) {
+        this.ox = this.sx(to);
+        this.oy = this.sy(to);
+      } else this.orbit(px, py, this.sx(to), this.sy(to), this.flySlot[f] * F.step * s);
+      const from = this.flyFrom[f];
+      const x = this.sx(from) + (this.ox - this.sx(from)) * e;
+      const y = this.sy(from) + (this.oy - this.sy(from)) * e;
+      const end = stub ? 0 : F.shadowAlpha[this.flySlot[f] - 1];
+      const tint = mix(this.copy, this.tone(this.cloth, buf.depth[to] + 1), e);
+      this.shadow(px, py, x, y, knotAt(buf, to), buf.radius[to] * S * LOOK.head, s, tint, 1 + (end - 1) * e);
+    }
   }
 
   private drawRods(): void {
@@ -141,9 +243,59 @@ export class DummyDraw extends DummyLayout {
       const m = mark[i];
       const tint = m === COPY ? this.copy : mix(this.tone(this.rod, buf.depth[i]), this.copy, this.fresh[i]);
       const alpha = m === VANISH ? 0.32 : m === AIM ? 0.55 : 1;
-      const w = LOOK.rod * (buf.depth[i] === 1 ? 1.2 : 1) * S;
+      const w = LOOK.rod * (buf.depth[i] === 1 ? 1.2 : 1) * S * buf.scale[i];
       rod(pen, this.sx(p), this.sy(p), this.sx(i), this.sy(i), w, S, tint, mix(this.seam, tint, m === QUIET ? 0 : 0.5), alpha);
+      if (buf.stub[i]) this.strands(this.sx(p), this.sy(p), this.sx(i), this.sy(i), w, alpha);
     }
+  }
+
+  /** Draws the two threads that bow beside the rod of a folded branch. */
+  private strands(x0: number, y0: number, x1: number, y1: number, w: number, alpha: number): void {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const len = Math.sqrt(dx * dx + dy * dy);
+    if (len < 1) return;
+    const bow = w * STRAND_BOW;
+    const nx = (-dy / len) * bow;
+    const ny = (dx / len) * bow;
+    const t = Math.max(1, w * STRAND_W);
+    const tint = this.tone(this.rod, 2);
+    for (let side = -1; side <= 1; side += 2) {
+      const ax = x0 + dx * 0.32 + nx * side;
+      const ay = y0 + dy * 0.32 + ny * side;
+      const bx = x0 + dx * 0.68 + nx * side;
+      const by = y0 + dy * 0.68 + ny * side;
+      this.pen.bar(x0 + dx * 0.1, y0 + dy * 0.1, ax, ay, t, tint, alpha);
+      this.pen.bar(ax, ay, bx, by, t, tint, alpha);
+      this.pen.bar(bx, by, x0 + dx * 0.9, y0 + dy * 0.9, t, tint, alpha);
+    }
+  }
+
+  /** Places a ×n badge beside every drawn stack, counting copies as they land. */
+  private placeBadges(): void {
+    const { buf, drawn } = this;
+    const S = this.camS.value;
+    let used = 0;
+    for (let i = 1; i < buf.count && used < BADGES; i++) {
+      const n = this.countAt(i);
+      if (n <= F.shadows || drawn[i] <= 0) continue;
+      const b = used++;
+      const pill = this.pills[b];
+      const text = this.counts[b];
+      if (this.shownCount[b] !== n) {
+        this.shownCount[b] = n;
+        text.text = countText(n);
+        pill.width = Math.max(BADGE_MIN, 2 * text.width + 18);
+        pill.pivot.x = pill.width / 2;
+      }
+      const off = knotAt(buf, i) ? LOOK.peg * S * buf.scale[i] * 1.6 : buf.radius[i] * S * 0.95;
+      const x = this.sx(i) + off + pill.width * BADGE_SCALE * 0.5;
+      const y = this.sy(i) - off;
+      pill.position.set(x, y);
+      text.position.set(x, y);
+      pill.visible = text.visible = true;
+    }
+    for (let b = used; b < BADGES; b++) this.pills[b].visible = this.counts[b].visible = false;
   }
 
   private drawNodes(): void {
@@ -159,11 +311,12 @@ export class DummyDraw extends DummyLayout {
       const tint = m === COPY ? this.copy : mix(this.tone(this.cloth, buf.depth[i]), this.copy, this.fresh[i]);
       const dir = this.bearing(this.sx(p), this.sy(p), x, y, buf.angle[i]);
       const r = buf.radius[i] * S * grown[i] * LOOK.head;
-      if (buf.kids[i] === 0 && !this.knotted[i]) this.head(x, y, dir, r, tint, alpha, NEUTRAL);
-      else this.peg(x, y, S, tint, alpha);
+      const leaf = !knotAt(buf, i);
+      if (leaf && !this.knotted[i]) this.head(x, y, dir, r, tint, alpha, NEUTRAL);
+      else this.peg(x, y, S * buf.scale[i], tint, alpha);
       const label = i === this.labelAt ? this.labelNext : buf.kind[i];
       const ghost = i === this.labelAt;
-      if (label > 0 || (ghost && buf.kind[i] > 0)) this.sprout(x, y, dir, buf.radius[i] * S, buf.kids[i] === 0, ghost && label === 0 ? buf.kind[i] : label, ghost ? this.act : tint, ghost && label === 0 ? 0.3 : alpha);
+      if (label > 0 || (ghost && buf.kind[i] > 0)) this.sprout(x, y, dir, buf.radius[i] * S, leaf, ghost && label === 0 ? buf.kind[i] : label, ghost ? this.act : tint, ghost && label === 0 ? 0.3 : alpha);
     }
   }
 
@@ -183,19 +336,20 @@ export class DummyDraw extends DummyLayout {
       const qx = up >= 0 ? X + this.gx[up] * S : live >= 0 ? this.sx(live) : X;
       const qy = up >= 0 ? Y + this.gy[up] * S : live >= 0 ? this.sy(live) : Y;
       if (rods) {
-        if (!this.gFall[j]) rod(pen, qx, qy, x, y, LOOK.rod * S, S, this.rod, this.seam, a);
+        const w = LOOK.rod * S * this.gScale[j];
+        if (!this.gFall[j]) rod(pen, qx, qy, x, y, w, S, this.rod, this.seam, a);
         else {
           const k = smooth(this.clock / (M.fall * 0.6));
           const ex = X + this.g0x[j] * S;
           const ey = Y + this.g0y[j] * S;
-          if (k < 0.98) rod(pen, qx, qy, ex + (qx - ex) * k, ey + (qy - ey) * k, LOOK.rod * S, S, this.rod, this.seam, 1);
+          if (k < 0.98) rod(pen, qx, qy, ex + (qx - ex) * k, ey + (qy - ey) * k, w, S, this.rod, this.seam, 1);
         }
         continue;
       }
       const dir = this.bearing(qx, qy, X + this.g0x[j] * S, Y + this.g0y[j] * S, 0) + (this.gFall[j] ? (1 - a) * 0.9 : 0);
       const r = this.gRadius[j] * S * LOOK.head;
       if (this.gLeaf[j]) this.head(x, y, dir, r, this.cloth, a, NEUTRAL);
-      else this.peg(x, y, S, this.rod, a);
+      else this.peg(x, y, S * this.gScale[j], this.rod, a);
       if (this.gLabel[j] > 0) this.sprout(x, y, dir, r, this.gLeaf[j] === 1, this.gLabel[j], this.cloth, a);
     }
   }
@@ -208,7 +362,7 @@ export class DummyDraw extends DummyLayout {
     const x = this.sx(i);
     const y = this.sy(i);
     const dir = i === 0 ? 0 : this.bearing(this.sx(this.buf.parent[i]), this.sy(this.buf.parent[i]), x, y, this.buf.angle[i]);
-    const from = (i === 0 ? VIEW.bodyRadius : this.buf.kids[i] === 0 ? VIEW.headRadius : LOOK.peg) * S;
+    const from = (i === 0 ? VIEW.bodyRadius : knotAt(this.buf, i) ? LOOK.peg : VIEW.headRadius) * S;
     const len = LOOK.ghost * S;
     const bx = x + Math.sin(dir) * from;
     const by = y - Math.cos(dir) * from;
@@ -272,7 +426,7 @@ export class DummyDraw extends DummyLayout {
   private ring(s: Sprite, i: number, size: number, tint: number): void {
     s.visible = i >= 0 && this.drawn[i] > 0;
     if (!s.visible) return;
-    const r = this.buf.kids[i] > 0 && i > 0 ? LOOK.peg * this.camS.value * 1.5 : this.reach(i) * size;
+    const r = knotAt(this.buf, i) && i > 0 ? LOOK.peg * this.camS.value * this.buf.scale[i] * 1.5 : this.reach(i) * size;
     s.position.set(this.sx(i), this.sy(i));
     s.scale.set((r + RING_PAD) / RING_RADIUS);
     s.tint = tint;

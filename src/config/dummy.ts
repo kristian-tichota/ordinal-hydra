@@ -25,7 +25,26 @@ export const DUMMY_LIMITS: Readonly<Record<string, DummyLimit>> = {
 export const DUMMY_FIRST = "0(00)0(0)0";
 
 /** Most nodes a cut may leave above the body; larger regrowth is refused. */
-export const DUMMY_DRAWN = 240;
+export const DUMMY_DRAWN = 1500;
+
+/** Drawn picture limits: ends (heads and folded stubs), drawn nodes, and the deepest forced focus path. */
+export const DUMMY_FOLD = {
+  ends: 28,
+  nodes: 72,
+  path: 40,
+  /** Runs of more identical siblings always stack. */
+  splitMax: 8,
+  /** Single-child knots in a row after which each further link shrinks to the chain share of a ring. */
+  chainFrom: 2,
+  chain: 0.42,
+  /** Depth after which each level draws smaller and closer by the recede factor. */
+  recedeFrom: 5,
+  recede: 0.86,
+  /** Shadows drawn behind a stacked front copy, their spacing in world units, and their alphas. */
+  shadows: 3,
+  step: 13,
+  shadowAlpha: [0.46, 0.28, 0.15],
+} as const;
 
 /** Highest counter the player dials. */
 export const DUMMY_COUNTER_MAX = 12;

@@ -1,10 +1,10 @@
-import { DUMMY_LOOK as LOOK, DUMMY_MOTION as M, VIEW } from "../../config";
+import { DUMMY_FOLD as F, DUMMY_LOOK as LOOK, DUMMY_MOTION as M, VIEW } from "../../config";
 import { type Hit, dummyTerm } from "../../game/dummy";
 import type { Hy } from "../../math/cut";
 import { approach } from "../num";
-import { TreeBuf } from "../tree";
 import { DummyDraw } from "./draw";
-import { lay, sway } from "./layout";
+import { Laid } from "./fold";
+import { copyRoots, knotAt, sway } from "./layout";
 import { rod } from "./skin";
 
 const MAX = VIEW.maxNodes;
@@ -18,10 +18,11 @@ export class DummyGhost extends DummyDraw {
   protected ghostLevel = 0;
   /** The term the previewed action leads to, full and abbreviated. */
   protected nextTerm = NO_TERM;
-  private readonly ghost = new TreeBuf();
-  private readonly ghostIds = new Int32Array(MAX);
-  private readonly ghostIndex = new Map<number, number>();
+  private readonly ghostLaid = new Laid();
+  private readonly ghost = this.ghostLaid.buf;
+  /** Per ghost node: 1 for a drawn copy, else the copies that join its stack. */
   private readonly ghostNew = new Uint8Array(MAX);
+  private readonly ghostJoin = new Uint16Array(MAX);
   private readonly ghostCam = new Float64Array(3);
   private readonly ghostX = new Float32Array(MAX);
   private readonly ghostY = new Float32Array(MAX);
@@ -30,13 +31,15 @@ export class DummyGhost extends DummyDraw {
   private shownResult: Hy | null = null;
   private want: Hy | null = null;
   private wantHit: Hit | null = null;
+  private wantFocus = -1;
   private dwell = 0;
 
-  /** Asks to preview the hydra an action leaves, with the blow that makes it for a cut, or nothing. */
-  protected preview(result: Hy | null, hit: Hit | null): void {
+  /** Asks to preview the hydra an action leaves, with the blow that makes it for a cut and the node it focuses, or nothing. */
+  protected preview(result: Hy | null, hit: Hit | null, focus = -1): void {
     if (result === this.want) return;
     this.want = result;
     this.wantHit = hit;
+    this.wantFocus = focus;
     this.dwell = 0;
   }
 
@@ -58,8 +61,16 @@ export class DummyGhost extends DummyDraw {
     const cut = this.wantHit?.cut;
     this.ghostCopies = cut !== null && cut !== undefined && cut.fresh.size > 0;
     if (!this.ghostCopies) return;
-    lay(this.ghost, this.ghostIds, this.ghostIndex, want);
-    for (let i = 0; i < this.ghost.count; i++) this.ghostNew[i] = cut!.fresh.has(this.ghostIds[i]) ? 1 : 0;
+    const g = this.ghostLaid;
+    this.fold.lay(g, want, this.wantFocus);
+    for (let i = 0; i < this.ghost.count; i++) {
+      this.ghostNew[i] = cut!.fresh.has(g.ids[i]) ? 1 : 0;
+      this.ghostJoin[i] = 0;
+    }
+    for (const id of copyRoots(want, cut!.fresh, [])) {
+      const at = g.repOf.get(id);
+      if (at !== undefined && !g.indexOf.has(id) && !this.ghostNew[at] && g.run[at] > 1 && g.ids[at] !== id) this.ghostJoin[at]++;
+    }
     this.goalFor(this.ghost, this.ghostCam, false);
   }
 
@@ -75,9 +86,10 @@ export class DummyGhost extends DummyDraw {
     const S = this.ghostCam[2];
     const alpha = a * LOOK.ghostCopy;
     for (let i = 1; i < g.count; i++) {
+      if (this.ghostJoin[i] > 0) this.ghostShadows(i, X, Y, S, alpha);
       if (!this.ghostNew[i]) continue;
       const p = g.parent[i];
-      rod(this.pen, X + gx[p] * S, Y + gy[p] * S, X + gx[i] * S, Y + gy[i] * S, LOOK.rod * S, S, this.copy, this.copy, alpha);
+      rod(this.pen, X + gx[p] * S, Y + gy[p] * S, X + gx[i] * S, Y + gy[i] * S, LOOK.rod * S * g.scale[i], S, this.copy, this.copy, alpha);
     }
     for (let i = 1; i < g.count; i++) {
       if (!this.ghostNew[i]) continue;
@@ -85,9 +97,26 @@ export class DummyGhost extends DummyDraw {
       const x = X + gx[i] * S;
       const y = Y + gy[i] * S;
       const dir = this.bearing(X + gx[p] * S, Y + gy[p] * S, x, y, g.angle[i]);
-      if (g.kids[i] === 0) this.head(x, y, dir, g.radius[i] * S * LOOK.head, this.copy, alpha, -1);
-      else this.peg(x, y, S, this.copy, alpha);
-      if (g.kind[i] > 0) this.sprout(x, y, dir, g.radius[i] * S, g.kids[i] === 0, g.kind[i], this.copy, alpha, -1);
+      if (!knotAt(g, i)) this.head(x, y, dir, g.radius[i] * S * LOOK.head, this.copy, alpha, -1);
+      else this.peg(x, y, S * g.scale[i], this.copy, alpha);
+      if (g.kind[i] > 0) this.sprout(x, y, dir, g.radius[i] * S, !knotAt(g, i), g.kind[i], this.copy, alpha, -1);
+    }
+  }
+
+  /** Draws the shadow slots that the copies joining the stack at ghost node i fill. */
+  private ghostShadows(i: number, X: number, Y: number, S: number, alpha: number): void {
+    const g = this.ghost;
+    const p = g.parent[i];
+    const run = this.ghostLaid.run[i];
+    const top = Math.min(F.shadows, run - 1);
+    const px = X + this.ghostX[p] * S;
+    const py = Y + this.ghostY[p] * S;
+    const x = X + this.ghostX[i] * S;
+    const y = Y + this.ghostY[i] * S;
+    const s = S * g.scale[i];
+    for (let k = Math.max(1, Math.min(top, run - this.ghostJoin[i])); k <= top; k++) {
+      this.orbit(px, py, x, y, k * F.step * s);
+      this.shadow(px, py, this.ox, this.oy, knotAt(g, i), g.radius[i] * S * LOOK.head, s, this.copy, alpha);
     }
   }
 }

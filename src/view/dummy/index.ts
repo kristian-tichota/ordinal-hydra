@@ -2,7 +2,7 @@ import { sound } from "../../audio/sound";
 import { DUMMY_COUNTER_MAX, DUMMY_DRAWN, DUMMY_FIRST, DUMMY_HISTORY, DUMMY_LOOK as LOOK, DUMMY_START, SAVE_KEY } from "../../config";
 import { type DummyInfo, type DummyKit, type DummyTool, type Hit, LAW_OPTIONS, copiesOf, dummyTerm, fits, grow, kitOf, prune, relabel, sizeOf, strike, toolOpen } from "../../game/dummy";
 import type { State } from "../../game/state";
-import { type Hy, MARK, parse, spec } from "../../math/cut";
+import { type Hy, MARK, chainTo, parse, spec } from "../../math/cut";
 import type { HydraAtlas, Textures } from "../textures";
 import { AIM, COPY, QUIET, VANISH } from "./draw";
 import { DummyGhost } from "./ghost";
@@ -28,6 +28,8 @@ export class DummyShow extends DummyGhost {
   private onStage = false;
   private hydra: Hy;
   private n = 0;
+  /** Id of the node the picture stays open around: where the last change landed or the last opened stub. */
+  private focus = -1;
   private start: Snap;
   private readonly history: Snap[] = [];
   private kit = FIRST_KIT;
@@ -63,7 +65,7 @@ export class DummyShow extends DummyGhost {
     if (on === this.onStage) return;
     this.onStage = on;
     this.layer.visible = on;
-    if (on && !this.placed) this.load(this.hydra, null, -1);
+    if (on && !this.placed) this.load(this.hydra, null, -1, this.focus);
     if (!on && this.cursor !== "") this.canvas.style.cursor = this.cursor = "";
   }
 
@@ -83,7 +85,7 @@ export class DummyShow extends DummyGhost {
       this.hydra = this.start.hydra;
       this.n = this.start.n;
       this.history.length = 0;
-      if (this.placed) this.load(this.hydra, null, -1);
+      if (this.placed) this.load(this.hydra, null, -1, this.focus);
     }
     this.checked = true;
     this.refresh();
@@ -118,7 +120,7 @@ export class DummyShow extends DummyGhost {
     if (!last) return;
     this.hydra = last.hydra;
     this.n = last.n;
-    this.load(this.hydra, null, -1);
+    this.load(this.hydra, null, -1, this.focus);
     this.changed();
     sound.play("restore");
   }
@@ -126,7 +128,7 @@ export class DummyShow extends DummyGhost {
   /** Returns to the last build and its counter. */
   reset(): void {
     if (this.hydra === this.start.hydra && this.n === this.start.n) return;
-    this.commit(this.start.hydra, this.start.n, null, -1, false);
+    this.commit(this.start.hydra, this.start.n, null, -1, false, this.focus);
     sound.play("restore");
   }
 
@@ -137,16 +139,22 @@ export class DummyShow extends DummyGhost {
     const id = this.ids[i];
     const tool = this.info.tool;
     const sx = this.sx(i);
+    if (this.buf.stub[i]) {
+      this.focus = id;
+      this.load(this.hydra, null, -1, id);
+      this.version++;
+      return sound.play("grow", sx);
+    }
     if (BUILD.has(tool)) {
       const next = tool === "grow" ? grow(this.hydra, id, this.kit) : tool === "prune" ? prune(this.hydra, id) : relabel(this.hydra, id, this.kit);
       if (!next) return sound.play("miss", sx);
-      this.commit(next, this.n, null, -1, true);
+      this.commit(next, this.n, null, -1, true, this.focusAfter(id, null));
       return sound.play(tool === "grow" ? "grow" : tool === "prune" ? "fall" : "drip", sx);
     }
     const hit = this.aim(i);
     if (!hit || this.refused) return sound.play("miss", sx);
     const fall = hit.cut === null || (hit.cut.rule !== MARK && tool !== "drain") ? id : -1;
-    this.commit(hit.hydra, hit.n, hit.cut, fall, false);
+    this.commit(hit.hydra, hit.n, hit.cut, fall, false, this.focusAfter(id, hit));
     if (tool === "drain" || hit.cut?.rule === MARK) sound.play("drip", sx);
     else if (tool === "brand") sound.play("sear", sx);
     else sound.play(hit.cut ? "cut" : "fall", sx, hit.cut ? Math.min(6, Math.max(0, this.buf.depth[i] - 1)) : 0);
@@ -173,13 +181,24 @@ export class DummyShow extends DummyGhost {
     return at;
   }
 
-  private commit(hydra: Hy, n: number, cut: Hit["cut"], fall: number, build: boolean): void {
+  /** Returns the node a change at the node of id leaves in view: a cut's anchor, a pruned node's parent, else the node itself. */
+  private focusAfter(id: number, hit: Hit | null): number {
+    if (hit?.cut) return hit.cut.anchor;
+    if (hit || this.info.tool === "prune") {
+      const chain = chainTo(this.hydra, id);
+      return chain && chain.length >= 2 ? chain[chain.length - 2]!.id : this.hydra.id;
+    }
+    return id;
+  }
+
+  private commit(hydra: Hy, n: number, cut: Hit["cut"], fall: number, build: boolean, focus: number): void {
     this.history.push({ hydra: this.hydra, n: this.n });
     if (this.history.length > DUMMY_HISTORY) this.history.shift();
     this.hydra = hydra;
     this.n = n;
+    this.focus = focus;
     if (build) this.start = { hydra, n };
-    this.load(hydra, cut, fall);
+    this.load(hydra, cut, fall, focus);
     this.copiesPlayed = 0;
     this.changed();
     if (build) this.store();
@@ -223,12 +242,12 @@ export class DummyShow extends DummyGhost {
   /** Whether a tool acts on node i. */
   private target(i: number, tool: DummyTool): boolean {
     const { buf } = this;
-    if (tool === "grow") return true;
+    if (tool === "grow" || buf.stub[i]) return true;
     if (i === 0) return false;
     if (tool === "prune") return true;
     if (tool === "label") return buf.depth[i] >= 2;
     if (tool === "drain") return buf.kind[i] > 0;
-    return buf.kids[i] === 0;
+    return buf.kids[i] === 0 && !buf.stub[i];
   }
 
   /** Returns the blow the current tool lands on node i, marking it refused when too large or void. */
@@ -253,18 +272,19 @@ export class DummyShow extends DummyGhost {
     if (i < 0) return this.setCursor("");
     this.aimAt = i;
     const tool = this.info.tool;
+    if (this.buf.stub[i]) return this.setCursor("pointer");
     if (tool === "grow") {
       const next = grow(this.hydra, id, this.kit);
       this.refused = next === null;
       this.ghostAt = i;
-      this.preview(next, null);
+      this.preview(next, null, id);
     } else if (tool === "prune") {
       this.markBranch(i, VANISH);
-      this.preview(prune(this.hydra, id), null);
+      this.preview(prune(this.hydra, id), null, this.focusAfter(id, null));
     } else if (tool === "label") {
       this.labelAt = i;
       this.labelNext = this.buf.kind[i] >= this.kit.label ? 0 : this.buf.kind[i] + 1;
-      this.preview(relabel(this.hydra, id, this.kit), null);
+      this.preview(relabel(this.hydra, id, this.kit), null, id);
     } else this.markHit(i);
     this.setCursor(this.refused ? "not-allowed" : "pointer");
   }
@@ -274,7 +294,7 @@ export class DummyShow extends DummyGhost {
     const tool = this.info.tool;
     const counter = LAW_OPTIONS[this.info.law]!.law.kind === "lin";
     if (!hit) return;
-    if (!this.refused) this.preview(hit.hydra, hit);
+    if (!this.refused) this.preview(hit.hydra, hit, this.focusAfter(this.ids[i], hit));
     const c = hit.cut;
     if (tool === "drain") {
       this.labelAt = i;
@@ -286,10 +306,10 @@ export class DummyShow extends DummyGhost {
     const copies = copiesOf(LAW_OPTIONS[this.info.law]!.law, this.n, this.hydra);
     const shade = copies === 0 && c.rule !== MARK ? VANISH : COPY;
     for (const s of c.sources) {
-      const k = this.indexOf.get(s);
+      const k = this.repOf.get(s);
       if (k !== undefined && k !== i) this.mark[k] = shade;
     }
-    this.anchorAt = this.indexOf.get(c.anchor) ?? -1;
+    this.anchorAt = this.repOf.get(c.anchor) ?? -1;
     this.setTag(`×${copies}`);
   }
 

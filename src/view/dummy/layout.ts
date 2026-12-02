@@ -1,9 +1,10 @@
-import { DUMMY_LOOK as LOOK, DUMMY_MOTION as M, VIEW } from "../../config";
+import { DUMMY_FOLD as F, DUMMY_LOOK as LOOK, DUMMY_MOTION as M, VIEW } from "../../config";
 import type { Cut, Hy } from "../../math/cut";
 import { WAVE_RATE, waveTurn } from "../motion";
 import { smooth } from "../num";
 import { Spring } from "../spring";
-import { TreeBuf } from "../tree";
+import type { TreeBuf } from "../tree";
+import { DummyFold, Laid } from "./fold";
 
 const MAX = VIEW.maxNodes;
 const MIN_DUR = 0.01;
@@ -14,9 +15,16 @@ const BUD = 0.45;
 
 /** The dummy's laid-out tree by node ids, gliding from the pose last drawn to the next layout. */
 export class DummyLayout {
-  protected buf = new TreeBuf();
-  protected ids = new Int32Array(MAX);
-  protected indexOf = new Map<number, number>();
+  protected readonly fold = new DummyFold();
+  private laid = new Laid();
+  private back = new Laid();
+  protected buf = this.laid.buf;
+  protected ids = this.laid.ids;
+  protected indexOf = this.laid.indexOf;
+  /** Drawn node standing for each node id, hidden ones included. */
+  protected repOf = this.laid.repOf;
+  /** Copies each drawn node stands for. */
+  protected run = this.laid.run;
   /** World position before the sway, alpha, and growth of each node this frame. */
   protected readonly px = new Float32Array(MAX);
   protected readonly py = new Float32Array(MAX);
@@ -46,6 +54,7 @@ export class DummyLayout {
   protected readonly gLeaf = new Uint8Array(MAX);
   protected readonly gLabel = new Uint8Array(MAX);
   protected readonly gRadius = new Float32Array(MAX);
+  protected readonly gScale = new Float32Array(MAX);
   protected readonly camX = new Spring();
   protected readonly camY = new Spring();
   protected readonly camS = new Spring();
@@ -60,9 +69,12 @@ export class DummyLayout {
   /** Times at which the copies of the last cut leave their originals. */
   protected readonly copyAt = new Float32Array(COPIES);
   protected copies = 0;
-  private back = new TreeBuf();
-  private backIds = new Int32Array(MAX);
-  private backIndex = new Map<number, number>();
+  /** Copies that join a stack: the stack, the node they leave, their start, and their shadow slot. */
+  protected flyers = 0;
+  protected readonly flyTo = new Int16Array(COPIES);
+  protected readonly flyFrom = new Int16Array(COPIES);
+  protected readonly flyAt = new Float32Array(COPIES);
+  protected readonly flySlot = new Uint8Array(COPIES);
   private readonly fromX = new Float32Array(MAX);
   private readonly fromY = new Float32Array(MAX);
   private readonly oldX = new Float32Array(MAX);
@@ -92,34 +104,35 @@ export class DummyLayout {
     if (this.placed) this.frame(true);
   }
 
-  /** Lays out root and glides to it; copies of a cut unroll from their originals and the head of fall drops. */
-  protected load(root: Hy, cut: Cut | null, fall: number): void {
-    const oldBuf = this.buf;
-    const oldIds = this.ids;
-    const oldIndex = this.indexOf;
+  /** Lays out root folded around the node of id focus and glides to it; copies of a cut unroll from their originals and the head of fall drops. */
+  protected load(root: Hy, cut: Cut | null, fall: number, focus: number): void {
+    const old = this.laid;
+    const oldBuf = old.buf;
     const oldCount = this.placed ? oldBuf.count : 0;
-    this.buf = this.back;
-    this.ids = this.backIds;
-    this.indexOf = this.backIndex;
-    this.back = oldBuf;
-    this.backIds = oldIds;
-    this.backIndex = oldIndex;
+    this.laid = this.back;
+    this.back = old;
+    this.buf = this.laid.buf;
+    this.ids = this.laid.ids;
+    this.indexOf = this.laid.indexOf;
+    this.repOf = this.laid.repOf;
+    this.run = this.laid.run;
     this.oldX.set(this.px);
     this.oldY.set(this.py);
     this.oldWX.set(this.wx);
     this.oldWY.set(this.wy);
-    lay(this.buf, this.ids, this.indexOf, root);
+    this.fold.lay(this.laid, root, focus);
     const order = cut ? stageOrder(cut) : null;
     const leaving = cut ? Math.max(1, cut.stages.length - 1) : 1;
     const step = Math.min(M.step, M.span / leaving);
     const { buf, ids, fromX, fromY, delay, dur, entry } = this;
     for (let i = 0; i < buf.count; i++) {
-      const old = oldIndex.get(ids[i]);
+      const was = old.indexOf.get(ids[i]);
+      const from = old.repOf.get(ids[i]);
       entry[i] = 0;
-      this.bare[i] = old !== undefined && old < oldCount && oldBuf.kids[old] > 0 && buf.kids[i] === 0 ? 1 : 0;
-      if (old !== undefined && old < oldCount) {
-        fromX[i] = this.oldX[old];
-        fromY[i] = this.oldY[old];
+      this.bare[i] = was !== undefined && was < oldCount && knotAt(oldBuf, was) && !knotAt(buf, i) ? 1 : 0;
+      if (from !== undefined && from < oldCount) {
+        fromX[i] = this.oldX[from];
+        fromY[i] = this.oldY[from];
         delay[i] = cut ? M.lead : 0;
         dur[i] = M.glide;
       } else if (cut && cut.fresh.has(ids[i])) {
@@ -137,18 +150,38 @@ export class DummyLayout {
     for (let i = 0; i < buf.count; i++) if (entry[i] === 2) this.leaveFrom(i, cut!.fresh.get(ids[i])!);
     this.copies = 0;
     if (cut) for (let k = 1; k < cut.stages.length && this.copies < COPIES; k++) this.copyAt[this.copies++] = M.first + (k - 1) * step;
-    this.collect(oldBuf, oldIds, oldCount, fall);
+    this.flyers = 0;
+    if (cut) this.stackCopies(root, cut, order!, step);
+    this.collect(old, oldCount, fall);
     this.clock = 0;
     this.settle = this.gone > 0 ? Math.max(M.fall, M.fade) : 0;
     for (let i = 0; i < buf.count; i++) this.settle = Math.max(this.settle, delay[i] + dur[i]);
+    for (let f = 0; f < this.flyers; f++) this.settle = Math.max(this.settle, this.flyAt[f] + M.unroll);
     this.frame(!this.placed);
     if (!this.placed) this.advance(0);
     this.placed = true;
   }
 
+  /** Lists the copies of a cut that land hidden in a stack or stub, each leaving the node that stands for its original. */
+  private stackCopies(root: Hy, cut: Cut, order: Map<number, number>, step: number): void {
+    for (const id of copyRoots(root, cut.fresh, [])) {
+      const to = this.repOf.get(id);
+      if (this.indexOf.has(id) || to === undefined || to === 0 || this.flyers >= COPIES) continue;
+      const f = this.flyers++;
+      this.flyTo[f] = to;
+      this.flyFrom[f] = this.repOf.get(cut.fresh.get(id)!) ?? this.buf.parent[to];
+      this.flyAt[f] = M.first + ((order.get(id) ?? 1) - 1) * step;
+    }
+    for (let f = 0; f < this.flyers; f++) {
+      let later = 0;
+      for (let g = 0; g < this.flyers; g++) if (this.flyTo[g] === this.flyTo[f] && this.flyAt[g] > this.flyAt[f]) later++;
+      this.flySlot[f] = Math.max(1, Math.min(F.shadows, this.run[this.flyTo[f]] - 1 - later));
+    }
+  }
+
   /** Starts a copy where its original stands when the copy leaves. */
   private leaveFrom(i: number, source: number): void {
-    const s = this.indexOf.get(source);
+    const s = this.repOf.get(source);
     if (s === undefined || this.entry[s] === 2) {
       const p = this.buf.parent[i];
       this.fromX[i] = this.buf.x[p];
@@ -160,8 +193,9 @@ export class DummyLayout {
     this.fromY[i] = this.fromY[s] + (this.buf.y[s] - this.fromY[s]) * e;
   }
 
-  /** Records the nodes of the old tree that the new one lacks. */
-  private collect(oldBuf: TreeBuf, oldIds: Int32Array, oldCount: number, fall: number): void {
+  /** Records the drawn nodes of the old tree that the new one no longer draws; hidden ones head for their stand-in. */
+  private collect(old: Laid, oldCount: number, fall: number): void {
+    const { buf: oldBuf, ids: oldIds } = old;
     this.gone = 0;
     this.goneOf[0] = -1;
     for (let o = 1; o < oldCount; o++) {
@@ -175,13 +209,14 @@ export class DummyLayout {
       const live = this.indexOf.get(oldIds[p]);
       this.gLive[j] = live ?? -1;
       this.gUp[j] = live === undefined ? this.goneOf[p] : -1;
-      this.gAnchor[j] = live ?? (this.gUp[j] >= 0 ? this.gAnchor[this.gUp[j]] : 0);
+      this.gAnchor[j] = this.repOf.get(oldIds[o]) ?? live ?? (this.gUp[j] >= 0 ? this.gAnchor[this.gUp[j]] : 0);
       this.g0x[j] = this.oldWX[o];
       this.g0y[j] = this.oldWY[o];
       this.gFall[j] = oldIds[o] === fall ? 1 : 0;
-      this.gLeaf[j] = oldBuf.kids[o] === 0 ? 1 : 0;
+      this.gLeaf[j] = knotAt(oldBuf, o) ? 0 : 1;
       this.gLabel[j] = oldBuf.kind[o];
       this.gRadius[j] = oldBuf.radius[o];
+      this.gScale[j] = oldBuf.scale[o];
     }
   }
 
@@ -281,24 +316,18 @@ export function sway(count: number, parent: Int16Array, depth: Uint8Array, x: Fl
   }
 }
 
-/** Builds the tree buffer of root keyed by node id and lays it out. */
-export function lay(buf: TreeBuf, ids: Int32Array, indexOf: Map<number, number>, root: Hy): void {
-  buf.reset();
-  indexOf.clear();
-  ids[0] = root.id;
-  indexOf.set(root.id, 0);
-  const walk = (n: Hy, parent: number): void => {
-    for (const k of n.kids) {
-      const i = buf.child(parent, k.label);
-      if (i < 0) continue;
-      ids[i] = k.id;
-      indexOf.set(k.id, i);
-      walk(k, i);
-    }
-  };
-  walk(root, 0);
-  buf.rekey(true);
-  buf.layout();
+/** Appends to out the ids of the fresh nodes whose parents are not fresh: the top of each copy. */
+export function copyRoots(n: Hy, fresh: ReadonlyMap<number, number>, out: number[]): number[] {
+  for (const k of n.kids) {
+    if (fresh.has(k.id)) out.push(k.id);
+    else copyRoots(k, fresh, out);
+  }
+  return out;
+}
+
+/** Whether drawn node i is a knot: it carries drawn children or stands for a folded branch. */
+export function knotAt(buf: TreeBuf, i: number): boolean {
+  return buf.kids[i] > 0 || buf.stub[i] === 1;
 }
 
 /** Returns the stage at which each fresh node of a cut first appears. */

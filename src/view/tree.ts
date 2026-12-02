@@ -45,6 +45,12 @@ export class TreeBuf {
   readonly rank = new Int16Array(MAX);
   /** Hash of each subtree's shape, including descendant copy counts. */
   readonly shape = new Int32Array(MAX);
+  /** Extra width each node keeps beside itself, in world units, and the factor on its laid-out size. */
+  readonly room = new Float32Array(MAX);
+  readonly scale = new Float32Array(MAX);
+  /** Distance of each node from the body before scaling, read instead of the depth rings when rings is set. */
+  readonly ringAt = new Float32Array(MAX);
+  rings = false;
   private readonly first = new Int16Array(MAX);
   private readonly next = new Int16Array(MAX);
   private readonly perm = new Int16Array(MAX);
@@ -56,6 +62,7 @@ export class TreeBuf {
     this.count = 0;
     this.truncated = false;
     this.focus = -1;
+    this.rings = false;
     return this.push(-1, PLAIN, ROOT_KEY);
   }
 
@@ -71,6 +78,8 @@ export class TreeBuf {
     this.key[i] = key;
     this.kids[i] = 0;
     this.stub[i] = 0;
+    this.room[i] = 0;
+    this.scale[i] = 1;
     this.times[i] = 1;
     this.mult[i] = 1;
     return i;

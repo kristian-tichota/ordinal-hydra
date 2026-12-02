@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { DUMMY_FIRST, DUMMY_FOLD as F } from "../../src/config";
+import { sizeOf } from "../../src/game/dummy";
+import { type Hy, parse } from "../../src/math/cut";
+import { DummyFold, Laid } from "../../src/view/dummy/fold";
+
+const fold = new DummyFold();
+const lay = (root: Hy, focus = root.id): Laid => {
+  const out = new Laid();
+  fold.lay(out, root, focus);
+  return out;
+};
+const all = (h: Hy, out: Hy[] = []): Hy[] => {
+  out.push(h);
+  for (const k of h.kids) all(k, out);
+  return out;
+};
+const ends = (l: Laid): number => {
+  let e = 0;
+  for (let i = 1; i < l.buf.count; i++) if (l.buf.kids[i] === 0) e++;
+  return e;
+};
+
+/** Returns a dummy of n distinct root necks, the k-th carrying k heads under a knot. */
+const wide = (n: number): Hy => parse(Array.from({ length: n }, (_, k) => `0(0(${"0".repeat(k + 1)}))`).join(""));
+
+describe("dummy fold", () => {
+  it("draws every node of a build", () => {
+    for (const spec of [DUMMY_FIRST, "0(0(00)0(0(00)))0(0(0(0)0)0)0(0(0)0)0(00)"]) {
+      const root = parse(spec);
+      const l = lay(root);
+      expect(l.indexOf.size).toBe(root.size);
+    }
+  });
+
+  it("stacks a long run of identical copies behind its oldest member", () => {
+    const root = parse("0(00)".repeat(F.splitMax + 4));
+    const l = lay(root);
+    expect(l.buf.count).toBe(4);
+    expect(l.run[1]).toBe(F.splitMax + 4);
+    expect(l.ids[1]).toBe(Math.min(...root.kids.map((k) => k.id)));
+    for (const n of all(root)) expect(l.repOf.has(n.id)).toBe(true);
+  });
+
+  it("keeps a grown dummy within the drawn limits and its focus open", () => {
+    const root = wide(20);
+    expect(sizeOf(root)).toBeGreaterThan(3 * F.nodes);
+    const l = lay(root);
+    expect(ends(l)).toBeLessThanOrEqual(F.ends);
+    expect(l.buf.count).toBeLessThanOrEqual(F.nodes);
+    const deep = all(root).reduce((a, b) => (b.id > a.id ? b : a));
+    const focused = lay(root, deep.id);
+    expect(focused.repOf.get(deep.id)).toBeDefined();
+    let at = focused.repOf.get(deep.id)!;
+    while (at > 0) {
+      expect(focused.buf.stub[at]).toBe(0);
+      at = focused.buf.parent[at];
+    }
+  });
+
+  it("shortens links deep in a single-child chain", () => {
+    const l = lay(parse("0(0(0(0(0(0)))))"));
+    const step = (i: number): number => l.buf.ringAt[i] - l.buf.ringAt[i - 1];
+    expect(step(5)).toBeLessThan(step(2) * 0.6);
+    expect(step(2)).toBeGreaterThan(0);
+  });
+});

@@ -9,6 +9,14 @@ const KNOT_ROOM = 3 * VIEW.headRadius;
 const RINGS = new Float32Array(64);
 for (let d = 1; d < RINGS.length; d++) RINGS[d] = RINGS[d - 1] + VIEW.ring * Math.max(VIEW.ringMin, VIEW.ringShrink ** (d - 1));
 
+/** Returns the ring spacing between depth d − 1 and depth d. */
+export function ringStep(d: number): number {
+  const k = Math.max(1, Math.min(d, RINGS.length - 1));
+  return RINGS[k] - RINGS[k - 1];
+}
+
+const ringOf = (buf: TreeBuf, i: number): number => (buf.rings ? buf.ringAt[i] : RINGS[buf.depth[i]]);
+
 /** Places nodes on depth rings of an upward fan so that no two nodes overlap. */
 export class FanLayout {
   private readonly first = new Int16Array(MAX);
@@ -66,18 +74,19 @@ export class FanLayout {
       const p = buf.parent[i];
       const w = Math.log2(this.load[i]);
       const leaf = buf.kids[i] === 0;
-      buf.radius[i] = leaf ? VIEW.headRadius * (buf.times[i] > 1 ? 1.1 + MEGA * Math.min(MEGA_LOG, Math.log10(buf.times[i])) : 1) : VIEW.knotRadius * Math.min(1.6, 1 + 0.12 * w);
+      buf.radius[i] = buf.scale[i] * (leaf ? VIEW.headRadius * (buf.times[i] > 1 ? 1.1 + MEGA * Math.min(MEGA_LOG, Math.log10(buf.times[i])) : 1) : VIEW.knotRadius * Math.min(1.6, 1 + 0.12 * w));
       buf.thick[i] = VIEW.neckWidth * Math.min(2.6, 1 + 0.32 * w);
       if (leaf) this.maxLeafR[p] = Math.max(this.maxLeafR[p], buf.radius[i]);
       const rows = leaf && this.staggers(p) ? VIEW.staggerRows : 1;
       const label = buf.kind[i];
-      const own = (2 * buf.radius[i] + VIEW.gap + (leaf ? LEAF_ROOM * label * buf.radius[i] : 0)) / RINGS[buf.depth[i]];
+      const ring = ringOf(buf, i);
+      const own = (2 * buf.radius[i] + VIEW.gap + (leaf ? LEAF_ROOM * label * buf.radius[i] : 0) + buf.room[i]) / ring;
       this.own[i] = own;
       this.row[i] = rows > 1 ? buf.rank[i] & 1 : 0;
       if (rows > 1) this.reserve[p] = Math.max(this.reserve[p], own * (1 - 1 / rows));
       this.padStagger(buf, i);
       this.share[i] += this.reserve[i];
-      if (label > 0 && !leaf) this.share[i] += KNOT_ROOM / RINGS[buf.depth[i]];
+      if (label > 0 && !leaf) this.share[i] += (KNOT_ROOM * buf.scale[i]) / ring;
       this.span[i] = Math.max(own / rows, this.share[i]);
       this.share[p] += this.span[i];
     }
@@ -131,7 +140,7 @@ export class FanLayout {
     buf.y[0] = 0;
     for (let i = 0; i < n; i++) {
       if (i > 0) {
-        const r = RINGS[buf.depth[i]] * scale + this.offset[i];
+        const r = ringOf(buf, i) * scale + this.offset[i];
         buf.x[i] = Math.sin(buf.angle[i]) * r;
         buf.y[i] = -Math.cos(buf.angle[i]) * r;
       }

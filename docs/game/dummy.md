@@ -8,6 +8,14 @@ The Dummy tab opens once a puzzle is solved or an Arena tier is won. While it is
 - Every change glides from the drawn pose to the new layout. A cut head drops and fades; each regrown copy leaves its original in turn, in a pastel tint of the action colour, and settles into its place. The camera holds while the dummy fits.
 - Pointing at a target previews the action: the cut head fades, the part that regrows turns pastel blue (faded when it regrows zero times), a ring marks where the copies attach, and a tag shows `×r`, `+1`, or `label −1`. After a short rest the new copies fade in as eyeless pastel ghosts where they will land; a click unrolls the real copies onto them. The ghost fades out and back in between heads, hides while a change moves, and never shows for a refused cut. Grow shows a ghost head, Prune fades the branch, Label shows the next mini-hydra. Refused actions show a pale ring.
 
+## Folding
+
+The picture stays within the drawn limits of `DUMMY_FOLD`; the hydra itself is never changed.
+
+- A run of identical siblings stands as one front copy with up to three paler shadows fanned behind it, and a `×n` badge from four copies on. Runs of at most `splitMax` copies are drawn in full while they fit. Regrown copies peel off the front into the stack one by one.
+- Past the limits, branches far from the focus fold into stubs: a rod between two bowed threads, ending in a button. The focus is where the last change landed; clicking a stub with any tool makes it the focus and opens it.
+- Links deep in a single-child chain shorten, and levels past `recedeFrom` draw smaller and closer, so deeply nested necks recede.
+
 ## Ordinal
 
 The ordinal the dummy stands for sits under its post in the Playground's label style: Cantor normal form for a plain dummy (the Kirby–Paris ordinal), the Buchholz term as written for a labelled one, both in the main game's notation. A collapse outside normal form stays written out, so `ψ(ψ(Ω₂))` does not shrink to its value `ψ(Ω)`; a different hydra always shows a different term. It changes when a change starts to unroll. While an action is hovered, its result follows after an arrow (`term → next`), fading with the ghost. A long term shrinks to fit and then abbreviates its nested slots to "…".
@@ -23,7 +31,7 @@ The ordinal the dummy stands for sits under its post in the Playground's label s
 | Brand | A plain head on a root neck falls without regrowth; `n` + 1 | An armed puzzle with Brand, or a Torch opponent beaten |
 | Drain | Lowers a label by one without regrowth | A puzzle with Drain solved and labels open |
 
-Cuts follow the puzzle engine (`src/math/cut.ts`): a plain head regrows `r` copies of its trimmed parent, a labelled head grafts `r` nested copies under the Buchholz rule. A cut that would leave more than 240 nodes is refused. Undo (`Z`) steps back; Reset returns to the last build and its counter.
+Cuts follow the puzzle engine (`src/math/cut.ts`): a plain head regrows `r` copies of its trimmed parent, a labelled head grafts `r` nested copies under the Buchholz rule. A cut that would leave more than `DUMMY_DRAWN` nodes is refused. Undo (`Z`) steps back; Reset returns to the last build and its counter.
 
 ## Regrowth
 
@@ -32,14 +40,5 @@ Cuts follow the puzzle engine (`src/math/cut.ts`): a plain head regrows `r` copi
 ## Size Limit
 
 The build limit is the largest that any reached Playground milestone grants (`src/config/dummy.ts`); regrowth may exceed it, but Grow may not.
-
-| Milestone | Nodes | Depth | Labels |
-| --- | --- | --- | --- |
-| none | 8 | 2 | — |
-| `ω²`, `ω³` | 10, 12 | 2 | — |
-| `ω^ω`, `ω^(ω+1)` | 14, 16 | 3 | — |
-| `ε₀`, `Γ₀` | 18, 20 | 5 | `Ω` |
-| Ackermann ordinal, TREE(3) | 22, 24 | 6 | `Ω` |
-| Bachmann–Howard | 28 | 7 | `Ω`, `Ω₂` |
 
 A solved puzzle with labelled heads also opens its labels. The build is kept in the browser and dropped when it no longer fits the save.

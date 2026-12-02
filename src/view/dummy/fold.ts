@@ -1,0 +1,251 @@
+import { DUMMY_DRAWN, DUMMY_FOLD as F, VIEW } from "../../config";
+import { type Hy, chainTo } from "../../math/cut";
+import { ringStep } from "../layout";
+import { TreeBuf } from "../tree";
+
+const MAX = VIEW.maxNodes;
+const CAP = DUMMY_DRAWN + 2;
+const BUCKETS = 256;
+
+/** A drawn dummy: its tree, node ids, drawn index by id, nearest drawn stand-in by id, and copies per drawn node. */
+export class Laid {
+  readonly buf = new TreeBuf();
+  readonly ids = new Int32Array(MAX);
+  readonly indexOf = new Map<number, number>();
+  readonly repOf = new Map<number, number>();
+  readonly run = new Uint16Array(MAX);
+}
+
+/** Returns the end of the run of identical siblings that starts at kids[a]. */
+function runEnd(kids: readonly Hy[], a: number): number {
+  let b = a + 1;
+  while (b < kids.length && kids[b]!.key === kids[a]!.key) b++;
+  return b;
+}
+
+/** Returns the oldest member of kids[a..b). */
+function eldest(kids: readonly Hy[], a: number, b: number): Hy {
+  let front = kids[a]!;
+  for (let k = a + 1; k < b; k++) if (kids[k]!.id < front.id) front = kids[k]!;
+  return front;
+}
+
+function hide(repOf: Map<number, number>, h: Hy, at: number): void {
+  repOf.set(h.id, at);
+  for (const k of h.kids) hide(repOf, k, at);
+}
+
+/** Folds a dummy into its drawn picture: identical siblings stack behind one front copy, branches far from the focus fold into stubs, and long single-child chains shorten. */
+export class DummyFold {
+  private readonly front: Hy[] = [];
+  private readonly parent = new Int32Array(CAP);
+  private readonly depth = new Int32Array(CAP);
+  private readonly first = new Int32Array(CAP);
+  private readonly last = new Int32Array(CAP);
+  private readonly next = new Int32Array(CAP);
+  private readonly kids = new Int32Array(CAP);
+  private readonly run = new Int32Array(CAP);
+  private readonly dist = new Int32Array(CAP);
+  private readonly open = new Uint8Array(CAP);
+  private readonly split = new Uint8Array(CAP);
+  private readonly path = new Uint8Array(CAP);
+  private readonly seen = new Uint8Array(CAP);
+  private readonly queue = new Int32Array(CAP);
+  private readonly order = new Int32Array(CAP);
+  private readonly head = new Int32Array(BUCKETS);
+  private readonly tail = new Int32Array(BUCKETS);
+  private readonly single = new Uint8Array(MAX);
+  private count = 0;
+  private ends = 0;
+  private nodes = 0;
+
+  /** Writes the drawn picture of root into out, keeping the node of id focus and its path open. */
+  lay(out: Laid, root: Hy, focus: number): void {
+    this.count = 0;
+    this.add(-1, root, 1);
+    this.grow(0);
+    this.choose(this.resolve(root, focus));
+    this.emit(out, root);
+    this.shape(out);
+  }
+
+  private add(parent: number, front: Hy, run: number): number {
+    if (this.count >= CAP) return -1;
+    const s = this.count++;
+    this.front[s] = front;
+    this.parent[s] = parent;
+    this.depth[s] = parent < 0 ? 0 : this.depth[parent] + 1;
+    this.first[s] = this.last[s] = this.next[s] = -1;
+    this.kids[s] = 0;
+    this.run[s] = run;
+    this.open[s] = this.split[s] = this.path[s] = 0;
+    if (parent < 0) return s;
+    if (this.last[parent] < 0) this.first[parent] = s;
+    else this.next[this.last[parent]] = s;
+    this.last[parent] = s;
+    this.kids[parent]++;
+    return s;
+  }
+
+  /** Adds one stacked node per run of identical children below s, recursing into each run's oldest member. */
+  private grow(s: number): void {
+    const kids = this.front[s]!.kids;
+    for (let a = 0; a < kids.length; ) {
+      const b = runEnd(kids, a);
+      const c = this.add(s, eldest(kids, a, b), b - a);
+      if (c < 0) return;
+      this.grow(c);
+      a = b;
+    }
+  }
+
+  /** Returns the stacked node standing for the node of id focus, cut to the forced path depth. */
+  private resolve(root: Hy, focus: number): number {
+    const chain = focus === root.id ? null : chainTo(root, focus);
+    let s = 0;
+    for (let d = 1; chain && d < chain.length && d <= F.path; d++) {
+      const key = chain[d]!.key;
+      let c = this.first[s];
+      while (c >= 0 && this.front[c]!.key !== key) c = this.next[c];
+      if (c < 0) break;
+      s = c;
+    }
+    return s;
+  }
+
+  private enqueue(s: number, d: number): number {
+    const b = Math.min(BUCKETS - 1, d);
+    this.dist[s] = b;
+    this.queue[s] = -1;
+    if (this.tail[b] < 0) this.head[b] = s;
+    else this.queue[this.tail[b]] = s;
+    this.tail[b] = s;
+    return b;
+  }
+
+  /** Opens the focus path, then nodes nearest the focus within the limits, then splits stacks that still fit. */
+  private choose(focus: number): void {
+    for (let s = focus; s >= 0; s = this.parent[s]) this.path[s] = 1;
+    this.head.fill(-1);
+    this.tail.fill(-1);
+    this.ends = 1;
+    this.nodes = 1;
+    this.enqueue(0, 0);
+    for (let d = 0; d < BUCKETS; ) {
+      const s = this.head[d];
+      if (s < 0) {
+        d++;
+        continue;
+      }
+      this.head[d] = this.queue[s];
+      if (this.head[d] < 0) this.tail[d] = -1;
+      const k = this.kids[s];
+      if (k === 0 || (!this.path[s] && (this.ends + k - 1 > F.ends || this.nodes + k > F.nodes))) continue;
+      this.open[s] = 1;
+      this.ends += k - 1;
+      this.nodes += k;
+      const step = s === focus || !this.path[s] ? 1 : 2;
+      for (let c = this.first[s]; c >= 0; c = this.next[c]) d = Math.min(d, this.enqueue(c, this.path[c] ? 0 : this.dist[s] + step));
+    }
+    this.splitStacks();
+  }
+
+  private splitStacks(): void {
+    let n = 0;
+    this.seen[0] = 1;
+    for (let s = 1; s < this.count; s++) {
+      const p = this.parent[s];
+      this.seen[s] = this.seen[p] && this.open[p] ? 1 : 0;
+      if (this.seen[s] && this.run[s] > 1 && this.run[s] <= F.splitMax) this.order[n++] = s;
+    }
+    const { depth, dist } = this;
+    this.order.subarray(0, n).sort((a, b) => depth[b] - depth[a] || dist[a] - dist[b] || a - b);
+    for (let j = 0; j < n; j++) {
+      const c = this.order[j];
+      const more = this.run[c] - 1;
+      const e = more * this.endsOf(c);
+      const m = more * this.nodesOf(c);
+      if (this.ends + e > F.ends || this.nodes + m > F.nodes) continue;
+      this.split[c] = 1;
+      this.ends += e;
+      this.nodes += m;
+    }
+  }
+
+  private endsOf(s: number): number {
+    if (!this.open[s]) return 1;
+    let e = 0;
+    for (let c = this.first[s]; c >= 0; c = this.next[c]) e += (this.split[c] ? this.run[c] : 1) * this.endsOf(c);
+    return e;
+  }
+
+  private nodesOf(s: number): number {
+    if (!this.open[s]) return 1;
+    let m = 1;
+    for (let c = this.first[s]; c >= 0; c = this.next[c]) m += (this.split[c] ? this.run[c] : 1) * this.nodesOf(c);
+    return m;
+  }
+
+  private emit(out: Laid, root: Hy): void {
+    out.buf.reset();
+    out.indexOf.clear();
+    out.repOf.clear();
+    out.ids[0] = root.id;
+    out.indexOf.set(root.id, 0);
+    out.repOf.set(root.id, 0);
+    out.run[0] = 1;
+    this.emitKids(out, 0, root, 0);
+  }
+
+  /** Emits the children of h, drawn at i and standing for stacked node s: split runs in full, others as their oldest member. */
+  private emitKids(out: Laid, s: number, h: Hy, i: number): void {
+    const kids = h.kids;
+    for (let a = 0, c = this.first[s]; a < kids.length && c >= 0; c = this.next[c]) {
+      const b = runEnd(kids, a);
+      if (this.split[c]) for (let k = a; k < b; k++) this.place(out, c, kids[k]!, i, 1);
+      else {
+        const front = eldest(kids, a, b);
+        const j = this.place(out, c, front, i, b - a);
+        for (let k = a; k < b; k++) if (kids[k] !== front) hide(out.repOf, kids[k]!, j);
+      }
+      a = b;
+    }
+  }
+
+  private place(out: Laid, s: number, h: Hy, parent: number, copies: number): number {
+    const i = out.buf.child(parent, h.label);
+    if (i < 0) {
+      hide(out.repOf, h, parent);
+      return parent;
+    }
+    out.ids[i] = h.id;
+    out.indexOf.set(h.id, i);
+    out.repOf.set(h.id, i);
+    out.run[i] = copies;
+    if (h.kids.length === 0 || this.open[s]) this.emitKids(out, s, h, i);
+    else {
+      out.buf.stub[i] = 1;
+      for (const k of h.kids) hide(out.repOf, k, i);
+    }
+    return i;
+  }
+
+  /** Sets ring distances and sizes, receding past a depth and shortening links deep in single-child chains, and room for stack shadows; then lays out. */
+  private shape(out: Laid): void {
+    const { buf, run } = out;
+    buf.rekey(true);
+    buf.rings = true;
+    buf.ringAt[0] = 0;
+    this.single[0] = 0;
+    for (let i = 1; i < buf.count; i++) {
+      const p = buf.parent[i];
+      const chained = p > 0 && buf.kids[p] === 1 && buf.stub[p] === 0 && buf.kind[p] === 0;
+      const size = F.recede ** Math.max(0, buf.depth[i] - F.recedeFrom);
+      this.single[i] = chained ? this.single[p] + 1 : 0;
+      buf.scale[i] = size;
+      buf.ringAt[i] = buf.ringAt[p] + ringStep(buf.depth[i]) * size * (this.single[i] > F.chainFrom ? F.chain : 1);
+      buf.room[i] = Math.min(F.shadows, run[i] - 1) * F.step * size;
+    }
+    buf.layout();
+  }
+}
