@@ -107,6 +107,7 @@ export class DummyLayout {
     this.vy = y;
     this.vw = w;
     this.vh = h;
+    this.fold.aspect = w / Math.max(1, h);
     if (this.placed) this.frame(true);
   }
 

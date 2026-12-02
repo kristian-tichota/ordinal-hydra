@@ -84,12 +84,17 @@ describe("dummy fold", () => {
     expect(lay(root, focus.id).buf.count).toBeGreaterThan(40);
   });
 
-  it("keeps the window above a trunk from hanging below the body", () => {
+  it("forms a trunk below a focus past the open depth and keeps its crown above the body", () => {
     const b = "0(0(00)0(00)0(000)0(0(00))0(00)0)";
-    const root = parse(`00(0(0(0(0(${b}${b}0)))))0`);
+    const root = parse(`00(${"0(0(00)".repeat(10)}${b}${b}0${"0)".repeat(10)})0`);
     const focus = all(root).find((n) => n.kids.length === 6)!;
     const l = lay(root, focus.id);
-    for (let i = 1; i < l.buf.count; i++) expect(l.buf.y[i]).toBeLessThan(VIEW.bodyRadius);
+    let beads = 0;
+    for (let i = 1; i < l.buf.count; i++) {
+      expect(l.buf.y[i]).toBeLessThan(VIEW.bodyRadius);
+      if (l.buf.stub[i] && l.buf.kids[i] === 1) beads++;
+    }
+    expect(beads).toBeGreaterThan(0);
   });
 
   it("shortens links deep in a single-child chain", () => {

@@ -1,4 +1,4 @@
-import { DUMMY_DRAWN, DUMMY_FOLD as F, VIEW } from "../../config";
+import { DUMMY_DRAWN, DUMMY_FOLD as F, DUMMY_LOOK as LOOK, VIEW } from "../../config";
 import { type Hy, chainTo } from "../../math/cut";
 import { clamp } from "../num";
 import { TreeBuf } from "../tree";
@@ -76,8 +76,11 @@ export class DummyFold {
   private nodes = 0;
   /** Depth of the window's lowest level; the trunk lies at and below it. */
   private base = 0;
-  /** Whether the last choice folded a branch for the limits or stopped the focus path. */
+  /** Whether the last choice folded a branch for the limits or stopped the focus path, and whether it stopped the focus path. */
   private folded = false;
+  private stopped = false;
+  /** Width over height of the stage. */
+  aspect = 1.27;
 
   /** Writes the drawn picture of root into out, keeping the node of id focus and its path open. */
   lay(out: Laid, root: Hy, focus: number): void {
@@ -87,7 +90,17 @@ export class DummyFold {
     const at = this.resolve(root, focus);
     this.choose(at, 0);
     const base = Math.max(0, this.depth[at] - F.window);
-    if (this.folded && base >= 2) this.choose(at, base);
+    if (this.folded && base >= 2 && this.stopped) this.choose(at, base);
+    else if (this.folded && base >= 2) {
+      this.emit(out, root);
+      this.shape(out);
+      const plain = this.span(out.buf);
+      this.choose(at, base);
+      this.emit(out, root);
+      this.shape(out);
+      if (this.span(out.buf) <= plain) return;
+      this.choose(at, 0);
+    }
     this.emit(out, root);
     this.shape(out);
   }
@@ -156,6 +169,7 @@ export class DummyFold {
     const top = this.depth[focus];
     this.base = base;
     this.folded = false;
+    this.stopped = false;
     this.open.fill(0, 0, this.count);
     this.split.fill(0, 0, this.count);
     this.path.fill(0, 0, this.count);
@@ -183,6 +197,7 @@ export class DummyFold {
       const over = !this.path[s] && (this.depth[s] <= base || this.ends + k - 1 > F.ends || this.nodes + k > F.nodes);
       if (deep || over) {
         this.folded ||= deep ? this.path[s] === 1 : over;
+        this.stopped ||= deep && this.path[s] === 1;
         continue;
       }
       this.open[s] = 1;
@@ -302,6 +317,19 @@ export class DummyFold {
     }
     this.arrange(buf, g);
     for (let i = 1; i < buf.count; i++) if (buf.stub[i] && buf.kids[i] === 0) buf.radius[i] = VIEW.knotRadius * g.scale[i];
+  }
+
+  /** Returns the larger side of the box around a laid-out picture and its post, the height weighed by the stage's aspect. */
+  private span(buf: TreeBuf): number {
+    let minX = 0;
+    let maxX = 0;
+    let minY = 0;
+    for (let i = 1; i < buf.count; i++) {
+      minX = Math.min(minX, buf.x[i]);
+      maxX = Math.max(maxX, buf.x[i]);
+      minY = Math.min(minY, buf.y[i]);
+    }
+    return Math.max(maxX - minX, (LOOK.post + LOOK.postWidth - minY) * this.aspect);
   }
 
   /** Lays out buf; with a trunk, the window above its tip fans out as a crown of its own around a centre one ring behind the tip, and the tip keeps the crown's width so the root's other branches make way. */
