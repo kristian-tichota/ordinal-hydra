@@ -1,14 +1,14 @@
 import { sound } from "../../audio/sound";
 import { DUMMY_COUNTER_MAX, DUMMY_DRAWN, DUMMY_FIRST, DUMMY_HISTORY, DUMMY_LOOK as LOOK, DUMMY_START, SAVE_KEY } from "../../config";
-import { type DummyAction, type DummyInfo, type DummyKit, FIRST_CEILING, type Hit, LAW_OPTIONS, copiesOf, dummyTerm, fits, grow, kitOf, prune, relabel, sizeOf, strike } from "../../game/dummy";
+import { type DummyAction, type DummyInfo, type DummyKit, FIRST_CEILING, type Hit, LAW_OPTIONS, actionsAt, copiesOf, dummyTerm, fits, grow, kitOf, prune, relabel, sizeOf, strike } from "../../game/dummy";
 import type { State } from "../../game/state";
 import { cmp } from "../../math/buchholz";
 import { type Hy, MARK, chainTo, parse, spec } from "../../math/cut";
 import type { HydraAtlas, Textures } from "../textures";
 import { AIM, COPY, QUIET, VANISH } from "./draw";
-import { DummyGhost, FOOT_GAP } from "./ghost";
+import { DummyHover, FOOT_GAP } from "./hover";
 
-export { inMenuZone } from "./ghost";
+export { arcZone } from "./hover";
 
 const STORE_KEY = `${SAVE_KEY}-dummy`;
 const STEADY_TWO = 2;
@@ -25,7 +25,7 @@ interface Step extends Snap {
 }
 
 /** Training hydra on stage, built and cut through per-node hover actions. */
-export class DummyShow extends DummyGhost {
+export class DummyShow extends DummyHover {
   open = false;
   readonly info: DummyInfo;
   private onStage = false;
@@ -43,6 +43,9 @@ export class DummyShow extends DummyGhost {
   private menuCapId = -1;
   private menuCapVersion = -1;
   private cursor = "";
+  private away = false;
+  private awayX = Number.NaN;
+  private awayY = Number.NaN;
   private copiesPlayed = 0;
   private termFor: Hy | null = null;
   private readonly foot = { x: 0, y: 0, left: 0, room: 0 };
@@ -92,7 +95,10 @@ export class DummyShow extends DummyGhost {
     this.perform(i, action, true);
   }
 
+  /** Closes the menu and ignores the pointer until it moves. */
   leave(): void {
+    this.away = true;
+    this.awayX = this.awayY = Number.NaN;
     this.closeMenu();
   }
 
@@ -158,8 +164,9 @@ export class DummyShow extends DummyGhost {
 
   /** Applies a direct click on a head, body, stub, or knot. */
   click(x: number, y: number): void {
-    const i = this.pick(x, y);
+    const i = this.target(x, y);
     if (i < 0) return this.closeMenu();
+    if (this.zoneOf(x, y) === 2 && this.pick(x, y) !== i) return;
     const id = this.ids[i];
     const sx = this.sx(i);
     if (this.buf.stub[i]) {
@@ -171,7 +178,7 @@ export class DummyShow extends DummyGhost {
     }
     if (i === 0) return this.perform(0, "grow", false);
     if (this.buf.kids[i] === 0) return this.perform(i, "cut", false);
-    this.pinned = false;
+    this.pinned = this.clock < this.settle;
     this.menuId = id;
     this.menuAction = null;
     this.syncMenu(i, null);
@@ -182,7 +189,11 @@ export class DummyShow extends DummyGhost {
     if (!this.onStage) return;
     this.advance(dt);
     while (this.copiesPlayed < this.copies && this.clock >= this.copyAt[this.copiesPlayed]) sound.play("grow", NaN, Math.min(6, this.copiesPlayed++));
-    this.hover(px, py);
+    if (this.away && Number.isNaN(this.awayX)) {
+      this.awayX = px;
+      this.awayY = py;
+    } else if (px !== this.awayX || py !== this.awayY) this.away = false;
+    if (!this.away) this.hover(px, py);
     this.stepGhost(dt);
     this.info.level = this.ghostLevel;
     this.info.next = this.nextTerm;
@@ -282,25 +293,13 @@ export class DummyShow extends DummyGhost {
       const m = this.indexOf.get(this.menuId);
       if (m === undefined || this.drawn[m] <= 0 || this.buf.stub[m]) return this.closeMenu();
       const onNode = Math.hypot(this.sx(m) - px, this.sy(m) - py) < this.hitReach(m);
-      if (this.zoneOf(px, py, m) === 0 && !onNode) return this.closeMenu();
+      if (this.zoneOf(px, py) === 0 && !onNode) return this.closeMenu();
       const action = this.menuAction ?? this.defaultAction(m);
       this.syncMenu(m, action);
       this.applyPreview(m, action);
       return;
     }
-    let i = -1;
-    if (this.menuId >= 0) {
-      const m = this.indexOf.get(this.menuId);
-      if (m !== undefined && this.drawn[m] > 0 && !this.buf.stub[m]) {
-        const zone = this.zoneOf(px, py, m);
-        if (zone === 2) i = m;
-        else if (zone === 1) {
-          const other = this.pick(px, py, m);
-          i = other >= 0 ? other : m;
-        } else i = this.pick(px, py);
-      } else i = this.pick(px, py);
-    } else i = this.pick(px, py);
-
+    const i = this.target(px, py);
     if (i < 0) return this.closeMenu();
     if (this.buf.stub[i]) {
       this.hideMenu();
@@ -316,7 +315,7 @@ export class DummyShow extends DummyGhost {
       this.pinned = false;
       this.menuId = id;
       this.menuAction = null;
-    } else if (this.pinned && this.zoneOf(px, py, i) !== 2) this.pinned = false;
+    } else if (this.pinned && this.zoneOf(px, py) !== 2) this.pinned = false;
     const action = this.menuAction ?? this.defaultAction(i);
     this.syncMenu(i, action);
     this.applyPreview(i, action);
@@ -324,21 +323,10 @@ export class DummyShow extends DummyGhost {
 
   private syncMenu(i: number, action: DummyAction | null): void {
     const id = this.ids[i];
-    const m = this.menu;
     if (id !== this.menuCapId || this.version !== this.menuCapVersion) {
       this.menuCapId = id;
       this.menuCapVersion = this.version;
-      const isBody = i === 0;
-      const isHead = !isBody && this.buf.kids[i] === 0;
-      m.isBody = isBody;
-      m.hasCut = isHead;
-      m.hasGrow = true;
-      m.hasLabel = this.kit.label > 0 && this.buf.depth[i] >= 2;
-      m.hasPrune = !isBody;
-      const hit = isHead ? strike(this.hydra, this.n, id, LAW_OPTIONS[this.info.law]!.law) : null;
-      m.canCut = hit !== null && sizeOf(hit.hydra) <= DUMMY_DRAWN;
-      m.canGrow = grow(this.hydra, id, this.kit) !== null;
-      m.canLabel = m.hasLabel && relabel(this.hydra, id, this.kit) !== null;
+      actionsAt(this.menu, this.hydra, id, this.n, LAW_OPTIONS[this.info.law]!.law, this.kit);
     }
     this.publishMenu(i, this.version, action);
   }

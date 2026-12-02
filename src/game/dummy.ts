@@ -1,4 +1,4 @@
-import { DUMMY_CEILINGS, DUMMY_FIRST, DUMMY_LIMITS, DUMMY_START, LAWS, MILESTONES, OPPONENTS, PUZZLES, STEADY } from "../config";
+import { DUMMY_CEILINGS, DUMMY_DRAWN, DUMMY_FIRST, DUMMY_LIMITS, DUMMY_START, LAWS, MILESTONES, OPPONENTS, PUZZLES, STEADY } from "../config";
 import type { Regrowth } from "../math/battle";
 import { type B, cmp, norm, writtenHtml } from "../math/buchholz";
 import { type Cut, type Hy, chainTo, cut, maxLabel, node, ordOf, parse, termOf } from "../math/cut";
@@ -7,6 +7,9 @@ import { gateMet } from "./arena";
 import type { State } from "./state";
 
 export type DummyAction = "cut" | "grow" | "label" | "prune";
+
+/** Hover arc order of the actions. */
+export const DUMMY_ACTIONS: readonly DummyAction[] = ["cut", "grow", "label", "prune"];
 
 /** Regrowth option labelled as in the Arena. */
 export interface DummyLaw {
@@ -35,19 +38,8 @@ export interface DummyInfo {
   level: number;
 }
 
-/** Hover menu target, anchor bounds, and available actions on the dummy. */
-export interface DummyMenu {
-  id: number;
-  x: number;
-  y: number;
-  r: number;
-  left: number;
-  top: number;
-  room: number;
-  height: number;
-  foot: number;
-  isBody: boolean;
-  pinned: boolean;
+/** Actions a node offers and which of them the save allows. */
+export interface DummyActions {
   hasCut: boolean;
   hasGrow: boolean;
   hasLabel: boolean;
@@ -55,7 +47,15 @@ export interface DummyMenu {
   canCut: boolean;
   canGrow: boolean;
   canLabel: boolean;
+}
+
+/** Hover arc node, pin and aim state, its actions, and each action's button centre on screen in DUMMY_ACTIONS order. */
+export interface DummyMenu extends DummyActions {
+  id: number;
+  pinned: boolean;
   aim: DummyAction | null;
+  readonly x: number[];
+  readonly y: number[];
 }
 
 /** Finished blow: resulting hydra, counter, and cut record. */
@@ -191,6 +191,20 @@ export function relabel(root: Hy, id: number, kit: DummyKit): Hy | null {
 /** Returns the copies a cut regrows under a law. */
 export function copiesOf(law: Regrowth, n: number, root: Hy): number {
   return law.kind === "const" ? law.c : law.kind === "lin" ? n : root.kids.length;
+}
+
+/** Writes into out the actions the node of id offers and which of them the kit allows. */
+export function actionsAt(out: DummyActions, root: Hy, id: number, n: number, law: Regrowth, kit: DummyKit): void {
+  const chain = chainTo(root, id);
+  const depth = chain ? chain.length - 1 : -1;
+  out.hasCut = depth >= 1 && chain![depth]!.kids.length === 0;
+  out.hasGrow = depth >= 0;
+  out.hasLabel = kit.label > 0 && depth >= 2;
+  out.hasPrune = depth >= 1;
+  const hit = out.hasCut ? strike(root, n, id, law) : null;
+  out.canCut = hit !== null && sizeOf(hit.hydra) <= DUMMY_DRAWN;
+  out.canGrow = out.hasGrow && grow(root, id, kit) !== null;
+  out.canLabel = out.hasLabel && relabel(root, id, kit) !== null;
 }
 
 /** Cuts the head of id under law, or returns null. */

@@ -61,10 +61,12 @@ function bindMoods(view: HydraView): void {
 export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: PerfGraph, view: HydraView): Pointer {
   const pointer: Pointer = { x: window.innerWidth / 2, y: 0 };
   const ui = game.ui;
-  window.addEventListener("pointermove", (e) => {
+  const track = (e: PointerEvent): void => {
     pointer.x = e.clientX;
     pointer.y = e.clientY;
-  });
+  };
+  window.addEventListener("pointermove", track);
+  window.addEventListener("pointerdown", track, { capture: true });
   canvas.addEventListener("pointerdown", (e) => {
     if (game.puzzleShow.active) return game.puzzleShow.click(e.clientX, e.clientY);
     if (game.gardenShow.shown) return game.gardenShow.press(e.clientX, e.clientY);

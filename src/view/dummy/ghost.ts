@@ -1,7 +1,7 @@
 import { DUMMY_FOLD as F, DUMMY_LOOK as LOOK, DUMMY_MOTION as M, VIEW } from "../../config";
-import { type DummyAction, type DummyMenu, type Hit, dummyTerm } from "../../game/dummy";
+import { type Hit, dummyTerm } from "../../game/dummy";
 import type { Hy } from "../../math/cut";
-import { approach, clamp } from "../num";
+import { approach } from "../num";
 import { DummyDraw } from "./draw";
 import { Laid } from "./fold";
 import { copyRoots, knotAt, sway } from "./layout";
@@ -9,43 +9,12 @@ import { rod } from "./skin";
 
 const MAX = VIEW.maxNodes;
 const GONE = 0.02;
-const MIN_REACH = 18;
-const REACH = 1.6;
-const CORE_REACH = 14;
-const MENU_PAD = 8;
-export const FOOT_GAP = 10;
-
 const NO_TERM: readonly [string, string] = ["", ""];
 
-/** Returns 2 in the menu rect, 1 in its funnel, or 0 outside. */
-export function inMenuZone(px: number, py: number, nx: number, ny: number, nr: number, l: number, t: number, r: number, b: number, pad = MENU_PAD): number {
-  const ml = l - pad;
-  const mr = r + pad;
-  if (px >= ml && px <= mr && py >= t - pad && py <= b + pad) return 2;
-  const side = t >= ny ? 1 : b <= ny ? -1 : 0;
-  if (side === 0) return 0;
-  const y0 = ny + side * nr * 0.35;
-  const edge = side > 0 ? t : b;
-  if ((py - y0) * side < 0 || (edge - py) * side < 0) return 0;
-  const u = clamp(((py - y0) * side) / Math.max(1, (edge - y0) * side), 0, 1);
-  return px >= nx - nr + (ml - (nx - nr)) * u && px <= nx + nr + (mr - (nx + nr)) * u ? 1 : 0;
-}
-
-/** Hover picking, node menu geometry, and preview ghosts for the dummy. */
+/** Preview ghosts and marks for the dummy. */
 export class DummyGhost extends DummyDraw {
-  readonly menu: DummyMenu = {
-    id: -1, x: 0, y: 0, r: 0, left: 0, top: 0, room: 0, height: 0, foot: 0,
-    isBody: false, pinned: false, hasCut: false, hasGrow: false, hasLabel: false, hasPrune: false,
-    canCut: false, canGrow: false, canLabel: false, aim: null,
-  };
-  protected menuId = -1;
-  protected menuAction: DummyAction | null = null;
-  protected pinned = false;
   protected ghostLevel = 0;
   protected nextTerm = NO_TERM;
-  private readonly menuRect = { l: 0, t: 0, r: 0, b: 0, on: false };
-  private onMenu: (() => void) | null = null;
-  private readonly sent = { id: -1, v: -1, pin: false, aim: null as DummyAction | null, x: 0, y: 0, r: 0, l: 0, t: 0, w: 0, h: 0 };
   private readonly ghostLaid = new Laid();
   private readonly ghost = this.ghostLaid.buf;
   private readonly ghostNew = new Uint8Array(MAX);
@@ -63,89 +32,6 @@ export class DummyGhost extends DummyDraw {
   private wantHit: Hit | null = null;
   private wantFocus = -1;
   private dwell = 0;
-
-  setMenuListener(fn: (() => void) | null): void {
-    this.onMenu = fn;
-    fn?.();
-  }
-
-  setMenuRect(l: number, t: number, r: number, b: number, on: boolean): void {
-    this.menuRect.l = l;
-    this.menuRect.t = t;
-    this.menuRect.r = r;
-    this.menuRect.b = b;
-    this.menuRect.on = on;
-  }
-
-  protected rx(i: number): number {
-    return this.camX.value + this.px[i] * this.camS.value;
-  }
-
-  protected ry(i: number): number {
-    return this.camY.value + this.py[i] * this.camS.value;
-  }
-
-  protected hitReach(i: number): number {
-    return Math.max(MIN_REACH, i === 0 ? this.reach(0) : this.rad[i] * this.camS.value * REACH);
-  }
-
-  protected pick(x: number, y: number, skip = -1): number {
-    const { buf } = this;
-    const S = this.camS.value;
-    let best = -1;
-    let near = Infinity;
-    for (let i = 0; i < buf.count; i++) {
-      if (i === skip || this.drawn[i] <= 0) continue;
-      const d = Math.hypot(this.sx(i) - x, this.sy(i) - y);
-      const r = skip >= 0 ? Math.min(CORE_REACH, i === 0 ? this.reach(0) * 0.7 : this.rad[i] * S) : this.hitReach(i);
-      if (d < r && d < near) {
-        near = d;
-        best = i;
-      }
-    }
-    return best;
-  }
-
-  protected zoneOf(px: number, py: number, m: number): number {
-    if (!this.menuRect.on) return 0;
-    const r = this.menuRect;
-    return inMenuZone(px, py, this.rx(m), this.ry(m), this.hitReach(m), r.l, r.t, r.r, r.b);
-  }
-
-  protected publishMenu(i: number, version: number, action: DummyAction | null): void {
-    const m = this.menu;
-    const id = this.ids[i];
-    m.id = id;
-    m.pinned = this.pinned;
-    m.aim = action;
-    m.x = this.rx(i);
-    m.y = this.ry(i);
-    m.r = this.aimRadius(i);
-    m.left = this.vx;
-    m.top = this.vy;
-    m.room = this.vw;
-    m.height = this.vh;
-    m.foot = this.camY.value + (LOOK.post + LOOK.postWidth) * this.camS.value + FOOT_GAP;
-    const s = this.sent;
-    const moved = id !== s.id || version !== s.v || this.pinned !== s.pin || action !== s.aim || Math.abs(m.x - s.x) > 0.5 || Math.abs(m.y - s.y) > 0.5 || Math.abs(m.r - s.r) > 0.5 || m.left !== s.l || m.top !== s.t || m.room !== s.w || m.height !== s.h;
-    if (!moved) return;
-    s.id = id; s.v = version; s.pin = this.pinned; s.aim = action;
-    s.x = m.x; s.y = m.y; s.r = m.r; s.l = m.left; s.t = m.top; s.w = m.room; s.h = m.height;
-    this.onMenu?.();
-  }
-
-  protected hideMenu(): void {
-    this.pinned = false;
-    this.menuAction = null;
-    const had = this.menuId >= 0 || this.sent.id >= 0;
-    this.menuId = this.menu.id = -1;
-    this.menu.aim = null;
-    this.menu.pinned = this.menuRect.on = false;
-    if (had) {
-      this.sent.id = -1;
-      this.onMenu?.();
-    }
-  }
 
   protected markBranch(i: number, shade: number): void {
     const { buf } = this;

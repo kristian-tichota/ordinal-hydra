@@ -1,5 +1,5 @@
-import { CURRENCY_GLYPHS } from "../config";
-import type { DummyAction } from "../game/dummy";
+import { CURRENCY_GLYPHS, DUMMY_MENU as MENU } from "../config";
+import type { DummyAction, DummyMenu } from "../game/dummy";
 import type { Game } from "./contract";
 import { h, setClass, setShown } from "./dom";
 import { emblemSvg, glyphSvg } from "./format";
@@ -8,18 +8,16 @@ const SHORT_FIT = 0.7;
 const TALL = 3;
 const MIN_FIT = 0.4;
 const EDGE = 16;
-const MENU_EDGE = 10;
-const MENU_GAP = 6;
 const ARROW_GAP = 8;
 const NEXT_ALPHA = 0.62;
 const BESIDE = 0.8;
 const REFIT = 4;
 
-const ACTIONS: readonly { action: DummyAction; html: string; tip: string }[] = [
-  { action: "cut", html: `${emblemSvg("club", "g")}Cut`, tip: "Cut: cuts this head under the current regrowth" },
-  { action: "grow", html: `${glyphSvg(CURRENCY_GLYPHS.incrementy, "g")}Add`, tip: "Add: adds a head to this node" },
-  { action: "label", html: "<b>Ω</b>Label", tip: "Label: raises this label by one, then back to plain" },
-  { action: "prune", html: `${glyphSvg(CURRENCY_GLYPHS.decrementy, "g")}Prune`, tip: "Prune: removes this node and everything above it" },
+const ACTIONS: readonly { action: DummyAction; html: string; tip: string; has(m: DummyMenu): boolean; can(m: DummyMenu): boolean }[] = [
+  { action: "cut", html: emblemSvg("club", "g"), tip: "Cut: cuts this head under the current regrowth", has: (m) => m.hasCut, can: (m) => m.canCut },
+  { action: "grow", html: glyphSvg(CURRENCY_GLYPHS.incrementy, "g"), tip: "Add: adds a head to this node", has: (m) => m.hasGrow, can: (m) => m.canGrow },
+  { action: "label", html: "<b>Ω</b>", tip: "Label: raises this label by one, then back to plain", has: (m) => m.hasLabel, can: (m) => m.canLabel },
+  { action: "prune", html: glyphSvg(CURRENCY_GLYPHS.decrementy, "g"), tip: "Prune: removes this node and everything above it", has: (m) => m.hasPrune, can: () => true },
 ];
 
 function tower(html: string): number {
@@ -53,7 +51,7 @@ function setActionState(b: HTMLButtonElement, enabled: boolean, aimed: boolean):
   if (b.getAttribute("aria-disabled") !== disabled) b.setAttribute("aria-disabled", disabled);
 }
 
-/** Creates the dummy stage overlay: ordinal label under the post and per-node hover menu. */
+/** Creates the dummy stage overlay: ordinal label under the post and the hover arc of action buttons. */
 export function dummyStage(game: Game): { root: HTMLElement; update(): void } {
   const root = h("div", "dm-stage");
   root.hidden = true;
@@ -61,73 +59,42 @@ export function dummyStage(game: Game): { root: HTMLElement; update(): void } {
   const label = root.appendChild(h("div", "dm-term"));
   const now = label.appendChild(h("b"));
   const next = label.appendChild(h("span", "dm-next"));
-  const menu = root.appendChild(h("div", "dm-menu"));
-  menu.hidden = true;
-  const [cutBtn, growBtn, labelBtn, pruneBtn] = ACTIONS.map(({ action, html, tip }) => {
+  const arc = root.appendChild(h("div", "dm-arc"));
+  arc.hidden = true;
+  const buttons = ACTIONS.map(({ action, html, tip }) => {
     const b = h("button");
     b.type = "button";
     b.innerHTML = html;
     b.title = tip;
+    b.tabIndex = -1;
+    b.style.width = b.style.height = `${MENU.size}px`;
+    b.setAttribute("aria-label", tip.slice(0, tip.indexOf(":")));
     b.setAttribute("aria-disabled", "false");
     b.addEventListener("pointerenter", () => game.dummyAim(action));
+    b.addEventListener("pointerleave", () => game.dummyAim(null));
     b.addEventListener("click", (e) => {
       e.stopPropagation();
       game.dummyAct(action);
     });
-    menu.append(b);
+    arc.append(b);
     return b;
-  }) as [HTMLButtonElement, HTMLButtonElement, HTMLButtonElement, HTMLButtonElement];
-  menu.addEventListener("pointerleave", () => game.dummyAim(null));
-  const drop = (): void => {
-    if (!root.hidden) game.dummyLeave();
-  };
-  document.documentElement.addEventListener("pointerleave", drop);
-  window.addEventListener("blur", drop);
+  });
+  document.documentElement.addEventListener("pointerleave", (e) => {
+    if (!root.hidden && e.pointerType === "mouse") game.dummyLeave();
+  });
 
-  let shownId = -1;
-  let prevHasCut = false;
-  let curLeft = 0;
-  let curTop = 0;
   const syncMenu = (): void => {
     const m = game.dummyMenu();
-    if (root.hidden || m.id < 0) {
-      setShown(menu, false);
-      game.dummyMenuRect(0, 0, 0, 0, false);
-      shownId = -1;
-      prevHasCut = false;
-      return;
+    if (root.hidden || m.id < 0) return setShown(arc, false);
+    for (let k = 0; k < ACTIONS.length; k++) {
+      const a = ACTIONS[k]!;
+      const b = buttons[k]!;
+      setShown(b, a.has(m));
+      if (!a.has(m)) continue;
+      setActionState(b, a.can(m), m.aim === a.action);
+      moveTo(b, m.x[k]! - MENU.size / 2, m.y[k]! - MENU.size / 2);
     }
-    const sameNode = m.id === shownId;
-    const addLeft = sameNode && prevHasCut && !m.hasCut ? growBtn.getBoundingClientRect().left : Number.NaN;
-    setShown(cutBtn, m.hasCut);
-    setShown(growBtn, m.hasGrow);
-    setShown(labelBtn, m.hasLabel);
-    setShown(pruneBtn, m.hasPrune);
-    setActionState(cutBtn, m.canCut, m.aim === "cut");
-    setActionState(growBtn, m.canGrow, m.aim === "grow");
-    setActionState(labelBtn, m.canLabel, m.aim === "label");
-    setActionState(pruneBtn, true, m.aim === "prune");
-    setShown(menu, true);
-    const w = menu.offsetWidth;
-    const bh = menu.offsetHeight;
-    const minX = m.left + MENU_EDGE;
-    const maxX = Math.max(minX, m.left + m.room - MENU_EDGE - w);
-    if (!Number.isNaN(addLeft)) {
-      curLeft = Math.min(maxX, Math.max(minX, curLeft + addLeft - growBtn.getBoundingClientRect().left));
-    } else if (!(m.pinned && sameNode)) {
-      curLeft = Math.min(maxX, Math.max(minX, m.x - w / 2));
-      const below = m.y + m.r + MENU_GAP;
-      const above = m.y - m.r - MENU_GAP - bh;
-      const avoidFoot = m.isBody && below + bh + 4 > m.foot;
-      const avoidBottom = below + bh > m.top + m.height - MENU_EDGE;
-      curTop = (avoidFoot || avoidBottom) && above >= m.top + MENU_EDGE ? above : below;
-    }
-    moveTo(menu, curLeft, curTop);
-    const rx = Math.round(curLeft);
-    const ry = Math.round(curTop);
-    game.dummyMenuRect(rx, ry, rx + w, ry + bh, true);
-    shownId = m.id;
-    prevHasCut = m.hasCut;
+    setShown(arc, true);
   };
   game.dummyMenuWatch(syncMenu);
 

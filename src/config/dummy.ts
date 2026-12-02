@@ -121,3 +121,25 @@ export const DUMMY_LOOK = {
   sway: 0.7,
   swayRate: 0.6,
 } as const;
+
+/** Hover arc geometry in screen pixels and radians, and the weights that turn the arc around its node. */
+export const DUMMY_MENU = {
+  /** Diameter of an action button. */
+  size: 28,
+  /** Space between neighbouring buttons. */
+  space: 5,
+  /** Widest angle the button centres span. */
+  span: 2.2,
+  /** Least distance from the stage edge. */
+  edge: 10,
+  /** Distance from the node's ring to the buttons. */
+  gap: 5,
+  /** Margin around the buttons that still holds the arc open. */
+  pad: 8,
+  /** Factor on the open node's pick reach. */
+  hold: 1.3,
+  /** Turns tried on each side of the outward direction, in steps of an eighth of a half turn. */
+  turns: 8,
+  /** Cost of a button over a node, a rod or the post, the ordinal label's row, or the stage edge; cost per turn step away from outward. */
+  cover: { node: 3, rod: 1, label: 3, edge: 100, turn: 0.05 },
+} as const;

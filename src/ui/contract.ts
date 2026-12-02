@@ -107,7 +107,6 @@ interface DummyCommands {
   /** Screen point under the dummy's post and the stage width, or null while off stage. */
   dummySpot(): { x: number; y: number; left: number; room: number } | null;
   dummyMenu(): DummyMenu;
-  dummyMenuRect(left: number, top: number, right: number, bottom: number, on: boolean): void;
   dummyMenuWatch(fn: (() => void) | null): void;
   dummyAim(action: DummyAction | null): void;
   dummyAct(action: DummyAction): void;

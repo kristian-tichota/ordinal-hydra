@@ -3,7 +3,7 @@ import { DUMMY_FIRST, DUMMY_FOLD as F, VIEW } from "../../src/config";
 import { sizeOf } from "../../src/game/dummy";
 import { type Hy, parse } from "../../src/math/cut";
 import { DummyFold, Laid } from "../../src/view/dummy/fold";
-import { inMenuZone } from "../../src/view/dummy";
+import { arcZone } from "../../src/view/dummy";
 
 const fold = new DummyFold();
 const lay = (root: Hy, focus = root.id): Laid => {
@@ -106,13 +106,14 @@ describe("dummy fold", () => {
   });
 });
 
-describe("dummy hover menu zone", () => {
-  it("locks inside the menu rect, bridges diagonally from the node, and releases outside", () => {
-    expect(inMenuZone(310, 245, 300, 200, 24, 210, 232, 390, 262)).toBe(2);
-    expect(inMenuZone(340, 222, 300, 200, 24, 210, 232, 390, 262)).toBe(1);
-    expect(inMenuZone(340, 200, 300, 200, 24, 210, 232, 390, 262)).toBe(0);
-    expect(inMenuZone(300, 170, 300, 200, 24, 210, 232, 390, 262)).toBe(0);
-    expect(inMenuZone(340, 180, 300, 200, 24, 210, 138, 390, 168)).toBe(1);
-    expect(inMenuZone(300, 230, 300, 200, 24, 210, 138, 390, 168)).toBe(0);
+describe("dummy hover arc zone", () => {
+  it("holds on the button band, bridges the sector from the node, and releases outside", () => {
+    const zone = (x: number, y: number): number => arcZone(x, y, 300, 200, 20, 50, 22, -Math.PI / 2, 1);
+    expect(zone(300, 150)).toBe(2);
+    expect(zone(300, 175)).toBe(1);
+    expect(zone(300, 205)).toBe(1);
+    expect(zone(300, 250)).toBe(0);
+    expect(zone(300, 100)).toBe(0);
+    expect(zone(360, 200)).toBe(0);
   });
 });

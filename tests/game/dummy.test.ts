@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DUMMY_CEILINGS, DUMMY_LIMITS, DUMMY_START, MILESTONES } from "../../src/config";
-import { type DummyKit, LAW_OPTIONS, dummyOpen, dummyTerm, fits, grow, kitOf, prune, relabel, sizeOf, strike, valueOf } from "../../src/game/dummy";
+import { type DummyActions, type DummyKit, LAW_OPTIONS, actionsAt, dummyOpen, dummyTerm, fits, grow, kitOf, prune, relabel, sizeOf, strike, valueOf } from "../../src/game/dummy";
 import { fresh } from "../../src/game/state";
 import { big, termHtml } from "../../src/math/buchholz";
 import { type Hy, chainTo, parse, spec } from "../../src/math/cut";
@@ -131,5 +131,29 @@ describe("dummy cuts", () => {
     expect(strike(root, 1, root.id, law("2"))).toBeNull();
     expect(strike(root, 1, idAt(root, 0), law("2"))).toBeNull();
     expect(strike(root, 1, idAt(root, 0, 0), law("2"))).toBeNull();
+  });
+});
+
+describe("dummy node actions", () => {
+  const acts = (): DummyActions => ({ hasCut: false, hasGrow: false, hasLabel: false, hasPrune: false, canCut: false, canGrow: false, canLabel: false });
+
+  it("offers Add on the body, Cut and Prune on heads, and Label from two edges up", () => {
+    const root = parse("0(0)0");
+    const a = acts();
+    actionsAt(a, root, root.id, 1, law("2"), wide);
+    expect([a.hasCut, a.hasGrow, a.hasLabel, a.hasPrune]).toEqual([false, true, false, false]);
+    actionsAt(a, root, idAt(root, 1), 1, law("2"), wide);
+    expect([a.hasCut, a.hasGrow, a.hasLabel, a.hasPrune]).toEqual([true, true, false, true]);
+    actionsAt(a, root, idAt(root, 0, 0), 1, law("2"), wide);
+    expect([a.hasCut, a.hasLabel, a.canLabel]).toEqual([true, true, true]);
+    actionsAt(a, root, idAt(root, 0, 0), 1, law("2"), { ...wide, label: 0 });
+    expect(a.hasLabel).toBe(false);
+  });
+
+  it("refuses a cut past the drawn limit and growth past the build limit", () => {
+    const root = parse(`0(${"0".repeat(200)})`);
+    const a = acts();
+    actionsAt(a, root, idAt(root, 0, 0), 1, law("10"), wide);
+    expect([a.hasCut, a.canCut, a.canGrow]).toEqual([true, false, false]);
   });
 });

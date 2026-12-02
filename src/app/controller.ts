@@ -294,7 +294,6 @@ export class Controller implements Game {
   dummyInfo = (): DummyInfo => this.dummyShow.info;
   dummySpot = (): { x: number; y: number; left: number; room: number } | null => this.dummyShow.spot();
   dummyMenu = (): DummyMenu => this.dummyShow.menu;
-  dummyMenuRect = (left: number, top: number, right: number, bottom: number, on: boolean): void => this.dummyShow?.setMenuRect(left, top, right, bottom, on);
   dummyMenuWatch = (fn: (() => void) | null): void => {
     this.dummyWatcher = fn;
     this.dummyShow?.setMenuListener(fn);
