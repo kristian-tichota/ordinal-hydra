@@ -49,7 +49,7 @@ export interface DummyActions {
   canLabel: boolean;
 }
 
-/** Hover arc node, pin and aim state, its actions, and each action's button centre on screen in DUMMY_ACTIONS order. */
+/** Hover arc node, pin and aim state, actions, and button centres in DUMMY_ACTIONS order. */
 export interface DummyMenu extends DummyActions {
   id: number;
   pinned: boolean;
@@ -185,7 +185,8 @@ export function relabel(root: Hy, id: number, kit: DummyKit): Hy | null {
   if (!chain || chain.length < 3 || kit.label < 1) return null;
   const at = chain[chain.length - 1]!;
   const next = replace(chain, node(at.label >= kit.label ? 0 : at.label + 1, at.kids, at.id, at.portal));
-  return within(next, kit) ? next : null;
+  if (within(next, kit)) return next;
+  return at.label > 0 ? replace(chain, node(0, at.kids, at.id, at.portal)) : null;
 }
 
 /** Returns the copies a cut regrows under a law. */
@@ -193,7 +194,7 @@ export function copiesOf(law: Regrowth, n: number, root: Hy): number {
   return law.kind === "const" ? law.c : law.kind === "lin" ? n : root.kids.length;
 }
 
-/** Writes into out the actions the node of id offers and which of them the kit allows. */
+/** Writes into out the actions node id offers and the kit allows. */
 export function actionsAt(out: DummyActions, root: Hy, id: number, n: number, law: Regrowth, kit: DummyKit): void {
   const chain = chainTo(root, id);
   const depth = chain ? chain.length - 1 : -1;

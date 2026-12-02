@@ -6,7 +6,7 @@ import { cmp } from "../../math/buchholz";
 import { type Hy, MARK, chainTo, parse, spec } from "../../math/cut";
 import type { HydraAtlas, Textures } from "../textures";
 import { AIM, COPY, QUIET, VANISH } from "./draw";
-import { DummyHover, FOOT_GAP } from "./hover";
+import { DummyHover } from "./hover";
 
 export { arcZone } from "./hover";
 
@@ -76,7 +76,7 @@ export class DummyShow extends DummyHover {
     if (!on) this.closeMenu();
   }
 
-  /** Sets or clears the previewed action from the node menu. */
+  /** Sets or clears the action previewed from the arc. */
   aimMenu(action: DummyAction | null): void {
     if (this.menuAction === action) return;
     this.menuAction = action;
@@ -87,7 +87,7 @@ export class DummyShow extends DummyHover {
     this.syncMenu(i, action);
   }
 
-  /** Applies an action chosen from the open node menu. */
+  /** Applies an action chosen from the open arc. */
   actMenu(action: DummyAction): void {
     if (this.menuId < 0) return;
     const i = this.indexOf.get(this.menuId);
@@ -205,7 +205,7 @@ export class DummyShow extends DummyHover {
     if (!this.onStage || !this.placed) return null;
     const at = this.foot;
     at.x = this.camX.value;
-    at.y = this.camY.value + (LOOK.post + LOOK.postWidth) * this.camS.value + FOOT_GAP;
+    at.y = this.camY.value + (LOOK.post + LOOK.postWidth) * this.camS.value + LOOK.footGap;
     at.left = this.vx;
     at.room = this.vw;
     return at;

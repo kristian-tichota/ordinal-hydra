@@ -56,6 +56,14 @@ describe("dummy ceiling", () => {
     s.playground.milestones.push("feferman");
     expect(fits(parse("0(1(1))"), kitOf(s))).toBe(true);
   });
+
+  it("steps a label back to plain when the next label passes the ceiling", () => {
+    const kit: DummyKit = { ...wide, ceiling: valueOf(parse("0(1(00))")) };
+    const plain = parse("0(0(00))");
+    const one = relabel(plain, idAt(plain, 0, 0), kit)!;
+    expect(spec(one)).toBe("0(1(00))");
+    expect(spec(relabel(one, idAt(one, 0, 0), kit)!)).toBe("0(0(00))");
+  });
 });
 
 describe("dummy building", () => {

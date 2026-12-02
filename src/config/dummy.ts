@@ -94,6 +94,8 @@ export const DUMMY_MOTION = {
   ghostDwell: 0.12,
   ghostIn: 4,
   ghostOut: 14,
+  /** Rate at which the sway fades while an arc is open and returns after. */
+  calm: 6,
 } as const;
 
 /** Shape of the dummy in world units. */
@@ -101,6 +103,8 @@ export const DUMMY_LOOK = {
   post: 76,
   foot: 34,
   postWidth: 9,
+  /** Screen pixels between the foot and the ordinal label. */
+  footGap: 10,
   rod: 7,
   /** Head size per laid-out head radius. */
   head: 0.88,
@@ -122,7 +126,7 @@ export const DUMMY_LOOK = {
   swayRate: 0.6,
 } as const;
 
-/** Hover arc geometry in screen pixels and radians, and the weights that turn the arc around its node. */
+/** Hover arc geometry in screen pixels and radians, and the costs that turn it. */
 export const DUMMY_MENU = {
   /** Diameter of an action button. */
   size: 28,
@@ -138,8 +142,8 @@ export const DUMMY_MENU = {
   pad: 8,
   /** Factor on the open node's pick reach. */
   hold: 1.3,
-  /** Turns tried on each side of the outward direction, in steps of an eighth of a half turn. */
+  /** Turns of π/8 tried on each side of the outward direction. */
   turns: 8,
-  /** Cost of a button over a node, a rod or the post, the ordinal label's row, or the stage edge; cost per turn step away from outward. */
+  /** Costs of a button over a node, rod, label row, or stage edge, and per turn. */
   cover: { node: 3, rod: 1, label: 3, edge: 100, turn: 0.05 },
 } as const;

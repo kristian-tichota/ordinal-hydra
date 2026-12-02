@@ -85,7 +85,7 @@ export class DummyGhost extends DummyDraw {
     const a = this.ghostLevel;
     if (a <= GONE || !this.shownResult || !this.ghostCopies) return;
     const g = this.ghost;
-    sway(g.count, g.parent, g.depth, g.x, g.y, this.ghostX, this.ghostY, this.ghostTurn, this.wave);
+    sway(g.count, g.parent, g.depth, g.x, g.y, this.ghostX, this.ghostY, this.ghostTurn, this.wave, this.calm);
     const S = this.camS.value;
     const alpha = a * LOOK.ghostCopy;
     for (let i = 1; i < g.count; i++) {

@@ -42,6 +42,9 @@ export class DummyDraw extends DummyLayout {
   /** Node that shows a ghost head, a ghost label, the aim ring, and the anchor ring; −1 for none. */
   protected ghostAt = -1;
   protected labelAt = -1;
+  /** Screen centre of the tag beside the arc, or NaN for its place beside the aimed node. */
+  protected tagX = Number.NaN;
+  protected tagY = 0;
   protected labelNext = 0;
   protected aimAt = -1;
   protected anchorAt = -1;
@@ -433,7 +436,8 @@ export class DummyDraw extends DummyLayout {
     this.ring(this.anchorRing, this.anchorAt, 0.7, tint);
     if (this.aimAt < 0 || !this.tag.visible) return;
     const r = this.reach(this.aimAt) + RING_PAD;
-    this.tag.position.set(this.sx(this.aimAt) + r * 0.75, this.sy(this.aimAt) - r * 0.95);
+    if (Number.isNaN(this.tagX)) this.tag.position.set(this.sx(this.aimAt) + r * 0.75, this.sy(this.aimAt) - r * 0.95);
+    else this.tag.position.set(this.tagX - (this.tagPill.width * TAG_SCALE) / 2, this.tagY);
   }
 
   private ring(s: Sprite, i: number, size: number, tint: number): void {

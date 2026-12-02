@@ -51,7 +51,7 @@ function setActionState(b: HTMLButtonElement, enabled: boolean, aimed: boolean):
   if (b.getAttribute("aria-disabled") !== disabled) b.setAttribute("aria-disabled", disabled);
 }
 
-/** Creates the dummy stage overlay: ordinal label under the post and the hover arc of action buttons. */
+/** Creates the dummy stage overlay: the ordinal label and the hover arc. */
 export function dummyStage(game: Game): { root: HTMLElement; update(): void } {
   const root = h("div", "dm-stage");
   root.hidden = true;

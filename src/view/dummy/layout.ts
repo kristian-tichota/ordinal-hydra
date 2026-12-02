@@ -1,7 +1,7 @@
 import { DUMMY_FOLD as F, DUMMY_LOOK as LOOK, DUMMY_MOTION as M, VIEW } from "../../config";
 import type { Cut, Hy } from "../../math/cut";
 import { WAVE_RATE, waveTurn } from "../motion";
-import { smooth } from "../num";
+import { approach, smooth } from "../num";
 import { Spring } from "../spring";
 import type { TreeBuf } from "../tree";
 import { DummyFold, Laid } from "./fold";
@@ -34,6 +34,9 @@ export class DummyLayout {
   protected readonly wy = new Float32Array(MAX);
   /** Phase of the slow wave in radians. */
   protected wave = 0;
+  /** Share of the sway drawn; it fades to zero while still is set. */
+  protected calm = 1;
+  protected still = false;
   protected readonly drawn = new Float32Array(MAX);
   protected readonly grown = new Float32Array(MAX);
   /** Size factor and laid-out radius of each node this frame, easing from the pose last drawn. */
@@ -255,7 +258,8 @@ export class DummyLayout {
       this.fresh[i] = entry[i] === 2 ? 1 - smooth((t - delay[i] - dur[i] * 0.6) / (dur[i] * 0.6)) : 0;
     }
     this.wave += dt * WAVE_RATE * LOOK.swayRate;
-    sway(buf.count, buf.parent, buf.depth, px, py, this.wx, this.wy, this.turn, this.wave);
+    this.calm = approach(this.calm, this.still ? 0 : 1, M.calm, dt);
+    sway(buf.count, buf.parent, buf.depth, px, py, this.wx, this.wy, this.turn, this.wave, this.calm);
     for (let j = 0; j < this.gone; j++) {
       if (this.gFall[j]) {
         const f = smooth(t / M.fall);
@@ -315,8 +319,8 @@ export class DummyLayout {
   }
 }
 
-/** Writes into wx and wy the positions x and y with every rod turned slightly at its knot by the slow wave; the body stays put. */
-export function sway(count: number, parent: Int16Array, depth: Uint8Array, x: Float32Array, y: Float32Array, wx: Float32Array, wy: Float32Array, turn: Float32Array, wave: number): void {
+/** Writes into wx, wy the positions x, y with each rod turned at its knot by amp of the wave. */
+export function sway(count: number, parent: Int16Array, depth: Uint8Array, x: Float32Array, y: Float32Array, wx: Float32Array, wy: Float32Array, turn: Float32Array, wave: number, amp: number): void {
   wx[0] = x[0];
   wy[0] = y[0];
   turn[0] = 0;
@@ -324,7 +328,7 @@ export function sway(count: number, parent: Int16Array, depth: Uint8Array, x: Fl
     const p = parent[i];
     const dx = x[i] - x[p];
     const dy = y[i] - y[p];
-    const a = turn[p] + waveTurn(wave, depth[i], Math.atan2(dx, -dy), LOOK.sway);
+    const a = turn[p] + waveTurn(wave, depth[i], Math.atan2(dx, -dy), LOOK.sway * amp);
     const c = Math.cos(a);
     const s = Math.sin(a);
     turn[i] = a;

@@ -3009,14 +3009,14 @@ kbd {
 }
 
 .dm-arc button .g {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   margin: 0;
   vertical-align: 0;
 }
 
 .dm-arc button b {
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1;
 }
 
@@ -3035,7 +3035,7 @@ kbd {
 }
 
 .dm-arc button.off {
-  opacity: 0.42;
+  color: var(--faint);
   cursor: not-allowed;
 }
 
