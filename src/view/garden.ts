@@ -56,6 +56,7 @@ export class GardenShow implements Field {
   readonly bodyX = new Float32Array(COUNT);
   readonly bodyY = new Float32Array(COUNT);
   readonly bodyR = new Float32Array(COUNT);
+  readonly calm = new Float32Array(COUNT);
   readonly spec = new Int8Array(MAX_HEADS);
   readonly task = new Int8Array(MAX_HEADS);
   ground = 0;
@@ -213,6 +214,7 @@ export class GardenShow implements Field {
   }
 
   cheer(h: number): void {
+    this.calm[this.spec[h]] = 0;
     const v = this.views[this.spec[h]];
     if (!v) return;
     v.wake();
@@ -222,7 +224,9 @@ export class GardenShow implements Field {
   update(dt: number, time: number, pointerX: number, pointerY: number): void {
     if (!this.shown) return;
     if (!this.placed) this.place();
+    if (this.grown()) this.collect();
     this.read();
+    for (let i = 0; i < COUNT; i++) this.calm[i] += dt;
     if (this.fresh) this.toys.reset(this);
     this.fresh = false;
     for (let h = 0; h < this.count; h++) {
@@ -282,6 +286,13 @@ export class GardenShow implements Field {
     for (let x = this.left; x <= this.right; x += GROUND_STEP) this.land.lineTo(x, this.floor(x));
     this.land.lineTo(this.right + PAD / 2, this.floor(this.right)).stroke({ width: 1.5, color: this.ink, alpha: 0.35 });
     if (!this.collected) this.collect();
+  }
+
+  /** Tests whether the live heads differ from the registered ones, as while hydras grow in. */
+  private grown(): boolean {
+    let live = 0;
+    for (let i = 0; i < COUNT; i++) live += this.views[i]?.headSlots(this.scratch) ?? 0;
+    return Math.min(live, MAX_HEADS) !== this.count;
   }
 
   /** Registers the live heads of every hydra. */

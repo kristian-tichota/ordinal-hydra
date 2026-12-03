@@ -20,6 +20,8 @@ const LEAD = 0.8;
 const SETTLE_IN = 22;
 const REST_SPEED = 10;
 const BOUNCE = 80;
+const BALL_NEAR = 1.5;
+const BALL_FAR = 5;
 
 /** The ball: it flies, bounces, and passes from mouth to mouth. */
 export class Ball {
@@ -179,7 +181,7 @@ export class Ball {
 
   /** Head h catches the ball, holds it a moment, and picks the next receiver. */
   private catchBall(h: number, f: Field): void {
-    const c = partner(f, h, 2.5);
+    const c = partner(f, h, BALL_NEAR, BALL_FAR);
     this.ballHolder = h;
     this.ballNext = c >= 0 ? c : h;
     this.ballCatcher = -1;

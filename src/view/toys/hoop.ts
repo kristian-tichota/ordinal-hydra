@@ -3,6 +3,9 @@ import { TAU, clamp } from "../num";
 import type { Fetch } from "./fetch";
 import { type Field, GRAVITY, type Hand, HOOP, STRAIN, TOY, aimAt, partner, rand, reaches, shade, touches } from "./field";
 
+const HOOP_NEAR = 1.2;
+const HOOP_FAR = 4;
+
 const GLYPH_HOOP = 50;
 
 /** The hoop: worn around a head, tossed to a partner, or lying loose. */
@@ -76,7 +79,7 @@ export class Hoop {
       this.hoopY = f.y[h] + f.r[h] * 0.4;
       this.hoopWait -= dt;
       if (this.hoopWait <= 0) {
-        const c = partner(f, h, 3);
+        const c = partner(f, h, HOOP_NEAR, HOOP_FAR);
         if (c >= 0) {
           this.hoopMode = 1;
           this.hoopCatcher = c;

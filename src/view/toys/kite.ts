@@ -4,6 +4,7 @@ import { approach, clamp } from "../num";
 import { DISC_RADIUS, EMBLEM_SIZE, type Textures, centered, placeBar } from "../textures";
 import { type Field, KITE, TOY, aimAt, partner, rand } from "./field";
 
+const KITE_FAR = 1.6;
 const GLYPH_KITE = 118;
 const KITE_SIZE = 100;
 const TAIL = 9;
@@ -98,7 +99,7 @@ export class Kite {
     if (f.task[h] !== TOY + KITE) f.claim(h, TOY + KITE, 4);
     this.kiteWait -= dt;
     if (this.kiteWait <= 0 && this.kiteTaker < 0) {
-      const c = partner(f, h, 1.6);
+      const c = partner(f, h, 0, KITE_FAR, false);
       this.kiteWait = 3;
       if (c >= 0) {
         this.kiteTaker = c;

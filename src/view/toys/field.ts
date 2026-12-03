@@ -47,6 +47,8 @@ export interface Field {
   readonly bodyX: Float32Array;
   readonly bodyY: Float32Array;
   readonly bodyR: Float32Array;
+  /** Seconds since each hydra last touched a toy. */
+  readonly calm: Float32Array;
   /** Screen y of the rolling ground at a screen x. */
   floor(x: number): number;
   /** Sets head h to a task for some seconds. */
@@ -112,15 +114,27 @@ export function aimAt(out: Float32Array, x: number, y: number, lx: number, ly: n
   return pull;
 }
 
-/** Returns a random head of another hydra within cells spacings of head h, or −1. */
-export function partner(f: Field, h: number, cells: number): number {
+const FAIR_SECONDS = 6;
+
+/** Picks a head of another hydra between near and far spacings, favouring farther and longer-idle hydras; else the closest, or −1. */
+export function partner(f: Field, h: number, near: number, far: number, fallback = true): number {
   let found = -1;
-  let seen = 0;
+  let total = 0;
+  let closest = -1;
+  let closestD = Infinity;
   for (let k = 0; k < f.count; k++) {
-    if (f.spec[k] === f.spec[h] || Math.hypot(f.px[k] - f.px[h], f.py[k] - f.py[h]) > cells * f.cell) continue;
-    if (Math.random() * ++seen < 1) found = k;
+    if (f.spec[k] === f.spec[h]) continue;
+    const d = Math.abs(f.x[k] - f.x[h]) / f.cell;
+    if (d < closestD) {
+      closestD = d;
+      closest = k;
+    }
+    if (d < near || d > far) continue;
+    const w = d * (1 + f.calm[f.spec[k]] / FAIR_SECONDS);
+    total += w;
+    if (Math.random() * total < w) found = k;
   }
-  return found;
+  return found >= 0 || !fallback ? found : closest;
 }
 
 /** Returns the distance from point (px, py) to the segment from a to b. */
