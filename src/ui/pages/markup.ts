@@ -4,7 +4,7 @@ import { darkUnlocked } from "../../game/singularity";
 import type { State } from "../../game/state";
 import type { Game } from "../contract";
 import { button, h, setClass, setHtmlOf, setOff, setShown, setTextOf } from "../dom";
-import { fmt, opCost, speedHtml, times, timesHtml } from "../format";
+import { fmt, liveTimesHtml, opCost, speedHtml, times, timesHtml } from "../format";
 import { hint } from "../keys";
 import { type View, amountRate, faint, line, section, tags } from "../kit";
 import { tabbedPage } from "../subtabs";
@@ -52,7 +52,7 @@ function factorsView(game: Game): View {
   const updateTier1 = (s: State): void => {
     const mult = tier1Mult(s);
     const overflow = s.op > CORE.overflowOp && !inChal(s, 1);
-    setHtmlOf(tier1.value, mult, timesHtml);
+    setHtmlOf(tier1.value, mult, liveTimesHtml);
     for (const auto of autos) {
       const owned = s[auto.key];
       const cost = autoCost(s, owned);

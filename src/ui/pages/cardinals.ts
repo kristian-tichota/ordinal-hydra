@@ -3,7 +3,7 @@ import { hasAleph } from "../../game/rules";
 import { log10Of } from "../../math/magnitude";
 import type { Game } from "../contract";
 import { button, h, put, setHtmlOf, setOff, setText } from "../dom";
-import { fmt, timesHtml } from "../format";
+import { fmt, liveTimesHtml } from "../format";
 import { type View, line } from "../kit";
 
 const ALEPHS = [
@@ -37,7 +37,7 @@ export function cardinalsView(game: Game): View {
       for (let i = 0; i < rows.length; i++) {
         const { spec, count, mult, target, power, one, all } = rows[i];
         setHtmlOf(count, col.points[i], fmt);
-        setHtmlOf(mult, col.mult[i], timesHtml);
+        setHtmlOf(mult, col.mult[i], liveTimesHtml);
         setText(target, spec.aleph && hasAleph(s, spec.aleph) ? spec.boosted : spec.target);
         setHtmlOf(power, col.power[i], powerHtml);
         setOff(one, empty);

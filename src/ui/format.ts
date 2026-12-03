@@ -182,6 +182,9 @@ export const speedHtml = (x: Amount): string => `${shortHtml(x)}/s`;
 export const gainHtml = (x: Amount): string => `+${shortHtml(x)}/s`;
 export const timesHtml = (x: number): string => times(x);
 
+/** Formats a live multiplier with fixed decimals below 1,000, so its width holds steady. */
+export const liveTimesHtml = (x: number): string => times(x, x < 1e3 ? 2 : 0);
+
 const ROMAN: readonly [number, string][] = [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
 
 /** Writes n, up to a few dozen, as a Roman numeral. */

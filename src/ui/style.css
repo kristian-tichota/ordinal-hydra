@@ -743,6 +743,7 @@ button.arm::after {
   border-radius: var(--round);
   box-shadow: 0 0 0 1px var(--line), 0 14px 34px -14px var(--shade);
   scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
   font-variant-numeric: tabular-nums;
 }
 
@@ -835,6 +836,8 @@ button.menu[aria-expanded="true"] {
   background: var(--bg);
   border-radius: var(--round);
   scrollbar-width: thin;
+  scrollbar-gutter: stable;
+  scrollbar-color: var(--line) transparent;
   font-variant-numeric: tabular-nums;
 }
 
@@ -3328,5 +3331,20 @@ kbd {
 
   .chal-cols {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .page > .row:has(> .grow):has(> button:not([hidden]))::after {
+    content: "";
+    order: 1;
+    flex-basis: 100%;
+    margin-top: -4px;
+  }
+
+  .page > .row:has(> .grow) > button {
+    order: 2;
+  }
+
+  .page > .row > .grow ~ button + button {
+    margin-left: 0;
   }
 }

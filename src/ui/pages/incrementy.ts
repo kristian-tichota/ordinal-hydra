@@ -4,14 +4,14 @@ import { incrementyCost, incrementyExtended, incrementyMult, incrementyRate, man
 import type { State } from "../../game/state";
 import type { Game } from "../contract";
 import { button, h, setHtmlOf, setOff, setShown } from "../dom";
-import { ICON, boldHtml, fmt, gainHtml, incrementyCost as priceHtml, times, timesHtml } from "../format";
+import { ICON, boldHtml, fmt, gainHtml, incrementyCost as priceHtml, liveTimesHtml, timesHtml } from "../format";
 import { hint } from "../keys";
 import { type View, amountRate, glyphed, grid, line, setLevel, setUpgrade, tags, upgrade } from "../kit";
 
 const BASIC_UPGRADES = 3;
 
-const multText = (x: number): string => `Tier 2 ${times(x)}`;
-const effectText = (x: number): string => `Dynamic Factor ${times(x)}`;
+const multText = (x: number): string => `Tier 2 ${liveTimesHtml(x)}`;
+const effectText = (x: number): string => `Dynamic Factor ${liveTimesHtml(x)}`;
 const goalHtml = (x: number): string => `≥ Tier 2 ${timesHtml(x)}`;
 
 /** Creates the Incrementy view: amount, its upgrades, and Manifolds. */
