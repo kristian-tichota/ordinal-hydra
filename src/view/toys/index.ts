@@ -64,7 +64,6 @@ export class Toys {
     for (const s of [...this.sprites, ...this.bubbles.rings, ...this.kite.lines()]) s.tint = ink;
     this.ball.shadow.tint = this.hoop.shadow.tint = shade;
     this.kite.face.tint = SOLARIZED.base03;
-    this.kite.tooth.tint = SOLARIZED.base3;
     for (const s of this.kite.strings) s.alpha = 0.55;
   }
 

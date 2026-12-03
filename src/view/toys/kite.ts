@@ -1,7 +1,7 @@
 import { Container, type Sprite } from "pixi.js";
 import { KITE as KITE_SHAPE } from "../../config";
 import { approach, clamp } from "../num";
-import { DISC_RADIUS, EMBLEM_SIZE, type Textures, centered, placeBar } from "../textures";
+import { EMBLEM_SIZE, type Textures, centered, placeBar } from "../textures";
 import { type Field, KITE, TOY, aimAt, partner, rand } from "./field";
 
 const KITE_FAR = 1.6;
@@ -22,11 +22,10 @@ const LEAN_MAX = 0.26;
 
 /** The kite: flown by one head, handed to another, and blown by gusts. */
 export class Kite {
-  /** Sail, face, and tooth of the kite. */
+  /** Sail and face of the kite. */
   readonly body = new Container();
   readonly sail: Sprite;
   readonly face: Sprite;
-  readonly tooth: Sprite;
   readonly strings: Sprite[] = [];
   private readonly tail: Sprite[] = [];
   private readonly bows: Sprite[] = [];
@@ -53,9 +52,6 @@ export class Kite {
     for (let i = 0; i < BOWS; i++) this.bows.push(centered(tex.toys[KITE], layer));
     this.sail = centered(tex.toys[KITE], this.body);
     this.face = centered(tex.kiteFace, this.body);
-    this.tooth = centered(tex.disc, this.body);
-    this.tooth.position.set(KITE_SHAPE.tooth[0] - EMBLEM_SIZE / 2, KITE_SHAPE.tooth[1] - EMBLEM_SIZE / 2);
-    this.tooth.scale.set(KITE_SHAPE.tooth[2] / DISC_RADIUS);
   }
 
   /** Returns the string, tail, and bow sprites. */

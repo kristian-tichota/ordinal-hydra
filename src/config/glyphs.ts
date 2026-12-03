@@ -163,19 +163,18 @@ export const TOY_GLYPHS = {
   ball: large([0, circle(64, 64, 46)]),
   bubbles: large([8, circle(50, 78, 30)], [8, circle(92, 42, 20)], [8, circle(98, 98, 12)]),
   hoop: large([12, circle(64, 64, 44)]),
-  kite: large([0, "M64 8L95 54L55 98L33 38Z"], [6, "M55 98C43 106 67 112 55 122"]),
+  kite: large([0, "M64 14L114 96Q64 84 14 96Z"], [6, "M64 90C52 100 76 108 64 120"]),
   top: large([10, "M64 8V34"], [0, "M64 30C92 30 112 42 112 54C112 68 84 94 64 118C44 94 16 68 16 54C16 42 36 30 64 30Z"]),
 } as const satisfies Record<string, Glyph>;
 
-const SAIL = "M64 8Q87 33 103 65Q81 95 53 120Q37 84 25 46Q47 30 64 8Z";
+const SAIL = "M64 12L116 100Q64 86 12 100Z";
 
-/** The canvas kite in sail units: sail, face, tooth, tail root, and string knot. */
+/** The canvas kite in sail units: sail, face, tail root, and string knot. */
 export const KITE = {
   sail: large([0, SAIL], [6, SAIL]),
-  face: large([6.5, "M51 35V46M73 35V46"], [5.5, "M42 59A10 8.5 0 0 0 62 59A10 8.5 0 0 0 82 59"]),
-  tooth: [72, 73, 3.4],
-  tail: [53, 121],
-  knot: [61, 84],
+  face: large([6.5, "M54 52V62M74 52V62"], [5.5, "M46 74A9 7.5 0 0 0 64 74A9 7.5 0 0 0 82 74"]),
+  tail: [64, 92],
+  knot: [64, 70],
 } as const;
 
 export type CurrencyId = keyof typeof CURRENCY_GLYPHS;
