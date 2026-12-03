@@ -116,7 +116,7 @@ Feature: Hydra view
 
   Scenario: Side-panel tabs
     Then every page, Puzzles and the Playground included, is a side-panel tab
-    And an open tab joins its page without a step at any corner
+    And outside the split view an open tab joins its page without a step at any corner
     And tab names show only while every name fits in full; otherwise the open tab keeps its name, and every other tab shows its glyph and names its page on hover
     And a divider separates the main-game tabs from the side games
     And every autobuyer and automatic reset sits in one Automation menu, and the Collapse Milestones open as a menu

@@ -224,7 +224,7 @@ export function psiHtml(ord: number, depth = Infinity): string {
   if (ord < BHO * (1 - 1e-9)) return valHtml(decompose(ord, -Infinity), depth);
   if (ord <= BHO * (1 + 1e-9)) return "BHO";
   const { mark, inner } = postMark(ord);
-  if (inner === 0) return mark.html.replace("·x", "").replace("x", "");
+  if (inner === 0) return mark.html.replace(/[+·]x/, "").replace("x", "");
   return mark.html.replace("x", depth <= 0 ? "…" : psiHtml(inner, depth - 1));
 }
 
