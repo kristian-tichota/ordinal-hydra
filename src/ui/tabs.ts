@@ -8,7 +8,7 @@ export const TAB = { markup: 0, boosters: 1, challenges: 2, collapse: 3, verse: 
 export type TabId = keyof typeof TAB;
 
 const DENSE_TABS = 6;
-const SPLIT_MIN_PX = 1120;
+const SPLIT_MIN_PX = 1280;
 const HOLD_MS = 380;
 const HOLD_DRAG_PX = 12;
 const PIN_KEY = `${SAVE_KEY}-pin`;

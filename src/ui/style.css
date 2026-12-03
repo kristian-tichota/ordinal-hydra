@@ -114,7 +114,7 @@ sup {
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
-@media (min-width: 1120px) {
+@media (min-width: 1280px) {
   #app.split {
     grid-template-columns: minmax(0, 1fr) clamp(720px, 60vw, 880px);
   }
@@ -3121,9 +3121,6 @@ kbd {
   display: none;
 }
 
-.pg-toy-row {
-  color: var(--faint);
-}
 
 .pg-toy-row .g {
   width: 16px;
@@ -3131,8 +3128,8 @@ kbd {
   margin-right: 6px;
 }
 
-.pg-toy-row.owned {
-  color: var(--strong);
+.pg-toy-row:not(.owned) {
+  opacity: 0.6;
 }
 
 .pg-label {
