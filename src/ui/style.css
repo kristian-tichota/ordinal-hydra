@@ -3348,3 +3348,13 @@ kbd {
     margin-left: 0;
   }
 }
+
+@container page (max-width: 359px) {
+  .up {
+    padding-inline: 2px;
+  }
+
+  .grid {
+    gap: 4px;
+  }
+}

@@ -119,7 +119,7 @@ export const CLASSES: Readonly<Record<ClassId, WeightClass>> = {
   doubleExponential: { name: "Double exponential", base: 3, bound: omegaPow(OMEGA) },
 };
 
-export const DUEL_RULE = "Smallest first · Root head: counter\u00a0+1 · Other head: its neck × regrowth · Σ = counter";
+export const DUEL_RULE = "Smallest first · Root head: counter\u00a0+1 · Other head: its neck\u00a0×\u00a0regrowth · Σ\u00a0=\u00a0counter";
 
 /** Ending of the base rule once a rule that lowers the counter is revealed. */
 export const DUEL_RULE_DROPS = " ignoring later drops";
