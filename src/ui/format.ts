@@ -1,7 +1,7 @@
 import Decimal from "break_eternity.js";
 import { CHALLENGE_GLYPHS, CORE, CURRENCY_GLYPHS, type CurrencyId, EMBLEM_GLYPHS, type EmblemId, type Glyph, MARK_GLYPHS, OMEGA_CHALLENGE_GLYPHS, TAB_GLYPHS, type TabGlyphId, type TierGoal } from "../config";
 import { OmegaNum, hugeText, hugeToDecimal, topArrow } from "../math/hyper";
-import { bigText, mantissaText, numText, shownExponent } from "../math/magnitude";
+import { bigText, log10Of, mantissaText, numText, shownExponent } from "../math/magnitude";
 import { fromInt, parseOrd, toHtml } from "../math/ordinal";
 import { BHO, psiHtml } from "../math/psi";
 
@@ -52,11 +52,16 @@ export function fmt(x: Amount): string {
 
 const SHORT_FROM = 1e6;
 const SHORT_UNTIL = 1e300;
+const SHORT_POWER_UNTIL = 1e6;
 
 /** Formats a cost for a narrow cell: scientific from a million, bare powers of ten. */
 export function shortHtml(x: Amount): string {
   if (x instanceof OmegaNum) return topArrow(x) <= 1 ? shortHtml(hugeToDecimal(x)) : fmt(x);
-  if (typeof x !== "number") return x.lt(SHORT_UNTIL) ? shortHtml(x.toNumber()) : fmt(x);
+  if (typeof x !== "number") {
+    if (x.lt(SHORT_UNTIL)) return shortHtml(x.toNumber());
+    const lg = log10Of(x);
+    return lg < SHORT_POWER_UNTIL && Math.abs(lg - Math.round(lg)) < 1e-9 ? `10<sup>${Math.round(lg)}</sup>` : fmt(x);
+  }
   if (x < SHORT_FROM || !Number.isFinite(x)) return fmt(x);
   const e = shownExponent(Math.floor(Math.log10(x) + 1e-12));
   const mantissa = x / 10 ** e;
@@ -87,7 +92,7 @@ const OMEGA_POWER = /ω\^\(([^()]*)\)/g;
 
 /** Escapes text for html and formats its e-notation numbers and ω exponents. */
 export function prose(text: string): string {
-  return escapeHtml(text).replace(E_NUMBER, (m) => fmt(Number(m))).replace(OMEGA_POWER, "ω<sup>$1</sup>");
+  return escapeHtml(text).replace(E_NUMBER, (m) => shortHtml(Number(m))).replace(OMEGA_POWER, "ω<sup>$1</sup>");
 }
 
 /** Renders Challenge text with short numbers, ω exponents, and Challenges as glyphs. */

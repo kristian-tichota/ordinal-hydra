@@ -5,7 +5,7 @@ import type { State } from "../../game/state";
 import { log10Of } from "../../math/magnitude";
 import type { AutoLimit, Game } from "../contract";
 import { button, h, put, setHtmlOf, setOff, setShown, setValue } from "../dom";
-import { fmt, omegaCost, speedHtml } from "../format";
+import { ICON, fmt, omegaCost, speedHtml } from "../format";
 import { type View, faint, line, numberInput, section, setToggle, toggle } from "../kit";
 
 const TIER_3_UPGRADES = 10;
@@ -45,7 +45,12 @@ export function autoprestigersView(game: Game): View {
   const eightAt = limit("eightAt", Infinity, "Challenge 8");
   const collapseAfter = limit("collapseAfter", Infinity, "Collapse after seconds");
   line(auto.box, "Booster Upgrades", buySwitch);
-  put(line(auto.box, "Challenges", completeSwitch).value, h("span", "faint", "1–7"), completeAt, h("span", "faint", "8"), eightAt);
+  const target = (label: string): HTMLElement => {
+    const el = h("span", "faint");
+    el.innerHTML = `${label} ${ICON.check}`;
+    return el;
+  };
+  put(line(auto.box, "Challenges", completeSwitch).value, target("1–7"), completeAt, target("8"), eightAt);
   put(line(auto.box, "Collapse", collapseSwitch).value, collapseAfter, h("span", "faint", "s"));
 
   const updateTier3 = (s: State): void => {

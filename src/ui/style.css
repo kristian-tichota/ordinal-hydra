@@ -403,6 +403,21 @@ button.primary small {
   color: var(--base2);
 }
 
+button.primary:disabled {
+  background: color-mix(in srgb, var(--act) 16%, var(--panel));
+  color: var(--act);
+  opacity: 0.8;
+}
+
+button.primary:disabled small {
+  color: currentColor;
+}
+
+[data-theme="dark"] button.primary:disabled {
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--act) 35%, transparent);
+}
+
 button.gold {
   background: var(--yellow);
 }
@@ -713,7 +728,7 @@ button.arm::after {
 .pop {
   position: absolute;
   z-index: 20;
-  width: min(420px, calc(100% - 16px));
+  width: min(460px, calc(100% - 16px));
   overflow-y: auto;
   padding: 0 14px 12px;
   background: var(--bg);
@@ -1818,7 +1833,7 @@ body.staged > .badge {
 
 
 .stats {
-  --name: 235px;
+  --name: 250px;
 }
 
 .wide-names {
@@ -1826,7 +1841,7 @@ body.staged > .badge {
 }
 
 .orb-rows {
-  --name: 180px;
+  --name: 190px;
 }
 
 #app.split .row {
@@ -1836,6 +1851,36 @@ body.staged > .badge {
 
 #app.split .row > .grow {
   min-width: max-content;
+}
+
+#app.split .row > .grow ~ button {
+  margin-left: auto;
+}
+
+#app.split .alephs .row > .grow {
+  min-width: 0;
+}
+
+#app.split .chal:not(.chal-col) > .chal-goal {
+  grid-area: 3 / 2 / 4 / -1;
+  justify-self: start;
+  text-align: left;
+}
+
+#app.split .chal:not(.chal-col) > .chal-goal .faint {
+  display: inline;
+}
+
+#app.split .chal:not(.chal-col) > .chal-goal .faint::after {
+  content: " · ";
+}
+
+#app.split .chal > .picks {
+  grid-area: 4 / 2 / 5 / -1;
+}
+
+#app.split .chal-cols {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .achievements {
@@ -2439,7 +2484,7 @@ body.staged > .badge {
 }
 
 .puzzle-bar.all-won i {
-  background: var(--cur);
+  background: var(--fill);
 }
 
 .puzzle-board {
@@ -2843,6 +2888,10 @@ textarea {
   background: var(--panel);
   color: var(--strong);
   font: var(--small) ui-monospace, monospace;
+}
+
+.pop .row input[type="number"] {
+  margin: 0 6px 0 2px;
 }
 
 .debug .row input[type="number"] {

@@ -9,10 +9,9 @@ import type { Page } from "../tabs";
 /** Creates the Dummy tab: size, undo, reset, regrowth law, and counter. */
 export function dummyPage(game: Game): Page {
   const root = h("section", "page");
-  const dummy = section(root, "Dummy");
   const undo = button("Undo", () => game.dummyUndo(), "small", hint("undo"));
   const reset = button("Reset", () => game.dummyReset(), "small");
-  const size = line(dummy.box, "Size", undo, reset);
+  const size = line(root, "Size", undo, reset);
 
   const regrowth = section(root, "Regrowth");
   const lawRow = regrowth.box.appendChild(h("div", "picks"));
