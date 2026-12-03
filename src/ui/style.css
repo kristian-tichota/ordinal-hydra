@@ -657,6 +657,27 @@ button.arm::after {
   flex: 1 1 0;
 }
 
+#app:not(.fold) .tabs.iconic button.tab-icon.on {
+  flex: none;
+  flex-direction: row;
+  gap: 6px;
+  padding-inline: 12px;
+}
+
+#app:not(.fold) .tabs.iconic button.tab-icon.on > span:last-child {
+  display: inline;
+  font-size: 12.5px;
+}
+
+.tab-rule {
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--line);
+}
+
 .tabs button.gear {
   margin-left: auto;
   display: inline-flex;

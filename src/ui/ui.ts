@@ -70,7 +70,7 @@ export function buildUi(game: Game): Ui {
   tabs.add("challenges", { name: "Challenges", visible: (s) => challengesUnlocked(s) && !inVerse(s), page: challengesPage(game, confirm, tabs), icon: TAB_ICON.challenges });
   tabs.add("collapse", { name: "Collapse", visible: (s) => s.collapse.unlocked, page: collapse, icon: TAB_ICON.collapse });
   tabs.add("verse", { name: "Incrementyverse", visible: inVerse, page: versePage(game, confirm, tabs), icon: TAB_ICON.verse });
-  tabs.add("arena", { name: "Arena", visible: opened, page: arenaPage(game, tabs), icon: TAB_ICON.arena });
+  tabs.add("arena", { name: "Arena", visible: opened, page: arenaPage(game, tabs), icon: TAB_ICON.arena, divide: true });
   tabs.add("puzzles", { name: "Puzzles", visible: opened, page: puzzlesPage(game, tabs), icon: TAB_ICON.puzzles });
   tabs.add("tree", { name: "Tree", visible: (s) => applesEarned(s) > 0 || lemmasEarned(s) > 0, page: treePage(game, confirm, viewport), icon: TAB_ICON.tree });
   tabs.add("playground", { name: "Playground", visible: playgroundOpen, page: playgroundPage(game, tabs), icon: TAB_ICON.playground, pinnable: false });

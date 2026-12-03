@@ -73,6 +73,8 @@ export interface TabSpec {
   readonly utility?: boolean;
   /** Whether the tab may stay open beside another; true by default. */
   readonly pinnable?: boolean;
+  /** Starts a new tab group behind a divider. */
+  readonly divide?: boolean;
 }
 
 interface Tab extends TabSpec {
@@ -110,6 +112,8 @@ export class Tabs {
   readonly panel = h("aside", "panel");
   private readonly strip = h("nav", "tabs");
   private readonly pages = h("div", "pages");
+  private readonly rule = h("i", "tab-rule");
+  private divideAt = -1;
   private readonly tabs: Tab[] = [];
   private readonly opened: boolean[] = [];
   private readonly revealed: boolean[] = [];
@@ -141,7 +145,7 @@ export class Tabs {
   add(id: TabId, spec: TabSpec): void {
     const i = this.tabs.length;
     if (TAB[id] !== i) throw new Error(`Tab ${id} added at position ${i}`);
-    const { name, page, icon, utility = false, pinnable = true } = spec;
+    const { name, page, icon, utility = false, pinnable = true, divide = false } = spec;
     let suppressClick = false;
     const b = button("", () => {
       if (suppressClick) {
@@ -174,6 +178,12 @@ export class Tabs {
     });
     page.root.setAttribute("role", "tabpanel");
     page.root.setAttribute("aria-label", name);
+    if (divide) {
+      this.rule.setAttribute("aria-hidden", "true");
+      this.rule.hidden = true;
+      this.strip.append(this.rule);
+      this.divideAt = i;
+    }
     this.strip.append(b);
     this.pages.append(page.root);
     this.tabs.push({ ...spec, utility, pinnable, button: b });
@@ -209,6 +219,8 @@ export class Tabs {
 
   update(s: State): void {
     let shown = 0;
+    let before = 0;
+    let after = 0;
     let mask = 0;
     let changed = false;
     if (this.nav.pinned >= this.tabs.length) {
@@ -226,6 +238,8 @@ export class Tabs {
       setShown(b, on);
       if (on) {
         shown++;
+        if (i < this.divideAt) before++;
+        else if (this.divideAt >= 0 && !this.tabs[i].utility) after++;
         mask |= 1 << i;
       }
       if (!on && this.nav.pinned === i) {
@@ -241,6 +255,7 @@ export class Tabs {
       page.watch?.(s);
     }
     setClass(this.strip, "dense", shown >= DENSE_TABS);
+    setShown(this.rule, before > 0 && after > 0);
     if (mask !== this.shownMask) {
       this.shownMask = mask;
       this.fit();
