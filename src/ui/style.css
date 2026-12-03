@@ -838,8 +838,8 @@ button.menu[aria-expanded="true"] {
   margin-top: 18px;
 }
 
-.page > :first-child,
-.page > .subtabs[hidden]:first-child + * > :first-child {
+.page > :not([hidden]):not(:not([hidden]) ~ *),
+.page > :not([hidden]):not(:not([hidden]) ~ *) > :first-child {
   margin-top: 0;
 }
 
@@ -1328,7 +1328,7 @@ button.menu[aria-expanded="true"] {
 
 
 .arena-page .subtabs {
-  margin: 4px 0 8px;
+  margin: 0 0 8px;
 }
 
 .arena-build .sec {
@@ -1857,8 +1857,18 @@ body.staged > .badge {
   margin-left: auto;
 }
 
-#app.split .alephs .row > .grow {
+#app.split .alephs .row > .grow,
+#app.split .row > .hint {
   min-width: 0;
+}
+
+#app.split .subtabs:has(> button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden])) {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), 1fr);
+}
+
+#app.split .chal > .picks button {
+  padding-inline: 5px;
 }
 
 #app.split .chal:not(.chal-col) > .chal-goal {

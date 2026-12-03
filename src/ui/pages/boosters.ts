@@ -14,7 +14,7 @@ import { type Page, TAB, type Tabs } from "../tabs";
 import { incrementyView } from "./incrementy";
 
 const countHtml = (n: number): string => `<b>${shortHtml(n)}</b>`;
-const refundHtml = (spent: number): string => `Refund · ${shortHtml(spent)}`;
+const refundHtml = (spent: number): string => (spent > 0 ? `Refund · ${shortHtml(spent)}` : "Refund");
 
 const triangle = (n: number): number => (n * (n + 1)) / 2;
 

@@ -19,7 +19,7 @@ import {
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
 import { button, h, setHtmlOf, setOff, setShown, setText, setTextOf } from "../dom";
-import { boldHtml, fmt, gainHtml, incrementyCost, times } from "../format";
+import { ICON, boldHtml, fmt, gainHtml, incrementyCost, times } from "../format";
 import { type View, amountRate, faint, grid, line, section, setLevel, setToggle, tags, toggle, upgrade } from "../kit";
 
 const SHIFT_UPGRADE = 5;
@@ -29,7 +29,7 @@ const PERMILLE = 1000;
 const levelText = (level: number): string => `Level ${level}`;
 const baseHtml = (b: number): string => `Base ${fmt(b)}`;
 const arrows = (n: number): string => (n <= 3 ? "↑".repeat(n) : `{${n}}`);
-const thresholdText = (n: number): string => `≥ 10${arrows(n)}10`;
+const thresholdHtml = (n: number): string => `≥ ${ICON.incrementy}10${arrows(n)}10`;
 const multHtml = (x: number): string => `Multiplier ${times(x, 2)}`;
 const penaltyText = (x: number): string => `÷${fmt(x)}`;
 
@@ -86,7 +86,7 @@ export function engineView(game: Game, confirm: Confirm): View {
       shiftButton.update(s);
       setShown(upgrades.box, hasVerseUpgrade(s, FRACTAL_UPGRADE));
       for (let i = 0; i < ups.length; i++) {
-        setTextOf(ups[i].cost, fractalUpgradeCost(s, i), thresholdText);
+        setHtmlOf(ups[i].cost, fractalUpgradeCost(s, i), thresholdHtml);
         setLevel(ups[i], s.verse.feups[i]);
         setOff(ups[i].el, !canBuyFractalUpgrade(s, i));
       }

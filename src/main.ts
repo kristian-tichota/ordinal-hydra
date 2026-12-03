@@ -3,6 +3,7 @@ import { Controller } from "./app/controller";
 import { bindInput } from "./app/input";
 import { startLoop } from "./app/loop";
 import { settleLaurels } from "./game/arena";
+import { inVerse } from "./game/rules";
 import { load, save } from "./game/state";
 import { offline } from "./game/tick";
 import { awayText, holdings } from "./ui/status";
@@ -53,7 +54,7 @@ async function boot(): Promise<void> {
   app.stage.addChildAt(game.dummyShow.layer, 3);
   app.stage.addChild(game.puzzleShow.layer);
   game.applyTheme();
-  if (s.markupUnlocked) ui.showTab(TAB.markup);
+  if (s.markupUnlocked) ui.showTab(inVerse(s) ? TAB.verse : TAB.markup);
 
   const pointer = bindInput(app.canvas, game, perf, view);
   window.addEventListener("resize", game.fit);

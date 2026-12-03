@@ -16,7 +16,7 @@ export function dummyPage(game: Game): Page {
   const regrowth = section(root, "Regrowth");
   const lawRow = regrowth.box.appendChild(h("div", "picks"));
   const laws = LAW_OPTIONS.map((l, i) => {
-    const b = button(l.label, () => game.dummyLaw(i));
+    const b = button(l.label, () => game.dummyLaw(i), "owned");
     b.setAttribute("aria-pressed", "false");
     lawRow.append(b);
     return b;

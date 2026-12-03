@@ -19,8 +19,8 @@ function leastLog(s: State): number {
 /** Creates the Aleph Upgrades view: ℵω purchases and the Aleph upgrade grid. */
 export function alephView(game: Game): View {
   const root = h("div");
-  const one = button("+1", () => game.buyOmega(false));
-  const half = button("Half", () => game.buyOmega(true));
+  const one = button("+1", () => game.buyOmega(false), "small");
+  const half = button("Half", () => game.buyOmega(true), "small");
   const omega = glyphed(line(root, "ℵω", one, half), ICON.alephOmega);
   const cells = grid(root, 3);
   const ups = ALEPH_UPGRADES.map((spec, i) => {
