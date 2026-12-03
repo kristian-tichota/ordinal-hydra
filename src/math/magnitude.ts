@@ -34,7 +34,7 @@ function sup(s: string, html: boolean): string {
 /** Writes m×10^e with two decimals, carrying a mantissa that rounds up to the next step. */
 export function mantissaText(m: number, e: number, html: boolean, short = false): string {
   const step = notation === 2 ? 3 : 1;
-  const places = (x: number): number => (!short || x < 10 ? 2 : x < 100 ? 1 : 0);
+  const places = (x: number): number => ((!short && notation !== 2) || x < 10 ? 2 : x < 100 ? 1 : 0);
   if (Number(m.toFixed(places(m))) >= 10 ** step) {
     m /= 10 ** step;
     e += step;

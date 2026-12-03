@@ -17,9 +17,9 @@ function priceHtml(f: FunctionSpec): string {
   if (f.fbps !== undefined) return `≥ ${shortHtml(f.fbps)} Factor Boosts/s`;
   if (f.fractalShifts !== undefined) return `≥ ${f.fractalShifts} Fractal Shifts`;
   if (f.verseUpgrade !== undefined) return VERSE_UPGRADES.find((u) => u.id === f.verseUpgrade)?.text ?? "";
-  const need = f.functions !== undefined ? `≥ ${fnCost(f.functions)}` : "";
+  const need = f.functions !== undefined ? `<span class="chal-ref">≥ ${fnCost(f.functions)}</span>` : "";
   if (f.cost === 0 && !f.big) return need || "Free";
-  const price = fnCost(f.big ? new OmegaNum(f.big) : f.cost);
+  const price = `<span class="chal-ref">${fnCost(f.big ? new OmegaNum(f.big) : f.cost)}</span>`;
   return need ? `${price} · ${need}` : price;
 }
 

@@ -826,6 +826,7 @@ button.menu[aria-expanded="true"] {
 }
 
 .page {
+  container: page / inline-size;
   flex: 1 1 0;
   min-width: 0;
   overflow-y: auto;
@@ -999,15 +1000,6 @@ button.menu[aria-expanded="true"] {
   line-height: 1.28;
   white-space: normal;
   overflow: hidden;
-}
-
-#app.split .up {
-  padding: 7px 3px;
-  font-size: 11px;
-}
-
-#app.split .up:has(> .lv:not([hidden])) {
-  padding-top: 16px;
 }
 
 .up:not(:disabled):not(.bought) {
@@ -1875,80 +1867,6 @@ body.staged > .badge {
 
 .orb-rows {
   --name: 190px;
-}
-
-#app.split .stats {
-  --name: 170px;
-}
-
-#app.split .stats > .row > .name {
-  width: var(--name);
-}
-
-#app.split .row {
-  flex-wrap: wrap;
-  row-gap: 4px;
-}
-
-#app.split .row > .grow {
-  min-width: max-content;
-}
-
-#app.split .row > .grow ~ button {
-  margin-left: auto;
-}
-
-#app.split .alephs .row > .grow,
-#app.split .row > .hint,
-#app.split .row.stack > .grow,
-#app.split .row:not(:has(> button)) > .grow {
-  min-width: 0;
-}
-
-#app.split .subtabs:has(> button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden])) {
-  display: grid;
-  grid-template-columns: repeat(var(--cols), 1fr);
-}
-
-#app.split .chal > .picks {
-  gap: 2px;
-}
-
-#app.split .chal > .picks button {
-  min-width: 0;
-  padding-inline: 4px;
-  gap: 3px;
-}
-
-#app.split .machine .row > .grow,
-#app.split .wide-names > .row:has(> button.gold) > .grow {
-  flex-basis: calc(100% - var(--name, 96px) - 8px);
-}
-
-#app.split .wide-names > .row:has(> button.gold) > .grow ~ button + button {
-  margin-left: 0;
-}
-
-#app.split .chal:not(.chal-col) > .chal-goal {
-  grid-area: 3 / 2 / 4 / -1;
-  justify-self: start;
-  text-align: left;
-}
-
-#app.split .chal:not(.chal-col) > .chal-goal .faint {
-  display: inline;
-}
-
-#app.split .chal:not(.chal-col) > .chal-goal .faint::after {
-  content: " · ";
-}
-
-#app.split .chal > .picks {
-  grid-area: 4 / 2 / 5 / -1;
-}
-
-#app.split .chal-cols {
-  grid-template-columns: minmax(0, 1fr);
 }
 
 .achievements {
@@ -3333,4 +3251,82 @@ kbd {
 .bolt svg {
   width: 100%;
   height: 100%;
+}
+
+@container page (max-width: 449px) {
+  .up {
+    padding: 7px 3px;
+    font-size: 11px;
+  }
+
+  .stats {
+    --name: 170px;
+  }
+
+  .stats > .row > .name {
+    width: var(--name);
+  }
+
+  .row {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .row > .grow {
+    min-width: max-content;
+  }
+
+  .row > .grow ~ button {
+    margin-left: auto;
+  }
+
+  .alephs .row > .grow,
+  .row > .hint,
+  .row.stack > .grow,
+  .row:not(:has(> button)) > .grow {
+    min-width: 0;
+  }
+
+  .subtabs:has(> button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden])) {
+    display: grid;
+    grid-template-columns: repeat(var(--cols), 1fr);
+  }
+
+  .chal > .picks button {
+    min-width: 0;
+    padding-inline: 4px;
+    gap: 3px;
+  }
+
+  .machine .row > .grow,
+  .wide-names > .row:has(> button.gold) > .grow {
+    flex-basis: calc(100% - var(--name, 96px) - 8px);
+  }
+
+  .wide-names > .row:has(> button.gold) > .grow ~ button + button {
+    margin-left: 0;
+  }
+
+  .chal:not(.chal-col) > .chal-goal {
+    grid-area: 3 / 2 / 4 / -1;
+    justify-self: start;
+    text-align: left;
+  }
+
+  .chal:not(.chal-col) > .chal-goal .faint {
+    display: inline;
+  }
+
+  .chal:not(.chal-col) > .chal-goal .faint::after {
+    content: " · ";
+  }
+
+  .chal > .picks {
+    grid-area: 4 / 2 / 5 / -1;
+    gap: 2px;
+  }
+
+  .chal-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
