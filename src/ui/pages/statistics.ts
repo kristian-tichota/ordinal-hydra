@@ -18,7 +18,7 @@ export function statisticsView(recent: () => readonly { at: number; text: string
   const played = line(root, "Time played");
   const markups = line(root, "Markups");
   const boosts = line(root, "Factor Boosts");
-  const cardinals = line(root, "Most Cardinals");
+  const cardinals = line(root, "Most Cardinals in one Collapse");
   const messages = section(root, "Recent");
   const list = messages.box.appendChild(h("div", "recent"));
 

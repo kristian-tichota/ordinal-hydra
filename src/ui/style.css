@@ -724,15 +724,8 @@ button.arm::after {
   margin-top: 12px;
 }
 
-.subbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 8px;
-}
-
-.subbar > button.menu {
-  margin-left: auto;
+.row.menus {
+  justify-content: flex-end;
 }
 
 button.menu::after {
@@ -1185,10 +1178,16 @@ button.menu[aria-expanded="true"] {
 .chal-goal {
   grid-area: 1 / 4;
   justify-self: end;
+  text-align: right;
+  line-height: 1.25;
   font-size: 12.5px;
   font-weight: 650;
   color: var(--strong);
   white-space: nowrap;
+}
+
+.chal-goal .faint {
+  display: block;
 }
 
 .chal > button {
@@ -1196,6 +1195,9 @@ button.menu[aria-expanded="true"] {
   padding: 4px 12px;
   min-width: 56px;
   font-size: 12.5px;
+}
+
+.chal > button:not(.arm) {
   background: var(--bg);
   box-shadow: 0 1px 0 var(--line), inset 0 0 0 1px var(--line);
 }
@@ -1331,6 +1333,14 @@ button.menu[aria-expanded="true"] {
 .arena-build .picks button.small {
   min-width: 24px;
   padding: 4px 7px;
+}
+
+.arena-build button.unbuy {
+  min-width: 0;
+  padding-inline: 5px;
+  background: none;
+  box-shadow: none;
+  color: var(--faint);
 }
 
 .arena-build .row {
@@ -1888,7 +1898,7 @@ body.staged > .badge {
 }
 
 .slug:not(.won) {
-  color: var(--faint);
+  opacity: 0.6;
 }
 
 .slug.won b {
@@ -1926,7 +1936,7 @@ body.staged > .badge {
 .toasts {
   position: absolute;
   grid-column: 1 / 2;
-  grid-row: 3 / 4;
+  grid-row: 2 / 3;
   right: 0;
   bottom: 0;
   display: flex;
@@ -1939,10 +1949,6 @@ body.staged > .badge {
 
 .fold .toasts {
   grid-column: 1 / -1;
-}
-
-#app.split .toasts {
-  grid-row: 2 / 3;
 }
 
 .toast:has(.toast-act) {

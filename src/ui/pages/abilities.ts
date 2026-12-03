@@ -84,7 +84,7 @@ function setPills(list: readonly Pill[], steps: readonly { cost: number; gate: G
 }
 
 function refundButton(act: () => void): HTMLButtonElement {
-  const b = button("−", act, "small");
+  const b = button("−", act, "small unbuy");
   b.setAttribute("aria-label", "Refund");
   return b;
 }

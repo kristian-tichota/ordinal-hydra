@@ -24,7 +24,6 @@ class Subtabs {
   private shown = 0;
 
   constructor(
-    bar: HTMLElement,
     parent: HTMLElement,
     private readonly entries: readonly Subtab[],
     private readonly tabs: Tabs,
@@ -40,7 +39,7 @@ class Subtabs {
       return b;
     });
     this.seen = entries.map(() => 0);
-    bar.append(this.nav);
+    parent.append(this.nav);
     for (const e of entries) parent.append(e.view.root);
     this.select(0);
   }
@@ -97,13 +96,11 @@ class Subtabs {
   }
 }
 
-/** Creates a tab page: an optional header, its revealed sub-tabs, and menu buttons beside them. */
-export function tabbedPage(tabs: Tabs, tab: number, entries: readonly Subtab[], head?: (root: HTMLElement) => (s: State) => void, tools: readonly HTMLElement[] = []): Page {
+/** Creates a tab page: an optional header, then its revealed sub-tabs. */
+export function tabbedPage(tabs: Tabs, tab: number, entries: readonly Subtab[], head?: (root: HTMLElement) => (s: State) => void): Page {
   const root = h("section", "page");
   const updateHead = head?.(root);
-  const bar = tools.length > 0 ? root.appendChild(h("div", "subbar")) : root;
-  const subtabs = new Subtabs(bar, root, entries, tabs, tab);
-  bar.append(...tools);
+  const subtabs = new Subtabs(root, entries, tabs, tab);
   return {
     root,
     watch: (s) => subtabs.watch(s),

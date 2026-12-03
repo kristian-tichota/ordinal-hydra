@@ -7,7 +7,7 @@ import { functionsUnlocked, singularityUnlocked } from "../../game/singularity";
 import type { State } from "../../game/state";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
-import { button, setHtmlOf, setOff, setShown } from "../dom";
+import { button, h, setHtmlOf, setOff, setShown } from "../dom";
 import { ICON, boldHtml, duration, fmt } from "../format";
 import { hint } from "../keys";
 import { faint, glyphed, line } from "../kit";
@@ -48,14 +48,18 @@ export function collapsePage(game: Game, confirm: Confirm, tabs: Tabs): Collapse
     ],
     (root) => {
       const distribute = button("Distribute", () => game.distribute());
-      const cardinals = glyphed(line(root, "Cardinals", distribute), ICON.cardinals);
+      const cardinals = glyphed(line(root, "Cardinals", milestonesButton, distribute), ICON.cardinals);
       const run = faint(line(root, "Collapse", restart.el, collapse.el));
+      const menus = root.appendChild(h("div", "row menus"));
       return (s) => {
         milestones.update(s);
         const c = s.collapse;
         const live = outside(s);
         setShown(cardinals.el, live);
         setShown(run.el, live);
+        setShown(menus, !live);
+        const home = live ? cardinals.el : menus;
+        if (milestonesButton.parentElement !== home) home.insertBefore(milestonesButton, live ? distribute : null);
         if (!live) return;
         setHtmlOf(cardinals.value, c.cardinals, boldHtml);
         setShown(distribute, milestone(s, DISTRIBUTE));
@@ -66,7 +70,6 @@ export function collapsePage(game: Game, confirm: Confirm, tabs: Tabs): Collapse
         collapse.update(s);
       };
     },
-    [milestonesButton],
   );
   return {
     ...page,

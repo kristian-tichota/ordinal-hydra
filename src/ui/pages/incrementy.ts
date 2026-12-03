@@ -12,6 +12,7 @@ const BASIC_UPGRADES = 3;
 
 const multText = (x: number): string => `Tier 2 ${times(x)}`;
 const effectText = (x: number): string => `Dynamic Factor ${times(x)}`;
+const goalHtml = (x: number): string => `≥ Tier 2 ${timesHtml(x)}`;
 
 /** Creates the Incrementy view: amount, its upgrades, and Manifolds. */
 export function incrementyView(game: Game): View {
@@ -53,7 +54,7 @@ export function incrementyView(game: Game): View {
       setShown(manifoldBox, incrementyExtended(s));
       setHtmlOf(manifolds.value, s.manifolds, boldHtml);
       setHtmlOf(effectTag, manifoldEffect(s), effectText);
-      setHtmlOf(manifoldButton, manifoldGoal(s), timesHtml);
+      setHtmlOf(manifoldButton, manifoldGoal(s), goalHtml);
       setOff(manifoldButton, !canManifold(s));
     },
   };

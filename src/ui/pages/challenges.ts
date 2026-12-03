@@ -14,7 +14,7 @@ import { omegaView } from "./omega";
 
 const rewardHtml = (x: number): string => times(x, 2);
 const goalHtml = (x: number): string => (Number.isFinite(x) ? opCost(x) : "");
-const nineText = (n: number): string => `${n} ✓`;
+const nineText = (n: number): string => `✓ ${n}`;
 const idHtml = (c: number): string => `${challengeSvg(c)}${c}`;
 const COLUMN_FROM = 6;
 

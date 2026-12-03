@@ -3,10 +3,23 @@ import { achievementId, nextLevelOrd, ordinalLevel } from "../../game/records";
 import { base } from "../../game/rules";
 import type { State } from "../../game/state";
 import { button, h, put, setClass, setHtml, setHtmlOf, setShown, setText } from "../dom";
-import { boldHtml, ordinalHtml } from "../format";
+import { boldHtml, ordinalHtml, prose } from "../format";
 import { type View, line, section } from "../kit";
 
 const ACHIEVEMENT_TOTAL = ACHIEVEMENT_ROWS.reduce((n, row) => n + row.items.length, 0);
+const EXPONENT = /^(\([^()]*\)|[^\s()^·<]+(?:<sup>.*?<\/sup>)?)/;
+
+/** Renders an achievement tip with short numbers and right-nested exponents raised. */
+function tipHtml(tip: string): string {
+  let html = prose(tip);
+  for (let at = html.lastIndexOf("^"); at >= 0; at = html.lastIndexOf("^")) {
+    const m = EXPONENT.exec(html.slice(at + 1));
+    if (!m) break;
+    const exp = m[1].startsWith("(") ? m[1].slice(1, -1) : m[1];
+    html = `${html.slice(0, at)}<sup>${exp}</sup>${html.slice(at + 1 + m[1].length)}`;
+  }
+  return html;
+}
 
 export const achievementCountText = (n: number): string => `${n} / ${ACHIEVEMENT_TOTAL}`;
 
@@ -32,7 +45,7 @@ export function achievementsView(): View {
   let hovered = false;
   const show = (name: string, tip: string): void => {
     detailName.textContent = name;
-    detailTip.textContent = ` · ${tip}`;
+    setHtml(detailTip, ` · ${tipHtml(tip)}`);
   };
   const pick = (name: string, tip: string): void => {
     hovered = true;

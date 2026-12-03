@@ -3,7 +3,7 @@ import type { State } from "../../game/state";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtml, setShown, setText } from "../dom";
 import { glyphSvg } from "../format";
-import { section } from "../kit";
+import { line, section } from "../kit";
 import { type Page, TAB, type Tabs } from "../tabs";
 
 const TAME = "r(n) = 0 or 1: count ≤ n₀ + root necks";
@@ -29,7 +29,7 @@ function moveTo(el: HTMLElement, x: number, y: number): void {
 /** Creates the Playground tab: milestones and toys in the panel, labels on stage. */
 export function playgroundPage(game: Game, tabs: Tabs): Page {
   const root = h("section", "page");
-  const miles = section(root, "Milestones");
+  const miles = line(root, "Milestones");
   const toySec = section(root, "Toys");
   const toys = TOYS.map((t) => {
     const row = toySec.box.appendChild(h("div", "row pg-toy-row"));

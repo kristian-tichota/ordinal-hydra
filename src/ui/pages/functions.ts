@@ -6,11 +6,10 @@ import { OmegaNum } from "../../math/hyper";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
 import { button, h, put, setHtmlOf, setOff, setShown } from "../dom";
-import { ICON, type Amount, boldHtml, fmt, fnCost, shortHtml } from "../format";
+import { ICON, boldHtml, fnCost, shortHtml } from "../format";
 import { type Upgrade, type View, glyphed, line, lock, setUpgrade, upgrade } from "../kit";
 import { refundUnlocked } from "../status";
 
-const countHtml = (n: Amount): string => `<b>${ICON.functions}${fmt(n)}</b>`;
 
 function priceHtml(f: FunctionSpec): string {
   if (f.achievements !== undefined) return `≥ ${f.achievements} achievements`;
@@ -61,7 +60,7 @@ export function functionsView(game: Game, confirm: Confirm): View {
   return {
     root,
     update: (s) => {
-      setHtmlOf(count.value, inVerse(s) ? verseFunctions(s) : functionCount(s), countHtml);
+      setHtmlOf(count.value, inVerse(s) ? verseFunctions(s) : functionCount(s), boldHtml);
       const refunds = refundUnlocked(s);
       setShown(points.el, refunds);
       setShown(control, refunds);
