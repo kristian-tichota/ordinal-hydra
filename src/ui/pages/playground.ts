@@ -12,7 +12,7 @@ const CARD_W = 300;
 const TOP_ROOM = 96;
 const LABEL_W = 96;
 const LABEL_GAP = 4;
-const TIGHT_GAP = 64;
+const TIGHT_GAP = 78;
 const ROW_DROP = 18;
 const MAX_ROWS = 3;
 
@@ -64,6 +64,8 @@ export function playgroundPage(game: Game, tabs: Tabs): Page {
   const boxB = new Float64Array(MILESTONES.length);
   /** Places each label under its hydra on the first row free of earlier labels. */
   const placeLabels = (): void => {
+    const controls = document.querySelector<HTMLElement>(".actions");
+    const floor = controls && !controls.hidden ? controls.getBoundingClientRect().top - LABEL_GAP : window.innerHeight - LABEL_GAP;
     let placed = 0;
     for (let i = 0; i < labels.length; i++) {
       const spot = game.playgroundSpot(i);
@@ -78,6 +80,7 @@ export function playgroundPage(game: Game, tabs: Tabs): Page {
         for (let k = 0; k < placed && clear; k++) clear = spot.x + half <= boxL[k] || spot.x - half >= boxR[k] || y + tall <= boxT[k] || y >= boxB[k];
         if (clear) break;
       }
+      y = Math.min(y, floor - tall);
       moveTo(b, spot.x, y);
       boxL[placed] = spot.x - half;
       boxR[placed] = spot.x + half;

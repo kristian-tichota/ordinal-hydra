@@ -2146,18 +2146,6 @@ body.staged > .badge {
   padding-inline: 14px;
 }
 
-@container pz (max-width: 540px) {
-  .duel.puzzle .pz-cell {
-    min-width: 0;
-    padding-inline: 10px;
-  }
-
-  .duel.puzzle .sil-slot {
-    min-width: 0;
-    padding-inline: 8px;
-  }
-}
-
 .duel.puzzle .pz-board {
   display: inline-flex;
   gap: 8px;
@@ -2218,6 +2206,18 @@ body.staged > .badge {
   flex-wrap: wrap;
   max-width: 150px;
   margin: 12px 0 6px;
+}
+
+@container pz (max-width: 540px) {
+  .duel.puzzle .pz-cell {
+    min-width: 0;
+    padding-inline: 10px;
+  }
+
+  .duel.puzzle .sil-slot {
+    min-width: 0;
+    padding-inline: 8px;
+  }
 }
 
 .duel .acts button.tool b {
