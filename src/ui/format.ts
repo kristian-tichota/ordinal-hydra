@@ -85,6 +85,9 @@ export function psiOpHtml(x: number): string {
 
 /** Escapes text for use inside HTML markup. */
 export const escapeHtml = (text: string): string => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** Escapes plain message text and raises its caret exponents. */
+export const messageHtml = (text: string): string => escapeHtml(text).replace(/×10\^(-?\d+)/g, "×10<sup>$1</sup>");
 const E_NUMBER = /\b\d+(?:\.\d+)?e\d+\b/g;
 const challengeRef = (c: string): string => `<span class="chal-ref">${challengeSvg(Number(c))}${c}</span>`;
 

@@ -1,4 +1,5 @@
 import { button, h } from "./dom";
+import { messageHtml } from "./format";
 
 const MAX_TOASTS = 3;
 const RECENT = 20;
@@ -25,7 +26,8 @@ export function toastStack(onShow: (toast: HTMLElement) => void): Toasts {
     if (key !== undefined && keyed.get(key) === t) keyed.delete(key);
   };
   const show = (text: string, key?: string, action?: { label: string; act: () => void }): void => {
-    const t = h("div", "toast", text);
+    const t = h("div", "toast");
+    t.innerHTML = messageHtml(text);
     if (action) {
       const b = t.appendChild(button(action.label, () => {
         action.act();

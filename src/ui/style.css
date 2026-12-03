@@ -1909,6 +1909,15 @@ body.staged > .badge {
   padding-inline: 5px;
 }
 
+#app.split .machine .row > .grow,
+#app.split .wide-names > .row:has(> button.gold) > .grow {
+  flex-basis: calc(100% - var(--name, 96px) - 8px);
+}
+
+#app.split .wide-names > .row:has(> button.gold) > .grow ~ button + button {
+  margin-left: 0;
+}
+
 #app.split .chal:not(.chal-col) > .chal-goal {
   grid-area: 3 / 2 / 4 / -1;
   justify-self: start;

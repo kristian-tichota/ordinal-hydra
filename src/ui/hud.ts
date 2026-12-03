@@ -10,7 +10,8 @@ import type { OmegaNum } from "../math/hyper";
 import { add, fromInt, nat, toHtml } from "../math/ordinal";
 import { termHtml } from "../math/buchholz";
 import { psiHtml, verseTerm } from "../math/psi";
-import { h, put, replay, setClass, setHtml, setHtmlOf, setShown, setText } from "./dom";
+import { numText } from "../math/magnitude";
+import { h, put, replay, setClass, setHtml, setHtmlOf, setShown, setText, setTitle } from "./dom";
 import { ICON, appleCost, challengeName, challengeSvg, duration, fmt, laurelCost, omegaChallengeSvg, speedHtml, times } from "./format";
 import { begun, eta, nextGoal, progress, targetHtml } from "./status";
 import { TAB } from "./tabs";
@@ -142,11 +143,14 @@ function hardyText(): { root: HTMLElement; update(s: State, shown: number): void
     const capped = psi && s.ord >= ordCap(s);
     const steps = psi && !capped ? psiStepRate(s) * clockSpeed(s) : 0;
     setShown(hardy.rate, capped || steps > 0);
-    if (capped) return setText(hardy.rate, "cap");
+    if (capped) {
+      setTitle(hardy.rate, "");
+      return setText(hardy.rate, "cap");
+    }
     if (!(steps > 0)) return;
     const tier = tier2Owned(s) ? "Tier 2" : "Tier 1";
     setHtml(hardy.rate, `${tier} · ${speedHtml(steps)}`);
-    hardy.rate.title = `ψ steps per second: ${tier} ${times(psiStepRate(s), 2)} × game speed ${times(clockSpeed(s), 2)}`;
+    setTitle(hardy.rate, `ψ steps per second: ${tier} ×${numText(psiStepRate(s))} × game speed ×${numText(clockSpeed(s))}`);
   };
 
   return {

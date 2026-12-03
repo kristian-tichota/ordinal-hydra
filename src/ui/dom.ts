@@ -93,6 +93,10 @@ export function setShown(node: HTMLElement, on: boolean): void {
   if (node.hidden === on) node.hidden = !on;
 }
 
+export function setTitle(node: HTMLElement, text: string): void {
+  if (node.title !== text) node.title = text;
+}
+
 export function setOff(node: HTMLButtonElement, off: boolean): void {
   if (node.disabled !== off) node.disabled = off;
 }

@@ -3,11 +3,11 @@ import { arenaOpen, gateMet, laurelsEarned, laurelsSpent, opponent, restLeft, ti
 import type { State } from "../../game/state";
 import { omegaPow, toHtml } from "../../math/ordinal";
 import type { Game } from "../contract";
-import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setTextOf } from "../dom";
+import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setTextOf, setTitle } from "../dom";
 import { ICON, appleCost, emblemSvg, goalHtml, laurelCost } from "../format";
 import { hint } from "../keys";
 import { type View, glyphed, line, section } from "../kit";
-import { REFUND_SEC, abilities, gateFull, gateShort, setTitle } from "./abilities";
+import { REFUND_SEC, abilities, gateFull, gateShort } from "./abilities";
 
 const TOTAL_TIERS = OPPONENTS.reduce((sum, o) => sum + o.tiers.length, 0);
 const CLOSED = ' <span class="faint">· closed in Challenges</span>';

@@ -2,17 +2,13 @@ import { ASPECTS, BROOD, GIFT, type Gate, LAWS, REFUND_REST_MS, STEADY } from ".
 import { activeGiftMode, gateMet, laurels, ownsRung, pickedGift, pickedRung, wornMask } from "../../game/arena";
 import type { State } from "../../game/state";
 import type { Game } from "../contract";
-import { button, h, put, setClass, setHtml, setOff, setShown, setTextOf } from "../dom";
+import { button, h, put, setClass, setHtml, setOff, setShown, setTextOf, setTitle } from "../dom";
 import { emblemSvg, laurelCost } from "../format";
 import { faint, line, section, setPicked, setToggle, toggle } from "../kit";
 
 export const REFUND_SEC = Math.round(REFUND_REST_MS / 1000);
 
 const refundTitle = (name: string, cost: number): string => `Refund ${name} (+${cost} Laurel${cost === 1 ? "" : "s"}, ${REFUND_SEC} s rest)`;
-
-export function setTitle(el: HTMLElement, text: string): void {
-  if (el.title !== text) el.title = text;
-}
 
 export function gateShort(g?: Gate): string {
   if (g?.psi) return "ψ";

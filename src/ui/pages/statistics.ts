@@ -1,5 +1,5 @@
 import { h, setHtml, setHtmlOf, setShown } from "../dom";
-import { duration, escapeHtml, fmt } from "../format";
+import { duration, fmt, messageHtml } from "../format";
 import { type View, line, section } from "../kit";
 
 const SECOND_MS = 1000;
@@ -34,7 +34,7 @@ export function statisticsView(recent: () => readonly { at: number; text: string
       const log = recent();
       const now = Date.now();
       setShown(messages.box, log.length > 0);
-      setHtml(list, log.map((m) => `<div class="row"><span class="name faint">${ago(now - m.at)}</span><span class="grow">${escapeHtml(m.text)}</span></div>`).join(""));
+      setHtml(list, log.map((m) => `<div class="row"><span class="name faint">${ago(now - m.at)}</span><span class="grow">${messageHtml(m.text)}</span></div>`).join(""));
     },
   };
 }

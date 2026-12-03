@@ -5,7 +5,7 @@ import { RESET, type Reset, apples, canPlace, leafPrice, leafTax, lemmas, needs,
 import { type Confirm, type Guarded, RUN_RESET } from "../confirm";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText, setTextOf } from "../dom";
-import { ICON, appleCost, duration, fmt, glyphSvg, prose, times } from "../format";
+import { ICON, appleCost, duration, fmt, glyphSvg, prose, shortHtml, times } from "../format";
 import { type View, faint, line, section } from "../kit";
 import type { Page } from "../tabs";
 
@@ -73,11 +73,11 @@ function rootRow(game: Game, parent: HTMLElement): View {
 
 /** Returns a route's live state, or its description while it holds no leaf. */
 function routeState(s: State, r: number): string {
-  if (s.tree.held[r] === 0) return ROUTES[r].text;
+  if (s.tree.held[r] === 0) return prose(ROUTES[r].text);
   if (r === ROUTE.recurrence) {
     if (!belowPeak(s)) return "At the peak";
     const shifts = s.boostUnlocked && s.shifts < peakOf(s, 0);
-    return shifts ? `Below the peak: ${s.shifts}/${peakOf(s, 0)} Factor Shifts` : `Below the peak: ${fmt(s.boosts)}/${fmt(peakOf(s, 1))} Factor Boosts`;
+    return shifts ? `Below the peak: ${s.shifts}/${peakOf(s, 0)} Factor Shifts` : `Below the peak: ${shortHtml(s.boosts)} / ${shortHtml(peakOf(s, 1))} Factor Boosts`;
   }
   if (r === ROUTE.fixed) {
     const ramp = TREE.fixed.rampMin / (holds(s, ROUTE.fixed, 1) ? 2 : 1);
@@ -326,7 +326,7 @@ export function treePage(game: Game, confirm: Confirm, viewport: () => Box): Pag
       setHtmlOf(head.value, Math.max(0, apples(s)) * PRICE_KEY + Math.max(0, lemmas(s)), purseHtml);
       setTextOf(clock.value, Math.round(clockSpeed(s) * 100), clockText);
       rootView.update(s);
-      routeLines.forEach((el, r) => setText(el, routeState(s, r)));
+      routeLines.forEach((el, r) => setHtml(el, routeState(s, r)));
       if (stage.hidden) return;
       layout();
       const clocks = routeClocks(s);
