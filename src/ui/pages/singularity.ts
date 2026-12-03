@@ -16,7 +16,7 @@ const threshold =
   (x: Decimal): string =>
     x.lte(0) ? "Free" : `≥ ${icon}${shortHtml(x)}`;
 const boostsText = (n: number): string => `Factor Boosts ×${n.toLocaleString("en-US")}`;
-const capText = (level: number): string => `BHO ×${level}`;
+const capText = (level: number): string => `Cap BHO ×${level}`;
 const lowered = (s: State): boolean => singLevel(s) >= 2;
 
 const LEVERS: readonly { lever: Lever; name: string; icon: string; held: (s: State) => number | Decimal; cost: (x: Decimal) => string }[] = [
@@ -60,7 +60,7 @@ function levelSlider(root: HTMLElement, game: Game): Slider {
 
 /** Creates the Singularity view: level, effects, and held amounts against each raise cost. */
 export function singularityView(game: Game, confirm: Confirm): View {
-  const root = h("div");
+  const root = h("div", "wide-names");
   const toOne = confirm.button("Min", { name: "Min", act: () => game.singularityToOne(), enabled: lowered });
   const maximize = button("Max", () => game.maximizeSingularity());
   const level = line(root, "Level", toOne.el, maximize);

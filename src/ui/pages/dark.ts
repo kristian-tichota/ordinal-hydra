@@ -3,17 +3,18 @@ import { darkManifoldEffect } from "../../game/rules";
 import { canBuyDark, canGetDarkManifolds, darkCost, darkManifoldNeed } from "../../game/singularity";
 import type { Game } from "../contract";
 import { button, h, setHtmlOf, setOff } from "../dom";
-import { ICON, boldHtml, powerHtml, times } from "../format";
+import { ICON, boldHtml, fmt, powerHtml, times } from "../format";
 import { type View, glyphed, grid, line, setLevel, setToggle, tags, toggle, upgrade } from "../kit";
 
-const decrementyHtml = (exponent: number): string => `<b>${powerHtml(exponent)}</b>`;
+const EXACT_EXPONENT = 6;
+const decrementyHtml = (exponent: number): string => `<b>${exponent < EXACT_EXPONENT ? fmt(10 ** exponent) : powerHtml(exponent)}</b>`;
 const thresholdHtml = (exponent: number): string => `≥ ${ICON.decrementy}${powerHtml(exponent)}`;
 const needHtml = (exponent: number): string => `&gt; ${ICON.decrementy}${powerHtml(exponent)}`;
 const effectText = (x: number): string => `Dynamic Factor cap ${times(x, 3)}`;
 
 /** Creates the Dark Upgrades view: decrementy, Dark Upgrades, and Dark Manifolds. */
 export function darkView(game: Game): View {
-  const root = h("div");
+  const root = h("div", "wide-names");
   const decrementy = glyphed(line(root, "Decrementy"), ICON.decrementy);
   const cells = grid(root, 3);
   const ups = DARK_UPGRADES.map((spec, i) => upgrade(cells, spec.text, () => game.buyDark(i)));

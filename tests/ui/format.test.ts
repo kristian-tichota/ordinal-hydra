@@ -41,7 +41,7 @@ describe("ordinals", () => {
 
 describe("rates and ink icons", () => {
   it("uses short notation for large speeds and gains", () => {
-    expect(speedHtml(43860.55)).toBe("43,860.55/s");
+    expect(speedHtml(43860.55)).toBe("43,861/s");
     expect(speedHtml(2.46e11)).toBe("2.46×10<sup>11</sup>/s");
     expect(gainHtml(1e9)).toBe("+10<sup>9</sup>/s");
   });

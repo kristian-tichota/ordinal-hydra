@@ -4,7 +4,7 @@ import { boostBulk, boostCost, boostMult, boosters, has, incrementyUnlocked, sin
 import type { State } from "../../game/state";
 import { type Confirm, RUN_RESET } from "../confirm";
 import type { Game } from "../contract";
-import { h, setClass, setHtmlOf, setShown } from "../dom";
+import { h, setClass, setHtml, setHtmlOf, setShown } from "../dom";
 import { ICON, boosterCost, fmt, psiOpHtml, shortHtml } from "../format";
 import { hint } from "../keys";
 import { type Upgrade, type View, glyphed, grid, line, lock, setUpgrade, upgrade } from "../kit";
@@ -15,9 +15,6 @@ import { incrementyView } from "./incrementy";
 
 const countHtml = (n: number): string => `<b>${shortHtml(n)}</b>`;
 const refundHtml = (spent: number): string => `Refund · ${shortHtml(spent)}`;
-const boostsHtml = (n: number): string => `Factor Boost <span class="faint">${fmt(n)}</span>`;
-const costHtml = (cost: number): string => `<span class="label strong">${psiOpHtml(cost)}</span>`;
-const gainHtml = (n: number): string => `+${fmt(n)}`;
 
 const triangle = (n: number): number => (n * (n + 1)) / 2;
 
@@ -82,9 +79,8 @@ export function boostersPage(game: Game, confirm: Confirm, tabs: Tabs): Boosters
         setHtmlOf(count.value, boosters(s), countHtml);
         setHtmlOf(refund.el, spentBoosters(s), refundHtml);
         refund.update(s);
-        setHtmlOf(boostRow.label, s.boosts, boostsHtml);
-        setHtmlOf(boostRow.value, boostCost(s), costHtml);
-        setHtmlOf(boost.el, boostGain(s), gainHtml);
+        setHtml(boostRow.value, `<b>${fmt(s.boosts)}</b> <span class="faint">≥ ${psiOpHtml(boostCost(s))}</span>`);
+        setHtml(boost.el, `+${singLevel(s) > 1 ? "" : ICON.boosters}${fmt(boostGain(s))}`);
         boost.update(s);
         setClass(boost.el, "spill", canBoost(s) && incrementyReady(s));
       };

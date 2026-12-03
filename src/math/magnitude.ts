@@ -39,13 +39,14 @@ function sci(x: number, html: boolean): string {
 }
 
 function fixed(x: number): string {
-  return x < 10 ? x.toFixed(2) : x < 1000 ? x.toFixed(1) : String(Math.round(x));
+  if (Math.abs(x - Math.round(x)) < 1e-6 || x >= 1000) return String(Math.round(x));
+  return x < 10 ? x.toFixed(2) : x.toFixed(1);
 }
 
 export function numText(x: number, html = false): string {
   if (!Number.isFinite(x)) return "∞";
   if (x < SCI_FROM[notation]) {
-    const r = Math.abs(x - Math.round(x)) < 1e-6 || x >= 1e6 ? Math.round(x) : Math.round(x * 100) / 100;
+    const r = Math.abs(x - Math.round(x)) < 1e-6 || x >= 1e3 ? Math.round(x) : Math.round(x * 100) / 100;
     return r.toLocaleString("en-US");
   }
   return sci(x, html);
@@ -66,7 +67,7 @@ export function bigText(a: Decimal, html = false): string {
     return html ? `10<sup>10<sup>${shown}</sup></sup>` : `10^10^${shown}`;
   }
   const s = a.slog(10, 100, true).toNumber();
-  const body = s < 1e6 ? s.toFixed(2) : s < 1e15 ? numText(s) : `(${sci(s, html)})`;
+  const body = s < 1e3 && Math.abs(s - Math.round(s)) >= 1e-6 ? s.toFixed(2) : s < 1e15 ? numText(s) : `(${sci(s, html)})`;
   return `10↑↑${body}`;
 }
 

@@ -252,7 +252,7 @@ function goalMetric(): { root: HTMLElement; update(s: State): void } {
       const showEta = !!goal && hasPerk(s, "eta");
       setShown(goalLine, showTarget || showEta);
       setShown(target, showTarget);
-      setShown(until, showEta);
+      setShown(until, showEta && Number.isFinite(eta(s, goal.cost)));
       setShown(bar, showBar);
       if (goal) {
         setText(goalName, goal.name);

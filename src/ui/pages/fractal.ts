@@ -31,7 +31,7 @@ const baseHtml = (b: number): string => `Base ${fmt(b)}`;
 const arrows = (n: number): string => (n <= 3 ? "↑".repeat(n) : `{${n}}`);
 const thresholdText = (n: number): string => `≥ 10${arrows(n)}10`;
 const multHtml = (x: number): string => `Multiplier ${times(x, 2)}`;
-const penaltyText = (x: number): string => `÷${x}`;
+const penaltyText = (x: number): string => `÷${fmt(x)}`;
 
 /** Appends a machine row: its level, amount, production, price, and charge bar. */
 function machineRow(parent: HTMLElement, buy: HTMLButtonElement) {
@@ -96,7 +96,7 @@ export function engineView(game: Game, confirm: Confirm): View {
 
 /** Creates the Energy Orbs view: count, effectiveness, multiplier, and boosted targets. */
 export function orbsView(game: Game): View {
-  const root = h("div");
+  const root = h("div", "orb-rows");
   const orbs = line(root, "Energy Orbs");
   const [effect, mult] = tags(root, 2);
   const targets = ORB_TARGETS.map((spec, i) => {

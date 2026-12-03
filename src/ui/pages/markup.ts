@@ -25,7 +25,8 @@ const driftHtml = (x: number): string => `${x.toFixed(2)}/s`;
 /** Creates the Factors view: Tier 1 autoclickers, Factors, and Factor Shift. */
 function factorsView(game: Game): View {
   const root = h("div");
-  const tier1 = section(root, "Tier 1", button("Max All", () => game.maxAll(), "small primary", hint("maxAll")));
+  const maxAll = button("Max All", () => game.maxAll(), "small primary", hint("maxAll"));
+  const tier1 = section(root, "Tier 1", maxAll);
   const autoSpecs = [
     { key: "succAuto", name: "Successor", act: () => game.buySucc() },
     { key: "limAuto", name: "Maximize", act: () => game.buyLim() },
@@ -105,6 +106,7 @@ function factorsView(game: Game): View {
       updateTier1(s);
       updateFactors(s);
       updateShift(s);
+      setOff(maxAll, autos.every((a) => a.buy.disabled) && rows.every((r) => r.row.el.hidden || r.buy.disabled));
     },
   };
 }

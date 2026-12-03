@@ -7,12 +7,11 @@ import { log10Of } from "../../math/magnitude";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
 import { button, h, setClass, setHtmlOf, setOff, setShown, setText } from "../dom";
-import { ICON, challengeSvg, fmt, incrementyCost, omegaChallengeSvg, shortHtml, times } from "../format";
-import { type View, challengeRow, line, setPicked, setToggle, tags, toggle } from "../kit";
+import { ICON, challengeSvg, fmt, incrementyCost, omegaChallengeSvg, shortHtml } from "../format";
+import { type View, challengeRow, line, setPicked, setToggle, toggle } from "../kit";
 
 
-const totalHtml = (sum: number): string => `<b>${sum.toFixed(2)}</b>`;
-const multHtml = (sum: number): string => `OP and milestone Boosters ${times(Math.max(sum, 1), 2)}`;
+const totalHtml = (sum: number): string => `<b>${sum.toFixed(2)}</b>${sum > 1 ? '<span class="faint"> × OP and milestone Boosters</span>' : ""}`;
 const omegaName = (n: number): string => `Omega Challenge ${n}`;
 const doneHtml = (x: number): string => `${ICON.check}${fmt(x)}`;
 const omegaIdHtml = (n: number): string => `${omegaChallengeSvg(n)}${n}`;
@@ -58,7 +57,6 @@ function pairPicker(): Picker {
 export function omegaView(game: Game, confirm: Confirm): View {
   const root = h("div");
   const total = line(root, "Completions");
-  const [mult] = tags(root, 1);
   const collapseFirst = toggle(() => game.toggle("collapseFirst"));
   line(root, "Collapse first", collapseFirst);
   const list = root.appendChild(h("div", "chal-list"));
@@ -86,7 +84,6 @@ export function omegaView(game: Game, confirm: Confirm): View {
       const o = s.omega;
       const sum = omegaSum(s);
       setHtmlOf(total.value, sum, totalHtml);
-      setHtmlOf(mult, sum, multHtml);
       setToggle(collapseFirst, o.collapseFirst);
       for (const { n, c, picker, go, goalHtml } of rows) {
         const open = omegaOpen(s, n);

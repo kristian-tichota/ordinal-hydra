@@ -32,7 +32,7 @@ interface Branch {
 
 /** Creates the Singularity Functions view: count, Refund Points, and the function tree. */
 export function functionsView(game: Game, confirm: Confirm): View {
-  const root = h("div");
+  const root = h("div", "wide-names");
   const respec = confirm.button(`Refund · ${BASELESS.respecCost}`, { name: "Refund", act: () => game.respecFunctions(), enabled: (s) => s.baseless.points >= BASELESS.respecCost });
   const buyMax = button(`Max · ${BASELESS.buyMaxCost}`, () => game.buyMaxFunctions(), "primary");
   respec.el.innerHTML = `Refund · ${ICON.refund}${BASELESS.respecCost}`;
