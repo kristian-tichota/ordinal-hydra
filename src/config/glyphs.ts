@@ -59,16 +59,16 @@ export const MARK_GLYPHS = {
 } as const satisfies Record<string, Glyph>;
 
 export const TAB_GLYPHS = {
-  markup: small([2.1, "M12 3.8L19.4 18.8Q12 14.8 4.6 18.8Z"]),
-  boosters: small([2.2, "M5.2 12L12 5.2L18.8 12M5.2 18.2L12 11.4L18.8 18.2"]),
-  challenges: small([2.1, "M6.2 19.6V4.8H18.4L15.4 9.1L18.4 13.4H6.2"]),
-  collapse: small([2.0, "M12 3.4L14.4 9.6L20.6 12L14.4 14.4L12 20.6L9.6 14.4L3.4 12L9.6 9.6Z"]),
-  verse: small([2.0, circle(12, 12, 8)], [2.1, "M12 7.8V16.2M7.8 12H16.2"]),
-  arena: small([2.1, "M5.2 18.8L18.8 5.2M6.8 14L10 17.2M18.8 18.8L5.2 5.2M17.2 14L14 17.2"]),
+  markup: small([0, HEAD]),
+  boosters: CURRENCY_GLYPHS.boosters,
+  challenges: small([2.4, "M6.2 20.2V4.2"], [0, "M7 4.2H19.2L15.7 8.9L19.2 13.6H7Z"]),
+  collapse: small([0, "M12 2.6L14.6 9.4L21.4 12L14.6 14.6L12 21.4L9.4 14.6L2.6 12L9.4 9.4Z"]),
+  verse: small([2.6, circle(12, 12, 8.4)], [3, "M12 8.2V15.8M8.2 12H15.8"]),
+  arena: small([2.2, "M5.6 18.4L18.4 5.6M18.4 18.4L5.6 5.6M5.4 13.8L10.2 18.6M18.6 13.8L13.8 18.6"]),
   puzzles: small([2.0, "M4 8.4H8.3A2.5 2.5 0 1 1 11.3 8.4H15.6V12.7A2.5 2.5 0 1 1 15.6 15.7V20H4V15.6A2.2 2.2 0 1 0 4 12.8Z"]),
-  tree: small([2.0, "M12 20.4V13.2M12 13.2L5 8.2M12 13.2L9.4 4.6M12 13.2L14.6 4.6M12 13.2L19 8.2"]),
-  playground: small([2.0, "M3.6 20H20.4M7.6 20C7.6 15 5.6 12.6 5.6 8.8M16.4 20C16.4 15 18.4 12.6 18.4 8.8"], [0, circle(5.6, 6.6, 2.2)], [0, circle(18.4, 6.6, 2.2)], [0, circle(12, 15.4, 2.6)]),
-  dummy: small([2.2, "M12 20.4V9.6M7 20.4H17M7.2 13.4H16.8"], [2.0, circle(12, 5.6, 2.8)]),
+  tree: small([2.0, "M12 21V8.4M12 15.2L7.8 12.2M12 15.2L16.2 12.2"], [1.8, circle(6.2, 10.8, 2.2)], [1.8, "M15.8 8.8H19.8V12.8H15.8ZM12 2.8L14.6 5.4L12 8L9.4 5.4Z"]),
+  playground: small([2.0, "M12.4 2.4L18 10.4L10.6 18.2L6.6 7.6Z"], [1.8, "M10.6 18.2C8.6 19.6 12.8 20.6 10.6 22.2"]),
+  dummy: small([2.2, "M12 9V20.8M6.6 13.4H17.4M8.4 20.8H15.6"], [2.0, circle(12, 5.6, 2.8)]),
 } as const satisfies Record<string, Glyph>;
 
 const FLAG = "M6.5 20V4.5H18L15.2 8.6L18 12.7H6.5";

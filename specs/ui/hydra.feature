@@ -79,6 +79,7 @@ Feature: Hydra view
     And the palette is Solarized light with a toggle to dark
     And shape marks identity and colour marks role: hydra, currency, opponent, action
     And every currency has its own glyph in one shared currency colour, and each tab and Challenge carries its own ink glyph
+    And main-game tab glyphs are filled in their currency's shape, and side-game tab glyphs are outlines
 
   Scenario: Beyond the Bachmann–Howard ordinal
     When the ordinal passes the Bachmann–Howard ordinal
