@@ -119,6 +119,8 @@ Feature: Hydra view
     And an open tab joins its page without a step at any corner
     And tab names show only while every name fits in full; otherwise the open tab keeps its name, and every other tab shows its glyph and names its page on hover
     And a divider separates the main-game tabs from the side games
+    And every autobuyer and automatic reset sits in one Automation menu, and the Collapse Milestones open as a menu
+    And bought upgrades recede while affordable ones carry the action ring
     And the Playground and a played puzzle use the full stage beside the panel
     And the Tree tab covers a running duel or puzzle, which returns when the tab closes
     And a puzzle labels its goal, n, and cuts left, and pointing at a head shows what cutting it does

@@ -1,0 +1,85 @@
+import { VERSE } from "../../config";
+import { has, hasFunction, inVerse, milestone, tier2Speed } from "../../game/rules";
+import type { State } from "../../game/state";
+import { autoSpeed } from "../../game/verse";
+import type { Game } from "../contract";
+import { h, setHtmlOf, setShown } from "../dom";
+import { speedHtml } from "../format";
+import { type View, faint, line, section, setToggle, toggle } from "../kit";
+import { autoprestigersView } from "./autoprestigers";
+
+const TIER_3 = 12;
+const TIER_2 = [
+  { key: "autoMax", name: "Max All", upgrade: 2 },
+  { key: "autoMarkup", name: "Markup", upgrade: 3 },
+] as const;
+const VERSE_AUTOS = ["Power", "Doubler", "Multiplier"];
+
+/** An automation view that also counts its revealed rows. */
+export interface Automation extends View {
+  count(s: State): number;
+}
+
+function tier2Rows(game: Game, root: HTMLElement): (s: State) => number {
+  const tier2 = section(root, "Tier 2");
+  const rows = TIER_2.map(({ key, name, upgrade }) => {
+    const sw = toggle(() => game.toggle(key));
+    return { key, upgrade, sw, row: faint(line(tier2.box, name, sw)) };
+  });
+  return (s) => {
+    let shown = 0;
+    const speed = tier2Speed(s);
+    for (const { key, upgrade, sw, row } of rows) {
+      const on = !inVerse(s) && has(s, upgrade);
+      setShown(row.el, on);
+      if (!on) continue;
+      shown++;
+      setHtmlOf(row.value, speed, speedHtml);
+      setToggle(sw, s[key]);
+    }
+    setShown(tier2.box, shown > 0);
+    return shown;
+  };
+}
+
+function verseRows(game: Game, root: HTMLElement): (s: State) => number {
+  const autos = section(root, "Incrementy");
+  const rows = VERSE_AUTOS.map((name, i) => {
+    const sw = toggle(() => game.toggleVerseAuto(i));
+    return { sw, row: faint(line(autos.box, name, sw)) };
+  });
+  return (s) => {
+    let shown = 0;
+    for (let i = 0; i < rows.length; i++) {
+      const on = inVerse(s) && hasFunction(s, VERSE.autoFunctions[i]);
+      setShown(rows[i].row.el, on);
+      if (!on) continue;
+      shown++;
+      setHtmlOf(rows[i].row.value, autoSpeed(s, i), speedHtml);
+      setToggle(rows[i].sw, s.verse.auto[i]);
+    }
+    setShown(autos.box, shown > 0);
+    return shown;
+  };
+}
+
+/** Creates the Automation menu: every autobuyer and automatic reset by layer. */
+export function automationView(game: Game): Automation {
+  const root = h("div", "automation");
+  const tier2 = tier2Rows(game, root);
+  const tier3 = autoprestigersView(game);
+  root.append(tier3.root);
+  const verse = verseRows(game, root);
+  const tier3Open = (s: State): boolean => !inVerse(s) && milestone(s, TIER_3);
+  const count = (s: State): number => tier2(s) + (tier3Open(s) ? 1 : 0) + verse(s);
+  return {
+    root,
+    count,
+    update: (s) => {
+      count(s);
+      const open = tier3Open(s);
+      setShown(tier3.root, open);
+      if (open) tier3.update(s);
+    },
+  };
+}

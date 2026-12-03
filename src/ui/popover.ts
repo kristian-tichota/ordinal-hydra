@@ -1,0 +1,76 @@
+import type { State } from "../game/state";
+import { h, setClass } from "./dom";
+import type { View } from "./kit";
+
+const GAP_PX = 6;
+const EDGE_PX = 8;
+
+/** A menu over the panel that a trigger opens; outside clicks and Escape close it. */
+export class Popover {
+  readonly root = h("div", "pop");
+  private open = false;
+
+  constructor(
+    private readonly trigger: HTMLButtonElement,
+    private readonly host: HTMLElement,
+    private readonly view: View,
+    private readonly state: () => State,
+  ) {
+    this.root.hidden = true;
+    this.root.setAttribute("role", "dialog");
+    this.root.append(view.root);
+    host.append(this.root);
+    trigger.setAttribute("aria-haspopup", "dialog");
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.addEventListener("click", () => (this.open ? this.close() : this.show()));
+    window.addEventListener("pointerdown", (e) => {
+      if (this.open && e.target instanceof Node && !this.root.contains(e.target) && !trigger.contains(e.target)) this.close();
+    });
+    window.addEventListener(
+      "keydown",
+      (e) => {
+        if (!this.open || e.key !== "Escape") return;
+        e.stopPropagation();
+        this.close();
+        trigger.focus();
+      },
+      { capture: true },
+    );
+    window.addEventListener("resize", () => this.close());
+  }
+
+  get shown(): boolean {
+    return this.open;
+  }
+
+  show(): void {
+    this.open = true;
+    this.view.update(this.state());
+    this.root.hidden = false;
+    this.place();
+    this.trigger.setAttribute("aria-expanded", "true");
+    setClass(this.trigger, "new", false);
+  }
+
+  close(): void {
+    if (!this.open) return;
+    this.open = false;
+    this.root.hidden = true;
+    this.trigger.setAttribute("aria-expanded", "false");
+  }
+
+  update(s: State): void {
+    if (this.open && this.trigger.hidden) this.close();
+    if (this.open) this.view.update(s);
+  }
+
+  private place(): void {
+    const box = this.host.getBoundingClientRect();
+    const at = this.trigger.getBoundingClientRect();
+    const width = Math.min(this.root.offsetWidth, box.width - 2 * EDGE_PX);
+    const left = Math.min(Math.max(EDGE_PX, at.right - box.left - width), box.width - width - EDGE_PX);
+    this.root.style.left = `${left}px`;
+    this.root.style.top = `${at.bottom - box.top + GAP_PX}px`;
+    this.root.style.maxHeight = `${Math.max(0, window.innerHeight - at.bottom - GAP_PX - EDGE_PX)}px`;
+  }
+}

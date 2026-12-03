@@ -11,17 +11,16 @@ import { button, setHtmlOf, setOff, setShown } from "../dom";
 import { ICON, boldHtml, duration, fmt } from "../format";
 import { hint } from "../keys";
 import { faint, glyphed, line } from "../kit";
+import { Popover } from "../popover";
 import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
 import { alephView } from "./aleph";
-import { autoprestigersView } from "./autoprestigers";
 import { cardinalsView } from "./cardinals";
 import { functionsView } from "./functions";
 import { milestonesView } from "./milestones";
 import { portalView } from "./portal";
 import { singularityView } from "./singularity";
 
-const TIER_3 = 12;
 const DISTRIBUTE = 10;
 
 const outside = (s: State): boolean => !inVerse(s);
@@ -35,14 +34,14 @@ export interface CollapsePage extends Page {
 export function collapsePage(game: Game, confirm: Confirm, tabs: Tabs): CollapsePage {
   const restart = confirm.button("Restart", { name: "Restart", act: () => game.restartCollapse(), enabled: (s) => s.collapse.unlocked });
   const collapse = confirm.button("", { name: "Collapse", act: () => game.collapse(), enabled: canCollapse, cls: "gold", hint: hint("collapse"), resets: "Boosts, most upgrades, Challenge completions, and the run" });
+  const milestonesButton = button("Milestones", () => undefined, "small menu");
+  const milestones = new Popover(milestonesButton, tabs.panel, milestonesView(), tabs.state);
   const page = tabbedPage(
     tabs,
     TAB.collapse,
     [
       { name: "Power", view: cardinalsView(game), visible: outside },
       { name: "Upgrades", view: alephView(game), visible: outside },
-      { name: "Milestones", view: milestonesView() },
-      { name: "Auto", view: autoprestigersView(game), visible: (s) => milestone(s, TIER_3) && outside(s) },
       { name: "Singularity", view: singularityView(game, confirm), visible: singularityUnlocked },
       { name: "Functions", view: functionsView(game, confirm), visible: functionsUnlocked },
       { name: "Portal", view: portalView(game, confirm), visible: (s) => hadFunction(s, VERSE.portalFunction) && outside(s) },
@@ -52,6 +51,7 @@ export function collapsePage(game: Game, confirm: Confirm, tabs: Tabs): Collapse
       const cardinals = glyphed(line(root, "Cardinals", distribute), ICON.cardinals);
       const run = faint(line(root, "Collapse", restart.el, collapse.el));
       return (s) => {
+        milestones.update(s);
         const c = s.collapse;
         const live = outside(s);
         setShown(cardinals.el, live);
@@ -66,6 +66,7 @@ export function collapsePage(game: Game, confirm: Confirm, tabs: Tabs): Collapse
         collapse.update(s);
       };
     },
+    [milestonesButton],
   );
   return { ...page, press: { collapse: collapse.press } };
 }

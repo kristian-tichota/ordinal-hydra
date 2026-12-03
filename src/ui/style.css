@@ -98,7 +98,7 @@ sup {
   inset: 0;
   pointer-events: none;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(360px, clamp(448px, 36vw, 540px));
+  grid-template-columns: minmax(0, 1fr) minmax(360px, clamp(448px, 40vw, 720px));
   grid-template-rows: auto 1fr auto;
   gap: 12px;
   padding: 14px;
@@ -467,6 +467,7 @@ button.arm::after {
 }
 
 .panel {
+  position: relative;
   grid-column: 2;
   grid-row: 1 / span 3;
   background: color-mix(in srgb, var(--panel) 88%, transparent);
@@ -673,6 +674,62 @@ button.arm::after {
   background: var(--line);
 }
 
+.tabs button.tool {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 9px;
+  flex: none;
+}
+
+.tabs button.tool:not([hidden]) + button.gear {
+  margin-left: 0;
+}
+
+.tabs button.tool[aria-expanded="true"] {
+  background: var(--bg);
+  color: var(--strong);
+}
+
+.pop {
+  position: absolute;
+  z-index: 20;
+  width: min(420px, calc(100% - 16px));
+  overflow-y: auto;
+  padding: 0 14px 12px;
+  background: var(--bg);
+  border-radius: var(--round);
+  box-shadow: 0 0 0 1px var(--line), 0 14px 34px -14px var(--shade);
+  scrollbar-width: thin;
+  font-variant-numeric: tabular-nums;
+}
+
+.pop .sec {
+  margin-top: 12px;
+}
+
+.subbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+}
+
+.subbar > button.menu {
+  margin-left: auto;
+}
+
+button.menu::after {
+  content: "▾";
+  margin-left: 5px;
+  font-size: 0.85em;
+}
+
+button.menu[aria-expanded="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+
 .tabs button.gear {
   margin-left: auto;
   display: inline-flex;
@@ -760,7 +817,8 @@ button.arm::after {
   margin-top: 0;
 }
 
-.page h3 {
+.page h3,
+.pop h3 {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -774,7 +832,8 @@ button.arm::after {
   color: var(--text);
 }
 
-.page h3 .val {
+.page h3 .val,
+.pop h3 .val {
   margin-left: auto;
   letter-spacing: 0;
   text-transform: none;
@@ -782,7 +841,8 @@ button.arm::after {
   color: var(--strong);
 }
 
-.page h3 button {
+.page h3 button,
+.pop h3 button {
   letter-spacing: 0;
   text-transform: none;
 }
@@ -951,14 +1011,24 @@ button.arm::after {
 }
 
 .up.bought {
-  background: var(--strong);
-  color: var(--bg);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: none;
   opacity: 1;
 }
 
 .up.bought b,
 .up.bought .lv {
-  color: var(--bg);
+  color: var(--faint);
+}
+
+.up.bought::after {
+  content: "✓";
+  position: absolute;
+  top: 3px;
+  left: 7px;
+  font-size: 10.5px;
+  color: var(--faint);
 }
 
 .up.got {

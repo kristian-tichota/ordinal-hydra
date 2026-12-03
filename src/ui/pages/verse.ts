@@ -1,33 +1,26 @@
-import { INCREMENTY_UPGRADES, VERSE, VERSE_UPGRADES } from "../../config";
-import { hasFunction } from "../../game/rules";
-import { autoSpeed, canBuyVerseIncrementy, canBuyVerseUpgrade, hasVerseUpgrade, verseIupCost, verseRate } from "../../game/verse";
+import { INCREMENTY_UPGRADES, VERSE_UPGRADES } from "../../config";
+import { canBuyVerseIncrementy, canBuyVerseUpgrade, hasVerseUpgrade, verseIupCost, verseRate } from "../../game/verse";
 import { OmegaNum } from "../../math/hyper";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
-import { h, setHtmlOf, setOff, setShown } from "../dom";
-import { ICON, fmt, gainHtml, incrementyCost, speedHtml } from "../format";
-import { type View, amountRate, glyphed, grid, faint, line, section, setLevel, setToggle, setUpgrade, tags, toggle, upgrade } from "../kit";
+import { h, setHtmlOf, setOff } from "../dom";
+import { ICON, fmt, gainHtml, incrementyCost } from "../format";
+import { type View, amountRate, glyphed, grid, line, setLevel, setUpgrade, tags, upgrade } from "../kit";
 import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
 import { engineView, orbsView } from "./fractal";
 
 const ENGINE_UPGRADE = 4;
-const AUTO_NAMES = ["Power", "Doubler", "Multiplier"];
+const BASIC_UPGRADES = 3;
 
 const multifoldsHtml = (x: OmegaNum): string => `Multifolds ${fmt(x)}`;
 
-/** Creates the Incrementy view: the three upgrades and their autobuyers. */
+/** Creates the Incrementy view: Multifolds and the three upgrades. */
 function incrementyView(game: Game): View {
   const root = h("div");
   const [multifolds] = tags(root, 1);
   const cells = grid(root, 3);
-  const ups = INCREMENTY_UPGRADES.slice(0, AUTO_NAMES.length).map((spec, i) => upgrade(cells, spec.text, () => game.buyVerseIncrementy(i)));
-  const autos = section(root, "Autobuyers");
-  const rows = AUTO_NAMES.map((name, i) => {
-    const sw = toggle(() => game.toggleVerseAuto(i));
-    const row = faint(line(autos.box, name, sw));
-    return { sw, row };
-  });
+  const ups = INCREMENTY_UPGRADES.slice(0, BASIC_UPGRADES).map((spec, i) => upgrade(cells, spec.text, () => game.buyVerseIncrementy(i)));
 
   return {
     root,
@@ -39,16 +32,6 @@ function incrementyView(game: Game): View {
         setLevel(ups[i], v.iups[i]);
         setOff(ups[i].el, !canBuyVerseIncrementy(s, i));
       }
-      let any = false;
-      for (let i = 0; i < rows.length; i++) {
-        const owned = hasFunction(s, VERSE.autoFunctions[i]);
-        any ||= owned;
-        setShown(rows[i].row.el, owned);
-        if (!owned) continue;
-        setHtmlOf(rows[i].row.value, autoSpeed(s, i), speedHtml);
-        setToggle(rows[i].sw, v.auto[i]);
-      }
-      setShown(autos.box, any);
     },
   };
 }

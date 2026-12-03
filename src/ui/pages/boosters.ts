@@ -1,13 +1,13 @@
 import { KEY_UPGRADES, UPGRADES, type UpgradeSpec } from "../../config";
 import { canBoost, upgradeAvailable, upgradeVisible } from "../../game/actions";
-import { boostBulk, boostCost, boostMult, boosters, has, incrementyUnlocked, singLevel, spentBoosters, tier2Speed, upgradeCost } from "../../game/rules";
+import { boostBulk, boostCost, boostMult, boosters, has, incrementyUnlocked, singLevel, spentBoosters, upgradeCost } from "../../game/rules";
 import type { State } from "../../game/state";
 import { type Confirm, RUN_RESET } from "../confirm";
 import type { Game } from "../contract";
 import { h, setClass, setHtmlOf, setShown } from "../dom";
-import { ICON, boosterCost, fmt, psiOpHtml, shortHtml, speedHtml } from "../format";
+import { ICON, boosterCost, fmt, psiOpHtml, shortHtml } from "../format";
 import { hint } from "../keys";
-import { type Upgrade, type View, faint, glyphed, grid, line, lock, section, setToggle, setUpgrade, toggle, upgrade } from "../kit";
+import { type Upgrade, type View, glyphed, grid, line, lock, setUpgrade, upgrade } from "../kit";
 import { incrementyReady } from "../status";
 import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
@@ -47,16 +47,6 @@ function upgradesView(game: Game, confirm: Confirm): View {
     if (spec.locked) lock(cell);
     return { ...cell, discounted: u % 4 === 1 && !spec.locked && !spec.free };
   });
-  const tier2 = section(root, "Tier 2");
-  const autoSpecs = [
-    { key: "autoMax", name: "Max All", upgrade: 2 },
-    { key: "autoMarkup", name: "Markup", upgrade: 3 },
-  ] as const;
-  const autos = autoSpecs.map(({ key, name, upgrade: u }) => {
-    const sw = toggle(() => game.toggle(key));
-    const row = faint(line(tier2.box, name, sw));
-    return { key, u, sw, row };
-  });
 
   return {
     root,
@@ -70,16 +60,6 @@ function upgradesView(game: Game, confirm: Confirm): View {
         if (cell.discounted) setHtmlOf(cell.cost, upgradeCost(s, u), boosterCost);
         setUpgrade(cell, upgradeAvailable(s, u), has(s, u));
       }
-      const speed = tier2Speed(s);
-      let any = false;
-      for (const { key, u, sw, row } of autos) {
-        const owned = has(s, u);
-        any ||= owned;
-        setShown(row.el, owned);
-        setHtmlOf(row.value, speed, speedHtml);
-        setToggle(sw, s[key]);
-      }
-      setShown(tier2.box, any);
     },
   };
 }
