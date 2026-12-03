@@ -83,7 +83,7 @@ function routeState(s: State, r: number): string {
     const ramp = TREE.fixed.rampMin / (holds(s, ROUTE.fixed, 1) ? 2 : 1);
     return `Rise ${Math.floor(riseShare(s) * ramp)} / ${ramp} min`;
   }
-  if (r === ROUTE.induction) return `Count ${fmt(inductionCount(s))}`;
+  if (r === ROUTE.induction) return `${fmt(inductionCount(s))} achievements`;
   return `${leafCount(s.tree.held[r])} / ${LEAVES} leaves`;
 }
 
