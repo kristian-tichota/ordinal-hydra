@@ -897,7 +897,7 @@ button.menu[aria-expanded="true"] {
 .row > .grow {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
+  overflow-x: clip;
 }
 
 .row > .grow:has(.rate) {
