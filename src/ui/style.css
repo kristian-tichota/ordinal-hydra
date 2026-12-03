@@ -2141,6 +2141,23 @@ body.staged > .badge {
   font-weight: 750;
 }
 
+.duel.puzzle {
+  container: pz / inline-size;
+  padding-inline: 14px;
+}
+
+@container pz (max-width: 540px) {
+  .duel.puzzle .pz-cell {
+    min-width: 0;
+    padding-inline: 10px;
+  }
+
+  .duel.puzzle .sil-slot {
+    min-width: 0;
+    padding-inline: 8px;
+  }
+}
+
 .duel.puzzle .pz-board {
   display: inline-flex;
   gap: 8px;
@@ -2916,8 +2933,6 @@ kbd {
   :root {
     --hardy: clamp(20px, 6.4vw, 30px);
   }
-  .foe-row .perk-name,
-  .foe-row:not(.done) .record,
   .duel.lesson .verdict {
     display: none;
   }
@@ -2936,9 +2951,6 @@ kbd {
     position: absolute;
     top: calc(100% + 6px);
     right: 76px;
-  }
-  .foe-row:not(.done) {
-    grid-template-columns: auto minmax(0, 1fr) auto;
   }
   #app,
   #app.fold {
@@ -3091,6 +3103,10 @@ kbd {
 
 .pg-label.reached {
   color: var(--strong);
+}
+
+.pg-stage.tight .pg-name {
+  display: none;
 }
 
 .pg-label.picked {
@@ -3347,11 +3363,23 @@ kbd {
   .page > .row > .grow ~ button + button {
     margin-left: 0;
   }
+
+  .foe-row .perk-name {
+    display: none;
+  }
 }
 
 @container page (max-width: 359px) {
   .up {
     padding-inline: 2px;
+  }
+
+  .foe-row:not(.done) .record {
+    display: none;
+  }
+
+  .foe-row:not(.done) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
   }
 
   .grid {

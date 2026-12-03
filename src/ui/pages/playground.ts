@@ -10,6 +10,11 @@ const TAME = "r(n) = 0 or 1: count ≤ n₀ + root necks";
 const CARD_GAP = 28;
 const CARD_W = 300;
 const TOP_ROOM = 96;
+const LABEL_W = 96;
+const LABEL_GAP = 4;
+const TIGHT_GAP = 64;
+const ROW_DROP = 18;
+const MAX_ROWS = 3;
 
 /** Appends a card row: a rule label and its value. */
 function rule(parent: HTMLElement, label: string): HTMLElement {
@@ -45,6 +50,42 @@ export function playgroundPage(game: Game, tabs: Tabs): Page {
     b.dataset["mood"] = "grow";
     return b;
   });
+  const spotX = new Float64Array(MILESTONES.length);
+  /** Returns the distance from label i to its nearest neighbour. */
+  const neighbourGap = (i: number): number => {
+    let gap = 2 * LABEL_W;
+    if (i > 0 && Number.isFinite(spotX[i - 1])) gap = Math.min(gap, Math.abs(spotX[i] - spotX[i - 1]));
+    if (i + 1 < spotX.length && Number.isFinite(spotX[i + 1])) gap = Math.min(gap, Math.abs(spotX[i + 1] - spotX[i]));
+    return gap;
+  };
+  const boxL = new Float64Array(MILESTONES.length);
+  const boxR = new Float64Array(MILESTONES.length);
+  const boxT = new Float64Array(MILESTONES.length);
+  const boxB = new Float64Array(MILESTONES.length);
+  /** Places each label under its hydra on the first row free of earlier labels. */
+  const placeLabels = (): void => {
+    let placed = 0;
+    for (let i = 0; i < labels.length; i++) {
+      const spot = game.playgroundSpot(i);
+      if (!spot) continue;
+      const b = labels[i];
+      const half = b.offsetWidth / 2;
+      const tall = b.offsetHeight;
+      let y = spot.foot + 4;
+      for (let row = 0; row < MAX_ROWS; row++) {
+        y = spot.foot + 4 + row * ROW_DROP;
+        let clear = true;
+        for (let k = 0; k < placed && clear; k++) clear = spot.x + half <= boxL[k] || spot.x - half >= boxR[k] || y + tall <= boxT[k] || y >= boxB[k];
+        if (clear) break;
+      }
+      moveTo(b, spot.x, y);
+      boxL[placed] = spot.x - half;
+      boxR[placed] = spot.x + half;
+      boxT[placed] = y;
+      boxB[placed] = y + tall;
+      placed++;
+    }
+  };
   const card = stage.appendChild(h("div", "card plaque pg-card"));
   const close = button("×", () => game.playgroundPick(-1), "small pg-close");
   const title = h("div", "title");
@@ -96,6 +137,13 @@ export function playgroundPage(game: Game, tabs: Tabs): Page {
     update: (s) => {
       let reached = 0;
       const picked = game.playgroundPicked();
+      let least = Infinity;
+      for (let i = 0; i < MILESTONES.length; i++) {
+        spotX[i] = game.playgroundSpot(i)?.x ?? NaN;
+        if (i > 0 && Number.isFinite(spotX[i]) && Number.isFinite(spotX[i - 1])) least = Math.min(least, Math.abs(spotX[i] - spotX[i - 1]));
+      }
+      const tight = least < TIGHT_GAP;
+      setClass(stage, "tight", tight);
       MILESTONES.forEach((m, i) => {
         const on = reachedAt(s, m);
         if (on) reached++;
@@ -103,12 +151,15 @@ export function playgroundPage(game: Game, tabs: Tabs): Page {
         const spot = game.playgroundSpot(i);
         setShown(b, spot !== null);
         if (!spot) return;
-        moveTo(b, spot.x, spot.foot + 4);
+        const room = tight ? LABEL_W : Math.min(LABEL_W, neighbourGap(i) - LABEL_GAP);
+        const width = `${Math.max(0, Math.round(room))}px`;
+        if (b.style.maxWidth !== width) b.style.maxWidth = width;
         setHtml(b, on ? `<b class="pg-ord">${m.ord}</b><span class="pg-name">${m.name}</span>` : "<b>?</b>");
         setClass(b, "reached", on);
         setClass(b, "picked", on && i === picked);
         b.disabled = !on;
       });
+      if (!stage.hidden) placeLabels();
       setText(miles.value, `${reached} / ${MILESTONES.length}`);
       TOYS.forEach((t, k) => setClass(toys[k], "owned", s.playground.toys.includes(t.id)));
       if (picked >= 0 && reachedAt(s, MILESTONES[picked])) showCard(picked);
