@@ -181,7 +181,7 @@ function clockChip(): { el: HTMLElement; update(s: State): void } {
 
 /** Creates the chip of the active Omega Challenge and its pair. */
 function omegaChip(): { el: HTMLElement; update(s: State): void } {
-  const el = h("span", "chip warn");
+  const el = h("span", "chip");
   let omega = -1;
   let pairA = -1;
   let pairB = -1;
@@ -280,7 +280,7 @@ export function buildHud(open: (tab: number) => void): Hud {
   const verseChip = h("span", "chip");
   const laurelChip = h("span", "chip");
   const appleChip = h("span", "chip");
-  const challengeChip = h("span", "chip warn");
+  const challengeChip = h("span", "chip");
   const omega = omegaChip();
   const metric = goalMetric();
   put(chips, opChip, clock.el, verseChip, laurelChip, appleChip, challengeChip, omega.el);
