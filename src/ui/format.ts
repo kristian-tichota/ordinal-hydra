@@ -63,7 +63,9 @@ export function shortHtml(x: Amount): string {
     return lg < SHORT_POWER_UNTIL && Math.abs(lg - Math.round(lg)) < 1e-9 ? `10<sup>${Math.round(lg)}</sup>` : fmt(x);
   }
   if (x < SHORT_FROM || !Number.isFinite(x)) return fmt(x);
-  const e = shownExponent(Math.floor(Math.log10(x) + 1e-12));
+  const raw = Math.floor(Math.log10(x) + 1e-12);
+  if (x / 10 ** raw === 1) return `10<sup>${raw}</sup>`;
+  const e = shownExponent(raw);
   const mantissa = x / 10 ** e;
   return mantissa === 1 ? `10<sup>${e}</sup>` : mantissaText(mantissa, e, true);
 }

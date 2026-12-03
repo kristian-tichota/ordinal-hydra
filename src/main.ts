@@ -4,6 +4,7 @@ import { bindInput } from "./app/input";
 import { startLoop } from "./app/loop";
 import { settleLaurels } from "./game/arena";
 import { inVerse } from "./game/rules";
+import { setNotation } from "./math/magnitude";
 import { load, save } from "./game/state";
 import { offline } from "./game/tick";
 import { awayText, holdings } from "./ui/status";
@@ -43,6 +44,7 @@ async function boot(): Promise<void> {
   document.body.append(perf.canvas);
 
   const game = new Controller(s, view, fx);
+  setNotation(s.settings.notation);
   const ui = buildUi(game);
   game.ui = ui;
   game.duelShow = new DuelShow(view, tex, ui, app.stage);

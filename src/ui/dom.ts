@@ -1,5 +1,6 @@
 import type Decimal from "break_eternity.js";
 import type { OmegaNum } from "../math/hyper";
+import { formatEpoch } from "../math/magnitude";
 
 export type Key = number | Decimal | OmegaNum;
 
@@ -7,6 +8,15 @@ const written = new WeakMap<Element, string>();
 const keys = new WeakMap<Element, number>();
 const bigKeys = new WeakMap<Element, { sign: number; layer: number; mag: number }>();
 const hugeKeys = new WeakMap<Element, { sign: number; array: number[] }>();
+const epochs = new WeakMap<Element, number>();
+const bound: { node: Element; render: () => string }[] = [];
+
+function stale(node: Element): boolean {
+  const now = formatEpoch();
+  if (epochs.get(node) === now) return false;
+  epochs.set(node, now);
+  return true;
+}
 
 function sameArray(a: readonly number[], b: readonly number[]): boolean {
   if (a.length !== b.length) return false;
@@ -73,14 +83,27 @@ function rekey(node: Element, key: Key): boolean {
   return true;
 }
 
-/** Sets text rendered from a key, rendering only when the key changes. */
+/** Sets text rendered from a key, rendering when the key or the notation changes. */
 export function setTextOf<K extends Key>(node: Element, key: K, render: (key: K) => string): void {
-  if (rekey(node, key)) setText(node, render(key));
+  const changed = rekey(node, key);
+  if (stale(node) || changed) setText(node, render(key));
 }
 
-/** Sets html rendered from a key, rendering only when the key changes. */
+/** Sets html rendered from a key, rendering when the key or the notation changes. */
 export function setHtmlOf<K extends Key>(node: Element, key: K, render: (key: K) => string): void {
-  if (rekey(node, key)) setHtml(node, render(key));
+  const changed = rekey(node, key);
+  if (stale(node) || changed) setHtml(node, render(key));
+}
+
+/** Sets fixed html that holds formatted numbers and renders it again on a notation change. */
+export function bindHtml(node: Element, render: () => string): void {
+  bound.push({ node, render });
+  node.innerHTML = render();
+}
+
+/** Renders every bound html again. */
+export function refreshBound(): void {
+  for (const { node, render } of bound) node.innerHTML = render();
 }
 
 /** Sets an input's value unless the player is editing it. */

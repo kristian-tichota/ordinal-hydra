@@ -1905,8 +1905,14 @@ body.staged > .badge {
   grid-template-columns: repeat(var(--cols), 1fr);
 }
 
+#app.split .chal > .picks {
+  gap: 2px;
+}
+
 #app.split .chal > .picks button {
-  padding-inline: 5px;
+  min-width: 0;
+  padding-inline: 4px;
+  gap: 3px;
 }
 
 #app.split .machine .row > .grow,

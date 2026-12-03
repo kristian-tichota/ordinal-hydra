@@ -1,7 +1,7 @@
 import { PERKS } from "../../config";
 import { PERK_IDS, earnedPerk, laurelsEarned } from "../../game/arena";
 import type { Game } from "../contract";
-import { h, put, setShown } from "../dom";
+import { bindHtml, h, put, setShown } from "../dom";
 import { prose } from "../format";
 import { type View, setToggle, toggle } from "../kit";
 import { tabbedPage } from "../subtabs";
@@ -15,7 +15,7 @@ function perksView(game: Game): View {
     const sw = toggle(() => game.togglePerk(id));
     const head = put(h("div", "stack-head"), h("span", "name", PERKS[id].name));
     const note = h("div", "note");
-    note.innerHTML = prose(PERKS[id].text);
+    bindHtml(note, () => prose(PERKS[id].text));
     const el = put(h("div", "row stack"), put(h("div", "grow"), head, note), sw);
     root.append(el);
     return { id, el, sw };

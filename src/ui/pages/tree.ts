@@ -4,7 +4,7 @@ import type { State } from "../../game/state";
 import { RESET, type Reset, apples, canPlace, leafPrice, leafTax, lemmas, needs, pickReset, supported } from "../../game/tree";
 import { type Confirm, type Guarded, RUN_RESET } from "../confirm";
 import type { Game } from "../contract";
-import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText, setTextOf } from "../dom";
+import { bindHtml, button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText, setTextOf } from "../dom";
 import { ICON, appleCost, duration, fmt, glyphSvg, prose, shortHtml, times } from "../format";
 import { type View, faint, line, section } from "../kit";
 import type { Page } from "../tabs";
@@ -54,7 +54,7 @@ function rootRow(game: Game, parent: HTMLElement): View {
   const body = h("div", "grow");
   const level = h("b");
   const text = h("div", "note");
-  text.innerHTML = prose(ROOT.text);
+  bindHtml(text, () => prose(ROOT.text));
   put(body, put(h("div", "stack-head"), h("span", "name", ROOT.name), level), text);
   put(el, body, more);
   parent.append(el);

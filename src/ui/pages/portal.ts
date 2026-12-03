@@ -8,11 +8,10 @@ import { fmt, shortHtml } from "../format";
 import { type View, line } from "../kit";
 
 const ENTRY = new Decimal(VERSE.entryIncrementy);
-const ENTRY_HTML = shortHtml(ENTRY);
 
 const met = (ok: boolean): string => (ok ? " ✓" : "");
 const goalHtml = (now: string, goal: string, ok: boolean): string => `<b>${now}</b> <span class="faint">/ ${goal}</span>${met(ok)}`;
-const bestHtml = (best: Decimal): string => goalHtml(fmt(best), ENTRY_HTML, best.gte(ENTRY));
+const bestHtml = (best: Decimal): string => goalHtml(fmt(best), shortHtml(ENTRY), best.gte(ENTRY));
 const achievementsHtml = (n: number): string => goalHtml(String(n), String(PORTAL_ACHIEVEMENTS), n >= PORTAL_ACHIEVEMENTS);
 const levelsHtml = (n: number): string => goalHtml(String(n), String(VERSE.entryLevels), n >= VERSE.entryLevels);
 

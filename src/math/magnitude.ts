@@ -8,10 +8,18 @@ const DIGITS = 17;
 const SCI_FROM = [1e15, 1e6, 1e6];
 
 let notation = 0;
+let epoch = 0;
 
 /** Sets how large numbers read: 0 standard, 1 scientific, 2 engineering. */
 export function setNotation(n: number): void {
+  if (n === notation) return;
   notation = n;
+  epoch++;
+}
+
+/** Returns a counter that grows whenever the notation changes. */
+export function formatEpoch(): number {
+  return epoch;
 }
 
 /** Returns the shown exponent of 10^e: a multiple of 3 in engineering notation. */

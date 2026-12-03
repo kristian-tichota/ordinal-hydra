@@ -1,5 +1,5 @@
 import type { State } from "../game/state";
-import { button, h, put, replay, setClass, setHtmlOf, setOff, setShown, setText } from "./dom";
+import { bindHtml, button, h, put, replay, setClass, setHtmlOf, setOff, setShown, setText } from "./dom";
 import type { Guarded } from "./confirm";
 import { type Amount, challengeProse, fmt, prose } from "./format";
 
@@ -99,12 +99,12 @@ export function challengeRow(parent: HTMLElement, idHtml: string, rule: string, 
   id.innerHTML = idHtml;
   const done = h("span", "chal-done");
   const gain = h("span", reward ? "chal-gain" : "chal-gain chal-plain");
-  gain.innerHTML = reward ? `${challengeProse(reward)}&nbsp;` : rulesHtml(rule);
+  bindHtml(gain.appendChild(h("span")), () => (reward ? `${challengeProse(reward)}&nbsp;` : rulesHtml(rule)));
   const value = gain.appendChild(h("b"));
   const goal = h("span", "chal-goal");
   entry.el.dataset["mood"] = "fight";
   put(el, id, done, gain, goal, entry.el);
-  if (reward) el.appendChild(h("div", "chal-rules")).innerHTML = rulesHtml(rule);
+  if (reward) bindHtml(el.appendChild(h("div", "chal-rules")), () => rulesHtml(rule));
   parent.append(el);
   return { el, done, value, goal };
 }
@@ -118,13 +118,13 @@ export function grid(parent: HTMLElement, columns: number): HTMLElement {
 }
 
 /** Appends an upgrade button: its effect line, a price, and a hidden level badge. */
-export function upgrade(parent: HTMLElement, effect: string, act: (() => void) | HTMLButtonElement, price = ""): Upgrade {
+export function upgrade(parent: HTMLElement, effect: string, act: (() => void) | HTMLButtonElement, price: () => string = () => ""): Upgrade {
   const el = typeof act === "function" ? button("", act) : act;
   el.classList.add("up");
   const text = h("span");
-  text.innerHTML = prose(effect);
+  bindHtml(text, () => prose(effect));
   const cost = h("b");
-  cost.innerHTML = price;
+  bindHtml(cost, price);
   const level = h("span", "lv");
   level.hidden = true;
   put(el, text, cost, level);

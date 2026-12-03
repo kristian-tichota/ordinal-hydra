@@ -56,7 +56,7 @@ function hardyLine(): { root: HTMLElement; rate: HTMLElement; show(full: string,
   const root = h("div", "hardy");
   const box = root.appendChild(h("span", "hardy-fit"));
   const expr = box.appendChild(h("span"));
-  const rate = box.appendChild(h("span", "psi-rate"));
+  const rate = root.appendChild(h("span", "psi-rate"));
   let fit = 1;
   let full = "";
   let short = "";
@@ -64,7 +64,7 @@ function hardyLine(): { root: HTMLElement; rate: HTMLElement; show(full: string,
   let fullWidth = 0;
   const refit = (): void => {
     const natural = box.offsetWidth;
-    const room = root.clientWidth;
+    const room = root.clientWidth - (rate.hidden ? 0 : rate.offsetWidth);
     if (!abbreviated && short !== full && natural * SHORT_FIT > room) {
       fullWidth = natural;
       abbreviated = true;
@@ -80,10 +80,12 @@ function hardyLine(): { root: HTMLElement; rate: HTMLElement; show(full: string,
     if (Math.abs(next - fit) < FIT_STEP) return;
     fit = next;
     box.style.transform = fit === 1 ? "" : `scale(${fit.toFixed(3)})`;
+    box.style.marginRight = fit === 1 ? "" : `${(-(1 - fit) * natural).toFixed(1)}px`;
   };
   const observer = new ResizeObserver(refit);
   observer.observe(root);
   observer.observe(box);
+  observer.observe(rate);
   return {
     root,
     rate,

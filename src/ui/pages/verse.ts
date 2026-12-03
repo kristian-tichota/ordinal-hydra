@@ -40,7 +40,7 @@ function incrementyView(game: Game): View {
 function upgradesView(game: Game): View {
   const root = h("div");
   const cells = grid(root, 2);
-  const ups = VERSE_UPGRADES.map((spec) => ({ id: spec.id, u: upgrade(cells, spec.text, () => game.buyVerseUpgrade(spec.id), incrementyCost(new OmegaNum(spec.cost))) }));
+  const ups = VERSE_UPGRADES.map((spec) => ({ id: spec.id, u: upgrade(cells, spec.text, () => game.buyVerseUpgrade(spec.id), () => incrementyCost(new OmegaNum(spec.cost))) }));
   return {
     root,
     update: (s) => {

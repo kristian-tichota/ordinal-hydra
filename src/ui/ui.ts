@@ -11,7 +11,7 @@ import { recordAnnouncer } from "./announcer";
 import { Confirm } from "./confirm";
 import type { Game, Ui } from "./contract";
 import { buildControls } from "./controls";
-import { button, put, setClass, setShown } from "./dom";
+import { button, put, refreshBound, setClass, setShown } from "./dom";
 import { duelOverlay } from "./duel";
 import { puzzleOverlay } from "./puzzle";
 import { ICON, TAB_ICON } from "./format";
@@ -28,6 +28,7 @@ import { playgroundPage } from "./pages/playground";
 import { puzzlesPage } from "./pages/puzzles";
 import { treePage } from "./pages/tree";
 import { versePage } from "./pages/verse";
+import { formatEpoch } from "../math/magnitude";
 import { Popover } from "./popover";
 import { begun } from "./status";
 import { Tabs } from "./tabs";
@@ -85,6 +86,7 @@ export function buildUi(game: Game): Ui {
   const automation = automationView(game);
   const autoMenu = new Popover(autoButton, tabs.panel, automation, state);
   let autoSeen = -1;
+  let epoch = formatEpoch();
   const duel = duelOverlay();
   const puzzle = puzzleOverlay(game);
   put(app, hud.root, controls.root, tabs.panel, toasts.root);
@@ -94,6 +96,10 @@ export function buildUi(game: Game): Ui {
   return {
     update: () => {
       const s = game.s;
+      if (formatEpoch() !== epoch) {
+        epoch = formatEpoch();
+        refreshBound();
+      }
       confirm.update();
       hud.update(s, game.shownOrd());
       controls.update(s);

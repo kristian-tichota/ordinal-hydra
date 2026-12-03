@@ -24,7 +24,7 @@ export function alephView(game: Game): View {
   const omega = glyphed(line(root, "ℵω", one, half), ICON.alephOmega);
   const cells = grid(root, 3);
   const ups = ALEPH_UPGRADES.map((spec, i) => {
-    const u = upgrade(cells, spec.text, () => game.buyAleph(i + 1), omegaCost(spec.cost));
+    const u = upgrade(cells, spec.text, () => game.buyAleph(i + 1), () => omegaCost(spec.cost));
     if (spec.locked) lock(u);
     return u;
   });

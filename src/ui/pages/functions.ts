@@ -50,7 +50,7 @@ export function functionsView(game: Game, confirm: Confirm): View {
       branches.push({ el: tree.appendChild(h("div")), cells: [] });
     }
     const branch = branches[branches.length - 1];
-    const u = upgrade(branch.el, f.text, () => game.buyFunction(f.id), priceHtml(f));
+    const u = upgrade(branch.el, f.text, () => game.buyFunction(f.id), () => priceHtml(f));
     if (wraps(f)) u.cost.classList.add("wrap");
     if (f.locked) lock(u);
     branch.cells.push({ id: f.id, u });

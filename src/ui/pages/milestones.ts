@@ -1,7 +1,7 @@
 import { BASELESS, BASELESS_TEXT, COLLAPSE, SLUGGISH_TEXT } from "../../config";
 import { baselessLevel, sluggish } from "../../game/rules";
 import { fromInt, toHtml } from "../../math/ordinal";
-import { h, put, setClass, setHtmlOf, setShown } from "../dom";
+import { bindHtml, h, put, setClass, setHtmlOf, setShown } from "../dom";
 import { prose } from "../format";
 import { type View, section } from "../kit";
 import { baselessUnlocked } from "../status";
@@ -23,7 +23,7 @@ function milestoneRows(parent: HTMLElement, names: readonly string[], texts: rea
     const name = h("b");
     name.innerHTML = names[k];
     const effect = h("span");
-    effect.innerHTML = prose(text);
+    bindHtml(effect, () => prose(text));
     put(row, name, effect);
     parent.append(row);
     return row;

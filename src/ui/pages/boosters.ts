@@ -40,7 +40,7 @@ function upgradesView(game: Game, confirm: Confirm): View {
   const guard = confirm.button("", { name: UPGRADES[KEY_UPGRADES.collapse - 1].text, act: () => game.buyUpgrade(KEY_UPGRADES.collapse), enabled: (s) => upgradeAvailable(s, KEY_UPGRADES.collapse) });
   const ups = UPGRADES.map((spec, i): Upgrade & { discounted: boolean } => {
     const u = i + 1;
-    const cell = upgrade(cells, spec.text, u === KEY_UPGRADES.collapse ? guard.el : () => game.buyUpgrade(u), priceHtml(spec));
+    const cell = upgrade(cells, spec.text, u === KEY_UPGRADES.collapse ? guard.el : () => game.buyUpgrade(u), () => priceHtml(spec));
     if (spec.locked) lock(cell);
     if (spec.free) cell.cost.classList.add("wrap");
     return { ...cell, discounted: u % 4 === 1 && !spec.locked && !spec.free };
