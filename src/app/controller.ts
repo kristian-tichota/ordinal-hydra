@@ -167,7 +167,7 @@ export class Controller implements Game {
     const c = this.s.challenge;
     if (!act.completeChallenge(this.s)) return;
     const done = this.s.completions[c - 1];
-    this.ui.toast(`Challenge ${c} · ${done > CORE.completions ? done : `${done}/${CORE.completions}`}`);
+    this.ui.toast(`Challenge ${c} · ${done > CORE.completions ? `✓ ${done}` : `${done} / ${CORE.completions}`}`);
   };
 
   enterOmega = (n: number, pair: readonly number[]): void => this.redraw(omega.enterOmega(this.s, n, pair));
@@ -197,7 +197,7 @@ export class Controller implements Game {
     pay();
     const foe = arena.opponent(style);
     const won = result.after > result.before;
-    this.ui.toast(`${foe.name} ${result.after}/${foe.tiers.length} · Σ ${strengthText(result.strength)}${won ? "" : ` · Lost · rest ${Math.ceil(result.restMs / 1000)} s`}`, "duel");
+    this.ui.toast(`${foe.name} ${result.after} / ${foe.tiers.length} · Σ ${strengthText(result.strength)}${won ? "" : ` · Lost · rest ${Math.ceil(result.restMs / 1000)} s`}`, "duel");
     if (won) this.ui.toast(rewardText(result.laurels, result.apples), "duel-pay");
   };
 

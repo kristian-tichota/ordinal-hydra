@@ -156,7 +156,7 @@ export class PuzzleMarks extends PuzzleBoard {
     if (state === this.written) return;
     this.written = state;
     const o = this.overlay;
-    setText(o.cutsSub, `${run.left} of ${spec.cuts}`);
+    setText(o.cutsSub, `${run.left} / ${spec.cuts}`);
     this.writePips(spec, run.left);
 
     const addBank = spec.goal !== "shape" && (this.sweeping || slain(pos));

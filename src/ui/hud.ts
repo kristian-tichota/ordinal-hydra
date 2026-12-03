@@ -263,14 +263,18 @@ function goalMetric(): { root: HTMLElement; update(s: State): void } {
       const showTarget = !!goal && hasPerk(s, s.challenge > 0 ? "challengeTarget" : "target");
       const showBar = !!goal && hasPerk(s, "bar");
       const showEta = !!goal && hasPerk(s, "eta");
-      setShown(goalLine, showTarget || showEta);
+      const time = showEta ? eta(s, goal.cost) : NaN;
+      const timed = time > 0 && Number.isFinite(time);
+      const reached = showEta && !showTarget && time === 0;
+      setShown(goalLine, showTarget || showEta || showBar);
+      setClass(goalLine, "blank", !showTarget && !timed && !reached && !showBar);
       setShown(target, showTarget);
-      setShown(until, showEta && eta(s, goal.cost) > 0 && Number.isFinite(eta(s, goal.cost)));
+      setShown(until, timed || reached);
       setShown(bar, showBar);
       if (goal) {
         setText(goalName, goal.name);
         if (showTarget) updateTarget(s, goal.cost);
-        if (showEta) setHtmlOf(until, Math.ceil(eta(s, goal.cost)), etaText);
+        if (timed || reached) setHtml(until, timed ? etaText(Math.ceil(time)) : "✓");
         if (showBar) setFill(progress(s, goal.cost));
       }
       const metered = hasPerk(s, "markupMeter") && s.op < CORE.overflowOp && s.run.ms > 1000;
