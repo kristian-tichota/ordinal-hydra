@@ -505,6 +505,7 @@ button.arm::after {
 
 .panel {
   position: relative;
+  text-wrap: pretty;
   grid-column: 2;
   grid-row: 1 / span 3;
   background: color-mix(in srgb, var(--panel) 88%, transparent);

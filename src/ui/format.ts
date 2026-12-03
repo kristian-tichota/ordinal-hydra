@@ -97,7 +97,11 @@ const OMEGA_POWER = /ω\^\(([^()]*)\)/g;
 
 /** Escapes text for html and formats its e-notation numbers and ω exponents. */
 export function prose(text: string): string {
-  return escapeHtml(text).replace(E_NUMBER, (m) => shortHtml(Number(m))).replace(OMEGA_POWER, "ω<sup>$1</sup>");
+  return escapeHtml(text)
+    .replace(E_NUMBER, (m) => shortHtml(Number(m)))
+    .replace(OMEGA_POWER, "ω<sup>$1</sup>")
+    .replace(/ · /g, "\u00a0· ")
+    .replace(/ → /g, "\u00a0→\u00a0");
 }
 
 /** Joins the words inside parentheses with no-break spaces. */

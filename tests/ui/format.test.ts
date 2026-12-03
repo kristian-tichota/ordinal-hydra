@@ -22,7 +22,7 @@ describe("prose", () => {
 
   it("formats e-notation and keeps other numbers", () => {
     expect(prose("Base 5 below 1e270 OP")).toBe("Base 5 below 10<sup>270</sup> OP");
-    expect(prose("Tier 2 +5e8/s · ×1.26")).toBe("Tier 2 +5.00×10<sup>8</sup>/s · ×1.26");
+    expect(prose("Tier 2 +5e8/s · ×1.26")).toBe("Tier 2 +5.00×10<sup>8</sup>/s\u00a0· ×1.26");
   });
 });
 
