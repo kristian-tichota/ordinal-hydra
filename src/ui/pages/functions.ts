@@ -14,7 +14,7 @@ import { refundUnlocked } from "../status";
 function priceHtml(f: FunctionSpec): string {
   if (f.achievements !== undefined) return `≥ ${f.achievements} achievements`;
   if (f.completions !== undefined) return `≥ ${ICON.check}${f.completions}`;
-  if (f.fbps !== undefined) return `≥ ${shortHtml(f.fbps)}/s`;
+  if (f.fbps !== undefined) return `≥ ${shortHtml(f.fbps)} Factor Boosts/s`;
   if (f.fractalShifts !== undefined) return `≥ ${f.fractalShifts} Fractal Shifts`;
   if (f.verseUpgrade !== undefined) return VERSE_UPGRADES.find((u) => u.id === f.verseUpgrade)?.text ?? "";
   const need = f.functions !== undefined ? `≥ ${fnCost(f.functions)}` : "";

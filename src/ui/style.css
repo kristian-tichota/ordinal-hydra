@@ -1577,8 +1577,29 @@ button.menu[aria-expanded="true"] {
 .row input.level {
   flex: 1;
   min-width: 0;
+  height: 6px;
   margin: 0;
-  accent-color: var(--act);
+  appearance: none;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--act) var(--p, 0%), var(--panel) var(--p, 0%));
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.row input.level::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--act);
+}
+
+.row input.level::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--act);
 }
 
 .picks {
@@ -1865,7 +1886,9 @@ body.staged > .badge {
 }
 
 #app.split .alephs .row > .grow,
-#app.split .row > .hint {
+#app.split .row > .hint,
+#app.split .row.stack > .grow,
+#app.split .row:not(:has(> button)) > .grow {
   min-width: 0;
 }
 
@@ -2502,6 +2525,10 @@ body.staged > .badge {
 
 .puzzle-bar.all-won i {
   background: var(--fill);
+}
+
+[data-theme="dark"] .puzzle-bar.all-won i {
+  background: var(--strong);
 }
 
 .puzzle-board {

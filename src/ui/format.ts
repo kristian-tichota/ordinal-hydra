@@ -95,9 +95,21 @@ export function prose(text: string): string {
   return escapeHtml(text).replace(E_NUMBER, (m) => shortHtml(Number(m))).replace(OMEGA_POWER, "ω<sup>$1</sup>");
 }
 
+/** Joins the words inside parentheses with no-break spaces. */
+function keepFormulas(text: string): string {
+  let depth = 0;
+  let out = "";
+  for (const c of text) {
+    if (c === "(") depth++;
+    else if (c === ")") depth--;
+    out += c === " " && depth > 0 ? "\u00a0" : c;
+  }
+  return out;
+}
+
 /** Renders Challenge text with short numbers, ω exponents, and Challenges as glyphs. */
 export function challengeProse(text: string): string {
-  return escapeHtml(text)
+  return escapeHtml(keepFormulas(text))
     .replace(E_NUMBER, (m) => shortHtml(Number(m)))
     .replace(OMEGA_POWER, "ω<sup>$1</sup>")
     .replace(/Challenges (\d)–(\d)/g, (_, a: string, b: string) => `${challengeRef(a)}–${challengeRef(b)}`)

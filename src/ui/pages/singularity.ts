@@ -45,15 +45,18 @@ function levelSlider(root: HTMLElement, game: Game): Slider {
   row.append(input);
   root.append(row);
   let top = NaN;
+  let level = NaN;
   return {
     row,
     update: (s) => {
       const most = 1 + s.sing.dm + s.sing.nw + s.manifolds;
-      if (most !== top) {
-        top = most;
-        input.max = String(most);
-      }
-      setValue(input, singLevel(s));
+      const now = singLevel(s);
+      if (most === top && now === level) return;
+      top = most;
+      level = now;
+      input.max = String(most);
+      setValue(input, now);
+      input.style.setProperty("--p", `${most > 1 ? ((now - 1) / (most - 1)) * 100 : 0}%`);
     },
   };
 }
