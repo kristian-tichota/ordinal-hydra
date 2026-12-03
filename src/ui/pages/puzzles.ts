@@ -207,10 +207,13 @@ export function puzzlesPage(game: Game, tabs: Tabs): Page {
     return [won, shown];
   };
 
-  /** Shows the played, hovered, or next puzzle on the card. */
+  let tallest = 0;
+  /** Shows the played, hovered, next, or last puzzle; the card never shrinks. */
   const updateCard = (s: State): void => {
     const run = game.puzzleRun();
-    const preview = run?.spec ?? hovered ?? nextPuzzle(s);
+    const lastSolved = PUZZLES.find((p) => p.id === s.puzzles[s.puzzles.length - 1]) ?? null;
+    const preview = run?.spec ?? hovered ?? nextPuzzle(s) ?? shownSpec ?? lastSolved;
+    const changed = preview !== shownSpec;
     shownSpec = preview;
     setShown(now.el, preview !== null);
     if (!preview) return;
@@ -226,6 +229,9 @@ export function puzzlesPage(game: Game, tabs: Tabs): Page {
     setShown(statusMark, isSolved);
     setShown(playBtn, !isActive && puzzleOpen(s, preview));
     setText(playBtn, isSolved ? "Replay" : "Play");
+    if (!changed || now.el.offsetHeight <= tallest) return;
+    tallest = now.el.offsetHeight;
+    now.el.style.minHeight = `${tallest}px`;
   };
 
   return {
