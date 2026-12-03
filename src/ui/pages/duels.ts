@@ -14,7 +14,7 @@ const CLOSED = ' <span class="faint">· closed in Challenges</span>';
 
 const restText = (sec: number): string => (sec < 60 ? `${sec} s` : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`);
 const refundAllText = (spent: number): string => (spent > 0 ? `Refund · ${spent}` : "Refund");
-const wonTotalText = (won: number): string => `${won}/${TOTAL_TIERS}`;
+const wonTotalText = (won: number): string => `${won} / ${TOTAL_TIERS}`;
 
 function trimHtml(id: ClassId): string {
   const cls = CLASSES[id];
@@ -69,7 +69,7 @@ function foes(game: Game, root: HTMLElement): (s: State, open: boolean) => void 
     put(el, name, record, next, duel, rule);
     const hints = [...spec.tiers.map((_, t) => ruleHtml(spec, t)), hintHtml(spec)];
     const trims = spec.tiers.map((t) => trimHtml(t.cls));
-    const recordText = (key: number): string => `${Math.min(key, spec.tiers.length)}/${spec.tiers.length}`;
+    const recordText = (key: number): string => `${Math.min(key, spec.tiers.length)} / ${spec.tiers.length}`;
     const nextHtml = (key: number): string => tierHtml(spec.tiers, key);
     const ruleText = (key: number): string => {
       const hint = hints[key >> 1];

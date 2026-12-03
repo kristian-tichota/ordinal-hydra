@@ -246,7 +246,7 @@ export function puzzlesPage(game: Game, tabs: Tabs): Page {
         setClass(path, "lit", fromWon);
         setClass(path, "done", fromWon && toWon);
       }
-      setText(head.value, `${won}/${shown}`);
+      setText(head.value, `${won} / ${shown}`);
       fill.style.width = `${shown > 0 ? (won / shown) * 100 : 0}%`;
       setClass(bar, "all-won", shown > 0 && won === shown);
       const flags = legendFlags(s);

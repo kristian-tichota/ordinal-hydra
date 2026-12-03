@@ -23,7 +23,7 @@ const SHAPE = ["tapple", "tlemma"];
 
 const clockText = (centi: number): string => times(centi / 100, 2);
 const purseHtml = (key: number): string => `${appleCost(Math.floor(key / PRICE_KEY))} ${ICON.lemmas}${key % PRICE_KEY}`;
-const rootText = (n: number): string => `${n}/${ROOT.costs.length}`;
+const rootText = (n: number): string => `${n} / ${ROOT.costs.length}`;
 
 /** Renders a price in Golden Apples and Lemmas, leaving out a zero part. */
 function priceHtml(key: number): string {
@@ -77,14 +77,14 @@ function routeState(s: State, r: number): string {
   if (r === ROUTE.recurrence) {
     if (!belowPeak(s)) return "At the peak";
     const shifts = s.boostUnlocked && s.shifts < peakOf(s, 0);
-    return shifts ? `Below the peak: ${s.shifts}/${peakOf(s, 0)} Factor Shifts` : `Below the peak: ${shortHtml(s.boosts)} / ${shortHtml(peakOf(s, 1))} Factor Boosts`;
+    return shifts ? `Below the peak: ${s.shifts} / ${peakOf(s, 0)} Factor Shifts` : `Below the peak: ${shortHtml(s.boosts)} / ${shortHtml(peakOf(s, 1))} Factor Boosts`;
   }
   if (r === ROUTE.fixed) {
     const ramp = TREE.fixed.rampMin / (holds(s, ROUTE.fixed, 1) ? 2 : 1);
-    return `Rise ${Math.floor(riseShare(s) * ramp)}/${ramp} min`;
+    return `Rise ${Math.floor(riseShare(s) * ramp)} / ${ramp} min`;
   }
   if (r === ROUTE.induction) return `Count ${fmt(inductionCount(s))}`;
-  return `${leafCount(s.tree.held[r])}/${LEAVES} leaves`;
+  return `${leafCount(s.tree.held[r])} / ${LEAVES} leaves`;
 }
 
 /** Lists the tax on a price: each currency whose routes multiply its leaves. */

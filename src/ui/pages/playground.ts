@@ -109,7 +109,7 @@ export function playgroundPage(game: Game, tabs: Tabs): Page {
         setClass(b, "picked", on && i === picked);
         b.disabled = !on;
       });
-      setText(miles.value, `${reached}/${MILESTONES.length}`);
+      setText(miles.value, `${reached} / ${MILESTONES.length}`);
       TOYS.forEach((t, k) => setClass(toys[k], "owned", s.playground.toys.includes(t.id)));
       if (picked >= 0 && reachedAt(s, MILESTONES[picked])) showCard(picked);
       else setShown(card, false);
