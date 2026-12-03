@@ -30,9 +30,7 @@ const levelText = (level: number): string => `Level ${level}`;
 const baseHtml = (b: number): string => `Base ${fmt(b)}`;
 const arrows = (n: number): string => (n <= 3 ? "↑".repeat(n) : `{${n}}`);
 const thresholdText = (n: number): string => `≥ 10${arrows(n)}10`;
-const percentText = (x: number): string => `${(x * 100).toFixed(1)}%`;
-const multHtml = (x: number): string => times(x, 2);
-const growthText = (x: number): string => `+${x.toFixed(3)}%/s`;
+const multHtml = (x: number): string => `Multiplier ${times(x, 2)}`;
 const penaltyText = (x: number): string => `÷${x}`;
 
 /** Appends a machine row: its level, amount, production, price, and charge bar. */
@@ -100,7 +98,7 @@ export function engineView(game: Game, confirm: Confirm): View {
 export function orbsView(game: Game): View {
   const root = h("div");
   const orbs = line(root, "Energy Orbs");
-  const [effect, mult, growth] = tags(root, 3);
+  const [effect, mult] = tags(root, 2);
   const targets = ORB_TARGETS.map((spec, i) => {
     const sw = toggle(() => game.toggleOrb(i));
     setText(faint(line(root, spec.text, sw)).value, penaltyText(spec.penalty));
@@ -112,9 +110,8 @@ export function orbsView(game: Game): View {
     update: (s) => {
       const e = orbEffect(s);
       setHtmlOf(orbs.value, orbCount(s.verse.shifts), boldHtml);
-      setTextOf(effect, e, percentText);
+      setText(effect, `Effectiveness ${(e * 100).toFixed(1)}% · +${((1 - e) * 100 * orbSpeed(s)).toFixed(3)}%/s`);
       setHtmlOf(mult, orbMult(s), multHtml);
-      setTextOf(growth, (1 - e) * 100 * orbSpeed(s), growthText);
       for (let i = 0; i < targets.length; i++) setToggle(targets[i], s.verse.orbs[i]);
     },
   };

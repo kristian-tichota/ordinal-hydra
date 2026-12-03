@@ -97,13 +97,12 @@ export function abilities(game: Game, root: HTMLElement): (s: State, open: boole
   const steadyBack = steadyRow.appendChild(refundButton(() => game.refundAbility("steady")));
   const laws = LAWS.map((spec, i) => {
     const idx = STEADY.length + i;
-    const row = regrowth.box.appendChild(h("div", "picks"));
     const b = button("", () => (ownsRung(game.s, idx) ? game.pickRegrowth(idx) : game.buyLaw(i)));
     b.setAttribute("aria-pressed", "false");
     const back = refundButton(() => game.refundAbility("law", i));
     back.title = refundTitle(spec.label, spec.cost);
-    put(row, b, back);
-    return { spec, i, idx, b, back, row, priced: `${spec.label}<small>${laurelCost(spec.cost)}</small>` };
+    put(steadyRow, b, back);
+    return { spec, i, idx, b, back, priced: `${spec.label}<small>${laurelCost(spec.cost)}</small>` };
   });
 
   const gift = section(root, "Gift");
@@ -144,12 +143,12 @@ export function abilities(game: Game, root: HTMLElement): (s: State, open: boole
   };
 
   const updateLaws = (s: State, have: number, pick: number, open: boolean): void => {
-    for (const { spec, i, idx, b, back, row, priced } of laws) {
+    for (const { spec, i, idx, b, back, priced } of laws) {
       const owned = s.arena.laws[i];
       const shown = owned || gateMet(s, spec.gate);
-      setShown(row, shown);
-      if (!shown) continue;
+      setShown(b, shown);
       setShown(back, owned);
+      if (!shown) continue;
       setOff(back, !open);
       setClass(b, "owned", owned);
       setPicked(b, pick === idx);

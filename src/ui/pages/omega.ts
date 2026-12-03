@@ -7,7 +7,7 @@ import { log10Of } from "../../math/magnitude";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
 import { button, h, setClass, setHtmlOf, setOff, setShown, setText } from "../dom";
-import { challengeSvg, fmt, incrementyCost, omegaChallengeSvg, shortHtml, times } from "../format";
+import { ICON, challengeSvg, fmt, incrementyCost, omegaChallengeSvg, shortHtml, times } from "../format";
 import { type View, challengeRow, line, setPicked, setToggle, tags, toggle } from "../kit";
 
 
@@ -75,7 +75,7 @@ export function omegaView(game: Game, confirm: Confirm): View {
     const c = challengeRow(list, omegaIdHtml(n), spec.rule, spec.reward, go);
     if (picker) c.el.append(picker.root);
     const target = incrementyCost(OMEGA.goals[i]);
-    const goalHtml = (best: Decimal): string => (log10Of(best) >= 0 ? `<span class="faint">${shortHtml(best)} / </span>${target}` : target);
+    const goalHtml = (best: Decimal): string => (log10Of(best) >= 0 ? `<span class="faint">best ${ICON.incrementy}${shortHtml(best)} · </span>≥ ${target}` : `≥ ${target}`);
     return { n, c, picker, go, goalHtml };
   });
 

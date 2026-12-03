@@ -14,7 +14,7 @@ const SLIDER_LEVEL = 2;
 const threshold =
   (icon: string) =>
   (x: Decimal): string =>
-    `≥ ${icon}${shortHtml(x)}`;
+    x.lte(0) ? "Free" : `≥ ${icon}${shortHtml(x)}`;
 const boostsText = (n: number): string => `Factor Boosts ×${n.toLocaleString("en-US")}`;
 const capText = (level: number): string => `BHO ×${level}`;
 const lowered = (s: State): boolean => singLevel(s) >= 2;

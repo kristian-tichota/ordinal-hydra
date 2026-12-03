@@ -3,7 +3,7 @@ import { autoCost, dynamicValue, factorCost, factorLevelMult, factorMult, inChal
 import { darkUnlocked } from "../../game/singularity";
 import type { State } from "../../game/state";
 import type { Game } from "../contract";
-import { button, h, setHtmlOf, setOff, setShown, setTextOf } from "../dom";
+import { button, h, setClass, setHtmlOf, setOff, setShown, setTextOf } from "../dom";
 import { fmt, opCost, speedHtml, times, timesHtml } from "../format";
 import { hint } from "../keys";
 import { type View, amountRate, faint, line, section, tags } from "../kit";
@@ -76,6 +76,7 @@ function factorsView(game: Game): View {
       const cost = factorCost(i, s.factors[i]);
       setHtmlOf(row.value, factorLevelMult(s, i), levelHtml);
       setHtmlOf(buy, cost, factorPriceHtml);
+      setClass(buy, "maxed", !Number.isFinite(cost));
       setOff(buy, s.op < cost || inChal(s, 2));
     }
     const quad = quadrupler(s);

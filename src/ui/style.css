@@ -27,6 +27,8 @@
   --faint: color-mix(in srgb, var(--base00) 80%, var(--base1));
   --line: rgba(88, 110, 117, 0.24);
   --shade: rgba(0, 43, 54, 0.12);
+  --fill: color-mix(in srgb, var(--strong) 78%, var(--panel));
+  --on-fill: var(--bg);
   --hardy: clamp(22px, 3.2vw, 40px);
   --gap: 6px;
   --round: 14px;
@@ -42,6 +44,8 @@
   --faint: color-mix(in srgb, var(--base0) 76%, var(--base01));
   --line: rgba(147, 161, 161, 0.22);
   --shade: rgba(0, 0, 0, 0.4);
+  --fill: color-mix(in srgb, var(--strong) 22%, var(--panel));
+  --on-fill: var(--strong);
   --cur: var(--yellow);
 }
 
@@ -405,6 +409,17 @@ button.gold:disabled {
   background: color-mix(in srgb, var(--yellow) 18%, var(--panel));
   color: var(--cur);
   opacity: 0.8;
+}
+
+[data-theme="dark"] button.gold:disabled {
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--cur) 35%, transparent);
+}
+
+button.maxed {
+  background: none;
+  box-shadow: none;
+  color: var(--faint);
 }
 
 button.small {
@@ -1011,15 +1026,15 @@ button.menu[aria-expanded="true"] {
 }
 
 .up.bought {
-  background: color-mix(in srgb, var(--strong) 78%, var(--panel));
-  color: var(--bg);
+  background: var(--fill);
+  color: var(--on-fill);
   box-shadow: none;
   opacity: 1;
 }
 
 .up.bought b,
 .up.bought .lv {
-  color: var(--bg);
+  color: var(--on-fill);
 }
 
 .up.got {
@@ -1052,8 +1067,8 @@ button.menu[aria-expanded="true"] {
 }
 
 .card.active {
-  border-color: var(--foe);
-  box-shadow: 0 0 0 1px var(--foe);
+  border-color: var(--strong);
+  box-shadow: 0 0 0 1px var(--strong);
 }
 
 .card .title {
@@ -1120,8 +1135,7 @@ button.menu[aria-expanded="true"] {
 }
 
 .chal.active {
-  background: color-mix(in srgb, var(--foe) 7%, transparent);
-  box-shadow: inset 0 0 0 1.5px var(--foe);
+  box-shadow: inset 0 0 0 1.5px var(--strong);
 }
 
 .chal.active + .chal {
@@ -1287,7 +1301,7 @@ button.menu[aria-expanded="true"] {
 }
 
 .pips i.won {
-  background: var(--strong);
+  background: var(--fill);
   box-shadow: none;
 }
 
@@ -1295,12 +1309,6 @@ button.menu[aria-expanded="true"] {
 
 .arena-page .subtabs {
   margin: 4px 0 8px;
-}
-
-.arena-page button.toggle[aria-pressed="true"] {
-  background: var(--strong);
-  color: var(--bg);
-  box-shadow: none;
 }
 
 .arena-build .sec {
@@ -1323,7 +1331,6 @@ button.menu[aria-expanded="true"] {
 .arena-build .picks button.small {
   min-width: 24px;
   padding: 4px 7px;
-  margin-left: auto;
 }
 
 .arena-build .row {
@@ -1365,8 +1372,8 @@ button.menu[aria-expanded="true"] {
 }
 
 .arena-rules button.on {
-  background: var(--strong);
-  color: var(--bg);
+  background: var(--fill);
+  color: var(--on-fill);
   box-shadow: none;
 }
 
@@ -1575,8 +1582,8 @@ button.menu[aria-expanded="true"] {
 }
 
 .picks button[aria-pressed="true"] {
-  background: var(--strong);
-  color: var(--bg);
+  background: var(--fill);
+  color: var(--on-fill);
   box-shadow: none;
   opacity: 1;
 }
@@ -1829,7 +1836,7 @@ body.staged > .badge {
 }
 
 .achievements .cells button.won {
-  background: var(--strong);
+  background: var(--fill);
   box-shadow: none;
 }
 
@@ -2523,8 +2530,8 @@ body.staged > .badge {
 }
 
 .puzzle-map .node.won {
-  background: var(--strong);
-  color: var(--bg);
+  background: var(--fill);
+  color: var(--on-fill);
   box-shadow: 0 2px 8px -4px var(--shade);
 }
 

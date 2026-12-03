@@ -1,7 +1,6 @@
-import { h, setHtml, setHtmlOf, setShown, setTextOf } from "../dom";
+import { h, setHtml, setHtmlOf, setShown } from "../dom";
 import { duration, escapeHtml, fmt } from "../format";
 import { type View, line, section } from "../kit";
-import { achievementCountText } from "./achievements";
 
 const SECOND_MS = 1000;
 
@@ -13,15 +12,12 @@ function ago(ms: number): string {
   return m < 1 ? "now" : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h`;
 }
 
-
 /** Creates the Statistics view: totals and records from the state, and recent messages. */
 export function statisticsView(recent: () => readonly { at: number; text: string }[]): View {
   const root = h("div", "stats");
   const played = line(root, "Time played");
   const markups = line(root, "Markups");
   const boosts = line(root, "Factor Boosts");
-  const level = line(root, "Best Ordinal Level");
-  const achievements = line(root, "Achievements");
   const cardinals = line(root, "Most Cardinals");
   const messages = section(root, "Recent");
   const list = messages.box.appendChild(h("div", "recent"));
@@ -33,8 +29,6 @@ export function statisticsView(recent: () => readonly { at: number; text: string
       setHtmlOf(markups.value, s.best.markups, fmt);
       setShown(boosts.el, s.boostUnlocked);
       setHtmlOf(boosts.value, s.boosts, fmt);
-      setHtmlOf(level.value, s.records.bestLevel, fmt);
-      setTextOf(achievements.value, s.records.achievements.length, achievementCountText);
       setShown(cardinals.el, s.collapse.unlocked);
       setHtmlOf(cardinals.value, s.collapse.mostOnce, fmt);
       const log = recent();

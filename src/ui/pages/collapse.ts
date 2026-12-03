@@ -68,5 +68,11 @@ export function collapsePage(game: Game, confirm: Confirm, tabs: Tabs): Collapse
     },
     [milestonesButton],
   );
-  return { ...page, press: { collapse: collapse.press } };
+  return {
+    ...page,
+    shown: (open) => {
+      if (!open) milestones.close();
+    },
+    press: { collapse: collapse.press },
+  };
 }

@@ -125,7 +125,7 @@ Feature: Hydra view
     And the Tree tab covers a running duel or puzzle, which returns when the tab closes
     And a puzzle labels its goal, n, and cuts left, and pointing at a head shows what cutting it does
     And Challenges show as a flat list whose rows state rules, reward, goal, and entry without a click, with shared phrases stated once and other Challenges shown as glyphs
-    And opponents fit two lines each and perks are a two-column grid of switches
+    And opponents fit two lines each and perks are a list of switches
 
   Scenario: Access
     Then every action has a native button and a key
