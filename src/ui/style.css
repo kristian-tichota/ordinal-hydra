@@ -205,7 +205,8 @@ body:has(> .duel:not(.puzzle):not([hidden])) .hud {
 }
 
 .psi-rate {
-  margin-left: 0.6em;
+  display: inline-block;
+  padding-left: 0.6em;
   font-size: 0.42em;
   font-weight: 600;
   color: var(--faint);
@@ -1003,6 +1004,10 @@ button.menu[aria-expanded="true"] {
 #app.split .up {
   padding: 7px 3px;
   font-size: 11px;
+}
+
+#app.split .up:has(> .lv:not([hidden])) {
+  padding-top: 16px;
 }
 
 .up:not(:disabled):not(.bought) {

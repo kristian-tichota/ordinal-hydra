@@ -67,7 +67,7 @@ export function shortHtml(x: Amount): string {
   if (x / 10 ** raw === 1) return `10<sup>${raw}</sup>`;
   const e = shownExponent(raw);
   const mantissa = x / 10 ** e;
-  return mantissa === 1 ? `10<sup>${e}</sup>` : mantissaText(mantissa, e, true);
+  return mantissa === 1 ? `10<sup>${e}</sup>` : mantissaText(mantissa, e, true, true);
 }
 
 const PSI_BASE = 3;

@@ -9,7 +9,7 @@ const keys = new WeakMap<Element, number>();
 const bigKeys = new WeakMap<Element, { sign: number; layer: number; mag: number }>();
 const hugeKeys = new WeakMap<Element, { sign: number; array: number[] }>();
 const epochs = new WeakMap<Element, number>();
-const bound: { node: Element; render: () => string }[] = [];
+const bound = new Map<Element, () => string>();
 
 function stale(node: Element): boolean {
   const now = formatEpoch();
@@ -97,13 +97,17 @@ export function setHtmlOf<K extends Key>(node: Element, key: K, render: (key: K)
 
 /** Sets fixed html that holds formatted numbers and renders it again on a notation change. */
 export function bindHtml(node: Element, render: () => string): void {
-  bound.push({ node, render });
-  node.innerHTML = render();
+  bound.set(node, render);
+  setHtml(node, render());
 }
 
 /** Renders every bound html again. */
 export function refreshBound(): void {
-  for (const { node, render } of bound) node.innerHTML = render();
+  for (const [node, render] of bound) {
+    const html = render();
+    written.set(node, html);
+    node.innerHTML = html;
+  }
 }
 
 /** Sets an input's value unless the player is editing it. */

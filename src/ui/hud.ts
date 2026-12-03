@@ -52,7 +52,7 @@ function clockHint(s: State): string {
 }
 
 /** Creates the Hardy expression line, scaled to fit and abbreviated when very long. */
-function hardyLine(): { root: HTMLElement; rate: HTMLElement; show(full: string, short: string): void } {
+function hardyLine(): { root: HTMLElement; rate: HTMLElement; refit(): void; show(full: string, short: string): void } {
   const root = h("div", "hardy");
   const box = root.appendChild(h("span", "hardy-fit"));
   const expr = box.appendChild(h("span"));
@@ -89,6 +89,7 @@ function hardyLine(): { root: HTMLElement; rate: HTMLElement; show(full: string,
   return {
     root,
     rate,
+    refit,
     show: (f, s) => {
       if (f === full && s === short) return;
       full = f;
@@ -139,20 +140,26 @@ function hardyText(): { root: HTMLElement; update(s: State, shown: number): void
     hardy.show(`H<sub>${toHtml(ordinal, 4)}</sub>(${b})${number}`, `H<sub>${toHtml(ordinal, 2, 2)}</sub>(${b})${number}`);
   };
 
-  /** Shows the ψ steps per real second, or the cap that stops them. */
+  let shownRate = "";
+  /** Shows the ψ steps per real second, or the cap that stops them, and refits the line when the tag changes. */
   const updateRate = (s: State): void => {
     const psi = psiMode(s) && !inVerse(s);
     const capped = psi && s.ord >= ordCap(s);
     const steps = psi && !capped ? psiStepRate(s) * clockSpeed(s) : 0;
     setShown(hardy.rate, capped || steps > 0);
+    let html = "";
     if (capped) {
       setTitle(hardy.rate, "");
-      return setText(hardy.rate, "cap");
+      html = "cap";
+    } else if (steps > 0) {
+      const tier = tier2Owned(s) ? "Tier 2" : "Tier 1";
+      html = `${tier} · ${speedHtml(steps)}`;
+      setTitle(hardy.rate, `ψ steps per second: ${tier} ×${numText(psiStepRate(s))} × game speed ×${numText(clockSpeed(s))}`);
     }
-    if (!(steps > 0)) return;
-    const tier = tier2Owned(s) ? "Tier 2" : "Tier 1";
-    setHtml(hardy.rate, `${tier} · ${speedHtml(steps)}`);
-    setTitle(hardy.rate, `ψ steps per second: ${tier} ×${numText(psiStepRate(s))} × game speed ×${numText(clockSpeed(s))}`);
+    if (html) setHtml(hardy.rate, html);
+    if (html === shownRate) return;
+    shownRate = html;
+    hardy.refit();
   };
 
   return {

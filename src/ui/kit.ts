@@ -118,13 +118,13 @@ export function grid(parent: HTMLElement, columns: number): HTMLElement {
 }
 
 /** Appends an upgrade button: its effect line, a price, and a hidden level badge. */
-export function upgrade(parent: HTMLElement, effect: string, act: (() => void) | HTMLButtonElement, price: () => string = () => ""): Upgrade {
+export function upgrade(parent: HTMLElement, effect: string, act: (() => void) | HTMLButtonElement, price?: () => string): Upgrade {
   const el = typeof act === "function" ? button("", act) : act;
   el.classList.add("up");
   const text = h("span");
   bindHtml(text, () => prose(effect));
   const cost = h("b");
-  bindHtml(cost, price);
+  if (price) bindHtml(cost, price);
   const level = h("span", "lv");
   level.hidden = true;
   put(el, text, cost, level);
@@ -135,7 +135,7 @@ export function upgrade(parent: HTMLElement, effect: string, act: (() => void) |
 /** Marks an upgrade as permanently unavailable. */
 export function lock(u: Upgrade): void {
   u.el.classList.add("locked");
-  u.cost.textContent = "—";
+  bindHtml(u.cost, () => "—");
 }
 
 const shownOnce = new WeakSet<HTMLElement>();
