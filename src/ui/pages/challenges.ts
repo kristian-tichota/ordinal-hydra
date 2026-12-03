@@ -33,7 +33,9 @@ function challengeRows(game: Game, confirm: Confirm): View {
     if (tall) row.el.classList.add("chal-col");
     row.done.classList.add("pips");
     const dots = Array.from({ length: CORE.completions }, () => row.done.appendChild(h("i")));
-    return { ...row, enter, dots };
+    const count = row.done.appendChild(h("span"));
+    count.hidden = true;
+    return { ...row, enter, dots, count };
   });
   const nineEnter = entry(NINE);
   const nine = challengeRow(list, idHtml(NINE), CHALLENGE_NINE.rule, CHALLENGE_NINE.reward, nineEnter);
@@ -48,7 +50,13 @@ function challengeRows(game: Game, confirm: Confirm): View {
         const target = challengeGoal(s, i + 1);
         const open = Number.isFinite(target) || reentry;
         setClass(r.el, "active", entered(s, i + 1));
-        for (let j = 0; j < r.dots.length; j++) setClass(r.dots[j], "won", j < s.completions[i]);
+        const beyond = s.completions[i] > CORE.completions;
+        for (let j = 0; j < r.dots.length; j++) {
+          setShown(r.dots[j], !beyond);
+          setClass(r.dots[j], "won", j < s.completions[i]);
+        }
+        setShown(r.count, beyond);
+        if (beyond) setTextOf(r.count, s.completions[i], nineText);
         setHtmlOf(r.value, challengeReward(s, i), rewardHtml);
         setHtmlOf(r.goal, target, goalHtml);
         setShown(r.goal, open);
