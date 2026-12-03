@@ -94,6 +94,19 @@ export function anyReaches(f: Field, x: number, y: number): boolean {
   return false;
 }
 
+/** Tests whether head h can dip to a toy lying on the ground at x, below its neck base. */
+export function reachesGround(f: Field, h: number, x: number): boolean {
+  return Math.abs(x - f.px[h]) < f.reach[h] * (1 + LURE_REACH) + f.r[h];
+}
+
+export function anyReachesGround(f: Field, x: number): boolean {
+  for (let h = 0; h < f.count; h++) if (reachesGround(f, h, x)) return true;
+  return false;
+}
+
+/** Seconds a fetching head strains toward a lying toy before it takes it up. */
+export const PICK_UP = 0.8;
+
 /** Tests whether head h touches a round toy of radius r. */
 export function touches(f: Field, h: number, x: number, y: number, r: number): boolean {
   return Math.hypot(x - f.x[h], y - f.y[h]) < r + f.r[h];

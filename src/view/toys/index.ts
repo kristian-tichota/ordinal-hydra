@@ -69,7 +69,7 @@ export class Toys {
 
   /** Places every toy afresh, for a new field. */
   reset(f: Field): void {
-    const mid = (f.left + f.right) / 2;
+    const mid = f.bodies > 0 ? (f.bodyX[0] + f.bodyX[f.bodies - 1]) / 2 : (f.left + f.right) / 2;
     this.ball.reset(f, mid);
     this.hoop.reset(f, mid);
     this.kite.reset(f, mid);

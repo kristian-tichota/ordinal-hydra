@@ -53,7 +53,9 @@ export class Bubbles {
       const i = this.blive.indexOf(0);
       if (i >= 0) {
         this.blive[i] = 1;
-        this.bx[i] = rand(f.left + 30 * s, f.right - 30 * s);
+        const lo = f.bodies > 0 ? Math.max(f.left + 30 * s, f.bodyX[0] - f.cell / 2) : f.left + 30 * s;
+        const hi = f.bodies > 0 ? Math.min(f.right - 30 * s, f.bodyX[f.bodies - 1] + f.cell / 2) : f.right - 30 * s;
+        this.bx[i] = rand(lo, hi);
         this.by[i] = f.floor(this.bx[i]) - 12 * s;
         this.br[i] = rand(6, 11) * s;
         this.bv[i] = rand(22, 40) * s;

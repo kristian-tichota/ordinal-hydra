@@ -1,7 +1,7 @@
 import type { Sprite } from "pixi.js";
 import { approach, clamp } from "../num";
 import type { Fetch } from "./fetch";
-import { type Field, type Hand, STRAIN, TOP, TOY, aimAt, reaches, touches } from "./field";
+import { type Field, type Hand, PICK_UP, STRAIN, TOP, TOY, aimAt, reaches, reachesGround, touches } from "./field";
 
 const GLYPH_TOP = 110;
 
@@ -11,6 +11,8 @@ export class Top {
   topSpin = 0;
   topPhase = 0;
   topTilt = 0;
+  /** Seconds a fetching head has strained toward the fallen top. */
+  private reachFor = 0;
 
   constructor(
     private readonly hand: Hand,
@@ -55,17 +57,27 @@ export class Top {
     this.topSpin = Math.max(0, this.topSpin - dt / 14);
     this.topPhase += dt * (3 + 20 * this.topSpin);
     if (this.topSpin > 0.12) {
-      this.topX = clamp(this.topX + Math.sin(time * 0.3) * 14 * s * this.topSpin * dt, f.left + size, f.right - size);
+      const lo = f.bodies > 0 ? Math.max(f.left + size, f.bodyX[0] - f.cell / 2) : f.left + size;
+      const hi = f.bodies > 0 ? Math.min(f.right - size, f.bodyX[f.bodies - 1] + f.cell / 2) : f.right - size;
+      this.topX = clamp(this.topX + Math.sin(time * 0.3) * 14 * s * this.topSpin * dt, lo, hi);
       this.topTilt = 0.06 * Math.sin(this.topPhase * 0.15) * (1 + 3 * (1 - this.topSpin));
     } else {
       this.topTilt = approach(this.topTilt, 1.3, 6, dt);
     }
     const y = ground - size * 0.5;
+    let near = -1;
     for (let h = 0; h < f.count && this.topSpin < 0.7; h++) {
-      if (f.task[h] === TOY + TOP && touches(f, h, this.topX, y, size)) {
+      if (f.task[h] !== TOY + TOP) continue;
+      if (touches(f, h, this.topX, y, size)) {
         this.flick();
         f.cheer(h);
-      }
+      } else if (near < 0 && this.topSpin <= 0.12 && reachesGround(f, h, this.topX)) near = h;
+    }
+    this.reachFor = near >= 0 ? this.reachFor + dt : 0;
+    if (near >= 0 && this.reachFor >= PICK_UP) {
+      this.reachFor = 0;
+      this.flick();
+      f.cheer(near);
     }
     this.fetch.settle(TOP, this.topSpin <= 0.12, this.topX, y, dt, f);
     sprite.position.set(this.topX, ground - size * 0.5 * Math.cos(this.topTilt));
@@ -75,6 +87,7 @@ export class Top {
 
   /** Spins the top up again. */
   private flick(): void {
+    this.reachFor = 0;
     this.topSpin = 1;
     this.topTilt = 0;
   }

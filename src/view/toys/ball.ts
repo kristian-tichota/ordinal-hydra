@@ -2,7 +2,7 @@ import type { Sprite } from "pixi.js";
 import { sound } from "../../audio/sound";
 import { clamp } from "../num";
 import type { Fetch } from "./fetch";
-import { BALL, BRISK, type Field, GRAVITY, type Hand, STRAIN, THROW_MAX, TOY, aimAt, partner, rand, reaches, shade, slope, sweep } from "./field";
+import { BALL, BRISK, type Field, GRAVITY, type Hand, PICK_UP, STRAIN, THROW_MAX, TOY, aimAt, partner, rand, reaches, reachesGround, shade, slope, sweep } from "./field";
 
 const GLYPH_BALL = 46;
 const TOSS_BELOW = 120;
@@ -20,6 +20,8 @@ const LEAD = 0.8;
 const SETTLE_IN = 22;
 const REST_SPEED = 10;
 const BOUNCE = 80;
+const DRIFT = 4;
+const DRIFT_TIME = 0.6;
 const BALL_NEAR = 1.5;
 const BALL_FAR = 5;
 
@@ -44,6 +46,11 @@ export class Ball {
   ballHX = 0;
   ballHY = 0;
   serve = 0;
+  /** Seconds a fetching head has strained toward the ball lying on the ground. */
+  private reachFor = 0;
+  /** Where the ball last moved more than a few pixels, and how long it has stayed near there. */
+  private anchorX = 0;
+  private anchorFor = 0;
 
   constructor(
     private readonly hand: Hand,
@@ -129,8 +136,9 @@ export class Ball {
       this.ballVY += g * dt;
       this.ballX += this.ballVX * dt;
       this.ballY += this.ballVY * dt;
-      if (this.ballX < f.left + r || this.ballX > f.right - r) {
-        this.ballX = clamp(this.ballX, f.left + r, f.right - r);
+      const into = (this.ballX < f.left + r && this.ballVX < 0) || (this.ballX > f.right - r && this.ballVX > 0);
+      this.ballX = clamp(this.ballX, f.left + r, f.right - r);
+      if (into) {
         sound.play("bounce", this.ballX, 0, Math.min(1, Math.abs(this.ballVX) / (THROW_MAX * s)));
         this.ballVX = -this.ballVX * 0.7;
         this.ballCatcher = -1;
@@ -155,8 +163,14 @@ export class Ball {
       }
     }
     const ground = f.floor(this.ballX);
-    const resting = Math.abs(this.ballVX) < REST_SPEED * s && Math.abs(this.ballVY) < BOUNCE * s && this.ballY > ground - r * 3;
+    if (Math.abs(this.ballX - this.anchorX) > DRIFT * s) {
+      this.anchorX = this.ballX;
+      this.anchorFor = 0;
+    } else this.anchorFor += dt;
+    const low = this.ballY > ground - r * 3;
+    const resting = low && ((Math.abs(this.ballVX) < REST_SPEED * s && Math.abs(this.ballVY) < BOUNCE * s) || this.anchorFor > DRIFT_TIME);
     this.fetch.settle(BALL, resting, this.ballX, this.ballY, dt, f);
+    this.pickUp(resting && this.hand.held !== BALL, dt, f);
     this.ballSpin += (this.ballVX * dt) / r;
     this.draw(r, f);
   }
@@ -170,13 +184,24 @@ export class Ball {
     shade(this.shadow, this.ballX, ground, ground - r - this.ballY, r, f);
   }
 
-  /** Moves the ball by share k toward the mouth of head h. */
+  /** Hops the lying ball to a fetching head that has strained toward it for a moment. */
+  private pickUp(lying: boolean, dt: number, f: Field): void {
+    let near = -1;
+    for (let h = 0; h < f.count && lying && near < 0; h++) if (f.task[h] === TOY + BALL && reachesGround(f, h, this.ballX)) near = h;
+    this.reachFor = near >= 0 ? this.reachFor + dt : 0;
+    if (near < 0 || this.reachFor < PICK_UP) return;
+    this.reachFor = 0;
+    this.pass(near, f);
+  }
+
+  /** Moves the ball by share k toward the mouth of head h, inside the side walls. */
   private mouth(h: number, r: number, f: Field, k: number): void {
     const dx = f.x[h] - f.px[h];
     const dy = f.y[h] - f.py[h];
     const d = Math.max(1e-3, Math.hypot(dx, dy));
     this.ballX += (f.x[h] + (dx / d) * (f.r[h] * 0.6 + r * 0.5) - this.ballX) * k;
     this.ballY += (f.y[h] + (dy / d) * (f.r[h] * 0.6 + r * 0.5) - this.ballY) * k;
+    this.ballX = clamp(this.ballX, f.left + r, f.right - r);
   }
 
   /** Head h catches the ball, holds it a moment, and picks the next receiver. */
@@ -240,8 +265,9 @@ export class Ball {
       if (along < 0) {
         this.ballVX -= 1.6 * along * nx;
         this.ballVY -= 1.6 * along * ny;
+        if (Math.abs(nx) > 0.2 && this.ballVY === 0) this.ballVX += nx * 40 * f.scale;
       }
-      if (Math.abs(nx) > 0.2 && this.ballVY === 0) this.ballVX += nx * 40 * f.scale;
+      if (this.ballVY === 0 && Math.abs(this.ballVX) < REST_SPEED * f.scale) this.ballVX = 0;
     }
   }
 }

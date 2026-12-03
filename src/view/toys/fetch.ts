@@ -1,5 +1,5 @@
 import { TOYS } from "../../config";
-import { type Field, type Hand, TOY, anyReaches, reaches } from "./field";
+import { type Field, type Hand, TOY, anyReachesGround, reachesGround } from "./field";
 
 const STUCK_AFTER = 1.2;
 const RECRUIT_AFTER = 0.5;
@@ -24,7 +24,7 @@ export class Fetch {
     this.lie[k] = still ? this.lie[k] + dt : 0;
     this.lieX[k] = x;
     this.lieY[k] = y;
-    this.stuckFor[k] = still && !anyReaches(f, x, y) ? this.stuckFor[k] + dt : 0;
+    this.stuckFor[k] = still && !anyReachesGround(f, x) ? this.stuckFor[k] + dt : 0;
     this.stuck[k] = this.stuckFor[k] > STUCK_AFTER ? 1 : 0;
     if (!still) return;
     if (this.lie[k] >= RECRUIT_AFTER && this.lie[k] - dt < RECRUIT_AFTER) this.recruit(k, x, y, f);
@@ -46,7 +46,7 @@ export class Fetch {
         anyD = d;
         any = h;
       }
-      if (d < bestD && reaches(f, h, x, y)) {
+      if (d < bestD && reachesGround(f, h, x)) {
         bestD = d;
         best = h;
       }

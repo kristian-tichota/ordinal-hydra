@@ -5,6 +5,8 @@ import { EMBLEM_SIZE, type Textures, centered, placeBar } from "../textures";
 import { type Field, KITE, TOY, aimAt, partner, rand } from "./field";
 
 const KITE_FAR = 1.6;
+const KITE_RANGE = 3;
+const FAR_HANDOFF = 1.5;
 const GLYPH_KITE = 118;
 const KITE_SIZE = 100;
 const TAIL = 9;
@@ -37,6 +39,8 @@ export class Kite {
   kiteY = 0;
   kiteVX = 0;
   kiteWait = 0;
+  /** Whether the taker is out of the holder's reach, so the string passes without the heads meeting. */
+  private kiteFar = false;
   /** Seconds since the last gust, seconds until the next, and its side. */
   gust = 60;
   gustIn = 6;
@@ -95,7 +99,8 @@ export class Kite {
     if (f.task[h] !== TOY + KITE) f.claim(h, TOY + KITE, 4);
     this.kiteWait -= dt;
     if (this.kiteWait <= 0 && this.kiteTaker < 0) {
-      const c = partner(f, h, 0, KITE_FAR, false);
+      const c = partner(f, h, 0, KITE_RANGE);
+      this.kiteFar = c >= 0 && Math.abs(f.x[c] - f.x[h]) > KITE_FAR * f.cell;
       this.kiteWait = 3;
       if (c >= 0) {
         this.kiteTaker = c;
@@ -104,7 +109,7 @@ export class Kite {
     }
     const c = this.kiteTaker;
     if (c >= f.count || (c >= 0 && f.task[c] !== TOY + KITE)) this.kiteTaker = -1;
-    else if (c >= 0 && Math.hypot(f.x[c] - f.x[h], f.y[c] - f.y[h]) < (f.r[c] + f.r[h]) * 1.8) {
+    else if (c >= 0 && (Math.hypot(f.x[c] - f.x[h], f.y[c] - f.y[h]) < (f.r[c] + f.r[h]) * 1.8 || (this.kiteFar && this.kiteWait < FAR_HANDOFF))) {
       this.kiteHolder = c;
       this.kiteTaker = -1;
       this.kiteWait = rand(12, 20);
