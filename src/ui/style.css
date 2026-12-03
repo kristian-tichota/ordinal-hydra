@@ -1872,6 +1872,14 @@ body.staged > .badge {
   --name: 190px;
 }
 
+#app.split .stats {
+  --name: 170px;
+}
+
+#app.split .stats > .row > .name {
+  width: var(--name);
+}
+
 #app.split .row {
   flex-wrap: wrap;
   row-gap: 4px;

@@ -27,7 +27,7 @@ function boostGain(s: State): number {
 
 function priceHtml(spec: UpgradeSpec): string {
   if (!spec.free) return boosterCost(spec.cost);
-  return `≥ ${shortHtml(spec.cost)}${spec.completions ? ` · ${ICON.check}${spec.completions}` : ""}`;
+  return `≥ ${shortHtml(spec.cost)}${spec.completions ? ` · <span class="chal-ref">${ICON.check}${spec.completions}</span>` : ""}`;
 }
 
 export interface BoostersPage extends Page {
@@ -42,6 +42,7 @@ function upgradesView(game: Game, confirm: Confirm): View {
     const u = i + 1;
     const cell = upgrade(cells, spec.text, u === KEY_UPGRADES.collapse ? guard.el : () => game.buyUpgrade(u), priceHtml(spec));
     if (spec.locked) lock(cell);
+    if (spec.free) cell.cost.classList.add("wrap");
     return { ...cell, discounted: u % 4 === 1 && !spec.locked && !spec.free };
   });
 

@@ -72,7 +72,7 @@ export const FUNCTIONS: readonly FunctionSpec[] = [
   { id: 91, cost: 1500, after: [81], text: "Incrementy Doubler autobuyer" },
   { id: 92, cost: 2500, after: [81], text: "Incrementy Multiplier autobuyer", functions: 3250 },
   { id: 93, cost: 1e6, after: [81], text: "Incrementy Power autobuyer" },
-  { id: 101, cost: 0, after: [91], text: "Each Doubler level ×⌊unspent functions / 3⌋", functions: 20 },
+  { id: 101, cost: 0, after: [91], text: "Each Doubler level ×⌊unspent functions/3⌋", functions: 20 },
   { id: 102, cost: 5000, after: [92], text: "Incrementy boosts the Multiplier upgrade" },
   { id: 103, cost: Infinity, big: "ee6", after: [93], text: "Incrementy autobuyers ×10" },
   { id: 111, cost: 0, after: [101], text: "Each unspent function: Doubler autobuyer +0.4%", functions: 600 },

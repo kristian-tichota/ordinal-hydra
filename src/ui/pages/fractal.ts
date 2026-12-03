@@ -48,7 +48,7 @@ export function engineView(game: Game, confirm: Confirm): View {
   const root = h("div");
   const [base] = tags(root, 1);
   const machines = Array.from({ length: VERSE.machines }, (_, i) => machineRow(root, button("", () => game.buyMachine(i))));
-  const shift = section(root, "Fractal Shift");
+  const shift = { box: root.appendChild(h("div", "sec")) };
   const shiftButton = confirm.button("", { name: "Fractal Shift", act: () => game.fractalShift(), enabled: canFractalShift, cls: "gold" });
   const shifts = line(shift.box, "Fractal Shifts", shiftButton.el);
   const upgrades = section(root, "Fractal Upgrades");

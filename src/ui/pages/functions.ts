@@ -23,7 +23,7 @@ function priceHtml(f: FunctionSpec): string {
   return need ? `${price} · ${need}` : price;
 }
 
-const wraps = (f: FunctionSpec): boolean => f.achievements !== undefined || f.fractalShifts !== undefined || f.verseUpgrade !== undefined || f.functions !== undefined;
+const wraps = (f: FunctionSpec): boolean => f.achievements !== undefined || f.fractalShifts !== undefined || f.verseUpgrade !== undefined || f.functions !== undefined || f.fbps !== undefined;
 
 interface Branch {
   el: HTMLElement;
