@@ -1011,24 +1011,15 @@ button.menu[aria-expanded="true"] {
 }
 
 .up.bought {
-  background: var(--panel);
-  color: var(--text);
+  background: color-mix(in srgb, var(--strong) 78%, var(--panel));
+  color: var(--bg);
   box-shadow: none;
   opacity: 1;
 }
 
 .up.bought b,
 .up.bought .lv {
-  color: var(--faint);
-}
-
-.up.bought::after {
-  content: "✓";
-  position: absolute;
-  top: 3px;
-  left: 7px;
-  font-size: 10.5px;
-  color: var(--faint);
+  color: var(--bg);
 }
 
 .up.got {
