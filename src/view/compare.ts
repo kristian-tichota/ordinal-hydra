@@ -1,5 +1,5 @@
 import type { Application, Ticker } from "pixi.js";
-import { type TransitionMode, adaptiveSteps, denseLadder, transitionDuration } from "../game/oracle";
+import { type CyclicFrame, type TransitionMode, adaptiveSteps, cyclicSequence, denseLadder, transitionDuration } from "../game/oracle";
 import * as Bu from "../math/buchholz";
 import { termTree } from "../math/psi";
 import { button, h, put, setHtml, setText } from "../ui/dom";
@@ -48,6 +48,7 @@ interface Pane {
   elapsed: number;
   duration: number;
   steps: readonly number[];
+  cyclic: readonly CyclicFrame[];
   shownIdx: number;
   compressed: boolean;
   ring: number;
@@ -81,13 +82,14 @@ export function startCompare(app: Application, tex: Textures, initialDark: boole
     put(header, kicker, expr, meta);
     return {
       header,
-      pane: { mode, view, fx, buf: new TreeBuf(), expr, meta, active: false, elapsed: 0, duration: 1, steps: [], shownIdx: -1, compressed: false, ring: fromRing },
+      pane: { mode, view, fx, buf: new TreeBuf(), expr, meta, active: false, elapsed: 0, duration: 1, steps: [], cyclic: [], shownIdx: -1, compressed: false, ring: fromRing },
     };
   };
 
   const left = makePane("expand", "1. Expansion and Compression");
-  const right = makePane("snapshots", "2. Adaptive Intermediate Snapshots");
-  const panes = [left.pane, right.pane];
+  const mid = makePane("snapshots", "2. Adaptive Intermediate Snapshots");
+  const right = makePane("cyclic", "3. Cyclic Growth");
+  const panes = [left.pane, mid.pane, right.pane];
 
   const appRoot = document.getElementById("app")!;
   appRoot.className = "compare-root";
@@ -158,9 +160,10 @@ export function startCompare(app: Application, tex: Textures, initialDark: boole
   put(bar, topRow, ctrlRow);
 
   const headsOverlay = h("div", "cmp-overlay");
-  put(headsOverlay, left.header, right.header);
-  const divider = h("div", "cmp-divider");
-  put(appRoot, bar, headsOverlay, divider);
+  put(headsOverlay, left.header, mid.header, right.header);
+  const divider1 = h("div", "cmp-divider");
+  const divider2 = h("div", "cmp-divider cmp-divider-2");
+  put(appRoot, bar, headsOverlay, divider1, divider2);
 
   function setTheme(next: boolean): void {
     dark = next;
@@ -176,13 +179,16 @@ export function startCompare(app: Application, tex: Textures, initialDark: boole
   }
 
   function fit(): void {
-    const top = Math.max(bar.getBoundingClientRect().bottom + 64, 156);
+    const barBottom = bar.getBoundingClientRect().bottom;
+    const top = Math.max(barBottom + 64, 156);
     const hAvail = Math.max(180, window.innerHeight - top);
-    const half = window.innerWidth * 0.5;
-    left.pane.view.setViewport(0, top, half, hAvail);
-    right.pane.view.setViewport(half, top, half, hAvail);
-    divider.style.top = `${bar.getBoundingClientRect().bottom}px`;
-    headsOverlay.style.top = `${bar.getBoundingClientRect().bottom + 8}px`;
+    const third = window.innerWidth / 3;
+    left.pane.view.setViewport(0, top, third, hAvail);
+    mid.pane.view.setViewport(third, top, third, hAvail);
+    right.pane.view.setViewport(third * 2, top, third, hAvail);
+    divider1.style.top = `${barBottom}px`;
+    divider2.style.top = `${barBottom}px`;
+    headsOverlay.style.top = `${barBottom + 8}px`;
   }
 
   function showManualStep(step: number): void {
@@ -208,20 +214,25 @@ export function startCompare(app: Application, tex: Textures, initialDark: boole
     for (const pane of panes) {
       pane.ring = fromRing;
       pane.steps = adaptiveSteps(periodSec, pane.mode);
+      pane.cyclic = pane.mode === "cyclic" ? cyclicSequence(fromRing, periodSec) : [];
       pane.duration = transitionDuration(periodSec, pane.mode);
       pane.elapsed = 0;
       pane.shownIdx = -1;
       pane.compressed = false;
       pane.active = true;
-      const first = ladder[pane.steps[0]];
-      const m = applyTerm(pane, first, pane.mode === "expand");
+      const first = pane.mode === "cyclic" ? pane.cyclic[0].term : ladder[pane.steps[0]];
+      const m = applyTerm(pane, first, pane.mode !== "snapshots");
       pane.shownIdx = 0;
-      setText(
-        pane.meta,
-        pane.mode === "expand"
-          ? `Expanding 1/${pane.steps.length} (${pane.duration.toFixed(2)} s) · ${m.nodes} nodes · ${m.heads} heads · depth ${m.depth}`
-          : `Snapshot 1/${pane.steps.length} (${pane.duration.toFixed(2)} s) · ${m.nodes} nodes · ${m.heads} heads · depth ${m.depth}`,
-      );
+      if (pane.mode === "cyclic") {
+        setText(pane.meta, `Wave 1 · 1/${pane.cyclic.length} (${pane.duration.toFixed(2)} s) · ${m.nodes} nodes · ${m.heads} heads`);
+      } else {
+        setText(
+          pane.meta,
+          pane.mode === "expand"
+            ? `Expanding 1/${pane.steps.length} (${pane.duration.toFixed(2)} s) · ${m.nodes} nodes · ${m.heads} heads · depth ${m.depth}`
+            : `Snapshot 1/${pane.steps.length} (${pane.duration.toFixed(2)} s) · ${m.nodes} nodes · ${m.heads} heads · depth ${m.depth}`,
+        );
+      }
     }
   }
 
@@ -261,6 +272,39 @@ export function startCompare(app: Application, tex: Textures, initialDark: boole
         const m = applyTerm(pane, Bu.psi(0, Bu.big(pane.ring + 1)), true);
         pane.view.feel(HAPPY, 0.7, root.x, root.y, 1.0);
         setText(pane.meta, `Compressed → ψ(Ω${pane.ring + 1}) · ${m.nodes} nodes · ${m.heads} head · ${pane.steps.length} dense stages`);
+        pane.active = false;
+      }
+      return;
+    }
+
+    if (pane.mode === "cyclic") {
+      const waveEnd = total * 0.88;
+      if (pane.elapsed < waveEnd) {
+        const idx = Math.min(pane.cyclic.length - 1, Math.floor((pane.elapsed / waveEnd) * pane.cyclic.length));
+        if (idx > pane.shownIdx) {
+          pane.shownIdx = idx;
+          const frame = pane.cyclic[idx];
+          if (frame.fold) {
+            const root = pane.view.rootScreen();
+            pane.view.collectHeads();
+            for (let i = 0; i < pane.view.popCount; i += 2) {
+              pane.fx.pop(pane.view.popX[i], pane.view.popY[i], 10, pane.view.popTint[i], root.x, root.y, 1);
+            }
+          }
+          const m = applyTerm(pane, frame.term, true);
+          setText(pane.meta, `${frame.fold ? `Sub-fold ${frame.wave}` : `Wave ${frame.wave}`} · ${m.nodes} nodes · ${m.heads} heads · depth ${m.depth}`);
+        }
+      } else if (!pane.compressed) {
+        pane.compressed = true;
+        const root = pane.view.rootScreen();
+        pane.view.collectHeads();
+        for (let i = 0; i < pane.view.popCount; i++) {
+          pane.fx.pop(pane.view.popX[i], pane.view.popY[i], 14, pane.view.popTint[i], root.x, root.y, 1);
+        }
+        const m = applyTerm(pane, Bu.psi(0, Bu.big(pane.ring + 1)), true);
+        pane.view.feel(HAPPY, 0.7, root.x, root.y, 1.0);
+        const waves = pane.cyclic[pane.cyclic.length - 1]?.wave ?? 1;
+        setText(pane.meta, `Collapsed → ψ(Ω${pane.ring + 1}) · ${waves} wave${waves === 1 ? "" : "s"} · ${m.nodes} nodes`);
         pane.active = false;
       }
       return;

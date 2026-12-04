@@ -6,7 +6,13 @@ import { exitOmega } from "./omega";
 import { type Oracle, type State, freshOracle } from "./state";
 
 export type FocusZone = "none" | "inner" | "mid" | "outer";
-export type TransitionMode = "expand" | "snapshots";
+export type TransitionMode = "expand" | "snapshots" | "cyclic";
+
+export interface CyclicFrame {
+  readonly term: Bu.B;
+  readonly fold: boolean;
+  readonly wave: number;
+}
 
 export interface OracleTick {
   collapses: number;
@@ -85,8 +91,52 @@ export function transitionDuration(periodSec: number, mode: TransitionMode): num
     const base = periodSec >= 6 ? 1.45 : periodSec >= 2 ? 0.85 : periodSec >= 0.7 ? 0.48 : 0.28;
     return Math.min(base, cap);
   }
+  if (mode === "cyclic") {
+    const base = periodSec >= 6 ? 1.75 : periodSec >= 2 ? 1.0 : periodSec >= 0.7 ? 0.52 : 0.28;
+    return Math.min(base, cap);
+  }
   const base = periodSec >= 6 ? 1.15 : periodSec >= 2 ? 0.60 : periodSec >= 0.7 ? 0.32 : 0.20;
   return Math.min(base, cap);
+}
+
+/** Returns a strictly increasing cyclic grow-fold-grow sequence inside [ψ(Ω_n), ψ(Ω_{n+1})). */
+export function cyclicSequence(n: number, periodSec: number): readonly CyclicFrame[] {
+  const clamped = Math.max(ORACLE.startRings, Math.min(ORACLE.maxRings, Math.floor(n)));
+  const L = denseLadder(clamped);
+  const wn = Bu.big(clamped);
+  const wp = Bu.big(clamped - 1);
+  const c1 = Bu.psi(clamped - 1, Bu.mul(wn, wp));
+  const c2 = Bu.psi(clamped - 1, bSum(Bu.mul(wn, wn), Bu.mul(wn, wp), c1));
+  const fold1 = Bu.psi(0, Bu.mul(wn, wn));
+  const fold2 = Bu.psi(0, Bu.omegaPow(Bu.mul(wn, c2)));
+
+  if (periodSec >= 6) {
+    return [
+      { term: L[2], fold: false, wave: 1 },
+      { term: L[4], fold: false, wave: 1 },
+      { term: fold1, fold: true, wave: 1 },
+      { term: L[5], fold: false, wave: 2 },
+      { term: L[6], fold: false, wave: 2 },
+      { term: fold2, fold: true, wave: 2 },
+      { term: L[7], fold: false, wave: 3 },
+      { term: L[8], fold: false, wave: 3 },
+    ];
+  }
+  if (periodSec >= 2) {
+    return [
+      { term: L[4], fold: false, wave: 1 },
+      { term: fold2, fold: true, wave: 1 },
+      { term: L[7], fold: false, wave: 2 },
+      { term: L[8], fold: false, wave: 2 },
+    ];
+  }
+  if (periodSec >= 0.7) {
+    return [
+      { term: L[6], fold: false, wave: 1 },
+      { term: L[8], fold: false, wave: 1 },
+    ];
+  }
+  return [{ term: L[8], fold: false, wave: 1 }];
 }
 
 function ensurePhases(o: Oracle): void {

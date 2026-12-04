@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ORACLE } from "../../src/config";
 import { startOracleDebug } from "../../src/game/debug";
-import { alignUnlocked, adaptiveSteps, buyOracleAlign, buyOracleCompress, buyOracleFreq, buyOracleRing, carryBase, compressUnlocked, cycleRate, denseLadder, enterOracle, focusUnlocked, focusZone, foldCost, foldOracle, maxCompress, nextRingCost, oracleOrdHtml, oracleProgress, oracleTerm, outerPeriod, setOracleFocus, stepOracle, transitionDuration, witnessPerCollapse, witnessRate } from "../../src/game/oracle";
+import { alignUnlocked, adaptiveSteps, buyOracleAlign, buyOracleCompress, buyOracleFreq, buyOracleRing, carryBase, compressUnlocked, cycleRate, cyclicSequence, denseLadder, enterOracle, focusUnlocked, focusZone, foldCost, foldOracle, maxCompress, nextRingCost, oracleOrdHtml, oracleProgress, oracleTerm, outerPeriod, setOracleFocus, stepOracle, transitionDuration, witnessPerCollapse, witnessRate } from "../../src/game/oracle";
 import { inOracle, inVerse } from "../../src/game/rules";
 import { deserialize, fresh, serialize } from "../../src/game/state";
 import { away, play } from "../../src/game/tick";
@@ -169,6 +169,20 @@ describe("oracle stage", () => {
       expect(fast.length).toBeGreaterThan(rapid.length);
       expect(transitionDuration(8, mode)).toBeGreaterThan(transitionDuration(3, mode));
       expect(transitionDuration(3, mode)).toBeGreaterThan(transitionDuration(0.4, mode));
+    }
+
+    for (let n = ORACLE.startRings; n <= ORACLE.maxRings; n++) {
+      const target = psi(0, big(n + 1));
+      const slow = cyclicSequence(n, 8);
+      expect(slow.some((f) => f.fold)).toBe(true);
+      for (let i = 0; i < slow.length; i++) {
+        expect(normal(slow[i].term)).toBe(true);
+        expect(cmp(slow[i].term, target)).toBeLessThan(0);
+        if (i > 0) expect(cmp(slow[i].term, slow[i - 1].term)).toBeGreaterThan(0);
+      }
+      expect(slow.length).toBeGreaterThan(cyclicSequence(n, 3).length);
+      expect(cyclicSequence(n, 3).length).toBeGreaterThan(cyclicSequence(n, 1.2).length);
+      expect(cyclicSequence(n, 1.2).length).toBeGreaterThan(cyclicSequence(n, 0.4).length);
     }
   });
 });
