@@ -52,6 +52,7 @@ export class OracleShow {
   private vy = 0;
   private vw = 0;
   private vh = 0;
+  private psiMargin = 60;
   private stationSpan = 600;
   private station: 0 | 1 = 0;
   private pan = 0;
@@ -144,9 +145,10 @@ export class OracleShow {
     this.vy = v.y;
     this.vw = v.w;
     this.vh = v.h;
-    this.stationSpan = Math.max(v.w * 1.15, 520);
-    this.cy = v.y + v.h * 0.49;
-    this.maxR = Math.max(56, Math.min(v.w * 0.30, v.h * 0.34));
+    this.psiMargin = Math.max(48, Math.min(76, v.w * 0.085));
+    this.stationSpan = Math.max(240, v.w - this.psiMargin * 2);
+    this.cy = v.y + v.h * 0.48;
+    this.maxR = Math.max(56, Math.min(v.w * 0.27, v.h * 0.34));
     this.minR = Math.max(24, this.maxR * 0.25);
   }
 
@@ -178,8 +180,8 @@ export class OracleShow {
     const sway = Math.sin(this.visualTime * 1.15) * 2.0;
     const endX = hydraX - 8;
     const endY = hydraY + 2;
-    const dropX = outX + 28;
-    const joinX = dropX + 38;
+    const dropX = outX + 20;
+    const joinX = dropX + 26;
     const entryX = Math.max(joinX + 60, endX - 30);
     const midY = floorY + sway;
     const seg1 = Math.floor(CABLE_PTS * 0.26);
@@ -211,7 +213,7 @@ export class OracleShow {
     const total = Math.max(1, this.cableDist[CABLE_PTS]);
     for (let i = 1; i <= CABLE_PTS; i++) this.cableDist[i] /= total;
 
-    const couplerX = Math.max(joinX + 16, Math.min(entryX - 16, this.cx + this.stationSpan * 0.5));
+    const couplerX = Math.max(joinX + 14, Math.min(entryX - 14, this.vx + this.psiMargin + this.shiftX));
     const couplerT = entryX > joinX ? (couplerX - joinX) / (entryX - joinX) : 0.5;
     const midIdx = Math.max(seg1 + 1, Math.min(seg2 - 1, Math.round(lerp(seg1, seg2, couplerT))));
     return { midFrac: this.cableDist[midIdx], midIdx, midX: this.cableX[midIdx], midY: this.cableY[midIdx] };
@@ -246,7 +248,7 @@ export class OracleShow {
     if (this.pulseCooldown > 0) this.pulseCooldown = Math.max(0, this.pulseCooldown - dt);
 
     const shift = this.shiftX;
-    this.cx = this.vx + this.vw * 0.5 - this.stationSpan + shift;
+    this.cx = this.vx + this.vw * 0.44 - this.stationSpan + shift;
     const screenHydraX = hydraX + shift;
 
     if (this.lastCollapses < 0) {
