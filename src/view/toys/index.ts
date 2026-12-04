@@ -7,12 +7,12 @@ import { type Textures, centered } from "../textures";
 import { Ball } from "./ball";
 import { Bubbles } from "./bubbles";
 import { Fetch } from "./fetch";
-import { BALL, BALL_R, BUBBLES, type Field, HOOP, HOOP_R, Hand, KITE, THROW_MAX, TOP, TOP_R, nearest } from "./field";
+import { BALL, BALL_R, BUBBLES, type Field, HOOP, HOOP_R, Hand, KITE, THROW_MAX, TOP, TOP_R, nearest, spanHi, spanLo } from "./field";
 import { Hoop } from "./hoop";
 import { Kite } from "./kite";
 import { Top } from "./top";
 
-export { BRISK, type Field, HUDDLE, IDLE, TOY, rand } from "./field";
+export { BRISK, type Field, HUDDLE, IDLE, TOY, nearest, rand } from "./field";
 
 const GRAB_PAD = 14;
 const SERVE_AFTER = 1.5;
@@ -69,7 +69,7 @@ export class Toys {
 
   /** Places every toy afresh, for a new field. */
   reset(f: Field): void {
-    const mid = f.bodies > 0 ? (f.bodyX[0] + f.bodyX[f.bodies - 1]) / 2 : (f.left + f.right) / 2;
+    const mid = (spanLo(f, 0) + spanHi(f, 0)) / 2;
     this.ball.reset(f, mid);
     this.hoop.reset(f, mid);
     this.kite.reset(f, mid);
@@ -82,22 +82,35 @@ export class Toys {
     if (this.on[HOOP]) this.hoop.hold(Math.floor(Math.random() * f.count), f);
   }
 
-  /** Carries every toy along when the stage is laid out anew; left and width are the old stage's. */
-  refit(f: Field, left: number, width: number): void {
+  /** Carries every toy along when the stage is laid out anew; left, width, and ground are the old stage's. */
+  refit(f: Field, left: number, width: number, ground: number): void {
     const k = (f.right - f.left) / width;
     const map = (x: number): number => f.left + (x - left) * k;
+    const dy = f.ground - ground;
     const { ball, hoop, top, kite, bubbles, hand } = this;
     ball.ballX = map(ball.ballX);
     ball.ballHX = map(ball.ballHX);
     ball.ballAX = map(ball.ballAX);
+    ball.ballY += dy;
+    ball.ballHY += dy;
+    ball.ballAY += dy;
     hoop.hoopX = map(hoop.hoopX);
     hoop.hoopX0 = map(hoop.hoopX0);
+    hoop.hoopY += dy;
+    hoop.hoopY0 += dy;
     top.topX = map(top.topX);
     kite.kiteX = map(kite.kiteX);
-    for (let i = 0; i < kite.tailX.length; i++) kite.tailX[i] = map(kite.tailX[i]);
-    for (let i = 0; i < bubbles.bx.length; i++) bubbles.bx[i] = map(bubbles.bx[i]);
+    kite.kiteY += dy;
+    for (let i = 0; i < kite.tailX.length; i++) {
+      kite.tailX[i] = map(kite.tailX[i]);
+      kite.tailY[i] += dy;
+    }
+    for (let i = 0; i < bubbles.bx.length; i++) {
+      bubbles.bx[i] = map(bubbles.bx[i]);
+      bubbles.by[i] += dy;
+    }
     if (hand.held < 0) return;
-    this.drag(map(hand.grabX), hand.grabY, f);
+    this.drag(map(hand.grabX), hand.grabY + dy, f);
     hand.prevX = hand.grabX;
     hand.prevY = hand.grabY;
   }
@@ -115,8 +128,7 @@ export class Toys {
     const s = f.scale;
     const ball = this.on[BALL] ? Math.hypot(x - this.ball.ballX, y - this.ball.ballY) - BALL_R * s : Infinity;
     const hoop = this.on[HOOP] ? Math.hypot(x - this.hoop.hoopX, y - this.hoop.hoopY) - HOOP_R * s : Infinity;
-    const ts = TOP_R * s;
-    const top = this.on[TOP] ? Math.hypot(x - this.top.topX, y - (f.floor(this.top.topX) - ts - this.top.topLift)) - ts : Infinity;
+    const top = this.on[TOP] ? Math.hypot(x - this.top.topX, y - this.top.centreY(f)) - TOP_R * s : Infinity;
     const best = Math.min(ball, hoop, top);
     if (best > GRAB_PAD) return -1;
     return best === ball ? BALL : best === hoop ? HOOP : TOP;
@@ -195,18 +207,10 @@ export class Toys {
       x = this.top.topX;
       y = f.floor(this.top.topX);
     } else if (k === BUBBLES) {
-      const b = this.bubbles;
-      let best = Infinity;
-      for (let i = 0; i < b.bx.length; i++) {
-        if (!b.blive[i]) continue;
-        const d = Math.hypot(b.bx[i] - f.px[h], b.by[i] - f.py[h]);
-        if (d < best) {
-          best = d;
-          x = b.bx[i];
-          y = b.by[i];
-        }
-      }
-      if (best === Infinity) return 0.2;
+      const i = this.bubbles.nearest(f.px[h], f.py[h]);
+      if (i < 0) return 0.2;
+      x = this.bubbles.bx[i];
+      y = this.bubbles.by[i];
     } else return 0.5;
     const d = Math.hypot(x - f.px[h], y - f.py[h]) / (APPEAL_CELLS * f.cell);
     return 1 / (1 + d * d);

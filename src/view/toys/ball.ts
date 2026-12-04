@@ -14,6 +14,9 @@ const POP_KEEP = 0.2;
 const DISMAY = 0.6;
 const BODY_BOUNCE = 1.25;
 const BODY_SPEED = 120;
+const REST_ODDS = 0.5;
+const REST_HYDRAS = 1.5;
+const REST_PULL = 0.2;
 const LUNGE = 0.35;
 const THRUST = 0.26;
 const SINK_TIME = 0.5;
@@ -51,6 +54,8 @@ export class Ball {
   ballHX = 0;
   ballHY = 0;
   serve = 0;
+  /** Seconds the holder rests with the ball before its wind-up. */
+  private rest = 0;
   /** Whether the catcher of the ball in flight fumbles it; the head that fumbled and its seconds of dismay. */
   private fumble = false;
   private fumbler = -1;
@@ -105,7 +110,6 @@ export class Ball {
   }
 
   step(dt: number, f: Field): void {
-    const g = GRAVITY * f.scale;
     if (this.serve > 0) {
       this.serve -= dt;
       this.sprite.visible = this.shadow.visible = false;
@@ -125,6 +129,10 @@ export class Ball {
     if (this.ballHolder >= f.count || this.ballNext >= f.count) this.ballHolder = this.ballNext = -1;
     if (this.ballHolder >= 0 && this.hand.held !== BALL) {
       const h = this.ballHolder;
+      if (this.rest > 0 && (this.rest -= dt) <= 0) {
+        this.ballHX = f.x[h];
+        this.ballHY = f.y[h];
+      }
       this.mouth(h, r, f, 1 - Math.exp(-dt * SETTLE_IN));
       this.ballVX = this.ballVY = 0;
       this.ballHold -= dt;
@@ -141,39 +149,7 @@ export class Ball {
       this.ballY = this.hand.grabY;
       this.ballVX = this.hand.throwVX;
       this.ballVY = this.hand.throwVY;
-    } else {
-      const fromX = this.ballX;
-      const fromY = this.ballY;
-      this.ballVY += g * dt;
-      this.ballX += this.ballVX * dt;
-      this.ballY += this.ballVY * dt;
-      const into = (this.ballX < f.left + r && this.ballVX < 0) || (this.ballX > f.right - r && this.ballVX > 0);
-      this.ballX = clamp(this.ballX, f.left + r, f.right - r);
-      if (into) {
-        sound.play("bounce", this.ballX, 0, Math.min(1, Math.abs(this.ballVX) / (THROW_MAX * s)));
-        this.ballVX = -this.ballVX * 0.7;
-        this.ballCatcher = -1;
-      }
-      const floor = f.floor(this.ballX) - r;
-      if (this.ballY >= floor) {
-        this.ballY = floor;
-        if (this.ballVY >= BOUNCE * s) sound.play("bounce", this.ballX, 0, Math.min(1, this.ballVY / (THROW_MAX * s)));
-        this.ballVY = Math.abs(this.ballVY) < BOUNCE * s ? 0 : -this.ballVY * 0.55;
-        this.ballVX = (this.ballVX + g * slope(f, this.ballX) * dt) * Math.exp(-1.8 * dt);
-        if (this.ballVY === 0 && Math.abs(this.ballVX) < REST_SPEED * s && Math.abs(slope(f, this.ballX)) < 0.02) this.ballVX = 0;
-        this.ballCatcher = -1;
-      }
-      this.bounceOffBodies(r, f);
-      for (let h = 0; h < f.count && this.ballWait <= 0; h++) {
-        const catcher = h === this.ballCatcher;
-        if (!catcher && f.task[h] !== TOY + BALL) continue;
-        if (catcher && this.ballT > CATCH_LATE) continue;
-        if (sweep(fromX, fromY, this.ballX, this.ballY, f.x[h], f.y[h]) > (r + f.r[h]) * (catcher ? CATCH : 1)) continue;
-        if (catcher && this.fumble) this.pop(h, f);
-        else this.catchBall(h, f);
-        break;
-      }
-    }
+    } else this.fly(dt, r, f);
     const ground = f.floor(this.ballX);
     if (Math.abs(this.ballX - this.anchorX) > DRIFT * s) {
       this.anchorX = this.ballX;
@@ -185,6 +161,43 @@ export class Ball {
     this.pickUp(resting && this.hand.held !== BALL, dt, f);
     this.ballSpin += (this.ballVX * dt) / r;
     this.draw(r, f);
+  }
+
+  /** Moves the free ball under gravity off the walls, the ground, and the bodies, into a playing head's mouth. */
+  private fly(dt: number, r: number, f: Field): void {
+    const s = f.scale;
+    const g = GRAVITY * s;
+    const fromX = this.ballX;
+    const fromY = this.ballY;
+    this.ballVY += g * dt;
+    this.ballX += this.ballVX * dt;
+    this.ballY += this.ballVY * dt;
+    const into = (this.ballX < f.left + r && this.ballVX < 0) || (this.ballX > f.right - r && this.ballVX > 0);
+    this.ballX = clamp(this.ballX, f.left + r, f.right - r);
+    if (into) {
+      sound.play("bounce", this.ballX, 0, Math.min(1, Math.abs(this.ballVX) / (THROW_MAX * s)));
+      this.ballVX = -this.ballVX * 0.7;
+      this.ballCatcher = -1;
+    }
+    const floor = f.floor(this.ballX) - r;
+    if (this.ballY >= floor) {
+      this.ballY = floor;
+      if (this.ballVY >= BOUNCE * s) sound.play("bounce", this.ballX, 0, Math.min(1, this.ballVY / (THROW_MAX * s)));
+      this.ballVY = Math.abs(this.ballVY) < BOUNCE * s ? 0 : -this.ballVY * 0.55;
+      this.ballVX = (this.ballVX + g * slope(f, this.ballX) * dt) * Math.exp(-1.8 * dt);
+      if (this.ballVY === 0 && Math.abs(this.ballVX) < REST_SPEED * s && Math.abs(slope(f, this.ballX)) < 0.02) this.ballVX = 0;
+      this.ballCatcher = -1;
+    }
+    this.bounceOffBodies(r, f);
+    for (let h = 0; h < f.count && this.ballWait <= 0; h++) {
+      const catcher = h === this.ballCatcher;
+      if (!catcher && f.task[h] !== TOY + BALL) continue;
+      if (catcher && this.ballT > CATCH_LATE) continue;
+      if (sweep(fromX, fromY, this.ballX, this.ballY, f.x[h], f.y[h]) > (r + f.r[h]) * (catcher ? CATCH : 1)) continue;
+      if (catcher && this.fumble) this.pop(h, f);
+      else this.catchBall(h, f);
+      break;
+    }
   }
 
   private draw(r: number, f: Field): void {
@@ -222,7 +235,8 @@ export class Ball {
     this.ballHolder = h;
     this.ballNext = c >= 0 ? c : h;
     this.ballCatcher = -1;
-    this.ballHold = THRUST + SINK_TIME + (Math.random() < KEEP_ODDS ? rand(0.8, 1.8) : rand(0, 0.2));
+    this.rest = Math.random() < Math.min(REST_ODDS, REST_HYDRAS / Math.max(1, f.bodies)) ? rand(2, 4) : 0;
+    this.ballHold = this.rest + THRUST + SINK_TIME + (Math.random() < KEEP_ODDS ? rand(0.8, 1.8) : rand(0, 0.2));
     this.ballHX = f.x[h];
     this.ballHY = f.y[h];
     f.claim(h, TOY + BALL, this.ballHold + 0.4);
@@ -231,7 +245,7 @@ export class Ball {
     f.cheer(h);
   }
 
-  /** Aims the holder: a pause, a sink away from the receiver, then a throwing thrust. */
+  /** Aims the holder: a loose rest on a small stage, a pause, a sink away from the receiver, then a throwing thrust. */
   private windUp(h: number, f: Field, out: Float32Array): number {
     const c = this.ballNext;
     const self = c < 0 || c === h;
@@ -239,6 +253,7 @@ export class Ball {
     const ty = self ? this.ballHY - f.reach[h] * 3 : f.y[c];
     const side = self ? (f.x[h] >= f.px[h] ? 1 : -1) : Math.sign(tx - this.ballHX) || 1;
     const reach = f.reach[h];
+    if (this.rest > 0) return aimAt(out, this.ballHX, this.ballHY, tx, ty, REST_PULL);
     if (this.ballHold > THRUST + SINK_TIME) return aimAt(out, this.ballHX, this.ballHY, tx, ty, 0.6);
     if (this.ballHold > THRUST) return aimAt(out, this.ballHX - side * DRAW_BACK * reach, this.ballHY + SINK * reach, tx, ty, 1, BRISK);
     return aimAt(out, this.ballHX + side * LEAD * reach, this.ballHY - RISE * reach, tx, ty, 1, BRISK);

@@ -10,7 +10,7 @@ const FETCH_FOR = 5;
 export class Fetch {
   readonly stuck = new Uint8Array(TOYS.length);
   readonly stuckFor = new Float32Array(TOYS.length);
-  /** Seconds each toy has lain still, and until a stuck toy calls heads again. */
+  /** Seconds each toy has lain still, and until it calls heads again. */
   readonly lie = new Float32Array(TOYS.length);
   readonly recall = new Float32Array(TOYS.length);
   readonly lieX = new Float32Array(TOYS.length);
@@ -18,7 +18,7 @@ export class Fetch {
 
   constructor(private readonly hand: Hand) {}
 
-  /** Tracks how long toy k lies still; calls heads when it settles or sticks. */
+  /** Tracks how long toy k lies still; calls heads when it settles and again every few seconds while it lies. */
   settle(k: number, lying: boolean, x: number, y: number, dt: number, f: Field): void {
     const still = lying && this.hand.held !== k;
     this.lie[k] = still ? this.lie[k] + dt : 0;
@@ -28,12 +28,11 @@ export class Fetch {
     this.stuck[k] = this.stuckFor[k] > STUCK_AFTER ? 1 : 0;
     if (!still) return;
     if (this.lie[k] >= RECRUIT_AFTER && this.lie[k] - dt < RECRUIT_AFTER) this.recruit(k, x, y, f);
-    if (!this.stuck[k]) return;
     this.recall[k] -= dt;
     if (this.recall[k] <= 0) this.recruit(k, x, y, f);
   }
 
-  /** Sends the nearest free head that reaches toy k, else the nearest free head, to fetch it. */
+  /** Sends the free head with the nearest neck base that reaches toy k, else, when no head reaches it, the nearest free head. */
   private recruit(k: number, x: number, y: number, f: Field): void {
     this.recall[k] = RECALL;
     let best = -1;
@@ -42,7 +41,7 @@ export class Fetch {
     let anyD = Infinity;
     for (let h = 0; h < f.count; h++) {
       if (!free(f, h, k)) continue;
-      const d = Math.hypot(x - f.x[h], y - f.y[h]);
+      const d = Math.hypot(x - f.px[h], y - f.py[h]);
       if (d < anyD && f.task[h] !== TOY + k) {
         anyD = d;
         any = h;
@@ -52,7 +51,7 @@ export class Fetch {
         best = h;
       }
     }
-    const h = best >= 0 ? best : any;
+    const h = best >= 0 ? best : this.stuckFor[k] > 0 ? any : -1;
     if (h >= 0) f.claim(h, TOY + k, FETCH_FOR);
   }
 }

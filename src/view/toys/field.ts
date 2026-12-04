@@ -93,11 +93,6 @@ export function reaches(f: Field, h: number, x: number, y: number): boolean {
   return Math.hypot(dx, dy) < f.reach[h] * (1 + LURE_REACH) + f.r[h] && Math.abs(wrap(Math.atan2(dx, -dy) - f.rest[h])) < LURE_BEND + BEND_SLACK;
 }
 
-export function anyReaches(f: Field, x: number, y: number): boolean {
-  for (let h = 0; h < f.count; h++) if (reaches(f, h, x, y)) return true;
-  return false;
-}
-
 /** Tests whether head h can dip to a toy lying on the ground at x, below its neck base. */
 export function reachesGround(f: Field, h: number, x: number): boolean {
   return Math.abs(x - f.px[h]) < f.reach[h] * (1 + LURE_REACH) + f.r[h];
@@ -106,6 +101,16 @@ export function reachesGround(f: Field, h: number, x: number): boolean {
 export function anyReachesGround(f: Field, x: number): boolean {
   for (let h = 0; h < f.count; h++) if (reachesGround(f, h, x)) return true;
   return false;
+}
+
+/** Returns the left end of the reached hydras' cells, at least pad inside the stage. */
+export function spanLo(f: Field, pad: number): number {
+  return f.bodies > 0 ? Math.max(f.left + pad, f.bodyX[0] - f.cell / 2) : f.left + pad;
+}
+
+/** Returns the right end of the reached hydras' cells, at least pad inside the stage. */
+export function spanHi(f: Field, pad: number): number {
+  return f.bodies > 0 ? Math.min(f.right - pad, f.bodyX[f.bodies - 1] + f.cell / 2) : f.right - pad;
 }
 
 /** Seconds a fetching head strains toward a lying toy before it takes it up. */

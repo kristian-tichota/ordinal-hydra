@@ -2,7 +2,7 @@ import type { Container, Sprite } from "pixi.js";
 import { sound } from "../../audio/sound";
 import type { Fx } from "../fx";
 import { RING_RADIUS, type Textures, centered } from "../textures";
-import { type Field, aimAt, rand, reaches, touches } from "./field";
+import { type Field, aimAt, rand, reaches, spanHi, spanLo, touches } from "./field";
 
 /** Bubbles that rise from the ground and pop on a head. */
 export class Bubbles {
@@ -29,18 +29,24 @@ export class Bubbles {
     for (let i = 0; i < this.rings.length; i++) this.rings[i].visible = false;
   }
 
-  /** Writes where head h aims while it chases bubbles; returns the pull. */
-  aim(h: number, f: Field, out: Float32Array): number {
+  /** Returns the live bubble nearest a point, or −1. */
+  nearest(x: number, y: number): number {
     let best = -1;
     let bestD = Infinity;
     for (let i = 0; i < this.bx.length; i++) {
       if (!this.blive[i]) continue;
-      const d = Math.hypot(this.bx[i] - f.px[h], this.by[i] - f.py[h]);
+      const d = Math.hypot(this.bx[i] - x, this.by[i] - y);
       if (d < bestD) {
         bestD = d;
         best = i;
       }
     }
+    return best;
+  }
+
+  /** Writes where head h aims while it chases bubbles; returns the pull. */
+  aim(h: number, f: Field, out: Float32Array): number {
+    const best = this.nearest(f.px[h], f.py[h]);
     if (best < 0) return aimAt(out, f.x[h], f.y[h], f.x[h], f.top, 0);
     return aimAt(out, this.bx[best], this.by[best], this.bx[best], this.by[best], reaches(f, h, this.bx[best], this.by[best]) ? 1 : 0);
   }
@@ -53,9 +59,7 @@ export class Bubbles {
       const i = this.blive.indexOf(0);
       if (i >= 0) {
         this.blive[i] = 1;
-        const lo = f.bodies > 0 ? Math.max(f.left + 30 * s, f.bodyX[0] - f.cell / 2) : f.left + 30 * s;
-        const hi = f.bodies > 0 ? Math.min(f.right - 30 * s, f.bodyX[f.bodies - 1] + f.cell / 2) : f.right - 30 * s;
-        this.bx[i] = rand(lo, hi);
+        this.bx[i] = rand(spanLo(f, 30 * s), spanHi(f, 30 * s));
         this.by[i] = f.floor(this.bx[i]) - 12 * s;
         this.br[i] = rand(6, 11) * s;
         this.bv[i] = rand(22, 40) * s;

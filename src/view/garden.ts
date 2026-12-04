@@ -9,7 +9,7 @@ import { HydraView } from "./hydra";
 import { EXCITED } from "./mood";
 import { TAU } from "./num";
 import { DISC_RADIUS, type Textures, centered } from "./textures";
-import { BRISK, type Field, HUDDLE, IDLE, TOY, Toys, rand } from "./toys";
+import { BRISK, type Field, HUDDLE, IDLE, TOY, Toys, nearest, rand } from "./toys";
 import { TreeBuf, buildNumber, buildPsi } from "./tree";
 
 const COUNT = MILESTONES.length;
@@ -33,6 +33,7 @@ const HUDDLE_ODDS = 0.6;
 const TOY_ODDS = 1;
 const GLANCE = 0.45;
 const GLANCE_CELLS = 3;
+const HEAD_HIT = 1.5;
 
 /** Height of the rolling ground, as a share of the hill, at u across. */
 const hill = (u: number): number => 0.55 + 0.3 * Math.sin(TAU * u + 0.4) + 0.15 * Math.sin(Math.PI * 5 * u + 1.1);
@@ -248,6 +249,7 @@ export class GardenShow implements Field {
     this.placed = true;
     const left = this.left;
     const width = this.right - this.left;
+    const ground = this.ground;
     this.left = this.viewX + PAD;
     this.right = this.viewX + this.viewW - PAD;
     this.ground = this.viewY + this.viewH - LABELS;
@@ -287,7 +289,7 @@ export class GardenShow implements Field {
     this.land.moveTo(this.left - PAD / 2, this.floor(this.left));
     for (let x = this.left; x <= this.right; x += GROUND_STEP) this.land.lineTo(x, this.floor(x));
     this.land.lineTo(this.right + PAD / 2, this.floor(this.right)).stroke({ width: 1.5, color: this.ink, alpha: 0.35 });
-    if (!this.fresh && width > 0) this.toys.refit(this, left, width);
+    if (!this.fresh && width > 0) this.toys.refit(this, left, width, ground);
     if (!this.collected) this.collect();
   }
 
@@ -450,15 +452,16 @@ export class GardenShow implements Field {
     v.lure(this.slot[h], this.tx[h], this.ty[h], this.pullOf[h] * w, lookX, lookY, look, joy * w, quick * w);
   }
 
-  /** Picks up the toy at a point, or selects and pokes the milestone hydra there. */
+  /** Picks up the toy at a point, or selects and pokes the milestone hydra whose head or column is there. */
   press(x: number, y: number): void {
     if (this.toys.grab(x, y, this)) return;
-    const i = Math.floor((x - this.left) / this.cell);
-    const hit = i >= 0 && i < COUNT && this.views[i] !== null && y >= this.tip[i] - HEADROOM && y <= this.gy[i] + LABELS;
+    const h = nearest(this, x, y);
+    const head = h >= 0 && Math.hypot(x - this.x[h], y - this.y[h]) < this.r[h] * HEAD_HIT;
+    const i = head ? this.spec[h] : Math.floor((x - this.left) / this.cell);
+    const hit = head || (i >= 0 && i < COUNT && this.views[i] !== null && y >= this.tip[i] - HEADROOM && y <= this.gy[i] + LABELS);
     if (!hit) return this.pick(-1);
     this.views[i]!.poke(x, y);
     sound.play("poke", x);
     this.pick(i);
   }
-
 }
