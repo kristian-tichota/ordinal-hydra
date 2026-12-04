@@ -3425,6 +3425,43 @@ kbd {
   font-size: var(--small);
 }
 
+button.oracle-pan {
+  position: fixed;
+  z-index: 6;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 10px 11px;
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--strong);
+  box-shadow: 0 2px 10px var(--shade), inset 0 0 0 1px var(--line);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+}
+
+button.oracle-pan:hover,
+button.oracle-pan:focus-visible {
+  transform: translateY(-50%) scale(1.04);
+  box-shadow: 0 4px 14px var(--shade), inset 0 0 0 1.5px var(--violet);
+}
+
+button.oracle-pan.right:hover,
+button.oracle-pan.right:focus-visible {
+  box-shadow: 0 4px 14px var(--shade), inset 0 0 0 1.5px var(--cyan);
+}
+
+button.oracle-pan .oracle-pan-arrow {
+  font-size: 18px;
+  line-height: 1;
+  font-weight: 700;
+}
+
+button.oracle-pan .tab-g {
+  width: 17px;
+  height: 17px;
+}
+
 #app.compare-root {
   display: block;
   position: fixed;

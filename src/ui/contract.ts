@@ -165,6 +165,10 @@ interface OracleCommands {
   buyOracleRing(): void;
   foldOracle(): void;
   debugEnterOracle(): void;
+  oracleStation(): 0 | 1;
+  setOracleStation(station: 0 | 1): void;
+  toggleOracleStation(): void;
+  oracleOnStage(): boolean;
 }
 
 /** Switches, settings, theme, and saves. */

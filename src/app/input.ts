@@ -79,8 +79,10 @@ export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: Per
         sound.play("tick", e.clientX);
         return;
       }
-      view.poke(e.clientX, e.clientY);
-      sound.play("poke", e.clientX);
+      if (game.oracleStation() === 0) {
+        view.poke(e.clientX - game.oracleShow.shiftX, e.clientY);
+        sound.play("poke", e.clientX);
+      }
       return;
     }
     view.poke(e.clientX, e.clientY);
@@ -134,6 +136,12 @@ export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: Per
     if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
     const focused = document.activeElement instanceof HTMLButtonElement;
     if (focused && (e.code === "Space" || e.code === "Enter")) return;
+    if (game.oracleShow.shown && (e.code === "ArrowLeft" || e.code === "ArrowRight")) {
+      if (e.target instanceof HTMLButtonElement && e.target.getAttribute("role") === "tab") return;
+      e.preventDefault();
+      game.setOracleStation(e.code === "ArrowLeft" ? 1 : 0);
+      return;
+    }
     if (e.code.startsWith("Digit")) return ui.tabKey(Number(e.code.slice(5)));
     const id = byCode.get(e.code);
     if (!id || ((inVerse(game.s) || inOracle(game.s)) && FROZEN.has(id))) return;

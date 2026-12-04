@@ -79,12 +79,13 @@ export class Controller implements Game {
       const top = Math.min(v.y + v.h * 0.5, Math.max(v.y, box.getBoundingClientRect().bottom));
       this.puzzleShow.setViewport(v.x, top, v.w, v.y + v.h - top);
     }
-    if (inOracle(this.s)) {
-      const hv = this.oracleShow.setViewport(v);
-      this.view.setViewport(hv.x, hv.y, hv.w, hv.h);
-    } else {
-      this.view.setViewport(v.x, v.y, v.w, v.h);
+    if (inOracle(this.s)) this.oracleShow.setViewport(v);
+    const stage = document.getElementById("stage");
+    if (stage) {
+      const rightClip = inOracle(this.s) ? Math.max(0, Math.floor(window.innerWidth - (v.x + v.w + 16))) : 0;
+      stage.style.clipPath = rightClip > 0 ? `inset(0 ${rightClip}px 0 0)` : "";
     }
+    this.view.setViewport(v.x, v.y, v.w, v.h);
     this.duelShow.fit();
   };
 
@@ -404,6 +405,20 @@ export class Controller implements Game {
     this.dirty = true;
     this.ui.toast(`Limit Fold ${this.s.oracle.folds} · Ωω`, "oracle-fold");
   };
+
+  oracleStation = (): 0 | 1 => this.oracleShow?.targetStation ?? 0;
+
+  setOracleStation = (station: 0 | 1): void => {
+    this.oracleShow?.setStation(station);
+    this.ui?.update();
+  };
+
+  toggleOracleStation = (): void => {
+    this.oracleShow?.toggleStation();
+    this.ui?.update();
+  };
+
+  oracleOnStage = (): boolean => this.oracleShow?.shown ?? false;
 
   toggle = (key: Switch): void => {
     const s = this.s;

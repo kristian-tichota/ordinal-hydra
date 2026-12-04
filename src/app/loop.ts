@@ -193,11 +193,16 @@ class Loop {
     const changed = inOr ? this.oracleDue(s) : inVerse(s) ? this.verseDue() : pace.step(s.ord, s.over, psi ? 3 : base(s), psi, dt, acted);
     this.stale ||= changed;
     const scene = this.scene();
+    const showOracle = scene === MAIN && inOr;
     game.gardenShow.setShown(scene === GARDEN);
     game.dummyShow.setShown(scene === DUMMY);
-    game.oracleShow.setShown(scene === MAIN && inOr);
+    game.oracleShow.setShown(showOracle);
     view.world.visible = scene === MAIN || scene === DUEL;
-    if (scene === MAIN && inOr && this.oracleAnim) {
+    if (showOracle) game.oracleShow.stepPan(dt);
+    const shift = showOracle ? game.oracleShow.shiftX : 0;
+    view.world.position.x = shift;
+    this.fx.layer.position.x = shift;
+    if (showOracle && this.oracleAnim) {
       this.stepOracleAnim(s, dt);
     }
     if (scene === MAIN && !this.oracleAnim && (game.dirty || this.stale)) {
@@ -209,14 +214,14 @@ class Loop {
     if (scene === PUZZLE) game.puzzleShow.update(dt, this.time, pointer.x, pointer.y);
     else if (scene === GARDEN) game.gardenShow.update(dt, this.time, pointer.x, pointer.y);
     else if (scene === DUMMY) game.dummyShow.update(dt, pointer.x, pointer.y);
-    else if (!game.duelShow.held) view.update(dt, (this.viewTime += dt), pointer.x, pointer.y);
-    if (scene === MAIN && inOr) {
+    else if (!game.duelShow.held) view.update(dt, (this.viewTime += dt), pointer.x - shift, pointer.y);
+    if (showOracle) {
       const root = view.rootScreen();
-      game.oracleShow.update(s.oracle, dt, game.speed, pointer.x, pointer.y, root.x, root.y, (x, y) => {
+      game.oracleShow.update(s.oracle, dt, game.speed, pointer.x, pointer.y, root.x, root.y, () => {
         if (!this.oracleAnim) {
           this.beginOracleAnim("expand", s.oracle.rings, outerPeriod(s.oracle));
         } else {
-          view.feel(HAPPY, 0.55, x, y, 0.9);
+          view.feel(HAPPY, 0.55, root.x, root.y, 0.9);
         }
       });
     }

@@ -91,7 +91,10 @@ export function buildUi(game: Game): Ui {
   let epoch = formatEpoch();
   const duel = duelOverlay();
   const puzzle = puzzleOverlay(game);
-  put(app, hud.root, controls.root, tabs.panel, toasts.root);
+  const oraclePan = button("", () => game.toggleOracleStation(), "oracle-pan");
+  oraclePan.hidden = true;
+  let lastPanStation: -1 | 0 | 1 = -1;
+  put(app, hud.root, controls.root, tabs.panel, toasts.root, oraclePan);
   document.body.append(duel.root, puzzle.root);
   tabs.close();
 
@@ -113,6 +116,28 @@ export function buildUi(game: Game): Ui {
       autoMenu.update(s);
       const run = game.puzzleRun();
       puzzle.update(run, run !== null && nextPuzzle(s, run.spec.id) !== null);
+      const showPan = inOracle(s) && game.oracleOnStage() && !document.body.classList.contains("staged");
+      setShown(oraclePan, showPan);
+      if (showPan) {
+        const station = game.oracleStation();
+        const v = viewport();
+        oraclePan.style.top = `${Math.round(v.y + v.h * 0.5)}px`;
+        if (station === 0) {
+          oraclePan.style.left = `${Math.round(v.x + 12)}px`;
+          oraclePan.style.right = "";
+        } else {
+          oraclePan.style.left = "";
+          oraclePan.style.right = `${Math.max(12, Math.round(window.innerWidth - (v.x + v.w) + 12))}px`;
+        }
+        if (station !== lastPanStation) {
+          lastPanStation = station;
+          setClass(oraclePan, "right", station === 1);
+          oraclePan.innerHTML = station === 0 ? `<span class="oracle-pan-arrow">‹</span>${TAB_ICON.oracle}` : `${TAB_ICON.markup}<span class="oracle-pan-arrow">›</span>`;
+          const label = station === 0 ? "Oracle Machine (←)" : "Hydra (→)";
+          oraclePan.title = label;
+          oraclePan.setAttribute("aria-label", label);
+        }
+      }
       announcer.update(s);
       transition.update(s);
     },
