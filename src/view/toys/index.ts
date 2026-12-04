@@ -82,6 +82,26 @@ export class Toys {
     if (this.on[HOOP]) this.hoop.hold(Math.floor(Math.random() * f.count), f);
   }
 
+  /** Carries every toy along when the stage is laid out anew; left and width are the old stage's. */
+  refit(f: Field, left: number, width: number): void {
+    const k = (f.right - f.left) / width;
+    const map = (x: number): number => f.left + (x - left) * k;
+    const { ball, hoop, top, kite, bubbles, hand } = this;
+    ball.ballX = map(ball.ballX);
+    ball.ballHX = map(ball.ballHX);
+    ball.ballAX = map(ball.ballAX);
+    hoop.hoopX = map(hoop.hoopX);
+    hoop.hoopX0 = map(hoop.hoopX0);
+    top.topX = map(top.topX);
+    kite.kiteX = map(kite.kiteX);
+    for (let i = 0; i < kite.tailX.length; i++) kite.tailX[i] = map(kite.tailX[i]);
+    for (let i = 0; i < bubbles.bx.length; i++) bubbles.bx[i] = map(bubbles.bx[i]);
+    if (hand.held < 0) return;
+    this.drag(map(hand.grabX), hand.grabY, f);
+    hand.prevX = hand.grabX;
+    hand.prevY = hand.grabY;
+  }
+
   /** Forgets heads that a rebuilt field no longer holds, and drops the held toy. */
   forget(): void {
     this.hoop.loose();
@@ -158,7 +178,7 @@ export class Toys {
     }
     if (kite) this.kite.step(dt, time, f);
     this.top.sprite.visible = this.on[TOP] === 1;
-    if (this.on[TOP]) this.top.step(dt, time, f);
+    if (this.on[TOP]) this.top.step(dt, f);
   }
 
   /** Returns how strongly toy k draws head h: 1 beside it, less with distance. */

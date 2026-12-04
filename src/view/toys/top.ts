@@ -2,12 +2,18 @@ import type { Sprite } from "pixi.js";
 import { sound } from "../../audio/sound";
 import { approach, clamp } from "../num";
 import type { Fetch } from "./fetch";
-import { type Field, GRAVITY, type Hand, PICK_UP, STRAIN, THROW_MAX, TOP, TOP_R, TOY, aimAt, reaches, reachesGround, touches } from "./field";
+import { type Field, GRAVITY, type Hand, PICK_UP, STRAIN, THROW_MAX, TOP, TOP_R, TOY, aimAt, rand, reaches, reachesGround, touches } from "./field";
 
 const GLYPH_TOP = 110;
 const STAND_UP = 6;
+const GLIDE = 1.2;
+const GLIDE_NEAR = 0.5;
+const GLIDE_FAR = 1.5;
+const BODY_GAP = 0.5;
+const SLIDE_OFF = 10;
+const GLIDING = 0.3;
 
-/** The spinning top: it slows, wobbles, and falls until a head flicks it again. */
+/** The spinning top: it glides, slows, wobbles, and falls until a head flicks it again. */
 export class Top {
   topX = 0;
   topSpin = 0;
@@ -16,6 +22,9 @@ export class Top {
   /** Height above the ground and fall speed of a top set down in the air. */
   topLift = 0;
   topVY = 0;
+  /** Sideways glide speed after a flick, and the side the top travels along the row. */
+  topVX = 0;
+  topDir = 1;
   /** Seconds a fetching head has strained toward the fallen top. */
   private reachFor = 0;
 
@@ -29,7 +38,8 @@ export class Top {
   reset(f: Field, mid: number): void {
     this.topX = mid - f.cell * 0.5;
     this.topSpin = 1;
-    this.topLift = this.topVY = 0;
+    this.topLift = this.topVY = this.topVX = 0;
+    this.topDir = Math.random() < 0.5 ? -1 : 1;
   }
 
   /** Spins the released top, which drops to the ground below the pointer. */
@@ -37,7 +47,7 @@ export class Top {
     this.topX = this.hand.grabX;
     this.topLift = Math.max(0, f.floor(this.topX) - TOP_R * f.scale - this.hand.grabY);
     this.topVY = 0;
-    this.flick();
+    this.flick(false, f);
     if (h >= 0) f.cheer(h);
   }
 
@@ -48,7 +58,7 @@ export class Top {
     return aimAt(out, this.topX, y, this.topX, y, reaches(f, h, this.topX, y) ? 1 : 0);
   }
 
-  step(dt: number, time: number, f: Field): void {
+  step(dt: number, f: Field): void {
     const s = f.scale;
     const size = 2 * TOP_R * s;
     const sprite = this.sprite;
@@ -61,7 +71,8 @@ export class Top {
       this.fetch.settle(TOP, false, 0, 0, dt, f);
       return;
     }
-    if (this.topLift > 0) {
+    const down = this.topLift === 0;
+    if (!down) {
       this.topVY += GRAVITY * s * dt;
       this.topLift -= this.topVY * dt;
       if (this.topLift <= 0) {
@@ -71,30 +82,24 @@ export class Top {
     }
     this.topSpin = Math.max(0, this.topSpin - dt / 14);
     this.topPhase += dt * (3 + 20 * this.topSpin);
-    if (this.topSpin > 0.12) {
-      const lo = f.bodies > 0 ? Math.max(f.left + size, f.bodyX[0] - f.cell / 2) : f.left + size;
-      const hi = f.bodies > 0 ? Math.min(f.right - size, f.bodyX[f.bodies - 1] + f.cell / 2) : f.right - size;
-      const drift = this.topLift > 0 ? 0 : Math.sin(time * 0.3) * 14 * s * this.topSpin * dt;
-      this.topX = clamp(this.topX + drift, Math.min(lo, this.topX), Math.max(hi, this.topX));
-      this.topTilt = approach(this.topTilt, 0.06 * Math.sin(this.topPhase * 0.15) * (1 + 3 * (1 - this.topSpin)), STAND_UP, dt);
-    } else {
-      this.topTilt = approach(this.topTilt, 1.3, 6, dt);
-    }
+    if (down) this.glide(dt, size, f);
+    this.clearBodies(1 - Math.exp(-dt * SLIDE_OFF), f);
+    this.topX = clamp(this.topX, f.left + size / 2, f.right - size / 2);
+    const wobble = 0.06 * Math.sin(this.topPhase * 0.15) * (1 + 3 * (1 - this.topSpin));
+    this.topTilt = this.topSpin > 0.12 ? approach(this.topTilt, wobble, STAND_UP, dt) : approach(this.topTilt, 1.3, 6, dt);
     const ground = f.floor(this.topX);
     const y = ground - size * 0.5 - this.topLift;
-    const down = this.topLift === 0;
     let near = -1;
     for (let h = 0; h < f.count && this.topSpin < 0.7; h++) {
       if (f.task[h] !== TOY + TOP) continue;
       if (touches(f, h, this.topX, y, size)) {
-        this.flick();
+        this.flick(true, f);
         f.cheer(h);
       } else if (near < 0 && down && this.topSpin <= 0.12 && reachesGround(f, h, this.topX)) near = h;
     }
     this.reachFor = near >= 0 ? this.reachFor + dt : 0;
     if (near >= 0 && this.reachFor >= PICK_UP) {
-      this.reachFor = 0;
-      this.flick();
+      this.flick(true, f);
       f.cheer(near);
     }
     this.fetch.settle(TOP, down && this.topSpin <= 0.12, this.topX, y, dt, f);
@@ -103,9 +108,35 @@ export class Top {
     sprite.scale.set(k * (0.82 + 0.18 * Math.cos(this.topPhase)), k);
   }
 
-  /** Spins the top up again; it stands up from its tilt while it spins. */
-  private flick(): void {
+  /** Glides the top along the ground, slowing, and turns it back at the edges of the reached hydras. */
+  private glide(dt: number, size: number, f: Field): void {
+    this.topX += this.topVX * dt;
+    this.topVX *= Math.exp(-GLIDE * dt);
+    const lo = f.bodies > 0 ? Math.max(f.left + size, f.bodyX[0] - f.cell / 2) : f.left + size;
+    const hi = f.bodies > 0 ? Math.min(f.right - size, f.bodyX[f.bodies - 1] + f.cell / 2) : f.right - size;
+    if ((this.topX < lo && this.topDir < 0) || (this.topX > hi && this.topDir > 0)) {
+      this.topDir = -this.topDir;
+      this.topVX *= -0.5;
+    }
+  }
+
+  /** Moves the top by share k off any body disc it stands on: onward while it glides, else to the nearer side. */
+  private clearBodies(k: number, f: Field): void {
+    const r = BODY_GAP * TOP_R * f.scale;
+    const gliding = Math.abs(this.topVX) > GLIDING * f.cell;
+    for (let i = 0; i < f.bodies; i++) {
+      const d = this.topX - f.bodyX[i];
+      const gap = f.bodyR[i] + r;
+      if (Math.abs(d) >= gap) continue;
+      const side = gliding ? Math.sign(this.topVX) : Math.sign(d) || 1;
+      this.topX += (f.bodyX[i] + side * gap - this.topX) * k;
+    }
+  }
+
+  /** Spins the top up again, gliding onward along the row when sent; it stands up while it spins. */
+  private flick(send: boolean, f: Field): void {
     this.reachFor = 0;
     this.topSpin = 1;
+    if (send) this.topVX = this.topDir * rand(GLIDE_NEAR, GLIDE_FAR) * f.cell * GLIDE;
   }
 }

@@ -11,6 +11,9 @@ const CATCH_LATE = 0.4;
 const FUMBLE_ODDS = 0.04;
 const POP = 300;
 const POP_KEEP = 0.2;
+const DISMAY = 0.6;
+const BODY_BOUNCE = 1.25;
+const BODY_SPEED = 120;
 const LUNGE = 0.35;
 const THRUST = 0.26;
 const SINK_TIME = 0.5;
@@ -48,8 +51,10 @@ export class Ball {
   ballHX = 0;
   ballHY = 0;
   serve = 0;
-  /** Whether the catcher of the ball in flight fumbles it. */
+  /** Whether the catcher of the ball in flight fumbles it; the head that fumbled and its seconds of dismay. */
   private fumble = false;
+  private fumbler = -1;
+  private dismay = 0;
   /** Seconds a fetching head has strained toward the ball lying on the ground. */
   private reachFor = 0;
   /** Where the ball last moved more than a few pixels, and how long it has stayed near there. */
@@ -73,7 +78,7 @@ export class Ball {
   }
 
   forget(): void {
-    this.ballCatcher = this.ballHolder = this.ballNext = -1;
+    this.ballCatcher = this.ballHolder = this.ballNext = this.fumbler = -1;
   }
 
   /** Throws the released ball, or passes it to head h when let go slowly. */
@@ -90,6 +95,7 @@ export class Ball {
   aim(h: number, f: Field, out: Float32Array): number {
     if (this.fetch.stuck[BALL]) return aimAt(out, this.ballX, this.ballY, this.ballX, this.ballY, STRAIN, -1);
     if (h === this.ballHolder) return this.windUp(h, f, out);
+    if (h === this.fumbler && this.dismay > 0) return aimAt(out, this.ballX, this.ballY, this.ballX, this.ballY, 1, -1);
     if (h === this.ballNext && this.ballHolder >= 0) return aimAt(out, f.x[h], f.y[h] - f.r[h], this.ballX, this.ballY, 0.4);
     if (h === this.ballCatcher && this.ballT > LUNGE) return aimAt(out, this.ballAX, this.ballAY, this.ballX, this.ballY, 1);
     if (h === this.ballCatcher) return aimAt(out, this.ballX + this.ballVX * 0.08, this.ballY + this.ballVY * 0.08, this.ballX, this.ballY, 1);
@@ -115,6 +121,7 @@ export class Ball {
     const s = f.scale;
     const r = BALL_R * s;
     this.ballWait = Math.max(0, this.ballWait - dt);
+    this.dismay -= dt;
     if (this.ballHolder >= f.count || this.ballNext >= f.count) this.ballHolder = this.ballNext = -1;
     if (this.ballHolder >= 0 && this.hand.held !== BALL) {
       const h = this.ballHolder;
@@ -240,6 +247,8 @@ export class Ball {
   /** Pops the fumbled ball up and back off the mouth of head h, to fall close by. */
   private pop(h: number, f: Field): void {
     this.fumble = false;
+    this.fumbler = h;
+    this.dismay = DISMAY;
     this.ballCatcher = -1;
     this.ballVX = -this.ballVX * POP_KEEP;
     this.ballVY = -POP * f.scale;
@@ -264,7 +273,7 @@ export class Ball {
     f.claim(c, TOY + BALL, time + 1.2);
   }
 
-  /** Pushes the ball out of every body disc and reflects its velocity off the disc. */
+  /** Pushes the ball out of every body disc, reflects its velocity off the disc, and caps its sideways speed. */
   private bounceOffBodies(r: number, f: Field): void {
     for (let i = 0; i < f.bodies; i++) {
       const dx = this.ballX - f.bodyX[i];
@@ -278,10 +287,11 @@ export class Ball {
       this.ballY = Math.min(this.ballY + ny * gap, f.floor(this.ballX) - r);
       const along = this.ballVX * nx + this.ballVY * ny;
       if (along < 0) {
-        this.ballVX -= 1.6 * along * nx;
-        this.ballVY -= 1.6 * along * ny;
+        this.ballVX -= BODY_BOUNCE * along * nx;
+        this.ballVY -= BODY_BOUNCE * along * ny;
         if (Math.abs(nx) > 0.2 && this.ballVY === 0) this.ballVX += nx * 40 * f.scale;
       }
+      this.ballVX = clamp(this.ballVX, -BODY_SPEED * f.scale, BODY_SPEED * f.scale);
       if (this.ballVY === 0 && Math.abs(this.ballVX) < REST_SPEED * f.scale) this.ballVX = 0;
     }
   }

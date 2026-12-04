@@ -125,7 +125,7 @@ export class GardenShow implements Field {
     this.dark = dark;
     this.ink = dark ? SOLARIZED.base1 : SOLARIZED.base01;
     for (const v of this.views) v?.setTheme(dark);
-    for (const s of this.seeds) s.tint = dark ? SOLARIZED.base01 : SOLARIZED.base2;
+    for (const s of this.seeds) s.tint = dark ? SOLARIZED.base02 : SOLARIZED.base2;
     this.toys.setTint(this.ink, dark ? 0x000000 : SOLARIZED.base01);
     this.placed = false;
   }
@@ -246,6 +246,8 @@ export class GardenShow implements Field {
   /** Lays out the row of hydras, the ground line, and the seeds at one scale. */
   private place(): void {
     this.placed = true;
+    const left = this.left;
+    const width = this.right - this.left;
     this.left = this.viewX + PAD;
     this.right = this.viewX + this.viewW - PAD;
     this.ground = this.viewY + this.viewH - LABELS;
@@ -285,6 +287,7 @@ export class GardenShow implements Field {
     this.land.moveTo(this.left - PAD / 2, this.floor(this.left));
     for (let x = this.left; x <= this.right; x += GROUND_STEP) this.land.lineTo(x, this.floor(x));
     this.land.lineTo(this.right + PAD / 2, this.floor(this.right)).stroke({ width: 1.5, color: this.ink, alpha: 0.35 });
+    if (!this.fresh && width > 0) this.toys.refit(this, left, width);
     if (!this.collected) this.collect();
   }
 

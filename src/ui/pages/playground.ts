@@ -15,6 +15,7 @@ const LABEL_GAP = 4;
 const TIGHT_GAP = 78;
 const ROW_DROP = 18;
 const MAX_ROWS = 3;
+const NUDGE = 8;
 
 /** Appends a card row: a rule label and its value. */
 function rule(parent: HTMLElement, label: string): HTMLElement {
@@ -62,7 +63,7 @@ export function playgroundPage(game: Game, tabs: Tabs, viewport: () => Box): Pag
   const boxR = new Float64Array(MILESTONES.length);
   const boxT = new Float64Array(MILESTONES.length);
   const boxB = new Float64Array(MILESTONES.length);
-  /** Places each label under its hydra on the first row free of earlier labels. */
+  /** Places each label under its hydra on the first row free of earlier labels, nudged right by at most NUDGE px. */
   const placeLabels = (): void => {
     const controls = document.querySelector<HTMLElement>(".actions");
     const floor = controls && !controls.hidden ? controls.getBoundingClientRect().top - LABEL_GAP : window.innerHeight - LABEL_GAP;
@@ -73,17 +74,21 @@ export function playgroundPage(game: Game, tabs: Tabs, viewport: () => Box): Pag
       const b = labels[i];
       const half = b.offsetWidth / 2;
       const tall = b.offsetHeight;
+      let x = spot.x;
       let y = spot.foot + 4;
       for (let row = 0; row < MAX_ROWS; row++) {
         y = spot.foot + 4 + row * ROW_DROP;
-        let clear = true;
-        for (let k = 0; k < placed && clear; k++) clear = spot.x + half <= boxL[k] || spot.x - half >= boxR[k] || y + tall <= boxT[k] || y >= boxB[k];
-        if (clear) break;
+        let shift = 0;
+        for (let k = 0; k < placed; k++) if (spot.x + half > boxL[k] && spot.x - half < boxR[k] && y + tall > boxT[k] && y < boxB[k]) shift = Math.max(shift, boxR[k] - spot.x + half);
+        if (shift <= NUDGE) {
+          x = spot.x + shift;
+          break;
+        }
       }
       y = Math.min(y, floor - tall);
-      moveTo(b, spot.x, y);
-      boxL[placed] = spot.x - half;
-      boxR[placed] = spot.x + half;
+      moveTo(b, x, y);
+      boxL[placed] = x - half;
+      boxR[placed] = x + half;
       boxT[placed] = y;
       boxB[placed] = y + tall;
       placed++;
