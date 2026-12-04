@@ -212,7 +212,7 @@ class Loop {
     else if (!game.duelShow.held) view.update(dt, (this.viewTime += dt), pointer.x, pointer.y);
     if (scene === MAIN && inOr) {
       const root = view.rootScreen();
-      game.oracleShow.update(s.oracle, dt, pointer.x, pointer.y, root.x, root.y, (x, y) => {
+      game.oracleShow.update(s.oracle, dt, game.speed, pointer.x, pointer.y, root.x, root.y, (x, y) => {
         if (!this.oracleAnim) {
           this.beginOracleAnim("expand", s.oracle.rings, outerPeriod(s.oracle));
         } else {
