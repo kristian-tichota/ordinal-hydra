@@ -9,15 +9,24 @@ interface Pulse {
   t: number;
 }
 
+interface CarryPulse {
+  ring: number;
+  t: number;
+}
+
 const PULSE_SPEED = 0.85;
 const PULSE_MIN_GAP = 0.28;
 const MAX_PULSES = 8;
-const ALIGN_FADE = 2.6;
+const CARRY_SPEED = 2.8;
+const MAX_CARRIES = 12;
+const ALIGN_FADE = 1.9;
 const PAN_RATE = 7.5;
 const FLOW_LO = 0.85;
 const FLOW_HI = 3.0;
 const OMEGA_STEPS = 28;
 const ECHO_RINGS = 4;
+const VERNIER_TICKS = 72;
+const CORE_TICKS = 16;
 const CABLE_PTS = 64;
 const CABLE_RIBS = 40;
 const TRICKLE_COUNT = 8;
@@ -43,6 +52,9 @@ export class OracleShow {
   private readonly coreLabel: BitmapText;
   private readonly psiLabel: BitmapText;
   private readonly pulses: Pulse[] = [];
+  private readonly carries: CarryPulse[] = [];
+  private readonly prevPhases = new Float64Array(ORACLE.maxRings).fill(-1);
+  private readonly carryCooldowns = new Float64Array(ORACLE.maxRings);
   private readonly cableX = new Float32Array(CABLE_PTS + 1);
   private readonly cableY = new Float32Array(CABLE_PTS + 1);
   private readonly cableDist = new Float32Array(CABLE_PTS + 1);
@@ -114,6 +126,8 @@ export class OracleShow {
     this.layer.visible = on;
     if (!on) {
       this.pulses.length = 0;
+      this.carries.length = 0;
+      this.prevPhases.fill(-1);
       this.hoverRing = 0;
       if (this.cursor) this.canvas.style.cursor = this.cursor = "";
     }
@@ -121,6 +135,9 @@ export class OracleShow {
 
   reset(): void {
     this.pulses.length = 0;
+    this.carries.length = 0;
+    this.prevPhases.fill(-1);
+    this.carryCooldowns.fill(0);
     this.lastCollapses = -1;
     this.lastAlignments = -1;
     this.alignFlash = 0;
@@ -240,6 +257,136 @@ export class OracleShow {
     g.stroke({ width, color, alpha, cap: "round", join: "round" });
   }
 
+  private drawArc(g: Graphics, r: number, start: number, end: number, width: number, color: number, alpha: number): void {
+    g.moveTo(this.cx + Math.cos(start) * r, this.cy + Math.sin(start) * r);
+    g.arc(this.cx, this.cy, r, start, end);
+    g.stroke({ width, color, alpha });
+  }
+
+  private drawCore(g: Graphics, o: Oracle, coreR: number, firstInner: number, line: number, hair: number): void {
+    g.circle(this.cx, this.cy, coreR);
+    g.fill({ color: SOLARIZED.violet, alpha: this.dark ? 0.22 : 0.14 });
+    g.stroke({ width: 1.8, color: o.folded ? SOLARIZED.yellow : SOLARIZED.violet, alpha: 0.9 });
+
+    const tickSpin = this.visualTime * 0.16;
+    for (let i = 0; i < CORE_TICKS; i++) {
+      const a = tickSpin + (i / CORE_TICKS) * TAU;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      const len = i % 4 === 0 ? 3.2 : 1.8;
+      g.moveTo(this.cx + ca * (coreR - 1.2), this.cy + sa * (coreR - 1.2));
+      g.lineTo(this.cx + ca * (coreR - 1.2 - len), this.cy + sa * (coreR - 1.2 - len));
+      g.stroke({ width: 0.7, color: SOLARIZED.violet, alpha: Math.min(0.45, (i % 4 === 0 ? 0.28 : 0.16) * hair) });
+    }
+
+    const layers = Math.min(o.rings, 5);
+    for (let l = 0; l < layers; l++) {
+      const frac = layers === 1 ? 0.74 : lerp(0.56, 0.88, l / (layers - 1));
+      const lr = coreR * frac;
+      const dir = l % 2 === 0 ? 1 : -1;
+      const baseAng = this.visualTime * dir * (0.22 + l * 0.09) + l * 1.3;
+      const span = 0.65 + (l % 2) * 0.28;
+      const col = l === 0 ? SOLARIZED.blue : l === layers - 1 ? SOLARIZED.cyan : SOLARIZED.violet;
+      const alpha = Math.min(0.42, (0.2 + l * 0.025) * hair);
+      this.drawArc(g, lr, baseAng, baseAng + span, 0.8, col, alpha);
+      this.drawArc(g, lr, baseAng + Math.PI, baseAng + Math.PI + span * 0.65, 0.7, col, alpha * 0.75);
+    }
+
+    if (firstInner > coreR + 6) {
+      for (let q = 0; q < 4; q++) {
+        const a = q * (Math.PI * 0.5);
+        const ca = Math.cos(a);
+        const sa = Math.sin(a);
+        g.moveTo(this.cx + ca * (coreR + 2), this.cy + sa * (coreR + 2));
+        g.lineTo(this.cx + ca * (firstInner - 2), this.cy + sa * (firstInner - 2));
+        g.stroke({ width: 0.75, color: line, alpha: Math.min(0.32, 0.18 * hair) });
+      }
+    }
+
+    if (o.folded) {
+      g.circle(this.cx, this.cy, coreR + 5);
+      g.stroke({ width: 1.2, color: SOLARIZED.violet, alpha: 0.55 });
+    }
+  }
+
+  private drawGapGuides(g: Graphics, rA: number, rB: number, innerHalf: number, k: number, line: number, hair: number): void {
+    const gapInner = rA + innerHalf + 1.5;
+    const gapOuter = rB - innerHalf - 1.5;
+    if (gapOuter - gapInner < 4) return;
+    const gapR = (gapInner + gapOuter) * 0.5;
+    const segs = 6 + (k % 3) * 2;
+    const dir = k % 2 === 0 ? 1 : -1;
+    const spin = this.visualTime * dir * (0.055 + k * 0.014);
+    const arcSpan = (TAU / segs) * 0.34;
+    const arcAlpha = Math.min(0.28, 0.15 * hair);
+    for (let s = 0; s < segs; s++) {
+      const a0 = spin + (s / segs) * TAU;
+      this.drawArc(g, gapR, a0, a0 + arcSpan, 0.7, line, arcAlpha);
+    }
+    for (let q = 1; q < 4; q++) {
+      const a = q * (Math.PI * 0.5);
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      g.moveTo(this.cx + ca * gapInner, this.cy + sa * gapInner);
+      g.lineTo(this.cx + ca * gapOuter, this.cy + sa * gapOuter);
+      g.stroke({ width: 0.7, color: line, alpha: Math.min(0.28, 0.15 * hair) });
+    }
+  }
+
+  private drawVernier(g: Graphics, bezelR: number, line: number, hair: number): void {
+    g.circle(this.cx, this.cy, bezelR);
+    g.stroke({ width: 0.75, color: line, alpha: Math.min(0.36, 0.24 * hair) });
+
+    const spin = this.visualTime * 0.032;
+    for (let i = 0; i < VERNIER_TICKS; i++) {
+      const a = spin + (i / VERNIER_TICKS) * TAU;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      const major = i % 18 === 0;
+      const mid = i % 6 === 0;
+      const len = major ? 5.2 : mid ? 3.4 : 1.8;
+      const alpha = Math.min(0.5, (major ? 0.34 : mid ? 0.22 : 0.13) * hair);
+      g.moveTo(this.cx + ca * bezelR, this.cy + sa * bezelR);
+      g.lineTo(this.cx + ca * (bezelR + len), this.cy + sa * (bezelR + len));
+      g.stroke({ width: major ? 1.0 : 0.65, color: major ? SOLARIZED.violet : line, alpha });
+    }
+
+    const sweepR = bezelR + 5.5;
+    const sweepSpin = -this.visualTime * 0.075;
+    for (let i = 0; i < 3; i++) {
+      const a0 = sweepSpin + (i / 3) * TAU;
+      this.drawArc(g, sweepR, a0, a0 + 0.34, 0.8, SOLARIZED.violet, Math.min(0.3, 0.16 * hair));
+    }
+  }
+
+  private drawHeadBracket(g: Graphics, r: number, innerHalf: number, angle: number, color: number, bg: number, alpha: number, focused: boolean): void {
+    const ca = Math.cos(angle);
+    const sa = Math.sin(angle);
+    const tx = -sa;
+    const ty = ca;
+    const rIn = r - innerHalf - 2.6;
+    const rOut = r + innerHalf + 2.6;
+    const cap = focused ? 3.0 : 2.3;
+
+    g.moveTo(this.cx + ca * rIn, this.cy + sa * rIn);
+    g.lineTo(this.cx + ca * rOut, this.cy + sa * rOut);
+    g.stroke({ width: focused ? 1.4 : 1.1, color, alpha: 0.82 * alpha });
+
+    g.moveTo(this.cx + ca * rOut - tx * cap, this.cy + sa * rOut - ty * cap);
+    g.lineTo(this.cx + ca * rOut + tx * cap, this.cy + sa * rOut + ty * cap);
+    g.stroke({ width: 1.1, color, alpha: 0.72 * alpha });
+
+    g.moveTo(this.cx + ca * rIn - tx * cap, this.cy + sa * rIn - ty * cap);
+    g.lineTo(this.cx + ca * rIn + tx * cap, this.cy + sa * rIn + ty * cap);
+    g.stroke({ width: 1.1, color, alpha: 0.72 * alpha });
+
+    const bx = this.cx + ca * r;
+    const by = this.cy + sa * r;
+    g.circle(bx, by, focused ? 3.2 : 2.5);
+    g.fill({ color: focused ? color : bg, alpha: 0.96 * alpha });
+    g.stroke({ width: 1.4, color, alpha: 0.95 * alpha });
+  }
+
   /** Draws harmonic infinite concentric rings, ω-meridian, and two-station floor cable. */
   update(o: Oracle, dt: number, speedScale: number, pointerX: number, pointerY: number, hydraX: number, hydraY: number, onArrive?: (x: number, y: number) => void): void {
     if (!this.onStage || this.vw <= 0 || this.vh <= 0) return;
@@ -258,6 +405,7 @@ export class OracleShow {
       if (o.collapses > this.lastCollapses && this.pulses.length < MAX_PULSES && this.pulseCooldown <= 0) {
         this.pulses.push({ t: 0 });
         this.pulseCooldown = PULSE_MIN_GAP;
+        this.alignFlash = Math.max(this.alignFlash, 0.75);
       }
       if (o.alignments > this.lastAlignments) {
         this.alignFlash = 1;
@@ -267,6 +415,26 @@ export class OracleShow {
     }
 
     if (this.alignFlash > 0) this.alignFlash = Math.max(0, this.alignFlash - dt * ALIGN_FADE);
+
+    for (let k = 1; k < o.rings; k++) {
+      const idx = k - 1;
+      const phase = o.phases[idx] ?? 0;
+      const prev = this.prevPhases[idx];
+      if (this.carryCooldowns[idx] > 0) this.carryCooldowns[idx] = Math.max(0, this.carryCooldowns[idx] - dt);
+      const revRate = ringSpeed(o, k) * Math.max(0, speedScale);
+      const wrapped = prev >= 0 && phase < prev - 0.35;
+      const streamDue = revRate >= FLOW_LO && this.carryCooldowns[idx] <= 0;
+      if ((wrapped || streamDue) && this.carries.length < MAX_CARRIES) {
+        this.carries.push({ ring: k, t: 0 });
+        this.carryCooldowns[idx] = revRate >= FLOW_LO ? Math.max(0.32, 0.9 / (1 + Math.log10(1 + revRate))) : 0.14;
+      }
+      this.prevPhases[idx] = phase;
+    }
+
+    for (let i = this.carries.length - 1; i >= 0; i--) {
+      this.carries[i].t += dt * CARRY_SPEED;
+      if (this.carries[i].t >= 1) this.carries.splice(i, 1);
+    }
 
     for (let i = this.pulses.length - 1; i >= 0; i--) {
       this.pulses[i].t += dt * PULSE_SPEED;
@@ -289,26 +457,23 @@ export class OracleShow {
     const line = this.dark ? SOLARIZED.base01 : SOLARIZED.base1;
     const jacket = this.dark ? SOLARIZED.base02 : SOLARIZED.base00;
     const jacketEdge = SOLARIZED.base01;
+    const hair = this.dark ? 1.25 : 1.0;
     const bandW = Math.max(8, Math.min(20, (this.maxR - this.minR) / (o.rings + 1.8)));
     this.bandW = bandW;
     const innerHalf = bandW * 0.5;
     const strokeW = Math.max(2.5, bandW - 4);
-    const outX = this.cx + this.maxR + innerHalf + 18;
+    const haloR = this.maxR + innerHalf + 14;
+    const bezelR = haloR + 6;
+    const outX = this.cx + bezelR + 2;
     const outY = this.cy;
 
     const coreR = this.minR * 0.72;
-    const ringsVisible = this.cx + this.maxR + 40 > this.vx - 20;
+    const ringsVisible = this.cx + this.maxR + 48 > this.vx - 20;
     this.coreLabel.visible = ringsVisible;
 
     if (ringsVisible) {
-      g.circle(this.cx, this.cy, coreR);
-      g.fill({ color: SOLARIZED.violet, alpha: this.dark ? 0.22 : 0.14 });
-      g.stroke({ width: 1.8, color: o.folded ? SOLARIZED.yellow : SOLARIZED.violet, alpha: 0.9 });
-
-      if (o.folded) {
-        g.circle(this.cx, this.cy, coreR + 5);
-        g.stroke({ width: 1.2, color: SOLARIZED.violet, alpha: 0.55 });
-      }
+      const firstR = this.radiusOf(1, o.rings);
+      this.drawCore(g, o, coreR, firstR - innerHalf, line, hair);
 
       const coreText = o.folded ? "Ωω" : `Ω${o.rings}`;
       if (this.coreLabel.text !== coreText) this.coreLabel.text = coreText;
@@ -318,9 +483,14 @@ export class OracleShow {
       const prog = oracleProgress(o);
 
       for (let e = 1; e <= ECHO_RINGS; e++) {
-        const er = this.maxR + innerHalf + 13 * (1 - Math.pow(0.56, e));
+        const er = this.maxR + innerHalf + 12 * (1 - Math.pow(0.56, e));
         g.circle(this.cx, this.cy, er);
-        g.stroke({ width: Math.max(0.6, 1.3 - e * 0.18), color: SOLARIZED.violet, alpha: Math.max(0.05, 0.30 - e * 0.065) });
+        g.stroke({ width: Math.max(0.6, 1.2 - e * 0.16), color: SOLARIZED.violet, alpha: Math.max(0.05, 0.26 - e * 0.055) });
+      }
+      this.drawVernier(g, bezelR, line, hair);
+
+      for (let k = 1; k < o.rings; k++) {
+        this.drawGapGuides(g, this.radiusOf(k, o.rings), this.radiusOf(k + 1, o.rings), innerHalf, k, line, hair);
       }
 
       for (let k = 1; k <= o.rings; k++) {
@@ -347,10 +517,7 @@ export class OracleShow {
         g.circle(this.cx, this.cy, r - innerHalf);
         g.stroke({ width: 1, color: line, alpha: 0.35 });
 
-        const horizonStart = TAU - 0.55;
-        g.moveTo(this.cx + Math.cos(horizonStart) * r, this.cy + Math.sin(horizonStart) * r);
-        g.arc(this.cx, this.cy, r, horizonStart, TAU - 0.01);
-        g.stroke({ width: Math.max(1.5, strokeW * 0.75), color: SOLARIZED.yellow, alpha: 0.13 + this.alignFlash * 0.18 });
+        this.drawArc(g, r, TAU - 0.55, TAU - 0.01, Math.max(1.5, strokeW * 0.75), SOLARIZED.yellow, 0.13 + this.alignFlash * 0.18);
 
         for (let m = 1; m <= OMEGA_STEPS; m++) {
           const u = 1 - Math.pow(0.8, m);
@@ -362,8 +529,8 @@ export class OracleShow {
           g.moveTo(this.cx + cm * (r - innerHalf * reach), this.cy + sm * (r - innerHalf * reach));
           g.lineTo(this.cx + cm * (r + innerHalf * reach), this.cy + sm * (r + innerHalf * reach));
           const col = nearLimit ? SOLARIZED.yellow : line;
-          const alpha = nearLimit ? Math.min(0.75, 0.20 + (m - 9) * 0.032) : Math.max(0.18, 0.45 - m * 0.02);
-          g.stroke({ width: nearLimit ? 0.75 : 0.9, color: col, alpha });
+          const alpha = nearLimit ? Math.min(0.72, 0.18 + (m - 9) * 0.03) : Math.max(0.16, 0.42 - m * 0.02);
+          g.stroke({ width: nearLimit ? 0.72 : 0.85, color: col, alpha });
         }
 
         const segSpan = TAU / ticks;
@@ -373,7 +540,16 @@ export class OracleShow {
           const s0 = Math.sin(a0);
           g.moveTo(this.cx + c0 * (r - innerHalf), this.cy + s0 * (r - innerHalf));
           g.lineTo(this.cx + c0 * (r + innerHalf + (t === 0 ? 0 : 1.8)), this.cy + s0 * (r + innerHalf + (t === 0 ? 0 : 1.8)));
-          g.stroke({ width: t === 0 ? 2.1 : 1.4, color: t === 0 ? SOLARIZED.yellow : borderCol, alpha: t === 0 ? 0.92 : 0.72 });
+          g.stroke({ width: t === 0 ? 2.0 : 1.35, color: t === 0 ? SOLARIZED.yellow : borderCol, alpha: t === 0 ? 0.9 : 0.7 });
+
+          for (let sub = 1; sub <= 3; sub++) {
+            const subA = a0 + segSpan * (1 - Math.pow(0.5, sub));
+            const cs = Math.cos(subA);
+            const ss = Math.sin(subA);
+            g.moveTo(this.cx + cs * (r - innerHalf), this.cy + ss * (r - innerHalf));
+            g.lineTo(this.cx + cs * (r - innerHalf * 0.36), this.cy + ss * (r - innerHalf * 0.36));
+            g.stroke({ width: 0.65, color: line, alpha: Math.min(0.28, (0.17 - sub * 0.025) * hair) });
+          }
         }
 
         if (flow > 0.01) {
@@ -387,54 +563,87 @@ export class OracleShow {
           for (let w = 0; w < waveCount; w++) {
             const head = ((this.visualTime * waveRate + w / waveCount + k * 0.19) % 1) * TAU;
             const tail = head - arcLen;
-            g.moveTo(this.cx + Math.cos(tail) * r, this.cy + Math.sin(tail) * r);
-            g.arc(this.cx, this.cy, r, tail, head);
-            g.stroke({ width: Math.max(2, strokeW * 0.62), color: arcCol, alpha: (0.42 + 0.08 * logPower) * flow });
+            this.drawArc(g, r, tail, head, Math.max(2, strokeW * 0.62), arcCol, (0.42 + 0.08 * logPower) * flow);
+            const ch = Math.cos(head);
+            const sh = Math.sin(head);
+            g.moveTo(this.cx + ch * (r - innerHalf - 1.4), this.cy + sh * (r - innerHalf - 1.4));
+            g.lineTo(this.cx + ch * (r + innerHalf + 1.4), this.cy + sh * (r + innerHalf + 1.4));
+            g.stroke({ width: 0.95, color: arcCol, alpha: 0.55 * flow });
           }
-
-          const pulseR = 2.8 + 0.65 * logPower + 0.45 * Math.sin(this.visualTime * 3.2 + k);
-          g.circle(this.cx + r, this.cy, pulseR * 1.9);
-          g.fill({ color: SOLARIZED.yellow, alpha: 0.18 * flow });
-          g.circle(this.cx + r, this.cy, pulseR);
-          g.fill({ color: arcCol, alpha: 0.9 * flow });
         }
 
         if (flow < 0.99) {
           const discreteAlpha = 1 - flow;
           const sweep = Math.max(0.02, phase * TAU);
-          g.moveTo(this.cx + r, this.cy);
-          g.arc(this.cx, this.cy, r, 0, sweep);
-          g.stroke({ width: strokeW, color: arcCol, alpha: (k === 1 ? 0.5 : 0.38) * discreteAlpha });
+          this.drawArc(g, r, 0, sweep, strokeW, arcCol, (k === 1 ? 0.5 : 0.38) * discreteAlpha);
 
           if (phase > 0.62) {
             const zenoGlow = smoothstep(0.62, 0.98, phase);
             for (let e = 1; e <= 3; e++) {
               const ea = Math.max(0, sweep - e * (0.14 - zenoGlow * 0.08));
-              g.circle(this.cx + Math.cos(ea) * r, this.cy + Math.sin(ea) * r, Math.max(1.5, 3.0 - e * 0.55));
-              g.fill({ color: SOLARIZED.yellow, alpha: (0.65 - e * 0.16) * zenoGlow * discreteAlpha });
+              g.circle(this.cx + Math.cos(ea) * r, this.cy + Math.sin(ea) * r, Math.max(1.5, 2.8 - e * 0.5));
+              g.fill({ color: SOLARIZED.yellow, alpha: (0.6 - e * 0.15) * zenoGlow * discreteAlpha });
             }
           }
 
-          const bx = this.cx + Math.cos(sweep) * r;
-          const by = this.cy + Math.sin(sweep) * r;
-          g.circle(bx, by, isFocus ? 4.5 : 3.6);
-          g.fill({ color: arcCol, alpha: 0.95 * discreteAlpha });
+          this.drawHeadBracket(g, r, innerHalf, sweep, arcCol, bg, discreteAlpha, isFocus);
         }
       }
 
-      const haloR = this.maxR + innerHalf + 15;
       if (prog > 0.005) {
-        g.moveTo(this.cx + haloR, this.cy);
-        g.arc(this.cx, this.cy, haloR, 0, prog * TAU);
-        g.stroke({ width: 2.2, color: prog >= 0.99 ? SOLARIZED.yellow : SOLARIZED.cyan, alpha: 0.72 });
+        this.drawArc(g, haloR, 0, prog * TAU, 2.0, prog >= 0.99 ? SOLARIZED.yellow : SOLARIZED.cyan, 0.7);
       }
 
       g.moveTo(this.cx + coreR, this.cy);
       g.lineTo(outX, this.cy);
-      g.stroke({ width: 5.5 + this.alignFlash * 3.5, color: SOLARIZED.yellow, alpha: 0.16 + this.alignFlash * 0.24 });
+      g.stroke({ width: 5.0 + this.alignFlash * 3.0, color: SOLARIZED.yellow, alpha: 0.14 + this.alignFlash * 0.22 });
       g.moveTo(this.cx + coreR, this.cy);
       g.lineTo(outX, this.cy);
-      g.stroke({ width: 2.1 + this.alignFlash * 1.4, color: SOLARIZED.yellow, alpha: 0.92 });
+      g.stroke({ width: 1.9 + this.alignFlash * 1.2, color: SOLARIZED.yellow, alpha: 0.9 });
+
+      for (const cp of this.carries) {
+        if (cp.ring >= o.rings) continue;
+        const x0 = this.cx + this.radiusOf(cp.ring, o.rings) + innerHalf;
+        const x1 = this.cx + this.radiusOf(cp.ring + 1, o.rings) - innerHalf;
+        if (x1 <= x0) continue;
+        const px = lerp(x0, x1, cp.t);
+        const fade = Math.sin(cp.t * Math.PI);
+        g.moveTo(x0, this.cy);
+        g.lineTo(x1, this.cy);
+        g.stroke({ width: 2.2, color: SOLARIZED.yellow, alpha: 0.28 * fade });
+        g.circle(px, this.cy, 2.2);
+        g.fill({ color: SOLARIZED.yellow, alpha: 0.85 * fade });
+      }
+
+      g.circle(this.cx + coreR, this.cy, 2.6);
+      g.fill({ color: bg, alpha: 0.95 });
+      g.stroke({ width: 1.2, color: SOLARIZED.yellow, alpha: 0.85 });
+
+      for (let k = 1; k <= o.rings; k++) {
+        const r = this.radiusOf(k, o.rings);
+        const isOuter = k === o.rings;
+        const phase = o.phases[k - 1] ?? 0;
+        const revRate = ringSpeed(o, k) * Math.max(0, speedScale);
+        const flow = smoothstep(FLOW_LO, FLOW_HI, revRate);
+        const arcCol = k === 1 ? SOLARIZED.blue : isOuter ? SOLARIZED.cyan : SOLARIZED.violet;
+        const charge = flow > 0.4 ? 0.55 + 0.35 * Math.sin(this.visualTime * 3.4 + k * 1.1) : smoothstep(0.65, 0.99, phase);
+        const rx = this.cx + r;
+        const relayR = 3.2 + charge * 0.6 + this.alignFlash * 0.8;
+        if (charge > 0.25 || this.alignFlash > 0.1) {
+          g.circle(rx, this.cy, relayR + 2.4);
+          g.fill({ color: SOLARIZED.yellow, alpha: (0.14 * charge + 0.2 * this.alignFlash) });
+        }
+        g.circle(rx, this.cy, relayR);
+        g.fill({ color: bg, alpha: 0.96 });
+        g.stroke({ width: 1.2, color: SOLARIZED.yellow, alpha: 0.68 + charge * 0.3 });
+        g.circle(rx, this.cy, 1.5);
+        g.fill({ color: charge > 0.65 || this.alignFlash > 0.2 ? SOLARIZED.yellow : arcCol, alpha: 0.72 + charge * 0.28 });
+      }
+
+      if (this.alignFlash > 0.02) {
+        const waveR = lerp(coreR + 6, bezelR + 8, 1 - this.alignFlash);
+        this.drawArc(g, waveR, -0.45, 0.45, 1.5, SOLARIZED.yellow, 0.52 * this.alignFlash);
+      }
     }
 
     const { midFrac, midIdx, midX, midY } = this.sampleCable(outX, outY, screenHydraX, hydraY);
