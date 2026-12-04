@@ -21,6 +21,7 @@ const STRING = 6;
 const STRING_SAG = 0.07;
 const LEAN = 0.0013;
 const LEAN_MAX = 0.26;
+const SLIDE = 8;
 
 /** The kite: flown by one head, handed to another, and blown by gusts. */
 export class Kite {
@@ -41,6 +42,9 @@ export class Kite {
   kiteWait = 0;
   /** Whether the taker is out of the holder's reach, so the string passes without the heads meeting. */
   private kiteFar = false;
+  /** Offset of the string's end from the holder's head, eased to zero after a handoff. */
+  private slideX = 0;
+  private slideY = 0;
   /** Seconds since the last gust, seconds until the next, and its side. */
   gust = 60;
   gustIn = 6;
@@ -69,6 +73,7 @@ export class Kite {
     this.kiteX = mid;
     this.kiteY = f.top + 40 * f.scale;
     this.kiteVX = 0;
+    this.slideX = this.slideY = 0;
     this.tailX.fill(NaN);
   }
 
@@ -99,7 +104,7 @@ export class Kite {
     if (f.task[h] !== TOY + KITE) f.claim(h, TOY + KITE, 4);
     this.kiteWait -= dt;
     if (this.kiteWait <= 0 && this.kiteTaker < 0) {
-      const c = partner(f, h, 0, KITE_RANGE);
+      const c = partner(f, h, KITE, 0, KITE_RANGE);
       this.kiteFar = c >= 0 && Math.abs(f.x[c] - f.x[h]) > KITE_FAR * f.cell;
       this.kiteWait = 3;
       if (c >= 0) {
@@ -110,13 +115,17 @@ export class Kite {
     const c = this.kiteTaker;
     if (c >= f.count || (c >= 0 && f.task[c] !== TOY + KITE)) this.kiteTaker = -1;
     else if (c >= 0 && (Math.hypot(f.x[c] - f.x[h], f.y[c] - f.y[h]) < (f.r[c] + f.r[h]) * 1.8 || (this.kiteFar && this.kiteWait < FAR_HANDOFF))) {
+      this.slideX += f.x[h] - f.x[c];
+      this.slideY += f.y[h] - f.y[c];
       this.kiteHolder = c;
       this.kiteTaker = -1;
       this.kiteWait = rand(12, 20);
       f.cheer(c);
     }
-    const ax = f.x[this.kiteHolder];
-    const ay = f.y[this.kiteHolder];
+    this.slideX = approach(this.slideX, 0, SLIDE, dt);
+    this.slideY = approach(this.slideY, 0, SLIDE, dt);
+    const ax = f.x[this.kiteHolder] + this.slideX;
+    const ay = f.y[this.kiteHolder] + this.slideY;
     this.gust += dt;
     if ((this.gustIn -= dt) <= 0) {
       this.gustIn = rand(6, 11);

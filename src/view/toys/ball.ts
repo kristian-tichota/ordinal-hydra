@@ -2,13 +2,15 @@ import type { Sprite } from "pixi.js";
 import { sound } from "../../audio/sound";
 import { clamp } from "../num";
 import type { Fetch } from "./fetch";
-import { BALL, BRISK, type Field, GRAVITY, type Hand, PICK_UP, STRAIN, THROW_MAX, TOY, aimAt, partner, rand, reaches, reachesGround, shade, slope, sweep } from "./field";
+import { BALL, BALL_R, BRISK, type Field, GRAVITY, type Hand, PICK_UP, STRAIN, THROW_MAX, TOY, aimAt, partner, rand, reaches, reachesGround, shade, slope, sweep } from "./field";
 
 const GLYPH_BALL = 46;
 const TOSS_BELOW = 120;
 const CATCH = 1.4;
 const CATCH_LATE = 0.4;
-const MISS_ODDS = 0.025;
+const FUMBLE_ODDS = 0.04;
+const POP = 300;
+const POP_KEEP = 0.2;
 const LUNGE = 0.35;
 const THRUST = 0.26;
 const SINK_TIME = 0.5;
@@ -46,6 +48,8 @@ export class Ball {
   ballHX = 0;
   ballHY = 0;
   serve = 0;
+  /** Whether the catcher of the ball in flight fumbles it. */
+  private fumble = false;
   /** Seconds a fetching head has strained toward the ball lying on the ground. */
   private reachFor = 0;
   /** Where the ball last moved more than a few pixels, and how long it has stayed near there. */
@@ -109,7 +113,7 @@ export class Ball {
     this.ballT -= dt;
     if (this.ballT < -CATCH_LATE) this.ballCatcher = -1;
     const s = f.scale;
-    const r = 12 * s;
+    const r = BALL_R * s;
     this.ballWait = Math.max(0, this.ballWait - dt);
     if (this.ballHolder >= f.count || this.ballNext >= f.count) this.ballHolder = this.ballNext = -1;
     if (this.ballHolder >= 0 && this.hand.held !== BALL) {
@@ -127,7 +131,7 @@ export class Ball {
     }
     if (this.hand.held === BALL) {
       this.ballX = this.hand.grabX;
-      this.ballY = Math.min(f.floor(this.hand.grabX) - r, this.hand.grabY);
+      this.ballY = this.hand.grabY;
       this.ballVX = this.hand.throwVX;
       this.ballVY = this.hand.throwVY;
     } else {
@@ -158,7 +162,8 @@ export class Ball {
         if (!catcher && f.task[h] !== TOY + BALL) continue;
         if (catcher && this.ballT > CATCH_LATE) continue;
         if (sweep(fromX, fromY, this.ballX, this.ballY, f.x[h], f.y[h]) > (r + f.r[h]) * (catcher ? CATCH : 1)) continue;
-        this.catchBall(h, f);
+        if (catcher && this.fumble) this.pop(h, f);
+        else this.catchBall(h, f);
         break;
       }
     }
@@ -206,7 +211,7 @@ export class Ball {
 
   /** Head h catches the ball, holds it a moment, and picks the next receiver. */
   private catchBall(h: number, f: Field): void {
-    const c = partner(f, h, BALL_NEAR, BALL_FAR);
+    const c = partner(f, h, BALL, BALL_NEAR, BALL_FAR);
     this.ballHolder = h;
     this.ballNext = c >= 0 ? c : h;
     this.ballCatcher = -1;
@@ -232,11 +237,21 @@ export class Ball {
     return aimAt(out, this.ballHX + side * LEAD * reach, this.ballHY - RISE * reach, tx, ty, 1, BRISK);
   }
 
-  /** Sends the ball on an arc to head c, rarely wide; c waits for it. */
+  /** Pops the fumbled ball up and back off the mouth of head h, to fall close by. */
+  private pop(h: number, f: Field): void {
+    this.fumble = false;
+    this.ballCatcher = -1;
+    this.ballVX = -this.ballVX * POP_KEEP;
+    this.ballVY = -POP * f.scale;
+    this.ballWait = 0.3;
+    sound.play("bounce", f.x[h], 0, 0.4);
+  }
+
+  /** Sends the ball on an arc to head c, which rarely fumbles it; c waits for it. */
   private pass(c: number, f: Field): void {
     const g = GRAVITY * f.scale;
-    const wide = Math.random() < MISS_ODDS ? rand(3, 4.5) * (Math.random() < 0.5 ? -1 : 1) : rand(-0.3, 0.3);
-    const ax = f.x[c] + wide * f.r[c];
+    this.fumble = Math.random() < FUMBLE_ODDS;
+    const ax = f.x[c] + rand(-0.3, 0.3) * f.r[c];
     const ay = f.y[c] - f.r[c] * 0.5;
     const time = clamp(0.75 + Math.hypot(ax - this.ballX, ay - this.ballY) / (1100 * f.scale), 0.8, 1.5);
     this.ballVX = (ax - this.ballX) / time;

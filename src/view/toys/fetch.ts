@@ -1,5 +1,5 @@
 import { TOYS } from "../../config";
-import { type Field, type Hand, TOY, anyReachesGround, reachesGround } from "./field";
+import { type Field, type Hand, TOY, anyReachesGround, free, reachesGround } from "./field";
 
 const STUCK_AFTER = 1.2;
 const RECRUIT_AFTER = 0.5;
@@ -33,7 +33,7 @@ export class Fetch {
     if (this.recall[k] <= 0) this.recruit(k, x, y, f);
   }
 
-  /** Sends the nearest head that reaches toy k, else the nearest head, to fetch it. */
+  /** Sends the nearest free head that reaches toy k, else the nearest free head, to fetch it. */
   private recruit(k: number, x: number, y: number, f: Field): void {
     this.recall[k] = RECALL;
     let best = -1;
@@ -41,6 +41,7 @@ export class Fetch {
     let any = -1;
     let anyD = Infinity;
     for (let h = 0; h < f.count; h++) {
+      if (!free(f, h, k)) continue;
       const d = Math.hypot(x - f.x[h], y - f.y[h]);
       if (d < anyD && f.task[h] !== TOY + k) {
         anyD = d;

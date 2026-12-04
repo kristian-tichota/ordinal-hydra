@@ -3,13 +3,12 @@ import { belowPeak, clockSpeed, holds, inductionCount, leafCount, peakOf, riseSh
 import type { State } from "../../game/state";
 import { RESET, type Reset, apples, canPlace, leafPrice, leafTax, lemmas, needs, pickReset, supported } from "../../game/tree";
 import { type Confirm, type Guarded, RUN_RESET } from "../confirm";
-import type { Game } from "../contract";
+import type { Box, Game } from "../contract";
 import { bindHtml, button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText, setTextOf } from "../dom";
 import { ICON, appleCost, duration, fmt, glyphSvg, prose, shortHtml, times } from "../format";
 import { type View, faint, line, section } from "../kit";
 import type { Page } from "../tabs";
 
-type Box = { x: number; y: number; w: number; h: number };
 
 const SVG = "http://www.w3.org/2000/svg";
 const PRICE_KEY = 1000;

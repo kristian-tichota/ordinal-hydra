@@ -1,7 +1,7 @@
 import type { Sprite } from "pixi.js";
 import { TAU, clamp } from "../num";
 import type { Fetch } from "./fetch";
-import { type Field, GRAVITY, type Hand, HOOP, STRAIN, TOY, aimAt, partner, rand, reaches, shade, touches } from "./field";
+import { type Field, GRAVITY, type Hand, HOOP, HOOP_R, STRAIN, TOY, aimAt, partner, rand, reaches, shade, touches } from "./field";
 
 const HOOP_NEAR = 1.2;
 const HOOP_FAR = 4;
@@ -46,7 +46,7 @@ export class Hoop {
 
   /** Hangs the released hoop on head h when dropped on it, or throws it. */
   release(vx: number, vy: number, h: number, f: Field): void {
-    if (h >= 0 && Math.hypot(this.hand.grabX - f.x[h], this.hand.grabY - f.y[h]) < (20 * f.scale + f.r[h]) * 1.6) this.hold(h, f);
+    if (h >= 0 && Math.hypot(this.hand.grabX - f.x[h], this.hand.grabY - f.y[h]) < (HOOP_R * f.scale + f.r[h]) * 1.6) this.hold(h, f);
     else {
       this.hoopVX = vx;
       this.hoopVY = vy;
@@ -64,7 +64,7 @@ export class Hoop {
   /** Hoop modes: 0 held around a head, 1 flying to a catcher, 2 loose. */
   step(dt: number, f: Field): void {
     const s = f.scale;
-    const r = 20 * s;
+    const r = HOOP_R * s;
     const floor = f.floor(this.hoopX) - r * 0.3;
     const sprite = this.sprite;
     let squash = 1;
@@ -72,14 +72,14 @@ export class Hoop {
     if (this.hoopMode === 1 && (this.hoopCatcher < 0 || this.hoopCatcher >= f.count)) this.hoopMode = 2;
     if (this.hand.held === HOOP) {
       this.hoopX = this.hand.grabX;
-      this.hoopY = Math.min(floor, this.hand.grabY);
+      this.hoopY = this.hand.grabY;
     } else if (this.hoopMode === 0) {
       const h = this.hoopHolder;
       this.hoopX = f.x[h];
       this.hoopY = f.y[h] + f.r[h] * 0.4;
       this.hoopWait -= dt;
       if (this.hoopWait <= 0) {
-        const c = partner(f, h, HOOP_NEAR, HOOP_FAR);
+        const c = partner(f, h, HOOP, HOOP_NEAR, HOOP_FAR);
         if (c >= 0) {
           this.hoopMode = 1;
           this.hoopCatcher = c;

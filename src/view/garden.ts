@@ -116,7 +116,7 @@ export class GardenShow implements Field {
     canvas.addEventListener("pointermove", () => {
       if (this.onStage) for (const v of this.views) v?.wake();
     });
-    window.addEventListener("pointermove", (e) => this.toys.drag(e.clientX, e.clientY));
+    window.addEventListener("pointermove", (e) => this.toys.drag(e.clientX, e.clientY, this));
     window.addEventListener("pointerup", () => this.toys.release(this));
     this.setTheme(false);
   }

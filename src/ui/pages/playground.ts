@@ -1,6 +1,6 @@
 import { MILESTONES, type MilestoneSpec, NUMERALS, TOYS, TOY_GLYPHS } from "../../config";
 import type { State } from "../../game/state";
-import type { Game } from "../contract";
+import type { Box, Game } from "../contract";
 import { button, h, put, setClass, setHtml, setShown, setText } from "../dom";
 import { glyphSvg } from "../format";
 import { line, section } from "../kit";
@@ -9,7 +9,7 @@ import { type Page, TAB, type Tabs } from "../tabs";
 const TAME = "r(n) = 0 or 1: count ≤ n₀ + root necks";
 const CARD_GAP = 28;
 const CARD_W = 300;
-const TOP_ROOM = 96;
+const EDGE = 8;
 const LABEL_W = 96;
 const LABEL_GAP = 4;
 const TIGHT_GAP = 78;
@@ -32,7 +32,7 @@ function moveTo(el: HTMLElement, x: number, y: number): void {
 }
 
 /** Creates the Playground tab: milestones and toys in the panel, labels on stage. */
-export function playgroundPage(game: Game, tabs: Tabs): Page {
+export function playgroundPage(game: Game, tabs: Tabs, viewport: () => Box): Page {
   const root = h("section", "page");
   const miles = line(root, "Milestones");
   const toySec = section(root, "Toys");
@@ -119,11 +119,18 @@ export function playgroundPage(game: Game, tabs: Tabs): Page {
     setHtml(steady, m.steady);
     setHtml(same, m.same ? `catches up ${m.same}` : "");
     setShown(same, m.same !== "");
-    const box = card.getBoundingClientRect();
-    const above = spot.top - CARD_GAP - box.height;
-    if (above >= TOP_ROOM) return moveTo(card, Math.min(window.innerWidth - CARD_W - 24, Math.max(24, spot.x - CARD_W / 2)), above);
-    const right = spot.x + CARD_GAP + CARD_W < window.innerWidth - 24;
-    moveTo(card, right ? spot.x + CARD_GAP : spot.x - CARD_GAP - CARD_W, Math.max(TOP_ROOM, spot.top));
+    const tall = card.getBoundingClientRect().height;
+    const v = viewport();
+    const lo = v.x + EDGE;
+    const hi = v.x + v.w - EDGE - CARD_W;
+    const top = v.y + EDGE;
+    const above = spot.top - CARD_GAP - tall;
+    const centred = Math.min(hi, Math.max(lo, spot.x - CARD_W / 2));
+    if (above >= top) return moveTo(card, centred, above);
+    const y = Math.min(Math.max(top, spot.top), v.y + v.h - EDGE - tall);
+    if (spot.x + CARD_GAP <= hi) return moveTo(card, spot.x + CARD_GAP, y);
+    if (spot.x - CARD_GAP - CARD_W >= lo) return moveTo(card, spot.x - CARD_GAP - CARD_W, y);
+    moveTo(card, centred, top);
   };
 
   return {

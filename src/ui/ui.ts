@@ -9,7 +9,7 @@ import { challengesUnlocked, inVerse } from "../game/rules";
 import type { State } from "../game/state";
 import { recordAnnouncer } from "./announcer";
 import { Confirm } from "./confirm";
-import type { Game, Ui } from "./contract";
+import type { Box, Game, Ui } from "./contract";
 import { buildControls } from "./controls";
 import { button, put, refreshBound, setClass, setShown } from "./dom";
 import { duelOverlay } from "./duel";
@@ -58,7 +58,7 @@ export function buildUi(game: Game): Ui {
   const hud = buildHud((i) => tabs.show(i));
   const controls = buildControls(game);
   const tabs = new Tabs(app, state);
-  const viewport = (): { x: number; y: number; w: number; h: number } => {
+  const viewport = (): Box => {
     const top = hud.root.getBoundingClientRect().bottom;
     const bottom = controls.root.hidden ? window.innerHeight : controls.root.getBoundingClientRect().top;
     const side = window.innerWidth > SIDE_PANEL_MIN_PX && !tabs.folded;
@@ -76,7 +76,7 @@ export function buildUi(game: Game): Ui {
   tabs.add("arena", { name: "Arena", visible: opened, page: arenaPage(game, tabs), icon: TAB_ICON.arena, divide: true });
   tabs.add("puzzles", { name: "Puzzles", visible: opened, page: puzzlesPage(game, tabs), icon: TAB_ICON.puzzles });
   tabs.add("tree", { name: "Tree", visible: (s) => applesEarned(s) > 0 || lemmasEarned(s) > 0, page: treePage(game, confirm, viewport), icon: TAB_ICON.tree });
-  tabs.add("playground", { name: "Playground", visible: playgroundOpen, page: playgroundPage(game, tabs), icon: TAB_ICON.playground, pinnable: false });
+  tabs.add("playground", { name: "Playground", visible: playgroundOpen, page: playgroundPage(game, tabs, viewport), icon: TAB_ICON.playground, pinnable: false });
   tabs.add("dummy", { name: "Dummy", visible: dummyOpen, page: dummyPage(game), icon: TAB_ICON.dummy, pinnable: false });
   tabs.add("options", { name: "Options", visible: () => true, page: optionsPage(game, confirm, tabs, toasts.recent), icon: ICON.gear, utility: true });
   const autoButton = button("", () => undefined, "", "Automation");

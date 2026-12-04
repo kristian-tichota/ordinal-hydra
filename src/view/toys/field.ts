@@ -18,6 +18,10 @@ export const TOP = 4;
 export const GRAVITY = 1100;
 export const STRAIN = 0.6;
 export const THROW_MAX = 900;
+/** Radii of the ball, the hoop, and the top at scale 1. */
+export const BALL_R = 12;
+export const HOOP_R = 20;
+export const TOP_R = 17;
 const BEND_SLACK = 0.15;
 const SHADE_ALPHA = 0.25;
 const SHADE_FADE = 260;
@@ -129,14 +133,20 @@ export function aimAt(out: Float32Array, x: number, y: number, lx: number, ly: n
 
 const FAIR_SECONDS = 6;
 
-/** Picks a head of another hydra between near and far spacings, favouring farther and longer-idle hydras; else the closest, or −1. */
-export function partner(f: Field, h: number, near: number, far: number, fallback = true): number {
+/** Tests whether head h is free for toy k: not bound to another ball, hoop, or kite. */
+export function free(f: Field, h: number, k: number): boolean {
+  const t = f.task[h] - TOY;
+  return t === k || (t !== BALL && t !== HOOP && t !== KITE);
+}
+
+/** Picks a free head of another hydra between near and far spacings, favouring farther and longer-idle hydras; else the closest, or −1. */
+export function partner(f: Field, h: number, toy: number, near: number, far: number, fallback = true): number {
   let found = -1;
   let total = 0;
   let closest = -1;
   let closestD = Infinity;
   for (let k = 0; k < f.count; k++) {
-    if (f.spec[k] === f.spec[h]) continue;
+    if (f.spec[k] === f.spec[h] || !free(f, k, toy)) continue;
     const d = Math.abs(f.x[k] - f.x[h]) / f.cell;
     if (d < closestD) {
       closestD = d;

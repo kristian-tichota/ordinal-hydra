@@ -8,6 +8,8 @@ import type { DummyAction, DummyInfo, DummyMenu } from "../game/dummy";
 export type Switch = "autoMax" | "autoMarkup" | "autoShift" | "autoBoost" | "autoBuy" | "autoComplete" | "autoCollapse" | "collapseFirst" | "advancedShift" | "darkMax";
 export type AutoLimit = "completeAt" | "eightAt" | "collapseAfter";
 export type Autoprestiger = "shiftAuto" | "boostAuto";
+/** Screen rectangle of the stage beside the panel. */
+export type Box = { x: number; y: number; w: number; h: number };
 export type SettingKey = Exclude<keyof State["settings"], "dark" | "perks" | "notation" | "sound">;
 
 /** Ordinal, Markup, Tier 1 autoclickers, Factors, and Factor Shift. */
@@ -216,7 +218,7 @@ export interface PuzzleOverlay extends DuelOverlay {
 export interface Ui {
   update(): void;
   toast(text: string, key?: string): void;
-  viewport(): { x: number; y: number; w: number; h: number };
+  viewport(): Box;
   opTarget(): { x: number; y: number };
   /** Bounces the OP box as collected OP arrives. */
   pulseOp(): void;

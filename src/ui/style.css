@@ -3115,8 +3115,9 @@ kbd {
   color: var(--strong);
 }
 
-.pg-label:hover:not(:disabled) {
-  transform: translateX(-50%) translateY(-1px);
+.pg-label:hover:not(:disabled),
+.pg-label:active:not(:disabled) {
+  transform: translateX(-50%);
 }
 
 .pg-stage.tight .pg-name {

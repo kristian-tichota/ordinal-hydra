@@ -7,7 +7,7 @@ import { type Textures, centered } from "../textures";
 import { Ball } from "./ball";
 import { Bubbles } from "./bubbles";
 import { Fetch } from "./fetch";
-import { BALL, BUBBLES, type Field, HOOP, Hand, KITE, THROW_MAX, TOP, nearest } from "./field";
+import { BALL, BALL_R, BUBBLES, type Field, HOOP, HOOP_R, Hand, KITE, THROW_MAX, TOP, TOP_R, nearest } from "./field";
 import { Hoop } from "./hoop";
 import { Kite } from "./kite";
 import { Top } from "./top";
@@ -93,10 +93,10 @@ export class Toys {
   /** Returns the toy that the player can pick up at a screen point, or −1. */
   under(x: number, y: number, f: Field): number {
     const s = f.scale;
-    const ball = this.on[BALL] ? Math.hypot(x - this.ball.ballX, y - this.ball.ballY) - 12 * s : Infinity;
-    const hoop = this.on[HOOP] ? Math.hypot(x - this.hoop.hoopX, y - this.hoop.hoopY) - 20 * s : Infinity;
-    const ts = 17 * s;
-    const top = this.on[TOP] ? Math.hypot(x - this.top.topX, y - (f.floor(this.top.topX) - ts)) - ts : Infinity;
+    const ball = this.on[BALL] ? Math.hypot(x - this.ball.ballX, y - this.ball.ballY) - BALL_R * s : Infinity;
+    const hoop = this.on[HOOP] ? Math.hypot(x - this.hoop.hoopX, y - this.hoop.hoopY) - HOOP_R * s : Infinity;
+    const ts = TOP_R * s;
+    const top = this.on[TOP] ? Math.hypot(x - this.top.topX, y - (f.floor(this.top.topX) - ts - this.top.topLift)) - ts : Infinity;
     const best = Math.min(ball, hoop, top);
     if (best > GRAB_PAD) return -1;
     return best === ball ? BALL : best === hoop ? HOOP : TOP;
@@ -117,10 +117,13 @@ export class Toys {
     return true;
   }
 
-  drag(x: number, y: number): void {
-    if (this.hand.held < 0) return;
-    this.hand.grabX = x;
-    this.hand.grabY = y;
+  /** Moves the held toy to the pointer, kept inside the stage above the ground. */
+  drag(x: number, y: number, f: Field): void {
+    const k = this.hand.held;
+    if (k < 0) return;
+    const r = (k === BALL ? BALL_R : k === HOOP ? HOOP_R : TOP_R) * f.scale;
+    this.hand.grabX = clamp(x, f.left + r, f.right - r);
+    this.hand.grabY = clamp(y, f.top + r, f.floor(this.hand.grabX) - r);
   }
 
   /** Lets go of the held toy, which each toy handles in its own way. */
