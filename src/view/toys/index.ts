@@ -8,7 +8,7 @@ import { Ball } from "./ball";
 import { Bubbles } from "./bubbles";
 import { Fetch } from "./fetch";
 import { BALL, BALL_R, BUBBLES, type Field, HOOP, HOOP_R, Hand, KITE, THROW_MAX, TOP, TOP_R, nearest, spanHi, spanLo } from "./field";
-import { Hoop } from "./hoop";
+import { FLYING, Hoop } from "./hoop";
 import { Kite } from "./kite";
 import { Top } from "./top";
 
@@ -224,7 +224,7 @@ export class Toys {
       out[1] = this.ball.ballY;
       return 1;
     }
-    if (this.on[HOOP] && this.hoop.hoopMode === 1) {
+    if (this.on[HOOP] && this.hoop.hoopMode === FLYING) {
       out[0] = this.hoop.hoopX;
       out[1] = this.hoop.hoopY;
       return 1;

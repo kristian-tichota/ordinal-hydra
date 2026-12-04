@@ -2,13 +2,14 @@ import type { Sprite } from "pixi.js";
 import { sound } from "../../audio/sound";
 import { approach, clamp } from "../num";
 import type { Fetch } from "./fetch";
-import { type Field, GRAVITY, type Hand, PICK_UP, STRAIN, THROW_MAX, TOP, TOP_R, TOY, aimAt, rand, reaches, reachesGround, spanHi, spanLo, touches } from "./field";
+import { type Field, GRAVITY, type Hand, THROW_MAX, TOP, TOP_R, aimAt, rand, spanHi, spanLo } from "./field";
 
 const GLYPH_TOP = 110;
 const STAND_UP = 6;
 const GLIDE = 1.2;
-const GLIDE_NEAR = 0.5;
-const GLIDE_FAR = 1.5;
+const TWO_GAPS = 0.35;
+const SPIN_SHORT = 9;
+const SPIN_LONG = 17;
 const BODY_GAP = 0.5;
 const SLIDE_OFF = 10;
 const SLIDE_MAX = 0.6;
@@ -26,8 +27,8 @@ export class Top {
   /** Sideways glide speed after a flick, and the side the top travels along the row. */
   topVX = 0;
   topDir = 1;
-  /** Seconds a fetching head has strained toward the fallen top. */
-  private reachFor = 0;
+  /** Seconds the current spin lasts from a flick until the top stops. */
+  private life = SPIN_LONG;
 
   constructor(
     private readonly hand: Hand,
@@ -37,7 +38,7 @@ export class Top {
 
   /** Places the top afresh in the gap nearest mid, for a new field. */
   reset(f: Field, mid: number): void {
-    this.topX = gapNear(f, mid);
+    this.topX = f.left + gapIndex(f, mid) * f.cell;
     this.topSpin = 1;
     this.topLift = this.topVY = this.topVX = 0;
     this.topDir = Math.random() < 0.5 ? -1 : 1;
@@ -57,11 +58,11 @@ export class Top {
     return f.floor(this.topX) - TOP_R * f.scale - this.topLift;
   }
 
-  /** Writes where head h aims while it plays with the top; returns the pull. */
+  /** Writes where head h aims while it plays with the top, dipping to it once it lies; returns the pull. */
   aim(h: number, f: Field, out: Float32Array): number {
     const y = this.centreY(f);
-    if (this.fetch.stuck[TOP]) return aimAt(out, this.topX, y, this.topX, y, STRAIN, -1);
-    return aimAt(out, this.topX, y, this.topX, y, reaches(f, h, this.topX, y) ? 1 : 0);
+    if (this.fetch.lie[TOP] > 0) return this.fetch.reach(TOP, h, this.topX, y, f, out);
+    return aimAt(out, this.topX, y, this.topX, y, 0);
   }
 
   step(dt: number, f: Field): void {
@@ -89,27 +90,20 @@ export class Top {
       this.topX += this.topVX * dt;
       this.topVX *= Math.exp(-GLIDE * dt);
     }
-    this.topSpin = Math.max(0, this.topSpin - dt / 14);
+    this.topSpin = Math.max(0, this.topSpin - dt / this.life);
     this.topPhase += dt * (3 + 20 * this.topSpin);
     this.clearBodies(dt, f);
     this.topX = clamp(this.topX, f.left + size / 2, f.right - size / 2);
     const wobble = 0.06 * Math.sin(this.topPhase * 0.15) * (1 + 3 * (1 - this.topSpin));
     this.topTilt = this.topSpin > 0.12 ? approach(this.topTilt, wobble, STAND_UP, dt) : approach(this.topTilt, 1.3, 6, dt);
     const y = this.centreY(f);
-    let near = -1;
-    for (let h = 0; h < f.count && this.topSpin < 0.7; h++) {
-      if (f.task[h] !== TOY + TOP) continue;
-      if (touches(f, h, this.topX, y, size)) {
-        this.flick(true, f);
-        f.cheer(h);
-      } else if (near < 0 && down && this.topSpin <= 0.12 && reachesGround(f, h, this.topX)) near = h;
-    }
-    this.reachFor = near >= 0 ? this.reachFor + dt : 0;
-    if (near >= 0 && this.reachFor >= PICK_UP) {
+    const lying = down && this.topSpin <= 0.12;
+    const taker = this.fetch.taker(TOP, lying, this.topX, dt, f);
+    if (taker >= 0) {
       this.flick(true, f);
-      f.cheer(near);
+      f.cheer(taker);
     }
-    this.fetch.settle(TOP, down && this.topSpin <= 0.12, this.topX, y, dt, f);
+    this.fetch.settle(TOP, lying, this.topX, y, dt, f);
     sprite.position.set(this.topX, f.floor(this.topX) - this.topLift - size * 0.5 * Math.cos(this.topTilt));
     sprite.rotation = this.topTilt;
     sprite.scale.set(k * (0.82 + 0.18 * Math.cos(this.topPhase)), k);
@@ -129,27 +123,23 @@ export class Top {
     }
   }
 
-  /** Spins the top up again; when sent, it glides onward to a gap 0.5–1.5 spacings away, turning back at the row's ends. */
+  /** Spins the top up for 9–17 s; when sent, it glides onward one or two gaps between reached hydras, turning back at the outermost ones. */
   private flick(send: boolean, f: Field): void {
-    this.reachFor = 0;
     this.topSpin = 1;
+    this.life = rand(SPIN_SHORT, SPIN_LONG);
     if (!send) return;
-    let end = this.ahead(f);
-    if (end < spanLo(f, 0) || end > spanHi(f, 0)) {
-      this.topDir = -this.topDir;
-      end = clamp(this.ahead(f), spanLo(f, 0), spanHi(f, 0));
-    }
-    this.topVX = (end - this.topX) * GLIDE;
-  }
-
-  /** Returns the gap between hydras that a glide in the top's direction ends at. */
-  private ahead(f: Field): number {
-    const end = gapNear(f, this.topX + this.topDir * rand(GLIDE_NEAR, GLIDE_FAR) * f.cell);
-    return Math.abs(end - this.topX) < f.cell / 2 ? end + this.topDir * f.cell : end;
+    const outer = gapIndex(f, spanHi(f, 0)) - gapIndex(f, spanLo(f, 0)) > 2 ? 1 : 0;
+    const lo = gapIndex(f, spanLo(f, 0)) + outer;
+    const hi = gapIndex(f, spanHi(f, 0)) - outer;
+    const here = gapIndex(f, this.topX);
+    const step = Math.random() < TWO_GAPS ? 2 : 1;
+    if (here + this.topDir * step < lo || here + this.topDir * step > hi) this.topDir = -this.topDir;
+    this.topVX = (f.left + clamp(here + this.topDir * step, lo, hi) * f.cell - this.topX) * GLIDE;
   }
 }
 
-/** Returns the boundary between hydra cells nearest x. */
-function gapNear(f: Field, x: number): number {
-  return f.left + Math.round((x - f.left) / f.cell) * f.cell;
+/** Returns the index of the boundary between hydra cells nearest x. */
+function gapIndex(f: Field, x: number): number {
+  return Math.round((x - f.left) / f.cell);
 }
+

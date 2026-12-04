@@ -1,16 +1,20 @@
 import type { Sprite } from "pixi.js";
 import { TAU, clamp } from "../num";
 import type { Fetch } from "./fetch";
-import { type Field, GRAVITY, type Hand, HOOP, HOOP_R, STRAIN, TOY, aimAt, partner, rand, reaches, shade, touches } from "./field";
+import { type Field, GRAVITY, type Hand, HOOP, HOOP_R, TOY, aimAt, partner, rand, shade, touches } from "./field";
 
 const HOOP_NEAR = 1.2;
 const HOOP_FAR = 4;
 
 const GLYPH_HOOP = 50;
+/** Hoop modes: worn around a head, flying to a catcher, or lying loose. */
+export const WORN = 0;
+export const FLYING = 1;
+export const LOOSE = 2;
 
 /** The hoop: worn around a head, tossed to a partner, or lying loose. */
 export class Hoop {
-  hoopMode = 0;
+  hoopMode = WORN;
   hoopHolder = -1;
   hoopCatcher = -1;
   hoopX = 0;
@@ -40,7 +44,7 @@ export class Hoop {
 
   /** Lets the hoop lie loose, held by no head. */
   loose(): void {
-    this.hoopMode = 2;
+    this.hoopMode = LOOSE;
     this.hoopHolder = this.hoopCatcher = -1;
   }
 
@@ -55,25 +59,24 @@ export class Hoop {
 
   /** Writes where head h aims while it plays with the hoop; returns the pull. */
   aim(h: number, f: Field, out: Float32Array): number {
-    if (this.fetch.stuck[HOOP]) return aimAt(out, this.hoopX, this.hoopY, this.hoopX, this.hoopY, STRAIN, -1);
-    if (this.hoopMode === 0 && h === this.hoopHolder) return aimAt(out, f.x[h], f.y[h] - 8 * f.scale, this.hoopX, this.hoopY - 30 * f.scale, 0.3);
-    if (this.hoopMode === 1 && h === this.hoopCatcher) return aimAt(out, this.hoopX, this.hoopY, this.hoopX, this.hoopY, 0.8);
-    return aimAt(out, this.hoopX, this.hoopY, this.hoopX, this.hoopY, this.hoopMode === 2 && reaches(f, h, this.hoopX, this.hoopY) ? 1 : 0);
+    if (this.hoopMode === LOOSE) return this.fetch.reach(HOOP, h, this.hoopX, this.hoopY, f, out);
+    if (this.hoopMode === WORN && h === this.hoopHolder) return aimAt(out, f.x[h], f.y[h] - 8 * f.scale, this.hoopX, this.hoopY - 30 * f.scale, 0.3);
+    if (this.hoopMode === FLYING && h === this.hoopCatcher) return aimAt(out, this.hoopX, this.hoopY, this.hoopX, this.hoopY, 0.8);
+    return aimAt(out, this.hoopX, this.hoopY, this.hoopX, this.hoopY, 0);
   }
 
-  /** Hoop modes: 0 held around a head, 1 flying to a catcher, 2 loose. */
   step(dt: number, f: Field): void {
     const s = f.scale;
     const r = HOOP_R * s;
     const floor = f.floor(this.hoopX) - r * 0.3;
     const sprite = this.sprite;
     let squash = 1;
-    if (this.hoopMode === 0 && (this.hoopHolder < 0 || this.hoopHolder >= f.count)) this.hoopMode = 2;
-    if (this.hoopMode === 1 && (this.hoopCatcher < 0 || this.hoopCatcher >= f.count)) this.hoopMode = 2;
+    if (this.hoopMode === WORN && (this.hoopHolder < 0 || this.hoopHolder >= f.count)) this.hoopMode = LOOSE;
+    if (this.hoopMode === FLYING && (this.hoopCatcher < 0 || this.hoopCatcher >= f.count)) this.hoopMode = LOOSE;
     if (this.hand.held === HOOP) {
       this.hoopX = this.hand.grabX;
       this.hoopY = this.hand.grabY;
-    } else if (this.hoopMode === 0) {
+    } else if (this.hoopMode === WORN) {
       const h = this.hoopHolder;
       this.hoopX = f.x[h];
       this.hoopY = f.y[h] + f.r[h] * 0.4;
@@ -81,7 +84,7 @@ export class Hoop {
       if (this.hoopWait <= 0) {
         const c = partner(f, h, HOOP, HOOP_NEAR, HOOP_FAR);
         if (c >= 0) {
-          this.hoopMode = 1;
+          this.hoopMode = FLYING;
           this.hoopCatcher = c;
           this.hoopX0 = this.hoopX;
           this.hoopY0 = this.hoopY;
@@ -90,7 +93,7 @@ export class Hoop {
           f.claim(c, TOY + HOOP, this.hoopDur + 1.5);
         } else this.hoopWait = 1;
       }
-    } else if (this.hoopMode === 1) {
+    } else if (this.hoopMode === FLYING) {
       const c = this.hoopCatcher;
       this.hoopT = Math.min(1, this.hoopT + dt / this.hoopDur);
       const t = this.hoopT;
@@ -119,15 +122,15 @@ export class Hoop {
         }
       }
     }
-    this.fetch.settle(HOOP, this.hoopMode === 2 && this.hoopY >= floor, this.hoopX, this.hoopY, dt, f);
+    this.fetch.settle(HOOP, this.hoopMode === LOOSE && this.hoopY >= floor, this.hoopX, this.hoopY, dt, f);
     sprite.position.set(this.hoopX, this.hoopY);
     sprite.scale.set(r / GLYPH_HOOP, (r / GLYPH_HOOP) * squash);
-    if (this.hoopMode === 0) this.shadow.visible = false;
+    if (this.hoopMode === WORN) this.shadow.visible = false;
     else shade(this.shadow, this.hoopX, f.floor(this.hoopX), floor - this.hoopY, r, f);
   }
 
   hold(h: number, f: Field): void {
-    this.hoopMode = 0;
+    this.hoopMode = WORN;
     this.hoopHolder = h;
     this.hoopCatcher = -1;
     this.hoopVX = this.hoopVY = 0;

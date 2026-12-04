@@ -2,7 +2,7 @@ import type { Sprite } from "pixi.js";
 import { sound } from "../../audio/sound";
 import { clamp } from "../num";
 import type { Fetch } from "./fetch";
-import { BALL, BALL_R, BRISK, type Field, GRAVITY, type Hand, PICK_UP, STRAIN, THROW_MAX, TOY, aimAt, partner, rand, reaches, reachesGround, shade, slope, sweep } from "./field";
+import { BALL, BALL_R, BRISK, type Field, GRAVITY, type Hand, THROW_MAX, TOY, aimAt, onStage, partner, rand, reaches, shade, slope, sweep } from "./field";
 
 const GLYPH_BALL = 46;
 const TOSS_BELOW = 120;
@@ -60,8 +60,6 @@ export class Ball {
   private fumble = false;
   private fumbler = -1;
   private dismay = 0;
-  /** Seconds a fetching head has strained toward the ball lying on the ground. */
-  private reachFor = 0;
   /** Where the ball last moved more than a few pixels, and how long it has stayed near there. */
   private anchorX = 0;
   private anchorFor = 0;
@@ -98,9 +96,9 @@ export class Ball {
 
   /** Writes where head h aims while it plays with the ball; returns the pull. */
   aim(h: number, f: Field, out: Float32Array): number {
-    if (this.fetch.stuck[BALL]) return aimAt(out, this.ballX, this.ballY, this.ballX, this.ballY, STRAIN, -1);
+    if (this.fetch.lie[BALL] > 0) return this.fetch.reach(BALL, h, this.ballX, this.ballY, f, out);
     if (h === this.ballHolder) return this.windUp(h, f, out);
-    if (h === this.fumbler && this.dismay > 0) return aimAt(out, this.ballX, this.ballY, this.ballX, this.ballY, 1, -1);
+    if (h === this.fumbler && this.dismay > 0) return aimAt(out, onStage(f, h, this.ballX), this.ballY, this.ballX, this.ballY, 1, -1);
     if (h === this.ballNext && this.ballHolder >= 0) return aimAt(out, f.x[h], f.y[h] - f.r[h], this.ballX, this.ballY, 0.4);
     if (h === this.ballCatcher && this.ballT > LUNGE) return aimAt(out, this.ballAX, this.ballAY, this.ballX, this.ballY, 1);
     if (h === this.ballCatcher) return aimAt(out, this.ballX + this.ballVX * 0.08, this.ballY + this.ballVY * 0.08, this.ballX, this.ballY, 1);
@@ -158,7 +156,8 @@ export class Ball {
     const low = this.ballY > ground - r * 3;
     const resting = low && ((Math.abs(this.ballVX) < REST_SPEED * s && Math.abs(this.ballVY) < BOUNCE * s) || this.anchorFor > DRIFT_TIME);
     this.fetch.settle(BALL, resting, this.ballX, this.ballY, dt, f);
-    this.pickUp(resting && this.hand.held !== BALL, dt, f);
+    const taker = this.fetch.taker(BALL, resting && this.hand.held !== BALL, this.ballX, dt, f);
+    if (taker >= 0) this.pass(taker, f);
     this.ballSpin += (this.ballVX * dt) / r;
     this.draw(r, f);
   }
@@ -209,16 +208,6 @@ export class Ball {
     shade(this.shadow, this.ballX, ground, ground - r - this.ballY, r, f);
   }
 
-  /** Hops the lying ball to a fetching head that has strained toward it for a moment. */
-  private pickUp(lying: boolean, dt: number, f: Field): void {
-    let near = -1;
-    for (let h = 0; h < f.count && lying && near < 0; h++) if (f.task[h] === TOY + BALL && reachesGround(f, h, this.ballX)) near = h;
-    this.reachFor = near >= 0 ? this.reachFor + dt : 0;
-    if (near < 0 || this.reachFor < PICK_UP) return;
-    this.reachFor = 0;
-    this.pass(near, f);
-  }
-
   /** Moves the ball by share k toward the mouth of head h, inside the side walls. */
   private mouth(h: number, r: number, f: Field, k: number): void {
     const dx = f.x[h] - f.px[h];
@@ -245,7 +234,7 @@ export class Ball {
     f.cheer(h);
   }
 
-  /** Aims the holder: a loose rest on a small stage, a pause, a sink away from the receiver, then a throwing thrust. */
+  /** Aims the holder: a loose rest on a small stage, a pause, a sink away from the receiver, then a throwing thrust, inside the side walls. */
   private windUp(h: number, f: Field, out: Float32Array): number {
     const c = this.ballNext;
     const self = c < 0 || c === h;
@@ -255,8 +244,8 @@ export class Ball {
     const reach = f.reach[h];
     if (this.rest > 0) return aimAt(out, this.ballHX, this.ballHY, tx, ty, REST_PULL);
     if (this.ballHold > THRUST + SINK_TIME) return aimAt(out, this.ballHX, this.ballHY, tx, ty, 0.6);
-    if (this.ballHold > THRUST) return aimAt(out, this.ballHX - side * DRAW_BACK * reach, this.ballHY + SINK * reach, tx, ty, 1, BRISK);
-    return aimAt(out, this.ballHX + side * LEAD * reach, this.ballHY - RISE * reach, tx, ty, 1, BRISK);
+    if (this.ballHold > THRUST) return aimAt(out, onStage(f, h, this.ballHX - side * DRAW_BACK * reach), this.ballHY + SINK * reach, tx, ty, 1, BRISK);
+    return aimAt(out, onStage(f, h, this.ballHX + side * LEAD * reach), this.ballHY - RISE * reach, tx, ty, 1, BRISK);
   }
 
   /** Pops the fumbled ball up and back off the mouth of head h, to fall close by. */

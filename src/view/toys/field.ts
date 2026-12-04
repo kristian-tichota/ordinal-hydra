@@ -103,6 +103,11 @@ export function anyReachesGround(f: Field, x: number): boolean {
   return false;
 }
 
+/** Returns x kept two head radii inside the stage, as a target for head h. */
+export function onStage(f: Field, h: number, x: number): number {
+  return clamp(x, f.left + 2 * f.r[h], f.right - 2 * f.r[h]);
+}
+
 /** Returns the left end of the reached hydras' cells, at least pad inside the stage. */
 export function spanLo(f: Field, pad: number): number {
   return f.bodies > 0 ? Math.max(f.left + pad, f.bodyX[0] - f.cell / 2) : f.left + pad;
