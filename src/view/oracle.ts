@@ -1,4 +1,4 @@
-import { BitmapText, Container, Graphics } from "pixi.js";
+import { Container, Graphics, Text } from "pixi.js";
 import { ORACLE, SOLARIZED } from "../config";
 import { carryBase, cycleRate, focusUnlocked, focusZone, oracleProgress, ringSpeed } from "../game/oracle";
 import type { Oracle } from "../game/state";
@@ -26,7 +26,7 @@ const FLOW_HI = 3.0;
 const OMEGA_STEPS = 28;
 const ECHO_RINGS = 4;
 const VERNIER_TICKS = 72;
-const CORE_TICKS = 16;
+const CORE_STATES = 8;
 const CABLE_PTS = 64;
 const CABLE_RIBS = 40;
 const TRICKLE_COUNT = 8;
@@ -45,12 +45,20 @@ function cubic(p0: number, p1: number, p2: number, p3: number, t: number): numbe
   return u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3;
 }
 
+function tapeBit(ring: number, cell: number, epoch: number): number {
+  const x = (ring * 73 + cell * 199 + epoch * 31) ^ (cell * 17 + ring * 13);
+  return ((x * 2654435761) >>> 29) & 1;
+}
+
 /** Concentric Limit Rings and floor-routed ψ₀ cable on a two-station panning stage. */
 export class OracleShow {
   readonly layer = new Container();
   private readonly gfx = new Graphics();
-  private readonly coreLabel: BitmapText;
-  private readonly psiLabel: BitmapText;
+  private readonly coreLabel: Text;
+  private readonly psiLabel: Text;
+  private readonly inaccLabel: Text;
+  private readonly tapeLabel: Text;
+  private readonly limLabel: Text;
   private readonly pulses: Pulse[] = [];
   private readonly carries: CarryPulse[] = [];
   private readonly prevPhases = new Float64Array(ORACLE.maxRings).fill(-1);
@@ -83,11 +91,17 @@ export class OracleShow {
   private cursor = "";
 
   constructor(private readonly canvas: HTMLCanvasElement) {
-    this.coreLabel = new BitmapText({ text: "Ω₃", style: { fontFamily: "sans-serif", fontSize: 16, fontWeight: "700", fill: 0xffffff } });
+    this.coreLabel = new Text({ text: "Ω₃", resolution: 2, style: { fontFamily: "sans-serif", fontSize: 16, fontWeight: "700", fill: 0xffffff } });
     this.coreLabel.anchor.set(0.5);
-    this.psiLabel = new BitmapText({ text: "ψ₀", style: { fontFamily: "sans-serif", fontSize: 13, fontWeight: "700", fill: 0xffffff } });
+    this.psiLabel = new Text({ text: "ψ₀", resolution: 2, style: { fontFamily: "sans-serif", fontSize: 13, fontWeight: "700", fill: 0xffffff } });
     this.psiLabel.anchor.set(0.5);
-    this.layer.addChild(this.gfx, this.coreLabel, this.psiLabel);
+    this.inaccLabel = new Text({ text: "I", resolution: 2, style: { fontFamily: "serif", fontSize: 12, fontWeight: "700", fill: 0xffffff } });
+    this.inaccLabel.anchor.set(0.5);
+    this.tapeLabel = new Text({ text: "ω", resolution: 2, style: { fontFamily: "sans-serif", fontSize: 12, fontWeight: "600", fill: 0xffffff } });
+    this.tapeLabel.anchor.set(0.5);
+    this.limLabel = new Text({ text: "lim", resolution: 2, style: { fontFamily: "sans-serif", fontSize: 10, fontWeight: "600", fill: 0xffffff } });
+    this.limLabel.anchor.set(0.5);
+    this.layer.addChild(this.gfx, this.coreLabel, this.psiLabel, this.inaccLabel, this.tapeLabel, this.limLabel);
     this.layer.visible = false;
     this.setTheme(false);
   }
@@ -118,6 +132,13 @@ export class OracleShow {
     this.dark = dark;
     this.coreLabel.tint = SOLARIZED.violet;
     this.psiLabel.tint = dark ? SOLARIZED.base1 : SOLARIZED.base01;
+    const muted = dark ? SOLARIZED.base01 : SOLARIZED.base1;
+    this.inaccLabel.tint = SOLARIZED.violet;
+    this.inaccLabel.alpha = dark ? 0.62 : 0.52;
+    this.tapeLabel.tint = muted;
+    this.tapeLabel.alpha = dark ? 0.62 : 0.56;
+    this.limLabel.tint = muted;
+    this.limLabel.alpha = dark ? 0.62 : 0.56;
   }
 
   setShown(on: boolean): void {
@@ -263,33 +284,46 @@ export class OracleShow {
     g.stroke({ width, color, alpha });
   }
 
-  private drawCore(g: Graphics, o: Oracle, coreR: number, firstInner: number, line: number, hair: number): void {
+  private drawCore(g: Graphics, o: Oracle, coreR: number, firstInner: number, line: number, bg: number, hair: number, speedScale: number): void {
     g.circle(this.cx, this.cy, coreR);
     g.fill({ color: SOLARIZED.violet, alpha: this.dark ? 0.22 : 0.14 });
     g.stroke({ width: 1.8, color: o.folded ? SOLARIZED.yellow : SOLARIZED.violet, alpha: 0.9 });
 
-    const tickSpin = this.visualTime * 0.16;
-    for (let i = 0; i < CORE_TICKS; i++) {
-      const a = tickSpin + (i / CORE_TICKS) * TAU;
-      const ca = Math.cos(a);
-      const sa = Math.sin(a);
-      const len = i % 4 === 0 ? 3.2 : 1.8;
-      g.moveTo(this.cx + ca * (coreR - 1.2), this.cy + sa * (coreR - 1.2));
-      g.lineTo(this.cx + ca * (coreR - 1.2 - len), this.cy + sa * (coreR - 1.2 - len));
-      g.stroke({ width: 0.7, color: SOLARIZED.violet, alpha: Math.min(0.45, (i % 4 === 0 ? 0.28 : 0.16) * hair) });
+    const stateR = coreR - 4.2;
+    g.circle(this.cx, this.cy, stateR);
+    g.stroke({ width: 0.65, color: SOLARIZED.violet, alpha: Math.min(0.32, 0.2 * hair) });
+
+    const stepRate = 1.6 + Math.min(3.0, Math.log10(1 + cycleRate(o) * Math.max(0.1, speedScale)));
+    const atLimit = this.alignFlash > 0.25 || this.carries.length > 0;
+    const activeState = atLimit ? 0 : (Math.floor(this.visualTime * stepRate) + o.collapses) % CORE_STATES;
+    for (let s = 0; s < CORE_STATES; s++) {
+      const a = (s / CORE_STATES) * TAU;
+      const sx = this.cx + Math.cos(a) * stateR;
+      const sy = this.cy + Math.sin(a) * stateR;
+      const isLim = s === 0;
+      const isActive = s === activeState;
+      const r = isActive ? 2.4 : isLim ? 1.7 : 1.2;
+      const col = isLim ? SOLARIZED.yellow : isActive ? SOLARIZED.cyan : SOLARIZED.violet;
+      if (isActive) {
+        g.circle(sx, sy, 4.4);
+        g.fill({ color: col, alpha: 0.2 });
+      }
+      g.circle(sx, sy, r);
+      g.fill({ color: isActive ? col : bg, alpha: isActive ? 0.94 : 0.85 });
+      g.stroke({ width: 0.85, color: col, alpha: isActive ? 0.96 : Math.min(0.48, (isLim ? 0.42 : 0.24) * hair) });
     }
 
     const layers = Math.min(o.rings, 5);
     for (let l = 0; l < layers; l++) {
-      const frac = layers === 1 ? 0.74 : lerp(0.56, 0.88, l / (layers - 1));
+      const frac = layers === 1 ? 0.66 : lerp(0.52, 0.78, l / (layers - 1));
       const lr = coreR * frac;
       const dir = l % 2 === 0 ? 1 : -1;
       const baseAng = this.visualTime * dir * (0.22 + l * 0.09) + l * 1.3;
       const span = 0.65 + (l % 2) * 0.28;
       const col = l === 0 ? SOLARIZED.blue : l === layers - 1 ? SOLARIZED.cyan : SOLARIZED.violet;
-      const alpha = Math.min(0.42, (0.2 + l * 0.025) * hair);
-      this.drawArc(g, lr, baseAng, baseAng + span, 0.8, col, alpha);
-      this.drawArc(g, lr, baseAng + Math.PI, baseAng + Math.PI + span * 0.65, 0.7, col, alpha * 0.75);
+      const alpha = Math.min(0.38, (0.17 + l * 0.022) * hair);
+      this.drawArc(g, lr, baseAng, baseAng + span, 0.75, col, alpha);
+      this.drawArc(g, lr, baseAng + Math.PI, baseAng + Math.PI + span * 0.65, 0.65, col, alpha * 0.75);
     }
 
     if (firstInner > coreR + 6) {
@@ -352,10 +386,19 @@ export class OracleShow {
     }
 
     const sweepR = bezelR + 5.5;
-    const sweepSpin = -this.visualTime * 0.075;
-    for (let i = 0; i < 3; i++) {
-      const a0 = sweepSpin + (i / 3) * TAU;
-      this.drawArc(g, sweepR, a0, a0 + 0.34, 0.8, SOLARIZED.violet, Math.min(0.3, 0.16 * hair));
+    const sweepSpin = -this.visualTime * 0.055;
+    const bracketAlpha = Math.min(0.36, 0.2 * hair);
+    for (let i = 0; i < 4; i++) {
+      const a0 = sweepSpin + (i / 4) * TAU + Math.PI * 0.25 - 0.16;
+      const a1 = a0 + 0.32;
+      this.drawArc(g, sweepR, a0, a1, 0.85, SOLARIZED.violet, bracketAlpha);
+      for (const endA of [a0, a1]) {
+        const ce = Math.cos(endA);
+        const se = Math.sin(endA);
+        g.moveTo(this.cx + ce * sweepR, this.cy + se * sweepR);
+        g.lineTo(this.cx + ce * (sweepR - 3.6), this.cy + se * (sweepR - 3.6));
+        g.stroke({ width: 0.8, color: SOLARIZED.violet, alpha: bracketAlpha });
+      }
     }
   }
 
@@ -470,14 +513,21 @@ export class OracleShow {
     const coreR = this.minR * 0.72;
     const ringsVisible = this.cx + this.maxR + 48 > this.vx - 20;
     this.coreLabel.visible = ringsVisible;
+    this.inaccLabel.visible = ringsVisible;
+    this.tapeLabel.visible = ringsVisible;
+    this.limLabel.visible = ringsVisible;
 
     if (ringsVisible) {
       const firstR = this.radiusOf(1, o.rings);
-      this.drawCore(g, o, coreR, firstR - innerHalf, line, hair);
+      this.drawCore(g, o, coreR, firstR - innerHalf, line, bg, hair, speedScale);
 
       const coreText = o.folded ? "Ωω" : `Ω${o.rings}`;
       if (this.coreLabel.text !== coreText) this.coreLabel.text = coreText;
       this.coreLabel.position.set(this.cx, this.cy);
+      this.inaccLabel.tint = o.folded ? SOLARIZED.yellow : SOLARIZED.violet;
+      this.inaccLabel.position.set(this.cx, this.cy - bezelR - 13);
+      this.tapeLabel.position.set(this.cx - bezelR - 14, this.cy);
+      this.limLabel.position.set(this.cx, this.cy + bezelR + 12);
 
       const zone = focusZone(o);
       const prog = oracleProgress(o);
@@ -518,6 +568,24 @@ export class OracleShow {
         g.stroke({ width: 1, color: line, alpha: 0.35 });
 
         this.drawArc(g, r, TAU - 0.55, TAU - 0.01, Math.max(1.5, strokeW * 0.75), SOLARIZED.yellow, 0.13 + this.alignFlash * 0.18);
+
+        const tapeR = r + innerHalf * 0.42;
+        const tapeW = Math.max(2.0, bandW * 0.25);
+        const tapeEpochBase = flow >= 0.85 ? Math.floor(this.visualTime * (1.7 + k * 0.35)) : o.collapses;
+        for (let m = 0; m < OMEGA_STEPS; m++) {
+          const u0 = 1 - Math.pow(0.8, m);
+          const u1 = 1 - Math.pow(0.8, m + 1);
+          const epoch = flow >= 0.85 ? tapeEpochBase + (m & 1) : tapeEpochBase + (u1 <= phase ? 1 : 0);
+          if (tapeBit(k, m, epoch) === 1) {
+            const pad = Math.min(0.012, (u1 - u0) * TAU * 0.16);
+            const a0 = u0 * TAU + pad;
+            const a1 = u1 * TAU - pad;
+            if (a1 > a0) {
+              const cellCol = m >= 10 ? SOLARIZED.yellow : arcCol;
+              this.drawArc(g, tapeR, a0, a1, tapeW, cellCol, Math.min(0.32, (m >= 10 ? 0.24 : 0.19) * hair));
+            }
+          }
+        }
 
         for (let m = 1; m <= OMEGA_STEPS; m++) {
           const u = 1 - Math.pow(0.8, m);
@@ -628,6 +696,14 @@ export class OracleShow {
         const arcCol = k === 1 ? SOLARIZED.blue : isOuter ? SOLARIZED.cyan : SOLARIZED.violet;
         const charge = flow > 0.4 ? 0.55 + 0.35 * Math.sin(this.visualTime * 3.4 + k * 1.1) : smoothstep(0.65, 0.99, phase);
         const rx = this.cx + r;
+        const gateH = innerHalf + 2.4;
+        const gateAlpha = Math.min(0.58, (0.26 + charge * 0.22) * hair);
+        g.moveTo(rx - 2.2, this.cy - gateH);
+        g.lineTo(rx - 2.2, this.cy - 4.2);
+        g.moveTo(rx - 2.2, this.cy + 4.2);
+        g.lineTo(rx - 2.2, this.cy + gateH);
+        g.stroke({ width: 0.75, color: SOLARIZED.yellow, alpha: gateAlpha });
+
         const relayR = 3.2 + charge * 0.6 + this.alignFlash * 0.8;
         if (charge > 0.25 || this.alignFlash > 0.1) {
           g.circle(rx, this.cy, relayR + 2.4);
