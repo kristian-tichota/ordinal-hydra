@@ -6,6 +6,7 @@ import { exitOmega } from "./omega";
 import { type Oracle, type State, freshOracle } from "./state";
 
 export type FocusZone = "none" | "inner" | "mid" | "outer";
+export type TransitionMode = "expand" | "snapshots";
 
 export interface OracleTick {
   collapses: number;
@@ -14,6 +15,79 @@ export interface OracleTick {
 }
 
 const W_ONE = Bu.omegaPow(Bu.ONE);
+const W_TWO = Bu.omegaPow(Bu.nat(2));
+const W_1 = Bu.big(1);
+const LADDERS = new Map<number, readonly Bu.B[]>();
+
+function bSum(...xs: Bu.B[]): Bu.B {
+  let out: Bu.B = Bu.ZERO;
+  for (const x of xs) out = Bu.add(out, x);
+  return out;
+}
+
+/** Returns a strictly increasing, monotonically denser Buchholz ladder inside [ψ(Ω_n), ψ(Ω_{n+1})). */
+export function denseLadder(n: number): readonly Bu.B[] {
+  const clamped = Math.max(ORACLE.startRings, Math.min(ORACLE.maxRings, Math.floor(n)));
+  const cached = LADDERS.get(clamped);
+  if (cached) return cached;
+  const wn = Bu.big(clamped);
+  const wp = Bu.big(clamped - 1);
+  const wpp = Bu.big(Math.max(1, clamped - 2));
+  const powWn = (e: Bu.B): Bu.B => Bu.omegaPow(Bu.mul(wn, e));
+  const c1 = Bu.psi(clamped - 1, Bu.mul(wn, wp));
+  const c2 = Bu.psi(clamped - 1, bSum(Bu.mul(wn, wn), Bu.mul(wn, wp), c1));
+  const c3 = Bu.psi(clamped - 1, bSum(powWn(wn), Bu.mul(wn, wn), c2));
+  const p = (a: Bu.B): Bu.B => Bu.psi(0, a);
+
+  const a0 = wn;
+  const a1 = bSum(wn, wp, W_ONE);
+  const a2 = bSum(Bu.mul(wn, Bu.nat(2)), Bu.mul(wp, W_ONE), wpp, W_TWO);
+  const a3 = bSum(Bu.mul(wn, W_ONE), Bu.mul(wn, Bu.nat(2)), Bu.mul(wp, wp), wpp, W_TWO, W_ONE);
+  const a4 = bSum(Bu.mul(wn, wp), Bu.mul(wn, W_ONE), Bu.mul(wp, wp), Bu.mul(wpp, W_ONE), W_TWO);
+  const a5 = bSum(Bu.mul(wn, wn), Bu.mul(wn, wp), Bu.mul(wn, W_TWO), Bu.mul(wp, wp), Bu.mul(wp, wpp), W_TWO, W_ONE);
+  const a6 = bSum(powWn(c1), Bu.mul(wn, wn), Bu.mul(wn, wp), Bu.mul(wp, wp), Bu.mul(wp, W_ONE), wpp, W_TWO);
+  const a7 = bSum(powWn(c2), powWn(c1), Bu.mul(wn, wn), Bu.mul(wn, wp), Bu.mul(wp, wp), Bu.mul(wpp, W_TWO), W_TWO);
+  const a8 = bSum(powWn(powWn(c3)), powWn(c2), powWn(wn), Bu.mul(wn, wn), Bu.mul(wn, wp), Bu.mul(wp, wp), Bu.mul(wpp, W_1), W_TWO, W_ONE);
+
+  const ladder: readonly Bu.B[] = [
+    p(a0),
+    bSum(p(a1), p(a0)),
+    bSum(p(a2), p(a1), p(a0)),
+    bSum(p(a3), p(a2), p(a1), Bu.omegaPow(W_TWO)),
+    bSum(p(a4), p(a3), p(a2), p(a1), Bu.omegaPow(W_TWO)),
+    bSum(p(a5), p(a4), p(a3), p(a2), p(a1)),
+    bSum(p(a6), p(a5), p(a4), p(a3), p(a2), p(a1)),
+    bSum(p(a7), p(a6), p(a5), p(a4), p(a3), p(a2)),
+    bSum(p(a8), p(a7), p(a6), p(a5), p(a4), p(a3)),
+  ];
+  LADDERS.set(clamped, ladder);
+  return ladder;
+}
+
+/** Returns dense ladder indices shown during a transition, adapting to ring completion period. */
+export function adaptiveSteps(periodSec: number, mode: TransitionMode): readonly number[] {
+  if (mode === "expand") {
+    if (periodSec >= 6) return [2, 4, 5, 7, 8];
+    if (periodSec >= 2) return [4, 6, 8];
+    if (periodSec >= 0.7) return [6, 8];
+    return [8];
+  }
+  if (periodSec >= 6) return [1, 2, 3, 4, 5, 7, 8];
+  if (periodSec >= 2) return [2, 4, 6, 8];
+  if (periodSec >= 0.7) return [5, 8];
+  return [8];
+}
+
+/** Returns total animation seconds for a transition mode at the given ring completion period. */
+export function transitionDuration(periodSec: number, mode: TransitionMode): number {
+  const cap = Math.max(0.18, periodSec * 0.72);
+  if (mode === "expand") {
+    const base = periodSec >= 6 ? 1.45 : periodSec >= 2 ? 0.85 : periodSec >= 0.7 ? 0.48 : 0.28;
+    return Math.min(base, cap);
+  }
+  const base = periodSec >= 6 ? 1.15 : periodSec >= 2 ? 0.60 : periodSec >= 0.7 ? 0.32 : 0.20;
+  return Math.min(base, cap);
+}
 
 function ensurePhases(o: Oracle): void {
   while (o.phases.length < o.rings) o.phases.push(0);
@@ -290,46 +364,13 @@ export function stepOracle(s: State, ms: number): OracleTick {
 /** Returns the normal Buchholz term corresponding to the current ring and progress. */
 export function oracleTerm(o: Oracle): Bu.B {
   if (o.folded) {
-    const top = Bu.big(ORACLE.maxRings);
-    const base = Bu.omegaPow(Bu.mul(top, top));
-    const tail = o.rings > ORACLE.startRings ? Bu.big(o.rings) : Bu.ZERO;
-    return Bu.psi(0, Bu.add(base, tail));
+    const ladder = denseLadder(ORACLE.maxRings);
+    const step = Math.min(ladder.length - 1, Math.floor(oracleProgress(o) * ladder.length));
+    return ladder[step];
   }
-  const n = Math.max(ORACLE.startRings, Math.min(ORACLE.maxRings, o.rings));
-  const wn = Bu.big(n);
-  const wPrev = Bu.big(n - 1);
-  const step = Math.min(8, Math.floor(oracleProgress(o) * 8.999));
-  let arg: Bu.B;
-  switch (step) {
-    case 0:
-      arg = wn;
-      break;
-    case 1:
-      arg = Bu.add(wn, wPrev);
-      break;
-    case 2:
-      arg = Bu.mul(wn, Bu.nat(2));
-      break;
-    case 3:
-      arg = Bu.mul(wn, W_ONE);
-      break;
-    case 4:
-      arg = Bu.mul(wn, wPrev);
-      break;
-    case 5:
-      arg = Bu.mul(wn, wn);
-      break;
-    case 6:
-      arg = Bu.omegaPow(Bu.mul(wn, W_ONE));
-      break;
-    case 7:
-      arg = Bu.omegaPow(Bu.mul(wn, wPrev));
-      break;
-    default:
-      arg = Bu.omegaPow(Bu.mul(wn, wn));
-      break;
-  }
-  return Bu.psi(0, arg);
+  const ladder = denseLadder(o.rings);
+  const step = Math.min(ladder.length - 1, Math.floor(oracleProgress(o) * (ladder.length - 0.001)));
+  return ladder[step];
 }
 
 /** Formats the Oracle stage's current hydra ordinal as HTML. */

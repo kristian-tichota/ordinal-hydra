@@ -3424,3 +3424,110 @@ kbd {
   margin-top: 6px;
   font-size: var(--small);
 }
+
+#app.compare-root {
+  display: block;
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  padding: 0;
+  pointer-events: none;
+}
+
+.cmp-bar {
+  pointer-events: auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 16px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.cmp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.cmp-title {
+  font-size: 15px;
+  color: var(--strong);
+}
+
+.cmp-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.cmp-controls {
+  justify-content: flex-start;
+  gap: 16px;
+}
+
+.cmp-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.cmp-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--faint);
+}
+
+.cmp-overlay {
+  position: fixed;
+  left: 0;
+  right: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  pointer-events: none;
+}
+
+.cmp-pane-head {
+  min-width: 0;
+  overflow: hidden;
+  padding: 6px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cmp-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--faint);
+}
+
+.cmp-expr {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cmp-meta {
+  font-size: 12px;
+}
+
+.cmp-divider {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background: var(--line);
+}

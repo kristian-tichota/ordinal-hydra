@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { ORACLE } from "../../src/config";
 import { startOracleDebug } from "../../src/game/debug";
-import { alignUnlocked, buyOracleAlign, buyOracleCompress, buyOracleFreq, buyOracleRing, carryBase, compressUnlocked, cycleRate, enterOracle, focusUnlocked, focusZone, foldCost, foldOracle, maxCompress, nextRingCost, oracleOrdHtml, oracleProgress, oracleTerm, outerPeriod, setOracleFocus, stepOracle, witnessPerCollapse, witnessRate } from "../../src/game/oracle";
+import { alignUnlocked, adaptiveSteps, buyOracleAlign, buyOracleCompress, buyOracleFreq, buyOracleRing, carryBase, compressUnlocked, cycleRate, denseLadder, enterOracle, focusUnlocked, focusZone, foldCost, foldOracle, maxCompress, nextRingCost, oracleOrdHtml, oracleProgress, oracleTerm, outerPeriod, setOracleFocus, stepOracle, transitionDuration, witnessPerCollapse, witnessRate } from "../../src/game/oracle";
 import { inOracle, inVerse } from "../../src/game/rules";
 import { deserialize, fresh, serialize } from "../../src/game/state";
 import { away, play } from "../../src/game/tick";
-import { cmp, normal } from "../../src/math/buchholz";
+import { big, cmp, normal, psi } from "../../src/math/buchholz";
+import { termTree } from "../../src/math/psi";
+import { TreeBuf, buildPsi } from "../../src/view/tree";
 
 describe("oracle stage", () => {
   it("starts cleanly at Ω₃ through debug entry and isolates earlier layers", () => {
@@ -124,5 +126,49 @@ describe("oracle stage", () => {
     expect(round.oracle.phases.length).toBe(s.oracle.rings);
     const tickRes = stepOracle(round, 20_000);
     expect(tickRes.collapses).toBeGreaterThanOrEqual(1);
+  });
+
+  it("builds strictly denser, normal Buchholz ladders for Ω₃ through Ω₈ and adapts steps to speed", () => {
+    const buf = new TreeBuf();
+    for (let n = ORACLE.startRings; n <= ORACLE.maxRings; n++) {
+      const ladder = denseLadder(n);
+      const next = psi(0, big(n + 1));
+      let prevNodes = 0;
+      let prevHeads = 0;
+      let prevDepth = 0;
+      for (let i = 0; i < ladder.length; i++) {
+        const t = ladder[i];
+        expect(normal(t)).toBe(true);
+        expect(cmp(t, next)).toBeLessThan(0);
+        if (i > 0) expect(cmp(t, ladder[i - 1])).toBeGreaterThan(0);
+        buildPsi(buf, termTree(t));
+        let heads = 0;
+        let depth = 0;
+        for (let j = 1; j < buf.count; j++) {
+          if (buf.kids[j] === 0) heads++;
+          if (buf.depth[j] > depth) depth = buf.depth[j];
+        }
+        expect(buf.count).toBeGreaterThanOrEqual(prevNodes);
+        expect(heads).toBeGreaterThanOrEqual(prevHeads);
+        expect(depth).toBeGreaterThanOrEqual(prevDepth);
+        prevNodes = buf.count;
+        prevHeads = heads;
+        prevDepth = depth;
+      }
+      expect(prevNodes).toBeGreaterThan(50);
+      expect(prevHeads).toBe(28);
+    }
+
+    for (const mode of ["expand", "snapshots"] as const) {
+      const slow = adaptiveSteps(8, mode);
+      const med = adaptiveSteps(3, mode);
+      const fast = adaptiveSteps(1.2, mode);
+      const rapid = adaptiveSteps(0.4, mode);
+      expect(slow.length).toBeGreaterThan(med.length);
+      expect(med.length).toBeGreaterThan(fast.length);
+      expect(fast.length).toBeGreaterThan(rapid.length);
+      expect(transitionDuration(8, mode)).toBeGreaterThan(transitionDuration(3, mode));
+      expect(transitionDuration(3, mode)).toBeGreaterThan(transitionDuration(0.4, mode));
+    }
   });
 });

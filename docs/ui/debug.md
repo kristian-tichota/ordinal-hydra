@@ -2,7 +2,7 @@
 
 ## Access
 
-Five clicks on the Keys heading in Settings within three seconds switch the Debug sub-tab of Options on or off; `?debug` in the URL also switches it on. Adding `?oracle` to the URL starts directly in the post-endgame Oracle stage at Ω₃. The debug switch is stored apart from the save, so it survives loads and hard resets.
+Five clicks on the Keys heading in Settings within three seconds switch the Debug sub-tab of Options on or off; `?debug` in the URL also switches it on. Adding `?oracle` starts directly in the post-endgame Oracle stage at Ω₃, and `?compare` opens the side-by-side hydra transition comparison stage. The debug switch is stored apart from the save, so it survives loads and hard resets.
 
 ## Checkpoints
 
