@@ -2,7 +2,8 @@ import Decimal from "break_eternity.js";
 import { CLOCK_BASE, CORE, ROOT, ROUTES } from "../config";
 import { canComplete } from "../game/actions";
 import { applesEarned, hasPerk, laurels, laurelsEarned } from "../game/arena";
-import { base, canMarkup, clockLifted, clockSpeed, inVerse, markupGain, markupMult, ordCap, psiMode, psiStepRate, rootClock, routeClocks, tier2Owned } from "../game/rules";
+import { base, canMarkup, clockLifted, clockSpeed, inOracle, inVerse, markupGain, markupMult, ordCap, psiMode, psiStepRate, rootClock, routeClocks, tier2Owned } from "../game/rules";
+import { oracleOrdHtml } from "../game/oracle";
 import type { State } from "../game/state";
 import { apples } from "../game/tree";
 import { hardy as hardyCount, strengthHtml } from "../math/battle";
@@ -37,6 +38,8 @@ const challengeChipHtml = (c: number): string => `${challengeSvg(c)}${challengeN
 const opChipHtml = (op: number): string => `${ICON.op}${fmt(op)} OP`;
 const BOUNCE = 1.05;
 const verseChipHtml = (x: OmegaNum): string => ICON.incrementy + fmt(x);
+const cyclesChipHtml = (x: number): string => `${ICON.cycles}${fmt(x)}`;
+const witnessesChipHtml = (x: number): string => `${ICON.witnesses}${fmt(x)}`;
 const etaText = (sec: number): string => `≈ ${duration(sec)}`;
 const meterHtml = (rate: number): string => `${fmt(rate)} OP/s`;
 const bestHtml = (best: number): string => `best ${fmt(best)}`;
@@ -123,6 +126,10 @@ function hardyText(): { root: HTMLElement; update(s: State, shown: number): void
 
   /** Writes the Hardy expression of the shown ordinal, steady through fast changes. */
   const updateHardy = (s: State, shown: number): void => {
+    if (inOracle(s)) {
+      ord = NaN;
+      return hardy.show(`H<sub>${oracleOrdHtml(s.oracle)}</sub>(3)`, `H<sub>${oracleOrdHtml(s.oracle, 3)}</sub>(3)`);
+    }
     if (inVerse(s)) {
       ord = NaN;
       const t = verseTerm(s.verse.ord);
@@ -143,7 +150,7 @@ function hardyText(): { root: HTMLElement; update(s: State, shown: number): void
   let shownRate = "";
   /** Shows the ψ steps per real second, or the cap that stops them, and refits the line when the tag changes. */
   const updateRate = (s: State): void => {
-    const psi = psiMode(s) && !inVerse(s);
+    const psi = psiMode(s) && !inVerse(s) && !inOracle(s);
     const capped = psi && s.ord >= ordCap(s);
     const steps = psi && !capped ? psiStepRate(s) * clockSpeed(s) : 0;
     setShown(hardy.rate, capped || steps > 0);
@@ -179,7 +186,7 @@ function clockChip(): { el: HTMLElement; update(s: State): void } {
   return {
     el,
     update: (s) => {
-      setShown(el, begun(s) && !inVerse(s));
+      setShown(el, begun(s) && !inVerse(s) && !inOracle(s));
       const centi = Math.round(clockSpeed(s) * 100);
       setClass(el, "boost", clockLifted(s));
       if (centi === speed) return;
@@ -202,7 +209,7 @@ function omegaChip(): { el: HTMLElement; update(s: State): void } {
     el,
     update: (s) => {
       const o = s.omega;
-      setShown(el, o.active > 0);
+      setShown(el, o.active > 0 && !inOracle(s));
       if (o.active === omega && o.pair[0] === pairA && o.pair[1] === pairB) return;
       omega = o.active;
       pairA = o.pair[0];
@@ -277,7 +284,7 @@ function goalMetric(): { root: HTMLElement; update(s: State): void } {
         if (timed || reached) setHtml(until, timed ? etaText(Math.ceil(time)) : "✓");
         if (showBar) setFill(progress(s, goal.cost));
       }
-      const metered = hasPerk(s, "markupMeter") && s.op < CORE.overflowOp && s.run.ms > 1000;
+      const metered = !inOracle(s) && hasPerk(s, "markupMeter") && s.op < CORE.overflowOp && s.run.ms > 1000;
       setShown(meter, metered);
       if (!metered) return;
       setHtmlOf(rate, markupGain(s) / (s.run.ms / 1000), meterHtml);
@@ -295,15 +302,19 @@ export function buildHud(open: (tab: number) => void): Hud {
   let textAt = -Infinity;
   const clock = clockChip();
   const verseChip = h("span", "chip");
+  const cyclesChip = h("span", "chip");
+  const witnessesChip = h("span", "chip");
   const laurelChip = h("span", "chip");
   const appleChip = h("span", "chip");
   const challengeChip = h("span", "chip");
   const omega = omegaChip();
   const metric = goalMetric();
-  put(chips, opChip, clock.el, verseChip, laurelChip, appleChip, challengeChip, omega.el);
+  put(chips, opChip, clock.el, verseChip, cyclesChip, witnessesChip, laurelChip, appleChip, challengeChip, omega.el);
   put(root, hardy.root, chips, metric.root);
   linkChip(opChip, TAB.markup, open);
   linkChip(verseChip, TAB.verse, open);
+  linkChip(cyclesChip, TAB.oracle, open);
+  linkChip(witnessesChip, TAB.oracle, open);
   linkChip(laurelChip, TAB.arena, open);
   linkChip(appleChip, TAB.tree, open);
   linkChip(challengeChip, TAB.challenges, open);
@@ -317,21 +328,30 @@ export function buildHud(open: (tab: number) => void): Hud {
       const now = performance.now();
       const psi = psiMode(s);
       const frozen = inVerse(s);
-      setShown(opChip, !frozen && (begun(s) || canMarkup(s)));
-      if (now - textAt >= (psi ? PSI_TEXT_MS : TEXT_MS)) {
+      const oracle = inOracle(s);
+      setShown(opChip, !frozen && !oracle && (begun(s) || canMarkup(s)));
+      if (now - textAt >= (psi && !oracle ? PSI_TEXT_MS : TEXT_MS)) {
         textAt = now;
         hardy.update(s, shown);
         setHtmlOf(opChip, s.op, opChipHtml);
       }
       setShown(verseChip, frozen);
       if (frozen) setHtmlOf(verseChip, s.verse.incrementy, verseChipHtml);
-      setShown(laurelChip, laurelsEarned(s) > 0);
-      setHtmlOf(laurelChip, laurels(s), laurelCost);
-      setShown(appleChip, applesEarned(s) > 0);
-      setHtmlOf(appleChip, apples(s), appleCost);
-      setShown(challengeChip, s.challenge > 0);
-      setHtmlOf(challengeChip, s.challenge, challengeChipHtml);
-      setClass(challengeChip, "ready", canComplete(s));
+      setShown(cyclesChip, oracle);
+      setShown(witnessesChip, oracle);
+      if (oracle) {
+        setHtmlOf(cyclesChip, s.oracle.cycles, cyclesChipHtml);
+        setHtmlOf(witnessesChip, s.oracle.witnesses, witnessesChipHtml);
+      }
+      setShown(laurelChip, !oracle && laurelsEarned(s) > 0);
+      if (!oracle) setHtmlOf(laurelChip, laurels(s), laurelCost);
+      setShown(appleChip, !oracle && applesEarned(s) > 0);
+      if (!oracle) setHtmlOf(appleChip, apples(s), appleCost);
+      setShown(challengeChip, !oracle && s.challenge > 0);
+      if (!oracle) {
+        setHtmlOf(challengeChip, s.challenge, challengeChipHtml);
+        setClass(challengeChip, "ready", canComplete(s));
+      }
       clock.update(s);
       omega.update(s);
       metric.update(s);

@@ -6,8 +6,9 @@ import { factorShift, markup, maxAll, maximize, successor } from "./actions";
 import { hasPerk } from "./arena";
 import { stepCollapse } from "./collapse";
 import { stepOmega } from "./omega";
+import { stepOracle } from "./oracle";
 import { stepRecords } from "./records";
-import { NINE, base, eightCapOrd, canMarkup, clockSpeed, double, inAnyChal, challengeGoal, has, hasAleph, functionCount, hasFunction, inChal, inVerse, incrementyRateLog, manifoldEffect, markupGain, milestone, ordCap, psiDriftRate, singLevel, dynamicCap, ordPoints, passiveOp, rawDynamicCap, shiftAllowed, shiftCost, tier1Mult, tier2Speed, treeDynamicSpeed } from "./rules";
+import { NINE, base, eightCapOrd, canMarkup, clockSpeed, double, inAnyChal, challengeGoal, has, hasAleph, functionCount, hasFunction, inChal, inOracle, inVerse, incrementyRateLog, manifoldEffect, markupGain, milestone, ordCap, psiDriftRate, singLevel, dynamicCap, ordPoints, passiveOp, rawDynamicCap, shiftAllowed, shiftCost, tier1Mult, tier2Speed, treeDynamicSpeed } from "./rules";
 import type { State } from "./state";
 import { stepTree } from "./tree";
 import { stepVerse } from "./verse";
@@ -197,6 +198,10 @@ function growIncrementy(s: State, ms: number): void {
 export function play(s: State, real: number, away = false): void {
   if (!(real > 0)) return;
   s.playedMs += real;
+  if (inOracle(s)) {
+    tick(s, real, away);
+    return;
+  }
   stepTree(s, real);
   let ms = real * clockSpeed(s);
   while (ms > CORE.decrementyStepMs && inChal(s, 8) && s.decrementy < CORE.decrementyStepUntil) {
@@ -210,6 +215,10 @@ export function play(s: State, real: number, away = false): void {
 export function tick(s: State, ms: number, away = false): void {
   if (!(ms > 0)) return;
   s.gameMs += ms;
+  if (inOracle(s)) {
+    stepOracle(s, ms);
+    return;
+  }
   if (inVerse(s)) {
     stepVerse(s, ms);
     stepRecords(s, ms);

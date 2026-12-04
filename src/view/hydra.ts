@@ -135,6 +135,11 @@ export class HydraView {
     fig.link();
   }
 
+  /** Returns the screen coordinates of the hydra's root body. */
+  rootScreen(): { x: number; y: number } {
+    return { x: this.camera.x, y: this.camera.y };
+  }
+
   /** Returns the polar angle of the root neck that holds a tree node. */
   rootAngle(index: number): number {
     const { slotOf, parent, restX, restY } = this.slots;

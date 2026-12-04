@@ -6,6 +6,7 @@ export * from "./dummy";
 export * from "./glyphs";
 export * from "./puzzles";
 export * from "./omega";
+export * from "./oracle";
 export * from "./playground";
 export * from "./singularity";
 export * from "./sound";

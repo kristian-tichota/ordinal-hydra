@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { ASPECTS, COLLAPSE, CORE, LAWS, OPPONENTS, PERKS, type PerkId, ROUTES, SAVE_KEY, SAVE_VERSION, type Style } from "../config";
+import { ASPECTS, COLLAPSE, CORE, LAWS, OPPONENTS, ORACLE, PERKS, type PerkId, ROUTES, SAVE_KEY, SAVE_VERSION, type Style } from "../config";
 import type { GiftMode } from "../math/battle";
 import { OmegaNum } from "../math/hyper";
 import { migrate } from "./migrate";
@@ -66,6 +66,7 @@ export interface State {
   baseless: { mostChal4: number; points: number; pointMs: number; advancedShift: boolean; mostEight: number };
   records: { achievements: number[]; rows: number[]; bestLevel: number; ms: number };
   verse: Verse;
+  oracle: Oracle;
   playedMs: number;
   gameMs: number;
   lastTick: number;
@@ -107,6 +108,24 @@ export interface Verse {
   feups: number[];
   orbs: boolean[];
   orbExp: number;
+}
+
+export interface Oracle {
+  active: boolean;
+  rings: number;
+  folded: boolean;
+  folds: number;
+  cycles: number;
+  witnesses: number;
+  totalWitnesses: number;
+  ringWitnesses: number;
+  freq: number;
+  compress: number;
+  align: number;
+  focus: number;
+  phases: number[];
+  collapses: number;
+  alignments: number;
 }
 
 export interface Collapse {
@@ -179,6 +198,26 @@ function freshVerse(): Verse {
   };
 }
 
+export function freshOracle(active = false): Oracle {
+  return {
+    active,
+    rings: ORACLE.startRings,
+    folded: false,
+    folds: 0,
+    cycles: 0,
+    witnesses: 0,
+    totalWitnesses: 0,
+    ringWitnesses: 0,
+    freq: 0,
+    compress: 0,
+    align: 0,
+    focus: 0,
+    phases: new Array<number>(ORACLE.startRings).fill(0),
+    collapses: 0,
+    alignments: 0,
+  };
+}
+
 function perksOn(): Record<PerkId, boolean> {
   const on = {} as Record<PerkId, boolean>;
   for (const id of Object.keys(PERKS) as PerkId[]) on[id] = true;
@@ -247,6 +286,7 @@ export function fresh(): State {
     baseless: { mostChal4: 0, points: 0, pointMs: 0, advancedShift: false, mostEight: 0 },
     records: { achievements: [], rows: [1], bestLevel: 0, ms: 0 },
     verse: freshVerse(),
+    oracle: freshOracle(),
     playedMs: 0,
     gameMs: 0,
     lastTick: Date.now(),

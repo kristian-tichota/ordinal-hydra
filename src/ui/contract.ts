@@ -154,6 +154,18 @@ interface VerseCommands {
   toggleOrb(i: number): void;
 }
 
+/** The post-endgame Oracle machine: concentric limit rings and Ω_ω folding. */
+interface OracleCommands {
+  enterOracle(): void;
+  buyOracleFreq(): void;
+  buyOracleCompress(): void;
+  buyOracleAlign(): void;
+  setOracleFocus(ring: number): void;
+  buyOracleRing(): void;
+  foldOracle(): void;
+  debugEnterOracle(): void;
+}
+
 /** Switches, settings, theme, and saves. */
 interface OptionCommands {
   toggle(key: Switch): void;
@@ -182,7 +194,7 @@ interface DebugCommands {
 }
 
 /** Live state and the commands the interface invokes. */
-export interface Game extends MarkupCommands, BoosterCommands, ChallengeCommands, ArenaCommands, PuzzleCommands, PlaygroundCommands, DummyCommands, CollapseCommands, SingularityCommands, VerseCommands, OptionCommands, DebugCommands {
+export interface Game extends MarkupCommands, BoosterCommands, ChallengeCommands, ArenaCommands, PuzzleCommands, PlaygroundCommands, DummyCommands, CollapseCommands, SingularityCommands, VerseCommands, OracleCommands, OptionCommands, DebugCommands {
   s: State;
   /** Lets the hydra celebrate a notice shown at a screen point. */
   cheer(x: number, y: number): void;

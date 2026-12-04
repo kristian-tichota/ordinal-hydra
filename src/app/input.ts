@@ -1,7 +1,7 @@
 import { sound } from "../audio/sound";
 import { VIEW } from "../config";
 import { hasPerk } from "../game/arena";
-import { inChal, inVerse, psiMode } from "../game/rules";
+import { inChal, inOracle, inVerse, psiMode } from "../game/rules";
 import { HOTKEYS, type Hotkey, keyCode } from "../ui/ui";
 import type { HydraView } from "../view/hydra";
 import { CURIOUS, DREAD, FIGHT, GROW, HAPPY, type Interest, MEH } from "../view/mood";
@@ -72,6 +72,17 @@ export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: Per
     if (game.gardenShow.shown) return game.gardenShow.press(e.clientX, e.clientY);
     if (game.dummyShow.shown) return game.dummyShow.click(e.clientX, e.clientY);
     if (game.duelShow.active) return game.duelShow.hurry();
+    if (game.oracleShow.shown) {
+      const ring = game.oracleShow.ringAt(e.clientX, e.clientY);
+      if (ring > 0) {
+        game.setOracleFocus(ring);
+        sound.play("tick", e.clientX);
+        return;
+      }
+      view.poke(e.clientX, e.clientY);
+      sound.play("poke", e.clientX);
+      return;
+    }
     view.poke(e.clientX, e.clientY);
     sound.play("poke", e.clientX);
     game.successor();
@@ -125,7 +136,7 @@ export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: Per
     if (focused && (e.code === "Space" || e.code === "Enter")) return;
     if (e.code.startsWith("Digit")) return ui.tabKey(Number(e.code.slice(5)));
     const id = byCode.get(e.code);
-    if (!id || (inVerse(game.s) && FROZEN.has(id))) return;
+    if (!id || ((inVerse(game.s) || inOracle(game.s)) && FROZEN.has(id))) return;
     e.preventDefault();
     const repeatable = REPEATABLE.has(id) || (id === "markup" && psiRepeat());
     if (e.repeat && (!repeatable || !hasPerk(game.s, "holdRepeat") || e.timeStamp - lastRepeat < VIEW.holdRepeatMs)) return;

@@ -2,7 +2,8 @@ import type { Application, Ticker } from "pixi.js";
 import { VIEW } from "../config";
 import { canComplete } from "../game/actions";
 import { arenaOpen, wornMask } from "../game/arena";
-import { base, inVerse, psiMode } from "../game/rules";
+import { oracleTerm } from "../game/oracle";
+import { base, inOracle, inVerse, psiMode } from "../game/rules";
 import { type State, save } from "../game/state";
 import { offline, play } from "../game/tick";
 import { type B, cmp } from "../math/buchholz";
@@ -11,6 +12,7 @@ import { awayText, holdings } from "../ui/status";
 import { challengeIntensity } from "../view/challenge";
 import type { Fx } from "../view/fx";
 import type { HydraView } from "../view/hydra";
+import { HAPPY } from "../view/mood";
 import { type Manual, Pace, RESET, STEADY, TOUCHED } from "../view/pace";
 import type { PerfGraph } from "../view/perf";
 import { TreeBuf, buildNumber, buildPsi } from "../view/tree";
@@ -67,6 +69,7 @@ class Loop {
   private verseNext: B | null = null;
   private verseShown: B | null = null;
   private verseAt = -Infinity;
+  private oracleShown: B | null = null;
 
   constructor(
     private readonly app: Application,
@@ -161,11 +164,13 @@ class Loop {
     const { game, pace, view, pointer } = this;
     const s = game.s;
     const psi = psiMode(s);
-    const changed = inVerse(s) ? this.verseDue() : pace.step(s.ord, s.over, psi ? 3 : base(s), psi, dt, acted);
+    const inOr = inOracle(s);
+    const changed = inOr ? this.oracleDue(s) : inVerse(s) ? this.verseDue() : pace.step(s.ord, s.over, psi ? 3 : base(s), psi, dt, acted);
     this.stale ||= changed;
     const scene = this.scene();
     game.gardenShow.setShown(scene === GARDEN);
     game.dummyShow.setShown(scene === DUMMY);
+    game.oracleShow.setShown(scene === MAIN && inOr);
     view.world.visible = scene === MAIN || scene === DUEL;
     if (scene === MAIN && (game.dirty || this.stale)) {
       this.rebuild();
@@ -177,7 +182,18 @@ class Loop {
     else if (scene === GARDEN) game.gardenShow.update(dt, this.time, pointer.x, pointer.y);
     else if (scene === DUMMY) game.dummyShow.update(dt, pointer.x, pointer.y);
     else if (!game.duelShow.held) view.update(dt, (this.viewTime += dt), pointer.x, pointer.y);
+    if (scene === MAIN && inOr) {
+      const root = view.rootScreen();
+      game.oracleShow.update(s.oracle, dt, pointer.x, pointer.y, root.x, root.y, (x, y) => view.feel(HAPPY, 0.55, x, y, 0.9));
+    }
     this.fx.update(dt);
+  }
+
+  private oracleDue(s: State): boolean {
+    const next = oracleTerm(s.oracle);
+    if (this.oracleShown && cmp(next, this.oracleShown) === 0) return false;
+    this.oracleShown = next;
+    return true;
   }
 
   /** Takes the next Incrementyverse term once the rebuild gap has passed. */
@@ -192,7 +208,8 @@ class Loop {
   private rebuild(): void {
     const { pace, buf } = this;
     const s = this.game.s;
-    if (inVerse(s)) buildPsi(buf, termTree(this.verseShown ?? verseTerm(s.verse.ord)));
+    if (inOracle(s)) buildPsi(buf, termTree(this.oracleShown ?? oracleTerm(s.oracle)));
+    else if (inVerse(s)) buildPsi(buf, termTree(this.verseShown ?? verseTerm(s.verse.ord)));
     else if (pace.psi) buildPsi(buf, psiTree(pace.ord, pace.floor));
     else buildNumber(buf, pace.ord, pace.over, pace.base, pace.lump);
     this.view.apply(buf, true);
@@ -209,10 +226,10 @@ class Loop {
     if (game.gardenShow.open) game.gardenShow.sync(s);
     if (game.dummyShow.open) game.dummyShow.sync(s);
     game.fit();
-    const c = s.challenge;
-    view.setChallenge(c, canComplete(s), challengeIntensity(s));
-    view.setStrain(c > 0 || s.omega.active > 0);
-    view.setCharms(arenaOpen(s) ? wornMask(s) : 0);
+    const c = inOracle(s) ? 0 : s.challenge;
+    view.setChallenge(c, !inOracle(s) && canComplete(s), challengeIntensity(s));
+    view.setStrain(!inOracle(s) && (c > 0 || s.omega.active > 0));
+    view.setCharms(!inOracle(s) && arenaOpen(s) ? wornMask(s) : 0);
     s.lastTick = now;
   }
 

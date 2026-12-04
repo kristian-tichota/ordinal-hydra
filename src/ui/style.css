@@ -3409,3 +3409,18 @@ kbd {
 .metric .line.blank {
   visibility: hidden;
 }
+
+.oracle-page .bar {
+  margin-top: 4px;
+}
+
+.oracle-page .picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.oracle-page .note {
+  margin-top: 6px;
+  font-size: var(--small);
+}

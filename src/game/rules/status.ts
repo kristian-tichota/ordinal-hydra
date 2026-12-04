@@ -25,7 +25,12 @@ export const NINE = 9;
 
 /** True inside the Incrementyverse, where the main game is frozen. */
 export function inVerse(s: State): boolean {
-  return s.verse.active;
+  return s.verse.active && !s.oracle.active;
+}
+
+/** True inside the post-endgame Oracle stage, where earlier layers are hidden. */
+export function inOracle(s: State): boolean {
+  return s.oracle.active;
 }
 
 export function hasAleph(s: State, upgrade: number): boolean {

@@ -1,6 +1,6 @@
 import { CORE, SAVE_KEY } from "../../config";
 import { KNOBS, completionCap, setCompletions, setOmegaCompletions, solvePuzzles, winArena } from "../../game/debug";
-import { omegaComp } from "../../game/rules";
+import { inOracle, omegaComp } from "../../game/rules";
 import { type State, serialize } from "../../game/state";
 import type { Game } from "../contract";
 import { button, h, put, setHtmlOf, setOff, setShown, setValue } from "../dom";
@@ -137,7 +137,12 @@ function saves(root: HTMLElement, game: Game): (s: State) => void {
     if (text) replace(game, text);
   });
   line(sec.box, "Snapshot", take, restore);
-  return () => {
+  const enterOracleBtn = button("Enter Ω₃", () => {
+    write(UNDO_KEY, serialize(game.s));
+    game.debugEnterOracle();
+  });
+  line(sec.box, "Post-Endgame", enterOracleBtn);
+  return (s) => {
     if (!asked) {
       asked = true;
       void import("../../config/checkpoints.json?raw").then((m) => fill(m.default));
@@ -145,6 +150,7 @@ function saves(root: HTMLElement, game: Game): (s: State) => void {
     setOff(load, list === null);
     setOff(undo, !holds(UNDO_KEY));
     setOff(restore, !holds(SNAP_KEY));
+    enterOracleBtn.textContent = inOracle(s) ? "Reset Ω₃" : "Enter Ω₃";
   };
 }
 

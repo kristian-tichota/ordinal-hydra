@@ -8,7 +8,9 @@ import type { DummyAction, DummyInfo, DummyMenu } from "../game/dummy";
 import { type Run, type Weapon, nextPuzzle, puzzleOpen } from "../game/puzzles";
 import * as tree from "../game/tree";
 import * as omega from "../game/omega";
-import { canMarkup, singLevel, spentBoosters } from "../game/rules";
+import * as oracle from "../game/oracle";
+import { startOracleDebug } from "../game/debug";
+import { canMarkup, inOracle, singLevel, spentBoosters } from "../game/rules";
 import * as sing from "../game/singularity";
 import { type State, deserialize, exportSave, fresh, importSave, save } from "../game/state";
 import { away } from "../game/tick";
@@ -25,6 +27,7 @@ import type { GardenShow } from "../view/garden";
 import type { Pace } from "../view/pace";
 import type { HydraView } from "../view/hydra";
 import { EXCITED } from "../view/mood";
+import type { OracleShow } from "../view/oracle";
 import type { PuzzleShow } from "../view/puzzle";
 
 const NOTATIONS = 3;
@@ -39,6 +42,7 @@ export class Controller implements Game {
   puzzleShow!: PuzzleShow;
   gardenShow!: GardenShow;
   dummyShow!: DummyShow;
+  oracleShow!: OracleShow;
   pace: Pace | null = null;
   private dummyWatcher: (() => void) | null = null;
 
@@ -57,6 +61,7 @@ export class Controller implements Game {
     this.puzzleShow.setTheme(this.s.settings.dark);
     this.gardenShow.setTheme(this.s.settings.dark);
     this.dummyShow.setTheme(this.s.settings.dark);
+    this.oracleShow.setTheme(this.s.settings.dark);
   };
 
   fit = (): void => {
@@ -71,7 +76,12 @@ export class Controller implements Game {
       const top = Math.min(v.y + v.h * 0.5, Math.max(v.y, box.getBoundingClientRect().bottom));
       this.puzzleShow.setViewport(v.x, top, v.w, v.y + v.h - top);
     }
-    this.view.setViewport(v.x, v.y, v.w, v.h);
+    if (inOracle(this.s)) {
+      const hv = this.oracleShow.setViewport(v);
+      this.view.setViewport(hv.x, hv.y, hv.w, hv.h);
+    } else {
+      this.view.setViewport(v.x, v.y, v.w, v.h);
+    }
     this.duelShow.fit();
   };
 
@@ -97,10 +107,12 @@ export class Controller implements Game {
   private reload(next: State): void {
     this.puzzleLeave();
     this.gardenShow.reset();
+    this.oracleShow.reset();
     this.s = next;
     if (this.gardenShow.open) this.gardenShow.sync(next);
     this.applyTheme();
     this.dirty = true;
+    if (inOracle(next)) this.ui.showTab(TAB.oracle);
   }
 
   private redraw(changed: boolean): void {
@@ -350,6 +362,42 @@ export class Controller implements Game {
   fractalShift = (): void => void verse.fractalShift(this.s);
   buyFractalUpgrade = (i: number): void => void verse.buyFractalUpgrade(this.s, i);
   toggleOrb = (i: number): void => void verse.toggleOrb(this.s, i);
+
+  enterOracle = (): void => {
+    if (!oracle.enterOracle(this.s)) return;
+    this.oracleShow.reset();
+    this.dirty = true;
+    this.ui.showTab(TAB.oracle);
+    this.fit();
+  };
+
+  debugEnterOracle = (): void => {
+    const reset = inOracle(this.s);
+    startOracleDebug(this.s);
+    this.oracleShow.reset();
+    this.dirty = true;
+    this.ui.showTab(TAB.oracle);
+    this.fit();
+    this.ui.toast(reset ? "Oracle reset · Ω₃" : "Oracle · Ω₃", "oracle");
+  };
+
+  buyOracleFreq = (): void => void oracle.buyOracleFreq(this.s);
+  buyOracleCompress = (): void => void oracle.buyOracleCompress(this.s);
+  buyOracleAlign = (): void => void oracle.buyOracleAlign(this.s);
+  setOracleFocus = (ring: number): void => void oracle.setOracleFocus(this.s, ring);
+
+  buyOracleRing = (): void => {
+    if (!oracle.buyOracleRing(this.s)) return;
+    this.dirty = true;
+    this.ui.toast(`Ring Ω${this.s.oracle.rings}`, "oracle-ring");
+  };
+
+  foldOracle = (): void => {
+    if (!oracle.foldOracle(this.s)) return;
+    this.oracleShow.reset();
+    this.dirty = true;
+    this.ui.toast(`Limit Fold ${this.s.oracle.folds} · Ωω`, "oracle-fold");
+  };
 
   toggle = (key: Switch): void => {
     const s = this.s;
