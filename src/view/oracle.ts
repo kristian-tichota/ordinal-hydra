@@ -1,6 +1,6 @@
 import { BitmapText, Container, Graphics } from "pixi.js";
 import { ORACLE, SOLARIZED } from "../config";
-import { carryBase, focusUnlocked, focusZone, oracleProgress, ringSpeed } from "../game/oracle";
+import { carryBase, cycleRate, focusUnlocked, focusZone, oracleProgress, ringSpeed } from "../game/oracle";
 import type { Oracle } from "../game/state";
 import type { Box } from "../ui/contract";
 import { TAU } from "./num";
@@ -9,7 +9,7 @@ interface Pulse {
   t: number;
 }
 
-const PULSE_SPEED = 1.15;
+const PULSE_SPEED = 1.05;
 const PULSE_MIN_GAP = 0.28;
 const MAX_PULSES = 8;
 const ALIGN_FADE = 2.6;
@@ -19,13 +19,11 @@ const MACHINE_SHARE = 0.35;
 const TOP_SHARE = 0.34;
 const FLOW_LO = 0.85;
 const FLOW_HI = 3.0;
-const SUB_TICKS = 5;
-const LIMIT_COMB = 8;
-
-function evalQuad(p0: number, p1: number, p2: number, t: number): number {
-  const u = 1 - t;
-  return u * u * p0 + 2 * u * t * p1 + t * t * p2;
-}
+const OMEGA_STEPS = 28;
+const ECHO_RINGS = 4;
+const CABLE_PTS = 48;
+const CABLE_RIBS = 24;
+const TRICKLE_COUNT = 4;
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
@@ -36,15 +34,25 @@ function smoothstep(lo: number, hi: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/** Concentric Limit Rings and ψ₀ collapse conduit rendered beside the main hydra. */
+function cubic(p0: number, p1: number, p2: number, p3: number, t: number): number {
+  const u = 1 - t;
+  return u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3;
+}
+
+/** Concentric Limit Rings and alive floor-routed ψ₀ cable beside the main hydra. */
 export class OracleShow {
   readonly layer = new Container();
   private readonly gfx = new Graphics();
   private readonly coreLabel: BitmapText;
   private readonly psiLabel: BitmapText;
   private readonly pulses: Pulse[] = [];
+  private readonly cableX = new Float32Array(CABLE_PTS + 1);
+  private readonly cableY = new Float32Array(CABLE_PTS + 1);
+  private readonly cableDist = new Float32Array(CABLE_PTS + 1);
   private dark = false;
   private onStage = false;
+  private vx = 0;
+  private vy = 0;
   private vw = 0;
   private vh = 0;
   private wide = true;
@@ -103,21 +111,23 @@ export class OracleShow {
 
   /** Stores the stage bounds and returns the companion rectangle for the main hydra. */
   setViewport(v: Box): Box {
+    this.vx = v.x;
+    this.vy = v.y;
     this.vw = v.w;
     this.vh = v.h;
     this.wide = v.w >= WIDE_MIN_W && v.w >= v.h * WIDE_RATIO;
     if (this.wide) {
       const mw = v.w * MACHINE_SHARE;
-      this.cx = v.x + mw * 0.48;
-      this.cy = v.y + v.h * 0.54;
-      this.maxR = Math.max(42, Math.min(mw * 0.38, v.h * 0.27));
+      this.cx = v.x + mw * 0.46;
+      this.cy = v.y + v.h * 0.52;
+      this.maxR = Math.max(42, Math.min(mw * 0.37, v.h * 0.27));
       this.minR = Math.max(18, this.maxR * 0.26);
       return { x: v.x + mw, y: v.y, w: v.w - mw, h: v.h };
     }
     const mh = v.h * TOP_SHARE;
     this.cx = v.x + v.w * 0.5;
-    this.cy = v.y + mh * 0.50;
-    this.maxR = Math.max(36, Math.min(v.w * 0.26, mh * 0.38));
+    this.cy = v.y + mh * 0.5;
+    this.maxR = Math.max(36, Math.min(v.w * 0.26, mh * 0.37));
     this.minR = Math.max(16, this.maxR * 0.26);
     return { x: v.x, y: v.y + mh, w: v.w, h: v.h - mh };
   }
@@ -145,7 +155,77 @@ export class OracleShow {
     return bestDist <= Math.max(10, this.bandW * 0.85) ? best : 0;
   }
 
-  /** Draws harmonic concentric rings, ω-meridian, and ψ₀ collapse conduit. */
+  private sampleCable(outX: number, outY: number, hydraX: number, hydraY: number): { midFrac: number; midX: number; midY: number } {
+    const floorY = Math.min(this.vy + this.vh - 28, hydraY - 2);
+    const sway = Math.sin(this.visualTime * 1.15) * 2.0;
+    const endX = hydraX - 8;
+    const endY = hydraY + 2;
+
+    let dropX: number;
+    if (this.wide) {
+      dropX = Math.min(outX + 24, Math.max(outX + 12, hydraX - 130));
+    } else {
+      dropX = Math.min(this.vx + this.vw - 24, Math.max(outX + 20, this.cx + this.maxR + 28));
+    }
+
+    const seg1 = Math.floor(CABLE_PTS * 0.44);
+    const seg2 = Math.floor(CABLE_PTS * 0.88);
+    const joinX = this.wide ? dropX + 34 : dropX - 34;
+    const entryX = this.wide ? Math.max(joinX + 36, endX - 28) : endX + 28;
+    const midY = floorY + sway;
+
+    for (let i = 0; i <= CABLE_PTS; i++) {
+      if (i <= seg1) {
+        const t = i / seg1;
+        this.cableX[i] = cubic(outX, dropX + (this.wide ? 8 : 10), dropX - (this.wide ? 6 : -6), joinX, t);
+        this.cableY[i] = cubic(outY, outY + 6, midY, midY, t);
+      } else if (i <= seg2) {
+        const t = (i - seg1) / (seg2 - seg1);
+        const sag = Math.sin(t * Math.PI) * 2.5;
+        this.cableX[i] = lerp(joinX, entryX, t);
+        this.cableY[i] = midY + sag;
+      } else {
+        const t = (i - seg2) / (CABLE_PTS - seg2);
+        const sx = this.cableX[seg2];
+        const sy = this.cableY[seg2];
+        this.cableX[i] = cubic(sx, lerp(sx, endX, 0.55), endX - (this.wide ? 6 : -6), endX, t);
+        this.cableY[i] = cubic(sy, sy, endY + 2, endY, t);
+      }
+    }
+
+    this.cableDist[0] = 0;
+    for (let i = 1; i <= CABLE_PTS; i++) {
+      this.cableDist[i] = this.cableDist[i - 1] + Math.hypot(this.cableX[i] - this.cableX[i - 1], this.cableY[i] - this.cableY[i - 1]);
+    }
+    const total = Math.max(1, this.cableDist[CABLE_PTS]);
+    for (let i = 1; i <= CABLE_PTS; i++) this.cableDist[i] /= total;
+
+    const midIdx = Math.round((seg1 + seg2) * 0.5);
+    return { midFrac: this.cableDist[midIdx], midX: this.cableX[midIdx], midY: this.cableY[midIdx] };
+  }
+
+  private cablePointAt(frac: number): { x: number; y: number; tx: number; ty: number } {
+    const f = Math.max(0, Math.min(1, frac));
+    let i = 1;
+    while (i < CABLE_PTS && this.cableDist[i] < f) i++;
+    const d0 = this.cableDist[i - 1];
+    const d1 = this.cableDist[i];
+    const u = d1 > d0 ? (f - d0) / (d1 - d0) : 0;
+    const x = lerp(this.cableX[i - 1], this.cableX[i], u);
+    const y = lerp(this.cableY[i - 1], this.cableY[i], u);
+    const dx = this.cableX[i] - this.cableX[i - 1];
+    const dy = this.cableY[i] - this.cableY[i - 1];
+    const len = Math.hypot(dx, dy) || 1;
+    return { x, y, tx: dx / len, ty: dy / len };
+  }
+
+  private strokeCableRange(g: Graphics, fromIdx: number, toIdx: number, width: number, color: number, alpha: number, offY = 0): void {
+    g.moveTo(this.cableX[fromIdx], this.cableY[fromIdx] + offY);
+    for (let i = fromIdx + 1; i <= toIdx; i++) g.lineTo(this.cableX[i], this.cableY[i] + offY);
+    g.stroke({ width, color, alpha, cap: "round", join: "round" });
+  }
+
+  /** Draws harmonic infinite concentric rings, ω-meridian, and floor-routed alive ψ₀ cable. */
   update(o: Oracle, dt: number, speedScale: number, pointerX: number, pointerY: number, hydraX: number, hydraY: number, onArrive?: (x: number, y: number) => void): void {
     if (!this.onStage || this.vw <= 0 || this.vh <= 0) return;
     this.ringCount = o.rings;
@@ -188,15 +268,14 @@ export class OracleShow {
     const bg = this.dark ? SOLARIZED.base03 : SOLARIZED.base3;
     const track = this.dark ? SOLARIZED.base02 : SOLARIZED.base2;
     const line = this.dark ? SOLARIZED.base01 : SOLARIZED.base1;
-    const bandW = Math.max(6, Math.min(18, (this.maxR - this.minR) / (o.rings + 1.8)));
+    const jacket = this.dark ? SOLARIZED.base02 : SOLARIZED.base00;
+    const jacketEdge = this.dark ? SOLARIZED.base01 : SOLARIZED.base01;
+    const bandW = Math.max(6, Math.min(17, (this.maxR - this.minR) / (o.rings + 1.8)));
     this.bandW = bandW;
-
-    const outX = this.cx + this.maxR + bandW * 0.5 + 10;
+    const innerHalf = bandW * 0.5;
+    const strokeW = Math.max(2, bandW - 3.5);
+    const outX = this.cx + this.maxR + innerHalf + 15;
     const outY = this.cy;
-
-    g.moveTo(this.cx + this.minR * 0.72, this.cy);
-    g.lineTo(outX, this.cy);
-    g.stroke({ width: 2 + this.alignFlash * 2.2, color: SOLARIZED.yellow, alpha: 0.75 + this.alignFlash * 0.25 });
 
     const coreR = this.minR * 0.72;
     g.circle(this.cx, this.cy, coreR);
@@ -214,8 +293,12 @@ export class OracleShow {
 
     const zone = focusZone(o);
     const prog = oracleProgress(o);
-    const innerHalf = bandW * 0.5;
-    const strokeW = Math.max(2, bandW - 3.5);
+
+    for (let e = 1; e <= ECHO_RINGS; e++) {
+      const er = this.maxR + innerHalf + 11 * (1 - Math.pow(0.56, e));
+      g.circle(this.cx, this.cy, er);
+      g.stroke({ width: Math.max(0.55, 1.2 - e * 0.18), color: SOLARIZED.violet, alpha: Math.max(0.05, 0.30 - e * 0.065) });
+    }
 
     for (let k = 1; k <= o.rings; k++) {
       const r = this.radiusOf(k, o.rings);
@@ -241,37 +324,33 @@ export class OracleShow {
       g.circle(this.cx, this.cy, r - innerHalf);
       g.stroke({ width: 1, color: line, alpha: 0.35 });
 
+      const horizonStart = TAU - 0.55;
+      g.moveTo(this.cx + Math.cos(horizonStart) * r, this.cy + Math.sin(horizonStart) * r);
+      g.arc(this.cx, this.cy, r, horizonStart, TAU - 0.01);
+      g.stroke({ width: Math.max(1.5, strokeW * 0.75), color: SOLARIZED.yellow, alpha: 0.13 + this.alignFlash * 0.18 });
+
+      for (let m = 1; m <= OMEGA_STEPS; m++) {
+        const u = 1 - Math.pow(0.8, m);
+        const ang = u * TAU;
+        const cm = Math.cos(ang);
+        const sm = Math.sin(ang);
+        const nearLimit = m >= 10;
+        const reach = nearLimit ? 0.92 : 0.55 + m * 0.03;
+        g.moveTo(this.cx + cm * (r - innerHalf * reach), this.cy + sm * (r - innerHalf * reach));
+        g.lineTo(this.cx + cm * (r + innerHalf * reach), this.cy + sm * (r + innerHalf * reach));
+        const col = nearLimit ? SOLARIZED.yellow : line;
+        const alpha = nearLimit ? Math.min(0.75, 0.20 + (m - 9) * 0.032) : Math.max(0.18, 0.45 - m * 0.02);
+        g.stroke({ width: nearLimit ? 0.7 : 0.85, color: col, alpha });
+      }
+
       const segSpan = TAU / ticks;
       for (let t = 0; t < ticks; t++) {
         const a0 = t * segSpan;
         const c0 = Math.cos(a0);
         const s0 = Math.sin(a0);
         g.moveTo(this.cx + c0 * (r - innerHalf), this.cy + s0 * (r - innerHalf));
-        g.lineTo(this.cx + c0 * (r + innerHalf), this.cy + s0 * (r + innerHalf));
-        g.stroke({ width: t === 0 ? 1.8 : 1.15, color: t === 0 ? SOLARIZED.yellow : line, alpha: t === 0 ? 0.88 : 0.6 });
-
-        for (let m = 1; m <= SUB_TICKS; m++) {
-          const u = 1 - Math.pow(0.54, m);
-          const ang = a0 + u * segSpan;
-          const cm = Math.cos(ang);
-          const sm = Math.sin(ang);
-          const tickIn = r - innerHalf * (0.38 + 0.08 * m);
-          const tickOut = r + innerHalf * (0.38 + 0.08 * m);
-          g.moveTo(this.cx + cm * tickIn, this.cy + sm * tickIn);
-          g.lineTo(this.cx + cm * tickOut, this.cy + sm * tickOut);
-          g.stroke({ width: 0.75, color: line, alpha: Math.max(0.14, 0.46 - m * 0.06) });
-        }
-      }
-
-      const combStart = TAU - Math.min(segSpan * 0.45, 0.85);
-      for (let m = 1; m <= LIMIT_COMB; m++) {
-        const u = 1 - Math.pow(0.56, m);
-        const ang = lerp(combStart, TAU - 0.015, u);
-        const cm = Math.cos(ang);
-        const sm = Math.sin(ang);
-        g.moveTo(this.cx + cm * (r - innerHalf * 0.85), this.cy + sm * (r - innerHalf * 0.85));
-        g.lineTo(this.cx + cm * (r + innerHalf * 0.85), this.cy + sm * (r + innerHalf * 0.85));
-        g.stroke({ width: 0.7, color: SOLARIZED.yellow, alpha: Math.min(0.7, 0.22 + m * 0.055) });
+        g.lineTo(this.cx + c0 * (r + innerHalf + (t === 0 ? 0 : 1.5)), this.cy + s0 * (r + innerHalf + (t === 0 ? 0 : 1.5)));
+        g.stroke({ width: t === 0 ? 2 : 1.35, color: t === 0 ? SOLARIZED.yellow : borderCol, alpha: t === 0 ? 0.92 : 0.72 });
       }
 
       if (flow > 0.01) {
@@ -304,6 +383,15 @@ export class OracleShow {
         g.arc(this.cx, this.cy, r, 0, sweep);
         g.stroke({ width: strokeW, color: arcCol, alpha: (k === 1 ? 0.5 : 0.38) * discreteAlpha });
 
+        if (phase > 0.62) {
+          const zenoGlow = smoothstep(0.62, 0.98, phase);
+          for (let e = 1; e <= 3; e++) {
+            const ea = Math.max(0, sweep - e * (0.14 - zenoGlow * 0.08));
+            g.circle(this.cx + Math.cos(ea) * r, this.cy + Math.sin(ea) * r, Math.max(1.4, 2.8 - e * 0.55));
+            g.fill({ color: SOLARIZED.yellow, alpha: (0.65 - e * 0.16) * zenoGlow * discreteAlpha });
+          }
+        }
+
         const bx = this.cx + Math.cos(sweep) * r;
         const by = this.cy + Math.sin(sweep) * r;
         g.circle(bx, by, isFocus ? 4.2 : 3.3);
@@ -311,51 +399,86 @@ export class OracleShow {
       }
     }
 
-    const haloR = this.maxR + innerHalf + 5;
+    const haloR = this.maxR + innerHalf + 13;
     if (prog > 0.005) {
       g.moveTo(this.cx + haloR, this.cy);
       g.arc(this.cx, this.cy, haloR, 0, prog * TAU);
-      g.stroke({ width: 2, color: prog >= 0.99 ? SOLARIZED.yellow : SOLARIZED.cyan, alpha: 0.65 });
+      g.stroke({ width: 2, color: prog >= 0.99 ? SOLARIZED.yellow : SOLARIZED.cyan, alpha: 0.72 });
     }
 
-    const inX = hydraX;
-    const inY = hydraY;
-    const midX = this.wide ? lerp(outX, inX, 0.45) : this.cx;
-    const midY = this.wide ? lerp(outY, inY, 0.35) : lerp(this.cy + haloR + 8, inY, 0.42);
-    const startX = this.wide ? outX : this.cx;
-    const startY = this.wide ? outY : this.cy + haloR + 6;
-    const c1x = this.wide ? lerp(startX, midX, 0.55) : startX;
-    const c1y = this.wide ? startY : lerp(startY, midY, 0.55);
-    const c2x = this.wide ? lerp(midX, inX, 0.45) : midX;
-    const c2y = this.wide ? inY : lerp(midY, inY, 0.45);
+    g.moveTo(this.cx + coreR, this.cy);
+    g.lineTo(outX, this.cy);
+    g.stroke({ width: 5.5 + this.alignFlash * 3.5, color: SOLARIZED.yellow, alpha: 0.16 + this.alignFlash * 0.24 });
+    g.moveTo(this.cx + coreR, this.cy);
+    g.lineTo(outX, this.cy);
+    g.stroke({ width: 2 + this.alignFlash * 1.4, color: SOLARIZED.yellow, alpha: 0.92 });
 
+    const { midFrac, midX, midY } = this.sampleCable(outX, outY, hydraX, hydraY);
+    const midIdx = Math.max(1, Math.min(CABLE_PTS - 1, Math.round(midFrac * CABLE_PTS)));
     const outerFlow = smoothstep(FLOW_LO, FLOW_HI, ringSpeed(o, o.rings) * Math.max(0, speedScale));
-    const conduitAlpha = 0.42 + 0.35 * outerFlow;
-    g.moveTo(startX, startY);
-    g.quadraticCurveTo(c1x, c1y, midX, midY);
-    g.stroke({ width: 2 + outerFlow, color: SOLARIZED.violet, alpha: conduitAlpha });
+    const trickleRate = 0.24 + 0.07 * Math.min(4, Math.log10(1 + cycleRate(o) * Math.max(0.1, speedScale)));
 
-    g.moveTo(midX, midY);
-    g.quadraticCurveTo(c2x, c2y, inX, inY);
-    g.stroke({ width: 2 + outerFlow, color: SOLARIZED.cyan, alpha: conduitAlpha });
+    this.strokeCableRange(g, 0, CABLE_PTS, 9, this.dark ? 0x000000 : SOLARIZED.base01, this.dark ? 0.34 : 0.12, 3);
+    this.strokeCableRange(g, 0, CABLE_PTS, 8.2, jacketEdge, this.dark ? 0.75 : 0.55);
+    this.strokeCableRange(g, 0, CABLE_PTS, 6.2, jacket, 0.92);
 
-    let midGlow = outerFlow * 0.6;
-    for (const pl of this.pulses) midGlow = Math.max(midGlow, Math.max(0, 1 - Math.abs(pl.t - 0.5) * 6));
-    const lensR = 16 + midGlow * 3.5;
+    for (let r = 1; r < CABLE_RIBS; r++) {
+      const pt = this.cablePointAt(r / CABLE_RIBS);
+      const nx = -pt.ty;
+      const ny = pt.tx;
+      g.moveTo(pt.x - nx * 3.1, pt.y - ny * 3.1);
+      g.lineTo(pt.x + nx * 3.1, pt.y + ny * 3.1);
+      g.stroke({ width: 1, color: bg, alpha: 0.34 });
+    }
+
+    const coreAlpha = 0.55 + 0.35 * outerFlow + 0.08 * Math.sin(this.visualTime * 2.4);
+    this.strokeCableRange(g, 0, midIdx, 2.4 + outerFlow * 0.7, SOLARIZED.violet, coreAlpha);
+    this.strokeCableRange(g, midIdx, CABLE_PTS, 2.4 + outerFlow * 0.7, SOLARIZED.cyan, coreAlpha);
+
+    g.circle(outX, outY, 5.2);
+    g.fill({ color: jacket, alpha: 0.98 });
+    g.stroke({ width: 1.5, color: SOLARIZED.yellow, alpha: 0.9 });
+
+    for (let i = 0; i < TRICKLE_COUNT; i++) {
+      const f = (this.visualTime * trickleRate + i / TRICKLE_COUNT) % 1;
+      const pt = this.cablePointAt(f);
+      const col = f >= midFrac ? SOLARIZED.cyan : SOLARIZED.violet;
+      g.circle(pt.x, pt.y, 4.2);
+      g.fill({ color: col, alpha: 0.16 + 0.14 * outerFlow });
+      g.circle(pt.x, pt.y, 2.0);
+      g.fill({ color: col, alpha: 0.72 + 0.2 * outerFlow });
+    }
+
+    let midGlow = outerFlow * 0.55;
+    for (const pl of this.pulses) {
+      midGlow = Math.max(midGlow, Math.max(0, 1 - Math.abs(pl.t - midFrac) * 6));
+    }
+
+    const lensR = 16 + midGlow * 3.2;
+    if (midGlow > 0.05) {
+      g.circle(midX, midY, lensR + 4 + midGlow * 5);
+      g.stroke({ width: 1.5, color: SOLARIZED.cyan, alpha: 0.25 * midGlow });
+    }
+    g.circle(midX, midY, lensR + 2.5);
+    g.fill({ color: jacket, alpha: 0.92 });
     g.circle(midX, midY, lensR);
-    g.fill({ color: bg, alpha: 0.96 });
-    g.stroke({ width: 2, color: midGlow > 0.1 ? SOLARIZED.cyan : SOLARIZED.violet, alpha: 0.9 });
+    g.fill({ color: bg, alpha: 0.98 });
+    g.stroke({ width: 2, color: midGlow > 0.15 ? SOLARIZED.cyan : SOLARIZED.violet, alpha: 0.92 });
     this.psiLabel.position.set(midX, midY);
 
     for (const pl of this.pulses) {
-      const post = pl.t >= 0.5;
-      const u = post ? (pl.t - 0.5) * 2 : pl.t * 2;
-      const px = post ? evalQuad(midX, c2x, inX, u) : evalQuad(startX, c1x, midX, u);
-      const py = post ? evalQuad(midY, c2y, inY, u) : evalQuad(startY, c1y, midY, u);
+      const post = pl.t >= midFrac;
       const col = post ? SOLARIZED.cyan : SOLARIZED.violet;
-      g.circle(px, py, 9.5);
-      g.fill({ color: col, alpha: 0.22 });
-      g.circle(px, py, 4.6);
+      for (let tail = 3; tail >= 1; tail--) {
+        const tf = Math.max(0, pl.t - tail * 0.022);
+        const tp = this.cablePointAt(tf);
+        g.circle(tp.x, tp.y, Math.max(1.5, 4.2 - tail * 0.8));
+        g.fill({ color: col, alpha: 0.34 - tail * 0.08 });
+      }
+      const pt = this.cablePointAt(pl.t);
+      g.circle(pt.x, pt.y, 10.5);
+      g.fill({ color: col, alpha: 0.24 });
+      g.circle(pt.x, pt.y, 4.8);
       g.fill({ color: col, alpha: 0.98 });
     }
   }
