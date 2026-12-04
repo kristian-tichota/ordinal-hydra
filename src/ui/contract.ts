@@ -1,5 +1,6 @@
 import type { Lever } from "../game/singularity";
 import type { State } from "../game/state";
+import type { B } from "../math/buchholz";
 import type { Ability, Lesson, PerkId, Seat, Style } from "../config";
 import type { GiftMode, Rules } from "../math/battle";
 import type { Run, Weapon } from "../game/puzzles";
@@ -175,6 +176,8 @@ interface OptionCommands {
   cycleSound(): void;
   /** The ordinal the hydra shows: the live one, steadied through fast resets. */
   shownOrd(): number;
+  /** Active animated Buchholz term during an Oracle transition, or null. */
+  shownOracleTerm(): B | null;
   toggleTheme(): void;
   exportSave(): string;
   importSave(text: string): boolean;

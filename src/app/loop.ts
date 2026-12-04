@@ -2,7 +2,7 @@ import type { Application, Ticker } from "pixi.js";
 import { VIEW } from "../config";
 import { canComplete } from "../game/actions";
 import { arenaOpen, wornMask } from "../game/arena";
-import { oracleTerm } from "../game/oracle";
+import { type CyclicFrame, adaptiveSteps, cyclicSequence, denseLadder, oracleBase, oracleTerm, outerPeriod, transitionDuration } from "../game/oracle";
 import { base, inOracle, inVerse, psiMode } from "../game/rules";
 import { type State, save } from "../game/state";
 import { offline, play } from "../game/tick";
@@ -12,7 +12,7 @@ import { awayText, holdings } from "../ui/status";
 import { challengeIntensity } from "../view/challenge";
 import type { Fx } from "../view/fx";
 import type { HydraView } from "../view/hydra";
-import { HAPPY } from "../view/mood";
+import { EXCITED, HAPPY } from "../view/mood";
 import { type Manual, Pace, RESET, STEADY, TOUCHED } from "../view/pace";
 import type { PerfGraph } from "../view/perf";
 import { TreeBuf, buildNumber, buildPsi } from "../view/tree";
@@ -70,6 +70,17 @@ class Loop {
   private verseShown: B | null = null;
   private verseAt = -Infinity;
   private oracleShown: B | null = null;
+  private oracleLabelBase = 10;
+  private oracleAnim: {
+    mode: "expand" | "cyclic";
+    ring: number;
+    elapsed: number;
+    duration: number;
+    steps: readonly number[];
+    cyclic: readonly CyclicFrame[];
+    shownIdx: number;
+    compressed: boolean;
+  } | null = null;
 
   constructor(
     private readonly app: Application,
@@ -165,6 +176,20 @@ class Loop {
     const s = game.s;
     const psi = psiMode(s);
     const inOr = inOracle(s);
+    const labelBase = inOr ? oracleBase(s.oracle) : 10;
+    if (labelBase !== this.oracleLabelBase) {
+      this.oracleLabelBase = labelBase;
+      view.setLabelBase(labelBase);
+    }
+    if (!inOr && this.oracleAnim) {
+      this.oracleAnim = null;
+      game.oracleDisplayTerm = null;
+    }
+    if (inOr && game.pendingOracleTransition) {
+      const req = game.pendingOracleTransition;
+      game.pendingOracleTransition = null;
+      this.beginOracleAnim(req.mode, req.ring, req.mode === "cyclic" ? 8 : outerPeriod(s.oracle));
+    }
     const changed = inOr ? this.oracleDue(s) : inVerse(s) ? this.verseDue() : pace.step(s.ord, s.over, psi ? 3 : base(s), psi, dt, acted);
     this.stale ||= changed;
     const scene = this.scene();
@@ -172,7 +197,10 @@ class Loop {
     game.dummyShow.setShown(scene === DUMMY);
     game.oracleShow.setShown(scene === MAIN && inOr);
     view.world.visible = scene === MAIN || scene === DUEL;
-    if (scene === MAIN && (game.dirty || this.stale)) {
+    if (scene === MAIN && inOr && this.oracleAnim) {
+      this.stepOracleAnim(s, dt);
+    }
+    if (scene === MAIN && !this.oracleAnim && (game.dirty || this.stale)) {
       this.rebuild();
       game.dirty = false;
       this.stale = false;
@@ -184,12 +212,100 @@ class Loop {
     else if (!game.duelShow.held) view.update(dt, (this.viewTime += dt), pointer.x, pointer.y);
     if (scene === MAIN && inOr) {
       const root = view.rootScreen();
-      game.oracleShow.update(s.oracle, dt, pointer.x, pointer.y, root.x, root.y, (x, y) => view.feel(HAPPY, 0.55, x, y, 0.9));
+      game.oracleShow.update(s.oracle, dt, pointer.x, pointer.y, root.x, root.y, (x, y) => {
+        if (!this.oracleAnim) {
+          this.beginOracleAnim("expand", s.oracle.rings, outerPeriod(s.oracle));
+        } else {
+          view.feel(HAPPY, 0.55, x, y, 0.9);
+        }
+      });
     }
     this.fx.update(dt);
   }
 
+  private beginOracleAnim(mode: "expand" | "cyclic", ring: number, periodSec: number): void {
+    const duration = transitionDuration(periodSec, mode);
+    const steps = mode === "expand" ? adaptiveSteps(periodSec, "expand") : [];
+    const cyclic = mode === "cyclic" ? cyclicSequence(ring, periodSec) : [];
+    const first = mode === "cyclic" ? cyclic[0].term : denseLadder(ring)[steps[0]];
+    this.oracleAnim = { mode, ring, elapsed: 0, duration, steps, cyclic, shownIdx: 0, compressed: false };
+    this.applyOracleTerm(first);
+  }
+
+  private applyOracleTerm(term: B): void {
+    this.oracleShown = term;
+    this.game.oracleDisplayTerm = term;
+    buildPsi(this.buf, termTree(term));
+    this.view.apply(this.buf, true);
+  }
+
+  private burstInward(stride: number, size: number): void {
+    const root = this.view.rootScreen();
+    this.view.collectHeads();
+    for (let i = 0; i < this.view.popCount; i += stride) {
+      this.fx.pop(this.view.popX[i], this.view.popY[i], size, this.view.popTint[i], root.x, root.y, 1);
+    }
+  }
+
+  private stepOracleAnim(s: State, dt: number): void {
+    const anim = this.oracleAnim;
+    if (!anim) return;
+    anim.elapsed += dt;
+    const total = anim.duration;
+    if (anim.mode === "cyclic") {
+      const waveEnd = total * 0.88;
+      if (anim.elapsed < waveEnd) {
+        const idx = Math.min(anim.cyclic.length - 1, Math.floor((anim.elapsed / waveEnd) * anim.cyclic.length));
+        if (idx > anim.shownIdx) {
+          anim.shownIdx = idx;
+          const frame = anim.cyclic[idx];
+          if (frame.fold) this.burstInward(2, 10);
+          this.applyOracleTerm(frame.term);
+        }
+        return;
+      }
+    } else {
+      const expandEnd = total * 0.72;
+      const holdEnd = total * 0.88;
+      if (anim.elapsed < expandEnd) {
+        const idx = Math.min(anim.steps.length - 1, Math.floor((anim.elapsed / expandEnd) * anim.steps.length));
+        if (idx > anim.shownIdx) {
+          anim.shownIdx = idx;
+          this.applyOracleTerm(denseLadder(anim.ring)[anim.steps[idx]]);
+          if (idx === anim.steps.length - 1) {
+            const root = this.view.rootScreen();
+            this.view.feel(EXCITED, 0.7, root.x, root.y - 36, 0.8);
+          }
+        }
+        return;
+      }
+      if (anim.elapsed < holdEnd) {
+        if (anim.shownIdx < anim.steps.length - 1) {
+          anim.shownIdx = anim.steps.length - 1;
+          this.applyOracleTerm(denseLadder(anim.ring)[anim.steps[anim.shownIdx]]);
+        }
+        return;
+      }
+    }
+
+    if (!anim.compressed) {
+      anim.compressed = true;
+      this.burstInward(1, 14);
+      const settled = oracleTerm(s.oracle);
+      this.oracleShown = settled;
+      this.game.oracleDisplayTerm = null;
+      buildPsi(this.buf, termTree(settled));
+      this.view.apply(this.buf, true);
+      const root = this.view.rootScreen();
+      this.view.feel(HAPPY, 0.65, root.x, root.y, 1.0);
+      this.oracleAnim = null;
+      this.game.dirty = false;
+      this.stale = false;
+    }
+  }
+
   private oracleDue(s: State): boolean {
+    if (this.oracleAnim) return false;
     const next = oracleTerm(s.oracle);
     if (this.oracleShown && cmp(next, this.oracleShown) === 0) return false;
     this.oracleShown = next;

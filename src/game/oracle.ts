@@ -158,6 +158,11 @@ export function maxCompress(o: Oracle): number {
   return Math.max(0, o.rings - 1) * (ORACLE.baseCarry - ORACLE.minCarry);
 }
 
+/** Returns the hydra cardinal label base, starting at 10 and lowering toward 3 with Compression. */
+export function oracleBase(o: Oracle): number {
+  return Math.max(ORACLE.minBase, ORACLE.startBase - o.compress);
+}
+
 export function compressUnlocked(o: Oracle): boolean {
   return o.rings >= ORACLE.compressUnlockRing || o.folded;
 }

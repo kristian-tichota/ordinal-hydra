@@ -92,6 +92,11 @@ export class HydraView {
     this.repaint();
   }
 
+  /** Sets the base for recursive cardinal label mini-hydras. */
+  setLabelBase(base: number): void {
+    this.heads.setLabelBase(base);
+  }
+
   /** Fades the hydra pale, or back to its colors. */
   setPale(pale: boolean): void {
     this.washGoal = pale ? 1 : 0;

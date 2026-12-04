@@ -1,6 +1,6 @@
 import Decimal from "break_eternity.js";
 import { sound } from "../audio/sound";
-import { type Ability, CORE, KEY_UPGRADES, type Lesson, PERKS, PUZZLES, type PerkId, REFUND_REST_MS, SOUND, type Seat, type Style } from "../config";
+import { type Ability, CORE, KEY_UPGRADES, type Lesson, ORACLE, PERKS, PUZZLES, type PerkId, REFUND_REST_MS, SOUND, type Seat, type Style } from "../config";
 import * as act from "../game/actions";
 import * as arena from "../game/arena";
 import * as col from "../game/collapse";
@@ -16,6 +16,7 @@ import { type State, deserialize, exportSave, fresh, importSave, save } from "..
 import { away } from "../game/tick";
 import * as verse from "../game/verse";
 import { type GiftMode, type Rules, strengthText } from "../math/battle";
+import type { B } from "../math/buchholz";
 import { bigText, setNotation } from "../math/magnitude";
 import { rewardText } from "../ui/format";
 import { awayText, holdings } from "../ui/status";
@@ -44,6 +45,8 @@ export class Controller implements Game {
   dummyShow!: DummyShow;
   oracleShow!: OracleShow;
   pace: Pace | null = null;
+  pendingOracleTransition: { mode: "expand" | "cyclic"; ring: number } | null = null;
+  oracleDisplayTerm: B | null = null;
   private dummyWatcher: (() => void) | null = null;
 
   constructor(
@@ -387,7 +390,9 @@ export class Controller implements Game {
   setOracleFocus = (ring: number): void => void oracle.setOracleFocus(this.s, ring);
 
   buyOracleRing = (): void => {
+    const prevRing = this.s.oracle.rings;
     if (!oracle.buyOracleRing(this.s)) return;
+    this.pendingOracleTransition = { mode: "cyclic", ring: prevRing };
     this.dirty = true;
     this.ui.toast(`Ring Ω${this.s.oracle.rings}`, "oracle-ring");
   };
@@ -395,6 +400,7 @@ export class Controller implements Game {
   foldOracle = (): void => {
     if (!oracle.foldOracle(this.s)) return;
     this.oracleShow.reset();
+    this.pendingOracleTransition = { mode: "cyclic", ring: ORACLE.maxRings };
     this.dirty = true;
     this.ui.toast(`Limit Fold ${this.s.oracle.folds} · Ωω`, "oracle-fold");
   };
@@ -440,6 +446,7 @@ export class Controller implements Game {
   };
 
   shownOrd = (): number => (this.pace ? this.pace.ord : this.s.ord);
+  shownOracleTerm = (): B | null => this.oracleDisplayTerm;
 
   toggleTheme = (): void => {
     this.s.settings.dark = !this.s.settings.dark;

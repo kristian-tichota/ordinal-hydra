@@ -3,13 +3,13 @@ import { CLOCK_BASE, CORE, ROOT, ROUTES } from "../config";
 import { canComplete } from "../game/actions";
 import { applesEarned, hasPerk, laurels, laurelsEarned } from "../game/arena";
 import { base, canMarkup, clockLifted, clockSpeed, inOracle, inVerse, markupGain, markupMult, ordCap, psiMode, psiStepRate, rootClock, routeClocks, tier2Owned } from "../game/rules";
-import { oracleOrdHtml } from "../game/oracle";
+import { oracleBase, oracleOrdHtml, oracleTerm as oracleTermOf } from "../game/oracle";
 import type { State } from "../game/state";
 import { apples } from "../game/tree";
 import { hardy as hardyCount, strengthHtml } from "../math/battle";
 import type { OmegaNum } from "../math/hyper";
 import { add, fromInt, nat, toHtml } from "../math/ordinal";
-import { termHtml } from "../math/buchholz";
+import { type B, termHtml } from "../math/buchholz";
 import { psiHtml, verseTerm } from "../math/psi";
 import { numText } from "../math/magnitude";
 import { h, put, replay, setClass, setHtml, setHtmlOf, setShown, setText, setTitle } from "./dom";
@@ -31,7 +31,7 @@ export interface Hud {
   /** Bounces the OP box as collected OP arrives. */
   pulse(): void;
   /** Refreshes from the state; shown is the ordinal the hydra shows, steadied through fast resets. */
-  update(s: State, shown: number): void;
+  update(s: State, shown: number, oracleTerm?: B | null): void;
 }
 
 const challengeChipHtml = (c: number): string => `${challengeSvg(c)}${challengeName(c)}`;
@@ -118,17 +118,27 @@ function linkChip(chip: HTMLElement, tab: number, open: (tab: number) => void): 
 }
 
 /** Creates the Hardy expression line and its writer for the shown ordinal. */
-function hardyText(): { root: HTMLElement; update(s: State, shown: number): void } {
+function hardyText(): { root: HTMLElement; update(s: State, shown: number, oracleTerm?: B | null): void } {
   const hardy = hardyLine();
   let ord = NaN;
   let over = NaN;
   let hardyBase = NaN;
 
+  const shortOracleHtml = (term: B): string => {
+    if (term.length <= 1) return termHtml(term, 2);
+    return `${termHtml([term[0]], 2)}+…`;
+  };
+
   /** Writes the Hardy expression of the shown ordinal, steady through fast changes. */
-  const updateHardy = (s: State, shown: number): void => {
+  const updateHardy = (s: State, shown: number, oracleTerm?: B | null): void => {
     if (inOracle(s)) {
       ord = NaN;
-      return hardy.show(`H<sub>${oracleOrdHtml(s.oracle)}</sub>(3)`, `H<sub>${oracleOrdHtml(s.oracle, 3)}</sub>(3)`);
+      const ob = oracleBase(s.oracle);
+      const t = oracleTerm;
+      if (t) return hardy.show(`H<sub>${termHtml(t, 2)}</sub>(${ob})`, `H<sub>${shortOracleHtml(t)}</sub>(${ob})`);
+      if (s.oracle.folded) return hardy.show(`H<sub>${oracleOrdHtml(s.oracle, 2)}</sub>(${ob})`, `H<sub>${oracleOrdHtml(s.oracle, 2)}</sub>(${ob})`);
+      const cur = oracleTermOf(s.oracle);
+      return hardy.show(`H<sub>${termHtml(cur, 2)}</sub>(${ob})`, `H<sub>${shortOracleHtml(cur)}</sub>(${ob})`);
     }
     if (inVerse(s)) {
       ord = NaN;
@@ -171,8 +181,8 @@ function hardyText(): { root: HTMLElement; update(s: State, shown: number): void
 
   return {
     root: hardy.root,
-    update: (s, shown) => {
-      updateHardy(s, shown);
+    update: (s, shown, oracleTerm) => {
+      updateHardy(s, shown, oracleTerm);
       updateRate(s);
     },
   };
@@ -324,15 +334,15 @@ export function buildHud(open: (tab: number) => void): Hud {
     root,
     opRect: () => (opChip.hidden ? hardy.root : opChip).getBoundingClientRect(),
     pulse: () => replay(opChip, "pulse"),
-    update: (s, shown) => {
+    update: (s, shown, oracleTerm) => {
       const now = performance.now();
       const psi = psiMode(s);
       const frozen = inVerse(s);
       const oracle = inOracle(s);
       setShown(opChip, !frozen && !oracle && (begun(s) || canMarkup(s)));
-      if (now - textAt >= (psi && !oracle ? PSI_TEXT_MS : TEXT_MS)) {
+      if (oracleTerm || now - textAt >= (psi && !oracle ? PSI_TEXT_MS : TEXT_MS)) {
         textAt = now;
-        hardy.update(s, shown);
+        hardy.update(s, shown, oracleTerm);
         setHtmlOf(opChip, s.op, opChipHtml);
       }
       setShown(verseChip, frozen);
@@ -343,8 +353,8 @@ export function buildHud(open: (tab: number) => void): Hud {
         setHtmlOf(cyclesChip, s.oracle.cycles, cyclesChipHtml);
         setHtmlOf(witnessesChip, s.oracle.witnesses, witnessesChipHtml);
       }
-      setShown(laurelChip, !oracle && laurelsEarned(s) > 0);
-      if (!oracle) setHtmlOf(laurelChip, laurels(s), laurelCost);
+      setShown(laurelChip, laurelsEarned(s) > 0);
+      setHtmlOf(laurelChip, laurels(s), laurelCost);
       setShown(appleChip, !oracle && applesEarned(s) > 0);
       if (!oracle) setHtmlOf(appleChip, apples(s), appleCost);
       setShown(challengeChip, !oracle && s.challenge > 0);

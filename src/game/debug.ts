@@ -69,4 +69,5 @@ export function solvePuzzles(s: State): void {
 export function startOracleDebug(s: State): void {
   if (s.oracle.active) resetOracle(s);
   else enterOracle(s, true);
+  s.markupUnlocked = true;
 }

@@ -14,8 +14,8 @@ const MAX_PULSES = 8;
 const ALIGN_FADE = 2.6;
 const WIDE_MIN_W = 540;
 const WIDE_RATIO = 0.85;
-const MACHINE_SHARE = 0.56;
-const TOP_SHARE = 0.54;
+const MACHINE_SHARE = 0.35;
+const TOP_SHARE = 0.34;
 
 function evalQuad(p0: number, p1: number, p2: number, t: number): number {
   const u = 1 - t;
@@ -95,17 +95,17 @@ export class OracleShow {
     this.wide = v.w >= WIDE_MIN_W && v.w >= v.h * WIDE_RATIO;
     if (this.wide) {
       const mw = v.w * MACHINE_SHARE;
-      this.cx = v.x + mw * 0.47;
-      this.cy = v.y + v.h * 0.51;
-      this.maxR = Math.max(48, Math.min(mw * 0.39, v.h * 0.40));
-      this.minR = Math.max(22, this.maxR * 0.25);
+      this.cx = v.x + mw * 0.48;
+      this.cy = v.y + v.h * 0.54;
+      this.maxR = Math.max(42, Math.min(mw * 0.38, v.h * 0.27));
+      this.minR = Math.max(18, this.maxR * 0.26);
       return { x: v.x + mw, y: v.y, w: v.w - mw, h: v.h };
     }
     const mh = v.h * TOP_SHARE;
     this.cx = v.x + v.w * 0.5;
-    this.cy = v.y + mh * 0.49;
-    this.maxR = Math.max(44, Math.min(v.w * 0.36, mh * 0.40));
-    this.minR = Math.max(20, this.maxR * 0.25);
+    this.cy = v.y + mh * 0.50;
+    this.maxR = Math.max(36, Math.min(v.w * 0.26, mh * 0.38));
+    this.minR = Math.max(16, this.maxR * 0.26);
     return { x: v.x, y: v.y + mh, w: v.w, h: v.h - mh };
   }
 

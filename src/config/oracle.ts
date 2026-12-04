@@ -1,6 +1,8 @@
 export const ORACLE = {
   startRings: 3,
   maxRings: 8,
+  startBase: 10,
+  minBase: 3,
   baseCarry: 4,
   minCarry: 2,
   baseSpeed: 1.0,

@@ -1,5 +1,5 @@
 import { ORACLE } from "../../config";
-import { alignCost, alignMult, alignUnlocked, canBuyOracleAlign, canBuyOracleCompress, canBuyOracleFreq, canBuyOracleRing, canFoldOracle, carryBase, compressCost, compressUnlocked, cycleRate, focusUnlocked, focusZone, foldCost, foldMult, freqCost, maxCompress, nextRingCost, oracleProgress, outerPeriod, ringSpeed, witnessPerCollapse, witnessRate } from "../../game/oracle";
+import { alignCost, alignMult, alignUnlocked, canBuyOracleAlign, canBuyOracleCompress, canBuyOracleFreq, canBuyOracleRing, canFoldOracle, carryBase, compressCost, compressUnlocked, cycleRate, focusUnlocked, focusZone, foldCost, foldMult, freqCost, maxCompress, nextRingCost, oracleBase, oracleProgress, outerPeriod, ringSpeed, witnessPerCollapse, witnessRate } from "../../game/oracle";
 import type { Oracle } from "../../game/state";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
@@ -78,7 +78,7 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
     root,
     update: (s) => {
       const o = s.oracle;
-      setHtml(res.value, o.folded ? `Ω<sub>ω</sub> · ×${fmt(foldMult(o))}` : `Ω<sub>${o.rings}</sub>`);
+      setHtml(res.value, o.folded ? `Ω<sub>ω</sub> · Base ${oracleBase(o)} · ×${fmt(foldMult(o))}` : `Ω<sub>${o.rings}</sub> · Base ${oracleBase(o)}`);
       setHtmlOf(cyclesAmt, o.cycles, fmt);
       setHtmlOf(cyclesRate, cycleRate(o), gainHtml);
       setHtmlOf(witAmt, o.witnesses, fmt);
@@ -103,7 +103,7 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
       setShown(compRow.el, showComp);
       if (showComp) {
         const capped = o.compress >= maxCompress(o);
-        setText(compRow.value, carryText(o));
+        setText(compRow.value, `${carryText(o)} · base ${oracleBase(o)}`);
         setHtml(compBtn, capped ? "Min" : `${ICON.cycles}${fmt(compressCost(o))}`);
         setOff(compBtn, !canBuyOracleCompress(s));
       }

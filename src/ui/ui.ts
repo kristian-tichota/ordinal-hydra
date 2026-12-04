@@ -68,7 +68,7 @@ export function buildUi(game: Game): Ui {
   };
   const boosters = boostersPage(game, confirm, tabs);
   const collapse = collapsePage(game, confirm, tabs);
-  const opened = (s: State): boolean => !inOracle(s) && (begun(s) || s.best.markups > 0);
+  const opened = (s: State): boolean => begun(s) || s.best.markups > 0 || inOracle(s);
   tabs.add("markup", { name: "Markup", visible: (s) => begun(s) && !inVerse(s) && !inOracle(s), page: markupPage(game, tabs), icon: TAB_ICON.markup });
   tabs.add("boosters", { name: "Boosters", visible: (s) => s.boostUnlocked && !inVerse(s) && !inOracle(s), page: boosters, icon: TAB_ICON.boosters });
   tabs.add("challenges", { name: "Challenges", visible: (s) => challengesUnlocked(s) && !inVerse(s) && !inOracle(s), page: challengesPage(game, confirm, tabs), icon: TAB_ICON.challenges });
@@ -78,8 +78,8 @@ export function buildUi(game: Game): Ui {
   tabs.add("arena", { name: "Arena", visible: opened, page: arenaPage(game, tabs), icon: TAB_ICON.arena, divide: true });
   tabs.add("puzzles", { name: "Puzzles", visible: opened, page: puzzlesPage(game, tabs), icon: TAB_ICON.puzzles });
   tabs.add("tree", { name: "Tree", visible: (s) => !inOracle(s) && (applesEarned(s) > 0 || lemmasEarned(s) > 0), page: treePage(game, confirm, viewport), icon: TAB_ICON.tree });
-  tabs.add("playground", { name: "Playground", visible: (s) => !inOracle(s) && playgroundOpen(s), page: playgroundPage(game, tabs, viewport), icon: TAB_ICON.playground, pinnable: false });
-  tabs.add("dummy", { name: "Dummy", visible: (s) => !inOracle(s) && dummyOpen(s), page: dummyPage(game), icon: TAB_ICON.dummy, pinnable: false });
+  tabs.add("playground", { name: "Playground", visible: (s) => playgroundOpen(s) || inOracle(s), page: playgroundPage(game, tabs, viewport), icon: TAB_ICON.playground, pinnable: false });
+  tabs.add("dummy", { name: "Dummy", visible: dummyOpen, page: dummyPage(game), icon: TAB_ICON.dummy, pinnable: false });
   tabs.add("options", { name: "Options", visible: () => true, page: optionsPage(game, confirm, tabs, toasts.recent), icon: ICON.gear, utility: true });
   const autoButton = button("", () => undefined, "", "Automation");
   autoButton.innerHTML = ICON.auto;
@@ -103,7 +103,7 @@ export function buildUi(game: Game): Ui {
         refreshBound();
       }
       confirm.update();
-      hud.update(s, game.shownOrd());
+      hud.update(s, game.shownOrd(), game.shownOracleTerm());
       controls.update(s);
       tabs.update(s);
       const autoCount = inOracle(s) ? 0 : automation.count(s);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ORACLE } from "../../src/config";
 import { startOracleDebug } from "../../src/game/debug";
-import { alignUnlocked, adaptiveSteps, buyOracleAlign, buyOracleCompress, buyOracleFreq, buyOracleRing, carryBase, compressUnlocked, cycleRate, cyclicSequence, denseLadder, enterOracle, focusUnlocked, focusZone, foldCost, foldOracle, maxCompress, nextRingCost, oracleOrdHtml, oracleProgress, oracleTerm, outerPeriod, setOracleFocus, stepOracle, transitionDuration, witnessPerCollapse, witnessRate } from "../../src/game/oracle";
+import { alignUnlocked, adaptiveSteps, buyOracleAlign, buyOracleCompress, buyOracleFreq, buyOracleRing, carryBase, compressUnlocked, cycleRate, cyclicSequence, denseLadder, enterOracle, focusUnlocked, focusZone, foldCost, foldOracle, maxCompress, nextRingCost, oracleBase, oracleOrdHtml, oracleProgress, oracleTerm, outerPeriod, setOracleFocus, stepOracle, transitionDuration, witnessPerCollapse, witnessRate } from "../../src/game/oracle";
 import { inOracle, inVerse } from "../../src/game/rules";
 import { deserialize, fresh, serialize } from "../../src/game/state";
 import { away, play } from "../../src/game/tick";
@@ -16,7 +16,9 @@ describe("oracle stage", () => {
     startOracleDebug(s);
     expect(inOracle(s)).toBe(true);
     expect(inVerse(s)).toBe(false);
+    expect(s.markupUnlocked).toBe(true);
     expect(s.oracle.rings).toBe(ORACLE.startRings);
+    expect(oracleBase(s.oracle)).toBe(ORACLE.startBase);
     expect(compressUnlocked(s.oracle)).toBe(false);
     expect(focusUnlocked(s.oracle)).toBe(false);
     expect(alignUnlocked(s.oracle)).toBe(false);
@@ -84,6 +86,7 @@ describe("oracle stage", () => {
     const cap = maxCompress(s.oracle);
     for (let i = 0; i < cap; i++) expect(buyOracleCompress(s)).toBe(true);
     expect(buyOracleCompress(s)).toBe(false);
+    expect(oracleBase(s.oracle)).toBe(Math.max(ORACLE.minBase, ORACLE.startBase - cap));
     for (let k = 2; k <= s.oracle.rings; k++) expect(carryBase(s.oracle, k)).toBe(ORACLE.minCarry);
   });
 

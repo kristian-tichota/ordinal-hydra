@@ -11,6 +11,7 @@ import type { Textures } from "./textures";
 import { TreeBuf, buildPsi } from "./tree";
 
 const TRANSITIONS = [3, 4, 5, 6, 7] as const;
+const BASES = [10, 6, 4, 3] as const;
 const PERIODS: readonly { label: string; sec: number }[] = [
   { label: "8 s · Slow", sec: 8 },
   { label: "3 s · Medium", sec: 3 },
@@ -54,10 +55,11 @@ interface Pane {
   ring: number;
 }
 
-function applyTerm(pane: Pane, term: Bu.B, animate: boolean): Metrics {
+function applyTerm(pane: Pane, term: Bu.B, animate: boolean, labelBase: number): Metrics {
+  pane.view.setLabelBase(labelBase);
   buildPsi(pane.buf, termTree(term));
   pane.view.apply(pane.buf, animate);
-  setHtml(pane.expr, `H<sub>${Bu.termHtml(term, 2)}</sub>(3)`);
+  setHtml(pane.expr, `H<sub>${Bu.termHtml(term, 2)}</sub>(${labelBase})`);
   return measure(pane.buf);
 }
 
@@ -65,6 +67,7 @@ function applyTerm(pane: Pane, term: Bu.B, animate: boolean): Metrics {
 export function startCompare(app: Application, tex: Textures, initialDark: boolean): void {
   let dark = initialDark;
   let fromRing = 4;
+  let labelBase: number = BASES[0];
   let periodSec = PERIODS[0].sec;
   let auto = true;
   let autoCarry = 0.6;
@@ -151,9 +154,22 @@ export function startCompare(app: Application, tex: Textures, initialDark: boole
     stepBtns.push(b);
   }
 
+  const basePicks = h("div", "picks");
+  const baseBtns = BASES.map((bVal) => {
+    const b = button(String(bVal), () => {
+      labelBase = bVal;
+      syncPills();
+      if (manualStep >= 0) showManualStep(manualStep);
+      else startTransition();
+    });
+    basePicks.append(b);
+    return b;
+  });
+
   put(
     ctrlRow,
     put(h("div", "cmp-group"), h("span", "cmp-label", "Transition"), transPicks),
+    put(h("div", "cmp-group"), h("span", "cmp-label", "Label Base"), basePicks),
     put(h("div", "cmp-group"), h("span", "cmp-label", "Ring Period"), periodPicks),
     put(h("div", "cmp-group"), h("span", "cmp-label", "Inspect Step"), stepPicks),
   );
@@ -174,6 +190,7 @@ export function startCompare(app: Application, tex: Textures, initialDark: boole
 
   function syncPills(): void {
     TRANSITIONS.forEach((n, i) => setPicked(transBtns[i], fromRing === n));
+    BASES.forEach((bVal, i) => setPicked(baseBtns[i], labelBase === bVal));
     PERIODS.forEach((p, i) => setPicked(periodBtns[i], periodSec === p.sec));
     stepBtns.forEach((b, i) => setPicked(b, manualStep === i));
   }
@@ -196,7 +213,7 @@ export function startCompare(app: Application, tex: Textures, initialDark: boole
     const term = step === 9 ? Bu.psi(0, Bu.big(fromRing + 1)) : ladder[Math.min(ladder.length - 1, step)];
     for (const pane of panes) {
       pane.active = false;
-      const m = applyTerm(pane, term, true);
+      const m = applyTerm(pane, term, true, labelBase);
       setText(
         pane.meta,
         step === 9
@@ -221,7 +238,7 @@ export function startCompare(app: Application, tex: Textures, initialDark: boole
       pane.compressed = false;
       pane.active = true;
       const first = pane.mode === "cyclic" ? pane.cyclic[0].term : ladder[pane.steps[0]];
-      const m = applyTerm(pane, first, pane.mode !== "snapshots");
+      const m = applyTerm(pane, first, pane.mode !== "snapshots", labelBase);
       pane.shownIdx = 0;
       if (pane.mode === "cyclic") {
         setText(pane.meta, `Wave 1 · 1/${pane.cyclic.length} (${pane.duration.toFixed(2)} s) · ${m.nodes} nodes · ${m.heads} heads`);
@@ -249,7 +266,7 @@ export function startCompare(app: Application, tex: Textures, initialDark: boole
         const idx = Math.min(pane.steps.length - 1, Math.floor((pane.elapsed / expandEnd) * pane.steps.length));
         if (idx > pane.shownIdx) {
           pane.shownIdx = idx;
-          const m = applyTerm(pane, ladder[pane.steps[idx]], true);
+          const m = applyTerm(pane, ladder[pane.steps[idx]], true, labelBase);
           if (idx === pane.steps.length - 1) {
             const root = pane.view.rootScreen();
             pane.view.feel(EXCITED, 0.75, root.x, root.y - 40, 0.8);
@@ -259,7 +276,7 @@ export function startCompare(app: Application, tex: Textures, initialDark: boole
       } else if (pane.elapsed < holdEnd) {
         if (pane.shownIdx < pane.steps.length - 1) {
           pane.shownIdx = pane.steps.length - 1;
-          const m = applyTerm(pane, ladder[pane.steps[pane.shownIdx]], true);
+          const m = applyTerm(pane, ladder[pane.steps[pane.shownIdx]], true, labelBase);
           setText(pane.meta, `Peak dense · ${m.nodes} nodes · ${m.heads} heads · depth ${m.depth}`);
         }
       } else if (!pane.compressed) {
@@ -269,7 +286,7 @@ export function startCompare(app: Application, tex: Textures, initialDark: boole
         for (let i = 0; i < pane.view.popCount; i++) {
           pane.fx.pop(pane.view.popX[i], pane.view.popY[i], 14, pane.view.popTint[i], root.x, root.y, 1);
         }
-        const m = applyTerm(pane, Bu.psi(0, Bu.big(pane.ring + 1)), true);
+        const m = applyTerm(pane, Bu.psi(0, Bu.big(pane.ring + 1)), true, labelBase);
         pane.view.feel(HAPPY, 0.7, root.x, root.y, 1.0);
         setText(pane.meta, `Compressed → ψ(Ω${pane.ring + 1}) · ${m.nodes} nodes · ${m.heads} head · ${pane.steps.length} dense stages`);
         pane.active = false;
@@ -291,7 +308,7 @@ export function startCompare(app: Application, tex: Textures, initialDark: boole
               pane.fx.pop(pane.view.popX[i], pane.view.popY[i], 10, pane.view.popTint[i], root.x, root.y, 1);
             }
           }
-          const m = applyTerm(pane, frame.term, true);
+          const m = applyTerm(pane, frame.term, true, labelBase);
           setText(pane.meta, `${frame.fold ? `Sub-fold ${frame.wave}` : `Wave ${frame.wave}`} · ${m.nodes} nodes · ${m.heads} heads · depth ${m.depth}`);
         }
       } else if (!pane.compressed) {
@@ -301,7 +318,7 @@ export function startCompare(app: Application, tex: Textures, initialDark: boole
         for (let i = 0; i < pane.view.popCount; i++) {
           pane.fx.pop(pane.view.popX[i], pane.view.popY[i], 14, pane.view.popTint[i], root.x, root.y, 1);
         }
-        const m = applyTerm(pane, Bu.psi(0, Bu.big(pane.ring + 1)), true);
+        const m = applyTerm(pane, Bu.psi(0, Bu.big(pane.ring + 1)), true, labelBase);
         pane.view.feel(HAPPY, 0.7, root.x, root.y, 1.0);
         const waves = pane.cyclic[pane.cyclic.length - 1]?.wave ?? 1;
         setText(pane.meta, `Collapsed → ψ(Ω${pane.ring + 1}) · ${waves} wave${waves === 1 ? "" : "s"} · ${m.nodes} nodes`);
@@ -315,13 +332,13 @@ export function startCompare(app: Application, tex: Textures, initialDark: boole
       const idx = Math.min(pane.steps.length - 1, Math.floor((pane.elapsed / snapEnd) * pane.steps.length));
       if (idx > pane.shownIdx) {
         pane.shownIdx = idx;
-        const m = applyTerm(pane, ladder[pane.steps[idx]], false);
+        const m = applyTerm(pane, ladder[pane.steps[idx]], false, labelBase);
         setText(pane.meta, `Snapshot ${idx + 1}/${pane.steps.length} · ${m.nodes} nodes · ${m.heads} heads · depth ${m.depth}`);
       }
     } else if (!pane.compressed) {
       pane.compressed = true;
       const root = pane.view.rootScreen();
-      const m = applyTerm(pane, Bu.psi(0, Bu.big(pane.ring + 1)), true);
+      const m = applyTerm(pane, Bu.psi(0, Bu.big(pane.ring + 1)), true, labelBase);
       pane.view.feel(HAPPY, 0.65, root.x, root.y, 0.9);
       setText(pane.meta, `Settled → ψ(Ω${pane.ring + 1}) · ${m.nodes} nodes · ${m.heads} head · ${pane.steps.length} snapshots`);
       pane.active = false;
