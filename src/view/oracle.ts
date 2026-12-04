@@ -4,6 +4,7 @@ import { carryBase, cycleRate, focusUnlocked, focusZone, oracleProgress, ringSpe
 import type { Oracle } from "../game/state";
 import type { Box } from "../ui/contract";
 import { TAU } from "./num";
+import { Spring } from "./spring";
 
 interface Pulse {
   t: number;
@@ -21,6 +22,7 @@ const CARRY_SPEED = 2.8;
 const MAX_CARRIES = 12;
 const ALIGN_FADE = 1.9;
 const PAN_RATE = 7.5;
+const VIEW_SPRING = 4;
 const FLOW_LO = 0.85;
 const FLOW_HI = 3.0;
 const OMEGA_STEPS = 28;
@@ -66,12 +68,17 @@ export class OracleShow {
   private readonly cableX = new Float32Array(CABLE_PTS + 1);
   private readonly cableY = new Float32Array(CABLE_PTS + 1);
   private readonly cableDist = new Float32Array(CABLE_PTS + 1);
+  private readonly sw = new Spring();
+  private readonly sh = new Spring();
   private dark = false;
   private onStage = false;
+  private sized = false;
   private vx = 0;
   private vy = 0;
   private vw = 0;
   private vh = 0;
+  private targetW = 0;
+  private targetH = 0;
   private psiMargin = 60;
   private stationSpan = 600;
   private station: 0 | 1 = 0;
@@ -175,10 +182,30 @@ export class OracleShow {
     this.pulseCooldown = 0;
     this.station = 0;
     this.pan = 0;
+    if (this.sized) {
+      this.sw.set(this.targetW);
+      this.sh.set(this.targetH);
+      this.applyBounds(this.targetW, this.targetH);
+    }
   }
 
-  /** Advances the horizontal camera pan smoothly toward the target station. */
+  private applyBounds(w: number, h: number): void {
+    this.vw = w;
+    this.vh = h;
+    this.psiMargin = Math.min(56, Math.max(36, w * 0.12));
+    this.stationSpan = Math.max(200, w - this.psiMargin * 2);
+    this.cy = this.vy + h * 0.48;
+    this.maxR = Math.max(48, Math.min(w * 0.25, h * 0.33));
+    this.minR = Math.max(22, this.maxR * 0.25);
+  }
+
+  /** Advances the horizontal camera pan and viewport spring smoothly toward their targets. */
   stepPan(dt: number): void {
+    if (this.sized) {
+      const w = this.sw.step(this.targetW, VIEW_SPRING, dt);
+      const h = this.sh.step(this.targetH, VIEW_SPRING, dt);
+      this.applyBounds(w, h);
+    }
     const goal = this.station;
     if (Math.abs(this.pan - goal) < 0.0005) {
       this.pan = goal;
@@ -187,17 +214,18 @@ export class OracleShow {
     this.pan = lerp(this.pan, goal, 1 - Math.exp(-dt * PAN_RATE));
   }
 
-  /** Stores the full stage bounds for both stations. */
+  /** Stores the target stage bounds for both stations. */
   setViewport(v: Box): void {
     this.vx = v.x;
     this.vy = v.y;
-    this.vw = v.w;
-    this.vh = v.h;
-    this.psiMargin = Math.min(56, Math.max(36, v.w * 0.12));
-    this.stationSpan = Math.max(200, v.w - this.psiMargin * 2);
-    this.cy = v.y + v.h * 0.48;
-    this.maxR = Math.max(48, Math.min(v.w * 0.25, v.h * 0.33));
-    this.minR = Math.max(22, this.maxR * 0.25);
+    this.targetW = v.w;
+    this.targetH = v.h;
+    if (!this.sized) {
+      this.sized = true;
+      this.sw.set(v.w);
+      this.sh.set(v.h);
+      this.applyBounds(v.w, v.h);
+    }
   }
 
   private radiusOf(k: number, count: number): number {
