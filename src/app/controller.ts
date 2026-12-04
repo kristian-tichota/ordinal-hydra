@@ -68,6 +68,7 @@ export class Controller implements Game {
   };
 
   fit = (): void => {
+    if (!this.oracleShow) return;
     const v = this.ui.viewport();
     this.gardenShow.setViewport(v.x, v.y, v.w, v.h);
     this.dummyShow.setViewport(v.x, v.y, v.w, v.h);

@@ -197,9 +197,11 @@ class Loop {
     game.gardenShow.setShown(scene === GARDEN);
     game.dummyShow.setShown(scene === DUMMY);
     game.oracleShow.setShown(showOracle);
-    view.world.visible = scene === MAIN || scene === DUEL;
     if (showOracle) game.oracleShow.stepPan(dt);
-    const shift = showOracle ? game.oracleShow.shiftX : 0;
+    const hydraVisible = !showOracle || game.oracleShow.hydraVisible;
+    view.world.visible = (scene === MAIN && hydraVisible) || scene === DUEL;
+    this.fx.layer.visible = hydraVisible;
+    const shift = showOracle ? game.oracleShow.hydraShiftX : 0;
     view.world.position.x = shift;
     this.fx.layer.position.x = shift;
     if (showOracle && this.oracleAnim) {

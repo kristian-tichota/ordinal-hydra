@@ -80,7 +80,7 @@ export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: Per
         return;
       }
       if (game.oracleStation() === 0) {
-        view.poke(e.clientX - game.oracleShow.shiftX, e.clientY);
+        view.poke(e.clientX - game.oracleShow.hydraShiftX, e.clientY);
         sound.play("poke", e.clientX);
       }
       return;

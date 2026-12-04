@@ -203,6 +203,8 @@ interface DebugCommands {
 /** Live state and the commands the interface invokes. */
 export interface Game extends MarkupCommands, BoosterCommands, ChallengeCommands, ArenaCommands, PuzzleCommands, PlaygroundCommands, DummyCommands, CollapseCommands, SingularityCommands, VerseCommands, OracleCommands, OptionCommands, DebugCommands {
   s: State;
+  /** Fits stage viewports to the current panel layout. */
+  fit(): void;
   /** Lets the hydra celebrate a notice shown at a screen point. */
   cheer(x: number, y: number): void;
 }

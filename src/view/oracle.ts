@@ -115,9 +115,19 @@ export class OracleShow {
     return this.station;
   }
 
-  /** Current horizontal camera shift in pixels applied to the Hydra and stage world. */
+  /** Current horizontal camera shift in pixels applied to the Oracle station and coupler. */
   get shiftX(): number {
     return this.pan * this.stationSpan;
+  }
+
+  /** Current horizontal camera shift in pixels applied to the Hydra world. */
+  get hydraShiftX(): number {
+    return this.pan * Math.max(this.stationSpan, this.vw * 1.15);
+  }
+
+  /** Whether the Hydra world is within the visible stage span. */
+  get hydraVisible(): boolean {
+    return this.pan < 0.98;
   }
 
   setStation(next: 0 | 1): void {
@@ -183,11 +193,11 @@ export class OracleShow {
     this.vy = v.y;
     this.vw = v.w;
     this.vh = v.h;
-    this.psiMargin = Math.max(48, Math.min(76, v.w * 0.085));
-    this.stationSpan = Math.max(240, v.w - this.psiMargin * 2);
+    this.psiMargin = Math.min(56, Math.max(36, v.w * 0.12));
+    this.stationSpan = Math.max(200, v.w - this.psiMargin * 2);
     this.cy = v.y + v.h * 0.48;
-    this.maxR = Math.max(56, Math.min(v.w * 0.27, v.h * 0.34));
-    this.minR = Math.max(24, this.maxR * 0.25);
+    this.maxR = Math.max(48, Math.min(v.w * 0.25, v.h * 0.33));
+    this.minR = Math.max(22, this.maxR * 0.25);
   }
 
   private radiusOf(k: number, count: number): number {
@@ -214,27 +224,35 @@ export class OracleShow {
   }
 
   private sampleCable(outX: number, outY: number, hydraX: number, hydraY: number): { midFrac: number; midIdx: number; midX: number; midY: number } {
-    const floorY = Math.min(this.vy + this.vh - 28, hydraY - 2);
-    const sway = Math.sin(this.visualTime * 1.15) * 2.0;
+    const floorY = this.vy + this.vh - 34;
+    const sway = Math.sin(this.visualTime * 1.15) * 1.5;
     const endX = hydraX - 8;
     const endY = hydraY + 2;
-    const dropX = outX + 20;
-    const joinX = dropX + 26;
-    const entryX = Math.max(joinX + 60, endX - 30);
+    const rawCouplerX = this.vx + this.psiMargin + this.shiftX;
+    const gapToPsi = Math.max(24, rawCouplerX - outX);
+    const dropLen = Math.min(44, Math.max(18, gapToPsi * 0.42));
+    const dropX = outX + dropLen * 0.44;
+    const joinX = outX + dropLen;
+    const couplerX = Math.max(joinX + 14, rawCouplerX);
+    const entryX = Math.max(couplerX + 24, endX - 28);
     const midY = floorY + sway;
-    const seg1 = Math.floor(CABLE_PTS * 0.26);
-    const seg2 = Math.floor(CABLE_PTS * 0.90);
+    const seg1 = Math.floor(CABLE_PTS * 0.24);
+    const seg2 = Math.floor(CABLE_PTS * 0.88);
+    const midIdx = Math.floor((seg1 + seg2) * 0.5);
 
     for (let i = 0; i <= CABLE_PTS; i++) {
       if (i <= seg1) {
         const t = i / seg1;
-        this.cableX[i] = cubic(outX, dropX + 10, dropX - 4, joinX, t);
-        this.cableY[i] = cubic(outY, outY + 8, midY, midY, t);
+        this.cableX[i] = cubic(outX, dropX + 6, dropX - 2, joinX, t);
+        this.cableY[i] = cubic(outY, outY + 6, midY, midY, t);
+      } else if (i <= midIdx) {
+        const t = (i - seg1) / (midIdx - seg1);
+        this.cableX[i] = lerp(joinX, couplerX, t);
+        this.cableY[i] = midY;
       } else if (i <= seg2) {
-        const t = (i - seg1) / (seg2 - seg1);
-        const sag = Math.sin(t * Math.PI) * 2.2;
-        this.cableX[i] = lerp(joinX, entryX, t);
-        this.cableY[i] = midY + sag;
+        const t = (i - midIdx) / (seg2 - midIdx);
+        this.cableX[i] = lerp(couplerX, entryX, t);
+        this.cableY[i] = midY;
       } else {
         const t = (i - seg2) / (CABLE_PTS - seg2);
         const sx = this.cableX[seg2];
@@ -251,9 +269,6 @@ export class OracleShow {
     const total = Math.max(1, this.cableDist[CABLE_PTS]);
     for (let i = 1; i <= CABLE_PTS; i++) this.cableDist[i] /= total;
 
-    const couplerX = Math.max(joinX + 14, Math.min(entryX - 14, this.vx + this.psiMargin + this.shiftX));
-    const couplerT = entryX > joinX ? (couplerX - joinX) / (entryX - joinX) : 0.5;
-    const midIdx = Math.max(seg1 + 1, Math.min(seg2 - 1, Math.round(lerp(seg1, seg2, couplerT))));
     return { midFrac: this.cableDist[midIdx], midIdx, midX: this.cableX[midIdx], midY: this.cableY[midIdx] };
   }
 
@@ -438,8 +453,8 @@ export class OracleShow {
     if (this.pulseCooldown > 0) this.pulseCooldown = Math.max(0, this.pulseCooldown - dt);
 
     const shift = this.shiftX;
-    this.cx = this.vx + this.vw * 0.44 - this.stationSpan + shift;
-    const screenHydraX = hydraX + shift;
+    this.cx = this.vx + this.vw * 0.41 - this.stationSpan + shift;
+    const screenHydraX = hydraX + this.hydraShiftX;
 
     if (this.lastCollapses < 0) {
       this.lastCollapses = o.collapses;

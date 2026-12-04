@@ -124,6 +124,7 @@ export class Tabs {
   constructor(
     private readonly app: HTMLElement,
     readonly state: () => State,
+    private readonly onSync?: () => void,
   ) {
     this.strip.setAttribute("role", "tablist");
     arrowKeys(this.strip);
@@ -377,5 +378,6 @@ export class Tabs {
       this.tabs[this.nav.current]?.page.update(s);
       if (split) this.tabs[pin].page.update(s);
     }
+    this.onSync?.();
   }
 }
