@@ -83,15 +83,8 @@ export class Hoop {
       this.hoopWait -= dt;
       if (this.hoopWait <= 0) {
         const c = partner(f, h, HOOP, HOOP_NEAR, HOOP_FAR);
-        if (c >= 0) {
-          this.hoopMode = FLYING;
-          this.hoopCatcher = c;
-          this.hoopX0 = this.hoopX;
-          this.hoopY0 = this.hoopY;
-          this.hoopT = 0;
-          this.hoopDur = rand(0.8, 1.1);
-          f.claim(c, TOY + HOOP, this.hoopDur + 1.5);
-        } else this.hoopWait = 1;
+        if (c >= 0) this.toss(c, f);
+        else this.hoopWait = 1;
       }
     } else if (this.hoopMode === FLYING) {
       const c = this.hoopCatcher;
@@ -122,11 +115,23 @@ export class Hoop {
         }
       }
     }
-    this.fetch.settle(HOOP, this.hoopMode === LOOSE && this.hoopY >= floor, this.hoopX, this.hoopY, dt, f);
+    const taker = this.fetch.watch(HOOP, this.hoopMode === LOOSE && this.hoopY >= floor, this.hoopX, this.hoopY, dt, f);
+    if (taker >= 0) this.toss(taker, f);
     sprite.position.set(this.hoopX, this.hoopY);
     sprite.scale.set(r / GLYPH_HOOP, (r / GLYPH_HOOP) * squash);
     if (this.hoopMode === WORN) this.shadow.visible = false;
     else shade(this.shadow, this.hoopX, f.floor(this.hoopX), floor - this.hoopY, r, f);
+  }
+
+  /** Sends the hoop on an arc from where it is to head c. */
+  private toss(c: number, f: Field): void {
+    this.hoopMode = FLYING;
+    this.hoopCatcher = c;
+    this.hoopX0 = this.hoopX;
+    this.hoopY0 = this.hoopY;
+    this.hoopT = 0;
+    this.hoopDur = rand(0.8, 1.1);
+    f.claim(c, TOY + HOOP, this.hoopDur + 1.5);
   }
 
   hold(h: number, f: Field): void {

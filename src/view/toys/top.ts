@@ -75,7 +75,7 @@ export class Top {
       sprite.position.set(this.hand.grabX, this.hand.grabY);
       sprite.rotation = 0;
       sprite.scale.set(k);
-      this.fetch.settle(TOP, false, 0, 0, dt, f);
+      this.fetch.watch(TOP, false, 0, 0, dt, f);
       return;
     }
     const down = this.topLift === 0;
@@ -98,12 +98,11 @@ export class Top {
     this.topTilt = this.topSpin > 0.12 ? approach(this.topTilt, wobble, STAND_UP, dt) : approach(this.topTilt, 1.3, 6, dt);
     const y = this.centreY(f);
     const lying = down && this.topSpin <= 0.12;
-    const taker = this.fetch.taker(TOP, lying, this.topX, dt, f);
+    const taker = this.fetch.watch(TOP, lying, this.topX, y, dt, f);
     if (taker >= 0) {
       this.flick(true, f);
       f.cheer(taker);
     }
-    this.fetch.settle(TOP, lying, this.topX, y, dt, f);
     sprite.position.set(this.topX, f.floor(this.topX) - this.topLift - size * 0.5 * Math.cos(this.topTilt));
     sprite.rotation = this.topTilt;
     sprite.scale.set(k * (0.82 + 0.18 * Math.cos(this.topPhase)), k);

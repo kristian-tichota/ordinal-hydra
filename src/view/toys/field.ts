@@ -16,7 +16,6 @@ export const HOOP = 2;
 export const KITE = 3;
 export const TOP = 4;
 export const GRAVITY = 1100;
-export const STRAIN = 0.6;
 export const THROW_MAX = 900;
 /** Radii of the ball, the hoop, and the top at scale 1. */
 export const BALL_R = 12;
@@ -93,16 +92,6 @@ export function reaches(f: Field, h: number, x: number, y: number): boolean {
   return Math.hypot(dx, dy) < f.reach[h] * (1 + LURE_REACH) + f.r[h] && Math.abs(wrap(Math.atan2(dx, -dy) - f.rest[h])) < LURE_BEND + BEND_SLACK;
 }
 
-/** Tests whether head h can dip to a toy lying on the ground at x, below its neck base. */
-export function reachesGround(f: Field, h: number, x: number): boolean {
-  return Math.abs(x - f.px[h]) < f.reach[h] * (1 + LURE_REACH) + f.r[h];
-}
-
-export function anyReachesGround(f: Field, x: number): boolean {
-  for (let h = 0; h < f.count; h++) if (reachesGround(f, h, x)) return true;
-  return false;
-}
-
 /** Returns x kept two head radii inside the stage, as a target for head h. */
 export function onStage(f: Field, h: number, x: number): number {
   return clamp(x, f.left + 2 * f.r[h], f.right - 2 * f.r[h]);
@@ -117,9 +106,6 @@ export function spanLo(f: Field, pad: number): number {
 export function spanHi(f: Field, pad: number): number {
   return f.bodies > 0 ? Math.min(f.right - pad, f.bodyX[f.bodies - 1] + f.cell / 2) : f.right - pad;
 }
-
-/** Seconds a fetching head strains toward a lying toy before it takes it up. */
-export const PICK_UP = 0.8;
 
 /** Tests whether head h touches a round toy of radius r. */
 export function touches(f: Field, h: number, x: number, y: number, r: number): boolean {

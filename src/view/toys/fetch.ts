@@ -1,10 +1,24 @@
 import { TOYS } from "../../config";
-import { type Field, type Hand, PICK_UP, STRAIN, TOY, aimAt, anyReachesGround, free, onStage, reaches, reachesGround } from "./field";
+import { LURE_REACH } from "../mood";
+import { type Field, type Hand, TOY, aimAt, free, onStage, reaches } from "./field";
 
 const STUCK_AFTER = 1.2;
 const RECRUIT_AFTER = 0.5;
 const RECALL = 6;
 const FETCH_FOR = 5;
+/** Seconds a fetching head dips toward a lying toy before it takes it up. */
+const PICK_UP = 0.8;
+const STRAIN = 0.6;
+
+/** Tests whether head h can dip to a toy lying on the ground at x, below its neck base. */
+function reachesGround(f: Field, h: number, x: number): boolean {
+  return Math.abs(x - f.px[h]) < f.reach[h] * (1 + LURE_REACH) + f.r[h];
+}
+
+function anyReachesGround(f: Field, x: number): boolean {
+  for (let h = 0; h < f.count; h++) if (reachesGround(f, h, x)) return true;
+  return false;
+}
 
 /** Sends heads to toys lying still and marks toys stuck out of reach. */
 export class Fetch {
@@ -20,18 +34,22 @@ export class Fetch {
 
   constructor(private readonly hand: Hand) {}
 
-  /** Tracks how long toy k lies still; calls heads when it settles and again every few seconds while it lies. */
-  settle(k: number, lying: boolean, x: number, y: number, dt: number, f: Field): void {
+  /** Tracks toy k lying at (x, y): calls heads after 0.5 s and every few seconds; returns a head that has picked it up, or −1. */
+  watch(k: number, lying: boolean, x: number, y: number, dt: number, f: Field): number {
     const still = lying && this.hand.held !== k;
     this.lie[k] = still ? this.lie[k] + dt : 0;
     this.lieX[k] = x;
     this.lieY[k] = y;
     this.stuckFor[k] = still && !anyReachesGround(f, x) ? this.stuckFor[k] + dt : 0;
     this.stuck[k] = this.stuckFor[k] > STUCK_AFTER ? 1 : 0;
-    if (!still) return;
-    if (this.lie[k] - dt <= 0) this.recall[k] = RECRUIT_AFTER;
+    if (!still) {
+      this.recall[k] = RECRUIT_AFTER;
+      this.reachFor[k] = 0;
+      return -1;
+    }
     this.recall[k] -= dt;
     if (this.recall[k] <= 0) this.recruit(k, x, y, f);
+    return this.taker(k, x, dt, f);
   }
 
   /** Writes how head h reaches for toy k at (x, y) near the ground: a sad strain when stuck, else a dip when its neck reaches; returns the pull. */
@@ -41,9 +59,9 @@ export class Fetch {
   }
 
   /** Returns a head playing toy k that has dipped toward it for a moment while it lies at x, or −1. */
-  taker(k: number, lying: boolean, x: number, dt: number, f: Field): number {
+  private taker(k: number, x: number, dt: number, f: Field): number {
     let near = -1;
-    for (let h = 0; h < f.count && lying && near < 0; h++) if (f.task[h] === TOY + k && reachesGround(f, h, x)) near = h;
+    for (let h = 0; h < f.count && near < 0; h++) if (f.task[h] === TOY + k && reachesGround(f, h, x)) near = h;
     this.reachFor[k] = near >= 0 ? this.reachFor[k] + dt : 0;
     if (near < 0 || this.reachFor[k] < PICK_UP) return -1;
     this.reachFor[k] = 0;

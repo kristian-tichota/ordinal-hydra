@@ -155,8 +155,7 @@ export class Ball {
     } else this.anchorFor += dt;
     const low = this.ballY > ground - r * 3;
     const resting = low && ((Math.abs(this.ballVX) < REST_SPEED * s && Math.abs(this.ballVY) < BOUNCE * s) || this.anchorFor > DRIFT_TIME);
-    this.fetch.settle(BALL, resting, this.ballX, this.ballY, dt, f);
-    const taker = this.fetch.taker(BALL, resting && this.hand.held !== BALL, this.ballX, dt, f);
+    const taker = this.fetch.watch(BALL, resting, this.ballX, this.ballY, dt, f);
     if (taker >= 0) this.pass(taker, f);
     this.ballSpin += (this.ballVX * dt) / r;
     this.draw(r, f);
