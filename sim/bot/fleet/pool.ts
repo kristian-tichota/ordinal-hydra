@@ -56,12 +56,12 @@ export class Pool {
 
 let shared: Pool | null | undefined;
 
-/** Returns the worker count: SIM_WORKERS when set, else one per core but one up to MAX_WORKERS; 0 under vitest or off the main thread. */
+/** Returns SIM_WORKERS or three quarters of the cores, capped; 0 under vitest or in workers. */
 function workerCount(): number {
   if (!isMainThread || process.env["VITEST"]) return 0;
   const set = process.env["SIM_WORKERS"];
   if (set !== undefined && set !== "") return Math.max(0, Math.floor(Number(set)) || 0);
-  return Math.max(0, Math.min(MAX_WORKERS, availableParallelism() - 1));
+  return Math.max(0, Math.min(MAX_WORKERS, Math.floor(availableParallelism() * 0.75)));
 }
 
 /** Returns the shared pool, started on first use, or null to keep forked players in-process. */
