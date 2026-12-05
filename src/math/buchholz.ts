@@ -176,24 +176,8 @@ export function lower(b: B): B {
   return out;
 }
 
-/** Label code of ω; the code ω + k stands for the label ω + k. */
-export const OMEGA_LABEL = 128;
-
-/** Formats a label code as an ordinal. */
-export function labelHtml(v: number): string {
-  return v < OMEGA_LABEL ? String(v) : v === OMEGA_LABEL ? "ω" : `ω+${v - OMEGA_LABEL}`;
-}
-
-const SUBSCRIPT = "₀₁₂₃₄₅₆₇₈₉";
-
-/** Formats Ω of a label code as plain text, with subscript digits for finite labels. */
-export function bigText(v: number): string {
-  if (v === 1) return "Ω";
-  return v < OMEGA_LABEL ? `Ω${String(v).replace(/\d/g, (d) => SUBSCRIPT[Number(d)])}` : `Ω${labelHtml(v)}`;
-}
-
 function bigHtml(v: number): string {
-  return v === 1 ? "Ω" : `Ω<sub>${labelHtml(v)}</sub>`;
+  return v === 1 ? "Ω" : `Ω<sub>${v}</sub>`;
 }
 
 function powHtml(base: string, e: B, depth: number): string {
@@ -202,7 +186,7 @@ function powHtml(base: string, e: B, depth: number): string {
 
 /** Formats D_v(a) as a collapse, or as a power of Ω_v or ω. */
 function summandHtml(v: number, a: B, depth: number): string {
-  if (a.some((s) => s.v > v)) return `ψ${v > 0 ? `<sub>${labelHtml(v)}</sub>` : ""}(${termHtml(a, depth - 1)})`;
+  if (a.some((s) => s.v > v)) return `ψ${v > 0 ? `<sub>${v}</sub>` : ""}(${termHtml(a, depth - 1)})`;
   if (v === 0) return powHtml("ω", a, depth);
   let e: B = ONE;
   let low: B = ZERO;
@@ -228,7 +212,7 @@ export function writtenHtml(b: B, depth = Infinity): string {
   return b
     .map((t) => {
       if (t.v === 0 && t.a.length === 0) return String(t.n);
-      const one = normal([{ v: t.v, a: t.a, n: 1 }]) ? summandHtml(t.v, t.a, depth) : `ψ${t.v > 0 ? `<sub>${labelHtml(t.v)}</sub>` : ""}(${writtenHtml(t.a, depth - 1)})`;
+      const one = normal([{ v: t.v, a: t.a, n: 1 }]) ? summandHtml(t.v, t.a, depth) : `ψ${t.v > 0 ? `<sub>${t.v}</sub>` : ""}(${writtenHtml(t.a, depth - 1)})`;
       return one + (t.n > 1 ? String(t.n) : "");
     })
     .join("+");
