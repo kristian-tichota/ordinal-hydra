@@ -119,7 +119,7 @@ export function closing(o: Oracle, cap = CAP): { sec: number; p: number[] } {
   const all = builds(total(o)).filter((p) => total(o) < FULL || p.every((d) => d >= 2));
   for (const p of all) {
     const x = withProgram(o, p);
-    if (!retape(x, ORACLE.maxTape)) continue;
+    if (x.tape !== ORACLE.maxTape && !retape(x, ORACLE.maxTape)) continue;
     const sec = play(x, canClose, undefined, Math.min(cap, best.sec));
     if (sec < best.sec && close(x)) best = { sec, p: p.slice() };
   }

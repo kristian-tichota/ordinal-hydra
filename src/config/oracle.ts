@@ -72,7 +72,8 @@ export const ORACLE_RULES = {
   beaverPerWrite: [false, true, true] as readonly boolean[],
   beaverInstructions: [3, 3, 4] as readonly number[],
   kolmogorovBudget: [0, 0, 0] as readonly number[],
-  kolmogorovTime: [Infinity, 18, 21] as readonly number[],
+  kolmogorovTime: [Infinity, 18, 26] as readonly number[],
+  kolmogorovBare: [false, false, true] as readonly boolean[],
   chaitinLife: [15, 13, 21] as readonly number[],
   chaitinBits: [1, 2, 1] as readonly number[],
   chaitinBare: [false, false, true] as readonly boolean[],
@@ -150,7 +151,7 @@ export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
   },
   {
     name: "Kolmogorov Complexity",
-    rules: [`${KOLMOGOROV_RULE} · at most 2ˢ subscripts, s = tape cells`, `${KOLMOGOROV_RULE} · at most 2ˢ subscripts · Ω₁ stops after 2¹⁸⁻ˢ entries in all`, `${KOLMOGOROV_RULE} · at most 2ˢ subscripts · Ω₁ stops after 2²¹⁻ˢ entries in all`],
+    rules: [`${KOLMOGOROV_RULE} · at most 2ˢ subscripts, s = tape cells`, `${KOLMOGOROV_RULE} · at most 2ˢ subscripts · Ω₁ stops after 2¹⁸⁻ˢ entries in all`, `${KOLMOGOROV_RULE} · at most 2ˢ subscripts · Ω₁ stops after 2²⁶⁻ˢ entries in all · no Challenge rewards`],
     rewards: ["Turing Jump: a Kolmogorov run is an oracle with one jump", "Halts +2 States", "Halting Problem: top tape 1 cell · Halts +2 States"],
     goals: [MARKS[2], MARKS[5], MARKS[7]],
   },

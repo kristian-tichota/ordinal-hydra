@@ -22,7 +22,7 @@ The Oracle is the post-endgame stage after the Incrementyverse. Its first stage 
 
 ## Challenges
 
-Three completions each; goals are subscripts. Each Challenge's rewards act outside it; Busy Beaver and Chaitin's Ω 3 run the bare machine. A run that halts stays halted, with its reason shown.
+Three completions each; goals are subscripts. Each Challenge's rewards act outside it; Busy Beaver, Kolmogorov Complexity 3, and Chaitin's Ω 3 run the bare machine. A run that halts stays halted, with its reason shown.
 
 | Challenge | Rule by completion | Rewards |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ Three completions each; goals are subscripts. Each Challenge's rewards act outsi
 | Recursion Theorem | The first step writes each column's next instruction; then erases each column's last (an empty column halts); then every step writes. A step that changes the machine halts | Ω₁ carries ×2; Halts +2; Halts +2 |
 | Busy Beaver | Ω₁ burns fuel per entry and refuels per carry into the top, then per subscript written; at most 3, 3, 4 instructions, fixed for the run; completes once the fuel runs out | Ω₁ tape 0 cells; inner tapes stay 2 cells; top tape 2 cells |
 | Turing Jump | Tape 4 + 2j cells and Ω₁–Ω_j halt on their own entry, j = jumps of the previous run; a Turing Jump run ending on its ceiling leaves j + 1 | Halts +1 each |
-| Kolmogorov Complexity | Tape = one cell per instruction (4 to 10), lengthened in place; at most 2ˢ subscripts on s cells; from the second, Ω₁ stops after 2^(18−s), then 2^(21−s) entries in all | Kolmogorov runs give Turing Jump one jump; Halts +2; Halting Problem top tape 1 cell |
+| Kolmogorov Complexity | Tape = one cell per instruction (4 to 10), lengthened in place; at most 2ˢ subscripts on s cells; from the second, Ω₁ stops after 2^(18−s), then 2^(26−s) entries in all (the third without rewards) | Kolmogorov runs give Turing Jump one jump; Halts +2; Halting Problem top tape 1 cell |
 | Chaitin's Ω | Ω₁ stops after 2^(15−n), 2^(13−2n), 2^(21−n) entries, n = instructions | Ω decides Ω₁, then Ω₂, in the Halting Problem; Cycles ×10 each |
 
 Real results behind the rules:

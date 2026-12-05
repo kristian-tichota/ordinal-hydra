@@ -51,7 +51,7 @@ export function effects(o: Oracle, k: number = shiftOf(o)): Effects {
 /** Computes a Program's effects; rewards act outside their Challenge, none on a bare machine. */
 function build(o: Oracle, w: number, m: number, q: number): Effects {
   const post = o.limit;
-  const bare = o.challenge === BEAVER || (o.challenge === CHAITIN && ORACLE_RULES.chaitinBare[stage(o, CHAITIN)]);
+  const bare = o.challenge === BEAVER || (o.challenge === CHAITIN && ORACLE_RULES.chaitinBare[stage(o, CHAITIN)]) || (o.challenge === KOLMOGOROV && ORACLE_RULES.kolmogorovBare[stage(o, KOLMOGOROV)]);
   const won = (x: number): number => (o.challenge === x || bare ? 0 : o.completions[x - 1]);
   const halting = won(HALTING);
   const beaver = won(BEAVER);
