@@ -26,12 +26,11 @@ const FINISH_PAUSE = 0.6;
 const SPEND_SECONDS = 1;
 const SPEND_STEP = 0.2;
 const SPEND_PAUSE = 0.35;
-const COUNT_STEPS = 16;
-const COUNT_FIRST = 0.42;
-const COUNT_DECAY = 0.85;
-const COUNT_MIN = 0.14;
-const DROP_PAUSE = 0.45;
-const DROP_SECONDS = 0.7;
+const CUT_STEPS = 16;
+const CUT_FIRST = 0.55;
+const CUT_DECAY = 0.88;
+const CUT_MIN = 0.22;
+const END_PAUSE = 0.5;
 const TOKEN_W = 9;
 const HOVER_PAD = 6;
 const EMPTY_ROOT = node(0);
@@ -54,10 +53,8 @@ export class PuzzleShow extends PuzzleMarks {
   private target = NONE;
   private sweep: number[] = [];
   private sweep2: number[] = [];
-  private countStep = 1;
-  private counted = 0;
-  private countIdx = 0;
-  private dropped = false;
+  private cutStep = 1;
+  private cutIdx = 0;
   private spendStep = SPEND_STEP;
   private spendable = 0;
   private aimed = NONE;
@@ -308,10 +305,8 @@ export class PuzzleShow extends PuzzleMarks {
       this.sweep = run.loose.concat(barePortalA);
       this.sweep2 = run.loose2.concat(barePortalB);
       this.sweeping = true;
-      this.countStep = Math.max(1, Math.ceil(Math.max(this.sweep.length, this.sweep2.length) / COUNT_STEPS));
-      this.counted = 0;
-      this.countIdx = 0;
-      this.dropped = false;
+      this.cutStep = Math.max(1, Math.ceil(Math.max(this.sweep.length, this.sweep2.length) / CUT_STEPS));
+      this.cutIdx = 0;
       this.spendable = run.spec.byCuts ? 0 : run.left;
       this.spendStep = Math.min(SPEND_STEP, SPEND_SECONDS / Math.max(1, this.spendable));
       this.spent = 0;
@@ -375,7 +370,7 @@ export class PuzzleShow extends PuzzleMarks {
     this.place(dt, time);
   }
 
-  /** Pauses, spends the unused cuts, counts the loose heads left to right in place, then drops them. */
+  /** Pauses, spends the unused cuts, then cuts the loose heads one by one, left to right. */
   private fall(dt: number): void {
     const run = this.run!;
     this.clock += dt;
@@ -388,21 +383,14 @@ export class PuzzleShow extends PuzzleMarks {
       this.write();
       return;
     }
-    if (this.counted < Math.max(this.sweep.length, this.sweep2.length)) {
-      if (this.clock < Math.max(COUNT_MIN, COUNT_FIRST * COUNT_DECAY ** this.countIdx)) return;
+    if (this.sweep.length > 0 || this.sweep2.length > 0) {
+      if (this.clock < Math.max(CUT_MIN, CUT_FIRST * CUT_DECAY ** this.cutIdx)) return;
       this.clock = 0;
-      if (this.countIdx === 0) this.orderSweep();
-      this.countOnce();
+      if (this.cutIdx === 0) this.orderSweep();
+      this.cutOnce();
+      if (this.sweep.length === 0 && this.sweep2.length === 0) this.clock = -END_PAUSE;
       return;
     }
-    if (!this.dropped) {
-      if (this.clock < DROP_PAUSE) return;
-      this.clock = 0;
-      this.dropped = true;
-      this.drawAll(EMPTY_ROOT, [], run.pos.hydra2 ? EMPTY_ROOT : null, []);
-      return;
-    }
-    if (this.clock < DROP_SECONDS) return;
     this.sweeping = false;
     this.judged = true;
     this.shown = total(run.pos) - run.pos.bank;
@@ -419,29 +407,32 @@ export class PuzzleShow extends PuzzleMarks {
     this.sweep2.sort((a, b) => x2(a) - x2(b));
   }
 
-  /** Counts the next loose heads: a `+` head rings and sends a spark to n, a `−` head rings at +0. */
-  private countOnce(): void {
-    const from = this.counted;
-    const k1 = Math.max(0, Math.min(this.countStep, this.sweep.length - from));
-    const k2 = Math.max(0, Math.min(this.countStep, this.sweep2.length - from));
+  /** Cuts the leftmost loose heads as a player cut does: a `+` head adds to n, a `−` head falls at +0. */
+  private cutOnce(): void {
+    const run = this.run!;
+    const k1 = Math.min(this.cutStep, this.sweep.length);
+    const k2 = Math.min(this.cutStep, this.sweep2.length);
     if (k1 > 0) {
-      const idx = this.indexOf.get(this.sweep[from + k1 - 1]!) ?? this.indexOf.get(FOLD);
+      const idx = this.indexOf.get(this.sweep[0]!) ?? this.indexOf.get(FOLD);
       if (idx !== undefined) {
-        this.fx.pop(this.view.screenX(idx), this.view.screenY(idx), 20, ROLE.foe, this.counterX(), this.counterY(), 1);
+        const x = this.view.screenX(idx);
         this.view.hit(idx);
+        this.fx.pop(x, this.view.screenY(idx), 24, ROLE.foe, this.counterX(), this.counterY(), 3);
+        sound.play("fall", x);
       }
-      sound.play("count", NaN, Math.min(this.countIdx, 6));
+      this.sweep.splice(0, k1);
       this.shown += k1;
     }
     if (k2 > 0) {
-      const idx = this.indexOf2.get(this.sweep2[from + k2 - 1]!) ?? this.indexOf2.get(FOLD2);
+      const idx = this.indexOf2.get(this.sweep2[0]!) ?? this.indexOf2.get(FOLD2);
       if (idx !== undefined) {
-        this.fx.ring(this.view2.screenX(idx), this.view2.screenY(idx), 18, SOLARIZED.base00);
         this.view2.hit(idx);
+        this.fx.ring(this.view2.screenX(idx), this.view2.screenY(idx), 24, SOLARIZED.base00);
       }
+      this.sweep2.splice(0, k2);
     }
-    this.counted += this.countStep;
-    this.countIdx++;
+    this.cutIdx++;
+    this.drawAll(EMPTY_ROOT, this.sweep, run.pos.hydra2 ? EMPTY_ROOT : null, this.sweep2);
     this.write();
   }
 
