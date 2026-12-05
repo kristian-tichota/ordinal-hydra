@@ -59,7 +59,7 @@ export const ORACLE = {
   haltNeeds: [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6] as readonly number[],
   beaverCounts: [1.2e5, 1.5e4, 8e3] as readonly number[],
   haltRatio: 200,
-  jumpScale: 1 / 7200,
+  jumpScale: 1 / 3600,
   cap: 1e300,
 } as const;
 
@@ -121,7 +121,7 @@ export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
   },
   {
     name: "Turing Jump",
-    rule: "Ω₁ stands still · the top ring turns at half the previous run's tape rank per hour",
+    rule: "Ω₁ stands still · the top ring turns at the previous run's tape rank per hour",
     rewards: ["Ω₁ base speed ×4 outside Challenges", "Ω₁ base speed ×4 outside Challenges", "Ω₁ base speed ×4 outside Challenges"],
     goals: [MARKS[3], MARKS[4], MARKS[5]],
   },

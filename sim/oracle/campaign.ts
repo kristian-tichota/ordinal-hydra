@@ -97,7 +97,7 @@ export async function campaign(o0: Oracle, t0: number, log: (s: string) => void)
   for (let n = 0; n < 200 && !done(o) && t < 60 * 3600; n++) {
     const open = ORACLE_CHALLENGES.map((_, i) => i + 1).filter((c) => o.completions[c - 1] < ORACLE_CHALLENGES[c - 1].goals.length);
     const f = bestFarm(o);
-    const cap = Math.min(CAP, Math.max(3600, f.sec * 3));
+    const cap = Math.min(CAP, Math.max(7200, f.sec * 3));
     const ranked = (await Promise.all(open.map(async (c) => ({ c, tries: await estimate(c, false) })))).sort((a, b) => a.tries[0].sec - b.tries[0].sec);
     const low = Math.min(...o.completions);
     const pick = ranked.find((r) => o.completions[r.c - 1] === low && r.tries[0].sec <= cap) ?? ranked[0];
