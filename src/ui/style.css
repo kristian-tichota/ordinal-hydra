@@ -99,6 +99,15 @@ sup {
   display: block;
 }
 
+.no-webgl {
+  max-width: 32em;
+  margin: 20vh auto 0;
+  padding: 0 16px;
+  color: var(--strong);
+  font-size: 16px;
+  text-align: center;
+}
+
 #app {
   position: fixed;
   inset: 0;
