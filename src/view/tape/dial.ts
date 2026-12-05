@@ -5,7 +5,7 @@ import { reducedMotion } from "../anim";
 import { TAU, approach, clamp, clamp01, smooth } from "../num";
 import { settle } from "../spring";
 import { DialLabels } from "./labels";
-import { LANDMARKS, type TapeModel } from "./model";
+import { MARKS, type TapeModel } from "./model";
 
 /** Candidate looks: a dial turning under a fixed head, a fixed dial with a tape strip above, or a fixed dial with a lens riding the head. */
 export type TapeLook = "reel" | "strip" | "lens";
@@ -173,7 +173,7 @@ export class LabelDial extends DialLabels {
     }
 
     let marks = false;
-    for (let i = 0; i < LANDMARKS.length; i++) {
+    for (let i = 0; i < MARKS.length; i++) {
       const p = this.tape.places[i];
       if (p < 0) continue;
       this.ray(g, map.angle(p), r - MARK_IN, r + MARK_OUT);

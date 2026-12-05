@@ -12,7 +12,7 @@ export { BEAVER, CHAITIN, HALTING, JUMP, KOLMOGOROV, RECURSION, atCeiling, atEnd
 export type { Effects } from "./program";
 export { buyInstruction, canBuyInstruction, canEnterChallenge, canHalt, canRewrite, challengeGoal, checkChallenge, effects, enterChallenge, exitChallenge, halt, haltGain, haltNeed, instructionCost, instructionCount, rewrite, spentStates } from "./program";
 export { baseLabels, buyFreq, buyFreqMax, canBuyFreq, canClose, canLimit, closeWrites, canRetape, close, freqCost, frequencyOn, haltPrice, limit, programTape, restartRun, retape, startLabel, tapeFor } from "./run";
-export { landmarkAt } from "./landmarks";
+export { landmarkAt, landmarkHtml } from "./landmarks";
 
 export function canEnterOracle(s: State): boolean {
   return !s.oracle.active && s.verse.active && s.verse.ord.div(4).floor().gte(VERSE_TOP);

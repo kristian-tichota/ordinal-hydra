@@ -2,7 +2,8 @@ import { Container, Graphics } from "pixi.js";
 import { SOLARIZED } from "../../config";
 import { approach, clamp01, mix, smooth } from "../num";
 import { DialMap, TapeMarks } from "./layout";
-import { LANDMARKS } from "./model";
+import { landmarkHtml } from "../../game/oracle";
+import { MARKS } from "./model";
 import { RichText } from "./rich";
 
 const ALPHA_SIZE = 15;
@@ -27,11 +28,11 @@ export class DialLabels {
   protected boxHalf = 0;
   private readonly texts: RichText[];
   private readonly marks: RichText[];
-  private readonly markAlpha = new Float64Array(LANDMARKS.length);
-  private readonly markShow = new Uint8Array(LANDMARKS.length);
-  private readonly boxes = new Float64Array(LANDMARKS.length * 4);
-  private readonly leads = new Float64Array(LANDMARKS.length * 4);
-  private readonly leadOn = new Uint8Array(LANDMARKS.length);
+  private readonly markAlpha = new Float64Array(MARKS.length);
+  private readonly markShow = new Uint8Array(MARKS.length);
+  private readonly boxes = new Float64Array(MARKS.length * 4);
+  private readonly leads = new Float64Array(MARKS.length * 4);
+  private readonly leadOn = new Uint8Array(MARKS.length);
   private readonly leadGfx = new Graphics();
   private leadShown = false;
   private front = 0;
@@ -39,9 +40,9 @@ export class DialLabels {
 
   constructor() {
     this.texts = [0, 1].map(() => new RichText(ALPHA_SIZE, "600", 340));
-    this.marks = LANDMARKS.map((l) => {
+    this.marks = MARKS.map((l) => {
       const t = new RichText(MARK_SIZE, "600", 150);
-      t.set(l.name);
+      t.set(landmarkHtml(l));
       t.sprite.visible = false;
       return t;
     });
@@ -95,7 +96,7 @@ export class DialLabels {
     this.markShow.fill(0);
     this.leadOn.fill(0);
     for (let pass = 0; pass < 2; pass++) {
-      for (let i = 0; i < LANDMARKS.length; i++) {
+      for (let i = 0; i < MARKS.length; i++) {
         const p = this.tape.places[i];
         if (p < 0 || open < 0.5 || (pass === 0) !== (p === Math.floor(p))) continue;
         const t = this.marks[i];
@@ -155,7 +156,7 @@ export class DialLabels {
     const g = this.leadGfx;
     g.clear();
     this.leadShown = leads;
-    for (let i = 0; i < LANDMARKS.length; i++) {
+    for (let i = 0; i < MARKS.length; i++) {
       if (!this.leadOn[i] || !this.marks[i].sprite.visible) continue;
       const o = i * 4;
       g.moveTo(this.leads[o], this.leads[o + 1]);

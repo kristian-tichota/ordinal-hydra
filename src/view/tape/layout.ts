@@ -1,5 +1,5 @@
 import type { X } from "../../math/extended";
-import { LANDMARKS, cells, placeOn } from "./model";
+import { MARKS, cells, placeOn } from "./model";
 
 /** Maps tape ranks to dial angles: uniform, or magnified near the head by a tanh lens. */
 export class DialMap {
@@ -54,7 +54,7 @@ export class TapeMarks {
   gap = new Float32Array(0);
   /** Entries by gap, widest first. */
   order = new Int32Array(0);
-  readonly places = new Float64Array(LANDMARKS.length);
+  readonly places = new Float64Array(MARKS.length);
 
   /** Rebuilds when the tape changes; returns true when it did. */
   load(entries: readonly X[]): boolean {
@@ -88,7 +88,7 @@ export class TapeMarks {
     for (let j = 0; j < n; j++) idx[j] = j;
     idx.sort((a, b) => this.gap[b] - this.gap[a] || this.level[a] - this.level[b]);
     this.order = idx;
-    for (let i = 0; i < LANDMARKS.length; i++) this.places[i] = placeOn(entries, LANDMARKS[i].term);
+    for (let i = 0; i < MARKS.length; i++) this.places[i] = placeOn(entries, MARKS[i].term);
     return true;
   }
 }

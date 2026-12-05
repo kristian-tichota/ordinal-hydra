@@ -1,7 +1,8 @@
+import { type Landmark, LANDMARKS } from "../../config";
 import { tapeRank } from "../../game/oracle";
 import type { Oracle } from "../../game/state";
-import { type X, ONE, ZERO, big, cmp, nat, omega, psi } from "../../math/extended";
-import { ceiling, tape } from "../../math/tape";
+import { type X, ZERO, cmp } from "../../math/extended";
+import { ceiling, tape, tapeReady } from "../../math/tape";
 
 export { cells } from "../../math/tape";
 
@@ -21,26 +22,8 @@ export interface TapeModel {
   entries: readonly X[];
 }
 
-/** A named ordinal marked on the label dial. */
-export interface Landmark {
-  readonly name: string;
-  readonly term: X;
-}
-
-const collapse = (a: X): X => [psi(ZERO, a)];
-const high = (a: X): X => [psi(ONE, a)];
-const OMEGA = big(ONE);
-
-/** Named ordinals on the dial, in label priority order. */
-export const LANDMARKS: readonly Landmark[] = [
-  { name: "ε₀", term: collapse(OMEGA) },
-  { name: "BHO", term: collapse(big(nat(2))) },
-  { name: "ψ(Ω<sub>ω</sub>)", term: collapse(big(omega)) },
-  { name: "Γ₀", term: collapse(high(high(OMEGA))) },
-  { name: "ψ(Ω<sub>ψ(Ω)</sub>)", term: collapse(big(collapse(OMEGA))) },
-  { name: "LVO", term: collapse(high(high(high(OMEGA)))) },
-  { name: "SVO", term: collapse(high(high(high(ONE)))) },
-];
+/** Landmarks in label priority order: fewest cells first. */
+export const MARKS: readonly Landmark[] = [...LANDMARKS].sort((a, b) => a.cells - b.cells);
 
 export function blankTape(): TapeModel {
   return { on: false, length: 0, size: 0, rank: 0, alpha: ZERO, ceiling: ZERO, closed: false, entries: [] };
@@ -52,7 +35,7 @@ let rankAt = 0;
 
 /** Reads the label tape from the Oracle state: the one place the machine view touches it. */
 export function tapeModel(o: Oracle, out: TapeModel): TapeModel {
-  out.on = o.active && o.limit;
+  out.on = o.active && o.limit && tapeReady(o.tape);
   if (!out.on) return out;
   if (o.alpha !== rankAlpha || o.tape !== rankTape) {
     rankAlpha = o.alpha;
@@ -65,7 +48,7 @@ export function tapeModel(o: Oracle, out: TapeModel): TapeModel {
   out.rank = rankAt;
   out.alpha = o.alpha;
   out.ceiling = ceiling(o.tape);
-  out.closed = false;
+  out.closed = o.closed;
   return out;
 }
 
