@@ -6,6 +6,11 @@ Feature: Oracle machine
     When its rings advance and carry
     Then the hydra shows mixed-label collapses in normal form and never shrinks
 
+  Scenario: Same run at any step size
+    Given a run online at 60 frames per second, in 2 second steps, or in offline steps
+    When the same time passes
+    Then every carry, write, halt, Frequency level, and completion lands at the same moment
+
   Scenario: Tutorial up to Omega_omega
     Given the stage starts at psi(Omega_3)
     When the player buys Frequency and the rings count up to Omega_6
@@ -16,25 +21,40 @@ Feature: Oracle machine
     When the top ring completes its dial
     Then the subscript takes the next tape entry in true order and the top heads carry its floor
 
-  Scenario: Tape length as a run choice
-    Given a longer tape lists more ordinals below a higher ceiling
-    When the player changes the tape length
-    Then the run restarts at the tape start and the goals above the old ceiling come within reach
+  Scenario: Tape length grows with completions
+    Given the tape holds 4 cells plus one per three Challenge completions
+    When the player changes the tape length within that bound
+    Then the run restarts at the tape start and the goals below the new ceiling come within reach
 
   Scenario: Landmarks on the longest tape
     Given the 10-cell tape
     When the subscript passes every entry
     Then it visits epsilon_0, Gamma_0, the small and large Veblen ordinals, the BHO, and the nestings psi(Omega_psi(Omega_...))
 
-  Scenario: Challenges as puzzles
-    Given a Challenge rule
-    When the player enters with the strongest ordinary build, too early, or without the rewards it needs
-    Then the goal is out of reach
+  Scenario: Challenges as theorems
+    Given a Challenge rule drawn from computability theory
+    When the player enters with the farming build, too early, or without the rewards it needs
+    Then the run halts, stalls, or runs out of fuel before the goal
 
-  Scenario: Write rate by rounds
-    Given every Challenge has n completions
-    When the tape head writes
-    Then it writes 3^n times faster than at the start
+  Scenario: Halting Problem diagonal
+    Given ring Omega_k halts the run on its k-th entry
+    When every ring's carries step past its own entry number
+    Then the run climbs to the goal
+
+  Scenario: Recursion Theorem fixed point
+    Given a subscript step rewrites the Program
+    When every rewritten instruction is dead code for the machine
+    Then the run survives the rewrite, and otherwise it halts
+
+  Scenario: Busy Beaver halts at the edge
+    Given Omega_1 burns fuel per entry and refuels as the rule counts
+    When the machine loses exactly one entry of fuel per refuel
+    Then it runs longest and halts between the goal and the tape's ceiling
+
+  Scenario: Turing Jump chain
+    Given the tape grows by two cells per jump of the previous run
+    When Turing Jump runs end on their ceilings one after another
+    Then each leaves its successor one more jump
 
   Scenario: Closing the tape
     Given every Challenge is complete and the 10-cell tape stands at its ceiling

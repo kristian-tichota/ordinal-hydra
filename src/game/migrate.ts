@@ -67,7 +67,7 @@ function isTerm(t: unknown): t is X {
   return Array.isArray(t) && t.every((p) => p !== null && typeof p === "object" && isTerm((p as { l?: unknown }).l) && isTerm((p as { a?: unknown }).a));
 }
 
-/** Clears Oracle Challenge progress saved under older Challenge rules; returns true when an open run must restart. */
+/** Clears Oracle completions saved under older rules; true when the run must restart. */
 function resetRules(raw: unknown): boolean {
   const o = (raw as { oracle?: Record<string, unknown> } | null)?.oracle;
   if (!o || typeof o !== "object" || o["rules"] === ORACLE.rules) return false;
@@ -80,7 +80,7 @@ function resetRules(raw: unknown): boolean {
   return o["closed"] !== true;
 }
 
-/** Restarts a post-Limit Oracle run saved before the closing tape, with α off its tape, or under older Challenge rules; a closed tape stays closed. */
+/** Restarts a post-Limit Oracle run saved under older rules or off its tape. */
 function settleTape(raw: unknown, reset: boolean): void {
   const o = (raw as { oracle?: Record<string, unknown> } | null)?.oracle;
   if (!o || typeof o !== "object" || o["limit"] !== true) return;

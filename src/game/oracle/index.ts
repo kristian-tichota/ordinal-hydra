@@ -35,7 +35,7 @@ export function resetOracle(s: State): void {
 const RUN = { done: 0, used: 0, at: 0 };
 const MAX_SLICES = 100_000;
 
-/** Runs the machine for sec seconds: autobuyers buy at the moment they can, and a completed Challenge's run goes on with the rest; returns the last completion, the seconds used, and when that completion came. */
+/** Runs the machine sec seconds with exact autobuys; returns completion, time used, moment. */
 export function runOracle(o: Oracle, sec: number): { done: number; used: number; at: number } {
   RUN.done = 0;
   RUN.used = 0;
@@ -59,7 +59,7 @@ export function runOracle(o: Oracle, sec: number): { done: number; used: number;
   return RUN;
 }
 
-/** Runs the machine and its autobuyers once its tape is built; returns a completed Challenge or 0. */
+/** Runs the machine and its autobuyers; returns a completed Challenge or 0. */
 export function stepOracle(s: State, ms: number): number {
   const o = s.oracle;
   if (!o.active || !(ms > 0)) return 0;

@@ -25,7 +25,7 @@ function machine(program: number[], completions: readonly number[] = NONE, auto 
   return o;
 }
 
-/** Runs a machine in slices of dt seconds until the active Challenge completes, the run stops, or the cap; returns seconds or Infinity. */
+/** Runs a machine in dt slices until its Challenge completes; returns seconds or Infinity. */
 function play(o: Oracle, dt: number, cap = 7 * DAY): number {
   const c = o.challenge;
   const before = c > 0 ? o.completions[c - 1] : 0;
@@ -39,7 +39,7 @@ function play(o: Oracle, dt: number, cap = 7 * DAY): number {
   return Infinity;
 }
 
-/** Enters Challenge c on tape s (unless the Challenge sets its own) and plays it at slices of dt seconds. */
+/** Enters Challenge c on tape s and plays it in dt slices. */
 function challenge(program: number[], c: number, completions: readonly number[], s: number, dt = 600, auto = true): { o: Oracle; sec: number } {
   const o = machine(program, completions, auto);
   expect(enterChallenge(o, c)).toBe(true);
@@ -87,7 +87,7 @@ describe("oracle machine", () => {
     const cases: [number[], number, number[]][] = [
       [[0, 0, 0], HALTING, [0, 1, 1, 0, 0, 1]],
       [[0, 1, 2], HALTING, [0, 1, 1, 0, 0, 1]],
-      [[0, 1, 0], BEAVER, NONE],
+      [[0, 1, 2], BEAVER, NONE],
     ];
     for (const [program, c, completions] of cases) {
       const runs = [1 / 60, 2, 302.4].map((dt) => {
@@ -138,7 +138,7 @@ describe("challenges", () => {
   });
 
   it("completes Busy Beaver only when the fuel runs out between the goal and the ceiling", () => {
-    const beaver = challenge([0, 1, 0], BEAVER, NONE, 4);
+    const beaver = challenge([0, 1, 2], BEAVER, NONE, 4);
     expect(beaver.sec).toBeLessThan(DAY);
     const forever = challenge([0, 2, 0], BEAVER, NONE, 4);
     expect([forever.sec, stalled(forever.o), atCeiling(forever.o)]).toEqual([Infinity, true, true]);
@@ -181,7 +181,7 @@ describe("challenges", () => {
   });
 
   it("completes a Challenge once and records it", () => {
-    const o = machine([0, 1, 0], NONE);
+    const o = machine([0, 1, 2], NONE);
     enterChallenge(o, BEAVER);
     play(o, 600);
     expect([o.completions[BEAVER - 1], o.challenge, canEnterChallenge(o, BEAVER)]).toEqual([1, 0, true]);

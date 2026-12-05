@@ -17,7 +17,7 @@ export interface Step {
   text: string;
 }
 
-/** Returns a farming run's seconds to a Halt at a ceiling depth, and its State gain. */
+/** Returns a farming run's seconds to a Halt and its State gain. */
 function farm(o: Oracle, p: readonly number[], depth: number, cap: number): { sec: number; gain: number; o: Oracle } {
   const x = withProgram(o, p);
   const s = tapeFor(mark(depth));
@@ -34,7 +34,7 @@ function maximal(states: number): number[][] {
   return builds(states).filter((p) => [0, 1, 2].every((col) => p[col] >= 4 || spentOf(p.map((d, k) => (k === col ? d + 1 : d))) > states));
 }
 
-/** Picks the Halt with the most States per hour among every build and ceiling up to two past the need. */
+/** Picks the Halt with the most States per hour. */
 export function bestFarm(o: Oracle): { p: number[]; depth: number; sec: number; gain: number; o: Oracle } {
   let best = { p: o.program, depth: 0, sec: Infinity, gain: 0, o };
   const need = ORACLE.marks.findIndex((m) => m === haltNeed(o)) + 1;
@@ -113,7 +113,7 @@ export async function campaign(o0: Oracle, t0: number, log: (s: string) => void)
   return { o, t, steps };
 }
 
-/** Plays the closing run: the best build on the longest tape to its ceiling, then Close; returns seconds. */
+/** Plays the best closing run on the longest tape; returns seconds. */
 export function closing(o: Oracle, cap = CAP): { sec: number; p: number[] } {
   let best = { sec: Infinity, p: o.program };
   const all = builds(total(o)).filter((p) => total(o) < FULL || p.every((d) => d >= 2));

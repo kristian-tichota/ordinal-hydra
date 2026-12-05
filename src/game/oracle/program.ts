@@ -29,7 +29,7 @@ export function shiftOf(o: Oracle): number {
   return Math.min(o.runWrites, rewriteSteps(o));
 }
 
-/** Returns column col's depth after k rewrites: each writes the next instruction (a full column clears), or erases the last. */
+/** Returns column col's depth after k Recursion Theorem rewrites. */
 function depth(o: Oracle, col: number, k: number): number {
   if (k === 0) return o.program[col];
   return erases(o) ? Math.max(0, o.program[col] - k) : (o.program[col] + k) % DEPTH;
@@ -48,7 +48,7 @@ export function effects(o: Oracle, k: number = shiftOf(o)): Effects {
   return fx;
 }
 
-/** Computes the effects of a Program with column depths w, m, q; each Challenge's rewards act outside it, and none on a bare machine. */
+/** Computes a Program's effects; rewards act outside their Challenge, none on a bare machine. */
 function build(o: Oracle, w: number, m: number, q: number): Effects {
   const post = o.limit;
   const bare = o.challenge === BEAVER || (o.challenge === CHAITIN && ORACLE_RULES.chaitinBare[stage(o, CHAITIN)]);
@@ -62,7 +62,7 @@ function build(o: Oracle, w: number, m: number, q: number): Effects {
   return {
     cycles: (w >= 1 ? 5 : 1) * (w >= 3 ? o.labels.length ** 2 : 1) * 10 ** won(CHAITIN),
     speed: 1,
-    freqMult: post && w >= 2 ? 1.7 : ORACLE.freqMult,
+    freqMult: post ? (w >= 2 ? ORACLE.limitMultW2 : ORACLE.limitMult) : ORACLE.freqMult,
     freqGrowth: post ? ORACLE.limitGrowth : ORACLE.tutorialGrowth,
     freqCap: post ? ORACLE.freqCap + (w >= 4 ? ORACLE.capStep : 0) : Infinity,
     carryMove: m >= 4 || halting >= 2 ? 2 : 1,
@@ -73,7 +73,7 @@ function build(o: Oracle, w: number, m: number, q: number): Effects {
   };
 }
 
-/** True when the k-th rewrite changes the machine: Ω₁'s speed, a carry's moves, or a tape length. */
+/** True when the k-th rewrite changes Ω₁'s speed, a carry's moves, or a tape. */
 export function moved(o: Oracle, k: number): boolean {
   const a = effects(o, k);
   const b = effects(o, k + 1);
@@ -95,7 +95,7 @@ export function canBuyInstruction(o: Oracle, col: number): boolean {
   return o.active && o.limit && !o.closed && o.halted === 0 && o.program[col] < INSTRUCTIONS[col].length && o.states >= instructionCost(o, col) && instructionCount(o) < instructionCap(o, o.challenge);
 }
 
-/** Writes the next instruction of a column into the Program; in Kolmogorov Complexity the tape lengthens in place. */
+/** Writes a column's next instruction; in Kolmogorov Complexity the tape lengthens in place. */
 export function buyInstruction(o: Oracle, col: number): boolean {
   if (!canBuyInstruction(o, col)) return false;
   o.states -= instructionCost(o, col);
@@ -130,7 +130,7 @@ export function haltNeed(o: Oracle): X {
   return ORACLE.marks[(ORACLE.haltNeeds[o.halts] ?? ORACLE.haltNeeds[ORACLE.haltNeeds.length - 1]) - 1];
 }
 
-/** Returns the States a Halt grants now: one per tape ceiling reached, plus the Program's bonus. */
+/** Returns the States a Halt grants: one per ceiling reached plus bonuses. */
 export function haltGain(o: Oracle): number {
   return 1 + reach(o) + effects(o).haltBonus;
 }
@@ -174,7 +174,7 @@ export function exitChallenge(o: Oracle): boolean {
   return true;
 }
 
-/** Completes the active Challenge once its goal stands (Busy Beaver: once its fuel runs out there); returns the completed Challenge or 0. */
+/** Completes the active Challenge once its goal stands; returns it or 0. */
 export function checkChallenge(o: Oracle): number {
   const c = o.challenge;
   if (c === 0) return 0;

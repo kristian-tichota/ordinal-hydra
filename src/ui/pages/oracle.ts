@@ -37,7 +37,7 @@ interface RingRow {
   value: HTMLElement;
 }
 
-/** Returns the active Challenge's run state: fuel, budget, rewrites, or jumps, and why the run halted. */
+/** Returns the active Challenge's run state and why the run halted. */
 function runStatus(o: Oracle): string {
   const c = o.challenge;
   if (c === 0) return "";
@@ -193,7 +193,7 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
   };
 }
 
-/** Creates the Oracle Challenges tab: one row per Challenge with its rule, reward, and goal ring. */
+/** Creates the Oracle Challenges tab: each Challenge's rule, reward, and goal. */
 export function machineChallengesPage(game: Game, confirm: Confirm): Page {
   const root = h("div", "page oracle-page");
   const chal = section(root, "Challenges");

@@ -26,7 +26,7 @@ export function builds(states: number): number[][] {
   return out;
 }
 
-/** Returns a copy holding Program p outside Challenges, with the rest of its States unspent and Frequency autobuy set. */
+/** Returns a copy holding Program p outside Challenges, Frequency autobuy set. */
 export function withProgram(o: Oracle, p: readonly number[], freq = true): Oracle {
   const c = clone(o);
   c.states += spentOf(c.program) - spentOf(p);
@@ -40,7 +40,7 @@ export function withProgram(o: Oracle, p: readonly number[], freq = true): Oracl
 /** A per-stop hook: returns true when it changed the machine, so the run goes on. */
 export type Hook = (o: Oracle) => boolean;
 
-/** Runs a machine until stop() or the cap in exact slices; a stopped machine is given the hook once; returns seconds or Infinity. */
+/** Runs a machine until stop() or the cap; returns seconds or Infinity. */
 export function play(o: Oracle, stop: (o: Oracle) => boolean, hook?: Hook, cap = CAP): number {
   let t = 0;
   while (t <= cap) {
@@ -63,7 +63,7 @@ export function climb(o: Oracle, s: number, t: X, cap = CAP): number {
   return play(o, (x) => reached(x, t), undefined, cap);
 }
 
-/** Returns the Kolmogorov Complexity hook: when the run stops, write the next instruction of the first affordable column in order. */
+/** Returns the hook that writes the first affordable instruction in column order. */
 export function lengthen(order: readonly number[]): Hook {
   return (o) => {
     for (const col of order) if (buyInstruction(o, col)) return true;
@@ -71,7 +71,7 @@ export function lengthen(order: readonly number[]): Hook {
   };
 }
 
-/** Plays the tutorial to the Limit with Frequency bought every second; returns the machine and seconds. */
+/** Plays the tutorial to the Limit; returns the machine and seconds. */
 export function tutorial(log: (s: string) => void): { o: Oracle; sec: number } {
   for (let s = 1; s <= ORACLE.maxTape; s++) tape(s);
   const o = freshOracle(true);

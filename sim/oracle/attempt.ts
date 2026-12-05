@@ -5,13 +5,13 @@ import { cmp } from "../../src/math/extended";
 import { ceiling } from "../../src/math/tape";
 import { CAP, type Hook, build, builds, climb, clone, lengthen, play, spentOf, tapeFor, total, withProgram } from "./core";
 
-/** A preparation before the Challenge: an outside run to a tape's ceiling (the next run's prior), or a chain of Turing Jump runs. */
+/** A preparation: an outside run to a ceiling, or a Turing Jump chain. */
 export interface Prep {
   kind: "ceiling" | "chain";
   tape: number;
 }
 
-/** One way to play a Challenge completion: build, Frequency, tape, preparation, in-run policy, and its time. */
+/** One way to play a completion and its time. */
 export interface Try {
   p: number[];
   freq: boolean;
@@ -43,7 +43,7 @@ const ORDERS: readonly number[][] = [
 ];
 const CHUNK = 8;
 
-/** Returns the tapes a Challenge run may use for its goal: every allowed length whose ceiling reaches it; Kolmogorov Complexity and Turing Jump set their own. */
+/** Returns the allowed tapes whose ceiling reaches the goal; 0 for a Challenge's own. */
 function tapesFor(o: Oracle, c: number): number[] {
   if (c === KOLMOGOROV || c === JUMP) return [0];
   const goal = challengeGoal(o, c);
@@ -53,7 +53,7 @@ function tapesFor(o: Oracle, c: number): number[] {
   return out;
 }
 
-/** Lists the preparations worth trying: none, outside runs to each allowed ceiling (Kolmogorov Complexity), or a Turing Jump chain. */
+/** Lists the preparations worth trying for Challenge c. */
 function prepsFor(o: Oracle, c: number): (Prep | null)[] {
   const out: (Prep | null)[] = [null];
   if (c === KOLMOGOROV && o.completions[c - 1] >= 1) for (let s = ORACLE.tapeStart; s <= maxTape(o); s++) out.push({ kind: "ceiling", tape: s });
@@ -84,7 +84,7 @@ export function howOf(t: Pick<Try, "tape" | "prep" | "order">): string {
   return bits.join(" ");
 }
 
-/** Plays a Turing Jump chain: Turing Jump runs on their jump tapes until the oracle has the jumps the goal needs; returns seconds. */
+/** Plays Turing Jump runs to their ceilings until the oracle has need jumps. */
 function chain(x: Oracle, need: number): number {
   let sec = 0;
   while (x.jumps < need) {
@@ -99,7 +99,7 @@ function chain(x: Oracle, need: number): number {
   return sec;
 }
 
-/** Plays one try: Program p with Frequency on or off, the part's preparation, tape, and policy, then Challenge c's next completion. */
+/** Plays one try of Challenge c's next completion with Program p. */
 export function playTry(o: Oracle, c: number, p: readonly number[], part: Omit<Part, "builds">, cap = CAP): Try {
   const base: Omit<Try, "sec" | "o"> = { p: p.slice(), freq: part.freq, tape: part.tape, how: howOf(part), prep: part.prep, order: part.order };
   const x = withProgram(o, part.prep?.kind === "ceiling" ? part.farm : p, part.freq);

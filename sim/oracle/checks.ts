@@ -21,7 +21,7 @@ export function bestReplay(o: Oracle, c: number, tries: Try[], farm: readonly nu
 
 const slim = (tries: Try[]): Try[] => tries.filter((x) => x.sec <= CAP).slice(0, TOP).map((x) => ({ ...x, o: undefined as unknown as Oracle }));
 
-/** Lists, for each completion, the earlier rewards it needs: without one level of another Challenge, a full search finds no finisher. */
+/** Lists the earlier rewards each completion needs, by full searches without each. */
 export async function needs(steps: Step[], log: (s: string) => void): Promise<void> {
   log("\nDependencies (each completion searched again with one reward level of another Challenge removed; listed when nothing finishes within 7 days):");
   const rows = await Promise.all(

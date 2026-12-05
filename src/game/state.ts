@@ -120,11 +120,11 @@ export interface Oracle {
   closed: boolean;
   /** Tape rank the last run that wrote a subscript ended at. */
   prior: number;
-  /** Subscript that run ended at. */
+  /** Subscript the last run outside Challenges ended at. */
   last: X;
-  /** Jumps of that run as an oracle: a Turing Jump run ending on its ceiling adds one to its own oracle's. */
+  /** Jumps of that run as an oracle. */
   jumps: number;
-  /** Why the run stands halted: 0 running, 1 a diagonal entry, 2 a rewrite that changed the machine, 3 no fuel left. */
+  /** Why the run halted: 0 running, 1 diagonal, 2 rewrite, 3 no fuel. */
   halted: number;
   /** Busy Beaver fuel the run received: Ω₁ stops once its entries reach it. */
   fuel: number;
