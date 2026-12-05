@@ -47,7 +47,7 @@ Holding a tab pins it.
 
 ## Credits
 
-The main loop follows [Ordinal Markup](https://github.com/PatcailMemer/Ordinal-Markup) by PatcailMemer, published under the MIT License. The hydra silhouette follows the episode "Kill the Mathematical Hydra" of PBS Infinite Series. The palette is Solarized by Ethan Schoonover.
+The main loop follows [Ordinal Markup](https://github.com/PatcailMemer/Ordinal-Markup) by PatcailMemer, published under the MIT License. The palette is Solarized by Ethan Schoonover.
 
 ## License
 
