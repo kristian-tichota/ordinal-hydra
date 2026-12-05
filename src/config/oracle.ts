@@ -1,12 +1,14 @@
-import { OMEGA_LABEL } from "../math/buchholz";
+import { type X, add, nat, omega } from "../math/extended";
+
+const past = (k: number): X => add(omega, nat(k));
 
 export const ORACLE = {
   dialNodes: 3,
   innerTape: 2,
-  startLabels: [1, 2, 3] as readonly number[],
-  finiteLabels: [4, 5, 6] as readonly number[],
+  startLabels: [1, 2, 3].map(nat) as readonly X[],
+  finiteLabels: [4, 5, 6].map(nat) as readonly X[],
   limitKeeps: 3,
-  postLabels: [1, 2, 3, 4, 5, 6, 7, 8].map((k) => OMEGA_LABEL + k) as readonly number[],
+  postLabels: [1, 2, 3, 4, 5, 6, 7, 8].map(past) as readonly X[],
   baseSpeed: 5,
   speedRatio: 4,
   freqMult: 1.5,
@@ -55,11 +57,11 @@ export interface OracleChallenge {
   readonly name: string;
   readonly rule: string;
   readonly reward: string;
-  readonly goals: readonly number[];
+  readonly goals: readonly X[];
 }
 
 export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
-  { name: "Halting Problem", rule: "The top ring turns 200× slower than Ω₁ at base speed · a carry into the top ring halts the run · no Challenge rewards", reward: "Inner tapes −1 cell outside Challenges", goals: [OMEGA_LABEL + 2, OMEGA_LABEL + 3] },
-  { name: "Tied Tape", rule: "Every ring reads the top tape", reward: "Every carry moves ×2", goals: [OMEGA_LABEL + 5, OMEGA_LABEL + 7] },
-  { name: "Busy Beaver", rule: "Ω₁ stops after 3·10⁵ entries, then 10³", reward: "Ω₂ tape 1 cell", goals: [OMEGA_LABEL + 3, OMEGA_LABEL + 3] },
+  { name: "Halting Problem", rule: "The top ring turns 200× slower than Ω₁ at base speed · a carry into the top ring halts the run · no Challenge rewards", reward: "Inner tapes −1 cell outside Challenges", goals: [past(2), past(3)] },
+  { name: "Tied Tape", rule: "Every ring reads the top tape", reward: "Every carry moves ×2", goals: [past(5), past(7)] },
+  { name: "Busy Beaver", rule: "Ω₁ stops after 3·10⁵ entries, then 10³", reward: "Ω₂ tape 1 cell", goals: [past(3), past(3)] },
 ];

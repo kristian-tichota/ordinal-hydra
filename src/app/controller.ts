@@ -16,7 +16,6 @@ import { type State, deserialize, exportSave, fresh, importSave, save } from "..
 import { away } from "../game/tick";
 import * as verse from "../game/verse";
 import { type GiftMode, type Rules, strengthText } from "../math/battle";
-import type { B } from "../math/buchholz";
 import { bigText, setNotation } from "../math/magnitude";
 import { rewardText } from "../ui/format";
 import { awayText, holdings } from "../ui/status";
@@ -45,7 +44,6 @@ export class Controller implements Game {
   dummyShow!: DummyShow;
   oracleShow!: OracleShow;
   pace: Pace | null = null;
-  oracleDisplayTerm: B | null = null;
   private dummyWatcher: (() => void) | null = null;
 
   constructor(
@@ -474,7 +472,6 @@ export class Controller implements Game {
   };
 
   shownOrd = (): number => (this.pace ? this.pace.ord : this.s.ord);
-  shownOracleTerm = (): B | null => this.oracleDisplayTerm;
 
   toggleTheme = (): void => {
     this.s.settings.dark = !this.s.settings.dark;

@@ -24,7 +24,7 @@ import { dummyPage } from "./pages/dummy";
 import { collapsePage } from "./pages/collapse";
 import { markupPage } from "./pages/markup";
 import { optionsPage } from "./pages/options";
-import { oraclePage } from "./pages/oracle";
+import { machineChallengesPage, oraclePage } from "./pages/oracle";
 import { playgroundPage } from "./pages/playground";
 import { puzzlesPage } from "./pages/puzzles";
 import { treePage } from "./pages/tree";
@@ -105,6 +105,7 @@ export function buildUi(game: Game): Ui {
   tabs.add("collapse", { name: "Collapse", visible: (s) => s.collapse.unlocked && !inOracle(s), page: collapse, icon: TAB_ICON.collapse });
   tabs.add("verse", { name: "Incrementyverse", visible: inVerse, page: versePage(game, confirm, tabs), icon: TAB_ICON.verse });
   tabs.add("oracle", { name: "Oracle", visible: inOracle, page: oraclePage(game, confirm), icon: TAB_ICON.oracle });
+  tabs.add("machine", { name: "Challenges", visible: (s) => inOracle(s) && s.oracle.limit, page: machineChallengesPage(game, confirm), icon: TAB_ICON.challenges });
   tabs.add("arena", { name: "Arena", visible: opened, page: arenaPage(game, tabs), icon: TAB_ICON.arena, divide: true });
   tabs.add("puzzles", { name: "Puzzles", visible: opened, page: puzzlesPage(game, tabs), icon: TAB_ICON.puzzles });
   tabs.add("tree", { name: "Tree", visible: (s) => !inOracle(s) && (applesEarned(s) > 0 || lemmasEarned(s) > 0), page: treePage(game, confirm, viewport), icon: TAB_ICON.tree });
@@ -133,7 +134,7 @@ export function buildUi(game: Game): Ui {
         refreshBound();
       }
       confirm.update();
-      hud.update(s, game.shownOrd(), game.shownOracleTerm());
+      hud.update(s, game.shownOrd());
       controls.update(s);
       tabs.update(s);
       const autoCount = inOracle(s) ? 0 : automation.count(s);

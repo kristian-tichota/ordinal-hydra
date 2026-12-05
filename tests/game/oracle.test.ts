@@ -4,10 +4,10 @@ import { startOracleDebug } from "../../src/game/debug";
 import { buyFreqMax, canHalt, checkChallenge, enterChallenge, halt, limit, oracleTerm, restartRun, stepMachine, topLabel } from "../../src/game/oracle";
 import { inOracle, inVerse } from "../../src/game/rules";
 import { deserialize, fresh, freshOracle, serialize } from "../../src/game/state";
-import { OMEGA_LABEL, cmp, normal } from "../../src/math/buchholz";
+import { add, cmp, nat, normal, omega, psi } from "../../src/math/extended";
 import { dial } from "../../src/math/dial";
 
-const W = OMEGA_LABEL;
+
 
 /** Runs a fresh post-Limit machine with a Program inside a Challenge until the goal or the cap. */
 function attempt(program: number[], c: number, frequency: boolean, completions = [0, 0, 0]): boolean {
@@ -32,11 +32,11 @@ describe("oracle machine", () => {
     expect(inOracle(s)).toBe(true);
     expect(inVerse(s)).toBe(false);
     expect(s.oracle.labels).toEqual(ORACLE.startLabels);
-    expect(oracleTerm(s.oracle)).toEqual([{ v: 0, a: [{ v: 3, a: [], n: 1 }], n: 1 }]);
+    expect(oracleTerm(s.oracle)).toEqual([psi([], [psi(nat(3), [])])]);
   });
 
   it("lists every dial in ascending normal form", () => {
-    const d = dial(1, [1, 2, 3], 3);
+    const d = dial(nat(1), [1, 2, 3].map(nat), 3);
     expect(d.entries.length).toBeGreaterThan(30);
     for (let i = 1; i < d.entries.length; i++) expect(cmp(d.entries[i - 1], d.entries[i])).toBeLessThan(0);
     for (const e of d.entries) expect(normal(e)).toBe(true);
@@ -56,7 +56,7 @@ describe("oracle machine", () => {
       prev = next;
     }
     expect(o.limit).toBe(true);
-    expect(o.labels).toEqual([1, 2, 3, W]);
+    expect(o.labels).toEqual([nat(1), nat(2), nat(3), omega]);
     expect(o.states).toBe(1);
   });
 
@@ -69,9 +69,9 @@ describe("oracle machine", () => {
       stepMachine(o, 1);
       buyFreqMax(o);
     }
-    expect(topLabel(o)).toBe(W + 1);
+    expect(topLabel(o)).toEqual(add(omega, nat(1)));
     expect(halt(o)).toBe(true);
-    expect(o.labels).toEqual([1, 2, 3, W]);
+    expect(o.labels).toEqual([nat(1), nat(2), nat(3), omega]);
   });
 
   it("solves Busy Beaver only with the short Ω₁ and top tapes", () => {

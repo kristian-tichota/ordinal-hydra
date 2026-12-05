@@ -1,6 +1,7 @@
 import { ORACLE } from "../../config";
-import * as Bu from "../../math/buchholz";
+
 import { type Dial, dial, floorIndex, usable } from "../../math/dial";
+import { type X, ZERO, add, cmp, omega, psi } from "../../math/extended";
 import type { Oracle } from "../state";
 import { type Effects, effects } from "./program";
 
@@ -25,27 +26,27 @@ export function topIndex(o: Oracle): number {
   return o.labels.length - 1;
 }
 
-export function topLabel(o: Oracle): number {
+export function topLabel(o: Oracle): X {
   return o.labels[o.labels.length - 1];
 }
 
 /** Returns the entry a ring shows; an inner ring at −1 shows nothing. */
-export function entryOf(o: Oracle, ds: readonly Dial[], i: number): Bu.B {
-  return o.pos[i] < 0 ? Bu.ZERO : ds[i].entries[o.pos[i]];
+export function entryOf(o: Oracle, ds: readonly Dial[], i: number): X {
+  return o.pos[i] < 0 ? ZERO : ds[i].entries[o.pos[i]];
 }
 
 /** Returns the hydra the machine writes: ψ₀ of every ring's entry, outermost first. */
-export function oracleTerm(o: Oracle): Bu.B {
+export function oracleTerm(o: Oracle): X {
   const ds = dialsOf(o);
-  let a: Bu.B = Bu.ZERO;
-  for (let i = o.labels.length - 1; i >= 0; i--) a = Bu.add(a, entryOf(o, ds, i));
-  return Bu.psi(0, a);
+  let a: X = ZERO;
+  for (let i = o.labels.length - 1; i >= 0; i--) a = add(a, entryOf(o, ds, i));
+  return [psi(ZERO, a)];
 }
 
 /** Returns ring i's usable entries: inner rings under the top entry. */
 export function usableOf(o: Oracle, ds: readonly Dial[], i: number): { order: Int32Array; rank: Int32Array; size: number } {
   const top = topIndex(o);
-  const u = i === top ? usable(ds[i], Bu.ZERO) : usable(ds[i], entryOf(o, ds, top));
+  const u = i === top ? usable(ds[i], ZERO) : usable(ds[i], entryOf(o, ds, top));
   return { order: u.order, rank: u.rank, size: i === top ? u.order.length : u.order.length + 1 };
 }
 
@@ -77,13 +78,18 @@ export function cyclesPerEntry(o: Oracle, i: number, fx: Effects = effects(o)): 
   return ORACLE.cycleRing ** i * fx.cycles;
 }
 
+/** Counts the rings past Ω_ω. */
+export function pastOmega(o: Oracle): number {
+  return o.labels.filter((l) => cmp(l, omega) > 0).length;
+}
+
 /** Returns the label the top ring's completed dial builds next, or null. */
-export function nextLabel(o: Oracle): number | null {
+export function nextLabel(o: Oracle): X | null {
   if (!o.limit) {
     const k = o.labels.length - ORACLE.startLabels.length;
     return k < ORACLE.finiteLabels.length ? ORACLE.finiteLabels[k] : null;
   }
-  const k = o.labels.filter((l) => l > Bu.OMEGA_LABEL).length;
+  const k = pastOmega(o);
   return k < ORACLE.postLabels.length ? ORACLE.postLabels[k] : null;
 }
 
@@ -97,14 +103,14 @@ export function redial(o: Oracle, change: () => void): void {
   change();
   const after = dialsOf(o);
   const top = o.labels.length - 1;
-  o.pos = o.labels.map((l, i) => {
-    const was = labels.indexOf(l);
-    const t = was < 0 ? Bu.ZERO : terms[was];
+  const was = o.labels.map((l) => labels.findIndex((m) => cmp(m, l) === 0));
+  o.pos = o.labels.map((_, i) => {
+    const t = was[i] < 0 ? ZERO : terms[was[i]];
     return t.length === 0 ? (i === top ? 0 : -1) : floorIndex(after[i], t);
   });
-  o.frac = o.labels.map((l) => (labels.indexOf(l) < 0 ? 0 : frac[labels.indexOf(l)]));
-  o.freq = o.labels.map((l) => (labels.indexOf(l) < 0 ? 0 : freq[labels.indexOf(l)]));
-  const own = usable(after[top], Bu.ZERO);
+  o.frac = was.map((w) => (w < 0 ? 0 : frac[w]));
+  o.freq = was.map((w) => (w < 0 ? 0 : freq[w]));
+  const own = usable(after[top], ZERO);
   while (o.pos[top] > 0 && own.rank[o.pos[top]] < 0) o.pos[top]--;
   o.pos[top] = Math.max(0, o.pos[top]);
   const topEntry = entryOf(o, after, top);
@@ -166,7 +172,7 @@ export function stepMachine(o: Oracle, sec: number): OracleTick {
     o.runWrites += at - r;
     if (r + k <= u.size) continue;
     o.frac[i] = 0;
-    if (growRing(o)) out.built = topLabel(o);
+    if (growRing(o)) out.built = o.labels.length;
   }
   return out;
 }
@@ -176,8 +182,8 @@ export function canLimit(o: Oracle): boolean {
 }
 
 /** Returns the ring labels a run starts from after the Limit. */
-export function baseLabels(o: Oracle): number[] {
-  const labels = [...ORACLE.startLabels.slice(0, ORACLE.limitKeeps), Bu.OMEGA_LABEL];
+export function baseLabels(o: Oracle): X[] {
+  const labels = [...ORACLE.startLabels.slice(0, ORACLE.limitKeeps), omega];
   if (effects(o).keepJump) labels.push(ORACLE.postLabels[0]);
   return labels;
 }

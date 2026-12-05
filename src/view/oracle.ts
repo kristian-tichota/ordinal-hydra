@@ -2,7 +2,7 @@ import { Container, Graphics, Text } from "pixi.js";
 import { SOLARIZED } from "../config";
 import { atEnd, dialTurn, dialsOf, effects, ringSpeed, topLabel, usableOf } from "../game/oracle";
 import type { Oracle } from "../game/state";
-import { bigText } from "../math/buchholz";
+import { bigText } from "../math/extended";
 import type { Box } from "../ui/contract";
 import { TAU } from "./num";
 import { Spring } from "./spring";
@@ -102,7 +102,7 @@ export class OracleShow {
   private bandW = 14;
   private ringCount = 3;
   private lastCollapses = -1;
-  private lastAlignments = -1;
+  private lastAlignments = "";
   private alignFlash = 0;
   private visualTime = 0;
   private pulseCooldown = 0;
@@ -200,7 +200,7 @@ export class OracleShow {
     this.prevPhases.fill(-1);
     this.carryCooldowns.fill(0);
     this.lastCollapses = -1;
-    this.lastAlignments = -1;
+    this.lastAlignments = "";
     this.alignFlash = 0;
     this.pulseCooldown = 0;
     this.station = 0;
@@ -526,7 +526,7 @@ export class OracleShow {
     this.cx = this.vx + this.vw * 0.41 - this.stationSpan + shift;
     const screenHydraX = hydraX + this.hydraShiftX;
 
-    const top = topLabel(o);
+    const top = bigText(topLabel(o));
     if (this.lastCollapses < 0) {
       this.lastCollapses = o.writes;
       this.lastAlignments = top;
@@ -604,7 +604,7 @@ export class OracleShow {
       const firstR = this.radiusOf(1, n);
       this.drawCore(g, o, coreR, firstR - innerHalf, line, bg, hair, this.rates[0] * this.sizes[0]);
 
-      const coreText = bigText(top);
+      const coreText = top;
       if (this.coreLabel.text !== coreText) this.coreLabel.text = coreText;
       this.coreLabel.position.set(this.cx, this.cy);
       this.inaccLabel.tint = o.limit ? SOLARIZED.yellow : SOLARIZED.violet;

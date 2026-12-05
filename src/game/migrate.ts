@@ -58,7 +58,7 @@ function restartArena(raw: unknown): void {
 function restartOracle(raw: unknown): void {
   const obj = raw as { oracle?: Record<string, unknown> } | null;
   const o = obj?.oracle;
-  if (!o || typeof o !== "object" || Array.isArray(o["labels"])) return;
+  if (!o || typeof o !== "object" || (Array.isArray(o["labels"]) && (o["labels"] as unknown[]).every(Array.isArray))) return;
   obj.oracle = { active: o["active"] === true };
 }
 

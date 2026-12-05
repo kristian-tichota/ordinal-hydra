@@ -1,14 +1,16 @@
 import { INSTRUCTION_COSTS, INSTRUCTIONS, ORACLE_CHALLENGES } from "../src/config";
 import { buyFreqMax, canHalt, canLimit, checkChallenge, enterChallenge, halt, limit, restartRun, stepMachine, topIndex, topLabel } from "../src/game/oracle";
 import { type Oracle, freshOracle } from "../src/game/state";
-import { OMEGA_LABEL, labelHtml } from "../src/math/buchholz";
+import { type X, add, bigText, cmp, nat, omega } from "../src/math/extended";
 
 const DT = Number(process.env["ORACLE_DT"] ?? 2);
 const CAP = Number(process.env["ORACLE_CAP"] ?? 12) * 3600;
 const quiet = process.argv.includes("--quiet");
 const clone = (o: Oracle): Oracle => structuredClone(o);
 const hours = (sec: number): string => (sec === Infinity ? "never" : sec >= 3600 ? `${(sec / 3600).toFixed(1)} h` : `${(sec / 60).toFixed(1)} min`);
-const ring = (l: number): string => `Ω${labelHtml(l)}`;
+const ring = (l: X): string => bigText(l);
+const past = (k: number): X => add(omega, nat(k));
+const reached = (o: Oracle, k: number): boolean => cmp(topLabel(o), past(k)) >= 0;
 const build = (p: readonly number[]): string => p.map((d, c) => (d ? "WMQ"[c] + d : "")).join("") || "none";
 
 type Policy = "all" | "inner" | "top" | "none";
@@ -91,8 +93,7 @@ function attempt(o: Oracle, c: number): Try[] {
 /** Returns one farming run's seconds to a Halt at a depth past the need, and its State gain. */
 function farm(o: Oracle, p: readonly number[], depth: number, policy: Policy): { sec: number; gain: number; o: Oracle } {
   const x = withProgram(o, p);
-  const goal = OMEGA_LABEL + depth;
-  const sec = run(x, (y) => topLabel(y) >= goal && canHalt(y), policy, 6 * 3600);
+  const sec = run(x, (y) => reached(y, depth) && canHalt(y), policy, 6 * 3600);
   if (sec === Infinity) return { sec, gain: 0, o: x };
   const before = x.states;
   halt(x);
@@ -156,7 +157,7 @@ if (process.argv.includes("--walls")) {
         rings = y.labels.length;
         marks.push(`${ring(topLabel(y))} ${hours(t)}`);
       }
-      return topLabel(y) >= OMEGA_LABEL + 6;
+      return reached(y, 6);
     }, (process.env["POLICY"] ?? "all") as Policy, 8 * 3600);
     console.log(`${build(p).padEnd(10)} ${marks.join(", ")}`);
   }
@@ -188,8 +189,19 @@ for (let step = 0; step < 60 && !done(o) && t < 80 * 3600; step++) {
   }
   o = farmNext.o;
   t += farmNext.sec;
-  if (!quiet) console.log(`  ${hours(t)}  halt ${o.halts}: ${build(farmNext.p)} to ${ring(OMEGA_LABEL + farmNext.depth)}, ${hours(farmNext.sec)}, +${farmNext.gain} States (${o.states + spentOf(o.program)} total)`);
+  if (!quiet) console.log(`  ${hours(t)}  halt ${o.halts}: ${build(farmNext.p)} to ${ring(past(farmNext.depth))}, ${hours(farmNext.sec)}, +${farmNext.gain} States (${o.states + spentOf(o.program)} total)`);
 }
-const reach = withProgram(o, o.program);
-const top = run(reach, (y) => topLabel(y) >= OMEGA_LABEL + 6, "all", 6 * 3600);
-console.log(`done ${hours(t)}: completions ${o.completions.join("/")}, halts ${o.halts}, States ${o.states + spentOf(o.program)}; fresh run reaches ${ring(topLabel(reach))}${top === Infinity ? " in 6 h" : ` (Ω_(ω+6) in ${hours(top)})`}`);
+let finish = Infinity;
+for (let step = 0; step < 40 && finish === Infinity && t < 80 * 3600; step++) {
+  let fastest = Infinity;
+  for (const p of builds(o.states + spentOf(o.program))) fastest = Math.min(fastest, run(withProgram(o, p), (y) => reached(y, 8), "all", Math.min(6 * 3600, fastest)));
+  const farmNext = bestFarm(o);
+  if (fastest <= Math.max(1800, farmNext.sec * 3)) finish = fastest;
+  else if (farmNext.sec === Infinity) break;
+  else {
+    o = farmNext.o;
+    t += farmNext.sec;
+    if (!quiet) console.log(`  ${hours(t)}  halt ${o.halts}: ${build(farmNext.p)}, ${hours(farmNext.sec)}, +${farmNext.gain} States (${o.states + spentOf(o.program)} total)`);
+  }
+}
+console.log(`challenges done ${hours(t)} after the Limit; ${ring(past(8))} reached ${hours(t + finish)} after the Limit; whole part ${hours(start.sec + t + finish)} (tutorial ${hours(start.sec)}); halts ${o.halts}, States ${o.states + spentOf(o.program)}`);

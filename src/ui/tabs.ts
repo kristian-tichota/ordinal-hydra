@@ -4,7 +4,7 @@ import { button, h, put, setClass, setShown } from "./dom";
 import { ICON } from "./format";
 import type { View } from "./kit";
 
-export const TAB = { markup: 0, boosters: 1, challenges: 2, collapse: 3, verse: 4, oracle: 5, arena: 6, puzzles: 7, tree: 8, playground: 9, dummy: 10, options: 11 } as const;
+export const TAB = { markup: 0, boosters: 1, challenges: 2, collapse: 3, verse: 4, oracle: 5, machine: 6, arena: 7, puzzles: 8, tree: 9, playground: 10, dummy: 11, options: 12 } as const;
 export type TabId = keyof typeof TAB;
 
 const DENSE_TABS = 6;

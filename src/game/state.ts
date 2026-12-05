@@ -1,6 +1,7 @@
 import Decimal from "break_eternity.js";
 import { ASPECTS, COLLAPSE, CORE, LAWS, OPPONENTS, ORACLE, ORACLE_CHALLENGES, PERKS, type PerkId, ROUTES, SAVE_KEY, SAVE_VERSION, type Style } from "../config";
 import type { GiftMode } from "../math/battle";
+import type { X } from "../math/extended";
 import { OmegaNum } from "../math/hyper";
 import { migrate } from "./migrate";
 import { stepPlayground } from "./playground";
@@ -113,7 +114,7 @@ export interface Verse {
 export interface Oracle {
   active: boolean;
   limit: boolean;
-  labels: number[];
+  labels: X[];
   pos: number[];
   frac: number[];
   freq: number[];

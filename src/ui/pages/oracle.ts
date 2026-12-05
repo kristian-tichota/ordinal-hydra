@@ -1,7 +1,7 @@
 import { COLUMNS, INSTRUCTIONS, INSTRUCTION_COSTS, ORACLE_CHALLENGES } from "../../config";
 import * as oracle from "../../game/oracle";
 import type { Oracle, State } from "../../game/state";
-import { bigText, labelHtml } from "../../math/buchholz";
+import { type X, bigText, labelHtml, omega as omegaLabel } from "../../math/extended";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText } from "../dom";
@@ -10,7 +10,7 @@ import { type Upgrade, amountRate, faint, glyphed, grid, line, section, setToggl
 import type { Page } from "../tabs";
 
 const RATE_KEEP = 0.85;
-const omega = (v: number): string => (v === 1 ? "Ω" : `Ω<sub>${labelHtml(v)}</sub>`);
+const omega = (v: X): string => (labelHtml(v) === "1" ? "Ω" : `Ω<sub>${labelHtml(v)}</sub>`);
 const cyclesCost = (x: number): string => `${ICON.cycles}${fmt(x)}`;
 const RUN = "Cycles, Frequency, and the rings past Ωω";
 
@@ -70,23 +70,6 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
     }
   }
 
-  const chal = section(root, "Challenges");
-  const chalList = chal.box.appendChild(h("div", "chal-list"));
-  const chalRows = ORACLE_CHALLENGES.map((spec, i) => {
-    const c = i + 1;
-    const el = chalList.appendChild(h("div", "chal"));
-    const id = h("span", "chal-id", spec.name);
-    const done = h("span", "chal-done pips");
-    const dots = spec.goals.map(() => done.appendChild(h("i")));
-    const gain = h("span", "chal-gain", spec.reward);
-    const goal = h("span", "chal-goal");
-    const enter = confirm.button("Enter", { name: spec.name, act: () => game.enterOracleChallenge(c), enabled: (s) => oracle.canEnterChallenge(s.oracle, c), resets: RUN });
-    const exit = button("Exit", () => game.exitOracleChallenge());
-    put(el, id, done, gain, goal, enter.el, exit);
-    el.appendChild(h("div", "chal-rules", spec.rule));
-    return { el, dots, goal, enter, exit };
-  });
-
   const syncRings = (o: Oracle): void => {
     while (rings.length < o.labels.length) {
       const l = line(ringBox, "");
@@ -129,7 +112,7 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
       const limitOpen = !o.limit && next === null;
       setShown(limitRow.el, limitOpen);
       if (limitOpen) {
-        setHtml(limitRow.label, `Limit → ${omega(128)}`);
+        setHtml(limitRow.label, `Limit → ${omega(omegaLabel)}`);
         setText(limitRow.value, oracle.atEnd(o) ? "" : "when Ω₆ completes its dial");
         limitBtn.update(s);
       }
@@ -141,7 +124,6 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
       }
 
       setShown(program.box, o.limit);
-      setShown(chal.box, o.limit);
       if (!o.limit) return;
       rewriteBtn.update(s);
       setHtml(program.value, `${fmt(oracle.spentStates(o))} written`);
@@ -152,8 +134,36 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
           setUpgrade(cell, r === o.program[c] && oracle.canBuyInstruction(o, c), r < o.program[c]);
         }
       }
-      for (let i = 0; i < chalRows.length; i++) {
-        const row = chalRows[i];
+    },
+  };
+}
+
+/** Creates the Oracle Challenges tab: one row per Challenge with its rule, reward, and goal ring. */
+export function machineChallengesPage(game: Game, confirm: Confirm): Page {
+  const root = h("div", "page oracle-page");
+  const chal = section(root, "Challenges");
+  const chalList = chal.box.appendChild(h("div", "chal-list"));
+  const rows = ORACLE_CHALLENGES.map((spec, i) => {
+    const c = i + 1;
+    const el = chalList.appendChild(h("div", "chal"));
+    const id = h("span", "chal-id", spec.name);
+    const done = h("span", "chal-done pips");
+    const dots = spec.goals.map(() => done.appendChild(h("i")));
+    const gain = h("span", "chal-gain", spec.reward);
+    const goal = h("span", "chal-goal");
+    const enter = confirm.button("Enter", { name: spec.name, act: () => game.enterOracleChallenge(c), enabled: (s) => oracle.canEnterChallenge(s.oracle, c), resets: RUN });
+    const exit = button("Exit", () => game.exitOracleChallenge());
+    put(el, id, done, gain, goal, enter.el, exit);
+    el.appendChild(h("div", "chal-rules", spec.rule));
+    return { el, dots, goal, enter, exit };
+  });
+  return {
+    root,
+    update: (s: State) => {
+      const o = s.oracle;
+      setHtml(chal.value, o.challenge > 0 ? `${omega(oracle.topLabel(o))} · ${ORACLE_CHALLENGES[o.challenge - 1].name}` : "");
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
         const c = i + 1;
         const goal = oracle.challengeGoal(o, c);
         setClass(row.el, "active", o.challenge === c);

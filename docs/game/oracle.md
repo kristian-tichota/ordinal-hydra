@@ -9,6 +9,7 @@ The Oracle is the post-endgame stage after the Incrementyverse. Its first stage 
 - Only Ω₁ turns by itself, at its Frequency, bought with Cycles. Every other ring moves only by carries: a ring that passes its last entry wraps and moves the ring above.
 - When the top ring completes its dial, the next ring is built; the old top ring starts empty. Each new ring adds an entry to every dial, so the count to the next ring multiplies with every ring. Dial length acts as the base: shorter tapes and longer carry moves are the structural power that climbing needs.
 - Ticks, carries, and new rings keep the hydra in normal form and never lower it.
+- Labels are terms (`src/math/extended.ts`): a ring label, and any label inside an entry, is itself an extended Buchholz term, so labels past ω + n need no new code. The hydra draws a transfinite label as a floor: the mini-hydra of the label's own term on the head's tip, its heads' labels as the next floor, at most three floors (`src/view/floors.ts`).
 
 ## Stages
 
@@ -16,6 +17,8 @@ The Oracle is the post-endgame stage after the Incrementyverse. Its first stage 
 - After the Limit, a Halt needs a top ring that rises with the Halt count, grants States, and restarts the run. The Program (Write, Move, Query; four instructions each, bought in column order) is bought with States; Rewrite returns them with a restart.
 
 ## Challenges
+
+Challenges have their own tab once the Limit is done.
 
 | Challenge | Rule | Every finishing build needs | Reward per completion |
 | --- | --- | --- | --- |

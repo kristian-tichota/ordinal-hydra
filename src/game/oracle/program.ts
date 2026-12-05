@@ -1,7 +1,7 @@
 import { INSTRUCTION_COSTS, INSTRUCTIONS, ORACLE, ORACLE_CHALLENGES } from "../../config";
-import { OMEGA_LABEL } from "../../math/buchholz";
+import { type X, add, cmp, nat, omega } from "../../math/extended";
 import type { Oracle } from "../state";
-import { redial, restartRun, topLabel } from "./machine";
+import { pastOmega, redial, restartRun, topLabel } from "./machine";
 
 /** Multipliers and switches the Program and Challenge rewards apply to the machine. */
 export interface Effects {
@@ -80,17 +80,17 @@ export function rewrite(o: Oracle): boolean {
 }
 
 /** Returns the label the next Halt needs as the top ring. */
-export function haltNeed(o: Oracle): number {
-  return OMEGA_LABEL + (ORACLE.haltNeeds[o.halts] ?? ORACLE.haltNeeds[ORACLE.haltNeeds.length - 1]);
+export function haltNeed(o: Oracle): X {
+  return add(omega, nat(ORACLE.haltNeeds[o.halts] ?? ORACLE.haltNeeds[ORACLE.haltNeeds.length - 1]));
 }
 
 /** Returns the States a Halt grants now. */
 export function haltGain(o: Oracle): number {
-  return 1 + o.labels.filter((l) => l > OMEGA_LABEL).length + effects(o).haltBonus;
+  return 1 + pastOmega(o) + effects(o).haltBonus;
 }
 
 export function canHalt(o: Oracle): boolean {
-  return o.active && o.limit && o.challenge === 0 && topLabel(o) >= haltNeed(o);
+  return o.active && o.limit && o.challenge === 0 && cmp(topLabel(o), haltNeed(o)) >= 0;
 }
 
 /** Halts the machine: grants States and restarts the run. */
@@ -103,7 +103,7 @@ export function halt(o: Oracle): boolean {
 }
 
 /** Returns the top label a Challenge's next completion needs, or null when all are done. */
-export function challengeGoal(o: Oracle, c: number): number | null {
+export function challengeGoal(o: Oracle, c: number): X | null {
   return ORACLE_CHALLENGES[c - 1]?.goals[o.completions[c - 1]] ?? null;
 }
 
@@ -132,7 +132,7 @@ export function checkChallenge(o: Oracle): number {
   const c = o.challenge;
   if (c === 0) return 0;
   const goal = challengeGoal(o, c);
-  if (goal === null || topLabel(o) < goal) return 0;
+  if (goal === null || cmp(topLabel(o), goal) < 0) return 0;
   o.completions[c - 1]++;
   o.challenge = 0;
   restartRun(o);

@@ -7,6 +7,7 @@ import { base, inOracle, inVerse, psiMode } from "../game/rules";
 import { type State, save } from "../game/state";
 import { offline, play } from "../game/tick";
 import { type B, cmp } from "../math/buchholz";
+import { type X, cmp as xcmp } from "../math/extended";
 import { psiTree, termTree, verseTerm } from "../math/psi";
 import { awayText, holdings } from "../ui/status";
 import { challengeIntensity } from "../view/challenge";
@@ -15,6 +16,7 @@ import type { HydraView } from "../view/hydra";
 import { HAPPY } from "../view/mood";
 import { type Manual, Pace, RESET, STEADY, TOUCHED } from "../view/pace";
 import type { PerfGraph } from "../view/perf";
+import { xTree } from "../view/floors";
 import { TreeBuf, buildNumber, buildPsi } from "../view/tree";
 import type { Controller } from "./controller";
 import type { Pointer } from "./input";
@@ -72,7 +74,7 @@ class Loop {
   private verseNext: B | null = null;
   private verseShown: B | null = null;
   private verseAt = -Infinity;
-  private oracleShown: B | null = null;
+  private oracleShown: X | null = null;
   private oracleAt = -Infinity;
   private oracleBase = false;
   private oracleWrites = -1;
@@ -213,7 +215,7 @@ class Loop {
     this.oracleWrites = o.writes;
     if (!jumped && this.time - this.oracleAt < ORACLE_GAP) return false;
     const next = oracleTerm(o);
-    if (this.oracleShown && cmp(next, this.oracleShown) === 0) return false;
+    if (this.oracleShown && xcmp(next, this.oracleShown) === 0) return false;
     this.oracleShown = next;
     this.oracleAt = this.time;
     return true;
@@ -231,7 +233,7 @@ class Loop {
   private rebuild(): void {
     const { pace, buf } = this;
     const s = this.game.s;
-    if (inOracle(s)) buildPsi(buf, termTree(this.oracleShown ?? oracleTerm(s.oracle)));
+    if (inOracle(s)) buildPsi(buf, xTree(this.oracleShown ?? oracleTerm(s.oracle)));
     else if (inVerse(s)) buildPsi(buf, termTree(this.verseShown ?? verseTerm(s.verse.ord)));
     else if (pace.psi) buildPsi(buf, psiTree(pace.ord, pace.floor));
     else buildNumber(buf, pace.ord, pace.over, pace.base, pace.lump);
