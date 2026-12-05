@@ -9,7 +9,7 @@ import { type View, line, section, setToggle, toggle } from "../kit";
 import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
 import { achievementsView } from "./achievements";
-import { debugShown, debugSwitch, debugView } from "./debug";
+import { debugShown, debugView } from "./debug";
 import { statisticsView } from "./statistics";
 
 
@@ -61,9 +61,7 @@ function settingsView(game: Game, confirm: Confirm): View {
 
   const keys = h("p", "keys");
   keys.innerHTML = KEYS_HTML;
-  const keysBox = section(root, "Keys").box;
-  keysBox.append(keys);
-  debugSwitch(keysBox.firstElementChild as HTMLElement, game);
+  section(root, "Keys").box.append(keys);
 
   return {
     root,

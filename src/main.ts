@@ -3,11 +3,11 @@ import { Controller } from "./app/controller";
 import { bindInput } from "./app/input";
 import { startLoop } from "./app/loop";
 import { settleLaurels } from "./game/arena";
-import { startOracleDebug } from "./game/debug";
 import { inOracle, inVerse } from "./game/rules";
 import { setNotation } from "./math/magnitude";
 import { load, save } from "./game/state";
 import { offline } from "./game/tick";
+import { setDebug } from "./ui/pages/debug";
 import { awayText, holdings } from "./ui/status";
 import { TAB, buildUi } from "./ui/ui";
 import "./ui/style.css";
@@ -23,7 +23,6 @@ import { createTextures } from "./view/textures";
 
 async function boot(): Promise<void> {
   const s = load();
-  if (!inOracle(s) && typeof location !== "undefined" && new URLSearchParams(location.search).has("oracle")) startOracleDebug(s);
   settleLaurels(s);
   const before = holdings(s);
   const away = offline(s, Date.now());
@@ -75,7 +74,7 @@ async function boot(): Promise<void> {
 
   const pace = startLoop(app, game, { view, fx, perf, pointer });
   game.pace = pace;
-  Object.assign(window, { hydra: { game, perf, view, ui, pace } });
+  Object.assign(window, { hydra: { game, perf, view, ui, pace, debug: (value?: boolean) => setDebug(game, value), oracle: game.debugEnterOracle } });
 }
 
 void boot();
