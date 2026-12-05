@@ -2,7 +2,7 @@ import Decimal from "break_eternity.js";
 import { ASPECTS, CORE, GIFT, LAWS, OMEGA, OPPONENTS, PUZZLES, STEADY } from "../config";
 import type { OmegaNum } from "../math/hyper";
 import { omegaUnlocked } from "./omega";
-import { enterOracle, hyperjump, nextLabel, resetOracle } from "./oracle";
+import { enterOracle, growRing, resetOracle } from "./oracle";
 import { inOracle, inVerse, incrementyUnlocked } from "./rules";
 import { darkUnlocked } from "./singularity";
 import type { State } from "./state";
@@ -28,8 +28,7 @@ export const KNOBS: readonly Knob[] = [
   { name: "Refund Points", step: "+10", shown: (s) => omegaUnlocked(s) && !inOracle(s), value: (s) => s.baseless.points, grow: (s) => void (s.baseless.points += 10) },
   { name: "Incrementy", step: "×10¹⁰", shown: inVerse, value: (s) => s.verse.incrementy, grow: (s) => void (s.verse.incrementy = s.verse.incrementy.max(1).mul(1e10)) },
   { name: "Cycles", step: "×10", shown: inOracle, value: (s) => s.oracle.cycles, grow: (s) => void (s.oracle.cycles = Math.max(s.oracle.cycles, 10) * 10) },
-  { name: "Witnesses", step: "×10", shown: inOracle, value: (s) => s.oracle.witnesses, grow: (s) => void (s.oracle.witnesses = Math.max(s.oracle.witnesses, 1) * 10) },
-  { name: "Rings", step: "+1", shown: inOracle, value: (s) => s.oracle.labels.length, grow: (s) => { if (nextLabel(s.oracle) !== null) { s.oracle.witnesses += 1e300; hyperjump(s.oracle); s.oracle.witnesses = 0; } } },
+  { name: "Rings", step: "+1", shown: inOracle, value: (s) => s.oracle.labels.length, grow: (s) => void growRing(s.oracle) },
   { name: "States", step: "+5", shown: (s) => inOracle(s) && s.oracle.limit, value: (s) => s.oracle.states, grow: (s) => void (s.oracle.states += 5) },
 ];
 

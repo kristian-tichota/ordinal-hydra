@@ -26,7 +26,7 @@ const OFFLINE_MS = 1000;
 const MAX_SIM_STEPS = 6;
 const ORACLE_GAP = 0.25;
 const ORACLE_LABEL_BASE = 64;
-const ORACLE_LOOKS: readonly number[] = [0, 2, 9, 1];
+const ORACLE_LOOKS: readonly number[] = [0, 9, 2, 5];
 
 const MAIN = 0;
 const DUEL = 1;

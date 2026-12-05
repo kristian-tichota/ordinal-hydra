@@ -155,15 +155,13 @@ interface VerseCommands {
   toggleOrb(i: number): void;
 }
 
-/** The post-endgame Oracle machine: ring dials, hyperjumps, the Program, and its Challenges. */
+/** The post-endgame Oracle machine: ring dials counting new rings, the Program, and its Challenges. */
 interface OracleCommands {
   enterOracle(): void;
   debugEnterOracle(): void;
   buyOracleFreq(ring: number): void;
   buyOracleFreqMax(): void;
   toggleOracleAuto(): void;
-  toggleOracleJumpAuto(): void;
-  hyperjump(): void;
   oracleLimit(): void;
   oracleHalt(): void;
   buyInstruction(col: number): void;

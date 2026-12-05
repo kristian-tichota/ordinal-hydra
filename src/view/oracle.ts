@@ -35,9 +35,9 @@ const CABLE_RIBS = 40;
 const TRICKLE_COUNT = 8;
 const MAX_RINGS = 9;
 const MAX_TICKS = 48;
-const SILENT = 1;
-const FIXED = 2;
-const ONE_STATE = 3;
+const HALTING = 1;
+const TIED = 2;
+const BEAVER = 3;
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
@@ -361,7 +361,7 @@ export class OracleShow {
 
     const stepRate = 1.6 + Math.min(3.0, Math.log10(1 + rate));
     const atLimit = this.alignFlash > 0.25 || this.carries.length > 0;
-    const oneState = o.challenge === ONE_STATE;
+    const oneState = o.challenge === BEAVER;
     const activeState = oneState ? 1 : atLimit ? 0 : (Math.floor(this.visualTime * stepRate) + o.writes) % CORE_STATES;
     for (let s = 0; s < CORE_STATES; s++) {
       if (oneState && s !== activeState && s !== 0) continue;
@@ -504,8 +504,8 @@ export class OracleShow {
     const n = Math.min(MAX_RINGS, o.labels.length);
     this.ringCount = n;
     this.visualTime += dt;
-    const fixed = o.challenge === FIXED;
-    const silent = o.challenge === SILENT;
+    const fixed = o.challenge === HALTING;
+    const silent = o.challenge === TIED;
     if (!fixed) this.spin += dt;
     const ds = dialsOf(o);
     const fx = effects(o);

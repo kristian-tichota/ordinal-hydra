@@ -81,11 +81,10 @@ export interface Holdings {
   cardinals: Decimal;
   incrementy: Decimal;
   cycles: number;
-  witnesses: number;
 }
 
 export function holdings(s: State): Holdings {
-  return { op: s.op, boosts: s.boosts, cardinals: new Decimal(s.collapse.cardinals), incrementy: new Decimal(s.incrementy), cycles: s.oracle.cycles, witnesses: s.oracle.witnesses };
+  return { op: s.op, boosts: s.boosts, cardinals: new Decimal(s.collapse.cardinals), incrementy: new Decimal(s.incrementy), cycles: s.oracle.cycles };
 }
 
 /** Describes time away and what grew during it. */
@@ -93,7 +92,6 @@ export function awayText(ms: number, before: Holdings, s: State, head = "Offline
   const parts = [`${head} · ${duration(ms / 1000)}`];
   if (inOracle(s)) {
     if (s.oracle.cycles > before.cycles) parts.push(`+${fmt(s.oracle.cycles - before.cycles)} Cycles`);
-    if (s.oracle.witnesses > before.witnesses) parts.push(`+${fmt(s.oracle.witnesses - before.witnesses)} Witnesses`);
     return parts.join(" · ").replace(/<[^>]+>/g, (tag) => (tag === "<sup>" ? "^" : ""));
   }
   if (s.boosts > before.boosts) parts.push(`+${fmt(s.boosts - before.boosts)} Boosts`);

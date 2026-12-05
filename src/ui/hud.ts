@@ -40,7 +40,6 @@ const opChipHtml = (op: number): string => `${ICON.op}${fmt(op)} OP`;
 const BOUNCE = 1.05;
 const verseChipHtml = (x: OmegaNum): string => ICON.incrementy + fmt(x);
 const cyclesChipHtml = (x: number): string => `${ICON.cycles}${fmt(x)}`;
-const witnessesChipHtml = (x: number): string => `${ICON.witnesses}${fmt(x)}`;
 const etaText = (sec: number): string => `≈ ${duration(sec)}`;
 const meterHtml = (rate: number): string => `${fmt(rate)} OP/s`;
 const bestHtml = (best: number): string => `best ${fmt(best)}`;
@@ -310,18 +309,16 @@ export function buildHud(open: (tab: number) => void): Hud {
   const clock = clockChip();
   const verseChip = h("span", "chip");
   const cyclesChip = h("span", "chip");
-  const witnessesChip = h("span", "chip");
   const laurelChip = h("span", "chip");
   const appleChip = h("span", "chip");
   const challengeChip = h("span", "chip");
   const omega = omegaChip();
   const metric = goalMetric();
-  put(chips, opChip, clock.el, verseChip, cyclesChip, witnessesChip, laurelChip, appleChip, challengeChip, omega.el);
+  put(chips, opChip, clock.el, verseChip, cyclesChip, laurelChip, appleChip, challengeChip, omega.el);
   put(root, hardy.root, chips, metric.root);
   linkChip(opChip, TAB.markup, open);
   linkChip(verseChip, TAB.verse, open);
   linkChip(cyclesChip, TAB.oracle, open);
-  linkChip(witnessesChip, TAB.oracle, open);
   linkChip(laurelChip, TAB.arena, open);
   linkChip(appleChip, TAB.tree, open);
   linkChip(challengeChip, TAB.challenges, open);
@@ -345,10 +342,8 @@ export function buildHud(open: (tab: number) => void): Hud {
       setShown(verseChip, frozen);
       if (frozen) setHtmlOf(verseChip, s.verse.incrementy, verseChipHtml);
       setShown(cyclesChip, oracle);
-      setShown(witnessesChip, oracle);
       if (oracle) {
         setHtmlOf(cyclesChip, s.oracle.cycles, cyclesChipHtml);
-        setHtmlOf(witnessesChip, s.oracle.witnesses, witnessesChipHtml);
       }
       setShown(laurelChip, laurelsEarned(s) > 0);
       setHtmlOf(laurelChip, laurels(s), laurelCost);

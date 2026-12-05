@@ -16,7 +16,7 @@ import { type State, deserialize, exportSave, fresh, importSave, save } from "..
 import { away } from "../game/tick";
 import * as verse from "../game/verse";
 import { type GiftMode, type Rules, strengthText } from "../math/battle";
-import { type B, bigText as ringText } from "../math/buchholz";
+import type { B } from "../math/buchholz";
 import { bigText, setNotation } from "../math/magnitude";
 import { rewardText } from "../ui/format";
 import { awayText, holdings } from "../ui/status";
@@ -388,13 +388,6 @@ export class Controller implements Game {
   buyOracleFreq = (ring: number): void => void oracle.buyFreq(this.s.oracle, ring);
   buyOracleFreqMax = (): void => void oracle.buyFreqMax(this.s.oracle);
   toggleOracleAuto = (): void => void (this.s.oracle.auto = !this.s.oracle.auto);
-  toggleOracleJumpAuto = (): void => void (this.s.oracle.jumpAuto = !this.s.oracle.jumpAuto);
-
-  hyperjump = (): void => {
-    if (!oracle.hyperjump(this.s.oracle)) return;
-    this.dirty = true;
-    this.ui.toast(`Ring ${ringText(oracle.topLabel(this.s.oracle))}`, "oracle-ring");
-  };
 
   oracleLimit = (): void => {
     if (!oracle.limit(this.s.oracle)) return;

@@ -118,16 +118,16 @@ export interface Oracle {
   frac: number[];
   freq: number[];
   cycles: number;
-  witnesses: number;
   states: number;
   program: number[];
   challenge: number;
   completions: number[];
   halts: number;
   auto: boolean;
-  jumpAuto: boolean;
   carries: number;
   writes: number;
+  runCount: number;
+  runWrites: number;
 }
 
 export interface Collapse {
@@ -210,16 +210,16 @@ export function freshOracle(active = false): Oracle {
     frac: labels.map(() => 0),
     freq: labels.map(() => 0),
     cycles: 0,
-    witnesses: 0,
     states: 0,
     program: [0, 0, 0],
     challenge: 0,
     completions: ORACLE_CHALLENGES.map(() => 0),
     halts: 0,
     auto: false,
-    jumpAuto: false,
     carries: 0,
     writes: 0,
+    runCount: 0,
+    runWrites: 0,
   };
 }
 

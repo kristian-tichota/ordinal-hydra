@@ -1,4 +1,4 @@
-import { COLUMNS, INSTRUCTIONS, INSTRUCTION_COSTS, ORACLE, ORACLE_CHALLENGES } from "../../config";
+import { COLUMNS, INSTRUCTIONS, INSTRUCTION_COSTS, ORACLE_CHALLENGES } from "../../config";
 import * as oracle from "../../game/oracle";
 import type { Oracle, State } from "../../game/state";
 import { bigText, labelHtml } from "../../math/buchholz";
@@ -11,10 +11,8 @@ import type { Page } from "../tabs";
 
 const RATE_KEEP = 0.85;
 const omega = (v: number): string => (v === 1 ? "Ω" : `Ω<sub>${labelHtml(v)}</sub>`);
-const costHtml = (icon: string) => (x: number): string => `${icon}${fmt(x)}`;
-const cyclesCost = costHtml(ICON.cycles);
-const witnessCost = costHtml(ICON.witnesses);
-const RUN = "Cycles, Witnesses, Frequency, and the rings past Ωω";
+const cyclesCost = (x: number): string => `${ICON.cycles}${fmt(x)}`;
+const RUN = "Cycles, Frequency, and the rings past Ωω";
 
 /** Measures a growing amount's rate between interface updates. */
 class Meter {
@@ -35,32 +33,27 @@ interface RingRow {
   el: HTMLElement;
   label: HTMLElement;
   value: HTMLElement;
-  buy: HTMLButtonElement;
 }
 
-/** Creates the Oracle tab: the machine, its rings, the Program, and its Challenges. */
+/** Creates the Oracle tab: the clock, the rings, the Program, and the Challenges. */
 export function oraclePage(game: Game, confirm: Confirm): Page {
   const root = h("div", "page oracle-page");
 
   const machine = section(root, "Oracle Machine");
   const [cyclesAmt, cyclesRate] = amountRate(glyphed(line(machine.box, "Cycles"), ICON.cycles));
-  const [witAmt, witRate] = amountRate(glyphed(line(machine.box, "Witnesses"), ICON.witnesses));
   const cycleMeter = new Meter();
-  const witMeter = new Meter();
-
+  const freqBtn = button("", () => game.buyOracleFreq(0));
   const autoBtn = toggle(() => game.toggleOracleAuto());
-  const ringsSec = section(root, "Rings", button("Max", () => game.buyOracleFreqMax()));
-  const autoRow = faint(line(ringsSec.box, "Frequency Autobuyer", autoBtn));
+  const clockRow = line(machine.box, "Ω₁ Frequency", freqBtn, autoBtn);
+
+  const ringsSec = section(root, "Rings");
   const rings: RingRow[] = [];
   const ringBox = ringsSec.box.appendChild(h("div"));
+  const nextRow = faint(line(ringsSec.box, "Next ring"));
 
   const structure = section(root, "Structure");
-  const jumpBtn = button("", () => game.hyperjump(), "primary");
-  const jumpAuto = toggle(() => game.toggleOracleJumpAuto());
-  const jumpRow = line(structure.box, "Hyperjump", jumpBtn, jumpAuto);
-  const limitBtn = confirm.button("Limit", { name: "Limit", act: () => game.oracleLimit(), enabled: (s) => oracle.canLimit(s.oracle), cls: "gold", resets: "Cycles, Witnesses, Frequency, and Ω₄ to Ω₆" });
+  const limitBtn = confirm.button("Limit", { name: "Limit", act: () => game.oracleLimit(), enabled: (s) => oracle.canLimit(s.oracle), cls: "gold", resets: "Cycles, Frequency, and Ω₄ to Ω₆" });
   const limitRow = line(structure.box, "", limitBtn.el);
-  limitRow.label.innerHTML = "Limit → Ω<sub>ω</sub>";
   const haltBtn = confirm.button("Halt", { name: "Halt", act: () => game.oracleHalt(), enabled: (s) => oracle.canHalt(s.oracle), cls: "gold", resets: RUN });
   const haltRow = line(structure.box, "Halt", haltBtn.el);
 
@@ -73,8 +66,7 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
   for (let r = 0; r < INSTRUCTION_COSTS.length; r++) {
     for (let c = 0; c < COLUMNS.length; c++) {
       const spec = INSTRUCTIONS[c][r];
-      const cell = upgrade(cells, `${spec.name} · ${spec.text}`, () => game.buyInstruction(c), () => `${ICON.states}${INSTRUCTION_COSTS[r]}`);
-      (instr[c] ??= [])[r] = cell;
+      (instr[c] ??= [])[r] = upgrade(cells, `${spec.name} · ${spec.text}`, () => game.buyInstruction(c), () => `${ICON.states}${INSTRUCTION_COSTS[r]}`);
     }
   }
 
@@ -95,30 +87,23 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
     return { el, dots, goal, enter, exit };
   });
 
-  const ringName = (o: Oracle, i: number): string => omega(o.labels[i]);
-
   const syncRings = (o: Oracle): void => {
     while (rings.length < o.labels.length) {
-      const i = rings.length;
-      const buy = button("", () => game.buyOracleFreq(i));
-      const l = line(ringBox, "", buy);
-      rings.push({ el: l.el, label: l.label, value: l.value, buy });
+      const l = line(ringBox, "");
+      rings.push({ el: l.el, label: l.label, value: l.value });
     }
     const ds = oracle.dialsOf(o);
     const fx = oracle.effects(o);
-    const top = oracle.topIndex(o);
     for (let i = 0; i < rings.length; i++) {
       const r = rings[i];
       const shown = i < o.labels.length;
       setShown(r.el, shown);
       if (!shown) continue;
-      setHtml(r.label, ringName(o, i));
+      setHtml(r.label, omega(o.labels[i]));
       const u = oracle.usableOf(o, ds, i);
       const at = o.pos[i] < 0 ? 0 : u.rank[o.pos[i]];
       const speed = oracle.ringSpeed(o, i, fx);
-      setHtml(r.value, `entry ${at}/${u.size} · ${fmt(speed)}/s${o.freq[i] > 0 ? ` · Frequency ${o.freq[i]}` : ""}${i === top && oracle.atEnd(o) ? " · halted" : ""}`);
-      setHtmlOf(r.buy, oracle.freqCost(o, i, fx), cyclesCost);
-      setOff(r.buy, !oracle.canBuyFreq(o, i));
+      setHtml(r.value, `entry ${at}/${u.size}${speed > 0 ? ` · ${fmt(speed)}/s` : ""}`);
     }
   };
 
@@ -126,38 +111,32 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
     root,
     update: (s: State) => {
       const o = s.oracle;
-      const now = performance.now();
-      cycleMeter.sample(o.cycles, now);
-      witMeter.sample(o.witnesses, now);
+      cycleMeter.sample(o.cycles, performance.now());
       const challenge = o.challenge > 0 ? ` · ${ORACLE_CHALLENGES[o.challenge - 1].name}` : "";
       setHtml(machine.value, `${omega(oracle.topLabel(o))}${challenge}`);
       setHtmlOf(cyclesAmt, o.cycles, fmt);
       setHtmlOf(cyclesRate, cycleMeter.rate, gainHtml);
-      setHtmlOf(witAmt, o.witnesses, fmt);
-      setHtmlOf(witRate, witMeter.rate, gainHtml);
-
-      setShown(autoRow.el, o.limit);
+      setHtml(clockRow.value, `${fmt(oracle.ringSpeed(o, 0))} entries/s · level ${o.freq[0]}`);
+      setHtmlOf(freqBtn, oracle.freqCost(o, 0), cyclesCost);
+      setOff(freqBtn, !oracle.canBuyFreq(o, 0));
+      setShown(autoBtn, o.limit);
       setToggle(autoBtn, o.auto);
       syncRings(o);
 
       const next = oracle.nextLabel(o);
-      setShown(jumpRow.el, next !== null);
-      if (next !== null) {
-        setHtml(jumpRow.label, `Hyperjump → ${omega(next)}`);
-        setHtmlOf(jumpBtn, oracle.jumpCost(o), witnessCost);
-        setOff(jumpBtn, !oracle.canHyperjump(o));
-      }
-      setShown(jumpAuto, o.limit);
-      setToggle(jumpAuto, o.jumpAuto);
+      setShown(nextRow.el, next !== null);
+      if (next !== null) setHtml(nextRow.value, `${omega(next)} when ${omega(oracle.topLabel(o))} completes its dial`);
       const limitOpen = !o.limit && next === null;
       setShown(limitRow.el, limitOpen);
       if (limitOpen) {
-        setHtmlOf(limitRow.value, ORACLE.limitCost, witnessCost);
+        setHtml(limitRow.label, `Limit → ${omega(128)}`);
+        setText(limitRow.value, oracle.atEnd(o) ? "" : "when Ω₆ completes its dial");
         limitBtn.update(s);
       }
+      setShown(structure.box, limitOpen || (o.limit && o.challenge === 0));
       setShown(haltRow.el, o.limit && o.challenge === 0);
       if (o.limit) {
-        setHtml(haltRow.value, `${omega(oracle.haltNeed(o))} on its last entry · +${oracle.haltGain(o)}${ICON.states}`);
+        setHtml(haltRow.value, `needs ${omega(oracle.haltNeed(o))} · +${oracle.haltGain(o)}${ICON.states}`);
         haltBtn.update(s);
       }
 
@@ -167,13 +146,10 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
       rewriteBtn.update(s);
       setHtml(program.value, `${fmt(oracle.spentStates(o))} written`);
       setHtmlOf(statesRow.value, o.states, fmt);
-      const live = oracle.running(o);
       for (let c = 0; c < COLUMNS.length; c++) {
         for (let r = 0; r < INSTRUCTION_COSTS.length; r++) {
           const cell = instr[c][r];
-          const bought = r < o.program[c];
-          setUpgrade(cell, r === o.program[c] && oracle.canBuyInstruction(o, c), bought);
-          setClass(cell.el, "idle", bought && r >= live[c]);
+          setUpgrade(cell, r === o.program[c] && oracle.canBuyInstruction(o, c), r < o.program[c]);
         }
       }
       for (let i = 0; i < chalRows.length; i++) {

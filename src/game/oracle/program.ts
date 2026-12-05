@@ -1,50 +1,46 @@
 import { INSTRUCTION_COSTS, INSTRUCTIONS, ORACLE, ORACLE_CHALLENGES } from "../../config";
 import { OMEGA_LABEL } from "../../math/buchholz";
 import type { Oracle } from "../state";
-import { atEnd, redial, restartRun, topLabel } from "./machine";
+import { redial, restartRun, topLabel } from "./machine";
 
-/** Multipliers and switches the Program, Challenge rules, and Challenge rewards apply to the machine. */
+/** Multipliers and switches the Program and Challenge rewards apply to the machine. */
 export interface Effects {
   readonly cycles: number;
   readonly freqMult: number;
   readonly freqGrowth: number;
-  readonly freeFreq: number;
   readonly carryMove: number;
-  readonly innerSpeed: number;
+  readonly firstMove: number;
+  readonly innerTape: number;
   readonly firstTape: number;
+  readonly secondTape: number;
   readonly topTape: number;
-  readonly witnesses: number;
-  readonly silentPay: number;
-  readonly jumpDiv: number;
+  readonly haltBonus: number;
   readonly keepJump: boolean;
 }
 
-const ONE_STATE = 3;
-
-/** Returns the instructions in force per column under the active Challenge. */
-export function running(o: Oracle): number[] {
-  if (o.challenge !== ONE_STATE) return o.program.slice();
-  const deepest = Math.max(...o.program);
-  const at = o.program.indexOf(deepest);
-  return o.program.map((d, c) => (c === at && o.program.lastIndexOf(deepest) === at ? d : 0));
-}
+const HALTING = 1;
+const TIED = 2;
 
 export function effects(o: Oracle): Effects {
-  const [w, m, q] = running(o);
+  const [w, m, q] = o.program;
+  const done = o.challenge === HALTING ? [0, 0, 0] : o.completions;
   const rings = o.labels.length;
+  const post = o.limit;
+  const top = !post || q >= 2 ? ORACLE.dialNodes - 1 : ORACLE.dialNodes;
+  const inner = Math.max(1, ORACLE.innerTape + (post && m >= 3 ? 1 : 0) - (o.challenge === 0 ? done[0] : 0));
+  const tied = o.challenge === TIED;
   return {
     cycles: (w >= 1 ? 5 : 1) * (w >= 3 ? rings * rings : 1),
-    freqMult: w >= 2 ? 1.6 : ORACLE.freqMult,
-    freqGrowth: w >= 4 ? 2.2 : ORACLE.freqCostGrowth,
-    freeFreq: 3 * o.completions[1],
-    carryMove: m >= 1 ? 2 : 1,
-    innerSpeed: m >= 3 ? 4 : 1,
-    firstTape: m >= 2 ? ORACLE.dialNodes - 1 : ORACLE.dialNodes,
-    topTape: m >= 4 ? ORACLE.dialNodes + 1 : ORACLE.dialNodes,
-    witnesses: (q >= 1 ? 3 : 1) * (q >= 3 ? rings : 1) * 4 ** o.completions[0],
-    silentPay: ORACLE.silentPay,
-    jumpDiv: (q >= 2 ? 10 : 1) * 10 ** o.completions[2],
-    keepJump: q >= 4,
+    freqMult: w >= 2 ? 1.7 : ORACLE.freqMult,
+    freqGrowth: !post ? ORACLE.tutorialGrowth : w >= 4 ? 3.5 : ORACLE.freqCostGrowth,
+    carryMove: (m >= 4 ? 2 : 1) * 2 ** done[1],
+    firstMove: m >= 1 ? 2 : 1,
+    innerTape: tied ? top : inner,
+    firstTape: tied ? top : post && m >= 2 ? 1 : inner,
+    secondTape: tied ? top : done[2] > 0 ? 1 : inner,
+    topTape: top,
+    haltBonus: (q >= 1 ? 1 : 0) + (q >= 3 ? 2 : 0),
+    keepJump: q >= 4 && o.challenge === 0,
   };
 }
 
@@ -83,21 +79,21 @@ export function rewrite(o: Oracle): boolean {
   return true;
 }
 
-/** Returns the States a Halt grants now. */
-export function haltGain(o: Oracle): number {
-  return 1 + o.labels.filter((l) => l > OMEGA_LABEL).length;
-}
-
 /** Returns the label the next Halt needs as the top ring. */
 export function haltNeed(o: Oracle): number {
   return OMEGA_LABEL + (ORACLE.haltNeeds[o.halts] ?? ORACLE.haltNeeds[ORACLE.haltNeeds.length - 1]);
 }
 
-export function canHalt(o: Oracle): boolean {
-  return o.active && o.limit && o.challenge === 0 && topLabel(o) >= haltNeed(o) && atEnd(o);
+/** Returns the States a Halt grants now. */
+export function haltGain(o: Oracle): number {
+  return 1 + o.labels.filter((l) => l > OMEGA_LABEL).length + effects(o).haltBonus;
 }
 
-/** Halts the machine on its last entry: grants States and restarts the run. */
+export function canHalt(o: Oracle): boolean {
+  return o.active && o.limit && o.challenge === 0 && topLabel(o) >= haltNeed(o);
+}
+
+/** Halts the machine: grants States and restarts the run. */
 export function halt(o: Oracle): boolean {
   if (!canHalt(o)) return false;
   o.states += haltGain(o);

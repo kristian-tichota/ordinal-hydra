@@ -4,20 +4,21 @@ import { type Dial, dial, floorIndex, usable } from "../../math/dial";
 import type { Oracle } from "../state";
 import { type Effects, effects } from "./program";
 
-/** Per-ring events of one step, for the machine view and the solver. */
+/** Events of one step, for the machine view and the solver. */
 export interface OracleTick {
-  readonly advanced: number[];
-  readonly carried: number[];
+  carried: number;
+  built: number;
+  halted: boolean;
 }
 
-const SILENT = 1;
-const FIXED = 2;
+export const HALTING = 1;
+export const BEAVER = 3;
 const MAX_STEP = 2 ** 52;
 
 /** Returns every ring's dial at its tape length. */
 export function dialsOf(o: Oracle, fx: Effects = effects(o)): Dial[] {
   const top = o.labels.length - 1;
-  return o.labels.map((l, i) => dial(l, o.labels, i === top ? fx.topTape : i === 0 ? fx.firstTape : ORACLE.dialNodes));
+  return o.labels.map((l, i) => dial(l, o.labels, i === top ? fx.topTape : i === 0 ? fx.firstTape : i === 1 ? fx.secondTape : fx.innerTape));
 }
 
 export function topIndex(o: Oracle): number {
@@ -53,10 +54,10 @@ export function dialTurn(o: Oracle, ds: readonly Dial[], i: number): number {
   const u = usableOf(o, ds, i);
   const top = i === topIndex(o);
   const r = o.pos[i] < 0 ? 0 : Math.max(0, u.rank[o.pos[i]] - (top ? 1 : 0));
-  return Math.min(1, (r + (atEnd(o) && top ? 0 : o.frac[i])) / Math.max(1, top ? u.size - 1 : u.size));
+  return Math.min(1, (r + o.frac[i]) / Math.max(1, top ? u.size - 1 : u.size));
 }
 
-/** True when the top ring stands on its last entry: the machine has halted. */
+/** True when the top ring stands on its last entry. */
 export function atEnd(o: Oracle): boolean {
   const ds = dialsOf(o);
   const top = topIndex(o);
@@ -64,11 +65,11 @@ export function atEnd(o: Oracle): boolean {
   return u.rank[o.pos[top]] === u.size;
 }
 
-/** Returns ring i's own speed in entries per second. */
+/** Returns ring i's own speed in entries per second: only Ω₁ turns by itself. */
 export function ringSpeed(o: Oracle, i: number, fx: Effects = effects(o)): number {
-  const top = topIndex(o);
-  const levels = (o.challenge === FIXED ? 0 : o.freq[i]) + fx.freeFreq;
-  return (ORACLE.baseSpeed / ORACLE.speedRatio ** i) * fx.freqMult ** levels * (i < top ? fx.innerSpeed : 1);
+  const clock = ORACLE.baseSpeed * fx.freqMult ** o.freq[0];
+  if (i === 0) return clock;
+  return o.challenge === HALTING && i === topIndex(o) ? ORACLE.baseSpeed / ORACLE.haltRatio : 0;
 }
 
 /** Returns Cycles per entry on ring i. */
@@ -76,48 +77,14 @@ export function cyclesPerEntry(o: Oracle, i: number, fx: Effects = effects(o)): 
   return ORACLE.cycleRing ** i * fx.cycles;
 }
 
-/** Advances every ring by own speed and carries; the top ring stops at its end. */
-export function stepMachine(o: Oracle, sec: number): OracleTick {
-  const n = o.labels.length;
-  const out: OracleTick = { advanced: new Array<number>(n).fill(0), carried: new Array<number>(n).fill(0) };
-  if (!(sec > 0)) return out;
-  const fx = effects(o);
-  const ds = dialsOf(o, fx);
-  const top = n - 1;
-  const silent = o.challenge === SILENT;
-  let carryIn = 0;
-  for (let i = 0; i < n; i++) {
-    if (silent && i === top) o.witnesses = Math.min(ORACLE.cap, o.witnesses + carryIn * fx.witnesses * fx.silentPay);
-    const x = Math.min(MAX_STEP, o.frac[i] + ringSpeed(o, i, fx) * sec + carryIn * fx.carryMove);
-    const k = Math.floor(x);
-    o.frac[i] = x - k;
-    carryIn = 0;
-    if (k <= 0) continue;
-    const u = usableOf(o, ds, i);
-    if (i < top) {
-      const r = o.pos[i] < 0 ? 0 : u.rank[o.pos[i]];
-      const next = r + k;
-      const wraps = Math.floor(next / u.size);
-      const at = next - wraps * u.size;
-      o.pos[i] = at === 0 ? -1 : u.order[at - 1];
-      o.cycles = Math.min(ORACLE.cap, o.cycles + k * cyclesPerEntry(o, i, fx));
-      out.advanced[i] = k;
-      out.carried[i] = wraps;
-      o.carries += wraps;
-      if (!silent) o.witnesses = Math.min(ORACLE.cap, o.witnesses + wraps * fx.witnesses);
-      carryIn = wraps;
-      continue;
-    }
-    const r = u.rank[o.pos[i]];
-    const at = Math.min(u.size, r + k);
-    const moved = at - r;
-    o.pos[i] = u.order[at - 1];
-    if (at === u.size) o.frac[i] = 0;
-    o.cycles = Math.min(ORACLE.cap, o.cycles + moved * cyclesPerEntry(o, i, fx));
-    o.writes += moved;
-    out.advanced[i] = moved;
+/** Returns the label the top ring's completed dial builds next, or null. */
+export function nextLabel(o: Oracle): number | null {
+  if (!o.limit) {
+    const k = o.labels.length - ORACLE.startLabels.length;
+    return k < ORACLE.finiteLabels.length ? ORACLE.finiteLabels[k] : null;
   }
-  return out;
+  const k = o.labels.filter((l) => l > Bu.OMEGA_LABEL).length;
+  return k < ORACLE.postLabels.length ? ORACLE.postLabels[k] : null;
 }
 
 /** Applies a change, then moves every ring to its entry or the next below. */
@@ -147,55 +114,83 @@ export function redial(o: Oracle, change: () => void): void {
   }
 }
 
-/** Returns the label the next hyperjump builds, or null. */
-export function nextLabel(o: Oracle): number | null {
-  if (!o.limit) {
-    const k = o.labels.length - ORACLE.startLabels.length;
-    return k < ORACLE.finiteLabels.length ? ORACLE.finiteLabels[k] : null;
-  }
-  const k = o.labels.filter((l) => l > Bu.OMEGA_LABEL).length;
-  return k < ORACLE.postLabels.length ? ORACLE.postLabels[k] : null;
-}
-
-/** Returns the Witness cost of the next hyperjump. */
-export function jumpCost(o: Oracle, fx: Effects = effects(o)): number {
-  if (!o.limit) return ORACLE.jumpCosts[o.labels.length - ORACLE.startLabels.length] ?? Infinity;
-  const k = o.labels.filter((l) => l > Bu.OMEGA_LABEL).length;
-  return (ORACLE.postCosts[k] ?? Infinity) / fx.jumpDiv;
-}
-
-export function canHyperjump(o: Oracle): boolean {
-  return o.active && nextLabel(o) !== null && o.witnesses >= jumpCost(o);
-}
-
-/** Builds the next ring as the top band; every dial keeps its entry. */
-export function hyperjump(o: Oracle): boolean {
-  if (!canHyperjump(o)) return false;
-  o.witnesses -= jumpCost(o);
-  const next = nextLabel(o)!;
+/** Builds the next ring once the top dial is complete; the old top ring starts empty. */
+export function growRing(o: Oracle): boolean {
+  const next = nextLabel(o);
+  if (next === null) return false;
+  const was = topIndex(o);
   redial(o, () => o.labels.push(next));
+  o.pos[was] = -1;
+  o.frac[was] = 0;
   return true;
 }
 
+/** Advances every ring by own speed and carries; a completed top dial builds the next ring. */
+export function stepMachine(o: Oracle, sec: number): OracleTick {
+  const out: OracleTick = { carried: 0, built: 0, halted: false };
+  if (!(sec > 0)) return out;
+  const fx = effects(o);
+  const ds = dialsOf(o, fx);
+  const top = o.labels.length - 1;
+  let carryIn = 0;
+  for (let i = 0; i <= top; i++) {
+    if (i === top && carryIn > 0 && o.challenge === HALTING) {
+      restartRun(o);
+      out.halted = true;
+      return out;
+    }
+    let x = Math.min(MAX_STEP, o.frac[i] + ringSpeed(o, i, fx) * sec + carryIn * fx.carryMove * (i === 1 ? fx.firstMove : 1));
+    if (i === 0 && o.challenge === BEAVER) x = Math.min(x, Math.max(0, ORACLE.beaverCounts[Math.min(o.completions[2], ORACLE.beaverCounts.length - 1)] - o.runCount));
+    const k = Math.floor(x);
+    o.frac[i] = x - k;
+    carryIn = 0;
+    if (k <= 0) continue;
+    const u = usableOf(o, ds, i);
+    if (i < top) {
+      const r = o.pos[i] < 0 ? 0 : u.rank[o.pos[i]];
+      const wraps = Math.floor((r + k) / u.size);
+      const at = r + k - wraps * u.size;
+      o.pos[i] = at === 0 ? -1 : u.order[at - 1];
+      o.cycles = Math.min(ORACLE.cap, o.cycles + k * cyclesPerEntry(o, i, fx));
+      if (i === 0) o.runCount += k;
+      o.carries += wraps;
+      out.carried += wraps;
+      carryIn = wraps;
+      continue;
+    }
+    const r = u.rank[o.pos[i]];
+    const at = Math.min(u.size, r + k);
+    o.pos[i] = u.order[at - 1];
+    o.cycles = Math.min(ORACLE.cap, o.cycles + (at - r) * cyclesPerEntry(o, i, fx));
+    o.writes += at - r;
+    o.runWrites += at - r;
+    if (r + k <= u.size) continue;
+    o.frac[i] = 0;
+    if (growRing(o)) out.built = topLabel(o);
+  }
+  return out;
+}
+
 export function canLimit(o: Oracle): boolean {
-  return o.active && !o.limit && nextLabel(o) === null && o.witnesses >= ORACLE.limitCost;
+  return o.active && !o.limit && nextLabel(o) === null && atEnd(o);
 }
 
 /** Returns the ring labels a run starts from after the Limit. */
-export function baseLabels(o: Oracle, fx: Effects = effects(o)): number[] {
+export function baseLabels(o: Oracle): number[] {
   const labels = [...ORACLE.startLabels.slice(0, ORACLE.limitKeeps), Bu.OMEGA_LABEL];
-  if (fx.keepJump && o.challenge === 0) labels.push(ORACLE.postLabels[0]);
+  if (effects(o).keepJump) labels.push(ORACLE.postLabels[0]);
   return labels;
 }
 
-/** Restarts the run from the base rings: entries, Frequency, Cycles, and Witnesses reset. */
+/** Restarts the run from the base rings: entries, Frequency, and Cycles reset. */
 export function restartRun(o: Oracle): void {
   o.labels = baseLabels(o);
   o.pos = o.labels.map((_, i) => (i === o.labels.length - 1 ? 0 : -1));
   o.frac = o.labels.map(() => 0);
   o.freq = o.labels.map(() => 0);
   o.cycles = 0;
-  o.witnesses = 0;
+  o.runCount = 0;
+  o.runWrites = 0;
 }
 
 /** Folds Ω₄ to Ω₆ into Ω_ω, opens the Program, and grants a State. */
@@ -213,7 +208,7 @@ export function freqCost(o: Oracle, i: number, fx: Effects = effects(o)): number
 }
 
 export function canBuyFreq(o: Oracle, i: number): boolean {
-  return o.active && o.challenge !== FIXED && i >= 0 && i < o.labels.length && o.cycles >= freqCost(o, i);
+  return o.active && i === 0 && o.cycles >= freqCost(o, i);
 }
 
 export function buyFreq(o: Oracle, i: number): boolean {
@@ -223,15 +218,16 @@ export function buyFreq(o: Oracle, i: number): boolean {
   return true;
 }
 
-/** Buys the cheapest Frequency level until none is affordable; returns the count. */
-export function buyFreqMax(o: Oracle): number {
-  if (!o.active || o.challenge === FIXED) return 0;
+/** Buys Frequency, cheapest first among the allowed rings, until none is affordable. */
+export function buyFreqMax(o: Oracle, allowed: (i: number) => boolean = (i) => i === 0): number {
+  if (!o.active) return 0;
   const fx = effects(o);
   let bought = 0;
   for (let guard = 0; guard < 10_000; guard++) {
     let best = -1;
     let cost = Infinity;
     for (let i = 0; i < o.labels.length; i++) {
+      if (i > 0 || !allowed(i)) continue;
       const c = freqCost(o, i, fx);
       if (c < cost) {
         cost = c;
