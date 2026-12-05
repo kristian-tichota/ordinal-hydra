@@ -17,7 +17,6 @@ const SOLVED = "Solved";
 const MISSED = "Missed";
 const SPENT = "Out of cuts";
 const OVERGROWN = "Overgrown";
-const BARE = "No necks left";
 
 /** Marks around the foe hydras: portals, polarity, aim tag, Crab token, badge, and counters. */
 export class PuzzleMarks extends PuzzleBoard {
@@ -180,7 +179,7 @@ export class PuzzleMarks extends PuzzleBoard {
     const showTurn = !this.judged && (this.sweeping || (run.phase === "play" && run.seat !== null));
     setShown(o.turn, showTurn);
     if (showTurn) {
-      setText(o.turn, this.sweeping ? BARE : run.crab ? "Crab" : "Your cut");
+      setText(o.turn, this.sweeping ? SPENT : run.crab ? "Crab" : "Your cut");
       setClass(o.turn, "foe", run.crab && !this.sweeping);
     }
 
