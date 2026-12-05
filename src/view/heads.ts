@@ -6,6 +6,7 @@ import type { Palette } from "./palette";
 import { FREE, LIVE, SLOTS, Slots } from "./slots";
 import { DISC_RADIUS, HEAD, HydraAtlas, type Textures, centered, placeBar } from "./textures";
 import { PLAIN } from "./tree";
+import { OMEGA_LABEL } from "../math/buchholz";
 
 const HEAD_ANCHOR = HEAD.midY / HEAD.h;
 const TIP = HEAD.midY - HEAD.tipY;
@@ -270,7 +271,10 @@ export class Heads {
 
     const base = this.labelBase;
     const children: number[] = [];
-    if (label < base || depth >= MAX_MINI_DEPTH) {
+    if (label >= OMEGA_LABEL) {
+      children.push(1);
+      for (let i = 0; i < label - OMEGA_LABEL && children.length < MAX_MINI_FAN; i++) children.push(0);
+    } else if (label < base || depth >= MAX_MINI_DEPTH) {
       const n = Math.min(MAX_MINI_FAN, label);
       for (let i = 0; i < n; i++) children.push(0);
     } else {

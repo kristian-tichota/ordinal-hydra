@@ -75,7 +75,7 @@ export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: Per
     if (game.oracleShow.shown) {
       const ring = game.oracleShow.ringAt(e.clientX, e.clientY);
       if (ring > 0) {
-        game.setOracleFocus(ring);
+        game.buyOracleFreq(ring - 1);
         sound.play("tick", e.clientX);
         return;
       }

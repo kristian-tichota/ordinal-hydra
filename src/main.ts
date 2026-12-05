@@ -16,7 +16,6 @@ import { DummyShow } from "./view/dummy";
 import { Fx } from "./view/fx";
 import { GardenShow } from "./view/garden";
 import { HydraView } from "./view/hydra";
-import { startCompare } from "./view/compare";
 import { OracleShow } from "./view/oracle";
 import { PerfGraph } from "./view/perf";
 import { PuzzleShow } from "./view/puzzle";
@@ -41,10 +40,6 @@ async function boot(): Promise<void> {
   document.getElementById("stage")!.appendChild(app.canvas);
 
   const tex = createTextures();
-  if (typeof location !== "undefined" && new URLSearchParams(location.search).has("compare")) {
-    startCompare(app, tex, s.settings.dark);
-    return;
-  }
   const view = new HydraView(tex);
   const fx = new Fx(tex);
   const perf = new PerfGraph();

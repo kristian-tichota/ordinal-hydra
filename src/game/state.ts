@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { ASPECTS, COLLAPSE, CORE, LAWS, OPPONENTS, ORACLE, PERKS, type PerkId, ROUTES, SAVE_KEY, SAVE_VERSION, type Style } from "../config";
+import { ASPECTS, COLLAPSE, CORE, LAWS, OPPONENTS, ORACLE, ORACLE_CHALLENGES, PERKS, type PerkId, ROUTES, SAVE_KEY, SAVE_VERSION, type Style } from "../config";
 import type { GiftMode } from "../math/battle";
 import { OmegaNum } from "../math/hyper";
 import { migrate } from "./migrate";
@@ -112,20 +112,22 @@ export interface Verse {
 
 export interface Oracle {
   active: boolean;
-  rings: number;
-  folded: boolean;
-  folds: number;
+  limit: boolean;
+  labels: number[];
+  pos: number[];
+  frac: number[];
+  freq: number[];
   cycles: number;
   witnesses: number;
-  totalWitnesses: number;
-  ringWitnesses: number;
-  freq: number;
-  compress: number;
-  align: number;
-  focus: number;
-  phases: number[];
-  collapses: number;
-  alignments: number;
+  states: number;
+  program: number[];
+  challenge: number;
+  completions: number[];
+  halts: number;
+  auto: boolean;
+  jumpAuto: boolean;
+  carries: number;
+  writes: number;
 }
 
 export interface Collapse {
@@ -199,22 +201,25 @@ function freshVerse(): Verse {
 }
 
 export function freshOracle(active = false): Oracle {
+  const labels = ORACLE.startLabels.slice();
   return {
     active,
-    rings: ORACLE.startRings,
-    folded: false,
-    folds: 0,
+    limit: false,
+    labels,
+    pos: labels.map((_, i) => (i === labels.length - 1 ? 0 : -1)),
+    frac: labels.map(() => 0),
+    freq: labels.map(() => 0),
     cycles: 0,
     witnesses: 0,
-    totalWitnesses: 0,
-    ringWitnesses: 0,
-    freq: 0,
-    compress: 0,
-    align: 0,
-    focus: 0,
-    phases: new Array<number>(ORACLE.startRings).fill(0),
-    collapses: 0,
-    alignments: 0,
+    states: 0,
+    program: [0, 0, 0],
+    challenge: 0,
+    completions: ORACLE_CHALLENGES.map(() => 0),
+    halts: 0,
+    auto: false,
+    jumpAuto: false,
+    carries: 0,
+    writes: 0,
   };
 }
 

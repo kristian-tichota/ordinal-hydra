@@ -3,7 +3,7 @@ import { CLOCK_BASE, CORE, ROOT, ROUTES } from "../config";
 import { canComplete } from "../game/actions";
 import { applesEarned, hasPerk, laurels, laurelsEarned } from "../game/arena";
 import { base, canMarkup, clockLifted, clockSpeed, inOracle, inVerse, markupGain, markupMult, ordCap, psiMode, psiStepRate, rootClock, routeClocks, tier2Owned } from "../game/rules";
-import { oracleBase, oracleOrdHtml, oracleTerm as oracleTermOf } from "../game/oracle";
+import { oracleTerm as oracleTermOf } from "../game/oracle";
 import type { State } from "../game/state";
 import { apples } from "../game/tree";
 import { hardy as hardyCount, strengthHtml } from "../math/battle";
@@ -23,6 +23,7 @@ const SHORT_FIT = 0.7;
 const LONG_ROOM = 0.9;
 const TEXT_MS = 250;
 const PSI_TEXT_MS = 1000;
+const ORACLE_HARDY = 10;
 
 export interface Hud {
   readonly root: HTMLElement;
@@ -133,12 +134,8 @@ function hardyText(): { root: HTMLElement; update(s: State, shown: number, oracl
   const updateHardy = (s: State, shown: number, oracleTerm?: B | null): void => {
     if (inOracle(s)) {
       ord = NaN;
-      const ob = oracleBase(s.oracle);
-      const t = oracleTerm;
-      if (t) return hardy.show(`H<sub>${termHtml(t, 2)}</sub>(${ob})`, `H<sub>${shortOracleHtml(t)}</sub>(${ob})`);
-      if (s.oracle.folded) return hardy.show(`H<sub>${oracleOrdHtml(s.oracle, 2)}</sub>(${ob})`, `H<sub>${oracleOrdHtml(s.oracle, 2)}</sub>(${ob})`);
-      const cur = oracleTermOf(s.oracle);
-      return hardy.show(`H<sub>${termHtml(cur, 2)}</sub>(${ob})`, `H<sub>${shortOracleHtml(cur)}</sub>(${ob})`);
+      const cur = oracleTerm ?? oracleTermOf(s.oracle);
+      return hardy.show(`H<sub>${termHtml(cur, 2)}</sub>(${ORACLE_HARDY})`, `H<sub>${shortOracleHtml(cur)}</sub>(${ORACLE_HARDY})`);
     }
     if (inVerse(s)) {
       ord = NaN;

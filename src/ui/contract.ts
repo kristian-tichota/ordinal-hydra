@@ -155,16 +155,21 @@ interface VerseCommands {
   toggleOrb(i: number): void;
 }
 
-/** The post-endgame Oracle machine: concentric limit rings and Ω_ω folding. */
+/** The post-endgame Oracle machine: ring dials, hyperjumps, the Program, and its Challenges. */
 interface OracleCommands {
   enterOracle(): void;
-  buyOracleFreq(): void;
-  buyOracleCompress(): void;
-  buyOracleAlign(): void;
-  setOracleFocus(ring: number): void;
-  buyOracleRing(): void;
-  foldOracle(): void;
   debugEnterOracle(): void;
+  buyOracleFreq(ring: number): void;
+  buyOracleFreqMax(): void;
+  toggleOracleAuto(): void;
+  toggleOracleJumpAuto(): void;
+  hyperjump(): void;
+  oracleLimit(): void;
+  oracleHalt(): void;
+  buyInstruction(col: number): void;
+  rewrite(): void;
+  enterOracleChallenge(c: number): void;
+  exitOracleChallenge(): void;
   oracleStation(): 0 | 1;
   setOracleStation(station: 0 | 1): void;
   toggleOracleStation(): void;

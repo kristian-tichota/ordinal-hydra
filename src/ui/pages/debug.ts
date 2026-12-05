@@ -141,10 +141,7 @@ function saves(root: HTMLElement, game: Game): (s: State) => void {
     write(UNDO_KEY, serialize(game.s));
     game.debugEnterOracle();
   });
-  const compareBtn = button("Compare", () => {
-    location.search = "?compare";
-  });
-  line(sec.box, "Post-Endgame", enterOracleBtn, compareBtn);
+  line(sec.box, "Post-Endgame", enterOracleBtn);
   return (s) => {
     if (!asked) {
       asked = true;

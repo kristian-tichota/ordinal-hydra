@@ -1,8 +1,8 @@
 import Decimal from "break_eternity.js";
-import { ASPECTS, CORE, GIFT, LAWS, OMEGA, OPPONENTS, ORACLE, PUZZLES, STEADY } from "../config";
+import { ASPECTS, CORE, GIFT, LAWS, OMEGA, OPPONENTS, PUZZLES, STEADY } from "../config";
 import type { OmegaNum } from "../math/hyper";
 import { omegaUnlocked } from "./omega";
-import { enterOracle, focusUnlocked, resetOracle } from "./oracle";
+import { enterOracle, hyperjump, nextLabel, resetOracle } from "./oracle";
 import { inOracle, inVerse, incrementyUnlocked } from "./rules";
 import { darkUnlocked } from "./singularity";
 import type { State } from "./state";
@@ -28,8 +28,9 @@ export const KNOBS: readonly Knob[] = [
   { name: "Refund Points", step: "+10", shown: (s) => omegaUnlocked(s) && !inOracle(s), value: (s) => s.baseless.points, grow: (s) => void (s.baseless.points += 10) },
   { name: "Incrementy", step: "×10¹⁰", shown: inVerse, value: (s) => s.verse.incrementy, grow: (s) => void (s.verse.incrementy = s.verse.incrementy.max(1).mul(1e10)) },
   { name: "Cycles", step: "×10", shown: inOracle, value: (s) => s.oracle.cycles, grow: (s) => void (s.oracle.cycles = Math.max(s.oracle.cycles, 10) * 10) },
-  { name: "Witnesses", step: "×10", shown: inOracle, value: (s) => s.oracle.witnesses, grow: (s) => { const next = Math.max(s.oracle.witnesses, 1) * 10; const diff = next - s.oracle.witnesses; s.oracle.witnesses = next; s.oracle.totalWitnesses += diff; s.oracle.ringWitnesses += diff; } },
-  { name: "Rings", step: "+1", shown: inOracle, value: (s) => s.oracle.rings, grow: (s) => { if (s.oracle.rings < ORACLE.maxRings) { s.oracle.rings++; s.oracle.ringWitnesses = 0; s.oracle.phases.push(0); if (focusUnlocked(s.oracle) && s.oracle.focus === 0) s.oracle.focus = s.oracle.rings; } } },
+  { name: "Witnesses", step: "×10", shown: inOracle, value: (s) => s.oracle.witnesses, grow: (s) => void (s.oracle.witnesses = Math.max(s.oracle.witnesses, 1) * 10) },
+  { name: "Rings", step: "+1", shown: inOracle, value: (s) => s.oracle.labels.length, grow: (s) => { if (nextLabel(s.oracle) !== null) { s.oracle.witnesses += 1e300; hyperjump(s.oracle); s.oracle.witnesses = 0; } } },
+  { name: "States", step: "+5", shown: (s) => inOracle(s) && s.oracle.limit, value: (s) => s.oracle.states, grow: (s) => void (s.oracle.states += 5) },
 ];
 
 /** Returns the most completions the debug tools set for Challenge c. */

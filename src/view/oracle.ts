@@ -1,7 +1,8 @@
 import { Container, Graphics, Text } from "pixi.js";
-import { ORACLE, SOLARIZED } from "../config";
-import { carryBase, cycleRate, focusUnlocked, focusZone, oracleProgress, ringSpeed } from "../game/oracle";
+import { SOLARIZED } from "../config";
+import { atEnd, dialTurn, dialsOf, effects, ringSpeed, topLabel, usableOf } from "../game/oracle";
 import type { Oracle } from "../game/state";
+import { bigText } from "../math/buchholz";
 import type { Box } from "../ui/contract";
 import { TAU } from "./num";
 import { Spring } from "./spring";
@@ -32,6 +33,11 @@ const CORE_STATES = 8;
 const CABLE_PTS = 64;
 const CABLE_RIBS = 40;
 const TRICKLE_COUNT = 8;
+const MAX_RINGS = 9;
+const MAX_TICKS = 48;
+const SILENT = 1;
+const FIXED = 2;
+const ONE_STATE = 3;
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
@@ -47,9 +53,9 @@ function cubic(p0: number, p1: number, p2: number, p3: number, t: number): numbe
   return u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3;
 }
 
-function tapeBit(ring: number, cell: number, epoch: number): number {
-  const x = (ring * 73 + cell * 199 + epoch * 31) ^ (cell * 17 + ring * 13);
-  return ((x * 2654435761) >>> 29) & 1;
+/** Returns cell m of a ring's tape: the binary digits of its entry number. */
+function tapeBit(entry: number, cell: number): number {
+  return cell < 30 ? (entry >>> cell) & 1 : 0;
 }
 
 /** Concentric Limit Rings and floor-routed ψ₀ cable on a two-station panning stage. */
@@ -61,10 +67,16 @@ export class OracleShow {
   private readonly inaccLabel: Text;
   private readonly tapeLabel: Text;
   private readonly limLabel: Text;
+  private readonly ringLabels: Text[] = [];
+  private readonly turns = new Float64Array(MAX_RINGS);
+  private readonly rates = new Float64Array(MAX_RINGS);
+  private readonly sizes = new Float64Array(MAX_RINGS);
+  private readonly entries = new Float64Array(MAX_RINGS);
+  private spin = 0;
   private readonly pulses: Pulse[] = [];
   private readonly carries: CarryPulse[] = [];
-  private readonly prevPhases = new Float64Array(ORACLE.maxRings).fill(-1);
-  private readonly carryCooldowns = new Float64Array(ORACLE.maxRings);
+  private readonly prevPhases = new Float64Array(MAX_RINGS).fill(-1);
+  private readonly carryCooldowns = new Float64Array(MAX_RINGS);
   private readonly cableX = new Float32Array(CABLE_PTS + 1);
   private readonly cableY = new Float32Array(CABLE_PTS + 1);
   private readonly cableDist = new Float32Array(CABLE_PTS + 1);
@@ -88,7 +100,7 @@ export class OracleShow {
   private minR = 24;
   private maxR = 140;
   private bandW = 14;
-  private ringCount: number = ORACLE.startRings;
+  private ringCount = 3;
   private lastCollapses = -1;
   private lastAlignments = -1;
   private alignFlash = 0;
@@ -109,6 +121,13 @@ export class OracleShow {
     this.limLabel = new Text({ text: "lim", resolution: 2, style: { fontFamily: "sans-serif", fontSize: 10, fontWeight: "600", fill: 0xffffff } });
     this.limLabel.anchor.set(0.5);
     this.layer.addChild(this.gfx, this.coreLabel, this.psiLabel, this.inaccLabel, this.tapeLabel, this.limLabel);
+    for (let i = 0; i < MAX_RINGS; i++) {
+      const t = new Text({ text: "", resolution: 2, style: { fontFamily: "sans-serif", fontSize: 10, fontWeight: "600", fill: 0xffffff } });
+      t.anchor.set(0.5);
+      t.visible = false;
+      this.ringLabels.push(t);
+      this.layer.addChild(t);
+    }
     this.layer.visible = false;
     this.setTheme(false);
   }
@@ -156,6 +175,10 @@ export class OracleShow {
     this.tapeLabel.alpha = dark ? 0.62 : 0.56;
     this.limLabel.tint = muted;
     this.limLabel.alpha = dark ? 0.62 : 0.56;
+    for (const t of this.ringLabels) {
+      t.tint = dark ? SOLARIZED.base1 : SOLARIZED.base00;
+      t.alpha = 0.8;
+    }
   }
 
   setShown(on: boolean): void {
@@ -327,19 +350,21 @@ export class OracleShow {
     g.stroke({ width, color, alpha });
   }
 
-  private drawCore(g: Graphics, o: Oracle, coreR: number, firstInner: number, line: number, bg: number, hair: number, speedScale: number): void {
+  private drawCore(g: Graphics, o: Oracle, coreR: number, firstInner: number, line: number, bg: number, hair: number, rate: number): void {
     g.circle(this.cx, this.cy, coreR);
     g.fill({ color: SOLARIZED.violet, alpha: this.dark ? 0.22 : 0.14 });
-    g.stroke({ width: 1.8, color: o.folded ? SOLARIZED.yellow : SOLARIZED.violet, alpha: 0.9 });
+    g.stroke({ width: 1.8, color: o.limit ? SOLARIZED.yellow : SOLARIZED.violet, alpha: 0.9 });
 
     const stateR = coreR - 4.2;
     g.circle(this.cx, this.cy, stateR);
     g.stroke({ width: 0.65, color: SOLARIZED.violet, alpha: Math.min(0.32, 0.2 * hair) });
 
-    const stepRate = 1.6 + Math.min(3.0, Math.log10(1 + cycleRate(o) * Math.max(0.1, speedScale)));
+    const stepRate = 1.6 + Math.min(3.0, Math.log10(1 + rate));
     const atLimit = this.alignFlash > 0.25 || this.carries.length > 0;
-    const activeState = atLimit ? 0 : (Math.floor(this.visualTime * stepRate) + o.collapses) % CORE_STATES;
+    const oneState = o.challenge === ONE_STATE;
+    const activeState = oneState ? 1 : atLimit ? 0 : (Math.floor(this.visualTime * stepRate) + o.writes) % CORE_STATES;
     for (let s = 0; s < CORE_STATES; s++) {
+      if (oneState && s !== activeState && s !== 0) continue;
       const a = (s / CORE_STATES) * TAU;
       const sx = this.cx + Math.cos(a) * stateR;
       const sy = this.cy + Math.sin(a) * stateR;
@@ -356,12 +381,12 @@ export class OracleShow {
       g.stroke({ width: 0.85, color: col, alpha: isActive ? 0.96 : Math.min(0.48, (isLim ? 0.42 : 0.24) * hair) });
     }
 
-    const layers = Math.min(o.rings, 5);
+    const layers = Math.min(o.labels.length, 5);
     for (let l = 0; l < layers; l++) {
       const frac = layers === 1 ? 0.66 : lerp(0.52, 0.78, l / (layers - 1));
       const lr = coreR * frac;
       const dir = l % 2 === 0 ? 1 : -1;
-      const baseAng = this.visualTime * dir * (0.22 + l * 0.09) + l * 1.3;
+      const baseAng = this.spin * dir * (0.22 + l * 0.09) + l * 1.3;
       const span = 0.65 + (l % 2) * 0.28;
       const col = l === 0 ? SOLARIZED.blue : l === layers - 1 ? SOLARIZED.cyan : SOLARIZED.violet;
       const alpha = Math.min(0.38, (0.17 + l * 0.022) * hair);
@@ -380,7 +405,7 @@ export class OracleShow {
       }
     }
 
-    if (o.folded) {
+    if (o.limit) {
       g.circle(this.cx, this.cy, coreR + 5);
       g.stroke({ width: 1.2, color: SOLARIZED.violet, alpha: 0.55 });
     }
@@ -393,7 +418,7 @@ export class OracleShow {
     const gapR = (gapInner + gapOuter) * 0.5;
     const segs = 6 + (k % 3) * 2;
     const dir = k % 2 === 0 ? 1 : -1;
-    const spin = this.visualTime * dir * (0.055 + k * 0.014);
+    const spin = this.spin * dir * (0.055 + k * 0.014);
     const arcSpan = (TAU / segs) * 0.34;
     const arcAlpha = Math.min(0.28, 0.15 * hair);
     for (let s = 0; s < segs; s++) {
@@ -414,7 +439,7 @@ export class OracleShow {
     g.circle(this.cx, this.cy, bezelR);
     g.stroke({ width: 0.75, color: line, alpha: Math.min(0.36, 0.24 * hair) });
 
-    const spin = this.visualTime * 0.032;
+    const spin = this.spin * 0.032;
     for (let i = 0; i < VERNIER_TICKS; i++) {
       const a = spin + (i / VERNIER_TICKS) * TAU;
       const ca = Math.cos(a);
@@ -429,7 +454,7 @@ export class OracleShow {
     }
 
     const sweepR = bezelR + 5.5;
-    const sweepSpin = -this.visualTime * 0.055;
+    const sweepSpin = -this.spin * 0.055;
     const bracketAlpha = Math.min(0.36, 0.2 * hair);
     for (let i = 0; i < 4; i++) {
       const a0 = sweepSpin + (i / 4) * TAU + Math.PI * 0.25 - 0.16;
@@ -474,43 +499,59 @@ export class OracleShow {
   }
 
   /** Draws harmonic infinite concentric rings, ω-meridian, and two-station floor cable. */
-  update(o: Oracle, dt: number, speedScale: number, pointerX: number, pointerY: number, hydraX: number, hydraY: number, onArrive?: (x: number, y: number) => void): void {
+  update(o: Oracle, dt: number, pointerX: number, pointerY: number, hydraX: number, hydraY: number, onArrive?: (x: number, y: number) => void): void {
     if (!this.onStage || this.vw <= 0 || this.vh <= 0) return;
-    this.ringCount = o.rings;
+    const n = Math.min(MAX_RINGS, o.labels.length);
+    this.ringCount = n;
     this.visualTime += dt;
+    const fixed = o.challenge === FIXED;
+    const silent = o.challenge === SILENT;
+    if (!fixed) this.spin += dt;
+    const ds = dialsOf(o);
+    const fx = effects(o);
+    const ended = atEnd(o);
+    let carried = 0;
+    for (let i = 0; i < n; i++) {
+      const size = Math.max(1, usableOf(o, ds, i).size);
+      this.turns[i] = dialTurn(o, ds, i);
+      this.rates[i] = (ringSpeed(o, i, fx) + carried * fx.carryMove) / size;
+      this.sizes[i] = size;
+      this.entries[i] = o.pos[i] + 1;
+      carried = this.rates[i];
+    }
+    const flowOf = (k: number): number => (fixed ? 0 : smoothstep(FLOW_LO, FLOW_HI, this.rates[k - 1]));
     if (this.pulseCooldown > 0) this.pulseCooldown = Math.max(0, this.pulseCooldown - dt);
 
     const shift = this.shiftX;
     this.cx = this.vx + this.vw * 0.41 - this.stationSpan + shift;
     const screenHydraX = hydraX + this.hydraShiftX;
 
+    const top = topLabel(o);
     if (this.lastCollapses < 0) {
-      this.lastCollapses = o.collapses;
-      this.lastAlignments = o.alignments;
+      this.lastCollapses = o.writes;
+      this.lastAlignments = top;
     } else {
-      if (o.collapses > this.lastCollapses && this.pulses.length < MAX_PULSES && this.pulseCooldown <= 0) {
+      if (o.writes > this.lastCollapses && this.pulses.length < MAX_PULSES && this.pulseCooldown <= 0) {
         this.pulses.push({ t: 0 });
         this.pulseCooldown = PULSE_MIN_GAP;
         this.alignFlash = Math.max(this.alignFlash, 0.75);
       }
-      if (o.alignments > this.lastAlignments) {
-        this.alignFlash = 1;
-      }
-      this.lastCollapses = o.collapses;
-      this.lastAlignments = o.alignments;
+      if (top !== this.lastAlignments) this.alignFlash = 1;
+      this.lastCollapses = o.writes;
+      this.lastAlignments = top;
     }
 
     if (this.alignFlash > 0) this.alignFlash = Math.max(0, this.alignFlash - dt * ALIGN_FADE);
 
-    for (let k = 1; k < o.rings; k++) {
+    for (let k = 1; k < n; k++) {
       const idx = k - 1;
-      const phase = o.phases[idx] ?? 0;
+      const phase = this.turns[idx];
       const prev = this.prevPhases[idx];
       if (this.carryCooldowns[idx] > 0) this.carryCooldowns[idx] = Math.max(0, this.carryCooldowns[idx] - dt);
-      const revRate = ringSpeed(o, k) * Math.max(0, speedScale);
+      const revRate = this.rates[idx];
       const wrapped = prev >= 0 && phase < prev - 0.35;
       const streamDue = revRate >= FLOW_LO && this.carryCooldowns[idx] <= 0;
-      if ((wrapped || streamDue) && this.carries.length < MAX_CARRIES) {
+      if ((wrapped || streamDue) && this.carries.length < MAX_CARRIES && !(silent && k < n - 1)) {
         this.carries.push({ ring: k, t: 0 });
         this.carryCooldowns[idx] = revRate >= FLOW_LO ? Math.max(0.32, 0.9 / (1 + Math.log10(1 + revRate))) : 0.14;
       }
@@ -530,8 +571,7 @@ export class OracleShow {
       }
     }
 
-    const canFocus = focusUnlocked(o);
-    this.hoverRing = canFocus ? this.ringAt(pointerX, pointerY) : 0;
+    this.hoverRing = this.ringAt(pointerX, pointerY);
     const nextCursor = this.hoverRing > 0 ? "pointer" : "";
     if (nextCursor !== this.cursor) this.canvas.style.cursor = this.cursor = nextCursor;
 
@@ -544,7 +584,7 @@ export class OracleShow {
     const jacket = this.dark ? SOLARIZED.base02 : SOLARIZED.base00;
     const jacketEdge = SOLARIZED.base01;
     const hair = this.dark ? 1.25 : 1.0;
-    const bandW = Math.max(8, Math.min(20, (this.maxR - this.minR) / (o.rings + 1.8)));
+    const bandW = Math.max(8, Math.min(20, (this.maxR - this.minR) / (n + 1.8)));
     this.bandW = bandW;
     const innerHalf = bandW * 0.5;
     const strokeW = Math.max(2.5, bandW - 4);
@@ -561,19 +601,18 @@ export class OracleShow {
     this.limLabel.visible = ringsVisible;
 
     if (ringsVisible) {
-      const firstR = this.radiusOf(1, o.rings);
-      this.drawCore(g, o, coreR, firstR - innerHalf, line, bg, hair, speedScale);
+      const firstR = this.radiusOf(1, n);
+      this.drawCore(g, o, coreR, firstR - innerHalf, line, bg, hair, this.rates[0] * this.sizes[0]);
 
-      const coreText = o.folded ? "Ωω" : `Ω${o.rings}`;
+      const coreText = bigText(top);
       if (this.coreLabel.text !== coreText) this.coreLabel.text = coreText;
       this.coreLabel.position.set(this.cx, this.cy);
-      this.inaccLabel.tint = o.folded ? SOLARIZED.yellow : SOLARIZED.violet;
+      this.inaccLabel.tint = o.limit ? SOLARIZED.yellow : SOLARIZED.violet;
       this.inaccLabel.position.set(this.cx, this.cy - bezelR - 13);
       this.tapeLabel.position.set(this.cx - bezelR - 14, this.cy);
       this.limLabel.position.set(this.cx, this.cy + bezelR + 12);
 
-      const zone = focusZone(o);
-      const prog = oracleProgress(o);
+      const prog = this.turns[n - 1];
 
       for (let e = 1; e <= ECHO_RINGS; e++) {
         const er = this.maxR + innerHalf + 12 * (1 - Math.pow(0.56, e));
@@ -582,26 +621,35 @@ export class OracleShow {
       }
       this.drawVernier(g, bezelR, line, hair);
 
-      for (let k = 1; k < o.rings; k++) {
-        this.drawGapGuides(g, this.radiusOf(k, o.rings), this.radiusOf(k + 1, o.rings), innerHalf, k, line, hair);
+      for (let k = 1; k < n; k++) {
+        this.drawGapGuides(g, this.radiusOf(k, n), this.radiusOf(k + 1, n), innerHalf, k, line, hair);
       }
 
-      for (let k = 1; k <= o.rings; k++) {
-        const r = this.radiusOf(k, o.rings);
-        const isOuter = k === o.rings;
-        const isFocus = canFocus && o.focus === k;
+      for (let k = 1; k <= MAX_RINGS; k++) {
+        const label = this.ringLabels[k - 1];
+        label.visible = k <= n;
+        if (k > n) continue;
+        const text = bigText(o.labels[k - 1]);
+        if (label.text !== text) label.text = text;
+        label.position.set(this.cx, this.cy - this.radiusOf(k, n));
+      }
+
+      for (let k = 1; k <= n; k++) {
+        const r = this.radiusOf(k, n);
+        const isOuter = k === n;
+        const isFocus = isOuter && ended;
         const isHover = this.hoverRing === k;
-        const ticks = carryBase(o, k);
-        const phase = o.phases[k - 1] ?? 0;
-        const revRate = ringSpeed(o, k) * Math.max(0, speedScale);
-        const flow = smoothstep(FLOW_LO, FLOW_HI, revRate);
+        const ticks = Math.min(MAX_TICKS, this.sizes[k - 1]);
+        const phase = this.turns[k - 1];
+        const revRate = this.rates[k - 1];
+        const flow = flowOf(k);
         const logPower = Math.min(3.5, Math.log10(1 + revRate));
         const arcCol = k === 1 ? SOLARIZED.blue : isOuter ? SOLARIZED.cyan : SOLARIZED.violet;
 
         g.circle(this.cx, this.cy, r);
         g.stroke({ width: bandW, color: track, alpha: 0.9 });
 
-        const borderCol = isFocus ? (zone === "inner" ? SOLARIZED.blue : zone === "outer" ? SOLARIZED.cyan : SOLARIZED.yellow) : isHover ? SOLARIZED.blue : isOuter ? SOLARIZED.violet : line;
+        const borderCol = isFocus ? SOLARIZED.yellow : isHover ? SOLARIZED.blue : isOuter ? SOLARIZED.violet : line;
         const borderW = isFocus ? 2 : isHover ? 1.5 : 1;
         const borderAlpha = isFocus ? 0.95 : isHover ? 0.75 : isOuter ? 0.65 : 0.4;
 
@@ -614,12 +662,11 @@ export class OracleShow {
 
         const tapeR = r + innerHalf * 0.42;
         const tapeW = Math.max(2.0, bandW * 0.25);
-        const tapeEpochBase = flow >= 0.85 ? Math.floor(this.visualTime * (1.7 + k * 0.35)) : o.collapses;
+        const entry = this.entries[k - 1];
         for (let m = 0; m < OMEGA_STEPS; m++) {
           const u0 = 1 - Math.pow(0.8, m);
           const u1 = 1 - Math.pow(0.8, m + 1);
-          const epoch = flow >= 0.85 ? tapeEpochBase + (m & 1) : tapeEpochBase + (u1 <= phase ? 1 : 0);
-          if (tapeBit(k, m, epoch) === 1) {
+          if (tapeBit(entry, m) === 1) {
             const pad = Math.min(0.012, (u1 - u0) * TAU * 0.16);
             const a0 = u0 * TAU + pad;
             const a1 = u1 * TAU - pad;
@@ -713,9 +760,9 @@ export class OracleShow {
       g.stroke({ width: 1.9 + this.alignFlash * 1.2, color: SOLARIZED.yellow, alpha: 0.9 });
 
       for (const cp of this.carries) {
-        if (cp.ring >= o.rings) continue;
-        const x0 = this.cx + this.radiusOf(cp.ring, o.rings) + innerHalf;
-        const x1 = this.cx + this.radiusOf(cp.ring + 1, o.rings) - innerHalf;
+        if (cp.ring >= n) continue;
+        const x0 = this.cx + this.radiusOf(cp.ring, n) + innerHalf;
+        const x1 = this.cx + this.radiusOf(cp.ring + 1, n) - innerHalf;
         if (x1 <= x0) continue;
         const px = lerp(x0, x1, cp.t);
         const fade = Math.sin(cp.t * Math.PI);
@@ -730,17 +777,17 @@ export class OracleShow {
       g.fill({ color: bg, alpha: 0.95 });
       g.stroke({ width: 1.2, color: SOLARIZED.yellow, alpha: 0.85 });
 
-      for (let k = 1; k <= o.rings; k++) {
-        const r = this.radiusOf(k, o.rings);
-        const isOuter = k === o.rings;
-        const phase = o.phases[k - 1] ?? 0;
-        const revRate = ringSpeed(o, k) * Math.max(0, speedScale);
-        const flow = smoothstep(FLOW_LO, FLOW_HI, revRate);
+      for (let k = 1; k <= n; k++) {
+        const r = this.radiusOf(k, n);
+        const isOuter = k === n;
+        const phase = this.turns[k - 1];
+        const flow = flowOf(k);
+        const quiet = silent && !isOuter ? 0.25 : 1;
         const arcCol = k === 1 ? SOLARIZED.blue : isOuter ? SOLARIZED.cyan : SOLARIZED.violet;
-        const charge = flow > 0.4 ? 0.55 + 0.35 * Math.sin(this.visualTime * 3.4 + k * 1.1) : smoothstep(0.65, 0.99, phase);
+        const charge = quiet * (flow > 0.4 ? 0.55 + 0.35 * Math.sin(this.visualTime * 3.4 + k * 1.1) : smoothstep(0.65, 0.99, phase));
         const rx = this.cx + r;
         const gateH = innerHalf + 2.4;
-        const gateAlpha = Math.min(0.58, (0.26 + charge * 0.22) * hair);
+        const gateAlpha = Math.min(0.58, (0.26 + charge * 0.22) * hair * quiet);
         g.moveTo(rx - 2.2, this.cy - gateH);
         g.lineTo(rx - 2.2, this.cy - 4.2);
         g.moveTo(rx - 2.2, this.cy + 4.2);
@@ -754,7 +801,7 @@ export class OracleShow {
         }
         g.circle(rx, this.cy, relayR);
         g.fill({ color: bg, alpha: 0.96 });
-        g.stroke({ width: 1.2, color: SOLARIZED.yellow, alpha: 0.68 + charge * 0.3 });
+        g.stroke({ width: 1.2, color: SOLARIZED.yellow, alpha: (0.68 + charge * 0.3) * quiet });
         g.circle(rx, this.cy, 1.5);
         g.fill({ color: charge > 0.65 || this.alignFlash > 0.2 ? SOLARIZED.yellow : arcCol, alpha: 0.72 + charge * 0.28 });
       }
@@ -766,8 +813,8 @@ export class OracleShow {
     }
 
     const { midFrac, midIdx, midX, midY } = this.sampleCable(outX, outY, screenHydraX, hydraY);
-    const outerFlow = smoothstep(FLOW_LO, FLOW_HI, ringSpeed(o, o.rings) * Math.max(0, speedScale));
-    const trickleRate = 0.22 + 0.06 * Math.min(4, Math.log10(1 + cycleRate(o) * Math.max(0.1, speedScale)));
+    const outerFlow = flowOf(n);
+    const trickleRate = fixed ? 0.08 : 0.22 + 0.06 * Math.min(4, Math.log10(1 + this.rates[0] * this.sizes[0]));
 
     this.strokeCableRange(g, 0, CABLE_PTS, 9.2, this.dark ? 0x000000 : SOLARIZED.base01, this.dark ? 0.34 : 0.12, 3);
     this.strokeCableRange(g, 0, CABLE_PTS, 8.4, jacketEdge, this.dark ? 0.75 : 0.55);

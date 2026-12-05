@@ -1,6 +1,6 @@
 import Decimal from "break_eternity.js";
 import { sound } from "../audio/sound";
-import { type Ability, CORE, KEY_UPGRADES, type Lesson, ORACLE, PERKS, PUZZLES, type PerkId, REFUND_REST_MS, SOUND, type Seat, type Style } from "../config";
+import { type Ability, CORE, KEY_UPGRADES, type Lesson, PERKS, PUZZLES, type PerkId, REFUND_REST_MS, SOUND, type Seat, type Style } from "../config";
 import * as act from "../game/actions";
 import * as arena from "../game/arena";
 import * as col from "../game/collapse";
@@ -16,7 +16,7 @@ import { type State, deserialize, exportSave, fresh, importSave, save } from "..
 import { away } from "../game/tick";
 import * as verse from "../game/verse";
 import { type GiftMode, type Rules, strengthText } from "../math/battle";
-import type { B } from "../math/buchholz";
+import { type B, bigText as ringText } from "../math/buchholz";
 import { bigText, setNotation } from "../math/magnitude";
 import { rewardText } from "../ui/format";
 import { awayText, holdings } from "../ui/status";
@@ -45,7 +45,6 @@ export class Controller implements Game {
   dummyShow!: DummyShow;
   oracleShow!: OracleShow;
   pace: Pace | null = null;
-  pendingOracleTransition: { mode: "expand" | "cyclic"; ring: number } | null = null;
   oracleDisplayTerm: B | null = null;
   private dummyWatcher: (() => void) | null = null;
 
@@ -386,25 +385,45 @@ export class Controller implements Game {
     this.ui.toast(reset ? "Oracle reset · Ω₃" : "Oracle · Ω₃", "oracle");
   };
 
-  buyOracleFreq = (): void => void oracle.buyOracleFreq(this.s);
-  buyOracleCompress = (): void => void oracle.buyOracleCompress(this.s);
-  buyOracleAlign = (): void => void oracle.buyOracleAlign(this.s);
-  setOracleFocus = (ring: number): void => void oracle.setOracleFocus(this.s, ring);
+  buyOracleFreq = (ring: number): void => void oracle.buyFreq(this.s.oracle, ring);
+  buyOracleFreqMax = (): void => void oracle.buyFreqMax(this.s.oracle);
+  toggleOracleAuto = (): void => void (this.s.oracle.auto = !this.s.oracle.auto);
+  toggleOracleJumpAuto = (): void => void (this.s.oracle.jumpAuto = !this.s.oracle.jumpAuto);
 
-  buyOracleRing = (): void => {
-    const prevRing = this.s.oracle.rings;
-    if (!oracle.buyOracleRing(this.s)) return;
-    this.pendingOracleTransition = { mode: "cyclic", ring: prevRing };
+  hyperjump = (): void => {
+    if (!oracle.hyperjump(this.s.oracle)) return;
     this.dirty = true;
-    this.ui.toast(`Ring Ω${this.s.oracle.rings}`, "oracle-ring");
+    this.ui.toast(`Ring ${ringText(oracle.topLabel(this.s.oracle))}`, "oracle-ring");
   };
 
-  foldOracle = (): void => {
-    if (!oracle.foldOracle(this.s)) return;
+  oracleLimit = (): void => {
+    if (!oracle.limit(this.s.oracle)) return;
     this.oracleShow.reset();
-    this.pendingOracleTransition = { mode: "cyclic", ring: ORACLE.maxRings };
     this.dirty = true;
-    this.ui.toast(`Limit Fold ${this.s.oracle.folds} · Ωω`, "oracle-fold");
+    this.ui.toast("Limit · Ωω · Program", "oracle-fold");
+  };
+
+  oracleHalt = (): void => {
+    const gain = oracle.haltGain(this.s.oracle);
+    if (!oracle.halt(this.s.oracle)) return;
+    this.dirty = true;
+    this.ui.toast(`Halt · +${gain} State${gain === 1 ? "" : "s"}`, "oracle-halt");
+  };
+
+  buyInstruction = (col: number): void => {
+    if (oracle.buyInstruction(this.s.oracle, col)) this.dirty = true;
+  };
+
+  rewrite = (): void => {
+    if (oracle.rewrite(this.s.oracle)) this.dirty = true;
+  };
+
+  enterOracleChallenge = (c: number): void => {
+    if (oracle.enterChallenge(this.s.oracle, c)) this.dirty = true;
+  };
+
+  exitOracleChallenge = (): void => {
+    if (oracle.exitChallenge(this.s.oracle)) this.dirty = true;
   };
 
   oracleStation = (): 0 | 1 => this.oracleShow?.targetStation ?? 0;
