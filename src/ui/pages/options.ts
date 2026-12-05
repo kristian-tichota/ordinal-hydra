@@ -68,7 +68,7 @@ function settingsView(game: Game, confirm: Confirm): View {
     update: (s) => {
       setText(theme, s.settings.dark ? "Dark" : "Light");
       setText(notation, NOTATION_NAMES[s.settings.notation] ?? NOTATION_NAMES[0]);
-      setText(audio, SOUND.names[s.settings.sound] ?? SOUND.names[2]);
+      setText(audio, SOUND.names[s.settings.sound] ?? SOUND.names[0]);
       for (const { key, visible, sw, row } of rows) {
         setToggle(sw, s.settings[key]);
         if (visible) setShown(row.el, visible(s));
