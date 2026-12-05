@@ -6,6 +6,7 @@ import { type X, bigText } from "../math/extended";
 import type { Box } from "../ui/contract";
 import { TAU } from "./num";
 import { Spring } from "./spring";
+import { LabelDial, blankTape, tapeModel } from "./tape";
 
 interface Pulse {
   t: number;
@@ -76,6 +77,10 @@ export class OracleShow {
   private readonly tapeLabel: Text;
   private readonly limLabel: Text;
   private readonly ringLabels: Text[] = [];
+  private readonly dial = new LabelDial();
+  private readonly tapeView = blankTape();
+  private markAlpha = 0.56;
+  private inaccAlpha = 0.52;
   private readonly turns = new Float64Array(MAX_RINGS);
   private readonly rates = new Float64Array(MAX_RINGS);
   private readonly sizes = new Float64Array(MAX_RINGS);
@@ -128,7 +133,7 @@ export class OracleShow {
     this.tapeLabel.anchor.set(0.5);
     this.limLabel = new Text({ text: "lim", resolution: 2, style: { fontFamily: "sans-serif", fontSize: 10, fontWeight: "600", fill: 0xffffff } });
     this.limLabel.anchor.set(0.5);
-    this.layer.addChild(this.gfx, this.coreLabel, this.psiLabel, this.inaccLabel, this.tapeLabel, this.limLabel);
+    this.layer.addChild(this.dial.layer, this.gfx, this.coreLabel, this.psiLabel, this.inaccLabel, this.tapeLabel, this.limLabel);
     for (let i = 0; i < MAX_RINGS; i++) {
       const t = new Text({ text: "", resolution: 2, style: { fontFamily: "sans-serif", fontSize: 10, fontWeight: "600", fill: 0xffffff } });
       t.anchor.set(0.5);
@@ -178,11 +183,11 @@ export class OracleShow {
     this.psiLabel.tint = dark ? SOLARIZED.base1 : SOLARIZED.base01;
     const muted = dark ? SOLARIZED.base01 : SOLARIZED.base1;
     this.inaccLabel.tint = SOLARIZED.violet;
-    this.inaccLabel.alpha = dark ? 0.62 : 0.52;
+    this.inaccAlpha = dark ? 0.62 : 0.52;
+    this.markAlpha = dark ? 0.62 : 0.56;
     this.tapeLabel.tint = muted;
-    this.tapeLabel.alpha = dark ? 0.62 : 0.56;
     this.limLabel.tint = muted;
-    this.limLabel.alpha = dark ? 0.62 : 0.56;
+    this.dial.setTheme(dark);
     for (const t of this.ringLabels) {
       t.tint = dark ? SOLARIZED.base1 : SOLARIZED.base00;
       t.alpha = 0.8;
@@ -603,10 +608,17 @@ export class OracleShow {
 
     const coreR = this.minR * 0.72;
     const ringsVisible = this.cx + this.maxR + 48 > this.vx - 20;
+    const rest = this.vw * 0.41;
+    const tapeFade = this.dial.update(tapeModel(o, this.tapeView), dt, this.cx, this.cy, bezelR + 2, -rest, this.vw - rest, this.vy - this.cy, ringsVisible);
+    const vernier = 1 - tapeFade;
+    const marks = ringsVisible && vernier > 0.001;
     this.coreLabel.visible = ringsVisible;
-    this.inaccLabel.visible = ringsVisible;
-    this.tapeLabel.visible = ringsVisible;
-    this.limLabel.visible = ringsVisible;
+    this.inaccLabel.visible = marks;
+    this.tapeLabel.visible = marks;
+    this.limLabel.visible = marks;
+    this.inaccLabel.alpha = this.inaccAlpha * vernier;
+    this.tapeLabel.alpha = this.markAlpha * vernier;
+    this.limLabel.alpha = this.markAlpha * vernier;
 
     if (ringsVisible) {
       const firstR = this.radiusOf(1, n);
@@ -627,7 +639,7 @@ export class OracleShow {
         g.circle(this.cx, this.cy, er);
         g.stroke({ width: Math.max(0.6, 1.2 - e * 0.16), color: SOLARIZED.violet, alpha: Math.max(0.05, 0.26 - e * 0.055) });
       }
-      this.drawVernier(g, bezelR, line, hair);
+      if (marks) this.drawVernier(g, bezelR, line, hair * vernier);
 
       for (let k = 1; k < n; k++) {
         this.drawGapGuides(g, this.radiusOf(k, n), this.radiusOf(k + 1, n), innerHalf, k, line, hair);
