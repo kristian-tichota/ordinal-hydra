@@ -4,7 +4,7 @@ import { button, h, put, setClass, setShown } from "./dom";
 import { ICON } from "./format";
 import type { View } from "./kit";
 
-export const TAB = { markup: 0, boosters: 1, challenges: 2, collapse: 3, verse: 4, oracle: 5, machine: 6, arena: 7, puzzles: 8, tree: 9, playground: 10, dummy: 11, options: 12 } as const;
+export const TAB = { markup: 0, boosters: 1, challenges: 2, collapse: 3, verse: 4, arena: 5, puzzles: 6, tree: 7, playground: 8, dummy: 9, options: 10 } as const;
 export type TabId = keyof typeof TAB;
 
 const DENSE_TABS = 6;
@@ -124,7 +124,6 @@ export class Tabs {
   constructor(
     private readonly app: HTMLElement,
     readonly state: () => State,
-    private readonly onSync?: () => void,
   ) {
     this.strip.setAttribute("role", "tablist");
     arrowKeys(this.strip);
@@ -378,6 +377,5 @@ export class Tabs {
       this.tabs[this.nav.current]?.page.update(s);
       if (split) this.tabs[pin].page.update(s);
     }
-    this.onSync?.();
   }
 }

@@ -5,7 +5,7 @@ import { dummyOpen } from "../game/dummy";
 import { lemmasEarned } from "../game/lemmas";
 import { playgroundOpen } from "../game/playground";
 import { nextPuzzle } from "../game/puzzles";
-import { challengesUnlocked, inOracle, inVerse } from "../game/rules";
+import { challengesUnlocked, inVerse } from "../game/rules";
 import type { State } from "../game/state";
 import { recordAnnouncer } from "./announcer";
 import { Confirm } from "./confirm";
@@ -24,7 +24,6 @@ import { dummyPage } from "./pages/dummy";
 import { collapsePage } from "./pages/collapse";
 import { markupPage } from "./pages/markup";
 import { optionsPage } from "./pages/options";
-import { machineChallengesPage, oraclePage } from "./pages/oracle";
 import { playgroundPage } from "./pages/playground";
 import { puzzlesPage } from "./pages/puzzles";
 import { treePage } from "./pages/tree";
@@ -58,37 +57,7 @@ export function buildUi(game: Game): Ui {
   const transition = portalTransition();
   const hud = buildHud((i) => tabs.show(i));
   const controls = buildControls(game);
-  let lastPanStation: -1 | 0 | 1 = -1;
-  const oraclePan = button("", () => game.toggleOracleStation(), "oracle-pan");
-  oraclePan.hidden = true;
-  const syncOraclePan = (): void => {
-    const s = game.s;
-    const showPan = inOracle(s) && game.oracleOnStage() && !document.body.classList.contains("staged");
-    setShown(oraclePan, showPan);
-    if (!showPan) return;
-    const station = game.oracleStation();
-    const v = viewport();
-    oraclePan.style.top = `${Math.round(v.y + v.h * 0.5)}px`;
-    if (station === 0) {
-      oraclePan.style.left = `${Math.round(v.x + 12)}px`;
-      oraclePan.style.right = "";
-    } else {
-      oraclePan.style.left = "";
-      oraclePan.style.right = `${Math.max(12, Math.round(window.innerWidth - (v.x + v.w) + 12))}px`;
-    }
-    if (station !== lastPanStation) {
-      lastPanStation = station;
-      setClass(oraclePan, "right", station === 1);
-      oraclePan.innerHTML = station === 0 ? `<span class="oracle-pan-arrow">‹</span>${TAB_ICON.oracle}` : `${TAB_ICON.markup}<span class="oracle-pan-arrow">›</span>`;
-      const label = station === 0 ? "Oracle Machine (←)" : "Hydra (→)";
-      oraclePan.title = label;
-      oraclePan.setAttribute("aria-label", label);
-    }
-  };
-  const tabs = new Tabs(app, state, () => {
-    game.fit();
-    syncOraclePan();
-  });
+  const tabs = new Tabs(app, state);
   const viewport = (): Box => {
     const top = hud.root.getBoundingClientRect().bottom;
     const bottom = controls.root.hidden ? window.innerHeight : controls.root.getBoundingClientRect().top;
@@ -98,18 +67,16 @@ export function buildUi(game: Game): Ui {
   };
   const boosters = boostersPage(game, confirm, tabs);
   const collapse = collapsePage(game, confirm, tabs);
-  const opened = (s: State): boolean => begun(s) || s.best.markups > 0 || inOracle(s);
-  tabs.add("markup", { name: "Markup", visible: (s) => begun(s) && !inVerse(s) && !inOracle(s), page: markupPage(game, tabs), icon: TAB_ICON.markup });
-  tabs.add("boosters", { name: "Boosters", visible: (s) => s.boostUnlocked && !inVerse(s) && !inOracle(s), page: boosters, icon: TAB_ICON.boosters });
-  tabs.add("challenges", { name: "Challenges", visible: (s) => challengesUnlocked(s) && !inVerse(s) && !inOracle(s), page: challengesPage(game, confirm, tabs), icon: TAB_ICON.challenges });
-  tabs.add("collapse", { name: "Collapse", visible: (s) => s.collapse.unlocked && !inOracle(s), page: collapse, icon: TAB_ICON.collapse });
+  const opened = (s: State): boolean => begun(s) || s.best.markups > 0;
+  tabs.add("markup", { name: "Markup", visible: (s) => begun(s) && !inVerse(s), page: markupPage(game, tabs), icon: TAB_ICON.markup });
+  tabs.add("boosters", { name: "Boosters", visible: (s) => s.boostUnlocked && !inVerse(s), page: boosters, icon: TAB_ICON.boosters });
+  tabs.add("challenges", { name: "Challenges", visible: (s) => challengesUnlocked(s) && !inVerse(s), page: challengesPage(game, confirm, tabs), icon: TAB_ICON.challenges });
+  tabs.add("collapse", { name: "Collapse", visible: (s) => s.collapse.unlocked, page: collapse, icon: TAB_ICON.collapse });
   tabs.add("verse", { name: "Incrementyverse", visible: inVerse, page: versePage(game, confirm, tabs), icon: TAB_ICON.verse });
-  tabs.add("oracle", { name: "Oracle", visible: inOracle, page: oraclePage(game, confirm), icon: TAB_ICON.oracle });
-  tabs.add("machine", { name: "Challenges", visible: (s) => inOracle(s) && s.oracle.limit, page: machineChallengesPage(game, confirm), icon: TAB_ICON.challenges });
   tabs.add("arena", { name: "Arena", visible: opened, page: arenaPage(game, tabs), icon: TAB_ICON.arena, divide: true });
   tabs.add("puzzles", { name: "Puzzles", visible: opened, page: puzzlesPage(game, tabs), icon: TAB_ICON.puzzles });
-  tabs.add("tree", { name: "Tree", visible: (s) => !inOracle(s) && (applesEarned(s) > 0 || lemmasEarned(s) > 0), page: treePage(game, confirm, viewport), icon: TAB_ICON.tree });
-  tabs.add("playground", { name: "Playground", visible: (s) => playgroundOpen(s) || inOracle(s), page: playgroundPage(game, tabs, viewport), icon: TAB_ICON.playground, pinnable: false });
+  tabs.add("tree", { name: "Tree", visible: (s) => applesEarned(s) > 0 || lemmasEarned(s) > 0, page: treePage(game, confirm, viewport), icon: TAB_ICON.tree });
+  tabs.add("playground", { name: "Playground", visible: playgroundOpen, page: playgroundPage(game, tabs, viewport), icon: TAB_ICON.playground, pinnable: false });
   tabs.add("dummy", { name: "Dummy", visible: dummyOpen, page: dummyPage(game), icon: TAB_ICON.dummy, pinnable: false });
   tabs.add("options", { name: "Options", visible: () => true, page: optionsPage(game, confirm, tabs, toasts.recent), icon: ICON.gear, utility: true });
   const autoButton = button("", () => undefined, "", "Automation");
@@ -122,7 +89,7 @@ export function buildUi(game: Game): Ui {
   let epoch = formatEpoch();
   const duel = duelOverlay();
   const puzzle = puzzleOverlay(game);
-  put(app, hud.root, controls.root, tabs.panel, toasts.root, oraclePan);
+  put(app, hud.root, controls.root, tabs.panel, toasts.root);
   document.body.append(duel.root, puzzle.root);
   tabs.close();
 
@@ -137,14 +104,13 @@ export function buildUi(game: Game): Ui {
       hud.update(s, game.shownOrd());
       controls.update(s);
       tabs.update(s);
-      const autoCount = inOracle(s) ? 0 : automation.count(s);
+      const autoCount = automation.count(s);
       setShown(autoButton, autoCount > 0);
       if (autoSeen >= 0 && autoCount > autoSeen && !autoMenu.shown) setClass(autoButton, "new", true);
       autoSeen = autoCount;
       autoMenu.update(s);
       const run = game.puzzleRun();
       puzzle.update(run, run !== null && nextPuzzle(s, run.spec.id) !== null);
-      syncOraclePan();
       announcer.update(s);
       transition.update(s);
     },

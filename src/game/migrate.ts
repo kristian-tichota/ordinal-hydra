@@ -54,16 +54,7 @@ function restartArena(raw: unknown): void {
 }
 
 /** Rewrites a parsed older save into the current shape before merging. */
-/** Restarts an Oracle machine saved before ring dials at Ω₃. */
-function restartOracle(raw: unknown): void {
-  const obj = raw as { oracle?: Record<string, unknown> } | null;
-  const o = obj?.oracle;
-  if (!o || typeof o !== "object" || (Array.isArray(o["labels"]) && (o["labels"] as unknown[]).every(Array.isArray))) return;
-  obj.oracle = { active: o["active"] === true };
-}
-
 export function migrate(raw: unknown): void {
-  restartOracle(raw);
   moveSandals(raw);
   restartArena(raw);
   movePerkSwitches(raw);

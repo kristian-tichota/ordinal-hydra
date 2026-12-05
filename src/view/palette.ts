@@ -14,7 +14,7 @@ const ROSE = DEPTH_TONES + 1;
 /** Returns the color tone of a node from its kind and depth. */
 export function toneOf(kind: number, depth: number): number {
   if (kind === OMEGA) return OMEGA_TONE;
-  if (kind >= BHO) return ROSE;
+  if (kind === BHO) return ROSE;
   return Math.min(DEPTH_TONES - 1, Math.max(0, depth - 1));
 }
 

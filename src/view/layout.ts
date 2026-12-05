@@ -71,7 +71,7 @@ export class FanLayout {
       if (leaf) this.maxLeafR[p] = Math.max(this.maxLeafR[p], buf.radius[i]);
       const rows = leaf && this.staggers(p) ? VIEW.staggerRows : 1;
       const label = buf.kind[i];
-      const own = (2 * buf.radius[i] + VIEW.gap + (leaf ? LEAF_ROOM * Math.min(label, 3) * buf.radius[i] : 0)) / RINGS[buf.depth[i]];
+      const own = (2 * buf.radius[i] + VIEW.gap + (leaf ? LEAF_ROOM * label * buf.radius[i] : 0)) / RINGS[buf.depth[i]];
       this.own[i] = own;
       this.row[i] = rows > 1 ? buf.rank[i] & 1 : 0;
       if (rows > 1) this.reserve[p] = Math.max(this.reserve[p], own * (1 - 1 / rows));

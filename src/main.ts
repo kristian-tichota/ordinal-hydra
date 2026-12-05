@@ -3,8 +3,7 @@ import { Controller } from "./app/controller";
 import { bindInput } from "./app/input";
 import { startLoop } from "./app/loop";
 import { settleLaurels } from "./game/arena";
-import { startOracleDebug } from "./game/debug";
-import { inOracle, inVerse } from "./game/rules";
+import { inVerse } from "./game/rules";
 import { setNotation } from "./math/magnitude";
 import { load, save } from "./game/state";
 import { offline } from "./game/tick";
@@ -16,14 +15,12 @@ import { DummyShow } from "./view/dummy";
 import { Fx } from "./view/fx";
 import { GardenShow } from "./view/garden";
 import { HydraView } from "./view/hydra";
-import { OracleShow } from "./view/oracle";
 import { PerfGraph } from "./view/perf";
 import { PuzzleShow } from "./view/puzzle";
 import { createTextures } from "./view/textures";
 
 async function boot(): Promise<void> {
   const s = load();
-  if (!inOracle(s) && typeof location !== "undefined" && new URLSearchParams(location.search).has("oracle")) startOracleDebug(s);
   settleLaurels(s);
   const before = holdings(s);
   const away = offline(s, Date.now());
@@ -57,13 +54,9 @@ async function boot(): Promise<void> {
   app.stage.addChildAt(game.gardenShow.layer, 2);
   game.dummyShow = new DummyShow(tex, view.headShapes, app.canvas);
   app.stage.addChildAt(game.dummyShow.layer, 3);
-  game.oracleShow = new OracleShow(app.canvas);
-  app.stage.addChildAt(game.oracleShow.layer, 0);
   app.stage.addChild(game.puzzleShow.layer);
   game.applyTheme();
-  if (inOracle(s)) ui.showTab(TAB.oracle);
-  else if (s.markupUnlocked) ui.showTab(inVerse(s) ? TAB.verse : TAB.markup);
-  game.fit();
+  if (s.markupUnlocked) ui.showTab(inVerse(s) ? TAB.verse : TAB.markup);
 
   const pointer = bindInput(app.canvas, game, perf, view);
   window.addEventListener("resize", game.fit);

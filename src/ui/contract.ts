@@ -154,25 +154,6 @@ interface VerseCommands {
   toggleOrb(i: number): void;
 }
 
-/** The post-endgame Oracle machine: ring dials counting new rings, the Program, and its Challenges. */
-interface OracleCommands {
-  enterOracle(): void;
-  debugEnterOracle(): void;
-  buyOracleFreq(ring: number): void;
-  buyOracleFreqMax(): void;
-  toggleOracleAuto(): void;
-  oracleLimit(): void;
-  oracleHalt(): void;
-  buyInstruction(col: number): void;
-  rewrite(): void;
-  enterOracleChallenge(c: number): void;
-  exitOracleChallenge(): void;
-  oracleStation(): 0 | 1;
-  setOracleStation(station: 0 | 1): void;
-  toggleOracleStation(): void;
-  oracleOnStage(): boolean;
-}
-
 /** Switches, settings, theme, and saves. */
 interface OptionCommands {
   toggle(key: Switch): void;
@@ -182,7 +163,6 @@ interface OptionCommands {
   cycleSound(): void;
   /** The ordinal the hydra shows: the live one, steadied through fast resets. */
   shownOrd(): number;
-  /** Active animated Buchholz term during an Oracle transition, or null. */
   toggleTheme(): void;
   exportSave(): string;
   importSave(text: string): boolean;
@@ -202,10 +182,8 @@ interface DebugCommands {
 }
 
 /** Live state and the commands the interface invokes. */
-export interface Game extends MarkupCommands, BoosterCommands, ChallengeCommands, ArenaCommands, PuzzleCommands, PlaygroundCommands, DummyCommands, CollapseCommands, SingularityCommands, VerseCommands, OracleCommands, OptionCommands, DebugCommands {
+export interface Game extends MarkupCommands, BoosterCommands, ChallengeCommands, ArenaCommands, PuzzleCommands, PlaygroundCommands, DummyCommands, CollapseCommands, SingularityCommands, VerseCommands, OptionCommands, DebugCommands {
   s: State;
-  /** Fits stage viewports to the current panel layout. */
-  fit(): void;
   /** Lets the hydra celebrate a notice shown at a screen point. */
   cheer(x: number, y: number): void;
 }

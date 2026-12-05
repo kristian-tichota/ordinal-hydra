@@ -1,7 +1,6 @@
 import Decimal from "break_eternity.js";
-import { ASPECTS, COLLAPSE, CORE, LAWS, OPPONENTS, ORACLE, ORACLE_CHALLENGES, PERKS, type PerkId, ROUTES, SAVE_KEY, SAVE_VERSION, type Style } from "../config";
+import { ASPECTS, COLLAPSE, CORE, LAWS, OPPONENTS, PERKS, type PerkId, ROUTES, SAVE_KEY, SAVE_VERSION, type Style } from "../config";
 import type { GiftMode } from "../math/battle";
-import type { X } from "../math/extended";
 import { OmegaNum } from "../math/hyper";
 import { migrate } from "./migrate";
 import { stepPlayground } from "./playground";
@@ -67,7 +66,6 @@ export interface State {
   baseless: { mostChal4: number; points: number; pointMs: number; advancedShift: boolean; mostEight: number };
   records: { achievements: number[]; rows: number[]; bestLevel: number; ms: number };
   verse: Verse;
-  oracle: Oracle;
   playedMs: number;
   gameMs: number;
   lastTick: number;
@@ -109,26 +107,6 @@ export interface Verse {
   feups: number[];
   orbs: boolean[];
   orbExp: number;
-}
-
-export interface Oracle {
-  active: boolean;
-  limit: boolean;
-  labels: X[];
-  pos: number[];
-  frac: number[];
-  freq: number[];
-  cycles: number;
-  states: number;
-  program: number[];
-  challenge: number;
-  completions: number[];
-  halts: number;
-  auto: boolean;
-  carries: number;
-  writes: number;
-  runCount: number;
-  runWrites: number;
 }
 
 export interface Collapse {
@@ -201,29 +179,6 @@ function freshVerse(): Verse {
   };
 }
 
-export function freshOracle(active = false): Oracle {
-  const labels = ORACLE.startLabels.slice();
-  return {
-    active,
-    limit: false,
-    labels,
-    pos: labels.map((_, i) => (i === labels.length - 1 ? 0 : -1)),
-    frac: labels.map(() => 0),
-    freq: labels.map(() => 0),
-    cycles: 0,
-    states: 0,
-    program: [0, 0, 0],
-    challenge: 0,
-    completions: ORACLE_CHALLENGES.map(() => 0),
-    halts: 0,
-    auto: false,
-    carries: 0,
-    writes: 0,
-    runCount: 0,
-    runWrites: 0,
-  };
-}
-
 function perksOn(): Record<PerkId, boolean> {
   const on = {} as Record<PerkId, boolean>;
   for (const id of Object.keys(PERKS) as PerkId[]) on[id] = true;
@@ -292,7 +247,6 @@ export function fresh(): State {
     baseless: { mostChal4: 0, points: 0, pointMs: 0, advancedShift: false, mostEight: 0 },
     records: { achievements: [], rows: [1], bestLevel: 0, ms: 0 },
     verse: freshVerse(),
-    oracle: freshOracle(),
     playedMs: 0,
     gameMs: 0,
     lastTick: Date.now(),

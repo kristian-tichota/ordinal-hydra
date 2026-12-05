@@ -1,6 +1,6 @@
 import { CORE } from "../config";
 import { canMaximize } from "../game/actions";
-import { austere, canMarkup, inChal, inOracle, inVerse, markupGain, markupNumber, ordCap, ordPoints, psiMode } from "../game/rules";
+import { austere, canMarkup, inChal, inVerse, markupGain, markupNumber, ordCap, ordPoints, psiMode } from "../game/rules";
 import type { State } from "../game/state";
 import { psiHtml } from "../math/psi";
 import type { Game } from "./contract";
@@ -55,7 +55,7 @@ export function buildControls(game: Game): Controls {
     maximize,
     markup,
     update: (s) => {
-      setShown(root, !inVerse(s) && !inOracle(s));
+      setShown(root, !inVerse(s));
       const psi = psiMode(s);
       const diag = psi && !inChal(s, 1);
       const limited = austere(s);

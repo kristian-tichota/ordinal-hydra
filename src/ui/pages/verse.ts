@@ -1,10 +1,9 @@
 import { INCREMENTY_UPGRADES, VERSE_UPGRADES } from "../../config";
-import { canEnterOracle } from "../../game/oracle";
 import { canBuyVerseIncrementy, canBuyVerseUpgrade, hasVerseUpgrade, verseIupCost, verseRate } from "../../game/verse";
 import { OmegaNum } from "../../math/hyper";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
-import { button, h, setHtmlOf, setOff, setShown } from "../dom";
+import { h, setHtmlOf, setOff } from "../dom";
 import { ICON, fmt, gainHtml, incrementyCost } from "../format";
 import { type View, amountRate, glyphed, grid, line, setLevel, setUpgrade, tags, upgrade } from "../kit";
 import { tabbedPage } from "../subtabs";
@@ -63,14 +62,9 @@ export function versePage(game: Game, confirm: Confirm, tabs: Tabs): Page {
     ],
     (root) => {
       const [total, rate] = amountRate(glyphed(line(root, "Incrementy"), ICON.incrementy));
-      const transcendBtn = button("Enter Ω₃", () => game.enterOracle(), "gold");
-      const transcendRow = line(root, "Post-Endgame", transcendBtn);
       return (s) => {
         setHtmlOf(total, s.verse.incrementy, fmt);
         setHtmlOf(rate, verseRate(s), gainHtml);
-        const ready = canEnterOracle(s);
-        setShown(transcendRow.el, ready);
-        setOff(transcendBtn, !ready);
       };
     },
   );

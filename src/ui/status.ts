@@ -1,6 +1,6 @@
 import { BASELESS, CORE, INCREMENTY_UPGRADES } from "../config";
 import { canManifold, incrementyAvailable } from "../game/actions";
-import { base, boostCost, canMarkup, challengeGoal, clockSpeed, hadFunction, inChal, inOracle, inVerse, incrementyUnlocked, markupGain, markupMult, passiveOp, psiMode, psiStepRate, shiftAllowed, shiftCost } from "../game/rules";
+import { base, boostCost, canMarkup, challengeGoal, clockSpeed, hadFunction, inChal, inVerse, incrementyUnlocked, markupGain, markupMult, passiveOp, psiMode, psiStepRate, shiftAllowed, shiftCost } from "../game/rules";
 import Decimal from "break_eternity.js";
 import type { State } from "../game/state";
 import { ceilOrd, toHtml } from "../math/ordinal";
@@ -19,7 +19,7 @@ export function begun(s: State): boolean {
 
 /** Returns the finite Challenge goal, next Factor Shift, or next Factor Boost. */
 export function nextGoal(s: State): Goal | null {
-  if (inVerse(s) || inOracle(s)) return null;
+  if (inVerse(s)) return null;
   if (s.challenge > 0) {
     const cost = challengeGoal(s);
     return Number.isFinite(cost) ? { name: challengeName(s.challenge), cost } : null;
@@ -80,20 +80,15 @@ export interface Holdings {
   boosts: number;
   cardinals: Decimal;
   incrementy: Decimal;
-  cycles: number;
 }
 
 export function holdings(s: State): Holdings {
-  return { op: s.op, boosts: s.boosts, cardinals: new Decimal(s.collapse.cardinals), incrementy: new Decimal(s.incrementy), cycles: s.oracle.cycles };
+  return { op: s.op, boosts: s.boosts, cardinals: new Decimal(s.collapse.cardinals), incrementy: new Decimal(s.incrementy) };
 }
 
 /** Describes time away and what grew during it. */
 export function awayText(ms: number, before: Holdings, s: State, head = "Offline"): string {
   const parts = [`${head} · ${duration(ms / 1000)}`];
-  if (inOracle(s)) {
-    if (s.oracle.cycles > before.cycles) parts.push(`+${fmt(s.oracle.cycles - before.cycles)} Cycles`);
-    return parts.join(" · ").replace(/<[^>]+>/g, (tag) => (tag === "<sup>" ? "^" : ""));
-  }
   if (s.boosts > before.boosts) parts.push(`+${fmt(s.boosts - before.boosts)} Boosts`);
   if (s.collapse.cardinals.gt(before.cardinals)) parts.push(`+${fmt(s.collapse.cardinals.sub(before.cardinals))} Cardinals`);
   if (s.op > before.op) parts.push(`OP ${fmt(s.op)}`);

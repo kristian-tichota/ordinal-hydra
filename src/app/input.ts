@@ -1,7 +1,7 @@
 import { sound } from "../audio/sound";
 import { VIEW } from "../config";
 import { hasPerk } from "../game/arena";
-import { inChal, inOracle, inVerse, psiMode } from "../game/rules";
+import { inChal, inVerse, psiMode } from "../game/rules";
 import { HOTKEYS, type Hotkey, keyCode } from "../ui/ui";
 import type { HydraView } from "../view/hydra";
 import { CURIOUS, DREAD, FIGHT, GROW, HAPPY, type Interest, MEH } from "../view/mood";
@@ -72,19 +72,6 @@ export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: Per
     if (game.gardenShow.shown) return game.gardenShow.press(e.clientX, e.clientY);
     if (game.dummyShow.shown) return game.dummyShow.click(e.clientX, e.clientY);
     if (game.duelShow.active) return game.duelShow.hurry();
-    if (game.oracleShow.shown) {
-      const ring = game.oracleShow.ringAt(e.clientX, e.clientY);
-      if (ring > 0) {
-        game.buyOracleFreq(ring - 1);
-        sound.play("tick", e.clientX);
-        return;
-      }
-      if (game.oracleStation() === 0) {
-        view.poke(e.clientX - game.oracleShow.hydraShiftX, e.clientY);
-        sound.play("poke", e.clientX);
-      }
-      return;
-    }
     view.poke(e.clientX, e.clientY);
     sound.play("poke", e.clientX);
     game.successor();
@@ -136,15 +123,9 @@ export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: Per
     if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
     const focused = document.activeElement instanceof HTMLButtonElement;
     if (focused && (e.code === "Space" || e.code === "Enter")) return;
-    if (game.oracleShow.shown && (e.code === "ArrowLeft" || e.code === "ArrowRight")) {
-      if (e.target instanceof HTMLButtonElement && e.target.getAttribute("role") === "tab") return;
-      e.preventDefault();
-      game.setOracleStation(e.code === "ArrowLeft" ? 1 : 0);
-      return;
-    }
     if (e.code.startsWith("Digit")) return ui.tabKey(Number(e.code.slice(5)));
     const id = byCode.get(e.code);
-    if (!id || ((inVerse(game.s) || inOracle(game.s)) && FROZEN.has(id))) return;
+    if (!id || (inVerse(game.s) && FROZEN.has(id))) return;
     e.preventDefault();
     const repeatable = REPEATABLE.has(id) || (id === "markup" && psiRepeat());
     if (e.repeat && (!repeatable || !hasPerk(game.s, "holdRepeat") || e.timeStamp - lastRepeat < VIEW.holdRepeatMs)) return;

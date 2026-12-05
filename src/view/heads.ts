@@ -1,4 +1,4 @@
-import { Container, Sprite, type Texture } from "pixi.js";
+import { Container, Sprite } from "pixi.js";
 import type { Heartbeat } from "./body";
 import type { Moods } from "./mood";
 import { BUST, type Figure } from "./muster";
@@ -6,7 +6,6 @@ import type { Palette } from "./palette";
 import { FREE, LIVE, SLOTS, Slots } from "./slots";
 import { DISC_RADIUS, HEAD, HydraAtlas, type Textures, centered, placeBar } from "./textures";
 import { PLAIN } from "./tree";
-import { FLOOR_KIND, type FloorNode, floorOf } from "./floors";
 
 const HEAD_ANCHOR = HEAD.midY / HEAD.h;
 const TIP = HEAD.midY - HEAD.tipY;
@@ -17,16 +16,13 @@ const GHOST_BACK = 0.75;
 const GHOST_SCALE = 0.88;
 const GAZE_X = 0.07 * HEAD.unit;
 const GAZE_Y = 0.05 * HEAD.unit;
-const MINI_HEADS = 384;
-const MINI_KNOTS = 256;
+const MINI_HEADS = 192;
+const MINI_KNOTS = 128;
 const MINI = 0.72;
 const STEM = 1.6;
 const SPLAY = 1.8;
 const KNOT_UNIT = 2.6;
 const TURN = 1;
-const MAX_MINI_DEPTH = 4;
-const MAX_MINI_FAN = 9;
-const MAX_FLOORS = 3;
 
 /** Per-node sprites: knot discs, arrowheads with eyes and a ghost copy, and label mini-hydras. */
 export class Heads {
@@ -52,7 +48,6 @@ export class Heads {
   private readonly proxy = new Int16Array(SLOTS);
   private readonly proxyAt = new Uint32Array(SLOTS);
   private frame = 0;
-  private labelBase = 10;
 
   constructor(private readonly tex: Textures) {
     for (let i = 0; i < SLOTS; i++) {
@@ -117,11 +112,6 @@ export class Heads {
     for (const m of this.mask) m.tint = palette.bg;
     this.eyeTint = palette.eye;
     this.bgTint = palette.bg;
-  }
-
-  /** Sets the base used to fold cardinal label mini-hydras into recursive trees. */
-  setLabelBase(base: number): void {
-    this.labelBase = Math.max(3, Math.floor(base));
   }
 
   /** Dresses slot s as an arrowhead or a knot of the given tone. */
@@ -260,54 +250,23 @@ export class Heads {
     }
   }
 
-  /** Grows a cardinal label mini-hydra as a recursive base-b tree from a base point. */
-  private sprout(s: number, label: number, bx: number, by: number, dir: number, unit: number, fade: number, eye: number, gazeX: number, gazeY: number, bob: number, hollow = 0, depth = 0): void {
-    if (label >= FLOOR_KIND) {
-      const nodes = floorOf(label);
-      if (nodes && depth < MAX_FLOORS) this.floor(s, nodes, bx, by, dir, unit, fade, eye, gazeX, gazeY, bob, hollow, depth);
-      return;
-    }
-    if (this.knots >= MINI_KNOTS || label < 1) return;
+  /** Grows a label mini-hydra from a base point: one necked head per unit. */
+  private sprout(s: number, label: number, bx: number, by: number, dir: number, unit: number, fade: number, eye: number, gazeX: number, gazeY: number, bob: number, hollow = 0): void {
+    if (this.knots >= MINI_KNOTS) return;
     const knot = this.miniKnot[this.knots++];
     knot.visible = true;
     knot.alpha = fade;
     knot.tint = hollow > 0.45 ? this.bgTint : this.neckTint[s];
     knot.position.set(bx, by);
     knot.scale.set((0.2 * unit) / DISC_RADIUS);
-
-    const base = this.labelBase;
-    const children: number[] = [];
-    if (label < base || depth >= MAX_MINI_DEPTH) {
-      const n = Math.min(MAX_MINI_FAN, label);
-      for (let i = 0; i < n; i++) children.push(0);
-    } else {
-      let rem = label;
-      let maxExp = Math.floor(Math.log(rem + 0.1) / Math.log(base));
-      for (let e = maxExp; e >= 1 && rem >= base && children.length < MAX_MINI_FAN; e--) {
-        const p = Math.pow(base, e);
-        const c = Math.floor((rem + 0.1) / p);
-        for (let i = 0; i < c && children.length < MAX_MINI_FAN; i++) children.push(e);
-        rem -= c * p;
-      }
-      for (let i = 0; i < rem && children.length < MAX_MINI_FAN; i++) children.push(0);
-    }
-
-    const count = children.length;
-    if (count === 0) return;
+    const len = STEM * unit;
+    const stemLen = hollow > 0.45 ? len * 0.72 : len;
+    const sc = (MINI * unit) / HEAD.unit;
     const miniTex = hollow > 0.45 ? this.atlas.hollow : this.atlas.body;
-    const span = count <= 1 ? 0 : count === 2 ? 0.95 : count === 3 ? 1.5 : Math.min(2.25, SPLAY + (count - 3) * 0.1);
-    const baseMini = count <= 2 ? (depth === 0 ? MINI : 0.52) : count === 3 ? 0.48 : Math.max(0.28, 0.52 - 0.028 * count);
-    const sc = (baseMini * unit) / HEAD.unit;
-    const stagger = count >= 4;
-
-    for (let j = 0; j < count && this.heads < MINI_HEADS; j++) {
-      const exp = children[j];
-      const a = dir + (count === 1 ? 0 : (j / (count - 1) - 0.5) * span) + (j % 2 === 0 ? 1.2 : -1.2) * bob;
+    for (let j = 0; j < label && this.heads < MINI_HEADS; j++) {
+      const a = dir + (label === 1 ? 0 : (j / (label - 1) - 0.5) * SPLAY) + (j % 2 === 0 ? 1.5 : -1.5) * bob;
       const fx = Math.sin(a);
       const fy = -Math.cos(a);
-      const lenFactor = exp > 0 ? 1.72 : stagger ? (j % 2 === 1 ? 1.98 : 1.28) : count <= 2 ? STEM : 1.48;
-      const len = lenFactor * unit;
-      const stemLen = hollow > 0.45 ? len * 0.72 : len;
       const hx = bx + fx * len;
       const hy = by + fy * len;
       const i = this.heads++;
@@ -315,76 +274,25 @@ export class Heads {
       stem.visible = true;
       stem.alpha = fade;
       stem.tint = this.neckTint[s];
-      placeBar(stem, bx, by, a - Math.PI / 2, stemLen, Math.max(0.08, 0.13 * (count >= 4 ? 0.8 : 1)) * unit);
-
-      if (exp > 0) {
-        this.mini[i].visible = false;
-        this.miniEyes[i].visible = false;
-        this.sprout(s, exp, hx, hy, a, unit * 0.72, fade, eye, gazeX, gazeY, bob, hollow, depth + 1);
-        continue;
-      }
-
-      this.miniHead(s, i, hx, hy, a, sc, fade, eye, gazeX, gazeY, miniTex);
-    }
-  }
-
-  /** Places mini head i with its eyes at a stem's end. */
-  private miniHead(s: number, i: number, hx: number, hy: number, a: number, sc: number, fade: number, eye: number, gazeX: number, gazeY: number, tex: Texture): void {
-    const fx = Math.sin(a);
-    const fy = -Math.cos(a);
-    const mini = this.mini[i];
-    mini.visible = true;
-    mini.alpha = fade;
-    mini.texture = tex;
-    mini.tint = this.headTint[s];
-    mini.position.set(hx, hy);
-    mini.rotation = a;
-    mini.scale.set(sc);
-    const eyes = this.miniEyes[i];
-    const across = gazeX * GAZE_X * sc;
-    const along = gazeY * GAZE_Y * sc;
-    eyes.visible = true;
-    eyes.alpha = fade;
-    eyes.tint = this.eyeTint;
-    eyes.texture = this.atlas.eyes[eye];
-    eyes.position.set(hx - fy * across + fx * along, hy + fx * across + fy * along);
-    eyes.rotation = a;
-    eyes.scale.set(sc);
-  }
-
-  /** Grows a transfinite label as its floor: the mini-hydra of the label's own term, labels on its heads as the next floor. */
-  private floor(s: number, nodes: readonly FloorNode[], bx: number, by: number, dir: number, unit: number, fade: number, eye: number, gazeX: number, gazeY: number, bob: number, hollow: number, depth: number): void {
-    if (this.knots >= MINI_KNOTS || nodes.length === 0) return;
-    const knot = this.miniKnot[this.knots++];
-    knot.visible = true;
-    knot.alpha = fade;
-    knot.tint = hollow > 0.45 ? this.bgTint : this.neckTint[s];
-    knot.position.set(bx, by);
-    knot.scale.set((0.2 * unit) / DISC_RADIUS);
-    const count = Math.min(MAX_MINI_FAN, nodes.length);
-    const miniTex = hollow > 0.45 ? this.atlas.hollow : this.atlas.body;
-    const span = count <= 1 ? 0 : count === 2 ? 0.95 : count === 3 ? 1.5 : Math.min(2.25, SPLAY + (count - 3) * 0.1);
-    const sc = ((count <= 2 ? MINI : Math.max(0.28, 0.52 - 0.028 * count)) * unit) / HEAD.unit;
-    for (let j = 0; j < count && this.heads < MINI_HEADS; j++) {
-      const node = nodes[j];
-      const a = dir + (count === 1 ? 0 : (j / (count - 1) - 0.5) * span) + (j % 2 === 0 ? 1.2 : -1.2) * bob;
-      const len = (node.kids.length > 0 ? 1.72 : count <= 2 ? STEM : 1.48) * unit;
-      const hx = bx + Math.sin(a) * len;
-      const hy = by - Math.cos(a) * len;
-      const i = this.heads++;
-      const stem = this.stem[i];
-      stem.visible = true;
-      stem.alpha = fade;
-      stem.tint = this.neckTint[s];
-      placeBar(stem, bx, by, a - Math.PI / 2, hollow > 0.45 ? len * 0.72 : len, 0.13 * unit);
-      if (node.kids.length > 0) {
-        this.mini[i].visible = false;
-        this.miniEyes[i].visible = false;
-        this.floor(s, node.kids, hx, hy, a, unit * 0.72, fade, eye, gazeX, gazeY, bob, hollow, depth);
-        continue;
-      }
-      this.miniHead(s, i, hx, hy, a, sc, fade, eye, gazeX, gazeY, miniTex);
-      if (node.label > 0) this.sprout(s, node.label, hx + Math.sin(a) * TIP * sc * HEAD.unit, hy - Math.cos(a) * TIP * sc * HEAD.unit, a, unit * 0.6, fade, eye, gazeX, gazeY, bob, hollow, depth + 1);
+      placeBar(stem, bx, by, a - Math.PI / 2, stemLen, 0.13 * unit);
+      const mini = this.mini[i];
+      mini.visible = true;
+      mini.alpha = fade;
+      mini.texture = miniTex;
+      mini.tint = this.headTint[s];
+      mini.position.set(hx, hy);
+      mini.rotation = a;
+      mini.scale.set(sc);
+      const eyes = this.miniEyes[i];
+      const across = gazeX * GAZE_X * sc;
+      const along = gazeY * GAZE_Y * sc;
+      eyes.visible = true;
+      eyes.alpha = fade;
+      eyes.tint = this.eyeTint;
+      eyes.texture = this.atlas.eyes[eye];
+      eyes.position.set(hx - fy * across + fx * along, hy + fx * across + fy * along);
+      eyes.rotation = a;
+      eyes.scale.set(sc);
     }
   }
 }

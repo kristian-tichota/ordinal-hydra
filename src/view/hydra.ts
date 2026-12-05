@@ -92,11 +92,6 @@ export class HydraView {
     this.repaint();
   }
 
-  /** Sets the base for recursive cardinal label mini-hydras. */
-  setLabelBase(base: number): void {
-    this.heads.setLabelBase(base);
-  }
-
   /** Fades the hydra pale, or back to its colors. */
   setPale(pale: boolean): void {
     this.washGoal = pale ? 1 : 0;
@@ -138,11 +133,6 @@ export class HydraView {
       this.heads.pose(s, fig, i, camera.scale, slots.leaf[s] === 1);
     }
     fig.link();
-  }
-
-  /** Returns the screen coordinates of the hydra's root body. */
-  rootScreen(): { x: number; y: number } {
-    return { x: this.camera.x, y: this.camera.y };
   }
 
   /** Returns the polar angle of the root neck that holds a tree node. */
@@ -382,8 +372,7 @@ export class HydraView {
     this.beat.update(this.beatTime, slots.maxDepth, ch.singleBeat, ch.beatAmpScale);
     this.necks.draw(slots, this.waveTime, camera.scale, ch.neckWidthScale, ch.waveAmpScale, ch.sag, step);
     this.moods.stepFace(slots, step);
-    const zoomLift = camera.scale < 0.82 ? Math.min(1.52, Math.pow(0.82 / Math.max(0.35, camera.scale), 0.58)) : 1;
-    this.heads.draw(slots, this.beat, this.moods, ch.hollow, ch.headScale * zoomLift, ch.headWidthScale);
+    this.heads.draw(slots, this.beat, this.moods, ch.hollow, ch.headScale, ch.headWidthScale);
     const root = this.motion.root;
     const bodyRadius = (root >= 0 ? Math.max(0, slots.radius[root]) : VIEW.bodyRadius) * ch.bodyScale;
     if (root >= 0) this.body.draw(bodyRadius, this.beat.pulse[0], ch.hollow, ch.beatAmpScale, ch.hideHeart, ch.showCoreBare);

@@ -4,8 +4,6 @@ import { Spring } from "./spring";
 
 const PAD = 28;
 const MAX_SCALE = 1.8;
-const MIN_SCALE = 0.42;
-const MIN_REF_PX = 820;
 const FLOOR = VIEW.bodyRadius * 1.5;
 const OUT = 6;
 const IN = 2.5;
@@ -137,8 +135,7 @@ export class Camera {
   private fit(minX: number, maxX: number, minY: number): number {
     const w = maxX - minX + PAD * 2;
     const h = FLOOR - minY + PAD * 2;
-    const floor = Math.min(MIN_SCALE, Math.min(this.viewW, this.viewH) / MIN_REF_PX);
-    return Math.min(MAX_SCALE, Math.max(floor, Math.min(this.viewW / w, this.viewH / h)));
+    return Math.min(MAX_SCALE, this.viewW / w, this.viewH / h);
   }
 
   private aim(): void {
