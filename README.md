@@ -4,7 +4,7 @@
 
 Ordinal Hydra is an incremental game about ordinals. The ordinal grows as a Kirby–Paris hydra, and the main game follows Ordinal Markup from the first Markup through Collapse, the Singularity, and Omega Challenges to the Incrementyverse. Side tabs add an Arena with duels against opponents from Greek myth, hand-cut hydra puzzles, an upgrade tree, a Playground, and a training Dummy.
 
-Play it at <https://kristian-tichota.github.io/hydragen/>. Progress saves in the browser.
+Play it at <https://kristian-tichota.github.io/ordinal-hydra/>. Progress saves in the browser.
 
 ## Commands
 
