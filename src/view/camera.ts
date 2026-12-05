@@ -42,6 +42,7 @@ export class Camera {
   private readonly sc = new Spring();
 
   setViewport(x: number, y: number, w: number, h: number): void {
+    if (!(w > 0 && h > 0)) return;
     const changed = x !== this.viewX || y !== this.viewY || w !== this.viewW || h !== this.viewH;
     this.moved ||= changed;
     this.viewX = x;
