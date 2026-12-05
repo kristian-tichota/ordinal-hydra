@@ -29,11 +29,11 @@ Six Challenges, three completions each; goals are subscripts. A run that writes 
 | Challenge | Rule | Goals | Rewards | Real result |
 | --- | --- | --- | --- | --- |
 | Halting Problem | A carry into the top halts the run; the top turns by itself at 1/200 base speed; no rewards | ω², ω^ω, ε₀ | inner tapes −1 outside, Halts +2, Q4 starts at ψ(Ω_ω) | Turing 1936: no machine decides halting; running a machine to its halt decides nothing |
-| Recursion Theorem | Each subscript step writes every column's next instruction; a changed Program halts | TFBO, ψ(Ω_ε₀), ψ(Ω_TFBO) | carries ×2 each | Kleene 1938: every program transformation f has a fixed point e with φ_e = φ_f(e) |
+| Recursion Theorem | Each subscript step adds an instruction to every written column; a changed Program halts | TFBO, ψ(Ω_ε₀), ψ(Ω_TFBO) | carries ×2 each | Kleene 1938: every program transformation f has a fixed point e with φ_e = φ_f(e) |
 | Busy Beaver | Ω₁ stops after 1.2·10⁵, then 3·10⁴, then 3·10³ entries | ψ(Ω_ε₀), ψ(Ω_TFBO), ψ(Ω_ψ(Ω_ε₀)) | Ω₂, Ω₃ tape 1 cell; Ω₁ carries every entry | Radó 1962: BB(n), the most steps an n-state machine runs before halting |
-| Turing Jump | Ω₁ turns at the prior per minute; no Frequency | TFBO … ψ(Ω_TFBO) | Ω₁ base speed ×4 each | Post–Turing: the jump A′ (halting relative to A) computes more the stronger its oracle |
+| Turing Jump | Ω₁ turns at the prior per minute; no Frequency | TFBO … ψ(Ω_TFBO) | Ω₁ base speed ×4 outside Challenges, each | Post–Turing: the jump A′ (halting relative to A) computes more the stronger its oracle |
 | Kolmogorov Complexity | The tape is as long as the Program; an instruction written in the run lengthens it in place | ψ(Ω_ψ(Ω_TFBO)) … 10-cell ceiling | Halts +1 State each | Kolmogorov–Chaitin: a description of n symbols names only objects of complexity about n; more axioms name more |
-| Chaitin's Ω | A carry into the top halts the run and writes the next subscript for 2^instructions States | ε₀ … TFBO | Cycles ×10 each | Chaitin 1975: Ω weighs each halting program by 2^−length; the weights share a finite budget |
+| Chaitin's Ω | A carry into the top halts the run and writes the next subscript for 2^instructions States | ε₀ … TFBO | Cycles ×10 outside Challenges, each | Chaitin 1975: Ω weighs each halting program by 2^−length; the weights share a finite budget |
 
 ## Verification
 

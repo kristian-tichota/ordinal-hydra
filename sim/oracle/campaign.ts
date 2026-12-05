@@ -1,5 +1,5 @@
 import { ORACLE, ORACLE_CHALLENGES } from "../../src/config";
-import { canClose, canHalt, challengeGoal, close, halt, haltNeed, retape, tapeFor as goalTape, writeRate } from "../../src/game/oracle";
+import { RECURSION, canClose, canHalt, challengeGoal, close, frequencyOn, halt, haltNeed, retape, tapeFor as goalTape, writeRate } from "../../src/game/oracle";
 import type { Oracle } from "../../src/game/state";
 import type { Try } from "./attempt";
 import { replay } from "./checks";
@@ -55,14 +55,20 @@ export function summary(c: number, o: Oracle, tries: Try[], farmBuild: readonly 
   const hi = [0, 1, 2].map((col) => Math.max(...finish.map((x) => x.p[col])));
   const range = lo.map((l, col) => (l === hi[col] ? `${"WMQ"[col]}${l}` : `${"WMQ"[col]}${l}–${hi[col]}`)).join(" ");
   const freq = [...new Set(finish.map((x) => x.freq))];
-  const hows = [...new Set(finish.map((x) => x.how.split(" ")[0]))];
   const lacking = tries.filter((x) => x.p.some((d, col) => d < lo[col] || d > hi[col]) || (freq.length === 1 && x.freq !== freq[0]));
-  const plain = tries.find((x) => x.p.join() === farmBuild.join() && x.freq && (x.how === "" || x.how === "plain" || x.how === "held"));
+  const kinds = [...new Set(tries.map((x) => x.how.split(" ")[0]))].filter((k) => k);
+  const byKind = kinds.map((k) => {
+    const all = tries.filter((x) => x.how.startsWith(k));
+    const ok = all.filter((x) => x.sec < CAP);
+    return `${k} ${ok.length}/${all.length}${ok.length ? ` (best ${hours(ok[0].sec)})` : ""}`;
+  });
+  const fixed = c === RECURSION ? `; finishers with a partly written column: ${finish.filter((x) => x.p.some((d) => d > 0 && d < 4)).length}` : "";
+  const plain = tries.find((x) => x.p.join() === farmBuild.join() && (x.freq || !frequencyOn({ ...o, challenge: c })) && (x.how === "" || x.how === "plain" || x.how === "held"));
   const goal = challengeGoal(o, c);
   return [
     `${name(c)} ${o.completions[c - 1] + 1} → ${goal ? ring(goal) : "?"}: best ${build(best.p)}${best.freq ? "" : " Frequency 0"}${best.how ? ` ${best.how}` : ""} ${hours(best.sec)}`,
-    `    ${finish.length}/${tries.length} tries finish within ${hours(CAP)}; finishers have ${range}${freq.length === 1 ? (freq[0] ? ", Frequency on" : ", Frequency 0") : ""}${hows.length === 1 && hows[0] ? `, ${hows[0]}` : ""}; ${lacking.filter((x) => x.sec >= CAP).length}/${lacking.length} tries outside that never finish`,
-    `    farming build ${build(farmBuild)} with Frequency, entered plainly: ${hours(plain?.sec ?? Infinity)}`,
+    `    ${finish.length}/${tries.length} tries finish within ${hours(CAP)}; finishers have ${range}${freq.length === 1 ? (freq[0] ? ", Frequency on" : ", Frequency 0") : ""}; ${lacking.filter((x) => x.sec >= CAP).length}/${lacking.length} tries outside that never finish${byKind.length ? `; by approach: ${byKind.join(", ")}` : ""}${fixed}`,
+    `    farming build ${build(farmBuild)} entered plainly: ${hours(plain?.sec ?? Infinity)}`,
   ].join("\n");
 }
 
@@ -93,7 +99,8 @@ export async function campaign(o0: Oracle, t0: number, log: (s: string) => void)
     const f = bestFarm(o);
     const cap = Math.min(CAP, Math.max(3600, f.sec * 3));
     const ranked = (await Promise.all(open.map(async (c) => ({ c, tries: await estimate(c, false) })))).sort((a, b) => a.tries[0].sec - b.tries[0].sec);
-    const pick = ranked[0];
+    const low = Math.min(...o.completions);
+    const pick = ranked.find((r) => o.completions[r.c - 1] === low && r.tries[0].sec <= cap) ?? ranked[0];
     if (pick && pick.tries[0].sec <= cap) {
       const tries = await estimate(pick.c, true);
       if (tries[0].sec <= cap) {

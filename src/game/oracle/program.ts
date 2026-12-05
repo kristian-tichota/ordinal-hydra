@@ -37,8 +37,8 @@ export function effects(o: Oracle): Effects {
   const inner = Math.max(1, ORACLE.innerTape + (post && m >= 3 ? 1 : 0) - (outside && halting >= 1 ? 1 : 0));
   const beaver = level(o, BEAVER);
   return {
-    cycles: (w >= 1 ? 5 : 1) * (w >= 3 ? rings * rings : 1) * 10 ** level(o, CHAITIN),
-    speed: 4 ** level(o, JUMP),
+    cycles: (w >= 1 ? 5 : 1) * (w >= 3 ? rings * rings : 1) * (outside ? 10 ** level(o, CHAITIN) : 1),
+    speed: outside ? 4 ** level(o, JUMP) : 1,
     freqMult: w >= 2 ? 1.7 : ORACLE.freqMult,
     freqGrowth: !post ? ORACLE.tutorialGrowth : w >= 4 ? 3.5 : ORACLE.freqCostGrowth,
     carryMove: (m >= 4 ? 2 : 1) * 2 ** level(o, RECURSION),

@@ -1,8 +1,8 @@
 import { INSTRUCTION_COSTS, INSTRUCTIONS, ORACLE, ORACLE_CHALLENGES } from "../../src/config";
-import { BEAVER, CHAITIN, HALTING, JUMP, KOLMOGOROV, RECURSION, atCeiling, buyFreqMax, haltPrice, buyInstruction, canLimit, challengeGoal, checkChallenge, enterChallenge, limit, nextLabel, restartRun, retape, stepMachine, tapeFor, topLabel } from "../../src/game/oracle";
+import { BEAVER, CHAITIN, HALTING, JUMP, KOLMOGOROV, RECURSION, atCeiling, buyFreqMax, dialsOf, haltPrice, ringSpeed, tapeRank, topIndex, usableOf, buyInstruction, canLimit, challengeGoal, checkChallenge, enterChallenge, limit, nextLabel, restartRun, retape, stepMachine, tapeFor, topLabel } from "../../src/game/oracle";
 import { type Oracle, freshOracle } from "../../src/game/state";
 import { type X, bigText, cmp } from "../../src/math/extended";
-import { tape } from "../../src/math/tape";
+import { tape, tapeFloor } from "../../src/math/tape";
 
 export const DT = Number(process.env["ORACLE_DT"] ?? 2);
 export const CAP = Number(process.env["ORACLE_CAP"] ?? 12) * 3600;
@@ -76,7 +76,15 @@ export function challengeRun(o: Oracle, c: number, s: number, policy: Policy, ca
   if (!enterChallenge(o, c)) return Infinity;
   if (c !== KOLMOGOROV && o.tape !== s) retape(o, s);
   const before = o.completions[c - 1];
+  if (c === JUMP && jumpBound(o, goal) > cap) return Infinity;
   return play(o, (y) => (checkChallenge(y), y.completions[c - 1] > before), policy, cap);
+}
+
+/** Returns the least seconds a Turing Jump run needs: every remaining subscript costs a full top dial at the prior's speed. */
+function jumpBound(o: Oracle, goal: X): number {
+  const speed = ringSpeed(o, topIndex(o));
+  const top = usableOf(o, dialsOf(o), topIndex(o)).size;
+  return ((tapeFloor(o.tape, goal) - tapeRank(o)) * top) / speed;
 }
 
 /** Returns the Kolmogorov Complexity tick: at the tape's ceiling, write the next instruction of the first affordable column in order. */

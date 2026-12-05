@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LANDMARKS, ORACLE, ORACLE_CHALLENGES } from "../../src/config";
 import { startOracleDebug } from "../../src/game/debug";
-import { BEAVER, CHAITIN, HALTING, JUMP, KOLMOGOROV, RECURSION, atCeiling, buyFreqMax, buyInstruction, canClose, canEnterChallenge, canHalt, checkChallenge, close, enterChallenge, halt, haltPrice, limit, oracleTerm, restartRun, retape, ringSpeed, stepMachine, tapeFor, tapeRank, topLabel, writeRate } from "../../src/game/oracle";
+import { BEAVER, CHAITIN, HALTING, JUMP, KOLMOGOROV, RECURSION, atCeiling, buyFreqMax, buyInstruction, canClose, canEnterChallenge, closeWrites, canHalt, checkChallenge, close, enterChallenge, halt, haltPrice, limit, oracleTerm, restartRun, retape, ringSpeed, stepMachine, tapeFor, tapeRank, topLabel, writeRate } from "../../src/game/oracle";
 import { inOracle, inVerse } from "../../src/game/rules";
 import { type Oracle, deserialize, fresh, freshOracle, serialize } from "../../src/game/state";
 import { add, big, cmp, nat, normal, omega, psi } from "../../src/math/extended";
@@ -135,10 +135,9 @@ describe("challenges", () => {
     const o = machine([0, 0, 0], NONE, 3);
     enterChallenge(o, CHAITIN);
     expect(haltPrice(o)).toBe(1);
-    for (let t = 0; t < 3600 && o.runWrites < 3; t++) {
-      stepMachine(o, 2);
-      buyFreqMax(o);
-    }
+    o.cycles = 1e9;
+    expect(buyFreqMax(o)).toBe(0);
+    for (let t = 0; t < 3600 && o.runWrites < 3; t++) stepMachine(o, 2);
     expect([o.runWrites, o.states, tapeRank(o)]).toEqual([3, 0, tapeFloor(o.tape, omega) + 3]);
     const before = topLabel(o);
     for (let t = 0; t < 600; t++) stepMachine(o, 2);
@@ -245,12 +244,15 @@ describe("label tape", () => {
     expect([o.labels, topLabel(o), o.tape]).toEqual([[...rings, four], omega, ORACLE.tapeStart]);
   });
 
-  it("closes the longest tape at its ceiling into Ω_Ω and freezes the stage", () => {
+  it("closes the longest tape into Ω_Ω only after a run wrote every entry from ω, and freezes the stage", () => {
     const o = machine([4, 4, 4], [3, 3, 3, 3, 3, 3]);
     o.tape = ORACLE.maxTape;
     o.alpha = ceiling(ORACLE.maxTape);
+    for (let t = 0; t < 600; t++) stepMachine(o, 1);
+    expect(atCeiling(o)).toBe(true);
     expect(canClose(o)).toBe(false);
-    for (let t = 0; t < 600 && !canClose(o); t++) stepMachine(o, 1);
+    o.runWrites = closeWrites();
+    expect(closeWrites()).toBe(tape(ORACLE.maxTape).length - 1 - tapeFloor(ORACLE.maxTape, omega));
     expect(canClose(o)).toBe(true);
     expect(close(o)).toBe(true);
     expect([o.closed, topLabel(o)]).toEqual([true, big(nat(1))]);

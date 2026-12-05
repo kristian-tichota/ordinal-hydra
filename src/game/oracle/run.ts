@@ -1,8 +1,8 @@
 import { ORACLE } from "../../config";
 import { type X, cmp, omega } from "../../math/extended";
-import { ceiling, tapeReady } from "../../math/tape";
+import { ceiling, tape, tapeFloor, tapeReady } from "../../math/tape";
 import type { Oracle } from "../state";
-import { HALTING, JUMP, KOLMOGOROV, atCeiling, atEnd, nextLabel, tapeRank } from "./machine";
+import { CHAITIN, HALTING, JUMP, KOLMOGOROV, atCeiling, atEnd, nextLabel, tapeRank } from "./machine";
 import { type Effects, effects, instructionCount } from "./program";
 
 export function canLimit(o: Oracle): boolean {
@@ -90,8 +90,14 @@ export function limit(o: Oracle): boolean {
   return true;
 }
 
+/** Returns the subscripts a closing run writes: every entry of the longest tape above ω. */
+export function closeWrites(): number {
+  return tape(ORACLE.maxTape).length - 1 - tapeFloor(ORACLE.maxTape, omega);
+}
+
+/** True when a run that wrote every entry of the longest tape from ω stands on its ceiling. */
 export function canClose(o: Oracle): boolean {
-  return o.active && o.limit && !o.closed && o.challenge === 0 && o.tape === ORACLE.maxTape && tapeReady(o.tape) && atCeiling(o);
+  return o.active && o.limit && !o.closed && o.challenge === 0 && o.tape === ORACLE.maxTape && tapeReady(o.tape) && o.runWrites >= closeWrites() && atCeiling(o);
 }
 
 /** Closes the longest tape at its ceiling: the top ring becomes Ω_Ω and the stage ends. */
@@ -104,13 +110,18 @@ export function close(o: Oracle): boolean {
   return true;
 }
 
+/** True unless the active Challenge turns Frequency off: Turing Jump, Kolmogorov Complexity, and Chaitin's Ω. */
+export function frequencyOn(o: Oracle): boolean {
+  return o.challenge !== JUMP && o.challenge !== KOLMOGOROV && o.challenge !== CHAITIN;
+}
+
 /** Returns the Cycle cost of ring i's next Frequency level. */
 export function freqCost(o: Oracle, i: number, fx: Effects = effects(o)): number {
   return ORACLE.freqCost * ORACLE.freqCostRing ** i * fx.freqGrowth ** o.freq[i];
 }
 
 export function canBuyFreq(o: Oracle, i: number): boolean {
-  return o.active && !o.closed && o.challenge !== JUMP && o.challenge !== KOLMOGOROV && i === 0 && o.cycles >= freqCost(o, i);
+  return o.active && !o.closed && frequencyOn(o) && i === 0 && o.cycles >= freqCost(o, i);
 }
 
 export function buyFreq(o: Oracle, i: number): boolean {
@@ -122,7 +133,7 @@ export function buyFreq(o: Oracle, i: number): boolean {
 
 /** Buys Ω₁ Frequency until none is affordable. */
 export function buyFreqMax(o: Oracle): number {
-  if (!o.active || o.closed || o.challenge === JUMP || o.challenge === KOLMOGOROV) return 0;
+  if (!o.active || o.closed || !frequencyOn(o)) return 0;
   const fx = effects(o);
   let bought = 0;
   for (let guard = 0; guard < 10_000; guard++) {

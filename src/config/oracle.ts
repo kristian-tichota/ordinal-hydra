@@ -45,7 +45,7 @@ export const ORACLE = {
   closedLabel: W,
   tapeStart: 4,
   maxTape: 10,
-  writeRate: 0.1,
+  writeRate: 0.08,
   roundRate: 3,
   marks: MARKS,
   baseSpeed: 5,
@@ -56,7 +56,7 @@ export const ORACLE = {
   freqCostGrowth: 5,
   tutorialGrowth: 2.5,
   cycleRing: 3,
-  haltNeeds: [1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 5, 5, 6] as readonly number[],
+  haltNeeds: [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6] as readonly number[],
   beaverCounts: [1.2e5, 1.5e4, 8e3] as readonly number[],
   haltRatio: 200,
   jumpScale: 1 / 7200,
@@ -109,7 +109,7 @@ export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
   },
   {
     name: "Recursion Theorem",
-    rule: "Each subscript step writes the next instruction of every column · a Program this changes halts the run",
+    rule: "Each subscript step adds an instruction to every written column · a Program this changes halts the run",
     rewards: ["Every carry moves ×2", "Every carry moves ×2", "Every carry moves ×2"],
     goals: [MARKS[3], MARKS[4], MARKS[5]],
   },
@@ -122,7 +122,7 @@ export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
   {
     name: "Turing Jump",
     rule: "Ω₁ stands still · the top ring turns at half the previous run's tape rank per hour",
-    rewards: ["Ω₁ base speed ×4", "Ω₁ base speed ×4", "Ω₁ base speed ×4"],
+    rewards: ["Ω₁ base speed ×4 outside Challenges", "Ω₁ base speed ×4 outside Challenges", "Ω₁ base speed ×4 outside Challenges"],
     goals: [MARKS[3], MARKS[4], MARKS[5]],
   },
   {
@@ -133,8 +133,8 @@ export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
   },
   {
     name: "Chaitin's Ω",
-    rule: "A carry into the top ring halts the run and writes the next subscript for 2^instructions States",
-    rewards: ["Cycles ×10", "Cycles ×10", "Cycles ×10"],
+    rule: "A carry into the top ring halts the run and writes the next subscript for 2^instructions States · no Frequency",
+    rewards: ["Cycles ×10 outside Challenges", "Cycles ×10 outside Challenges", "Cycles ×10 outside Challenges"],
     goals: [MARKS[1], MARKS[2], MARKS[3]],
   },
 ];

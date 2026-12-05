@@ -155,7 +155,7 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
       setShown(closeRow.el, closeOpen);
       if (closeOpen) {
         setHtml(closeRow.label, `Close → ${omega(ORACLE.closedLabel)}`);
-        setHtml(closeRow.value, oracle.canClose(o) ? "" : `at ${html(ceiling(ORACLE.maxTape))}`);
+        setHtml(closeRow.value, oracle.canClose(o) ? "" : `after every entry from ω · ${fmt(o.runWrites)}/${fmt(oracle.closeWrites())}`);
         closeBtn.update(s);
       }
       setShown(structure.box, limitOpen || (o.limit && !o.closed && o.challenge === 0));
