@@ -58,11 +58,24 @@ export function buildUi(game: Game): Ui {
   const hud = buildHud((i) => tabs.show(i));
   const controls = buildControls(game);
   const tabs = new Tabs(app, state);
+  let frame = "";
+  let top = 0;
+  let bottom = 0;
+  /** Returns the stage beside the panel; it grows back only on a resize or layout change. */
   const viewport = (): Box => {
-    const top = hud.root.getBoundingClientRect().bottom;
-    const bottom = controls.root.hidden ? window.innerHeight : controls.root.getBoundingClientRect().top;
     const side = window.innerWidth > SIDE_PANEL_MIN_PX && !tabs.folded;
     const right = side ? tabs.panel.getBoundingClientRect().left : window.innerWidth;
+    const hudBottom = hud.root.getBoundingClientRect().bottom;
+    const controlsTop = controls.root.hidden ? window.innerHeight : controls.root.getBoundingClientRect().top;
+    const key = `${window.innerWidth}|${window.innerHeight}|${right}|${controls.root.hidden}`;
+    if (key !== frame) {
+      frame = key;
+      top = hudBottom;
+      bottom = controlsTop;
+    } else {
+      top = Math.max(top, hudBottom);
+      bottom = Math.min(bottom, controlsTop);
+    }
     return { x: 0, y: top, w: right, h: Math.max(120, bottom - top) };
   };
   const boosters = boostersPage(game, confirm, tabs);

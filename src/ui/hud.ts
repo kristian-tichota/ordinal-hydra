@@ -277,9 +277,11 @@ function goalMetric(): { root: HTMLElement; update(s: State): void } {
         if (timed || reached) setHtml(until, timed ? etaText(Math.ceil(time)) : "✓");
         if (showBar) setFill(progress(s, goal.cost));
       }
-      const metered = hasPerk(s, "markupMeter") && s.op < CORE.overflowOp && s.run.ms > 1000;
+      const metered = hasPerk(s, "markupMeter") && s.op < CORE.overflowOp;
+      const live = metered && s.run.ms > 1000;
       setShown(meter, metered);
-      if (!metered) return;
+      setClass(meter, "blank", !live);
+      if (!live) return;
       setHtmlOf(rate, markupGain(s) / (s.run.ms / 1000), meterHtml);
       setHtmlOf(best, s.run.bestRate, bestHtml);
     },
