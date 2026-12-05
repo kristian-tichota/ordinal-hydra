@@ -38,4 +38,5 @@ Feature: Puzzles
 
   Scenario: Late verdict and free retries
     Then a doomed attempt plays until resolved, out of cuts, or overgrown
+    And once no necks remain, the unused cuts run out and the heads on the body fall one by one into n
     And Undo and Restart cost nothing while the main game continues to run
