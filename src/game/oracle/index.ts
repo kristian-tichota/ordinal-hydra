@@ -6,7 +6,7 @@ import { buyFreqMax, stepMachine } from "./machine";
 import { checkChallenge } from "./program";
 
 export type { OracleTick } from "./machine";
-export { BEAVER, HALTING, atEnd, baseLabels, buyFreq, buyFreqMax, canBuyFreq, canLimit, canRetape, cyclesPerEntry, dialTurn, dialsOf, entryOf, freqCost, growRing, limit, nextLabel, oracleTerm, reach, restartRun, retape, ringLabel, ringSpeed, stalled, startLabel, stepMachine, tapeFor, tapeRank, topIndex, topLabel, usableOf } from "./machine";
+export { BEAVER, HALTING, atCeiling, atEnd, baseLabels, buyFreq, buyFreqMax, canBuyFreq, canLimit, canRetape, cyclesPerEntry, dialTurn, dialsOf, entryOf, freqCost, growRing, limit, nextLabel, oracleTerm, reach, restartRun, retape, ringLabel, ringSpeed, stalled, startLabel, stepMachine, tapeFor, tapeRank, topIndex, topLabel, usableOf } from "./machine";
 export type { Effects } from "./program";
 export { buyInstruction, canBuyInstruction, canEnterChallenge, canHalt, canRewrite, challengeGoal, checkChallenge, effects, enterChallenge, exitChallenge, halt, haltGain, haltNeed, instructionCost, rewrite, spentStates } from "./program";
 

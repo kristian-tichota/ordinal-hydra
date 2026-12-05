@@ -152,6 +152,11 @@ export function growRing(o: Oracle): boolean {
   return true;
 }
 
+/** True after the Limit while α stands on its tape's ceiling and the top ring on its last entry. */
+export function atCeiling(o: Oracle): boolean {
+  return o.limit && atEnd(o) && nextLabel(o) === null;
+}
+
 /** True after the Limit while the top ring waits on its last entry: α stands on the ceiling, or the tape head has no ink. */
 export function stalled(o: Oracle): boolean {
   return o.limit && atEnd(o) && (o.ink < 1 || nextLabel(o) === null);

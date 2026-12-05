@@ -13,7 +13,7 @@ The Oracle is the post-endgame stage after the Incrementyverse. Its first stage 
 ## Label Tape
 
 - After the Limit the rings stay Ω₁, Ω₂, Ω₃ and the top ring Ω_α. The label tape L(s) lists every countable term (top summands ψ₀, every label inside countable) of at most s cells, label nodes included, in ascending order (`src/math/tape.ts`): 22 entries at 4 cells, 64 at 5, 198 at 6, 639 at 7, 25,700 at 10. The ceiling of L(s) is ψ(Ω_c), with c the ceiling of L(s − 2); the ceilings approach ψ(Ω_Ω).
-- Each completed top dial writes α's next tape entry and restarts every dial; the top heads carry α's floor. The tape head writes at most 2 entries per second.
+- Each completed top dial writes α's next tape entry and restarts every dial; the top heads carry α's floor. The tape head writes at most 1.25 entries per second.
 - The machine runs the top ring as label 4: dials over the labels 1, 2, 3, α are order-isomorphic to 1, 2, 3, 4 for every α above 3, with the same usable entries (tested). α enters only the hydra and the text.
 - A run starts at α = ω and stalls at the tape's ceiling. The tape length (4 to 10 cells) is a run setting: a change restarts the run. A short tape reaches a low ceiling quickly; a long tape reaches a higher ceiling after every entry below it.
 
@@ -30,7 +30,7 @@ Challenges have their own tab once the Limit is done. Goals are subscripts; each
 | --- | --- | --- | --- | --- |
 | Halting Problem | The top ring turns 200× slower than Ω₁ at base speed; a carry into it halts the run; no Challenge rewards | ω², ω^ω | M3, Q2, Ω₁ Frequency left at 0 | Inner tapes −1 cell outside Challenges |
 | Tied Tape | Every ring reads the top tape | ψ(Ω_ψ(Ω_ω)), ψ(Ω_ψ(Ω_ψ(Ω_ω))) | Q2, Frequency | Every carry moves ×2 |
-| Busy Beaver | Ω₁ stops after 3·10⁵ entries, then 10³ | ψ(Ω_ψ(Ω_ω)) twice | M2 (not M3), Q2; the second completion also both Tied Tape rewards | Ω₂ tape 1 cell |
+| Busy Beaver | Ω₁ stops after 3·10⁵ entries, then 10³ | ψ(Ω_ψ(Ω_ω)) twice | M2 (not M3), Q2; the second completion also both Tied Tape rewards and Ω₁ Frequency left at 0 | Ω₂ tape 1 cell |
 
 ## Verification
 

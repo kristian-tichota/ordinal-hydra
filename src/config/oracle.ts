@@ -14,7 +14,7 @@ export const ORACLE = {
   topPlaceholder: nat(4) as X,
   tapeStart: 4,
   maxTape: 10,
-  writeRate: 2,
+  writeRate: 1.25,
   marks: MARKS,
   baseSpeed: 5,
   speedRatio: 4,

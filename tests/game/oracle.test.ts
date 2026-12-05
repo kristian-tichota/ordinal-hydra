@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ORACLE, ORACLE_CHALLENGES } from "../../src/config";
 import { startOracleDebug } from "../../src/game/debug";
-import { buyFreqMax, canHalt, checkChallenge, enterChallenge, halt, limit, oracleTerm, restartRun, retape, stalled, stepMachine, tapeFor, tapeRank, topLabel } from "../../src/game/oracle";
+import { atCeiling, buyFreqMax, canHalt, checkChallenge, enterChallenge, halt, limit, oracleTerm, restartRun, retape, stepMachine, tapeFor, tapeRank, topLabel } from "../../src/game/oracle";
 import { inOracle, inVerse } from "../../src/game/rules";
 import { deserialize, fresh, freshOracle, serialize } from "../../src/game/state";
 import { add, cmp, nat, normal, omega, psi } from "../../src/math/extended";
@@ -72,6 +72,12 @@ describe("oracle machine", () => {
     expect(attempt([0, 2, 2], 1, false)).toBe(false);
   });
 
+  it("solves Tied Tape only with the short top tape and Frequency", () => {
+    expect(attempt([2, 1, 2], 2, true)).toBe(true);
+    expect(attempt([2, 1, 2], 2, false)).toBe(false);
+    expect(attempt([2, 4, 1], 2, true)).toBe(false);
+  });
+
   it("restarts machines saved before ring dials", () => {
     const s = fresh();
     startOracleDebug(s);
@@ -129,7 +135,7 @@ describe("label tape", () => {
     expect(topLabel(o)).toEqual(omega);
     let prev = oracleTerm(o);
     let alpha = topLabel(o);
-    for (let t = 0; t < 3600 && !stalled(o); t++) {
+    for (let t = 0; t < 3600 && !atCeiling(o); t++) {
       stepMachine(o, 1);
       buyFreqMax(o);
       const next = oracleTerm(o);

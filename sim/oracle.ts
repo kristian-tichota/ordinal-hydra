@@ -1,5 +1,5 @@
 import { INSTRUCTION_COSTS, INSTRUCTIONS, ORACLE, ORACLE_CHALLENGES } from "../src/config";
-import { buyFreqMax, canHalt, canLimit, challengeGoal, checkChallenge, enterChallenge, halt, haltNeed, limit, restartRun, retape, stalled, stepMachine, tapeFor, topIndex, topLabel } from "../src/game/oracle";
+import { atCeiling, buyFreqMax, canHalt, canLimit, challengeGoal, checkChallenge, enterChallenge, halt, haltNeed, limit, restartRun, retape, stepMachine, tapeFor, topIndex, topLabel } from "../src/game/oracle";
 import { type Oracle, freshOracle } from "../src/game/state";
 import { type X, bigText, cmp } from "../src/math/extended";
 
@@ -23,7 +23,8 @@ const allowed = (o: Oracle, p: Policy) => (i: number): boolean => p === "all" ||
 function run(o: Oracle, stop: (o: Oracle) => boolean, policy: Policy, target: X, cap = CAP): number {
   retape(o, tapeFor(target));
   for (let t = 0; t <= cap; t += DT) {
-    if (stop(o) || stalled(o)) return stop(o) ? t : Infinity;
+    if (stop(o)) return t;
+    if (atCeiling(o)) return Infinity;
     stepMachine(o, DT);
     if (policy !== "none") buyFreqMax(o, allowed(o, policy));
   }
@@ -178,7 +179,7 @@ for (let step = 0; step < 80 && !done(o) && t < 80 * 3600; step++) {
   const tries = open.map((c) => ({ c, tries: attempt(o, c) })).sort((a, b) => a.tries[0].sec - b.tries[0].sec);
   const farmNext = bestFarm(o);
   const next = tries[0];
-  if (next && next.tries[0].sec <= Math.max(3600, farmNext.sec * 3)) {
+  if (next && next.tries[0].sec < Infinity && next.tries[0].sec <= Math.max(3600, farmNext.sec * 3)) {
     report(next.c, next.tries, t, o);
     o = next.tries[0].o;
     t += next.tries[0].sec;
@@ -204,6 +205,11 @@ for (let step = 0; step < 40 && finish === Infinity && t < 80 * 3600; step++) {
       endTape = x.tape;
     }
   }
+  const full = o.states + spentOf(o.program) >= spentOf(INSTRUCTIONS.map((col) => col.length));
+  if (full && fastest < Infinity) {
+    finish = fastest;
+    break;
+  }
   const farmNext = bestFarm(o);
   if (fastest <= Math.max(1800, farmNext.sec * 3)) finish = fastest;
   else if (farmNext.sec === Infinity) break;
@@ -213,4 +219,4 @@ for (let step = 0; step < 40 && finish === Infinity && t < 80 * 3600; step++) {
     if (!quiet) console.log(`  ${hours(t)}  halt ${o.halts}: ${build(farmNext.p)}, ${hours(farmNext.sec)}, +${farmNext.gain} States (${o.states + spentOf(o.program)} total), tape ${o.tape}`);
   }
 }
-console.log(`challenges done ${hours(t)} after the Limit (tape ${o.tape}); ${ring(mark(END))} reached ${hours(finish)} later at tape ${endTape}; whole part ${hours(start.sec + t + finish)} (tutorial ${hours(start.sec)}); halts ${o.halts}, States ${o.states + spentOf(o.program)}`);
+console.log(`challenges done at ${hours(t)} (tape ${o.tape}); ${ring(mark(END))} reached ${hours(finish)} later at tape ${endTape}; whole part ${hours(t + finish)} (tutorial ${hours(start.sec)}); halts ${o.halts}, States ${o.states + spentOf(o.program)}`);
