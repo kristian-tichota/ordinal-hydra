@@ -258,6 +258,22 @@ describe("head placement", () => {
     }
   });
 
+  it("keeps the camera finite through an empty viewport at boot", () => {
+    const dummy = { position: { set: () => undefined }, scale: { set: () => undefined } } as unknown as Parameters<Camera["step"]>[1];
+    for (const first of [true, false]) {
+      const cam = new Camera();
+      if (first) cam.frame(-100, 100, -150);
+      cam.setViewport(0, 140, 0, 630);
+      cam.frame(-100, 100, -150);
+      for (let i = 0; i < 10; i++) cam.step(1 / 60, dummy);
+      cam.setViewport(0, 140, 826, 630);
+      for (let i = 0; i < 300; i++) cam.step(1 / 60, dummy);
+      expect(Number.isFinite(cam.x) && Number.isFinite(cam.y)).toBe(true);
+      expect(cam.scale).toBeCloseTo(cam.targetScale, 3);
+      expect(cam.scale).toBeGreaterThan(0.5);
+    }
+  });
+
   it("scales fan spread and neck reach for Challenge motion modifiers", () => {
     const sample = (mod: { fanScale: number; lenScale: number; droopBias: number; swayScale: number }): { spanX: number; topY: number } => {
       const buf = new TreeBuf();
