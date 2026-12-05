@@ -147,7 +147,6 @@ export function payout(s: State, r: DuelResult): void {
     s.arena.rest[r.style] = s.playedMs + restFor(losses);
   } else {
     s.arena.losses[r.style] = 0;
-    if (!r.trimmed) s.arena.early[r.style] |= 1 << r.before;
   }
   s.arena.tiers[r.style] = r.after;
 }

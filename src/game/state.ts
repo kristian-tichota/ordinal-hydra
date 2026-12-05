@@ -46,8 +46,6 @@ export interface State {
     /** Worn Aspects as a bit mask over ASPECTS. */
     worn: number;
     tiers: Record<Style, number>;
-    /** Tiers won before Zeus trimmed the hydra, as a bit mask per opponent. */
-    early: Record<Style, number>;
     rest: Record<Style, number>;
     /** Consecutive lost duels per opponent. */
     losses: Record<Style, number>;
@@ -243,8 +241,7 @@ export function fresh(): State {
   const tiers = {} as Record<Style, number>;
   const rest = {} as Record<Style, number>;
   const losses = {} as Record<Style, number>;
-  const early = {} as Record<Style, number>;
-  for (const o of OPPONENTS) tiers[o.id] = rest[o.id] = losses[o.id] = early[o.id] = 0;
+  for (const o of OPPONENTS) tiers[o.id] = rest[o.id] = losses[o.id] = 0;
   return {
     version: SAVE_VERSION,
     ord: 0,
@@ -284,7 +281,6 @@ export function fresh(): State {
       aspects: ASPECTS.map(() => false),
       worn: 0,
       tiers,
-      early,
       rest,
       losses,
     },

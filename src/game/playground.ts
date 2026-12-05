@@ -24,7 +24,7 @@ const FEATS: Readonly<Record<ToyId, (s: State) => boolean>> = {
   bubbles: (s) => solved(s, ARMED),
   hoop: (s) => solved(s, CONTESTS),
   kite: (s) => OPPONENTS.every((o) => s.arena.tiers[o.id] >= o.tiers.length),
-  top: (s) => OPPONENTS.every((o) => o.tiers.every((t, i) => t.cls !== "doubleExponential" || (s.arena.early[o.id] & (1 << i)) !== 0)),
+  top: (s) => s.collapse.unlocked,
 };
 
 const REACHABLE = MILESTONES.filter((m) => m.at !== null).length;

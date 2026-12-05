@@ -240,18 +240,18 @@ describe("arena", () => {
     expect(widest).toBeLessThanOrEqual(8);
   });
 
-  it("opens a tier only once its own progress gate is met and marks tiers won before the trim", () => {
+  it("opens a tier only once its own progress gate is met and reports the trim", () => {
     const s = armed("iolaus", 3, 4 ** 16, 6);
     s.best.shifts = 5;
     expect([tierOpen(s, "iolaus"), canDuel(s, "iolaus"), fight(s, "iolaus")]).toEqual([false, false, null]);
     s.best.shifts = s.shifts = 6;
     Object.assign(s.arena, { pick: 4, worn: 2, giftMode: "brood", giftPick: 4 });
     const r = fight(s, "iolaus")!;
-    expect([r.after, r.trimmed, s.arena.early.iolaus]).toEqual([3, false, 0b100]);
+    expect([r.after, r.trimmed]).toEqual([3, false]);
     const t = armed("iolaus", 3, BIG, 7);
     Object.assign(t.arena, { pick: 4, worn: 2, giftMode: "brood", giftPick: 4 });
     const u = fight(t, "iolaus")!;
-    expect([u.after, u.trimmed, t.arena.early.iolaus]).toEqual([3, true, 0]);
+    expect([u.after, u.trimmed]).toEqual([3, true]);
   });
 
   it("pays laurels once per tier and unlocks the tier perk", () => {
