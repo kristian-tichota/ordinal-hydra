@@ -43,7 +43,10 @@ function runStatus(o: Oracle): string {
   if (c === 0) return "";
   if (o.halted > 0) return HALTED[o.halted];
   if (c === oracle.BEAVER || c === oracle.CHAITIN) return `${fmt(oracle.fuelLeft(o))} Ω₁ entries left`;
-  if (c === oracle.KOLMOGOROV) return `${o.runWrites}/${fmt(oracle.writeBudget(o))} subscripts`;
+  if (c === oracle.KOLMOGOROV) {
+    const left = oracle.fuelLeft(o);
+    return `${o.runWrites}/${fmt(oracle.writeBudget(o))} subscripts${Number.isFinite(left) ? ` · ${fmt(left)} Ω₁ entries left` : ""}`;
+  }
   if (c === oracle.RECURSION) return `${Math.min(o.runWrites, oracle.rewriteSteps(o))} rewrites`;
   if (c === oracle.JUMP) return `oracle with ${o.jumps} jump${o.jumps === 1 ? "" : "s"}`;
   return "";
