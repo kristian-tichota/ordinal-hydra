@@ -73,12 +73,18 @@ function build(o: Oracle, w: number, m: number, q: number): Effects {
   };
 }
 
+/** Returns Ω₁'s speed factor under some effects at the run's Frequency. */
+function speedOf(o: Oracle, fx: Effects): number {
+  return fx.speed * fx.freqMult ** Math.min(o.freq[0], fx.freqCap);
+}
+
 /** True when the k-th rewrite changes Ω₁'s speed, a carry's moves, or a tape. */
 export function moved(o: Oracle, k: number): boolean {
   const a = effects(o, k);
   const b = effects(o, k + 1);
-  const speed = (fx: Effects): number => fx.speed * fx.freqMult ** Math.min(o.freq[0], fx.freqCap);
-  return speed(a) !== speed(b) || a.carryMove !== b.carryMove || a.firstMove !== b.firstMove || a.tapes.some((t, i) => t !== b.tapes[i]);
+  if (speedOf(o, a) !== speedOf(o, b) || a.carryMove !== b.carryMove || a.firstMove !== b.firstMove) return true;
+  for (let i = 0; i < a.tapes.length; i++) if (a.tapes[i] !== b.tapes[i]) return true;
+  return false;
 }
 
 export function instructionCount(o: Oracle): number {
@@ -91,8 +97,9 @@ export function instructionCost(o: Oracle, col: number): number {
   return INSTRUCTION_COSTS[o.program[col]] ?? Infinity;
 }
 
+/** True when column col's next instruction is affordable; a Busy Beaver machine is fixed for its run. */
 export function canBuyInstruction(o: Oracle, col: number): boolean {
-  return o.active && o.limit && !o.closed && o.halted === 0 && o.program[col] < INSTRUCTIONS[col].length && o.states >= instructionCost(o, col) && instructionCount(o) < instructionCap(o, o.challenge);
+  return o.active && o.limit && !o.closed && o.halted === 0 && o.challenge !== BEAVER && o.program[col] < INSTRUCTIONS[col].length && o.states >= instructionCost(o, col);
 }
 
 /** Writes a column's next instruction; in Kolmogorov Complexity the tape lengthens in place. */

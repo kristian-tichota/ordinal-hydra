@@ -71,8 +71,8 @@ export const ORACLE_RULES = {
   beaverRefuel: [255, 3583, 3391] as readonly number[],
   beaverPerWrite: [false, true, true] as readonly boolean[],
   beaverInstructions: [3, 3, 4] as readonly number[],
-  kolmogorovStart: [false, true, true] as readonly boolean[],
-  kolmogorovBudget: [0, 4, 6] as readonly number[],
+  kolmogorovBudget: [0, 0, 0] as readonly number[],
+  kolmogorovTime: [Infinity, 18, 21] as readonly number[],
   chaitinLife: [15, 13, 21] as readonly number[],
   chaitinBits: [1, 2, 1] as readonly number[],
   chaitinBare: [false, false, true] as readonly boolean[],
@@ -120,7 +120,7 @@ export interface OracleChallenge {
 }
 
 const RECURSION_RULE = (steps: string): string => `${steps} the next instruction of every column (a full column clears) · a step that changes the machine halts the run`;
-const KOLMOGOROV_RULE = "The tape holds a cell per instruction; one written in the run lengthens it in place";
+const KOLMOGOROV_RULE = "The tape holds a cell per instruction, 4 to 10; one written in the run lengthens it in place";
 const JUMP_RULE = "Oracle: the previous run, with j jumps · the tape holds 4 + 2j cells · Ω₁ to Ω_j halt the run on their own entry number · a Turing Jump run ending on its ceiling leaves j + 1";
 
 export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
@@ -138,7 +138,7 @@ export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
   },
   {
     name: "Busy Beaver",
-    rules: ["Ω₁ burns a unit of fuel per entry: 354 to start, +255 per carry into the top · at most 3 instructions · completes once the fuel runs out", "Ω₁ burns a unit of fuel per entry: 3,600 to start, +3,583 per subscript written · at most 3 instructions · completes once the fuel runs out", "Ω₁ burns a unit of fuel per entry: 3,430 to start, +3,391 per subscript written · at most 4 instructions · completes once the fuel runs out"],
+    rules: ["Ω₁ burns a unit of fuel per entry: 354 to start, +255 per carry into the top · at most 3 instructions, fixed for the run · completes once the fuel runs out", "Ω₁ burns a unit of fuel per entry: 3,600 to start, +3,583 per subscript written · at most 3 instructions, fixed for the run · completes once the fuel runs out", "Ω₁ burns a unit of fuel per entry: 3,430 to start, +3,391 per subscript written · at most 4 instructions, fixed for the run · completes once the fuel runs out"],
     rewards: ["Ω₁ tape 0 cells", "Inner tapes stay 2 cells", "Top tape 2 cells"],
     goals: [MARKS[0], p0(omega), MARKS[0]],
   },
@@ -150,9 +150,9 @@ export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
   },
   {
     name: "Kolmogorov Complexity",
-    rules: [`${KOLMOGOROV_RULE} · at most 2ˢ subscripts, s = tape cells`, `${KOLMOGOROV_RULE} · the run starts where the last run outside Challenges ended · at most 2ˢ⁻⁴ subscripts`, `${KOLMOGOROV_RULE} · the run starts where the last run outside Challenges ended · at most 2ˢ⁻⁶ subscripts`],
+    rules: [`${KOLMOGOROV_RULE} · at most 2ˢ subscripts, s = tape cells`, `${KOLMOGOROV_RULE} · at most 2ˢ subscripts · Ω₁ stops after 2¹⁸⁻ˢ entries in all`, `${KOLMOGOROV_RULE} · at most 2ˢ subscripts · Ω₁ stops after 2²¹⁻ˢ entries in all`],
     rewards: ["Turing Jump: a Kolmogorov run is an oracle with one jump", "Halts +2 States", "Halting Problem: top tape 1 cell · Halts +2 States"],
-    goals: [MARKS[2], MARKS[6], MARKS[7]],
+    goals: [MARKS[2], MARKS[5], MARKS[7]],
   },
   {
     name: "Chaitin's Ω",

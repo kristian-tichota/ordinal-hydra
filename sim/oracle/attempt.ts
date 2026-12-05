@@ -1,13 +1,12 @@
-import { ORACLE } from "../../src/config";
 import { JUMP, KOLMOGOROV, canEnterChallenge, challengeGoal, enterChallenge, exitChallenge, maxTape, retape } from "../../src/game/oracle";
 import type { Oracle } from "../../src/game/state";
 import { cmp } from "../../src/math/extended";
 import { ceiling } from "../../src/math/tape";
-import { CAP, type Hook, build, builds, climb, clone, lengthen, play, spentOf, tapeFor, total, withProgram } from "./core";
+import { CAP, type Hook, build, builds, clone, lengthen, play, tapeFor, total, withProgram } from "./core";
 
-/** A preparation: an outside run to a ceiling, or a Turing Jump chain. */
+/** A preparation before the Challenge: a Turing Jump chain. */
 export interface Prep {
-  kind: "ceiling" | "chain";
+  kind: "chain";
   tape: number;
 }
 
@@ -53,12 +52,9 @@ function tapesFor(o: Oracle, c: number): number[] {
   return out;
 }
 
-/** Lists the preparations worth trying for Challenge c. */
-function prepsFor(o: Oracle, c: number): (Prep | null)[] {
-  const out: (Prep | null)[] = [null];
-  if (c === KOLMOGOROV && o.completions[c - 1] >= 1) for (let s = ORACLE.tapeStart; s <= maxTape(o); s++) out.push({ kind: "ceiling", tape: s });
-  if (c === JUMP) out.push({ kind: "chain", tape: 0 });
-  return out;
+/** Lists the preparations worth trying for Challenge c: none, or a Turing Jump chain. */
+function prepsFor(c: number): (Prep | null)[] {
+  return c === JUMP ? [null, { kind: "chain", tape: 0 }] : [null];
 }
 
 /** Splits Challenge c's search on a machine into parts. */
@@ -67,7 +63,7 @@ export function parts(o: Oracle, c: number, farm: readonly number[]): Part[] {
   const out: Part[] = [];
   const orders: (number[] | null)[] = c === KOLMOGOROV ? [null, ...ORDERS] : [null];
   for (const tape of tapesFor(o, c))
-    for (const prep of prepsFor(o, c))
+    for (const prep of prepsFor(c))
       for (const order of orders)
         for (const freq of [true, false])
           for (let k = 0; k < all.length; k += CHUNK) out.push({ builds: all.slice(k, k + CHUNK), freq, tape, prep, order, farm: farm.slice() });
@@ -78,7 +74,6 @@ export function parts(o: Oracle, c: number, farm: readonly number[]): Part[] {
 export function howOf(t: Pick<Try, "tape" | "prep" | "order">): string {
   const bits: string[] = [];
   if (t.tape > 0) bits.push(`tape ${t.tape}`);
-  if (t.prep?.kind === "ceiling") bits.push(`prior c(${t.prep.tape})`);
   if (t.prep?.kind === "chain") bits.push("chain");
   if (t.order) bits.push(`lengthen ${t.order.map((k) => "WMQ"[k]).join("")}`);
   return bits.join(" ");
@@ -102,15 +97,8 @@ function chain(x: Oracle, need: number): number {
 /** Plays one try of Challenge c's next completion with Program p. */
 export function playTry(o: Oracle, c: number, p: readonly number[], part: Omit<Part, "builds">, cap = CAP): Try {
   const base: Omit<Try, "sec" | "o"> = { p: p.slice(), freq: part.freq, tape: part.tape, how: howOf(part), prep: part.prep, order: part.order };
-  const x = withProgram(o, part.prep?.kind === "ceiling" ? part.farm : p, part.freq);
+  const x = withProgram(o, p, part.freq);
   let pre = 0;
-  if (part.prep?.kind === "ceiling") {
-    pre = climb(x, part.prep.tape, ceiling(part.prep.tape), cap);
-    if (pre === Infinity) return { ...base, sec: Infinity, o: x };
-    x.states += spentOf(x.program) - spentOf(p);
-    x.program = p.slice();
-    if (x.states < 0) return { ...base, sec: Infinity, o: x };
-  }
   const goal = challengeGoal(x, c);
   if (goal === null) return { ...base, sec: Infinity, o: x };
   if (part.prep?.kind === "chain") {

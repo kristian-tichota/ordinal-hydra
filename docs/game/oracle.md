@@ -28,9 +28,9 @@ Three completions each; goals are subscripts. Each Challenge's rewards act outsi
 | --- | --- | --- |
 | Halting Problem | Ω_k halts the run on its k-th entry: Ω₁–Ω₂, then Ω₁–Ω₃, then also the top as Ω₄ | Ω₁ carries move 2; every carry ×2; Halts +2 |
 | Recursion Theorem | The first step writes each column's next instruction; then erases each column's last (an empty column halts); then every step writes. A step that changes the machine halts | Ω₁ carries ×2; Halts +2; Halts +2 |
-| Busy Beaver | Ω₁ burns fuel per entry and refuels per carry into the top, then per subscript written; at most 2, 3, 4 instructions; completes once the fuel runs out | Ω₁ tape 0 cells; inner tapes stay 2 cells; top tape 2 cells |
+| Busy Beaver | Ω₁ burns fuel per entry and refuels per carry into the top, then per subscript written; at most 3, 3, 4 instructions, fixed for the run; completes once the fuel runs out | Ω₁ tape 0 cells; inner tapes stay 2 cells; top tape 2 cells |
 | Turing Jump | Tape 4 + 2j cells and Ω₁–Ω_j halt on their own entry, j = jumps of the previous run; a Turing Jump run ending on its ceiling leaves j + 1 | Halts +1 each |
-| Kolmogorov Complexity | Tape = one cell per instruction, lengthened in place; at most 2ˢ, then 2ˢ⁻⁴, 2ˢ⁻⁶ subscripts on s cells; from the second, the run starts where the last run outside Challenges ended | Kolmogorov runs give Turing Jump one jump; Halts +2; Halting Problem top tape 1 cell |
+| Kolmogorov Complexity | Tape = one cell per instruction (4 to 10), lengthened in place; at most 2ˢ subscripts on s cells; from the second, Ω₁ stops after 2^(18−s), then 2^(21−s) entries in all | Kolmogorov runs give Turing Jump one jump; Halts +2; Halting Problem top tape 1 cell |
 | Chaitin's Ω | Ω₁ stops after 2^(15−n), 2^(13−2n), 2^(21−n) entries, n = instructions | Ω decides Ω₁, then Ω₂, in the Halting Problem; Cycles ×10 each |
 
 Real results behind the rules:
@@ -38,9 +38,9 @@ Real results behind the rules:
 - Recursion Theorem (Kleene 1938): every computable rewrite f has a fixed point e with φ_e = φ_f(e), found by padding with dead code; no Program is a syntactic fixed point here.
 - Busy Beaver (Radó 1962): BB(n) is the longest run of a halting n-state machine; a run that never halts does not count, so the champion sits one step from running forever.
 - Turing Jump (Kleene–Post 1954): A′ is the halting problem relative to A, so 0 < 0′ < 0″ and each jump needs the one before; K computes 0′.
-- Kolmogorov Complexity (Kolmogorov 1965): fewer than 2ⁿ descriptions are shorter than n, and a description relative to y is shorter than one from nothing (K(x | y)).
+- Kolmogorov Complexity (Kolmogorov 1965, Levin 1973): fewer than 2ˢ descriptions are shorter than s, and Levin's Kt charges a description its length plus log₂ of its running time.
 - Chaitin's Ω (Chaitin 1975): Ω = Σ 2^−|p| over halting programs, a program's weight halving per bit; Ω's first n bits decide halting for programs of at most n bits.
 
 ## Verification
 
-`npm run oracle` plays the tutorial and the campaign headless on worker threads (`sim/oracle/`): each step takes the fastest completion that finishes, else the Halt with the most States per hour. Per completion it tries every affordable Program with Frequency on and off on every allowed tape, plus preparations (Turing Jump chains, Kolmogorov priors) and in-run lengthening, judged against the 7-day offline cap; then the Close with each Challenge one completion short, every completion searched at the three steps before it, and searched without each earlier reward. Output: `.claude/film/oracle/solver.txt`.
+`npm run oracle` plays the tutorial and the campaign headless on worker threads (`sim/oracle/`): each step takes the fastest completion that finishes, else the Halt with the most States per hour. Per completion it tries every affordable Program with Frequency on and off on every allowed tape, plus Turing Jump chains and in-run lengthening in every column order, judged against the 7-day offline cap; then the Close with each Challenge one completion short, every completion searched at the three steps before it, and searched without each earlier reward. `--out <file>` saves the report.

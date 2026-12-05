@@ -30,6 +30,7 @@ export function diagonalRing(o: Oracle, i: number): boolean {
 /** Returns the Ω₁ entries left: Busy Beaver fuel, Chaitin's Ω lifetime, else Infinity. */
 export function fuelLeft(o: Oracle): number {
   if (o.challenge === BEAVER) return Math.max(0, o.fuel - o.runCount);
+  if (o.challenge === KOLMOGOROV) return Math.max(0, 2 ** (ORACLE_RULES.kolmogorovTime[stage(o, KOLMOGOROV)] - o.tape) - o.runCount);
   if (o.challenge === CHAITIN) return Math.max(0, 2 ** (ORACLE_RULES.chaitinLife[stage(o, CHAITIN)] - ORACLE_RULES.chaitinBits[stage(o, CHAITIN)] * instructionCount(o)) - o.runCount);
   return Infinity;
 }

@@ -1,10 +1,10 @@
-import { ORACLE, ORACLE_RULES } from "../../config";
+import { ORACLE } from "../../config";
 import { type X, cmp, omega } from "../../math/extended";
 import { ceiling, tape, tapeFloor, tapeReady } from "../../math/tape";
 import type { Oracle } from "../state";
 import { atCeiling, atEnd, nextLabel, ringSpeed, tapeRank } from "./machine";
 import { type Effects, effects, instructionCount } from "./program";
-import { HALTING, JUMP, KOLMOGOROV, RUNNING, jumpTape, stage, startFuel } from "./rules";
+import { HALTING, JUMP, KOLMOGOROV, RUNNING, jumpTape, startFuel } from "./rules";
 
 export function canLimit(o: Oracle): boolean {
   return o.active && !o.limit && nextLabel(o) === null && atEnd(o);
@@ -62,7 +62,6 @@ export function restartRun(o: Oracle): void {
   else if (o.challenge === JUMP) o.tape = jumpTape(o.jumps);
   else if (o.limit) o.tape = Math.min(o.tape, maxTape(o));
   o.alpha = o.limit ? startLabel(o) : ORACLE.topPlaceholder;
-  if (o.challenge === KOLMOGOROV && ORACLE_RULES.kolmogorovStart[stage(o, KOLMOGOROV)]) o.alpha = tape(o.tape)[Math.max(tapeFloor(o.tape, omega), tapeFloor(o.tape, o.last))];
   o.fuel = startFuel(o);
 }
 

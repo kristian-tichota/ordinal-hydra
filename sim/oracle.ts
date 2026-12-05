@@ -8,7 +8,8 @@ import { closure, needs, timing } from "./oracle/checks";
 import { build, clone, hours, tutorial } from "./oracle/core";
 import { pool } from "./oracle/pool";
 
-const OUT = "/home/xayiver/Projects/AbstractIncremental/.claude/film/oracle/solver.txt";
+const at = process.argv.indexOf("--out");
+const OUT = at > 0 ? process.argv[at + 1] : null;
 const lines: string[] = [];
 const quiet = process.argv.includes("--quiet");
 const log = (s: string): void => {
@@ -47,6 +48,8 @@ if (!process.argv.includes("--fast")) {
   await needs(run.steps, log);
 }
 log(`\nPacing: tutorial ${hours(start.sec)}, Challenges and Halts ${hours(programmed)}, closing run ${hours(final)}, programmed part ${hours(programmed + final)}`);
-mkdirSync(dirname(OUT), { recursive: true });
-writeFileSync(OUT, `${lines.join("\n")}\n`);
+if (OUT) {
+  mkdirSync(dirname(OUT), { recursive: true });
+  writeFileSync(OUT, `${lines.join("\n")}\n`);
+}
 await pool.close();
