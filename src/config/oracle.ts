@@ -70,7 +70,7 @@ export const ORACLE_RULES = {
   beaverFuel: [386, 3600, 3430] as readonly number[],
   beaverRefuel: [255, 3583, 3391] as readonly number[],
   beaverPerWrite: [false, true, true] as readonly boolean[],
-  beaverInstructions: [2, 3, 4] as readonly number[],
+  beaverInstructions: [2, 4, 6] as readonly number[],
   kolmogorovFixed: [true, false, false] as readonly boolean[],
   kolmogorovTime: [Infinity, 18, 26] as readonly number[],
   kolmogorovBare: [false, false, true] as readonly boolean[],
@@ -145,7 +145,7 @@ export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
   },
   {
     name: "Busy Beaver",
-    rules: ["Ω₁ burns a unit of fuel per entry: 386 to start, +255 per carry into the top · at most 2 instructions, fixed for the run · completes once the fuel runs out", "Ω₁ burns a unit of fuel per entry: 3,600 to start, +3,583 per subscript written · at most 3 instructions, fixed for the run · completes once the fuel runs out", "Ω₁ burns a unit of fuel per entry: 3,430 to start, +3,391 per subscript written · at most 4 instructions, fixed for the run · completes once the fuel runs out"],
+    rules: ["Ω₁ burns a unit of fuel per entry: 386 to start, +255 per carry into the top · at most 2 instructions, fixed for the run · completes once the fuel runs out", "Ω₁ burns a unit of fuel per entry: 3,600 to start, +3,583 per subscript written · at most 4 instructions, fixed for the run · completes once the fuel runs out", "Ω₁ burns a unit of fuel per entry: 3,430 to start, +3,391 per subscript written · at most 6 instructions, fixed for the run · completes once the fuel runs out"],
     rewards: ["Ω₁ tape 0 cells", "Inner tapes stay 2 cells", "Top tape 2 cells"],
     goals: [add(omega, ONE), p0(omega), MARKS[0]],
   },

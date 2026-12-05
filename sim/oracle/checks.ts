@@ -1,5 +1,5 @@
 import { ORACLE_CHALLENGES } from "../../src/config";
-import { JUMP, KOLMOGOROV, RECURSION } from "../../src/game/oracle";
+import { HALTING, JUMP, KOLMOGOROV, RECURSION } from "../../src/game/oracle";
 import type { Oracle } from "../../src/game/state";
 import { type Try, playTry } from "./attempt";
 import { type Step, closing } from "./campaign";
@@ -27,8 +27,8 @@ function substitute(o: Oracle, x: number, level: number, keep: number): Oracle |
   const y = clone(o);
   let moved = y.completions[x - 1] - level;
   y.completions[x - 1] = level;
-  for (const z of [JUMP, KOLMOGOROV, RECURSION])
-    while (moved > 0 && z !== x && z !== keep && y.completions[z - 1] < 3 && (z !== RECURSION || y.completions[z - 1] >= 1)) {
+  for (const z of [JUMP, KOLMOGOROV, RECURSION, HALTING])
+    while (moved > 0 && z !== x && z !== keep && y.completions[z - 1] < 3 && (z === JUMP || z === KOLMOGOROV || y.completions[z - 1] >= 1)) {
       y.completions[z - 1]++;
       moved--;
     }

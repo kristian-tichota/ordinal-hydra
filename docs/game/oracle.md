@@ -22,25 +22,25 @@ The Oracle is the post-endgame stage after the Incrementyverse. Its first stage 
 
 ## Challenges
 
-Three completions each; goals are subscripts. Each Challenge's rewards act outside it; Busy Beaver, Kolmogorov Complexity 3, and Chaitin's Ω 3 run the bare machine. A run that halts stays halted, with its reason shown.
+Three completions each; goals are subscripts, Chaitin's Ω's are Ω thresholds. Rewards act outside their Challenge; the Halting Problem, Busy Beaver, Turing Jump, Kolmogorov Complexity 3, and Chaitin's Ω 3 run the bare machine. A halted run stays halted, with its reason shown. A machine change is a step that changes Ω₁'s speed, a carry's moves, a tape, or where runs start (Q4).
 
 | Challenge | Rule by completion | Rewards |
 | --- | --- | --- |
-| Halting Problem | Ω_k halts the run on its k-th entry: Ω₁–Ω₂, then Ω₁–Ω₃, then also the top as Ω₄ | Ω₁ carries move 2; every carry ×2; Halts +2 |
-| Recursion Theorem | The first step writes each column's next instruction; then erases each column's last (an empty column halts); then every step writes. A step that changes the machine halts | Ω₁ carries ×2; Halts +2; Halts +2 |
-| Busy Beaver | Ω₁ burns fuel per entry and refuels per carry into the top, then per subscript written; at most 3, 3, 4 instructions, fixed for the run; completes once the fuel runs out | Ω₁ tape 0 cells; inner tapes stay 2 cells; top tape 2 cells |
-| Turing Jump | Tape 4 + 2j cells and Ω₁–Ω_j halt on their own entry, j = jumps of the previous run; a Turing Jump run ending on its ceiling leaves j + 1 | Halts +1 each |
-| Kolmogorov Complexity | Tape = one cell per instruction (4 to 10), lengthened in place; at most 2ˢ subscripts on s cells; from the second, Ω₁ stops after 2^(18−s), then 2^(26−s) entries in all (the third without rewards) | Kolmogorov runs give Turing Jump one jump; Halts +2; Halting Problem top tape 1 cell |
-| Chaitin's Ω | Ω₁ stops after 2^(15−n), 2^(13−2n), 2^(21−n) entries, n = instructions | Ω decides Ω₁, then Ω₂, in the Halting Problem; Cycles ×10 each |
+| Halting Problem | The Oracle predicts each subscript from the machine at the last one; a subscript written after no change it cannot foresee halts the run (D halts what the predictor says reaches the goal). It foresees nothing, then Frequency, then carries and tapes; each Chaitin's Ω completion passes one predicted subscript | Ω₁ carries move 2; Halts +1; Halts +2 |
+| Recursion Theorem | The first 2 subscript steps write each column's next instruction (a full column clears); then the first 2 erase each column's last (erasing from an empty column halts); then the first 3 write. A machine change halts | Ω₁ carries ×2, Halts +1; Halts +2; Halts +2 |
+| Busy Beaver | Ω₁ burns fuel per entry and refuels per carry into the top, then per subscript written; at most 2, 4, 6 instructions, fixed for the run; completes once the fuel runs out | Ω₁ tape 0 cells; inner tapes stay 2 cells; top tape 2 cells |
+| Turing Jump | Ω₂ and Ω₃ (then Ω₂, then both) halt the run on the entry their ring last stood on in the previous run, on any entry if it never stood on one; the second needs a Turing Jump run as its oracle | Halts +1 each |
+| Kolmogorov Complexity | Tape = one cell per instruction (4 to 10); at most 2ˢ subscripts on s cells; Q4's start applies. First the Program is fixed; then an instruction written in the run lengthens the tape in place and Ω₁ stops after 2^(18−s), then 2^(26−s) entries in all | Halts +1; Halts +2; Halts +2 |
+| Chaitin's Ω | A Program halts at its first subscript; Ω gains 2^−(n+1), n = instructions, unless a counted Program is its prefix or extension; goals 5/8, 3/4, then 1/4 counting only halts within 4,096 Ω₁ entries | Halting Problem passes; Cycles ×10 each |
 
 Real results behind the rules:
-- Halting Problem (Turing 1936): K = {e : φ_e(e)↓}, program e on input e; a run survives only by differing from every ring on its diagonal, as the diagonal machine differs from every machine.
-- Recursion Theorem (Kleene 1938): every computable rewrite f has a fixed point e with φ_e = φ_f(e), found by padding with dead code; no Program is a syntactic fixed point here.
-- Busy Beaver (Radó 1962): BB(n) is the longest run of a halting n-state machine; a run that never halts does not count, so the champion sits one step from running forever.
-- Turing Jump (Kleene–Post 1954): A′ is the halting problem relative to A, so 0 < 0′ < 0″ and each jump needs the one before; K computes 0′.
-- Kolmogorov Complexity (Kolmogorov 1965, Levin 1973): fewer than 2ˢ descriptions are shorter than s, and Levin's Kt charges a description its length plus log₂ of its running time.
-- Chaitin's Ω (Chaitin 1975): Ω = Σ 2^−|p| over halting programs, a program's weight halving per bit; Ω's first n bits decide halting for programs of at most n bits.
+- Halting Problem (Turing 1936): given a halting decider H, the diagonal machine D halts exactly when H says it will not, so no H exists; the run survives only by changing what the Oracle saw.
+- Recursion Theorem (Kleene 1938): every computable rewrite f has a fixed point e with φ_e = φ_f(e); here a Program whose rewritten instructions are dead.
+- Busy Beaver (Radó 1962): BB(n) is the longest run of a halting n-state machine; the champion sits one step from running forever.
+- Turing Jump (Kleene–Post 1954): A′ is the halting problem relative to A; the forbidden entries come from the oracle run's content, and 0″ needs 0′ as its oracle.
+- Kolmogorov Complexity (Kolmogorov 1965, Levin 1973): fewer than 2ˢ descriptions are shorter than s; K(x | y) can be far below K(x); Levin's Kt charges length plus log₂ of time.
+- Chaitin's Ω (Chaitin 1975): Ω = Σ 2^−|p| over a prefix-free set of halting programs (Kraft); Ω's first n bits decide halting for programs of at most n bits.
 
 ## Verification
 
-`npm run oracle` plays the tutorial and the campaign headless on worker threads (`sim/oracle/`): each step takes the fastest completion that finishes, else the Halt with the most States per hour. Per completion it tries every affordable Program with Frequency on and off on every allowed tape, plus Turing Jump chains and in-run lengthening in every column order, judged against the 7-day offline cap; then the Close with each Challenge one completion short, every completion searched at the three steps before it, and searched without each earlier reward. `--out <file>` saves the report.
+`npm run oracle` plays the tutorial and the campaign headless on worker threads (`sim/oracle/`): each step takes the fastest completion that finishes, else the Halt with the most States per hour. Per completion it tries every affordable Program with Frequency on and off on every allowed tape, plus the moves each rule invites (Halting Problem surprises, held Frequency, in-run lengthening, oracle chains, Kraft antichains), judged against the 7-day offline cap, and reports the farming build and the full Program. Then the Close with each Challenge one completion short, every completion at the three steps before it, and without earlier rewards (one level, then all) with a Halt-only substitute. `--out <file>` saves the report.

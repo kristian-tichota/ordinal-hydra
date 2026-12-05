@@ -3,7 +3,7 @@ import { dirname } from "node:path";
 import { LANDMARKS, ORACLE, ORACLE_CHALLENGES } from "../src/config";
 import { html } from "../src/math/extended";
 import { tape, tapeFloor } from "../src/math/tape";
-import { campaign } from "./oracle/campaign";
+import { campaign, guards } from "./oracle/campaign";
 import { closure, needs, timing } from "./oracle/checks";
 import { build, clone, hours, tutorial } from "./oracle/core";
 import { pool } from "./oracle/pool";
@@ -42,6 +42,7 @@ log(`Tapes: ${[4, 5, 6, 7, 8, 9, 10].map((s) => `L(${s}) ${tape(s).length}`).joi
 const run = await campaign(clone(start.o), start.sec, log);
 const programmed = run.t - start.sec;
 log(`\nChallenges done at ${hours(run.t)} (programmed part ${hours(programmed)}); halts ${run.o.halts}`);
+log(guards(run.steps));
 const final = await closure(run.o, log);
 if (!process.argv.includes("--fast")) {
   await timing(run.steps, log);

@@ -36,14 +36,14 @@ Feature: Oracle machine
     When the player enters with the farming build, too early, or without the rewards it needs
     Then the run halts, stalls, or runs out of fuel before the goal
 
-  Scenario: Halting Problem diagonal
-    Given ring Omega_k halts the run on its k-th entry
-    When every ring's carries step past its own entry number
-    Then the run climbs to the goal
+  Scenario: Halting Problem predictor
+    Given the Oracle predicts each subscript from the machine at the last one
+    When a subscript follows no change the Oracle cannot foresee
+    Then the run halts, and a bit of Omega passes one such subscript
 
   Scenario: Recursion Theorem fixed point
-    Given a subscript step rewrites the Program
-    When every rewritten instruction is dead code for the machine
+    Given the first subscript steps rewrite the Program
+    When every rewritten instruction is dead for Omega_1's speed, the carries, the tapes, and the start
     Then the run survives the rewrite, and otherwise it halts
 
   Scenario: Busy Beaver halts at the edge
@@ -51,10 +51,20 @@ Feature: Oracle machine
     When the machine loses exactly one entry of fuel per refuel
     Then it runs longest and halts between the goal and the tape's ceiling
 
-  Scenario: Turing Jump chain
-    Given the tape grows by two cells per jump of the previous run
-    When Turing Jump runs end on their ceilings one after another
-    Then each leaves its successor one more jump
+  Scenario: Turing Jump relative to an oracle run
+    Given the previous run left the entries its rings last stood on
+    When a Turing Jump ring rests on its oracle's entry, or on any entry after an empty oracle
+    Then the run halts, and the second completion needs a Turing Jump run as its oracle
+
+  Scenario: Kolmogorov Complexity conditional description
+    Given the first Kolmogorov Program is fixed and writes at most 2^s subscripts on s cells
+    When Q4 starts the run at psi(Omega)
+    Then a 5-instruction Program reaches the goal that no Program reaches from omega
+
+  Scenario: Chaitin's Omega Kraft sum
+    Given each halting Program adds 2^-(n+1) to Omega
+    When a counted Program is a prefix or an extension of it
+    Then it adds nothing, so only a prefix-free set of Programs reaches the threshold
 
   Scenario: Closing the tape
     Given every Challenge is complete and the 10-cell tape stands at its ceiling

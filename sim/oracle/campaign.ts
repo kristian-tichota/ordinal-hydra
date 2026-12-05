@@ -74,6 +74,17 @@ export function summary(c: number, o: Oracle, tries: Try[], farmBuild: readonly 
   ].join("\n");
 }
 
+/** Lists the completions the farming build, entered plainly, or the full Program finishes. */
+export function guards(steps: Step[]): string {
+  const bad = steps
+    .filter((s) => s.kind === "challenge")
+    .flatMap((s) => {
+      const hits = s.tries.filter((x) => x.sec <= CAP && (x.how === "full Program" || (x.plain && x.p.join() === s.farm.join())));
+      return hits.length ? [`${name(s.c)} ${s.before.completions[s.c - 1] + 1} (${hits.map((x) => (x.how === "full Program" ? "full Program" : `farming ${build(x.p)}`)).join(", ")})`] : [];
+    });
+  return `Farming build and full Program: ${bad.length ? `finish ${bad.join("; ")}` : "both fail every completion within 7 days"}`;
+}
+
 const signature = (o: Oracle): string => `${o.completions.join("")}:${total(o)}:${o.jumps}`;
 
 /** Plays the campaign greedily: the fastest feasible completion, else the best Halt; returns its steps. */
