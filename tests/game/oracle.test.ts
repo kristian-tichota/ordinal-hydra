@@ -201,9 +201,9 @@ describe("challenges", () => {
   it("adds 2^−(n+1) to Chaitin's Ω per halting Program unless a counted one is its prefix or extension", () => {
     const o = machine([0, 1, 0], NONE, true, 6);
     enterChallenge(o, CHAITIN);
-    runOracle(o, 3600, true);
+    runOracle(o, 7200, true);
     expect([o.omega, o.counted.length, o.runWrites]).toEqual([1 / 4, 1, 0]);
-    runOracle(o, 3600, true);
+    runOracle(o, 7200, true);
     expect(o.omega).toBe(1 / 4);
     rewrite(o);
     buyInstruction(o, 1);
@@ -211,7 +211,7 @@ describe("challenges", () => {
     expect(omegaWeight(o)).toBe(0);
     rewrite(o);
     buyInstruction(o, 0);
-    runOracle(o, 3600, true);
+    runOracle(o, 7200, true);
     expect(o.omega).toBe(1 / 2);
     rewrite(o);
     buyInstruction(o, 2);

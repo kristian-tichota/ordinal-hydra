@@ -35,48 +35,46 @@ function substitute(o: Oracle, x: number, level: number, keep: number): Oracle |
   return moved > 0 ? null : y;
 }
 
+/** True when some try finishes on a machine: the step's best tries replayed first, then a full search. */
+async function finishes(o: Oracle, c: number, step: Step): Promise<boolean> {
+  if (bestReplay(clone(o), c, step.tries, step.farm) <= CAP) return true;
+  const tries = await pool.attempt(o, c, step.farm);
+  return tries[0].sec <= CAP;
+}
+
 /** Lists the earlier rewards each completion needs, by substituting Halt-only rewards for them. */
 export async function needs(steps: Step[], log: (s: string) => void): Promise<void> {
-  log("\nDependencies (each completion searched again with one level, then all levels, of another Challenge's rewards swapped for Halt-only rewards at the same tape cap; listed when nothing finishes within 7 days):");
+  log("\nDependencies (each completion searched again with another Challenge's last reward level swapped for Halt-only rewards at the same tape cap; listed when nothing finishes within 7 days):");
   const rows = await Promise.all(
     steps
       .filter((s) => s.kind === "challenge")
       .map(async (step) => {
         const o = step.before;
-        const out: string[] = [];
-        for (let x = 1; x <= ORACLE_CHALLENGES.length; x++) {
-          if (x === step.c || o.completions[x - 1] === 0) continue;
-          for (const level of [o.completions[x - 1] - 1, 0]) {
-            const y = substitute(o, x, level, step.c);
-            if (!y) continue;
-            const tries = await pool.attempt(y, step.c, step.farm);
-            if (tries[0].sec > CAP) {
-              out.push(`${name(x)} ${level + 1}`);
-              break;
-            }
-            if (level === 0) break;
-          }
-        }
-        return `  ${name(step.c)} ${o.completions[step.c - 1] + 1}: needs ${out.length ? out.join(", ") : "no other reward"}`;
+        const out = await Promise.all(
+          ORACLE_CHALLENGES.map(async (_, i) => {
+            const x = i + 1;
+            if (x === step.c || o.completions[i] === 0) return "";
+            const y = substitute(o, x, o.completions[i] - 1, step.c);
+            return y && !(await finishes(y, step.c, step)) ? `${name(x)} ${o.completions[i]}` : "";
+          }),
+        );
+        const need = out.filter((n) => n);
+        return `  ${name(step.c)} ${o.completions[step.c - 1] + 1}: needs ${need.length ? need.join(", ") : "no other reward"}`;
       }),
   );
   for (const r of rows) log(r);
 }
 
-/** Searches each completion at the state of the steps before it: entered earlier, nothing finishes. */
+/** Searches each completion at the step before it: entered earlier, nothing finishes. */
 export async function timing(steps: Step[], log: (s: string) => void): Promise<void> {
-  log("\nTiming (each completion searched in full at the three steps before it; best time or never):");
+  log("\nTiming (each completion searched in full at the step before it; best time or never):");
   const rows = await Promise.all(
     steps.map(async (step, k) => {
-      if (step.kind !== "challenge") return null;
-      const early = await Promise.all(
-        steps.slice(Math.max(0, k - 3), k).map(async (s) => {
-          if (s.before.completions[step.c - 1] !== step.before.completions[step.c - 1]) return "—";
-          const tries = await pool.attempt(s.before, step.c, s.farm);
-          return hours(tries[0].sec);
-        }),
-      );
-      return `  ${name(step.c)} ${step.before.completions[step.c - 1] + 1}: at steps −3…−1 ${early.join(", ")}; at its step ${hours(step.sec)}`;
+      if (step.kind !== "challenge" || k === 0) return null;
+      const s = steps[k - 1];
+      if (s.before.completions[step.c - 1] !== step.before.completions[step.c - 1]) return null;
+      const tries = await pool.attempt(s.before, step.c, s.farm);
+      return `  ${name(step.c)} ${step.before.completions[step.c - 1] + 1}: at the step before ${hours(tries[0].sec)}; at its step ${hours(step.sec)}`;
     }),
   );
   for (const r of rows) if (r) log(r);

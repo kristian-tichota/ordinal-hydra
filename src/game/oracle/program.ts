@@ -61,7 +61,7 @@ function build(o: Oracle, w: number, m: number, q: number): Effects {
   const top = !post || q >= 2 || beaver >= 3 ? ORACLE.dialNodes - 1 : ORACLE.dialNodes;
   return {
     cycles: (w >= 1 ? 5 : 1) * (w >= 3 ? o.labels.length ** 2 : 1) * 10 ** won(CHAITIN),
-    speed: 1,
+    speed: post && o.challenge !== BEAVER ? ORACLE.limitSpeed : 1,
     freqMult: post ? (w >= 2 ? ORACLE.limitMultW2 : ORACLE.limitMult) : ORACLE.freqMult,
     freqGrowth: post ? ORACLE.limitGrowth : ORACLE.tutorialGrowth,
     freqCap: post ? ORACLE.freqCap + (w >= 4 ? ORACLE.capStep : 0) : Infinity,

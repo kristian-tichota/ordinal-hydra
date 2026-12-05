@@ -6,7 +6,7 @@ The Oracle is the post-endgame stage after the Incrementyverse. Its first stage 
 
 - Ring k carries a dial: every sum of label-k collapses ψ_k(a) within its tape (cells = nodes), ascending (`src/math/dial.ts`). An inner ring also stands on an empty entry. Inner tapes hold 2 cells, the top tape 3.
 - The hydra is ψ₀ of every ring's entry, outermost first; an inner entry is usable only while ψ₀(top entry + entry) is normal. Only Ω₁ turns by itself (Frequency, bought with Cycles); a ring passing its last entry wraps and moves the ring above.
-- The machine runs events in order (`stepMachine`): every carry, write, halt, and Frequency purchase lands at its exact moment, so a run gives the same result for any step size, offline included. After the Limit, Cycles come from Ω₁ alone and Frequency gives ×1.35 per level (×1.55 with W2) up to level 3 (5 with W4).
+- The machine runs events in order (`stepMachine`): every carry, write, halt, and Frequency purchase lands at its exact moment, so a run gives the same result for any step size, offline included. After the Limit, Ω₁ turns at 0.6 of its tutorial speed (Busy Beaver keeps it), Cycles come from Ω₁ alone, and Frequency gives ×1.35 per level (×1.55 with W2) up to level 3 (5 with W4).
 
 ## Label Tape
 
@@ -43,4 +43,4 @@ Real results behind the rules:
 
 ## Verification
 
-`npm run oracle` plays the tutorial and the campaign headless on worker threads (`sim/oracle/`): each step takes the fastest completion that finishes, else the Halt with the most States per hour. Per completion it tries every affordable Program with Frequency on and off on every allowed tape, plus the moves each rule invites (Halting Problem surprises, held Frequency, in-run lengthening, oracle chains, Kraft antichains), judged against the 7-day offline cap, and reports the farming build and the full Program. Then the Close with each Challenge one completion short, every completion at the three steps before it, and without earlier rewards (one level, then all) with a Halt-only substitute. `--out <file>` saves the report.
+`npm run oracle` plays the tutorial and the campaign headless on worker threads (`sim/oracle/`): each step takes the fastest completion that finishes, else the Halt with the most States per hour. Per completion it tries every affordable Program with Frequency on and off on every allowed tape, plus the moves each rule invites (Halting Problem surprises, held Frequency, in-run lengthening, oracle chains, Kraft antichains), judged against the 7-day offline cap, and reports the farming build and the full Program. Then the Close with each Challenge one completion short, every completion at the step before it, and each completion with another Challenge's last reward level swapped for Halt-only rewards (best tries replayed first, a full search only when they fail). `--out <file>` saves the report.

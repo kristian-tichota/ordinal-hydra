@@ -46,6 +46,7 @@ export const ORACLE = {
   tapeEvery: 3,
   marks: MARKS,
   baseSpeed: 5,
+  limitSpeed: 0.6,
   freqMult: 1.5,
   limitMult: 1.35,
   limitMultW2: 1.55,
@@ -145,7 +146,7 @@ export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
   },
   {
     name: "Busy Beaver",
-    rules: ["Ω₁ burns a unit of fuel per entry: 386 to start, +255 per carry into the top · at most 2 instructions, fixed for the run · completes once the fuel runs out", "Ω₁ burns a unit of fuel per entry: 460 to start, +447 per subscript written · at most 4 instructions, fixed for the run · completes once the fuel runs out", "Ω₁ burns a unit of fuel per entry: 3,430 to start, +3,391 per subscript written · at most 6 instructions, fixed for the run · completes once the fuel runs out"],
+    rules: ["Ω₁ burns a unit of fuel per entry: 386 to start, +255 per carry into the top · at most 2 instructions, fixed for the run · Ω₁ keeps its tutorial speed · completes once the fuel runs out", "Ω₁ burns a unit of fuel per entry: 460 to start, +447 per subscript written · at most 4 instructions, fixed for the run · Ω₁ keeps its tutorial speed · completes once the fuel runs out", "Ω₁ burns a unit of fuel per entry: 3,430 to start, +3,391 per subscript written · at most 6 instructions, fixed for the run · Ω₁ keeps its tutorial speed · completes once the fuel runs out"],
     rewards: ["Ω₁ tape 0 cells", "Inner tapes stay 2 cells", "Top tape 2 cells"],
     goals: [add(omega, ONE), p0(omega), MARKS[0]],
   },

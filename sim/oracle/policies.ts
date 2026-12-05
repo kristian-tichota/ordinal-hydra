@@ -3,6 +3,7 @@ import type { Oracle } from "../../src/game/state";
 import { CAP, build, clone, spentOf, withProgram } from "./core";
 
 const SAMPLE = 1;
+const SPAN = 4000;
 const FRONTIERS = new Map<string, { o: Oracle; sec: number; how: string }[]>();
 
 /** Applies a purchase plan: up to k instructions of one column, then manual Frequency. */
@@ -145,7 +146,7 @@ function oracles(o: Oracle, preps: readonly number[][]): { o: Oracle; sec: numbe
       const x = withProgram(o, b, true);
       if (source === 0 && x.tape !== 4) retape(x, 4);
       if (source > 0 && !enterChallenge(x, source)) continue;
-      for (const t of trails(x, 2400)) {
+      for (const t of trails(x, SPAN)) {
         if (t.o.challenge > 0) exitChallenge(t.o);
         frontier.push({ o: t.o, sec: t.sec, how: `${source === BEAVER ? "Busy Beaver " : source === HALTING ? "Halting Problem " : ""}${build(b)}@${t.trail.join("")}` });
       }
@@ -169,7 +170,7 @@ function oracles(o: Oracle, preps: readonly number[][]): { o: Oracle; sec: numbe
         if (x.states < 0) continue;
         x.program = b.slice();
         if (!enterChallenge(x, JUMP)) continue;
-        for (const t of trails(x, 2400)) {
+        for (const t of trails(x, SPAN)) {
           if (t.o.challenge > 0) exitChallenge(t.o);
           next.push({ o: t.o, sec: f.sec + t.sec, how: `${f.how} → ${build(b)}@${t.trail.join("")}` });
         }
