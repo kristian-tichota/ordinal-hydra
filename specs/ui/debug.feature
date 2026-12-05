@@ -2,8 +2,9 @@ Feature: Debug tools
   Hidden playtesting tools jump to any stage of the game and edit progress directly.
 
   Scenario: Reveal
-    When the Keys heading in Settings is clicked five times, or the page opens with ?debug
-    Then a Debug sub-tab appears in Options and stays until switched off the same way
+    When hydra.debug() runs in the browser console
+    Then a Debug sub-tab appears in Options and stays until the same command switches it off
+    And the interface offers no other way to reveal it
 
   Scenario: Checkpoints
     Then every save the pacing bot took at a first milestone, up to the end of the Incrementyverse, can be loaded

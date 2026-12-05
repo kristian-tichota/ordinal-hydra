@@ -2,7 +2,7 @@
 
 ## Access
 
-Five clicks on the Keys heading in Settings within three seconds switch the Debug sub-tab of Options on or off; `?debug` in the URL also switches it on. The switch is stored apart from the save, so it survives loads and hard resets.
+`hydra.debug()` in the browser console switches the Debug sub-tab of Options on or off; `hydra.debug(true)` and `hydra.debug(false)` set it. The interface has no other switch. The setting is stored apart from the save, so it survives loads and hard resets.
 
 ## Checkpoints
 

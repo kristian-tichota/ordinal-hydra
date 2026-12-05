@@ -7,6 +7,7 @@ import { inVerse } from "./game/rules";
 import { setNotation } from "./math/magnitude";
 import { load, save } from "./game/state";
 import { offline } from "./game/tick";
+import { setDebug } from "./ui/pages/debug";
 import { awayText, holdings } from "./ui/status";
 import { TAB, buildUi } from "./ui/ui";
 import "./ui/style.css";
@@ -68,7 +69,7 @@ async function boot(): Promise<void> {
 
   const pace = startLoop(app, game, { view, fx, perf, pointer });
   game.pace = pace;
-  Object.assign(window, { hydra: { game, perf, view, ui, pace } });
+  Object.assign(window, { hydra: { game, perf, view, ui, pace, debug: (value?: boolean) => setDebug(game, value) } });
 }
 
 void boot();

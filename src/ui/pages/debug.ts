@@ -10,8 +10,6 @@ import { type View, line, numberInput, section, setPicked } from "../kit";
 const FLAG_KEY = `${SAVE_KEY}-debug`;
 const UNDO_KEY = `${SAVE_KEY}-debug-undo`;
 const SNAP_KEY = `${SAVE_KEY}-debug-snap`;
-const REVEAL_CLICKS = 5;
-const REVEAL_MS = 3000;
 const SKIPS: readonly (readonly [string, number])[] = [
   ["1 min", 6e4],
   ["10 min", 6e5],
@@ -67,28 +65,18 @@ function write(key: string, value: string | null): void {
 
 let on: boolean | null = null;
 
-/** Whether the Debug sub-tab shows: after the hidden switch in Settings, or with `?debug`. */
+/** Whether the Debug sub-tab shows. */
 export function debugShown(): boolean {
-  on ??= read(FLAG_KEY) === "1" || (typeof location !== "undefined" && new URLSearchParams(location.search).has("debug"));
+  on ??= read(FLAG_KEY) === "1";
   return on;
 }
 
-/** Switches the Debug sub-tab on or off after repeated clicks on a target. */
-export function debugSwitch(target: HTMLElement, game: Game): void {
-  let clicks = 0;
-  let first = 0;
-  target.addEventListener("click", () => {
-    const now = performance.now();
-    if (now - first > REVEAL_MS) {
-      clicks = 0;
-      first = now;
-    }
-    if (++clicks < REVEAL_CLICKS) return;
-    clicks = 0;
-    on = !debugShown();
-    write(FLAG_KEY, on ? "1" : null);
-    game.toast(on ? "Debug on" : "Debug off", "debug");
-  });
+/** Switches the Debug sub-tab, toggling when no value is given, and returns the new setting. */
+export function setDebug(game: Game, value = !debugShown()): boolean {
+  on = value;
+  write(FLAG_KEY, on ? "1" : null);
+  game.toast(on ? "Debug on" : "Debug off", "debug");
+  return on;
 }
 
 /** Replaces the state with a JSON save and keeps the replaced state for Undo. */
