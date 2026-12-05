@@ -68,4 +68,4 @@ export class Pool {
   }
 }
 
-export const pool = new Pool(isMainThread ? Number(process.env["ORACLE_WORKERS"] ?? Math.max(0, Math.min(22, availableParallelism() - 2))) : 0);
+export const pool = new Pool(isMainThread ? Number(process.env["ORACLE_WORKERS"] ?? Math.max(0, Math.min(22, Math.floor(availableParallelism() * 0.75)))) : 0);
