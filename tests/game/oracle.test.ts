@@ -163,7 +163,7 @@ describe("challenges", () => {
   it("stalls a Kolmogorov Complexity run at its write budget until an instruction lengthens the tape in place", () => {
     const o = machine([0, 0, 2], NONE, true, 20);
     enterChallenge(o, KOLMOGOROV);
-    expect([o.tape, writeBudget(o)]).toEqual([ORACLE.tapeStart, 2 ** 2]);
+    expect([o.tape, writeBudget(o)]).toEqual([ORACLE.tapeStart, 2 ** ORACLE.tapeStart]);
     play(o, 600);
     expect([stalled(o), o.runWrites]).toEqual([true, writeBudget(o)]);
     const alpha = topLabel(o);

@@ -30,8 +30,8 @@ Three completions each; goals are subscripts. Each Challenge's rewards act outsi
 | Recursion Theorem | The first step writes each column's next instruction; then erases each column's last (an empty column halts); then every step writes. A step that changes the machine halts | Ω₁ carries ×2; Halts +2; Halts +2 |
 | Busy Beaver | Ω₁ burns fuel per entry and refuels per carry into the top, then per subscript written; at most 2, 3, 4 instructions; completes once the fuel runs out | Ω₁ tape 0 cells; inner tapes stay 2 cells; top tape 2 cells |
 | Turing Jump | Tape 4 + 2j cells and Ω₁–Ω_j halt on their own entry, j = jumps of the previous run; a Turing Jump run ending on its ceiling leaves j + 1 | Halts +1 each |
-| Kolmogorov Complexity | Tape = one cell per instruction, lengthened in place; at most 2ⁿ, then 2ⁿ⁻⁴, 2ⁿ⁻⁶ subscripts; from the second, the run starts where the last run outside Challenges ended | Kolmogorov runs give Turing Jump one jump; Halts +2; Halting Problem top tape 1 cell |
-| Chaitin's Ω | Ω₁ stops after 2^(15−n), 2^(15−2n), 2^(23−n) entries, n = instructions | Ω decides Ω₁, then Ω₂, in the Halting Problem; Cycles ×10 each |
+| Kolmogorov Complexity | Tape = one cell per instruction, lengthened in place; at most 2ˢ, then 2ˢ⁻⁴, 2ˢ⁻⁶ subscripts on s cells; from the second, the run starts where the last run outside Challenges ended | Kolmogorov runs give Turing Jump one jump; Halts +2; Halting Problem top tape 1 cell |
+| Chaitin's Ω | Ω₁ stops after 2^(15−n), 2^(13−2n), 2^(21−n) entries, n = instructions | Ω decides Ω₁, then Ω₂, in the Halting Problem; Cycles ×10 each |
 
 Real results behind the rules:
 - Halting Problem (Turing 1936): K = {e : φ_e(e)↓}, program e on input e; a run survives only by differing from every ring on its diagonal, as the diagonal machine differs from every machine.

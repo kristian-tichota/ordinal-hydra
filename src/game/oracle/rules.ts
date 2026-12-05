@@ -51,9 +51,9 @@ export function instructionCap(o: Oracle, c: number): number {
   return c === BEAVER ? ORACLE_RULES.beaverInstructions[stage(o, BEAVER)] : Infinity;
 }
 
-/** Returns the subscripts a Kolmogorov Complexity run may write with n instructions. */
-export function writeBudget(o: Oracle, n: number = instructionCount(o)): number {
-  return Math.floor(2 ** (n - ORACLE_RULES.kolmogorovBudget[stage(o, KOLMOGOROV)]));
+/** Returns the subscripts a Kolmogorov Complexity run may write on its tape. */
+export function writeBudget(o: Oracle): number {
+  return Math.floor(2 ** (o.tape - ORACLE_RULES.kolmogorovBudget[stage(o, KOLMOGOROV)]));
 }
 
 /** True when an entry follows α and Kolmogorov's budget allows writing it. */
