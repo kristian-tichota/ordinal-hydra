@@ -401,6 +401,12 @@ export class Controller implements Game {
     this.ui.toast(`Halt · +${gain} State${gain === 1 ? "" : "s"}`, "oracle-halt");
   };
 
+  oracleClose = (): void => {
+    if (!oracle.close(this.s.oracle)) return;
+    this.dirty = true;
+    this.ui.toast("Close · ΩΩ", "oracle-fold");
+  };
+
   setOracleTape = (step: number): void => {
     if (!oracle.retape(this.s.oracle, this.s.oracle.tape + step)) return;
     this.dirty = true;

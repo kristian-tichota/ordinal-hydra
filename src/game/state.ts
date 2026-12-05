@@ -118,6 +118,10 @@ export interface Oracle {
   alpha: X;
   /** Tape-head ink: each subscript step spends 1; it refills at the write rate. */
   ink: number;
+  /** True once the longest tape closed into Ω_Ω: the stage is over. */
+  closed: boolean;
+  /** Tape rank the last run that wrote a subscript ended at. */
+  prior: number;
   labels: X[];
   pos: number[];
   frac: number[];
@@ -132,6 +136,7 @@ export interface Oracle {
   carries: number;
   writes: number;
   runCount: number;
+  /** Subscripts the run wrote. */
   runWrites: number;
 }
 
@@ -213,6 +218,8 @@ export function freshOracle(active = false): Oracle {
     tape: ORACLE.tapeStart,
     alpha: ORACLE.topPlaceholder,
     ink: 0,
+    closed: false,
+    prior: 0,
     labels,
     pos: labels.map((_, i) => (i === labels.length - 1 ? 0 : -1)),
     frac: labels.map(() => 0),

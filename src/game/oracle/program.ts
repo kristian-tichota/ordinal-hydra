@@ -1,11 +1,13 @@
 import { INSTRUCTION_COSTS, INSTRUCTIONS, ORACLE, ORACLE_CHALLENGES } from "../../config";
 import { type X, cmp } from "../../math/extended";
 import type { Oracle } from "../state";
-import { reach, redial, restartRun, topLabel } from "./machine";
+import { BEAVER, CHAITIN, HALTING, JUMP, KOLMOGOROV, RECURSION, reach, redial, topLabel } from "./machine";
+import { programTape, restartRun } from "./run";
 
 /** Multipliers and switches the Program and Challenge rewards apply to the machine. */
 export interface Effects {
   readonly cycles: number;
+  readonly speed: number;
   readonly freqMult: number;
   readonly freqGrowth: number;
   readonly carryMove: number;
@@ -18,30 +20,40 @@ export interface Effects {
   readonly keepStart: boolean;
 }
 
-const HALTING = 1;
-const TIED = 2;
+const NONE: readonly number[] = ORACLE_CHALLENGES.map(() => 0);
+
+/** Returns Challenge c's reward level: its completions, or 0 inside the Halting Problem. */
+function level(o: Oracle, c: number): number {
+  return o.challenge === HALTING ? NONE[c - 1] : o.completions[c - 1];
+}
 
 export function effects(o: Oracle): Effects {
   const [w, m, q] = o.program;
-  const done = o.challenge === HALTING ? [0, 0, 0] : o.completions;
   const rings = o.labels.length;
   const post = o.limit;
   const top = !post || q >= 2 ? ORACLE.dialNodes - 1 : ORACLE.dialNodes;
-  const inner = Math.max(1, ORACLE.innerTape + (post && m >= 3 ? 1 : 0) - (o.challenge === 0 ? done[0] : 0));
-  const tied = o.challenge === TIED;
+  const outside = o.challenge === 0;
+  const halting = level(o, HALTING);
+  const inner = Math.max(1, ORACLE.innerTape + (post && m >= 3 ? 1 : 0) - (outside && halting >= 1 ? 1 : 0));
+  const beaver = level(o, BEAVER);
   return {
-    cycles: (w >= 1 ? 5 : 1) * (w >= 3 ? rings * rings : 1),
+    cycles: (w >= 1 ? 5 : 1) * (w >= 3 ? rings * rings : 1) * 10 ** level(o, CHAITIN),
+    speed: 4 ** level(o, JUMP),
     freqMult: w >= 2 ? 1.7 : ORACLE.freqMult,
     freqGrowth: !post ? ORACLE.tutorialGrowth : w >= 4 ? 3.5 : ORACLE.freqCostGrowth,
-    carryMove: (m >= 4 ? 2 : 1) * 2 ** done[1],
+    carryMove: (m >= 4 ? 2 : 1) * 2 ** level(o, RECURSION),
     firstMove: m >= 1 ? 2 : 1,
-    innerTape: tied ? top : inner,
-    firstTape: tied ? top : post && m >= 2 ? 1 : inner,
-    secondTape: tied ? top : done[2] > 0 ? 1 : inner,
+    innerTape: beaver >= 2 ? 1 : inner,
+    firstTape: beaver >= 3 ? 0 : post && m >= 2 ? 1 : inner,
+    secondTape: beaver >= 1 ? 1 : inner,
     topTape: top,
-    haltBonus: (q >= 1 ? 1 : 0) + (q >= 3 ? 2 : 0),
-    keepStart: q >= 4 && o.challenge === 0,
+    haltBonus: (q >= 1 ? 1 : 0) + (q >= 3 ? 2 : 0) + (halting >= 2 ? 2 : 0) + level(o, KOLMOGOROV),
+    keepStart: q >= 4 && outside,
   };
+}
+
+export function instructionCount(o: Oracle): number {
+  return o.program.reduce((n, d) => n + d, 0);
 }
 
 export function instructionCost(o: Oracle, col: number): number {
@@ -49,14 +61,17 @@ export function instructionCost(o: Oracle, col: number): number {
 }
 
 export function canBuyInstruction(o: Oracle, col: number): boolean {
-  return o.active && o.limit && o.program[col] < INSTRUCTIONS[col].length && o.states >= instructionCost(o, col);
+  return o.active && o.limit && !o.closed && o.program[col] < INSTRUCTIONS[col].length && o.states >= instructionCost(o, col);
 }
 
-/** Writes the next instruction of a column into the Program. */
+/** Writes the next instruction of a column into the Program; in Kolmogorov Complexity the tape lengthens in place. */
 export function buyInstruction(o: Oracle, col: number): boolean {
   if (!canBuyInstruction(o, col)) return false;
   o.states -= instructionCost(o, col);
-  redial(o, () => o.program[col]++);
+  redial(o, () => {
+    o.program[col]++;
+    if (o.challenge === KOLMOGOROV) o.tape = programTape(o);
+  });
   return true;
 }
 
@@ -67,7 +82,7 @@ export function spentStates(o: Oracle): number {
 }
 
 export function canRewrite(o: Oracle): boolean {
-  return o.active && o.limit && spentStates(o) > 0;
+  return o.active && o.limit && !o.closed && spentStates(o) > 0;
 }
 
 /** Clears the Program, returns its States, and restarts the run; a Challenge stays entered. */
@@ -76,6 +91,7 @@ export function rewrite(o: Oracle): boolean {
   o.states += spentStates(o);
   o.program = o.program.map(() => 0);
   restartRun(o);
+  if (o.challenge === KOLMOGOROV) o.tape = programTape(o);
   return true;
 }
 
@@ -90,7 +106,7 @@ export function haltGain(o: Oracle): number {
 }
 
 export function canHalt(o: Oracle): boolean {
-  return o.active && o.limit && o.challenge === 0 && cmp(topLabel(o), haltNeed(o)) >= 0;
+  return o.active && o.limit && !o.closed && o.challenge === 0 && cmp(topLabel(o), haltNeed(o)) >= 0;
 }
 
 /** Halts the machine: grants States and restarts the run. */
@@ -108,14 +124,15 @@ export function challengeGoal(o: Oracle, c: number): X | null {
 }
 
 export function canEnterChallenge(o: Oracle, c: number): boolean {
-  return o.active && o.limit && o.challenge === 0 && challengeGoal(o, c) !== null;
+  return o.active && o.limit && !o.closed && o.challenge === 0 && challengeGoal(o, c) !== null;
 }
 
-/** Restarts the run inside Challenge c. */
+/** Restarts the run inside Challenge c; Kolmogorov Complexity sets the tape to the Program's length. */
 export function enterChallenge(o: Oracle, c: number): boolean {
   if (!canEnterChallenge(o, c)) return false;
   o.challenge = c;
   restartRun(o);
+  if (c === KOLMOGOROV) o.tape = programTape(o);
   return true;
 }
 
@@ -127,7 +144,7 @@ export function exitChallenge(o: Oracle): boolean {
   return true;
 }
 
-/** Completes the active Challenge once its goal ring stands; returns the completed Challenge or 0. */
+/** Completes the active Challenge once its goal stands; returns the completed Challenge or 0. */
 export function checkChallenge(o: Oracle): number {
   const c = o.challenge;
   if (c === 0) return 0;

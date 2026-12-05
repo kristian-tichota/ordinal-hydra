@@ -1,8 +1,8 @@
-import { COLUMNS, INSTRUCTIONS, INSTRUCTION_COSTS, ORACLE_CHALLENGES } from "../../config";
+import { COLUMNS, INSTRUCTIONS, INSTRUCTION_COSTS, ORACLE, ORACLE_CHALLENGES } from "../../config";
 import * as oracle from "../../game/oracle";
 import type { Oracle, State } from "../../game/state";
 import { type X, bigText, html, labelHtml, omega as omegaLabel } from "../../math/extended";
-import { ceiling, tape } from "../../math/tape";
+import { ceiling, tape, tapeReady } from "../../math/tape";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText } from "../dom";
@@ -55,6 +55,9 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
   const tapeSec = section(root, "Label Tape");
   const alphaRow = line(tapeSec.box, "Subscript");
   const tapeNext = faint(line(tapeSec.box, "Next"));
+  const markRow = faint(line(tapeSec.box, "Landmark"));
+  const headRow = line(tapeSec.box, "Head");
+  const priorRow = faint(line(tapeSec.box, "Previous run"));
   const shorter = confirm.button("−", { name: "Shorter tape", act: () => game.setOracleTape(-1), enabled: (s) => oracle.canRetape(s.oracle, s.oracle.tape - 1), resets: RUN });
   const longer = confirm.button("+", { name: "Longer tape", act: () => game.setOracleTape(1), enabled: (s) => oracle.canRetape(s.oracle, s.oracle.tape + 1), resets: RUN });
   const tapeRow = line(tapeSec.box, "Tape", shorter.el, longer.el);
@@ -65,6 +68,8 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
   const limitRow = line(structure.box, "", limitBtn.el);
   const haltBtn = confirm.button("Halt", { name: "Halt", act: () => game.oracleHalt(), enabled: (s) => oracle.canHalt(s.oracle), cls: "gold", resets: RUN });
   const haltRow = line(structure.box, "Halt", haltBtn.el);
+  const closeBtn = confirm.button("Close", { name: "Close", act: () => game.oracleClose(), enabled: (s) => oracle.canClose(s.oracle), cls: "gold", resets: "the stage: the tape closes into Ω_Ω" });
+  const closeRow = line(structure.box, "", closeBtn.el);
 
   const rewriteBtn = confirm.button("Rewrite", { name: "Rewrite", act: () => game.rewrite(), enabled: (s) => oracle.canRewrite(s.oracle), resets: `the Program, ${RUN}` });
   const program = section(root, "Program", rewriteBtn.el);
@@ -104,7 +109,7 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
     update: (s: State) => {
       const o = s.oracle;
       cycleMeter.sample(o.cycles, performance.now());
-      const challenge = o.challenge > 0 ? ` · ${ORACLE_CHALLENGES[o.challenge - 1].name}` : "";
+      const challenge = o.closed ? " · closed" : o.challenge > 0 ? ` · ${ORACLE_CHALLENGES[o.challenge - 1].name}` : "";
       setHtml(machine.value, `${omega(oracle.topLabel(o))}${challenge}`);
       setHtmlOf(cyclesAmt, o.cycles, fmt);
       setHtmlOf(cyclesRate, cycleMeter.rate, gainHtml);
@@ -115,17 +120,26 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
       setToggle(autoBtn, o.auto);
       syncRings(o);
 
-      const next = oracle.nextLabel(o);
+      const next = !o.limit || tapeReady(o.tape) ? oracle.nextLabel(o) : null;
       setShown(nextRow.el, !o.limit && next !== null);
       if (!o.limit && next !== null) setHtml(nextRow.value, `${omega(next)} when ${omega(oracle.topLabel(o))} completes its dial`);
-      setShown(tapeSec.box, o.limit);
-      if (o.limit) {
+      const ready = o.limit && tapeReady(o.tape);
+      setShown(tapeSec.box, ready);
+      if (ready) {
         const list = tape(o.tape);
-        setText(tapeSec.value, `entry ${oracle.tapeRank(o) + 1}/${list.length}`);
+        setText(tapeSec.value, o.closed ? "closed" : `entry ${oracle.tapeRank(o) + 1}/${list.length}`);
         setHtml(alphaRow.value, labelHtml(o.alpha));
+        setShown(tapeNext.el, !o.closed);
         setHtml(tapeNext.value, next === null ? "—" : labelHtml(next));
+        const mark = oracle.landmarkAt(o.alpha);
+        setShown(markRow.el, !o.closed);
+        setText(markRow.value, `${mark.last?.name ?? "—"} → ${mark.next?.name ?? "Ω_Ω"}`);
+        setShown(headRow.el, !o.closed);
+        setText(headRow.value, `${fmt(oracle.writeRate(o))} entries/s`);
+        setShown(priorRow.el, !o.closed && o.prior > 0);
+        setText(priorRow.value, `rank ${o.prior}`);
         setText(tapeRow.value, `${o.tape} cells · ${list.length} entries`);
-        setHtml(ceilRow.value, html(ceiling(o.tape)));
+        setHtml(ceilRow.value, o.closed ? omega(ORACLE.closedLabel) : html(ceiling(o.tape)));
         shorter.update(s);
         longer.update(s);
       }
@@ -136,15 +150,22 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
         setText(limitRow.value, oracle.atEnd(o) ? "" : "when Ω₆ completes its dial");
         limitBtn.update(s);
       }
-      setShown(structure.box, limitOpen || (o.limit && o.challenge === 0));
-      setShown(haltRow.el, o.limit && o.challenge === 0);
+      const closeOpen = o.limit && !o.closed && o.challenge === 0 && o.tape === ORACLE.maxTape;
+      setShown(closeRow.el, closeOpen);
+      if (closeOpen) {
+        setHtml(closeRow.label, `Close → ${omega(ORACLE.closedLabel)}`);
+        setHtml(closeRow.value, oracle.canClose(o) ? "" : `at ${html(ceiling(ORACLE.maxTape))}`);
+        closeBtn.update(s);
+      }
+      setShown(structure.box, limitOpen || (o.limit && !o.closed && o.challenge === 0));
+      setShown(haltRow.el, o.limit && !o.closed && o.challenge === 0);
       if (o.limit) {
         setHtml(haltRow.value, `needs ${omega(oracle.haltNeed(o))} · +${oracle.haltGain(o)}${ICON.states}`);
         haltBtn.update(s);
       }
 
-      setShown(program.box, o.limit);
-      if (!o.limit) return;
+      setShown(program.box, o.limit && !o.closed);
+      if (!o.limit || o.closed) return;
       rewriteBtn.update(s);
       setHtml(program.value, `${fmt(oracle.spentStates(o))} written`);
       setHtmlOf(statesRow.value, o.states, fmt);
@@ -169,13 +190,13 @@ export function machineChallengesPage(game: Game, confirm: Confirm): Page {
     const id = h("span", "chal-id", spec.name);
     const done = h("span", "chal-done pips");
     const dots = spec.goals.map(() => done.appendChild(h("i")));
-    const gain = h("span", "chal-gain", spec.reward);
+    const gain = h("span", "chal-gain");
     const goal = h("span", "chal-goal");
     const enter = confirm.button("Enter", { name: spec.name, act: () => game.enterOracleChallenge(c), enabled: (s) => oracle.canEnterChallenge(s.oracle, c), resets: RUN });
     const exit = button("Exit", () => game.exitOracleChallenge());
     put(el, id, done, gain, goal, enter.el, exit);
     el.appendChild(h("div", "chal-rules", spec.rule));
-    return { el, dots, goal, enter, exit };
+    return { el, dots, gain, goal, enter, exit };
   });
   return {
     root,
@@ -189,6 +210,7 @@ export function machineChallengesPage(game: Game, confirm: Confirm): Page {
         setClass(row.el, "active", o.challenge === c);
         for (let j = 0; j < row.dots.length; j++) setClass(row.dots[j], "won", j < o.completions[i]);
         setText(row.goal, goal === null ? "" : `→ ${bigText(goal)}`);
+        setText(row.gain, ORACLE_CHALLENGES[i].rewards[Math.min(o.completions[i], ORACLE_CHALLENGES[i].rewards.length - 1)]);
         setShown(row.enter.el, o.challenge !== c);
         row.enter.update(s);
         setShown(row.exit, o.challenge === c);

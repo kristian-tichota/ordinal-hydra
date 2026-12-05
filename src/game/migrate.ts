@@ -1,6 +1,6 @@
 import { ORACLE, type PerkId, type Style } from "../config";
 import { type X, cmp, omega } from "../math/extended";
-import { tape, tapeFloor } from "../math/tape";
+import { onTape } from "../math/tape";
 
 const ARENA_REWORK = 8;
 const PERK_SWITCHES: Readonly<Record<string, PerkId>> = { perkAutoMarkup: "autoMarkup", perkAutoShift: "autoShift", perkSmartMax: "smartMax" };
@@ -67,17 +67,22 @@ function isTerm(t: unknown): t is X {
   return Array.isArray(t) && t.every((p) => p !== null && typeof p === "object" && isTerm((p as { l?: unknown }).l) && isTerm((p as { a?: unknown }).a));
 }
 
-/** Restarts a post-Limit Oracle run saved before the label tape or with α off its tape. */
+/** Restarts a post-Limit Oracle run saved before the closing tape or with α off its tape; a closed tape stays closed. */
 function settleTape(raw: unknown): void {
   const o = (raw as { oracle?: Record<string, unknown> } | null)?.oracle;
   if (!o || typeof o !== "object" || o["limit"] !== true) return;
+  if (o["closed"] === true) {
+    o["alpha"] = ORACLE.closedLabel;
+    o["tape"] = ORACLE.maxTape;
+    return;
+  }
   const s = Number(o["tape"]);
   const tapeOk = Number.isInteger(s) && s >= ORACLE.tapeStart && s <= ORACLE.maxTape;
   const alpha = o["alpha"];
   const labels = o["labels"];
   const run = [...ORACLE.startLabels.slice(0, ORACLE.limitKeeps), ORACLE.topPlaceholder];
   const ringsOk = Array.isArray(labels) && labels.length === run.length && labels.every((l: unknown, i) => isTerm(l) && cmp(l, run[i]) === 0);
-  if (tapeOk && ringsOk && isTerm(alpha) && cmp(tape(s)[Math.max(0, tapeFloor(s, alpha))], alpha) === 0) return;
+  if ("closed" in o && tapeOk && ringsOk && isTerm(alpha) && onTape(s, alpha)) return;
   o["tape"] = tapeOk ? s : ORACLE.tapeStart;
   o["alpha"] = omega;
   o["labels"] = run;
@@ -87,6 +92,7 @@ function settleTape(raw: unknown): void {
   o["cycles"] = 0;
   o["runCount"] = 0;
   o["runWrites"] = 0;
+  o["ink"] = 0;
 }
 
 /** Rewrites a parsed older save into the current shape before merging. */

@@ -10,6 +10,7 @@ import { stepOracle } from "./oracle";
 import { stepRecords } from "./records";
 import { NINE, base, eightCapOrd, canMarkup, clockSpeed, double, inAnyChal, challengeGoal, has, hasAleph, functionCount, hasFunction, inChal, inOracle, inVerse, incrementyRateLog, manifoldEffect, markupGain, milestone, ordCap, psiDriftRate, singLevel, dynamicCap, ordPoints, passiveOp, rawDynamicCap, shiftAllowed, shiftCost, tier1Mult, tier2Speed, treeDynamicSpeed } from "./rules";
 import type { State } from "./state";
+import { tape } from "../math/tape";
 import { stepTree } from "./tree";
 import { stepVerse } from "./verse";
 
@@ -268,6 +269,7 @@ export function offline(s: State, now: number): number {
   const elapsed = Math.min(CORE.offlineCapMs, Math.max(0, now - s.lastTick));
   s.lastTick = now;
   if (elapsed < 1000 || !s.settings.offline) return 0;
+  if (inOracle(s) && s.oracle.limit) tape(s.oracle.tape);
   away(s, elapsed);
   return elapsed;
 }
