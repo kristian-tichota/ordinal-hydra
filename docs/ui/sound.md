@@ -13,4 +13,4 @@
 - Voice follows the role: pop is a hydra head, bell is a gain or a result, knock is an opponent's blow or an impact, tick is an interface press, and breath is air or fire.
 - Pitch follows size: a cut head sounds higher the deeper it sits, regrowth stages and falling heads rise step by step.
 - Cues sound for player commands and what they cause: button presses, clicks on the hydra, Markup, puzzle cuts and their verdicts, duel blows, goals and abilities, and toys in the Playground. Every message rings a bell. Automatic purchases, resets, and growth are silent, and no cue plays while the page is hidden.
-- The Sound setting in Options is Off, Low, Medium (default), or High.
+- The Sound setting in Options is Off (default), Low, Medium, or High.
