@@ -122,6 +122,7 @@ Feature: Hydra view
     And every autobuyer and automatic reset sits in one Automation menu, and the Collapse Milestones open as a menu
     And bought upgrades recede while affordable ones carry the action ring
     And the Playground and a played puzzle use the full stage beside the panel
+    And the stage beside the panel holds still while header lines appear, hide, or wrap
     And the Tree tab covers a running duel or puzzle, which returns when the tab closes
     And a puzzle labels its goal, n, and cuts left, and pointing at a head shows what cutting it does
     And Challenges show as a flat list whose rows state rules, reward, goal, and entry without a click, with shared phrases stated once and other Challenges shown as glyphs
