@@ -1,4 +1,5 @@
 import { CHAITIN, HALTING, JUMP, KOLMOGOROV, RECURSION, canEnterChallenge, challengeGoal, enterChallenge, maxTape, omegaGoal, retape, rewriteSteps, runOracle } from "../../src/game/oracle";
+import { ORACLE_RULES } from "../../src/config";
 import type { Oracle } from "../../src/game/state";
 import { CAP, type Hook, build, builds, clone, lengthen, play, tapeFor, total, withProgram } from "./core";
 import { jumpRun, kraftName, kraftPlay, kraftSets, kraftTime, predictRun } from "./policies";
@@ -53,7 +54,8 @@ function tapesFor(o: Oracle, c: number): number[] {
 export function parts(o: Oracle, c: number, farm: readonly number[]): Part[] {
   const all = builds(total(o));
   const out: Part[] = [];
-  const orders: (number[] | null)[] = c === KOLMOGOROV || c === HALTING ? [null, ...ORDERS] : c === JUMP || c === RECURSION ? [null, []] : [null];
+  const lengthens = c === KOLMOGOROV && !ORACLE_RULES.kolmogorovFixed[Math.min(2, o.completions[KOLMOGOROV - 1])];
+  const orders: (number[] | null)[] = lengthens || c === HALTING ? [null, ...ORDERS] : c === JUMP || c === RECURSION ? [null, []] : [null];
   const manuals = c === HALTING ? [false, true] : [false];
   for (const tape of tapesFor(o, c))
     for (const order of orders)

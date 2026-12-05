@@ -86,7 +86,7 @@ describe("oracle machine", () => {
   it("gives the same run for steps of 1/60 s, 2 s, and an offline step", () => {
     const cases: [number[], number, number[], number][] = [
       [[0, 0, 0], HALTING, [0, 1, 1, 0, 0, 1], 5],
-      [[2, 0, 0], RECURSION, [1, 0, 3, 0, 0, 0], 5],
+      [[2, 0, 0], RECURSION, [1, 0, 3, 0, 0, 2], 6],
       [[1, 1, 0], BEAVER, NONE, 4],
     ];
     for (const [program, c, completions, s] of cases) {
@@ -136,12 +136,12 @@ describe("challenges", () => {
   });
 
   it("halts Recursion Theorem when a rewrite changes the machine and survives dead ones", () => {
-    const done = [1, 0, 3, 0, 0, 0];
-    const live = challenge([2, 2, 0], RECURSION, done, 5);
+    const done = [1, 0, 3, 0, 0, 2];
+    const live = challenge([2, 2, 0], RECURSION, done, 6);
     expect([live.sec, live.o.halted]).toEqual([Infinity, CHANGED]);
-    const start = challenge([2, 0, 2], RECURSION, done, 5);
+    const start = challenge([2, 0, 2], RECURSION, done, 6);
     expect([start.sec, start.o.halted]).toEqual([Infinity, CHANGED]);
-    const dead = challenge([2, 0, 0], RECURSION, done, 5);
+    const dead = challenge([2, 0, 0], RECURSION, done, 6);
     expect(dead.sec).toBeLessThan(DAY);
     const empty = challenge([4, 1, 2], RECURSION, [1, 1, 3, 0, 0, 1], 6, 600, false);
     expect([empty.o.halted, empty.o.runWrites]).toEqual([CHANGED, 1]);
