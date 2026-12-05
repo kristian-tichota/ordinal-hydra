@@ -126,7 +126,7 @@ export interface Oracle {
   trail: number[];
   /** Turing Jump runs in a row ending with that run. */
   jumps: number;
-  /** Why the run halted: 0 running, 1 oracle entry, 2 rewrite, 3 no fuel, 4 predicted. */
+  /** Why the run halted: 0 running, 1 oracle, 2 rewrite, 3 fuel, 4 predicted. */
   halted: number;
   /** Halting Problem: machine changes since the last subscript, and passes used from Ω. */
   moves: number;

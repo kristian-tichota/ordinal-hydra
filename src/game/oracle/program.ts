@@ -78,14 +78,14 @@ function speedOf(o: Oracle, fx: Effects): number {
   return fx.speed * fx.freqMult ** Math.min(o.freq[0], fx.freqCap);
 }
 
-/** True when two effects give Ω₁ the same speed, every carry the same moves, every ring the same tape, and runs the same start. */
+/** True when two effects agree on Ω₁'s speed, carry moves, tapes, and where runs start. */
 function sameMotion(o: Oracle, a: Effects, b: Effects): boolean {
   if (speedOf(o, a) !== speedOf(o, b) || a.carryMove !== b.carryMove || a.firstMove !== b.firstMove || a.keepStart !== b.keepStart) return false;
   for (let i = 0; i < a.tapes.length; i++) if (a.tapes[i] !== b.tapes[i]) return false;
   return true;
 }
 
-/** True when the k-th rewrite changes Ω₁'s speed, a carry's moves, a tape, or where runs start. */
+/** True when the k-th rewrite changes Ω₁'s speed, carry moves, a tape, or the start. */
 export function moved(o: Oracle, k: number): boolean {
   return !sameMotion(o, effects(o, k), effects(o, k + 1));
 }
@@ -167,7 +167,7 @@ export function challengeGoal(o: Oracle, c: number): X | null {
   return ORACLE_CHALLENGES[c - 1]?.goals[o.completions[c - 1]] ?? null;
 }
 
-/** Returns the Turing Jump streak the next run would see: broken by a run that already wrote. */
+/** Returns the Turing Jump streak the next run sees; a run that wrote breaks it. */
 export function streak(o: Oracle): number {
   return o.runWrites > 0 ? 0 : o.jumps;
 }

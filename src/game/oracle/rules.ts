@@ -17,7 +17,7 @@ export const CHANGED = 2;
 export const EMPTY = 3;
 export const PREDICTED = 4;
 
-/** A machine change the Halting Problem's Oracle may fail to foresee: Frequency bought, or an instruction changing speed or only carries and tapes. */
+/** Machine changes the Halting Problem's Oracle may miss: Frequency, speed, or carries and tapes. */
 export const FREQUENCY = 0;
 export const SPEED = 1;
 export const SHAPE = 2;
@@ -29,7 +29,7 @@ export function stage(o: Oracle, c: number): number {
   return Math.min(o.completions[c - 1], ORACLE_CHALLENGES[c - 1].goals.length - 1);
 }
 
-/** Returns the rank ring i may not rest on in Turing Jump: its oracle's last entry, 0 for every entry when the oracle's ring never stood on one, or −1. */
+/** Returns the rank Turing Jump forbids ring i: 0 for any, −1 for none. */
 export function forbidden(o: Oracle, i: number): number {
   if (o.challenge !== JUMP || i >= o.labels.length - 1 || !ORACLE_RULES.jumpRings[stage(o, JUMP)].includes(i)) return -1;
   return o.seen[i] ?? 0;
@@ -40,12 +40,12 @@ export function countMove(o: Oracle, kind: number): void {
   if (o.challenge === HALTING && ORACLE_RULES.haltingBlind[stage(o, HALTING)].includes(kind)) o.moves++;
 }
 
-/** True when the next subscript is the one the Halting Problem's Oracle predicted and no pass from Ω is left. */
+/** True when the Halting Problem's Oracle predicted the next subscript and no pass is left. */
 export function predicted(o: Oracle): boolean {
   return o.challenge === HALTING && o.moves === 0 && o.passes >= o.completions[CHAITIN - 1];
 }
 
-/** Settles the Halting Problem's prediction at a write: a pass if needed, then a fresh prediction. */
+/** Settles the Halting Problem's prediction at a write: a pass if needed, then anew. */
 export function predict(o: Oracle): void {
   if (o.challenge !== HALTING) return;
   if (o.moves === 0) o.passes++;
@@ -68,7 +68,7 @@ function comparable(a: number, b: number): boolean {
   return le || ge;
 }
 
-/** Returns the weight Chaitin's Ω adds for the Program halting now: 2^−(n + 1), or 0 for one prefix-related to a counted Program. */
+/** Returns the halting Program's Ω weight: 2^−(n + 1), or 0 when prefix-related. */
 export function omegaWeight(o: Oracle): number {
   if (o.runCount > ORACLE_RULES.chaitinSteps[stage(o, CHAITIN)]) return 0;
   const code = programCode(o.program);
@@ -128,12 +128,12 @@ export function erases(o: Oracle): boolean {
   return ORACLE_RULES.recursionErase[stage(o, RECURSION)];
 }
 
-/** True when the active Challenge fixes the Program for the run: Busy Beaver, and Kolmogorov Complexity at first. */
+/** True when the active Challenge fixes the Program: Busy Beaver and the first Kolmogorov Complexity. */
 export function fixedProgram(o: Oracle): boolean {
   return o.challenge === BEAVER || (o.challenge === KOLMOGOROV && ORACLE_RULES.kolmogorovFixed[stage(o, KOLMOGOROV)]);
 }
 
-/** True when the next subscript step rewrites the Program and the rewrite changes the machine or erases from an empty column. */
+/** True when the next step's rewrite changes the machine or erases from an empty column. */
 export function rewritesHere(o: Oracle): boolean {
   if (o.runWrites >= rewriteSteps(o)) return false;
   const k = o.runWrites;
@@ -159,7 +159,7 @@ export function jumpTape(o: Oracle): number {
   return ORACLE_RULES.jumpTapes[stage(o, JUMP)];
 }
 
-/** Returns the Turing Jump runs in a row a Turing Jump completion needs just before it. */
+/** Returns the Turing Jump runs in a row a Turing Jump completion needs before it. */
 export function jumpChain(o: Oracle): number {
   return ORACLE_RULES.jumpChain[stage(o, JUMP)];
 }

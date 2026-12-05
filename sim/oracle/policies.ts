@@ -5,13 +5,13 @@ import { CAP, build, clone, spentOf, withProgram } from "./core";
 const SAMPLE = 1;
 const FRONTIERS = new Map<string, { o: Oracle; sec: number; how: string }[]>();
 
-/** Applies a purchase plan: up to k instructions of one column, then a Frequency level by hand when manual. */
+/** Applies a purchase plan: up to k instructions of one column, then manual Frequency. */
 function apply(o: Oracle, col: number, k: number, manual: boolean): void {
   for (let n = 0; n < k; n++) if (!buyInstruction(o, col)) return;
   if (manual) buyFreq(o, 0);
 }
 
-/** Makes the fewest purchases the Halting Problem's Oracle cannot foresee: a Frequency level, else one to three instructions of the first column in order that count; false when none does. */
+/** Makes the fewest purchases the Halting Problem's Oracle cannot foresee; false when none exists. */
 export function surprise(o: Oracle, order: readonly number[], manual: boolean): boolean {
   if (o.moves > 0) return true;
   const plans: [number, number][] = [[0, 0]];
@@ -35,7 +35,7 @@ export function surprise(o: Oracle, order: readonly number[], manual: boolean): 
   return false;
 }
 
-/** Plays a Halting Problem run that makes a surprising move before every subscript, waiting for Frequency when manual; returns seconds or Infinity. */
+/** Plays a Halting Problem run with a surprise before every subscript; returns seconds. */
 export function predictRun(x: Oracle, order: readonly number[], manual: boolean, cap = CAP): number {
   const before = x.completions[HALTING - 1];
   let t = 0;
@@ -52,7 +52,7 @@ export function predictRun(x: Oracle, order: readonly number[], manual: boolean,
   return Infinity;
 }
 
-/** Returns the seconds Program p takes to halt and count in Chaitin's Ω from a fresh run, and its weight, on a machine with nothing counted. */
+/** Returns Program p's seconds to halt in a fresh Chaitin's Ω run, and its weight. */
 export function kraftTime(o: Oracle, p: readonly number[], freq: boolean): { sec: number; weight: number } {
   const x = withProgram(o, p, freq);
   if (!enterChallenge(x, CHAITIN)) return { sec: Infinity, weight: 0 };
@@ -70,7 +70,7 @@ export interface Kraft {
   sec: number;
 }
 
-/** Finds the fastest antichains of halting Programs whose weights reach the goal; best first, at most keep. */
+/** Finds the fastest antichains of halting Programs whose weights reach the goal, best first. */
 export function kraftSets(items: { p: number[]; sec: number; weight: number }[], goal: number, keep = 12): Kraft[] {
   const pool = items.filter((x) => x.sec < Infinity && x.weight > 0).sort((a, b) => b.weight - a.weight || a.sec - b.sec);
   const out: Kraft[] = [];
@@ -94,7 +94,7 @@ export function kraftSets(items: { p: number[]; sec: number; weight: number }[],
   return out.sort((a, b) => a.sec - b.sec).slice(0, keep);
 }
 
-/** Plays an antichain in Chaitin's Ω: each Program written in turn halts once; returns seconds and the machine after the completion. */
+/** Plays an antichain in Chaitin's Ω, each Program halting once; returns seconds and machine. */
 export function kraftPlay(o: Oracle, set: number[][], freq: boolean): { sec: number; o: Oracle } {
   const x = withProgram(o, [0, 0, 0], freq);
   const before = x.completions[CHAITIN - 1];
@@ -117,7 +117,7 @@ export function kraftPlay(o: Oracle, set: number[][], freq: boolean): { sec: num
 /** Names an antichain. */
 export const kraftName = (k: Kraft): string => `Ω {${k.set.map(build).join(", ")}}`;
 
-/** Ends a run at a chosen moment as the next run's oracle: samples its ring trail and returns the distinct trails with the seconds to each. */
+/** Samples a run's distinct ring trails, each a possible oracle, with the seconds to each. */
 export function trails(x: Oracle, span: number): { trail: number[]; sec: number; o: Oracle }[] {
   const seen = new Map<string, { trail: number[]; sec: number; o: Oracle }>();
   for (let t = 0; t < span; t += SAMPLE) {
@@ -133,7 +133,7 @@ export function trails(x: Oracle, span: number): { trail: number[]; sec: number;
   return [...out];
 }
 
-/** Lists oracle runs ended at chosen moments, cached per machine: outside, Busy Beaver, and Halting Problem runs, then Turing Jump runs as the chain needs. */
+/** Lists candidate oracle runs: outside, Busy Beaver, Halting Problem, then chained Turing Jump runs. */
 function oracles(o: Oracle, preps: readonly number[][]): { o: Oracle; sec: number; how: string }[] {
   const need = jumpChain(o);
   const key = `${o.completions.join("")}:${o.states + spentOf(o.program)}`;
@@ -181,7 +181,7 @@ function oracles(o: Oracle, preps: readonly number[][]): { o: Oracle; sec: numbe
   return frontier;
 }
 
-/** Plays a Turing Jump completion with build p after oracle runs ended at chosen moments: an outside run, then Turing Jump runs as the chain needs; returns seconds and the machine. */
+/** Plays a Turing Jump completion with build p after the best oracle runs; returns seconds. */
 export function jumpRun(o: Oracle, p: readonly number[], freq: boolean, preps: readonly number[][], cap = CAP): { sec: number; o: Oracle; how: string } {
   const fail = { sec: Infinity, o, how: "" };
   const frontier = oracles(o, preps);

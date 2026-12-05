@@ -49,7 +49,7 @@ function tapesFor(o: Oracle, c: number): number[] {
   return out;
 }
 
-/** Splits Challenge c's search on a machine into parts: plain entry, and the moves a rule invites. */
+/** Splits Challenge c's search into parts: plain entry and the moves its rule invites. */
 export function parts(o: Oracle, c: number, farm: readonly number[]): Part[] {
   const all = builds(total(o));
   const out: Part[] = [];
@@ -106,7 +106,7 @@ export function playTry(o0: Oracle, c: number, p: readonly number[], part: Omit<
   return { ...base, sec, o: x };
 }
 
-/** Runs a Recursion Theorem machine with Frequency off until its rewrite steps are written, then on; returns seconds. */
+/** Runs Recursion Theorem with Frequency off until the rewrite ends; returns seconds. */
 function holdFrequency(o: Oracle, cap: number): number {
   const auto = o.auto;
   o.auto = false;

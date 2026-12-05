@@ -22,7 +22,7 @@ export function maxTape(o: Oracle): number {
   return Math.min(ORACLE.maxTape, ORACLE.tapeStart + Math.floor(done / ORACLE.tapeEvery));
 }
 
-/** Returns the subscript a run starts at: ω, or ψ(Ω) with Q4 below the longest tape outside Challenges but Kolmogorov Complexity. */
+/** Returns a run's start: ψ(Ω) with Q4 below 10 cells, outside Challenges but Kolmogorov. */
 export function startLabel(o: Oracle): X {
   return effects(o).keepStart && (o.challenge === 0 || o.challenge === KOLMOGOROV) && o.tape < ORACLE.maxTape ? ORACLE.marks[0] : omega;
 }
@@ -37,7 +37,7 @@ function clearRun(o: Oracle): void {
   o.runCount = 0;
 }
 
-/** Records a run that wrote a subscript as the next run's oracle: its rank, ring ranks, and Turing Jump streak. */
+/** Records a run that wrote as the next oracle: rank, ring ranks, Turing Jump streak. */
 export function record(o: Oracle): void {
   if (o.limit && !o.closed && o.runWrites > 0) {
     o.prior = tapeRank(o);
@@ -133,7 +133,7 @@ export function buyFreq(o: Oracle, i: number): boolean {
   return true;
 }
 
-/** Buys Ω₁ Frequency until none is affordable; a purchase is a move in the Halting Problem. */
+/** Buys Ω₁ Frequency until none is affordable; counts as a Halting Problem move. */
 export function buyFreqMax(o: Oracle): number {
   if (!o.active || o.closed) return 0;
   const fx = effects(o);

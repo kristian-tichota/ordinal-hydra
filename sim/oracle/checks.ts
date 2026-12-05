@@ -22,7 +22,7 @@ export function bestReplay(o: Oracle, c: number, tries: Try[], farm: readonly nu
 
 const slim = (tries: Try[]): Try[] => tries.filter((x) => x.sec <= CAP).slice(0, TOP).map((x) => ({ ...x, o: undefined as unknown as Oracle }));
 
-/** Returns a copy with Challenge x's completions lowered to level, the difference moved to Challenges whose rewards only add Halt States, so the tape cap stays. */
+/** Lowers Challenge x to level, moving the rest to Halt-only rewards at equal tape cap. */
 function substitute(o: Oracle, x: number, level: number, keep: number): Oracle | null {
   const y = clone(o);
   let moved = y.completions[x - 1] - level;
@@ -35,7 +35,7 @@ function substitute(o: Oracle, x: number, level: number, keep: number): Oracle |
   return moved > 0 ? null : y;
 }
 
-/** Lists the earlier rewards each completion needs: searched again with one level, then every level, of another Challenge moved to Halt-only rewards. */
+/** Lists the earlier rewards each completion needs, by substituting Halt-only rewards for them. */
 export async function needs(steps: Step[], log: (s: string) => void): Promise<void> {
   log("\nDependencies (each completion searched again with one level, then all levels, of another Challenge's rewards swapped for Halt-only rewards at the same tape cap; listed when nothing finishes within 7 days):");
   const rows = await Promise.all(

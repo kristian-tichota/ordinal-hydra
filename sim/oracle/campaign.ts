@@ -57,7 +57,7 @@ function essential(finish: Try[]): string {
   return finish.length ? lo.map((l, col) => (l === hi[col] ? `${"WMQ"[col]}${l}` : `${"WMQ"[col]}${l}–${hi[col]}`)).join(" ") : "—";
 }
 
-/** Summarizes the tries of one completion: best, finishers, what they share, and the plain, farming, and full builds. */
+/** Summarizes one completion's tries: best, finishers, shared build, plain, farming, and full builds. */
 export function summary(c: number, o: Oracle, tries: Try[], farmBuild: readonly number[]): string {
   const best = tries[0];
   const finish = tries.filter((x) => x.sec <= CAP);

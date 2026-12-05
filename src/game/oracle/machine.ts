@@ -86,7 +86,7 @@ function rankOf(o: Oracle, ds: readonly Dial[], i: number, top: X): number {
   return usable(ds[i], i === o.labels.length - 1 ? ZERO : top).rank[o.pos[i]];
 }
 
-/** Returns every inner ring's last non-empty rank in the run: the oracle a Turing Jump run reads. */
+/** Returns each inner ring's last non-empty rank: the oracle a Turing Jump run reads. */
 export function ringRanks(o: Oracle): number[] {
   if (o.limit) return o.trail.slice(0, o.labels.length - 1);
   const ds = dialsOf(o);
@@ -217,7 +217,7 @@ function toTop(o: Oracle, ds: readonly Dial[], fx: Effects): number {
   return Math.max(1, need);
 }
 
-/** True when count steps of step entries from rank r rest on rank k, or on any entry for k = 0. */
+/** True when count steps of step entries from r rest on rank k (0: any). */
 function restsOn(r: number, step: number, count: number, size: number, k: number): boolean {
   if (k >= size || count <= 0) return false;
   const s = step % size;
@@ -228,7 +228,7 @@ function restsOn(r: number, step: number, count: number, size: number, k: number
   return false;
 }
 
-/** Returns the last non-empty rank a ring rested on after count steps of step entries ending at rank at. */
+/** Returns a ring's last non-empty rank after count steps of step entries ending at at. */
 function lastEntry(step: number, count: number, size: number, at: number, was: number): number {
   if (at > 0 || count <= 0) return at > 0 ? at : was;
   const s = step % size;
@@ -351,7 +351,7 @@ function topMoves(o: Oracle, fx: Effects, c: number): void {
   }
 }
 
-/** Advances the machine sec seconds in event order; stops at a halt, stall, goal, or, if asked, a write. */
+/** Advances the machine sec seconds in event order; stops at halt, stall, goal, or write. */
 export function stepMachine(o: Oracle, sec: number, toWrite = false): OracleTick {
   TICK.carried = 0;
   TICK.built = 0;
