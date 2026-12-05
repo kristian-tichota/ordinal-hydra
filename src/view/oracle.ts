@@ -1,6 +1,6 @@
 import { Container, Graphics, Text } from "pixi.js";
 import { SOLARIZED } from "../config";
-import { atEnd, dialTurn, dialsOf, effects, ringLabel, ringSpeed, topLabel, usableOf } from "../game/oracle";
+import { atEnd, dialTurn, dialsOf, effects, ringLabel, ringSize, ringSpeed, topLabel } from "../game/oracle";
 import type { Oracle } from "../game/state";
 import { type X, bigText } from "../math/extended";
 import type { Box } from "../ui/contract";
@@ -36,8 +36,6 @@ const CABLE_RIBS = 40;
 const TRICKLE_COUNT = 8;
 const MAX_RINGS = 9;
 const MAX_TICKS = 48;
-const HALTING = 1;
-const TIED = 2;
 const BEAVER = 3;
 const RING_TEXT = new WeakMap<X, string>();
 
@@ -517,15 +515,14 @@ export class OracleShow {
     const n = Math.min(MAX_RINGS, o.labels.length);
     this.ringCount = n;
     this.visualTime += dt;
-    const fixed = o.challenge === HALTING;
-    const silent = o.challenge === TIED;
+    const fixed = o.halted !== 0 || o.closed;
     if (!fixed) this.spin += dt;
     const ds = dialsOf(o);
     const fx = effects(o);
     const ended = atEnd(o);
     let carried = 0;
     for (let i = 0; i < n; i++) {
-      const size = Math.max(1, usableOf(o, ds, i).size);
+      const size = Math.max(1, ringSize(o, ds, i));
       this.turns[i] = dialTurn(o, ds, i);
       this.rates[i] = (ringSpeed(o, i, fx) + carried * fx.carryMove) / size;
       this.sizes[i] = size;
@@ -564,7 +561,7 @@ export class OracleShow {
       const revRate = this.rates[idx];
       const wrapped = prev >= 0 && phase < prev - 0.35;
       const streamDue = revRate >= FLOW_LO && this.carryCooldowns[idx] <= 0;
-      if ((wrapped || streamDue) && this.carries.length < MAX_CARRIES && !(silent && k < n - 1)) {
+      if ((wrapped || streamDue) && this.carries.length < MAX_CARRIES) {
         this.carries.push({ ring: k, t: 0 });
         this.carryCooldowns[idx] = revRate >= FLOW_LO ? Math.max(0.32, 0.9 / (1 + Math.log10(1 + revRate))) : 0.14;
       }
@@ -802,7 +799,7 @@ export class OracleShow {
         const isOuter = k === n;
         const phase = this.turns[k - 1];
         const flow = flowOf(k);
-        const quiet = silent && !isOuter ? 0.25 : 1;
+        const quiet = 1;
         const arcCol = k === 1 ? SOLARIZED.blue : isOuter ? SOLARIZED.cyan : SOLARIZED.violet;
         const charge = quiet * (flow > 0.4 ? 0.55 + 0.35 * Math.sin(this.visualTime * 3.4 + k * 1.1) : smoothstep(0.65, 0.99, phase));
         const rx = this.cx + r;

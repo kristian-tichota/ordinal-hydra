@@ -1,9 +1,10 @@
-import { ORACLE } from "../../config";
+import { ORACLE, ORACLE_RULES } from "../../config";
 import { type X, cmp, omega } from "../../math/extended";
 import { ceiling, tape, tapeFloor, tapeReady } from "../../math/tape";
 import type { Oracle } from "../state";
-import { CHAITIN, HALTING, JUMP, KOLMOGOROV, atCeiling, atEnd, nextLabel, tapeRank } from "./machine";
+import { atCeiling, atEnd, nextLabel, ringSpeed, tapeRank } from "./machine";
 import { type Effects, effects, instructionCount } from "./program";
+import { HALTING, JUMP, KOLMOGOROV, RUNNING, jumpTape, stage, startFuel } from "./rules";
 
 export function canLimit(o: Oracle): boolean {
   return o.active && !o.limit && nextLabel(o) === null && atEnd(o);
@@ -12,6 +13,13 @@ export function canLimit(o: Oracle): boolean {
 /** Returns the rings a run uses after the Limit: the clock rings and the top placeholder. */
 export function baseLabels(): X[] {
   return [...ORACLE.startLabels.slice(0, ORACLE.limitKeeps), ORACLE.topPlaceholder];
+}
+
+/** Returns the longest label tape a run outside Kolmogorov Complexity and Turing Jump may walk: one more cell per three completions. */
+export function maxTape(o: Oracle): number {
+  let done = 0;
+  for (const n of o.completions) done += n;
+  return Math.min(ORACLE.maxTape, ORACLE.tapeStart + Math.floor(done / ORACLE.tapeEvery));
 }
 
 /** Returns the subscript a run starts at: ω, or with Q4 ψ(Ω), raised to ψ(Ω_ω) by the third Halting Problem reward. */
@@ -29,32 +37,33 @@ function clearRun(o: Oracle): void {
   o.runCount = 0;
 }
 
-/** Restarts the run at the tape start: entries, Frequency, Cycles, and α reset; the tape keeps its length; a run that wrote a subscript leaves its rank as the prior. */
-export function restartRun(o: Oracle): void {
-  if (o.limit && !o.closed && o.runWrites > 0) o.prior = tapeRank(o);
-  clearRun(o);
-  o.alpha = startLabel(o);
+/** Returns the jumps a finished run leaves its successor: a Turing Jump run ending on its ceiling adds one to its oracle's; after the first Kolmogorov Complexity reward a Kolmogorov run leaves one. */
+function jumpsLeft(o: Oracle): number {
+  if (o.challenge === JUMP) return cmp(o.alpha, ceiling(o.tape)) === 0 ? o.jumps + 1 : 0;
+  return o.challenge === KOLMOGOROV && o.completions[KOLMOGOROV - 1] >= 1 ? 1 : 0;
+}
+
+/** Records a run that wrote a subscript as the oracle of the next: its tape rank and jumps. */
+export function record(o: Oracle): void {
+  if (o.limit && !o.closed && o.runWrites > 0) {
+    o.prior = tapeRank(o);
+    o.last = o.alpha;
+    o.jumps = jumpsLeft(o);
+  }
   o.runWrites = 0;
-  o.ink = 0;
-  if (o.challenge === KOLMOGOROV) o.tape = programTape(o);
 }
 
-/** Returns the States a Chaitin's Ω halt spends: 2 to the Program's instruction count. */
-export function haltPrice(o: Oracle): number {
-  return 2 ** instructionCount(o);
-}
-
-/** Halts a Chaitin's Ω run on a carry into the top: spends States, writes α's next entry, and clears the run; false without States, ink, or entry. */
-export function chaitinHalt(o: Oracle): boolean {
-  const next = nextLabel(o);
-  const price = haltPrice(o);
-  if (next === null || o.ink < 1 || o.states < price) return false;
-  o.alpha = next;
-  o.ink -= 1;
-  o.states -= price;
-  o.runWrites++;
+/** Restarts the run at the tape start: entries, Frequency, Cycles, and α reset; Challenges set their tapes and fuel. */
+export function restartRun(o: Oracle): void {
+  record(o);
   clearRun(o);
-  return true;
+  o.halted = RUNNING;
+  if (o.challenge === KOLMOGOROV) o.tape = programTape(o);
+  else if (o.challenge === JUMP) o.tape = jumpTape(o.jumps);
+  else if (o.limit) o.tape = Math.min(o.tape, maxTape(o));
+  o.alpha = o.limit ? startLabel(o) : ORACLE.topPlaceholder;
+  if (o.challenge === KOLMOGOROV && ORACLE_RULES.kolmogorovStart[stage(o, KOLMOGOROV)]) o.alpha = tape(o.tape)[Math.max(tapeFloor(o.tape, omega), tapeFloor(o.tape, o.last))];
+  o.fuel = startFuel(o);
 }
 
 /** Returns the label tape length the Kolmogorov Complexity rule sets: the Program's instruction count, within the tape range. */
@@ -63,14 +72,15 @@ export function programTape(o: Oracle): number {
 }
 
 export function canRetape(o: Oracle, s: number): boolean {
-  return o.active && o.limit && !o.closed && o.challenge !== KOLMOGOROV && s !== o.tape && s >= ORACLE.tapeStart && s <= ORACLE.maxTape && tapeReady(s);
+  return o.active && o.limit && !o.closed && o.challenge !== KOLMOGOROV && o.challenge !== JUMP && s !== o.tape && s >= ORACLE.tapeStart && s <= maxTape(o) && tapeReady(s);
 }
 
 /** Sets the label tape length and restarts the run at the tape start. */
 export function retape(o: Oracle, s: number): boolean {
   if (!canRetape(o, s)) return false;
-  restartRun(o);
+  record(o);
   o.tape = s;
+  restartRun(o);
   return true;
 }
 
@@ -81,11 +91,11 @@ export function tapeFor(target: X): number {
   return s;
 }
 
-/** Folds Ω₄ to Ω₆ into Ω_ω, opens the Program, and grants a State. */
+/** Folds Ω₄ to Ω₆ into Ω_ω, opens the Program, and grants its first States. */
 export function limit(o: Oracle): boolean {
   if (!canLimit(o)) return false;
   o.limit = true;
-  o.states += 1;
+  o.states += ORACLE.limitStates;
   restartRun(o);
   return true;
 }
@@ -95,9 +105,9 @@ export function closeWrites(): number {
   return tape(ORACLE.maxTape).length - 1 - tapeFloor(ORACLE.maxTape, omega);
 }
 
-/** True when a run that wrote every entry of the longest tape from ω stands on its ceiling. */
+/** True when a run that wrote every entry of the longest tape from ω stands on its ceiling; the longest tape needs every completion. */
 export function canClose(o: Oracle): boolean {
-  return o.active && o.limit && !o.closed && o.challenge === 0 && o.tape === ORACLE.maxTape && tapeReady(o.tape) && o.runWrites >= closeWrites() && atCeiling(o);
+  return o.active && o.limit && !o.closed && o.challenge === 0 && o.tape === ORACLE.maxTape && maxTape(o) === ORACLE.maxTape && tapeReady(o.tape) && o.runWrites >= closeWrites() && atCeiling(o);
 }
 
 /** Closes the longest tape at its ceiling: the top ring becomes Ω_Ω and the stage ends. */
@@ -110,18 +120,13 @@ export function close(o: Oracle): boolean {
   return true;
 }
 
-/** True unless the active Challenge turns Frequency off: Turing Jump, Kolmogorov Complexity, and Chaitin's Ω. */
-export function frequencyOn(o: Oracle): boolean {
-  return o.challenge !== JUMP && o.challenge !== KOLMOGOROV && o.challenge !== CHAITIN;
-}
-
 /** Returns the Cycle cost of ring i's next Frequency level. */
 export function freqCost(o: Oracle, i: number, fx: Effects = effects(o)): number {
   return ORACLE.freqCost * ORACLE.freqCostRing ** i * fx.freqGrowth ** o.freq[i];
 }
 
 export function canBuyFreq(o: Oracle, i: number): boolean {
-  return o.active && !o.closed && frequencyOn(o) && i === 0 && o.cycles >= freqCost(o, i);
+  return o.active && !o.closed && i === 0 && o.freq[0] < effects(o).freqCap && o.cycles >= freqCost(o, i);
 }
 
 export function buyFreq(o: Oracle, i: number): boolean {
@@ -133,15 +138,26 @@ export function buyFreq(o: Oracle, i: number): boolean {
 
 /** Buys Ω₁ Frequency until none is affordable. */
 export function buyFreqMax(o: Oracle): number {
-  if (!o.active || o.closed || !frequencyOn(o)) return 0;
+  if (!o.active || o.closed) return 0;
   const fx = effects(o);
   let bought = 0;
   for (let guard = 0; guard < 10_000; guard++) {
     const cost = freqCost(o, 0, fx);
-    if (!Number.isFinite(cost) || o.cycles < cost) return bought;
+    if (!Number.isFinite(cost) || o.cycles < cost || o.freq[0] >= fx.freqCap) return bought;
     o.cycles -= cost;
     o.freq[0]++;
     bought++;
   }
   return bought;
+}
+
+/** Returns the seconds until the next Frequency level is affordable from Ω₁'s Cycles, or Infinity. */
+export function untilFreq(o: Oracle): number {
+  if (!o.limit || o.closed) return Infinity;
+  const fx = effects(o);
+  if (o.freq[0] >= fx.freqCap) return Infinity;
+  const short = freqCost(o, 0, fx) - o.cycles;
+  if (short <= 0) return 0;
+  const rate = ringSpeed(o, 0, fx) * fx.cycles;
+  return rate > 0 ? short / rate : Infinity;
 }

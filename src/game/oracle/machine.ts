@@ -1,32 +1,36 @@
-import { INSTRUCTIONS, ORACLE } from "../../config";
-
+import { ORACLE } from "../../config";
 import { type Dial, dial, floorIndex, usable } from "../../math/dial";
 import { type X, ZERO, add, cmp, psi } from "../../math/extended";
 import { relabel, tape, tapeFloor } from "../../math/tape";
 import type { Oracle } from "../state";
 import { type Effects, effects } from "./program";
-import { chaitinHalt, restartRun } from "./run";
+import { CHANGED, DIAGONAL, EMPTY, RUNNING, diagonalRing, fuelLeft, goalStands, refuel, rewritesHere, writable } from "./rules";
 
-/** Events of one step, for the machine view and the solver. */
+/** Events of one step, for the machine view and the solver; rest is the time left when the run stopped early. */
 export interface OracleTick {
   carried: number;
   built: number;
   halted: boolean;
+  rest: number;
 }
 
-export const HALTING = 1;
-export const RECURSION = 2;
-export const BEAVER = 3;
-export const JUMP = 4;
-export const KOLMOGOROV = 5;
-export const CHAITIN = 6;
-const MAX_STEP = 2 ** 52;
-const INSTRUCTION_DEPTH = INSTRUCTIONS[0].length;
+const TICK: OracleTick = { carried: 0, built: 0, halted: false, rest: 0 };
+const MAX_EVENTS = 4_000_000;
+const MAX_MOVE = 2 ** 52;
+const DIALS = new Map<number, Dial[]>();
 
-/** Returns every ring's dial at its tape length. */
+/** Returns ring i's tape length among n rings: Ω₁, Ω₂, the other inner rings, and the top. */
+function tapeAt(fx: Effects, i: number, n: number): number {
+  return i === n - 1 ? fx.tapes[3] : i < 2 ? fx.tapes[i] : fx.tapes[2];
+}
+
+/** Returns every ring's dial at its tape length, cached by ring count and tape lengths. */
 export function dialsOf(o: Oracle, fx: Effects = effects(o)): Dial[] {
-  const top = o.labels.length - 1;
-  return o.labels.map((l, i) => dial(l, o.labels, i === top ? fx.topTape : i === 0 ? fx.firstTape : i === 1 ? fx.secondTape : fx.innerTape));
+  const n = o.labels.length;
+  const key = ((((n * 16 + fx.tapes[0]) * 16 + fx.tapes[1]) * 16 + fx.tapes[2]) * 16 + fx.tapes[3]) * 2 + (o.limit ? 1 : 0);
+  let ds = DIALS.get(key);
+  if (!ds) DIALS.set(key, (ds = o.labels.map((l, i) => dial(l, o.labels, tapeAt(fx, i, n)))));
+  return ds;
 }
 
 export function topIndex(o: Oracle): number {
@@ -68,46 +72,49 @@ export function oracleTerm(o: Oracle): X {
   return o.limit ? relabel([psi(ZERO, a)], ORACLE.topPlaceholder, o.alpha) : [psi(ZERO, a)];
 }
 
-/** Returns ring i's usable entries: inner rings under the top entry. */
+/** Returns ring i's usable entries: inner rings under the top entry; size counts an inner ring's empty place. */
 export function usableOf(o: Oracle, ds: readonly Dial[], i: number): { order: Int32Array; rank: Int32Array; size: number } {
   const top = topIndex(o);
   const u = i === top ? usable(ds[i], ZERO) : usable(ds[i], entryOf(o, ds, top));
   return { order: u.order, rank: u.rank, size: i === top ? u.order.length : u.order.length + 1 };
 }
 
+/** Returns ring i's rank: 0 on the empty place, else its usable entry's place from 1. */
+function rankOf(o: Oracle, ds: readonly Dial[], i: number, top: X): number {
+  if (o.pos[i] < 0) return 0;
+  return usable(ds[i], i === o.labels.length - 1 ? ZERO : top).rank[o.pos[i]];
+}
+
+/** Returns ring i's usable size without allocating: the top's entries, or an inner ring's entries and empty place. */
+export function ringSize(o: Oracle, ds: readonly Dial[], i: number): number {
+  const top = o.labels.length - 1;
+  return i === top ? usable(ds[i], ZERO).order.length : usable(ds[i], entryOf(o, ds, top)).order.length + 1;
+}
+
 /** Returns ring i's place on its dial as a fraction of a turn. */
 export function dialTurn(o: Oracle, ds: readonly Dial[], i: number): number {
-  const u = usableOf(o, ds, i);
-  const top = i === topIndex(o);
-  const r = o.pos[i] < 0 ? 0 : Math.max(0, u.rank[o.pos[i]] - (top ? 1 : 0));
-  return Math.min(1, (r + o.frac[i]) / Math.max(1, top ? u.size - 1 : u.size));
+  const top = i === o.labels.length - 1;
+  const size = ringSize(o, ds, i);
+  const r = Math.max(0, rankOf(o, ds, i, entryOf(o, ds, o.labels.length - 1)) - (top ? 1 : 0));
+  return Math.min(1, (r + (i === 0 ? o.frac[0] : 0)) / Math.max(1, top ? size - 1 : size));
 }
 
 /** True when the top ring stands on its last entry. */
 export function atEnd(o: Oracle): boolean {
   const ds = dialsOf(o);
-  const top = topIndex(o);
-  const u = usableOf(o, ds, top);
-  return u.rank[o.pos[top]] === u.size;
+  const u = usable(ds[topIndex(o)], ZERO);
+  return u.rank[o.pos[topIndex(o)]] === u.order.length;
 }
 
-/** Returns ring i's own speed in entries per second: Ω₁ turns by itself; in the Halting Problem the top crawls, in Turing Jump it alone turns, at the prior. */
+/** Returns Ω₁'s speed in entries per second; no other ring turns by itself. */
 export function ringSpeed(o: Oracle, i: number, fx: Effects = effects(o)): number {
-  if (o.closed) return 0;
-  const top = i === topIndex(o);
-  if (o.challenge === JUMP) return top ? o.prior * ORACLE.jumpScale : 0;
-  if (i === 0) return ORACLE.baseSpeed * fx.speed * fx.freqMult ** o.freq[0];
-  return o.challenge === HALTING && top ? ORACLE.baseSpeed / ORACLE.haltRatio : 0;
+  if (o.closed || i !== 0 || o.halted !== RUNNING) return 0;
+  return ORACLE.baseSpeed * fx.speed * fx.freqMult ** Math.min(o.freq[0], fx.freqCap);
 }
 
-/** Returns Cycles per entry on ring i. */
+/** Returns Cycles per entry on ring i: before the Limit every ring pays; after it Ω₁ alone. */
 export function cyclesPerEntry(o: Oracle, i: number, fx: Effects = effects(o)): number {
-  return ORACLE.cycleRing ** i * fx.cycles;
-}
-
-/** Returns the subscripts the tape head writes per second: ×3 for each completion every Challenge has. */
-export function writeRate(o: Oracle): number {
-  return ORACLE.writeRate * ORACLE.roundRate ** Math.min(...o.completions);
+  return (o.limit ? (i === 0 ? 1 : 0) : ORACLE.cycleRing ** i) * fx.cycles;
 }
 
 /** Returns the label the top ring's completed dial writes next: a new ring, or α's next tape entry; null at the end. */
@@ -125,8 +132,8 @@ export function redial(o: Oracle, change: () => void): void {
   const before = dialsOf(o);
   const labels = o.labels.slice();
   const terms = o.labels.map((_, i) => entryOf(o, before, i));
-  const frac = o.frac.slice();
   const freq = o.freq.slice();
+  const frac = o.frac[0];
   change();
   const after = dialsOf(o);
   const top = o.labels.length - 1;
@@ -135,14 +142,20 @@ export function redial(o: Oracle, change: () => void): void {
     const t = was[i] < 0 ? ZERO : terms[was[i]];
     return t.length === 0 ? (i === top ? 0 : -1) : floorIndex(after[i], t);
   });
-  o.frac = was.map((w) => (w < 0 ? 0 : frac[w]));
+  o.frac = o.labels.map((_, i) => (i === 0 ? frac : 0));
   o.freq = was.map((w) => (w < 0 ? 0 : freq[w]));
   const own = usable(after[top], ZERO);
   while (o.pos[top] > 0 && own.rank[o.pos[top]] < 0) o.pos[top]--;
   o.pos[top] = Math.max(0, o.pos[top]);
-  const topEntry = entryOf(o, after, top);
+  settle(o, after);
+}
+
+/** Moves every inner ring down to an entry usable under the top entry. */
+function settle(o: Oracle, ds: readonly Dial[]): void {
+  const top = o.labels.length - 1;
+  const topEntry = entryOf(o, ds, top);
   for (let i = 0; i < top; i++) {
-    const u = usable(after[i], topEntry);
+    const u = usable(ds[i], topEntry);
     while (o.pos[i] >= 0 && u.rank[o.pos[i]] < 0) o.pos[i]--;
   }
 }
@@ -158,7 +171,6 @@ export function growRing(o: Oracle): boolean {
     o.pos.fill(-1, 0, was);
     o.frac.fill(0, 0, was);
     o.pos[was] = 0;
-    o.frac[was] = 0;
     return true;
   }
   redial(o, () => o.labels.push(next));
@@ -169,81 +181,201 @@ export function growRing(o: Oracle): boolean {
 
 /** True after the Limit while α stands on its tape's ceiling and the top ring on its last entry. */
 export function atCeiling(o: Oracle): boolean {
-  return o.limit && !o.closed && nextLabel(o) === null && (o.challenge === CHAITIN || atEnd(o));
+  return o.limit && !o.closed && nextLabel(o) === null && atEnd(o);
 }
 
-/** True after the Limit while the top ring waits on its last entry: α stands on the ceiling, or the tape head has no ink. */
+/** True while the top ring waits on its last entry: the run cannot write its next subscript, or the tutorial waits for the Limit. */
 export function stalled(o: Oracle): boolean {
-  return o.limit && (o.closed || (o.challenge !== CHAITIN && atEnd(o) && (o.ink < 1 || nextLabel(o) === null)));
+  if (!o.limit) return nextLabel(o) === null && atEnd(o);
+  return o.closed || (atEnd(o) && !writable(o));
 }
 
-/** Returns Ω₁'s entry budget left in Busy Beaver, else Infinity. */
-function budget(o: Oracle): number {
-  if (o.challenge !== BEAVER) return Infinity;
-  return Math.max(0, ORACLE.beaverCounts[Math.min(o.completions[BEAVER - 1], ORACLE.beaverCounts.length - 1)] - o.runCount);
+/** Returns the moves one carry gives ring i. */
+function moveOf(fx: Effects, i: number): number {
+  return i === 1 ? fx.carryMove * fx.firstMove : fx.carryMove;
 }
 
-/** Advances every ring by own speed and carries; a completed top dial builds the next ring. */
-export function stepMachine(o: Oracle, sec: number): OracleTick {
-  const out: OracleTick = { carried: 0, built: 0, halted: false };
-  if (!(sec > 0)) return out;
-  if (o.limit) o.ink = Math.min(o.ink + writeRate(o) * sec, 1 + writeRate(o) * sec);
-  if (stalled(o)) return out;
-  const fx = effects(o);
-  const ds = dialsOf(o, fx);
+/** Returns Ω₁'s entries until the next carry reaches the top ring. */
+function toTop(o: Oracle, ds: readonly Dial[], fx: Effects): number {
   const top = o.labels.length - 1;
-  let carryIn = 0;
-  for (let i = 0; i <= top; i++) {
-    if (i === top && carryIn > 0 && o.challenge === HALTING) {
-      restartRun(o);
-      out.halted = true;
-      return out;
+  const topEntry = entryOf(o, ds, top);
+  let need = 1;
+  for (let i = top - 1; i >= 0; i--) {
+    const size = usable(ds[i], topEntry).order.length + 1;
+    const moves = need * size - rankOf(o, ds, i, topEntry);
+    need = i === 0 ? moves : Math.ceil(moves / moveOf(fx, i));
+  }
+  return Math.max(1, need);
+}
+
+/** True when moving a ring from rank r by count steps of step entries rests on rank k. */
+function restsOn(r: number, step: number, count: number, size: number, k: number): boolean {
+  if (k >= size || count <= 0) return false;
+  const s = step % size;
+  for (let j = 1, at = r; j <= Math.min(count, size); j++) {
+    at = (at + s) % size;
+    if (at === k) return true;
+  }
+  return false;
+}
+
+/** Ω₁ makes n entries and every inner ring carries; returns the carries reaching the top ring. */
+function advance(o: Oracle, ds: readonly Dial[], fx: Effects, n: number): number {
+  if (n <= 0) return 0;
+  const top = o.labels.length - 1;
+  const topEntry = entryOf(o, ds, top);
+  let count = n;
+  o.runCount += n;
+  for (let i = 0; i < top; i++) {
+    const u = usable(ds[i], topEntry);
+    const size = u.order.length + 1;
+    const r = rankOf(o, ds, i, topEntry);
+    const step = i === 0 ? 1 : moveOf(fx, i);
+    const total = Math.min(MAX_MOVE, r + count * step);
+    const wraps = Math.floor(total / size);
+    const at = total - wraps * size;
+    o.pos[i] = at === 0 ? -1 : u.order[at - 1];
+    if (!o.limit) o.cycles = Math.min(ORACLE.cap, o.cycles + count * step * cyclesPerEntry(o, i, fx));
+    if (diagonalRing(o, i) && restsOn(r, step, count, size, i + 1)) {
+      o.halted = DIAGONAL;
+      TICK.halted = true;
+      return 0;
     }
-    if (i === top && carryIn > 0 && o.challenge === CHAITIN) {
-      out.halted = chaitinHalt(o);
-      if (out.halted) out.built = o.labels.length;
-      return out;
-    }
-    if (i === top && o.challenge === CHAITIN) return out;
-    let x = Math.min(MAX_STEP, o.frac[i] + ringSpeed(o, i, fx) * sec + carryIn * fx.carryMove * (i === 1 ? fx.firstMove : 1));
-    if (i === 0) x = Math.min(x, budget(o));
-    const k = Math.floor(x);
-    o.frac[i] = x - k;
-    carryIn = 0;
-    if (k <= 0) continue;
-    const u = usableOf(o, ds, i);
-    if (i < top) {
-      const r = o.pos[i] < 0 ? 0 : u.rank[o.pos[i]];
-      const wraps = Math.floor((r + k) / u.size);
-      const at = r + k - wraps * u.size;
-      o.pos[i] = at === 0 ? -1 : u.order[at - 1];
-      o.cycles = Math.min(ORACLE.cap, o.cycles + k * cyclesPerEntry(o, i, fx));
-      if (i === 0) o.runCount += k;
-      o.carries += wraps;
-      out.carried += wraps;
-      carryIn = wraps;
+    o.carries += wraps;
+    TICK.carried += wraps;
+    count = wraps;
+  }
+  return count;
+}
+
+/** True when Ω₁ making n entries rests some diagonal ring on its own entry number. */
+function hits(o: Oracle, ds: readonly Dial[], fx: Effects, n: number): boolean {
+  const top = o.labels.length - 1;
+  const topEntry = entryOf(o, ds, top);
+  let count = n;
+  for (let i = 0; i < top && count > 0; i++) {
+    const size = usable(ds[i], topEntry).order.length + 1;
+    const r = rankOf(o, ds, i, topEntry);
+    const step = i === 0 ? 1 : moveOf(fx, i);
+    if (diagonalRing(o, i) && restsOn(r, step, count, size, i + 1)) return true;
+    count = Math.floor(Math.min(MAX_MOVE, r + count * step) / size);
+  }
+  return false;
+}
+
+/** Returns the fewest Ω₁ entries, at most n, that rest a diagonal ring on its own entry number, or 0. */
+function firstHit(o: Oracle, ds: readonly Dial[], fx: Effects, n: number): number {
+  if (n <= 0 || !diagonalRing(o, 0) && !diagonalRing(o, 1) && !diagonalRing(o, 2)) return 0;
+  if (!hits(o, ds, fx, n)) return 0;
+  let lo = 1;
+  let hi = n;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (hits(o, ds, fx, mid)) hi = mid;
+    else lo = mid + 1;
+  }
+  return lo;
+}
+
+/** Writes the next subscript or ring; false when the run cannot write, or the step halts it. */
+function write(o: Oracle): boolean {
+  if (o.limit && !writable(o)) return false;
+  if (rewritesHere(o)) {
+    o.halted = CHANGED;
+    TICK.halted = true;
+    return false;
+  }
+  if (!growRing(o)) return false;
+  TICK.built = o.labels.length;
+  return true;
+}
+
+/** Moves the top ring by c carries; a pass beyond its last entry writes. */
+function topMoves(o: Oracle, fx: Effects, c: number): void {
+  const step = fx.carryMove;
+  const each = diagonalRing(o, o.labels.length - 1);
+  let carries = each ? c : 1;
+  let left = each ? step : Math.min(MAX_MOVE, c * step);
+  while (carries > 0) {
+    const ds = dialsOf(o, fx);
+    const top = o.labels.length - 1;
+    const u = usable(ds[top], ZERO);
+    const size = u.order.length;
+    const r = u.rank[o.pos[top]];
+    const moved = Math.min(left, size - r);
+    o.pos[top] = u.order[r + moved - 1];
+    o.writes += moved;
+    if (!o.limit) o.cycles = Math.min(ORACLE.cap, o.cycles + moved * cyclesPerEntry(o, top, fx));
+    settle(o, ds);
+    if (left <= size - r) {
+      if (each && r + left === o.labels.length) {
+        o.halted = DIAGONAL;
+        TICK.halted = true;
+        return;
+      }
+      carries--;
+      left = step;
       continue;
     }
-    for (let left = k; left > 0; ) {
-      const r = u.rank[o.pos[i]];
-      const at = Math.min(u.size, r + left);
-      o.pos[i] = u.order[at - 1];
-      o.cycles = Math.min(ORACLE.cap, o.cycles + (at - r) * cyclesPerEntry(o, i, fx));
-      o.writes += at - r;
-      left -= at - r + 1;
-      if (left < 0) break;
-      o.frac[i] = 0;
-      if (o.limit && o.ink < 1) break;
-      if (!growRing(o)) break;
-      if (o.limit) o.ink -= 1;
-      if (o.challenge === RECURSION && o.program.some((d) => d > 0 && d < INSTRUCTION_DEPTH)) {
-        restartRun(o);
-        out.halted = true;
-        return out;
-      }
-      out.built = o.labels.length;
-      if (!o.limit) break;
+    left -= moved + 1;
+    if (!write(o) || !o.limit || goalStands(o)) return;
+    if (left === 0) {
+      carries--;
+      left = step;
     }
   }
-  return out;
+}
+
+/** Advances Ω₁ by its speed and every ring by carries for sec seconds, in event order; stops early on a halt, a stall, or a reached goal. */
+export function stepMachine(o: Oracle, sec: number): OracleTick {
+  TICK.carried = 0;
+  TICK.built = 0;
+  TICK.halted = false;
+  let left = sec > 0 ? sec : 0;
+  for (let k = 0; k < MAX_EVENTS && left > 0; k++) {
+    if (o.closed || o.halted !== RUNNING || stalled(o) || goalStands(o)) break;
+    const fx = effects(o);
+    const ds = dialsOf(o, fx);
+    const v = ringSpeed(o, 0, fx);
+    if (!(v > 0)) break;
+    const need = toTop(o, ds, fx);
+    const fuel = fuelLeft(o);
+    const stop = Math.min(need, fuel);
+    const reach = o.frac[0] + v * left;
+    const hit = firstHit(o, ds, fx, Math.min(stop, Math.floor(reach)));
+    if (hit > 0) {
+      const dt = Math.max(0, (hit - o.frac[0]) / v);
+      if (o.limit) o.cycles = Math.min(ORACLE.cap, o.cycles + v * dt * fx.cycles);
+      left = Math.max(0, left - dt);
+      o.frac[0] = 0;
+      advance(o, ds, fx, hit);
+      break;
+    }
+    if (reach < stop) {
+      const whole = Math.floor(reach);
+      if (o.limit) o.cycles = Math.min(ORACLE.cap, o.cycles + v * left * fx.cycles);
+      advance(o, ds, fx, whole);
+      o.frac[0] = reach - whole;
+      left = 0;
+      break;
+    }
+    const dt = Math.max(0, (stop - o.frac[0]) / v);
+    if (o.limit) o.cycles = Math.min(ORACLE.cap, o.cycles + v * dt * fx.cycles);
+    left = Math.max(0, left - dt);
+    o.frac[0] = 0;
+    const c = advance(o, ds, fx, stop);
+    if (o.halted !== RUNNING) break;
+    if (c > 0) {
+      const runWrites = o.runWrites;
+      topMoves(o, fx, c);
+      refuel(o, c, o.runWrites - runWrites);
+    }
+    if (stop < need && fuelLeft(o) <= 0) {
+      o.halted = EMPTY;
+      TICK.halted = true;
+      break;
+    }
+  }
+  TICK.rest = left;
+  return TICK;
 }

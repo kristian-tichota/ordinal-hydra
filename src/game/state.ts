@@ -116,12 +116,20 @@ export interface Oracle {
   tape: number;
   /** The top ring's subscript after the Limit, else the placeholder label; the machine runs it as the placeholder. */
   alpha: X;
-  /** Tape-head ink: each subscript step spends 1; it refills at the write rate. */
-  ink: number;
   /** True once the longest tape closed into Ω_Ω: the stage is over. */
   closed: boolean;
   /** Tape rank the last run that wrote a subscript ended at. */
   prior: number;
+  /** Subscript that run ended at. */
+  last: X;
+  /** Jumps of that run as an oracle: a Turing Jump run ending on its ceiling adds one to its own oracle's. */
+  jumps: number;
+  /** Why the run stands halted: 0 running, 1 a diagonal entry, 2 a rewrite that changed the machine, 3 no fuel left. */
+  halted: number;
+  /** Busy Beaver fuel the run received: Ω₁ stops once its entries reach it. */
+  fuel: number;
+  /** Challenge rule version the completions belong to. */
+  rules: number;
   labels: X[];
   pos: number[];
   frac: number[];
@@ -217,9 +225,13 @@ export function freshOracle(active = false): Oracle {
     limit: false,
     tape: ORACLE.tapeStart,
     alpha: ORACLE.topPlaceholder,
-    ink: 0,
     closed: false,
     prior: 0,
+    last: ORACLE.topPlaceholder,
+    jumps: 0,
+    halted: 0,
+    fuel: 0,
+    rules: ORACLE.rules,
     labels,
     pos: labels.map((_, i) => (i === labels.length - 1 ? 0 : -1)),
     frac: labels.map(() => 0),

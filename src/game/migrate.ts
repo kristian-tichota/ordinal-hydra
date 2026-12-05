@@ -67,8 +67,21 @@ function isTerm(t: unknown): t is X {
   return Array.isArray(t) && t.every((p) => p !== null && typeof p === "object" && isTerm((p as { l?: unknown }).l) && isTerm((p as { a?: unknown }).a));
 }
 
-/** Restarts a post-Limit Oracle run saved before the closing tape or with α off its tape; a closed tape stays closed. */
-function settleTape(raw: unknown): void {
+/** Clears Oracle Challenge progress saved under older Challenge rules; returns true when an open run must restart. */
+function resetRules(raw: unknown): boolean {
+  const o = (raw as { oracle?: Record<string, unknown> } | null)?.oracle;
+  if (!o || typeof o !== "object" || o["rules"] === ORACLE.rules) return false;
+  o["rules"] = ORACLE.rules;
+  o["completions"] = [0, 0, 0, 0, 0, 0];
+  o["challenge"] = 0;
+  o["jumps"] = 0;
+  o["halted"] = 0;
+  o["fuel"] = 0;
+  return o["closed"] !== true;
+}
+
+/** Restarts a post-Limit Oracle run saved before the closing tape, with α off its tape, or under older Challenge rules; a closed tape stays closed. */
+function settleTape(raw: unknown, reset: boolean): void {
   const o = (raw as { oracle?: Record<string, unknown> } | null)?.oracle;
   if (!o || typeof o !== "object" || o["limit"] !== true) return;
   if (o["closed"] === true) {
@@ -82,8 +95,8 @@ function settleTape(raw: unknown): void {
   const labels = o["labels"];
   const run = [...ORACLE.startLabels.slice(0, ORACLE.limitKeeps), ORACLE.topPlaceholder];
   const ringsOk = Array.isArray(labels) && labels.length === run.length && labels.every((l: unknown, i) => isTerm(l) && cmp(l, run[i]) === 0);
-  if ("closed" in o && tapeOk && ringsOk && isTerm(alpha) && onTape(s, alpha)) return;
-  o["tape"] = tapeOk ? s : ORACLE.tapeStart;
+  if (!reset && "closed" in o && tapeOk && ringsOk && isTerm(alpha) && onTape(s, alpha)) return;
+  o["tape"] = reset || !tapeOk ? ORACLE.tapeStart : s;
   o["alpha"] = omega;
   o["labels"] = run;
   o["pos"] = run.map((_, i) => (i === run.length - 1 ? 0 : -1));
@@ -92,13 +105,12 @@ function settleTape(raw: unknown): void {
   o["cycles"] = 0;
   o["runCount"] = 0;
   o["runWrites"] = 0;
-  o["ink"] = 0;
 }
 
 /** Rewrites a parsed older save into the current shape before merging. */
 export function migrate(raw: unknown): void {
   restartOracle(raw);
-  settleTape(raw);
+  settleTape(raw, resetRules(raw));
   moveSandals(raw);
   restartArena(raw);
   movePerkSwitches(raw);

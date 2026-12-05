@@ -30,7 +30,7 @@ const MAX_SIM_STEPS = 6;
 const ORACLE_GAP = 0.25;
 const TAPE_MS = 4;
 const ORACLE_LABEL_BASE = 64;
-const ORACLE_LOOKS: readonly number[] = [0, 9, 2, 5];
+const ORACLE_LOOKS: readonly number[] = [0, 9, 2, 5, 7, 1, 6];
 
 const MAIN = 0;
 const DUEL = 1;

@@ -1,37 +1,50 @@
 import { describe, expect, it } from "vitest";
-import { LANDMARKS, ORACLE, ORACLE_CHALLENGES } from "../../src/config";
+import { LANDMARKS, ORACLE } from "../../src/config";
 import { startOracleDebug } from "../../src/game/debug";
-import { BEAVER, CHAITIN, HALTING, JUMP, KOLMOGOROV, RECURSION, atCeiling, buyFreqMax, buyInstruction, canClose, canEnterChallenge, closeWrites, canHalt, checkChallenge, close, enterChallenge, halt, haltPrice, limit, oracleTerm, restartRun, retape, ringSpeed, stepMachine, tapeFor, tapeRank, topLabel, writeRate } from "../../src/game/oracle";
+import { BEAVER, CHAITIN, CHANGED, DIAGONAL, EMPTY, HALTING, JUMP, KOLMOGOROV, RECURSION, atCeiling, buyFreqMax, buyInstruction, canClose, canEnterChallenge, canHalt, checkChallenge, close, closeWrites, enterChallenge, exitChallenge, fuelLeft, halt, limit, maxTape, oracleTerm, restartRun, retape, runOracle, stalled, stepMachine, tapeRank, topLabel, writeBudget } from "../../src/game/oracle";
 import { inOracle, inVerse } from "../../src/game/rules";
 import { type Oracle, deserialize, fresh, freshOracle, serialize } from "../../src/game/state";
 import { add, big, cmp, nat, normal, omega, psi } from "../../src/math/extended";
 import { dial, usable } from "../../src/math/dial";
 import { ceiling, cells, onTape, relabel, tape, tapeFloor } from "../../src/math/tape";
 
-const NONE = ORACLE_CHALLENGES.map(() => 0);
+const NONE = [0, 0, 0, 0, 0, 0];
+for (let s = 1; s <= ORACLE.maxTape; s++) tape(s);
+const ALL = [3, 3, 3, 3, 3, 3];
+const DAY = 24 * 3600;
 
-/** Returns a post-Limit machine with a Program and completions, restarted. */
-function machine(program: number[], completions: readonly number[] = NONE, states = 0): Oracle {
+/** Returns a post-Limit machine with a Program, completions, and Frequency autobuy, restarted. */
+function machine(program: number[], completions: readonly number[] = NONE, auto = true, states = 0): Oracle {
   const o = freshOracle(true);
   o.limit = true;
-  o.program = program;
+  o.program = program.slice();
   o.completions = completions.slice();
   o.states = states;
+  o.auto = auto;
   restartRun(o);
   return o;
 }
 
-/** Runs Challenge c with a Program until the goal or the cap. */
-function attempt(program: number[], c: number, frequency: boolean, completions: readonly number[] = NONE, hours = 3): boolean {
-  const o = machine(program, completions);
-  o.tape = tapeFor(ORACLE_CHALLENGES[c - 1].goals[completions[c - 1]]);
-  enterChallenge(o, c);
-  for (let t = 0; t < hours * 1800; t++) {
-    stepMachine(o, 2);
-    if (frequency) buyFreqMax(o);
-    if (checkChallenge(o) === c) return true;
+/** Runs a machine in slices of dt seconds until the active Challenge completes, the run stops, or the cap; returns seconds or Infinity. */
+function play(o: Oracle, dt: number, cap = 7 * DAY): number {
+  const c = o.challenge;
+  const before = c > 0 ? o.completions[c - 1] : 0;
+  let t = 0;
+  while (t < cap) {
+    const r = runOracle(o, Math.min(dt, cap - t));
+    if (c > 0 && o.completions[c - 1] > before) return t + r.at;
+    t += r.used;
+    if (r.used < 0.999 * Math.min(dt, cap - t + r.used)) return c > 0 ? Infinity : t;
   }
-  return false;
+  return Infinity;
+}
+
+/** Enters Challenge c on tape s (unless the Challenge sets its own) and plays it at slices of dt seconds. */
+function challenge(program: number[], c: number, completions: readonly number[], s: number, dt = 600, auto = true): { o: Oracle; sec: number } {
+  const o = machine(program, completions, auto);
+  expect(enterChallenge(o, c)).toBe(true);
+  if (o.tape !== s && c !== KOLMOGOROV && c !== JUMP) expect(retape(o, s)).toBe(true);
+  return { o, sec: play(o, dt) };
 }
 
 describe("oracle machine", () => {
@@ -67,92 +80,112 @@ describe("oracle machine", () => {
     }
     expect(o.limit).toBe(true);
     expect([o.labels, topLabel(o)]).toEqual([[nat(1), nat(2), nat(3), ORACLE.topPlaceholder], omega]);
-    expect(o.states).toBe(1);
+    expect(o.states).toBe(ORACLE.limitStates);
+  });
+
+  it("gives the same run for steps of 1/60 s, 2 s, and an offline step", () => {
+    const cases: [number[], number, number[]][] = [
+      [[0, 0, 0], HALTING, [0, 1, 1, 0, 0, 1]],
+      [[0, 1, 2], HALTING, [0, 1, 1, 0, 0, 1]],
+      [[0, 1, 0], BEAVER, NONE],
+    ];
+    for (const [program, c, completions] of cases) {
+      const runs = [1 / 60, 2, 302.4].map((dt) => {
+        const o = machine(program, completions);
+        enterChallenge(o, c);
+        if (c === HALTING) retape(o, 5);
+        const sec = play(o, dt, c === BEAVER ? 2 * 3600 : 1800);
+        return { sec, state: [tapeRank(o), o.writes, o.carries, o.runCount, o.freq[0], o.halted, o.completions[c - 1]], cycles: o.cycles };
+      });
+      for (const r of runs.slice(1)) {
+        if (runs[0].sec < Infinity) expect([Math.abs(r.sec - runs[0].sec) < 0.01 * runs[0].sec, r.state[6]]).toEqual([true, runs[0].state[6]]);
+        else {
+          expect([r.sec, r.state]).toEqual([Infinity, runs[0].state]);
+          expect(r.cycles).toBeCloseTo(runs[0].cycles, 2);
+        }
+      }
+    }
+  });
+
+  it("raises the longest tape by a cell per three completions, so Close needs all eighteen", () => {
+    expect(maxTape(machine([0, 0, 0], NONE))).toBe(ORACLE.tapeStart);
+    expect(maxTape(machine([0, 0, 0], [3, 3, 3, 3, 3, 2]))).toBe(ORACLE.maxTape - 1);
+    expect(maxTape(machine([0, 0, 0], ALL))).toBe(ORACLE.maxTape);
+    const short = machine([4, 4, 4], [3, 3, 3, 3, 3, 2]);
+    expect(retape(short, ORACLE.maxTape)).toBe(false);
   });
 });
 
 describe("challenges", () => {
-  it("solves the Halting Problem only with long inner tapes and Ω₁ left slow", () => {
-    expect(attempt([0, 3, 2], HALTING, false)).toBe(true);
-    expect(attempt([0, 3, 2], HALTING, true)).toBe(false);
-    expect(attempt([2, 2, 2], HALTING, true)).toBe(false);
+  it("halts the Halting Problem on a diagonal entry and passes once every ring skips it", () => {
+    const bare = challenge([0, 0, 0], HALTING, [0, 1, 1, 0, 0, 1], 5);
+    expect([bare.sec, bare.o.halted]).toEqual([Infinity, DIAGONAL]);
+    const skip = challenge([0, 1, 2], HALTING, [0, 1, 1, 0, 0, 1], 5);
+    expect(skip.sec).toBeLessThan(DAY);
+    const lands = challenge([0, 0, 2], HALTING, [0, 1, 1, 0, 0, 1], 5);
+    expect(lands.o.halted).toBe(DIAGONAL);
   });
 
-  it("halts a Recursion Theorem run at its first subscript unless every column is empty or full", () => {
-    const o = machine([2, 2, 2]);
-    o.tape = tapeFor(ORACLE_CHALLENGES[RECURSION - 1].goals[0]);
-    enterChallenge(o, RECURSION);
-    let halted = false;
-    for (let t = 0; t < 3600 && !halted; t++) halted = stepMachine(o, 2).halted;
-    expect(halted).toBe(true);
-    expect(topLabel(o)).toEqual(omega);
-    const full = machine([4, 0, 0]);
-    enterChallenge(full, RECURSION);
-    for (let t = 0; t < 600 && full.runWrites < 3; t++) {
-      expect(stepMachine(full, 2).halted).toBe(false);
-      buyFreqMax(full);
-    }
-    expect(full.runWrites).toBe(3);
+  it("halts Recursion Theorem when a rewrite changes the machine and survives a dead one", () => {
+    const live = challenge([0, 1, 0], RECURSION, [0, 0, 0, 1, 1, 1], 5);
+    expect([live.sec, live.o.halted]).toEqual([Infinity, CHANGED]);
+    const dead = challenge([0, 1, 0], RECURSION, [0, 0, 1, 1, 1, 0], 5);
+    expect(dead.sec).toBeLessThan(DAY);
+    const empty = challenge([1, 2, 0], RECURSION, [1, 1, 2, 1, 1, 1], 6);
+    expect(empty.o.halted).toBe(CHANGED);
+    const freq = challenge([0, 0, 0], RECURSION, [3, 2, 3, 3, 3, 3], 9, 600, true);
+    expect(freq.o.halted).toBe(CHANGED);
   });
 
-  it("solves Busy Beaver only without the strongest Frequency build", () => {
-    expect(attempt([0, 2, 2], BEAVER, true)).toBe(true);
-    expect(attempt([4, 2, 2], BEAVER, true)).toBe(false);
-    expect(attempt([0, 3, 2], BEAVER, true)).toBe(false);
+  it("completes Busy Beaver only when the fuel runs out between the goal and the ceiling", () => {
+    const beaver = challenge([0, 1, 0], BEAVER, NONE, 4);
+    expect(beaver.sec).toBeLessThan(DAY);
+    const forever = challenge([0, 2, 0], BEAVER, NONE, 4);
+    expect([forever.sec, stalled(forever.o), atCeiling(forever.o)]).toEqual([Infinity, true, true]);
+    const drains = challenge([0, 0, 0], BEAVER, NONE, 4);
+    expect([drains.sec, drains.o.halted, fuelLeft(drains.o)]).toEqual([Infinity, EMPTY, 0]);
   });
 
-  it("turns only the top ring in Turing Jump, at the prior rank, without Frequency", () => {
-    const o = machine([0, 0, 4], NONE, 20);
-    tape(ORACLE.maxTape);
-    retape(o, ORACLE.maxTape);
-    expect(topLabel(o)).toEqual(ORACLE.marks[0]);
-    for (let t = 0; t < 3600 && o.runWrites < 1; t++) stepMachine(o, 2);
-    const rank = tapeRank(o);
-    expect(rank).toBe(tapeFloor(ORACLE.maxTape, ORACLE.marks[0]) + 1);
-    enterChallenge(o, JUMP);
-    expect(o.prior).toBe(rank);
-    retape(o, ORACLE.tapeStart);
-    expect(o.prior).toBe(rank);
-    expect([ringSpeed(o, 0), ringSpeed(o, 3)]).toEqual([0, rank * ORACLE.jumpScale]);
-    o.cycles = 1e9;
-    expect(buyFreqMax(o)).toBe(0);
-  });
-
-  it("lengthens the Kolmogorov Complexity tape in place with each instruction, without Frequency", () => {
-    const o = machine([0, 2, 2], NONE, 40);
-    enterChallenge(o, KOLMOGOROV);
+  it("walks a Turing Jump tape two cells longer per jump of its oracle", () => {
+    const o = machine([0, 1, 2], [0, 0, 1, 0, 0, 0]);
+    expect(enterChallenge(o, JUMP)).toBe(true);
     expect(o.tape).toBe(ORACLE.tapeStart);
-    for (let t = 0; t < 3600 && !atCeiling(o); t++) stepMachine(o, 2);
-    expect(topLabel(o)).toEqual(ceiling(ORACLE.tapeStart));
+    expect(play(o, 600)).toBe(Infinity);
+    expect(atCeiling(o)).toBe(true);
+    exitChallenge(o);
+    expect(o.jumps).toBe(1);
+    enterChallenge(o, JUMP);
+    expect(o.tape).toBe(ORACLE.tapeStart + 2);
+    expect(play(o, 600)).toBeLessThan(DAY);
+    expect(o.jumps).toBe(2);
+  });
+
+  it("stalls a Kolmogorov Complexity run at its write budget until an instruction lengthens the tape in place", () => {
+    const o = machine([0, 0, 2], NONE, true, 20);
+    enterChallenge(o, KOLMOGOROV);
+    expect([o.tape, writeBudget(o)]).toEqual([ORACLE.tapeStart, 2 ** 2]);
+    play(o, 600);
+    expect([stalled(o), o.runWrites]).toEqual([true, writeBudget(o)]);
     const alpha = topLabel(o);
-    expect(buyInstruction(o, 2)).toBe(true);
-    expect([o.tape, topLabel(o), atCeiling(o)]).toEqual([ORACLE.tapeStart + 1, alpha, false]);
-    o.cycles = 1e6;
-    expect(buyFreqMax(o)).toBe(0);
+    for (let k = 0; k < 3; k++) expect(buyInstruction(o, 0)).toBe(true);
+    expect([o.tape, topLabel(o), stalled(o)]).toEqual([ORACLE.tapeStart + 1, alpha, false]);
+    expect(o.runWrites).toBeLessThan(writeBudget(o));
   });
 
-  it("charges a Chaitin's Ω halt 2^instructions States and writes the next subscript", () => {
-    const o = machine([0, 0, 0], NONE, 3);
+  it("stops Ω₁ in Chaitin's Ω after 2^(K − n) entries", () => {
+    const o = machine([4, 0, 0], NONE);
     enterChallenge(o, CHAITIN);
-    expect(haltPrice(o)).toBe(1);
-    o.cycles = 1e9;
-    expect(buyFreqMax(o)).toBe(0);
-    for (let t = 0; t < 3600 && o.runWrites < 3; t++) stepMachine(o, 2);
-    expect([o.runWrites, o.states, tapeRank(o)]).toEqual([3, 0, tapeFloor(o.tape, omega) + 3]);
-    const before = topLabel(o);
-    for (let t = 0; t < 600; t++) stepMachine(o, 2);
-    expect(topLabel(o)).toEqual(before);
-    const priced = machine([1, 1, 1], NONE, 7);
-    enterChallenge(priced, CHAITIN);
-    expect(haltPrice(priced)).toBe(8);
+    expect(fuelLeft(o)).toBe(2 ** (15 - 4));
+    expect(play(o, 600)).toBe(Infinity);
+    expect([o.halted, o.runCount]).toEqual([EMPTY, 2 ** 11]);
   });
 
-  it("raises the write rate ×3 for each completion every Challenge has", () => {
-    const o = machine([0, 0, 0], [3, 3, 3, 3, 3, 2]);
-    expect(writeRate(o)).toBeCloseTo(ORACLE.writeRate * ORACLE.roundRate ** 2);
-    o.completions[5] = 3;
-    expect(writeRate(o)).toBeCloseTo(ORACLE.writeRate * ORACLE.roundRate ** 3);
-    expect(canEnterChallenge(o, 1)).toBe(false);
+  it("completes a Challenge once and records it", () => {
+    const o = machine([0, 1, 0], NONE);
+    enterChallenge(o, BEAVER);
+    play(o, 600);
+    expect([o.completions[BEAVER - 1], o.challenge, canEnterChallenge(o, BEAVER)]).toEqual([1, 0, true]);
+    expect(checkChallenge(o)).toBe(0);
   });
 });
 
@@ -208,13 +241,12 @@ describe("label tape", () => {
   });
 
   it("climbs α through the tape, stalls at the ceiling, and retapes with a restart", () => {
-    const o = machine([2, 2, 2]);
+    const o = machine([2, 2, 2], [1, 1, 1, 0, 0, 0]);
     expect(topLabel(o)).toEqual(omega);
     let prev = oracleTerm(o);
     let alpha = topLabel(o);
     for (let t = 0; t < 3600 && !atCeiling(o); t++) {
-      stepMachine(o, 1);
-      buyFreqMax(o);
+      runOracle(o, 1);
       const next = oracleTerm(o);
       expect(normal(next)).toBe(true);
       expect(cmp(prev, next)).toBeLessThanOrEqual(0);
@@ -225,7 +257,7 @@ describe("label tape", () => {
     expect(topLabel(o)).toEqual(ceiling(ORACLE.tapeStart));
     expect(tapeRank(o)).toBe(tape(ORACLE.tapeStart).length - 1);
     const writes = o.writes;
-    stepMachine(o, 60);
+    runOracle(o, 60);
     expect(o.writes).toBe(writes);
     expect(retape(o, ORACLE.tapeStart - 1)).toBe(false);
     expect(retape(o, ORACLE.tapeStart + 1)).toBe(true);
@@ -235,25 +267,25 @@ describe("label tape", () => {
   it("halts once the needed ceiling stands and restarts at Ω_ω", () => {
     const o = machine([2, 2, 2]);
     expect(canHalt(o)).toBe(false);
-    for (let t = 0; t < 7200 && !canHalt(o); t++) {
-      stepMachine(o, 1);
-      buyFreqMax(o);
-    }
+    for (let t = 0; t < 7200 && !canHalt(o); t++) runOracle(o, 1);
     expect(topLabel(o)).toEqual(ORACLE.marks[0]);
     expect(halt(o)).toBe(true);
     expect([o.labels, topLabel(o), o.tape]).toEqual([[...rings, four], omega, ORACLE.tapeStart]);
   });
 
-  it("closes the longest tape into Ω_Ω only after a run wrote every entry from ω, and freezes the stage", () => {
-    const o = machine([4, 4, 4], [3, 3, 3, 3, 3, 3]);
+  it("closes the longest tape into Ω_Ω only after a run wrote every entry from ω with every completion, and freezes the stage", () => {
+    const o = machine([4, 4, 4], ALL);
     o.tape = ORACLE.maxTape;
     o.alpha = ceiling(ORACLE.maxTape);
-    for (let t = 0; t < 600; t++) stepMachine(o, 1);
+    runOracle(o, 600);
     expect(atCeiling(o)).toBe(true);
     expect(canClose(o)).toBe(false);
     o.runWrites = closeWrites();
     expect(closeWrites()).toBe(tape(ORACLE.maxTape).length - 1 - tapeFloor(ORACLE.maxTape, omega));
     expect(canClose(o)).toBe(true);
+    o.completions[CHAITIN - 1] = 2;
+    expect(canClose(o)).toBe(false);
+    o.completions[CHAITIN - 1] = 3;
     expect(close(o)).toBe(true);
     expect([o.closed, topLabel(o)]).toEqual([true, big(nat(1))]);
     const hydra = oracleTerm(o);
@@ -261,22 +293,24 @@ describe("label tape", () => {
     expect(normal(hydra)).toBe(true);
     for (const l of LANDMARKS) expect(cmp(l.term, hydra)).toBeLessThan(0);
     const writes = o.writes;
-    stepMachine(o, 60);
+    runOracle(o, 60);
     expect([o.writes, canHalt(o), canEnterChallenge(o, 1), retape(o, 4), close(o)]).toEqual([writes, false, false, false, false]);
   });
 });
 
 describe("oracle saves", () => {
-  it("keeps α, the prior, and the closed tape through saves", () => {
+  it("keeps α, the oracle, and the closed tape through saves", () => {
     const s = fresh();
     startOracleDebug(s);
     const o = s.oracle;
     o.limit = true;
+    o.completions = [3, 2, 1, 0, 1, 2];
     o.tape = 7;
     restartRun(o);
     o.alpha = tape(7)[300];
     o.prior = 3047;
-    o.completions = [3, 2, 1, 0, 1, 2];
+    o.jumps = 2;
+    o.last = tape(7)[310];
     expect(deserialize(serialize(s)).oracle).toEqual(o);
     o.closed = true;
     o.alpha = ORACLE.closedLabel;
@@ -296,26 +330,24 @@ describe("oracle saves", () => {
     expect(migrated.oracle.active).toBe(true);
   });
 
-  it("restarts post-Limit runs saved before the closing tape and pads three-Challenge completions", () => {
+  it("clears completions saved under older Challenge rules and restarts the run on the first tape", () => {
     const s = fresh();
     startOracleDebug(s);
     const o = s.oracle;
     o.limit = true;
+    o.completions = [3, 3, 3, 3, 3, 3];
     o.tape = 7;
     restartRun(o);
     o.alpha = tape(7)[300];
     const old = JSON.parse(serialize(s));
-    delete old.oracle.closed;
-    delete old.oracle.prior;
+    delete old.oracle.rules;
+    delete old.oracle.jumps;
     old.oracle.completions = [2, 1, 2];
+    old.oracle.challenge = 2;
     old.oracle.states = 9;
     const migrated = deserialize(JSON.stringify(old)).oracle;
-    expect([migrated.labels, migrated.alpha, migrated.tape, migrated.limit, migrated.closed, migrated.prior]).toEqual([[...rings(), ORACLE.topPlaceholder], omega, 7, true, false, 0]);
-    expect([migrated.completions, migrated.states]).toEqual([[2, 1, 2, 0, 0, 0], 9]);
-    old.oracle.labels = [...rings(), omega, add(omega, nat(1))];
-    delete old.oracle.alpha;
-    delete old.oracle.tape;
-    expect(deserialize(JSON.stringify(old)).oracle.alpha).toEqual(omega);
+    expect([migrated.completions, migrated.challenge, migrated.rules, migrated.states]).toEqual([NONE, 0, ORACLE.rules, 9]);
+    expect([migrated.labels, migrated.alpha, migrated.tape, migrated.limit, migrated.closed]).toEqual([[...rings(), ORACLE.topPlaceholder], omega, ORACLE.tapeStart, true, false]);
     const current = JSON.parse(serialize(s));
     current.oracle.alpha = ORACLE.marks[5];
     current.oracle.tape = 5;

@@ -27,11 +27,10 @@ if (process.argv.includes("--matrix")) {
       for (const c of list) {
         const x = clone(start.o);
         x.states = budget;
-        x.halts = 6;
         x.completions = done.slice();
-        const tries = await pool.attempt(x, c);
+        const tries = await pool.attempt(x, c, [4, 4, 4]);
         const ok = tries.filter((y) => y.sec < Infinity);
-        log(`S${budget} ${done.join("")} ${ORACLE_CHALLENGES[c - 1].name}: ${ok.length}/${tries.length} [${ok.slice(0, 4).map((y) => `${build(y.p)}${y.freq ? "" : "/0"}${y.how ? ` ${y.how}` : ""} ${hours(y.sec)}`).join(", ")}]`);
+        log(`S${budget} ${done.join("")} ${ORACLE_CHALLENGES[c - 1].name}: ${ok.length}/${tries.length} [${ok.slice(0, 6).map((y) => `${build(y.p)}${y.freq ? "" : "/0"}${y.how ? ` ${y.how}` : ""} ${hours(y.sec)}`).join(", ")}]`);
       }
   await pool.close();
   process.exit(0);
@@ -43,8 +42,10 @@ const run = await campaign(clone(start.o), start.sec, log);
 const programmed = run.t - start.sec;
 log(`\nChallenges done at ${hours(run.t)} (programmed part ${hours(programmed)}); halts ${run.o.halts}`);
 const final = await closure(run.o, log);
-await needs(run.steps, log);
-await timing(run.steps, log);
+if (!process.argv.includes("--fast")) {
+  await timing(run.steps, log);
+  await needs(run.steps, log);
+}
 log(`\nPacing: tutorial ${hours(start.sec)}, Challenges and Halts ${hours(programmed)}, closing run ${hours(final)}, programmed part ${hours(programmed + final)}`);
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, `${lines.join("\n")}\n`);

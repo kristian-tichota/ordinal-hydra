@@ -11,6 +11,7 @@ import { type Upgrade, amountRate, faint, glyphed, grid, line, section, setToggl
 import type { Page } from "../tabs";
 
 const RATE_KEEP = 0.85;
+const HALTED = ["", "halted: a ring stood on its own entry number", "halted: a rewrite changed the machine", "halted: Ω₁ is out of fuel"];
 const omega = (v: X): string => (labelHtml(v) === "1" ? "Ω" : `Ω<sub>${labelHtml(v)}</sub>`);
 const cyclesCost = (x: number): string => `${ICON.cycles}${fmt(x)}`;
 const RUN = "Cycles, Frequency, and the rings past Ωω";
@@ -36,6 +37,18 @@ interface RingRow {
   value: HTMLElement;
 }
 
+/** Returns the active Challenge's run state: fuel, budget, rewrites, or jumps, and why the run halted. */
+function runStatus(o: Oracle): string {
+  const c = o.challenge;
+  if (c === 0) return "";
+  if (o.halted > 0) return HALTED[o.halted];
+  if (c === oracle.BEAVER || c === oracle.CHAITIN) return `${fmt(oracle.fuelLeft(o))} Ω₁ entries left`;
+  if (c === oracle.KOLMOGOROV) return `${o.runWrites}/${fmt(oracle.writeBudget(o))} subscripts`;
+  if (c === oracle.RECURSION) return `${Math.min(o.runWrites, oracle.rewriteSteps(o))} rewrites`;
+  if (c === oracle.JUMP) return `oracle with ${o.jumps} jump${o.jumps === 1 ? "" : "s"}`;
+  return "";
+}
+
 /** Creates the Oracle tab: the clock, the rings, the Program, and the Challenges. */
 export function oraclePage(game: Game, confirm: Confirm): Page {
   const root = h("div", "page oracle-page");
@@ -56,7 +69,7 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
   const alphaRow = line(tapeSec.box, "Subscript");
   const tapeNext = faint(line(tapeSec.box, "Next"));
   const markRow = faint(line(tapeSec.box, "Landmark"));
-  const headRow = line(tapeSec.box, "Head");
+  const runRow = line(tapeSec.box, "Run");
   const priorRow = faint(line(tapeSec.box, "Previous run"));
   const shorter = confirm.button("−", { name: "Shorter tape", act: () => game.setOracleTape(-1), enabled: (s) => oracle.canRetape(s.oracle, s.oracle.tape - 1), resets: RUN });
   const longer = confirm.button("+", { name: "Longer tape", act: () => game.setOracleTape(1), enabled: (s) => oracle.canRetape(s.oracle, s.oracle.tape + 1), resets: RUN });
@@ -134,11 +147,12 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
         const mark = oracle.landmarkAt(o.alpha);
         setShown(markRow.el, !o.closed);
         setHtml(markRow.value, `${mark.last ? oracle.landmarkHtml(mark.last) : "—"} → ${mark.next ? oracle.landmarkHtml(mark.next) : omega(ORACLE.closedLabel)}`);
-        setShown(headRow.el, !o.closed);
-        setText(headRow.value, `${fmt(oracle.writeRate(o))} entries/s`);
+        const status = runStatus(o);
+        setShown(runRow.el, !o.closed && status !== "");
+        setText(runRow.value, status);
         setShown(priorRow.el, !o.closed && o.prior > 0);
-        setText(priorRow.value, `rank ${o.prior}`);
-        setText(tapeRow.value, `${o.tape} cells · ${list.length} entries`);
+        setText(priorRow.value, `rank ${o.prior}${o.jumps > 0 ? ` · ${o.jumps} jump${o.jumps > 1 ? "s" : ""}` : ""}`);
+        setText(tapeRow.value, `${o.tape} cells · ${list.length} entries · longest ${oracle.maxTape(o)}`);
         setHtml(ceilRow.value, o.closed ? omega(ORACLE.closedLabel) : html(ceiling(o.tape)));
         shorter.update(s);
         longer.update(s);
@@ -195,8 +209,8 @@ export function machineChallengesPage(game: Game, confirm: Confirm): Page {
     const enter = confirm.button("Enter", { name: spec.name, act: () => game.enterOracleChallenge(c), enabled: (s) => oracle.canEnterChallenge(s.oracle, c), resets: RUN });
     const exit = button("Exit", () => game.exitOracleChallenge());
     put(el, id, done, gain, goal, enter.el, exit);
-    el.appendChild(h("div", "chal-rules", spec.rule));
-    return { el, dots, gain, goal, enter, exit };
+    const rules = el.appendChild(h("div", "chal-rules"));
+    return { el, dots, gain, goal, enter, exit, rules };
   });
   return {
     root,
@@ -209,8 +223,11 @@ export function machineChallengesPage(game: Game, confirm: Confirm): Page {
         const goal = oracle.challengeGoal(o, c);
         setClass(row.el, "active", o.challenge === c);
         for (let j = 0; j < row.dots.length; j++) setClass(row.dots[j], "won", j < o.completions[i]);
+        const spec = ORACLE_CHALLENGES[i];
+        const at = Math.min(o.completions[i], spec.rules.length - 1);
         setText(row.goal, goal === null ? "" : `→ ${bigText(goal)}`);
-        setText(row.gain, ORACLE_CHALLENGES[i].rewards[Math.min(o.completions[i], ORACLE_CHALLENGES[i].rewards.length - 1)]);
+        setText(row.gain, goal === null ? "" : spec.rewards[o.completions[i]]);
+        setText(row.rules, o.challenge === c && o.halted > 0 ? `${spec.rules[at]} · ${HALTED[o.halted]}` : spec.rules[at]);
         setShown(row.enter.el, o.challenge !== c);
         row.enter.update(s);
         setShown(row.exit, o.challenge === c);

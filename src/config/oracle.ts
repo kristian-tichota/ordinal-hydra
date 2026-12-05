@@ -33,8 +33,6 @@ export const LANDMARKS: readonly Landmark[] = [
   { name: "ψ(Ω_ψ(Ω_ψ(Ω_TFBO)))", term: MARKS[7], cells: 10 },
 ];
 
-const mark = (name: string): X => LANDMARKS.find((l) => l.name === name)?.term ?? omega;
-
 export const ORACLE = {
   dialNodes: 3,
   innerTape: 2,
@@ -45,23 +43,41 @@ export const ORACLE = {
   closedLabel: W,
   tapeStart: 4,
   maxTape: 10,
-  writeRate: 0.08,
-  roundRate: 3,
+  tapeEvery: 3,
   marks: MARKS,
   baseSpeed: 5,
-  speedRatio: 4,
   freqMult: 1.5,
   freqCost: 5,
   freqCostRing: 5,
   freqCostGrowth: 5,
   tutorialGrowth: 2.5,
+  limitGrowth: 2,
+  freqCap: 5,
+  capStep: 2,
+  limitStates: 4,
   cycleRing: 3,
   haltNeeds: [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6] as readonly number[],
-  beaverCounts: [1.2e5, 1.5e4, 1.8e4] as readonly number[],
-  haltRatio: 200,
-  jumpScale: 1 / 3600,
+  rules: 2,
   cap: 1e300,
 } as const;
+
+/** Challenge parameters by completion. */
+export const ORACLE_RULES = {
+  recursionSteps: [1, 1, Infinity] as readonly number[],
+  recursionErase: [false, true, false] as readonly boolean[],
+  beaverFuel: [1000, 3600, 3430] as readonly number[],
+  beaverRefuel: [255, 3583, 3391] as readonly number[],
+  beaverPerWrite: [false, true, true] as readonly boolean[],
+  beaverInstructions: [2, 3, 4] as readonly number[],
+  kolmogorovStart: [false, true, true] as readonly boolean[],
+  kolmogorovBudget: [0, 4, 6] as readonly number[],
+  chaitinLife: [15, 15, 23] as readonly number[],
+  chaitinBits: [1, 2, 1] as readonly number[],
+  chaitinBare: [false, false, true] as readonly boolean[],
+  decided: [0, 1, 2, 2] as readonly number[],
+  diagonalRings: [2, 3, 4] as readonly number[],
+  jumpTapes: [4, 6, 8, 10] as readonly number[],
+};
 
 export const COLUMNS = ["Write", "Move", "Query"] as const;
 
@@ -77,7 +93,7 @@ export const INSTRUCTIONS: readonly (readonly Instruction[])[] = [
     { name: "W1", text: "Cycles ×5" },
     { name: "W2", text: "Frequency ×1.5 → ×1.7" },
     { name: "W3", text: "Cycles × rings²" },
-    { name: "W4", text: "Frequency cost ×5 → ×3.5" },
+    { name: "W4", text: "Frequency cap +2" },
   ],
   [
     { name: "M1", text: "Ω₁ carries move 2 entries" },
@@ -95,46 +111,51 @@ export const INSTRUCTIONS: readonly (readonly Instruction[])[] = [
 
 export interface OracleChallenge {
   readonly name: string;
-  readonly rule: string;
+  /** Rule text by completion. */
+  readonly rules: readonly string[];
   readonly rewards: readonly string[];
   readonly goals: readonly X[];
 }
 
+const RECURSION_RULE = (steps: string): string => `${steps} the next instruction of every column (a full column clears) · a step that changes the machine halts the run`;
+const KOLMOGOROV_RULE = "The tape holds a cell per instruction; one written in the run lengthens it in place";
+const JUMP_RULE = "Oracle: the previous run, with j jumps · the tape holds 4 + 2j cells · Ω₁ to Ω_j halt the run on their own entry number · a Turing Jump run ending on its ceiling leaves j + 1";
+
 export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
   {
     name: "Halting Problem",
-    rule: "A carry into the top ring halts the run · the top ring turns by itself, 200× slower than Ω₁ at base speed · no Challenge rewards",
-    rewards: ["Inner tapes −1 cell outside Challenges", "Halts +2 States", "Q4 runs start at Ω_ψ(Ω_ω)"],
-    goals: [p0(nat(2)), p0(omega), mark("ε₀")],
+    rules: ["Ω₁ and Ω₂ halt the run on their own entry number: Ω_k on its k-th entry", "Ω₁ to Ω₃ halt the run on their own entry number", "Ω₁ to Ω₃, and the top ring as Ω₄, halt the run on their own entry number"],
+    rewards: ["Ω₁ carries move 2 entries", "Every carry moves ×2", "Halts +2 States"],
+    goals: [MARKS[2], MARKS[4], MARKS[6]],
   },
   {
     name: "Recursion Theorem",
-    rule: "Each subscript step adds an instruction to every written column · a Program this changes halts the run",
-    rewards: ["Every carry moves ×2", "Every carry moves ×2", "Every carry moves ×2"],
-    goals: [MARKS[3], MARKS[4], MARKS[5]],
+    rules: [RECURSION_RULE("The first subscript step writes"), "The first subscript step erases the last instruction of every column · a step that changes the machine, or an empty column, halts the run", RECURSION_RULE("Every subscript step writes")],
+    rewards: ["Ω₁ carries move ×2 · Halts +1 State", "Halts +2 States", "Halts +2 States"],
+    goals: [MARKS[2], MARKS[4], MARKS[6]],
   },
   {
     name: "Busy Beaver",
-    rule: "Ω₁ stops after 1.2·10⁵ entries, then 1.5·10⁴, then 1.8·10⁴",
-    rewards: ["Ω₂ tape 1 cell", "Ω₃ tape 1 cell", "Ω₁ carries every entry"],
-    goals: [MARKS[3], MARKS[4], MARKS[5]],
+    rules: ["Ω₁ burns a unit of fuel per entry: 1,000 to start, +255 per carry into the top · at most 2 instructions · completes once the fuel runs out", "Ω₁ burns a unit of fuel per entry: 3,600 to start, +3,583 per subscript written · at most 3 instructions · completes once the fuel runs out", "Ω₁ burns a unit of fuel per entry: 3,430 to start, +3,391 per subscript written · at most 4 instructions · completes once the fuel runs out"],
+    rewards: ["Ω₁ tape 0 cells", "Inner tapes stay 2 cells", "Top tape 2 cells"],
+    goals: [MARKS[0], p0(omega), MARKS[0]],
   },
   {
     name: "Turing Jump",
-    rule: "Ω₁ stands still · the top ring turns at the previous run's tape rank per hour",
-    rewards: ["Ω₁ base speed ×4 outside Challenges", "Ω₁ base speed ×4 outside Challenges", "Ω₁ base speed ×4 outside Challenges"],
-    goals: [MARKS[3], MARKS[4], MARKS[5]],
+    rules: [JUMP_RULE, JUMP_RULE, JUMP_RULE],
+    rewards: ["Halts +1 State", "Halts +1 State", "Halts +1 State"],
+    goals: [MARKS[3], MARKS[5], MARKS[7]],
   },
   {
     name: "Kolmogorov Complexity",
-    rule: "The tape holds a cell per instruction · an instruction written in the run lengthens it in place · no Frequency",
-    rewards: ["Halts +1 State", "Halts +1 State", "Halts +1 State"],
-    goals: [MARKS[5], MARKS[6], MARKS[7]],
+    rules: [`${KOLMOGOROV_RULE} · at most 2ⁿ subscripts, n = instructions`, `${KOLMOGOROV_RULE} · the run starts at the previous run's subscript · at most 2ⁿ⁻⁴ subscripts`, `${KOLMOGOROV_RULE} · the run starts at the previous run's subscript · at most 2ⁿ⁻⁶ subscripts`],
+    rewards: ["Turing Jump: a Kolmogorov run is an oracle with one jump", "Halts +2 States", "Halting Problem: top tape 1 cell · Halts +2 States"],
+    goals: [MARKS[2], MARKS[4], MARKS[7]],
   },
   {
     name: "Chaitin's Ω",
-    rule: "A carry into the top ring halts the run and writes the next subscript for 2^instructions States · no Frequency",
-    rewards: ["Cycles ×10 outside Challenges", "Cycles ×10 outside Challenges", "Cycles ×10 outside Challenges"],
-    goals: [mark("ε₀"), MARKS[1], MARKS[2]],
+    rules: ["Ω₁ stops after 2¹⁵⁻ⁿ entries, n = instructions", "Ω₁ stops after 2¹⁵⁻²ⁿ entries, n = instructions", "Ω₁ stops after 2²³⁻ⁿ entries, n = instructions · no Challenge rewards"],
+    rewards: ["Halting Problem: Ω decides Ω₁ · Cycles ×10", "Halting Problem: Ω decides Ω₂ · Cycles ×10", "Cycles ×10"],
+    goals: [p0(big(nat(2))), MARKS[3], MARKS[4]],
   },
 ];

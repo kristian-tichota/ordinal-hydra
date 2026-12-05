@@ -2,16 +2,17 @@ import { VERSE_TOP } from "../../math/psi";
 import { tapeReady } from "../../math/tape";
 import { exitChallenge as leaveMainChallenge } from "../actions";
 import { exitOmega } from "../omega";
-import { type State, freshOracle } from "../state";
-import { stepMachine } from "./machine";
+import { type Oracle, type State, freshOracle } from "../state";
+import { ringSpeed, stalled, stepMachine } from "./machine";
 import { checkChallenge } from "./program";
-import { buyFreqMax } from "./run";
+import { buyFreqMax, untilFreq } from "./run";
 
 export type { OracleTick } from "./machine";
-export { BEAVER, CHAITIN, HALTING, JUMP, KOLMOGOROV, RECURSION, atCeiling, atEnd, cyclesPerEntry, dialTurn, dialsOf, entryOf, growRing, nextLabel, oracleTerm, reach, ringLabel, ringSpeed, stalled, stepMachine, tapeRank, topIndex, topLabel, usableOf, writeRate } from "./machine";
+export { atCeiling, atEnd, cyclesPerEntry, dialTurn, dialsOf, entryOf, growRing, nextLabel, oracleTerm, reach, ringLabel, ringSize, ringSpeed, stalled, stepMachine, tapeRank, topIndex, topLabel, usableOf } from "./machine";
 export type { Effects } from "./program";
 export { buyInstruction, canBuyInstruction, canEnterChallenge, canHalt, canRewrite, challengeGoal, checkChallenge, effects, enterChallenge, exitChallenge, halt, haltGain, haltNeed, instructionCost, instructionCount, rewrite, spentStates } from "./program";
-export { baseLabels, buyFreq, buyFreqMax, canBuyFreq, canClose, canLimit, closeWrites, canRetape, close, freqCost, frequencyOn, haltPrice, limit, programTape, restartRun, retape, startLabel, tapeFor } from "./run";
+export { BEAVER, CHAITIN, CHANGED, DIAGONAL, EMPTY, HALTING, JUMP, KOLMOGOROV, RECURSION, RUNNING, fuelLeft, instructionCap, jumpTape, rewriteSteps, writeBudget } from "./rules";
+export { baseLabels, buyFreq, buyFreqMax, canBuyFreq, canClose, canLimit, canRetape, close, closeWrites, freqCost, limit, maxTape, programTape, restartRun, retape, startLabel, tapeFor, untilFreq } from "./run";
 export { landmarkAt, landmarkHtml } from "./landmarks";
 
 export function canEnterOracle(s: State): boolean {
@@ -31,11 +32,36 @@ export function resetOracle(s: State): void {
   s.oracle = freshOracle(true);
 }
 
+const RUN = { done: 0, used: 0, at: 0 };
+const MAX_SLICES = 100_000;
+
+/** Runs the machine for sec seconds: autobuyers buy at the moment they can, and a completed Challenge's run goes on with the rest; returns the last completion, the seconds used, and when that completion came. */
+export function runOracle(o: Oracle, sec: number): { done: number; used: number; at: number } {
+  RUN.done = 0;
+  RUN.used = 0;
+  RUN.at = 0;
+  let left = sec;
+  for (let k = 0; k < MAX_SLICES && left > 0; k++) {
+    if (o.limit && !tapeReady(o.tape)) break;
+    const slice = o.auto && o.limit ? Math.min(left, untilFreq(o)) : left;
+    const tick = stepMachine(o, slice);
+    const used = slice - tick.rest;
+    left -= used;
+    RUN.used += used;
+    const bought = o.auto ? buyFreqMax(o) : 0;
+    const done = checkChallenge(o);
+    if (done > 0) {
+      RUN.done = done;
+      RUN.at = RUN.used;
+    }
+    if (done === 0 && bought === 0 && (used <= 0 || (tick.rest > 0 && (o.halted !== 0 || o.closed || stalled(o) || ringSpeed(o, 0) <= 0)))) break;
+  }
+  return RUN;
+}
+
 /** Runs the machine and its autobuyers once its tape is built; returns a completed Challenge or 0. */
 export function stepOracle(s: State, ms: number): number {
   const o = s.oracle;
-  if (!o.active || !(ms > 0) || (o.limit && !tapeReady(o.tape))) return 0;
-  stepMachine(o, ms / 1000);
-  if (o.auto) buyFreqMax(o);
-  return checkChallenge(o);
+  if (!o.active || !(ms > 0)) return 0;
+  return runOracle(o, ms / 1000).done;
 }
