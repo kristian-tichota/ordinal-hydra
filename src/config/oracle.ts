@@ -66,7 +66,7 @@ export const ORACLE = {
 
 /** Completions per Challenge a save under an older rule version keeps; unlisted versions keep none. */
 export const ORACLE_RULE_KEEPS: Readonly<Record<number, readonly number[]>> = {
-  3: [3, 0, 3, 2, 3, 3],
+  3: [3, 0, 0, 2, 3, 3],
 };
 
 /** Challenge parameters by completion. */
@@ -74,9 +74,8 @@ export const ORACLE_RULES = {
   recursionSteps: [1, 1, 2] as readonly number[],
   recursionFrom: [[1, 2, 0], [2, 0, 1], [1, 2, 0]] as readonly (readonly number[])[],
   recursionAdd: [1, -1, 2] as readonly number[],
-  beaverFuel: [386, 460, 3430] as readonly number[],
-  beaverRefuel: [255, 447, 3391] as readonly number[],
-  beaverPerWrite: [false, true, true] as readonly boolean[],
+  beaverFuel: [16000, 2150, 8900] as readonly number[],
+  beaverRefuel: [6000, 300, 2980] as readonly number[],
   beaverInstructions: [2, 4, 6] as readonly number[],
   kolmogorovFixed: [true, false, false] as readonly boolean[],
   kolmogorovTime: [Infinity, 18, 26] as readonly number[],
@@ -87,7 +86,8 @@ export const ORACLE_RULES = {
   chaitinBare: [false, false, true] as readonly boolean[],
   haltingBlind: [[0, 1, 2], [1, 2], [0, 1]] as readonly (readonly number[])[],
   jumpRings: [[1, 2], [1], [1, 2]] as readonly (readonly number[])[],
-  jumpChain: [0, 1, 2] as readonly number[],
+  jumpChain: [0, 1, 1] as readonly number[],
+  jumpHalted: [false, false, true] as readonly boolean[],
   jumpTapes: [4, 4, 4] as readonly number[],
 };
 
@@ -135,6 +135,7 @@ const HALTING_RULE = "The Oracle predicts each subscript from the machine at the
 const CHAITIN_RULE = (goal: string): string => `A Program halts at its first subscript and the run restarts · Ω gains 2^−(n+1), n = instructions, unless a counted Program is a prefix of it or extends it · goal Ω ≥ ${goal}`;
 const KOLMOGOROV_RULE = "The tape holds a cell per instruction, 4 to 10; one written in the run lengthens it in place";
 const FIXED_RULE = "The tape holds a cell per instruction, 4 to 10, and the Program is fixed for the run";
+const BEAVER_RULE = (k: number): string => `Ω₁ burns a unit of fuel per entry: ${ORACLE_RULES.beaverFuel[k].toLocaleString("en-US")} to start, +${ORACLE_RULES.beaverRefuel[k].toLocaleString("en-US")} per subscript written · at most ${ORACLE_RULES.beaverInstructions[k]} instructions, fixed for the run · Ω₁ keeps its tutorial speed · completes once the fuel runs out`;
 const JUMP_RULE = (rings: string, chain: string): string => `Oracle: the previous run · ${rings} halt the run on the last entry they stood on in the oracle, or on any entry if they never stood on one${chain} · no Challenge rewards`;
 
 export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
@@ -152,13 +153,13 @@ export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
   },
   {
     name: "Busy Beaver",
-    rules: ["Ω₁ burns a unit of fuel per entry: 386 to start, +255 per carry into the top · at most 2 instructions, fixed for the run · Ω₁ keeps its tutorial speed · completes once the fuel runs out", "Ω₁ burns a unit of fuel per entry: 460 to start, +447 per subscript written · at most 4 instructions, fixed for the run · Ω₁ keeps its tutorial speed · completes once the fuel runs out", "Ω₁ burns a unit of fuel per entry: 3,430 to start, +3,391 per subscript written · at most 6 instructions, fixed for the run · Ω₁ keeps its tutorial speed · completes once the fuel runs out"],
+    rules: [0, 1, 2].map(BEAVER_RULE),
     rewards: ["Ω₁ tape 0 cells", "Inner tapes stay 2 cells", "Top tape 2 cells"],
     goals: [add(omega, ONE), p0(omega), MARKS[0]],
   },
   {
     name: "Turing Jump",
-    rules: [JUMP_RULE("Ω₂ and Ω₃", ""), JUMP_RULE("Ω₂", " · completes only with a Turing Jump run as the oracle"), JUMP_RULE("Ω₂ and Ω₃", " · completes only with a Turing Jump run as the oracle whose own oracle was a Turing Jump run")],
+    rules: [JUMP_RULE("Ω₂ and Ω₃", ""), JUMP_RULE("Ω₂", " · completes only with a Turing Jump run as the oracle"), JUMP_RULE("Ω₂ and Ω₃", " · completes only with a Turing Jump run its own oracle halted as the oracle")],
     rewards: ["Halts +1 State", "Halts +1 State", "Halts +1 State"],
     goals: [p0(omega), MARKS[0], MARKS[1]],
   },

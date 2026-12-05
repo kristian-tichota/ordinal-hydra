@@ -393,7 +393,7 @@ export function stepMachine(o: Oracle, sec: number, toWrite = false): OracleTick
     if (c > 0) {
       const runWrites = o.runWrites;
       topMoves(o, fx, c);
-      refuel(o, c, o.runWrites - runWrites);
+      refuel(o, o.runWrites - runWrites);
     }
     if (stop < need && fuelLeft(o) <= 0) {
       o.halted = EMPTY;

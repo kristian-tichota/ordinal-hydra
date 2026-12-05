@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LANDMARKS, ORACLE } from "../../src/config";
 import { startOracleDebug } from "../../src/game/debug";
-import { BEAVER, CHAITIN, CHANGED, DIAGONAL, EMPTY, HALTING, JUMP, KOLMOGOROV, PREDICTED, RECURSION, atCeiling, buyFreq, buyFreqMax, buyInstruction, canClose, canEnterChallenge, canHalt, checkChallenge, close, closeWrites, enterChallenge, exitChallenge, forbidden, fuelLeft, halt, jumpChain, limit, maxTape, omegaWeight, oracleTerm, restartRun, retape, rewrite, runOracle, stalled, stepMachine, tapeRank, topLabel, writeBudget } from "../../src/game/oracle";
+import { BEAVER, CHAITIN, CHANGED, DIAGONAL, EMPTY, HALTING, JUMP, KOLMOGOROV, PREDICTED, RECURSION, atCeiling, buyFreq, buyFreqMax, buyInstruction, canClose, canEnterChallenge, canHalt, checkChallenge, close, closeWrites, enterChallenge, exitChallenge, forbidden, fuelLeft, halt, jumpChain, jumpReady, limit, maxTape, omegaWeight, oracleTerm, restartRun, retape, rewrite, runOracle, stalled, stepMachine, tapeRank, topLabel, writeBudget } from "../../src/game/oracle";
 import { inOracle, inVerse } from "../../src/game/rules";
 import { type Oracle, deserialize, fresh, freshOracle, serialize } from "../../src/game/state";
 import { add, big, cmp, nat, normal, omega, psi } from "../../src/math/extended";
@@ -163,7 +163,7 @@ describe("challenges", () => {
     expect([drains.sec, drains.o.halted, fuelLeft(drains.o)]).toEqual([Infinity, EMPTY, 0]);
   });
 
-  it("halts Turing Jump on the entry its oracle's ring last stood on, on any entry after an empty oracle, and counts jumps", () => {
+  it("halts Turing Jump on the entry its oracle's ring last stood on, counts jumps, and asks the third for a halted jump", () => {
     const o = machine([0, 1, 2]);
     runOracle(o, 3600, true);
     const trail = o.trail.slice();
@@ -178,11 +178,20 @@ describe("challenges", () => {
     enterChallenge(chain, JUMP);
     chain.runWrites = 1;
     restartRun(chain);
-    expect([chain.jumps, jumpChain(chain)]).toEqual([1, 1]);
+    expect([chain.jumps, jumpChain(chain), chain.haltedJump]).toEqual([1, 1, false]);
     exitChallenge(chain);
     chain.runWrites = 1;
     restartRun(chain);
     expect(chain.jumps).toBe(0);
+    const third = machine([0, 1, 2], [0, 0, 0, 2, 0, 0]);
+    enterChallenge(third, JUMP);
+    third.runWrites = 1;
+    restartRun(third);
+    expect([third.jumps, jumpReady(third)]).toEqual([1, false]);
+    third.runWrites = 1;
+    third.halted = DIAGONAL;
+    restartRun(third);
+    expect([third.jumps, third.haltedJump, jumpReady(third)]).toEqual([2, true, true]);
   });
 
   it("fixes the first Kolmogorov Complexity Program, reaching the goal on 5 cells only from Q4's start", () => {
@@ -408,7 +417,7 @@ describe("oracle saves", () => {
     const last = JSON.parse(serialize(s));
     Object.assign(last.oracle, { rules: 3, states: 9, program: [4, 1, 2], halts: 3, completions: [3, 3, 3, 3, 3, 3], tape: 8 });
     const fromLast = deserialize(JSON.stringify(last)).oracle;
-    expect([fromLast.completions, fromLast.states, fromLast.program, fromLast.halts, fromLast.limit, fromLast.tape]).toEqual([[3, 0, 3, 2, 3, 3], 9, [4, 1, 2], 3, true, 8]);
+    expect([fromLast.completions, fromLast.states, fromLast.program, fromLast.halts, fromLast.limit, fromLast.tape]).toEqual([[3, 0, 0, 2, 3, 3], 9, [4, 1, 2], 3, true, 7]);
     const closed = JSON.parse(serialize(s));
     Object.assign(closed.oracle, { rules: 3, closed: true, completions: ALL });
     expect(deserialize(JSON.stringify(closed)).oracle.completions).toEqual(ALL);

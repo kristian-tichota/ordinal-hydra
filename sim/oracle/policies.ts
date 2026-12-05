@@ -1,4 +1,5 @@
-import { BEAVER, CHAITIN, HALTING, JUMP, jumpChain, buyFreq, buyInstruction, challengeGoal, enterChallenge, exitChallenge, omegaGoal, omegaWeight, retape, rewrite, runOracle, stalled, untilFreq } from "../../src/game/oracle";
+import { BEAVER, CHAITIN, DIAGONAL, HALTING, JUMP, KOLMOGOROV, jumpChain, buyFreq, buyInstruction, challengeGoal, enterChallenge, exitChallenge, omegaGoal, omegaWeight, retape, rewrite, runOracle, stalled, untilFreq } from "../../src/game/oracle";
+import { ORACLE_CHALLENGES, ORACLE_RULES } from "../../src/config";
 import type { Oracle } from "../../src/game/state";
 import { CAP, build, clone, spentOf, withProgram } from "./core";
 
@@ -134,7 +135,29 @@ export function trails(x: Oracle, span: number): { trail: number[]; sec: number;
   return [...out];
 }
 
-/** Lists candidate oracle runs: outside, Busy Beaver, Halting Problem, then chained Turing Jump runs. */
+/** Plays a Turing Jump run to its first write, then buys instructions until its oracle halts it. */
+function haltedRuns(x: Oracle): { o: Oracle; sec: number; how: string }[] {
+  const out: { o: Oracle; sec: number; how: string }[] = [];
+  let t = 0;
+  for (let guard = 0; guard < 100 && x.runWrites === 0 && x.halted === 0 && !stalled(x); guard++) {
+    const r = runOracle(x, SPAN, true);
+    t += r.used;
+    if (r.used <= 0) break;
+  }
+  if (x.runWrites === 0 || x.halted !== 0) return out;
+  for (const col of [1, 2, 0])
+    for (let k = 1; k <= 3; k++) {
+      const y = clone(x);
+      let n = 0;
+      while (n < k && buyInstruction(y, col)) n++;
+      if (n < k) break;
+      const r = runOracle(y, SPAN);
+      if (y.halted === DIAGONAL) out.push({ o: y, sec: t + r.used, how: `+${"WMQ"[col]}${k} halted` });
+    }
+  return out;
+}
+
+/** Lists candidate oracle runs: outside, Busy Beaver, Halting Problem, Kolmogorov, then chained Turing Jump runs. */
 function oracles(o: Oracle, preps: readonly number[][]): { o: Oracle; sec: number; how: string }[] {
   const need = jumpChain(o);
   const key = `${o.completions.join("")}:${o.states + spentOf(o.program)}`;
@@ -142,13 +165,13 @@ function oracles(o: Oracle, preps: readonly number[][]): { o: Oracle; sec: numbe
   if (hit) return hit;
   let frontier: { o: Oracle; sec: number; how: string }[] = [];
   for (const b of preps)
-    for (const source of [0, BEAVER, HALTING]) {
+    for (const source of [0, BEAVER, HALTING, KOLMOGOROV]) {
       const x = withProgram(o, b, true);
       if (source === 0 && x.tape !== 4) retape(x, 4);
       if (source > 0 && !enterChallenge(x, source)) continue;
       for (const t of trails(x, SPAN)) {
         if (t.o.challenge > 0) exitChallenge(t.o);
-        frontier.push({ o: t.o, sec: t.sec, how: `${source === BEAVER ? "Busy Beaver " : source === HALTING ? "Halting Problem " : ""}${build(b)}@${t.trail.join("")}` });
+        frontier.push({ o: t.o, sec: t.sec, how: `${source > 0 ? `${ORACLE_CHALLENGES[source - 1].name} ` : ""}${build(b)}@${t.trail.join("")}` });
       }
     }
   const rank = (a: { o: Oracle; sec: number }, b: { o: Oracle; sec: number }): number => a.sec - b.sec;
@@ -164,18 +187,19 @@ function oracles(o: Oracle, preps: readonly number[][]): { o: Oracle; sec: numbe
   for (let level = 0; level < need; level++) {
     const next: { o: Oracle; sec: number; how: string }[] = [];
     for (const f of frontier)
-      for (const b of preps.filter((q) => q[2] >= 2 && q[1] <= 2)) {
+      for (const b of preps) {
         const x = clone(f.o);
         x.states += spentOf(x.program) - spentOf(b);
         if (x.states < 0) continue;
         x.program = b.slice();
         if (!enterChallenge(x, JUMP)) continue;
-        for (const t of trails(x, SPAN)) {
+        const halts = ORACLE_RULES.jumpHalted[Math.min(2, x.completions[JUMP - 1])] ? haltedRuns(clone(x)).map((h) => ({ ...h, trail: h.o.trail.slice() })) : [];
+        for (const t of halts.length > 0 || ORACLE_RULES.jumpHalted[Math.min(2, x.completions[JUMP - 1])] ? halts : trails(x, SPAN)) {
           if (t.o.challenge > 0) exitChallenge(t.o);
-          next.push({ o: t.o, sec: f.sec + t.sec, how: `${f.how} → ${build(b)}@${t.trail.join("")}` });
+          next.push({ o: t.o, sec: f.sec + t.sec, how: `${f.how} → ${build(b)}@${t.trail.join("")}${"how" in t ? ` ${t.how}` : ""}` });
         }
       }
-    frontier = distinct(next);
+    frontier = distinct(next).slice(0, 80);
   }
   frontier = frontier.slice(0, 200);
   FRONTIERS.set(key, frontier);

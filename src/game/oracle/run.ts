@@ -4,7 +4,7 @@ import { ceiling, tape, tapeFloor, tapeReady } from "../../math/tape";
 import type { Oracle } from "../state";
 import { atCeiling, atEnd, nextLabel, ringRanks, ringSpeed, tapeRank } from "./machine";
 import { type Effects, effects, instructionCount } from "./program";
-import { FREQUENCY, JUMP, KOLMOGOROV, RUNNING, countMove, jumpTape, startFuel } from "./rules";
+import { DIAGONAL, FREQUENCY, JUMP, KOLMOGOROV, RUNNING, countMove, jumpTape, startFuel } from "./rules";
 
 export function canLimit(o: Oracle): boolean {
   return o.active && !o.limit && nextLabel(o) === null && atEnd(o);
@@ -43,6 +43,7 @@ export function record(o: Oracle): void {
     o.prior = tapeRank(o);
     o.seen = ringRanks(o);
     o.jumps = o.challenge === JUMP ? o.jumps + 1 : 0;
+    o.haltedJump = o.challenge === JUMP && o.halted === DIAGONAL;
   }
   o.runWrites = 0;
 }

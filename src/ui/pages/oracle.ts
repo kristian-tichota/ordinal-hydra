@@ -56,7 +56,7 @@ function runStatus(o: Oracle): string {
     return `${o.runWrites}/${fmt(oracle.writeBudget(o))} subscripts${Number.isFinite(left) ? ` · ${fmt(left)} Ω₁ entries left` : ""}`;
   }
   if (c === oracle.RECURSION) return `${Math.min(o.runWrites, oracle.rewriteSteps(o))}/${oracle.rewriteSteps(o)} rewrites`;
-  if (c === oracle.JUMP) return `oracle entries ${o.seen.join(", ")} · ${o.jumps} Turing Jump run${o.jumps === 1 ? "" : "s"} before`;
+  if (c === oracle.JUMP) return `oracle entries ${o.seen.join(", ")} · ${o.jumps} Turing Jump run${o.jumps === 1 ? "" : "s"} before${o.haltedJump ? ", halted" : ""}`;
   return "";
 }
 

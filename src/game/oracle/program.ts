@@ -2,7 +2,7 @@ import { INSTRUCTION_COSTS, INSTRUCTIONS, ORACLE, ORACLE_CHALLENGES, ORACLE_RULE
 import { type X, cmp } from "../../math/extended";
 import type { Oracle } from "../state";
 import { reach, redial, topLabel } from "./machine";
-import { BEAVER, CHAITIN, HALTING, JUMP, KOLMOGOROV, RECURSION, SHAPE, SPEED, countMove, fixedProgram, instructionCap, jumpChain, omegaGoal, rewriteSteps, stage } from "./rules";
+import { BEAVER, CHAITIN, HALTING, JUMP, KOLMOGOROV, RECURSION, SHAPE, SPEED, countMove, fixedProgram, instructionCap, jumpReady, omegaGoal, rewriteSteps, stage } from "./rules";
 import { programTape, record, restartRun } from "./run";
 
 /** Multipliers, tape lengths, and switches the Program and Challenge rewards apply to the machine. */
@@ -217,7 +217,7 @@ export function checkChallenge(o: Oracle): number {
   const c = o.challenge;
   if (c === 0) return 0;
   const goal = challengeGoal(o, c);
-  if (goal === null || (c === CHAITIN ? o.omega < omegaGoal(o) : cmp(topLabel(o), goal) < 0) || (c === BEAVER && o.halted === 0) || (c === JUMP && o.jumps < jumpChain(o))) return 0;
+  if (goal === null || (c === CHAITIN ? o.omega < omegaGoal(o) : cmp(topLabel(o), goal) < 0) || (c === BEAVER && o.halted === 0) || (c === JUMP && !jumpReady(o))) return 0;
   o.completions[c - 1]++;
   record(o);
   o.challenge = 0;

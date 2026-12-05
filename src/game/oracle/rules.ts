@@ -91,11 +91,9 @@ export function fuelLeft(o: Oracle): number {
   return Infinity;
 }
 
-/** Adds Busy Beaver fuel per carry into the top or per subscript written. */
-export function refuel(o: Oracle, carries: number, writes: number): void {
-  if (o.challenge !== BEAVER) return;
-  const k = stage(o, BEAVER);
-  o.fuel += (ORACLE_RULES.beaverPerWrite[k] ? writes : carries) * ORACLE_RULES.beaverRefuel[k];
+/** Adds Busy Beaver fuel per subscript written. */
+export function refuel(o: Oracle, writes: number): void {
+  if (o.challenge === BEAVER) o.fuel += writes * ORACLE_RULES.beaverRefuel[stage(o, BEAVER)];
 }
 
 /** Returns the fuel a Busy Beaver run starts with. */
@@ -145,7 +143,7 @@ export function omegaGoal(o: Oracle): number {
 export function goalStands(o: Oracle): boolean {
   if (o.challenge === 0 || o.challenge === BEAVER) return false;
   if (o.challenge === CHAITIN) return o.omega >= omegaGoal(o) && challengeGoal(o, CHAITIN) !== null;
-  if (o.challenge === JUMP && o.jumps < jumpChain(o)) return false;
+  if (o.challenge === JUMP && !jumpReady(o)) return false;
   const goal = challengeGoal(o, o.challenge);
   return goal !== null && cmp(topLabel(o), goal) >= 0;
 }
@@ -158,4 +156,9 @@ export function jumpTape(o: Oracle): number {
 /** Returns the Turing Jump runs in a row a Turing Jump completion needs before it. */
 export function jumpChain(o: Oracle): number {
   return ORACLE_RULES.jumpChain[stage(o, JUMP)];
+}
+
+/** True when the oracle meets Turing Jump's need: enough jumps, and a halted jump for the third. */
+export function jumpReady(o: Oracle): boolean {
+  return o.jumps >= jumpChain(o) && (!ORACLE_RULES.jumpHalted[stage(o, JUMP)] || o.haltedJump);
 }
