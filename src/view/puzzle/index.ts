@@ -22,8 +22,11 @@ const STAGE_SECONDS = 0.16;
 const CUT_SECONDS = 1.1;
 const CRAB_WAIT = 0.55;
 const CRAB_REACH = 0.4;
-const SWEEP_SECONDS = 0.9;
-const SWEEP_STEP = 0.07;
+const SWEEP_SECONDS = 2;
+const SWEEP_STEP = 0.16;
+const SPEND_SECONDS = 0.8;
+const SPEND_STEP = 0.12;
+const SPEND_PAUSE = 0.3;
 const TOKEN_W = 9;
 const HOVER_PAD = 6;
 const EMPTY_ROOT = node(0);
@@ -47,6 +50,8 @@ export class PuzzleShow extends PuzzleMarks {
   private sweep: number[] = [];
   private sweep2: number[] = [];
   private sweepStep = 1;
+  private spendStep = SPEND_STEP;
+  private spendable = 0;
   private aimed = NONE;
   private aimedSide: Side = 0;
   private aimable = false;
@@ -130,6 +135,7 @@ export class PuzzleShow extends PuzzleMarks {
     this.pending = null;
     this.target = NONE;
     this.sweeping = false;
+    this.spent = 0;
     this.judged = false;
     this.aimed = NONE;
     this.badge.hidden = true;
@@ -296,7 +302,10 @@ export class PuzzleShow extends PuzzleMarks {
       this.sweeping = true;
       const totalSweep = Math.max(this.sweep.length, this.sweep2.length);
       this.sweepStep = Math.max(1, Math.ceil((totalSweep * SWEEP_STEP) / SWEEP_SECONDS));
-      this.clock = 0;
+      this.spendable = run.spec.byCuts ? 0 : run.left;
+      this.spendStep = Math.min(SPEND_STEP, SPEND_SECONDS / Math.max(1, this.spendable));
+      this.spent = 0;
+      this.clock = this.spendable > 0 ? 0 : SWEEP_STEP - SPEND_PAUSE;
       this.drawAll(EMPTY_ROOT, this.sweep, run.pos.hydra2 ? EMPTY_ROOT : null, this.sweep2);
       this.write();
       return;
@@ -356,10 +365,18 @@ export class PuzzleShow extends PuzzleMarks {
     this.place(dt, time);
   }
 
-  /** Lets the remaining loose heads fall and counts the `+` heads. */
+  /** Spends the unused cuts, then lets the remaining loose heads fall and counts the `+` heads. */
   private fall(dt: number): void {
     const run = this.run!;
     this.clock += dt;
+    if (this.spent < this.spendable) {
+      if (this.clock < this.spendStep) return;
+      this.clock = 0;
+      this.spent++;
+      if (this.spent === this.spendable) this.clock = -SPEND_PAUSE;
+      this.write();
+      return;
+    }
     if (this.clock < SWEEP_STEP) return;
     this.clock = 0;
     const k1 = Math.min(this.sweepStep, this.sweep.length);
