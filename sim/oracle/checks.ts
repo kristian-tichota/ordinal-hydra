@@ -24,7 +24,7 @@ const replayed = (o: Oracle, c: number, tries: Try[]): Promise<number> => pool.r
 
 /** Lists, for each completion, the earlier completions whose rewards it needs: without one, its top tries never finish or take over 3× as long. */
 export async function needs(steps: Step[], log: (s: string) => void): Promise<void> {
-  log("\nDependencies (each completion's top tries replayed with one earlier reward level removed, or 8 fewer States):");
+  log("\nDependencies (each completion's top tries replayed with one reward level of another Challenge removed, or all of them, or 8 fewer States; listed when that is over 3× slower or never):");
   const rows = await Promise.all(
     steps
       .filter((s) => s.kind === "challenge")
@@ -32,19 +32,20 @@ export async function needs(steps: Step[], log: (s: string) => void): Promise<vo
         const o = step.before;
         const base = step.tries[0].sec;
         const removed = ORACLE_CHALLENGES.map((_, i) => i + 1).filter((c) => o.completions[c - 1] > 0 && c !== step.c);
-        const secs = await Promise.all(
-          removed.map((c) => {
-            const x = clone(o);
-            x.completions[c - 1]--;
-            return replayed(x, step.c, step.tries);
-          }),
-        );
+        const without = (c: number, level: number): Promise<number> => {
+          const x = clone(o);
+          x.completions[c - 1] = level;
+          return replayed(x, step.c, step.tries);
+        };
+        const secs = await Promise.all(removed.map((c) => without(c, o.completions[c - 1] - 1)));
+        const none = await Promise.all(removed.map((c) => (o.completions[c - 1] > 1 ? without(c, 0) : Promise.resolve(secs[removed.indexOf(c)]))));
         const fewer = clone(o);
         fewer.states = Math.max(0, fewer.states - 8);
         const poorer = await replayed(fewer, step.c, step.tries);
         const out: string[] = [];
         removed.forEach((c, k) => {
-          if (secs[k] >= CAP || secs[k] > 3 * base) out.push(`${name(c)} ${o.completions[c - 1]} (${hours(secs[k])})`);
+          if (secs[k] >= CAP || secs[k] > 3 * base) out.push(`${name(c)} ${o.completions[c - 1]} (${hours(secs[k])} without it)`);
+          else if (none[k] >= CAP || none[k] > 3 * base) out.push(`${name(c)} 1 (${hours(none[k])} without any)`);
         });
         return `  ${name(step.c)} ${o.completions[step.c - 1] + 1} (${hours(base)}): needs ${out.length ? out.join(", ") : "no other reward"}${poorer >= CAP ? "; 8 fewer States: never" : ""}`;
       }),

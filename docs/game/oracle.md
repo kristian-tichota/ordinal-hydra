@@ -30,10 +30,10 @@ Six Challenges, three completions each; goals are subscripts. A run that writes 
 | --- | --- | --- | --- |
 | Halting Problem | A carry into the top halts the run; the top turns by itself at 1/200 base speed; no rewards | ω², ω^ω, ε₀ | inner tapes −1 outside; Halts +2; Q4 starts at ψ(Ω_ω) |
 | Recursion Theorem | Each subscript step adds an instruction to every written column; a changed Program halts | ψ(Ω_TFBO) to ψ(Ω_ψ(Ω_TFBO)) | carries ×2 each |
-| Busy Beaver | Ω₁ stops after 1.2·10⁵, then 1.5·10⁴, then 8·10³ entries | ψ(Ω_TFBO) to ψ(Ω_ψ(Ω_TFBO)) | Ω₂, then Ω₃ tape 1 cell; Ω₁ carries every entry |
+| Busy Beaver | Ω₁ stops after 1.2·10⁵, then 1.5·10⁴, then 1.8·10⁴ entries | ψ(Ω_TFBO) to ψ(Ω_ψ(Ω_TFBO)) | Ω₂, then Ω₃ tape 1 cell; Ω₁ carries every entry |
 | Turing Jump | Ω₁ stands still; the top turns at the prior per hour | ψ(Ω_TFBO) to ψ(Ω_ψ(Ω_TFBO)) | Ω₁ base speed ×4 each |
 | Kolmogorov Complexity | The tape holds a cell per instruction; one written in the run lengthens it in place; no Frequency | ψ(Ω_ψ(Ω_TFBO)) to the 10-cell ceiling | Halts +1 State each |
-| Chaitin's Ω | A carry into the top halts the run and writes the next subscript for 2^instructions States; no Frequency | TFBO to ψ(Ω_TFBO) | Cycles ×10 each |
+| Chaitin's Ω | A carry into the top halts the run and writes the next subscript for 2^instructions States; no Frequency | ε₀, TFBO, ψ(Ω_ε₀) | Cycles ×10 each |
 
 Real results behind the rules:
 - Halting Problem (Turing 1936): no machine decides halting; running a machine until it halts decides nothing, so the run must climb without ever halting.

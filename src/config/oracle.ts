@@ -57,7 +57,7 @@ export const ORACLE = {
   tutorialGrowth: 2.5,
   cycleRing: 3,
   haltNeeds: [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6] as readonly number[],
-  beaverCounts: [1.2e5, 1.5e4, 8e3] as readonly number[],
+  beaverCounts: [1.2e5, 1.5e4, 1.8e4] as readonly number[],
   haltRatio: 200,
   jumpScale: 1 / 3600,
   cap: 1e300,
@@ -115,7 +115,7 @@ export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
   },
   {
     name: "Busy Beaver",
-    rule: "Ω₁ stops after 1.2·10⁵ entries, then 1.5·10⁴, then 8·10³",
+    rule: "Ω₁ stops after 1.2·10⁵ entries, then 1.5·10⁴, then 1.8·10⁴",
     rewards: ["Ω₂ tape 1 cell", "Ω₃ tape 1 cell", "Ω₁ carries every entry"],
     goals: [MARKS[3], MARKS[4], MARKS[5]],
   },
@@ -135,6 +135,6 @@ export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
     name: "Chaitin's Ω",
     rule: "A carry into the top ring halts the run and writes the next subscript for 2^instructions States · no Frequency",
     rewards: ["Cycles ×10 outside Challenges", "Cycles ×10 outside Challenges", "Cycles ×10 outside Challenges"],
-    goals: [MARKS[1], MARKS[2], MARKS[3]],
+    goals: [mark("ε₀"), MARKS[1], MARKS[2]],
   },
 ];
