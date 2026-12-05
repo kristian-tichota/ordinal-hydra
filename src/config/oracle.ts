@@ -129,8 +129,7 @@ export interface OracleChallenge {
   readonly goals: readonly X[];
 }
 
-const CHANGES = "a step that changes Ω₁'s speed, a carry's moves, a tape, or where runs start (Q4) halts the run";
-const RECURSION_RULE = (steps: string): string => `${steps} the next instruction of every column (a full column clears) · ${CHANGES}`;
+const RECURSION_RULE = (steps: string, map: string): string => `The Program is fixed · ${steps}: each column takes ${map} (counts wrap past four) · a rewrite that changes the Program's own effect on Ω₁'s speed, a carry's moves, a tape, or where runs start halts the run; Challenge rewards never mask it`;
 const HALTING_RULE = "The Oracle predicts each subscript from the machine at the last one: a subscript written with Ω₁'s speed, every carry's moves, and every tape unchanged since then halts the run · no Challenge rewards";
 const CHAITIN_RULE = (goal: string): string => `A Program halts at its first subscript and the run restarts · Ω gains 2^−(n+1), n = instructions, unless a counted Program is a prefix of it or extends it · goal Ω ≥ ${goal}`;
 const KOLMOGOROV_RULE = "The tape holds a cell per instruction, 4 to 10; one written in the run lengthens it in place";
@@ -147,7 +146,7 @@ export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
   },
   {
     name: "Recursion Theorem",
-    rules: [RECURSION_RULE("The first two subscript steps write"), `The first two subscript steps erase the last instruction of every column · ${CHANGES}, and so does erasing from an empty column`, RECURSION_RULE("The first three subscript steps write")],
+    rules: [RECURSION_RULE("the first subscript step rewrites it", "the next column's count plus one, Query takes Write's"), `${RECURSION_RULE("the first subscript step rewrites it", "the previous column's count minus one, Write takes Query's")} · taking from an empty column halts the run`, RECURSION_RULE("each of the first two subscript steps rewrites it", "the next column's count plus two, Query takes Write's")],
     rewards: ["Ω₁ carries move ×2 · Halts +1 State", "Halts +2 States", "Halts +2 States"],
     goals: [MARKS[3], MARKS[3], MARKS[4]],
   },

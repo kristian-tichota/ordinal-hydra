@@ -42,19 +42,19 @@ Feature: Oracle machine
     Then the run halts, and a bit of Omega passes one such subscript
 
   Scenario: Recursion Theorem fixed point
-    Given the first subscript steps rewrite the Program
-    When every rewritten instruction is dead for Omega_1's speed, the carries, the tapes, and the start
+    Given the first subscript steps rewrite the fixed Program by a column map
+    When the rewritten Program gives its own machine the same speed, carries, tapes, and start, Challenge rewards aside
     Then the run survives the rewrite, and otherwise it halts
 
-  Scenario: Busy Beaver halts at the edge
-    Given Omega_1 burns fuel per entry and refuels as the rule counts
-    When the machine loses exactly one entry of fuel per refuel
-    Then it runs longest and halts between the goal and the tape's ceiling
+  Scenario: Busy Beaver champion
+    Given Omega_1 burns fuel per entry and refuels per subscript written
+    When the machine is the thriftiest that still burns more than it refuels
+    Then it halts between the goal and the tape's ceiling, while thriftier machines run on to the ceiling
 
   Scenario: Turing Jump relative to an oracle run
     Given the previous run left the entries its rings last stood on
     When a Turing Jump ring rests on its oracle's entry, or on any entry after an empty oracle
-    Then the run halts, and the second completion needs a Turing Jump run as its oracle
+    Then the run halts; the second completion needs a Turing Jump run as its oracle, the third one its own oracle halted
 
   Scenario: Kolmogorov Complexity conditional description
     Given the first Kolmogorov Program is fixed and writes at most 2^s subscripts on s cells
@@ -70,3 +70,8 @@ Feature: Oracle machine
     Given every Challenge is complete and the 10-cell tape stands at its ceiling
     When the player closes the tape
     Then the top ring becomes Omega_Omega, the hydra reads psi(Omega_Omega), and the stage ends
+
+  Scenario: Saves survive rule changes
+    Given a main-game save without Oracle state, or a save with Oracle progress under older Challenge rules
+    When it loads
+    Then the main game, the stage entry, the Limit, States, Halts, and the Program stay, and only completions whose rules changed reset
