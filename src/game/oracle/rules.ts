@@ -2,7 +2,7 @@ import { ORACLE_CHALLENGES, ORACLE_RULES } from "../../config";
 import { cmp } from "../../math/extended";
 import type { Oracle } from "../state";
 import { nextLabel, topLabel } from "./machine";
-import { challengeGoal, instructionCount, moved } from "./program";
+import { challengeGoal, instructionCount, moved, rewritten } from "./program";
 
 export const HALTING = 1;
 export const RECURSION = 2;
@@ -123,21 +123,17 @@ export function rewriteSteps(o: Oracle): number {
   return o.challenge === RECURSION ? ORACLE_RULES.recursionSteps[stage(o, RECURSION)] : 0;
 }
 
-/** True when Recursion Theorem's rewrite erases each column's last instruction instead of writing its next. */
-export function erases(o: Oracle): boolean {
-  return ORACLE_RULES.recursionErase[stage(o, RECURSION)];
-}
-
-/** True when the active Challenge fixes the Program: Busy Beaver and the first Kolmogorov Complexity. */
+/** True when the active Challenge fixes the Program: Busy Beaver, Recursion Theorem, the first Kolmogorov Complexity. */
 export function fixedProgram(o: Oracle): boolean {
-  return o.challenge === BEAVER || (o.challenge === KOLMOGOROV && ORACLE_RULES.kolmogorovFixed[stage(o, KOLMOGOROV)]);
+  return o.challenge === BEAVER || o.challenge === RECURSION || (o.challenge === KOLMOGOROV && ORACLE_RULES.kolmogorovFixed[stage(o, KOLMOGOROV)]);
 }
 
-/** True when the next step's rewrite changes the machine or erases from an empty column. */
+/** True when the next step's rewrite takes from an empty column or changes the Program's own motion. */
 export function rewritesHere(o: Oracle): boolean {
   if (o.runWrites >= rewriteSteps(o)) return false;
   const k = o.runWrites;
-  return (erases(o) && o.program.some((d) => d <= k)) || moved(o, k);
+  const p = rewritten(o, k + 1);
+  return p[0] < 0 || p[1] < 0 || p[2] < 0 || moved(o, k);
 }
 
 /** Returns the Ω value Chaitin's Ω needs now. */

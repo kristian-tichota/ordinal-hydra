@@ -2,7 +2,7 @@ import { INSTRUCTION_COSTS, INSTRUCTIONS, ORACLE, ORACLE_CHALLENGES, ORACLE_RULE
 import { type X, cmp } from "../../math/extended";
 import type { Oracle } from "../state";
 import { reach, redial, topLabel } from "./machine";
-import { BEAVER, CHAITIN, HALTING, JUMP, KOLMOGOROV, RECURSION, SHAPE, SPEED, countMove, fixedProgram, instructionCap, jumpChain, omegaGoal, erases, rewriteSteps, stage } from "./rules";
+import { BEAVER, CHAITIN, HALTING, JUMP, KOLMOGOROV, RECURSION, SHAPE, SPEED, countMove, fixedProgram, instructionCap, jumpChain, omegaGoal, rewriteSteps, stage } from "./rules";
 import { programTape, record, restartRun } from "./run";
 
 /** Multipliers, tape lengths, and switches the Program and Challenge rewards apply to the machine. */
@@ -29,29 +29,44 @@ export function shiftOf(o: Oracle): number {
   return Math.min(o.runWrites, rewriteSteps(o));
 }
 
-/** Returns column col's depth after k Recursion Theorem rewrites. */
-function depth(o: Oracle, col: number, k: number): number {
-  if (k === 0) return o.program[col];
-  return erases(o) ? Math.max(0, o.program[col] - k) : (o.program[col] + k) % DEPTH;
+const NOW = [0, 0, 0];
+const NEXT = [0, 0, 0];
+
+/** Returns the Program after k Recursion Theorem rewrites; −1 marks a take from an empty column. */
+export function rewritten(o: Oracle, k: number): readonly number[] {
+  for (let col = 0; col < 3; col++) NOW[col] = o.program[col];
+  if (k === 0) return NOW;
+  const r = stage(o, RECURSION);
+  const from = ORACLE_RULES.recursionFrom[r];
+  const plus = ORACLE_RULES.recursionAdd[r];
+  for (let j = 0; j < k; j++) {
+    for (let col = 0; col < 3; col++) {
+      const d = NOW[from[col]];
+      NEXT[col] = d < 0 || d + plus < 0 ? -1 : (d + plus) % DEPTH;
+    }
+    for (let col = 0; col < 3; col++) NOW[col] = NEXT[col];
+  }
+  return NOW;
 }
 
-/** Returns the effects of the Program after k rewrites, cached by Program, completions, and Challenge. */
-export function effects(o: Oracle, k: number = shiftOf(o)): Effects {
-  const w = depth(o, 0, k);
-  const m = depth(o, 1, k);
-  const q = depth(o, 2, k);
+/** Returns the effects of the Program after k rewrites; own drops every Challenge reward. */
+export function effects(o: Oracle, k: number = shiftOf(o), own = false): Effects {
+  const p = rewritten(o, k);
+  const w = Math.max(0, p[0]);
+  const m = Math.max(0, p[1]);
+  const q = Math.max(0, p[2]);
   let done = 0;
   for (const n of o.completions) done = done * 4 + Math.min(3, n);
-  const key = ((((w * DEPTH + m) * DEPTH + q) * 4096 + done) * 8 + o.challenge) * 16 + o.labels.length * 2 + (o.limit ? 1 : 0);
+  const key = (((((w * DEPTH + m) * DEPTH + q) * 4096 + done) * 8 + o.challenge) * 16 + o.labels.length * 2 + (o.limit ? 1 : 0)) * 2 + (own ? 1 : 0);
   let fx = CACHE.get(key);
-  if (!fx) CACHE.set(key, (fx = build(o, w, m, q)));
+  if (!fx) CACHE.set(key, (fx = build(o, w, m, q, own)));
   return fx;
 }
 
 /** Computes a Program's effects; rewards act outside their Challenge, none on a bare machine. */
-function build(o: Oracle, w: number, m: number, q: number): Effects {
+function build(o: Oracle, w: number, m: number, q: number, own: boolean): Effects {
   const post = o.limit;
-  const bare = o.challenge === BEAVER || o.challenge === HALTING || o.challenge === JUMP || (o.challenge === CHAITIN && ORACLE_RULES.chaitinBare[stage(o, CHAITIN)]) || (o.challenge === KOLMOGOROV && ORACLE_RULES.kolmogorovBare[stage(o, KOLMOGOROV)]);
+  const bare = own || o.challenge === BEAVER || o.challenge === HALTING || o.challenge === JUMP || (o.challenge === CHAITIN && ORACLE_RULES.chaitinBare[stage(o, CHAITIN)]) || (o.challenge === KOLMOGOROV && ORACLE_RULES.kolmogorovBare[stage(o, KOLMOGOROV)]);
   const won = (x: number): number => (o.challenge === x || bare ? 0 : o.completions[x - 1]);
   const halting = won(HALTING);
   const beaver = won(BEAVER);
@@ -85,15 +100,14 @@ function sameMotion(o: Oracle, a: Effects, b: Effects): boolean {
   return true;
 }
 
-/** True when the k-th rewrite changes Ω₁'s speed, carry moves, a tape, or the start. */
+/** True when the k-th rewrite changes the Program's own speed, carry moves, tapes, or start. */
 export function moved(o: Oracle, k: number): boolean {
-  return !sameMotion(o, effects(o, k), effects(o, k + 1));
+  return !sameMotion(o, effects(o, k, true), effects(o, k + 1, true));
 }
 
 export function instructionCount(o: Oracle): number {
-  let n = 0;
-  for (let col = 0; col < o.program.length; col++) n += depth(o, col, shiftOf(o));
-  return n;
+  const p = rewritten(o, shiftOf(o));
+  return Math.max(0, p[0]) + Math.max(0, p[1]) + Math.max(0, p[2]);
 }
 
 export function instructionCost(o: Oracle, col: number): number {

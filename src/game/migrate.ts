@@ -1,4 +1,4 @@
-import { ORACLE, type PerkId, type Style } from "../config";
+import { ORACLE, ORACLE_RULE_KEEPS, type PerkId, type Style } from "../config";
 import { type X, cmp, omega } from "../math/extended";
 import { onTape } from "../math/tape";
 
@@ -67,17 +67,33 @@ function isTerm(t: unknown): t is X {
   return Array.isArray(t) && t.every((p) => p !== null && typeof p === "object" && isTerm((p as { l?: unknown }).l) && isTerm((p as { a?: unknown }).a));
 }
 
-/** Clears Oracle completions saved under older rules; true when the run must restart. */
+const count = (v: unknown, max: number): number => Math.min(max, Math.max(0, Math.floor(Number(v)) || 0));
+
+/** Lowers Oracle completions whose rules changed since the save; true when the run must restart. */
 function resetRules(raw: unknown): boolean {
   const o = (raw as { oracle?: Record<string, unknown> } | null)?.oracle;
-  if (!o || typeof o !== "object" || o["rules"] === ORACLE.rules) return false;
+  if (!o || typeof o !== "object") return false;
+  if (Array.isArray(o["program"])) o["program"] = [0, 1, 2].map((col) => count((o["program"] as unknown[])[col], 4));
+  if (o["rules"] === ORACLE.rules) return false;
+  const keep = ORACLE_RULE_KEEPS[Number(o["rules"])] ?? [0, 0, 0, 0, 0, 0];
   o["rules"] = ORACLE.rules;
-  o["completions"] = [0, 0, 0, 0, 0, 0];
+  if (o["closed"] === true) return false;
+  const was = Array.isArray(o["completions"]) ? (o["completions"] as unknown[]) : [];
+  const now = keep.map((k, i) => count(was[i], k));
+  const challenge = count(o["challenge"], keep.length);
+  o["completions"] = now;
+  if (now.every((n, i) => n === count(was[i], 3)) && (challenge === 0 || keep[challenge - 1] >= 3)) return false;
   o["challenge"] = 0;
   o["jumps"] = 0;
   o["halted"] = 0;
   o["fuel"] = 0;
-  return o["closed"] !== true;
+  return true;
+}
+
+/** Returns the longest tape a save's completions allow. */
+function tapeCap(o: Record<string, unknown>): number {
+  const done = Array.isArray(o["completions"]) ? (o["completions"] as unknown[]).reduce((a: number, n) => a + count(n, 3), 0) : 0;
+  return Math.min(ORACLE.maxTape, ORACLE.tapeStart + Math.floor(done / ORACLE.tapeEvery));
 }
 
 /** Restarts a post-Limit Oracle run saved under older rules or off its tape. */
@@ -96,7 +112,7 @@ function settleTape(raw: unknown, reset: boolean): void {
   const run = [...ORACLE.startLabels.slice(0, ORACLE.limitKeeps), ORACLE.topPlaceholder];
   const ringsOk = Array.isArray(labels) && labels.length === run.length && labels.every((l: unknown, i) => isTerm(l) && cmp(l, run[i]) === 0);
   if (!reset && "closed" in o && tapeOk && ringsOk && isTerm(alpha) && onTape(s, alpha)) return;
-  o["tape"] = reset || !tapeOk ? ORACLE.tapeStart : s;
+  o["tape"] = tapeOk ? Math.min(s, tapeCap(o)) : ORACLE.tapeStart;
   o["alpha"] = omega;
   o["labels"] = run;
   o["pos"] = run.map((_, i) => (i === run.length - 1 ? 0 : -1));

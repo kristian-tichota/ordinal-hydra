@@ -60,14 +60,20 @@ export const ORACLE = {
   limitStates: 4,
   cycleRing: 3,
   haltNeeds: [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6] as readonly number[],
-  rules: 3,
+  rules: 4,
   cap: 1e300,
 } as const;
 
+/** Completions per Challenge a save under an older rule version keeps; unlisted versions keep none. */
+export const ORACLE_RULE_KEEPS: Readonly<Record<number, readonly number[]>> = {
+  3: [3, 0, 3, 2, 3, 3],
+};
+
 /** Challenge parameters by completion. */
 export const ORACLE_RULES = {
-  recursionSteps: [2, 2, 3] as readonly number[],
-  recursionErase: [false, true, false] as readonly boolean[],
+  recursionSteps: [1, 1, 2] as readonly number[],
+  recursionFrom: [[1, 2, 0], [2, 0, 1], [1, 2, 0]] as readonly (readonly number[])[],
+  recursionAdd: [1, -1, 2] as readonly number[],
   beaverFuel: [386, 460, 3430] as readonly number[],
   beaverRefuel: [255, 447, 3391] as readonly number[],
   beaverPerWrite: [false, true, true] as readonly boolean[],
@@ -81,7 +87,7 @@ export const ORACLE_RULES = {
   chaitinBare: [false, false, true] as readonly boolean[],
   haltingBlind: [[0, 1, 2], [1, 2], [0, 1]] as readonly (readonly number[])[],
   jumpRings: [[1, 2], [1], [1, 2]] as readonly (readonly number[])[],
-  jumpChain: [0, 1, 0] as readonly number[],
+  jumpChain: [0, 1, 2] as readonly number[],
   jumpTapes: [4, 4, 4] as readonly number[],
 };
 
@@ -152,7 +158,7 @@ export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
   },
   {
     name: "Turing Jump",
-    rules: [JUMP_RULE("Ω₂ and Ω₃", ""), JUMP_RULE("Ω₂", " · completes only with a Turing Jump run as the oracle"), JUMP_RULE("Ω₂ and Ω₃", "")],
+    rules: [JUMP_RULE("Ω₂ and Ω₃", ""), JUMP_RULE("Ω₂", " · completes only with a Turing Jump run as the oracle"), JUMP_RULE("Ω₂ and Ω₃", " · completes only with a Turing Jump run as the oracle whose own oracle was a Turing Jump run")],
     rewards: ["Halts +1 State", "Halts +1 State", "Halts +1 State"],
     goals: [p0(omega), MARKS[0], MARKS[1]],
   },

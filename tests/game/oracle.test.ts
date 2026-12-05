@@ -135,16 +135,24 @@ describe("challenges", () => {
     expect([buyFreq(seen, 0), seen.moves]).toEqual([true, 0]);
   });
 
-  it("halts Recursion Theorem when a rewrite changes the machine and survives dead ones", () => {
-    const done = [1, 0, 3, 0, 0, 2];
+  it("halts Recursion Theorem when a rewrite changes the Program's own motion, rewards aside, and survives fixed points", () => {
+    const done = [1, 0, 2, 3, 0, 3];
     const live = challenge([2, 2, 0], RECURSION, done, 6);
-    expect([live.sec, live.o.halted]).toEqual([Infinity, CHANGED]);
-    const start = challenge([2, 0, 2], RECURSION, done, 6);
-    expect([start.sec, start.o.halted]).toEqual([Infinity, CHANGED]);
-    const dead = challenge([2, 0, 0], RECURSION, done, 6);
-    expect(dead.sec).toBeLessThan(DAY);
-    const empty = challenge([4, 1, 2], RECURSION, [1, 1, 3, 0, 0, 1], 6, 600, false);
-    expect([empty.o.halted, empty.o.runWrites]).toEqual([CHANGED, 1]);
+    expect([live.sec, live.o.halted, live.o.runWrites]).toEqual([Infinity, CHANGED, 0]);
+    const masked = challenge([0, 0, 0], RECURSION, done, 6);
+    expect([masked.sec, masked.o.halted]).toEqual([Infinity, CHANGED]);
+    const fixed = challenge([2, 3, 2], RECURSION, done, 6);
+    expect(fixed.sec).toBeLessThan(DAY);
+    expect(buyInstruction(machine([2, 3, 2], done, true, 9), 0)).toBe(true);
+    const held = machine([0, 1, 0], done, true, 0);
+    enterChallenge(held, RECURSION);
+    expect(buyInstruction(held, 0)).toBe(false);
+    const running = challenge([0, 1, 0], RECURSION, done, 6);
+    expect(running.o.halted).toBe(CHANGED);
+    const still = challenge([0, 1, 0], RECURSION, done, 6, 600, false);
+    expect(still.sec).toBeLessThan(2 * DAY);
+    const empty = challenge([0, 1, 1], RECURSION, [1, 1, 2, 3, 0, 3], 6);
+    expect([empty.o.halted, empty.o.runWrites]).toEqual([CHANGED, 0]);
   });
 
   it("completes Busy Beaver only when the fuel runs out between the goal and the ceiling", () => {
@@ -369,31 +377,43 @@ describe("oracle saves", () => {
     expect(migrated.oracle.active).toBe(true);
   });
 
-  it("clears completions saved under older Challenge rules and restarts the run on the first tape", () => {
+  it("keeps a main-game save without Oracle state whole", () => {
     const s = fresh();
+    Object.assign(s, { ord: 12345, op: 77, boosts: 9, shifts: 4, completions: [3, 2, 1, 0, 0, 0, 0, 0], upgrades: [1, 1, 0, 1] });
+    s.verse.active = true;
+    s.collapse.unlocked = true;
+    const old = JSON.parse(serialize(s));
+    delete old.oracle;
+    const loaded = deserialize(JSON.stringify(old));
+    expect({ ...loaded, oracle: null }).toEqual({ ...deserialize(serialize(s)), oracle: null });
+    expect(loaded.oracle).toEqual(freshOracle());
+  });
+
+  it("migrates a dev save with Oracle progress: only completions under changed rules reset", () => {
+    const s = fresh();
+    s.ord = 999;
+    s.verse.active = true;
     startOracleDebug(s);
     const o = s.oracle;
     o.limit = true;
-    o.completions = [3, 3, 3, 3, 3, 3];
-    o.tape = 7;
+    o.tape = 6;
     restartRun(o);
-    o.alpha = tape(7)[300];
-    const old = JSON.parse(serialize(s));
-    delete old.oracle.rules;
-    delete old.oracle.jumps;
-    old.oracle.completions = [2, 1, 2];
-    old.oracle.challenge = 2;
-    old.oracle.states = 9;
-    const migrated = deserialize(JSON.stringify(old)).oracle;
-    expect([migrated.completions, migrated.challenge, migrated.rules, migrated.states]).toEqual([NONE, 0, ORACLE.rules, 9]);
-    expect([migrated.labels, migrated.alpha, migrated.tape, migrated.limit, migrated.closed]).toEqual([[...rings(), ORACLE.topPlaceholder], omega, ORACLE.tapeStart, true, false]);
+    o.alpha = tape(6)[100];
+    const dev = JSON.parse(serialize(s));
+    for (const key of ["rules", "seen", "trail", "jumps", "moves", "passes", "omega", "counted", "fuel", "halted"]) delete dev.oracle[key];
+    Object.assign(dev.oracle, { ink: 3, states: 17, program: [2, 3, 1], halts: 5, challenge: 2, completions: [3, 2, 1, 0, 2, 1] });
+    const fromDev = deserialize(JSON.stringify(dev));
+    expect([fromDev.ord, fromDev.verse.active, fromDev.oracle.active, fromDev.oracle.limit, fromDev.oracle.states, fromDev.oracle.program, fromDev.oracle.halts]).toEqual([999, true, true, true, 17, [2, 3, 1], 5]);
+    expect([fromDev.oracle.completions, fromDev.oracle.challenge, fromDev.oracle.rules, fromDev.oracle.tape]).toEqual([NONE, 0, ORACLE.rules, ORACLE.tapeStart]);
+    const last = JSON.parse(serialize(s));
+    Object.assign(last.oracle, { rules: 3, states: 9, program: [4, 1, 2], halts: 3, completions: [3, 3, 3, 3, 3, 3], tape: 8 });
+    const fromLast = deserialize(JSON.stringify(last)).oracle;
+    expect([fromLast.completions, fromLast.states, fromLast.program, fromLast.halts, fromLast.limit, fromLast.tape]).toEqual([[3, 0, 3, 2, 3, 3], 9, [4, 1, 2], 3, true, 8]);
+    const closed = JSON.parse(serialize(s));
+    Object.assign(closed.oracle, { rules: 3, closed: true, completions: ALL });
+    expect(deserialize(JSON.stringify(closed)).oracle.completions).toEqual(ALL);
     const current = JSON.parse(serialize(s));
     current.oracle.alpha = ORACLE.marks[5];
-    current.oracle.tape = 5;
     expect(deserialize(JSON.stringify(current)).oracle.alpha).toEqual(omega);
   });
 });
-
-function rings() {
-  return [1, 2, 3].map(nat);
-}
