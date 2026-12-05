@@ -163,6 +163,8 @@ interface OracleCommands {
   toggleOracleAuto(): void;
   oracleLimit(): void;
   oracleHalt(): void;
+  /** Steps the label tape length by ±1 cell; restarts the run. */
+  setOracleTape(step: number): void;
   buyInstruction(col: number): void;
   rewrite(): void;
   enterOracleChallenge(c: number): void;

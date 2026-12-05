@@ -55,5 +55,9 @@ function kidsOf(t: X): PNode[] {
 
 /** Builds the hydra of an extended term; transfinite labels become floor kinds. */
 export function xTree(t: X): PNode {
+  if (FLOOR_KIND + kinds.size * 2 > LAST_KIND) {
+    kinds.clear();
+    shapes.length = 0;
+  }
   return { label: 0, kids: kidsOf(t) };
 }

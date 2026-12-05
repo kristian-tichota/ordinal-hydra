@@ -1,7 +1,7 @@
 import { INSTRUCTION_COSTS, INSTRUCTIONS, ORACLE, ORACLE_CHALLENGES } from "../../config";
-import { type X, add, cmp, nat, omega } from "../../math/extended";
+import { type X, cmp } from "../../math/extended";
 import type { Oracle } from "../state";
-import { pastOmega, redial, restartRun, topLabel } from "./machine";
+import { reach, redial, restartRun, topLabel } from "./machine";
 
 /** Multipliers and switches the Program and Challenge rewards apply to the machine. */
 export interface Effects {
@@ -15,7 +15,7 @@ export interface Effects {
   readonly secondTape: number;
   readonly topTape: number;
   readonly haltBonus: number;
-  readonly keepJump: boolean;
+  readonly keepStart: boolean;
 }
 
 const HALTING = 1;
@@ -40,7 +40,7 @@ export function effects(o: Oracle): Effects {
     secondTape: tied ? top : done[2] > 0 ? 1 : inner,
     topTape: top,
     haltBonus: (q >= 1 ? 1 : 0) + (q >= 3 ? 2 : 0),
-    keepJump: q >= 4 && o.challenge === 0,
+    keepStart: q >= 4 && o.challenge === 0,
   };
 }
 
@@ -79,14 +79,14 @@ export function rewrite(o: Oracle): boolean {
   return true;
 }
 
-/** Returns the label the next Halt needs as the top ring. */
+/** Returns the subscript the next Halt needs: a tape ceiling rising with the Halt count. */
 export function haltNeed(o: Oracle): X {
-  return add(omega, nat(ORACLE.haltNeeds[o.halts] ?? ORACLE.haltNeeds[ORACLE.haltNeeds.length - 1]));
+  return ORACLE.marks[(ORACLE.haltNeeds[o.halts] ?? ORACLE.haltNeeds[ORACLE.haltNeeds.length - 1]) - 1];
 }
 
-/** Returns the States a Halt grants now. */
+/** Returns the States a Halt grants now: one per tape ceiling reached, plus the Program's bonus. */
 export function haltGain(o: Oracle): number {
-  return 1 + pastOmega(o) + effects(o).haltBonus;
+  return 1 + reach(o) + effects(o).haltBonus;
 }
 
 export function canHalt(o: Oracle): boolean {

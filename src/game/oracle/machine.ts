@@ -2,6 +2,7 @@ import { ORACLE } from "../../config";
 
 import { type Dial, dial, floorIndex, usable } from "../../math/dial";
 import { type X, ZERO, add, cmp, omega, psi } from "../../math/extended";
+import { ceiling, relabel, tape, tapeFloor } from "../../math/tape";
 import type { Oracle } from "../state";
 import { type Effects, effects } from "./program";
 
@@ -26,8 +27,26 @@ export function topIndex(o: Oracle): number {
   return o.labels.length - 1;
 }
 
+/** Returns ring i's label: after the Limit the top ring carries the subscript α. */
+export function ringLabel(o: Oracle, i: number): X {
+  return o.limit && i === o.labels.length - 1 ? o.alpha : o.labels[i];
+}
+
 export function topLabel(o: Oracle): X {
-  return o.labels[o.labels.length - 1];
+  return ringLabel(o, o.labels.length - 1);
+}
+
+/** Returns α's index on the label tape L(s). */
+export function tapeRank(o: Oracle): number {
+  return Math.max(0, tapeFloor(o.tape, o.alpha));
+}
+
+/** Counts the tape ceilings c(3), c(4), … at most the top ring's label. */
+export function reach(o: Oracle): number {
+  const top = topLabel(o);
+  let k = 0;
+  while (k < ORACLE.marks.length && cmp(ORACLE.marks[k], top) <= 0) k++;
+  return k;
 }
 
 /** Returns the entry a ring shows; an inner ring at −1 shows nothing. */
@@ -35,12 +54,12 @@ export function entryOf(o: Oracle, ds: readonly Dial[], i: number): X {
   return o.pos[i] < 0 ? ZERO : ds[i].entries[o.pos[i]];
 }
 
-/** Returns the hydra the machine writes: ψ₀ of every ring's entry, outermost first. */
+/** Returns the hydra the machine writes: ψ₀ of every ring's entry, outermost first, with α for the placeholder. */
 export function oracleTerm(o: Oracle): X {
   const ds = dialsOf(o);
   let a: X = ZERO;
   for (let i = o.labels.length - 1; i >= 0; i--) a = add(a, entryOf(o, ds, i));
-  return [psi(ZERO, a)];
+  return o.limit ? relabel([psi(ZERO, a)], ORACLE.topPlaceholder, o.alpha) : [psi(ZERO, a)];
 }
 
 /** Returns ring i's usable entries: inner rings under the top entry. */
@@ -78,19 +97,13 @@ export function cyclesPerEntry(o: Oracle, i: number, fx: Effects = effects(o)): 
   return ORACLE.cycleRing ** i * fx.cycles;
 }
 
-/** Counts the rings past Ω_ω. */
-export function pastOmega(o: Oracle): number {
-  return o.labels.filter((l) => cmp(l, omega) > 0).length;
-}
-
-/** Returns the label the top ring's completed dial builds next, or null. */
+/** Returns the label the top ring's completed dial writes next: a new ring, or α's next tape entry; null at the end. */
 export function nextLabel(o: Oracle): X | null {
   if (!o.limit) {
     const k = o.labels.length - ORACLE.startLabels.length;
     return k < ORACLE.finiteLabels.length ? ORACLE.finiteLabels[k] : null;
   }
-  const k = pastOmega(o);
-  return k < ORACLE.postLabels.length ? ORACLE.postLabels[k] : null;
+  return tape(o.tape)[tapeRank(o) + 1] ?? null;
 }
 
 /** Applies a change, then moves every ring to its entry or the next below. */
@@ -120,21 +133,55 @@ export function redial(o: Oracle, change: () => void): void {
   }
 }
 
-/** Builds the next ring once the top dial is complete; the old top ring starts empty. */
+/** Completes the top dial: builds the next ring, or after the Limit writes α's next tape entry and restarts every dial. */
 export function growRing(o: Oracle): boolean {
   const next = nextLabel(o);
   if (next === null) return false;
   const was = topIndex(o);
+  if (o.limit) {
+    o.alpha = next;
+    o.pos.fill(-1, 0, was);
+    o.frac.fill(0, 0, was);
+    o.pos[was] = 0;
+    o.frac[was] = 0;
+    return true;
+  }
   redial(o, () => o.labels.push(next));
   o.pos[was] = -1;
   o.frac[was] = 0;
   return true;
 }
 
+/** True after the Limit while the top ring waits on its last entry: α stands on the ceiling, or the tape head has no ink. */
+export function stalled(o: Oracle): boolean {
+  return o.limit && atEnd(o) && (o.ink < 1 || nextLabel(o) === null);
+}
+
+export function canRetape(o: Oracle, s: number): boolean {
+  return o.active && o.limit && s !== o.tape && s >= ORACLE.tapeStart && s <= ORACLE.maxTape;
+}
+
+/** Sets the label tape length and restarts the run at the tape start. */
+export function retape(o: Oracle, s: number): boolean {
+  if (!canRetape(o, s)) return false;
+  o.tape = s;
+  restartRun(o);
+  return true;
+}
+
+/** Returns the shortest tape length whose ceiling reaches a subscript. */
+export function tapeFor(target: X): number {
+  let s = ORACLE.tapeStart;
+  while (s < ORACLE.maxTape && cmp(ceiling(s), target) < 0) s++;
+  return s;
+}
+
 /** Advances every ring by own speed and carries; a completed top dial builds the next ring. */
 export function stepMachine(o: Oracle, sec: number): OracleTick {
   const out: OracleTick = { carried: 0, built: 0, halted: false };
   if (!(sec > 0)) return out;
+  if (o.limit) o.ink = Math.min(o.ink + ORACLE.writeRate * sec, 1 + ORACLE.writeRate * sec);
+  if (stalled(o)) return out;
   const fx = effects(o);
   const ds = dialsOf(o, fx);
   const top = o.labels.length - 1;
@@ -164,15 +211,22 @@ export function stepMachine(o: Oracle, sec: number): OracleTick {
       carryIn = wraps;
       continue;
     }
-    const r = u.rank[o.pos[i]];
-    const at = Math.min(u.size, r + k);
-    o.pos[i] = u.order[at - 1];
-    o.cycles = Math.min(ORACLE.cap, o.cycles + (at - r) * cyclesPerEntry(o, i, fx));
-    o.writes += at - r;
-    o.runWrites += at - r;
-    if (r + k <= u.size) continue;
-    o.frac[i] = 0;
-    if (growRing(o)) out.built = o.labels.length;
+    for (let left = k; left > 0; ) {
+      const r = u.rank[o.pos[i]];
+      const at = Math.min(u.size, r + left);
+      o.pos[i] = u.order[at - 1];
+      o.cycles = Math.min(ORACLE.cap, o.cycles + (at - r) * cyclesPerEntry(o, i, fx));
+      o.writes += at - r;
+      o.runWrites += at - r;
+      left -= at - r + 1;
+      if (left < 0) break;
+      o.frac[i] = 0;
+      if (o.limit && o.ink < 1) break;
+      if (!growRing(o)) break;
+      if (o.limit) o.ink -= 1;
+      out.built = o.labels.length;
+      if (!o.limit) break;
+    }
   }
   return out;
 }
@@ -181,22 +235,27 @@ export function canLimit(o: Oracle): boolean {
   return o.active && !o.limit && nextLabel(o) === null && atEnd(o);
 }
 
-/** Returns the ring labels a run starts from after the Limit. */
-export function baseLabels(o: Oracle): X[] {
-  const labels = [...ORACLE.startLabels.slice(0, ORACLE.limitKeeps), omega];
-  if (effects(o).keepJump) labels.push(ORACLE.postLabels[0]);
-  return labels;
+/** Returns the rings a run uses after the Limit: the clock rings and the top placeholder. */
+export function baseLabels(): X[] {
+  return [...ORACLE.startLabels.slice(0, ORACLE.limitKeeps), ORACLE.topPlaceholder];
 }
 
-/** Restarts the run from the base rings: entries, Frequency, and Cycles reset. */
+/** Returns the subscript a run starts at. */
+export function startLabel(o: Oracle): X {
+  return effects(o).keepStart ? ORACLE.marks[0] : omega;
+}
+
+/** Restarts the run at the tape start: entries, Frequency, Cycles, and α reset; the tape keeps its length. */
 export function restartRun(o: Oracle): void {
-  o.labels = baseLabels(o);
+  o.labels = baseLabels();
+  o.alpha = startLabel(o);
   o.pos = o.labels.map((_, i) => (i === o.labels.length - 1 ? 0 : -1));
   o.frac = o.labels.map(() => 0);
   o.freq = o.labels.map(() => 0);
   o.cycles = 0;
   o.runCount = 0;
   o.runWrites = 0;
+  o.ink = 0;
 }
 
 /** Folds Ω₄ to Ω₆ into Ω_ω, opens the Program, and grants a State. */

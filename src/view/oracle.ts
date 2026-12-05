@@ -1,8 +1,8 @@
 import { Container, Graphics, Text } from "pixi.js";
 import { SOLARIZED } from "../config";
-import { atEnd, dialTurn, dialsOf, effects, ringSpeed, topLabel, usableOf } from "../game/oracle";
+import { atEnd, dialTurn, dialsOf, effects, ringLabel, ringSpeed, topLabel, usableOf } from "../game/oracle";
 import type { Oracle } from "../game/state";
-import { bigText } from "../math/extended";
+import { type X, bigText } from "../math/extended";
 import type { Box } from "../ui/contract";
 import { TAU } from "./num";
 import { Spring } from "./spring";
@@ -38,6 +38,14 @@ const MAX_TICKS = 48;
 const HALTING = 1;
 const TIED = 2;
 const BEAVER = 3;
+const RING_TEXT = new WeakMap<X, string>();
+
+/** Returns Ω of a label as text, cached per label term. */
+function ringText(l: X): string {
+  let t = RING_TEXT.get(l);
+  if (t === undefined) RING_TEXT.set(l, (t = bigText(l)));
+  return t;
+}
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
@@ -526,7 +534,7 @@ export class OracleShow {
     this.cx = this.vx + this.vw * 0.41 - this.stationSpan + shift;
     const screenHydraX = hydraX + this.hydraShiftX;
 
-    const top = bigText(topLabel(o));
+    const top = ringText(topLabel(o));
     if (this.lastCollapses < 0) {
       this.lastCollapses = o.writes;
       this.lastAlignments = top;
@@ -629,7 +637,7 @@ export class OracleShow {
         const label = this.ringLabels[k - 1];
         label.visible = k <= n;
         if (k > n) continue;
-        const text = bigText(o.labels[k - 1]);
+        const text = ringText(ringLabel(o, k - 1));
         if (label.text !== text) label.text = text;
         label.position.set(this.cx, this.cy - this.radiusOf(k, n));
       }

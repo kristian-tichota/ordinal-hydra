@@ -1,7 +1,8 @@
 import { COLUMNS, INSTRUCTIONS, INSTRUCTION_COSTS, ORACLE_CHALLENGES } from "../../config";
 import * as oracle from "../../game/oracle";
 import type { Oracle, State } from "../../game/state";
-import { type X, bigText, labelHtml, omega as omegaLabel } from "../../math/extended";
+import { type X, bigText, html, labelHtml, omega as omegaLabel } from "../../math/extended";
+import { ceiling, tape } from "../../math/tape";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText } from "../dom";
@@ -51,6 +52,14 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
   const ringBox = ringsSec.box.appendChild(h("div"));
   const nextRow = faint(line(ringsSec.box, "Next ring"));
 
+  const tapeSec = section(root, "Label Tape");
+  const alphaRow = line(tapeSec.box, "Subscript");
+  const tapeNext = faint(line(tapeSec.box, "Next"));
+  const shorter = confirm.button("−", { name: "Shorter tape", act: () => game.setOracleTape(-1), enabled: (s) => oracle.canRetape(s.oracle, s.oracle.tape - 1), resets: RUN });
+  const longer = confirm.button("+", { name: "Longer tape", act: () => game.setOracleTape(1), enabled: (s) => oracle.canRetape(s.oracle, s.oracle.tape + 1), resets: RUN });
+  const tapeRow = line(tapeSec.box, "Tape", shorter.el, longer.el);
+  const ceilRow = faint(line(tapeSec.box, "Ceiling"));
+
   const structure = section(root, "Structure");
   const limitBtn = confirm.button("Limit", { name: "Limit", act: () => game.oracleLimit(), enabled: (s) => oracle.canLimit(s.oracle), cls: "gold", resets: "Cycles, Frequency, and Ω₄ to Ω₆" });
   const limitRow = line(structure.box, "", limitBtn.el);
@@ -82,7 +91,7 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
       const shown = i < o.labels.length;
       setShown(r.el, shown);
       if (!shown) continue;
-      setHtml(r.label, omega(o.labels[i]));
+      setHtml(r.label, omega(oracle.ringLabel(o, i)));
       const u = oracle.usableOf(o, ds, i);
       const at = o.pos[i] < 0 ? 0 : u.rank[o.pos[i]];
       const speed = oracle.ringSpeed(o, i, fx);
@@ -107,8 +116,19 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
       syncRings(o);
 
       const next = oracle.nextLabel(o);
-      setShown(nextRow.el, next !== null);
-      if (next !== null) setHtml(nextRow.value, `${omega(next)} when ${omega(oracle.topLabel(o))} completes its dial`);
+      setShown(nextRow.el, !o.limit && next !== null);
+      if (!o.limit && next !== null) setHtml(nextRow.value, `${omega(next)} when ${omega(oracle.topLabel(o))} completes its dial`);
+      setShown(tapeSec.box, o.limit);
+      if (o.limit) {
+        const list = tape(o.tape);
+        setText(tapeSec.value, `entry ${oracle.tapeRank(o) + 1}/${list.length}`);
+        setHtml(alphaRow.value, labelHtml(o.alpha));
+        setHtml(tapeNext.value, next === null ? "—" : labelHtml(next));
+        setText(tapeRow.value, `${o.tape} cells · ${list.length} entries`);
+        setHtml(ceilRow.value, html(ceiling(o.tape)));
+        shorter.update(s);
+        longer.update(s);
+      }
       const limitOpen = !o.limit && next === null;
       setShown(limitRow.el, limitOpen);
       if (limitOpen) {

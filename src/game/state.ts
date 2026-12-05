@@ -114,6 +114,12 @@ export interface Verse {
 export interface Oracle {
   active: boolean;
   limit: boolean;
+  /** Label tape length s: the subscript walks L(s). */
+  tape: number;
+  /** The top ring's subscript after the Limit, else the placeholder label; the machine runs it as the placeholder. */
+  alpha: X;
+  /** Tape-head ink: each subscript step spends 1; it refills at the write rate. */
+  ink: number;
   labels: X[];
   pos: number[];
   frac: number[];
@@ -206,6 +212,9 @@ export function freshOracle(active = false): Oracle {
   return {
     active,
     limit: false,
+    tape: ORACLE.tapeStart,
+    alpha: ORACLE.topPlaceholder,
+    ink: 0,
     labels,
     pos: labels.map((_, i) => (i === labels.length - 1 ? 0 : -1)),
     frac: labels.map(() => 0),

@@ -1,6 +1,9 @@
-import { type X, add, nat, omega } from "../math/extended";
+import { type X, ONE, ZERO, big, nat, omega, psi } from "../math/extended";
 
-const past = (k: number): X => add(omega, nat(k));
+/** Returns the largest entry of the label tape L(s): ω, ψ(Ω), then ψ(Ω_c(s−2)). */
+const ceil = (s: number): X => (s <= 2 ? omega : [psi(ZERO, big(s === 3 ? ONE : ceil(s - 2)))]);
+const MARKS: readonly X[] = [3, 4, 5, 6, 7, 8, 9, 10].map(ceil);
+const omegaPow = (e: X): X => [psi(ZERO, e)];
 
 export const ORACLE = {
   dialNodes: 3,
@@ -8,7 +11,11 @@ export const ORACLE = {
   startLabels: [1, 2, 3].map(nat) as readonly X[],
   finiteLabels: [4, 5, 6].map(nat) as readonly X[],
   limitKeeps: 3,
-  postLabels: [1, 2, 3, 4, 5, 6, 7, 8].map(past) as readonly X[],
+  topPlaceholder: nat(4) as X,
+  tapeStart: 4,
+  maxTape: 10,
+  writeRate: 2,
+  marks: MARKS,
   baseSpeed: 5,
   speedRatio: 4,
   freqMult: 1.5,
@@ -17,7 +24,7 @@ export const ORACLE = {
   freqCostGrowth: 5,
   tutorialGrowth: 2.5,
   cycleRing: 3,
-  haltNeeds: [1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4] as readonly number[],
+  haltNeeds: [1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 5, 5, 6] as readonly number[],
   beaverCounts: [3e5, 1e3] as readonly number[],
   haltRatio: 200,
   cap: 1e300,
@@ -49,7 +56,7 @@ export const INSTRUCTIONS: readonly (readonly Instruction[])[] = [
     { name: "Q1", text: "Halts +1 State" },
     { name: "Q2", text: "Top tape 2 cells" },
     { name: "Q3", text: "Halts +2 States" },
-    { name: "Q4", text: "Halts keep Ω_(ω+1)" },
+    { name: "Q4", text: "Runs start at Ω_ψ(Ω)" },
   ],
 ];
 
@@ -61,7 +68,7 @@ export interface OracleChallenge {
 }
 
 export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
-  { name: "Halting Problem", rule: "The top ring turns 200× slower than Ω₁ at base speed · a carry into the top ring halts the run · no Challenge rewards", reward: "Inner tapes −1 cell outside Challenges", goals: [past(2), past(3)] },
-  { name: "Tied Tape", rule: "Every ring reads the top tape", reward: "Every carry moves ×2", goals: [past(5), past(7)] },
-  { name: "Busy Beaver", rule: "Ω₁ stops after 3·10⁵ entries, then 10³", reward: "Ω₂ tape 1 cell", goals: [past(3), past(3)] },
+  { name: "Halting Problem", rule: "The top ring turns 200× slower than Ω₁ at base speed · a carry into the top ring halts the run · no Challenge rewards", reward: "Inner tapes −1 cell outside Challenges", goals: [omegaPow(nat(2)), omegaPow(omega)] },
+  { name: "Tied Tape", rule: "Every ring reads the top tape", reward: "Every carry moves ×2", goals: [MARKS[3], MARKS[5]] },
+  { name: "Busy Beaver", rule: "Ω₁ stops after 3·10⁵ entries, then 10³", reward: "Ω₂ tape 1 cell", goals: [MARKS[3], MARKS[3]] },
 ];
