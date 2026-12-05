@@ -46,6 +46,8 @@ export function bestFarm(o: Oracle): { p: number[]; depth: number; sec: number; 
   return best;
 }
 
+const HOUR = 3600;
+
 const done = (o: Oracle): boolean => o.completions.every((k, i) => k >= ORACLE_CHALLENGES[i].goals.length);
 
 /** Returns the instructions every finisher of a set shares, column by column: the essential build. */
@@ -106,7 +108,7 @@ export async function campaign(o0: Oracle, t0: number, log: (s: string) => void)
     const f = bestFarm(o);
     if (f.sec !== Infinity) farmBuild = f.p;
     const rich = total(o) >= FULL;
-    const cap = rich ? CAP : Math.max(2 * 3600, f.sec * 3);
+    const cap = rich ? CAP : HOUR;
     const ranked = (await Promise.all(open.map(async (c) => ({ c, tries: await estimate(c) })))).sort((a, b) => a.tries[0].sec - b.tries[0].sec);
     const pick = ranked[0];
     if (pick && pick.tries[0].sec <= cap) {

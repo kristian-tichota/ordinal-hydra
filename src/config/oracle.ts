@@ -59,7 +59,7 @@ export const ORACLE = {
   limitStates: 4,
   cycleRing: 3,
   haltNeeds: [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6] as readonly number[],
-  rules: 2,
+  rules: 3,
   cap: 1e300,
 } as const;
 
