@@ -1,7 +1,7 @@
 import { availableParallelism } from "node:os";
 import { Worker, isMainThread } from "node:worker_threads";
 import type { Oracle } from "../../src/game/state";
-import { type Part, type Try, attempt, parts, runPart } from "./attempt";
+import { type Part, type Try, attempt, finish, parts, runPart } from "./attempt";
 
 /** A job a worker runs: one search part or a closing run. */
 export type Job = { kind: "part"; o: Oracle; c: number; part: Part } | { kind: "closing"; o: Oracle; cap: number };
@@ -59,8 +59,8 @@ export class Pool {
   async attempt(o: Oracle, c: number, farm: readonly number[]): Promise<Try[]> {
     if (this.size === 0) return attempt(o, c, farm);
     const results = await Promise.all(parts(o, c, farm).map((part) => this.run<Try[]>({ kind: "part", o, c, part }, () => runPart(o, c, part))));
-    const all = results.flat().sort((a, b) => a.sec - b.sec);
-    return all.length ? all : [{ p: [0, 0, 0], freq: true, tape: 0, how: "", sec: Infinity, o, prep: null, order: null }];
+    const all = finish(o, c, results.flat());
+    return all.length ? all : [{ p: [0, 0, 0], freq: true, tape: 0, how: "", sec: Infinity, o, plain: true, order: null, manual: false }];
   }
 
   async close(): Promise<void> {

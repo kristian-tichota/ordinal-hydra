@@ -5,13 +5,14 @@ import { exitOmega } from "../omega";
 import { type Oracle, type State, freshOracle } from "../state";
 import { ringSpeed, stalled, stepMachine } from "./machine";
 import { checkChallenge } from "./program";
+import { RECURSION, rewriteSteps } from "./rules";
 import { buyFreqMax, untilFreq } from "./run";
 
 export type { OracleTick } from "./machine";
 export { atCeiling, atEnd, cyclesPerEntry, dialTurn, dialsOf, entryOf, growRing, nextLabel, oracleTerm, reach, ringLabel, ringSize, ringSpeed, stalled, stepMachine, tapeRank, topIndex, topLabel, usableOf } from "./machine";
 export type { Effects } from "./program";
-export { buyInstruction, canBuyInstruction, canEnterChallenge, canHalt, canRewrite, challengeGoal, checkChallenge, effects, enterChallenge, exitChallenge, halt, haltGain, haltNeed, instructionCost, instructionCount, rewrite, spentStates } from "./program";
-export { BEAVER, CHAITIN, CHANGED, DIAGONAL, EMPTY, HALTING, JUMP, KOLMOGOROV, RECURSION, RUNNING, fuelLeft, instructionCap, jumpTape, rewriteSteps, writeBudget } from "./rules";
+export { buyInstruction, canBuyInstruction, canEnterChallenge, streak, canHalt, canRewrite, challengeGoal, checkChallenge, effects, enterChallenge, exitChallenge, halt, haltGain, haltNeed, instructionCost, instructionCount, rewrite, spentStates } from "./program";
+export { BEAVER, CHAITIN, CHANGED, DIAGONAL, EMPTY, HALTING, JUMP, KOLMOGOROV, PREDICTED, RECURSION, RUNNING, forbidden, fuelLeft, instructionCap, jumpChain, jumpTape, omegaGoal, omegaWeight, programCode, rewriteSteps, writeBudget } from "./rules";
 export { baseLabels, buyFreq, buyFreqMax, canBuyFreq, canClose, canLimit, canRetape, close, closeWrites, freqCost, limit, maxTape, programTape, restartRun, retape, startLabel, tapeFor, untilFreq } from "./run";
 export { landmarkAt, landmarkHtml } from "./landmarks";
 
@@ -36,7 +37,7 @@ const RUN = { done: 0, used: 0, at: 0 };
 const MAX_SLICES = 100_000;
 
 /** Runs the machine sec seconds with exact autobuys; returns completion, time used, moment. */
-export function runOracle(o: Oracle, sec: number): { done: number; used: number; at: number } {
+export function runOracle(o: Oracle, sec: number, toWrite = false): { done: number; used: number; at: number } {
   RUN.done = 0;
   RUN.used = 0;
   RUN.at = 0;
@@ -44,7 +45,7 @@ export function runOracle(o: Oracle, sec: number): { done: number; used: number;
   for (let k = 0; k < MAX_SLICES && left > 0; k++) {
     if (o.limit && !tapeReady(o.tape)) break;
     const slice = o.auto && o.limit ? Math.min(left, untilFreq(o)) : left;
-    const tick = stepMachine(o, slice);
+    const tick = stepMachine(o, slice, toWrite || (o.challenge === RECURSION && o.runWrites < rewriteSteps(o)));
     const used = slice - tick.rest;
     left -= used;
     RUN.used += used;
@@ -54,6 +55,7 @@ export function runOracle(o: Oracle, sec: number): { done: number; used: number;
       RUN.done = done;
       RUN.at = RUN.used;
     }
+    if (toWrite && tick.built > 0) break;
     if (done === 0 && bought === 0 && (used <= 0 || (tick.rest > 0 && (o.halted !== 0 || o.closed || stalled(o) || ringSpeed(o, 0) <= 0)))) break;
   }
   return RUN;

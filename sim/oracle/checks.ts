@@ -1,4 +1,5 @@
 import { ORACLE_CHALLENGES } from "../../src/config";
+import { JUMP, KOLMOGOROV, RECURSION } from "../../src/game/oracle";
 import type { Oracle } from "../../src/game/state";
 import { type Try, playTry } from "./attempt";
 import { type Step, closing } from "./campaign";
@@ -21,21 +22,40 @@ export function bestReplay(o: Oracle, c: number, tries: Try[], farm: readonly nu
 
 const slim = (tries: Try[]): Try[] => tries.filter((x) => x.sec <= CAP).slice(0, TOP).map((x) => ({ ...x, o: undefined as unknown as Oracle }));
 
-/** Lists the earlier rewards each completion needs, by full searches without each. */
+/** Returns a copy with Challenge x's completions lowered to level, the difference moved to Challenges whose rewards only add Halt States, so the tape cap stays. */
+function substitute(o: Oracle, x: number, level: number, keep: number): Oracle | null {
+  const y = clone(o);
+  let moved = y.completions[x - 1] - level;
+  y.completions[x - 1] = level;
+  for (const z of [JUMP, KOLMOGOROV, RECURSION])
+    while (moved > 0 && z !== x && z !== keep && y.completions[z - 1] < 3 && (z !== RECURSION || y.completions[z - 1] >= 1)) {
+      y.completions[z - 1]++;
+      moved--;
+    }
+  return moved > 0 ? null : y;
+}
+
+/** Lists the earlier rewards each completion needs: searched again with one level, then every level, of another Challenge moved to Halt-only rewards. */
 export async function needs(steps: Step[], log: (s: string) => void): Promise<void> {
-  log("\nDependencies (each completion searched again with one reward level of another Challenge removed; listed when nothing finishes within 7 days):");
+  log("\nDependencies (each completion searched again with one level, then all levels, of another Challenge's rewards swapped for Halt-only rewards at the same tape cap; listed when nothing finishes within 7 days):");
   const rows = await Promise.all(
     steps
       .filter((s) => s.kind === "challenge")
       .map(async (step) => {
         const o = step.before;
-        const removed = ORACLE_CHALLENGES.map((_, i) => i + 1).filter((c) => o.completions[c - 1] > 0 && c !== step.c);
         const out: string[] = [];
-        for (const c of removed) {
-          const x = clone(o);
-          x.completions[c - 1]--;
-          const tries = await pool.attempt(x, step.c, step.farm);
-          if (tries[0].sec > CAP) out.push(`${name(c)} ${o.completions[c - 1]}`);
+        for (let x = 1; x <= ORACLE_CHALLENGES.length; x++) {
+          if (x === step.c || o.completions[x - 1] === 0) continue;
+          for (const level of [o.completions[x - 1] - 1, 0]) {
+            const y = substitute(o, x, level, step.c);
+            if (!y) continue;
+            const tries = await pool.attempt(y, step.c, step.farm);
+            if (tries[0].sec > CAP) {
+              out.push(`${name(x)} ${level + 1}`);
+              break;
+            }
+            if (level === 0) break;
+          }
         }
         return `  ${name(step.c)} ${o.completions[step.c - 1] + 1}: needs ${out.length ? out.join(", ") : "no other reward"}`;
       }),

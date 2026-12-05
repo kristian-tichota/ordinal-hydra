@@ -4,7 +4,8 @@ import { type X, ZERO, add, cmp, psi } from "../../math/extended";
 import { relabel, tape, tapeFloor } from "../../math/tape";
 import type { Oracle } from "../state";
 import { type Effects, effects } from "./program";
-import { CHANGED, DIAGONAL, EMPTY, RUNNING, diagonalRing, fuelLeft, goalStands, refuel, rewritesHere, writable } from "./rules";
+import { CHAITIN, CHANGED, DIAGONAL, EMPTY, PREDICTED, RUNNING, countOmega, forbidden, fuelLeft, goalStands, predict, predicted, refuel, rewritesHere, writable } from "./rules";
+import { restartRun } from "./run";
 
 /** Events of one step; rest is the time left when the run stopped early. */
 export interface OracleTick {
@@ -83,6 +84,14 @@ export function usableOf(o: Oracle, ds: readonly Dial[], i: number): { order: In
 function rankOf(o: Oracle, ds: readonly Dial[], i: number, top: X): number {
   if (o.pos[i] < 0) return 0;
   return usable(ds[i], i === o.labels.length - 1 ? ZERO : top).rank[o.pos[i]];
+}
+
+/** Returns every inner ring's last non-empty rank in the run: the oracle a Turing Jump run reads. */
+export function ringRanks(o: Oracle): number[] {
+  if (o.limit) return o.trail.slice(0, o.labels.length - 1);
+  const ds = dialsOf(o);
+  const top = entryOf(o, ds, o.labels.length - 1);
+  return o.labels.slice(0, -1).map((_, i) => rankOf(o, ds, i, top));
 }
 
 /** Returns ring i's usable size without allocating. */
@@ -208,15 +217,26 @@ function toTop(o: Oracle, ds: readonly Dial[], fx: Effects): number {
   return Math.max(1, need);
 }
 
-/** True when count steps of step entries from rank r rest on rank k. */
+/** True when count steps of step entries from rank r rest on rank k, or on any entry for k = 0. */
 function restsOn(r: number, step: number, count: number, size: number, k: number): boolean {
   if (k >= size || count <= 0) return false;
   const s = step % size;
   for (let j = 1, at = r; j <= Math.min(count, size); j++) {
     at = (at + s) % size;
-    if (at === k) return true;
+    if (at === k || (k === 0 && at > 0)) return true;
   }
   return false;
+}
+
+/** Returns the last non-empty rank a ring rested on after count steps of step entries ending at rank at. */
+function lastEntry(step: number, count: number, size: number, at: number, was: number): number {
+  if (at > 0 || count <= 0) return at > 0 ? at : was;
+  const s = step % size;
+  for (let j = count - 1, k = at; j >= Math.max(0, count - size); j--) {
+    k = (k - s + size) % size;
+    if (k > 0) return k;
+  }
+  return was;
 }
 
 /** Ω₁ makes n entries and inner rings carry; returns the carries into the top. */
@@ -235,8 +255,10 @@ function advance(o: Oracle, ds: readonly Dial[], fx: Effects, n: number): number
     const wraps = Math.floor(total / size);
     const at = total - wraps * size;
     o.pos[i] = at === 0 ? -1 : u.order[at - 1];
+    if (o.limit) o.trail[i] = lastEntry(step, count, size, at, o.trail[i]);
     if (!o.limit) o.cycles = Math.min(ORACLE.cap, o.cycles + count * step * cyclesPerEntry(o, i, fx));
-    if (diagonalRing(o, i) && restsOn(r, step, count, size, i + 1)) {
+    const f = forbidden(o, i);
+    if (f >= 0 && restsOn(r, step, count, size, f)) {
       o.halted = DIAGONAL;
       TICK.halted = true;
       return 0;
@@ -257,7 +279,8 @@ function hits(o: Oracle, ds: readonly Dial[], fx: Effects, n: number): boolean {
     const size = usable(ds[i], topEntry).order.length + 1;
     const r = rankOf(o, ds, i, topEntry);
     const step = i === 0 ? 1 : moveOf(fx, i);
-    if (diagonalRing(o, i) && restsOn(r, step, count, size, i + 1)) return true;
+    const f = forbidden(o, i);
+    if (f >= 0 && restsOn(r, step, count, size, f)) return true;
     count = Math.floor(Math.min(MAX_MOVE, r + count * step) / size);
   }
   return false;
@@ -265,7 +288,7 @@ function hits(o: Oracle, ds: readonly Dial[], fx: Effects, n: number): boolean {
 
 /** Returns the fewest Ω₁ entries up to n that rest a diagonal ring, or 0. */
 function firstHit(o: Oracle, ds: readonly Dial[], fx: Effects, n: number): number {
-  if (n <= 0 || !diagonalRing(o, 0) && !diagonalRing(o, 1) && !diagonalRing(o, 2)) return 0;
+  if (n <= 0 || (forbidden(o, 0) < 0 && forbidden(o, 1) < 0 && forbidden(o, 2) < 0)) return 0;
   if (!hits(o, ds, fx, n)) return 0;
   let lo = 1;
   let hi = n;
@@ -277,25 +300,32 @@ function firstHit(o: Oracle, ds: readonly Dial[], fx: Effects, n: number): numbe
   return lo;
 }
 
-/** Writes the next subscript or ring; false when the run cannot write or halts. */
+/** Halts the run for a reason. */
+function haltFor(o: Oracle, reason: number): false {
+  o.halted = reason;
+  TICK.halted = true;
+  return false;
+}
+
+/** Writes the next subscript or ring; false when the run cannot write, halts, or restarts. */
 function write(o: Oracle): boolean {
   if (o.limit && !writable(o)) return false;
-  if (rewritesHere(o)) {
-    o.halted = CHANGED;
-    TICK.halted = true;
-    return false;
-  }
+  if (rewritesHere(o)) return haltFor(o, CHANGED);
+  if (predicted(o)) return haltFor(o, PREDICTED);
+  predict(o);
   if (!growRing(o)) return false;
   TICK.built = o.labels.length;
-  return true;
+  if (o.challenge !== CHAITIN) return true;
+  countOmega(o);
+  restartRun(o);
+  return false;
 }
 
 /** Moves the top ring by c carries; a pass beyond its last entry writes. */
 function topMoves(o: Oracle, fx: Effects, c: number): void {
   const step = fx.carryMove;
-  const each = diagonalRing(o, o.labels.length - 1);
-  let carries = each ? c : 1;
-  let left = each ? step : Math.min(MAX_MOVE, c * step);
+  let carries = 1;
+  let left = Math.min(MAX_MOVE, c * step);
   while (carries > 0) {
     const ds = dialsOf(o, fx);
     const top = o.labels.length - 1;
@@ -308,11 +338,6 @@ function topMoves(o: Oracle, fx: Effects, c: number): void {
     if (!o.limit) o.cycles = Math.min(ORACLE.cap, o.cycles + moved * cyclesPerEntry(o, top, fx));
     settle(o, ds);
     if (left <= size - r) {
-      if (each && r + left === o.labels.length) {
-        o.halted = DIAGONAL;
-        TICK.halted = true;
-        return;
-      }
       carries--;
       left = step;
       continue;
@@ -326,14 +351,14 @@ function topMoves(o: Oracle, fx: Effects, c: number): void {
   }
 }
 
-/** Advances the machine sec seconds in event order; stops at a halt, stall, or goal. */
-export function stepMachine(o: Oracle, sec: number): OracleTick {
+/** Advances the machine sec seconds in event order; stops at a halt, stall, goal, or, if asked, a write. */
+export function stepMachine(o: Oracle, sec: number, toWrite = false): OracleTick {
   TICK.carried = 0;
   TICK.built = 0;
   TICK.halted = false;
   let left = sec > 0 ? sec : 0;
   for (let k = 0; k < MAX_EVENTS && left > 0; k++) {
-    if (o.closed || o.halted !== RUNNING || stalled(o) || goalStands(o)) break;
+    if (o.closed || o.halted !== RUNNING || stalled(o) || goalStands(o) || (toWrite && TICK.built > 0)) break;
     const fx = effects(o);
     const ds = dialsOf(o, fx);
     const v = ringSpeed(o, 0, fx);

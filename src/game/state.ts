@@ -120,12 +120,20 @@ export interface Oracle {
   closed: boolean;
   /** Tape rank the last run that wrote a subscript ended at. */
   prior: number;
-  /** Subscript the last run outside Challenges ended at. */
-  last: X;
-  /** Jumps of that run as an oracle. */
+  /** Inner ring ranks where that run's rings last stood on an entry: Turing Jump's oracle. */
+  seen: number[];
+  /** Each inner ring's last non-empty rank in the current run. */
+  trail: number[];
+  /** Turing Jump runs in a row ending with that run. */
   jumps: number;
-  /** Why the run halted: 0 running, 1 diagonal, 2 rewrite, 3 no fuel. */
+  /** Why the run halted: 0 running, 1 oracle entry, 2 rewrite, 3 no fuel, 4 predicted. */
   halted: number;
+  /** Halting Problem: machine changes since the last subscript, and passes used from Ω. */
+  moves: number;
+  passes: number;
+  /** Chaitin's Ω: the sum so far and the codes of the Programs it counts. */
+  omega: number;
+  counted: number[];
   /** Busy Beaver fuel the run received: Ω₁ stops once its entries reach it. */
   fuel: number;
   /** Challenge rule version the completions belong to. */
@@ -227,9 +235,14 @@ export function freshOracle(active = false): Oracle {
     alpha: ORACLE.topPlaceholder,
     closed: false,
     prior: 0,
-    last: ORACLE.topPlaceholder,
+    seen: [0, 0, 0],
+    trail: [0, 0, 0],
     jumps: 0,
     halted: 0,
+    moves: 0,
+    passes: 0,
+    omega: 0,
+    counted: [],
     fuel: 0,
     rules: ORACLE.rules,
     labels,

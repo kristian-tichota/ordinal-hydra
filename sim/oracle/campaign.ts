@@ -48,23 +48,29 @@ export function bestFarm(o: Oracle): { p: number[]; depth: number; sec: number; 
 
 const done = (o: Oracle): boolean => o.completions.every((k, i) => k >= ORACLE_CHALLENGES[i].goals.length);
 
-/** Summarizes the tries of one completion: best, finishers, and what every finisher shares. */
+/** Returns the instructions every finisher of a set shares, column by column: the essential build. */
+function essential(finish: Try[]): string {
+  const lo = [0, 1, 2].map((col) => Math.min(...finish.map((x) => x.p[col])));
+  const hi = [0, 1, 2].map((col) => Math.max(...finish.map((x) => x.p[col])));
+  return finish.length ? lo.map((l, col) => (l === hi[col] ? `${"WMQ"[col]}${l}` : `${"WMQ"[col]}${l}–${hi[col]}`)).join(" ") : "—";
+}
+
+/** Summarizes the tries of one completion: best, finishers, what they share, and the plain, farming, and full builds. */
 export function summary(c: number, o: Oracle, tries: Try[], farmBuild: readonly number[]): string {
   const best = tries[0];
   const finish = tries.filter((x) => x.sec <= CAP);
-  const lo = [0, 1, 2].map((col) => Math.min(...finish.map((x) => x.p[col])));
-  const hi = [0, 1, 2].map((col) => Math.max(...finish.map((x) => x.p[col])));
-  const range = finish.length ? lo.map((l, col) => (l === hi[col] ? `${"WMQ"[col]}${l}` : `${"WMQ"[col]}${l}–${hi[col]}`)).join(" ") : "—";
   const freq = [...new Set(finish.map((x) => x.freq))];
   const ways = [...new Set(finish.map((x) => x.how || "plain"))];
-  const plain = tries.filter((x) => !x.prep && !x.order);
+  const plain = tries.filter((x) => x.plain);
   const simple = plain.filter((x) => x.sec <= CAP);
-  const farmed = tries.find((x) => x.p.join() === farmBuild.join() && x.freq && !x.prep && !x.order);
+  const timeOf = (p: readonly number[]): number => Math.min(Infinity, ...plain.filter((x) => x.p.join() === p.join()).map((x) => x.sec));
+  const farmed = timeOf(farmBuild);
+  const full = hours(Math.min(Infinity, ...tries.filter((x) => x.how === "full Program").map((x) => x.sec)));
   const goal = challengeGoal(o, c);
   return [
     `${name(c)} ${o.completions[c - 1] + 1} → ${goal ? ring(goal) : "?"}: best ${build(best.p)}${best.freq ? "" : " Frequency 0"}${best.how ? ` ${best.how}` : ""} ${hours(best.sec)}`,
-    `    ${finish.length}/${tries.length} tries finish within 7 days; finishers have ${range}${freq.length === 1 ? (freq[0] ? ", Frequency on" : ", Frequency 0") : ""}; ways: ${ways.slice(0, 6).join(", ")}${ways.length > 6 ? ", …" : ""}`,
-    `    builds entered plainly (no preparation or in-run move): ${simple.length}/${plain.length} finish${simple.length ? ` (${[...new Set(simple.map((x) => build(x.p)))].slice(0, 8).join(", ")})` : ""}; farming build ${build(farmBuild)}: ${hours(farmed?.sec ?? Infinity)}`,
+    `    ${finish.length}/${tries.length} tries finish within 7 days; essential build ${essential(finish)}${freq.length === 1 ? (freq[0] ? ", Frequency on" : ", Frequency 0") : ""}; ways: ${ways.slice(0, 4).join("; ")}${ways.length > 4 ? "; …" : ""}`,
+    `    plain entries: ${simple.length}/${plain.length} finish${simple.length ? ` (${[...new Set(simple.map((x) => build(x.p)))].slice(0, 8).join(", ")})` : ""}; farming build ${build(farmBuild)}: ${hours(farmed)}; full Program: ${full}`,
   ].join("\n");
 }
 

@@ -1,4 +1,4 @@
-import { type X, ONE, ZERO, big, nat, omega, psi } from "../math/extended";
+import { type X, ONE, ZERO, add, big, nat, omega, psi } from "../math/extended";
 
 /** Returns the largest entry of the label tape L(s): ω, ψ(Ω), then ψ(Ω_c(s−2)). */
 const ceil = (s: number): X => (s <= 2 ? omega : [psi(ZERO, big(s === 3 ? ONE : ceil(s - 2)))]);
@@ -65,21 +65,23 @@ export const ORACLE = {
 
 /** Challenge parameters by completion. */
 export const ORACLE_RULES = {
-  recursionSteps: [1, 1, Infinity] as readonly number[],
+  recursionSteps: [2, 2, 3] as readonly number[],
   recursionErase: [false, true, false] as readonly boolean[],
-  beaverFuel: [354, 3600, 3430] as readonly number[],
+  beaverFuel: [386, 3600, 3430] as readonly number[],
   beaverRefuel: [255, 3583, 3391] as readonly number[],
   beaverPerWrite: [false, true, true] as readonly boolean[],
-  beaverInstructions: [3, 3, 4] as readonly number[],
-  kolmogorovBudget: [0, 0, 0] as readonly number[],
+  beaverInstructions: [2, 3, 4] as readonly number[],
+  kolmogorovFixed: [true, false, false] as readonly boolean[],
   kolmogorovTime: [Infinity, 18, 26] as readonly number[],
   kolmogorovBare: [false, false, true] as readonly boolean[],
-  chaitinLife: [15, 13, 21] as readonly number[],
-  chaitinBits: [1, 2, 1] as readonly number[],
+  chaitinGoal: [5 / 8, 3 / 4, 1 / 4] as readonly number[],
+  chaitinBits: [1, 1, 1] as readonly number[],
+  chaitinSteps: [Infinity, Infinity, 4096] as readonly number[],
   chaitinBare: [false, false, true] as readonly boolean[],
-  decided: [0, 1, 2, 2] as readonly number[],
-  diagonalRings: [2, 3, 4] as readonly number[],
-  jumpTapes: [4, 6, 8, 10] as readonly number[],
+  haltingBlind: [[0, 1, 2], [1, 2], [0, 1]] as readonly (readonly number[])[],
+  jumpRings: [[1, 2], [1], [1, 2]] as readonly (readonly number[])[],
+  jumpChain: [0, 1, 0] as readonly number[],
+  jumpTapes: [4, 4, 4] as readonly number[],
 };
 
 export const COLUMNS = ["Write", "Move", "Query"] as const;
@@ -108,7 +110,7 @@ export const INSTRUCTIONS: readonly (readonly Instruction[])[] = [
     { name: "Q1", text: "Halts +1 State" },
     { name: "Q2", text: "Top tape 2 cells" },
     { name: "Q3", text: "Halts +2 States" },
-    { name: "Q4", text: "Runs start at Ω_ψ(Ω)" },
+    { name: "Q4", text: "Runs below 10 cells start at Ω_ψ(Ω), outside Challenges and in Kolmogorov Complexity" },
   ],
 ];
 
@@ -120,45 +122,49 @@ export interface OracleChallenge {
   readonly goals: readonly X[];
 }
 
-const RECURSION_RULE = (steps: string): string => `${steps} the next instruction of every column (a full column clears) · a step that changes the machine halts the run`;
+const CHANGES = "a step that changes Ω₁'s speed, a carry's moves, a tape, or where runs start (Q4) halts the run";
+const RECURSION_RULE = (steps: string): string => `${steps} the next instruction of every column (a full column clears) · ${CHANGES}`;
+const HALTING_RULE = "The Oracle predicts each subscript from the machine at the last one: a subscript written with Ω₁'s speed, every carry's moves, and every tape unchanged since then halts the run · no Challenge rewards";
+const CHAITIN_RULE = (goal: string): string => `A Program halts at its first subscript and the run restarts · Ω gains 2^−(n+1), n = instructions, unless a counted Program is a prefix of it or extends it · goal Ω ≥ ${goal}`;
 const KOLMOGOROV_RULE = "The tape holds a cell per instruction, 4 to 10; one written in the run lengthens it in place";
-const JUMP_RULE = "Oracle: the previous run, with j jumps · the tape holds 4 + 2j cells · Ω₁ to Ω_j halt the run on their own entry number · a Turing Jump run ending on its ceiling leaves j + 1";
+const FIXED_RULE = "The tape holds a cell per instruction, 4 to 10, and the Program is fixed for the run";
+const JUMP_RULE = (rings: string, chain: string): string => `Oracle: the previous run · ${rings} halt the run on the last entry they stood on in the oracle, or on any entry if they never stood on one${chain} · no Challenge rewards`;
 
 export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
   {
     name: "Halting Problem",
-    rules: ["Ω₁ and Ω₂ halt the run on their own entry number: Ω_k on its k-th entry", "Ω₁ to Ω₃ halt the run on their own entry number", "Ω₁ to Ω₃, and the top ring as Ω₄, halt the run on their own entry number"],
-    rewards: ["Ω₁ carries move 2 entries", "Every carry moves ×2", "Halts +2 States"],
-    goals: [MARKS[2], MARKS[4], MARKS[6]],
+    rules: [HALTING_RULE, `${HALTING_RULE} · it foresees Frequency`, `${HALTING_RULE} · it foresees carries and tapes`],
+    rewards: ["Ω₁ carries move 2 entries", "Halts +1 State", "Halts +2 States"],
+    goals: [p0(add(omega, ONE)), add(p0(omega), ONE), p0(add(omega, ONE))],
   },
   {
     name: "Recursion Theorem",
-    rules: [RECURSION_RULE("The first subscript step writes"), "The first subscript step erases the last instruction of every column · a step that changes the machine, or an empty column, halts the run", RECURSION_RULE("Every subscript step writes")],
+    rules: [RECURSION_RULE("The first two subscript steps write"), `The first two subscript steps erase the last instruction of every column · ${CHANGES}, and so does erasing from an empty column`, RECURSION_RULE("The first three subscript steps write")],
     rewards: ["Ω₁ carries move ×2 · Halts +1 State", "Halts +2 States", "Halts +2 States"],
-    goals: [MARKS[2], MARKS[4], MARKS[4]],
+    goals: [MARKS[2], MARKS[3], MARKS[4]],
   },
   {
     name: "Busy Beaver",
-    rules: ["Ω₁ burns a unit of fuel per entry: 354 to start, +255 per carry into the top · at most 3 instructions, fixed for the run · completes once the fuel runs out", "Ω₁ burns a unit of fuel per entry: 3,600 to start, +3,583 per subscript written · at most 3 instructions, fixed for the run · completes once the fuel runs out", "Ω₁ burns a unit of fuel per entry: 3,430 to start, +3,391 per subscript written · at most 4 instructions, fixed for the run · completes once the fuel runs out"],
+    rules: ["Ω₁ burns a unit of fuel per entry: 386 to start, +255 per carry into the top · at most 2 instructions, fixed for the run · completes once the fuel runs out", "Ω₁ burns a unit of fuel per entry: 3,600 to start, +3,583 per subscript written · at most 3 instructions, fixed for the run · completes once the fuel runs out", "Ω₁ burns a unit of fuel per entry: 3,430 to start, +3,391 per subscript written · at most 4 instructions, fixed for the run · completes once the fuel runs out"],
     rewards: ["Ω₁ tape 0 cells", "Inner tapes stay 2 cells", "Top tape 2 cells"],
-    goals: [MARKS[0], p0(omega), MARKS[0]],
+    goals: [add(omega, ONE), p0(omega), MARKS[0]],
   },
   {
     name: "Turing Jump",
-    rules: [JUMP_RULE, JUMP_RULE, JUMP_RULE],
+    rules: [JUMP_RULE("Ω₂ and Ω₃", ""), JUMP_RULE("Ω₂", " · completes only with a Turing Jump run as the oracle"), JUMP_RULE("Ω₂ and Ω₃", "")],
     rewards: ["Halts +1 State", "Halts +1 State", "Halts +1 State"],
-    goals: [MARKS[3], MARKS[5], MARKS[7]],
+    goals: [p0(omega), MARKS[0], MARKS[1]],
   },
   {
     name: "Kolmogorov Complexity",
-    rules: [`${KOLMOGOROV_RULE} · at most 2ˢ subscripts, s = tape cells`, `${KOLMOGOROV_RULE} · at most 2ˢ subscripts · Ω₁ stops after 2¹⁸⁻ˢ entries in all`, `${KOLMOGOROV_RULE} · at most 2ˢ subscripts · Ω₁ stops after 2²⁶⁻ˢ entries in all · no Challenge rewards`],
-    rewards: ["Turing Jump: a Kolmogorov run is an oracle with one jump", "Halts +2 States", "Halting Problem: top tape 1 cell · Halts +2 States"],
+    rules: [`${FIXED_RULE} · at most 2ˢ subscripts, s = tape cells`, `${KOLMOGOROV_RULE} · at most 2ˢ subscripts · Ω₁ stops after 2¹⁸⁻ˢ entries in all`, `${KOLMOGOROV_RULE} · at most 2ˢ subscripts · Ω₁ stops after 2²⁶⁻ˢ entries in all · no Challenge rewards`],
+    rewards: ["Halts +1 State", "Halts +2 States", "Halts +2 States"],
     goals: [MARKS[2], MARKS[5], MARKS[7]],
   },
   {
     name: "Chaitin's Ω",
-    rules: ["Ω₁ stops after 2¹⁵⁻ⁿ entries, n = instructions", "Ω₁ stops after 2¹³⁻²ⁿ entries, n = instructions", "Ω₁ stops after 2²¹⁻ⁿ entries, n = instructions · no Challenge rewards"],
-    rewards: ["Halting Problem: Ω decides Ω₁ · Cycles ×10", "Halting Problem: Ω decides Ω₂ · Cycles ×10", "Cycles ×10"],
-    goals: [p0(big(nat(2))), MARKS[3], MARKS[3]],
+    rules: [CHAITIN_RULE("5/8"), CHAITIN_RULE("3/4"), `${CHAITIN_RULE("1/4")} · only a Program halting within 4,096 Ω₁ entries counts · no Challenge rewards`],
+    rewards: ["Halting Problem: Ω's first bit passes one predicted subscript · Cycles ×10", "Halting Problem: two bits pass two · Cycles ×10", "Halting Problem: three bits pass three · Cycles ×10"],
+    goals: [omega, omega, omega],
   },
 ];
