@@ -46,5 +46,8 @@ describe("playground", () => {
     for (const o of OPPONENTS) s.arena.tiers[o.id] = o.tiers.length;
     stepPlayground(s);
     expect(s.playground.toys).toEqual(["ball", "hoop", "kite"]);
+    s.collapse.unlocked = true;
+    stepPlayground(s);
+    expect(s.playground.toys).toEqual(["ball", "hoop", "kite", "top"]);
   });
 });

@@ -52,5 +52,5 @@ export const TOYS: readonly ToySpec[] = [
   { id: "bubbles", name: "Bubbles", feat: "Solve every armed puzzle" },
   { id: "hoop", name: "Hoop", feat: "Solve every contest" },
   { id: "kite", name: "Kite", feat: "Win every Arena tier" },
-  { id: "top", name: "Top", feat: "Win every Double exponential tier before Zeus trims the hydra" },
+  { id: "top", name: "Top", feat: "Collapse once" },
 ];
