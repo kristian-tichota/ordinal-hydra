@@ -266,7 +266,6 @@ describe("Puzzles", () => {
         left--;
       });
     },
-    15000,
   );
 
   it("requires portals, Drain, Freeze, and Brand on the late-game puzzles", () => {
