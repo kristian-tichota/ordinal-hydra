@@ -3,6 +3,12 @@ import { BEAVER, JUMP, KOLMOGOROV, challengeGoal, retape } from "../../src/game/
 import type { Oracle } from "../../src/game/state";
 import { CAP, type Policy, build, builds, challengeRun, clone, lengthen, play, spentOf, tapeFor, total, withProgram } from "./core";
 
+/** A Turing Jump preparation: a run with this Program on this tape until one subscript. */
+export interface Prep {
+  p: number[];
+  tape: number;
+}
+
 /** One way to play a Challenge completion: build, Frequency, preparation or in-run policy, and its time. */
 export interface Try {
   p: number[];
@@ -10,10 +16,19 @@ export interface Try {
   how: string;
   sec: number;
   o: Oracle;
-  prep?: (o: Oracle) => number;
+  prep: Prep | null;
+  order: number[] | null;
 }
 
-const ORDERS: readonly (readonly number[])[] = [
+/** A slice of one Challenge search, small enough for one worker. */
+export interface Part {
+  builds: number[][];
+  freq: boolean;
+  prep: Prep | null;
+  order: number[] | null;
+}
+
+const ORDERS: readonly number[][] = [
   [0, 1, 2],
   [0, 2, 1],
   [1, 0, 2],
@@ -21,88 +36,82 @@ const ORDERS: readonly (readonly number[])[] = [
   [2, 0, 1],
   [2, 1, 0],
 ];
+const CHUNK = 16;
+const count = (p: readonly number[]): number => p.reduce((a, b) => a + b, 0);
 
-/** A preparation before entering Turing Jump: a run whose tape rank becomes the prior. */
-interface Prep {
-  how: string;
-  run: (o: Oracle) => number;
+/** Plays a preparation on a machine; returns seconds, 0 for none. */
+export function prepare(o: Oracle, prep: Prep | null): number {
+  if (!prep) return 0;
+  o.states += spentOf(o.program) - spentOf(prep.p);
+  o.program = prep.p.slice();
+  retape(o, prep.tape);
+  return play(o, (y) => y.runWrites >= 1, { freq: true }, 3 * 3600);
 }
 
-/** Lists Turing Jump preparations: as held, or a run on each tape with the held Program or the Q column full, stopped after one subscript. */
-function preps(o: Oracle): Prep[] {
-  const out: Prep[] = [{ how: "held", run: () => 0 }];
+/** Lists Turing Jump preparations: none, or one subscript on each tape with the held Program or the Q column full. */
+function preps(o: Oracle): (Prep | null)[] {
+  const out: (Prep | null)[] = [null];
   const programs = [o.program.slice()];
-  if (o.program[2] < 4 && total(o) >= spentOf([o.program[0], o.program[1], 4])) programs.push([0, 0, 4]);
-  for (const p of programs)
-    for (let s = ORACLE.tapeStart; s <= ORACLE.maxTape; s++) {
-      const tag = `${build(p)}@${s}`;
-      const setup = (x: Oracle): void => {
-        x.states += spentOf(x.program) - spentOf(p);
-        x.program = p.slice();
-        retape(x, s);
-      };
-      out.push({ how: `prep ${tag}·1`, run: (x) => (setup(x), play(x, (y) => y.runWrites >= 1, { freq: true }, 3 * 3600)) });
-    }
+  if (o.program[2] < 4 && total(o) >= spentOf([o.program[0], o.program[1], 4])) programs.push([o.program[0], o.program[1], 4]);
+  for (const p of programs) for (let s = ORACLE.tapeStart; s <= ORACLE.maxTape; s++) out.push({ p, tape: s });
   return out;
 }
 
-/** Plays one try: a copy with Program p, entered into Challenge c. */
-function tryOne(o: Oracle, c: number, p: readonly number[], policy: Policy, cap: number): { sec: number; o: Oracle } {
-  const x = withProgram(o, p);
-  const goal = challengeGoal(x, c);
-  if (goal === null) return { sec: Infinity, o: x };
-  return { sec: challengeRun(x, c, tapeFor(goal), policy, cap), o: x };
+/** Splits Challenge c's search on a machine into parts. */
+export function parts(o: Oracle, c: number): Part[] {
+  const all = builds(total(o));
+  const out: Part[] = [];
+  if (c === JUMP) for (const prep of preps(o)) out.push({ builds: all, freq: false, prep, order: null });
+  else if (c === KOLMOGOROV) {
+    out.push({ builds: all, freq: false, prep: null, order: null });
+    const short = all.filter((p) => count(p) < ORACLE.maxTape);
+    for (const order of ORDERS) for (let k = 0; k < short.length; k += CHUNK) out.push({ builds: short.slice(k, k + CHUNK), freq: false, prep: null, order });
+  } else
+    for (const freq of [true, false])
+      for (let k = 0; k < all.length; k += CHUNK) out.push({ builds: all.slice(k, k + CHUNK), freq, prep: null, order: null });
+  return out;
 }
 
-/** Tries every affordable build for Challenge c's next completion; best first. */
-export function attempt(o: Oracle, c: number, cap = CAP): Try[] {
+/** Names a try's preparation or in-run policy. */
+export function howOf(prep: Prep | null, order: number[] | null, c: number): string {
+  if (prep) return `prep ${build(prep.p)}@${prep.tape}`;
+  if (order) return `lengthen ${order.map((k) => "WMQ"[k]).join("")}`;
+  return c === JUMP ? "held" : c === KOLMOGOROV ? "plain" : "";
+}
+
+/** Plays one try: Program p, the part's preparation and policy, then Challenge c's next completion. */
+export function playTry(o: Oracle, c: number, p: readonly number[], part: Omit<Part, "builds">, cap: number): Try {
+  const x = c === JUMP ? clone(o) : withProgram(o, p);
+  const how = howOf(part.prep, part.order, c);
+  const pre = prepare(x, part.prep);
+  const base: Omit<Try, "sec"> = { p: p.slice(), freq: part.freq, how, o: x, prep: part.prep, order: part.order };
+  if (pre === Infinity) return { ...base, sec: Infinity };
+  if (c === JUMP) {
+    x.states += spentOf(x.program) - spentOf(p);
+    if (x.states < 0) return { ...base, sec: Infinity };
+    x.program = p.slice();
+  }
+  const goal = challengeGoal(x, c);
+  if (goal === null) return { ...base, sec: Infinity };
+  const policy: Policy = part.order ? { freq: part.freq, tick: lengthen(part.order) } : { freq: part.freq };
+  return { ...base, sec: pre + challengeRun(x, c, tapeFor(goal), policy, cap) };
+}
+
+/** Runs one part: every build in it, each cut at 25× the part's best so far. */
+export function runPart(o: Oracle, c: number, part: Part, cap = CAP): Try[] {
   const out: Try[] = [];
   let best = cap;
-  const limitOf = (): number => Math.min(cap, Math.max(1800, best * 25));
-  const all = builds(total(o));
-  const push = (t: Try): void => {
+  for (const p of part.builds) {
+    const t = playTry(o, c, p, part, c === BEAVER ? cap : Math.min(cap, Math.max(1800, best * 25)));
     out.push(t);
     best = Math.min(best, t.sec);
-  };
-  if (c === JUMP) {
-    const jump = (prep: Prep, p: readonly number[], cut: number): Try | null => {
-      const x = clone(o);
-      const pre = prep.run(x);
-      if (pre === Infinity) return null;
-      x.states += spentOf(x.program) - spentOf(p);
-      if (x.states < 0) return null;
-      x.program = p.slice();
-      const goal = challengeGoal(x, c);
-      const sec = goal === null ? Infinity : challengeRun(x, c, tapeFor(goal), { freq: false }, cut);
-      return { p: p.slice(), freq: false, how: prep.how, sec: pre + sec, o: x, prep: prep.run };
-    };
-    const reference = all.reduce((a, b) => (spentOf(b) > spentOf(a) && b[1] <= 2 ? b : a), [0, 0, 0]);
-    const ranked = preps(o)
-      .map((prep) => ({ prep, t: jump(prep, reference, cap) }))
-      .filter((r) => r.t !== null)
-      .sort((a, b) => (a.t?.sec ?? Infinity) - (b.t?.sec ?? Infinity));
-    for (const r of ranked.slice(3)) if (r.t) push(r.t);
-    for (const { prep } of ranked.slice(0, 3))
-      for (const p of all) {
-        const t = jump(prep, p, limitOf());
-        if (t) push(t);
-      }
-  } else if (c === KOLMOGOROV) {
-    for (const p of all)
-      for (const freq of [true, false]) {
-        const plain = tryOne(o, c, p, { freq }, limitOf());
-        push({ p, freq, how: "plain", sec: plain.sec, o: plain.o });
-        for (const order of ORDERS) {
-          const r = tryOne(o, c, p, { freq, tick: lengthen(order) }, limitOf());
-          push({ p, freq, how: `lengthen ${order.map((k) => "WMQ"[k]).join("")}`, sec: r.sec, o: r.o });
-        }
-      }
-  } else {
-    for (const p of all)
-      for (const freq of [true, false]) {
-        const r = tryOne(o, c, p, { freq }, c === BEAVER ? cap : limitOf());
-        push({ p, freq, how: "", sec: r.sec, o: r.o });
-      }
   }
-  return out.sort((a, b) => a.sec - b.sec);
+  return out;
+}
+
+/** Tries every affordable build for Challenge c's next completion in one thread; best first. */
+export function attempt(o: Oracle, c: number, cap = CAP): Try[] {
+  return parts(o, c)
+    .flatMap((part) => runPart(o, c, part, cap))
+    .sort((a, b) => a.sec - b.sec);
 }

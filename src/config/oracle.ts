@@ -57,9 +57,9 @@ export const ORACLE = {
   tutorialGrowth: 2.5,
   cycleRing: 3,
   haltNeeds: [1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 5, 5, 6] as readonly number[],
-  beaverCounts: [1.2e5, 3e4, 3e3] as readonly number[],
+  beaverCounts: [1.2e5, 1.5e4, 8e3] as readonly number[],
   haltRatio: 200,
-  jumpScale: 1 / 60,
+  jumpScale: 1 / 7200,
   cap: 1e300,
 } as const;
 
@@ -115,19 +115,19 @@ export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
   },
   {
     name: "Busy Beaver",
-    rule: "Ω₁ stops after 3·10⁵ entries, then 3·10⁴, then 10³",
+    rule: "Ω₁ stops after 1.2·10⁵ entries, then 1.5·10⁴, then 8·10³",
     rewards: ["Ω₂ tape 1 cell", "Ω₃ tape 1 cell", "Ω₁ carries every entry"],
-    goals: [MARKS[2], MARKS[3], MARKS[4]],
+    goals: [MARKS[3], MARKS[4], MARKS[5]],
   },
   {
     name: "Turing Jump",
-    rule: "Ω₁ turns at the previous run's tape rank per minute · no Frequency",
+    rule: "Ω₁ stands still · the top ring turns at half the previous run's tape rank per hour",
     rewards: ["Ω₁ base speed ×4", "Ω₁ base speed ×4", "Ω₁ base speed ×4"],
     goals: [MARKS[3], MARKS[4], MARKS[5]],
   },
   {
     name: "Kolmogorov Complexity",
-    rule: "The tape is as long as the Program · an instruction written in the run lengthens it in place",
+    rule: "The tape holds a cell per instruction · an instruction written in the run lengthens it in place · no Frequency",
     rewards: ["Halts +1 State", "Halts +1 State", "Halts +1 State"],
     goals: [MARKS[5], MARKS[6], MARKS[7]],
   },

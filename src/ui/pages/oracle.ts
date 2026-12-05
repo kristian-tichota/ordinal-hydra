@@ -1,4 +1,4 @@
-import { COLUMNS, INSTRUCTIONS, INSTRUCTION_COSTS, ORACLE, ORACLE_CHALLENGES } from "../../config";
+import { COLUMNS, INSTRUCTIONS, INSTRUCTION_COSTS, type Landmark, ORACLE, ORACLE_CHALLENGES } from "../../config";
 import * as oracle from "../../game/oracle";
 import type { Oracle, State } from "../../game/state";
 import { type X, bigText, html, labelHtml, omega as omegaLabel } from "../../math/extended";
@@ -14,6 +14,7 @@ const RATE_KEEP = 0.85;
 const omega = (v: X): string => (labelHtml(v) === "1" ? "Ω" : `Ω<sub>${labelHtml(v)}</sub>`);
 const cyclesCost = (x: number): string => `${ICON.cycles}${fmt(x)}`;
 const RUN = "Cycles, Frequency, and the rings past Ωω";
+const landmarkHtml = (l: Landmark): string => (l.name.startsWith("ψ") ? html(l.term) : l.name);
 
 /** Measures a growing amount's rate between interface updates. */
 class Meter {
@@ -133,7 +134,7 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
         setHtml(tapeNext.value, next === null ? "—" : labelHtml(next));
         const mark = oracle.landmarkAt(o.alpha);
         setShown(markRow.el, !o.closed);
-        setText(markRow.value, `${mark.last?.name ?? "—"} → ${mark.next?.name ?? "Ω_Ω"}`);
+        setHtml(markRow.value, `${mark.last ? landmarkHtml(mark.last) : "—"} → ${mark.next ? landmarkHtml(mark.next) : omega(ORACLE.closedLabel)}`);
         setShown(headRow.el, !o.closed);
         setText(headRow.value, `${fmt(oracle.writeRate(o))} entries/s`);
         setShown(priorRow.el, !o.closed && o.prior > 0);

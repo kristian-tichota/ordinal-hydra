@@ -1,80 +1,83 @@
 import { ORACLE_CHALLENGES } from "../../src/config";
-import { JUMP, KOLMOGOROV, challengeGoal, tapeFor } from "../../src/game/oracle";
 import type { Oracle } from "../../src/game/state";
-import type { Try } from "./attempt";
+import { type Try, playTry } from "./attempt";
 import { type Step, closing } from "./campaign";
-import { CAP, build, challengeRun, clone, hours, lengthen, name, spentOf, withProgram } from "./core";
+import { CAP, build, clone, hours, name } from "./core";
+import { pool } from "./pool";
 
 const TOP = 12;
 
-/** Replays one try's build, Frequency, and in-run policy on another machine; Turing Jump keeps that machine's prior. */
-function replay(o: Oracle, c: number, t: Try, cap: number): number {
-  const goal = challengeGoal(o, c);
-  if (goal === null) return Infinity;
-  const x = c === JUMP ? clone(o) : withProgram(o, t.p);
-  if (c === JUMP) {
-    const pre = t.prep?.(x) ?? 0;
-    if (pre === Infinity) return Infinity;
-    x.states += spentOf(x.program) - spentOf(t.p);
-    if (x.states < 0) return Infinity;
-    x.program = t.p.slice();
-  }
-  const order = t.how.startsWith("lengthen") ? [...t.how.split(" ")[1]].map((k) => "WMQ".indexOf(k)) : null;
-  return challengeRun(x, c, tapeFor(goal), c === KOLMOGOROV && order ? { freq: t.freq, tick: lengthen(order) } : { freq: t.freq }, cap);
+/** Replays one try's build, Frequency, preparation, and in-run policy on another machine. */
+export function replay(o: Oracle, c: number, t: Try, cap: number): number {
+  return playTry(o, c, t.p, t, cap).sec;
 }
 
 /** Returns the best of the top finishing tries replayed on a machine. */
-function bestReplay(o: Oracle, c: number, tries: Try[], cap = CAP): number {
+export function bestReplay(o: Oracle, c: number, tries: Try[], cap = CAP): number {
   let best = Infinity;
   for (const t of tries.filter((x) => x.sec < CAP).slice(0, TOP)) best = Math.min(best, replay(o, c, t, Math.min(cap, best)));
   return best;
 }
 
-/** Lists, for each completion, the earlier completions whose rewards it needs: without one, its top builds never finish. */
-export function needs(steps: Step[], log: (s: string) => void): void {
-  log("\nDependencies (each completion replayed with one earlier reward level removed; Turing Jump replays rerun their preparation):");
-  for (const step of steps.filter((s) => s.kind === "challenge")) {
-    const o = step.before;
-    const base = step.tries[0].sec;
-    const out: string[] = [];
-    for (let c = 1; c <= ORACLE_CHALLENGES.length; c++) {
-      if (o.completions[c - 1] === 0 || c === step.c) continue;
-      const x = clone(o);
-      x.completions[c - 1]--;
-      const sec = bestReplay(x, step.c, step.tries);
-      if (sec >= CAP || sec > 3 * base) out.push(`${name(c)} ${o.completions[c - 1]} (${hours(sec)})`);
-    }
-    const fewer = clone(o);
-    fewer.states = Math.max(0, fewer.states - 8);
-    const poorer = bestReplay(fewer, step.c, step.tries);
-    log(`  ${name(step.c)} ${o.completions[step.c - 1] + 1} (${hours(base)}): needs ${out.length ? out.join(", ") : "no other reward"}${poorer >= CAP ? "; 8 fewer States: never" : ""}`);
-  }
+const slim = (tries: Try[]): Try[] => tries.filter((x) => x.sec < CAP).slice(0, TOP);
+const replayed = (o: Oracle, c: number, tries: Try[]): Promise<number> => pool.run({ kind: "replay", o, c, tries: slim(tries), cap: CAP }, () => bestReplay(o, c, tries));
+
+/** Lists, for each completion, the earlier completions whose rewards it needs: without one, its top tries never finish or take over 3× as long. */
+export async function needs(steps: Step[], log: (s: string) => void): Promise<void> {
+  log("\nDependencies (each completion's top tries replayed with one earlier reward level removed, or 8 fewer States):");
+  const rows = await Promise.all(
+    steps
+      .filter((s) => s.kind === "challenge")
+      .map(async (step) => {
+        const o = step.before;
+        const base = step.tries[0].sec;
+        const removed = ORACLE_CHALLENGES.map((_, i) => i + 1).filter((c) => o.completions[c - 1] > 0 && c !== step.c);
+        const secs = await Promise.all(
+          removed.map((c) => {
+            const x = clone(o);
+            x.completions[c - 1]--;
+            return replayed(x, step.c, step.tries);
+          }),
+        );
+        const fewer = clone(o);
+        fewer.states = Math.max(0, fewer.states - 8);
+        const poorer = await replayed(fewer, step.c, step.tries);
+        const out: string[] = [];
+        removed.forEach((c, k) => {
+          if (secs[k] >= CAP || secs[k] > 3 * base) out.push(`${name(c)} ${o.completions[c - 1]} (${hours(secs[k])})`);
+        });
+        return `  ${name(step.c)} ${o.completions[step.c - 1] + 1} (${hours(base)}): needs ${out.length ? out.join(", ") : "no other reward"}${poorer >= CAP ? "; 8 fewer States: never" : ""}`;
+      }),
+  );
+  for (const r of rows) log(r);
 }
 
 /** Replays each completion at the state of the three steps before it: entered too early it never finishes. */
-export function timing(steps: Step[], log: (s: string) => void): void {
-  log("\nTiming (each completion's top builds replayed at the three steps before it):");
-  steps.forEach((step, k) => {
-    if (step.kind !== "challenge") return;
-    const early = steps.slice(Math.max(0, k - 3), k).map((s) => {
-      const x = clone(s.before);
-      x.completions = x.completions.slice();
-      if (x.completions[step.c - 1] !== step.before.completions[step.c - 1]) return "—";
-      return hours(bestReplay(x, step.c, step.tries));
-    });
-    log(`  ${name(step.c)} ${step.before.completions[step.c - 1] + 1}: at steps −3…−1 ${early.join(", ")}; at its step ${hours(step.sec)}`);
-  });
+export async function timing(steps: Step[], log: (s: string) => void): Promise<void> {
+  log("\nTiming (each completion's top tries replayed at the three steps before it):");
+  const rows = await Promise.all(
+    steps.map(async (step, k) => {
+      if (step.kind !== "challenge") return null;
+      const early = await Promise.all(
+        steps.slice(Math.max(0, k - 3), k).map(async (s) => (s.before.completions[step.c - 1] !== step.before.completions[step.c - 1] ? "—" : hours(await replayed(s.before, step.c, step.tries)))),
+      );
+      return `  ${name(step.c)} ${step.before.completions[step.c - 1] + 1}: at steps −3…−1 ${early.join(", ")}; at its step ${hours(step.sec)}`;
+    }),
+  );
+  for (const r of rows) if (r) log(r);
 }
 
 /** Closes the tape with every completion, then with each Challenge one completion short. */
-export function closure(o: Oracle, log: (s: string) => void): number {
-  const full = closing(o);
+export async function closure(o: Oracle, log: (s: string) => void): Promise<number> {
+  const full = await pool.run({ kind: "closing", o, cap: 40 * 3600 }, () => closing(o));
   log(`\nClosure: every completion, ${build(full.p)}, ${hours(full.sec)} from ω to the 10-cell ceiling and Close`);
-  for (let c = 1; c <= ORACLE_CHALLENGES.length; c++) {
+  const short = ORACLE_CHALLENGES.map((_, i) => {
     const x = clone(o);
-    x.completions[c - 1]--;
-    const r = closing(x, Math.max(CAP, full.sec * 10));
-    log(`  without ${name(c)} ${o.completions[c - 1]}: ${hours(r.sec)} (${r.sec === Infinity ? "never" : `${(r.sec / full.sec).toFixed(1)}×`})`);
-  }
+    x.completions[i]--;
+    return x;
+  });
+  const cap = Math.max(CAP, full.sec * 10);
+  const results = await Promise.all(short.map((x) => pool.run({ kind: "closing", o: x, cap }, () => closing(x, cap))));
+  results.forEach((r, i) => log(`  without ${name(i + 1)} ${o.completions[i]}: ${hours(r.sec)} (${r.sec === Infinity ? "never" : `${(r.sec / full.sec).toFixed(1)}×`})`));
   return full.sec;
 }

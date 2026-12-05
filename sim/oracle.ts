@@ -3,10 +3,10 @@ import { dirname } from "node:path";
 import { LANDMARKS, ORACLE, ORACLE_CHALLENGES } from "../src/config";
 import { html } from "../src/math/extended";
 import { tape, tapeFloor } from "../src/math/tape";
-import { attempt } from "./oracle/attempt";
 import { campaign } from "./oracle/campaign";
 import { closure, needs, timing } from "./oracle/checks";
 import { build, clone, hours, tutorial } from "./oracle/core";
+import { pool } from "./oracle/pool";
 
 const OUT = "/home/xayiver/Projects/AbstractIncremental/.claude/film/oracle/solver.txt";
 const lines: string[] = [];
@@ -29,21 +29,23 @@ if (process.argv.includes("--matrix")) {
         x.states = budget;
         x.halts = 6;
         x.completions = done.slice();
-        const tries = attempt(x, c);
+        const tries = await pool.attempt(x, c);
         const ok = tries.filter((y) => y.sec < Infinity);
         log(`S${budget} ${done.join("")} ${ORACLE_CHALLENGES[c - 1].name}: ${ok.length}/${tries.length} [${ok.slice(0, 4).map((y) => `${build(y.p)}${y.freq ? "" : "/0"}${y.how ? ` ${y.how}` : ""} ${hours(y.sec)}`).join(", ")}]`);
       }
+  await pool.close();
   process.exit(0);
 }
 
 log(`\nLandmarks on the ${ORACLE.maxTape}-cell tape (${tape(ORACLE.maxTape).length} entries): ${LANDMARKS.map((l) => `${l.name} ${l.cells} cells #${tapeFloor(ORACLE.maxTape, l.term) + 1}`).join(", ")}`);
 log(`Tapes: ${[4, 5, 6, 7, 8, 9, 10].map((s) => `L(${s}) ${tape(s).length}`).join(", ")}; ceiling ${html(tape(ORACLE.maxTape)[tape(ORACLE.maxTape).length - 1]).replace(/<[^>]+>/g, "")}\n`);
-const run = campaign(clone(start.o), start.sec, log);
+const run = await campaign(clone(start.o), start.sec, log);
 const programmed = run.t - start.sec;
 log(`\nChallenges done at ${hours(run.t)} (programmed part ${hours(programmed)}); halts ${run.o.halts}`);
-const final = closure(run.o, log);
-needs(run.steps, log);
-timing(run.steps, log);
+const final = await closure(run.o, log);
+await needs(run.steps, log);
+await timing(run.steps, log);
 log(`\nPacing: tutorial ${hours(start.sec)}, Challenges and Halts ${hours(programmed)}, closing run ${hours(final)}, programmed part ${hours(programmed + final)}`);
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, `${lines.join("\n")}\n`);
+await pool.close();

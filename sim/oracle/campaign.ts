@@ -1,8 +1,10 @@
 import { ORACLE, ORACLE_CHALLENGES } from "../../src/config";
 import { canClose, canHalt, challengeGoal, close, halt, haltNeed, retape, tapeFor as goalTape, writeRate } from "../../src/game/oracle";
 import type { Oracle } from "../../src/game/state";
-import { type Try, attempt } from "./attempt";
-import { CAP, FULL, build, builds, clone, climb, hours, mark, name, play, ring, total, withProgram } from "./core";
+import type { Try } from "./attempt";
+import { replay } from "./checks";
+import { pool } from "./pool";
+import { CAP, FULL, build, builds, clone, climb, hours, mark, name, play, ring, spentOf, total, withProgram } from "./core";
 
 /** One step of the campaign: a Halt or a Challenge completion. */
 export interface Step {
@@ -26,11 +28,16 @@ function farm(o: Oracle, p: readonly number[], depth: number, cap: number): { se
   return { sec, gain: x.states - before, o: x };
 }
 
+/** Lists the Programs a budget buys that no further instruction fits into. */
+function maximal(states: number): number[][] {
+  return builds(states).filter((p) => [0, 1, 2].every((col) => p[col] >= 4 || spentOf(p.map((d, k) => (k === col ? d + 1 : d))) > states));
+}
+
 /** Picks the Halt with the most States per hour among every build and ceiling up to two past the need. */
 export function bestFarm(o: Oracle): { p: number[]; depth: number; sec: number; gain: number; o: Oracle } {
   let best = { p: o.program, depth: 0, sec: Infinity, gain: 0, o };
   const need = ORACLE.marks.findIndex((m) => m === haltNeed(o)) + 1;
-  for (const p of builds(total(o)))
+  for (const p of maximal(total(o)))
     for (let depth = need; depth <= Math.min(ORACLE.marks.length, need + 2); depth++) {
       const f = farm(o, p, depth, Math.min(6 * 3600, best.sec * 4 + 600));
       if (f.sec !== Infinity && f.gain / (f.sec + 30) > best.gain / (best.sec + 30)) best = { p: p.slice(), depth, ...f };
@@ -48,7 +55,7 @@ export function summary(c: number, o: Oracle, tries: Try[], farmBuild: readonly 
   const hi = [0, 1, 2].map((col) => Math.max(...finish.map((x) => x.p[col])));
   const range = lo.map((l, col) => (l === hi[col] ? `${"WMQ"[col]}${l}` : `${"WMQ"[col]}${l}–${hi[col]}`)).join(" ");
   const freq = [...new Set(finish.map((x) => x.freq))];
-  const hows = [...new Set(finish.map((x) => x.how.split(" ").slice(0, 2).join(" ")))];
+  const hows = [...new Set(finish.map((x) => x.how.split(" ")[0]))];
   const lacking = tries.filter((x) => x.p.some((d, col) => d < lo[col] || d > hi[col]) || (freq.length === 1 && x.freq !== freq[0]));
   const plain = tries.find((x) => x.p.join() === farmBuild.join() && x.freq && (x.how === "" || x.how === "plain" || x.how === "held"));
   const goal = challengeGoal(o, c);
@@ -59,28 +66,47 @@ export function summary(c: number, o: Oracle, tries: Try[], farmBuild: readonly 
   ].join("\n");
 }
 
+const signature = (o: Oracle): string => `${o.completions.join("")}:${total(o)}`;
+
 /** Plays the campaign greedily: the fastest feasible completion, else the best Halt; returns its steps. */
-export function campaign(o0: Oracle, t0: number, log: (s: string) => void): { o: Oracle; t: number; steps: Step[] } {
+export async function campaign(o0: Oracle, t0: number, log: (s: string) => void): Promise<{ o: Oracle; t: number; steps: Step[] }> {
   let o = o0;
   let t = t0;
   let farmBuild: number[] = [0, 0, 0];
   const steps: Step[] = [];
-  for (let n = 0; n < 160 && !done(o) && t < 60 * 3600; n++) {
+  const known = new Map<number, { sig: string; states: number; done: string; tries: Try[] }>();
+  /** Returns Challenge c's tries now: a full search when its rewards or budget moved enough, else the last finishers replayed. */
+  const estimate = async (c: number, full: boolean): Promise<Try[]> => {
+    const k = known.get(c);
+    if (k && k.sig === signature(o)) return k.tries;
+    if (!full && k && k.done === o.completions.join("") && total(o) < k.states * 1.25 + 2) {
+      const finish = k.tries.filter((x) => x.sec < CAP).slice(0, 6);
+      if (finish.length === 0) return k.tries;
+      return finish.map((x) => ({ ...x, sec: replay(o, c, x, CAP) })).sort((a, b) => a.sec - b.sec);
+    }
+    const tries = await pool.attempt(o, c);
+    known.set(c, { sig: signature(o), states: total(o), done: o.completions.join(""), tries });
+    return tries;
+  };
+  for (let n = 0; n < 200 && !done(o) && t < 60 * 3600; n++) {
     const open = ORACLE_CHALLENGES.map((_, i) => i + 1).filter((c) => o.completions[c - 1] < ORACLE_CHALLENGES[c - 1].goals.length);
     const f = bestFarm(o);
     const cap = Math.min(CAP, Math.max(3600, f.sec * 3));
-    const tries = open.map((c) => ({ c, tries: attempt(o, c) })).sort((a, b) => a.tries[0].sec - b.tries[0].sec);
-    const next = tries[0];
-    if (next && next.tries[0].sec <= cap) {
-      const text = summary(next.c, o, next.tries, farmBuild);
-      log(`  ${hours(t)}  ${text}`);
-      steps.push({ at: t, sec: next.tries[0].sec, kind: "challenge", c: next.c, before: clone(o), tries: next.tries, farm: farmBuild, text });
-      t += next.tries[0].sec;
-      o = next.tries[0].o;
-      continue;
+    const ranked = (await Promise.all(open.map(async (c) => ({ c, tries: await estimate(c, false) })))).sort((a, b) => a.tries[0].sec - b.tries[0].sec);
+    const pick = ranked[0];
+    if (pick && pick.tries[0].sec <= cap) {
+      const tries = await estimate(pick.c, true);
+      if (tries[0].sec <= cap) {
+        const text = summary(pick.c, o, tries, farmBuild);
+        log(`  ${hours(t)}  ${text}`);
+        steps.push({ at: t, sec: tries[0].sec, kind: "challenge", c: pick.c, before: clone(o), tries, farm: farmBuild, text });
+        t += tries[0].sec;
+        o = tries[0].o;
+        continue;
+      }
     }
     if (f.sec === Infinity) {
-      log(`  stuck at ${hours(t)}: no Halt; best ${tries.map((a) => `${name(a.c)} ${hours(a.tries[0].sec)}`).join(", ")}`);
+      log(`  stuck at ${hours(t)}: no Halt; best ${ranked.map((a) => `${name(a.c)} ${hours(a.tries[0].sec)}`).join(", ")}`);
       break;
     }
     farmBuild = f.p;

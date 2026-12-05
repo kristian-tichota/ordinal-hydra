@@ -91,11 +91,13 @@ export function atEnd(o: Oracle): boolean {
   return u.rank[o.pos[top]] === u.size;
 }
 
-/** Returns ring i's own speed in entries per second: only Ω₁ turns by itself. */
+/** Returns ring i's own speed in entries per second: Ω₁ turns by itself; in the Halting Problem the top crawls, in Turing Jump it alone turns, at the prior. */
 export function ringSpeed(o: Oracle, i: number, fx: Effects = effects(o)): number {
   if (o.closed) return 0;
-  if (i === 0) return o.challenge === JUMP ? o.prior * ORACLE.jumpScale : ORACLE.baseSpeed * fx.speed * fx.freqMult ** o.freq[0];
-  return o.challenge === HALTING && i === topIndex(o) ? ORACLE.baseSpeed / ORACLE.haltRatio : 0;
+  const top = i === topIndex(o);
+  if (o.challenge === JUMP) return top ? o.prior * ORACLE.jumpScale : 0;
+  if (i === 0) return ORACLE.baseSpeed * fx.speed * fx.freqMult ** o.freq[0];
+  return o.challenge === HALTING && top ? ORACLE.baseSpeed / ORACLE.haltRatio : 0;
 }
 
 /** Returns Cycles per entry on ring i. */

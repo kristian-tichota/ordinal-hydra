@@ -21,7 +21,22 @@ Feature: Oracle machine
     When the player changes the tape length
     Then the run restarts at the tape start and the goals above the old ceiling come within reach
 
+  Scenario: Landmarks on the longest tape
+    Given the 10-cell tape
+    When the subscript passes every entry
+    Then it visits epsilon_0, Gamma_0, the small and large Veblen ordinals, the BHO, and the nestings psi(Omega_psi(Omega_...))
+
   Scenario: Challenges as puzzles
     Given a Challenge rule
-    When the player enters with a build lacking its key instructions
+    When the player enters with the strongest ordinary build, too early, or without the rewards it needs
     Then the goal is out of reach
+
+  Scenario: Write rate by rounds
+    Given every Challenge has n completions
+    When the tape head writes
+    Then it writes 3^n times faster than at the start
+
+  Scenario: Closing the tape
+    Given every Challenge is complete and the 10-cell tape stands at its ceiling
+    When the player closes the tape
+    Then the top ring becomes Omega_Omega, the hydra reads psi(Omega_Omega), and the stage ends

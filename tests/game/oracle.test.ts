@@ -101,7 +101,7 @@ describe("challenges", () => {
     expect(attempt([0, 3, 2], BEAVER, true)).toBe(false);
   });
 
-  it("turns Ω₁ in Turing Jump at the prior rank per minute, without Frequency", () => {
+  it("turns only the top ring in Turing Jump, at the prior rank, without Frequency", () => {
     const o = machine([0, 0, 4], NONE, 20);
     tape(ORACLE.maxTape);
     retape(o, ORACLE.maxTape);
@@ -113,23 +113,22 @@ describe("challenges", () => {
     expect(o.prior).toBe(rank);
     retape(o, ORACLE.tapeStart);
     expect(o.prior).toBe(rank);
-    expect(ringSpeed(o, 0)).toBeCloseTo(rank * ORACLE.jumpScale);
+    expect([ringSpeed(o, 0), ringSpeed(o, 3)]).toEqual([0, rank * ORACLE.jumpScale]);
     o.cycles = 1e9;
     expect(buyFreqMax(o)).toBe(0);
   });
 
-  it("lengthens the Kolmogorov Complexity tape in place when an instruction is written in the run", () => {
-    const o = machine([2, 1, 1], NONE, 40);
+  it("lengthens the Kolmogorov Complexity tape in place with each instruction, without Frequency", () => {
+    const o = machine([0, 2, 2], NONE, 40);
     enterChallenge(o, KOLMOGOROV);
     expect(o.tape).toBe(ORACLE.tapeStart);
-    for (let t = 0; t < 3600 && !atCeiling(o); t++) {
-      stepMachine(o, 2);
-      buyFreqMax(o);
-    }
+    for (let t = 0; t < 3600 && !atCeiling(o); t++) stepMachine(o, 2);
     expect(topLabel(o)).toEqual(ceiling(ORACLE.tapeStart));
     const alpha = topLabel(o);
     expect(buyInstruction(o, 2)).toBe(true);
     expect([o.tape, topLabel(o), atCeiling(o)]).toEqual([ORACLE.tapeStart + 1, alpha, false]);
+    o.cycles = 1e6;
+    expect(buyFreqMax(o)).toBe(0);
   });
 
   it("charges a Chaitin's Ω halt 2^instructions States and writes the next subscript", () => {

@@ -91,7 +91,6 @@ export function rewrite(o: Oracle): boolean {
   o.states += spentStates(o);
   o.program = o.program.map(() => 0);
   restartRun(o);
-  if (o.challenge === KOLMOGOROV) o.tape = programTape(o);
   return true;
 }
 
@@ -127,12 +126,11 @@ export function canEnterChallenge(o: Oracle, c: number): boolean {
   return o.active && o.limit && !o.closed && o.challenge === 0 && challengeGoal(o, c) !== null;
 }
 
-/** Restarts the run inside Challenge c; Kolmogorov Complexity sets the tape to the Program's length. */
+/** Restarts the run inside Challenge c. */
 export function enterChallenge(o: Oracle, c: number): boolean {
   if (!canEnterChallenge(o, c)) return false;
   o.challenge = c;
   restartRun(o);
-  if (c === KOLMOGOROV) o.tape = programTape(o);
   return true;
 }
 

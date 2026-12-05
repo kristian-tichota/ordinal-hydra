@@ -1,37 +1,40 @@
 # Oracle Machine
 
-The Oracle is the post-endgame stage after the Incrementyverse. Its first stage runs from ψ(Ω₃) toward ψ(Ω_Ω); the prototype ends when the subscript reaches the ceiling of the 10-cell label tape.
+The Oracle is the post-endgame stage after the Incrementyverse. Its first stage runs from ψ(Ω₃) to ψ(Ω_Ω): the top ring's subscript walks every countable term up to the 10-cell ceiling, then the tape closes into Ω.
 
 ## Counting
 
-- Ring k carries a dial: every sum of label-k collapses ψ_k(a) within its tape (cells = nodes), in ascending order (`src/math/dial.ts`). An inner ring also stands on an empty entry. Inner tapes hold 2 cells and the top tape 3 (2 before the Limit).
-- The hydra is ψ₀ of every ring's entry, outermost first. An inner entry is usable only while ψ₀(top entry + entry) is in normal form.
-- Only Ω₁ turns by itself, at its Frequency, bought with Cycles. Every other ring moves only by carries: a ring that passes its last entry wraps and moves the ring above.
-- Ticks, carries, and new subscripts keep the hydra in normal form and never lower it.
-- Labels are terms (`src/math/extended.ts`). The hydra draws a transfinite label as a floor: the mini-hydra of the label's own term on the head's tip, at most three floors (`src/view/floors.ts`).
+- Ring k carries a dial: every sum of label-k collapses ψ_k(a) within its tape (cells = nodes), ascending (`src/math/dial.ts`). An inner ring also stands on an empty entry. Inner tapes hold 2 cells, the top tape 3.
+- The hydra is ψ₀ of every ring's entry, outermost first; an inner entry is usable only while ψ₀(top entry + entry) is normal. Only Ω₁ turns by itself (Frequency, bought with Cycles); a ring passing its last entry wraps and moves the ring above.
+- Labels are terms (`src/math/extended.ts`); a transfinite label draws as a floor (`src/view/floors.ts`).
 
 ## Label Tape
 
-- After the Limit the rings stay Ω₁, Ω₂, Ω₃ and the top ring Ω_α. The label tape L(s) lists every countable term (top summands ψ₀, every label inside countable) of at most s cells, label nodes included, in ascending order (`src/math/tape.ts`): 22 entries at 4 cells, 64 at 5, 198 at 6, 639 at 7, 25,700 at 10. The ceiling of L(s) is ψ(Ω_c), with c the ceiling of L(s − 2); the ceilings approach ψ(Ω_Ω).
-- Each completed top dial writes α's next tape entry and restarts every dial; the top heads carry α's floor. The tape head writes at most 1.25 entries per second.
-- The machine runs the top ring as label 4: dials over the labels 1, 2, 3, α are order-isomorphic to 1, 2, 3, 4 for every α above 3, with the same usable entries (tested). α enters only the hydra and the text.
-- A run starts at α = ω and stalls at the tape's ceiling. The tape length (4 to 10 cells) is a run setting: a change restarts the run. A short tape reaches a low ceiling quickly; a long tape reaches a higher ceiling after every entry below it.
+- After the Limit the rings are Ω₁, Ω₂, Ω₃ and the top Ω_α. L(s) lists every countable term of at most s cells, label nodes included, ascending (`src/math/tape.ts`): 22 entries at 4 cells, 198 at 6, 2,135 at 8, 25,700 at 10. The ceiling of L(s) is ψ(Ω_c), c the ceiling of L(s − 2).
+- Each completed top dial writes α's next entry and restarts every dial. The head writes 0.1 entries/s, ×3 for each completion every Challenge has (2.7/s with all 18).
+- The machine runs the top ring as label 4 (order-isomorphic dials for every α above 3, tested).
+- The tape length (4–10) is a run setting; a change restarts the run at ω. Tapes build in 4 ms slices (`warmTapes`), never stalling a frame.
+- Landmarks (`LANDMARKS`, cells): ε₀ 3, ζ₀ 5, Γ₀ 7, Ackermann 9, SVO 8, LVO 9, BHO 4, TFBO = ψ(Ω_ω) 4, then the ceilings ψ(Ω_ε₀) 5 … 10. All lie on L(10), so its full climb visits each.
 
 ## Stages
 
-- Tutorial: Ω₁ to Ω₃, then Ω₄ to Ω₆ by counting; the Limit at the end of Ω₆'s dial folds Ω₄ to Ω₆ into Ω_ω, opens the label tape, and opens the Program.
-- A Halt needs a tape ceiling that rises with the Halt count, grants 1 State per ceiling reached plus the Program's bonus, and restarts the run. The Program (Write, Move, Query; four instructions each, bought in column order) is bought with States; Rewrite returns them with a restart.
+- Tutorial: Ω₁ to Ω₆ by counting; the Limit folds Ω₄–Ω₆ into Ω_ω and opens the Program.
+- A Halt needs a tape ceiling rising with the Halt count and grants 1 State per ceiling reached plus bonuses. The Program (Write, Move, Query; four instructions each, bought in column order) costs States; Rewrite returns them.
+- Close: on the 10-cell tape with α on its ceiling, the tape closes, the top ring becomes Ω_Ω, and the hydra reads ψ(Ω_Ω) (`closed`). The nesting ceilings ψ(Ω_ψ(Ω_…)) approach ψ(Ω_Ω), the least fixed point of α ↦ ψ(Ω_α).
 
 ## Challenges
 
-Challenges have their own tab once the Limit is done. Goals are subscripts; each Challenge is played on the shortest tape that reaches its goal.
+Six Challenges, three completions each; goals are subscripts. A run that writes a subscript leaves its tape rank as the prior (`prior`).
 
-| Challenge | Rule | Goals | Every finishing build needs | Reward per completion |
+| Challenge | Rule | Goals | Rewards | Real result |
 | --- | --- | --- | --- | --- |
-| Halting Problem | The top ring turns 200× slower than Ω₁ at base speed; a carry into it halts the run; no Challenge rewards | ω², ω^ω | M3, Q2, Ω₁ Frequency left at 0 | Inner tapes −1 cell outside Challenges |
-| Tied Tape | Every ring reads the top tape | ψ(Ω_ψ(Ω_ω)), ψ(Ω_ψ(Ω_ψ(Ω_ω))) | Q2, Frequency | Every carry moves ×2 |
-| Busy Beaver | Ω₁ stops after 3·10⁵ entries, then 10³ | ψ(Ω_ψ(Ω_ω)) twice | M2 (not M3), Q2; the second completion also both Tied Tape rewards and Ω₁ Frequency left at 0 | Ω₂ tape 1 cell |
+| Halting Problem | A carry into the top halts the run; the top turns by itself at 1/200 base speed; no rewards | ω², ω^ω, ε₀ | inner tapes −1 outside, Halts +2, Q4 starts at ψ(Ω_ω) | Turing 1936: no machine decides halting; running a machine to its halt decides nothing |
+| Recursion Theorem | Each subscript step writes every column's next instruction; a changed Program halts | TFBO, ψ(Ω_ε₀), ψ(Ω_TFBO) | carries ×2 each | Kleene 1938: every program transformation f has a fixed point e with φ_e = φ_f(e) |
+| Busy Beaver | Ω₁ stops after 1.2·10⁵, then 3·10⁴, then 3·10³ entries | ψ(Ω_ε₀), ψ(Ω_TFBO), ψ(Ω_ψ(Ω_ε₀)) | Ω₂, Ω₃ tape 1 cell; Ω₁ carries every entry | Radó 1962: BB(n), the most steps an n-state machine runs before halting |
+| Turing Jump | Ω₁ turns at the prior per minute; no Frequency | TFBO … ψ(Ω_TFBO) | Ω₁ base speed ×4 each | Post–Turing: the jump A′ (halting relative to A) computes more the stronger its oracle |
+| Kolmogorov Complexity | The tape is as long as the Program; an instruction written in the run lengthens it in place | ψ(Ω_ψ(Ω_TFBO)) … 10-cell ceiling | Halts +1 State each | Kolmogorov–Chaitin: a description of n symbols names only objects of complexity about n; more axioms name more |
+| Chaitin's Ω | A carry into the top halts the run and writes the next subscript for 2^instructions States | ε₀ … TFBO | Cycles ×10 each | Chaitin 1975: Ω weighs each halting program by 2^−length; the weights share a finite budget |
 
 ## Verification
 
-`npm run oracle` plays the tutorial and the post-Limit campaign headless, each run on the shortest tape that reaches its target. For each Challenge completion it tries every affordable Program with Frequency on and off, and prints the best build, the instructions every build finishing within 12 h contains, and how many builds lack them. `--matrix` prints Challenge results by State budget and completions (`TAPE` sets the tape); `--walls` prints the run time to each tape ceiling per build.
+`npm run oracle` plays the tutorial and the campaign headless (`sim/oracle/`): at each step the fastest feasible completion, else the Halt with the most States per hour. Per completion it tries every affordable Program with Frequency on and off (Turing Jump: every preparation run; Kolmogorov Complexity: lengthening orders), prints the best, what every finisher shares, and the farming build's result; then dependencies (rewards removed), timing (the three steps before), the closing run, and the closure without each Challenge's last completion. Output: `.claude/film/oracle/solver.txt`. `--matrix` prints Challenge results by State budget and completions (`STATES`, `DONE`, `CH`).

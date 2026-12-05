@@ -1,5 +1,5 @@
 import { INSTRUCTION_COSTS, INSTRUCTIONS, ORACLE, ORACLE_CHALLENGES } from "../../src/config";
-import { HALTING, KOLMOGOROV, RECURSION, atCeiling, buyFreqMax, buyInstruction, canLimit, challengeGoal, checkChallenge, enterChallenge, limit, nextLabel, restartRun, retape, stepMachine, tapeFor, topLabel } from "../../src/game/oracle";
+import { BEAVER, CHAITIN, HALTING, JUMP, KOLMOGOROV, RECURSION, atCeiling, buyFreqMax, haltPrice, buyInstruction, canLimit, challengeGoal, checkChallenge, enterChallenge, limit, nextLabel, restartRun, retape, stepMachine, tapeFor, topLabel } from "../../src/game/oracle";
 import { type Oracle, freshOracle } from "../../src/game/state";
 import { type X, bigText, cmp } from "../../src/math/extended";
 import { tape } from "../../src/math/tape";
@@ -47,12 +47,20 @@ export function play(o: Oracle, stop: (o: Oracle) => boolean, policy: Policy, ca
   for (let t = 0; t <= cap; t += DT) {
     if (stop(o)) return t;
     policy.tick?.(o);
-    if (atCeiling(o)) return Infinity;
+    if (atCeiling(o) || dead(o)) return Infinity;
     const tick = stepMachine(o, DT);
     if (halting && tick.halted) return Infinity;
     if (policy.freq) buyFreqMax(o);
   }
   return Infinity;
+}
+
+/** True when a Challenge run can no longer move: Busy Beaver's budget spent, Turing Jump without a prior, or Chaitin's Ω without the price of a halt. */
+function dead(o: Oracle): boolean {
+  if (o.challenge === BEAVER) return o.runCount >= ORACLE.beaverCounts[Math.min(o.completions[BEAVER - 1], ORACLE.beaverCounts.length - 1)];
+  if (o.challenge === JUMP) return o.prior <= 0;
+  if (o.challenge === CHAITIN) return o.states < haltPrice(o);
+  return false;
 }
 
 /** Plays a run on tape s until the subscript reaches t; returns seconds. */
