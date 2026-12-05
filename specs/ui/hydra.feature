@@ -132,3 +132,7 @@ Feature: Hydra view
     And the arrow keys move along a focused tab strip
     And holding a tab pins it beside any second tab on wide screens
     And F3 shows a frame-time graph
+
+  Scenario: Renderer
+    Given a browser without WebGL
+    Then a notice asks to turn on hardware acceleration or WebGL instead of showing an empty stage

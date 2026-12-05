@@ -26,15 +26,23 @@ async function boot(): Promise<void> {
   const before = holdings(s);
   const away = offline(s, Date.now());
   const app = new Application();
-  await app.init({
-    resizeTo: window,
-    antialias: true,
-    autoDensity: true,
-    resolution: Math.min(window.devicePixelRatio || 1, 2),
-    backgroundAlpha: 0,
-    powerPreference: "high-performance",
-    preference: "webgl",
-  });
+  try {
+    await app.init({
+      resizeTo: window,
+      antialias: true,
+      autoDensity: true,
+      resolution: Math.min(window.devicePixelRatio || 1, 2),
+      backgroundAlpha: 0,
+      powerPreference: "high-performance",
+      preference: ["webgl"],
+    });
+  } catch {
+    const note = document.createElement("p");
+    note.className = "no-webgl";
+    note.textContent = "Ordinal Hydra needs WebGL. Turn on hardware acceleration or WebGL in the browser settings, then reload.";
+    document.getElementById("stage")!.append(note);
+    return;
+  }
   document.getElementById("stage")!.appendChild(app.canvas);
 
   const tex = createTextures();
