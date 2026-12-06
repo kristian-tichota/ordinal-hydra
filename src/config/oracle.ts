@@ -54,7 +54,6 @@ export const ORACLE = {
   limitMult: 1.35,
   limitMultW2: 1.55,
   freqCost: 5,
-  freqCostGrowth: 5,
   tutorialGrowth: 2.5,
   limitGrowth: 2,
   freqCap: 3,
@@ -87,8 +86,8 @@ export const ORACLE_RULES = {
   jumpFrom: [LAST_RUN, LAST_JUMP, LAST_HALTED] as readonly number[],
   kolmogorovWrites: [true, false, false] as readonly boolean[],
   kolmogorovSteps: [Infinity, 20, 22] as readonly number[],
-  chaitinGoal: [6, 10, 9] as readonly number[],
-  chaitinSteps: [Infinity, Infinity, 3072] as readonly number[],
+  chaitinGoal: [6, 10, 13] as readonly number[],
+  chaitinSteps: [Infinity, Infinity, 4096] as readonly number[],
 };
 
 export const COLUMNS = ["Write", "Move", "Query"] as const;
@@ -121,15 +120,15 @@ export const INSTRUCTIONS: readonly (readonly Instruction[])[] = [
   ],
 ];
 
-/** What a Challenge reward changes outside its Challenge; carries multiply, the rest add. */
+/** What a Challenge reward changes; every reward kind adds. */
 export type RewardKind = "states" | "carries" | "tape0" | "inner" | "freqCap";
 
 export interface OracleReward {
   readonly text: string;
   readonly kind: RewardKind;
   readonly n: number;
-  /** True when it acts only outside Challenges. */
-  readonly plain?: boolean;
+  /** When set, acts only outside Challenges or only in Challenges. */
+  readonly scope?: "plain" | "challenge";
 }
 
 export interface OracleChallenge {
@@ -142,7 +141,8 @@ export interface OracleChallenge {
 
 const R = ORACLE_RULES;
 const states = (n: number): OracleReward => ({ text: `Halts +${n} State${n === 1 ? "" : "s"}`, kind: "states", n });
-const PLAIN_CAP: OracleReward = { text: "Frequency cap +1 outside Challenges", kind: "freqCap", n: 1, plain: true };
+const carries = (n: number): OracleReward => ({ text: `Ω₁ carries +${n} outside Challenges`, kind: "carries", n, scope: "plain" });
+const CHALLENGE_CAP: OracleReward = { text: "Frequency cap +1 in Challenges", kind: "freqCap", n: 1, scope: "challenge" };
 const num = (n: number): string => n.toLocaleString("en-US");
 const BEAVER_RULE = (k: number): string => `Run lasts ${num(R.beaverStart[k])} s, +${num(R.beaverAdd[k])} s per subscript · at most ${R.beaverInstructions[k]} instructions`;
 const RECURSION_RULE = (k: number): string => `Each subscript adds ${R.recursionAdd[k]} instructions per column; past 4 starts over`;
@@ -153,25 +153,25 @@ export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
   {
     name: "Halting Problem",
     rules: ["Buy an instruction or Frequency level before each subscript", "Buy an instruction before each subscript", "Buy a Frequency level before each subscript"],
-    rewards: [{ text: "Ω₁ carries move ×2 outside Challenges", kind: "carries", n: 2, plain: true }, PLAIN_CAP, { text: "Ω₁ carries move ×2 more outside Challenges", kind: "carries", n: 2, plain: true }],
-    goals: [p0(big(nat(2))), MARKS[0], p0(nat(3))],
+    rewards: [carries(1), CHALLENGE_CAP, carries(2)],
+    goals: [MARKS[1], MARKS[0], add(p0(omega), ONE)],
   },
   {
     name: "Recursion Theorem",
     rules: ["Each subscript adds 1 instruction per column; full ones reset", RECURSION_RULE(1), RECURSION_RULE(2)],
-    rewards: [states(1), states(2), states(2)],
+    rewards: [states(1), states(2), carries(1)],
     goals: [p0(nat(2)), add(p0(omega), ONE), add(p0(omega), ONE)],
   },
   {
     name: "Busy Beaver",
     rules: [0, 1, 2].map(BEAVER_RULE),
-    rewards: [{ text: "Ω₁ tape 0 cells outside Challenges", kind: "tape0", n: 1, plain: true }, { text: "Inner tapes stay 2 cells outside Challenges", kind: "inner", n: 1, plain: true }, { text: "Frequency cap +1", kind: "freqCap", n: 1 }],
+    rewards: [{ text: "Ω₁ tape 0 cells outside Challenges", kind: "tape0", n: 1, scope: "plain" }, { text: "Inner tapes stay 2 cells outside Challenges", kind: "inner", n: 1, scope: "plain" }, { text: "Frequency cap +1", kind: "freqCap", n: 1 }],
     goals: [p0(nat(2)), p0(omega), MARKS[0]],
   },
   {
     name: "Turing Jump",
     rules: ["Ω₂ and Ω₃ must avoid where they ended last run", "Ω₂ must avoid where it ended the last Turing Jump run", "Ω₂ and Ω₃ must avoid where they ended the last halted run"],
-    rewards: [states(1), PLAIN_CAP, PLAIN_CAP],
+    rewards: [states(1), CHALLENGE_CAP, carries(1)],
     goals: [MARKS[2], MARKS[3], MARKS[3]],
   },
   {
@@ -183,7 +183,7 @@ export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
   {
     name: "Chaitin's Ω",
     rules: [CHAITIN_RULE, CHAITIN_RULE, CHAITIN_RULE],
-    rewards: [states(1), states(1), states(2)],
+    rewards: [states(1), states(1), carries(1)],
     goals: [omega, omega, omega],
   },
 ];

@@ -22,9 +22,9 @@ export interface Effects {
 }
 
 const CACHE = new Map<number, Effects>();
-const GAINS: Record<RewardKind, number> = { states: 0, carries: 1, tape0: 0, inner: 0, freqCap: 0 };
+const GAINS: Record<RewardKind, number> = { states: 0, carries: 0, tape0: 0, inner: 0, freqCap: 0 };
 
-/** Returns the running Program's effects with every reward but the active Challenge's. */
+/** Returns the running Program's effects with every reward matching the active run scope. */
 export function effects(o: Oracle): Effects {
   const p = liveProgram(o);
   let done = 0;
@@ -35,22 +35,21 @@ export function effects(o: Oracle): Effects {
   return fx;
 }
 
-/** Totals rewards by kind, skipping the active Challenge's and, inside Challenges, plain-run ones. */
+/** Totals earned rewards by kind, applying plain-only and Challenge-only scopes. */
 function gains(o: Oracle): Record<RewardKind, number> {
-  for (const k of Object.keys(GAINS) as RewardKind[]) GAINS[k] = k === "carries" ? 1 : 0;
+  for (const k of Object.keys(GAINS) as RewardKind[]) GAINS[k] = 0;
   ORACLE_CHALLENGES.forEach((spec, i) => {
-    if (o.challenge === i + 1) return;
     for (let k = 0; k < Math.min(o.completions[i], spec.rewards.length); k++) {
       const r = spec.rewards[k];
-      if (o.challenge !== 0 && r.plain) continue;
-      if (r.kind === "carries") GAINS.carries *= r.n;
-      else GAINS[r.kind] += r.n;
+      if (o.challenge !== 0 && r.scope === "plain") continue;
+      if (o.challenge === 0 && r.scope === "challenge") continue;
+      GAINS[r.kind] += r.n;
     }
   });
   return GAINS;
 }
 
-/** Computes a Program's effects with the rewards earned outside the active Challenge. */
+/** Computes a Program's effects with the rewards active in the current run. */
 function build(o: Oracle, w: number, m: number, q: number): Effects {
   const post = o.limit;
   const g = gains(o);
@@ -63,7 +62,7 @@ function build(o: Oracle, w: number, m: number, q: number): Effects {
     freqGrowth: post ? ORACLE.limitGrowth : ORACLE.tutorialGrowth,
     freqCap: post ? ORACLE.freqCap + (w >= 4 ? ORACLE.capStep : 0) + g.freqCap : Infinity,
     carryMove: m >= 4 ? 2 : 1,
-    firstMove: post ? (m >= 1 ? 2 : 1) * g.carries : 1,
+    firstMove: post ? (m >= 1 ? 2 : 1) + g.carries : 1,
     tapes: [g.tape0 > 0 ? 0 : post && m >= 2 ? 1 : inner, inner, inner, top],
     haltBonus: (q >= 1 ? 1 : 0) + (q >= 3 ? 2 : 0) + g.states,
     keepStart: q >= 4,
@@ -82,10 +81,10 @@ export function instructionCost(o: Oracle, col: number): number {
 
 /** True when column col's next instruction is affordable and the active Challenge allows it. */
 export function canBuyInstruction(o: Oracle, col: number): boolean {
-  return o.active && o.limit && !o.closed && o.halted === 0 && !fixedProgram(o) && o.program[col] < INSTRUCTIONS[col].length && o.states >= instructionCost(o, col) && instructionCount(o) < instructionCap(o, o.challenge);
+  return o.active && o.limit && !o.closed && (o.halted === 0 || o.challenge === CHAITIN) && !fixedProgram(o) && o.program[col] < INSTRUCTIONS[col].length && o.states >= instructionCost(o, col) && instructionCount(o) < instructionCap(o, o.challenge);
 }
 
-/** Writes a column's next instruction; in Kolmogorov Complexity the tape lengthens in place. */
+/** Writes a column's next instruction; Kolmogorov lengthens in place, Chaitin's Ω restarts the run. */
 export function buyInstruction(o: Oracle, col: number): boolean {
   if (!canBuyInstruction(o, col)) return false;
   o.states -= instructionCost(o, col);
@@ -94,6 +93,7 @@ export function buyInstruction(o: Oracle, col: number): boolean {
     if (o.challenge === KOLMOGOROV) o.tape = programTape(o);
   });
   countMove(o, PAY_INSTRUCTION);
+  if (o.challenge === CHAITIN) restartRun(o);
   if (o.challenge === KOLMOGOROV && stepsLeft(o) <= 0) o.halted = TIMED;
   return true;
 }

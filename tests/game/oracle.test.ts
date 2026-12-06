@@ -78,11 +78,13 @@ describe("oracle machine", () => {
 
   it("gives the same run for steps of 1/60 s, 2 s, and an offline step", () => {
     const cases: [number[], number, number[], number, number[]][] = [
+      [[0, 2, 2], HALTING, NONE, 4, [0, 0, 0]],
       [[2, 1, 4], RECURSION, [1, 0, 3, 0, 0, 2], 4, [0, 0, 0]],
       [[0, 0, 2], BEAVER, NONE, 4, [0, 0, 0]],
       [[0, 1, 0], BEAVER, NONE, 4, [0, 0, 0]],
       [[0, 2, 2], JUMP, NONE, 5, [0, 3, 5]],
       [[0, 2, 2], KOLMOGOROV, [0, 0, 0, 0, 1, 0], 4, [0, 0, 0]],
+      [[0, 2, 2], CHAITIN, [0, 0, 0, 0, 0, 2], 4, [0, 0, 0]],
     ];
     for (const [program, c, completions, s, seen] of cases) {
       const runs = [1 / 60, 2, 302.4].map((dt) => {
@@ -160,7 +162,7 @@ describe("challenges", () => {
     enterChallenge(held, BEAVER);
     expect(held.clock).toBe(start);
     const sec = play(held, 60, 4 * 3600, 2);
-    expect([sec, held.completions[BEAVER - 1]]).toEqual([start + held.writes * 0 + Math.round((sec - start) / add) * add, 1]);
+    expect([sec > start, sec, held.completions[BEAVER - 1]]).toEqual([true, start + Math.round((sec - start) / add) * add, 1]);
     const fast = machine([0, 0, 2], NONE, true);
     enterChallenge(fast, BEAVER);
     expect([play(fast, 600, DAY), stalled(fast), fast.halted]).toEqual([Infinity, true, RUNNING]);
@@ -224,9 +226,15 @@ describe("challenges", () => {
     expect([buyInstruction(steps, 0), steps.halted]).toEqual([true, TIMED]);
   });
 
-  it("collects Chaitin's Ω Programs at their first subscript only when none is inside another, and ends long runs at the step cap", () => {
+  it("collects Chaitin's Ω Programs at their first subscript only when none is inside another, restarts on buys, and halts at the step cap", () => {
     const o = machine([0, 2, 2], NONE, true, 20);
     enterChallenge(o, CHAITIN);
+    runOracle(o, 10);
+    expect(o.runCount).toBeGreaterThan(0);
+    expect(buyInstruction(o, 0)).toBe(true);
+    expect([o.runCount, o.cycles, o.counted]).toEqual([0, 0, []]);
+    rewrite(o);
+    for (const col of [1, 1, 2, 2]) buyInstruction(o, col);
     runOracle(o, DAY, true);
     expect([o.counted, o.runWrites, clash(o)]).toEqual([[programCode([0, 2, 2])], 0, programCode([0, 2, 2])]);
     buyInstruction(o, 0);
@@ -240,10 +248,20 @@ describe("challenges", () => {
     exitChallenge(o);
     enterChallenge(o, CHAITIN);
     expect(o.counted).toEqual([]);
-    const capped = machine([0, 0, 0], [0, 0, 0, 0, 0, 2], true);
+    const capped = machine([0, 0, 0], [0, 0, 0, 0, 0, 2], true, 10);
     enterChallenge(capped, CHAITIN);
     runOracle(capped, 3600);
-    expect([capped.counted.length, capped.halted, capped.runCount < stepBudget(capped)]).toEqual([0, RUNNING, true]);
+    expect([capped.counted.length, capped.halted, capped.runCount]).toEqual([0, TIMED, stepBudget(capped)]);
+    expect([buyInstruction(capped, 1), capped.halted, capped.runCount]).toEqual([true, RUNNING, 0]);
+  });
+
+  it("applies plain-only rewards outside Challenges and Challenge-only Frequency caps inside Challenges", () => {
+    const plain = machine([4, 4, 4], ALL);
+    expect(effects(plain).freqCap).toBe(ORACLE.freqCap + ORACLE.capStep + 1);
+    expect(effects(plain).firstMove).toBe(8);
+    enterChallenge(plain, HALTING);
+    expect(effects(plain).freqCap).toBe(ORACLE.freqCap + ORACLE.capStep + 3);
+    expect(effects(plain).firstMove).toBe(2);
   });
 
   it("completes a Challenge once and records it; a completed one runs again and completes nothing", () => {
@@ -455,6 +473,11 @@ describe("oracle saves", () => {
     Object.assign(inside.oracle, { rules: 3, challenge: 5, tape: 9, program: [3, 3, 3], completions: [1, 1, 1, 0, 0, 0] });
     const kc = deserialize(JSON.stringify(inside)).oracle;
     expect([kc.challenge, kc.tape, maxTape(kc), kc.runCount, kc.halted]).toEqual([0, 5, 5, 0, 0]);
+    const inJump = JSON.parse(serialize(s));
+    for (const key of ["rules", "ownTape", "longest"]) delete inJump.oracle[key];
+    Object.assign(inJump.oracle, { challenge: JUMP, tape: 8, program: [2, 2, 2], completions: NONE });
+    const tj = deserialize(JSON.stringify(inJump)).oracle;
+    expect([tj.challenge, tj.tape, tj.ownTape, tj.longest, maxTape(tj)]).toEqual([0, 8, 8, 8, 8]);
     const closed = JSON.parse(serialize(s));
     Object.assign(closed.oracle, { rules: 3, closed: true, completions: ALL });
     expect(deserialize(JSON.stringify(closed)).oracle.completions).toEqual(ALL);
