@@ -234,12 +234,14 @@ describe("challenges", () => {
     expect([capped.counted.length, capped.halted, capped.runCount < stepBudget(capped)]).toEqual([0, RUNNING, true]);
   });
 
-  it("completes a Challenge once and records it", () => {
+  it("completes a Challenge once and records it; a completed one runs again and completes nothing", () => {
     const o = machine([0, 0, 2], NONE, false);
     enterChallenge(o, BEAVER);
     play(o, 60, 4 * 3600, 2);
     expect([o.completions[BEAVER - 1], o.challenge, canEnterChallenge(o, BEAVER)]).toEqual([1, 0, true]);
     expect(checkChallenge(o)).toBe(0);
+    const done = machine([0, 1, 0], [0, 0, 3, 0, 0, 0], true);
+    expect([canEnterChallenge(done, BEAVER), enterChallenge(done, BEAVER), play(done, 600, DAY), done.halted, done.completions[BEAVER - 1]]).toEqual([true, true, Infinity, TIMED, 3]);
   });
 });
 

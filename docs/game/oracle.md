@@ -22,7 +22,7 @@ The Oracle is the post-endgame stage after the Incrementyverse. Its first stage 
 
 ## Challenges
 
-Three completions each (`ORACLE_CHALLENGES`); goals are subscripts, Chaitin's Ω's a number of Programs. Rewards act outside their own Challenge; those marked "outside Challenges" act in plain runs only. A halted run stays halted, its reason shown. The names are flavour; each rule is a plain machine rule with one live readout.
+Three completions each (`ORACLE_CHALLENGES`); goals are subscripts, Chaitin's Ω's a number of Programs. Rewards act outside their own Challenge; those marked "outside Challenges" act in plain runs only. A halted run stays halted, its reason shown; a completed Challenge can be entered again and completes nothing. The names are flavour; each rule is a plain machine rule with one live readout.
 
 | Challenge | Rule (1 · 2 · 3) | Readout | Rewards |
 | --- | --- | --- | --- |

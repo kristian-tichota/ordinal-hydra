@@ -143,8 +143,9 @@ export function challengeGoal(o: Oracle, c: number): X | null {
   return ORACLE_CHALLENGES[c - 1]?.goals[o.completions[c - 1]] ?? null;
 }
 
+/** True when Challenge c may be entered; a completed one runs its last rule and completes nothing. */
 export function canEnterChallenge(o: Oracle, c: number): boolean {
-  return o.active && o.limit && !o.closed && o.challenge === 0 && challengeGoal(o, c) !== null && instructionCount(o) <= instructionCap(o, c);
+  return o.active && o.limit && !o.closed && o.challenge === 0 && c >= 1 && c <= ORACLE_CHALLENGES.length && instructionCount(o) <= instructionCap(o, c);
 }
 
 /** Restarts the run inside Challenge c; Chaitin's Ω starts a new collection. */
