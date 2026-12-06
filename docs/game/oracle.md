@@ -12,7 +12,7 @@ The Oracle is the post-endgame stage after the Incrementyverse. Its first stage 
 
 - After the Limit the rings are Ω₁, Ω₂, Ω₃ and the top Ω_α. L(s) lists every countable term of at most s cells, ascending (`src/math/tape.ts`): 22 entries at 4 cells, 198 at 6, 2,135 at 8, 25,700 at 10. The ceiling of L(s) is ψ(Ω_c), c the ceiling of L(s − 2).
 - Each completed top dial writes α's next entry and restarts every dial. The tape length is a run setting up to 4 cells plus one per three completions, never below the last Halt's tape (`maxTape`); a change restarts the run at ω.
-- Landmarks (`LANDMARKS`): ε₀, ζ₀, Γ₀, SVO, Ackermann, LVO, BHO, TFBO = ψ(Ω_ω), then the ceilings ψ(Ω_ε₀) … to 10 cells.
+- Landmarks (`LANDMARKS`): ε₀, ζ₀, Γ₀, Ackermann, SVO, LVO, BHO, TFBO = ψ(Ω_ω), then the ceilings ψ(Ω_ε₀) … to 10 cells.
 
 ## Stages
 
@@ -22,11 +22,11 @@ The Oracle is the post-endgame stage after the Incrementyverse. Its first stage 
 
 ## Challenges
 
-Three completions each; goals are subscripts, Chaitin's Ω's are Ω thresholds. Rewards act outside their Challenge; the Halting Problem, Busy Beaver, Turing Jump, Kolmogorov Complexity 3, and Chaitin's Ω 3 run the bare machine. A halted run stays halted, with its reason shown. A machine change is a step that changes Ω₁'s speed, a carry's moves, or a tape; Recursion Theorem also counts where runs start (Q4).
+Three completions each; goals are subscripts, Chaitin's Ω's exact Ω values. Rewards act outside their Challenge; the Halting Problem, Busy Beaver, Turing Jump, Kolmogorov Complexity 3, and Chaitin's Ω 3 run the bare machine. A halted run stays halted, with its reason shown. A machine change is a step that changes Ω₁'s speed, a carry's moves, or a tape; Recursion Theorem also counts where runs start (Q4).
 
 | Challenge | Rule by completion | Rewards |
 | --- | --- | --- |
-| Halting Problem | The Oracle predicts each subscript from the machine at the last one; a subscript written after no change it cannot foresee halts the run (D halts what the predictor says reaches the goal). It foresees nothing, then Frequency, then carries and tapes; each Chaitin's Ω completion passes one predicted subscript | Ω₁ carries move 2; Halts +1; Halts +2 |
+| Halting Problem | The Oracle predicts each subscript from the machine at the last one; a subscript written after no change it cannot foresee halts the run (D halts on every subscript the predictor foresees). It foresees nothing, then Frequency, then carries and tapes; each Chaitin's Ω completion passes one predicted subscript | Ω₁ carries move 2; Halts +1; Halts +2 |
 | Recursion Theorem | The Program is fixed; the first subscript step rewrites it: each column takes the next column's count plus one (Query takes Write's; counts wrap past four); then the previous column's count minus one (taking from an empty column halts); then two steps of the next column's count plus two. A rewrite that changes the Program's own motion halts; rewards never mask it | Ω₁ carries ×2, Halts +1; Halts +2; Halts +2 |
 | Busy Beaver | Ω₁ burns fuel per entry and refuels per subscript written; at most 2, 4, 6 instructions, fixed for the run; completes once the fuel runs out | Ω₁ tape 0 cells; inner tapes stay 2 cells; top tape 2 cells |
 | Turing Jump | Ω₂ and Ω₃ (then Ω₂, then both) halt the run on the place their ring last stood on in the previous run, on any place if it never stood on one; the second needs a Turing Jump run short of completion as its oracle, the third a Turing Jump run its own oracle halted | Halts +1 each |

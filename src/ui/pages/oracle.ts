@@ -12,8 +12,9 @@ import { type Upgrade, amountRate, faint, glyphed, grid, line, section, setToggl
 import type { Page } from "../tabs";
 
 const RATE_KEEP = 0.85;
-const HALTED = ["", "halted: a ring stood on its oracle's entry", "halted: a rewrite changed the machine", "halted: Ω₁ is out of fuel", "halted: the Oracle predicted this subscript"];
+const HALTED = ["", "halted: a ring stood on its oracle's place", "halted: a rewrite changed the machine", "halted: Ω₁ is out of fuel", "halted: the Oracle predicted this subscript"];
 const TIMED_OUT = "halted: Ω₁ is out of time";
+const RING_SUB = ["₁", "₂", "₃"];
 const omega = (v: X): string => (labelHtml(v) === "1" ? "Ω" : `Ω<sub>${labelHtml(v)}</sub>`);
 const cyclesCost = (x: number): string => `${ICON.cycles}${fmt(x)}`;
 const RUN = "Cycles, Frequency, and the rings past Ωω";
@@ -57,8 +58,18 @@ function runStatus(o: Oracle): string {
     return `${o.runWrites}/${fmt(oracle.writeBudget(o))} subscripts${Number.isFinite(left) ? ` · ${fmt(left)} Ω₁ entries left` : ""}`;
   }
   if (c === oracle.RECURSION) return `${Math.min(o.runWrites, oracle.rewriteSteps(o))}/${oracle.rewriteSteps(o)} rewrites`;
-  if (c === oracle.JUMP) return `oracle entries ${o.seen.join(", ")} · ${o.jumps} Turing Jump run${o.jumps === 1 ? "" : "s"} before${o.haltedJump ? ", halted" : ""}`;
+  if (c === oracle.JUMP) return jumpText(o);
   return "";
+}
+
+/** Returns each Turing Jump ring's forbidden place and the oracle's Turing Jump streak. */
+function jumpText(o: Oracle): string {
+  const rings: string[] = [];
+  for (let i = 0; i < o.labels.length - 1; i++) {
+    const f = oracle.forbidden(o, i);
+    if (f >= 0) rings.push(`Ω${RING_SUB[i]} ${f === 0 ? "any" : f}`);
+  }
+  return `oracle places ${rings.join(" · ")} · ${o.jumps} Turing Jump run${o.jumps === 1 ? "" : "s"} before${o.haltedJump ? ", halted" : ""}`;
 }
 
 /** Creates the Oracle tab: the clock, the rings, the Program, and the Challenges. */

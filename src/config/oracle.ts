@@ -133,7 +133,7 @@ const HALTING_RULE = "The Oracle predicts each subscript from the machine at the
 const CHAITIN_RULE = (k: number): string => `A Program halts at its first subscript and the run restarts · Ω gains 2^−(n+1), n = instructions, unless a counted Program is a prefix of it or extends it, or Ω would pass the goal · goal Ω = ${dyadicText(ORACLE_RULES.chaitinGoal[k])}`;
 const KOLMOGOROV_RULE = "The tape holds a cell per instruction, 4 to 10; one written in the run lengthens it in place";
 const FIXED_RULE = "The tape holds a cell per instruction, 4 to 10, and the Program is fixed for the run";
-const BEAVER_RULE = (k: number): string => `Ω₁ burns a unit of fuel per entry: ${ORACLE_RULES.beaverFuel[k].toLocaleString("en-US")} to start, +${ORACLE_RULES.beaverRefuel[k].toLocaleString("en-US")} per subscript written · at most ${ORACLE_RULES.beaverInstructions[k]} instructions, fixed for the run · Ω₁ keeps its tutorial speed · completes once the fuel runs out`;
+const BEAVER_RULE = (k: number): string => `Ω₁ burns a unit of fuel per entry: ${ORACLE_RULES.beaverFuel[k].toLocaleString("en-US")} to start, +${ORACLE_RULES.beaverRefuel[k].toLocaleString("en-US")} per subscript written · at most ${ORACLE_RULES.beaverInstructions[k]} instructions, fixed for the run · Ω₁ keeps its tutorial speed · completes once the fuel runs out · no Challenge rewards`;
 const JUMP_RULE = (rings: string, they: string, chain: string): string => `Oracle: the previous run · ${rings} the run on the last place ${they} stood on in the oracle, or on any place if ${they} never stood on one${chain} · no Challenge rewards`;
 
 export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
