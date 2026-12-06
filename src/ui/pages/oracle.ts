@@ -60,9 +60,9 @@ function programName(p: readonly number[], gap = ""): string {
 /** Returns Challenge c's goal label at completion k: the goal and any Ω₁ step budget. */
 function goalHtml(c: number, k: number, goal: X): string {
   const steps = c === oracle.RECURSION ? ORACLE_RULES.recursionSteps[k] : c === oracle.CHAITIN ? ORACLE_RULES.chaitinSteps[k] : Infinity;
-  const within = Number.isFinite(steps) ? ` within ${fmt(steps)} Ω₁ steps` : "";
-  if (c === oracle.CHAITIN) return `→ ${ORACLE_RULES.chaitinGoal[k]} Programs${within && `, each${within}`}`;
-  return `→ ${c === oracle.BEAVER ? "end at or past " : ""}${omega(goal)}${within}`;
+  const within = Number.isFinite(steps) ? `within ${fmt(steps)} Ω₁ steps` : "";
+  if (c === oracle.CHAITIN) return `→ ${ORACLE_RULES.chaitinGoal[k]} Programs${within && `<small>each ${within}</small>`}`;
+  return `→ ${c === oracle.BEAVER ? "end at or past " : ""}${omega(goal)}${within && `<small>${within}</small>`}`;
 }
 
 /** Returns the active Challenge's live readout, or why its run halted. */
