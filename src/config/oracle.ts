@@ -86,7 +86,7 @@ export const ORACLE_RULES = {
   jumpFrom: [LAST_RUN, LAST_JUMP, LAST_HALTED] as readonly number[],
   kolmogorovWrites: [true, false, false] as readonly boolean[],
   kolmogorovSteps: [Infinity, 20, 22] as readonly number[],
-  chaitinGoal: [6, 10, 13] as readonly number[],
+  chaitinGoal: [6, 10, 12] as readonly number[],
   chaitinSteps: [Infinity, Infinity, 4096] as readonly number[],
 };
 
