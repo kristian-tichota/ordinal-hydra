@@ -1,7 +1,7 @@
 import Decimal from "break_eternity.js";
 import { BASELESS, COLLAPSE, CORE, INCREMENTY_UPGRADES, KEY_ALEPHS, KEY_UPGRADES, OMEGA, UPGRADES } from "../config";
 import { hasPerk } from "./arena";
-import { NINE, austere, challengesUnlocked, incrementyExtended, incrementyUnlocked, autoCost, base, boostBulk, boosters, canMarkup, cardinalGain, challengeGoal, completionSum, factorCost, baselessLevel, boostMult, hadFunction, has, hasAleph, inAnyChal, inChal, inVerse, omegaComp, ordCap, psiMode, upgradeCost, incrementyCost, incrementyMult, manifoldGoal, markupGain, milestone, ordPoints, shiftAllowed, shiftCost } from "./rules";
+import { NINE, austere, challengesUnlocked, incrementyExtended, incrementyUnlocked, autoCost, base, boostBulk, boosters, canMarkup, cardinalGain, challengeGoal, completionSum, factorCost, baselessLevel, boostMult, hadFunction, has, hasAleph, inAnyChal, inChal, inVerse, omegaComp, ordCap, psiMode, upgradeCost, incrementyCost, incrementyMult, manifoldGoal, markupGain, milestone, ordPoints, shiftAllowed, shiftCost, totalBoosters } from "./rules";
 import type { State } from "./state";
 
 const MAX_ROUNDS = 1000;
@@ -268,7 +268,7 @@ export function upgradeAvailable(s: State, u: number): boolean {
   if (s.challenge === 8 || (inChal(s, 6) && !milestone(s, 1.5))) return false;
   if (spec.completions && completionSum(s) < spec.completions) return false;
   if (u > 4 && !has(s, u - 4)) return false;
-  return !(boosters(s) < upgradeCost(s, u));
+  return !((spec.free ? totalBoosters(s) : boosters(s)) < upgradeCost(s, u));
 }
 
 export function buyUpgrade(s: State, u: number): boolean {

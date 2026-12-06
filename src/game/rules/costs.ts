@@ -26,9 +26,13 @@ export function spentBoosters(s: State): number {
   return sum;
 }
 
+/** Returns every Booster earned, spent or not. */
+export function totalBoosters(s: State): number {
+  return (s.boosts * (s.boosts + 1)) / 2 + Math.round(Math.max(omegaSum(s), 1) * (sluggish(s) + baselessLevel(s)));
+}
+
 export function boosters(s: State): number {
-  const earned = (s.boosts * (s.boosts + 1)) / 2 + Math.round(Math.max(omegaSum(s), 1) * (sluggish(s) + baselessLevel(s)));
-  return earned - spentBoosters(s);
+  return totalBoosters(s) - spentBoosters(s);
 }
 
 export function autoCost(s: State, owned: number): number {
