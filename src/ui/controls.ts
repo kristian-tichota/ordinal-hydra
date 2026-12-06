@@ -23,10 +23,12 @@ function pendingGain(s: State): number {
   return Math.max(0, s.op >= CORE.overflowOp ? gain - s.op : gain);
 }
 
+const SHOWN_DEPTH = 1;
+
 function diagHtml(s: State, cap: number): string {
-  if (s.op >= cap) return psiOpHtml(cap);
-  const target = psiHtml(Math.min(ordPoints(s.ord, 3, 0), cap));
-  return target !== psiHtml(s.ord) ? `→ ${target}` : gainHtml(pendingGain(s));
+  if (s.op >= cap) return psiOpHtml(cap, SHOWN_DEPTH);
+  const next = Math.min(ordPoints(s.ord, 3, 0), cap);
+  return psiHtml(next) !== psiHtml(s.ord) ? `→ ${psiHtml(next, SHOWN_DEPTH)}` : gainHtml(pendingGain(s));
 }
 
 /** Creates the Successor, Maximize, and Markup buttons. */
