@@ -192,12 +192,11 @@ function buildPostMarks(): Post[] {
   );
   list = list.map((p, i) => (i > BHO_INDEX ? post(p.html.replace("ψ(", "ψ(Ω<sub>2</sub>Ω+"), (x) => Bu.add(W2W, p.arg(x)), p.low) : p));
   list[BHO_INDEX] = post("ψ(Ω<sub>2</sub>x)", (x) => Bu.mul(OMEGA2, x));
-  const last = list[list.length - 1];
-  list.push(post("Hacker Alert x", last.arg, last.low));
   return list;
 }
 
 const POST = buildPostMarks();
+const LAST_MARK = BHO * (POST.length - BHO_INDEX + 1) * (1 - 1e-12);
 
 const LOG3 = Math.log10(3);
 
@@ -223,7 +222,7 @@ function postMark(ord: number, exact = false, floor = -Infinity): { mark: Post; 
 export function psiHtml(ord: number, depth = Infinity): string {
   if (ord < BHO * (1 - 1e-9)) return valHtml(decompose(ord, -Infinity), depth);
   if (ord <= BHO * (1 + 1e-9)) return "BHO";
-  const { mark, inner } = postMark(ord);
+  const { mark, inner } = postMark(Math.min(ord, LAST_MARK));
   if (inner === 0) return mark.html.replace(/[+·]x/, "").replace("x", "");
   return mark.html.replace("x", depth <= 0 ? "…" : psiHtml(inner, depth - 1));
 }
@@ -313,7 +312,6 @@ function termOf(v: PsiVal): OTerm {
 }
 
 const SLOT_DEPTH = 2;
-const LAST_MARK = BHO * (POST.length - BHO_INDEX) * (1 - 1e-12);
 
 function termOfKids(kids: readonly PNode[]): Bu.B {
   let out: Bu.B = Bu.ZERO;
