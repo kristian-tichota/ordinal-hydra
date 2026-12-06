@@ -1,8 +1,7 @@
-import { COLUMNS, INSTRUCTIONS, INSTRUCTION_COSTS, ORACLE, ORACLE_CHALLENGES } from "../../config";
+import { COLUMNS, INSTRUCTIONS, INSTRUCTION_COSTS, ORACLE, ORACLE_CHALLENGES, ORACLE_RULES } from "../../config";
 import * as oracle from "../../game/oracle";
 import type { Oracle, State } from "../../game/state";
 import { type X, bigText, html, labelHtml, omega as omegaLabel } from "../../math/extended";
-import { dyadicText } from "../../math/magnitude";
 import { ceiling, tape, tapeReady } from "../../math/tape";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
@@ -12,9 +11,8 @@ import { type Upgrade, amountRate, faint, glyphed, grid, line, section, setToggl
 import type { Page } from "../tabs";
 
 const RATE_KEEP = 0.85;
-const HALTED = ["", "halted: a ring stood on its oracle's place", "halted: a rewrite changed the machine", "halted: Ω₁ is out of fuel", "halted: the Oracle predicted this subscript"];
-const TIMED_OUT = "halted: Ω₁ is out of time";
-const RING_SUB = ["₁", "₂", "₃"];
+const HALTED = ["", "halted: a ring stood on its banned place", "halted: Ω₁ is out of steps", "halted: no purchase before this subscript"];
+const ENDED = "halted: the run ended before the goal";
 const omega = (v: X): string => (labelHtml(v) === "1" ? "Ω" : `Ω<sub>${labelHtml(v)}</sub>`);
 const cyclesCost = (x: number): string => `${ICON.cycles}${fmt(x)}`;
 const RUN = "Cycles, Frequency, and the rings past Ωω";
@@ -42,34 +40,31 @@ interface RingRow {
 
 /** Returns why the active run halted, in its Challenge's words. */
 function haltText(o: Oracle): string {
-  return o.halted === oracle.EMPTY && o.challenge === oracle.KOLMOGOROV ? TIMED_OUT : HALTED[o.halted];
+  return o.halted === oracle.TIMED && o.challenge === oracle.BEAVER ? ENDED : HALTED[o.halted];
 }
 
-/** Returns the active Challenge's run state and why the run halted. */
+/** Names a Program by its instructions, W1M2 style. */
+function programName(p: readonly number[], gap = ""): string {
+  return p.map((d, c) => (d > 0 || gap ? `${COLUMNS[c][0]}${d}` : "")).join(gap) || "none";
+}
+
+/** Returns the active Challenge's live readout, or why its run halted. */
 function runStatus(o: Oracle): string {
   const c = o.challenge;
   if (c === 0) return "";
   if (o.halted > 0) return haltText(o);
-  if (c === oracle.BEAVER) return `${fmt(oracle.fuelLeft(o))} Ω₁ entries of fuel left`;
-  if (c === oracle.CHAITIN) return `Ω = ${dyadicText(o.omega)} of ${dyadicText(oracle.omegaGoal(o))} · ${o.counted.length} Program${o.counted.length === 1 ? "" : "s"} counted`;
-  if (c === oracle.HALTING) return `${o.moves > 0 ? "machine changed" : "machine as predicted"} · ${Math.max(0, o.completions[oracle.CHAITIN - 1] - o.passes)} passes from Ω left`;
-  if (c === oracle.KOLMOGOROV) {
-    const left = oracle.fuelLeft(o);
-    return `${o.runWrites}/${fmt(oracle.writeBudget(o))} subscripts${Number.isFinite(left) ? ` · ${fmt(left)} Ω₁ entries left` : ""}`;
+  if (c === oracle.HALTING) return `next subscript: ${oracle.unpaid(o) ? "halts" : "allowed"}`;
+  if (c === oracle.RECURSION) return `next subscript: ${programName(oracle.liveProgram(o, o.runWrites + 1), " ")}`;
+  if (c === oracle.BEAVER) return `run ends in ${fmt(Math.ceil(o.clock))} s`;
+  if (c === oracle.KOLMOGOROV) return Number.isFinite(oracle.writeBudget(o)) ? `${o.runWrites}/${fmt(oracle.writeBudget(o))} subscripts` : `${fmt(oracle.stepsLeft(o))} Ω₁ steps left`;
+  if (c === oracle.CHAITIN) {
+    const code = oracle.programCode(o.program);
+    const clash = oracle.clash(o);
+    const verdict = clash < 0 ? "new" : `${oracle.inside(code, clash) ? "inside" : "holds"} ${programName(oracle.programOf(clash))}`;
+    const steps = Number.isFinite(oracle.stepBudget(o)) ? ` · ${fmt(oracle.stepsLeft(o))} steps left` : "";
+    return `${o.counted.length}/${oracle.chaitinGoal(o)} Programs · this one: ${verdict}${steps}`;
   }
-  if (c === oracle.RECURSION) return `${Math.min(o.runWrites, oracle.rewriteSteps(o))}/${oracle.rewriteSteps(o)} rewrites`;
-  if (c === oracle.JUMP) return jumpText(o);
   return "";
-}
-
-/** Returns each Turing Jump ring's forbidden place and the oracle's Turing Jump streak. */
-function jumpText(o: Oracle): string {
-  const rings: string[] = [];
-  for (let i = 0; i < o.labels.length - 1; i++) {
-    const f = oracle.forbidden(o, i);
-    if (f >= 0) rings.push(`Ω${RING_SUB[i]} ${f === 0 ? "any" : f}`);
-  }
-  return `oracle places ${rings.join(" · ")} · ${o.jumps} Turing Jump run${o.jumps === 1 ? "" : "s"} before${o.haltedJump ? ", halted" : ""}`;
 }
 
 /** Creates the Oracle tab: the clock, the rings, the Program, and the Challenges. */
@@ -135,7 +130,8 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
       const u = oracle.usableOf(o, ds, i);
       const at = o.pos[i] < 0 ? 0 : u.rank[o.pos[i]];
       const speed = oracle.ringSpeed(o, i, fx);
-      setHtml(r.value, `entry ${at}/${u.size}${speed > 0 ? ` · ${fmt(speed)}/s` : ""}`);
+      const ban = oracle.banned(o, i);
+      setHtml(r.value, `entry ${at}/${u.size}${speed > 0 ? ` · ${fmt(speed)}/s` : ""}${ban >= 0 ? ` · banned ${ban}` : ""}`);
     }
   };
 
@@ -203,10 +199,11 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
       rewriteBtn.update(s);
       setHtml(program.value, `${fmt(oracle.spentStates(o))} written`);
       setHtmlOf(statesRow.value, o.states, fmt);
+      const live = oracle.liveProgram(o);
       for (let c = 0; c < COLUMNS.length; c++) {
         for (let r = 0; r < INSTRUCTION_COSTS.length; r++) {
           const cell = instr[c][r];
-          setUpgrade(cell, r === o.program[c] && oracle.canBuyInstruction(o, c), r < o.program[c]);
+          setUpgrade(cell, r === o.program[c] && oracle.canBuyInstruction(o, c), r < live[c]);
         }
       }
     },
@@ -245,8 +242,8 @@ export function machineChallengesPage(game: Game, confirm: Confirm): Page {
         for (let j = 0; j < row.dots.length; j++) setClass(row.dots[j], "won", j < o.completions[i]);
         const spec = ORACLE_CHALLENGES[i];
         const at = Math.min(o.completions[i], spec.rules.length - 1);
-        setText(row.goal, goal === null ? "" : c === oracle.CHAITIN ? `→ Ω = ${dyadicText(oracle.omegaGoal(o))}` : `→ ${bigText(goal)}`);
-        setText(row.gain, goal === null ? "" : spec.rewards[o.completions[i]]);
+        setText(row.goal, goal === null ? "" : c === oracle.CHAITIN ? `→ ${ORACLE_RULES.chaitinGoal[at]} Programs` : `→ ${bigText(goal)}`);
+        setText(row.gain, goal === null ? "" : spec.rewards[o.completions[i]].text);
         setText(row.rules, o.challenge === c && o.halted > 0 ? `${spec.rules[at]} · ${haltText(o)}` : spec.rules[at]);
         setShown(row.enter.el, o.challenge !== c);
         row.enter.update(s);

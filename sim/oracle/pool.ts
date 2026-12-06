@@ -60,7 +60,7 @@ export class Pool {
     if (this.size === 0) return attempt(o, c, farm);
     const results = await Promise.all(parts(o, c, farm).map((part) => this.run<Try[]>({ kind: "part", o, c, part }, () => runPart(o, c, part))));
     const all = finish(o, c, results.flat());
-    return all.length ? all : [{ p: [0, 0, 0], freq: true, tape: 0, how: "", sec: Infinity, o, plain: true, order: null, manual: false }];
+    return all.length ? all : [{ p: [0, 0, 0], freq: -1, tape: 0, plan: 0, how: "", sec: Infinity, o, plain: true }];
   }
 
   async close(): Promise<void> {

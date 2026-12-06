@@ -1,10 +1,10 @@
-import { ORACLE } from "../../config";
 import { type X, cmp, omega } from "../../math/extended";
 import { ceiling, tape, tapeFloor, tapeReady } from "../../math/tape";
 import type { Oracle } from "../state";
+import { ORACLE, PAY_FREQUENCY } from "../../config";
 import { atCeiling, atEnd, nextLabel, ringRanks, ringSpeed } from "./machine";
 import { type Effects, effects, instructionCount } from "./program";
-import { DIAGONAL, FREQUENCY, JUMP, KOLMOGOROV, RUNNING, countMove, jumpTape, startFuel } from "./rules";
+import { JUMP, KOLMOGOROV, RUNNING, countMove, startClock } from "./rules";
 
 export function canLimit(o: Oracle): boolean {
   return o.active && !o.limit && nextLabel(o) === null && atEnd(o);
@@ -47,32 +47,30 @@ function clearRun(o: Oracle): void {
   o.runCount = 0;
 }
 
-/** Records a run that wrote as the next oracle: ring ranks and Turing Jump streak. */
-export function record(o: Oracle): void {
-  if (o.limit && !o.closed && o.runWrites > 0) {
+/** Records where a run that moved left its inner rings: as the last run, Turing Jump run, or halted run. */
+export function record(o: Oracle, halted = o.halted !== RUNNING): void {
+  if (o.limit && !o.closed && o.runCount > 0) {
     o.seen = ringRanks(o);
-    o.jumps = o.challenge === JUMP ? o.jumps + 1 : 0;
-    o.haltedJump = o.challenge === JUMP && o.halted === DIAGONAL;
+    if (o.challenge === JUMP) o.jumpSeen = o.seen.slice();
+    if (halted) o.haltSeen = o.seen.slice();
   }
+  o.runCount = 0;
   o.runWrites = 0;
 }
 
-/** Restarts the run at the tape start; Challenges set their tapes and fuel. */
+/** Restarts the run at the tape start; Challenges set their tapes and clocks. */
 export function restartRun(o: Oracle): void {
   record(o);
   clearRun(o);
   o.halted = RUNNING;
-  o.trail = [0, 0, 0];
   o.moves = 0;
-  o.passes = 0;
   if (o.challenge === KOLMOGOROV) o.tape = programTape(o);
-  else if (o.challenge === JUMP) o.tape = jumpTape(o);
   else if (o.limit) {
     o.tape = o.ownTape = Math.min(o.ownTape, maxTape(o));
     o.longest = Math.max(o.longest, o.tape);
   }
   o.alpha = o.limit ? startLabel(o) : ORACLE.topPlaceholder;
-  o.fuel = startFuel(o);
+  o.clock = startClock(o);
 }
 
 /** Returns Kolmogorov Complexity's tape: a cell per instruction, within the tape range. */
@@ -81,13 +79,12 @@ export function programTape(o: Oracle): number {
 }
 
 export function canRetape(o: Oracle, s: number): boolean {
-  return o.active && o.limit && !o.closed && o.challenge !== KOLMOGOROV && o.challenge !== JUMP && s !== o.tape && s >= ORACLE.tapeStart && s <= maxTape(o) && tapeReady(s);
+  return o.active && o.limit && !o.closed && o.challenge !== KOLMOGOROV && s !== o.tape && s >= ORACLE.tapeStart && s <= maxTape(o) && tapeReady(s);
 }
 
 /** Sets the label tape length and restarts the run at the tape start. */
 export function retape(o: Oracle, s: number): boolean {
   if (!canRetape(o, s)) return false;
-  record(o);
   o.ownTape = s;
   restartRun(o);
   return true;
@@ -142,11 +139,11 @@ export function buyFreq(o: Oracle, i: number): boolean {
   if (!canBuyFreq(o, i)) return false;
   o.cycles -= freqCost(o, i);
   o.freq[i]++;
-  countMove(o, FREQUENCY);
+  countMove(o, PAY_FREQUENCY);
   return true;
 }
 
-/** Buys Ω₁ Frequency until none is affordable; counts as a Halting Problem move. */
+/** Buys Ω₁ Frequency until none is affordable; counts as one Halting Problem purchase. */
 export function buyFreqMax(o: Oracle): number {
   if (!o.active || o.closed) return 0;
   const fx = effects(o);
@@ -158,7 +155,7 @@ export function buyFreqMax(o: Oracle): number {
     o.freq[0]++;
     bought++;
   }
-  if (bought > 0) countMove(o, FREQUENCY);
+  if (bought > 0) countMove(o, PAY_FREQUENCY);
   return bought;
 }
 

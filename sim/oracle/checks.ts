@@ -10,7 +10,7 @@ const TOP = 12;
 
 /** Replays one try's build, Frequency, tape, preparation, and in-run policy on another machine. */
 export function replay(o: Oracle, c: number, t: Try, farm: readonly number[], cap: number): number {
-  return playTry(o, c, t.p, { ...t, farm: farm.slice() }, cap).sec;
+  return Math.min(Infinity, ...playTry(o, c, t.p, { ...t, farm: farm.slice() }, cap).map((x) => x.sec));
 }
 
 /** Returns the best of the top finishing tries replayed on a machine. */

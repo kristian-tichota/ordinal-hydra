@@ -1,9 +1,9 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { LANDMARKS, ORACLE, ORACLE_CHALLENGES } from "../src/config";
+import { LANDMARKS, ORACLE } from "../src/config";
 import { html } from "../src/math/extended";
 import { tape, tapeFloor } from "../src/math/tape";
-import { campaign, guards } from "./oracle/campaign";
+import { campaign, guards, summary } from "./oracle/campaign";
 import { closure, needs, timing } from "./oracle/checks";
 import { build, clone, hours, tutorial } from "./oracle/core";
 import { pool } from "./oracle/pool";
@@ -23,16 +23,20 @@ if (process.argv.includes("--matrix")) {
   const budgets = (process.env["STATES"] ?? "12,24,45").split(",").map(Number);
   const dones = (process.env["DONE"] ?? "000000").split(",").map((d) => d.split("").map(Number));
   const list = (process.env["CH"] ?? "1,2,3,4,5,6").split(",").map(Number);
+  const halts = Number(process.env["HALTS"] ?? 0);
   for (const budget of budgets)
     for (const done of dones)
       for (const c of list) {
         const x = clone(start.o);
         x.states = budget;
+        x.halts = halts;
         x.completions = done.slice();
-        const tries = await pool.attempt(x, c, [4, 4, 4]);
-        const ok = tries.filter((y) => y.sec < Infinity);
-        log(`S${budget} ${done.join("")} ${ORACLE_CHALLENGES[c - 1].name}: ${ok.length}/${tries.length} [${ok.slice(0, 6).map((y) => `${build(y.p)}${y.freq ? "" : "/0"}${y.how ? ` ${y.how}` : ""} ${hours(y.sec)}`).join(", ")}]`);
+        const t0 = Date.now();
+        const tries = await pool.attempt(x, c, [0, 0, 0]);
+        log(`S${budget} H${halts} ${done.join("")} ${summary(c, x, tries, [0, 0, 0])} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+        if (process.env["TOP"]) for (const y of tries.slice(0, Number(process.env["TOP"]))) log(`      ${build(y.p)} ${y.how} ${hours(y.sec)}`);
       }
+  if (OUT) writeFileSync(OUT, `${lines.join("\n")}\n`);
   await pool.close();
   process.exit(0);
 }

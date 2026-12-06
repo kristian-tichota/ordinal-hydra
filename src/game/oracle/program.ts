@@ -1,8 +1,8 @@
-import { INSTRUCTION_COSTS, INSTRUCTIONS, ORACLE, ORACLE_CHALLENGES, ORACLE_RULES } from "../../config";
+import { INSTRUCTION_COSTS, INSTRUCTIONS, ORACLE, ORACLE_CHALLENGES, PAY_INSTRUCTION, type RewardKind } from "../../config";
 import { type X, cmp } from "../../math/extended";
 import type { Oracle } from "../state";
 import { reach, redial, topLabel } from "./machine";
-import { BEAVER, CHAITIN, HALTING, JUMP, KOLMOGOROV, RECURSION, SHAPE, SPEED, countMove, fixedProgram, instructionCap, jumpReady, omegaGoal, rewriteSteps, stage } from "./rules";
+import { BEAVER, CHAITIN, JUMP, KOLMOGOROV, TIMED, beaverDone, chaitinGoal, countMove, fixedProgram, instructionCap, liveProgram, stepsLeft } from "./rules";
 import { haltMark, programTape, record, restartRun } from "./run";
 
 /** Multipliers, tape lengths, and switches the Program and Challenge rewards apply to the machine. */
@@ -21,118 +21,76 @@ export interface Effects {
   readonly keepStart: boolean;
 }
 
-const DEPTH = INSTRUCTIONS[0].length + 1;
+const LEVELS = INSTRUCTIONS[0].length + 1;
 const CACHE = new Map<number, Effects>();
+const GAINS: Record<RewardKind, number> = { states: 0, carries: 0, tape0: 0, inner: 0, freqCap: 0 };
 
-/** Returns the Program shift Recursion Theorem has applied: one per rewriting subscript step so far. */
-export function shiftOf(o: Oracle): number {
-  return Math.min(o.runWrites, rewriteSteps(o));
-}
-
-const NOW = [0, 0, 0];
-const NEXT = [0, 0, 0];
-
-/** Returns the Program after k Recursion Theorem rewrites; −1 marks a take from an empty column. */
-export function rewritten(o: Oracle, k: number): readonly number[] {
-  for (let col = 0; col < 3; col++) NOW[col] = o.program[col];
-  if (k === 0) return NOW;
-  const r = stage(o, RECURSION);
-  const from = ORACLE_RULES.recursionFrom[r];
-  const plus = ORACLE_RULES.recursionAdd[r];
-  for (let j = 0; j < k; j++) {
-    for (let col = 0; col < 3; col++) {
-      const d = NOW[from[col]];
-      NEXT[col] = d < 0 || d + plus < 0 ? -1 : (d + plus) % DEPTH;
-    }
-    for (let col = 0; col < 3; col++) NOW[col] = NEXT[col];
-  }
-  return NOW;
-}
-
-/** Returns the effects of the Program after k rewrites; own drops every Challenge reward. */
-export function effects(o: Oracle, k: number = shiftOf(o), own = false): Effects {
-  const p = rewritten(o, k);
-  const w = Math.max(0, p[0]);
-  const m = Math.max(0, p[1]);
-  const q = Math.max(0, p[2]);
+/** Returns the effects of the running Program and the rewards of every Challenge but the active one. */
+export function effects(o: Oracle): Effects {
+  const p = liveProgram(o);
   let done = 0;
   for (const n of o.completions) done = done * 4 + Math.min(3, n);
-  const key = (((((w * DEPTH + m) * DEPTH + q) * 4096 + done) * 8 + o.challenge) * 16 + o.labels.length * 2 + (o.limit ? 1 : 0)) * 2 + (own ? 1 : 0);
+  const key = ((((p[0] * LEVELS + p[1]) * LEVELS + p[2]) * 4096 + done) * 8 + o.challenge) * 16 + o.labels.length * 2 + (o.limit ? 1 : 0);
   let fx = CACHE.get(key);
-  if (!fx) CACHE.set(key, (fx = build(o, w, m, q, own)));
+  if (!fx) CACHE.set(key, (fx = build(o, p[0], p[1], p[2])));
   return fx;
 }
 
-/** Computes a Program's effects; rewards act outside their Challenge, none on a bare machine. */
-function build(o: Oracle, w: number, m: number, q: number, own: boolean): Effects {
+/** Sums the rewards of every Challenge but the active one by kind; plain-run rewards act outside Challenges only. */
+function gains(o: Oracle): Record<RewardKind, number> {
+  for (const k of Object.keys(GAINS) as RewardKind[]) GAINS[k] = 0;
+  ORACLE_CHALLENGES.forEach((spec, i) => {
+    if (o.challenge === i + 1) return;
+    for (let k = 0; k < Math.min(o.completions[i], spec.rewards.length); k++) if (o.challenge === 0 || !spec.rewards[k].plain) GAINS[spec.rewards[k].kind] += spec.rewards[k].n;
+  });
+  return GAINS;
+}
+
+/** Computes a Program's effects with the rewards earned outside the active Challenge. */
+function build(o: Oracle, w: number, m: number, q: number): Effects {
   const post = o.limit;
-  const bare = own || o.challenge === BEAVER || o.challenge === HALTING || o.challenge === JUMP || (o.challenge === CHAITIN && ORACLE_RULES.chaitinBare[stage(o, CHAITIN)]) || (o.challenge === KOLMOGOROV && ORACLE_RULES.kolmogorovBare[stage(o, KOLMOGOROV)]);
-  const won = (x: number): number => (o.challenge === x || bare ? 0 : o.completions[x - 1]);
-  const halting = won(HALTING);
-  const beaver = won(BEAVER);
-  const kolmogorov = won(KOLMOGOROV);
-  const recursion = won(RECURSION);
-  const inner = post && m >= 3 && beaver < 2 ? ORACLE.innerTape + 1 : ORACLE.innerTape;
-  const top = !post || q >= 2 || beaver >= 3 ? ORACLE.dialNodes - 1 : ORACLE.dialNodes;
+  const g = gains(o);
+  const inner = post && m >= 3 && g.inner === 0 ? ORACLE.innerTape + 1 : ORACLE.innerTape;
+  const top = !post || q >= 2 ? ORACLE.dialNodes - 1 : ORACLE.dialNodes;
   return {
-    cycles: (w >= 1 ? 5 : 1) * (w >= 3 ? o.labels.length ** 2 : 1) * 10 ** won(CHAITIN),
-    speed: post && o.challenge !== BEAVER ? ORACLE.limitSpeed : 1,
+    cycles: (w >= 1 ? 5 : 1) * (w >= 3 ? o.labels.length ** 2 : 1),
+    speed: post ? ORACLE.limitSpeed : 1,
     freqMult: post ? (w >= 2 ? ORACLE.limitMultW2 : ORACLE.limitMult) : ORACLE.freqMult,
     freqGrowth: post ? ORACLE.limitGrowth : ORACLE.tutorialGrowth,
-    freqCap: post ? ORACLE.freqCap + (w >= 4 ? ORACLE.capStep : 0) : Infinity,
+    freqCap: post ? ORACLE.freqCap + (w >= 4 ? ORACLE.capStep : 0) + g.freqCap : Infinity,
     carryMove: m >= 4 ? 2 : 1,
-    firstMove: (post && (m >= 1 || halting >= 1) ? 2 : 1) * (recursion >= 1 ? 2 : 1),
-    tapes: [beaver >= 1 ? 0 : post && m >= 2 ? 1 : inner, inner, inner, top],
-    haltBonus: (q >= 1 ? 1 : 0) + (q >= 3 ? 2 : 0) + (recursion >= 1 ? 1 : 0) + (recursion >= 2 ? 2 : 0) + (recursion >= 3 ? 2 : 0) + won(JUMP) + (halting >= 2 ? 1 : 0) + (halting >= 3 ? 2 : 0) + (kolmogorov >= 1 ? 1 : 0) + (kolmogorov >= 2 ? 2 : 0) + (kolmogorov >= 3 ? 2 : 0),
+    firstMove: post ? (m >= 1 ? 2 : 1) * (g.carries > 0 ? g.carries : 1) : 1,
+    tapes: [g.tape0 > 0 ? 0 : post && m >= 2 ? 1 : inner, inner, inner, top],
+    haltBonus: (q >= 1 ? 1 : 0) + (q >= 3 ? 2 : 0) + g.states,
     keepStart: q >= 4,
   };
 }
 
-/** Returns Ω₁'s speed factor under some effects at the run's Frequency. */
-function speedOf(o: Oracle, fx: Effects): number {
-  return fx.speed * fx.freqMult ** Math.min(o.freq[0], fx.freqCap);
-}
-
-/** True when two effects agree on Ω₁'s speed, carry moves, and tapes. */
-function sameMotion(o: Oracle, a: Effects, b: Effects): boolean {
-  if (speedOf(o, a) !== speedOf(o, b) || a.carryMove !== b.carryMove || a.firstMove !== b.firstMove) return false;
-  for (let i = 0; i < a.tapes.length; i++) if (a.tapes[i] !== b.tapes[i]) return false;
-  return true;
-}
-
-/** True when the k-th rewrite changes the Program's own speed, carry moves, tapes, or start. */
-export function moved(o: Oracle, k: number): boolean {
-  const a = effects(o, k, true);
-  const b = effects(o, k + 1, true);
-  return !sameMotion(o, a, b) || a.keepStart !== b.keepStart;
-}
-
+/** Returns the instructions the machine runs. */
 export function instructionCount(o: Oracle): number {
-  const p = rewritten(o, shiftOf(o));
-  return Math.max(0, p[0]) + Math.max(0, p[1]) + Math.max(0, p[2]);
+  const p = liveProgram(o);
+  return p[0] + p[1] + p[2];
 }
 
 export function instructionCost(o: Oracle, col: number): number {
   return INSTRUCTION_COSTS[o.program[col]] ?? Infinity;
 }
 
-/** True when column col's next instruction is affordable; a Busy Beaver machine is fixed for its run. */
+/** True when column col's next instruction is affordable and the active Challenge allows it. */
 export function canBuyInstruction(o: Oracle, col: number): boolean {
-  return o.active && o.limit && !o.closed && o.halted === 0 && !fixedProgram(o) && o.program[col] < INSTRUCTIONS[col].length && o.states >= instructionCost(o, col);
+  return o.active && o.limit && !o.closed && o.halted === 0 && !fixedProgram(o) && o.program[col] < INSTRUCTIONS[col].length && o.states >= instructionCost(o, col) && instructionCount(o) < instructionCap(o, o.challenge);
 }
 
 /** Writes a column's next instruction; in Kolmogorov Complexity the tape lengthens in place. */
 export function buyInstruction(o: Oracle, col: number): boolean {
   if (!canBuyInstruction(o, col)) return false;
   o.states -= instructionCost(o, col);
-  const before = effects(o);
   redial(o, () => {
     o.program[col]++;
     if (o.challenge === KOLMOGOROV) o.tape = programTape(o);
   });
-  const after = effects(o);
-  if (speedOf(o, before) !== speedOf(o, after)) countMove(o, SPEED);
-  else if (!sameMotion(o, before, after)) countMove(o, SHAPE);
+  countMove(o, PAY_INSTRUCTION);
+  if (o.challenge === KOLMOGOROV && stepsLeft(o) <= 0) o.halted = TIMED;
   return true;
 }
 
@@ -150,6 +108,7 @@ export function canRewrite(o: Oracle): boolean {
 /** Clears the Program, returns its States, and restarts the run; a Challenge stays entered. */
 export function rewrite(o: Oracle): boolean {
   if (!canRewrite(o)) return false;
+  record(o);
   o.states += spentStates(o);
   o.program = o.program.map(() => 0);
   restartRun(o);
@@ -170,11 +129,12 @@ export function canHalt(o: Oracle): boolean {
   return o.active && o.limit && !o.closed && o.challenge === 0 && cmp(topLabel(o), haltNeed(o)) >= 0;
 }
 
-/** Halts the machine: grants States and restarts the run. */
+/** Halts the machine: grants States and restarts the run, recorded as a halted run. */
 export function halt(o: Oracle): boolean {
   if (!canHalt(o)) return false;
   o.states += haltGain(o);
   o.halts++;
+  record(o, true);
   restartRun(o);
   return true;
 }
@@ -188,15 +148,12 @@ export function canEnterChallenge(o: Oracle, c: number): boolean {
   return o.active && o.limit && !o.closed && o.challenge === 0 && challengeGoal(o, c) !== null && instructionCount(o) <= instructionCap(o, c);
 }
 
-/** Restarts the run inside Challenge c; Chaitin's Ω starts a new sum. */
+/** Restarts the run inside Challenge c; Chaitin's Ω starts a new collection. */
 export function enterChallenge(o: Oracle, c: number): boolean {
   if (!canEnterChallenge(o, c)) return false;
   record(o);
   o.challenge = c;
-  if (c === CHAITIN) {
-    o.omega = 0;
-    o.counted = [];
-  }
+  if (c === CHAITIN) o.counted = [];
   restartRun(o);
   return true;
 }
@@ -210,16 +167,22 @@ export function exitChallenge(o: Oracle): boolean {
   return true;
 }
 
-/** Completes the active Challenge at its goal as a plain run; returns it or 0. */
+/** True when the active Challenge's goal is met: Busy Beaver once its run ends at or past it. */
+function met(o: Oracle, c: number, goal: X): boolean {
+  if (c === CHAITIN) return o.counted.length >= chaitinGoal(o);
+  if (c === BEAVER) return beaverDone(o);
+  return cmp(topLabel(o), goal) >= 0;
+}
+
+/** Completes the active Challenge at its goal; a completing Turing Jump run replaces every reference. Returns it or 0. */
 export function checkChallenge(o: Oracle): number {
   const c = o.challenge;
   if (c === 0) return 0;
   const goal = challengeGoal(o, c);
-  if (goal === null || (c === CHAITIN ? o.omega < omegaGoal(o) : cmp(topLabel(o), goal) < 0) || (c === BEAVER && o.halted === 0) || (c === JUMP && !jumpReady(o))) return 0;
+  if (goal === null || !met(o, c, goal)) return 0;
+  record(o, c === JUMP);
   o.completions[c - 1]++;
   o.challenge = 0;
-  record(o);
   restartRun(o);
   return c;
 }
-

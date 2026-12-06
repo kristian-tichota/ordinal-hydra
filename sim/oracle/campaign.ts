@@ -61,8 +61,7 @@ function essential(finish: Try[]): string {
 export function summary(c: number, o: Oracle, tries: Try[], farmBuild: readonly number[]): string {
   const best = tries[0];
   const finish = tries.filter((x) => x.sec <= CAP);
-  const freq = [...new Set(finish.map((x) => x.freq))];
-  const ways = [...new Set(finish.map((x) => x.how || "plain"))];
+  const ways = [...new Set(finish.map((x) => x.how.replace(/^tape \d+ /, "") || "plain"))];
   const plain = tries.filter((x) => x.plain);
   const simple = plain.filter((x) => x.sec <= CAP);
   const timeOf = (p: readonly number[]): number => Math.min(Infinity, ...plain.filter((x) => x.p.join() === p.join()).map((x) => x.sec));
@@ -70,8 +69,8 @@ export function summary(c: number, o: Oracle, tries: Try[], farmBuild: readonly 
   const full = hours(Math.min(Infinity, ...tries.filter((x) => x.how === "full Program").map((x) => x.sec)));
   const goal = challengeGoal(o, c);
   return [
-    `${name(c)} ${o.completions[c - 1] + 1} → ${goal ? ring(goal) : "?"}: best ${build(best.p)}${best.freq ? "" : " Frequency 0"}${best.how ? ` ${best.how}` : ""} ${hours(best.sec)}`,
-    `    ${finish.length}/${tries.length} tries finish within 7 days; essential build ${essential(finish)}${freq.length === 1 ? (freq[0] ? ", Frequency on" : ", Frequency 0") : ""}; ways: ${ways.slice(0, 4).join("; ")}${ways.length > 4 ? "; …" : ""}`,
+    `${name(c)} ${o.completions[c - 1] + 1} → ${goal ? ring(goal) : "?"} at ${total(o)} States: best ${build(best.p)} ${best.how} ${hours(best.sec)}`,
+    `    ${finish.length}/${tries.length} tries finish within 7 days; essential build ${essential(finish)}; ways: ${ways.slice(0, 4).join("; ")}${ways.length > 4 ? "; …" : ""}`,
     `    plain entries: ${simple.length}/${plain.length} finish${simple.length ? ` (${[...new Set(simple.map((x) => build(x.p)))].slice(0, 8).join(", ")})` : ""}; farming build ${build(farmBuild)}: ${hours(farmed)}; full Program: ${full}`,
   ].join("\n");
 }
@@ -87,7 +86,7 @@ export function guards(steps: Step[]): string {
   return `Farming build and full Program: ${bad.length ? `finish ${bad.join("; ")}` : "both fail every completion within 7 days"}`;
 }
 
-const signature = (o: Oracle): string => `${o.completions.join("")}:${total(o)}:${o.jumps}`;
+const signature = (o: Oracle): string => `${o.completions.join("")}:${total(o)}:${o.seen}:${o.jumpSeen}:${o.haltSeen}`;
 
 /** Plays the campaign greedily: the fastest feasible completion, else the best Halt; returns its steps. */
 export async function campaign(o0: Oracle, t0: number, log: (s: string) => void): Promise<{ o: Oracle; t: number; steps: Step[] }> {

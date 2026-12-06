@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { LANDMARKS, ORACLE } from "../../src/config";
+import { LANDMARKS, ORACLE, ORACLE_RULES } from "../../src/config";
 import { startOracleDebug } from "../../src/game/debug";
-import { BEAVER, CHAITIN, CHANGED, DIAGONAL, EMPTY, HALTING, JUMP, KOLMOGOROV, PREDICTED, RECURSION, atCeiling, buyFreq, buyFreqMax, buyInstruction, canClose, canEnterChallenge, canHalt, canRewrite, checkChallenge, close, closeWrites, enterChallenge, exitChallenge, forbidden, fuelLeft, halt, haltNeed, jumpChain, jumpReady, limit, maxTape, omegaWeight, oracleTerm, restartRun, retape, rewrite, runOracle, stalled, stepMachine, tapeRank, topLabel, writeBudget } from "../../src/game/oracle";
+import { BANNED, BEAVER, CHAITIN, HALTING, JUMP, KOLMOGOROV, RECURSION, RUNNING, TIMED, UNPAID, atCeiling, banned, buyFreq, buyFreqMax, buyInstruction, canClose, canEnterChallenge, canHalt, canRewrite, checkChallenge, clash, close, closeWrites, effects, enterChallenge, exitChallenge, halt, haltNeed, limit, liveProgram, maxTape, oracleTerm, programCode, restartRun, retape, rewrite, ringRanks, runOracle, stalled, stepBudget, stepMachine, tapeRank, topLabel, unpaid, writeBudget } from "../../src/game/oracle";
 import { inOracle, inVerse } from "../../src/game/rules";
 import { type Oracle, deserialize, fresh, freshOracle, serialize } from "../../src/game/state";
 import { add, big, cmp, nat, normal, omega, psi } from "../../src/math/extended";
@@ -25,26 +25,19 @@ function machine(program: number[], completions: readonly number[] = NONE, auto 
   return o;
 }
 
-/** Runs a machine in dt slices until its Challenge completes; returns seconds or Infinity. */
-function play(o: Oracle, dt: number, cap = 7 * DAY): number {
+/** Runs a machine in dt slices until its Challenge completes, holding Frequency at a level if given; returns seconds or Infinity. */
+function play(o: Oracle, dt: number, cap = 7 * DAY, level = -1): number {
   const c = o.challenge;
   const before = c > 0 ? o.completions[c - 1] : 0;
   let t = 0;
   while (t < cap) {
+    while (o.freq[0] < level && buyFreq(o, 0));
     const r = runOracle(o, Math.min(dt, cap - t));
     if (c > 0 && o.completions[c - 1] > before) return t + r.at;
     t += r.used;
     if (r.used < 0.999 * Math.min(dt, cap - t + r.used)) return c > 0 ? Infinity : t;
   }
   return Infinity;
-}
-
-/** Enters Challenge c on tape s and plays it in dt slices. */
-function challenge(program: number[], c: number, completions: readonly number[], s: number, dt = 600, auto = true): { o: Oracle; sec: number } {
-  const o = machine(program, completions, auto);
-  expect(enterChallenge(o, c)).toBe(true);
-  if (o.tape !== s && c !== KOLMOGOROV && c !== JUMP) expect(retape(o, s)).toBe(true);
-  return { o, sec: play(o, dt) };
 }
 
 describe("oracle machine", () => {
@@ -84,18 +77,21 @@ describe("oracle machine", () => {
   });
 
   it("gives the same run for steps of 1/60 s, 2 s, and an offline step", () => {
-    const cases: [number[], number, number[], number][] = [
-      [[0, 0, 0], HALTING, [0, 1, 1, 0, 0, 1], 5],
-      [[2, 0, 0], RECURSION, [1, 0, 3, 0, 0, 2], 6],
-      [[1, 1, 0], BEAVER, NONE, 4],
+    const cases: [number[], number, number[], number, number[]][] = [
+      [[2, 1, 4], RECURSION, [1, 0, 3, 0, 0, 2], 4, [0, 0, 0]],
+      [[0, 0, 2], BEAVER, NONE, 4, [0, 0, 0]],
+      [[0, 1, 0], BEAVER, NONE, 4, [0, 0, 0]],
+      [[0, 2, 2], JUMP, NONE, 5, [0, 3, 5]],
+      [[0, 2, 2], KOLMOGOROV, [0, 0, 0, 0, 1, 0], 4, [0, 0, 0]],
     ];
-    for (const [program, c, completions, s] of cases) {
+    for (const [program, c, completions, s, seen] of cases) {
       const runs = [1 / 60, 2, 302.4].map((dt) => {
         const o = machine(program, completions);
+        o.seen = seen.slice();
         enterChallenge(o, c);
         retape(o, s);
-        const sec = play(o, dt, c === BEAVER ? 2 * 3600 : 1800);
-        return { sec, state: [tapeRank(o), o.writes, o.carries, o.runCount, o.freq[0], o.halted, o.completions[c - 1]], cycles: o.cycles };
+        const sec = play(o, dt, 3 * 3600, c === BEAVER ? 2 : -1);
+        return { sec, state: [tapeRank(o), o.writes, o.carries, o.runCount, o.freq[0], o.halted, o.completions[c - 1], o.pos.join()], cycles: o.cycles };
       });
       for (const r of runs.slice(1)) {
         if (runs[0].sec < Infinity) expect([Math.abs(r.sec - runs[0].sec) < 0.01 * runs[0].sec, r.state[6]]).toEqual([true, runs[0].state[6]]);
@@ -117,151 +113,131 @@ describe("oracle machine", () => {
 });
 
 describe("challenges", () => {
-  it("halts the Halting Problem on a predicted subscript; a change it cannot foresee or a bit of Ω passes one", () => {
-    const o = machine([0, 0, 0], NONE, false, 4);
+  it("halts the Halting Problem on a subscript with no accepted purchase since the last one", () => {
+    const o = machine([0, 0, 0], NONE, false, 30);
     enterChallenge(o, HALTING);
-    expect([play(o, 600), o.halted, o.runWrites]).toEqual([Infinity, PREDICTED, 0]);
-    restartRun(o);
-    expect(buyInstruction(o, 1)).toBe(true);
-    play(o, 600);
-    expect([o.halted, o.runWrites]).toEqual([PREDICTED, 1]);
-    const bit = machine([0, 0, 0], [0, 0, 0, 0, 0, 1], false);
-    enterChallenge(bit, HALTING);
-    play(bit, 600);
-    expect([bit.halted, bit.runWrites]).toEqual([PREDICTED, 1]);
-    const seen = machine([0, 0, 0], [1, 0, 0, 0, 0, 0], false);
-    enterChallenge(seen, HALTING);
-    seen.cycles = 1e9;
-    expect([buyFreq(seen, 0), seen.moves]).toEqual([true, 0]);
-    const auto = machine([0, 0, 0], NONE);
-    enterChallenge(auto, HALTING);
-    auto.cycles = 1e9;
-    expect([buyFreqMax(auto) > 0, auto.moves]).toEqual([true, 1]);
-    const start = machine([0, 0, 3], NONE, false, 8);
-    enterChallenge(start, HALTING);
-    expect([buyInstruction(start, 2), start.moves]).toEqual([true, 0]);
+    expect([unpaid(o), buyInstruction(o, 1), unpaid(o)]).toEqual([true, true, false]);
+    runOracle(o, DAY, true);
+    expect([o.runWrites, o.halted, unpaid(o)]).toEqual([1, RUNNING, true]);
+    runOracle(o, DAY, true);
+    expect([o.runWrites, o.halted]).toEqual([1, UNPAID]);
+    const only = machine([0, 2, 2], [1, 0, 0, 0, 0, 0], false, 30);
+    enterChallenge(only, HALTING);
+    only.cycles = 1e6;
+    expect([buyFreq(only, 0), unpaid(only), buyInstruction(only, 0), unpaid(only)]).toEqual([true, true, true, false]);
+    const freq = machine([0, 2, 2], [2, 0, 0, 0, 0, 0], false, 30);
+    enterChallenge(freq, HALTING);
+    expect([buyInstruction(freq, 0), unpaid(freq)]).toEqual([true, true]);
+    freq.cycles = 1e6;
+    expect([buyFreqMax(freq) > 1, freq.moves]).toEqual([true, 1]);
   });
 
-  it("halts Recursion Theorem when a rewrite changes the Program's own motion, rewards aside, and survives fixed points", () => {
-    const done = [1, 0, 2, 3, 0, 3];
-    const live = challenge([2, 2, 0], RECURSION, done, 6);
-    expect([live.sec, live.o.halted, live.o.runWrites]).toEqual([Infinity, CHANGED, 0]);
-    const masked = challenge([0, 0, 0], RECURSION, done, 6);
-    expect([masked.sec, masked.o.halted]).toEqual([Infinity, CHANGED]);
-    const fixed = challenge([2, 3, 2], RECURSION, done, 6);
-    expect(fixed.sec).toBeLessThan(DAY);
-    expect(buyInstruction(machine([2, 3, 2], done, true, 9), 0)).toBe(true);
-    const held = machine([0, 1, 0], done, true, 0);
-    enterChallenge(held, RECURSION);
-    expect([buyInstruction(held, 0), canRewrite(held), rewrite(held), held.program]).toEqual([false, false, false, [0, 1, 0]]);
-    const running = challenge([0, 1, 0], RECURSION, done, 6);
-    expect(running.o.halted).toBe(CHANGED);
-    const still = challenge([0, 1, 0], RECURSION, done, 6, 600, false);
-    expect(still.sec).toBeLessThan(2 * DAY);
-    const empty = challenge([0, 1, 1], RECURSION, [1, 1, 2, 3, 0, 3], 6);
-    expect([empty.o.halted, empty.o.runWrites]).toEqual([CHANGED, 0]);
+  it("adds instructions per column at each Recursion Theorem subscript, past 4 starting over, and runs the changed build", () => {
+    const o = machine([2, 1, 4], NONE, true, 9);
+    enterChallenge(o, RECURSION);
+    expect([buyInstruction(o, 0), canRewrite(o), liveProgram(o)]).toEqual([false, false, [2, 1, 4]]);
+    runOracle(o, DAY, true);
+    expect([o.runWrites, liveProgram(o), effects(o).freqCap, o.program]).toEqual([1, [3, 2, 0], ORACLE.freqCap, [2, 1, 4]]);
+    const two = machine([4, 0, 3], [0, 1, 0, 0, 0, 0]);
+    enterChallenge(two, RECURSION);
+    runOracle(two, DAY, true);
+    expect(liveProgram(two)).toEqual([1, 2, 0]);
   });
 
-  it("completes Busy Beaver only when the fuel runs out between the goal and the ceiling", () => {
-    const beaver = challenge([1, 1, 0], BEAVER, NONE, 4);
-    expect(beaver.sec).toBeLessThan(DAY);
+  it("ends a Busy Beaver run when its clock runs out: past the goal completes, short of it halts, a fast build never ends", () => {
+    const [start, add] = [ORACLE_RULES.beaverStart[0], ORACLE_RULES.beaverAdd[0]];
+    const held = machine([0, 0, 2], NONE, false);
+    enterChallenge(held, BEAVER);
+    expect(held.clock).toBe(start);
+    const sec = play(held, 60, 4 * 3600, 2);
+    expect([sec, held.completions[BEAVER - 1]]).toEqual([start + held.writes * 0 + Math.round((sec - start) / add) * add, 1]);
+    const fast = machine([0, 0, 2], NONE, true);
+    enterChallenge(fast, BEAVER);
+    expect([play(fast, 600, DAY), stalled(fast), fast.halted]).toEqual([Infinity, true, RUNNING]);
+    const slow = machine([0, 1, 0], NONE, true);
+    enterChallenge(slow, BEAVER);
+    expect([play(slow, 600, DAY), slow.halted, slow.runWrites]).toEqual([Infinity, TIMED, 0]);
     expect(canEnterChallenge(machine([0, 1, 2]), BEAVER)).toBe(false);
-    const drains = challenge([1, 0, 0], BEAVER, NONE, 4);
-    expect([drains.sec, drains.o.halted, fuelLeft(drains.o)]).toEqual([Infinity, EMPTY, 0]);
+    const capped = machine([0, 1, 0], NONE, true, 9);
+    enterChallenge(capped, BEAVER);
+    expect([buyInstruction(capped, 1), buyInstruction(capped, 2)]).toEqual([true, false]);
   });
 
-  it("halts Turing Jump on the place its oracle's ring last stood on, counts jumps short of completion, and asks the third for a halted jump", () => {
-    const o = machine([0, 1, 2]);
-    runOracle(o, 3600, true);
-    const trail = o.trail.slice();
-    expect(trail[1]).toBeGreaterThan(0);
-    enterChallenge(o, JUMP);
-    expect([o.seen, [0, 1, 2].map((i) => forbidden(o, i))]).toEqual([trail, [-1, trail[1], trail[2]]]);
-    const blank = machine([0, 1, 2]);
+  it("bans each Turing Jump ring from where it ended the reference run; a place past its dial never comes up", () => {
+    const setup = machine([0, 3, 2], [0, 1, 0, 0, 1, 1]);
+    runOracle(setup, 1200);
+    const places = ringRanks(setup);
+    expect(places[1]).toBeGreaterThan(8);
+    rewrite(setup);
+    setup.states = 9;
+    for (const col of [1, 1, 2, 2]) buyInstruction(setup, col);
+    enterChallenge(setup, JUMP);
+    expect([setup.seen, [0, 1, 2].map((i) => banned(setup, i)), retape(setup, 5), setup.seen]).toEqual([places, [-1, places[1], places[2]], true, places]);
+    expect(play(setup, 600)).toBeLessThan(DAY);
+    const blank = machine([0, 2, 2]);
     enterChallenge(blank, JUMP);
     play(blank, 600);
-    expect([blank.halted, blank.runWrites]).toEqual([DIAGONAL, 0]);
-    const chain = machine([0, 1, 2], [0, 0, 0, 1, 0, 0]);
-    enterChallenge(chain, JUMP);
-    chain.runWrites = 1;
-    restartRun(chain);
-    expect([chain.jumps, jumpChain(chain), chain.haltedJump]).toEqual([1, 1, false]);
-    exitChallenge(chain);
-    chain.runWrites = 1;
-    restartRun(chain);
-    expect(chain.jumps).toBe(0);
-    const third = machine([0, 1, 2], [0, 0, 0, 2, 0, 0]);
+    expect([blank.halted, blank.runWrites, blank.seen]).toEqual([BANNED, 0, [0, 0, 0]]);
+    const tj = machine([0, 2, 2], [0, 0, 0, 1, 0, 0]);
+    tj.seen = [0, 5, 5];
+    tj.jumpSeen = [0, 3, 3];
+    enterChallenge(tj, JUMP);
+    expect([banned(tj, 1), banned(tj, 2)]).toEqual([3, -1]);
+    runOracle(tj, 1);
+    const end = ringRanks(tj);
+    exitChallenge(tj);
+    expect([tj.jumpSeen, tj.seen]).toEqual([end, end]);
+    const third = machine([2, 2, 2], [0, 0, 0, 2, 0, 0]);
+    third.haltSeen = [0, 9, 9];
+    for (let t = 0; t < 7200 && !canHalt(third); t++) runOracle(third, 1);
+    const at = ringRanks(third);
+    halt(third);
     enterChallenge(third, JUMP);
-    third.runWrites = 1;
-    restartRun(third);
-    expect([third.jumps, jumpReady(third)]).toEqual([1, false]);
-    third.runWrites = 1;
-    third.halted = DIAGONAL;
-    restartRun(third);
-    expect([third.jumps, third.haltedJump, jumpReady(third)]).toEqual([2, true, true]);
-    const first = machine([0, 1, 2]);
-    first.seen = [0, 99, 99];
-    enterChallenge(first, JUMP);
-    expect(play(first, 600)).toBeLessThan(DAY);
-    expect([first.completions[JUMP - 1], first.jumps, first.seen[2] < 99]).toEqual([1, 0, true]);
+    expect([banned(third, 1), banned(third, 2), third.haltSeen]).toEqual([at[1], at[2], at]);
   });
 
-  it("fixes the first Kolmogorov Complexity Program, reaching the goal on 5 cells only from Q4's start", () => {
-    const done = [0, 0, 1, 0, 0, 2];
-    const given = machine([0, 1, 4], done, true, 8);
-    enterChallenge(given, KOLMOGOROV);
-    expect([given.tape, topLabel(given), buyInstruction(given, 0)]).toEqual([5, ORACLE.marks[0], false]);
-    expect(play(given, 600)).toBeLessThan(DAY);
-    const plain = machine([1, 1, 3], done);
-    enterChallenge(plain, KOLMOGOROV);
-    expect([play(plain, 600), stalled(plain), plain.runWrites]).toEqual([Infinity, true, writeBudget(plain)]);
-  });
-
-  it("lengthens a later Kolmogorov Complexity tape in place when an instruction is written", () => {
-    const o = machine([0, 0, 2], [0, 0, 0, 0, 1, 0], true, 20);
+  it("sets a Kolmogorov Complexity tape by instructions, lengthens it in place, and caps subscripts or Ω₁ steps", () => {
+    const o = machine([0, 2, 2], NONE, true, 9);
     enterChallenge(o, KOLMOGOROV);
-    expect([o.tape, writeBudget(o)]).toEqual([ORACLE.tapeStart, 2 ** ORACLE.tapeStart]);
-    runOracle(o, 3600, true);
+    expect([o.tape, writeBudget(o)]).toEqual([4, 16]);
+    play(o, 600);
+    expect([stalled(o), o.runWrites, tapeRank(o)]).toEqual([true, 16, tapeFloor(4, omega) + 16]);
     const alpha = topLabel(o);
-    for (let k = 0; k < 3; k++) expect(buyInstruction(o, 0)).toBe(true);
-    expect([o.tape, topLabel(o), o.runWrites, writeBudget(o)]).toEqual([ORACLE.tapeStart + 1, alpha, 1, 2 ** (ORACLE.tapeStart + 1)]);
+    expect(buyInstruction(o, 0)).toBe(true);
+    expect([o.tape, topLabel(o), writeBudget(o), stalled(o)]).toEqual([5, alpha, 32, false]);
+    const steps = machine([0, 2, 2], [0, 0, 0, 0, 1, 0], true, 30);
+    enterChallenge(steps, KOLMOGOROV);
+    expect([writeBudget(steps), stepBudget(steps)]).toEqual([Infinity, 2 ** (ORACLE_RULES.kolmogorovSteps[1] - 4)]);
+    steps.runCount = stepBudget(steps) / 2 + 1;
+    expect([buyInstruction(steps, 0), steps.halted]).toEqual([true, TIMED]);
   });
 
-  it("adds 2^−(n+1) to Chaitin's Ω per halting Program unless a counted one is its prefix or extension, or Ω would pass the goal", () => {
-    const o = machine([0, 1, 0], NONE, true, 6);
+  it("collects Chaitin's Ω Programs at their first subscript only when none is inside another, and ends long runs at the step cap", () => {
+    const o = machine([0, 2, 2], NONE, true, 20);
     enterChallenge(o, CHAITIN);
-    runOracle(o, 7200, true);
-    expect([o.omega, o.counted.length, o.runWrites]).toEqual([1 / 4, 1, 0]);
-    runOracle(o, 7200, true);
-    expect(o.omega).toBe(1 / 4);
-    rewrite(o);
-    buyInstruction(o, 1);
-    buyInstruction(o, 1);
-    expect(omegaWeight(o)).toBe(0);
-    rewrite(o);
+    runOracle(o, DAY, true);
+    expect([o.counted, o.runWrites, clash(o)]).toEqual([[programCode([0, 2, 2])], 0, programCode([0, 2, 2])]);
     buyInstruction(o, 0);
-    runOracle(o, 7200, true);
-    expect(o.omega).toBe(1 / 2);
+    expect(clash(o)).toBe(programCode([0, 2, 2]));
+    runOracle(o, DAY, true);
+    expect(o.counted.length).toBe(1);
     rewrite(o);
-    buyInstruction(o, 2);
-    expect(play(o, 600)).toBeLessThan(DAY);
-    expect([o.completions[CHAITIN - 1], o.challenge]).toEqual([1, 0]);
+    for (const col of [0, 0, 1, 1]) buyInstruction(o, col);
+    runOracle(o, DAY, true);
+    expect(o.counted.length).toBe(2);
+    exitChallenge(o);
     enterChallenge(o, CHAITIN);
-    for (const col of [0, 1, 2]) {
-      rewrite(o);
-      buyInstruction(o, col);
-      runOracle(o, 7200, true);
-    }
-    expect([o.omega, o.counted.length]).toEqual([1 / 2, 2]);
-    buyInstruction(o, 2);
-    expect(play(o, 600)).toBeLessThan(DAY);
-    expect(o.completions[CHAITIN - 1]).toBe(2);
+    expect(o.counted).toEqual([]);
+    const capped = machine([0, 0, 0], [0, 0, 0, 0, 0, 2], true);
+    enterChallenge(capped, CHAITIN);
+    runOracle(capped, 3600);
+    expect([capped.counted.length, capped.halted, capped.runCount < stepBudget(capped)]).toEqual([0, RUNNING, true]);
   });
 
   it("completes a Challenge once and records it", () => {
-    const o = machine([1, 1, 0], NONE);
+    const o = machine([0, 0, 2], NONE, false);
     enterChallenge(o, BEAVER);
-    play(o, 600);
+    play(o, 60, 4 * 3600, 2);
     expect([o.completions[BEAVER - 1], o.challenge, canEnterChallenge(o, BEAVER)]).toEqual([1, 0, true]);
     expect(checkChallenge(o)).toBe(0);
   });
@@ -342,15 +318,13 @@ describe("label tape", () => {
     expect([o.tape, topLabel(o), o.cycles]).toEqual([ORACLE.tapeStart + 1, omega, 0]);
   });
 
-  it("restores the player's tape length after Kolmogorov Complexity and Turing Jump runs", () => {
+  it("restores the player's tape length after a Kolmogorov Complexity run", () => {
     const o = machine([0, 0, 0], [1, 1, 1, 0, 0, 0]);
     expect(retape(o, ORACLE.tapeStart + 1)).toBe(true);
-    for (const c of [KOLMOGOROV, JUMP]) {
-      enterChallenge(o, c);
-      expect(o.tape).toBe(ORACLE.tapeStart);
-      exitChallenge(o);
-      expect([o.tape, o.ownTape]).toEqual([ORACLE.tapeStart + 1, ORACLE.tapeStart + 1]);
-    }
+    enterChallenge(o, KOLMOGOROV);
+    expect(o.tape).toBe(ORACLE.tapeStart);
+    exitChallenge(o);
+    expect([o.tape, o.ownTape]).toEqual([ORACLE.tapeStart + 1, ORACLE.tapeStart + 1]);
   });
 
   it("halts once the needed ceiling stands and restarts at Ω_ω", () => {
@@ -397,8 +371,9 @@ describe("oracle saves", () => {
     o.ownTape = 7;
     restartRun(o);
     o.alpha = tape(7)[300];
-    o.jumps = 2;
     o.seen = [1, 2, 3];
+    o.jumpSeen = [0, 4, 5];
+    o.haltSeen = [2, 0, 7];
     expect(deserialize(serialize(s)).oracle).toEqual(o);
     o.closed = true;
     o.alpha = ORACLE.closedLabel;

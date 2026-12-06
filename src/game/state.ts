@@ -122,24 +122,18 @@ export interface Oracle {
   alpha: X;
   /** True once the longest tape closed into Ω_Ω: the stage is over. */
   closed: boolean;
-  /** Inner ring ranks where the last writing run's rings last stood: Turing Jump's oracle. */
+  /** Inner ring places where the last run, the last Turing Jump run, and the last halted run ended. */
   seen: number[];
-  /** Each inner ring's last non-empty rank in the current run. */
-  trail: number[];
-  /** Turing Jump runs in a row ending with that run; a completion breaks the streak. */
-  jumps: number;
-  /** True when that run was a Turing Jump run its own oracle halted. */
-  haltedJump: boolean;
-  /** Why the run halted: 0 running, 1 oracle, 2 rewrite, 3 fuel, 4 predicted. */
+  jumpSeen: number[];
+  haltSeen: number[];
+  /** Why the run halted: 0 running, 1 banned place, 2 out of time or steps, 3 no purchase. */
   halted: number;
-  /** Halting Problem: machine changes since the last subscript, and passes used from Ω. */
+  /** Halting Problem: accepted purchases since the last subscript. */
   moves: number;
-  passes: number;
-  /** Chaitin's Ω: the sum so far and the codes of the Programs it counts. */
-  omega: number;
+  /** Chaitin's Ω: the codes of the collected Programs. */
   counted: number[];
-  /** Busy Beaver fuel the run received: Ω₁ stops once its entries reach it. */
-  fuel: number;
+  /** Busy Beaver: seconds left in the run. */
+  clock: number;
   /** Challenge rule version the completions belong to. */
   rules: number;
   labels: X[];
@@ -241,15 +235,12 @@ export function freshOracle(active = false): Oracle {
     alpha: ORACLE.topPlaceholder,
     closed: false,
     seen: [0, 0, 0],
-    trail: [0, 0, 0],
-    jumps: 0,
-    haltedJump: false,
+    jumpSeen: [0, 0, 0],
+    haltSeen: [0, 0, 0],
     halted: 0,
     moves: 0,
-    passes: 0,
-    omega: 0,
     counted: [],
-    fuel: 0,
+    clock: 0,
     rules: ORACLE.rules,
     labels,
     pos: labels.map((_, i) => (i === labels.length - 1 ? 0 : -1)),

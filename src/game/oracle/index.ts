@@ -5,14 +5,14 @@ import { exitOmega } from "../omega";
 import { type Oracle, type State, freshOracle } from "../state";
 import { ringSpeed, stalled, stepMachine } from "./machine";
 import { checkChallenge } from "./program";
-import { RECURSION, rewriteSteps } from "./rules";
+import { RECURSION } from "./rules";
 import { buyFreqMax, untilFreq } from "./run";
 
 export type { OracleTick } from "./machine";
-export { atCeiling, atEnd, cyclesPerEntry, dialTurn, dialsOf, entryOf, growRing, nextLabel, oracleTerm, reach, ringLabel, ringSize, ringSpeed, stalled, stepMachine, tapeRank, topIndex, topLabel, usableOf } from "./machine";
+export { atCeiling, atEnd, cyclesPerEntry, dialTurn, dialsOf, entryOf, growRing, nextLabel, oracleTerm, reach, ringLabel, ringRanks, ringSize, ringSpeed, stalled, stepMachine, tapeRank, topIndex, topLabel, usableOf } from "./machine";
 export type { Effects } from "./program";
 export { buyInstruction, canBuyInstruction, canEnterChallenge, canHalt, canRewrite, challengeGoal, checkChallenge, effects, enterChallenge, exitChallenge, halt, haltGain, haltNeed, instructionCost, instructionCount, rewrite, spentStates } from "./program";
-export { BEAVER, CHAITIN, CHANGED, DIAGONAL, EMPTY, HALTING, JUMP, KOLMOGOROV, PREDICTED, RECURSION, RUNNING, forbidden, fuelLeft, instructionCap, jumpChain, jumpReady, jumpTape, omegaGoal, omegaWeight, programCode, rewriteSteps, writeBudget } from "./rules";
+export { BANNED, BEAVER, CHAITIN, HALTING, JUMP, KOLMOGOROV, RECURSION, RUNNING, TIMED, UNPAID, banned, chaitinGoal, clash, inside, instructionCap, liveProgram, programCode, programOf, reference, stepBudget, stepsLeft, unpaid, writeBudget } from "./rules";
 export { baseLabels, buyFreq, buyFreqMax, canBuyFreq, canClose, canLimit, canRetape, close, closeWrites, freqCost, limit, maxTape, programTape, restartRun, retape, startLabel, tapeFor, untilFreq } from "./run";
 export { landmarkAt, landmarkHtml } from "./landmarks";
 
@@ -45,7 +45,7 @@ export function runOracle(o: Oracle, sec: number, toWrite = false): { done: numb
   for (let k = 0; k < MAX_SLICES && left > 0; k++) {
     if (o.limit && !tapeReady(o.tape)) break;
     const slice = o.auto && o.limit ? Math.min(left, untilFreq(o)) : left;
-    const tick = stepMachine(o, slice, toWrite || (o.challenge === RECURSION && o.runWrites < rewriteSteps(o)));
+    const tick = stepMachine(o, slice, toWrite || o.challenge === RECURSION);
     const used = slice - tick.rest;
     left -= used;
     RUN.used += used;
