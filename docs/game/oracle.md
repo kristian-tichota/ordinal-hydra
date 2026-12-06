@@ -17,12 +17,12 @@ The Oracle is the post-endgame stage after the Incrementyverse. Its first stage 
 ## Stages
 
 - Tutorial: Ω₁ to Ω₆ by counting; the Limit folds Ω₄–Ω₆ into Ω_ω, opens the Program, and grants 4 States.
-- A Halt needs a tape ceiling rising with the Halt count and grants States. The Program (Write, Move, Query; four instructions each, bought in column order) costs States; Rewrite returns them.
+- A Halt needs a tape ceiling rising with the Halt count and grants States. The Program (Write, Move, Query; four instructions each, bought in column order) costs States; Rewrite returns them, except while a Challenge fixes the Program.
 - Close: a run that wrote every entry of the 10-cell tape from ω stands on its ceiling; the tape closes, the hydra reads ψ(Ω_Ω), and the stage ends. Only 18 completions open the 10-cell tape.
 
 ## Challenges
 
-Three completions each; goals are subscripts, Chaitin's Ω's are Ω thresholds. Rewards act outside their Challenge; the Halting Problem, Busy Beaver, Turing Jump, Kolmogorov Complexity 3, and Chaitin's Ω 3 run the bare machine. A halted run stays halted, with its reason shown. A machine change is a step that changes Ω₁'s speed, a carry's moves, a tape, or where runs start (Q4).
+Three completions each; goals are subscripts, Chaitin's Ω's are Ω thresholds. Rewards act outside their Challenge; the Halting Problem, Busy Beaver, Turing Jump, Kolmogorov Complexity 3, and Chaitin's Ω 3 run the bare machine. A halted run stays halted, with its reason shown. A machine change is a step that changes Ω₁'s speed, a carry's moves, or a tape; Recursion Theorem also counts where runs start (Q4).
 
 | Challenge | Rule by completion | Rewards |
 | --- | --- | --- |

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LANDMARKS, ORACLE } from "../../src/config";
 import { startOracleDebug } from "../../src/game/debug";
-import { BEAVER, CHAITIN, CHANGED, DIAGONAL, EMPTY, HALTING, JUMP, KOLMOGOROV, PREDICTED, RECURSION, atCeiling, buyFreq, buyFreqMax, buyInstruction, canClose, canEnterChallenge, canHalt, checkChallenge, close, closeWrites, enterChallenge, exitChallenge, forbidden, fuelLeft, halt, haltNeed, jumpChain, jumpReady, limit, maxTape, omegaWeight, oracleTerm, restartRun, retape, rewrite, runOracle, stalled, stepMachine, tapeRank, topLabel, writeBudget } from "../../src/game/oracle";
+import { BEAVER, CHAITIN, CHANGED, DIAGONAL, EMPTY, HALTING, JUMP, KOLMOGOROV, PREDICTED, RECURSION, atCeiling, buyFreq, buyFreqMax, buyInstruction, canClose, canEnterChallenge, canHalt, canRewrite, checkChallenge, close, closeWrites, enterChallenge, exitChallenge, forbidden, fuelLeft, halt, haltNeed, jumpChain, jumpReady, limit, maxTape, omegaWeight, oracleTerm, restartRun, retape, rewrite, runOracle, stalled, stepMachine, tapeRank, topLabel, writeBudget } from "../../src/game/oracle";
 import { inOracle, inVerse } from "../../src/game/rules";
 import { type Oracle, deserialize, fresh, freshOracle, serialize } from "../../src/game/state";
 import { add, big, cmp, nat, normal, omega, psi } from "../../src/math/extended";
@@ -137,6 +137,9 @@ describe("challenges", () => {
     enterChallenge(auto, HALTING);
     auto.cycles = 1e9;
     expect([buyFreqMax(auto) > 0, auto.moves]).toEqual([true, 1]);
+    const start = machine([0, 0, 3], NONE, false, 8);
+    enterChallenge(start, HALTING);
+    expect([buyInstruction(start, 2), start.moves]).toEqual([true, 0]);
   });
 
   it("halts Recursion Theorem when a rewrite changes the Program's own motion, rewards aside, and survives fixed points", () => {
@@ -150,7 +153,7 @@ describe("challenges", () => {
     expect(buyInstruction(machine([2, 3, 2], done, true, 9), 0)).toBe(true);
     const held = machine([0, 1, 0], done, true, 0);
     enterChallenge(held, RECURSION);
-    expect(buyInstruction(held, 0)).toBe(false);
+    expect([buyInstruction(held, 0), canRewrite(held), rewrite(held), held.program]).toEqual([false, false, false, [0, 1, 0]]);
     const running = challenge([0, 1, 0], RECURSION, done, 6);
     expect(running.o.halted).toBe(CHANGED);
     const still = challenge([0, 1, 0], RECURSION, done, 6, 600, false);

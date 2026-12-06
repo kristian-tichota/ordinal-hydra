@@ -93,16 +93,18 @@ function speedOf(o: Oracle, fx: Effects): number {
   return fx.speed * fx.freqMult ** Math.min(o.freq[0], fx.freqCap);
 }
 
-/** True when two effects agree on Ω₁'s speed, carry moves, tapes, and where runs start. */
+/** True when two effects agree on Ω₁'s speed, carry moves, and tapes. */
 function sameMotion(o: Oracle, a: Effects, b: Effects): boolean {
-  if (speedOf(o, a) !== speedOf(o, b) || a.carryMove !== b.carryMove || a.firstMove !== b.firstMove || a.keepStart !== b.keepStart) return false;
+  if (speedOf(o, a) !== speedOf(o, b) || a.carryMove !== b.carryMove || a.firstMove !== b.firstMove) return false;
   for (let i = 0; i < a.tapes.length; i++) if (a.tapes[i] !== b.tapes[i]) return false;
   return true;
 }
 
 /** True when the k-th rewrite changes the Program's own speed, carry moves, tapes, or start. */
 export function moved(o: Oracle, k: number): boolean {
-  return !sameMotion(o, effects(o, k, true), effects(o, k + 1, true));
+  const a = effects(o, k, true);
+  const b = effects(o, k + 1, true);
+  return !sameMotion(o, a, b) || a.keepStart !== b.keepStart;
 }
 
 export function instructionCount(o: Oracle): number {
@@ -140,8 +142,9 @@ export function spentStates(o: Oracle): number {
   return spent;
 }
 
+/** True when the Program holds an instruction and the active Challenge does not fix it. */
 export function canRewrite(o: Oracle): boolean {
-  return o.active && o.limit && !o.closed && spentStates(o) > 0;
+  return o.active && o.limit && !o.closed && !fixedProgram(o) && spentStates(o) > 0;
 }
 
 /** Clears the Program, returns its States, and restarts the run; a Challenge stays entered. */
