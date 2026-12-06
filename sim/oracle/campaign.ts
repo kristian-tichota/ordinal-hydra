@@ -66,7 +66,7 @@ export function summary(c: number, o: Oracle, tries: Try[], farmBuild: readonly 
   const simple = plain.filter((x) => x.sec <= CAP);
   const timeOf = (p: readonly number[]): number => Math.min(Infinity, ...plain.filter((x) => x.p.join() === p.join()).map((x) => x.sec));
   const farmed = timeOf(farmBuild);
-  const full = hours(Math.min(Infinity, ...tries.filter((x) => x.how === "full Program").map((x) => x.sec)));
+  const full = hours(Math.min(Infinity, ...tries.filter((x) => x.full).map((x) => x.sec)));
   const goal = challengeGoal(o, c);
   return [
     `${name(c)} ${o.completions[c - 1] + 1} → ${goal ? ring(goal) : "?"} at ${total(o)} States: best ${build(best.p)} ${best.how} ${hours(best.sec)}`,
@@ -80,8 +80,8 @@ export function guards(steps: Step[]): string {
   const bad = steps
     .filter((s) => s.kind === "challenge")
     .flatMap((s) => {
-      const hits = s.tries.filter((x) => x.sec <= CAP && (x.how === "full Program" || (x.plain && x.p.join() === s.farm.join())));
-      return hits.length ? [`${name(s.c)} ${s.before.completions[s.c - 1] + 1} (${hits.map((x) => (x.how === "full Program" ? "full Program" : `farming ${build(x.p)}`)).join(", ")})`] : [];
+      const hits = s.tries.filter((x) => x.sec <= CAP && (x.full || (x.plain && x.p.join() === s.farm.join())));
+      return hits.length ? [`${name(s.c)} ${s.before.completions[s.c - 1] + 1} (${[...new Set(hits.map((x) => (x.full ? "full Program" : `farming ${build(x.p)}`)))].join(", ")})`] : [];
     });
   return `Farming build and full Program: ${bad.length ? `finish ${bad.join("; ")}` : "both fail every completion within 7 days"}`;
 }
@@ -108,19 +108,20 @@ export async function campaign(o0: Oracle, t0: number, log: (s: string) => void)
     if (f.sec !== Infinity) farmBuild = f.p;
     const rich = total(o) >= FULL;
     const cap = rich ? CAP : 1.1 * HOUR;
-    const ranked = (await Promise.all(open.map(async (c) => ({ c, tries: await estimate(c) })))).sort((a, b) => a.tries[0].sec - b.tries[0].sec);
+    const fair = (tries: Try[]): Try => tries.find((x) => !x.full || rich) ?? tries[0];
+    const ranked = (await Promise.all(open.map(async (c) => ({ c, tries: await estimate(c) })))).map((a) => ({ ...a, best: fair(a.tries) })).sort((a, b) => a.best.sec - b.best.sec);
     const pick = ranked[0];
-    if (pick && pick.tries[0].sec <= cap) {
+    if (pick && pick.best.sec <= cap) {
       const text = summary(pick.c, o, pick.tries, farmBuild);
       log(`  ${hours(t)}  ${text}`);
-      steps.push({ at: t, sec: pick.tries[0].sec, kind: "challenge", c: pick.c, before: clone(o), tries: pick.tries, farm: farmBuild, text });
-      t += pick.tries[0].sec;
-      o = pick.tries[0].o;
+      steps.push({ at: t, sec: pick.best.sec, kind: "challenge", c: pick.c, before: clone(o), tries: pick.tries, farm: farmBuild, text });
+      t += pick.best.sec;
+      o = pick.best.o;
       o.auto = true;
       continue;
     }
     if (f.sec === Infinity || (rich && o.halts >= ORACLE.haltNeeds.length)) {
-      log(`  stuck at ${hours(t)}: ${f.sec === Infinity ? "no Halt" : "the Program is full"}; best ${ranked.map((a) => `${name(a.c)} ${hours(a.tries[0].sec)}`).join(", ")}`);
+      log(`  stuck at ${hours(t)}: ${f.sec === Infinity ? "no Halt" : "the Program is full"}; best ${ranked.map((a) => `${name(a.c)} ${hours(a.best.sec)}`).join(", ")}`);
       break;
     }
     steps.push({ at: t, sec: f.sec, kind: "halt", c: 0, before: clone(o), tries: [], farm: f.p, text: "" });

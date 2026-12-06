@@ -18,6 +18,8 @@ export interface Try {
   o: Oracle;
   /** True for a build entered with autobuy on and no preparation or in-run move. */
   plain: boolean;
+  /** True for the full Program, granted the States it needs. */
+  full?: boolean;
 }
 
 /** A slice of one Challenge search, small enough for one worker. */
@@ -97,7 +99,7 @@ export function parts(o: Oracle, c: number, farm: readonly number[]): Part[] {
 /** Plays one try of Challenge c's next completion with Program p. */
 export function playTry(o0: Oracle, c: number, p: readonly number[], part: Omit<Part, "builds">, cap = CAP): Try[] {
   const o = part.rich ? { ...o0, states: o0.states + 45 } : o0;
-  const base = { p: p.slice(), freq: part.freq, tape: part.tape, plan: part.plan, plain: part.plan === 0 && part.freq < 0 && !part.rich };
+  const base = { p: p.slice(), freq: part.freq, tape: part.tape, plan: part.plan, plain: part.plan === 0 && part.freq < 0 && !part.rich, full: part.rich === true };
   const how = (h: string): string => `${part.rich ? "full Program " : ""}${part.tape > 0 ? `tape ${part.tape} ` : ""}${h}${freqText(part.freq)}`.trim();
   if (c === HALTING && part.plan === MOVE) return payPlans(o).map((plan) => ({ ...base, p: plan.enter, plain: false, how: planName(plan), ...payRun(o, plan, cap) }));
   if (c === CHAITIN) return [{ ...base, how: how("alone"), sec: collectTime(o, p, part.freq < 0), o }];
