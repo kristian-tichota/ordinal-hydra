@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LANDMARKS, ORACLE, ORACLE_RULES } from "../../src/config";
 import { startOracleDebug } from "../../src/game/debug";
-import { BANNED, BEAVER, CHAITIN, HALTING, JUMP, KOLMOGOROV, RECURSION, RUNNING, TIMED, UNPAID, atCeiling, banned, buyFreq, buyFreqMax, buyInstruction, canClose, canEnterChallenge, canHalt, canRewrite, checkChallenge, clash, close, closeWrites, effects, enterChallenge, exitChallenge, halt, haltNeed, limit, liveProgram, maxTape, oracleTerm, programCode, restartRun, retape, rewrite, ringRanks, runOracle, stalled, stepBudget, stepMachine, tapeRank, topLabel, unpaid, writeBudget } from "../../src/game/oracle";
+import { BANNED, BEAVER, CHAITIN, HALTING, JUMP, KOLMOGOROV, RECURSION, RUNNING, TIMED, UNPAID, atCeiling, banned, buyFreq, buyFreqMax, buyInstruction, canBuyFreq, canClose, canEnterChallenge, canHalt, canRewrite, checkChallenge, clash, close, closeWrites, effects, enterChallenge, exitChallenge, halt, haltNeed, limit, liveProgram, maxTape, oracleTerm, programCode, restartRun, retape, rewrite, ringRanks, runOracle, stalled, stepBudget, stepMachine, tapeRank, topLabel, unpaid, writeBudget } from "../../src/game/oracle";
 import { inOracle, inVerse } from "../../src/game/rules";
 import { type Oracle, deserialize, fresh, freshOracle, serialize } from "../../src/game/state";
 import { add, big, cmp, nat, normal, omega, psi } from "../../src/math/extended";
@@ -123,6 +123,8 @@ describe("challenges", () => {
     expect([o.runWrites, o.halted, unpaid(o)]).toEqual([1, RUNNING, true]);
     runOracle(o, DAY, true);
     expect([o.runWrites, o.halted]).toEqual([1, UNPAID]);
+    o.cycles = 1e6;
+    expect([canBuyFreq(o, 0), buyFreqMax(o), o.moves]).toEqual([false, 0, 0]);
     const only = machine([0, 2, 2], [1, 0, 0, 0, 0, 0], false, 30);
     enterChallenge(only, HALTING);
     only.cycles = 1e6;
@@ -231,8 +233,9 @@ describe("challenges", () => {
     enterChallenge(o, CHAITIN);
     runOracle(o, 10);
     expect(o.runCount).toBeGreaterThan(0);
-    expect(buyInstruction(o, 0)).toBe(true);
-    expect([o.runCount, o.cycles, o.counted]).toEqual([0, 0, []]);
+    const beforeBuy = ringRanks(o);
+    expect(buyInstruction(o, 1)).toBe(true);
+    expect([o.runCount, o.cycles, o.counted, o.seen]).toEqual([0, 0, [], beforeBuy]);
     rewrite(o);
     for (const col of [1, 1, 2, 2]) buyInstruction(o, col);
     runOracle(o, DAY, true);
@@ -484,6 +487,10 @@ describe("oracle saves", () => {
     const current = JSON.parse(serialize(s));
     current.oracle.alpha = ORACLE.marks[5];
     expect(deserialize(JSON.stringify(current)).oracle.alpha).toEqual(omega);
+    const corrupt = JSON.parse(serialize(s));
+    Object.assign(corrupt.oracle, { rules: ORACLE.rules, challenge: 99, tape: 2, ownTape: 2 });
+    const clamped = deserialize(JSON.stringify(corrupt)).oracle;
+    expect([clamped.challenge, clamped.tape, clamped.ownTape, topLabel(clamped)]).toEqual([0, ORACLE.tapeStart, ORACLE.tapeStart, omega]);
   });
 
   it("leaves a Challenge entered under rules 5 with its run restarted and every other field kept", () => {

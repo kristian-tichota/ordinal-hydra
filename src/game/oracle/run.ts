@@ -66,7 +66,7 @@ export function restartRun(o: Oracle): void {
   o.moves = 0;
   if (o.challenge === KOLMOGOROV) o.tape = programTape(o);
   else if (o.limit) {
-    o.tape = o.ownTape = Math.min(o.ownTape, maxTape(o));
+    o.tape = o.ownTape = Math.max(ORACLE.tapeStart, Math.min(o.ownTape, maxTape(o)));
     o.longest = Math.max(o.longest, o.tape);
   }
   o.alpha = o.limit ? startLabel(o) : ORACLE.topPlaceholder;
@@ -132,7 +132,7 @@ export function freqCost(o: Oracle, i: number, fx: Effects = effects(o)): number
 }
 
 export function canBuyFreq(o: Oracle, i: number): boolean {
-  return o.active && !o.closed && i === 0 && o.freq[0] < effects(o).freqCap && o.cycles >= freqCost(o, i);
+  return o.active && !o.closed && o.halted === RUNNING && i === 0 && o.freq[0] < effects(o).freqCap && o.cycles >= freqCost(o, i);
 }
 
 export function buyFreq(o: Oracle, i: number): boolean {
@@ -145,7 +145,7 @@ export function buyFreq(o: Oracle, i: number): boolean {
 
 /** Buys Ω₁ Frequency until none is affordable; counts as one Halting Problem purchase. */
 export function buyFreqMax(o: Oracle): number {
-  if (!o.active || o.closed) return 0;
+  if (!o.active || o.closed || o.halted !== RUNNING) return 0;
   const fx = effects(o);
   let bought = 0;
   for (let guard = 0; guard < 10_000; guard++) {

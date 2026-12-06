@@ -269,7 +269,10 @@ export function offline(s: State, now: number): number {
   const elapsed = Math.min(CORE.offlineCapMs, Math.max(0, now - s.lastTick));
   s.lastTick = now;
   if (elapsed < 1000 || !s.settings.offline) return 0;
-  if (inOracle(s) && s.oracle.limit) tape(s.oracle.tape);
+  if (inOracle(s) && s.oracle.limit) {
+    tape(s.oracle.tape);
+    if (s.oracle.ownTape !== s.oracle.tape) tape(s.oracle.ownTape);
+  }
   away(s, elapsed);
   return elapsed;
 }

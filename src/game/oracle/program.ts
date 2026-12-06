@@ -88,12 +88,17 @@ export function canBuyInstruction(o: Oracle, col: number): boolean {
 export function buyInstruction(o: Oracle, col: number): boolean {
   if (!canBuyInstruction(o, col)) return false;
   o.states -= instructionCost(o, col);
+  if (o.challenge === CHAITIN) {
+    record(o);
+    o.program[col]++;
+    restartRun(o);
+    return true;
+  }
   redial(o, () => {
     o.program[col]++;
     if (o.challenge === KOLMOGOROV) o.tape = programTape(o);
   });
   countMove(o, PAY_INSTRUCTION);
-  if (o.challenge === CHAITIN) restartRun(o);
   if (o.challenge === KOLMOGOROV && stepsLeft(o) <= 0) o.halted = TIMED;
   return true;
 }

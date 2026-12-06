@@ -75,9 +75,12 @@ const count = (v: unknown, max: number): number => Math.min(max, Math.max(0, Mat
 /** Leaves a Challenge entered under other rules, keeping every completion; true when the run restarts. */
 function settleRules(o: Record<string, unknown>): boolean {
   if (Array.isArray(o["program"])) o["program"] = [0, 1, 2].map((col) => count((o["program"] as unknown[])[col], 4));
-  if (o["rules"] === ORACLE.rules) return false;
+  const c = count(o["challenge"], ORACLE_CHALLENGES.length);
+  const bad = typeof o["challenge"] === "number" && o["challenge"] !== c;
+  o["challenge"] = bad ? 0 : c;
+  if (o["rules"] === ORACLE.rules) return bad;
   o["rules"] = ORACLE.rules;
-  if (o["closed"] === true || count(o["challenge"], ORACLE_CHALLENGES.length) === 0) return false;
+  if (o["closed"] === true || c === 0) return false;
   o["challenge"] = 0;
   return true;
 }
@@ -87,7 +90,7 @@ function keepTape(o: Record<string, unknown>): void {
   const tape = Number.isInteger(o["tape"]) ? count(o["tape"], ORACLE.maxTape) : 0;
   const challenge = count(o["challenge"], ORACLE_CHALLENGES.length);
   const own = Number.isInteger(o["ownTape"]) ? count(o["ownTape"], ORACLE.maxTape) : challenge === KOLMOGOROV ? 0 : tape;
-  if (!Number.isInteger(o["ownTape"])) o["ownTape"] = Math.max(ORACLE.tapeStart, tape);
+  o["ownTape"] = Math.max(ORACLE.tapeStart, Number.isInteger(o["ownTape"]) ? own : tape);
   o["longest"] = Math.max(ORACLE.tapeStart, count(o["longest"], ORACLE.maxTape), own);
 }
 
