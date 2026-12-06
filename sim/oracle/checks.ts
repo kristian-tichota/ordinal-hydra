@@ -1,5 +1,5 @@
 import { ORACLE_CHALLENGES } from "../../src/config";
-import { HALTING, JUMP, KOLMOGOROV, RECURSION } from "../../src/game/oracle";
+import { maxTape } from "../../src/game/oracle";
 import type { Oracle } from "../../src/game/state";
 import { type Try, playTry } from "./attempt";
 import { type Step, closing } from "./campaign";
@@ -20,17 +20,12 @@ export function bestReplay(o: Oracle, c: number, tries: Try[], farm: readonly nu
   return best;
 }
 
-/** Lowers Challenge x to level, moving the rest to Halt-only rewards at equal tape cap. */
-function substitute(o: Oracle, x: number, level: number, keep: number): Oracle | null {
+/** Lowers Challenge x to level while holding the machine's current tape cap. */
+function withoutReward(o: Oracle, x: number, level: number): Oracle {
   const y = clone(o);
-  let moved = y.completions[x - 1] - level;
+  y.longest = Math.max(y.longest, maxTape(o));
   y.completions[x - 1] = level;
-  for (const z of [JUMP, KOLMOGOROV, RECURSION, HALTING])
-    while (moved > 0 && z !== x && z !== keep && y.completions[z - 1] < 3 && (z === JUMP || z === KOLMOGOROV || y.completions[z - 1] >= 1)) {
-      y.completions[z - 1]++;
-      moved--;
-    }
-  return moved > 0 ? null : y;
+  return y;
 }
 
 /** True when some try finishes: the step's best tries replayed, then a full search. */
@@ -40,9 +35,9 @@ async function finishes(o: Oracle, c: number, step: Step): Promise<boolean> {
   return tries[0].sec <= CAP;
 }
 
-/** Lists the earlier rewards each completion needs, by substituting Halt-only rewards for them. */
+/** Lists the earlier rewards each completion needs, holding the tape cap fixed. */
 export async function needs(steps: Step[], log: (s: string) => void): Promise<void> {
-  log("\nDependencies (each completion searched again with another Challenge's last reward level swapped for Halt-only rewards at the same tape cap; listed when nothing finishes within 7 days):");
+  log("\nDependencies (each completion searched again with another Challenge's last reward level dropped at the same tape cap; listed when nothing finishes within 7 days):");
   const rows = await Promise.all(
     steps
       .filter((s) => s.kind === "challenge")
@@ -52,8 +47,8 @@ export async function needs(steps: Step[], log: (s: string) => void): Promise<vo
           ORACLE_CHALLENGES.map(async (_, i) => {
             const x = i + 1;
             if (x === step.c || o.completions[i] === 0) return "";
-            const y = substitute(o, x, o.completions[i] - 1, step.c);
-            return y && !(await finishes(y, step.c, step)) ? `${name(x)} ${o.completions[i]}` : "";
+            const y = withoutReward(o, x, o.completions[i] - 1);
+            return !(await finishes(y, step.c, step)) ? `${name(x)} ${o.completions[i]}` : "";
           }),
         );
         const need = out.filter((n) => n);
