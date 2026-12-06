@@ -6,10 +6,14 @@ import { base, psiMode } from "./ordinal";
 import { treeTierMult } from "./tree";
 import { austere, double, has, hasAleph, inChal, milestone } from "./status";
 
-function boosterBoost(s: State): number {
-  if (!has(s, 6)) return 1;
+/** Returns Booster upgrade 6's factor on Tier 1 and Tier 2, owned or not. */
+export function boosterFactor(s: State): number {
   const b = Math.max(boosters(s), 0);
   return Math.max(milestone(s, 12) ? 10 + COLLAPSE.boosterRoot * Math.sqrt(b) : 0, 10 + Math.pow(b, 0.9));
+}
+
+function boosterBoost(s: State): number {
+  return has(s, 6) ? boosterFactor(s) : 1;
 }
 
 export function quadrupler(s: State): number {

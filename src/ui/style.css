@@ -349,6 +349,10 @@ button.arm .cur,
   align-items: stretch;
 }
 
+.actions > .primary {
+  flex: 0 0 176px;
+}
+
 button {
   font: inherit;
   font-weight: 650;
@@ -1039,6 +1043,17 @@ button.menu[aria-expanded="true"] {
 
 .up b.wrap {
   white-space: normal;
+}
+
+.up .now {
+  display: block;
+  margin-top: 3px;
+  font-weight: 550;
+  color: var(--text);
+}
+
+.up.bought .now {
+  color: var(--on-fill);
 }
 
 .up .lv {

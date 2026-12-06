@@ -80,9 +80,9 @@ export function ordinalHtml(x: number, b: number): string {
   return psiOpHtml(x);
 }
 
-/** Formats OP past the ψ threshold as a ψ mark or a BHO multiple. */
-export function psiOpHtml(x: number): string {
-  return x > BHO * (1 + 1e-9) ? `BHO ×${fmt(x / BHO)}` : psiHtml(x);
+/** Formats OP past the ψ threshold as a ψ mark or a BHO multiple; slots past depth read "…". */
+export function psiOpHtml(x: number, depth = Infinity): string {
+  return x > BHO * (1 + 1e-9) ? `BHO ×${fmt(x / BHO)}` : psiHtml(x, depth);
 }
 
 /** Escapes text for use inside HTML markup. */

@@ -1,13 +1,13 @@
 import { KEY_UPGRADES, UPGRADES, type UpgradeSpec } from "../../config";
 import { canBoost, upgradeAvailable, upgradeVisible } from "../../game/actions";
-import { boostBulk, boostCost, boostMult, boosters, has, incrementyUnlocked, singLevel, spentBoosters, upgradeCost } from "../../game/rules";
+import { boostBulk, boostCost, boostMult, boosterFactor, boosters, has, incrementyUnlocked, singLevel, spentBoosters, tier2Speed, upgradeCost } from "../../game/rules";
 import type { State } from "../../game/state";
 import { type Confirm, RUN_RESET } from "../confirm";
 import type { Game } from "../contract";
 import { h, setClass, setHtml, setHtmlOf, setShown } from "../dom";
-import { ICON, boosterCost, fmt, psiOpHtml, shortHtml } from "../format";
+import { ICON, boosterCost, fmt, liveTimesHtml, psiOpHtml, shortHtml, speedHtml } from "../format";
 import { hint } from "../keys";
-import { type Upgrade, type View, glyphed, grid, line, lock, setUpgrade, upgrade } from "../kit";
+import { type Upgrade, type View, effectLine, glyphed, grid, line, lock, setUpgrade, upgrade } from "../kit";
 import { incrementyReady } from "../status";
 import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
@@ -17,6 +17,18 @@ const countHtml = (n: number): string => `<b>${shortHtml(n)}</b>`;
 const refundHtml = (spent: number): string => (spent > 0 ? `Refund · ${shortHtml(spent)}` : "Refund");
 
 const triangle = (n: number): number => (n * (n + 1)) / 2;
+
+interface Effect {
+  value: (s: State) => number;
+  html: (x: number) => string;
+}
+
+/** Live effects shown on Booster upgrades, by upgrade number. */
+const EFFECTS: Partial<Record<number, Effect>> = {
+  2: { value: tier2Speed, html: speedHtml },
+  3: { value: tier2Speed, html: speedHtml },
+  6: { value: boosterFactor, html: liveTimesHtml },
+};
 
 /** Returns what the next boost grants: Factor Boosts past Singularity 1, else Boosters. */
 function boostGain(s: State): number {
@@ -38,12 +50,13 @@ function upgradesView(game: Game, confirm: Confirm): View {
   const root = h("div");
   const cells = grid(root, 4);
   const guard = confirm.button("", { name: UPGRADES[KEY_UPGRADES.collapse - 1].text, act: () => game.buyUpgrade(KEY_UPGRADES.collapse), enabled: (s) => upgradeAvailable(s, KEY_UPGRADES.collapse) });
-  const ups = UPGRADES.map((spec, i): Upgrade & { discounted: boolean } => {
+  const ups = UPGRADES.map((spec, i): Upgrade & { discounted: boolean; effect: (Effect & { el: HTMLElement }) | undefined } => {
     const u = i + 1;
     const cell = upgrade(cells, spec.text, u === KEY_UPGRADES.collapse ? guard.el : () => game.buyUpgrade(u), () => priceHtml(spec));
     if (spec.locked) lock(cell);
     if (spec.free) cell.cost.classList.add("wrap");
-    return { ...cell, discounted: u % 4 === 1 && !spec.locked && !spec.free };
+    const effect = EFFECTS[u];
+    return { ...cell, discounted: u % 4 === 1 && !spec.locked && !spec.free, effect: effect && { ...effect, el: effectLine(cell) } };
   });
 
   return {
@@ -56,6 +69,7 @@ function upgradesView(game: Game, confirm: Confirm): View {
         setShown(cell.el, shown);
         if (!shown) continue;
         if (cell.discounted) setHtmlOf(cell.cost, upgradeCost(s, u), boosterCost);
+        if (cell.effect) setHtmlOf(cell.effect.el, cell.effect.value(s), cell.effect.html);
         setUpgrade(cell, upgradeAvailable(s, u), has(s, u));
       }
     },

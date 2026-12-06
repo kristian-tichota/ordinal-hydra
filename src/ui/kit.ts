@@ -132,6 +132,11 @@ export function upgrade(parent: HTMLElement, effect: string, act: (() => void) |
   return { el, cost, level };
 }
 
+/** Adds a live effect line above an upgrade's price. */
+export function effectLine(u: Upgrade): HTMLElement {
+  return u.el.insertBefore(h("span", "now"), u.cost);
+}
+
 /** Marks an upgrade as permanently unavailable. */
 export function lock(u: Upgrade): void {
   u.el.classList.add("locked");

@@ -20,7 +20,7 @@ const levelHtml = (x: number): string => `<b>${times(x)}</b>`;
 const quadText = (x: number): string => `Quadrupler ${times(x)}`;
 const dynamicText = (x: number): string => `Dynamic Factor ${times(x, 3)}`;
 const tierText = (x: number): string => `${ROUTES[ROUTE.dilation].name} ${times(x, 2)}`;
-const driftHtml = (x: number): string => `${x.toFixed(2)}/s`;
+const driftHtml = (x: number): string => `${x.toFixed(2)}/s until Tier 2`;
 
 /** Creates the Factors view: Tier 1 autoclickers, Factors, and Factor Shift. */
 function factorsView(game: Game): View {
