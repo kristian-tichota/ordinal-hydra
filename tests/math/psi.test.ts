@@ -96,9 +96,10 @@ describe("post-epsilon ordinals", () => {
     }
   });
 
-  it("labels ordinals past the BHO with Ordinal Markup's marks", () => {
+  it("labels ordinals past the BHO with Ordinal Markup's marks, holding at the last one", () => {
     const plain = (x: number) => psiHtml(BHO * x).replace(/<\/?su[pb]>/g, "");
-    expect([plain(1), plain(2), plain(86), plain(1e6)]).toEqual(["BHO", "ψ(Ω2Ω+ψ1(Ω2Ω))", "ψ(Ω2Ω+ψ1(Ω2Ω+ψ1(Ω2Ω)))", "Hacker Alert "]);
+    expect([plain(1), plain(2), plain(86)]).toEqual(["BHO", "ψ(Ω2Ω+ψ1(Ω2Ω))", "ψ(Ω2Ω+ψ1(Ω2Ω+ψ1(Ω2Ω)))"]);
+    expect(plain(1e6)).toBe(plain(721.95));
   });
 
   it("writes the Incrementyverse ordinal as Ordinal Markup does, rising to ψ(Ω₂Ω2) and Ω", () => {
