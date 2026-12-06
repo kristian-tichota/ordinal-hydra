@@ -114,7 +114,7 @@ export interface Oracle {
   limit: boolean;
   /** Label tape length s: the subscript walks L(s). */
   tape: number;
-  /** The player's tape length, kept while Kolmogorov Complexity or Turing Jump sets the run's. */
+  /** The player's tape length, kept while Kolmogorov Complexity sets the run's. */
   ownTape: number;
   /** Longest tape the player has used; the tape cap never falls below it. */
   longest: number;

@@ -1,7 +1,7 @@
 import { ORACLE, ORACLE_CHALLENGES, type PerkId, type Style } from "../config";
 import { type X, cmp } from "../math/extended";
 import { onTape } from "../math/tape";
-import { JUMP, KOLMOGOROV } from "./oracle/rules";
+import { KOLMOGOROV } from "./oracle/rules";
 import { baseLabels, restartRun } from "./oracle/run";
 import type { State } from "./state";
 
@@ -86,7 +86,7 @@ function settleRules(o: Record<string, unknown>): boolean {
 function keepTape(o: Record<string, unknown>): void {
   const tape = Number.isInteger(o["tape"]) ? count(o["tape"], ORACLE.maxTape) : 0;
   const challenge = count(o["challenge"], ORACLE_CHALLENGES.length);
-  const own = Number.isInteger(o["ownTape"]) ? count(o["ownTape"], ORACLE.maxTape) : challenge === KOLMOGOROV || challenge === JUMP ? 0 : tape;
+  const own = Number.isInteger(o["ownTape"]) ? count(o["ownTape"], ORACLE.maxTape) : challenge === KOLMOGOROV ? 0 : tape;
   if (!Number.isInteger(o["ownTape"])) o["ownTape"] = Math.max(ORACLE.tapeStart, tape);
   o["longest"] = Math.max(ORACLE.tapeStart, count(o["longest"], ORACLE.maxTape), own);
 }
