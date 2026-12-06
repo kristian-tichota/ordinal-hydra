@@ -117,3 +117,10 @@ export function addInPlace(a: Decimal, x: number): Decimal {
   if (a.layer === 1 && a.sign === 1 && a.mag > 0 && x >= 1 && x < Infinity) return addToLayerOne(a, x);
   return a.add(x);
 }
+
+/** Returns a dyadic rational as p/q in lowest terms. */
+export function dyadicText(x: number): string {
+  let q = 1;
+  while (q < 2 ** 52 && !Number.isInteger(x * q)) q *= 2;
+  return q === 1 ? String(x) : `${x * q}/${q}`;
+}

@@ -1,4 +1,5 @@
 import { type X, ONE, ZERO, add, big, nat, omega, psi } from "../math/extended";
+import { dyadicText } from "../math/magnitude";
 
 /** Returns the largest entry of the label tape L(s): ω, ψ(Ω), then ψ(Ω_c(s−2)). */
 const ceil = (s: number): X => (s <= 2 ? omega : [psi(ZERO, big(s === 3 ? ONE : ceil(s - 2)))]);
@@ -63,7 +64,7 @@ export const ORACLE = {
   limitStates: 4,
   cycleRing: 3,
   haltNeeds: [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6] as readonly number[],
-  rules: 4,
+  rules: 5,
   cap: 1e300,
 } as const;
 
@@ -78,7 +79,7 @@ export const ORACLE_RULES = {
   kolmogorovFixed: [true, false, false] as readonly boolean[],
   kolmogorovTime: [Infinity, 18, 26] as readonly number[],
   kolmogorovBare: [false, false, true] as readonly boolean[],
-  chaitinGoal: [5 / 8, 3 / 4, 1 / 4] as readonly number[],
+  chaitinGoal: [3 / 4, 5 / 8, 1 / 4] as readonly number[],
   chaitinBits: [1, 1, 1] as readonly number[],
   chaitinSteps: [Infinity, Infinity, 4096] as readonly number[],
   chaitinBare: [false, false, true] as readonly boolean[],
@@ -129,7 +130,7 @@ export interface OracleChallenge {
 
 const RECURSION_RULE = (steps: string, map: string): string => `The Program is fixed · ${steps}: each column takes ${map} (counts wrap past four) · a rewrite that changes the Program's own effect on Ω₁'s speed, a carry's moves, a tape, or where runs start halts the run; Challenge rewards never mask it`;
 const HALTING_RULE = "The Oracle predicts each subscript from the machine at the last one: a subscript written with Ω₁'s speed, every carry's moves, and every tape unchanged since then halts the run · no Challenge rewards";
-const CHAITIN_RULE = (goal: string): string => `A Program halts at its first subscript and the run restarts · Ω gains 2^−(n+1), n = instructions, unless a counted Program is a prefix of it or extends it · goal Ω ≥ ${goal}`;
+const CHAITIN_RULE = (k: number): string => `A Program halts at its first subscript and the run restarts · Ω gains 2^−(n+1), n = instructions, unless a counted Program is a prefix of it or extends it, or Ω would pass the goal · goal Ω = ${dyadicText(ORACLE_RULES.chaitinGoal[k])}`;
 const KOLMOGOROV_RULE = "The tape holds a cell per instruction, 4 to 10; one written in the run lengthens it in place";
 const FIXED_RULE = "The tape holds a cell per instruction, 4 to 10, and the Program is fixed for the run";
 const BEAVER_RULE = (k: number): string => `Ω₁ burns a unit of fuel per entry: ${ORACLE_RULES.beaverFuel[k].toLocaleString("en-US")} to start, +${ORACLE_RULES.beaverRefuel[k].toLocaleString("en-US")} per subscript written · at most ${ORACLE_RULES.beaverInstructions[k]} instructions, fixed for the run · Ω₁ keeps its tutorial speed · completes once the fuel runs out`;
@@ -168,7 +169,7 @@ export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
   },
   {
     name: "Chaitin's Ω",
-    rules: [CHAITIN_RULE("5/8"), CHAITIN_RULE("3/4"), `${CHAITIN_RULE("1/4")} · only a Program halting within 4,096 Ω₁ entries counts · no Challenge rewards`],
+    rules: [CHAITIN_RULE(0), CHAITIN_RULE(1), `${CHAITIN_RULE(2)} · only a Program halting within ${ORACLE_RULES.chaitinSteps[2].toLocaleString("en-US")} Ω₁ entries counts · no Challenge rewards`],
     rewards: ["Halting Problem: Ω's first bit passes one predicted subscript · Cycles ×10", "Halting Problem: two bits pass two · Cycles ×10", "Halting Problem: three bits pass three · Cycles ×10"],
     goals: [omega, omega, omega],
   },

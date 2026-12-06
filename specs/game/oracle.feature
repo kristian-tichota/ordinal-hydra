@@ -63,8 +63,8 @@ Feature: Oracle machine
 
   Scenario: Chaitin's Omega Kraft sum
     Given each halting Program adds 2^-(n+1) to Omega
-    When a counted Program is a prefix or an extension of it
-    Then it adds nothing, so only a prefix-free set of Programs reaches the threshold
+    When a counted Program is a prefix or an extension of it, or Omega would pass the goal
+    Then it adds nothing, so only a prefix-free set summing exactly to the goal completes
 
   Scenario: Closing the tape
     Given every Challenge is complete and the 10-cell tape stands at its ceiling

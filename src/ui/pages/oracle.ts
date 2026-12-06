@@ -2,6 +2,7 @@ import { COLUMNS, INSTRUCTIONS, INSTRUCTION_COSTS, ORACLE, ORACLE_CHALLENGES } f
 import * as oracle from "../../game/oracle";
 import type { Oracle, State } from "../../game/state";
 import { type X, bigText, html, labelHtml, omega as omegaLabel } from "../../math/extended";
+import { dyadicText } from "../../math/magnitude";
 import { ceiling, tape, tapeReady } from "../../math/tape";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
@@ -49,7 +50,7 @@ function runStatus(o: Oracle): string {
   if (c === 0) return "";
   if (o.halted > 0) return haltText(o);
   if (c === oracle.BEAVER) return `${fmt(oracle.fuelLeft(o))} Ω₁ entries of fuel left`;
-  if (c === oracle.CHAITIN) return `Ω = ${o.omega} of ${oracle.omegaGoal(o)} · ${o.counted.length} Program${o.counted.length === 1 ? "" : "s"} counted`;
+  if (c === oracle.CHAITIN) return `Ω = ${dyadicText(o.omega)} of ${dyadicText(oracle.omegaGoal(o))} · ${o.counted.length} Program${o.counted.length === 1 ? "" : "s"} counted`;
   if (c === oracle.HALTING) return `${o.moves > 0 ? "machine changed" : "machine as predicted"} · ${Math.max(0, o.completions[oracle.CHAITIN - 1] - o.passes)} passes from Ω left`;
   if (c === oracle.KOLMOGOROV) {
     const left = oracle.fuelLeft(o);
@@ -236,7 +237,7 @@ export function machineChallengesPage(game: Game, confirm: Confirm): Page {
         for (let j = 0; j < row.dots.length; j++) setClass(row.dots[j], "won", j < o.completions[i]);
         const spec = ORACLE_CHALLENGES[i];
         const at = Math.min(o.completions[i], spec.rules.length - 1);
-        setText(row.goal, goal === null ? "" : c === oracle.CHAITIN ? `→ Ω ≥ ${oracle.omegaGoal(o)}` : `→ ${bigText(goal)}`);
+        setText(row.goal, goal === null ? "" : c === oracle.CHAITIN ? `→ Ω = ${dyadicText(oracle.omegaGoal(o))}` : `→ ${bigText(goal)}`);
         setText(row.gain, goal === null ? "" : spec.rewards[o.completions[i]]);
         setText(row.rules, o.challenge === c && o.halted > 0 ? `${spec.rules[at]} · ${haltText(o)}` : spec.rules[at]);
         setShown(row.enter.el, o.challenge !== c);

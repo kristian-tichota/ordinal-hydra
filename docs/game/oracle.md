@@ -31,7 +31,7 @@ Three completions each; goals are subscripts, Chaitin's Ω's are Ω thresholds. 
 | Busy Beaver | Ω₁ burns fuel per entry and refuels per subscript written; at most 2, 4, 6 instructions, fixed for the run; completes once the fuel runs out | Ω₁ tape 0 cells; inner tapes stay 2 cells; top tape 2 cells |
 | Turing Jump | Ω₂ and Ω₃ (then Ω₂, then both) halt the run on the entry their ring last stood on in the previous run, on any entry if it never stood on one; the second needs a Turing Jump run as its oracle, the third a Turing Jump run its own oracle halted | Halts +1 each |
 | Kolmogorov Complexity | Tape = one cell per instruction (4 to 10); at most 2ˢ subscripts on s cells; Q4's start applies. First the Program is fixed; then an instruction written in the run lengthens the tape in place and Ω₁ stops after 2^(18−s), then 2^(26−s) entries in all | Halts +1; Halts +2; Halts +2 |
-| Chaitin's Ω | A Program halts at its first subscript; Ω gains 2^−(n+1), n = instructions, unless a counted Program is its prefix or extension; goals 5/8, 3/4, then 1/4 counting only halts within 4,096 Ω₁ entries | Halting Problem passes; Cycles ×10 each |
+| Chaitin's Ω | A Program halts at its first subscript; Ω gains 2^−(n+1), n = instructions, unless a counted Program is its prefix or extension or Ω would pass the goal; goals exactly 3/4, 5/8, then 1/4 counting only halts within 4,096 Ω₁ entries | Halting Problem passes; Cycles ×10 each |
 
 Real results behind the rules:
 - Halting Problem (Turing 1936): given a halting decider H, the diagonal machine D halts exactly when H says it will not, so no H exists; the run survives only by changing what the Oracle saw.
@@ -39,7 +39,7 @@ Real results behind the rules:
 - Busy Beaver (Radó 1962): BB(n) is the longest run of a halting n-state machine; the champion is the thriftiest machine that still halts, and thriftier ones run forever.
 - Turing Jump (Kleene–Post 1954): A′ is the halting problem relative to A; the forbidden entries come from the oracle run's content; a jump run its oracle halted is a member of A′, so the third computes relative to 0′.
 - Kolmogorov Complexity (Kolmogorov 1965, Levin 1973): fewer than 2ˢ descriptions are shorter than s; K(x | y) can be far below K(x); Levin's Kt charges length plus log₂ of time.
-- Chaitin's Ω (Chaitin 1975): Ω = Σ 2^−|p| over a prefix-free set of halting programs (Kraft); Ω's first n bits decide halting for programs of at most n bits.
+- Chaitin's Ω (Chaitin 1975): Ω = Σ 2^−|p| over a prefix-free set of halting programs (Kraft); Ω's first n bits decide halting for programs of at most n bits; each goal is an exact binary prefix, met by a prefix-free set with that expansion.
 
 ## Verification
 

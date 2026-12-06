@@ -68,12 +68,13 @@ function comparable(a: number, b: number): boolean {
   return le || ge;
 }
 
-/** Returns the halting Program's Ω weight: 2^−(n + 1), or 0 when prefix-related. */
+/** Returns the halting Program's Ω weight: 2^−(n + 1), or 0 when prefix-related or past the goal. */
 export function omegaWeight(o: Oracle): number {
   if (o.runCount > ORACLE_RULES.chaitinSteps[stage(o, CHAITIN)]) return 0;
   const code = programCode(o.program);
   for (const c of o.counted) if (comparable(c, code)) return 0;
-  return 2 ** -(ORACLE_RULES.chaitinBits[stage(o, CHAITIN)] * instructionCount(o) + 1);
+  const w = 2 ** -(ORACLE_RULES.chaitinBits[stage(o, CHAITIN)] * instructionCount(o) + 1);
+  return o.omega + w > omegaGoal(o) ? 0 : w;
 }
 
 /** Adds the halting Program to Chaitin's Ω when its weight is new. */

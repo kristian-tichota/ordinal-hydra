@@ -72,13 +72,13 @@ export interface Kraft {
   sec: number;
 }
 
-/** Finds the fastest antichains of halting Programs whose weights reach the goal, best first. */
+/** Finds the fastest antichains of halting Programs whose weights sum to the goal, best first. */
 export function kraftSets(items: { p: number[]; sec: number; weight: number }[], goal: number, keep = 12): Kraft[] {
   const pool = items.filter((x) => x.sec < Infinity && x.weight > 0).sort((a, b) => b.weight - a.weight || a.sec - b.sec);
   const out: Kraft[] = [];
   const pick: number[] = [];
   const walk = (from: number, weight: number, sec: number): void => {
-    if (weight >= goal) {
+    if (weight === goal) {
       out.push({ set: pick.map((k) => pool[k].p), weight, sec });
       return;
     }
@@ -86,7 +86,7 @@ export function kraftSets(items: { p: number[]; sec: number; weight: number }[],
     for (let k = from; k < pool.length; k++) rest += pool[k].weight;
     if (weight + rest < goal || out.length > 2000) return;
     for (let k = from; k < pool.length; k++) {
-      if (pick.some((j) => below(pool[j].p, pool[k].p))) continue;
+      if (weight + pool[k].weight > goal || pick.some((j) => below(pool[j].p, pool[k].p))) continue;
       pick.push(k);
       walk(k + 1, weight + pool[k].weight, sec + pool[k].sec);
       pick.pop();

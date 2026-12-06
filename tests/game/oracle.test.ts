@@ -222,7 +222,7 @@ describe("challenges", () => {
     expect([o.tape, topLabel(o), o.runWrites, writeBudget(o)]).toEqual([ORACLE.tapeStart + 1, alpha, 1, 2 ** (ORACLE.tapeStart + 1)]);
   });
 
-  it("adds 2^−(n+1) to Chaitin's Ω per halting Program unless a counted one is its prefix or extension", () => {
+  it("adds 2^−(n+1) to Chaitin's Ω per halting Program unless a counted one is its prefix or extension, or Ω would pass the goal", () => {
     const o = machine([0, 1, 0], NONE, true, 6);
     enterChallenge(o, CHAITIN);
     runOracle(o, 7200, true);
@@ -241,6 +241,16 @@ describe("challenges", () => {
     buyInstruction(o, 2);
     expect(play(o, 600)).toBeLessThan(DAY);
     expect([o.completions[CHAITIN - 1], o.challenge]).toEqual([1, 0]);
+    enterChallenge(o, CHAITIN);
+    for (const col of [0, 1, 2]) {
+      rewrite(o);
+      buyInstruction(o, col);
+      runOracle(o, 7200, true);
+    }
+    expect([o.omega, o.counted.length]).toEqual([1 / 2, 2]);
+    buyInstruction(o, 2);
+    expect(play(o, 600)).toBeLessThan(DAY);
+    expect(o.completions[CHAITIN - 1]).toBe(2);
   });
 
   it("completes a Challenge once and records it", () => {
