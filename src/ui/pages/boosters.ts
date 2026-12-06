@@ -5,7 +5,7 @@ import type { State } from "../../game/state";
 import { type Confirm, RUN_RESET } from "../confirm";
 import type { Game } from "../contract";
 import { h, setClass, setHtml, setHtmlOf, setShown } from "../dom";
-import { ICON, boosterCost, fmt, liveTimesHtml, psiOpHtml, shortHtml, speedHtml } from "../format";
+import { ICON, boosterCost, fmt, liveTimesHtml, psiOpHtml, shortHtml } from "../format";
 import { hint } from "../keys";
 import { type Upgrade, type View, effectLine, glyphed, grid, line, lock, setUpgrade, upgrade } from "../kit";
 import { incrementyReady } from "../status";
@@ -17,6 +17,7 @@ const countHtml = (n: number): string => `<b>${shortHtml(n)}</b>`;
 const refundHtml = (spent: number): string => (spent > 0 ? `Refund · ${shortHtml(spent)}` : "Refund");
 
 const triangle = (n: number): number => (n * (n + 1)) / 2;
+const rateHtml = (x: number): string => `${shortHtml(x)}<wbr>/s`;
 
 interface Effect {
   value: (s: State) => number;
@@ -25,8 +26,8 @@ interface Effect {
 
 /** Live effects shown on Booster upgrades, by upgrade number. */
 const EFFECTS: Partial<Record<number, Effect>> = {
-  2: { value: tier2Speed, html: speedHtml },
-  3: { value: tier2Speed, html: speedHtml },
+  2: { value: tier2Speed, html: rateHtml },
+  3: { value: tier2Speed, html: rateHtml },
   6: { value: boosterFactor, html: liveTimesHtml },
 };
 
