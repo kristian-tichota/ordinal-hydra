@@ -1,10 +1,9 @@
-import { INSTRUCTIONS, ORACLE, ORACLE_RULES, PAY_FREQUENCY, PAY_INSTRUCTION } from "../../src/config";
-import { HALTING, buyInstruction, challengeGoal, effects, enterChallenge, retape, runOracle, startLabel } from "../../src/game/oracle";
+import { ORACLE, ORACLE_RULES, PAY_FREQUENCY, PAY_INSTRUCTION } from "../../src/config";
+import { HALTING, LEVELS, buyInstruction, challengeGoal, effects, enterChallenge, retape, runOracle, startLabel } from "../../src/game/oracle";
 import type { Oracle } from "../../src/game/state";
 import { tapeFloor } from "../../src/math/tape";
 import { AUTO, CAP, type FreqPlan, build, clone, drive, spentOf, tapeFor, total, withProgram } from "./core";
 
-const LEVELS = INSTRUCTIONS[0].length + 1;
 const FREQS = ORACLE.freqCap + ORACLE.capStep + 4;
 const KEEP = 12;
 

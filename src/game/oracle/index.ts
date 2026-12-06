@@ -12,7 +12,7 @@ export type { OracleTick } from "./machine";
 export { atCeiling, atEnd, cyclesPerEntry, dialTurn, dialsOf, entryOf, growRing, nextLabel, oracleTerm, reach, ringLabel, ringRanks, ringSize, ringSpeed, stalled, stepMachine, tapeRank, topIndex, topLabel, usableOf } from "./machine";
 export type { Effects } from "./program";
 export { buyInstruction, canBuyInstruction, canEnterChallenge, canHalt, canRewrite, challengeGoal, checkChallenge, effects, enterChallenge, exitChallenge, halt, haltGain, haltNeed, instructionCost, instructionCount, rewrite, spentStates } from "./program";
-export { BANNED, BEAVER, CHAITIN, HALTING, JUMP, KOLMOGOROV, RECURSION, RUNNING, TIMED, UNPAID, banned, chaitinGoal, clash, inside, instructionCap, liveProgram, programCode, programOf, reference, stepBudget, stepsLeft, unpaid, writeBudget } from "./rules";
+export { BANNED, BEAVER, CHAITIN, HALTING, JUMP, KOLMOGOROV, LEVELS, RECURSION, RUNNING, TIMED, UNPAID, banned, chaitinGoal, clash, inside, instructionCap, liveProgram, programCode, programOf, reference, stepBudget, stepsLeft, unpaid, writeBudget } from "./rules";
 export { baseLabels, buyFreq, buyFreqMax, canBuyFreq, canClose, canLimit, canRetape, close, closeWrites, freqCost, limit, maxTape, programTape, restartRun, retape, startLabel, tapeFor, untilFreq } from "./run";
 export { landmarkAt, landmarkHtml } from "./landmarks";
 

@@ -1,7 +1,7 @@
+import { ORACLE, PAY_FREQUENCY } from "../../config";
 import { type X, cmp, omega } from "../../math/extended";
 import { ceiling, tape, tapeFloor, tapeReady } from "../../math/tape";
 import type { Oracle } from "../state";
-import { ORACLE, PAY_FREQUENCY } from "../../config";
 import { atCeiling, atEnd, nextLabel, ringRanks, ringSpeed } from "./machine";
 import { type Effects, effects, instructionCount } from "./program";
 import { JUMP, KOLMOGOROV, RUNNING, countMove, startClock } from "./rules";
