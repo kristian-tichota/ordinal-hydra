@@ -34,20 +34,20 @@ function taxOf(held: readonly number[], purse: Purse): number {
   return routes;
 }
 
-function rootCost(level: number): number {
+function rootCost(level: number, purse: Purse): number {
   let sum = 0;
-  for (let k = 0; k < level; k++) sum += ROOT.costs[k];
+  for (let k = 0; k < level; k++) sum += ROOT[purse][k];
   return sum;
 }
 
 /** Returns the Golden Apples held neither by the root nor by leaves. */
 export function apples(s: State): number {
-  return applesEarned(s) - rootCost(s.tree.root) - heldCost(s.tree.held, "apples");
+  return applesEarned(s) - rootCost(s.tree.root, "apples") - heldCost(s.tree.held, "apples");
 }
 
-/** Returns the Lemmas not held by leaves. */
+/** Returns the Lemmas held neither by the root nor by leaves. */
 export function lemmas(s: State): number {
-  return lemmasEarned(s) - heldCost(s.tree.held, "lemmas");
+  return lemmasEarned(s) - rootCost(s.tree.root, "lemmas") - heldCost(s.tree.held, "lemmas");
 }
 
 /** Whether leaf k of route r has support from the leaves below it. */
@@ -139,9 +139,19 @@ export function pickLeaf(s: State, r: number, k: number): boolean {
   return true;
 }
 
+/** Returns the next root level's price, or null at the last level. */
+export function rootPrice(s: State): { apples: number; lemmas: number } | null {
+  const n = s.tree.root;
+  return n < ROOT.apples.length ? { apples: ROOT.apples[n], lemmas: ROOT.lemmas[n] } : null;
+}
+
+export function canRaiseRoot(s: State): boolean {
+  const price = rootPrice(s);
+  return price !== null && apples(s) >= price.apples && lemmas(s) >= price.lemmas;
+}
+
 export function raiseRoot(s: State): boolean {
-  const cost = ROOT.costs[s.tree.root];
-  if (cost === undefined || apples(s) < cost) return false;
+  if (!canRaiseRoot(s)) return false;
   s.tree.root++;
   return true;
 }
