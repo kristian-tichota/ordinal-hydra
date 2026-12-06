@@ -348,12 +348,6 @@ function tick(o: Oracle, dt: number): void {
   if (o.challenge === BEAVER) o.clock = Math.max(0, o.clock - dt);
 }
 
-/** Ends a run whose Ω₁ steps ran out: Chaitin's Ω restarts it, others halt. */
-function outOfSteps(o: Oracle): void {
-  if (o.challenge === CHAITIN) restartRun(o);
-  else haltFor(o, TIMED);
-}
-
 /** Advances the machine sec seconds in event order; stops at halt, stall, goal, or write. */
 export function stepMachine(o: Oracle, sec: number, toWrite = false): OracleTick {
   TICK.carried = 0;
@@ -373,8 +367,8 @@ export function stepMachine(o: Oracle, sec: number, toWrite = false): OracleTick
     const need = toTop(o, ds, fx);
     const steps = stepsLeft(o);
     if (steps <= 0) {
-      outOfSteps(o);
-      continue;
+      haltFor(o, TIMED);
+      break;
     }
     const stop = Math.min(need, steps);
     const run = span(o, left);
@@ -406,6 +400,10 @@ export function stepMachine(o: Oracle, sec: number, toWrite = false): OracleTick
     const c = advance(o, ds, fx, stop);
     if (o.halted !== RUNNING) break;
     if (c > 0) topMoves(o, fx, c);
+    if (o.halted === RUNNING && !goalStands(o) && stepsLeft(o) <= 0) {
+      haltFor(o, TIMED);
+      break;
+    }
   }
   TICK.rest = left;
   return TICK;

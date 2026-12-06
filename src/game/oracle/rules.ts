@@ -87,12 +87,18 @@ export function chaitinGoal(o: Oracle): number {
   return ORACLE_RULES.chaitinGoal[stage(o, CHAITIN)];
 }
 
+/** Returns a Challenge completion's fixed Ω₁ step budget, or Infinity. */
+export function fixedStepBudget(c: number, k: number): number {
+  if (c === RECURSION) return ORACLE_RULES.recursionSteps[k];
+  if (c === CHAITIN) return ORACLE_RULES.chaitinSteps[k];
+  return Infinity;
+}
+
 /** Returns a run's Ω₁ step budget: Kolmogorov's 2^(k−cells), Recursion's or Chaitin's cap, else Infinity. */
 export function stepBudget(o: Oracle): number {
-  if (o.challenge === RECURSION) return ORACLE_RULES.recursionSteps[stage(o, RECURSION)];
+  if (o.challenge === 0) return Infinity;
   if (o.challenge === KOLMOGOROV) return 2 ** (ORACLE_RULES.kolmogorovSteps[stage(o, KOLMOGOROV)] - o.tape);
-  if (o.challenge === CHAITIN) return ORACLE_RULES.chaitinSteps[stage(o, CHAITIN)];
-  return Infinity;
+  return fixedStepBudget(o.challenge, stage(o, o.challenge));
 }
 
 /** Returns the Ω₁ steps left in the run's budget, or Infinity. */

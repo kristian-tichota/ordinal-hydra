@@ -59,7 +59,7 @@ function programName(p: readonly number[], gap = ""): string {
 
 /** Returns Challenge c's goal label at completion k: the goal and any Ω₁ step budget. */
 function goalHtml(c: number, k: number, goal: X): string {
-  const steps = c === oracle.RECURSION ? ORACLE_RULES.recursionSteps[k] : c === oracle.CHAITIN ? ORACLE_RULES.chaitinSteps[k] : Infinity;
+  const steps = oracle.fixedStepBudget(c, k);
   const within = Number.isFinite(steps) ? `within ${fmt(steps)} Ω₁ steps` : "";
   if (c === oracle.CHAITIN) return `→ ${ORACLE_RULES.chaitinGoal[k]} Programs${within && `<small>each ${within}</small>`}`;
   return `→ ${c === oracle.BEAVER ? "end at or past " : ""}${omega(goal)}${within && `<small>${within}</small>`}`;
@@ -77,7 +77,7 @@ function runStatus(o: Oracle): string {
   if (c === oracle.CHAITIN) {
     const code = oracle.programCode(o.program);
     const clash = oracle.clash(o);
-    const verdict = clash < 0 ? "new" : `${oracle.inside(code, clash) ? "inside" : "holds"} ${programName(oracle.programOf(clash))}`;
+    const verdict = clash < 0 ? "new" : clash === code ? "already collected" : `${oracle.inside(code, clash) ? "inside" : "holds"} ${programName(oracle.programOf(clash))}`;
     const steps = Number.isFinite(oracle.stepBudget(o)) ? ` · ${fmt(oracle.stepsLeft(o))} Ω₁ steps left` : "";
     const count = oracle.challengeGoal(o, c) === null ? "" : `${o.counted.length}/${oracle.chaitinGoal(o)} Programs · `;
     return `${count}this one: ${verdict}${steps}`;
