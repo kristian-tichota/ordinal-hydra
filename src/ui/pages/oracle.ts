@@ -162,7 +162,8 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
       setHtml(machine.value, `${omega(oracle.topLabel(o))}${challenge}`);
       setHtmlOf(cyclesAmt, o.cycles, fmt);
       setHtmlOf(cyclesRate, cycleMeter.rate, gainHtml);
-      setHtml(clockRow.value, `${fmt(oracle.ringSpeed(o, 0))} entries/s · level ${o.freq[0]}`);
+      const cap = oracle.effects(o).freqCap;
+      setHtml(clockRow.value, `${fmt(oracle.ringSpeed(o, 0))} entries/s · level ${o.freq[0]}${Number.isFinite(cap) ? `/${cap}` : ""}`);
       setHtmlOf(freqBtn, oracle.freqCost(o, 0), cyclesCost);
       setOff(freqBtn, !oracle.canBuyFreq(o, 0));
       setShown(autoBtn, o.limit);
@@ -217,7 +218,7 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
       rewriteBtn.update(s);
       setHtml(program.value, `${fmt(oracle.spentStates(o))} written`);
       setHtmlOf(statesRow.value, o.states, fmt);
-      const live = oracle.liveProgram(o);
+      const live = oracle.liveProgram(o).slice();
       for (let c = 0; c < COLUMNS.length; c++) {
         for (let r = 0; r < INSTRUCTION_COSTS.length; r++) {
           const cell = instr[c][r];
