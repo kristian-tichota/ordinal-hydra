@@ -124,7 +124,7 @@ export interface Oracle {
   seen: number[];
   /** Each inner ring's last non-empty rank in the current run. */
   trail: number[];
-  /** Turing Jump runs in a row ending with that run. */
+  /** Turing Jump runs in a row ending with that run; a completing run breaks the streak. */
   jumps: number;
   /** True when that run was a Turing Jump run its own oracle halted. */
   haltedJump: boolean;

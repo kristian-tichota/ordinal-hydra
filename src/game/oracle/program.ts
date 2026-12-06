@@ -215,15 +215,15 @@ export function exitChallenge(o: Oracle): boolean {
   return true;
 }
 
-/** Completes the active Challenge once its goal stands; returns it or 0. */
+/** Completes the active Challenge once its goal stands, recorded as a plain run; returns it or 0. */
 export function checkChallenge(o: Oracle): number {
   const c = o.challenge;
   if (c === 0) return 0;
   const goal = challengeGoal(o, c);
   if (goal === null || (c === CHAITIN ? o.omega < omegaGoal(o) : cmp(topLabel(o), goal) < 0) || (c === BEAVER && o.halted === 0) || (c === JUMP && !jumpReady(o))) return 0;
   o.completions[c - 1]++;
-  record(o);
   o.challenge = 0;
+  record(o);
   restartRun(o);
   return c;
 }

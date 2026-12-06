@@ -134,7 +134,7 @@ const CHAITIN_RULE = (k: number): string => `A Program halts at its first subscr
 const KOLMOGOROV_RULE = "The tape holds a cell per instruction, 4 to 10; one written in the run lengthens it in place";
 const FIXED_RULE = "The tape holds a cell per instruction, 4 to 10, and the Program is fixed for the run";
 const BEAVER_RULE = (k: number): string => `Ω₁ burns a unit of fuel per entry: ${ORACLE_RULES.beaverFuel[k].toLocaleString("en-US")} to start, +${ORACLE_RULES.beaverRefuel[k].toLocaleString("en-US")} per subscript written · at most ${ORACLE_RULES.beaverInstructions[k]} instructions, fixed for the run · Ω₁ keeps its tutorial speed · completes once the fuel runs out`;
-const JUMP_RULE = (rings: string, chain: string): string => `Oracle: the previous run · ${rings} halt the run on the last entry they stood on in the oracle, or on any entry if they never stood on one${chain} · no Challenge rewards`;
+const JUMP_RULE = (rings: string, they: string, chain: string): string => `Oracle: the previous run · ${rings} the run on the last place ${they} stood on in the oracle, or on any place if ${they} never stood on one${chain} · no Challenge rewards`;
 
 export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
   {
@@ -157,7 +157,7 @@ export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
   },
   {
     name: "Turing Jump",
-    rules: [JUMP_RULE("Ω₂ and Ω₃", ""), JUMP_RULE("Ω₂", " · completes only with a Turing Jump run as the oracle"), JUMP_RULE("Ω₂ and Ω₃", " · completes only with a Turing Jump run its own oracle halted as the oracle")],
+    rules: [JUMP_RULE("Ω₂ and Ω₃ halt", "they", ""), JUMP_RULE("Ω₂ halts", "it", " · completes only with a Turing Jump run as the oracle, not a completing one"), JUMP_RULE("Ω₂ and Ω₃ halt", "they", " · completes only with a Turing Jump run its own oracle halted as the oracle")],
     rewards: ["Halts +1 State", "Halts +1 State", "Halts +1 State"],
     goals: [p0(omega), MARKS[0], MARKS[1]],
   },

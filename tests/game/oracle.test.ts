@@ -170,7 +170,7 @@ describe("challenges", () => {
     expect([drains.sec, drains.o.halted, fuelLeft(drains.o)]).toEqual([Infinity, EMPTY, 0]);
   });
 
-  it("halts Turing Jump on the entry its oracle's ring last stood on, counts jumps, and asks the third for a halted jump", () => {
+  it("halts Turing Jump on the place its oracle's ring last stood on, counts jumps short of completion, and asks the third for a halted jump", () => {
     const o = machine([0, 1, 2]);
     runOracle(o, 3600, true);
     const trail = o.trail.slice();
@@ -199,6 +199,11 @@ describe("challenges", () => {
     third.halted = DIAGONAL;
     restartRun(third);
     expect([third.jumps, third.haltedJump, jumpReady(third)]).toEqual([2, true, true]);
+    const first = machine([0, 1, 2]);
+    first.seen = [0, 99, 99];
+    enterChallenge(first, JUMP);
+    expect(play(first, 600)).toBeLessThan(DAY);
+    expect([first.completions[JUMP - 1], first.jumps, first.seen[2] < 99]).toEqual([1, 0, true]);
   });
 
   it("fixes the first Kolmogorov Complexity Program, reaching the goal on 5 cells only from Q4's start", () => {

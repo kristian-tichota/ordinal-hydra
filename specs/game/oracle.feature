@@ -52,9 +52,9 @@ Feature: Oracle machine
     Then it halts between the goal and the tape's ceiling, while thriftier machines run on to the ceiling
 
   Scenario: Turing Jump relative to an oracle run
-    Given the previous run left the entries its rings last stood on
-    When a Turing Jump ring rests on its oracle's entry, or on any entry after an empty oracle
-    Then the run halts; the second completion needs a Turing Jump run as its oracle, the third one its own oracle halted
+    Given the previous run left the places its rings last stood on
+    When a Turing Jump ring rests on its oracle's place, or on any place after an empty oracle
+    Then the run halts; the second completion needs a Turing Jump run short of completion as its oracle, the third one its own oracle halted
 
   Scenario: Kolmogorov Complexity conditional description
     Given the first Kolmogorov Program is fixed and writes at most 2^s subscripts on s cells
