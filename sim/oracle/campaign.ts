@@ -1,5 +1,5 @@
 import { ORACLE, ORACLE_CHALLENGES } from "../../src/config";
-import { canClose, canHalt, challengeGoal, close, halt, haltNeed, maxTape, retape } from "../../src/game/oracle";
+import { HALTING, canClose, canHalt, challengeGoal, close, halt, haltNeed, maxTape, retape } from "../../src/game/oracle";
 import type { Oracle } from "../../src/game/state";
 import type { Try } from "./attempt";
 import { CAP, FULL, build, builds, clone, climb, hours, mark, name, play, ring, spentOf, tapeFor, total, withProgram } from "./core";
@@ -77,13 +77,21 @@ export function summary(c: number, o: Oracle, tries: Try[], farmBuild: readonly 
 
 /** Lists the completions the farming build, entered plainly, or the full Program finishes. */
 export function guards(steps: Step[]): string {
+  const noted: string[] = [];
   const bad = steps
     .filter((s) => s.kind === "challenge")
     .flatMap((s) => {
       const hits = s.tries.filter((x) => x.sec <= CAP && (x.full || (x.plain && x.p.join() === s.farm.join())));
-      return hits.length ? [`${name(s.c)} ${s.before.completions[s.c - 1] + 1} (${[...new Set(hits.map((x) => (x.full ? "full Program" : `farming ${build(x.p)}`)))].join(", ")})`] : [];
+      if (!hits.length) return [];
+      const manualHp3 = s.c === HALTING && s.before.completions[HALTING - 1] === 2 && hits.every((x) => x.full && !x.plain);
+      if (manualHp3) {
+        noted.push(`${name(s.c)} 3 (${hours(Math.min(...hits.map((x) => x.sec)))} with manual Frequency buys)`);
+        return [];
+      }
+      return [`${name(s.c)} ${s.before.completions[s.c - 1] + 1} (${[...new Set(hits.map((x) => (x.full ? "full Program" : `farming ${build(x.p)}`)))].join(", ")})`];
     });
-  return `Farming build and full Program: ${bad.length ? `finish ${bad.join("; ")}` : "both fail every completion within 7 days"}`;
+  const tail = noted.length ? `; accepted by rule: ${noted.join("; ")}` : "";
+  return `Farming build and full Program: ${bad.length ? `finish ${bad.join("; ")}` : "both fail every completion within 7 days"}${tail}`;
 }
 
 const signature = (o: Oracle): string => `${o.completions.join("")}:${total(o)}:${o.seen}:${o.jumpSeen}:${o.haltSeen}`;

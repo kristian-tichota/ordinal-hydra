@@ -1,10 +1,10 @@
-import { ORACLE, ORACLE_RULES, PAY_FREQUENCY, PAY_INSTRUCTION } from "../../src/config";
+import { ORACLE, ORACLE_CHALLENGES, ORACLE_RULES, PAY_FREQUENCY, PAY_INSTRUCTION } from "../../src/config";
 import { HALTING, LEVELS, buyInstruction, challengeGoal, effects, enterChallenge, retape, runOracle, startLabel } from "../../src/game/oracle";
 import type { Oracle } from "../../src/game/state";
 import { tapeFloor } from "../../src/math/tape";
 import { AUTO, CAP, type FreqPlan, build, clone, drive, spentOf, tapeFor, total, withProgram } from "./core";
 
-const FREQS = ORACLE.freqCap + ORACLE.capStep + 4;
+const FREQS = ORACLE.freqCap + ORACLE.capStep + ORACLE_CHALLENGES.flatMap((c) => c.rewards).reduce((s, r) => s + (r.kind === "freqCap" ? r.n : 0), 0) + 2;
 const KEEP = 12;
 
 /** One Halting Problem purchase plan: the entry build, then each subscript's build and Frequency level. */
@@ -47,7 +47,7 @@ export function haltingWrites(o: Oracle): { s: number; n: number } {
 }
 
 /** Finds the fastest purchase plans by dynamic programming over build and Frequency level per subscript. */
-export function payPlans(o: Oracle): PayPlan[] {
+export function payPlans(o: Oracle, enter?: readonly number[]): PayPlan[] {
   const { n } = haltingWrites(o);
   if (!Number.isFinite(n)) return [];
   const pays = ORACLE_RULES.haltingPays[Math.min(2, o.completions[HALTING - 1])];
@@ -57,7 +57,11 @@ export function payPlans(o: Oracle): PayPlan[] {
   const { times, caps } = subscriptTimes(o);
   type Node = { t: number; path: { p: number[]; f: number }[]; enter: number[] };
   let layer = new Map<number, Node>();
-  for (let w = 0; w < LEVELS; w++) for (let m = 0; m < LEVELS; m++) for (let q = 0; q < LEVELS; q++) if (spentOf([w, m, q]) <= budget) layer.set(key([w, m, q], 0), { t: 0, path: [], enter: [w, m, q] });
+  if (enter) {
+    if (spentOf(enter) <= budget) layer.set(key(enter, 0), { t: 0, path: [], enter: enter.slice() });
+  } else {
+    for (let w = 0; w < LEVELS; w++) for (let m = 0; m < LEVELS; m++) for (let q = 0; q < LEVELS; q++) if (spentOf([w, m, q]) <= budget) layer.set(key([w, m, q], 0), { t: 0, path: [], enter: [w, m, q] });
+  }
   for (let j = 0; j < n; j++) {
     const next = new Map<number, Node>();
     for (const [k, v] of layer) {

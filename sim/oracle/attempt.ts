@@ -91,8 +91,12 @@ export function parts(o: Oracle, c: number, farm: readonly number[]): Part[] {
     }
     if (c === JUMP) for (const freq of [-1, 0]) add(all, freq, tape, MOVE);
   }
-  if (c === HALTING) out.push({ builds: [[0, 0, 0]], freq: -1, tape: 0, plan: MOVE, farm: farm.slice() });
-  if (c !== CHAITIN) out.push({ builds: [[4, 4, 4]], freq: -1, tape: tapesFor(o, c)[0] ?? 0, plan: 0, farm: farm.slice(), rich: true });
+  if (c === HALTING) {
+    out.push({ builds: [[0, 0, 0]], freq: -1, tape: 0, plan: MOVE, farm: farm.slice() });
+    out.push({ builds: [[4, 4, 4]], freq: -1, tape: 0, plan: MOVE, farm: farm.slice(), rich: true });
+  } else if (c !== CHAITIN) {
+    out.push({ builds: [[4, 4, 4]], freq: -1, tape: tapesFor(o, c)[0] ?? 0, plan: 0, farm: farm.slice(), rich: true });
+  }
   return out;
 }
 
@@ -101,7 +105,7 @@ export function playTry(o0: Oracle, c: number, p: readonly number[], part: Omit<
   const o = part.rich ? { ...o0, states: o0.states + 45 } : o0;
   const base = { p: p.slice(), freq: part.freq, tape: part.tape, plan: part.plan, plain: part.plan === 0 && part.freq < 0 && !part.rich, full: part.rich === true };
   const how = (h: string): string => `${part.rich ? "full Program " : ""}${part.tape > 0 ? `tape ${part.tape} ` : ""}${h}${freqText(part.freq)}`.trim();
-  if (c === HALTING && part.plan === MOVE) return payPlans(o).map((plan) => ({ ...base, p: plan.enter, plain: false, how: planName(plan), ...payRun(o, plan, cap) }));
+  if (c === HALTING && part.plan === MOVE) return payPlans(o, part.rich ? p : undefined).map((plan) => ({ ...base, p: plan.enter, plain: false, how: how(planName(plan)), ...payRun(o, plan, cap) }));
   if (c === CHAITIN) return [{ ...base, how: how("alone"), sec: collectTime(o, p, part.freq < 0), o }];
   if (c === JUMP && part.plan === MOVE)
     return references(o).map((ref) => {
