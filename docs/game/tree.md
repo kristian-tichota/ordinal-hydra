@@ -4,7 +4,7 @@ Golden Apples from the Arena and Lemmas from puzzles buy leaves of one shared tr
 
 ## Structure
 
-- The root raises the clock by a whole factor per level and costs Golden Apples only, without tax.
+- The root raises the clock by a whole factor per level, without tax. Its first four levels cost Golden Apples; its last two also cost Lemmas and take exactly what one full route leaves of the full supply.
 - Each of four routes has three layers and a top. A layer holds one Golden Apple leaf and one Lemma leaf; it opens once the layer below holds a leaf. In Recurrence, Fixed Point, and Induction the first Lemma leaf also needs the first Apple leaf, since their Lemma leaves refine that leaf. The top needs both leaves of the third layer and costs both currencies.
 - Tax: the held cost of a currency is its base cost times the number of routes that hold that currency. The full supply reaches one top; two routes stop near the third layer.
 - Removing a leaf also removes the leaves that lose support, returns the currency at once, and resets the run: a Factor Shift reset for layer 1, a Factor Boost reset for layers 2 and 3, a Collapse reset for the top, capped at the largest reset reached. Inside the Incrementyverse, any removal resets only the Incrementyverse ordinal. A route change right after a natural reset or a Fractal Shift is therefore nearly free.

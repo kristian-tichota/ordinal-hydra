@@ -1,4 +1,4 @@
-import { ROOT } from "../src/config";
+import { CLOCK_BASE } from "../src/config";
 import { ACTIVE, DAILY } from "./bot/habits";
 import { Player } from "./bot/player";
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
@@ -22,7 +22,7 @@ if (om) {
   const blank = fresh();
   start.arena = blank.arena;
   start.puzzles = blank.puzzles;
-  start.tree.root = ROOT.costs.length;
+  start.tree.root = Math.round(1 / CLOCK_BASE) - 1;
 }
 const puzzles = !om && !args.includes("--no-puzzles");
 const player = new Player({ ...habits, arena: !om && !args.includes("--no-arena"), tuned: !casual, duelEveryMs: casual ? 120_000 : habits.duelEveryMs, plan, puzzleMs: puzzles ? habits.puzzleMs : Infinity }, !args.includes("--quiet"), start);

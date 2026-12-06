@@ -1,4 +1,4 @@
-import { KEY_UPGRADES, LEAVES, ROUTE, ROUTES, TOP } from "../../src/config";
+import { KEY_UPGRADES, LEAVES, ROOT, ROUTE, ROUTES, TOP } from "../../src/config";
 import { has, holds, inVerse, topLayer } from "../../src/game/rules";
 import type { State } from "../../src/game/state";
 import { RESET, pickLeaf, pickReset, placeLeaf, raiseRoot } from "../../src/game/tree";
@@ -69,7 +69,7 @@ export class TreePolicy {
 
   step(s: State): void {
     this.watch(s);
-    while (raiseRoot(s));
+    while (ROOT.lemmas[s.tree.root] === 0 && raiseRoot(s));
     const plan = this.plan(s);
     if (samePlan(plan, this.held)) this.wantedAt = s.playedMs;
     else if (this.cheap(s, plan) || (s.playedMs - this.wantedAt > IMPATIENT_MS && this.reset(s, plan) < RESET.collapse)) {
@@ -77,7 +77,9 @@ export class TreePolicy {
       this.journal.note(s.playedMs, "tree", `apples ${plan.apples.map((r) => ROUTES[r].name).join("+") || "-"} · lemmas ${plan.lemmas.map((r) => ROUTES[r].name).join("+") || "-"}`);
       this.held = plan;
     }
-    for (const r of new Set([...this.held.apples, ...this.held.lemmas])) for (let k = 0; k < LEAVES; k++) if (!holds(s, r, k) && keeps(this.held, r, k)) placeLeaf(s, r, k);
+    let full = true;
+    for (const r of new Set([...this.held.apples, ...this.held.lemmas])) for (let k = 0; k < LEAVES; k++) if (!holds(s, r, k) && keeps(this.held, r, k)) full = placeLeaf(s, r, k) && full;
+    if (full) while (raiseRoot(s));
   }
 
   /** Returns the reset that leaving the held routes for a plan causes, or 0. */

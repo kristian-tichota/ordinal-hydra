@@ -25,9 +25,11 @@ function rich(): State {
 const routeCost = (purse: "apples" | "lemmas"): number => ROUTES[0].leaves.reduce((sum, l) => sum + l[purse], 0);
 
 describe("tree", () => {
-  it("lets one route reach its top but never two", () => {
+  it("lets one route reach its top but never two, and the root take exactly the rest", () => {
     const s = rich();
-    const root = ROOT.costs.reduce((a, b) => a + b, 0);
+    const root = ROOT.apples.reduce((a: number, b) => a + b, 0);
+    expect(applesEarned(s) - routeCost("apples") - root).toBe(0);
+    expect(lemmasEarned(s) - routeCost("lemmas") - ROOT.lemmas.reduce((a: number, b) => a + b, 0)).toBe(0);
     for (const purse of ["apples", "lemmas"] as const) for (const r of ROUTES) expect(r.leaves.reduce((sum, l) => sum + l[purse], 0)).toBe(routeCost(purse));
     expect(applesEarned(s)).toBeGreaterThanOrEqual(routeCost("apples") + root);
     expect(lemmasEarned(s)).toBeGreaterThanOrEqual(routeCost("lemmas"));
@@ -87,7 +89,7 @@ describe("tree", () => {
 
   it("raises the clock by the root and Dilation", () => {
     const s = rich();
-    for (let i = 0; i < ROOT.costs.length; i++) raiseRoot(s);
+    while (ROOT.lemmas[s.tree.root] === 0) raiseRoot(s);
     expect(clockSpeed(s)).toBeCloseTo(0.2 * 5, 9);
     placeLeaf(s, D, 0);
     placeLeaf(s, D, 1);
@@ -98,6 +100,8 @@ describe("tree", () => {
     for (const k of [2, 3, 4, 5, TOP]) placeLeaf(s, D, k);
     const d = TREE.dilation;
     expect(clockSpeed(s)).toBeCloseTo(d.clock ** 2 * d.flat * d.outside * d.perLeaf ** LEAVES, 9);
+    expect([raiseRoot(s), raiseRoot(s), raiseRoot(s), apples(s), lemmas(s)]).toEqual([true, true, false, 0, 0]);
+    expect(clockSpeed(s)).toBeCloseTo((7 / 5) * d.clock ** 2 * d.flat * d.outside * d.perLeaf ** LEAVES, 9);
   });
 
   it("speeds Recurrence while a run is below the last run's peak", () => {
