@@ -1,7 +1,7 @@
 import { COLUMNS, INSTRUCTIONS, INSTRUCTION_COSTS, ORACLE, ORACLE_CHALLENGES, ORACLE_RULES } from "../../config";
 import * as oracle from "../../game/oracle";
 import type { Oracle, State } from "../../game/state";
-import { type X, html, labelHtml, omega as omegaLabel } from "../../math/extended";
+import { type X, cmp, html, labelHtml, omega as omegaLabel } from "../../math/extended";
 import { ceiling, tape, tapeReady } from "../../math/tape";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
@@ -12,7 +12,7 @@ import type { Page } from "../tabs";
 
 const RATE_KEEP = 0.85;
 const HALTED = ["", "halted: a ring stood on its banned place", "halted: Ω₁ is out of steps", "halted: no purchase before this subscript"];
-const ENDED = "halted: the run ended before the goal";
+const ENDED = "halted: the run ended";
 const omega = (v: X): string => (labelHtml(v) === "1" ? "Ω" : `Ω<sub>${labelHtml(v)}</sub>`);
 const cyclesCost = (x: number): string => `${ICON.cycles}${fmt(x)}`;
 const RUN = "Cycles, Frequency, and the rings past Ωω";
@@ -40,7 +40,16 @@ interface RingRow {
 
 /** Returns why the active run halted, in its Challenge's words. */
 function haltText(o: Oracle): string {
-  return o.halted === oracle.TIMED && o.challenge === oracle.BEAVER ? ENDED : HALTED[o.halted];
+  if (o.halted !== oracle.TIMED || o.challenge !== oracle.BEAVER) return HALTED[o.halted];
+  return oracle.challengeGoal(o, oracle.BEAVER) === null ? ENDED : `${ENDED} before the goal`;
+}
+
+/** Returns Busy Beaver's readout: the clock, the goal passed, or a full tape's frozen clock. */
+function beaverStatus(o: Oracle): string {
+  if (oracle.stalled(o)) return "tape full: clock stopped";
+  const goal = oracle.challengeGoal(o, oracle.BEAVER);
+  const left = `${fmt(Math.ceil(o.clock))} s`;
+  return goal !== null && cmp(oracle.topLabel(o), goal) >= 0 ? `past the goal: completes when the run ends in ${left}` : `run ends in ${left}`;
 }
 
 /** Names a Program by its instructions, W1M2 style. */
@@ -52,7 +61,8 @@ function programName(p: readonly number[], gap = ""): string {
 function goalHtml(c: number, k: number, goal: X): string {
   const steps = c === oracle.RECURSION ? ORACLE_RULES.recursionSteps[k] : c === oracle.CHAITIN ? ORACLE_RULES.chaitinSteps[k] : Infinity;
   const within = Number.isFinite(steps) ? ` within ${fmt(steps)} Ω₁ steps` : "";
-  return c === oracle.CHAITIN ? `→ ${ORACLE_RULES.chaitinGoal[k]} Programs${within && `, each${within}`}` : `→ ${omega(goal)}${within}`;
+  if (c === oracle.CHAITIN) return `→ ${ORACLE_RULES.chaitinGoal[k]} Programs${within && `, each${within}`}`;
+  return `→ ${c === oracle.BEAVER ? "end at or past " : ""}${omega(goal)}${within}`;
 }
 
 /** Returns the active Challenge's live readout, or why its run halted. */
@@ -62,7 +72,7 @@ function runStatus(o: Oracle): string {
   if (o.halted > 0) return haltText(o);
   if (c === oracle.HALTING) return `next subscript: ${oracle.unpaid(o) ? "halts" : "allowed"}`;
   if (c === oracle.RECURSION) return `next subscript: ${programName(oracle.liveProgram(o, o.runWrites + 1), " ")} · ${fmt(oracle.stepsLeft(o))} Ω₁ steps left`;
-  if (c === oracle.BEAVER) return `run ends in ${fmt(Math.ceil(o.clock))} s`;
+  if (c === oracle.BEAVER) return beaverStatus(o);
   if (c === oracle.KOLMOGOROV) return Number.isFinite(oracle.writeBudget(o)) ? `${o.runWrites}/${fmt(oracle.writeBudget(o))} subscripts` : `${fmt(oracle.stepsLeft(o))} Ω₁ steps left`;
   if (c === oracle.CHAITIN) {
     const code = oracle.programCode(o.program);
