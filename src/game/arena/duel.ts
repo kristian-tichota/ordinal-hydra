@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { type ClassId, type Gate, type Lesson, OPPONENTS, type OpponentSpec, PERKS, type PerkId, REST_CAP_MS, REST_MS, type Style, type TierGoal, type TierSpec } from "../../config";
+import { type ClassId, type Gate, type Lesson, OPPONENTS, type OpponentSpec, PERKS, PSI_LEVEL, type PerkId, REST_CAP_MS, REST_MS, type Style, type TierGoal, type TierSpec } from "../../config";
 import { type Fighter, type Rules, type Strength, cmpStrength, evaluate, prepare } from "../../math/battle";
 import { omegaPow, parseOrd } from "../../math/ordinal";
 import { psiMode } from "../rules";
@@ -18,9 +18,9 @@ export function goalStrength(goal: TierGoal): Strength {
   return out;
 }
 
-/** Whether the main game has reached the ψ scale. */
+/** Whether the main game is on, or once reached, the ψ scale. */
 function psiOpen(s: State): boolean {
-  return s.collapse.unlocked || psiMode(s);
+  return s.collapse.unlocked || psiMode(s) || s.records.bestLevel >= PSI_LEVEL;
 }
 
 export function gateMet(s: State, gate: Gate): boolean {

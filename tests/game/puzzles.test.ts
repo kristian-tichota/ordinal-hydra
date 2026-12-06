@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PUZZLES, type PuzzleSpec } from "../../src/config";
+import { PSI_LEVEL, PUZZLES, type PuzzleSpec } from "../../src/config";
 import { type Goal, type Move, type Pos, begin, goalOf, moves, play, slain, startPos, total, wonPos } from "../../src/game/puzzles/position";
 import { nextPuzzle, puzzleOpen, puzzleShown } from "../../src/game/puzzles/progress";
 import { type Run, enter, freeze, reply, sing, sit, strike, undo } from "../../src/game/puzzles/run";
@@ -229,6 +229,9 @@ describe("Puzzles", () => {
     expect(open()).toContain("arms-d");
     s.puzzles.push("exact-b");
     expect(puzzleOpen(s, PUZZLES.find((p) => p.id === "most-1")!)).toBe(false);
+    s.records.bestLevel = PSI_LEVEL;
+    expect(puzzleOpen(s, PUZZLES.find((p) => p.id === "most-1")!)).toBe(true);
+    s.records.bestLevel = 0;
     s.collapse.unlocked = true;
     expect(puzzleOpen(s, PUZZLES.find((p) => p.id === "most-1")!)).toBe(true);
     expect(shown()).toContain("portal-1");
