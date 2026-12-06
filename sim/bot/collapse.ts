@@ -1,8 +1,8 @@
 import Decimal from "break_eternity.js";
 import { ALEPH_UPGRADES, BASELESS, COLLAPSE, KEY_UPGRADES, UPGRADES } from "../../src/config";
-import { buyUpgrade, canCollapse, collapse, refund, upgradeAvailable } from "../../src/game/actions";
+import { buyUpgrade, canCollapse, collapse, upgradeAvailable } from "../../src/game/actions";
 import { alephAvailable, alephVisible, assign, boostRate, buyAleph, buyAutoprestiger, buyOmega, canDistribute, distribute, maxAutoprestigers } from "../../src/game/collapse";
-import { baselessLevel, boostMult, boosters, cardExponent, completionSum, hadFunction, has, hasAleph, milestone, sluggish, spentBoosters, treeCardinalMult } from "../../src/game/rules";
+import { baselessLevel, boostMult, cardExponent, completionSum, hadFunction, has, hasAleph, milestone, sluggish, treeCardinalMult } from "../../src/game/rules";
 import { functionsUnlocked, singularityCost, singularityUnlocked } from "../../src/game/singularity";
 import type { State } from "../../src/game/state";
 import type { Journal } from "./journal";
@@ -71,11 +71,7 @@ export class CollapsePolicy {
   /** Collapses for the first time as soon as Booster upgrade 16 is affordable. */
   first(s: State): boolean {
     if (s.collapse.unlocked || has(s, FIRST)) return false;
-    if (!upgradeAvailable(s, FIRST)) {
-      if (completionSum(s) < (UPGRADES[FIRST - 1].completions ?? 0) || boosters(s) + spentBoosters(s) < UPGRADES[FIRST - 1].cost || !has(s, 12)) return false;
-      refund(s);
-      if (!upgradeAvailable(s, FIRST)) return false;
-    }
+    if (!upgradeAvailable(s, FIRST)) return false;
     const boosts = s.boosts;
     buyUpgrade(s, FIRST);
     this.journal.first(s.playedMs, "collapse 1", `${boosts} boosts · ${s.collapse.cardinals} Cardinals`);
@@ -139,8 +135,7 @@ export class CollapsePolicy {
   /** Whether this Collapse waits for the Booster upgrade that unlocks the Singularity. */
   private grinding(s: State): boolean {
     if (!milestone(s, 1.5) || has(s, KEY_UPGRADES.singularity)) return false;
-    const goal = UPGRADES[KEY_UPGRADES.singularity - 1].cost + spentBoosters(s);
-    const left = Math.sqrt(2 * goal) - s.boosts;
+    const left = Math.sqrt(2 * UPGRADES[KEY_UPGRADES.singularity - 1].cost) - s.boosts;
     const rate = Math.max(boostRate(s), s.collapse.bestFbps);
     return !(rate > 0 && left / rate >= GRIND_S);
   }
