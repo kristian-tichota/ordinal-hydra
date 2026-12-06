@@ -41,7 +41,7 @@ async function pool<T>(tasks: (() => Promise<T>)[], limit: number): Promise<T[]>
 const jobs = scenes.flatMap((scene) => plans.map((plan) => ({ scene, plan })));
 const reports = await pool(
   jobs.map((j) => () => run(j.scene.args, j.plan)),
-  Math.max(1, availableParallelism() - 2),
+  Math.max(1, Math.floor(availableParallelism() * 0.75)),
 );
 
 for (const scene of scenes) {

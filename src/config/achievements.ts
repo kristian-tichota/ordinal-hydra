@@ -157,6 +157,9 @@ export const ACHIEVEMENT_ROWS: readonly { name: string; items: readonly Achievem
 export const PORTAL_ACHIEVEMENTS = 90;
 
 /** Ordinal Level thresholds on the stored ordinal at base b, highest first. */
+/** Ordinal Level of ψ(Ω). */
+export const PSI_LEVEL = 51;
+
 export const ORDINAL_LEVELS: readonly [number, (b: number) => number][] = (
   [
     [1, () => 0], [2, (b) => b], [3, (b) => 2 * b], [4, (b) => 3 * b], [5, (b) => 4 * b], [6, (b) => b ** 2], [7, (b) => 2 * b ** 2],
@@ -165,7 +168,7 @@ export const ORDINAL_LEVELS: readonly [number, (b: number) => number][] = (
     [19, (b) => b ** (3 * b)], [20, (b) => b ** (b * b)], [21, (b) => b ** (b * b) + b * b], [22, (b) => b ** (b * b + 1)], [23, (b) => b ** (b * b + b)],
     [24, (b) => b ** (2 * b * b)], [25, (b) => b ** (3 * b * b)], [26, (b) => b ** b ** 3], [27, (b) => b ** (2 * b ** 3)], [28, (b) => b ** b ** 4],
     [29, (b) => b ** b ** 5], [30, (b) => b ** b ** b], [31, (b) => b ** b ** b + b * b], [32, (b) => b ** (b ** b + 1)], [33, (b) => b ** (b ** b + b)],
-    [34, (b) => b ** (2 * b ** b)], [51, () => 4e270], [67, () => 5e270], [68, () => 8e270], [70, () => 1.2e271], [77, () => 1.3e271], [78, () => 2.4e271],
+    [34, (b) => b ** (2 * b ** b)], [PSI_LEVEL, () => PSI_START], [67, () => 5e270], [68, () => 8e270], [70, () => 1.2e271], [77, () => 1.3e271], [78, () => 2.4e271],
     [90, () => 3.6e271], [94, () => 3.7e271], [95, () => 3.8e271], [96, () => 4e271], [97, () => 7.2e271], [98, () => 7.6e271], [100, () => 1.08e272],
     [102, () => 1.09e272], [103, () => 2.16e272], [104, () => 3.24e272], [105, () => 3 ** 6 * PSI_START], [106, () => 3 ** 7 * PSI_START],
     [107, () => 3 ** 11 * PSI_START], [108, () => (3 ** 11 * 4 + 108) * 1e270], [109, () => (3 ** 11 * 8 + 108) * 1e270], [110, () => 3 ** 12 * PSI_START],
