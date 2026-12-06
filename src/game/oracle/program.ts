@@ -22,7 +22,7 @@ export interface Effects {
 }
 
 const CACHE = new Map<number, Effects>();
-const GAINS: Record<RewardKind, number> = { states: 0, carries: 0, tape0: 0, inner: 0, freqCap: 0 };
+const GAINS: Record<RewardKind, number> = { states: 0, carries: 1, tape0: 0, inner: 0, freqCap: 0 };
 
 /** Returns the running Program's effects with every reward but the active Challenge's. */
 export function effects(o: Oracle): Effects {
@@ -35,12 +35,17 @@ export function effects(o: Oracle): Effects {
   return fx;
 }
 
-/** Sums rewards by kind, skipping the active Challenge's and, inside Challenges, plain-run ones. */
+/** Totals rewards by kind, skipping the active Challenge's and, inside Challenges, plain-run ones. */
 function gains(o: Oracle): Record<RewardKind, number> {
-  for (const k of Object.keys(GAINS) as RewardKind[]) GAINS[k] = 0;
+  for (const k of Object.keys(GAINS) as RewardKind[]) GAINS[k] = k === "carries" ? 1 : 0;
   ORACLE_CHALLENGES.forEach((spec, i) => {
     if (o.challenge === i + 1) return;
-    for (let k = 0; k < Math.min(o.completions[i], spec.rewards.length); k++) if (o.challenge === 0 || !spec.rewards[k].plain) GAINS[spec.rewards[k].kind] += spec.rewards[k].n;
+    for (let k = 0; k < Math.min(o.completions[i], spec.rewards.length); k++) {
+      const r = spec.rewards[k];
+      if (o.challenge !== 0 && r.plain) continue;
+      if (r.kind === "carries") GAINS.carries *= r.n;
+      else GAINS[r.kind] += r.n;
+    }
   });
   return GAINS;
 }
@@ -58,7 +63,7 @@ function build(o: Oracle, w: number, m: number, q: number): Effects {
     freqGrowth: post ? ORACLE.limitGrowth : ORACLE.tutorialGrowth,
     freqCap: post ? ORACLE.freqCap + (w >= 4 ? ORACLE.capStep : 0) + g.freqCap : Infinity,
     carryMove: m >= 4 ? 2 : 1,
-    firstMove: post ? (m >= 1 ? 2 : 1) * (g.carries > 0 ? g.carries : 1) : 1,
+    firstMove: post ? (m >= 1 ? 2 : 1) * g.carries : 1,
     tapes: [g.tape0 > 0 ? 0 : post && m >= 2 ? 1 : inner, inner, inner, top],
     haltBonus: (q >= 1 ? 1 : 0) + (q >= 3 ? 2 : 0) + g.states,
     keepStart: q >= 4,

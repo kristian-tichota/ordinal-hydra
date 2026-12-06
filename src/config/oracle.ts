@@ -121,7 +121,7 @@ export const INSTRUCTIONS: readonly (readonly Instruction[])[] = [
   ],
 ];
 
-/** What a Challenge reward changes outside its Challenge. */
+/** What a Challenge reward changes outside its Challenge; carries multiply, the rest add. */
 export type RewardKind = "states" | "carries" | "tape0" | "inner" | "freqCap";
 
 export interface OracleReward {
@@ -142,6 +142,7 @@ export interface OracleChallenge {
 
 const R = ORACLE_RULES;
 const states = (n: number): OracleReward => ({ text: `Halts +${n} State${n === 1 ? "" : "s"}`, kind: "states", n });
+const PLAIN_CAP: OracleReward = { text: "Frequency cap +1 outside Challenges", kind: "freqCap", n: 1, plain: true };
 const num = (n: number): string => n.toLocaleString("en-US");
 const BEAVER_RULE = (k: number): string => `Run lasts ${num(R.beaverStart[k])} s, +${num(R.beaverAdd[k])} s per subscript · at most ${R.beaverInstructions[k]} instructions`;
 const RECURSION_RULE = (k: number): string => `Each subscript adds ${R.recursionAdd[k]} instructions per column; past 4 starts over`;
@@ -152,7 +153,7 @@ export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
   {
     name: "Halting Problem",
     rules: ["Buy an instruction or Frequency level before each subscript", "Buy an instruction before each subscript", "Buy a Frequency level before each subscript"],
-    rewards: [{ text: "Ω₁ carries move ×2 outside Challenges", kind: "carries", n: 2, plain: true }, states(1), states(2)],
+    rewards: [{ text: "Ω₁ carries move ×2 outside Challenges", kind: "carries", n: 2, plain: true }, PLAIN_CAP, { text: "Ω₁ carries move ×2 more outside Challenges", kind: "carries", n: 2, plain: true }],
     goals: [p0(add(W, ONE)), MARKS[0], p0(nat(3))],
   },
   {
@@ -170,7 +171,7 @@ export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
   {
     name: "Turing Jump",
     rules: ["Ω₂ and Ω₃ must avoid where they ended last run", "Ω₂ must avoid where it ended the last Turing Jump run", "Ω₂ and Ω₃ must avoid where they ended the last halted run"],
-    rewards: [states(1), states(1), states(1)],
+    rewards: [states(1), PLAIN_CAP, PLAIN_CAP],
     goals: [MARKS[2], MARKS[3], MARKS[3]],
   },
   {
