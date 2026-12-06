@@ -2,7 +2,7 @@ import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
 import { CORE } from "../../src/config";
 import { buyIncrementy, buyUpgrade, canBoost, canManifold, completeChallenge, enterChallenge, factorBoost, factorShift, manifold, markup, maxAll, maximize, refund, successor } from "../../src/game/actions";
-import { base, boostCost, boosters, canMarkup, challengeMult, dynamicValue, factorCost, incrementyMult, markupMult, ordPoints, psiDriftRate, psiStepRate, smallNumber, tier2Speed } from "../../src/game/rules";
+import { base, boostCost, boosters, canMarkup, challengeMult, dynamicValue, factorCost, has, incrementyMult, markupMult, ordPoints, psiDriftRate, psiStepRate, smallNumber, tier2Speed } from "../../src/game/rules";
 import { type State, deserialize, fresh, serialize } from "../../src/game/state";
 import { offline, tick } from "../../src/game/tick";
 import { ceilOrd, evalAt, fromInt, toText } from "../../src/math/ordinal";
@@ -182,11 +182,10 @@ describe("boosts and challenges", () => {
     expect(buyUpgrade(s, 5)).toBe(false);
     expect(buyUpgrade(s, 1) && buyUpgrade(s, 5)).toBe(true);
     expect(boosters(s)).toBe(9);
-    expect(buyUpgrade(s, 4)).toBe(false);
-    refund(s);
-    expect(boosters(s)).toBe(15);
     expect(buyUpgrade(s, 4)).toBe(true);
-    expect(boosters(s)).toBe(15);
+    expect(boosters(s)).toBe(9);
+    refund(s);
+    expect([boosters(s), has(s, 4)]).toEqual([15, true]);
     expect(buyUpgrade(s, 8)).toBe(false);
   });
 

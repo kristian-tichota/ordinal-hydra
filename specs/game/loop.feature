@@ -28,6 +28,7 @@ Feature: Ordinal loop
     Given the ordinal passed epsilon zero
     When the player reaches the next boost mark
     Then a Factor Boost grants Boosters for upgrades and Challenges
+    And an unlock upgrade opens once the Boosters earned, spent or not, reach its mark
 
   Scenario: Incrementy
     Given the Incrementy upgrade

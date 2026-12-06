@@ -1,6 +1,6 @@
 import { COLLAPSE, KEY_UPGRADES, UPGRADES } from "../../src/config";
 import { canEnter, ratchetCardinals } from "../../src/game/actions";
-import { boosters, completionSum, has, milestone, sluggish, spentBoosters } from "../../src/game/rules";
+import { completionSum, has, milestone, sluggish, totalBoosters } from "../../src/game/rules";
 import { type Copy, Fleet, type Goal } from "./fleet";
 import { CHALLENGE_BUILDS, nearBuilds } from "./loadouts";
 import type { Player, Seed } from "./player";
@@ -209,7 +209,7 @@ export class Foresight {
     const { s } = this.owner;
     const boosts = s.boosts;
     const t0 = s.playedMs;
-    const urgent = GATES.some((u) => !has(s, u) && boosters(s) + spentBoosters(s) >= UPGRADES[u - 1].cost && completionSum(s) < (UPGRADES[u - 1].completions ?? 0)) || (s.boosts >= COLLAPSE.bhoBoosts && milestone(s, TIER_3));
+    const urgent = GATES.some((u) => !has(s, u) && totalBoosters(s) >= UPGRADES[u - 1].cost && completionSum(s) < (UPGRADES[u - 1].completions ?? 0)) || (s.boosts >= COLLAPSE.bhoBoosts && milestone(s, TIER_3));
     const seed = this.owner.seed();
     const main = fleet.add(seed);
     const forked: Trial[] = [];
