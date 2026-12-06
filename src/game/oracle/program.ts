@@ -184,11 +184,6 @@ export function challengeGoal(o: Oracle, c: number): X | null {
   return ORACLE_CHALLENGES[c - 1]?.goals[o.completions[c - 1]] ?? null;
 }
 
-/** Returns the Turing Jump streak the next run sees; a run that wrote breaks it. */
-export function streak(o: Oracle): number {
-  return o.runWrites > 0 ? 0 : o.jumps;
-}
-
 export function canEnterChallenge(o: Oracle, c: number): boolean {
   return o.active && o.limit && !o.closed && o.challenge === 0 && challengeGoal(o, c) !== null && instructionCount(o) <= instructionCap(o, c);
 }

@@ -118,10 +118,17 @@ function settleTape(raw: unknown, reset: boolean): void {
   o["runWrites"] = 0;
 }
 
+/** Takes an older save's tape length as the player's own. */
+function keepOwnTape(raw: unknown): void {
+  const o = (raw as { oracle?: Record<string, unknown> } | null)?.oracle;
+  if (o && typeof o === "object" && !Number.isInteger(o["ownTape"]) && Number.isInteger(o["tape"])) o["ownTape"] = o["tape"];
+}
+
 /** Rewrites a parsed older save into the current shape before merging. */
 export function migrate(raw: unknown): void {
   restartOracle(raw);
   settleTape(raw, settleRules(raw));
+  keepOwnTape(raw);
   moveSandals(raw);
   restartArena(raw);
   movePerkSwitches(raw);

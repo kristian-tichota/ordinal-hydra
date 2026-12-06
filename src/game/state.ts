@@ -114,13 +114,13 @@ export interface Oracle {
   limit: boolean;
   /** Label tape length s: the subscript walks L(s). */
   tape: number;
+  /** The player's tape length, kept while Kolmogorov Complexity or Turing Jump sets the run's. */
+  ownTape: number;
   /** The top ring's subscript after the Limit, else the placeholder label; the machine runs it as the placeholder. */
   alpha: X;
   /** True once the longest tape closed into Ω_Ω: the stage is over. */
   closed: boolean;
-  /** Tape rank the last run that wrote a subscript ended at. */
-  prior: number;
-  /** Inner ring ranks where that run's rings last stood on an entry: Turing Jump's oracle. */
+  /** Inner ring ranks where the last run that wrote last stood on an entry: Turing Jump's oracle. */
   seen: number[];
   /** Each inner ring's last non-empty rank in the current run. */
   trail: number[];
@@ -234,9 +234,9 @@ export function freshOracle(active = false): Oracle {
     active,
     limit: false,
     tape: ORACLE.tapeStart,
+    ownTape: ORACLE.tapeStart,
     alpha: ORACLE.topPlaceholder,
     closed: false,
-    prior: 0,
     seen: [0, 0, 0],
     trail: [0, 0, 0],
     jumps: 0,

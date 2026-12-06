@@ -339,7 +339,18 @@ describe("label tape", () => {
     expect(o.writes).toBe(writes);
     expect(retape(o, ORACLE.tapeStart - 1)).toBe(false);
     expect(retape(o, ORACLE.tapeStart + 1)).toBe(true);
-    expect([o.tape, topLabel(o), o.cycles, o.prior]).toEqual([ORACLE.tapeStart + 1, omega, 0, tape(ORACLE.tapeStart).length - 1]);
+    expect([o.tape, topLabel(o), o.cycles]).toEqual([ORACLE.tapeStart + 1, omega, 0]);
+  });
+
+  it("restores the player's tape length after Kolmogorov Complexity and Turing Jump runs", () => {
+    const o = machine([0, 0, 0], [1, 1, 1, 0, 0, 0]);
+    expect(retape(o, ORACLE.tapeStart + 1)).toBe(true);
+    for (const c of [KOLMOGOROV, JUMP]) {
+      enterChallenge(o, c);
+      expect(o.tape).toBe(ORACLE.tapeStart);
+      exitChallenge(o);
+      expect([o.tape, o.ownTape]).toEqual([ORACLE.tapeStart + 1, ORACLE.tapeStart + 1]);
+    }
   });
 
   it("halts once the needed ceiling stands and restarts at Ω_ω", () => {
@@ -383,10 +394,9 @@ describe("oracle saves", () => {
     const o = s.oracle;
     o.limit = true;
     o.completions = [3, 2, 1, 0, 1, 2];
-    o.tape = 7;
+    o.ownTape = 7;
     restartRun(o);
     o.alpha = tape(7)[300];
-    o.prior = 3047;
     o.jumps = 2;
     o.seen = [1, 2, 3];
     expect(deserialize(serialize(s)).oracle).toEqual(o);
@@ -431,19 +441,20 @@ describe("oracle saves", () => {
     restartRun(o);
     o.alpha = tape(6)[100];
     const dev = JSON.parse(serialize(s));
-    for (const key of ["rules", "seen", "trail", "jumps", "moves", "passes", "omega", "counted", "fuel", "halted"]) delete dev.oracle[key];
+    for (const key of ["rules", "ownTape", "seen", "trail", "jumps", "moves", "passes", "omega", "counted", "fuel", "halted"]) delete dev.oracle[key];
     Object.assign(dev.oracle, { ink: 3, states: 17, program: [2, 3, 1], halts: 5, challenge: 2, completions: [3, 2, 1, 0, 2, 1], tape: 6 });
     const fromDev = deserialize(JSON.stringify(dev));
     expect([fromDev.ord, fromDev.verse.active, fromDev.oracle.active, fromDev.oracle.limit, fromDev.oracle.states, fromDev.oracle.program, fromDev.oracle.halts]).toEqual([999, true, true, true, 17, [2, 3, 1], 5]);
     expect([fromDev.oracle.completions, fromDev.oracle.challenge, fromDev.oracle.rules, fromDev.oracle.tape, topLabel(fromDev.oracle)]).toEqual([[3, 2, 1, 0, 2, 1], 0, ORACLE.rules, 6, omega]);
     for (const rules of [3, 99, "x"]) {
       const other = JSON.parse(serialize(s));
+      delete other.oracle.ownTape;
       Object.assign(other.oracle, { rules, states: 9, program: [4, 1, 2], halts: 3, completions: [3, 3, 3, 3, 3, 2], tape: 8 });
       const loaded = deserialize(JSON.stringify(other)).oracle;
-      expect([loaded.completions, loaded.states, loaded.program, loaded.halts, loaded.limit, loaded.tape, loaded.rules]).toEqual([[3, 3, 3, 3, 3, 2], 9, [4, 1, 2], 3, true, 8, ORACLE.rules]);
+      expect([loaded.completions, loaded.states, loaded.program, loaded.halts, loaded.limit, loaded.tape, loaded.ownTape, loaded.rules]).toEqual([[3, 3, 3, 3, 3, 2], 9, [4, 1, 2], 3, true, 8, 8, ORACLE.rules]);
     }
     const halted = JSON.parse(serialize(s));
-    for (const key of ["rules"]) delete halted.oracle[key];
+    for (const key of ["rules", "ownTape"]) delete halted.oracle[key];
     Object.assign(halted.oracle, { halts: 10, completions: NONE, tape: 10 });
     const far = deserialize(JSON.stringify(halted)).oracle;
     expect([far.halts, far.tape, maxTape(far), cmp(haltNeed(far), ceiling(far.tape))]).toEqual([10, 7, 7, 1]);

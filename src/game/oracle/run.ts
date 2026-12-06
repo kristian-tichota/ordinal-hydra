@@ -2,7 +2,7 @@ import { ORACLE } from "../../config";
 import { type X, cmp, omega } from "../../math/extended";
 import { ceiling, tape, tapeFloor, tapeReady } from "../../math/tape";
 import type { Oracle } from "../state";
-import { atCeiling, atEnd, nextLabel, ringRanks, ringSpeed, tapeRank } from "./machine";
+import { atCeiling, atEnd, nextLabel, ringRanks, ringSpeed } from "./machine";
 import { type Effects, effects, instructionCount } from "./program";
 import { DIAGONAL, FREQUENCY, JUMP, KOLMOGOROV, RUNNING, countMove, jumpTape, startFuel } from "./rules";
 
@@ -47,10 +47,9 @@ function clearRun(o: Oracle): void {
   o.runCount = 0;
 }
 
-/** Records a run that wrote as the next oracle: rank, ring ranks, Turing Jump streak. */
+/** Records a run that wrote as the next oracle: ring ranks and Turing Jump streak. */
 export function record(o: Oracle): void {
   if (o.limit && !o.closed && o.runWrites > 0) {
-    o.prior = tapeRank(o);
     o.seen = ringRanks(o);
     o.jumps = o.challenge === JUMP ? o.jumps + 1 : 0;
     o.haltedJump = o.challenge === JUMP && o.halted === DIAGONAL;
@@ -68,7 +67,7 @@ export function restartRun(o: Oracle): void {
   o.passes = 0;
   if (o.challenge === KOLMOGOROV) o.tape = programTape(o);
   else if (o.challenge === JUMP) o.tape = jumpTape(o);
-  else if (o.limit) o.tape = Math.min(o.tape, maxTape(o));
+  else if (o.limit) o.tape = o.ownTape = Math.min(o.ownTape, maxTape(o));
   o.alpha = o.limit ? startLabel(o) : ORACLE.topPlaceholder;
   o.fuel = startFuel(o);
 }
@@ -86,7 +85,7 @@ export function canRetape(o: Oracle, s: number): boolean {
 export function retape(o: Oracle, s: number): boolean {
   if (!canRetape(o, s)) return false;
   record(o);
-  o.tape = s;
+  o.ownTape = s;
   restartRun(o);
   return true;
 }

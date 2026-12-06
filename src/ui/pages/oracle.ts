@@ -93,7 +93,6 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
   const tapeNext = faint(line(tapeSec.box, "Next"));
   const markRow = faint(line(tapeSec.box, "Landmark"));
   const runRow = line(tapeSec.box, "Run");
-  const priorRow = faint(line(tapeSec.box, "Previous run"));
   const shorter = confirm.button("−", { name: "Shorter tape", act: () => game.setOracleTape(-1), enabled: (s) => oracle.canRetape(s.oracle, s.oracle.tape - 1), resets: RUN });
   const longer = confirm.button("+", { name: "Longer tape", act: () => game.setOracleTape(1), enabled: (s) => oracle.canRetape(s.oracle, s.oracle.tape + 1), resets: RUN });
   const tapeRow = line(tapeSec.box, "Tape", shorter.el, longer.el);
@@ -173,8 +172,6 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
         const status = runStatus(o);
         setShown(runRow.el, !o.closed && status !== "");
         setText(runRow.value, status);
-        setShown(priorRow.el, !o.closed && o.prior > 0);
-        setText(priorRow.value, `rank ${o.prior}${o.jumps > 0 ? ` · ${o.jumps} jump${o.jumps > 1 ? "s" : ""}` : ""}`);
         setText(tapeRow.value, `${o.tape} cells · ${list.length} entries · longest ${oracle.maxTape(o)}`);
         setHtml(ceilRow.value, o.closed ? omega(ORACLE.closedLabel) : html(ceiling(o.tape)));
         shorter.update(s);
