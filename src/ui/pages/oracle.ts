@@ -1,7 +1,7 @@
 import { COLUMNS, INSTRUCTIONS, INSTRUCTION_COSTS, ORACLE, ORACLE_CHALLENGES, ORACLE_RULES } from "../../config";
 import * as oracle from "../../game/oracle";
 import type { Oracle, State } from "../../game/state";
-import { type X, bigText, html, labelHtml, omega as omegaLabel } from "../../math/extended";
+import { type X, html, labelHtml, omega as omegaLabel } from "../../math/extended";
 import { ceiling, tape, tapeReady } from "../../math/tape";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
@@ -48,13 +48,20 @@ function programName(p: readonly number[], gap = ""): string {
   return p.map((d, c) => (d > 0 || gap ? `${COLUMNS[c][0]}${d}` : "")).join(gap) || "none";
 }
 
+/** Returns Challenge c's goal label at completion k: the goal and any Ω₁ step budget. */
+function goalHtml(c: number, k: number, goal: X): string {
+  const steps = c === oracle.RECURSION ? ORACLE_RULES.recursionSteps[k] : c === oracle.CHAITIN ? ORACLE_RULES.chaitinSteps[k] : Infinity;
+  const within = Number.isFinite(steps) ? ` within ${fmt(steps)} Ω₁ steps` : "";
+  return c === oracle.CHAITIN ? `→ ${ORACLE_RULES.chaitinGoal[k]} Programs${within && `, each${within}`}` : `→ ${omega(goal)}${within}`;
+}
+
 /** Returns the active Challenge's live readout, or why its run halted. */
 function runStatus(o: Oracle): string {
   const c = o.challenge;
   if (c === 0) return "";
   if (o.halted > 0) return haltText(o);
   if (c === oracle.HALTING) return `next subscript: ${oracle.unpaid(o) ? "halts" : "allowed"}`;
-  if (c === oracle.RECURSION) return `next subscript: ${programName(oracle.liveProgram(o, o.runWrites + 1), " ")}`;
+  if (c === oracle.RECURSION) return `next subscript: ${programName(oracle.liveProgram(o, o.runWrites + 1), " ")} · ${fmt(oracle.stepsLeft(o))} Ω₁ steps left`;
   if (c === oracle.BEAVER) return `run ends in ${fmt(Math.ceil(o.clock))} s`;
   if (c === oracle.KOLMOGOROV) return Number.isFinite(oracle.writeBudget(o)) ? `${o.runWrites}/${fmt(oracle.writeBudget(o))} subscripts` : `${fmt(oracle.stepsLeft(o))} Ω₁ steps left`;
   if (c === oracle.CHAITIN) {
@@ -242,7 +249,7 @@ export function machineChallengesPage(game: Game, confirm: Confirm): Page {
         for (let j = 0; j < row.dots.length; j++) setClass(row.dots[j], "won", j < o.completions[i]);
         const spec = ORACLE_CHALLENGES[i];
         const at = Math.min(o.completions[i], spec.rules.length - 1);
-        setText(row.goal, goal === null ? "" : c === oracle.CHAITIN ? `→ ${ORACLE_RULES.chaitinGoal[at]} Programs` : `→ ${bigText(goal)}`);
+        setHtml(row.goal, goal === null ? "" : goalHtml(c, at, goal));
         setText(row.gain, goal === null ? "" : spec.rewards[o.completions[i]].text);
         setText(row.rules, o.challenge === c && o.halted > 0 ? `${spec.rules[at]} · ${haltText(o)}` : spec.rules[at]);
         setShown(row.enter.el, o.challenge !== c);

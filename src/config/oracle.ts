@@ -62,7 +62,7 @@ export const ORACLE = {
   limitStates: 4,
   cycleRing: 3,
   haltNeeds: [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6] as readonly number[],
-  rules: 6,
+  rules: 7,
   cap: 1e300,
 } as const;
 
@@ -79,6 +79,7 @@ export const PAY_FREQUENCY = 1;
 export const ORACLE_RULES = {
   haltingPays: [[PAY_INSTRUCTION, PAY_FREQUENCY], [PAY_INSTRUCTION], [PAY_FREQUENCY]] as readonly (readonly number[])[],
   recursionAdd: [1, 2, 3] as readonly number[],
+  recursionSteps: [34000, 53000, 53000] as readonly number[],
   beaverStart: [1200, 600, 900] as readonly number[],
   beaverAdd: [500, 120, 150] as readonly number[],
   beaverInstructions: [2, 4, 6] as readonly number[],
@@ -158,7 +159,7 @@ export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
     name: "Recursion Theorem",
     rules: ["Each subscript adds 1 instruction per column; full ones reset", RECURSION_RULE(1), RECURSION_RULE(2)],
     rewards: [states(1), states(2), states(2)],
-    goals: [p0(nat(2)), p0(nat(3)), p0(omega)],
+    goals: [p0(nat(2)), add(p0(omega), ONE), add(p0(omega), ONE)],
   },
   {
     name: "Busy Beaver",

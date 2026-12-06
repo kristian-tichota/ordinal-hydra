@@ -144,6 +144,16 @@ describe("challenges", () => {
     expect(liveProgram(two)).toEqual([1, 2, 0]);
   });
 
+  it("halts a Recursion Theorem run out of Ω₁ steps: only the right starting build reaches the goal in budget", () => {
+    const fast = machine([0, 2, 1]);
+    enterChallenge(fast, RECURSION);
+    expect(stepBudget(fast)).toBe(ORACLE_RULES.recursionSteps[0]);
+    expect([play(fast, 600) < DAY, fast.completions[RECURSION - 1]]).toEqual([true, 1]);
+    const farm = machine([0, 1, 2]);
+    enterChallenge(farm, RECURSION);
+    expect([play(farm, 600), farm.halted, farm.runCount]).toEqual([Infinity, TIMED, ORACLE_RULES.recursionSteps[0]]);
+  });
+
   it("ends a Busy Beaver run when its clock runs out: past the goal completes, short of it halts, a fast build never ends", () => {
     const [start, add] = [ORACLE_RULES.beaverStart[0], ORACLE_RULES.beaverAdd[0]];
     const held = machine([0, 0, 2], NONE, false);
