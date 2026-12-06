@@ -86,7 +86,7 @@ function rankOf(o: Oracle, ds: readonly Dial[], i: number, top: X): number {
   return usable(ds[i], i === o.labels.length - 1 ? ZERO : top).rank[o.pos[i]];
 }
 
-/** Returns each inner ring's place: where a run that ends now leaves it, for Turing Jump. */
+/** Returns each inner ring's place, where a run ending now leaves it. */
 export function ringRanks(o: Oracle): number[] {
   const ds = dialsOf(o);
   const top = entryOf(o, ds, o.labels.length - 1);
@@ -273,7 +273,7 @@ function hits(o: Oracle, ds: readonly Dial[], fx: Effects, n: number): boolean {
   return false;
 }
 
-/** Returns the fewest Ω₁ entries up to n that rest a ring on its banned place, or 0. */
+/** Returns the fewest Ω₁ entries up to n resting a ring on its banned place, or 0. */
 function firstHit(o: Oracle, ds: readonly Dial[], fx: Effects, n: number): number {
   if (n <= 0 || (banned(o, 0) < 0 && banned(o, 1) < 0 && banned(o, 2) < 0)) return 0;
   if (!hits(o, ds, fx, n)) return 0;
@@ -308,7 +308,7 @@ function write(o: Oracle): boolean {
   return false;
 }
 
-/** Moves the top ring by c carries; a pass beyond its last entry writes and refreshes the effects. */
+/** Moves the top ring by c carries; passing its last entry writes and refreshes effects. */
 function topMoves(o: Oracle, fx0: Effects, c: number): void {
   let fx = fx0;
   let carries = 1;

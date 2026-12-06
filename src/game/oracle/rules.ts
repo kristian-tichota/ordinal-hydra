@@ -16,7 +16,8 @@ export const BANNED = 1;
 export const TIMED = 2;
 export const UNPAID = 3;
 
-const LEVELS = INSTRUCTIONS[0].length + 1;
+/** Counts each column can hold, the empty one included. */
+export const LEVELS = INSTRUCTIONS[0].length + 1;
 const LIVE = [0, 0, 0];
 
 /** Returns Challenge c's active goal index: its completion count, at most the last. */
@@ -24,14 +25,14 @@ export function stage(o: Oracle, c: number): number {
   return Math.min(o.completions[c - 1], ORACLE_CHALLENGES[c - 1].goals.length - 1);
 }
 
-/** Returns the Program the machine runs after some subscripts: Recursion Theorem adds instructions, wrapping past 4. */
+/** Returns the Program the machine runs; Recursion Theorem adds instructions per subscript. */
 export function liveProgram(o: Oracle, writes = o.runWrites): readonly number[] {
   const add = o.challenge === RECURSION ? ORACLE_RULES.recursionAdd[stage(o, RECURSION)] * writes : 0;
   for (let col = 0; col < 3; col++) LIVE[col] = (o.program[col] + add) % LEVELS;
   return LIVE;
 }
 
-/** Returns the ring places Turing Jump reads now: the last run, Turing Jump run, or halted run. */
+/** Returns the ring places Turing Jump reads: the last, Turing Jump, or halted run. */
 export function reference(o: Oracle): readonly number[] {
   const from = ORACLE_RULES.jumpFrom[stage(o, JUMP)];
   return from === LAST_JUMP ? o.jumpSeen : from === LAST_HALTED ? o.haltSeen : o.seen;
@@ -69,7 +70,7 @@ export function inside(a: number, b: number): boolean {
   return true;
 }
 
-/** Returns the collected Program the running one is inside or holds, or −1 when it is new. */
+/** Returns a collected Program the running one is inside or holds, or −1. */
 export function clash(o: Oracle): number {
   const code = programCode(o.program);
   for (const c of o.counted) if (inside(c, code) || inside(code, c)) return c;

@@ -17,7 +17,7 @@ export interface PayPlan {
 
 const key = (p: readonly number[], f: number): number => ((p[0] * LEVELS + p[1]) * LEVELS + p[2]) * FREQS + f;
 
-/** Measures one Halting Problem subscript's seconds for each build and Frequency level up to its cap. */
+/** Measures one Halting Problem subscript's seconds per build and Frequency level. */
 function subscriptTimes(o: Oracle): { times: Map<number, number>; caps: Map<number, number> } {
   const out = new Map<number, number>();
   const caps = new Map<number, number>();
@@ -39,7 +39,7 @@ function subscriptTimes(o: Oracle): { times: Map<number, number>; caps: Map<numb
   return { times: out, caps };
 }
 
-/** Returns the subscripts from the run's start to the goal on the shortest tape that holds it. */
+/** Returns the subscripts from the start to the goal on the shortest tape holding it. */
 export function haltingWrites(o: Oracle): { s: number; n: number } {
   const goal = challengeGoal(o, HALTING);
   if (goal === null) return { s: 0, n: Infinity };

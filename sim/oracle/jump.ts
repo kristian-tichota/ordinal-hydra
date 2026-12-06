@@ -9,7 +9,7 @@ const SPAN = 2400;
 const BANDS = [1, 3, 9, 17, 45, 48];
 const REFS = new Map<string, Ref[]>();
 
-/** A reference run Turing Jump can read: the three recorded place lists, the seconds to make it, and how. */
+/** A reference Turing Jump can read: the recorded places, the seconds to make it, and how. */
 export interface Ref {
   seen: number[];
   jumpSeen: number[];
@@ -35,7 +35,7 @@ function setupBuilds(o: Oracle): number[][] {
   return builds(total(o)).filter((p) => (p[0] === 0 || p[0] === 2 || p[0] === 4) && (p[2] === 0 || p[2] === 2));
 }
 
-/** Samples a run, ending it at moments with new ring places; end() records the run as a reference. */
+/** Samples a run, ending it at moments with new ring places; end() records it. */
 function sample(x: Oracle, from: number, how: string, end: (y: Oracle) => boolean, out: Map<string, Ref>): void {
   const c = x.challenge;
   for (let t = 0; t < SPAN; t += SAMPLE) {
@@ -49,7 +49,7 @@ function sample(x: Oracle, from: number, how: string, end: (y: Oracle) => boolea
   }
 }
 
-/** Ends a run now as the last run, or the last Turing Jump run inside Turing Jump. */
+/** Ends a run now as the last run, or the last Turing Jump run. */
 const endRun = (y: Oracle): boolean => {
   record(y);
   return true;
@@ -58,7 +58,7 @@ const endRun = (y: Oracle): boolean => {
 /** Ends a run with a Halt once it may. */
 const endHalt = (y: Oracle): boolean => canHalt(y) && halt(y);
 
-/** Climbs a run to its Halt need, then samples Halts at moments with new ring places. */
+/** Climbs a run to its Halt need, then samples Halts at new ring places. */
 function haltSetups(x: Oracle, how: string, out: Map<string, Ref>): void {
   const t = drive(x, canHalt, undefined, AUTO, SPAN * 6);
   if (Number.isFinite(t)) sample(x, t, how, endHalt, out);
@@ -107,7 +107,7 @@ export function references(o: Oracle): Ref[] {
   return picked;
 }
 
-/** Plays a Turing Jump completion with build p after a reference run; returns seconds and the machine. */
+/** Plays a Turing Jump completion with build p after a reference; returns seconds and machine. */
 export function jumpTry(o: Oracle, ref: Ref, p: readonly number[], freq: boolean, tape: number, cap = CAP): { sec: number; o: Oracle } {
   const y = clone(o);
   y.states = total(o) - spentOf(p);

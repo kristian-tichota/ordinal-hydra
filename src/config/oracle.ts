@@ -66,7 +66,7 @@ export const ORACLE = {
   cap: 1e300,
 } as const;
 
-/** Turing Jump reference runs: the last run, the last Turing Jump run, the last halted run. */
+/** Turing Jump reference runs: the last run, Turing Jump run, or halted run. */
 export const LAST_RUN = 0;
 export const LAST_JUMP = 1;
 export const LAST_HALTED = 2;

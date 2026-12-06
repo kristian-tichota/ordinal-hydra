@@ -9,7 +9,7 @@ import { jumpTry, references } from "./jump";
 /** One way to play a completion and its time. */
 export interface Try {
   p: number[];
-  /** Frequency plan code: −1 autobuy, 0–9 a held level, 1000 + 100a + 10b + j level a then b from the j-th subscript. */
+  /** Frequency plan: −1 autobuy, 0–9 a held level, 1000 + 100a + 10b + j a raise. */
   freq: number;
   tape: number;
   plan: number;

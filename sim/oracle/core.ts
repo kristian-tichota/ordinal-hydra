@@ -62,7 +62,7 @@ export type FreqPlan = (o: Oracle, j: number) => number;
 export const AUTO: FreqPlan = () => -1;
 export const OFF: FreqPlan = () => 0;
 
-/** Holds Frequency at the plan's level for the next subscript; returns the seconds until the next level, or Infinity. */
+/** Holds Frequency at the plan's level; returns seconds until the next level, or Infinity. */
 function holdFrequency(o: Oracle, plan: FreqPlan, j: number): number {
   const target = plan(o, j);
   o.auto = target < 0;
@@ -71,7 +71,7 @@ function holdFrequency(o: Oracle, plan: FreqPlan, j: number): number {
   return o.freq[0] < Math.min(target, effects(o).freqCap) ? Math.max(1e-9, untilFreq(o)) : Infinity;
 }
 
-/** Plays a run until stop() or the cap; act() runs at the start, after each subscript, and when the run stops; returns seconds or Infinity. */
+/** Plays a run until stop(); act() runs at the start, after subscripts, and on stops. */
 export function drive(o: Oracle, stop: (o: Oracle) => boolean, act: Hook | undefined, plan: FreqPlan, cap = CAP): number {
   let t = 0;
   let j = 0;
@@ -104,7 +104,7 @@ export function climb(o: Oracle, s: number, t: X, cap = CAP): number {
   return play(o, (x) => reached(x, t), undefined, cap);
 }
 
-/** Returns the hook that writes the first affordable instruction in column order once the run stalls. */
+/** Returns a hook that writes the first affordable instruction in order once the run stalls. */
 export function lengthen(order: readonly number[]): Hook {
   return (o) => {
     if (!stalled(o)) return false;

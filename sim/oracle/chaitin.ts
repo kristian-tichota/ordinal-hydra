@@ -11,13 +11,13 @@ export function collectTime(o: Oracle, p: readonly number[], freq: boolean): num
   return drive(x, (y) => y.counted.length > 0, undefined, freq ? AUTO : OFF, 4 * 3600);
 }
 
-/** A set of Programs none inside another, collected one after another, and the seconds it takes. */
+/** Programs none inside another, collected in turn, and the seconds it takes. */
 export interface Antichain {
   set: number[][];
   sec: number;
 }
 
-/** Finds the fastest sets of goal Programs none inside another, by branch and bound; best first. */
+/** Finds the fastest sets of goal Programs none inside another; best first. */
 export function antichains(items: { p: number[]; sec: number }[], goal: number, keep = 4): Antichain[] {
   const pool = items.filter((x) => x.sec < Infinity).sort((a, b) => a.sec - b.sec);
   const codes = pool.map((x) => programCode(x.p));
@@ -47,7 +47,7 @@ export function antichains(items: { p: number[]; sec: number }[], goal: number, 
   return out;
 }
 
-/** Plays a set in Chaitin's Ω: rewrite, buy each Program, run to its collection; returns seconds and the machine. */
+/** Plays a set in Chaitin's Ω, rewriting to each Program in turn; returns seconds and machine. */
 export function chaitinRun(o: Oracle, set: number[][], freq: boolean, cap = CAP): { sec: number; o: Oracle } {
   const x = withProgram(o, [0, 0, 0], freq);
   const before = x.completions[CHAITIN - 1];

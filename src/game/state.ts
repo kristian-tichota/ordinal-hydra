@@ -122,11 +122,11 @@ export interface Oracle {
   alpha: X;
   /** True once the longest tape closed into Ω_Ω: the stage is over. */
   closed: boolean;
-  /** Inner ring places where the last run, the last Turing Jump run, and the last halted run ended. */
+  /** Inner ring places where the last run, Turing Jump run, and halted run ended. */
   seen: number[];
   jumpSeen: number[];
   haltSeen: number[];
-  /** Why the run halted: 0 running, 1 banned place, 2 out of time or steps, 3 no purchase. */
+  /** Why the run halted: 0 running, 1 banned place, 2 time or steps, 3 unpaid. */
   halted: number;
   /** Halting Problem: accepted purchases since the last subscript. */
   moves: number;

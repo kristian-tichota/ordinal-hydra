@@ -20,7 +20,7 @@ export function haltMark(h: number): number {
   return (ORACLE.haltNeeds[h] ?? ORACLE.haltNeeds[ORACLE.haltNeeds.length - 1]) - 1;
 }
 
-/** Returns the longest tape: one more cell per three completions, at least the last Halt's and the longest used. */
+/** Returns the longest tape: a cell per three completions, at least the last Halt's or longest used. */
 export function tapeCap(done: number, halts: number, longest = 0): number {
   const halted = halts > 0 ? ORACLE.firstMark + haltMark(halts - 1) : ORACLE.tapeStart;
   return Math.min(ORACLE.maxTape, Math.max(ORACLE.tapeStart + Math.floor(done / ORACLE.tapeEvery), halted, longest));
@@ -47,7 +47,7 @@ function clearRun(o: Oracle): void {
   o.runCount = 0;
 }
 
-/** Records where a run that moved left its inner rings: as the last run, Turing Jump run, or halted run. */
+/** Records where a run that moved left its inner rings, for Turing Jump. */
 export function record(o: Oracle, halted = o.halted !== RUNNING): void {
   if (o.limit && !o.closed && o.runCount > 0) {
     o.seen = ringRanks(o);

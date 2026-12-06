@@ -2,7 +2,7 @@ import { INSTRUCTION_COSTS, INSTRUCTIONS, ORACLE, ORACLE_CHALLENGES, PAY_INSTRUC
 import { type X, cmp } from "../../math/extended";
 import type { Oracle } from "../state";
 import { reach, redial, topLabel } from "./machine";
-import { BEAVER, CHAITIN, JUMP, KOLMOGOROV, TIMED, beaverDone, chaitinGoal, countMove, fixedProgram, instructionCap, liveProgram, stepsLeft } from "./rules";
+import { BEAVER, CHAITIN, JUMP, KOLMOGOROV, LEVELS, TIMED, beaverDone, chaitinGoal, countMove, fixedProgram, instructionCap, liveProgram, stepsLeft } from "./rules";
 import { haltMark, programTape, record, restartRun } from "./run";
 
 /** Multipliers, tape lengths, and switches the Program and Challenge rewards apply to the machine. */
@@ -21,11 +21,10 @@ export interface Effects {
   readonly keepStart: boolean;
 }
 
-const LEVELS = INSTRUCTIONS[0].length + 1;
 const CACHE = new Map<number, Effects>();
 const GAINS: Record<RewardKind, number> = { states: 0, carries: 0, tape0: 0, inner: 0, freqCap: 0 };
 
-/** Returns the effects of the running Program and the rewards of every Challenge but the active one. */
+/** Returns the running Program's effects with every reward but the active Challenge's. */
 export function effects(o: Oracle): Effects {
   const p = liveProgram(o);
   let done = 0;
@@ -36,7 +35,7 @@ export function effects(o: Oracle): Effects {
   return fx;
 }
 
-/** Sums the rewards of every Challenge but the active one by kind; plain-run rewards act outside Challenges only. */
+/** Sums rewards by kind, skipping the active Challenge's and, inside Challenges, plain-run ones. */
 function gains(o: Oracle): Record<RewardKind, number> {
   for (const k of Object.keys(GAINS) as RewardKind[]) GAINS[k] = 0;
   ORACLE_CHALLENGES.forEach((spec, i) => {
@@ -167,14 +166,14 @@ export function exitChallenge(o: Oracle): boolean {
   return true;
 }
 
-/** True when the active Challenge's goal is met: Busy Beaver once its run ends at or past it. */
+/** True when the active Challenge's goal is met; Busy Beaver's once its run ends. */
 function met(o: Oracle, c: number, goal: X): boolean {
   if (c === CHAITIN) return o.counted.length >= chaitinGoal(o);
   if (c === BEAVER) return beaverDone(o);
   return cmp(topLabel(o), goal) >= 0;
 }
 
-/** Completes the active Challenge at its goal; a completing Turing Jump run replaces every reference. Returns it or 0. */
+/** Completes the active Challenge at its goal; returns it or 0. */
 export function checkChallenge(o: Oracle): number {
   const c = o.challenge;
   if (c === 0) return 0;

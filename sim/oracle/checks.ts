@@ -35,7 +35,7 @@ function substitute(o: Oracle, x: number, level: number, keep: number): Oracle |
   return moved > 0 ? null : y;
 }
 
-/** True when some try finishes on a machine: the step's best tries replayed first, then a full search. */
+/** True when some try finishes: the step's best tries replayed, then a full search. */
 async function finishes(o: Oracle, c: number, step: Step): Promise<boolean> {
   if (bestReplay(clone(o), c, step.tries, step.farm) <= CAP) return true;
   const tries = await pool.attempt(o, c, step.farm);

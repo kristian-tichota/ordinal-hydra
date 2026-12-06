@@ -25,7 +25,7 @@ function machine(program: number[], completions: readonly number[] = NONE, auto 
   return o;
 }
 
-/** Runs a machine in dt slices until its Challenge completes, holding Frequency at a level if given; returns seconds or Infinity. */
+/** Runs a machine in dt slices until its Challenge completes; returns seconds or Infinity. */
 function play(o: Oracle, dt: number, cap = 7 * DAY, level = -1): number {
   const c = o.challenge;
   const before = c > 0 ? o.completions[c - 1] : 0;
@@ -447,5 +447,23 @@ describe("oracle saves", () => {
     const current = JSON.parse(serialize(s));
     current.oracle.alpha = ORACLE.marks[5];
     expect(deserialize(JSON.stringify(current)).oracle.alpha).toEqual(omega);
+  });
+
+  it("leaves a Challenge entered under rules 5 with its run restarted and every other field kept", () => {
+    const s = fresh();
+    startOracleDebug(s);
+    const o = s.oracle;
+    o.limit = true;
+    o.ownTape = 6;
+    restartRun(o);
+    for (let c = 1; c <= 6; c++) {
+      const old = JSON.parse(serialize(s));
+      for (const key of ["jumpSeen", "haltSeen", "clock", "longest"]) delete old.oracle[key];
+      Object.assign(old.oracle, { rules: 5, challenge: c, halted: 4, moves: 2, passes: 1, omega: 0.75, counted: [7, 31], fuel: 900, jumps: 2, haltedJump: true, trail: [3, 4, 5], seen: [1, 2, 3], states: 11, program: [2, 4, 1], halts: 6, completions: [2, 1, 3, 0, 2, 1], tape: c === 5 ? 7 : 6, ownTape: 6, runWrites: 40, runCount: 9000 });
+      const loaded = deserialize(JSON.stringify(old)).oracle;
+      expect([loaded.challenge, loaded.halted, loaded.runWrites, loaded.runCount, loaded.moves, loaded.clock]).toEqual([0, RUNNING, 0, 0, 0, 0]);
+      expect([loaded.completions, loaded.states, loaded.program, loaded.halts, loaded.tape, loaded.ownTape, loaded.rules, loaded.seen, loaded.counted]).toEqual([[2, 1, 3, 0, 2, 1], 11, [2, 4, 1], 6, 6, 6, ORACLE.rules, [1, 2, 3], [7, 31]]);
+      expect([topLabel(loaded), maxTape(loaded) >= 6, loaded.jumpSeen, loaded.haltSeen]).toEqual([omega, true, [0, 0, 0], [0, 0, 0]]);
+    }
   });
 });

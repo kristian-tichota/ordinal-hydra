@@ -83,7 +83,7 @@ function settleRules(o: Record<string, unknown>): boolean {
   return true;
 }
 
-/** Keeps the longest tape a save used as the player's own, so no reached tape is lost. */
+/** Keeps the longest tape a save used, so no reached tape is lost. */
 function keepTape(o: Record<string, unknown>): void {
   const tape = Number.isInteger(o["tape"]) ? count(o["tape"], ORACLE.maxTape) : 0;
   const challenge = count(o["challenge"], 6);
@@ -92,7 +92,7 @@ function keepTape(o: Record<string, unknown>): void {
   o["longest"] = Math.max(ORACLE.tapeStart, count(o["longest"], ORACLE.maxTape), own);
 }
 
-/** True when a post-Limit run cannot go on: rings, α, or tape off the current shape. */
+/** True when a post-Limit run cannot go on: rings, α, or tape off shape. */
 function runBroken(o: Record<string, unknown>): boolean {
   const s = Number(o["tape"]);
   const alpha = o["alpha"];
@@ -128,7 +128,7 @@ export function restartMigrated(s: State, restart: boolean): void {
   restartRun(o);
 }
 
-/** Rewrites a parsed older save into the current shape before merging; true when the Oracle run restarts. */
+/** Rewrites an older save before merging; true when the Oracle run must restart. */
 export function migrate(raw: unknown): boolean {
   restartOracle(raw);
   const restart = settleOracle(raw);
