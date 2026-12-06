@@ -247,7 +247,6 @@ function advance(o: Oracle, ds: readonly Dial[], fx: Effects, n: number): number
     if (!o.limit) o.cycles = Math.min(ORACLE.cap, o.cycles + count * step * cyclesPerEntry(o, i, fx));
     const f = banned(o, i);
     if (f >= 0 && restsOn(r, step, count, size, f)) hit = true;
-    o.carries += wraps;
     TICK.carried += wraps;
     count = wraps;
   }

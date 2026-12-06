@@ -91,10 +91,10 @@ describe("oracle machine", () => {
         enterChallenge(o, c);
         retape(o, s);
         const sec = play(o, dt, 3 * 3600, c === BEAVER ? 2 : -1);
-        return { sec, state: [tapeRank(o), o.writes, o.carries, o.runCount, o.freq[0], o.halted, o.completions[c - 1], o.pos.join()], cycles: o.cycles };
+        return { sec, state: [tapeRank(o), o.writes, o.runCount, o.freq[0], o.halted, o.completions[c - 1], o.pos.join()], cycles: o.cycles };
       });
       for (const r of runs.slice(1)) {
-        if (runs[0].sec < Infinity) expect([Math.abs(r.sec - runs[0].sec) < 0.01 * runs[0].sec, r.state[6]]).toEqual([true, runs[0].state[6]]);
+        if (runs[0].sec < Infinity) expect([Math.abs(r.sec - runs[0].sec) < 0.01 * runs[0].sec, r.state[5]]).toEqual([true, runs[0].state[5]]);
         else {
           expect([r.sec, r.state]).toEqual([Infinity, runs[0].state]);
           expect(r.cycles).toBeCloseTo(runs[0].cycles, 2);
@@ -473,7 +473,7 @@ describe("oracle saves", () => {
     for (let c = 1; c <= 6; c++) {
       const old = JSON.parse(serialize(s));
       for (const key of ["jumpSeen", "haltSeen", "clock", "longest"]) delete old.oracle[key];
-      Object.assign(old.oracle, { rules: 5, challenge: c, halted: 4, moves: 2, passes: 1, omega: 0.75, counted: [7, 31], fuel: 900, jumps: 2, haltedJump: true, trail: [3, 4, 5], seen: [1, 2, 3], states: 11, program: [2, 4, 1], halts: 6, completions: [2, 1, 3, 0, 2, 1], tape: c === 5 ? 7 : 6, ownTape: 6, runWrites: 40, runCount: 9000 });
+      Object.assign(old.oracle, { rules: 5, carries: 120, challenge: c, halted: 4, moves: 2, passes: 1, omega: 0.75, counted: [7, 31], fuel: 900, jumps: 2, haltedJump: true, trail: [3, 4, 5], seen: [1, 2, 3], states: 11, program: [2, 4, 1], halts: 6, completions: [2, 1, 3, 0, 2, 1], tape: c === 5 ? 7 : 6, ownTape: 6, runWrites: 40, runCount: 9000 });
       const loaded = deserialize(JSON.stringify(old)).oracle;
       expect([loaded.challenge, loaded.halted, loaded.runWrites, loaded.runCount, loaded.moves, loaded.clock]).toEqual([0, RUNNING, 0, 0, 0, 0]);
       expect([loaded.completions, loaded.states, loaded.program, loaded.halts, loaded.tape, loaded.ownTape, loaded.rules, loaded.seen, loaded.counted]).toEqual([[2, 1, 3, 0, 2, 1], 11, [2, 4, 1], 6, 6, 6, ORACLE.rules, [1, 2, 3], [7, 31]]);

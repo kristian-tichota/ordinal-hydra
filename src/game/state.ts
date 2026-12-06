@@ -147,7 +147,6 @@ export interface Oracle {
   completions: number[];
   halts: number;
   auto: boolean;
-  carries: number;
   writes: number;
   runCount: number;
   /** Subscripts the run wrote. */
@@ -253,7 +252,6 @@ export function freshOracle(active = false): Oracle {
     completions: ORACLE_CHALLENGES.map(() => 0),
     halts: 0,
     auto: false,
-    carries: 0,
     writes: 0,
     runCount: 0,
     runWrites: 0,

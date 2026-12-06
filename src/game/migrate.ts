@@ -1,7 +1,8 @@
-import { ORACLE, type PerkId, type Style } from "../config";
+import { ORACLE, ORACLE_CHALLENGES, type PerkId, type Style } from "../config";
 import { type X, cmp } from "../math/extended";
 import { onTape } from "../math/tape";
-import { restartRun } from "./oracle/run";
+import { JUMP, KOLMOGOROV } from "./oracle/rules";
+import { baseLabels, restartRun } from "./oracle/run";
 import type { State } from "./state";
 
 const ARENA_REWORK = 8;
@@ -70,15 +71,13 @@ function isTerm(t: unknown): t is X {
 }
 
 const count = (v: unknown, max: number): number => Math.min(max, Math.max(0, Math.floor(Number(v)) || 0));
-const KOLMOGOROV = 5;
-const JUMP = 4;
 
 /** Leaves a Challenge entered under other rules, keeping every completion; true when the run restarts. */
 function settleRules(o: Record<string, unknown>): boolean {
   if (Array.isArray(o["program"])) o["program"] = [0, 1, 2].map((col) => count((o["program"] as unknown[])[col], 4));
   if (o["rules"] === ORACLE.rules) return false;
   o["rules"] = ORACLE.rules;
-  if (o["closed"] === true || count(o["challenge"], 6) === 0) return false;
+  if (o["closed"] === true || count(o["challenge"], ORACLE_CHALLENGES.length) === 0) return false;
   o["challenge"] = 0;
   return true;
 }
@@ -86,7 +85,7 @@ function settleRules(o: Record<string, unknown>): boolean {
 /** Keeps the longest tape a save used, so no reached tape is lost. */
 function keepTape(o: Record<string, unknown>): void {
   const tape = Number.isInteger(o["tape"]) ? count(o["tape"], ORACLE.maxTape) : 0;
-  const challenge = count(o["challenge"], 6);
+  const challenge = count(o["challenge"], ORACLE_CHALLENGES.length);
   const own = Number.isInteger(o["ownTape"]) ? count(o["ownTape"], ORACLE.maxTape) : challenge === KOLMOGOROV || challenge === JUMP ? 0 : tape;
   if (!Number.isInteger(o["ownTape"])) o["ownTape"] = Math.max(ORACLE.tapeStart, tape);
   o["longest"] = Math.max(ORACLE.tapeStart, count(o["longest"], ORACLE.maxTape), own);
@@ -97,7 +96,7 @@ function runBroken(o: Record<string, unknown>): boolean {
   const s = Number(o["tape"]);
   const alpha = o["alpha"];
   const labels = o["labels"];
-  const run = [...ORACLE.startLabels.slice(0, ORACLE.limitKeeps), ORACLE.topPlaceholder];
+  const run = baseLabels();
   const ringsOk = Array.isArray(labels) && labels.length === run.length && labels.every((l: unknown, i) => isTerm(l) && cmp(l, run[i]) === 0);
   const tapeOk = Number.isInteger(s) && s >= ORACLE.tapeStart && s <= ORACLE.maxTape;
   return !("closed" in o) || !tapeOk || !ringsOk || !isTerm(alpha) || !onTape(s, alpha);

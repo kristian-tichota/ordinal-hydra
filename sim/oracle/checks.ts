@@ -20,8 +20,6 @@ export function bestReplay(o: Oracle, c: number, tries: Try[], farm: readonly nu
   return best;
 }
 
-const slim = (tries: Try[]): Try[] => tries.filter((x) => x.sec <= CAP).slice(0, TOP).map((x) => ({ ...x, o: undefined as unknown as Oracle }));
-
 /** Lowers Challenge x to level, moving the rest to Halt-only rewards at equal tape cap. */
 function substitute(o: Oracle, x: number, level: number, keep: number): Oracle | null {
   const y = clone(o);
@@ -93,5 +91,3 @@ export async function closure(o: Oracle, log: (s: string) => void): Promise<numb
   results.forEach((r, i) => log(`  without ${name(i + 1)} ${o.completions[i]}: ${hours(r.sec)}${r.sec === Infinity ? " (the 10-cell tape needs every completion)" : ""}`));
   return full.sec;
 }
-
-export { slim };
