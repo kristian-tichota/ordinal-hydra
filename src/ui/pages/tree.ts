@@ -1,7 +1,7 @@
 import { LEAVES, ROOT, ROUTE, ROUTES, TAB_GLYPHS, TOP, TREE, TREE_GLYPHS } from "../../config";
 import { belowPeak, clockSpeed, holds, inductionCount, leafCount, peakOf, riseShare, routeClocks } from "../../game/rules";
 import type { State } from "../../game/state";
-import { RESET, type Reset, apples, canPlace, leafPrice, leafTax, lemmas, needs, pickReset, supported } from "../../game/tree";
+import { RESET, type Reset, apples, canPlace, canRaiseRoot, leafPrice, leafTax, lemmas, needs, pickReset, rootPrice, supported } from "../../game/tree";
 import { type Confirm, type Guarded, RUN_RESET } from "../confirm";
 import type { Box, Game } from "../contract";
 import { bindHtml, button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText, setTextOf } from "../dom";
@@ -22,7 +22,7 @@ const SHAPE = ["tapple", "tlemma"];
 
 const clockText = (centi: number): string => times(centi / 100, 2);
 const purseHtml = (key: number): string => `${appleCost(Math.floor(key / PRICE_KEY))} ${ICON.lemmas}${key % PRICE_KEY}`;
-const rootText = (n: number): string => `${n} / ${ROOT.costs.length}`;
+const rootText = (n: number): string => `${n} / ${ROOT.apples.length}`;
 
 /** Renders a price in Golden Apples and Lemmas, leaving out a zero part. */
 function priceHtml(key: number): string {
@@ -60,12 +60,11 @@ function rootRow(game: Game, parent: HTMLElement): View {
   return {
     root: el,
     update: (s) => {
-      const n = s.tree.root;
-      const next = ROOT.costs[n];
-      setTextOf(level, n, rootText);
-      setShown(more, next !== undefined);
-      if (next !== undefined) setHtmlOf(more, next, appleCost);
-      setOff(more, next === undefined || apples(s) < next);
+      const next = rootPrice(s);
+      setTextOf(level, s.tree.root, rootText);
+      setShown(more, next !== null);
+      if (next) setHtmlOf(more, next.apples * PRICE_KEY + next.lemmas, priceHtml);
+      setOff(more, !canRaiseRoot(s));
     },
   };
 }
@@ -332,8 +331,7 @@ export function treePage(game: Game, confirm: Confirm, viewport: () => Box): Pag
       labels.forEach((l, r) => setTextOf(l.factor, Math.round(clocks[r] * 100), clockText));
       setText(rootLevel, rootText(s.tree.root));
       setClass(rootNode, "tn-held", s.tree.root > 0);
-      const next = ROOT.costs[s.tree.root];
-      setClass(rootNode, "tn-ready", next !== undefined && apples(s) >= next);
+      setClass(rootNode, "tn-ready", canRaiseRoot(s));
       for (const n of nodes) updateNode(s, n);
       for (const e of edges) setClass(e.path, "lit", e.lit(s));
       if (hovered) placeTip();

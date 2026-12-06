@@ -18,8 +18,8 @@ export interface RouteSpec {
   leaves: readonly LeafSpec[];
 }
 
-/** The untaxed root: clock ×(level + 1). */
-export const ROOT = { name: "Root", text: "Clock ×(level + 1)", costs: [1, 1, 2, 2] } as const;
+/** The untaxed root: clock ×(level + 1); prices per level in each currency. */
+export const ROOT = { name: "Root", text: "Clock ×(level + 1)", apples: [1, 1, 2, 2, 30, 30], lemmas: [0, 0, 0, 0, 8, 9] } as const;
 
 export const LEAVES = 7;
 export const TOP = 6;
