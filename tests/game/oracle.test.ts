@@ -133,6 +133,10 @@ describe("challenges", () => {
     enterChallenge(seen, HALTING);
     seen.cycles = 1e9;
     expect([buyFreq(seen, 0), seen.moves]).toEqual([true, 0]);
+    const auto = machine([0, 0, 0], NONE);
+    enterChallenge(auto, HALTING);
+    auto.cycles = 1e9;
+    expect([buyFreqMax(auto) > 0, auto.moves]).toEqual([true, 1]);
   });
 
   it("halts Recursion Theorem when a rewrite changes the Program's own motion, rewards aside, and survives fixed points", () => {

@@ -141,7 +141,7 @@ export function buyFreqMax(o: Oracle): number {
   let bought = 0;
   for (let guard = 0; guard < 10_000; guard++) {
     const cost = freqCost(o, 0, fx);
-    if (!Number.isFinite(cost) || o.cycles < cost || o.freq[0] >= fx.freqCap) return bought;
+    if (!Number.isFinite(cost) || o.cycles < cost || o.freq[0] >= fx.freqCap) break;
     o.cycles -= cost;
     o.freq[0]++;
     bought++;
