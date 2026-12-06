@@ -441,7 +441,7 @@ describe("oracle saves", () => {
     restartRun(o);
     o.alpha = tape(6)[100];
     const dev = JSON.parse(serialize(s));
-    for (const key of ["rules", "ownTape", "seen", "trail", "jumps", "moves", "passes", "omega", "counted", "fuel", "halted"]) delete dev.oracle[key];
+    for (const key of ["rules", "ownTape", "longest", "seen", "trail", "jumps", "moves", "passes", "omega", "counted", "fuel", "halted"]) delete dev.oracle[key];
     Object.assign(dev.oracle, { ink: 3, states: 17, program: [2, 3, 1], halts: 5, challenge: 2, completions: [3, 2, 1, 0, 2, 1], tape: 6 });
     const fromDev = deserialize(JSON.stringify(dev));
     expect([fromDev.ord, fromDev.verse.active, fromDev.oracle.active, fromDev.oracle.limit, fromDev.oracle.states, fromDev.oracle.program, fromDev.oracle.halts]).toEqual([999, true, true, true, 17, [2, 3, 1], 5]);
@@ -449,17 +449,23 @@ describe("oracle saves", () => {
     for (const rules of [3, 99, "x"]) {
       const other = JSON.parse(serialize(s));
       delete other.oracle.ownTape;
+      delete other.oracle.longest;
       Object.assign(other.oracle, { rules, states: 9, program: [4, 1, 2], halts: 3, completions: [3, 3, 3, 3, 3, 2], tape: 8 });
       const loaded = deserialize(JSON.stringify(other)).oracle;
       expect([loaded.completions, loaded.states, loaded.program, loaded.halts, loaded.limit, loaded.tape, loaded.ownTape, loaded.rules]).toEqual([[3, 3, 3, 3, 3, 2], 9, [4, 1, 2], 3, true, 8, 8, ORACLE.rules]);
     }
     const halted = JSON.parse(serialize(s));
-    for (const key of ["rules", "ownTape"]) delete halted.oracle[key];
+    for (const key of ["rules", "ownTape", "longest"]) delete halted.oracle[key];
     Object.assign(halted.oracle, { halts: 10, completions: NONE, tape: 10 });
     const far = deserialize(JSON.stringify(halted)).oracle;
-    expect([far.halts, far.tape, maxTape(far), cmp(haltNeed(far), ceiling(far.tape))]).toEqual([10, 7, 7, 1]);
+    expect([far.halts, far.tape, maxTape(far), cmp(haltNeed(far), ceiling(far.tape)) <= 0]).toEqual([10, 10, 10, true]);
     restartRun(far);
-    expect(far.tape).toBe(7);
+    expect(far.tape).toBe(10);
+    const inside = JSON.parse(serialize(s));
+    for (const key of ["ownTape", "longest"]) delete inside.oracle[key];
+    Object.assign(inside.oracle, { rules: 3, challenge: 5, tape: 9, program: [3, 3, 3], completions: [1, 1, 1, 0, 0, 0] });
+    const kc = deserialize(JSON.stringify(inside)).oracle;
+    expect([kc.challenge, kc.tape, maxTape(kc), kc.runCount, kc.halted]).toEqual([0, 5, 5, 0, 0]);
     const closed = JSON.parse(serialize(s));
     Object.assign(closed.oracle, { rules: 3, closed: true, completions: ALL });
     expect(deserialize(JSON.stringify(closed)).oracle.completions).toEqual(ALL);

@@ -245,6 +245,7 @@ function advance(o: Oracle, ds: readonly Dial[], fx: Effects, n: number): number
   const top = o.labels.length - 1;
   const topEntry = entryOf(o, ds, top);
   let count = n;
+  let hit = false;
   o.runCount += n;
   for (let i = 0; i < top; i++) {
     const u = usable(ds[i], topEntry);
@@ -258,16 +259,15 @@ function advance(o: Oracle, ds: readonly Dial[], fx: Effects, n: number): number
     if (o.limit) o.trail[i] = lastEntry(step, count, size, at, o.trail[i]);
     if (!o.limit) o.cycles = Math.min(ORACLE.cap, o.cycles + count * step * cyclesPerEntry(o, i, fx));
     const f = forbidden(o, i);
-    if (f >= 0 && restsOn(r, step, count, size, f)) {
-      o.halted = DIAGONAL;
-      TICK.halted = true;
-      return 0;
-    }
+    if (f >= 0 && restsOn(r, step, count, size, f)) hit = true;
     o.carries += wraps;
     TICK.carried += wraps;
     count = wraps;
   }
-  return count;
+  if (!hit) return count;
+  o.halted = DIAGONAL;
+  TICK.halted = true;
+  return 0;
 }
 
 /** True when n Ω₁ entries rest some diagonal ring on its own entry number. */

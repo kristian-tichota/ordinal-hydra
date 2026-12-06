@@ -1,7 +1,8 @@
 import { ORACLE, type PerkId, type Style } from "../config";
-import { type X, cmp, omega } from "../math/extended";
+import { type X, cmp } from "../math/extended";
 import { onTape } from "../math/tape";
-import { tapeCap } from "./oracle/run";
+import { restartRun } from "./oracle/run";
+import type { State } from "./state";
 
 const ARENA_REWORK = 8;
 const PERK_SWITCHES: Readonly<Record<string, PerkId>> = { perkAutoMarkup: "autoMarkup", perkAutoShift: "autoShift", perkSmartMax: "smartMax" };
@@ -69,69 +70,72 @@ function isTerm(t: unknown): t is X {
 }
 
 const count = (v: unknown, max: number): number => Math.min(max, Math.max(0, Math.floor(Number(v)) || 0));
+const KOLMOGOROV = 5;
+const JUMP = 4;
 
 /** Leaves a Challenge entered under other rules, keeping every completion; true when the run restarts. */
-function settleRules(raw: unknown): boolean {
-  const o = (raw as { oracle?: Record<string, unknown> } | null)?.oracle;
-  if (!o || typeof o !== "object") return false;
+function settleRules(o: Record<string, unknown>): boolean {
   if (Array.isArray(o["program"])) o["program"] = [0, 1, 2].map((col) => count((o["program"] as unknown[])[col], 4));
   if (o["rules"] === ORACLE.rules) return false;
   o["rules"] = ORACLE.rules;
   if (o["closed"] === true || count(o["challenge"], 6) === 0) return false;
   o["challenge"] = 0;
-  o["jumps"] = 0;
-  o["halted"] = 0;
-  o["fuel"] = 0;
   return true;
 }
 
-/** Returns the longest tape a save's completions and Halts allow. */
-function capOf(o: Record<string, unknown>): number {
-  const done = Array.isArray(o["completions"]) ? (o["completions"] as unknown[]).reduce((a: number, n) => a + count(n, 3), 0) : 0;
-  return tapeCap(done, count(o["halts"], 1e6));
+/** Keeps the longest tape a save used as the player's own, so no reached tape is lost. */
+function keepTape(o: Record<string, unknown>): void {
+  const tape = Number.isInteger(o["tape"]) ? count(o["tape"], ORACLE.maxTape) : 0;
+  const challenge = count(o["challenge"], 6);
+  const own = Number.isInteger(o["ownTape"]) ? count(o["ownTape"], ORACLE.maxTape) : challenge === KOLMOGOROV || challenge === JUMP ? 0 : tape;
+  if (!Number.isInteger(o["ownTape"])) o["ownTape"] = Math.max(ORACLE.tapeStart, tape);
+  o["longest"] = Math.max(ORACLE.tapeStart, count(o["longest"], ORACLE.maxTape), own);
 }
 
-/** Restarts a post-Limit run left by a Challenge, with α off its tape, or overlong. */
-function settleTape(raw: unknown, reset: boolean): void {
-  const o = (raw as { oracle?: Record<string, unknown> } | null)?.oracle;
-  if (!o || typeof o !== "object" || o["limit"] !== true) return;
-  if (o["closed"] === true) {
-    o["alpha"] = ORACLE.closedLabel;
-    o["tape"] = ORACLE.maxTape;
-    return;
-  }
+/** True when a post-Limit run cannot go on: rings, α, or tape off the current shape. */
+function runBroken(o: Record<string, unknown>): boolean {
   const s = Number(o["tape"]);
-  const tapeOk = Number.isInteger(s) && s >= ORACLE.tapeStart && s <= ORACLE.maxTape;
   const alpha = o["alpha"];
   const labels = o["labels"];
   const run = [...ORACLE.startLabels.slice(0, ORACLE.limitKeeps), ORACLE.topPlaceholder];
   const ringsOk = Array.isArray(labels) && labels.length === run.length && labels.every((l: unknown, i) => isTerm(l) && cmp(l, run[i]) === 0);
-  if (!reset && "closed" in o && tapeOk && s <= capOf(o) && ringsOk && isTerm(alpha) && onTape(s, alpha)) return;
-  o["tape"] = tapeOk ? Math.min(s, capOf(o)) : ORACLE.tapeStart;
-  o["alpha"] = omega;
-  o["labels"] = run;
-  o["pos"] = run.map((_, i) => (i === run.length - 1 ? 0 : -1));
-  o["frac"] = run.map(() => 0);
-  o["freq"] = run.map(() => 0);
-  o["cycles"] = 0;
-  o["runCount"] = 0;
-  o["runWrites"] = 0;
+  const tapeOk = Number.isInteger(s) && s >= ORACLE.tapeStart && s <= ORACLE.maxTape;
+  return !("closed" in o) || !tapeOk || !ringsOk || !isTerm(alpha) || !onTape(s, alpha);
 }
 
-/** Takes an older save's tape length as the player's own. */
-function keepOwnTape(raw: unknown): void {
+/** Settles an older Oracle save; true when its post-Limit run must restart. */
+function settleOracle(raw: unknown): boolean {
   const o = (raw as { oracle?: Record<string, unknown> } | null)?.oracle;
-  if (o && typeof o === "object" && !Number.isInteger(o["ownTape"]) && Number.isInteger(o["tape"])) o["ownTape"] = o["tape"];
+  if (!o || typeof o !== "object") return false;
+  keepTape(o);
+  const left = settleRules(o);
+  if (o["limit"] !== true) return false;
+  if (o["closed"] === true) {
+    o["alpha"] = ORACLE.closedLabel;
+    o["tape"] = ORACLE.maxTape;
+    return false;
+  }
+  return left || runBroken(o);
 }
 
-/** Rewrites a parsed older save into the current shape before merging. */
-export function migrate(raw: unknown): void {
+/** Restarts the merged post-Limit run through the game's own restart when migration asked for it. */
+export function restartMigrated(s: State, restart: boolean): void {
+  const o = s.oracle;
+  if (!restart || !o.limit || o.closed) return;
+  o.runCount = 0;
+  o.runWrites = 0;
+  o.halted = 0;
+  restartRun(o);
+}
+
+/** Rewrites a parsed older save into the current shape before merging; true when the Oracle run restarts. */
+export function migrate(raw: unknown): boolean {
   restartOracle(raw);
-  settleTape(raw, settleRules(raw));
-  keepOwnTape(raw);
+  const restart = settleOracle(raw);
   moveSandals(raw);
   restartArena(raw);
   movePerkSwitches(raw);
   renameOpponents(raw);
   movePuzzles(raw);
+  return restart;
 }

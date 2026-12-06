@@ -20,16 +20,16 @@ export function haltMark(h: number): number {
   return (ORACLE.haltNeeds[h] ?? ORACLE.haltNeeds[ORACLE.haltNeeds.length - 1]) - 1;
 }
 
-/** Returns the longest tape: one more cell per three completions, at least the last Halt's. */
-export function tapeCap(done: number, halts: number): number {
+/** Returns the longest tape: one more cell per three completions, at least the last Halt's and the longest used. */
+export function tapeCap(done: number, halts: number, longest = 0): number {
   const halted = halts > 0 ? ORACLE.firstMark + haltMark(halts - 1) : ORACLE.tapeStart;
-  return Math.min(ORACLE.maxTape, Math.max(ORACLE.tapeStart + Math.floor(done / ORACLE.tapeEvery), halted));
+  return Math.min(ORACLE.maxTape, Math.max(ORACLE.tapeStart + Math.floor(done / ORACLE.tapeEvery), halted, longest));
 }
 
 export function maxTape(o: Oracle): number {
   let done = 0;
   for (const n of o.completions) done += n;
-  return tapeCap(done, o.halts);
+  return tapeCap(done, o.halts, o.longest);
 }
 
 /** Returns a run's start: ψ(Ω) with Q4 below 10 cells, outside Challenges but Kolmogorov. */
@@ -67,7 +67,10 @@ export function restartRun(o: Oracle): void {
   o.passes = 0;
   if (o.challenge === KOLMOGOROV) o.tape = programTape(o);
   else if (o.challenge === JUMP) o.tape = jumpTape(o);
-  else if (o.limit) o.tape = o.ownTape = Math.min(o.ownTape, maxTape(o));
+  else if (o.limit) {
+    o.tape = o.ownTape = Math.min(o.ownTape, maxTape(o));
+    o.longest = Math.max(o.longest, o.tape);
+  }
   o.alpha = o.limit ? startLabel(o) : ORACLE.topPlaceholder;
   o.fuel = startFuel(o);
 }
@@ -128,7 +131,7 @@ export function close(o: Oracle): boolean {
 
 /** Returns the Cycle cost of ring i's next Frequency level. */
 export function freqCost(o: Oracle, i: number, fx: Effects = effects(o)): number {
-  return ORACLE.freqCost * ORACLE.freqCostRing ** i * fx.freqGrowth ** o.freq[i];
+  return ORACLE.freqCost * fx.freqGrowth ** o.freq[i];
 }
 
 export function canBuyFreq(o: Oracle, i: number): boolean {

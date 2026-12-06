@@ -83,7 +83,7 @@ function build(o: Oracle, w: number, m: number, q: number, own: boolean): Effect
     carryMove: m >= 4 ? 2 : 1,
     firstMove: (post && (m >= 1 || halting >= 1) ? 2 : 1) * (recursion >= 1 ? 2 : 1),
     tapes: [beaver >= 1 ? 0 : post && m >= 2 ? 1 : inner, inner, inner, top],
-    haltBonus: (q >= 1 ? 1 : 0) + (q >= 3 ? 2 : 0) + (recursion >= 1 ? 1 : 0) + (recursion >= 2 ? 2 : 0) + (recursion >= 3 ? 2 : 0) + won(JUMP) + (halting >= 2 ? 1 : 0) + (halting >= 3 ? 2 : 0) + (kolmogorov >= 2 ? 2 : 0) + (kolmogorov >= 3 ? 2 : 0),
+    haltBonus: (q >= 1 ? 1 : 0) + (q >= 3 ? 2 : 0) + (recursion >= 1 ? 1 : 0) + (recursion >= 2 ? 2 : 0) + (recursion >= 3 ? 2 : 0) + won(JUMP) + (halting >= 2 ? 1 : 0) + (halting >= 3 ? 2 : 0) + (kolmogorov >= 1 ? 1 : 0) + (kolmogorov >= 2 ? 2 : 0) + (kolmogorov >= 3 ? 2 : 0),
     keepStart: q >= 4,
   };
 }

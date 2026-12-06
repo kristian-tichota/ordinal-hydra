@@ -55,7 +55,6 @@ export const ORACLE = {
   limitMult: 1.35,
   limitMultW2: 1.55,
   freqCost: 5,
-  freqCostRing: 5,
   freqCostGrowth: 5,
   tutorialGrowth: 2.5,
   limitGrowth: 2,

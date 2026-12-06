@@ -3,7 +3,7 @@ import { ASPECTS, COLLAPSE, CORE, LAWS, OPPONENTS, ORACLE, ORACLE_CHALLENGES, PE
 import type { GiftMode } from "../math/battle";
 import type { X } from "../math/extended";
 import { OmegaNum } from "../math/hyper";
-import { migrate } from "./migrate";
+import { migrate, restartMigrated } from "./migrate";
 import { stepPlayground } from "./playground";
 
 export interface State {
@@ -116,6 +116,8 @@ export interface Oracle {
   tape: number;
   /** The player's tape length, kept while Kolmogorov Complexity or Turing Jump sets the run's. */
   ownTape: number;
+  /** Longest tape the player has used; the tape cap never falls below it. */
+  longest: number;
   /** The top ring's subscript after the Limit, else the placeholder label; the machine runs it as the placeholder. */
   alpha: X;
   /** True once the longest tape closed into Ω_Ω: the stage is over. */
@@ -235,6 +237,7 @@ export function freshOracle(active = false): Oracle {
     limit: false,
     tape: ORACLE.tapeStart,
     ownTape: ORACLE.tapeStart,
+    longest: ORACLE.tapeStart,
     alpha: ORACLE.topPlaceholder,
     closed: false,
     seen: [0, 0, 0],
@@ -390,8 +393,9 @@ export function serialize(s: State): string {
 /** Parses and migrates a save, recording playground progress it already proves. */
 export function deserialize(text: string): State {
   const raw: unknown = JSON.parse(text, revive);
-  migrate(raw);
+  const restart = migrate(raw);
   const s = merge(fresh(), raw);
+  restartMigrated(s, restart);
   s.version = SAVE_VERSION;
   stepPlayground(s);
   return s;
