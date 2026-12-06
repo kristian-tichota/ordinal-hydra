@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LANDMARKS, ORACLE } from "../../src/config";
 import { startOracleDebug } from "../../src/game/debug";
-import { BEAVER, CHAITIN, CHANGED, DIAGONAL, EMPTY, HALTING, JUMP, KOLMOGOROV, PREDICTED, RECURSION, atCeiling, buyFreq, buyFreqMax, buyInstruction, canClose, canEnterChallenge, canHalt, checkChallenge, close, closeWrites, enterChallenge, exitChallenge, forbidden, fuelLeft, halt, jumpChain, jumpReady, limit, maxTape, omegaWeight, oracleTerm, restartRun, retape, rewrite, runOracle, stalled, stepMachine, tapeRank, topLabel, writeBudget } from "../../src/game/oracle";
+import { BEAVER, CHAITIN, CHANGED, DIAGONAL, EMPTY, HALTING, JUMP, KOLMOGOROV, PREDICTED, RECURSION, atCeiling, buyFreq, buyFreqMax, buyInstruction, canClose, canEnterChallenge, canHalt, checkChallenge, close, closeWrites, enterChallenge, exitChallenge, forbidden, fuelLeft, halt, haltNeed, jumpChain, jumpReady, limit, maxTape, omegaWeight, oracleTerm, restartRun, retape, rewrite, runOracle, stalled, stepMachine, tapeRank, topLabel, writeBudget } from "../../src/game/oracle";
 import { inOracle, inVerse } from "../../src/game/rules";
 import { type Oracle, deserialize, fresh, freshOracle, serialize } from "../../src/game/state";
 import { add, big, cmp, nat, normal, omega, psi } from "../../src/math/extended";
@@ -402,7 +402,7 @@ describe("oracle saves", () => {
     expect(loaded.oracle).toEqual(freshOracle());
   });
 
-  it("migrates a dev save with Oracle progress: only completions under changed rules reset", () => {
+  it("migrates saves under any other rules without losing progress: completions, Halts, States, the Program, and reached tapes stay", () => {
     const s = fresh();
     s.ord = 999;
     s.verse.active = true;
@@ -414,14 +414,23 @@ describe("oracle saves", () => {
     o.alpha = tape(6)[100];
     const dev = JSON.parse(serialize(s));
     for (const key of ["rules", "seen", "trail", "jumps", "moves", "passes", "omega", "counted", "fuel", "halted"]) delete dev.oracle[key];
-    Object.assign(dev.oracle, { ink: 3, states: 17, program: [2, 3, 1], halts: 5, challenge: 2, completions: [3, 2, 1, 0, 2, 1] });
+    Object.assign(dev.oracle, { ink: 3, states: 17, program: [2, 3, 1], halts: 5, challenge: 2, completions: [3, 2, 1, 0, 2, 1], tape: 6 });
     const fromDev = deserialize(JSON.stringify(dev));
     expect([fromDev.ord, fromDev.verse.active, fromDev.oracle.active, fromDev.oracle.limit, fromDev.oracle.states, fromDev.oracle.program, fromDev.oracle.halts]).toEqual([999, true, true, true, 17, [2, 3, 1], 5]);
-    expect([fromDev.oracle.completions, fromDev.oracle.challenge, fromDev.oracle.rules, fromDev.oracle.tape]).toEqual([NONE, 0, ORACLE.rules, ORACLE.tapeStart]);
-    const last = JSON.parse(serialize(s));
-    Object.assign(last.oracle, { rules: 3, states: 9, program: [4, 1, 2], halts: 3, completions: [3, 3, 3, 3, 3, 3], tape: 8 });
-    const fromLast = deserialize(JSON.stringify(last)).oracle;
-    expect([fromLast.completions, fromLast.states, fromLast.program, fromLast.halts, fromLast.limit, fromLast.tape]).toEqual([[3, 0, 0, 2, 3, 3], 9, [4, 1, 2], 3, true, 7]);
+    expect([fromDev.oracle.completions, fromDev.oracle.challenge, fromDev.oracle.rules, fromDev.oracle.tape, topLabel(fromDev.oracle)]).toEqual([[3, 2, 1, 0, 2, 1], 0, ORACLE.rules, 6, omega]);
+    for (const rules of [3, 99, "x"]) {
+      const other = JSON.parse(serialize(s));
+      Object.assign(other.oracle, { rules, states: 9, program: [4, 1, 2], halts: 3, completions: [3, 3, 3, 3, 3, 2], tape: 8 });
+      const loaded = deserialize(JSON.stringify(other)).oracle;
+      expect([loaded.completions, loaded.states, loaded.program, loaded.halts, loaded.limit, loaded.tape, loaded.rules]).toEqual([[3, 3, 3, 3, 3, 2], 9, [4, 1, 2], 3, true, 8, ORACLE.rules]);
+    }
+    const halted = JSON.parse(serialize(s));
+    for (const key of ["rules"]) delete halted.oracle[key];
+    Object.assign(halted.oracle, { halts: 10, completions: NONE, tape: 10 });
+    const far = deserialize(JSON.stringify(halted)).oracle;
+    expect([far.halts, far.tape, maxTape(far), cmp(haltNeed(far), ceiling(far.tape))]).toEqual([10, 7, 7, 1]);
+    restartRun(far);
+    expect(far.tape).toBe(7);
     const closed = JSON.parse(serialize(s));
     Object.assign(closed.oracle, { rules: 3, closed: true, completions: ALL });
     expect(deserialize(JSON.stringify(closed)).oracle.completions).toEqual(ALL);

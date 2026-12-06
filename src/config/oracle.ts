@@ -2,7 +2,8 @@ import { type X, ONE, ZERO, add, big, nat, omega, psi } from "../math/extended";
 
 /** Returns the largest entry of the label tape L(s): ω, ψ(Ω), then ψ(Ω_c(s−2)). */
 const ceil = (s: number): X => (s <= 2 ? omega : [psi(ZERO, big(s === 3 ? ONE : ceil(s - 2)))]);
-const MARKS: readonly X[] = [3, 4, 5, 6, 7, 8, 9, 10].map(ceil);
+const MARK_TAPES = [3, 4, 5, 6, 7, 8, 9, 10];
+const MARKS: readonly X[] = MARK_TAPES.map(ceil);
 const p0 = (a: X): X => [psi(ZERO, a)];
 const p1 = (a: X): X => [psi(ONE, a)];
 const W = big(ONE);
@@ -45,6 +46,8 @@ export const ORACLE = {
   maxTape: 10,
   tapeEvery: 3,
   marks: MARKS,
+  /** Tape length whose ceiling is the first mark. */
+  firstMark: MARK_TAPES[0],
   baseSpeed: 5,
   limitSpeed: 0.6,
   freqMult: 1.5,
@@ -63,11 +66,6 @@ export const ORACLE = {
   rules: 4,
   cap: 1e300,
 } as const;
-
-/** Completions per Challenge a save under an older rule version keeps; unlisted versions keep none. */
-export const ORACLE_RULE_KEEPS: Readonly<Record<number, readonly number[]>> = {
-  3: [3, 0, 0, 2, 3, 3],
-};
 
 /** Challenge parameters by completion. */
 export const ORACLE_RULES = {

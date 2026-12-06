@@ -3,7 +3,7 @@ import { type X, cmp } from "../../math/extended";
 import type { Oracle } from "../state";
 import { reach, redial, topLabel } from "./machine";
 import { BEAVER, CHAITIN, HALTING, JUMP, KOLMOGOROV, RECURSION, SHAPE, SPEED, countMove, fixedProgram, instructionCap, jumpReady, omegaGoal, rewriteSteps, stage } from "./rules";
-import { programTape, record, restartRun } from "./run";
+import { haltMark, programTape, record, restartRun } from "./run";
 
 /** Multipliers, tape lengths, and switches the Program and Challenge rewards apply to the machine. */
 export interface Effects {
@@ -155,7 +155,7 @@ export function rewrite(o: Oracle): boolean {
 
 /** Returns the subscript the next Halt needs: a tape ceiling rising with the Halt count. */
 export function haltNeed(o: Oracle): X {
-  return ORACLE.marks[(ORACLE.haltNeeds[o.halts] ?? ORACLE.haltNeeds[ORACLE.haltNeeds.length - 1]) - 1];
+  return ORACLE.marks[haltMark(o.halts)];
 }
 
 /** Returns the States a Halt grants: one per ceiling reached plus bonuses. */

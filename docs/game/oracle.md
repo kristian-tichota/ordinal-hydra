@@ -11,7 +11,7 @@ The Oracle is the post-endgame stage after the Incrementyverse. Its first stage 
 ## Label Tape
 
 - After the Limit the rings are Ω₁, Ω₂, Ω₃ and the top Ω_α. L(s) lists every countable term of at most s cells, ascending (`src/math/tape.ts`): 22 entries at 4 cells, 198 at 6, 2,135 at 8, 25,700 at 10. The ceiling of L(s) is ψ(Ω_c), c the ceiling of L(s − 2).
-- Each completed top dial writes α's next entry and restarts every dial. The tape length is a run setting up to 4 cells plus one per three completions (`maxTape`); a change restarts the run at ω.
+- Each completed top dial writes α's next entry and restarts every dial. The tape length is a run setting up to 4 cells plus one per three completions, never below the last Halt's tape (`maxTape`); a change restarts the run at ω.
 - Landmarks (`LANDMARKS`): ε₀, ζ₀, Γ₀, SVO, Ackermann, LVO, BHO, TFBO = ψ(Ω_ω), then the ceilings ψ(Ω_ε₀) … to 10 cells.
 
 ## Stages

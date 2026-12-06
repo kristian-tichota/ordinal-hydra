@@ -72,6 +72,6 @@ Feature: Oracle machine
     Then the top ring becomes Omega_Omega, the hydra reads psi(Omega_Omega), and the stage ends
 
   Scenario: Saves survive rule changes
-    Given a main-game save without Oracle state, or a save with Oracle progress under older Challenge rules
+    Given a main-game save without Oracle state, or an Oracle save under other, missing, or newer Challenge rules
     When it loads
-    Then the main game, the stage entry, the Limit, States, Halts, and the Program stay, and only completions whose rules changed reset
+    Then the main game, the Limit, States, Halts, the Program, every completion, and the tape its Halts reached stay

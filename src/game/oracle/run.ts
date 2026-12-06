@@ -15,11 +15,21 @@ export function baseLabels(): X[] {
   return [...ORACLE.startLabels.slice(0, ORACLE.limitKeeps), ORACLE.topPlaceholder];
 }
 
-/** Returns the longest allowed tape: one more cell per three completions. */
+/** Returns the mark index the Halt after h Halts needs. */
+export function haltMark(h: number): number {
+  return (ORACLE.haltNeeds[h] ?? ORACLE.haltNeeds[ORACLE.haltNeeds.length - 1]) - 1;
+}
+
+/** Returns the longest tape: one more cell per three completions, at least the last Halt's. */
+export function tapeCap(done: number, halts: number): number {
+  const halted = halts > 0 ? ORACLE.firstMark + haltMark(halts - 1) : ORACLE.tapeStart;
+  return Math.min(ORACLE.maxTape, Math.max(ORACLE.tapeStart + Math.floor(done / ORACLE.tapeEvery), halted));
+}
+
 export function maxTape(o: Oracle): number {
   let done = 0;
   for (const n of o.completions) done += n;
-  return Math.min(ORACLE.maxTape, ORACLE.tapeStart + Math.floor(done / ORACLE.tapeEvery));
+  return tapeCap(done, o.halts);
 }
 
 /** Returns a run's start: ψ(Ω) with Q4 below 10 cells, outside Challenges but Kolmogorov. */
