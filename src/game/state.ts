@@ -120,11 +120,11 @@ export interface Oracle {
   alpha: X;
   /** True once the longest tape closed into Ω_Ω: the stage is over. */
   closed: boolean;
-  /** Inner ring ranks where the last run that wrote last stood on an entry: Turing Jump's oracle. */
+  /** Inner ring ranks where the last writing run's rings last stood: Turing Jump's oracle. */
   seen: number[];
   /** Each inner ring's last non-empty rank in the current run. */
   trail: number[];
-  /** Turing Jump runs in a row ending with that run; a completing run breaks the streak. */
+  /** Turing Jump runs in a row ending with that run; a completion breaks the streak. */
   jumps: number;
   /** True when that run was a Turing Jump run its own oracle halted. */
   haltedJump: boolean;

@@ -70,7 +70,7 @@ function isTerm(t: unknown): t is X {
 
 const count = (v: unknown, max: number): number => Math.min(max, Math.max(0, Math.floor(Number(v)) || 0));
 
-/** Moves an Oracle save from other Challenge rules: every completion stays, an entered Challenge is left; true when the run must restart. */
+/** Leaves a Challenge entered under other rules, keeping every completion; true when the run restarts. */
 function settleRules(raw: unknown): boolean {
   const o = (raw as { oracle?: Record<string, unknown> } | null)?.oracle;
   if (!o || typeof o !== "object") return false;
@@ -91,7 +91,7 @@ function capOf(o: Record<string, unknown>): number {
   return tapeCap(done, count(o["halts"], 1e6));
 }
 
-/** Restarts a post-Limit Oracle run left by a Challenge, off its tape, or past its longest tape. */
+/** Restarts a post-Limit run left by a Challenge, with α off its tape, or overlong. */
 function settleTape(raw: unknown, reset: boolean): void {
   const o = (raw as { oracle?: Record<string, unknown> } | null)?.oracle;
   if (!o || typeof o !== "object" || o["limit"] !== true) return;

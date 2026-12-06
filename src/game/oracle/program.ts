@@ -210,7 +210,7 @@ export function exitChallenge(o: Oracle): boolean {
   return true;
 }
 
-/** Completes the active Challenge once its goal stands, recorded as a plain run; returns it or 0. */
+/** Completes the active Challenge at its goal as a plain run; returns it or 0. */
 export function checkChallenge(o: Oracle): number {
   const c = o.challenge;
   if (c === 0) return 0;
