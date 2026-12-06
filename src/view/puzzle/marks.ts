@@ -42,7 +42,6 @@ export class PuzzleMarks extends PuzzleBoard {
   protected homeY = 0;
   private dark = false;
   protected sweeping = false;
-  protected spent = 0;
   protected judged = false;
   protected shown = 0;
   protected prevDisplay = -1;
@@ -153,13 +152,12 @@ export class PuzzleMarks extends PuzzleBoard {
     const run = this.run;
     if (!run) return;
     const { spec, pos } = run;
-    const left = Math.max(0, run.left - this.spent);
-    const state = `${run.phase}|${left}|${this.shown}|${pos.bank}|${pos.frozen ? 1 : 0}|${run.crab ? 1 : 0}|${this.sweeping ? 1 : 0}|${this.judged ? 1 : 0}`;
+    const state = `${run.phase}|${run.left}|${this.shown}|${pos.bank}|${pos.frozen ? 1 : 0}|${run.crab ? 1 : 0}|${this.sweeping ? 1 : 0}|${this.judged ? 1 : 0}`;
     if (state === this.written) return;
     this.written = state;
     const o = this.overlay;
-    setText(o.cutsSub, `${left} / ${spec.cuts}`);
-    this.writePips(spec, left);
+    setText(o.cutsSub, `${run.left} / ${spec.cuts}`);
+    this.writePips(spec, run.left);
 
     const addBank = spec.goal !== "shape" && (this.sweeping || slain(pos));
     const display = this.shown + (addBank ? pos.bank : 0);
@@ -176,11 +174,11 @@ export class PuzzleMarks extends PuzzleBoard {
     if (showTotal && pos.bank !== this.prevBank) this.totalAnim = replayAnim(o.total, this.totalAnim, PULSE.tick, PULSE.bankMs);
     this.prevBank = pos.bank;
 
-    const showTurn = !this.judged && (this.sweeping || (run.phase === "play" && run.seat !== null));
+    const showTurn = !this.judged && run.phase === "play" && run.seat !== null;
     setShown(o.turn, showTurn);
     if (showTurn) {
-      setText(o.turn, this.sweeping ? SPENT : run.crab ? "Crab" : "Your cut");
-      setClass(o.turn, "foe", run.crab && !this.sweeping);
+      setText(o.turn, run.crab ? "Crab" : "Your cut");
+      setClass(o.turn, "foe", run.crab);
     }
 
     const won = this.judged && run.phase === "won";

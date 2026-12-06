@@ -38,5 +38,4 @@ Feature: Puzzles
 
   Scenario: Late verdict and free retries
     Then a doomed attempt plays until resolved, out of cuts, or overgrown
-    And once no necks remain, the unused cuts run out under "Out of cuts", and each head on the body is then cut in turn as a player cut would, adding to n
     And Undo and Restart cost nothing while the main game continues to run
