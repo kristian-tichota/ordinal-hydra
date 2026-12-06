@@ -87,8 +87,8 @@ export const ORACLE_RULES = {
   jumpFrom: [LAST_RUN, LAST_JUMP, LAST_HALTED] as readonly number[],
   kolmogorovWrites: [true, false, false] as readonly boolean[],
   kolmogorovSteps: [Infinity, 20, 22] as readonly number[],
-  chaitinGoal: [6, 10, 6] as readonly number[],
-  chaitinSteps: [Infinity, Infinity, 2048] as readonly number[],
+  chaitinGoal: [6, 10, 9] as readonly number[],
+  chaitinSteps: [Infinity, Infinity, 3072] as readonly number[],
 };
 
 export const COLUMNS = ["Write", "Move", "Query"] as const;
@@ -147,14 +147,14 @@ const num = (n: number): string => n.toLocaleString("en-US");
 const BEAVER_RULE = (k: number): string => `Run lasts ${num(R.beaverStart[k])} s, +${num(R.beaverAdd[k])} s per subscript · at most ${R.beaverInstructions[k]} instructions`;
 const RECURSION_RULE = (k: number): string => `Each subscript adds ${R.recursionAdd[k]} instructions per column; past 4 starts over`;
 const KOLMOGOROV_RULE = (k: number): string => `Tape = 1 cell per instruction · ${R.kolmogorovWrites[k] ? "at most 2^cells subscripts" : `Ω₁ gets 2^(${R.kolmogorovSteps[k]}−cells) steps`}`;
-const CHAITIN_RULE = (k: number): string => `Runs end at ${Number.isFinite(R.chaitinSteps[k]) ? `${num(R.chaitinSteps[k])} Ω₁ steps` : "1 subscript"} · collect Programs, none inside another`;
+const CHAITIN_RULE = "Runs end at 1 subscript · collect Programs, none inside another";
 
 export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
   {
     name: "Halting Problem",
     rules: ["Buy an instruction or Frequency level before each subscript", "Buy an instruction before each subscript", "Buy a Frequency level before each subscript"],
     rewards: [{ text: "Ω₁ carries move ×2 outside Challenges", kind: "carries", n: 2, plain: true }, PLAIN_CAP, { text: "Ω₁ carries move ×2 more outside Challenges", kind: "carries", n: 2, plain: true }],
-    goals: [p0(add(W, ONE)), MARKS[0], p0(nat(3))],
+    goals: [p0(big(nat(2))), MARKS[0], p0(nat(3))],
   },
   {
     name: "Recursion Theorem",
@@ -182,7 +182,7 @@ export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
   },
   {
     name: "Chaitin's Ω",
-    rules: [0, 1, 2].map(CHAITIN_RULE),
+    rules: [CHAITIN_RULE, CHAITIN_RULE, CHAITIN_RULE],
     rewards: [states(1), states(1), states(2)],
     goals: [omega, omega, omega],
   },
