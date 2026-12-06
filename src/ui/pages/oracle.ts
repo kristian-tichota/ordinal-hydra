@@ -54,7 +54,7 @@ function beaverStatus(o: Oracle): string {
 
 /** Names a Program by its instructions, W1M2 style. */
 function programName(p: readonly number[], gap = ""): string {
-  return p.map((d, c) => (d > 0 || gap ? `${COLUMNS[c][0]}${d}` : "")).join(gap) || "none";
+  return p.map((d, c) => (d > 0 || gap ? `${COLUMNS[c][0]}${d}` : "")).join(gap) || "W0M0Q0";
 }
 
 /** Returns Challenge c's goal label at completion k: the goal and any Ω₁ step budget. */
@@ -78,8 +78,9 @@ function runStatus(o: Oracle): string {
     const code = oracle.programCode(o.program);
     const clash = oracle.clash(o);
     const verdict = clash < 0 ? "new" : `${oracle.inside(code, clash) ? "inside" : "holds"} ${programName(oracle.programOf(clash))}`;
-    const steps = Number.isFinite(oracle.stepBudget(o)) ? ` · ${fmt(oracle.stepsLeft(o))} steps left` : "";
-    return `${o.counted.length}/${oracle.chaitinGoal(o)} Programs · this one: ${verdict}${steps}`;
+    const steps = Number.isFinite(oracle.stepBudget(o)) ? ` · ${fmt(oracle.stepsLeft(o))} Ω₁ steps left` : "";
+    const count = oracle.challengeGoal(o, c) === null ? "" : `${o.counted.length}/${oracle.chaitinGoal(o)} Programs · `;
+    return `${count}this one: ${verdict}${steps}`;
   }
   return "";
 }

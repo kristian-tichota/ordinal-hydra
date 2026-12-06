@@ -146,7 +146,7 @@ const PLAIN_CAP: OracleReward = { text: "Frequency cap +1 outside Challenges", k
 const num = (n: number): string => n.toLocaleString("en-US");
 const BEAVER_RULE = (k: number): string => `Run lasts ${num(R.beaverStart[k])} s, +${num(R.beaverAdd[k])} s per subscript · at most ${R.beaverInstructions[k]} instructions`;
 const RECURSION_RULE = (k: number): string => `Each subscript adds ${R.recursionAdd[k]} instructions per column; past 4 starts over`;
-const KOLMOGOROV_RULE = (k: number): string => `Tape = 1 cell per instruction · ${R.kolmogorovWrites[k] ? "at most 2^cells subscripts" : `Ω₁ gets 2^(${R.kolmogorovSteps[k]}−cells) steps`}`;
+const KOLMOGOROV_RULE = (k: number): string => `Tape = 1 cell per instruction (${ORACLE.tapeStart}–${ORACLE.maxTape}) · ${R.kolmogorovWrites[k] ? "at most 2^cells subscripts" : `Ω₁ gets 2^(${R.kolmogorovSteps[k]}−cells) steps`}`;
 const CHAITIN_RULE = "Runs end at 1 subscript · collect Programs, none inside another";
 
 export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [

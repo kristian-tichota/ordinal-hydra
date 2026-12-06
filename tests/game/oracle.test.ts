@@ -173,7 +173,7 @@ describe("challenges", () => {
     expect([buyInstruction(capped, 1), buyInstruction(capped, 2)]).toEqual([true, false]);
   });
 
-  it("bans each Turing Jump ring from where it ended the reference run; a place past its dial never comes up", () => {
+  it("bans each Turing Jump ring from where it ended the reference run; a completing run is no halted run", () => {
     const setup = machine([0, 3, 2], [0, 1, 0, 0, 1, 1]);
     runOracle(setup, 1200);
     const places = ringRanks(setup);
@@ -183,7 +183,9 @@ describe("challenges", () => {
     for (const col of [1, 1, 2, 2]) buyInstruction(setup, col);
     enterChallenge(setup, JUMP);
     expect([setup.seen, [0, 1, 2].map((i) => banned(setup, i)), retape(setup, 5), setup.seen]).toEqual([places, [-1, places[1], places[2]], true, places]);
+    setup.haltSeen = [0, 7, 7];
     expect(play(setup, 600)).toBeLessThan(DAY);
+    expect([setup.haltSeen, setup.jumpSeen]).toEqual([[0, 7, 7], setup.seen]);
     const blank = machine([0, 2, 2]);
     enterChallenge(blank, JUMP);
     play(blank, 600);

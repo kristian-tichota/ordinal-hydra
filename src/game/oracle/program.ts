@@ -2,7 +2,7 @@ import { INSTRUCTION_COSTS, INSTRUCTIONS, ORACLE, ORACLE_CHALLENGES, PAY_INSTRUC
 import { type X, cmp } from "../../math/extended";
 import type { Oracle } from "../state";
 import { reach, redial, topLabel } from "./machine";
-import { BEAVER, CHAITIN, JUMP, KOLMOGOROV, LEVELS, TIMED, beaverDone, chaitinGoal, countMove, fixedProgram, instructionCap, liveProgram, stepsLeft } from "./rules";
+import { BEAVER, CHAITIN, KOLMOGOROV, LEVELS, TIMED, beaverDone, chaitinGoal, countMove, fixedProgram, instructionCap, liveProgram, stepsLeft } from "./rules";
 import { haltMark, programTape, record, restartRun } from "./run";
 
 /** Multipliers, tape lengths, and switches the Program and Challenge rewards apply to the machine. */
@@ -185,7 +185,7 @@ export function checkChallenge(o: Oracle): number {
   if (c === 0) return 0;
   const goal = challengeGoal(o, c);
   if (goal === null || !met(o, c, goal)) return 0;
-  record(o, c === JUMP);
+  record(o);
   o.completions[c - 1]++;
   o.challenge = 0;
   restartRun(o);
