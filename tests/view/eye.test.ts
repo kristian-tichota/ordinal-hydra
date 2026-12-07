@@ -1,0 +1,115 @@
+import { describe, expect, it } from "vitest";
+import { EyeBrain, EyeDraw, type EyeInput, type Pen, Pose, REACH } from "../../src/view/eye";
+import type { Act } from "../../src/view/eye/acts";
+import { OUTLINE, RIM, fit, glowPad, outline } from "../../src/view/eye/pose";
+
+const DT = 1 / 60;
+const ACTS: Act[] = ["arrive", "write", "buy", "wake", "peek", "dizzy", "yawn", "survey"];
+
+function input(): EyeInput {
+  return {
+    cx: 0,
+    cy: 0,
+    L: 24,
+    asleep: false,
+    anticipation: 0,
+    spin: 0,
+    pointerX: 1e4,
+    pointerY: 1e4,
+    reach: 200,
+    hoverRing: false,
+    bead: false,
+    beadX: 0,
+    beadY: 0,
+    topX: 60,
+    topY: -120,
+    eastX: 200,
+    eastY: 0,
+    points: new Float64Array([60, 0, 0, -90, -90, 60, 60, -120]),
+    count: 4,
+  };
+}
+
+describe("oracle lens eye", () => {
+  it("keeps every outline vertex finite and inside the screen margin across all acts", () => {
+    const buf = new Float64Array(OUTLINE);
+    for (const act of ACTS) {
+      const b = new EyeBrain();
+      const f = input();
+      if (act === "peek" || act === "wake") {
+        f.asleep = true;
+        for (let i = 0; i < 60; i++) b.update(f, DT);
+      }
+      if (act === "wake") f.asleep = false;
+      b.play(act);
+      for (let i = 0; i < 200; i++) {
+        const p = b.update(f, DT);
+        expect(Math.abs(p.hop) + Math.max(p.sx, p.sy)).toBeLessThanOrEqual(REACH + 1e-3);
+        const m = Math.hypot(p.gx, p.gy);
+        const k = m > 1e-6 ? Math.min(1, fit(p, p.gx / m, p.gy / m) / m) : 1;
+        const gx = p.gx * k;
+        const gy = p.gy * k;
+        outline(p, 1, 1, glowPad(p, 1), buf);
+        for (let j = 0; j < OUTLINE; j += 2) {
+          const x = gx + buf[j];
+          const y = gy + buf[j + 1];
+          expect(Number.isFinite(x) && Number.isFinite(y)).toBe(true);
+          expect(Math.hypot(x, y)).toBeLessThanOrEqual(RIM + 1e-3);
+        }
+      }
+    }
+  });
+
+  it("keeps the bent outline smooth and non-crossing across the smile range", () => {
+    const p = new Pose();
+    const buf = new Float64Array(OUTLINE);
+    const half = OUTLINE / 2;
+    for (const smile of [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1]) {
+      p.smile = smile;
+      p.w = 1.1;
+      p.h = smile < 0 ? 0.7 : 1.05;
+      outline(p, 1, 1, 0, buf);
+      let area = 0;
+      for (let i = 0; i < OUTLINE; i += 2) {
+        const j = (i + 2) % OUTLINE;
+        area += buf[i] * buf[j + 1] - buf[j] * buf[i + 1];
+      }
+      expect(Math.abs(area)).toBeGreaterThan(0.01);
+      for (let i = 2; i < half - 2; i += 2) {
+        const topY = buf[i + 1];
+        const botY = buf[OUTLINE - i - 1];
+        expect(botY).toBeGreaterThan(topY);
+      }
+    }
+  });
+
+  it("renders every frame without invalid geometry across eager, hover, and sleep states", () => {
+    const draw = new EyeDraw();
+    const b = new EyeBrain();
+    const f = input();
+    const pen: Pen = {
+      ellipse(x, y, rx, ry) {
+        expect(Number.isFinite(x) && Number.isFinite(y) && rx >= 0 && ry >= 0).toBe(true);
+      },
+      poly(pts) {
+        for (const v of pts) expect(Number.isFinite(v)).toBe(true);
+      },
+      fill(s) {
+        expect(s.alpha === undefined || (s.alpha >= 0 && s.alpha <= 1)).toBe(true);
+      },
+      stroke(s) {
+        expect(s.alpha === undefined || (s.alpha >= 0 && s.alpha <= 1)).toBe(true);
+      },
+    };
+    f.anticipation = 1;
+    for (let i = 0; i < 60; i++) draw.draw(pen, b.update(f, DT), 0, 0, 24, false);
+    f.anticipation = 0;
+    f.pointerX = 40;
+    f.pointerY = -30;
+    f.hoverRing = true;
+    for (let i = 0; i < 60; i++) draw.draw(pen, b.update(f, DT), 0, 0, 24, true);
+    f.hoverRing = false;
+    f.asleep = true;
+    for (let i = 0; i < 90; i++) draw.draw(pen, b.update(f, DT), 0, 0, 24, false);
+  });
+});

@@ -1,6 +1,6 @@
 import { SOLARIZED } from "../../config";
 import { clamp01, mix } from "../num";
-import { GLOW, IRIS, OUTLINE, type Pose, fit, lift, outline } from "./pose";
+import { IRIS, OUTLINE, RIM, type Pose, fit, glowPad, outline } from "./pose";
 
 /** Drawing calls the eye needs; Pixi Graphics satisfies it. */
 export interface Pen {
@@ -10,16 +10,16 @@ export interface Pen {
   stroke(style: { width: number; color: number; alpha?: number }): unknown;
 }
 
-const HOT = mix(SOLARIZED.violet, SOLARIZED.base3, 0.45);
-const CORE = mix(SOLARIZED.violet, SOLARIZED.base3, 0.85);
+const HOT = mix(SOLARIZED.violet, SOLARIZED.base3, 0.42);
+const CORE = mix(SOLARIZED.violet, SOLARIZED.base3, 0.78);
 const LAYERS = [
-  { scale: GLOW, color: SOLARIZED.violet, alpha: 0.18 },
-  { scale: 1.12, color: SOLARIZED.violet, alpha: 0.34 },
-  { scale: 1, color: SOLARIZED.violet, alpha: 1 },
-  { scale: 0.56, color: HOT, alpha: 1 },
-  { scale: 0.24, color: CORE, alpha: 1 },
+  { sx: 1, sy: 1, pad: 1, color: SOLARIZED.violet, alpha: 0.16, boost: 0 },
+  { sx: 1, sy: 1, pad: 0.48, color: SOLARIZED.violet, alpha: 0.3, boost: 0 },
+  { sx: 1, sy: 1, pad: 0, color: SOLARIZED.violet, alpha: 1, boost: 0 },
+  { sx: 0.72, sy: 0.68, pad: 0, color: HOT, alpha: 0.58, boost: 0.22 },
+  { sx: 0.44, sy: 0.4, pad: 0, color: CORE, alpha: 0.34, boost: 0.4 },
 ] as const;
-const HALO = 1.55;
+const HALO = 1.34;
 const SHAPE = new Float64Array(OUTLINE);
 const FILL = { color: 0, alpha: 1 };
 const STROKE = { width: 1, color: 0, alpha: 1 };
@@ -59,45 +59,52 @@ export class EyeDraw {
     }
     const ix = cx + gx * ax;
     const iy = oy + gy * ay;
-    const up = lift(p);
-    const py = iy + up * ay;
     const rw = IRIS * p.w;
-    const rh = IRIS * Math.max(0.04, p.h);
+    const rh = IRIS * Math.max(0.06, p.h);
     const c = Math.cos(p.tilt);
     const s = Math.sin(p.tilt);
     const glow = p.glow;
+    const glowCap = Math.min(1, glow);
+    const shine = clamp01(1 - Math.abs(p.smile) * 2.5) * clamp01((p.h - 0.34) * 2.6) * glowCap;
+    const coreBoost = 1 - shine;
+    const bodyA = 0.35 + 0.65 * glowCap;
+
     if (p.ring > 0.01) {
-      const k = Math.min(HALO, (0.95 - Math.hypot(gx, gy + up)) / Math.max(rw, rh));
-      const a = 0.6 * p.ring * Math.min(1, glow) * clamp01((k - 1.05) / 0.2);
+      const k = Math.min(HALO, (RIM - Math.hypot(gx, gy)) / Math.max(rw, rh));
+      const a = 0.56 * p.ring * glowCap * clamp01((k - 1.06) / 0.18);
       if (a > 0.01) {
-        g.ellipse(ix, py, rw * k * ax, rh * k * ay);
-        g.stroke(line(Math.max(1, 0.05 * L), violet, a));
+        g.ellipse(ix, iy, rw * k * ax, rh * k * ay);
+        g.stroke(line(Math.max(1, 0.048 * L), violet, a));
       }
     }
     for (let l = 0; l < LAYERS.length; l++) {
       const layer = LAYERS[l];
       const buf = this.bufs[l];
-      outline(p, layer.scale, SHAPE);
+      const pad = layer.pad > 0 ? glowPad(p, layer.pad) : 0;
+      outline(p, layer.sx, layer.sy, pad, SHAPE);
       for (let k = 0; k < OUTLINE; k += 2) {
         buf[k] = ix + SHAPE[k] * ax;
         buf[k + 1] = iy + SHAPE[k + 1] * ay;
       }
       g.poly(buf);
-      g.fill(paint(layer.color, Math.min(1, layer.alpha * (l < 2 ? glow : 0.35 + 0.65 * glow))));
+      const alpha = layer.pad > 0 ? layer.alpha * glow : (layer.alpha + layer.boost * coreBoost) * bodyA;
+      g.fill(paint(layer.color, Math.min(1, alpha)));
     }
-    const smile = Math.abs(p.smile);
-    const shine = Math.max(0, 1 - smile * 2.5) * Math.min(1, (p.h - 0.3) * 2.5) * Math.min(1, glow);
     if (shine > 0.02) {
-      const lx = -0.36 * rw;
-      const ly = -0.4 * rh;
-      g.ellipse(ix + (lx * c - ly * s) * ax, py + (lx * s + ly * c) * ay, 0.17 * rw * ax, 0.17 * rw * ay);
-      g.fill(paint(SOLARIZED.base3, 0.85 * shine));
-      const mx = 0.3 * rw;
-      const my = 0.3 * rh;
-      g.ellipse(ix + (mx * c - my * s) * ax, py + (mx * s + my * c) * ay, 0.08 * rw * ax, 0.08 * rw * ay);
+      const rMin = Math.min(rw, rh);
+      const boost = 1 + 0.12 * clamp01(glow - 1);
+      const lx = -0.32 * rw;
+      const ly = -0.32 * rh;
+      const r1 = 0.21 * rMin * boost;
+      g.ellipse(ix + (lx * c - ly * s) * ax, iy + (lx * s + ly * c) * ay, r1 * ax, r1 * ay);
+      g.fill(paint(SOLARIZED.base3, 0.92 * shine));
+      const mx = 0.28 * rw;
+      const my = 0.28 * rh;
+      const r2 = 0.095 * rMin * boost;
+      g.ellipse(ix + (mx * c - my * s) * ax, iy + (mx * s + my * c) * ay, r2 * ax, r2 * ay);
       g.fill(paint(SOLARIZED.base3, 0.55 * shine));
     }
     g.ellipse(cx, oy, ax, ay);
-    g.stroke(line(1.2, violet, 0.55));
+    g.stroke(line(1.2, violet, 0.56));
   }
 }
