@@ -2,26 +2,22 @@
 
 The format is described in `docs/game/story.md`. Text above the first entry is ignored.
 
-## Opening
+## Intro
 when: start
 draft: yes
 
-[hydra 0(0)0]
-[ordinal]
-Draft line: a small hydra.
+You are a mathematician stuck in the realm of the Church–Kleene ordinal.
+You have heard its name before, yet you hardly recall its meaning.
 
-[counter 1]
-Draft line: cut a head.
+There is absolute nothingness.
+
+[hydra 0(0)]
+Then a strange, tiny creature greets you. It is a hydra.
+
+[counter 3]
+It offers you a head.
 [wait cut]
 
-Draft line: the hydra answers.
-[cut 6]
+It regrows entire copies, according to a simple, computable rule.
 
-[hydra 0(0(0)0)]
-[counter 64]
-[count]
-Draft line: a hydra of four necks.
-
-[zoom 0.05 12]
-[hold 4]
-Draft line: the end of the sample.
+It is friendly. You will not meet many friendly beings here.
