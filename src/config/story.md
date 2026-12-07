@@ -46,7 +46,7 @@ Then nothing is left. It is dead now, and it will always die.
 [hydra 0(000)]
 [counter 2]
 It returns, with one more head on the same knot, and plays again.
-[hold 1]
+[wait]
 [cut 40]
 
 This game ends too, but only when the counter reaches two thousand and forty-eight. Just from one singular additional head.
