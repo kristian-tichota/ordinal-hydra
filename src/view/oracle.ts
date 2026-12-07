@@ -1,8 +1,9 @@
 import { Container, Graphics, Text } from "pixi.js";
 import { SOLARIZED } from "../config";
-import { atEnd, dialTurn, dialsOf, effects, ringLabel, ringSize, ringSpeed, topLabel } from "../game/oracle";
+import { atEnd, dialTurn, dialsOf, effects, ringLabel, ringSize, ringSpeed, stalled, topLabel } from "../game/oracle";
 import type { Oracle } from "../game/state";
 import { type X, bigText } from "../math/extended";
+import { tapeReady } from "../math/tape";
 import type { Box } from "../ui/contract";
 import { TAU } from "./num";
 import { MachineFace } from "./face";
@@ -123,7 +124,9 @@ export class OracleShow {
   private hoverRing = 0;
   private cursor = "";
   private readonly eyeIn: EyeInput = { cx: 0, cy: 0, L: 1, asleep: false, anticipation: 0, spin: 0, pointerX: 0, pointerY: 0, reach: 0, hoverRing: false, bead: false, beadX: 0, beadY: 0, topX: 0, topY: 0, eastX: 0, eastY: 0, points: new Float64Array(2 * (MAX_RINGS + 1)), count: 0 };
-  private buySign = -1;
+  private buySign = 0;
+  private buyAuto = false;
+  private written = -1;
   private arrived = false;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
@@ -207,6 +210,8 @@ export class OracleShow {
       this.carries.length = 0;
       this.prevPhases.fill(-1);
       this.hoverRing = 0;
+      this.written = -1;
+      this.arrived = false;
       if (this.cursor) this.canvas.style.cursor = this.cursor = "";
     }
   }
@@ -846,19 +851,25 @@ export class OracleShow {
     if (ringsVisible && this.face.variant === 5) {
       const e = this.eyeIn;
       const prog = this.turns[n - 1];
+      const stuck = fixed || (ended && (!o.limit || tapeReady(o.tape)) && stalled(o));
       e.cx = this.cx;
       e.cy = this.cy;
       e.L = coreR * 0.62;
-      e.asleep = fixed || ended;
-      e.anticipation = fixed ? 0 : smoothstep(0.8, 0.99, prog);
+      e.asleep = stuck;
+      e.anticipation = stuck ? 0 : smoothstep(0.8, 0.99, prog) * (1 - smoothstep(0.15, 0.4, this.rates[n - 1]));
       e.spin = flowOf(1);
       e.pointerX = pointerX;
       e.pointerY = pointerY;
       e.reach = bezelR + 40;
       e.hoverRing = this.hoverRing > 0;
       e.bead = false;
+      let beadRing = 0;
+      let beadT = -1;
       for (const cp of this.carries) {
-        if (cp.ring < 2 || cp.ring >= n) continue;
+        if (cp.ring < 2 || cp.ring >= n || flowOf(cp.ring) > 0.5) continue;
+        if (cp.ring < beadRing || (cp.ring === beadRing && cp.t <= beadT)) continue;
+        beadRing = cp.ring;
+        beadT = cp.t;
         e.bead = true;
         e.beadX = lerp(this.cx + this.radiusOf(cp.ring, n), this.cx + this.radiusOf(cp.ring + 1, n), cp.t);
         e.beadY = this.cy;
@@ -876,20 +887,31 @@ export class OracleShow {
       e.topY = e.points[2 * n - 1];
       e.eastX = outX + 60;
       e.eastY = outY;
-      let sign = o.tape * 7 + o.states * 131 + o.halts * 977;
-      for (let i = 0; i < o.program.length; i++) sign += (o.program[i] + 1) * (i + 3) * 17;
-      for (let i = 0; i < o.freq.length; i++) sign += o.freq[i] * (i + 5) * 29;
-      if (this.buySign >= 0 && sign !== this.buySign) this.face.brain.event("buy");
-      this.buySign = sign;
-      if (wrote) this.face.brain.event("write");
+      let sign = Math.imul(Math.imul(o.tape | 0, 31) + (o.states | 0), 31) + (o.halts | 0);
+      for (let i = 0; i < o.program.length; i++) sign = Math.imul(sign, 31) + (o.program[i] | 0);
+      if (!o.auto) for (let i = 0; i < o.freq.length; i++) sign = Math.imul(sign, 31) + (o.freq[i] | 0);
+      const written = o.runWrites + o.labels.length;
+      const brain = this.face.brain;
+      if (this.written >= 0) {
+        if (o.auto === this.buyAuto && (sign | 0) !== this.buySign) brain.event("buy");
+        if (written > this.written) brain.event("write");
+        else if (wrote) brain.event("step");
+      }
+      this.buySign = sign | 0;
+      this.buyAuto = o.auto;
+      this.written = written;
       const here = this.station === 1 && this.pan > 0.97;
-      if (here && !this.arrived) this.face.brain.event("arrive");
+      if (here && !this.arrived) brain.event("arrive");
       this.arrived = here;
       this.face.lens(e, this.dark, dt);
-    } else if (ringsVisible) {
-      const prog = this.turns[n - 1];
-      this.face.update({ cx: this.cx, cy: this.cy, coreR, maxR: this.maxR, dark: this.dark, asleep: fixed || ended, excited: prog > 0.88, wrote, carrying: this.carries.length > 0, watch: prog * TAU }, dt);
-    } else this.face.gfx.clear();
+    } else {
+      this.written = -1;
+      this.arrived = false;
+      if (ringsVisible) {
+        const prog = this.turns[n - 1];
+        this.face.update({ cx: this.cx, cy: this.cy, coreR, maxR: this.maxR, dark: this.dark, asleep: fixed || ended, excited: prog > 0.88, wrote, carrying: this.carries.length > 0, watch: prog * TAU }, dt);
+      } else this.face.gfx.clear();
+    }
 
     const { midFrac, midIdx, midX, midY } = this.sampleCable(outX, outY, screenHydraX, hydraY);
     const outerFlow = flowOf(n);
