@@ -20,41 +20,42 @@ It wants to show you what it can do.
 
 It regrows entire copies, according to a simple, computable rule.
 
-Now every head sits on the body.
+Now its heads rest on its body. It nudges one toward you.
 [wait cut]
 
-A head on the body does not grow back. It only raises the counter, and the counter decides how many copies grow next.
+That head stays gone. The counter rises by one, and you understand: the higher it climbs, the more copies grow next time.
 
 [hydra 0(0(00))]
-It stretches a longer neck and waits.
+It stretches a longer neck, proud of it, and waits.
 [wait cut]
 
-Whole branches copy themselves, not just heads.
+This time whole branches return, each a copy of the branch you wounded.
 
 [hydra 0(00)]
 [counter 3]
 [ordinal]
 [count]
-Beneath it, the hydra writes its ordinal. However much it grows, every cut lowers that ordinal, and an ordinal cannot fall forever.
-[hold 2]
+The symbol ω<sup>2</sup> appears beneath it. You recall that any ordinal decreases only finitely many times before reaching zero.
+
+It plays the game against itself to show you. It grows wide, yet the ordinal shrinks.
 [cut 30]
 
-It always dies.
+Then nothing is left. It is dead now, and it will always die.
 
 [hydra 0(000)]
 [counter 2]
-One more head on the same knot.
+It grows one more head on the same knot and plays again.
 [hold 1]
 [cut 40]
 
-It will die too, once the counter reaches the number after the arrow.
+This game ends too, but only when the counter reaches two thousand and forty-eight. Just from one singular additional head.
 
 [hydra 0(0(0)0)]
 [counter 64]
-Four necks.
+It shows you a shape with just four necks.
 
 [zoom 0.25 12]
-This one dies only at f<sub>ω+1</sub>(64). Graham's number is smaller.
+You remember Graham's number, once called the largest number ever used in a serious proof. Before this little hydra's last head falls, the counter will far surpass Graham's number.
 
 [zoom 1 3]
 It is friendly. You will not meet many friendly beings here.
