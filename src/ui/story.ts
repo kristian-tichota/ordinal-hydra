@@ -11,6 +11,8 @@ const CUT = 2;
 const HOLD = 3;
 const CUTS = 4;
 const CLOSING = 5;
+const DESCEND = 6;
+const INFO_S = 0.1;
 const CLOSE_S = 0.6;
 const ON = "story-on";
 
@@ -75,7 +77,7 @@ export class StoryPlayer {
     this.ordinal = this.counter = this.count = false;
     this.stage.clear();
     this.stage.wake();
-    this.stage.n = 0;
+    this.stage.setCounter(0);
     this.stage.law = regrowthOf("n");
     this.stage.layer.visible = true;
     setHtml(this.text, "");
@@ -96,6 +98,14 @@ export class StoryPlayer {
       this.timer -= dt;
       if (this.timer > 0) return;
       if (this.wait === CLOSING) return this.close();
+      this.wait = IDLE;
+      this.advance();
+    } else if (this.wait === DESCEND) {
+      this.timer -= dt;
+      if (this.stage.descending && this.timer > 0) return;
+      this.timer = INFO_S;
+      this.refresh();
+      if (this.stage.descending) return;
       this.wait = IDLE;
       this.advance();
     } else if (this.wait === CUTS) {
@@ -171,7 +181,7 @@ export class StoryPlayer {
           break;
         case "counter":
           this.counter = b.n !== null;
-          if (b.n !== null) this.stage.n = b.n;
+          if (b.n !== null) this.stage.setCounter(b.n);
           break;
         case "ordinal":
           this.ordinal = b.on;
@@ -195,6 +205,10 @@ export class StoryPlayer {
         case "zoom":
           this.stage.zoomTo(b.factor, b.seconds);
           break;
+        case "descend":
+          this.stage.descend();
+          if (this.stage.descending) this.wait = DESCEND;
+          break;
       }
     }
     this.refresh();
@@ -203,7 +217,8 @@ export class StoryPlayer {
   private refresh(): void {
     const parts: string[] = [];
     if (this.stage.shown && this.ordinal) parts.push(this.stage.ordinalHtml());
-    if (this.stage.shown && this.counter) parts.push(`n = ${this.stage.n}${this.count ? ` → ${this.stage.countHtml()}` : ""}`);
+    const count = this.count ? this.stage.countHtml() : "";
+    if (this.stage.shown && this.counter) parts.push(`n ${this.stage.counterHtml()}${count ? ` → ${count}` : ""}`);
     setHtml(this.info, parts.join(" · "));
     setShown(this.more, this.wait === CLICK);
   }

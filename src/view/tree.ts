@@ -172,10 +172,10 @@ export class TreeBuf {
   }
 }
 
-function finish(buf: TreeBuf, largestFirst?: boolean, byPlace = false, lift = 0): void {
+function finish(buf: TreeBuf, largestFirst?: boolean, byPlace = false, lift = 0, cap: number = VIEW.headCap, split = byPlace): void {
   buf.rekey(byPlace);
   if (largestFirst !== undefined) buf.focus = buf.nextCut(largestFirst);
-  buf.fold(VIEW.headCap, largestFirst !== undefined, lift, byPlace);
+  buf.fold(cap, largestFirst !== undefined, lift, split);
   buf.layout();
 }
 
@@ -227,7 +227,7 @@ export function buildNumber(buf: TreeBuf, ord: number, over: number, base: numbe
 }
 
 /** Builds a Buchholz hydra keyed by sibling position, opening the focus run at depth lift. */
-export function buildPsi(buf: TreeBuf, tree: PNode, largestFirst?: boolean, lift = 0): void {
+export function buildPsi(buf: TreeBuf, tree: PNode, largestFirst?: boolean, lift = 0, cap: number = VIEW.headCap, split = true): void {
   addPsi(buf, buf.reset(), tree);
-  finish(buf, largestFirst, true, lift);
+  finish(buf, largestFirst, true, lift, cap, split);
 }

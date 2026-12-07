@@ -55,8 +55,12 @@ This game ends too, but only when the counter reaches two thousand and forty-eig
 [counter 64]
 It shows you a shape with just four necks.
 
-[zoom 0.25 12]
 You remember Graham's number, once called the largest number ever used in a serious proof. Before this little hydra's last head falls, the counter will far surpass Graham's number.
+[wait]
+[descend]
+[hold 2.5]
 
-[zoom 1 3]
+[hydra 0(0)]
+[ordinal off]
+[counter off]
 It is friendly. You will not meet many friendly beings here.

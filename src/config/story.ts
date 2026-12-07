@@ -14,7 +14,8 @@ export type Beat =
   | { readonly kind: "cut"; readonly times: number }
   | { readonly kind: "wait"; readonly cut: boolean }
   | { readonly kind: "hold"; readonly seconds: number }
-  | { readonly kind: "zoom"; readonly factor: number; readonly seconds: number };
+  | { readonly kind: "zoom"; readonly factor: number; readonly seconds: number }
+  | { readonly kind: "descend" };
 
 export interface StoryEntry {
   readonly id: string;
@@ -36,9 +37,18 @@ export const STORY_LOOK = {
   cutRatio: 0.82,
   cutMin: 0.06,
   zoomSeconds: 3,
+  /** Self-play: steps per second at the start, seconds per e-fold of that rate, and steps per frame. */
+  descendRate: 1.2,
+  descendGrowth: 2,
+  descendBurst: 400,
+  /** Whole last terms falling per second once the counter outgrows exact numbers, and seconds on the dead hydra. */
+  drainRate: 12,
+  descendRest: 1.5,
   /** Window height shares where the hydra's frame starts and ends. */
   top: 0.08,
   floor: 0.6,
+  /** Ends the story hydra may draw before deep levels fold. */
+  cap: 160,
   /** Pointer reach around a head, in head radii and at least in pixels. */
   reach: 1.6,
   reachPx: 14,
@@ -80,6 +90,8 @@ function directive(body: string, line: number): Beat {
       return { kind: "hold", seconds: number(a, line) };
     case "zoom":
       return { kind: "zoom", factor: number(a, line, 1e-6), seconds: b === undefined ? STORY_LOOK.zoomSeconds : number(b, line) };
+    case "descend":
+      return { kind: "descend" };
     default:
       return fail(line, `unknown directive "[${body}]"`);
   }

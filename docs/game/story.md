@@ -32,6 +32,7 @@ Gates: `start` (the opening), `markup`, `boost`, `challenge`, `manifold`, `aleph
 | `[wait]`, `[wait cut]` | Waits for a click, or for the reader to cut a head. |
 | `[hold 2]` | Waits 2 seconds. |
 | `[zoom 0.01 20]` | Zooms to 1 % over 20 seconds about the hydra's centre; `[zoom 1]` returns. |
+| `[descend]` | The hydra plays itself to death by exact steps, faster and faster, with each run drawn as one copy and a queue of shrinking copies behind it. Once the counter outgrows exact numbers, whole terms fall; the hydra ends dead at its final count. |
 
 ## Play Rules
 
