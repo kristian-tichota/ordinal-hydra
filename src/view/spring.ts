@@ -18,6 +18,10 @@ export class Spring {
     return this.x[0];
   }
 
+  get velocity(): number {
+    return this.v[0];
+  }
+
   set(value: number): void {
     this.x[0] = value;
     this.v[0] = 0;

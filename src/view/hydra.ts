@@ -145,6 +145,16 @@ export class HydraView {
     return { x: this.camera.x, y: this.camera.y };
   }
 
+  /** Local screen x of the hydra's root body. */
+  get rootX(): number {
+    return this.camera.x;
+  }
+
+  /** Local screen y of the hydra's root body. */
+  get rootY(): number {
+    return this.camera.y;
+  }
+
   /** Returns the polar angle of the root neck that holds a tree node. */
   rootAngle(index: number): number {
     const { slotOf, parent, restX, restY } = this.slots;

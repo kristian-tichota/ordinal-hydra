@@ -55,7 +55,7 @@ export class LabelDial extends DialLabels {
   private readonly v = new Float64Array(5);
   private readonly ticks = new Float32Array(MAX_TICKS * 4);
   private readonly inked = new Uint8Array(MAX_TICKS);
-  private readonly last = new Float64Array(6).fill(Number.NaN);
+  private readonly last = new Float64Array(9).fill(Number.NaN);
   private lastDark = false;
   private lens = 1;
   private rank = -1;
@@ -88,13 +88,27 @@ export class LabelDial extends DialLabels {
     this.layer.position.set(cx, cy);
     this.layer.alpha = fade;
     const l = this.last;
-    if (this.lastDark !== this.dark || r !== l[0] || x[S_HEAD] !== l[1] || x[S_STRIP] !== l[2] || x[S_CLOSE] !== l[3] || this.lens !== l[4] || this.tape.n !== l[5]) {
+    if (
+      this.lastDark !== this.dark ||
+      r !== l[0] ||
+      x[S_HEAD] !== l[1] ||
+      x[S_STRIP] !== l[2] ||
+      x[S_CLOSE] !== l[3] ||
+      this.lens !== l[4] ||
+      this.tape.n !== l[5] ||
+      !(Math.abs(left - l[6]) <= 0.5) ||
+      !(Math.abs(right - l[7]) <= 0.5) ||
+      !(Math.abs(top - l[8]) <= 0.5)
+    ) {
       l[0] = r;
       l[1] = x[S_HEAD];
       l[2] = x[S_STRIP];
       l[3] = x[S_CLOSE];
       l[4] = this.lens;
       l[5] = this.tape.n;
+      l[6] = left;
+      l[7] = right;
+      l[8] = top;
       this.lastDark = this.dark;
       this.draw(r, left, right, top);
     }

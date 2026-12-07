@@ -80,6 +80,10 @@ class Loop {
   private oracleAt = -Infinity;
   private oracleBase = false;
   private oracleWrites = -1;
+  private readonly onOracleArrive = (): void => {
+    this.view.feel(HAPPY, 0.55, this.view.rootX, this.view.rootY, 0.9);
+    this.view.glanceNeighbor(2);
+  };
 
   constructor(
     private readonly app: Application,
@@ -191,11 +195,22 @@ class Loop {
     const hydraVisible = !showOracle || game.oracleShow.hydraVisible;
     view.world.visible = (scene === MAIN && hydraVisible) || scene === DUEL;
     this.fx.layer.visible = hydraVisible;
-    const shift = showOracle ? game.oracleShow.hydraShiftX : 0;
-    view.world.position.x = shift;
-    this.fx.layer.position.x = shift;
-    if (showOracle) view.setNeighbor(game.oracleShow.coreX - shift, game.oracleShow.coreY, true);
-    else view.setNeighbor(0, 0, false);
+    if (showOracle) {
+      const hx = game.oracleShow.hydraOffsetX;
+      const hy = game.oracleShow.hydraOffsetY;
+      const hs = game.oracleShow.hydraScale;
+      view.world.position.set(hx, hy);
+      view.world.scale.set(hs);
+      this.fx.layer.position.set(hx, hy);
+      this.fx.layer.scale.set(hs);
+      view.setNeighbor(game.oracleShow.toHydraX(game.oracleShow.coreX), game.oracleShow.toHydraY(game.oracleShow.coreY), true);
+    } else {
+      view.world.position.set(0, 0);
+      view.world.scale.set(1);
+      this.fx.layer.position.set(0, 0);
+      this.fx.layer.scale.set(1);
+      view.setNeighbor(0, 0, false);
+    }
     if (scene === MAIN && (game.dirty || this.stale)) {
       this.rebuild();
       game.dirty = false;
@@ -205,13 +220,13 @@ class Loop {
     if (scene === PUZZLE) game.puzzleShow.update(dt, this.time, pointer.x, pointer.y);
     else if (scene === GARDEN) game.gardenShow.update(dt, this.time, pointer.x, pointer.y);
     else if (scene === DUMMY) game.dummyShow.update(dt, pointer.x, pointer.y);
-    else if (!game.duelShow.held) view.update(dt, (this.viewTime += dt), pointer.x - shift, pointer.y);
+    else if (!game.duelShow.held) {
+      const px = showOracle ? game.oracleShow.toHydraX(pointer.x) : pointer.x;
+      const py = showOracle ? game.oracleShow.toHydraY(pointer.y) : pointer.y;
+      view.update(dt, (this.viewTime += dt), px, py);
+    }
     if (showOracle) {
-      const root = view.rootScreen();
-      game.oracleShow.update(s.oracle, dt, pointer.x, pointer.y, root.x, root.y, () => {
-        view.feel(HAPPY, 0.55, root.x, root.y, 0.9);
-        view.glanceNeighbor(2);
-      });
+      game.oracleShow.update(s.oracle, dt, pointer.x, pointer.y, view.rootX, view.rootY, this.onOracleArrive);
     }
     this.fx.update(dt);
   }

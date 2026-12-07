@@ -4,11 +4,14 @@ import { atEnd, dialTurn, dialsOf, effects, ringLabel, ringSize, ringSpeed, stal
 import type { Oracle } from "../game/state";
 import { type X, bigText } from "../math/extended";
 import { tapeReady } from "../math/tape";
-import type { Box } from "../ui/contract";
-import { TAU } from "./num";
+import type { Box, OracleStation } from "../ui/contract";
+import { reducedMotion } from "./anim";
+import { TAU, clamp, clamp01 } from "./num";
 import { EyeBrain, EyeDraw, type EyeInput, REACH } from "./eye";
 import { Spring } from "./spring";
 import { LabelDial, blankTape, tapeModel } from "./tape";
+
+export type { OracleStation };
 
 interface Pulse {
   t: number;
@@ -25,7 +28,7 @@ const MAX_PULSES = 8;
 const CARRY_SPEED = 2.8;
 const MAX_CARRIES = 12;
 const ALIGN_FADE = 1.9;
-const PAN_RATE = 7.5;
+const CAMERA_OMEGA = 6.5;
 const VIEW_SPRING = 4;
 const FLOW_LO = 0.85;
 const FLOW_HI = 3.0;
@@ -69,7 +72,7 @@ function tapeBit(entry: number, cell: number): number {
   return cell < 30 ? (entry >>> cell) & 1 : 0;
 }
 
-/** Concentric Limit Rings and floor-routed ψ₀ cable on a two-station panning stage. */
+/** Concentric Limit Rings and floor-routed ψ₀ cable on a three-view stage. */
 export class OracleShow {
   readonly layer = new Container();
   private readonly gfx = new Graphics();
@@ -97,8 +100,12 @@ export class OracleShow {
   private readonly cableX = new Float32Array(CABLE_PTS + 1);
   private readonly cableY = new Float32Array(CABLE_PTS + 1);
   private readonly cableDist = new Float32Array(CABLE_PTS + 1);
+  private readonly cablePt = { x: 0, y: 0, tx: 0, ty: 0 };
+  private readonly cableMid = { midFrac: 0, midIdx: 0, midX: 0, midY: 0 };
   private readonly sw = new Spring();
   private readonly sh = new Spring();
+  private readonly panSpring = new Spring();
+  private readonly overSpring = new Spring();
   private dark = false;
   private onStage = false;
   private sized = false;
@@ -110,10 +117,17 @@ export class OracleShow {
   private targetH = 0;
   private psiMargin = 60;
   private stationSpan = 600;
-  private station: 0 | 1 = 0;
+  private station: OracleStation = 0;
   private pan = 0;
+  private over = 0;
   private cx = 0;
   private cy = 0;
+  private overCx = 0;
+  private hScale = 1;
+  private hOffsetX = 0;
+  private hOffsetY = 0;
+  private reduced = reducedMotion();
+  private recheck = 0;
   private minR = 24;
   private maxR = 140;
   private bandW = 14;
@@ -159,24 +173,44 @@ export class OracleShow {
     return this.onStage;
   }
 
-  /** Target station: 0 for Hydra view, 1 for Oracle Machine view. */
-  get targetStation(): 0 | 1 {
+  /** Target station: 0 Hydra, 1 Oracle Machine, 2 Both overview. */
+  get targetStation(): OracleStation {
     return this.station;
   }
 
-  /** Current horizontal camera shift in pixels applied to the Oracle station and coupler. */
+  /** Current horizontal camera pan progress in [0, 1]. */
+  get cameraPan(): number {
+    return this.pan;
+  }
+
+  /** Current overview zoom progress in [0, 1]. */
+  get cameraOver(): number {
+    return this.over;
+  }
+
+  /** Current horizontal camera shift applied to the Oracle station. */
   get shiftX(): number {
     return this.pan * this.stationSpan;
   }
 
-  /** Current horizontal camera shift in pixels applied to the Hydra world. */
-  get hydraShiftX(): number {
-    return this.pan * Math.max(this.stationSpan, this.vw * 1.15);
+  /** Current scale factor applied to the Hydra stage container. */
+  get hydraScale(): number {
+    return this.hScale;
+  }
+
+  /** Current horizontal screen offset applied to the Hydra stage container. */
+  get hydraOffsetX(): number {
+    return this.hOffsetX;
+  }
+
+  /** Current vertical screen offset applied to the Hydra stage container. */
+  get hydraOffsetY(): number {
+    return this.hOffsetY;
   }
 
   /** Whether the Hydra world is within the visible stage span. */
   get hydraVisible(): boolean {
-    return this.pan < 0.98;
+    return this.over > 0.02 || this.pan < 0.98;
   }
 
   /** Screen x of the Oracle core center. */
@@ -189,12 +223,49 @@ export class OracleShow {
     return this.cy;
   }
 
-  setStation(next: 0 | 1): void {
+  /** Outer ring radius in screen pixels. */
+  get outerRadius(): number {
+    return this.maxR;
+  }
+
+  /** Outer bezel radius in screen pixels. */
+  get bezelRadius(): number {
+    const bandW = Math.max(8, Math.min(20, (this.maxR - this.minR) / (Math.max(1, this.ringCount) + 1.8)));
+    return this.maxR + bandW * 0.5 + 20;
+  }
+
+  /** Screen x of the cable exit port on the Oracle bezel. */
+  get outPortX(): number {
+    return this.cx + this.bezelRadius + 2;
+  }
+
+  /** Converts a screen x coordinate into Hydra stage local coordinates. */
+  toHydraX(screenX: number): number {
+    return (screenX - this.hOffsetX) / this.hScale;
+  }
+
+  /** Converts a screen y coordinate into Hydra stage local coordinates. */
+  toHydraY(screenY: number): number {
+    return (screenY - this.hOffsetY) / this.hScale;
+  }
+
+  /** Converts a Hydra stage local x coordinate into screen coordinates. */
+  fromHydraX(localX: number): number {
+    return this.hOffsetX + localX * this.hScale;
+  }
+
+  /** Converts a Hydra stage local y coordinate into screen coordinates. */
+  fromHydraY(localY: number): number {
+    return this.hOffsetY + localY * this.hScale;
+  }
+
+  setStation(next: OracleStation): void {
     this.station = next;
+    this.reduced = reducedMotion();
   }
 
   toggleStation(): void {
-    this.station = this.station === 0 ? 1 : 0;
+    this.setStation(this.station === 0 ? 2 : this.station === 2 ? 1 : 0);
   }
 
   setTheme(dark: boolean): void {
@@ -243,6 +314,13 @@ export class OracleShow {
     this.pulseCooldown = 0;
     this.station = 0;
     this.pan = 0;
+    this.over = 0;
+    this.panSpring.set(0);
+    this.overSpring.set(0);
+    this.hScale = 1;
+    this.hOffsetX = 0;
+    this.hOffsetY = 0;
+    this.reduced = reducedMotion();
     this.written = -1;
     this.arrived = false;
     this.prevChal = -1;
@@ -257,31 +335,100 @@ export class OracleShow {
     }
   }
 
+  private updateCameraGeometry(): void {
+    const w = this.vw;
+    const h = this.vh;
+    if (w <= 0 || h <= 0) {
+      this.hScale = 1;
+      this.hOffsetX = 0;
+      this.hOffsetY = 0;
+      return;
+    }
+    const topReserve = 46;
+    const bottomReserve = 28;
+    const usableH = Math.max(120, h - topReserve - bottomReserve);
+    const closeCy = this.vy + topReserve + usableH * 0.53;
+    const overCy = this.vy + topReserve + usableH * 0.54;
+    const vertCapFull = Math.max(36, Math.min(usableH * 0.53 - 72, usableH * 0.47 - 48));
+    const fullMaxR = Math.max(36, Math.min(w * 0.25, h * 0.33, vertCapFull));
+    const vertCapOver = Math.max(34, Math.min(usableH * 0.54 - 72, usableH * 0.46 - 48));
+    const widthCapOver = Math.max(34, w * 0.23 - 41);
+    const overMaxR = Math.max(34, Math.min(widthCapOver, vertCapOver, w * 0.165, h * 0.24));
+    const fullMinR = Math.max(20, Math.min(fullMaxR * 0.25, fullMaxR - 18));
+    const overMinR = Math.max(16, Math.min(overMaxR * 0.25, overMaxR - 18));
+    this.maxR = lerp(fullMaxR, overMaxR, this.over);
+    this.minR = lerp(fullMinR, overMinR, this.over);
+    const closeCx = this.vx + w * 0.41 - this.stationSpan * (1 - this.pan);
+    const minOverCx = overMaxR + 52;
+    const maxOverCx = Math.max(minOverCx, w * 0.46 - overMaxR - 30);
+    const overCx = this.vx + clamp(w * 0.24, minOverCx, maxOverCx);
+    this.overCx = overCx;
+    this.cx = lerp(closeCx, overCx, this.over);
+    this.cy = lerp(closeCy, overCy, this.over);
+
+    const widthScale = clamp(0.42 + 0.2 * clamp01((w - 420) / 500), 0.42, 0.62);
+    const aspectScale = clamp(0.5 + 0.14 * clamp01((w / Math.max(1, h) - 0.9) / 0.9), 0.48, 0.64);
+    const overScale = Math.min(widthScale, aspectScale);
+    this.hScale = lerp(1, overScale, this.over);
+    const closeHx = this.pan * Math.max(this.stationSpan, w * 1.15);
+    const overHydraCenterX = this.vx + w * 0.765;
+    const overHydraBottomY = this.vy + h * 0.92;
+    const overHx = overHydraCenterX - (this.vx + w * 0.5) * overScale;
+    const overHy = overHydraBottomY - (this.vy + h) * overScale;
+    this.hOffsetX = lerp(closeHx, overHx, this.over);
+    this.hOffsetY = lerp(0, overHy, this.over);
+  }
+
   private applyBounds(w: number, h: number): void {
     this.vw = w;
     this.vh = h;
     this.psiMargin = Math.min(56, Math.max(36, w * 0.12));
     this.stationSpan = Math.max(200, w - this.psiMargin * 2);
-    this.cx = this.vx + w * 0.41 - this.stationSpan + this.shiftX;
-    this.cy = this.vy + h * 0.48;
-    this.maxR = Math.max(48, Math.min(w * 0.25, h * 0.33));
-    this.minR = Math.max(22, this.maxR * 0.25);
+    this.updateCameraGeometry();
   }
 
-  /** Advances the horizontal camera pan and viewport spring smoothly toward their targets. */
+  /** Advances the three-view camera springs and viewport bounds toward their targets. */
   stepPan(dt: number): void {
+    const step = Math.max(0, dt);
+    this.recheck -= step;
+    if (this.recheck <= 0) {
+      this.recheck = 1;
+      this.reduced = reducedMotion();
+    }
     if (this.sized) {
-      const w = this.sw.step(this.targetW, VIEW_SPRING, dt);
-      const h = this.sh.step(this.targetH, VIEW_SPRING, dt);
+      const w = this.reduced ? this.targetW : this.sw.step(this.targetW, VIEW_SPRING, step);
+      const h = this.reduced ? this.targetH : this.sh.step(this.targetH, VIEW_SPRING, step);
+      if (this.reduced) {
+        this.sw.set(w);
+        this.sh.set(h);
+      }
       this.applyBounds(w, h);
     }
-    const goal = this.station;
-    if (Math.abs(this.pan - goal) < 0.0005) this.pan = goal;
-    else this.pan = lerp(this.pan, goal, 1 - Math.exp(-dt * PAN_RATE));
-    this.cx = this.vx + this.vw * 0.41 - this.stationSpan + this.shiftX;
+    const panGoal = this.station === 0 ? 0 : this.station === 1 ? 1 : 0.5;
+    const overGoal = this.station === 2 ? 1 : 0;
+    if (this.reduced) {
+      this.pan = panGoal;
+      this.over = overGoal;
+      this.panSpring.set(panGoal);
+      this.overSpring.set(overGoal);
+    } else {
+      this.panSpring.clamp(panGoal, CAMERA_OMEGA);
+      this.overSpring.clamp(overGoal, CAMERA_OMEGA);
+      this.pan = clamp01(this.panSpring.step(panGoal, CAMERA_OMEGA, step));
+      this.over = clamp01(this.overSpring.step(overGoal, CAMERA_OMEGA, step));
+      if (Math.abs(this.pan - panGoal) < 0.0005 && Math.abs(this.panSpring.velocity) < 0.001) {
+        this.pan = panGoal;
+        this.panSpring.set(panGoal);
+      }
+      if (Math.abs(this.over - overGoal) < 0.0005 && Math.abs(this.overSpring.velocity) < 0.001) {
+        this.over = overGoal;
+        this.overSpring.set(overGoal);
+      }
+    }
+    this.updateCameraGeometry();
   }
 
-  /** Stores the target stage bounds for both stations. */
+  /** Stores the target stage bounds for all camera views. */
   setViewport(v: Box): void {
     this.vx = v.x;
     this.vy = v.y;
@@ -303,7 +450,7 @@ export class OracleShow {
 
   /** Returns the 1-indexed ring under screen point (px, py), or 0 when outside. */
   ringAt(px: number, py: number): number {
-    if (!this.onStage || this.ringCount < 1 || this.pan < 0.2) return 0;
+    if (!this.onStage || this.ringCount < 1 || (this.pan < 0.2 && this.over < 0.2)) return 0;
     const d = Math.hypot(px - this.cx, py - this.cy);
     if (d < this.minR || d > this.maxR + this.bandW) return 0;
     let best = 0;
@@ -320,7 +467,7 @@ export class OracleShow {
 
   /** Returns whether screen point (px, py) hits the Oracle lens core. */
   coreAt(px: number, py: number): boolean {
-    return this.onStage && this.pan >= 0.2 && Math.hypot(px - this.cx, py - this.cy) <= this.minR * 0.72 + 8;
+    return this.onStage && (this.pan >= 0.2 || this.over >= 0.2) && Math.hypot(px - this.cx, py - this.cy) <= this.minR * 0.72 + 8;
   }
 
   /** Pokes the Oracle lens eye. */
@@ -333,13 +480,19 @@ export class OracleShow {
     const sway = Math.sin(this.visualTime * 1.15) * 1.5;
     const endX = hydraX - 8;
     const endY = hydraY + 2;
-    const rawCouplerX = this.vx + this.psiMargin + this.shiftX;
-    const gapToPsi = Math.max(24, rawCouplerX - outX);
-    const dropLen = Math.min(44, Math.max(18, gapToPsi * 0.42));
+    const span = Math.max(12, endX - outX);
+    const overCouplerX = outX + Math.max(24, span * 0.46);
+    const rawCouplerX = lerp(this.vx + this.psiMargin + this.shiftX, overCouplerX, this.over);
+    const minCouplerX = outX + Math.min(32, span * 0.34);
+    const maxCouplerX = endX - Math.min(24, span * 0.28);
+    const couplerX = clamp(rawCouplerX, minCouplerX, Math.max(minCouplerX, maxCouplerX));
+    const gapToPsi = Math.max(8, couplerX - outX);
+    const dropLen = Math.min(44, Math.max(10, Math.min(gapToPsi * 0.56, span * 0.24)));
     const dropX = outX + dropLen * 0.44;
-    const joinX = outX + dropLen;
-    const couplerX = Math.max(joinX + 14, rawCouplerX);
-    const entryX = Math.max(couplerX + 24, endX - 28);
+    const bend = Math.min(6, dropLen * 0.22);
+    const joinX = Math.min(couplerX - 6, outX + dropLen);
+    const entryMin = couplerX + Math.min(18, Math.max(4, (endX - couplerX) * 0.45));
+    const entryX = clamp(endX - Math.min(28, span * 0.22), entryMin, endX);
     const midY = floorY + sway;
     const seg1 = Math.floor(CABLE_PTS * 0.24);
     const seg2 = Math.floor(CABLE_PTS * 0.88);
@@ -348,7 +501,7 @@ export class OracleShow {
     for (let i = 0; i <= CABLE_PTS; i++) {
       if (i <= seg1) {
         const t = i / seg1;
-        this.cableX[i] = cubic(outX, dropX + 6, dropX - 2, joinX, t);
+        this.cableX[i] = cubic(outX, dropX + bend, dropX - bend * 0.33, joinX, t);
         this.cableY[i] = cubic(outY, outY + 6, midY, midY, t);
       } else if (i <= midIdx) {
         const t = (i - seg1) / (midIdx - seg1);
@@ -362,7 +515,8 @@ export class OracleShow {
         const t = (i - seg2) / (CABLE_PTS - seg2);
         const sx = this.cableX[seg2];
         const sy = this.cableY[seg2];
-        this.cableX[i] = cubic(sx, lerp(sx, endX, 0.55), endX - 6, endX, t);
+        const pull = Math.min(6, Math.max(0, (endX - sx) * 0.25));
+        this.cableX[i] = cubic(sx, lerp(sx, endX, 0.55), endX - pull, endX, t);
         this.cableY[i] = cubic(sy, sy, endY + 2, endY, t);
       }
     }
@@ -374,7 +528,12 @@ export class OracleShow {
     const total = Math.max(1, this.cableDist[CABLE_PTS]);
     for (let i = 1; i <= CABLE_PTS; i++) this.cableDist[i] /= total;
 
-    return { midFrac: this.cableDist[midIdx], midIdx, midX: this.cableX[midIdx], midY: this.cableY[midIdx] };
+    const mid = this.cableMid;
+    mid.midFrac = this.cableDist[midIdx];
+    mid.midIdx = midIdx;
+    mid.midX = this.cableX[midIdx];
+    mid.midY = this.cableY[midIdx];
+    return mid;
   }
 
   private cablePointAt(frac: number): { x: number; y: number; tx: number; ty: number } {
@@ -384,12 +543,15 @@ export class OracleShow {
     const d0 = this.cableDist[i - 1];
     const d1 = this.cableDist[i];
     const u = d1 > d0 ? (f - d0) / (d1 - d0) : 0;
-    const x = lerp(this.cableX[i - 1], this.cableX[i], u);
-    const y = lerp(this.cableY[i - 1], this.cableY[i], u);
     const dx = this.cableX[i] - this.cableX[i - 1];
     const dy = this.cableY[i] - this.cableY[i - 1];
     const len = Math.hypot(dx, dy) || 1;
-    return { x, y, tx: dx / len, ty: dy / len };
+    const pt = this.cablePt;
+    pt.x = lerp(this.cableX[i - 1], this.cableX[i], u);
+    pt.y = lerp(this.cableY[i - 1], this.cableY[i], u);
+    pt.tx = dx / len;
+    pt.ty = dy / len;
+    return pt;
   }
 
   private strokeCableRange(g: Graphics, fromIdx: number, toIdx: number, width: number, color: number, alpha: number, offY = 0): void {
@@ -500,7 +662,8 @@ export class OracleShow {
       const a0 = sweepSpin + (i / 4) * TAU + Math.PI * 0.25 - 0.16;
       const a1 = a0 + 0.32;
       this.drawArc(g, sweepR, a0, a1, 0.85, SOLARIZED.violet, bracketAlpha);
-      for (const endA of [a0, a1]) {
+      for (let e = 0; e < 2; e++) {
+        const endA = e === 0 ? a0 : a1;
         const ce = Math.cos(endA);
         const se = Math.sin(endA);
         g.moveTo(this.cx + ce * sweepR, this.cy + se * sweepR);
@@ -538,7 +701,11 @@ export class OracleShow {
     g.stroke({ width: 1.4, color, alpha: 0.95 * alpha });
   }
 
-  /** Draws harmonic infinite concentric rings, ω-meridian, and two-station floor cable. */
+  private flowOf(k: number, fixed: boolean): number {
+    return fixed ? 0 : smoothstep(FLOW_LO, FLOW_HI, this.rates[k - 1]);
+  }
+
+  /** Draws harmonic infinite concentric rings, ω-meridian, and three-view floor cable. */
   update(o: Oracle, dt: number, pointerX: number, pointerY: number, hydraX: number, hydraY: number, onArrive?: (x: number, y: number) => void): void {
     if (!this.onStage || this.vw <= 0 || this.vh <= 0) return;
     const n = Math.min(MAX_RINGS, o.labels.length);
@@ -558,12 +725,11 @@ export class OracleShow {
       this.entries[i] = o.pos[i] + 1;
       carried = this.rates[i];
     }
-    const flowOf = (k: number): number => (fixed ? 0 : smoothstep(FLOW_LO, FLOW_HI, this.rates[k - 1]));
     if (this.pulseCooldown > 0) this.pulseCooldown = Math.max(0, this.pulseCooldown - dt);
 
-    const shift = this.shiftX;
-    this.cx = this.vx + this.vw * 0.41 - this.stationSpan + shift;
-    const screenHydraX = hydraX + this.hydraShiftX;
+    this.updateCameraGeometry();
+    const screenHydraX = this.fromHydraX(hydraX);
+    const screenHydraY = this.fromHydraY(hydraY);
 
     const top = ringText(topLabel(o));
     const wrote = this.lastCollapses >= 0 && o.writes > this.lastCollapses;
@@ -608,7 +774,7 @@ export class OracleShow {
       this.pulses[i].t += dt * PULSE_SPEED;
       if (this.pulses[i].t >= 1) {
         this.pulses.splice(i, 1);
-        onArrive?.(screenHydraX, hydraY);
+        onArrive?.(screenHydraX, screenHydraY);
         pulseArrived = true;
       }
     }
@@ -637,8 +803,10 @@ export class OracleShow {
 
     const coreR = this.minR * 0.72;
     const ringsVisible = this.cx + this.maxR + 48 > this.vx - 20;
-    const rest = this.vw * 0.41;
-    const tapeFade = this.dial.update(tapeModel(o, this.tapeView), dt, this.cx, this.cy, bezelR + 2, -rest, this.vw - rest, this.vy - this.cy, ringsVisible);
+    const dialRefX = lerp(this.vx + this.vw * 0.41, this.overCx, this.over);
+    const dialLeft = this.vx - dialRefX;
+    const dialRight = this.vx + this.vw * (1 - 0.44 * this.over) - dialRefX;
+    const tapeFade = this.dial.update(tapeModel(o, this.tapeView), dt, this.cx, this.cy, bezelR + 2, dialLeft, dialRight, this.vy - this.cy, ringsVisible);
     const vernier = 1 - tapeFade;
     const marks = ringsVisible && vernier > 0.001;
     this.inaccLabel.visible = marks;
@@ -687,7 +855,7 @@ export class OracleShow {
         const ticks = Math.min(MAX_TICKS, this.sizes[k - 1]);
         const phase = this.turns[k - 1];
         const revRate = this.rates[k - 1];
-        const flow = flowOf(k);
+        const flow = this.flowOf(k, fixed);
         const logPower = Math.min(3.5, Math.log10(1 + revRate));
         const arcCol = k === 1 ? SOLARIZED.blue : isOuter ? SOLARIZED.cyan : SOLARIZED.violet;
 
@@ -826,7 +994,7 @@ export class OracleShow {
         const r = this.radiusOf(k, n);
         const isOuter = k === n;
         const phase = this.turns[k - 1];
-        const flow = flowOf(k);
+        const flow = this.flowOf(k, fixed);
         const quiet = 1;
         const arcCol = k === 1 ? SOLARIZED.blue : isOuter ? SOLARIZED.cyan : SOLARIZED.violet;
         const charge = quiet * (flow > 0.4 ? 0.55 + 0.35 * Math.sin(this.visualTime * 3.4 + k * 1.1) : smoothstep(0.65, 0.99, phase));
@@ -877,7 +1045,7 @@ export class OracleShow {
       e.failed = chalFailed;
       e.asleep = stuck && !chalFailed;
       e.anticipation = this.rates[n - 1] > 0 ? smoothstep(0.8, 0.99, prog) * (1 - smoothstep(0.15, 0.4, this.rates[n - 1])) : 0;
-      e.spin = flowOf(1);
+      e.spin = this.flowOf(1, fixed);
       e.pointerX = pointerX;
       e.pointerY = pointerY;
       e.reach = bezelR + 40;
@@ -886,7 +1054,7 @@ export class OracleShow {
       let beadRing = 0;
       let beadT = -1;
       for (const cp of this.carries) {
-        if (cp.ring < 2 || cp.ring >= n || flowOf(cp.ring) > 0.5) continue;
+        if (cp.ring < 2 || cp.ring >= n || this.flowOf(cp.ring, fixed) > 0.5) continue;
         if (cp.ring < beadRing || (cp.ring === beadRing && cp.t <= beadT)) continue;
         beadRing = cp.ring;
         beadT = cp.t;
@@ -905,8 +1073,8 @@ export class OracleShow {
       e.count = n + 1;
       e.topX = e.points[2 * n - 2];
       e.topY = e.points[2 * n - 1];
-      e.eastX = outX + 60;
-      e.eastY = outY;
+      e.eastX = lerp(outX + 60, screenHydraX, this.over);
+      e.eastY = lerp(outY, screenHydraY - this.vh * 0.14 * this.hScale, this.over);
       let sign = Math.imul(Math.imul(o.tape | 0, 31) + (o.states | 0), 31) + (o.halts | 0);
       for (let i = 0; i < o.program.length; i++) sign = Math.imul(sign, 31) + (o.program[i] | 0);
       if (!o.auto) sign = Math.imul(sign, 31) + (o.freq[0] | 0);
@@ -928,9 +1096,13 @@ export class OracleShow {
       this.buySign = sign;
       this.buyAuto = o.auto;
       this.written = written;
-      const here = this.station === 1 && this.pan > 0.97;
-      if (here && !this.arrived) brain.event("arrive");
-      this.arrived = here;
+      const here = (this.station === 1 && this.pan > 0.96) || (this.station === 2 && this.over > 0.94);
+      if (here && !this.arrived) {
+        brain.event("arrive");
+        this.arrived = true;
+      } else if (this.station === 0 && this.pan < 0.04 && this.over < 0.04) {
+        this.arrived = false;
+      }
       this.eyeGfx.clear();
       this.eyeDraw.draw(this.eyeGfx, brain.update(e, dt), e.cx, e.cy, e.L, this.dark, coreR, this.radiusOf(1, n) - innerHalf);
     } else {
@@ -939,8 +1111,8 @@ export class OracleShow {
       this.eyeGfx.clear();
     }
 
-    const { midFrac, midIdx, midX, midY } = this.sampleCable(outX, outY, screenHydraX, hydraY);
-    const outerFlow = flowOf(n);
+    const { midFrac, midIdx, midX, midY } = this.sampleCable(outX, outY, screenHydraX, screenHydraY);
+    const outerFlow = this.flowOf(n, fixed);
     const trickleRate = fixed ? 0.08 : 0.22 + 0.06 * Math.min(4, Math.log10(1 + this.rates[0] * this.sizes[0]));
 
     this.strokeCableRange(g, 0, CABLE_PTS, 9.2, this.dark ? 0x000000 : SOLARIZED.base01, this.dark ? 0.34 : 0.12, 3);

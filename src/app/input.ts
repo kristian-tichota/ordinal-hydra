@@ -26,19 +26,21 @@ function interestOf(b: HTMLButtonElement): Interest {
 }
 
 /** Lets the hydra watch the button under the pointer and enjoy each press. */
-function bindMoods(view: HydraView): void {
+function bindMoods(game: Controller, view: HydraView): void {
   let over: HTMLButtonElement | null = null;
   const center = (b: Element): [number, number] => {
     const r = b.getBoundingClientRect();
     return [r.left + r.width / 2, r.top + r.height / 2];
   };
+  const aimX = (x: number): number => (game.oracleShow.shown ? game.oracleShow.toHydraX(x) : x);
+  const aimY = (y: number): number => (game.oracleShow.shown ? game.oracleShow.toHydraY(y) : y);
   document.addEventListener("pointerover", (e) => {
     const b = e.target instanceof Element ? e.target.closest("button") : null;
     if (b === over) return;
     over = b;
     if (!b) return view.unattend();
     const [x, y] = center(b);
-    view.attend(x, y, interestOf(b));
+    view.attend(aimX(x), aimY(y), interestOf(b));
   });
   document.addEventListener("pointerout", (e) => {
     if (e.relatedTarget) return;
@@ -50,8 +52,10 @@ function bindMoods(view: HydraView): void {
     if (!b || b.disabled) return;
     const [x, y] = center(b);
     sound.play("tick", x);
-    if (interestOf(b) !== DREAD) view.feel(HAPPY, 0.45, x, y, 0.9);
-    if (b === over) view.attend(x, y, interestOf(b));
+    const hx = aimX(x);
+    const hy = aimY(y);
+    if (interestOf(b) !== DREAD) view.feel(HAPPY, 0.45, hx, hy, 0.9);
+    if (b === over) view.attend(hx, hy, interestOf(b));
   });
   for (const type of ["pointermove", "pointerdown", "keydown", "wheel"]) window.addEventListener(type, () => view.wake(), { passive: true });
   for (const type of ["pointerdown", "pointerup", "keydown"]) window.addEventListener(type, sound.unlock, { capture: true, passive: true });
@@ -84,8 +88,8 @@ export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: Per
         sound.play("poke", e.clientX);
         return;
       }
-      if (game.oracleStation() === 0) {
-        view.poke(e.clientX - game.oracleShow.hydraShiftX, e.clientY);
+      if (game.oracleShow.hydraVisible) {
+        view.poke(game.oracleShow.toHydraX(e.clientX), game.oracleShow.toHydraY(e.clientY));
         sound.play("poke", e.clientX);
       }
       return;
@@ -94,7 +98,7 @@ export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: Per
     sound.play("poke", e.clientX);
     game.successor();
   });
-  bindMoods(view);
+  bindMoods(game, view);
   document.addEventListener("pointerup", (e) => {
     if (e.target instanceof HTMLButtonElement) e.target.blur();
   });
@@ -144,7 +148,8 @@ export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: Per
     if (game.oracleShow.shown && (e.code === "ArrowLeft" || e.code === "ArrowRight")) {
       if (e.target instanceof HTMLButtonElement && e.target.getAttribute("role") === "tab") return;
       e.preventDefault();
-      game.setOracleStation(e.code === "ArrowLeft" ? 1 : 0);
+      const cur = game.oracleStation();
+      game.setOracleStation(e.code === "ArrowLeft" ? (cur === 0 ? 2 : 1) : cur === 1 ? 2 : 0);
       return;
     }
     if (e.code.startsWith("Digit")) return ui.tabKey(Number(e.code.slice(5)));

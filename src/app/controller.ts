@@ -27,7 +27,7 @@ import type { GardenShow } from "../view/garden";
 import type { Pace } from "../view/pace";
 import type { HydraView } from "../view/hydra";
 import { EXCITED } from "../view/mood";
-import type { OracleShow } from "../view/oracle";
+import type { OracleShow, OracleStation } from "../view/oracle";
 import type { PuzzleShow } from "../view/puzzle";
 
 const NOTATIONS = 3;
@@ -77,10 +77,11 @@ export class Controller implements Game {
       const top = Math.min(v.y + v.h * 0.5, Math.max(v.y, box.getBoundingClientRect().bottom));
       this.puzzleShow.setViewport(v.x, top, v.w, v.y + v.h - top);
     }
+    const oracleStage = inOracle(this.s) && !this.gardenShow.open && !this.dummyShow.open && !this.puzzleShow.active && !this.duelShow.active;
     if (inOracle(this.s)) this.oracleShow.setViewport(v);
     const stage = document.getElementById("stage");
     if (stage) {
-      const rightClip = inOracle(this.s) ? Math.max(0, Math.floor(window.innerWidth - (v.x + v.w + 16))) : 0;
+      const rightClip = oracleStage ? Math.max(0, Math.floor(window.innerWidth - (v.x + v.w + 16))) : 0;
       stage.style.clipPath = rightClip > 0 ? `inset(0 ${rightClip}px 0 0)` : "";
     }
     this.view.setViewport(v.x, v.y, v.w, v.h);
@@ -432,9 +433,9 @@ export class Controller implements Game {
     if (oracle.exitChallenge(this.s.oracle)) this.dirty = true;
   };
 
-  oracleStation = (): 0 | 1 => this.oracleShow?.targetStation ?? 0;
+  oracleStation = (): OracleStation => this.oracleShow?.targetStation ?? 0;
 
-  setOracleStation = (station: 0 | 1): void => {
+  setOracleStation = (station: OracleStation): void => {
     this.oracleShow?.setStation(station);
     this.ui?.update();
   };
@@ -530,5 +531,10 @@ export class Controller implements Game {
 
   toast = (text: string, key?: string): void => this.ui.toast(text, key);
 
-  cheer = (x: number, y: number): void => this.view.feel(EXCITED, 0.8, x, y, 1.4);
+  cheer = (x: number, y: number): void => {
+    const show = this.oracleShow?.shown;
+    const hx = show ? this.oracleShow.toHydraX(x) : x;
+    const hy = show ? this.oracleShow.toHydraY(y) : y;
+    this.view.feel(EXCITED, 0.8, hx, hy, 1.4);
+  };
 }

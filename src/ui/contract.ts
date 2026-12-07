@@ -8,6 +8,7 @@ import type { DummyAction, DummyInfo, DummyMenu } from "../game/dummy";
 export type Switch = "autoMax" | "autoMarkup" | "autoShift" | "autoBoost" | "autoBuy" | "autoComplete" | "autoCollapse" | "collapseFirst" | "advancedShift" | "darkMax";
 export type AutoLimit = "completeAt" | "eightAt" | "collapseAfter";
 export type Autoprestiger = "shiftAuto" | "boostAuto";
+export type OracleStation = 0 | 1 | 2;
 /** Screen rectangle of the stage beside the panel. */
 export type Box = { x: number; y: number; w: number; h: number };
 export type SettingKey = Exclude<keyof State["settings"], "dark" | "perks" | "notation" | "sound">;
@@ -170,8 +171,8 @@ interface OracleCommands {
   rewrite(): void;
   enterOracleChallenge(c: number): void;
   exitOracleChallenge(): void;
-  oracleStation(): 0 | 1;
-  setOracleStation(station: 0 | 1): void;
+  oracleStation(): OracleStation;
+  setOracleStation(station: OracleStation): void;
   toggleOracleStation(): void;
   oracleOnStage(): boolean;
 }
