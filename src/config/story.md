@@ -23,7 +23,7 @@ It regrows entire copies, according to a simple, computable rule.
 Now its heads rest on its body. It nudges one toward you.
 [wait cut]
 
-That head stays gone. Its counter rises by one. It dictates the number of grown copies.
+That head stays gone. The hydra's counter rises by one. It dictates the number of grown copies.
 
 [hydra 0(0(00))]
 It stretches a longer neck, proud of it, and waits.
