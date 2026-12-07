@@ -858,7 +858,7 @@ export class OracleShow {
       e.cy = this.cy;
       e.L = Math.min(coreR * 0.62, (coreR - DOT_RIM) / REACH);
       e.asleep = stuck;
-      e.anticipation = smoothstep(0.8, 0.99, prog) * (1 - smoothstep(0.15, 0.4, this.rates[n - 1]));
+      e.anticipation = this.rates[n - 1] > 0 ? smoothstep(0.8, 0.99, prog) * (1 - smoothstep(0.15, 0.4, this.rates[n - 1])) : 0;
       e.spin = flowOf(1);
       e.pointerX = pointerX;
       e.pointerY = pointerY;

@@ -1,6 +1,6 @@
 import { SOLARIZED } from "../../config";
 import { TAU, clamp, clamp01, mix, smooth } from "../num";
-import { ARCH, BEND, IRIS, OUTLINE, RIM, type Pose, fit, glowPad, outline } from "./pose";
+import { ARCH, BEND, IRIS, OUTLINE, type Pose, fit, glowPad, outline } from "./pose";
 
 /** Drawing calls the eye needs; Pixi Graphics satisfies it. */
 export interface Pen {
@@ -104,10 +104,9 @@ export class EyeDraw {
     g.stroke(line(hair * 1.2, SOLARIZED.base3, dark ? 0.11 : 0.14));
   }
 
-  private drawHalo(g: Pen, ix: number, iy: number, rw: number, rh: number, k: number, c: number, s: number, ax: number, ay: number, L: number, phase: number, alpha: number): void {
-    const strokeW = Math.max(0.85, 0.032 * L);
+  private drawHalo(g: Pen, ix: number, iy: number, rw: number, rh: number, k: number, c: number, s: number, ax: number, ay: number, strokeW: number, phase: number, alpha: number): void {
     drawArc(g, ix, iy, rw * k, rh * k, 0, TAU, c, s, ax, ay, 32);
-    g.stroke(line(strokeW * 0.75, SOLARIZED.violet, 0.35 * alpha));
+    g.stroke(line(strokeW * 0.75, SOLARIZED.violet, 0.35 * alpha, "butt"));
     const spin = -phase * 0.8;
     for (let i = 0; i < 4; i++) {
       const a0 = spin + (i / 4) * TAU;
@@ -155,18 +154,22 @@ export class EyeDraw {
     const rhEff = rh * (1 - (1 - ARCH) * Math.abs(sm));
     const c = Math.cos(p.tilt);
     const s = Math.sin(p.tilt);
-    const open = smooth((0.32 - Math.abs(sm)) / 0.22) * smooth((p.h - 0.24) / 0.26);
+    const open = smooth((0.46 - Math.abs(sm)) / 0.24) * smooth((p.h - 0.22) / 0.24);
     const bodyA = 0.35 + 0.65 * glowCap;
     const irisA = open * (0.45 + 0.55 * glowCap);
-    const arcA = (1 - open) * bodyA;
+    const arcA = (1 - open) * (1 - open) * bodyA;
     const cyOff = -0.25 * sm * BEND * rw;
-    const ox = ix - cyOff * s * ax;
-    const oyIris = iy + cyOff * c * ay;
+    const hx = gx - cyOff * s;
+    const hy = gy + cyOff * c;
+    const ox = cx + hx * ax;
+    const oyIris = oy + hy * ay;
 
     if (p.ring > 0.01 && open > 0.02) {
-      const k = Math.min(HALO, (RIM - 0.02 - Math.hypot(gx, gy)) / Math.max(rw, rhEff));
+      const haloW = Math.max(0.85, 0.032 * L);
+      const haloLimit = 0.815 - (0.5 * haloW) / Math.max(1, Math.min(ax, ay));
+      const k = Math.min(HALO, (haloLimit - Math.hypot(hx, hy)) / Math.max(rw, rhEff));
       const a = p.ring * open * glowCap * clamp01((k - 1.05) / 0.16);
-      if (a > 0.01) this.drawHalo(g, ox, oyIris, rw, rhEff, k, c, s, ax, ay, L, p.clock, a);
+      if (a > 0.01) this.drawHalo(g, ox, oyIris, rw, rhEff, k, c, s, ax, ay, haloW, p.clock, a);
     }
     for (let l = 0; l < BASE_LAYERS.length; l++) {
       const layer = BASE_LAYERS[l];
@@ -184,7 +187,7 @@ export class EyeDraw {
       const rMin = Math.min(rw, rhEff);
       const strokeW = Math.max(0.75, 0.024 * L);
       const phase = p.clock;
-      const clockA = open * irisA;
+      const clockA = irisA;
       this.fillShape(g, 5, p, WELL_LAYERS[0].sx, WELL_LAYERS[0].sy, 0, ix, iy, ax, ay, WELL_LAYERS[0].color, WELL_LAYERS[0].alpha * irisA);
       this.fillShape(g, 6, p, WELL_LAYERS[1].sx, WELL_LAYERS[1].sy, 0, ix, iy, ax, ay, WELL_LAYERS[1].color, WELL_LAYERS[1].alpha * irisA);
       for (let i = 0; i < 3; i++) {

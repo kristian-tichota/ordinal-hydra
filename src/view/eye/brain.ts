@@ -264,8 +264,11 @@ export class EyeBrain {
     if (e > 0.02) {
       this.mood = "eager: the top dial is about to write";
       look(w, f, f.topX, f.topY);
-      w.w = 1 + 0.16 * e;
-      w.h = 1 + 0.16 * e;
+      const pull = 1 - 0.45 * e;
+      w.gx *= pull;
+      w.gy *= pull;
+      w.w = 1 + 0.08 * e;
+      w.h = 1 + 0.08 * e;
       w.glow = 1 + 0.36 * e;
       w.ring = 0.65 * e;
       this.quiver = e * e;

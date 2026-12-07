@@ -185,6 +185,8 @@ export function perform(w: Pose, f: EyeInput, a: Act, c: Cue): void {
       w.tilt = -0.08 * open;
       if (c.watching) {
         look(w, f, f.pointerX, f.pointerY);
+        w.gx *= open;
+        w.gy = 0.14 * (1 - open) + w.gy * open;
         c.gazeW = PURSUE_W;
         return;
       }

@@ -109,6 +109,7 @@ describe("oracle lens eye", () => {
     };
     f.anticipation = 1;
     for (let i = 0; i < 60; i++) draw.draw(pen, b.update(f, DT), 0, 0, 24, false);
+    for (let i = 0; i < 15; i++) draw.draw(pen, b.update(f, DT), 0, 0, 10, true);
     f.anticipation = 0;
     f.pointerX = 40;
     f.pointerY = -30;
@@ -117,6 +118,69 @@ describe("oracle lens eye", () => {
     f.hoverRing = false;
     f.asleep = true;
     for (let i = 0; i < 90; i++) draw.draw(pen, b.update(f, DT), 0, 0, 24, false);
+  });
+
+  it("keeps the halo clear of the outer reticle ticks during eager and startled poses", () => {
+    const draw = new EyeDraw();
+    const check = (setup: (b: EyeBrain, f: EyeInput) => void, L: number): void => {
+      const b = new EyeBrain();
+      const f = input();
+      f.L = L;
+      setup(b, f);
+      let sawHalo = false;
+      let oy = 0;
+      let path: number[] = [];
+      let inHalo = false;
+      let strokes = 0;
+      let maxR = 0;
+      let strokeW = 0;
+      const pen: Pen = {
+        ellipse() {
+          path = [];
+        },
+        poly() {
+          inHalo = false;
+          path = [];
+        },
+        moveTo(x, y) {
+          path.push(x, y);
+        },
+        lineTo(x, y) {
+          path.push(x, y);
+        },
+        fill() {
+          path = [];
+        },
+        stroke(s) {
+          strokes += 1;
+          if (strokes === 17) inHalo = true;
+          if (inHalo) {
+            sawHalo = true;
+            strokeW = Math.max(strokeW, s.width);
+            for (let i = 0; i < path.length; i += 2) maxR = Math.max(maxR, Math.hypot(path[i], path[i + 1] - oy));
+          }
+          path = [];
+        },
+      };
+      for (let i = 0; i < 60; i++) {
+        strokes = 0;
+        inHalo = false;
+        maxR = 0;
+        strokeW = 0;
+        const p = b.update(f, DT);
+        oy = p.hop * L;
+        draw.draw(pen, p, 0, 0, L, false);
+        if (maxR > 0) expect(maxR + strokeW * 0.5).toBeLessThanOrEqual(0.82 * L * Math.max(p.sx, p.sy) + 0.05);
+      }
+      expect(sawHalo).toBe(true);
+    };
+    check((_b, f) => {
+      f.anticipation = 1;
+    }, 24);
+    check((_b, f) => {
+      f.anticipation = 1;
+    }, 10);
+    check((b) => b.event("buy"), 24);
   });
 
   it("holds still without dial spin, screen stretch, hop, shiver, or dizzy under reduced motion", () => {
