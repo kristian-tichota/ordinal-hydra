@@ -38,6 +38,7 @@ This time whole branches return, each a copy of the branch you wounded.
 The symbol ω<sup>2</sup> appears beneath it. You recall that any ordinal decreases only finitely many times before reaching zero.
 
 It plays the game against itself to show you. It grows wide, yet the ordinal shrinks.
+[wait]
 [cut 30]
 
 Then nothing is left. It is dead now, and it will always die.
