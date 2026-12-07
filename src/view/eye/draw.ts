@@ -210,10 +210,12 @@ export class EyeDraw {
         drawArc(g, ox, oyIris, rw * 0.44, rhEff * 0.44, a0, a0 + 1.05, c, s, ax, ay);
         g.stroke(line(strokeW * 0.95, SOLARIZED.cyan, 0.86 * clockA));
       }
-      this.fillShape(g, 7, p, WELL_LAYERS[2].sx, WELL_LAYERS[2].sy, 0, ix, iy, ax, ay, WELL_LAYERS[2].color, WELL_LAYERS[2].alpha * irisA);
-      this.fillShape(g, 8, p, WELL_LAYERS[3].sx, WELL_LAYERS[3].sy, 0, ix, iy, ax, ay, WELL_LAYERS[3].color, WELL_LAYERS[3].alpha * irisA);
+      const spark = clamp01(glow - 1);
+      const coreScale = 1 + 0.16 * spark;
+      this.fillShape(g, 7, p, WELL_LAYERS[2].sx * coreScale, WELL_LAYERS[2].sy * coreScale, 0, ix, iy, ax, ay, WELL_LAYERS[2].color, WELL_LAYERS[2].alpha * irisA);
+      this.fillShape(g, 8, p, WELL_LAYERS[3].sx * coreScale, WELL_LAYERS[3].sy * coreScale, 0, ix, iy, ax, ay, WELL_LAYERS[3].color, WELL_LAYERS[3].alpha * irisA);
 
-      const boost = 1 + 0.12 * clamp01(glow - 1);
+      const boost = 1 + 0.16 * spark;
       const lx = -0.33 * rw;
       const ly = -0.33 * rhEff;
       const r1 = 0.175 * rMin * boost;

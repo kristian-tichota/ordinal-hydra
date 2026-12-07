@@ -1,5 +1,5 @@
 import { reducedMotion } from "../anim";
-import { approach, clamp01, smooth } from "../num";
+import { approach, clamp, clamp01, smooth } from "../num";
 import { Spring } from "../spring";
 import { type Act, Cue, FIX_W, MOOD, PRIORITY, PURSUE_W, look, perform, prepare } from "./acts";
 import { type EyeInput, Pose, fit } from "./pose";
@@ -15,7 +15,6 @@ const WRITE_REST = 5;
 const BUY_REST = 2.5;
 const BUSY = 4;
 const BUSY_TAU = 8;
-const BORED = 15;
 const BEAD_HOLD = 0.45;
 const BEAD_SPAN = 1.2;
 const BEAD_CYCLE = 4.5;
@@ -42,13 +41,14 @@ export class EyeBrain {
   private lastPx = Number.NaN;
   private lastPy = Number.NaN;
   private lastMove = -9;
+  private noticeAt = -9;
   private near = false;
+  private prox = 0;
   private watching = false;
-  private lastEvent = 0;
   private busy = 0;
   private writeOk = 0;
   private buyOk = 0;
-  private nextIdle = 9;
+  private nextIdle = 8;
   private nextPeek = 6;
   private lastPeek = -9;
   private beadX = 0;
@@ -84,7 +84,6 @@ export class EyeBrain {
   /** Reacts to a machine event; reactions rest, three times longer while events stream in. */
   event(e: EyeEvent): void {
     const t = this.t;
-    this.lastEvent = t;
     if (e !== "arrive") this.busy += 1;
     if (this.sleeping) {
       if ((e === "buy" || e === "arrive") && !this.act && t - this.lastPeek > PEEK_GAP) this.peek();
@@ -141,7 +140,17 @@ export class EyeBrain {
     if (this.reduced) {
       this.dialRate = 0;
     } else {
-      const dialGoal = this.sleeping ? 0 : this.act === "dizzy" ? 2.4 : this.act === "survey" || (this.watching && f.hoverRing) ? 0.95 : 0.38 + 1.8 * this.eager + 0.5 * f.spin;
+      const dialGoal = this.sleeping
+        ? 0
+        : this.act === "track" || this.act === "write"
+          ? 2.1
+          : this.act === "buy"
+            ? 1.7
+            : this.act === "survey" || this.act === "ponder" || (this.watching && f.hoverRing)
+              ? 1.05
+              : this.watching
+                ? 0.65 + 0.35 * this.prox
+                : 0.38 + 1.8 * this.eager + 0.5 * f.spin;
       this.dialRate = approach(this.dialRate, dialGoal, 5, dt);
       this.pose.clock += this.dialRate * dt;
     }
@@ -157,7 +166,7 @@ export class EyeBrain {
       this.recheck = 1;
       this.reduced = reducedMotion();
     }
-    if (this.reduced && this.act === "dizzy") this.act = null;
+    if (this.reduced && this.act === "track") this.act = null;
     this.busy *= Math.exp(-dt / BUSY_TAU);
     if (Number.isNaN(this.lastPx)) {
       this.lastPx = f.pointerX;
@@ -167,8 +176,12 @@ export class EyeBrain {
       this.lastPy = f.pointerY;
       this.lastMove = t;
     }
-    this.near = Math.hypot(f.pointerX - f.cx, f.pointerY - f.cy) < f.reach;
-    this.watching = this.near && t - this.lastMove < 2.6;
+    const dist = Math.hypot(f.pointerX - f.cx, f.pointerY - f.cy);
+    const wasNear = this.near;
+    this.near = dist < f.reach;
+    this.prox = this.near && f.reach > 0 ? smooth(1 - dist / f.reach) : 0;
+    this.watching = this.near && t - this.lastMove < 3.6;
+    if (this.watching && !wasNear) this.noticeAt = t;
     if (f.bead) {
       if (t > this.beadFrom + BEAD_CYCLE) this.beadFrom = t;
       if (t - this.beadFrom < BEAD_SPAN) {
@@ -202,12 +215,12 @@ export class EyeBrain {
         if (t > this.nextPeek || (this.near && t - this.lastMove < 0.1 && t - this.lastPeek > PEEK_GAP)) this.peek();
       } else if (t > this.nextIdle && !f.asleep && !this.watching && t > this.beadUntil && this.eager < 0.05) {
         const r = this.rand();
-        const dizzy = f.spin > 0.5 && !this.reduced && r < 0.25;
-        this.start(dizzy ? "dizzy" : t - this.lastEvent > BORED && r < 0.55 ? "yawn" : "survey");
-        this.nextIdle = t + 11 + this.rand() * 9;
+        const track = f.spin > 0.5 && !this.reduced && r < 0.24;
+        this.start(track ? "track" : r < 0.62 ? "ponder" : "survey");
+        this.nextIdle = t + 9 + this.rand() * 8;
       }
     }
-    if (this.act && this.actLen === 0) this.actLen = prepare(this.act, f, this.cue);
+    if (this.act && this.actLen === 0) this.actLen = prepare(this.act, f, this.cue, this.rand());
   }
 
   /** Writes the resting pose of the current state; returns the gaze stiffness. */
@@ -238,27 +251,48 @@ export class EyeBrain {
     if (this.watching) {
       this.mood = "watching the pointer";
       look(w, f, f.pointerX, f.pointerY);
+      const side = f.pointerX < f.cx ? -1 : 1;
       const still = t - this.lastMove;
+      const perk = t - this.noticeAt < 0.42 ? Math.sin(Math.PI * clamp01((t - this.noticeAt) / 0.42)) : 0;
+      const prox = this.prox;
       if (f.hoverRing) {
         this.mood = "inspecting a ring";
-        w.h = 0.64;
-        w.w = 1.08;
-      } else if (still > 0.75) {
-        const k = smooth((still - 0.75) / 0.45);
+        w.w = 1.1 + 0.04 * prox;
+        w.h = 0.89 + 0.03 * prox;
+        w.tilt = 0.28 * side;
+        w.hop = -0.024 - 0.012 * perk;
+        w.glow = 1.2 + 0.12 * prox + 0.14 * perk;
+        w.ring = Math.max(0.36, 0.44 * perk);
+      } else if (still > 0.45) {
+        const k = smooth((still - 0.45) / 0.36);
+        const sway = !this.reduced && still > 1.75 ? 0.07 * Math.sin((still - 1.75) * 2.2) : 0;
         this.mood = "curious";
-        w.tilt = 0.24 * k * (f.pointerX < f.cx ? -1 : 1);
-        w.w = 1 + 0.08 * k;
-        w.h = 1 - 0.06 * k;
-        w.hop = -0.025 * k;
+        w.tilt = (0.32 * k + sway) * side;
+        w.w = 1 + 0.11 * k + 0.05 * prox;
+        w.h = 1 - 0.1 * k + 0.03 * prox;
+        w.hop = -0.03 * k - 0.01 * perk;
+        w.glow = 1 + 0.2 * k + 0.14 * prox + 0.14 * perk;
+        w.ring = Math.max(0.26 * k, 0.3 * prox, 0.38 * perk);
+      } else {
+        const dx = clamp((f.pointerX - f.cx) / Math.max(1, f.L * 3), -1, 1);
+        w.tilt = 0.15 * dx;
+        w.w = 1 + 0.06 * prox + 0.05 * perk;
+        w.h = 1 + 0.04 * prox + 0.05 * perk;
+        w.hop = -0.024 * perk - 0.01 * prox;
+        w.glow = 1 + 0.16 * prox + 0.18 * perk;
+        w.ring = Math.max(0.28 * prox, 0.38 * perk);
       }
       return PURSUE_W;
     }
     if (t < this.beadUntil) {
       this.mood = "following a carry";
       look(w, f, f.cx + this.beadX, f.cy + this.beadY);
-      w.tilt = 0.12;
-      w.w = 1.06;
-      w.h = 1.06;
+      w.tilt = 0.16 * (this.beadX < 0 ? -1 : 1);
+      w.w = 1.07;
+      w.h = 1.05;
+      w.hop = -0.018;
+      w.glow = 1.16;
+      w.ring = 0.28;
       return PURSUE_W;
     }
     if (e > 0.02) {
@@ -267,10 +301,12 @@ export class EyeBrain {
       const pull = 1 - 0.45 * e;
       w.gx *= pull;
       w.gy *= pull;
-      w.w = 1 + 0.08 * e;
-      w.h = 1 + 0.08 * e;
-      w.glow = 1 + 0.36 * e;
-      w.ring = 0.65 * e;
+      w.w = 1 + 0.09 * e;
+      w.h = 1 + 0.09 * e;
+      w.tilt = 0.08 * e * (f.topX < f.cx ? -1 : 1);
+      w.hop = -0.018 * e;
+      w.glow = 1 + 0.38 * e;
+      w.ring = 0.68 * e;
       this.quiver = e * e;
       return PURSUE_W;
     }
@@ -279,17 +315,23 @@ export class EyeBrain {
     return FIX_W;
   }
 
-  /** Holds calm fixations on the view, a ring reader, or the cable with soft living drift. */
+  /** Holds curious fixations on the view, a ring reader, or the cable with soft living drift. */
   private wander(w: Pose, f: EyeInput, t: number): void {
     if (t > this.nextFix) {
       const r = this.rand();
       const i = Math.floor(this.rand() * f.count);
-      const view = r < 0.45 || f.count === 0;
-      this.fixX = view ? 0 : (r > 0.87 ? f.eastX : f.points[2 * i]) - f.cx;
-      this.fixY = view ? 0 : (r > 0.87 ? f.eastY : f.points[2 * i + 1]) - f.cy;
-      this.nextFix = t + 2.2 + this.rand() * 3.0;
+      const view = r < 0.26 || f.count === 0;
+      this.fixX = view ? 0 : (r > 0.84 ? f.eastX : f.points[2 * i]) - f.cx;
+      this.fixY = view ? 0 : (r > 0.84 ? f.eastY : f.points[2 * i + 1]) - f.cy;
+      this.nextFix = t + 2.0 + this.rand() * 2.6;
     }
     look(w, f, f.cx + this.fixX, f.cy + this.fixY);
+    if (this.fixX !== 0 || this.fixY !== 0) {
+      w.tilt = 0.18 * clamp(this.fixX / Math.max(1, f.L * 3.2), -1, 1);
+      w.w += 0.04;
+      w.h -= 0.03;
+      w.glow += 0.05;
+    }
     if (this.reduced) return;
     w.gx += 0.022 * Math.sin(t * 0.73) + 0.012 * Math.sin(t * 1.37);
     w.gy += 0.018 * Math.cos(t * 0.61);
@@ -335,7 +377,7 @@ export class EyeBrain {
     p.w = this.go(2, w.w, 15 * k, dt);
     p.h = this.go(3, w.h, 18 * k, dt);
     p.smile = this.go(4, w.smile, 14 * k, dt);
-    p.tilt = this.go(5, w.tilt, 9, dt);
+    p.tilt = this.go(5, w.tilt, 12, dt);
     p.sx = this.go(6, still ? 1 : w.sx, 15, dt);
     p.sy = this.go(7, still ? 1 : w.sy, 15, dt);
     p.hop = this.go(8, still ? 0 : w.hop, 13, dt);

@@ -1,25 +1,25 @@
 import { TAU, clamp, smooth } from "../num";
 import type { EyeInput, Pose } from "./pose";
 
-export type Act = "write" | "buy" | "arrive" | "wake" | "peek" | "dizzy" | "yawn" | "survey";
+export type Act = "write" | "buy" | "arrive" | "wake" | "peek" | "track" | "ponder" | "survey";
 
-export const PRIORITY: Record<Act, number> = { wake: 5, write: 4, buy: 3, arrive: 3, peek: 2, dizzy: 1, yawn: 1, survey: 1 };
-const LENGTH: Record<Act, number> = { write: 1.85, buy: 1.15, arrive: 1.55, wake: 1.55, peek: 2.7, dizzy: 2.45, yawn: 2.25, survey: 0 };
+export const PRIORITY: Record<Act, number> = { wake: 5, write: 4, buy: 3, arrive: 3, peek: 2, track: 1, ponder: 1, survey: 1 };
+const LENGTH: Record<Act, number> = { write: 1.75, buy: 1.25, arrive: 1.65, wake: 1.6, peek: 2.6, track: 2.35, ponder: 2.55, survey: 0 };
 export const MOOD: Record<Act, string> = {
-  write: "delighted: it wrote",
-  buy: "startled by a purchase",
-  arrive: "greeting",
+  write: "fascinated: it wrote",
+  buy: "intrigued by a change",
+  arrive: "curious greeting",
   wake: "waking up",
   peek: "peeking",
-  dizzy: "dizzy from the spinning ring",
-  yawn: "yawning",
+  track: "mesmerized by the spinning ring",
+  ponder: "studying a dial",
   survey: "checking the dials",
 };
-export const FIX_W = 19;
-export const PURSUE_W = 12;
-const WIND = 0.18;
+export const FIX_W = 20;
+export const PURSUE_W = 13;
+const BURST = 0.24;
 const ORBIT = 1.55;
-const SHAKE = 0.62;
+const REFOCUS = 0.43;
 
 /** Per-frame exchange between the brain and the playing act. */
 export class Cue {
@@ -31,6 +31,7 @@ export class Cue {
   spot = -1;
   spotX = 0;
   spotY = 0;
+  side = 1;
   gazeW = FIX_W;
   blink = -1;
   double = false;
@@ -44,12 +45,20 @@ export class Cue {
 }
 
 /** Readies act a against the input; returns its length in seconds. */
-export function prepare(a: Act, f: EyeInput, c: Cue): number {
+export function prepare(a: Act, f: EyeInput, c: Cue, rand: number): number {
+  c.side = rand < 0.5 ? -1 : 1;
+  if (a === "ponder") {
+    const useEast = f.count === 0 || rand > 0.8;
+    const idx = f.count > 0 ? Math.min(f.count - 1, Math.floor((rand / 0.8) * f.count)) : 0;
+    c.spotX = (useEast ? f.eastX : f.points[2 * idx]) - f.cx;
+    c.spotY = (useEast ? f.eastY : f.points[2 * idx + 1]) - f.cy;
+    return LENGTH.ponder;
+  }
   if (a !== "survey") return LENGTH[a];
   c.count = f.count;
-  c.hold = clamp(3.6 / Math.max(1, f.count), 0.5, 0.7);
+  c.hold = clamp(3.6 / Math.max(1, f.count), 0.55, 0.72);
   c.spot = -1;
-  return c.count * c.hold + 1.05;
+  return c.count * c.hold + 0.95;
 }
 
 /** Turns w toward screen point (x, y), farther for distant points. */
@@ -75,10 +84,12 @@ function neutral(w: Pose): void {
   w.ring = 0;
 }
 
-function happy(w: Pose, k: number): void {
-  w.smile = k;
-  w.h = 1 + 0.08 * k;
-  w.w = 1 + 0.12 * k;
+function tiltPose(w: Pose, dir: number, k: number, boost = 0.18): void {
+  w.tilt = dir * k;
+  w.w = 1 + 0.11 * k;
+  w.h = 1 - 0.11 * k;
+  w.hop = -0.028 * k;
+  w.glow = 1 + boost * k;
 }
 
 /** Writes act a's keyframes over the base pose. */
@@ -86,182 +97,235 @@ export function perform(w: Pose, f: EyeInput, a: Act, c: Cue): void {
   const u = c.u;
   switch (a) {
     case "write": {
-      if (u < WIND) {
-        neutral(w);
-        const k = smooth(u / WIND);
-        w.sy = 1 - 0.03 * k;
-        w.sx = 1 + 0.02 * k;
-        w.h = 1 - 0.34 * k;
-        w.w = 1 + 0.08 * k;
-        w.gx = 0;
-        w.gy = 0.16 * k;
-        c.gazeW = FIX_W;
-      } else if (u < 1.45) {
-        neutral(w);
-        const v = u - WIND;
-        const k = smooth(v / 0.14);
-        const rise = Math.sin(Math.PI * clamp(v / 0.45, 0, 1));
-        happy(w, k);
-        w.sy = 1 + 0.035 * rise;
-        w.sx = 1 - 0.02 * rise;
-        w.hop = -0.04 * k * (1 - smooth((u - 1.0) / 0.4));
-        w.glow = 1.45;
-        w.gx = 0.28;
-        w.gy = -0.08 * k;
-        w.tilt = 0.11 * k;
-        c.gazeW = 16;
+      neutral(w);
+      if (u < BURST) {
+        const k = smooth(u / 0.1);
+        const pop = Math.sin(Math.PI * clamp(u / BURST, 0, 1));
+        look(w, f, f.topX, f.topY);
+        w.gx *= 0.55;
+        w.gy *= 0.55;
+        w.w = 1 + 0.14 * k;
+        w.h = 1 + 0.14 * k;
+        w.sy = 1 + 0.028 * pop;
+        w.sx = 1 - 0.018 * pop;
+        w.hop = -0.04 * pop;
+        w.glow = 1 + 0.58 * k;
+        w.ring = Math.max(0, 1 - smooth((u - 0.15) / 0.08));
+        c.gazeW = 22;
+        return;
       }
+      if (u < 0.78) {
+        const k = smooth((u - BURST) / 0.16);
+        look(w, f, f.eastX, f.eastY);
+        w.w = 1.1;
+        w.h = 1.02;
+        w.tilt = 0.22 * k;
+        w.hop = -0.024;
+        w.glow = 1.32;
+        c.gazeW = 18;
+        return;
+      }
+      if (u < 1.42) {
+        const k = smooth((u - 0.78) / 0.18) * (1 - smooth((u - 1.24) / 0.18));
+        if (f.count > 0) {
+          const last = 2 * (f.count - 1);
+          look(w, f, f.points[last], f.points[last + 1]);
+        } else {
+          w.gx = 0;
+          w.gy = -0.7;
+        }
+        tiltPose(w, -0.3 * c.side, k, 0.24);
+        c.gazeW = 16;
+        return;
+      }
+      c.blinkAt(1.42);
+      c.gazeW = FIX_W;
       return;
     }
     case "buy": {
-      if (u < 0.5) {
-        neutral(w);
-        w.w = 0.64;
-        w.h = 0.7;
-        w.sy = 1.03;
-        w.sx = 0.98;
+      neutral(w);
+      if (u < 0.32) {
+        w.w = 0.72;
+        w.h = 0.74;
+        w.sy = 1.025;
+        w.sx = 0.985;
         w.hop = -0.025;
-        w.glow = 1.38;
+        w.glow = 1.42;
         w.ring = 1;
         w.gx = 0;
-        w.gy = -0.07;
+        w.gy = -0.06;
         c.gazeW = 28;
+        return;
       }
-      c.blinkAt(0.58, true);
+      c.blinkAt(0.32);
+      if (u < 1.08) {
+        const k = smooth((u - 0.44) / 0.18) * (1 - smooth((u - 0.9) / 0.18));
+        const tx = c.watching ? f.pointerX : f.count > 0 ? f.points[0] : f.topX;
+        const ty = c.watching ? f.pointerY : f.count > 0 ? f.points[1] : f.topY;
+        look(w, f, tx, ty);
+        const dir = Math.abs(tx - f.cx) > f.L * 0.4 ? (tx < f.cx ? -1 : 1) : c.side;
+        tiltPose(w, 0.28 * dir, k, 0.18);
+        w.ring = 0.26 * k;
+        c.gazeW = 16;
+        return;
+      }
+      c.gazeW = FIX_W;
       return;
     }
     case "arrive": {
       neutral(w);
-      const k = smooth((u - 0.62) / 0.16) * (1 - smooth((u - 1.15) / 0.22));
-      c.blinkAt(0.16, true);
-      happy(w, k);
-      w.hop = -0.03 * k;
-      w.tilt = -0.1 * k;
-      w.gx = 0;
-      w.gy = -0.04 * k;
+      if (u < 0.38) {
+        const k = smooth(u / 0.16);
+        w.gx = 0.34 * k;
+        w.gy = -0.04 * k;
+        w.w = 1 + 0.11 * k;
+        w.h = 1 + 0.11 * k;
+        w.hop = -0.032 * k;
+        w.glow = 1 + 0.28 * k;
+        w.ring = 0.58 * k;
+        c.gazeW = 18;
+        return;
+      }
+      if (c.watching) look(w, f, f.pointerX, f.pointerY);
+      else w.gy = -0.03;
+      if (u < 0.95) {
+        const k = smooth((u - 0.38) / 0.18);
+        tiltPose(w, -0.32 * c.side, k, 0.24);
+        w.ring = 0.26 * k;
+        c.gazeW = 16;
+        return;
+      }
+      if (u < 1.35) {
+        const k = smooth((u - 0.95) / 0.18) * (1 - smooth((u - 1.18) / 0.17));
+        tiltPose(w, 0.2 * c.side, k, 0.14);
+        c.gazeW = 16;
+        return;
+      }
+      c.blinkAt(1.36);
       c.gazeW = FIX_W;
       return;
     }
     case "wake": {
       neutral(w);
-      if (u < 0.28) {
-        const k = smooth(u / 0.28);
-        w.h = 0.54;
-        w.smile = -1 + k;
-        w.w = 1.02;
-        w.glow = 0.45 + 0.3 * k;
-        w.gx = 0;
-        w.gy = 0.14 * (1 - k);
-        c.gazeW = FIX_W;
-        return;
-      }
-      if (u < 0.62) {
-        const k = smooth((u - 0.28) / 0.34);
+      if (u < 0.38) {
+        const sOpen = smooth(u / 0.2);
+        const k = smooth(u / 0.38);
         const arc = Math.sin(Math.PI * k);
-        w.h = 0.54 + 0.48 * k;
-        w.smile = 0;
-        w.w = 1.02 - 0.08 * arc;
-        w.sy = 1 + 0.03 * arc;
+        w.smile = -(1 - sOpen);
+        w.h = 0.56 + 0.52 * k;
+        w.w = 1 + 0.06 * k - 0.05 * arc;
+        w.sy = 1 + 0.025 * arc;
         w.sx = 1 - 0.015 * arc;
-        w.glow = 0.75 + 0.35 * k;
-        w.gx = 0;
-        w.gy = -0.06 * arc;
+        w.hop = -0.026 * arc;
+        w.glow = 0.45 + 0.77 * k;
+        w.ring = 0.45 * arc;
+        w.gy = 0.14 * (1 - k) - 0.04 * arc;
         c.gazeW = FIX_W;
         return;
       }
-      c.blinkAt(0.65, true);
-      w.gx = u < 1.15 ? -0.45 : 0;
-      w.gy = 0;
+      c.blinkAt(0.38, true);
+      if (u >= 0.72 && u < 1.34) {
+        const k = smooth((u - 0.72) / 0.18) * (1 - smooth((u - 1.14) / 0.2));
+        look(w, f, f.topX, f.topY);
+        const dir = Math.abs(f.topX - f.cx) > f.L * 0.4 ? (f.topX < f.cx ? -1 : 1) : c.side;
+        tiltPose(w, 0.28 * dir, k, 0.18);
+        c.gazeW = 16;
+        return;
+      }
       c.gazeW = 16;
       return;
     }
     case "peek": {
       neutral(w);
-      const open = smooth(u / 0.38) * (1 - smooth((u - 2.0) / 0.6));
-      w.h = 0.56 + 0.12 * open;
-      w.smile = -1 + open;
+      const open = smooth(u / 0.24) * (1 - smooth((u - 2.1) / 0.34));
+      const unbend = smooth(u / 0.2) * (1 - smooth((u - 2.12) / 0.28));
+      w.h = 0.56 + 0.33 * open;
+      w.smile = -(1 - unbend);
       w.w = 0.98 + 0.1 * open;
-      w.glow = 0.44 + 0.5 * open;
-      w.tilt = -0.08 * open;
+      w.glow = 0.44 + 0.64 * open;
+      w.hop = -0.018 * open;
       if (c.watching) {
         look(w, f, f.pointerX, f.pointerY);
         w.gx *= open;
         w.gy = 0.14 * (1 - open) + w.gy * open;
+        w.tilt = 0.26 * open * (f.pointerX < f.cx ? -1 : 1);
+        w.ring = 0.22 * open;
         c.gazeW = PURSUE_W;
         return;
       }
-      w.gx = u < 0.45 ? 0 : u < 1.2 ? -0.58 : u < 1.9 ? 0.58 : 0;
-      w.gy = 0.14 * (1 - open) + 0.04 * open;
-      c.gazeW = 14;
+      const dir = u < 0.28 ? 0 : u < 1.12 ? -1 : u < 1.92 ? 1 : 0;
+      w.gx = dir * 0.54 * open;
+      w.gy = 0.14 * (1 - open) + 0.02 * open;
+      w.tilt = dir * 0.26 * open;
+      c.gazeW = 16;
       return;
     }
-    case "dizzy": {
+    case "track": {
+      neutral(w);
       if (u < ORBIT) {
-        neutral(w);
-        const env = smooth(u / 0.32) * (1 - smooth((u - ORBIT + 0.32) / 0.32));
-        const ang = TAU * 0.95 * u;
-        const wob = Math.cos(u * 6.5) * env;
-        w.gx = Math.cos(ang) * 0.95 * env;
-        w.gy = Math.sin(ang) * 0.95 * env;
-        w.tilt = 0.24 * Math.sin(u * 4.2) * env;
-        w.h = 0.9 - 0.05 * wob;
-        w.w = 1.02 + 0.05 * wob;
+        const env = smooth(u / 0.3) * (1 - smooth((u - ORBIT + 0.3) / 0.3));
+        const ang = TAU * 0.85 * u;
+        w.gx = Math.cos(ang) * 0.58 * env;
+        w.gy = Math.sin(ang) * 0.58 * env;
+        w.w = 1 + 0.1 * env;
+        w.h = 1 + 0.1 * env;
+        w.tilt = 0.2 * Math.sin(u * 2.8) * env;
+        w.hop = -0.02 * env;
+        w.glow = 1 + 0.28 * env;
+        w.ring = 0.48 * env;
         c.gazeW = 18;
         return;
       }
-      if (u < ORBIT + SHAKE) {
-        neutral(w);
-        const v = (u - ORBIT) / SHAKE;
-        const s = Math.sin(TAU * 1.5 * v) * Math.sin(Math.PI * v);
-        w.gx = 0.42 * s;
-        w.gy = 0;
-        w.tilt = 0.1 * s;
-        w.h = 0.58;
-        w.w = 1.08;
-        c.gazeW = 30;
-        return;
+      if (u < ORBIT + REFOCUS) {
+        const v = (u - ORBIT) / REFOCUS;
+        const snap = Math.sin(Math.PI * v);
+        w.w = 1 - 0.16 * snap;
+        w.h = 1 - 0.14 * snap;
+        w.glow = 1 + 0.2 * snap;
+        w.ring = 0.52 * snap;
+        c.gazeW = 24;
       }
-      c.blinkAt(ORBIT + SHAKE + 0.04);
+      c.blinkAt(ORBIT + 0.07, true);
       return;
     }
-    case "yawn": {
-      if (u < 0.3) {
-        neutral(w);
-        const k = smooth(u / 0.3);
-        w.h = 1 - 0.18 * k;
-        w.w = 1 + 0.04 * k;
-        w.sy = 1 + 0.02 * k;
-        w.sx = 1 - 0.01 * k;
-        w.gx = 0;
-        w.gy = -0.06 * k;
+    case "ponder": {
+      neutral(w);
+      const side = Math.abs(c.spotX) > f.L * 0.4 ? (c.spotX < 0 ? -1 : 1) : c.side;
+      if (u < 2.08) look(w, f, f.cx + c.spotX, f.cy + c.spotY);
+      if (u < 0.4) {
+        const k = smooth(u / 0.18);
+        w.w = 1 - 0.22 * k;
+        w.h = 1 - 0.2 * k;
+        w.glow = 1 + 0.26 * k;
+        w.ring = 0.65 * k;
+        w.hop = -0.022 * k;
+        c.gazeW = 20;
         return;
       }
-      if (u < 1.2) {
-        neutral(w);
-        const k = smooth((u - 0.3) / 0.28);
-        w.sy = 1 + 0.035 * k;
-        w.sx = 1 - 0.02 * k;
-        w.smile = -0.95 * k;
-        w.h = 0.82 + 0.04 * k;
-        w.w = 1.04 + 0.08 * k;
-        w.tilt = 0.12 * k;
-        w.glow = 1 - 0.18 * k;
-        w.gx = 0;
-        w.gy = -0.06;
-        c.gazeW = FIX_W;
+      if (u < 1.25) {
+        const k = smooth((u - 0.4) / 0.22);
+        w.w = 0.78 + 0.33 * k;
+        w.h = 0.8 + 0.09 * k;
+        w.tilt = 0.32 * side * k;
+        w.glow = 1.26 - 0.06 * k;
+        w.ring = 0.65 - 0.42 * k;
+        w.hop = -0.028;
+        c.gazeW = 15;
         return;
       }
-      if (u < 1.85) {
-        neutral(w);
-        const k = smooth((u - 1.2) / 0.22);
-        w.smile = -0.95 * (1 - k);
-        w.h = 0.58;
-        w.w = 1.04;
-        w.gx = 0;
-        w.gy = 0.06 * k;
-        c.blinkAt(1.56);
-        c.gazeW = FIX_W;
+      if (u < 2.08) {
+        const k = smooth((u - 1.25) / 0.26);
+        w.w = 1.11;
+        w.h = 0.89;
+        w.tilt = side * (0.32 - 0.6 * k);
+        w.glow = 1.2;
+        w.ring = 0.23 + 0.1 * Math.sin(Math.PI * k);
+        w.hop = -0.032;
+        c.gazeW = 15;
+        return;
       }
+      c.blinkAt(2.08, true);
+      c.gazeW = FIX_W;
       return;
     }
     case "survey": {
@@ -274,18 +338,24 @@ export function perform(w: Pose, f: EyeInput, a: Act, c: Cue): void {
           c.spotX = f.points[2 * i] - f.cx;
           c.spotY = f.points[2 * i + 1] - f.cy;
         }
+        const uSpot = u - i * c.hold;
+        const rack = 1 - smooth(uSpot / 0.14);
         look(w, f, f.cx + c.spotX, f.cy + c.spotY);
-        w.h = 0.78;
-        w.w = 1.04;
-        c.gazeW = 16;
+        const dir = Math.abs(c.spotX) > f.L * 0.45 ? (c.spotX < 0 ? -1 : 1) : i % 2 === 0 ? 1 : -1;
+        w.w = 1.09 - 0.16 * rack;
+        w.h = 0.91 - 0.06 * rack;
+        w.tilt = 0.26 * dir;
+        w.hop = -0.018;
+        w.glow = 1.14;
+        w.ring = 0.22 * (1 - 0.5 * rack);
+        c.gazeW = 18;
         return;
       }
       const v = u - n * c.hold;
-      const k = smooth(v / 0.18) * (1 - smooth((v - 0.6) / 0.22));
-      happy(w, 0.95 * k);
-      w.hop = -0.025 * k;
-      w.gx = 0;
-      w.gy = 0;
+      const k = smooth(v / 0.18) * (1 - smooth((v - 0.55) / 0.28));
+      w.gy = -0.02 * k;
+      tiltPose(w, -0.26 * c.side, k, 0.16);
+      c.blinkAt(n * c.hold + 0.58);
       c.gazeW = FIX_W;
       return;
     }

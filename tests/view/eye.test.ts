@@ -4,7 +4,7 @@ import type { Act } from "../../src/view/eye/acts";
 import { OUTLINE, RIM, fit, glowPad, outline } from "../../src/view/eye/pose";
 
 const DT = 1 / 60;
-const ACTS: Act[] = ["arrive", "write", "buy", "wake", "peek", "dizzy", "yawn", "survey"];
+const ACTS: Act[] = ["arrive", "write", "buy", "wake", "peek", "track", "ponder", "survey"];
 
 function input(): EyeInput {
   return {
@@ -183,7 +183,7 @@ describe("oracle lens eye", () => {
     check((b) => b.event("buy"), 24);
   });
 
-  it("holds still without dial spin, screen stretch, hop, shiver, or dizzy under reduced motion", () => {
+  it("holds still without dial spin, screen stretch, hop, shiver, or track under reduced motion", () => {
     const prev = globalThis.matchMedia;
     globalThis.matchMedia = (() => ({ matches: true })) as unknown as typeof matchMedia;
     try {
@@ -199,9 +199,9 @@ describe("oracle lens eye", () => {
         expect(p.sy).toBe(1);
         expect(p.hop).toBe(0);
       }
-      b.play("dizzy");
+      b.play("track");
       b.update(f, DT);
-      expect(b.mood).not.toBe("dizzy from the spinning ring");
+      expect(b.mood).not.toBe("mesmerized by the spinning ring");
     } finally {
       globalThis.matchMedia = prev;
     }
@@ -232,18 +232,32 @@ describe("oracle lens eye", () => {
     expect(b.mood).toBe("looking around");
   });
 
-  it("completes survey cleanly when interest point count shrinks mid-act", () => {
+  it("completes survey cleanly with curious tilt and keeps awake acts free of positive squints", () => {
     const b = new EyeBrain();
     const f = input();
     b.play("survey");
     for (let i = 0; i < 60; i++) b.update(f, DT);
     f.count = 1;
-    let sawHappy = false;
+    let sawTilt = false;
     for (let i = 0; i < 120; i++) {
       const p = b.update(f, DT);
-      if (p.smile > 0.4) sawHappy = true;
+      if (Math.abs(p.tilt) > 0.1) sawTilt = true;
+      expect(p.smile).toBeLessThanOrEqual(0.01);
       expect(Number.isFinite(p.gx) && Number.isFinite(p.gy)).toBe(true);
     }
-    expect(sawHappy).toBe(true);
+    expect(sawTilt).toBe(true);
+
+    for (const act of ["arrive", "write", "buy", "track", "ponder"] as Act[]) {
+      const a = new EyeBrain();
+      const g = input();
+      a.play(act);
+      let maxTilt = 0;
+      for (let i = 0; i < 180; i++) {
+        const p = a.update(g, DT);
+        expect(p.smile).toBeLessThanOrEqual(0.01);
+        maxTilt = Math.max(maxTilt, Math.abs(p.tilt));
+      }
+      expect(maxTilt).toBeGreaterThan(0.1);
+    }
   });
 });
