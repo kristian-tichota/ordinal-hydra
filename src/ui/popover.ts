@@ -67,8 +67,8 @@ export class Popover {
   private place(): void {
     const box = this.host.getBoundingClientRect();
     const at = this.trigger.getBoundingClientRect();
-    const width = Math.min(this.root.offsetWidth, box.width - 2 * EDGE_PX);
-    const left = Math.min(Math.max(EDGE_PX, at.right - box.left - width), box.width - width - EDGE_PX);
+    const width = Math.min(this.root.offsetWidth, window.innerWidth - 2 * EDGE_PX);
+    const left = Math.max(EDGE_PX - box.left, Math.min(at.right - box.left - width, window.innerWidth - box.left - width - EDGE_PX));
     this.root.style.left = `${left}px`;
     this.root.style.top = `${at.bottom - box.top + GAP_PX}px`;
     this.root.style.maxHeight = `${Math.max(0, window.innerHeight - at.bottom - GAP_PX - EDGE_PX)}px`;

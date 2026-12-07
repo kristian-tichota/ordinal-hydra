@@ -1,0 +1,24 @@
+Feature: Story
+  Story entries unlock at progress gates and play as full-screen interludes that the Journal replays.
+
+  Scenario: Opening
+    Given a save that has not begun
+    Then the opening plays full screen with the interface hidden
+    And Skip or Escape ends it, and it does not play again
+
+  Scenario: Interlude at a gate
+    Given an entry whose gate is met during play
+    Then it plays after a short delay, outside duels and puzzles
+    And a quiet entry only joins the Journal with a notice
+
+  Scenario: Existing saves
+    Given a save that already met gates before the story existed
+    Then those entries join the Journal as unread and none plays
+
+  Scenario: Interactive scene
+    Given a scene that waits for a cut
+    Then the reader cuts a head of the drawn hydra under the game's regrowth rule
+    And the counter and ordinal follow each cut
+
+  Scenario: Journal
+    Then the Journal lists unlocked entries with their text and replays any of them

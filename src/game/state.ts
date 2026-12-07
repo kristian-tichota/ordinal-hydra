@@ -66,6 +66,8 @@ export interface State {
   records: { achievements: number[]; rows: number[]; bestLevel: number; ms: number };
   verse: Verse;
   oracle: Oracle;
+  /** Story entry ids read in the Journal or played, and interludes waiting to play. */
+  story: { read: string[]; due: string[] };
   playedMs: number;
   gameMs: number;
   lastTick: number;
@@ -325,6 +327,7 @@ export function fresh(): State {
     records: { achievements: [], rows: [1], bestLevel: 0, ms: 0 },
     verse: freshVerse(),
     oracle: freshOracle(),
+    story: { read: [], due: [] },
     playedMs: 0,
     gameMs: 0,
     lastTick: Date.now(),
