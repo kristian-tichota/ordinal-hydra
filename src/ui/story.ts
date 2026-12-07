@@ -40,7 +40,9 @@ export class StoryPlayer {
     const skip = button("Skip", () => this.finish(), "story-skip", "Skip (Esc)");
     this.root.hidden = true;
     this.root.append(skip, this.info, this.text, this.more);
+    this.root.addEventListener("pointermove", () => this.stage.wake());
     this.root.addEventListener("pointerdown", (e) => {
+      this.stage.wake();
       if (e.target === skip) return;
       if (this.wait === CUT && this.stage.cutAt(e.clientX, e.clientY)) this.resume();
       else if (this.wait === CLICK) this.resume();
@@ -51,6 +53,7 @@ export class StoryPlayer {
         if (!this.entry || e.ctrlKey || e.metaKey || e.altKey) return;
         e.preventDefault();
         e.stopPropagation();
+        this.stage.wake();
         if (e.repeat) return;
         if (e.key === "Escape") this.finish();
         else if ((e.code === "Space" || e.code === "Enter") && this.wait === CLICK) this.resume();
@@ -71,6 +74,7 @@ export class StoryPlayer {
     this.answered = true;
     this.ordinal = this.counter = this.count = false;
     this.stage.clear();
+    this.stage.wake();
     this.stage.n = 0;
     this.stage.law = regrowthOf("n");
     this.stage.layer.visible = true;

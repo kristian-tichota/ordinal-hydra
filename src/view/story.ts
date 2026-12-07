@@ -84,6 +84,11 @@ export class StoryStage {
     this.view.setTheme(dark);
   }
 
+  /** Resets the hydra's idle time so it stays awake while the reader is active. */
+  wake(): void {
+    this.view.wake();
+  }
+
   setViewport(x: number, y: number, w: number, h: number): void {
     this.view.setViewport(x, y + h * STORY_LOOK.top, w, h * (STORY_LOOK.floor - STORY_LOOK.top));
   }
