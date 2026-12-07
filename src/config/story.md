@@ -23,7 +23,7 @@ It regrows entire copies, according to a simple, computable rule.
 Now its heads rest on its body. It nudges one toward you.
 [wait cut]
 
-That head stays gone. The counter rises by one, and you understand: the higher it climbs, the more copies grow next time.
+That head stays gone. Its counter rises by one. It dictates the number of grown copies.
 
 [hydra 0(0(00))]
 It stretches a longer neck, proud of it, and waits.
@@ -44,7 +44,7 @@ Then nothing is left. It is dead now, and it will always die.
 
 [hydra 0(000)]
 [counter 2]
-It grows one more head on the same knot and plays again.
+It returns, with one more head on the same knot, and plays again.
 [hold 1]
 [cut 40]
 
