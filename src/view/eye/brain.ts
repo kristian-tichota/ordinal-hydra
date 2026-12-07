@@ -58,6 +58,7 @@ export class EyeBrain {
   private eager = 0;
   private quiver = 0;
   private shiver = 0;
+  private dialRate = 0.38;
   private reduced = reducedMotion();
   private recheck = 1;
   /** Name of the current behaviour, for previews. */
@@ -137,6 +138,9 @@ export class EyeBrain {
     let gazeW = this.base(w, f, t);
     if (this.act) gazeW = this.perform(w, f, t, dt, gazeW);
     this.shiver = approach(this.shiver, this.reduced || this.act ? 0 : this.quiver, 10, dt);
+    const dialGoal = this.reduced || this.sleeping ? 0 : this.act === "dizzy" ? 2.4 : this.act === "survey" || (this.watching && f.hoverRing) ? 0.95 : 0.38 + 1.8 * this.eager + 0.5 * f.spin;
+    this.dialRate = approach(this.dialRate, dialGoal, 5, dt);
+    this.pose.clock += this.dialRate * dt;
     this.settle(w, gazeW, dt);
     this.overlay(t);
     return this.pose;

@@ -94,6 +94,12 @@ describe("oracle lens eye", () => {
       poly(pts) {
         for (const v of pts) expect(Number.isFinite(v)).toBe(true);
       },
+      moveTo(x, y) {
+        expect(Number.isFinite(x) && Number.isFinite(y)).toBe(true);
+      },
+      lineTo(x, y) {
+        expect(Number.isFinite(x) && Number.isFinite(y)).toBe(true);
+      },
       fill(s) {
         expect(s.alpha === undefined || (s.alpha >= 0 && s.alpha <= 1)).toBe(true);
       },

@@ -40,6 +40,7 @@ export class Pose {
   hop = 0;
   glow = 1;
   ring = 0;
+  clock = 0;
 }
 
 /** Pupil radius at w = h = 1, in screen radii. */
