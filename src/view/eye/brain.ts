@@ -39,8 +39,8 @@ export class EyeBrain {
   private nextFix = 0;
   private fixX = 0;
   private fixY = 0;
-  private lastPx = -1;
-  private lastPy = -1;
+  private lastPx = Number.NaN;
+  private lastPy = Number.NaN;
   private lastMove = -9;
   private near = false;
   private watching = false;
@@ -58,8 +58,8 @@ export class EyeBrain {
   private eager = 0;
   private quiver = 0;
   private shiver = 0;
-  private dialRate = 0.38;
   private reduced = reducedMotion();
+  private dialRate = this.reduced ? 0 : 0.38;
   private recheck = 1;
   /** Name of the current behaviour, for previews. */
   mood = "";
@@ -138,9 +138,13 @@ export class EyeBrain {
     let gazeW = this.base(w, f, t);
     if (this.act) gazeW = this.perform(w, f, t, dt, gazeW);
     this.shiver = approach(this.shiver, this.reduced || this.act ? 0 : this.quiver, 10, dt);
-    const dialGoal = this.reduced || this.sleeping ? 0 : this.act === "dizzy" ? 2.4 : this.act === "survey" || (this.watching && f.hoverRing) ? 0.95 : 0.38 + 1.8 * this.eager + 0.5 * f.spin;
-    this.dialRate = approach(this.dialRate, dialGoal, 5, dt);
-    this.pose.clock += this.dialRate * dt;
+    if (this.reduced) {
+      this.dialRate = 0;
+    } else {
+      const dialGoal = this.sleeping ? 0 : this.act === "dizzy" ? 2.4 : this.act === "survey" || (this.watching && f.hoverRing) ? 0.95 : 0.38 + 1.8 * this.eager + 0.5 * f.spin;
+      this.dialRate = approach(this.dialRate, dialGoal, 5, dt);
+      this.pose.clock += this.dialRate * dt;
+    }
     this.settle(w, gazeW, dt);
     this.overlay(t);
     return this.pose;
@@ -153,8 +157,12 @@ export class EyeBrain {
       this.recheck = 1;
       this.reduced = reducedMotion();
     }
+    if (this.reduced && this.act === "dizzy") this.act = null;
     this.busy *= Math.exp(-dt / BUSY_TAU);
-    if (Math.abs(f.pointerX - this.lastPx) + Math.abs(f.pointerY - this.lastPy) > 1.5) {
+    if (Number.isNaN(this.lastPx)) {
+      this.lastPx = f.pointerX;
+      this.lastPy = f.pointerY;
+    } else if (Math.abs(f.pointerX - this.lastPx) + Math.abs(f.pointerY - this.lastPy) > 1.5) {
       this.lastPx = f.pointerX;
       this.lastPy = f.pointerY;
       this.lastMove = t;
@@ -175,9 +183,13 @@ export class EyeBrain {
     if (this.drowse > DOZE && !this.sleeping) {
       this.sleeping = true;
       this.act = null;
+      this.blinkAt = -9;
+      this.doubleBlink = false;
       this.nextPeek = t + 6 + this.rand() * 4;
     } else if (!f.asleep && this.sleeping) {
       this.sleeping = false;
+      this.nextIdle = t + 5 + this.rand() * 5;
+      this.nextBlink = t + 2 + this.rand() * 2;
       this.play("wake");
     }
   }
@@ -210,7 +222,7 @@ export class EyeBrain {
     w.sx = 1;
     w.sy = 1;
     w.hop = 0;
-    w.glow = 1 + 0.055 * Math.sin(t * 1.5);
+    w.glow = this.reduced ? 1 : 1 + 0.055 * Math.sin(t * 1.5);
     w.ring = 0;
     this.quiver = 0;
     const e = this.eager;
@@ -220,7 +232,7 @@ export class EyeBrain {
       w.w = 0.98;
       w.smile = -1;
       w.gy = 0.14;
-      w.glow = 0.36 + 0.18 * (0.5 + 0.5 * Math.sin(t * 1.1));
+      w.glow = this.reduced ? 0.45 : 0.36 + 0.18 * (0.5 + 0.5 * Math.sin(t * 1.1));
       return FIX_W;
     }
     if (this.watching) {
@@ -343,8 +355,9 @@ export class EyeBrain {
   /** Adds blinks and the eager quiver over the settled pose. */
   private overlay(t: number): void {
     const p = this.pose;
+    const expressive = this.act !== null && this.act !== "survey";
     if (!this.sleeping && t > this.nextBlink) {
-      if (Math.abs(p.smile) > 0.3 || p.h < 0.45 || this.act === "dizzy" || t - this.blinkAt < 1.2) this.nextBlink = t + 0.4;
+      if (Math.abs(p.smile) > 0.3 || p.h < 0.45 || expressive || t - this.blinkAt < 1.2) this.nextBlink = t + 0.4;
       else {
         this.blinkAt = t;
         this.doubleBlink = this.rand() < 0.18;
@@ -355,10 +368,13 @@ export class EyeBrain {
       p.gx += 0.012 * this.shiver * Math.sin(t * 19);
       p.gy += 0.009 * this.shiver * Math.sin(t * 15 + 1);
     }
+    if (this.sleeping) return;
     let u = t - this.blinkAt;
     if (this.doubleBlink && u > 0.26) u -= 0.26;
     if (u < 0 || u > 0.22) return;
-    const b = u < 0.065 ? smooth(u / 0.065) : u < 0.09 ? 1 : 1 - smooth((u - 0.09) / 0.13);
+    const raw = u < 0.065 ? smooth(u / 0.065) : u < 0.09 ? 1 : 1 - smooth((u - 0.09) / 0.13);
+    const b = raw * smooth((0.55 - Math.abs(p.smile)) / 0.25);
+    if (b <= 0) return;
     p.h += (0.075 - p.h) * b;
     p.w *= 1 + 0.1 * b;
     p.smile *= 1 - b;

@@ -118,4 +118,68 @@ describe("oracle lens eye", () => {
     f.asleep = true;
     for (let i = 0; i < 90; i++) draw.draw(pen, b.update(f, DT), 0, 0, 24, false);
   });
+
+  it("holds still without dial spin, screen stretch, hop, shiver, or dizzy under reduced motion", () => {
+    const prev = globalThis.matchMedia;
+    globalThis.matchMedia = (() => ({ matches: true })) as unknown as typeof matchMedia;
+    try {
+      const b = new EyeBrain();
+      const f = input();
+      f.anticipation = 1;
+      f.spin = 1;
+      b.play("write");
+      for (let i = 0; i < 120; i++) {
+        const p = b.update(f, DT);
+        expect(p.clock).toBe(0);
+        expect(p.sx).toBe(1);
+        expect(p.sy).toBe(1);
+        expect(p.hop).toBe(0);
+      }
+      b.play("dizzy");
+      b.update(f, DT);
+      expect(b.mood).not.toBe("dizzy from the spinning ring");
+    } finally {
+      globalThis.matchMedia = prev;
+    }
+  });
+
+  it("ignores stationary startup pointer and cleanly resets pose across eager-to-write and sleep-wake transitions", () => {
+    const b = new EyeBrain();
+    const f = input();
+    f.pointerX = 40;
+    f.pointerY = -20;
+    b.update(f, DT);
+    expect(b.mood).toBe("looking around");
+
+    f.pointerX = 1e4;
+    f.pointerY = 1e4;
+    f.anticipation = 1;
+    for (let i = 0; i < 40; i++) b.update(f, DT);
+    expect(b.pose.ring).toBeGreaterThan(0.3);
+    f.anticipation = 0;
+    b.event("write");
+    for (let i = 0; i < 35; i++) b.update(f, DT);
+    expect(b.pose.ring).toBeLessThan(0.12);
+
+    f.asleep = true;
+    for (let i = 0; i < 1200; i++) b.update(f, DT);
+    f.asleep = false;
+    for (let i = 0; i < 100; i++) b.update(f, DT);
+    expect(b.mood).toBe("looking around");
+  });
+
+  it("completes survey cleanly when interest point count shrinks mid-act", () => {
+    const b = new EyeBrain();
+    const f = input();
+    b.play("survey");
+    for (let i = 0; i < 60; i++) b.update(f, DT);
+    f.count = 1;
+    let sawHappy = false;
+    for (let i = 0; i < 120; i++) {
+      const p = b.update(f, DT);
+      if (p.smile > 0.4) sawHappy = true;
+      expect(Number.isFinite(p.gx) && Number.isFinite(p.gy)).toBe(true);
+    }
+    expect(sawHappy).toBe(true);
+  });
 });

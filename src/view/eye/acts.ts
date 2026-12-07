@@ -63,6 +63,18 @@ export function look(w: Pose, f: EyeInput, x: number, y: number): void {
   w.gy = (dy / d) * m;
 }
 
+function neutral(w: Pose): void {
+  w.w = 1;
+  w.h = 1;
+  w.smile = 0;
+  w.tilt = 0;
+  w.sx = 1;
+  w.sy = 1;
+  w.hop = 0;
+  w.glow = 1;
+  w.ring = 0;
+}
+
 function happy(w: Pose, k: number): void {
   w.smile = k;
   w.h = 1 + 0.08 * k;
@@ -75,6 +87,7 @@ export function perform(w: Pose, f: EyeInput, a: Act, c: Cue): void {
   switch (a) {
     case "write": {
       if (u < WIND) {
+        neutral(w);
         const k = smooth(u / WIND);
         w.sy = 1 - 0.03 * k;
         w.sx = 1 + 0.02 * k;
@@ -84,6 +97,7 @@ export function perform(w: Pose, f: EyeInput, a: Act, c: Cue): void {
         w.gy = 0.16 * k;
         c.gazeW = FIX_W;
       } else if (u < 1.45) {
+        neutral(w);
         const v = u - WIND;
         const k = smooth(v / 0.14);
         const rise = Math.sin(Math.PI * clamp(v / 0.45, 0, 1));
@@ -101,6 +115,7 @@ export function perform(w: Pose, f: EyeInput, a: Act, c: Cue): void {
     }
     case "buy": {
       if (u < 0.5) {
+        neutral(w);
         w.w = 0.64;
         w.h = 0.7;
         w.sy = 1.03;
@@ -116,6 +131,7 @@ export function perform(w: Pose, f: EyeInput, a: Act, c: Cue): void {
       return;
     }
     case "arrive": {
+      neutral(w);
       const k = smooth((u - 0.62) / 0.16) * (1 - smooth((u - 1.15) / 0.22));
       c.blinkAt(0.16, true);
       happy(w, k);
@@ -127,12 +143,14 @@ export function perform(w: Pose, f: EyeInput, a: Act, c: Cue): void {
       return;
     }
     case "wake": {
+      neutral(w);
       if (u < 0.28) {
         const k = smooth(u / 0.28);
         w.h = 0.54;
         w.smile = -1 + k;
         w.w = 1.02;
         w.glow = 0.45 + 0.3 * k;
+        w.gx = 0;
         w.gy = 0.14 * (1 - k);
         c.gazeW = FIX_W;
         return;
@@ -146,21 +164,24 @@ export function perform(w: Pose, f: EyeInput, a: Act, c: Cue): void {
         w.sy = 1 + 0.03 * arc;
         w.sx = 1 - 0.015 * arc;
         w.glow = 0.75 + 0.35 * k;
+        w.gx = 0;
         w.gy = -0.06 * arc;
         c.gazeW = FIX_W;
         return;
       }
       c.blinkAt(0.65, true);
       w.gx = u < 1.15 ? -0.45 : 0;
+      w.gy = 0;
       c.gazeW = 16;
       return;
     }
     case "peek": {
+      neutral(w);
       const open = smooth(u / 0.38) * (1 - smooth((u - 2.0) / 0.6));
-      w.h = 0.54 + 0.02 * open;
+      w.h = 0.56 + 0.12 * open;
       w.smile = -1 + open;
       w.w = 0.98 + 0.1 * open;
-      w.glow = 0.42 + 0.48 * open;
+      w.glow = 0.44 + 0.5 * open;
       w.tilt = -0.08 * open;
       if (c.watching) {
         look(w, f, f.pointerX, f.pointerY);
@@ -174,20 +195,24 @@ export function perform(w: Pose, f: EyeInput, a: Act, c: Cue): void {
     }
     case "dizzy": {
       if (u < ORBIT) {
+        neutral(w);
         const env = smooth(u / 0.32) * (1 - smooth((u - ORBIT + 0.32) / 0.32));
         const ang = TAU * 0.95 * u;
-        w.gx = Math.cos(ang) * 0.62 * env;
-        w.gy = Math.sin(ang) * 0.62 * env;
-        w.tilt = 0.22 * Math.sin(u * 4.2) * env;
-        w.h = 0.88;
-        w.w = 1.04;
+        const wob = Math.cos(u * 6.5) * env;
+        w.gx = Math.cos(ang) * 0.95 * env;
+        w.gy = Math.sin(ang) * 0.95 * env;
+        w.tilt = 0.24 * Math.sin(u * 4.2) * env;
+        w.h = 0.9 - 0.05 * wob;
+        w.w = 1.02 + 0.05 * wob;
         c.gazeW = 18;
         return;
       }
       if (u < ORBIT + SHAKE) {
+        neutral(w);
         const v = (u - ORBIT) / SHAKE;
         const s = Math.sin(TAU * 1.5 * v) * Math.sin(Math.PI * v);
         w.gx = 0.42 * s;
+        w.gy = 0;
         w.tilt = 0.1 * s;
         w.h = 0.58;
         w.w = 1.08;
@@ -199,15 +224,18 @@ export function perform(w: Pose, f: EyeInput, a: Act, c: Cue): void {
     }
     case "yawn": {
       if (u < 0.3) {
+        neutral(w);
         const k = smooth(u / 0.3);
         w.h = 1 - 0.18 * k;
         w.w = 1 + 0.04 * k;
         w.sy = 1 + 0.02 * k;
         w.sx = 1 - 0.01 * k;
+        w.gx = 0;
         w.gy = -0.06 * k;
         return;
       }
       if (u < 1.2) {
+        neutral(w);
         const k = smooth((u - 0.3) / 0.28);
         w.sy = 1 + 0.035 * k;
         w.sx = 1 - 0.02 * k;
@@ -222,6 +250,7 @@ export function perform(w: Pose, f: EyeInput, a: Act, c: Cue): void {
         return;
       }
       if (u < 1.85) {
+        neutral(w);
         const k = smooth((u - 1.2) / 0.22);
         w.smile = -0.95 * (1 - k);
         w.h = 0.58;
@@ -234,8 +263,10 @@ export function perform(w: Pose, f: EyeInput, a: Act, c: Cue): void {
       return;
     }
     case "survey": {
+      neutral(w);
+      const n = Math.min(c.count, f.count);
       const i = Math.floor(u / c.hold);
-      if (i < c.count && i < f.count) {
+      if (i < n) {
         if (i !== c.spot) {
           c.spot = i;
           c.spotX = f.points[2 * i] - f.cx;
@@ -247,7 +278,7 @@ export function perform(w: Pose, f: EyeInput, a: Act, c: Cue): void {
         c.gazeW = 16;
         return;
       }
-      const v = u - c.count * c.hold;
+      const v = u - n * c.hold;
       const k = smooth(v / 0.18) * (1 - smooth((v - 0.6) / 0.22));
       happy(w, 0.95 * k);
       w.hop = -0.025 * k;

@@ -55,7 +55,8 @@ export const RIM = 0.91;
 export const STEPS = 22;
 /** Length of an outline buffer: both edges as x, y pairs. */
 export const OUTLINE = 4 * (STEPS + 1);
-const BEND = 0.56;
+/** Arch parabolic bend factor relative to pupil width. */
+export const BEND = 0.56;
 const PLUMP = 0.28;
 const PROBE = new Float64Array(OUTLINE);
 
