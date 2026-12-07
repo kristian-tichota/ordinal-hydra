@@ -1,5 +1,8 @@
+import Decimal from "break_eternity.js";
 import { MILESTONES } from "../config";
 import type { StoryEntry } from "../config/story";
+import { type Strength, hardy } from "../math/battle";
+import { type Ord, fund } from "../math/ordinal";
 import type { State } from "./state";
 
 type Test = (s: State) => boolean;
@@ -78,3 +81,40 @@ export class StoryWatch {
     if (!s.story.due.includes(id) && !s.story.read.includes(id)) s.story.due.push(id);
   }
 }
+
+/** Counter up to which a play step cuts single heads; above it, whole last terms fall at once. */
+const SINGLE = 1024;
+
+/** One hydra state of a self-play: its ordinal, its counter, and the overflowing count, if any. */
+export interface Play {
+  ord: Ord;
+  n: Decimal;
+  over: Strength | null;
+}
+
+/** Advances a self-play exactly: a single cut, all root heads, or the whole last term unit. */
+export function playStep(p: Play): void {
+  const a = p.ord;
+  const last = a[a.length - 1];
+  if (!last || p.over) return;
+  const rest = a.slice(0, -1);
+  if (last.exp.length === 0) {
+    p.ord = rest;
+    p.n = p.n.add(last.coef);
+    return;
+  }
+  if (p.n.lte(SINGLE)) {
+    p.ord = fund(a, p.n.toNumber());
+    return;
+  }
+  const h = hardy([{ exp: last.exp, coef: 1 }], p.n);
+  if (h.kind !== "num") {
+    p.over = h;
+    return;
+  }
+  if (last.coef > 1) rest.push({ exp: last.exp, coef: last.coef - 1 });
+  p.ord = rest;
+  p.n = h.mag;
+}
+
+export const playStart = (ord: Ord, n: number): Play => ({ ord, n: new Decimal(n), over: null });

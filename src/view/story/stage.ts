@@ -1,23 +1,44 @@
 import { Container } from "pixi.js";
-import { sound } from "../audio/sound";
-import { VIEW } from "../config";
-import { STORY_LOOK, type StoryLaw } from "../config/story";
-import { dummyTerm, strike } from "../game/dummy";
-import { type Regrowth, evaluate, prepare, strengthHtml } from "../math/battle";
-import { type Hy, maxLabel, ordOf, parse, termOf } from "../math/cut";
-import type { PNode } from "../math/psi";
-import { reducedMotion } from "./anim";
-import { HydraView } from "./hydra";
-import { smoother } from "./num";
-import type { Textures } from "./textures";
-import { TreeBuf, buildPsi } from "./tree";
+import { sound } from "../../audio/sound";
+import { VIEW } from "../../config";
+import { STORY_LOOK, type StoryLaw } from "../../config/story";
+import { dummyTerm, strike } from "../../game/dummy";
+import { type Regrowth, evaluate, prepare, strengthHtml } from "../../math/battle";
+import { type Hy, maxLabel, ordOf, parse, termOf } from "../../math/cut";
+import type { PNode } from "../../math/psi";
+import { reducedMotion } from "../anim";
+import { HydraView } from "../hydra";
+import { smoother } from "../num";
+import type { Textures } from "../textures";
+import { TreeBuf, buildPsi } from "../tree";
+import { Queue } from "./queue";
 
 /** Returns the regrowth of a scene law. */
 export function regrowthOf(law: StoryLaw): Regrowth {
   return law === "n" ? { kind: "lin" } : law === "root" ? { kind: "chorus" } : { kind: "const", c: law };
 }
 
-const toNode = (h: Hy): PNode => ({ label: h.label, kids: h.kids.map(toNode) });
+/** Draws a run of more identical siblings than this as one copy with a queue behind it. */
+export const SPLIT = 3;
+
+function runsOf(kids: readonly Hy[]): PNode[] {
+  const out: PNode[] = [];
+  for (let i = 0; i < kids.length; ) {
+    let j = i + 1;
+    while (j < kids.length && kids[j]!.key === kids[i]!.key) j++;
+    if (j - i > SPLIT) out.push({ ...toNode(kids[i]!), copies: j - i });
+    else for (let k = i; k < j; k++) out.push(toNode(kids[k]!));
+    i = j;
+  }
+  return out;
+}
+
+const toNode = (h: Hy): PNode => ({ label: h.label, kids: runsOf(h.kids) });
+
+/** Builds a tree in the story's look: every run kept whole, with room for the full ordinal structure. */
+export function buildRuns(buf: TreeBuf, tree: PNode): void {
+  buildPsi(buf, tree, undefined, 0, STORY_LOOK.cap, false);
+}
 
 /** Returns the head id the standard order cuts: last children down to a head. */
 export function standardHead(root: Hy): number {
@@ -26,48 +47,60 @@ export function standardHead(root: Hy): number {
   return at === root ? -1 : at.id;
 }
 
-export function buildHydra(buf: TreeBuf, root: Hy): void {
-  buildPsi(buf, toNode(root));
+const plainNode = (h: Hy): PNode => ({ label: h.label, kids: h.kids.map(plainNode) });
+
+/** Builds a hydra in the main hydra's look, or in the story's queued look. */
+export function buildHydra(buf: TreeBuf, root: Hy, queued = false): void {
+  if (queued) buildRuns(buf, toNode(root));
+  else buildPsi(buf, plainNode(root));
 }
 
-/** Pairs tree indices with hydra nodes into nodes; false when the drawing folded the hydra. */
+/** Pairs each drawn node with the first hydra node of its run; false when the drawing folded the hydra. */
 export function pairNodes(buf: TreeBuf, root: Hy, nodes: Hy[], taken: Int16Array): boolean {
   nodes.length = 0;
-  if (buf.count !== root.size) return false;
   taken.fill(0, 0, buf.count);
   nodes.push(root);
   for (let i = 1; i < buf.count; i++) {
     const p = buf.parent[i];
-    const at = nodes[p]?.kids[taken[p]++];
-    if (!at || buf.stub[i] || buf.mult[i] !== 1 || buf.kind[i] !== at.label) return false;
+    const at = nodes[p]?.kids[taken[p]];
+    if (!at || buf.stub[i] || buf.kind[i] !== at.label) return false;
+    taken[p] += buf.times[i];
     nodes.push(at);
   }
   return true;
 }
 
-/** Interlude stage: one hydra in the game's renderer, cut by rule, zoomed about its centre. */
-export class StoryStage {
+/** Interlude hydra in the game's renderer, cut by rule, zoomed about its centre. */
+export class HydraScene {
   readonly layer = new Container();
   n = 0;
   law: Regrowth = { kind: "lin" };
-  private readonly view: HydraView;
-  private readonly buf = new TreeBuf();
-  private hydra: Hy | null = null;
+  /** Holds the hydra; zoom and fades act on it alone. */
+  protected readonly frame = new Container();
+  protected readonly view: HydraView;
+  protected readonly buf = new TreeBuf();
+  protected hydra: Hy | null = null;
+  protected zoom = 1;
+  protected cx = 0;
+  protected cy = 0;
   private readonly nodes: Hy[] = [];
   private readonly taken = new Int16Array(VIEW.maxNodes);
   private mapped = false;
   private time = 0;
-  private zoom = 1;
   private from = 1;
   private to = 1;
   private t = 1;
   private span = 0;
-  private cx = 0;
-  private cy = 0;
+  private countKey = "";
+  private countText = "";
+  private readonly queue: Queue;
+  private queued = false;
 
   constructor(tex: Textures) {
     this.view = new HydraView(tex);
-    this.layer.addChild(this.view.world);
+    this.queue = new Queue(tex.bar, this.view.headShapes);
+    this.frame.addChild(this.queue.layer, this.view.world);
+    this.layer.addChild(this.frame);
     this.layer.visible = false;
   }
 
@@ -103,17 +136,11 @@ export class StoryStage {
   clear(): void {
     this.hydra = null;
     this.zoom = this.from = this.to = this.t = 1;
-    this.layer.scale.set(1);
-    this.layer.pivot.set(0, 0);
-    this.layer.position.set(0, 0);
   }
 
   /** Eases the zoom to factor over seconds, in log scale about the hydra's centre. */
   zoomTo(factor: number, seconds: number): void {
-    if (this.zoom === 1) {
-      this.cx = this.view.screenX(0);
-      this.cy = (this.view.screenY(0) + this.view.toScreenY(this.view.top)) / 2;
-    }
+    if (this.zoom === 1) this.center();
     this.from = this.zoom;
     this.to = factor;
     this.span = reducedMotion() ? 0 : seconds;
@@ -157,17 +184,30 @@ export class StoryStage {
     return this.hydra ? dummyTerm(this.hydra)[0] : "";
   }
 
-  /** Returns the counter the hydra dies at under the scene's law, as HTML. */
+  setCounter(n: number): void {
+    this.n = n;
+  }
+
+  /** Returns the counter with its relation, such as "= 64". */
+  counterHtml(): string {
+    return `= ${this.n}`;
+  }
+
+  /** Returns the counter the hydra dies at under the scene's law as HTML; empty without heads. */
   countHtml(): string {
     const root = this.hydra;
-    if (!root) return "";
+    if (!root || root.kids.length === 0) return "";
+    const key = `${root.key}|${this.n}|${JSON.stringify(this.law)}`;
+    if (key === this.countKey) return this.countText;
+    this.countKey = key;
     const plain = maxLabel(root) === 0;
     const f = { ord: plain ? ordOf(root) : [], term: plain ? null : termOf(root), label: "", n0: this.n, rawN0: this.n, regrowth: this.law, aspects: [], brood: 0, divisor: 1, canopy: false, pulse: false };
     try {
-      return strengthHtml(evaluate({}, prepare({}, f)));
+      this.countText = strengthHtml(evaluate({}, prepare({}, f)));
     } catch {
-      return "";
+      this.countText = "";
     }
+    return this.countText;
   }
 
   update(dt: number, pointerX: number, pointerY: number): void {
@@ -177,13 +217,48 @@ export class StoryStage {
       this.t = this.span > 0 ? Math.min(1, this.t + dt / this.span) : 1;
       this.zoom = this.from * (this.to / this.from) ** smoother(this.t);
     }
-    this.layer.pivot.set(this.cx, this.cy);
-    this.layer.position.set(this.cx, this.cy);
-    this.layer.scale.set(this.zoom);
+    this.frame.pivot.set(this.cx, this.cy);
+    this.frame.position.set(this.cx, this.cy);
+    this.frame.scale.set(this.zoom);
     this.view.world.visible = this.hydra !== null;
     const lx = this.cx + (pointerX - this.cx) / this.zoom;
     const ly = this.cy + (pointerY - this.cy) / this.zoom;
     this.view.update(dt, this.time, lx, ly);
+    if (this.hydra && this.queued) this.queue.draw(this.view, this.buf);
+    else this.queue.clear();
+  }
+
+  /** Stops any eased zoom and holds the given factor. */
+  protected holdZoom(factor: number): void {
+    this.zoom = this.from = this.to = factor;
+    this.t = 1;
+  }
+
+  /** Takes the hydra's visual centre as the zoom centre. */
+  protected center(): void {
+    this.cx = this.view.screenX(0);
+    this.cy = (this.view.screenY(0) + this.view.toScreenY(this.view.top)) / 2;
+  }
+
+  /** Switches between the main hydra's look and runs drawn whole with queues behind them. */
+  protected setQueued(on: boolean): void {
+    this.queued = on;
+    this.view.setRunMarks(!on);
+  }
+
+  protected rebuild(): void {
+    const root = this.hydra!;
+    buildHydra(this.buf, root, this.queued);
+    this.view.apply(this.buf);
+    this.mapped = pairNodes(this.buf, root, this.nodes, this.taken);
+  }
+
+  /** Draws a tree without pairing it to a hydra, so no head can be cut. */
+  protected draw(tree: PNode): void {
+    if (this.queued) buildRuns(this.buf, tree);
+    else buildPsi(this.buf, tree);
+    this.view.apply(this.buf);
+    this.mapped = false;
   }
 
   private cut(id: number): boolean {
@@ -201,12 +276,5 @@ export class StoryStage {
     this.n = hit.n;
     this.rebuild();
     return true;
-  }
-
-  private rebuild(): void {
-    const root = this.hydra!;
-    buildHydra(this.buf, root);
-    this.view.apply(this.buf);
-    this.mapped = pairNodes(this.buf, root, this.nodes, this.taken);
   }
 }
