@@ -24,7 +24,7 @@ export class EyeBrain {
   readonly pose = new Pose();
   private readonly want = new Pose();
   private readonly cue = new Cue();
-  private readonly springs = Array.from({ length: 11 }, () => new Spring());
+  private readonly springs = Array.from({ length: 17 }, () => new Spring());
   private t = 0;
   private seed = 0x9e3779b9;
   private act: Act | null = null;
@@ -67,7 +67,7 @@ export class EyeBrain {
   forceAnticipation = 0;
 
   constructor() {
-    const init = [0, 0, 1, 1, 0, 0, 1, 1, 0, 1, 0];
+    const init = [0, 0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0];
     for (let i = 0; i < init.length; i++) this.springs[i].set(init[i]);
   }
 
@@ -128,7 +128,7 @@ export class EyeBrain {
   }
 
   update(f: EyeInput, step: number): Pose {
-    const dt = Math.min(MAX_DT, Math.max(0, step));
+    const dt = Number.isFinite(step) ? Math.min(MAX_DT, Math.max(0, step)) : 0;
     this.t += dt;
     const t = this.t;
     this.sense(f, t, dt);
@@ -226,6 +226,7 @@ export class EyeBrain {
   /** Writes the resting pose of the current state; returns the gaze stiffness. */
   private base(w: Pose, f: EyeInput, t: number): number {
     const breath = this.reduced ? 0 : 0.018 * Math.sin(t * 1.5);
+    const finBreath = this.reduced ? 0 : 0.045 * Math.sin(t * 1.5);
     w.gx = 0;
     w.gy = 0;
     w.w = 1 + breath;
@@ -237,62 +238,105 @@ export class EyeBrain {
     w.hop = 0;
     w.glow = this.reduced ? 1 : 1 + 0.055 * Math.sin(t * 1.5);
     w.ring = 0;
+    w.lidTop = 0;
+    w.lidBot = 0;
+    w.lidTilt = 0;
+    w.finL = finBreath;
+    w.finR = finBreath;
+    w.finSplay = 0;
     this.quiver = 0;
     const e = this.eager;
     if (this.sleeping) {
       this.mood = "asleep";
-      w.h = 0.56;
-      w.w = 0.98;
-      w.smile = -1;
-      w.gy = 0.14;
-      w.glow = this.reduced ? 0.45 : 0.36 + 0.18 * (0.5 + 0.5 * Math.sin(t * 1.1));
+      w.h = 1;
+      w.w = 1;
+      w.smile = 0;
+      w.gy = 0.04;
+      w.lidTop = 0.56;
+      w.lidBot = 0.46;
+      w.lidTilt = 0;
+      w.finL = -1;
+      w.finR = -1;
+      w.finSplay = -0.3;
+      w.glow = this.reduced ? 0.48 : 0.4 + 0.18 * (0.5 + 0.5 * Math.sin(t * 1.1));
       return FIX_W;
     }
     if (this.watching) {
       this.mood = "watching the pointer";
       look(w, f, f.pointerX, f.pointerY);
+      const upFade = 1 - 0.45 * clamp01(-w.gy);
       const side = f.pointerX < f.cx ? -1 : 1;
       const still = t - this.lastMove;
       const perk = t - this.noticeAt < 0.42 ? Math.sin(Math.PI * clamp01((t - this.noticeAt) / 0.42)) : 0;
       const prox = this.prox;
       if (f.hoverRing) {
         this.mood = "inspecting a ring";
-        w.w = 1.1 + 0.04 * prox;
-        w.h = 0.89 + 0.03 * prox;
-        w.tilt = 0.28 * side;
+        w.w = 1.04 + 0.03 * prox;
+        w.h = 0.98 + 0.02 * prox;
+        w.tilt = 0.24 * side;
         w.hop = -0.024 - 0.012 * perk;
         w.glow = 1.2 + 0.12 * prox + 0.14 * perk;
         w.ring = Math.max(0.36, 0.44 * perk);
+        w.lidTop = 0.11 * upFade;
+        w.lidBot = 0.08;
+        w.lidTilt = -0.24 * side;
+        const hi = clamp(0.76 + 0.2 * perk, -1, 1);
+        const lo = clamp(-0.18 + 0.72 * perk, -1, 1);
+        w.finL = side < 0 ? hi : lo;
+        w.finR = side < 0 ? lo : hi;
+        w.finSplay = 0.16 + 0.2 * perk;
       } else if (still > 0.45) {
         const k = smooth((still - 0.45) / 0.36);
         const sway = !this.reduced && still > 1.75 ? 0.07 * Math.sin((still - 1.75) * 2.2) : 0;
         this.mood = "curious";
-        w.tilt = (0.32 * k + sway) * side;
-        w.w = 1 + 0.11 * k + 0.05 * prox;
-        w.h = 1 - 0.1 * k + 0.03 * prox;
+        w.tilt = (0.28 * k + sway) * side;
+        w.w = 1 + 0.04 * k + 0.03 * prox;
+        w.h = 1 - 0.02 * k + 0.02 * prox;
         w.hop = -0.03 * k - 0.01 * perk;
         w.glow = 1 + 0.2 * k + 0.14 * prox + 0.14 * perk;
         w.ring = Math.max(0.26 * k, 0.3 * prox, 0.38 * perk);
+        w.lidTop = 0.1 * k * upFade;
+        w.lidBot = 0.05 * k;
+        w.lidTilt = -(0.28 * k + sway) * side;
+        const hi = clamp(0.84 * k + 0.2 * perk, -1, 1);
+        const lo = clamp(-0.24 * k + 0.65 * perk, -1, 1);
+        w.finL = side < 0 ? hi : lo;
+        w.finR = side < 0 ? lo : hi;
+        w.finSplay = 0.26 * k + 0.18 * perk;
       } else {
         const dx = clamp((f.pointerX - f.cx) / Math.max(1, f.L * 3), -1, 1);
         w.tilt = 0.15 * dx;
-        w.w = 1 + 0.06 * prox + 0.05 * perk;
-        w.h = 1 + 0.04 * prox + 0.05 * perk;
+        w.w = 1 + 0.04 * prox + 0.04 * perk;
+        w.h = 1 + 0.03 * prox + 0.04 * perk;
         w.hop = -0.024 * perk - 0.01 * prox;
         w.glow = 1 + 0.16 * prox + 0.18 * perk;
         w.ring = Math.max(0.28 * prox, 0.38 * perk);
+        w.lidTop = 0.05 * prox * upFade;
+        w.lidBot = 0.06 * prox;
+        w.lidTilt = -0.16 * dx;
+        w.finL = clamp(0.82 * perk + 0.34 * prox - 0.26 * dx, -1, 1);
+        w.finR = clamp(0.82 * perk + 0.34 * prox + 0.26 * dx, -1, 1);
+        w.finSplay = 0.24 * perk + 0.14 * prox;
       }
       return PURSUE_W;
     }
     if (t < this.beadUntil) {
+      const side = this.beadX < 0 ? -1 : 1;
       this.mood = "following a carry";
       look(w, f, f.cx + this.beadX, f.cy + this.beadY);
-      w.tilt = 0.16 * (this.beadX < 0 ? -1 : 1);
-      w.w = 1.07;
-      w.h = 1.05;
+      const upFade = 1 - 0.45 * clamp01(-w.gy);
+      w.tilt = 0.16 * side;
+      w.w = 1.05;
+      w.h = 1.04;
       w.hop = -0.018;
       w.glow = 1.16;
       w.ring = 0.28;
+      w.lidTop = 0.08 * upFade;
+      w.lidBot = 0.05;
+      w.lidTilt = -0.18 * side;
+      w.finL = side < 0 ? 0.68 : 0.12;
+      w.finR = side < 0 ? 0.12 : 0.68;
+      w.finSplay = 0.18;
       return PURSUE_W;
     }
     if (e > 0.02) {
@@ -307,6 +351,12 @@ export class EyeBrain {
       w.hop = -0.018 * e;
       w.glow = 1 + 0.38 * e;
       w.ring = 0.68 * e;
+      w.lidTop = 0;
+      w.lidBot = 0;
+      w.lidTilt = 0;
+      w.finL = 0.92 * e;
+      w.finR = 0.92 * e;
+      w.finSplay = -0.55 * e;
       this.quiver = e * e;
       return PURSUE_W;
     }
@@ -327,10 +377,16 @@ export class EyeBrain {
     }
     look(w, f, f.cx + this.fixX, f.cy + this.fixY);
     if (this.fixX !== 0 || this.fixY !== 0) {
-      w.tilt = 0.18 * clamp(this.fixX / Math.max(1, f.L * 3.2), -1, 1);
-      w.w += 0.04;
-      w.h -= 0.03;
+      const dx = clamp(this.fixX / Math.max(1, f.L * 3.2), -1, 1);
+      const upFade = 1 - 0.45 * clamp01(-w.gy);
+      w.tilt = 0.16 * dx;
+      w.w += 0.02;
+      w.h -= 0.01;
       w.glow += 0.05;
+      w.lidTop = 0.05 * upFade;
+      w.lidTilt = -0.14 * dx;
+      w.finL = clamp(w.finL - 0.18 * dx + 0.12, -1, 1);
+      w.finR = clamp(w.finR + 0.18 * dx + 0.12, -1, 1);
     }
     if (this.reduced) return;
     w.gx += 0.022 * Math.sin(t * 0.73) + 0.012 * Math.sin(t * 1.37);
@@ -354,6 +410,7 @@ export class EyeBrain {
     c.gazeW = gazeW;
     c.blink = -1;
     c.watching = this.watching;
+    c.reduced = this.reduced;
     perform(w, f, a, c);
     if (c.blink >= 0) {
       this.blinkAt = t - c.blink;
@@ -383,6 +440,12 @@ export class EyeBrain {
     p.hop = this.go(8, still ? 0 : w.hop, 13, dt);
     p.glow = this.go(9, w.glow, 7, dt);
     p.ring = this.go(10, w.ring, 9, dt);
+    p.lidTop = clamp01(this.go(11, clamp01(w.lidTop), 16 * k, dt));
+    p.lidBot = clamp01(this.go(12, clamp01(w.lidBot), 15 * k, dt));
+    p.lidTilt = clamp(this.go(13, clamp(w.lidTilt, -0.45, 0.45), 13, dt), -0.45, 0.45);
+    p.finL = clamp(this.go(14, clamp(w.finL, -1, 1), 14 * k, dt), -1, 1);
+    p.finR = clamp(this.go(15, clamp(w.finR, -1, 1), 13.4 * k, dt), -1, 1);
+    p.finSplay = clamp(this.go(16, clamp(w.finSplay, -1, 1), 12 * k, dt), -1, 1);
     const len = Math.hypot(w.gx, w.gy);
     let gx = 0;
     let gy = 0;
@@ -402,7 +465,7 @@ export class EyeBrain {
     const p = this.pose;
     const expressive = this.act !== null && this.act !== "survey";
     if (!this.sleeping && t > this.nextBlink) {
-      if (Math.abs(p.smile) > 0.3 || p.h < 0.45 || expressive || t - this.blinkAt < 1.2) this.nextBlink = t + 0.4;
+      if (p.lidTop > 0.35 || Math.abs(p.smile) > 0.3 || p.h < 0.45 || expressive || t - this.blinkAt < 1.2) this.nextBlink = t + 0.4;
       else {
         this.blinkAt = t;
         this.doubleBlink = this.rand() < 0.18;
@@ -412,16 +475,18 @@ export class EyeBrain {
     if (this.shiver > 0.005) {
       p.gx += 0.012 * this.shiver * Math.sin(t * 19);
       p.gy += 0.009 * this.shiver * Math.sin(t * 15 + 1);
+      p.finL = clamp(p.finL + 0.09 * this.shiver * Math.sin(t * 27), -1, 1);
+      p.finR = clamp(p.finR + 0.09 * this.shiver * Math.sin(t * 27 + 0.9), -1, 1);
+      p.finSplay = clamp(p.finSplay + 0.06 * this.shiver * Math.sin(t * 23 + 0.4), -1, 1);
     }
     if (this.sleeping) return;
     let u = t - this.blinkAt;
-    if (this.doubleBlink && u > 0.26) u -= 0.26;
+    if (this.doubleBlink && u > 0.31) u -= 0.31;
     if (u < 0 || u > 0.22) return;
-    const raw = u < 0.065 ? smooth(u / 0.065) : u < 0.09 ? 1 : 1 - smooth((u - 0.09) / 0.13);
+    const raw = u < 0.065 ? smooth(u / 0.065) : u < 0.095 ? 1 : 1 - smooth((u - 0.095) / 0.125);
     const b = raw * smooth((0.55 - Math.abs(p.smile)) / 0.25);
     if (b <= 0) return;
-    p.h += (0.075 - p.h) * b;
-    p.w *= 1 + 0.1 * b;
-    p.smile *= 1 - b;
+    p.lidTop = Math.max(p.lidTop, clamp01(p.lidTop + (0.56 - p.lidTop) * b));
+    p.lidBot = Math.max(p.lidBot, clamp01(p.lidBot + (0.48 - p.lidBot) * b));
   }
 }

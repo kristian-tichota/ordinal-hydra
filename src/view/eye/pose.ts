@@ -41,6 +41,12 @@ export class Pose {
   glow = 1;
   ring = 0;
   clock = 0;
+  lidTop = 0;
+  lidBot = 0;
+  lidTilt = 0;
+  finL = 0;
+  finR = 0;
+  finSplay = 0;
 }
 
 /** Pupil radius at w = h = 1, in screen radii. */

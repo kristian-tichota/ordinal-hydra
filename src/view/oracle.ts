@@ -418,8 +418,7 @@ export class OracleShow {
     }
 
     if (o.limit) {
-      g.circle(this.cx, this.cy, coreR + 5);
-      g.stroke({ width: 1.2, color: SOLARIZED.violet, alpha: 0.55 });
+      this.drawArc(g, coreR + 5, -0.12, Math.PI + 0.12, 1.2, SOLARIZED.violet, 0.55);
     }
   }
 
@@ -884,7 +883,7 @@ export class OracleShow {
       if (here && !this.arrived) brain.event("arrive");
       this.arrived = here;
       this.eyeGfx.clear();
-      this.eyeDraw.draw(this.eyeGfx, brain.update(e, dt), e.cx, e.cy, e.L, this.dark);
+      this.eyeDraw.draw(this.eyeGfx, brain.update(e, dt), e.cx, e.cy, e.L, this.dark, coreR, this.radiusOf(1, n) - innerHalf);
     } else {
       this.written = -1;
       this.arrived = false;
