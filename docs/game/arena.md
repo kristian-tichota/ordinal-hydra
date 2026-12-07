@@ -47,5 +47,5 @@ All 20 tiers open before the first Factor Boost. Each ladder first teaches its o
 ## Currencies
 
 - **Laurels** (19 in total) buy Arena abilities, each gated by main-game progress. The abilities cost 35 Laurels, so abilities are swapped between tiers and the order of open tiers follows from build costs.
-- **Golden Apples** (162 in total) buy Tree leaves, which raise the game clock from `0.2×` real time (`tree.md`). Perks unlock at specific tiers and toggle independently in the Perks sub-tab.
+- **Golden Apples** (162 in total) buy Tree leaves, which raise the game clock from `0.2×` real time (`tree.md`). Perks unlock at specific tiers and toggle independently in the Perks sub-tab; Tidy garden also toggles in the Automation menu.
 - A losing duel rests that opponent for 15 s, doubling to at most 30 s on consecutive losses; a win resets the rest. Refunding any ability returns Laurels immediately and rests all opponents for 15 s. Saves from before version 8 restart the Arena and free the tree.
