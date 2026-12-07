@@ -6,8 +6,7 @@ import { type X, bigText } from "../math/extended";
 import { tapeReady } from "../math/tape";
 import type { Box } from "../ui/contract";
 import { TAU } from "./num";
-import { MachineFace } from "./face";
-import { type EyeInput, REACH } from "./eye";
+import { EyeBrain, EyeDraw, type EyeInput, REACH } from "./eye";
 import { Spring } from "./spring";
 import { LabelDial, blankTape, tapeModel } from "./tape";
 
@@ -74,8 +73,9 @@ function tapeBit(entry: number, cell: number): number {
 export class OracleShow {
   readonly layer = new Container();
   private readonly gfx = new Graphics();
-  readonly face = new MachineFace();
-  private readonly coreLabel: Text;
+  private readonly eyeGfx = new Graphics();
+  readonly eye = new EyeBrain();
+  private readonly eyeDraw = new EyeDraw();
   private readonly psiLabel: Text;
   private readonly inaccLabel: Text;
   private readonly tapeLabel: Text;
@@ -132,8 +132,6 @@ export class OracleShow {
   private arrived = false;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
-    this.coreLabel = new Text({ text: "Ω₃", resolution: 2, style: { fontFamily: "sans-serif", fontSize: 16, fontWeight: "700", fill: 0xffffff } });
-    this.coreLabel.anchor.set(0.5);
     this.psiLabel = new Text({ text: "ψ₀", resolution: 2, style: { fontFamily: "sans-serif", fontSize: 13, fontWeight: "700", fill: 0xffffff } });
     this.psiLabel.anchor.set(0.5);
     this.inaccLabel = new Text({ text: "I", resolution: 2, style: { fontFamily: "serif", fontSize: 12, fontWeight: "700", fill: 0xffffff } });
@@ -142,7 +140,7 @@ export class OracleShow {
     this.tapeLabel.anchor.set(0.5);
     this.limLabel = new Text({ text: "lim", resolution: 2, style: { fontFamily: "sans-serif", fontSize: 10, fontWeight: "600", fill: 0xffffff } });
     this.limLabel.anchor.set(0.5);
-    this.layer.addChild(this.dial.layer, this.gfx, this.face.gfx, this.coreLabel, this.psiLabel, this.inaccLabel, this.tapeLabel, this.limLabel);
+    this.layer.addChild(this.dial.layer, this.gfx, this.eyeGfx, this.psiLabel, this.inaccLabel, this.tapeLabel, this.limLabel);
     for (let i = 0; i < MAX_RINGS; i++) {
       const t = new Text({ text: "", resolution: 2, style: { fontFamily: "sans-serif", fontSize: 10, fontWeight: "600", fill: 0xffffff } });
       t.anchor.set(0.5);
@@ -188,7 +186,6 @@ export class OracleShow {
 
   setTheme(dark: boolean): void {
     this.dark = dark;
-    this.coreLabel.tint = SOLARIZED.violet;
     this.psiLabel.tint = dark ? SOLARIZED.base1 : SOLARIZED.base01;
     const muted = dark ? SOLARIZED.base01 : SOLARIZED.base1;
     this.inaccLabel.tint = SOLARIZED.violet;
@@ -214,6 +211,7 @@ export class OracleShow {
       this.hoverRing = 0;
       this.written = -1;
       this.arrived = false;
+      this.eyeGfx.clear();
       if (this.cursor) this.canvas.style.cursor = this.cursor = "";
     }
   }
@@ -229,6 +227,9 @@ export class OracleShow {
     this.pulseCooldown = 0;
     this.station = 0;
     this.pan = 0;
+    this.written = -1;
+    this.arrived = false;
+    this.eyeGfx.clear();
     if (this.sized) {
       this.sw.set(this.targetW);
       this.sh.set(this.targetH);
@@ -375,14 +376,11 @@ export class OracleShow {
   }
 
   private drawCore(g: Graphics, o: Oracle, coreR: number, firstInner: number, line: number, bg: number, hair: number, rate: number): void {
-    const fv = this.face.variant;
-    if (fv !== 4) {
-      g.circle(this.cx, this.cy, coreR);
-      g.fill({ color: SOLARIZED.violet, alpha: this.dark ? 0.22 : 0.14 });
-      g.stroke({ width: 1.8, color: o.limit ? SOLARIZED.yellow : SOLARIZED.violet, alpha: 0.9 });
-    }
+    g.circle(this.cx, this.cy, coreR);
+    g.fill({ color: SOLARIZED.violet, alpha: this.dark ? 0.22 : 0.14 });
+    g.stroke({ width: 1.8, color: o.limit ? SOLARIZED.yellow : SOLARIZED.violet, alpha: 0.9 });
 
-    const stateR = fv === 0 || fv === 3 || fv >= 5 ? coreR - 4.2 : coreR + 5;
+    const stateR = coreR - 4.2;
     g.circle(this.cx, this.cy, stateR);
     g.stroke({ width: 0.65, color: SOLARIZED.violet, alpha: Math.min(0.32, 0.2 * hair) });
 
@@ -406,19 +404,6 @@ export class OracleShow {
       g.circle(sx, sy, r);
       g.fill({ color: isActive ? col : bg, alpha: isActive ? 0.94 : 0.85 });
       g.stroke({ width: 0.85, color: col, alpha: isActive ? 0.96 : Math.min(0.48, (isLim ? 0.42 : 0.24) * hair) });
-    }
-
-    const layers = fv === 0 || fv === 3 ? Math.min(o.labels.length, 5) : 0;
-    for (let l = 0; l < layers; l++) {
-      const frac = layers === 1 ? 0.66 : lerp(0.52, 0.78, l / (layers - 1));
-      const lr = coreR * frac;
-      const dir = l % 2 === 0 ? 1 : -1;
-      const baseAng = this.spin * dir * (0.22 + l * 0.09) + l * 1.3;
-      const span = 0.65 + (l % 2) * 0.28;
-      const col = l === 0 ? SOLARIZED.blue : l === layers - 1 ? SOLARIZED.cyan : SOLARIZED.violet;
-      const alpha = Math.min(0.38, (0.17 + l * 0.022) * hair);
-      this.drawArc(g, lr, baseAng, baseAng + span, 0.75, col, alpha);
-      this.drawArc(g, lr, baseAng + Math.PI, baseAng + Math.PI + span * 0.65, 0.65, col, alpha * 0.75);
     }
 
     if (firstInner > coreR + 6) {
@@ -620,13 +605,12 @@ export class OracleShow {
     const outX = this.cx + bezelR + 2;
     const outY = this.cy;
 
-    const coreR = this.minR * 0.72 * this.face.coreScale();
+    const coreR = this.minR * 0.72;
     const ringsVisible = this.cx + this.maxR + 48 > this.vx - 20;
     const rest = this.vw * 0.41;
     const tapeFade = this.dial.update(tapeModel(o, this.tapeView), dt, this.cx, this.cy, bezelR + 2, -rest, this.vw - rest, this.vy - this.cy, ringsVisible);
     const vernier = 1 - tapeFade;
     const marks = ringsVisible && vernier > 0.001;
-    this.coreLabel.visible = ringsVisible;
     this.inaccLabel.visible = marks;
     this.tapeLabel.visible = marks;
     this.limLabel.visible = marks;
@@ -638,13 +622,6 @@ export class OracleShow {
       const firstR = this.radiusOf(1, n);
       this.drawCore(g, o, coreR, firstR - innerHalf, line, bg, hair, this.rates[0] * this.sizes[0]);
 
-      const coreText = top;
-      if (this.coreLabel.text !== coreText) this.coreLabel.text = coreText;
-      const fv = this.face.variant;
-      this.coreLabel.visible = fv !== 1 && fv !== 4 && fv < 5;
-      this.coreLabel.position.set(this.cx, fv === 2 ? this.cy + coreR * 0.4 : this.cy);
-      this.coreLabel.scale.set(fv === 2 ? 0.8 : 1);
-      this.coreLabel.tint = fv === 2 ? (this.dark ? SOLARIZED.base3 : SOLARIZED.base3) : SOLARIZED.violet;
       this.inaccLabel.tint = o.limit ? SOLARIZED.yellow : SOLARIZED.violet;
       this.inaccLabel.position.set(this.cx, this.cy - bezelR - 13);
       this.tapeLabel.position.set(this.cx - bezelR - 14, this.cy);
@@ -850,7 +827,7 @@ export class OracleShow {
       }
     }
 
-    if (ringsVisible && this.face.variant === 5) {
+    if (ringsVisible) {
       const e = this.eyeIn;
       const prog = this.turns[n - 1];
       const stuck = fixed || (ended && (!o.limit || tapeReady(o.tape)) && stalled(o));
@@ -894,7 +871,7 @@ export class OracleShow {
       if (!o.auto) sign = Math.imul(sign, 31) + (o.freq[0] | 0);
       sign |= 0;
       const written = o.runWrites + o.labels.length;
-      const brain = this.face.brain;
+      const brain = this.eye;
       if (this.written >= 0) {
         if (written > this.written) brain.event("write");
         else if (wrote) brain.event("step");
@@ -906,14 +883,12 @@ export class OracleShow {
       const here = this.station === 1 && this.pan > 0.97;
       if (here && !this.arrived) brain.event("arrive");
       this.arrived = here;
-      this.face.lens(e, this.dark, dt);
+      this.eyeGfx.clear();
+      this.eyeDraw.draw(this.eyeGfx, brain.update(e, dt), e.cx, e.cy, e.L, this.dark);
     } else {
       this.written = -1;
       this.arrived = false;
-      if (ringsVisible) {
-        const prog = this.turns[n - 1];
-        this.face.update({ cx: this.cx, cy: this.cy, coreR, maxR: this.maxR, dark: this.dark, asleep: fixed || ended, excited: prog > 0.88, wrote, carrying: this.carries.length > 0, watch: prog * TAU }, dt);
-      } else this.face.gfx.clear();
+      this.eyeGfx.clear();
     }
 
     const { midFrac, midIdx, midX, midY } = this.sampleCable(outX, outY, screenHydraX, hydraY);
