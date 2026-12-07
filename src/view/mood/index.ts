@@ -3,7 +3,7 @@ import { TAU, approach, clamp01, smooth, wrap } from "../num";
 import { DYING, FREE, SLOTS, Slots } from "../slots";
 import { settle } from "../spring";
 import { ANGRY, BLINK_GAP, BOB_A, BOB_F, BRISK_GAIN, DREAD, DROOP, EXCITED, FEELS, FIGHT, FLARE, GROW, HAPPY, LEAN, LURE_BEND, LURE_REACH, MEH, NEUTRAL, REACH, SAD, SCARED, SIZE, SLEEPY, SWAY_A, SWAY_F, WINCE } from "./feels";
-import { IMPULSES, KICK, Stimuli } from "./stimuli";
+import { IMPULSES, KICK, NEIGHBOR, Stimuli } from "./stimuli";
 
 export { ANGRY, BLINK, BRISK_GAIN, CURIOUS, DREAD, EXCITED, FEELS, FIGHT, GROW, HAPPY, type Interest, LURE_BEND, LURE_REACH, MEH, NEUTRAL, SAD, SCARED, SLEEPY, WINCE } from "./feels";
 
@@ -55,6 +55,8 @@ export class Moods extends Stimuli {
   private ay = 0;
   private tx = 0;
   private ty = 0;
+  private nx = 0;
+  private ny = 0;
   private att = 0;
   /** Per head: its threat, strongest impulse and where, pointer distance, and gaze target. */
   private threatNow = 0;
@@ -90,6 +92,8 @@ export class Moods extends Stimuli {
     this.ay = (this.attendY - camY) / scale;
     this.tx = (this.threatX - camX) / scale;
     this.ty = (this.threatY - camY) / scale;
+    this.nx = (this.neighborX - camX) / scale;
+    this.ny = (this.neighborY - camY) / scale;
     const { state, parent, leaf } = slots;
     for (let n = 0; n < slots.orderCount; n++) {
       const s = slots.order[n];
@@ -316,15 +320,20 @@ export class Moods extends Stimuli {
       if (this.glanceWait[s] <= 0) this.pickGlance(slots, s);
       if (this.glanceT[s] > 0) {
         const o = this.glanceSlot[s];
-        if (o >= 0 && state[o] !== FREE) {
+        if (o === NEIGHBOR && this.neighborActive) {
+          gx = this.nx;
+          gy = this.ny;
+          gw = 0.85;
+        } else if (o >= 0 && state[o] !== FREE) {
           gx = x[o];
           gy = y[o];
+          gw = 0.8;
         } else {
           const a = turn[s] + this.glanceA[s];
           gx = hx + Math.sin(a) * 200;
           gy = hy - Math.cos(a) * 200;
+          gw = 0.8;
         }
-        gw = 0.8;
       }
     }
     this.gazeX[s] = gx;
@@ -414,12 +423,21 @@ export class Moods extends Stimuli {
     this.stepFace(slots, dt);
   }
 
-  /** Chooses the next idle glance: a nearby head, the body, or a look aside. */
+  /** Chooses the next idle glance: the neighbor machine, a nearby head, the body, or a look aside. */
   private pickGlance(slots: Slots, s: number): void {
     const nosy = this.nosy[s];
     this.glanceT[s] = 0.6 + Math.random() * 1.4;
     this.glanceWait[s] = this.glanceT[s] + (2 + Math.random() * 5) / (0.5 + nosy);
     this.glanceSlot[s] = -1;
+    if (this.neighborActive) {
+      const leftBias = slots.x[s] < 0 ? 0.1 : 0;
+      if (Math.random() < 0.2 + 0.14 * nosy + leftBias) {
+        this.glanceSlot[s] = NEIGHBOR;
+        this.glanceT[s] = 1.2 + Math.random() * 1.3;
+        this.glanceWait[s] = this.glanceT[s] + (2 + Math.random() * 5) / (0.5 + nosy);
+        return;
+      }
+    }
     const roll = Math.random();
     if (roll < 0.45 && slots.orderCount > 1) {
       const o = slots.order[Math.floor(Math.random() * slots.orderCount)];

@@ -194,6 +194,8 @@ class Loop {
     const shift = showOracle ? game.oracleShow.hydraShiftX : 0;
     view.world.position.x = shift;
     this.fx.layer.position.x = shift;
+    if (showOracle) view.setNeighbor(game.oracleShow.coreX - shift, game.oracleShow.coreY, true);
+    else view.setNeighbor(0, 0, false);
     if (scene === MAIN && (game.dirty || this.stale)) {
       this.rebuild();
       game.dirty = false;
@@ -206,7 +208,10 @@ class Loop {
     else if (!game.duelShow.held) view.update(dt, (this.viewTime += dt), pointer.x - shift, pointer.y);
     if (showOracle) {
       const root = view.rootScreen();
-      game.oracleShow.update(s.oracle, dt, pointer.x, pointer.y, root.x, root.y, () => view.feel(HAPPY, 0.55, root.x, root.y, 0.9));
+      game.oracleShow.update(s.oracle, dt, pointer.x, pointer.y, root.x, root.y, () => {
+        view.feel(HAPPY, 0.55, root.x, root.y, 0.9);
+        view.glanceNeighbor(2);
+      });
     }
     this.fx.update(dt);
   }

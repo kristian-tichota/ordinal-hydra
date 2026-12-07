@@ -114,7 +114,10 @@ export class Controller implements Game {
     if (this.gardenShow.open) this.gardenShow.sync(next);
     this.applyTheme();
     this.dirty = true;
-    if (inOracle(next)) this.ui.showTab(TAB.oracle);
+    if (inOracle(next)) {
+      this.ui.showTab(TAB.oracle);
+      this.fit();
+    }
   }
 
   private redraw(changed: boolean): void {

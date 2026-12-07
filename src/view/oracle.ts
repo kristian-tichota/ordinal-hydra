@@ -125,11 +125,14 @@ export class OracleShow {
   private pulseCooldown = 0;
   private hoverRing = 0;
   private cursor = "";
-  private readonly eyeIn: EyeInput = { cx: 0, cy: 0, L: 1, asleep: false, anticipation: 0, spin: 0, pointerX: 0, pointerY: 0, reach: 0, hoverRing: false, bead: false, beadX: 0, beadY: 0, topX: 0, topY: 0, eastX: 0, eastY: 0, points: new Float64Array(2 * (MAX_RINGS + 1)), count: 0 };
+  private readonly eyeIn: EyeInput = { cx: 0, cy: 0, L: 1, asleep: false, failed: false, anticipation: 0, spin: 0, pointerX: 0, pointerY: 0, reach: 0, hoverRing: false, bead: false, beadX: 0, beadY: 0, topX: 0, topY: 0, eastX: 0, eastY: 0, points: new Float64Array(2 * (MAX_RINGS + 1)), count: 0 };
   private buySign = 0;
   private buyAuto = false;
   private written = -1;
   private arrived = false;
+  private prevChal = -1;
+  private prevCompSum = -1;
+  private prevChalFailed = false;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.psiLabel = new Text({ text: "ψ₀", resolution: 2, style: { fontFamily: "sans-serif", fontSize: 13, fontWeight: "700", fill: 0xffffff } });
@@ -176,6 +179,16 @@ export class OracleShow {
     return this.pan < 0.98;
   }
 
+  /** Screen x of the Oracle core center. */
+  get coreX(): number {
+    return this.cx;
+  }
+
+  /** Screen y of the Oracle core center. */
+  get coreY(): number {
+    return this.cy;
+  }
+
   setStation(next: 0 | 1): void {
     this.station = next;
   }
@@ -211,6 +224,9 @@ export class OracleShow {
       this.hoverRing = 0;
       this.written = -1;
       this.arrived = false;
+      this.prevChal = -1;
+      this.prevCompSum = -1;
+      this.prevChalFailed = false;
       this.eyeGfx.clear();
       if (this.cursor) this.canvas.style.cursor = this.cursor = "";
     }
@@ -229,6 +245,10 @@ export class OracleShow {
     this.pan = 0;
     this.written = -1;
     this.arrived = false;
+    this.prevChal = -1;
+    this.prevCompSum = -1;
+    this.prevChalFailed = false;
+    this.eye.reset();
     this.eyeGfx.clear();
     if (this.sized) {
       this.sw.set(this.targetW);
@@ -242,6 +262,7 @@ export class OracleShow {
     this.vh = h;
     this.psiMargin = Math.min(56, Math.max(36, w * 0.12));
     this.stationSpan = Math.max(200, w - this.psiMargin * 2);
+    this.cx = this.vx + w * 0.41 - this.stationSpan + this.shiftX;
     this.cy = this.vy + h * 0.48;
     this.maxR = Math.max(48, Math.min(w * 0.25, h * 0.33));
     this.minR = Math.max(22, this.maxR * 0.25);
@@ -255,11 +276,9 @@ export class OracleShow {
       this.applyBounds(w, h);
     }
     const goal = this.station;
-    if (Math.abs(this.pan - goal) < 0.0005) {
-      this.pan = goal;
-      return;
-    }
-    this.pan = lerp(this.pan, goal, 1 - Math.exp(-dt * PAN_RATE));
+    if (Math.abs(this.pan - goal) < 0.0005) this.pan = goal;
+    else this.pan = lerp(this.pan, goal, 1 - Math.exp(-dt * PAN_RATE));
+    this.cx = this.vx + this.vw * 0.41 - this.stationSpan + this.shiftX;
   }
 
   /** Stores the target stage bounds for both stations. */
@@ -297,6 +316,16 @@ export class OracleShow {
       }
     }
     return bestDist <= Math.max(12, this.bandW * 0.85) ? best : 0;
+  }
+
+  /** Returns whether screen point (px, py) hits the Oracle lens core. */
+  coreAt(px: number, py: number): boolean {
+    return this.onStage && this.pan >= 0.2 && Math.hypot(px - this.cx, py - this.cy) <= this.minR * 0.72 + 8;
+  }
+
+  /** Pokes the Oracle lens eye. */
+  poke(): void {
+    this.eye.poke();
   }
 
   private sampleCable(outX: number, outY: number, hydraX: number, hydraY: number): { midFrac: number; midIdx: number; midX: number; midY: number } {
@@ -574,16 +603,18 @@ export class OracleShow {
       if (this.carries[i].t >= 1) this.carries.splice(i, 1);
     }
 
+    let pulseArrived = false;
     for (let i = this.pulses.length - 1; i >= 0; i--) {
       this.pulses[i].t += dt * PULSE_SPEED;
       if (this.pulses[i].t >= 1) {
         this.pulses.splice(i, 1);
         onArrive?.(screenHydraX, hydraY);
+        pulseArrived = true;
       }
     }
 
     this.hoverRing = this.ringAt(pointerX, pointerY);
-    const nextCursor = this.hoverRing > 0 ? "pointer" : "";
+    const nextCursor = this.hoverRing > 0 || this.coreAt(pointerX, pointerY) ? "pointer" : "";
     if (nextCursor !== this.cursor) this.canvas.style.cursor = this.cursor = nextCursor;
 
     const g = this.gfx;
@@ -826,6 +857,16 @@ export class OracleShow {
       }
     }
 
+    let compSum = 0;
+    for (let i = 0; i < o.completions.length; i++) compSum += o.completions[i];
+    const chalFailed = o.challenge > 0 && (o.halted !== 0 || (ended && (!o.limit || tapeReady(o.tape)) && stalled(o)));
+    const prevChal = this.prevChal;
+    const prevCompSum = this.prevCompSum;
+    const prevChalFailed = this.prevChalFailed;
+    this.prevChal = o.challenge;
+    this.prevCompSum = compSum;
+    this.prevChalFailed = chalFailed;
+
     if (ringsVisible) {
       const e = this.eyeIn;
       const prog = this.turns[n - 1];
@@ -833,7 +874,8 @@ export class OracleShow {
       e.cx = this.cx;
       e.cy = this.cy;
       e.L = Math.min(coreR * 0.62, (coreR - DOT_RIM) / REACH);
-      e.asleep = stuck;
+      e.failed = chalFailed;
+      e.asleep = stuck && !chalFailed;
       e.anticipation = this.rates[n - 1] > 0 ? smoothstep(0.8, 0.99, prog) * (1 - smoothstep(0.15, 0.4, this.rates[n - 1])) : 0;
       e.spin = flowOf(1);
       e.pointerX = pointerX;
@@ -871,11 +913,18 @@ export class OracleShow {
       sign |= 0;
       const written = o.runWrites + o.labels.length;
       const brain = this.eye;
+      if (prevChal >= 0) {
+        if (compSum > prevCompSum) brain.event("celebrate");
+        else if ((chalFailed && !prevChalFailed) || (prevChal > 0 && o.challenge === 0 && compSum === prevCompSum && !prevChalFailed)) {
+          brain.event("fail");
+        }
+      }
       if (this.written >= 0) {
         if (written > this.written) brain.event("write");
         else if (wrote) brain.event("step");
         else if (o.auto === this.buyAuto && sign !== this.buySign) brain.event("buy");
       }
+      if (pulseArrived) brain.event("hydra");
       this.buySign = sign;
       this.buyAuto = o.auto;
       this.written = written;

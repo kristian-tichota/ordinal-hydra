@@ -79,6 +79,11 @@ export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: Per
         sound.play("tick", e.clientX);
         return;
       }
+      if (game.oracleShow.coreAt(e.clientX, e.clientY)) {
+        game.oracleShow.poke();
+        sound.play("poke", e.clientX);
+        return;
+      }
       if (game.oracleStation() === 0) {
         view.poke(e.clientX - game.oracleShow.hydraShiftX, e.clientY);
         sound.play("poke", e.clientX);

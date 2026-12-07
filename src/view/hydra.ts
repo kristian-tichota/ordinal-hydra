@@ -312,6 +312,16 @@ export class HydraView {
     this.moods.unattend();
   }
 
+  /** Sets a screen-space neighbor target that idle heads may curiously glance toward. */
+  setNeighbor(x: number, y: number, active: boolean): void {
+    this.moods.setNeighbor(x, y, active);
+  }
+
+  /** Turns up to count live heads to glance curiously toward the active neighbor. */
+  glanceNeighbor(count = 2): void {
+    this.moods.glanceNeighbor(this.slots, count);
+  }
+
   /** Marks the opponent at a screen point and the node it cuts next, each frame. */
   threaten(x: number, y: number, index: number): void {
     this.moods.threaten(x, y, index > 0 ? this.slots.slotOf[index] : -1);

@@ -89,4 +89,33 @@ describe("head moods", () => {
     expect(Math.abs(b.moods.bob[b.head])).toBeLessThanOrEqual(Math.abs(a.moods.bob[a.head]) + 1e-4);
     expect(b.moods.feel[b.head]).not.toBe(ANGRY);
   });
+
+  it("glances curiously toward an active far-left neighbor and stops once disabled", () => {
+    const { slots, moods, head } = rest();
+    slots.x[head] = 0;
+    slots.y[head] = -40;
+    slots.turn[head] = 0;
+    slots.angle[head] = 0;
+    slots.tangentX[head] = 0;
+    slots.tangentY[head] = -1;
+    moods.setNeighbor(-700, 0, true);
+    moods.glanceNeighbor(slots, 32);
+    for (let i = 0; i < 45; i++) moods.step(slots, DT, 1 + i * DT, 0, 0, 1, 1e4, 1e4);
+    expect(moods.eyeX[head]).toBeLessThan(-0.4);
+
+    moods.setNeighbor(0, 0, false);
+    for (let i = 0; i < 45; i++) moods.step(slots, DT, 2 + i * DT, 0, 0, 1, 1e4, 1e4);
+    expect(Math.abs(moods.eyeX[head])).toBeLessThan(0.25);
+
+    moods.setNeighbor(-700, 0, true);
+    let sawIdleLeft = false;
+    for (let i = 0; i < 420; i++) {
+      moods.step(slots, DT, 3 + i * DT, 0, 0, 1, 1e4, 1e4);
+      for (let n = 0; n < slots.orderCount; n++) {
+        const s = slots.order[n];
+        if (slots.leaf[s] && slots.parent[s] >= 0 && moods.eyeX[s] < -0.55) sawIdleLeft = true;
+      }
+    }
+    expect(sawIdleLeft).toBe(true);
+  });
 });

@@ -6,6 +6,7 @@ export interface EyeInput {
   /** Screen radius in pixels. */
   L: number;
   asleep: boolean;
+  failed: boolean;
   /** 0..1 as the top dial nears its write. */
   anticipation: number;
   /** 0..1 inner ring flow. */

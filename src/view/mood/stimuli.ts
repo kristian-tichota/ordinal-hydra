@@ -5,6 +5,7 @@ import { BHO, OMEGA } from "../tree";
 import { BLINK, BOB_F, CURIOUS, EXCITED, type Interest, NEUTRAL, SLEEPY, SWAY_F } from "./feels";
 
 export const IMPULSES = 16;
+export const NEIGHBOR = -2;
 const DOZE = 30;
 const DOZE_SPAN = 25;
 const ASLEEP = 0.92;
@@ -78,6 +79,9 @@ export class Stimuli {
   protected attendY = 0;
   protected interest: Interest = CURIOUS;
   protected attending = false;
+  protected neighborX = 0;
+  protected neighborY = 0;
+  protected neighborActive = false;
   protected threatX = 0;
   protected threatY = 0;
   protected threatSlot = -1;
@@ -174,6 +178,45 @@ export class Stimuli {
 
   unattend(): void {
     this.attending = false;
+  }
+
+  /** Sets the screen position of a neighbor target that idle heads may glance toward. */
+  setNeighbor(x: number, y: number, active: boolean): void {
+    this.neighborX = x;
+    this.neighborY = y;
+    const was = this.neighborActive;
+    this.neighborActive = active;
+    if (was && !active) {
+      for (let s = 0; s < SLOTS; s++) {
+        if (this.glanceSlot[s] === NEIGHBOR) {
+          this.glanceSlot[s] = -1;
+          this.glanceT[s] = 0;
+        }
+      }
+    }
+  }
+
+  /** Turns up to count live heads to glance curiously toward the active neighbor. */
+  glanceNeighbor(slots: Slots, count = 2): void {
+    if (!this.neighborActive || count <= 0) return;
+    const { state, leaf, parent, x } = slots;
+    for (let k = 0; k < count; k++) {
+      let best = -1;
+      let bestScore = -1;
+      for (let n = 0; n < slots.orderCount; n++) {
+        const s = slots.order[n];
+        if (state[s] === FREE || state[s] === DYING || !leaf[s] || parent[s] < 0 || this.glanceSlot[s] === NEIGHBOR) continue;
+        const score = this.nosy[s] + (x[s] < 0 ? 0.45 : 0) + Math.random() * 0.5;
+        if (score > bestScore) {
+          bestScore = score;
+          best = s;
+        }
+      }
+      if (best < 0) break;
+      this.glanceSlot[best] = NEIGHBOR;
+      this.glanceT[best] = 1.4 + Math.random() * 1.1;
+      this.glanceWait[best] = this.glanceT[best] + 2.5 + Math.random() * 3;
+    }
   }
 
   /** Marks the opponent and the slot it cuts next; fades unless renewed each frame. */

@@ -4,7 +4,7 @@ import type { Act } from "../../src/view/eye/acts";
 import { OUTLINE, RIM, fit, glowPad, outline } from "../../src/view/eye/pose";
 
 const DT = 1 / 60;
-const ACTS: Act[] = ["arrive", "write", "buy", "wake", "peek", "track", "ponder", "survey"];
+const ACTS: Act[] = ["arrive", "write", "buy", "wake", "poke", "annoyed", "fail", "celebrate", "peek", "track", "ponder", "survey", "hydra"];
 
 function input(): EyeInput {
   return {
@@ -12,6 +12,7 @@ function input(): EyeInput {
     cy: 0,
     L: 24,
     asleep: false,
+    failed: false,
     anticipation: 0,
     spin: 0,
     pointerX: 1e4,
@@ -181,6 +182,8 @@ describe("oracle lens eye", () => {
       f.anticipation = 1;
     }, 10);
     check((b) => b.event("buy"), 24);
+    check((b) => b.event("celebrate"), 24);
+    check((b) => b.event("celebrate"), 10);
   });
 
   it("holds still without dial spin, screen stretch, hop, shiver, or track under reduced motion", () => {
@@ -193,6 +196,14 @@ describe("oracle lens eye", () => {
       f.spin = 1;
       b.play("write");
       for (let i = 0; i < 120; i++) {
+        const p = b.update(f, DT);
+        expect(p.clock).toBe(0);
+        expect(p.sx).toBe(1);
+        expect(p.sy).toBe(1);
+        expect(p.hop).toBe(0);
+      }
+      b.event("celebrate");
+      for (let i = 0; i < 130; i++) {
         const p = b.update(f, DT);
         expect(p.clock).toBe(0);
         expect(p.sx).toBe(1);
@@ -247,7 +258,7 @@ describe("oracle lens eye", () => {
     }
     expect(sawTilt).toBe(true);
 
-    for (const act of ["arrive", "write", "buy", "track", "ponder"] as Act[]) {
+    for (const act of ["arrive", "write", "buy", "poke", "annoyed", "fail", "celebrate", "track", "ponder", "hydra"] as Act[]) {
       const a = new EyeBrain();
       const g = input();
       a.play(act);
@@ -477,6 +488,22 @@ describe("oracle lens eye", () => {
         expect(Math.abs(b.pose.finL - refL)).toBeLessThan(0.005);
         expect(Math.abs(b.pose.finR - refR)).toBeLessThan(0.005);
       }
+
+      const pb = new EyeBrain();
+      const pf = input();
+      pf.pointerX = 0;
+      pf.pointerY = 0;
+      pb.update(pf, DT);
+      for (let i = 0; i < 90; i++) {
+        const t = i * DT;
+        pf.pointerX = 20 * Math.sin(t * 4);
+        pf.pointerY = 10 * Math.cos(t * 4);
+        pb.update(pf, DT);
+      }
+      expect(pb.mood).toBe("enjoying being petted");
+      const petL = pb.pose.finL;
+      const petR = pb.pose.finR;
+      expect(Math.abs(petL - petR)).toBeLessThan(0.01);
     } finally {
       globalThis.matchMedia = prev;
     }
@@ -523,5 +550,249 @@ describe("oracle lens eye", () => {
         expect(Number.isFinite(v)).toBe(true);
       }
     }
+  });
+
+  it("responds warmly to friendly pokes, turns mildly annoyed when pestered, and peeks or glares when poked asleep", () => {
+    const b = new EyeBrain();
+    const f = input();
+    b.poke();
+    let maxLidBot = 0;
+    for (let i = 0; i < 40; i++) {
+      const p = b.update(f, DT);
+      if (i === 5) expect(b.mood).toBe("poked: playfully surprised");
+      maxLidBot = Math.max(maxLidBot, p.lidBot);
+    }
+    expect(maxLidBot).toBeGreaterThan(0.2);
+
+    b.poke();
+    b.update(f, DT);
+    expect(b.mood).toBe("poked: playfully surprised");
+
+    b.poke();
+    let maxTop = 0;
+    let maxBot = 0;
+    let minFin = 1;
+    for (let i = 0; i < 35; i++) {
+      const p = b.update(f, DT);
+      if (i === 5) expect(b.mood).toBe("mildly annoyed");
+      maxTop = Math.max(maxTop, p.lidTop);
+      maxBot = Math.max(maxBot, p.lidBot);
+      minFin = Math.min(minFin, p.finL, p.finR);
+    }
+    expect(maxTop).toBeGreaterThan(0.18);
+    expect(maxBot).toBeGreaterThan(0.12);
+    expect(minFin).toBeLessThan(-0.4);
+
+    const sb = new EyeBrain();
+    const sf = input();
+    sf.asleep = true;
+    for (let i = 0; i < 90; i++) sb.update(sf, DT);
+    sb.poke();
+    sb.update(sf, DT);
+    expect(sb.mood).toBe("peeking");
+    sb.poke();
+    sb.poke();
+    sb.update(sf, DT);
+    expect(sb.mood).toBe("mildly annoyed");
+  });
+
+  it("enjoys gentle petting over the core and only turns annoyed on sustained aggressive whipping", () => {
+    const b = new EyeBrain();
+    const f = input();
+    f.pointerX = 0;
+    f.pointerY = 0;
+    b.update(f, DT);
+    let sawContent = false;
+    let maxLidBot = 0;
+    let maxGlow = 0;
+    for (let i = 0; i < 70; i++) {
+      const t = i * DT;
+      f.pointerX = 24 * Math.sin(t * 4);
+      f.pointerY = 12 * Math.cos(t * 4);
+      const p = b.update(f, DT);
+      if (b.mood === "enjoying being petted") {
+        sawContent = true;
+        expect(p.lidTop).toBeLessThan(0.05);
+        maxLidBot = Math.max(maxLidBot, p.lidBot);
+        maxGlow = Math.max(maxGlow, p.glow);
+      }
+    }
+    expect(sawContent).toBe(true);
+    expect(maxLidBot).toBeGreaterThan(0.25);
+    expect(maxGlow).toBeGreaterThan(1.15);
+
+    const normal = new EyeBrain();
+    const nf = input();
+    nf.pointerX = -150;
+    nf.pointerY = 0;
+    normal.update(nf, DT);
+    for (let i = 0; i < 60; i++) {
+      nf.pointerX = -150 + i * 5;
+      normal.update(nf, DT);
+      expect(normal.mood).not.toBe("mildly annoyed");
+    }
+
+    const wb = new EyeBrain();
+    const wf = input();
+    wf.pointerX = 0;
+    wf.pointerY = 0;
+    wb.update(wf, DT);
+    let sawAnnoyed = false;
+    for (let i = 0; i < 60; i++) {
+      const t = (i + 1) * DT;
+      wf.pointerX = 48 * Math.sin(t * 52);
+      wf.pointerY = 10 * Math.cos(t * 52);
+      wb.update(wf, DT);
+      if (wb.mood === "mildly annoyed") sawAnnoyed = true;
+    }
+    expect(sawAnnoyed).toBe(true);
+  });
+
+  it("shows disappointed failed state distinct from sleep, cheers up when comforted, celebrates wins, and checks on the hydra", () => {
+    const b = new EyeBrain();
+    const f = input();
+    f.failed = true;
+    b.event("fail");
+    for (let i = 0; i < 160; i++) b.update(f, DT);
+    expect(b.mood).toBe("disappointed: challenge failed");
+    const sadPose = b.pose;
+    expect(sadPose.gy).toBeGreaterThan(0.1);
+    expect(sadPose.lidTop).toBeGreaterThan(0.18);
+    expect(sadPose.lidTop).toBeLessThan(0.35);
+    expect(sadPose.lidBot).toBeLessThan(0.1);
+    expect(sadPose.glow).toBeLessThan(0.85);
+    expect(sadPose.finL).toBeLessThan(-0.5);
+    const clockBefore = sadPose.clock;
+    for (let i = 0; i < 60; i++) b.update(f, DT);
+    expect(b.pose.clock - clockBefore).toBeLessThan(0.3);
+
+    f.pointerX = 20;
+    f.pointerY = -24;
+    b.update(f, DT);
+    for (let i = 0; i < 60; i++) {
+      const t = i * DT;
+      f.pointerX = 20 + 18 * Math.sin(t * 4);
+      f.pointerY = -20 + 10 * Math.cos(t * 4);
+      b.update(f, DT);
+    }
+    expect(b.pose.lidTop).toBeLessThan(0.12);
+    expect(b.pose.glow).toBeGreaterThan(0.95);
+    expect(Math.max(b.pose.finL, b.pose.finR)).toBeGreaterThan(-0.2);
+
+    f.failed = false;
+    f.pointerX = 1e4;
+    f.pointerY = 1e4;
+    b.event("celebrate");
+    let maxGlow = 0;
+    let maxRing = 0;
+    let maxBot = 0;
+    for (let i = 0; i < 120; i++) {
+      const p = b.update(f, DT);
+      if (i === 5) expect(b.mood).toBe("celebrating: challenge completed");
+      maxGlow = Math.max(maxGlow, p.glow);
+      maxRing = Math.max(maxRing, p.ring);
+      maxBot = Math.max(maxBot, p.lidBot);
+    }
+    expect(maxGlow).toBeGreaterThan(1.3);
+    expect(maxRing).toBeGreaterThan(0.5);
+    expect(maxBot).toBeGreaterThan(0.25);
+
+    const hb = new EyeBrain();
+    const hf = input();
+    hb.event("hydra");
+    let maxGx = 0;
+    let maxFinR = 0;
+    let maxHydraBot = 0;
+    for (let i = 0; i < 120; i++) {
+      const p = hb.update(hf, DT);
+      if (i === 10) expect(hb.mood).toBe("checking on the hydra");
+      maxGx = Math.max(maxGx, p.gx);
+      maxFinR = Math.max(maxFinR, p.finR);
+      maxHydraBot = Math.max(maxHydraBot, p.lidBot);
+    }
+    expect(maxGx).toBeGreaterThan(0.15);
+    expect(maxFinR).toBeGreaterThan(0.6);
+    expect(maxHydraBot).toBeGreaterThan(0.18);
+  });
+
+  it("keeps asleep annoyed shaded to sleep, smoothly hands off petting, and resets cleanly", () => {
+    const sb = new EyeBrain();
+    const sf = input();
+    sf.asleep = true;
+    for (let i = 0; i < 120; i++) sb.update(sf, DT);
+    for (let i = 0; i < 60; i++) {
+      const t = (i + 1) * DT;
+      sf.pointerX = 48 * Math.sin(t * 52);
+      sf.pointerY = 10 * Math.cos(t * 52);
+      sb.update(sf, DT);
+      expect(sb.mood).not.toBe("mildly annoyed");
+    }
+    sf.pointerX = 1e4;
+    sf.pointerY = 1e4;
+    for (let i = 0; i < 180; i++) sb.update(sf, DT);
+    expect(sb.mood).toBe("asleep");
+
+    sb.poke();
+    sb.poke();
+    sb.poke();
+    let minLidSum = Infinity;
+    for (let i = 0; i < 140; i++) {
+      const p = sb.update(sf, DT);
+      minLidSum = Math.min(minLidSum, p.lidTop + p.lidBot);
+    }
+    expect(minLidSum).toBeGreaterThanOrEqual(0.35);
+    expect(sb.mood).toBe("asleep");
+    expect(sb.pose.lidTop + sb.pose.lidBot).toBeGreaterThanOrEqual(0.96);
+    expect(sb.pose.finL).toBeLessThan(-0.9);
+
+    const pb = new EyeBrain();
+    const pf = input();
+    pf.pointerX = 0;
+    pf.pointerY = 0;
+    pb.update(pf, DT);
+    let prevBot = pb.pose.lidBot;
+    let maxStep = 0;
+    for (let i = 0; i < 70; i++) {
+      const t = i * DT;
+      pf.pointerX = 24 * Math.sin(t * 4);
+      pf.pointerY = 12 * Math.cos(t * 4);
+      const p = pb.update(pf, DT);
+      maxStep = Math.max(maxStep, Math.abs(p.lidBot - prevBot));
+      prevBot = p.lidBot;
+    }
+    expect(pb.mood).toBe("enjoying being petted");
+    expect(maxStep).toBeLessThan(0.05);
+
+    pf.hoverRing = true;
+    pf.pointerX = 90;
+    pf.pointerY = 0;
+    pb.update(pf, DT);
+    expect(pb.mood).toBe("inspecting a ring");
+
+    pf.hoverRing = false;
+    for (let i = 0; i < 70; i++) {
+      const t = i * DT;
+      pf.pointerX = 24 * Math.sin(t * 4);
+      pf.pointerY = 12 * Math.cos(t * 4);
+      pb.update(pf, DT);
+    }
+    expect(pb.mood).toBe("enjoying being petted");
+    pf.pointerX = 1e4;
+    pf.pointerY = 1e4;
+    pb.update(pf, DT);
+    expect(pb.mood).not.toBe("enjoying being petted");
+
+    pf.pointerX = Number.NaN;
+    pf.pointerY = Number.POSITIVE_INFINITY;
+    const nanPose = pb.update(pf, DT);
+    expect(Number.isFinite(nanPose.gx) && Number.isFinite(nanPose.gy)).toBe(true);
+
+    sb.reset();
+    const rf = input();
+    sb.update(rf, DT);
+    expect(sb.mood).toBe("looking around");
+    sb.poke();
+    sb.update(rf, DT);
+    expect(sb.mood).toBe("poked: playfully surprised");
   });
 });
