@@ -15,23 +15,33 @@ const TIER_2 = [
   { key: "autoMarkup", name: "Markup", upgrade: 3 },
 ] as const;
 const VERSE_AUTOS = ["Power", "Doubler", "Multiplier"];
+const AUTO_PERKS = ["autoMarkup", "autoShift"] as const;
 
 /** An automation view that also counts its revealed rows. */
 export interface Automation extends View {
   count(s: State): number;
 }
 
-function tidyRow(game: Game, root: HTMLElement): (s: State) => number {
+function perkRows(game: Game, root: HTMLElement): (s: State) => number {
   const perks = section(root, "Perks");
-  const sw = toggle(() => game.togglePerk("autoMarkup"));
-  const row = line(perks.box, PERKS.autoMarkup.name, sw);
-  row.value.classList.add("hint");
-  bindHtml(row.value, () => prose(PERKS.autoMarkup.text));
+  const rows = AUTO_PERKS.map((id) => {
+    const sw = toggle(() => game.togglePerk(id));
+    const row = line(perks.box, PERKS[id].name, sw);
+    row.value.classList.add("hint");
+    bindHtml(row.value, () => prose(PERKS[id].text));
+    return { id, sw, row };
+  });
   return (s) => {
-    const on = !inVerse(s) && earnedPerk(s, "autoMarkup");
-    setShown(perks.box, on);
-    if (on) setToggle(sw, s.settings.perks.autoMarkup);
-    return on ? 1 : 0;
+    let shown = 0;
+    for (const { id, sw, row } of rows) {
+      const on = !inVerse(s) && earnedPerk(s, id);
+      setShown(row.el, on);
+      if (!on) continue;
+      shown++;
+      setToggle(sw, s.settings.perks[id]);
+    }
+    setShown(perks.box, shown > 0);
+    return shown;
   };
 }
 
@@ -81,13 +91,13 @@ function verseRows(game: Game, root: HTMLElement): (s: State) => number {
 /** Creates the Automation menu: every autobuyer and automatic reset by layer. */
 export function automationView(game: Game): Automation {
   const root = h("div", "automation");
-  const tidy = tidyRow(game, root);
+  const perks = perkRows(game, root);
   const tier2 = tier2Rows(game, root);
   const tier3 = autoprestigersView(game);
   root.append(tier3.root);
   const verse = verseRows(game, root);
   const tier3Open = (s: State): boolean => !inVerse(s) && milestone(s, TIER_3);
-  const count = (s: State): number => tidy(s) + tier2(s) + (tier3Open(s) ? 1 : 0) + verse(s);
+  const count = (s: State): number => perks(s) + tier2(s) + (tier3Open(s) ? 1 : 0) + verse(s);
   return {
     root,
     count,
