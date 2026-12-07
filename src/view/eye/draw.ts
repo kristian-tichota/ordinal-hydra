@@ -37,7 +37,7 @@ function line(width: number, color: number, alpha: number): typeof STROKE {
   return STROKE;
 }
 
-/** Draws the lens eye: a dark screen and a glowing pupil that morphs between round, flat, and crescent. */
+/** Draws the lens eye: a dark screen and a glowing pupil that morphs its shape. */
 export class EyeDraw {
   private readonly bufs = LAYERS.map(() => new Array<number>(OUTLINE).fill(0));
 
@@ -60,7 +60,6 @@ export class EyeDraw {
     const ix = cx + gx * ax;
     const iy = oy + gy * ay;
     const up = lift(p);
-    const px = ix;
     const py = iy + up * ay;
     const rw = IRIS * p.w;
     const rh = IRIS * Math.max(0.04, p.h);
@@ -71,7 +70,7 @@ export class EyeDraw {
       const k = Math.min(HALO, (0.95 - Math.hypot(gx, gy + up)) / Math.max(rw, rh));
       const a = 0.6 * p.ring * Math.min(1, glow) * clamp01((k - 1.05) / 0.2);
       if (a > 0.01) {
-        g.ellipse(px, py, rw * k * ax, rh * k * ay);
+        g.ellipse(ix, py, rw * k * ax, rh * k * ay);
         g.stroke(line(Math.max(1, 0.05 * L), violet, a));
       }
     }
@@ -91,11 +90,11 @@ export class EyeDraw {
     if (shine > 0.02) {
       const lx = -0.36 * rw;
       const ly = -0.4 * rh;
-      g.ellipse(px + (lx * c - ly * s) * ax, py + (lx * s + ly * c) * ay, 0.17 * rw * ax, 0.17 * rw * ay);
+      g.ellipse(ix + (lx * c - ly * s) * ax, py + (lx * s + ly * c) * ay, 0.17 * rw * ax, 0.17 * rw * ay);
       g.fill(paint(SOLARIZED.base3, 0.85 * shine));
       const mx = 0.3 * rw;
       const my = 0.3 * rh;
-      g.ellipse(px + (mx * c - my * s) * ax, py + (mx * s + my * c) * ay, 0.08 * rw * ax, 0.08 * rw * ay);
+      g.ellipse(ix + (mx * c - my * s) * ax, py + (mx * s + my * c) * ay, 0.08 * rw * ax, 0.08 * rw * ay);
       g.fill(paint(SOLARIZED.base3, 0.55 * shine));
     }
     g.ellipse(cx, oy, ax, ay);

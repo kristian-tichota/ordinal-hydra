@@ -25,7 +25,6 @@ const SHAKE = 0.6;
 export class Cue {
   u = 0;
   u0 = 0;
-  reduced = false;
   watching = false;
   hold = 0.5;
   count = 0;
@@ -73,13 +72,12 @@ function happy(w: Pose, k: number): void {
 /** Writes act a's keyframes over the base pose. */
 export function perform(w: Pose, f: EyeInput, a: Act, c: Cue): void {
   const u = c.u;
-  const calm = c.reduced ? 0 : 1;
   switch (a) {
     case "write": {
       if (u < WIND) {
         const k = smooth(u / WIND);
-        w.sy = 1 - 0.14 * k * calm;
-        w.sx = 1 + 0.07 * k * calm;
+        w.sy = 1 - 0.14 * k;
+        w.sx = 1 + 0.07 * k;
         w.h = 1 - 0.42 * k;
         w.w = 1 + 0.1 * k;
         w.gx = 0;
@@ -90,9 +88,9 @@ export function perform(w: Pose, f: EyeInput, a: Act, c: Cue): void {
         const k = smooth(v / 0.12);
         const rise = Math.sin(Math.PI * clamp(v / 0.45, 0, 1));
         happy(w, k);
-        w.sy = 1 + 0.1 * rise * calm;
-        w.sx = 1 - 0.05 * rise * calm;
-        w.hop = -0.15 * k * (1 - smooth((u - 1.05) / 0.4)) * calm;
+        w.sy = 1 + 0.1 * rise;
+        w.sx = 1 - 0.05 * rise;
+        w.hop = -0.15 * k * (1 - smooth((u - 1.05) / 0.4));
         w.glow = 1.7;
         w.gx = 0.5;
         w.gy = -0.05;
@@ -105,9 +103,9 @@ export function perform(w: Pose, f: EyeInput, a: Act, c: Cue): void {
       if (u < 0.55) {
         w.w = 0.62;
         w.h = 0.62;
-        w.sy = 1 + 0.12 * calm;
-        w.sx = 1 - 0.06 * calm;
-        w.hop = -0.08 * calm;
+        w.sy = 1.12;
+        w.sx = 0.94;
+        w.hop = -0.08;
         w.glow = 1.5;
         w.ring = 1;
         w.gx = 0;
@@ -121,7 +119,7 @@ export function perform(w: Pose, f: EyeInput, a: Act, c: Cue): void {
       const k = smooth((u - 0.62) / 0.15) * (1 - smooth((u - 1.15) / 0.2));
       c.blinkAt(0.15, true);
       happy(w, k);
-      w.hop = -0.06 * k * calm;
+      w.hop = -0.06 * k;
       w.tilt = -0.12 * k;
       w.gx = 0;
       w.gy = 0.05;
@@ -135,16 +133,15 @@ export function perform(w: Pose, f: EyeInput, a: Act, c: Cue): void {
         w.h = 0.55 + 0.45 * k;
         w.smile = -1 + k;
         w.w = 0.95 - 0.25 * arc;
-        w.sy = 1 + 0.14 * arc * calm;
-        w.sx = 1 - 0.06 * arc * calm;
+        w.sy = 1 + 0.14 * arc;
+        w.sx = 1 - 0.06 * arc;
         w.glow = 0.4 + 0.9 * k;
         w.gy = -0.2;
         c.gazeW = FIX_W;
         return;
       }
       c.blinkAt(0.52, true);
-      const side = c.reduced ? 0.5 : 0.8;
-      w.gx = u < 0.95 ? -side : u < 1.25 ? side : 0;
+      w.gx = u < 0.95 ? -0.8 : u < 1.25 ? 0.8 : 0;
       c.gazeW = 34;
       return;
     }
@@ -166,12 +163,6 @@ export function perform(w: Pose, f: EyeInput, a: Act, c: Cue): void {
       return;
     }
     case "dizzy": {
-      if (c.reduced) {
-        w.h = 0.75;
-        w.w = 1.08;
-        w.tilt = 0.12 * Math.sin(Math.PI * clamp(u / 2, 0, 1));
-        return;
-      }
       if (u < ORBIT) {
         const env = smooth(u / 0.3) * (1 - smooth((u - ORBIT + 0.3) / 0.3));
         const ang = TAU * 1.5 * u;
@@ -199,14 +190,14 @@ export function perform(w: Pose, f: EyeInput, a: Act, c: Cue): void {
     case "yawn": {
       if (u < 0.25) {
         const k = smooth(u / 0.25);
-        w.sy = 1 - 0.08 * k * calm;
-        w.sx = 1 + 0.04 * k * calm;
+        w.sy = 1 - 0.08 * k;
+        w.sx = 1 + 0.04 * k;
         return;
       }
       if (u < 1.1) {
         const k = smooth((u - 0.25) / 0.25);
-        w.sy = 1 + 0.16 * k * calm;
-        w.sx = 1 - 0.07 * k * calm;
+        w.sy = 1 + 0.16 * k;
+        w.sx = 1 - 0.07 * k;
         w.smile = -0.95 * k;
         w.h = 1 - 0.2 * k;
         w.w = 1 + 0.22 * k;
@@ -231,10 +222,10 @@ export function perform(w: Pose, f: EyeInput, a: Act, c: Cue): void {
       if (i < c.count && i < f.count) {
         if (i !== c.spot) {
           c.spot = i;
-          c.spotX = f.points[2 * i];
-          c.spotY = f.points[2 * i + 1];
+          c.spotX = f.points[2 * i] - f.cx;
+          c.spotY = f.points[2 * i + 1] - f.cy;
         }
-        look(w, f, c.spotX, c.spotY);
+        look(w, f, f.cx + c.spotX, f.cy + c.spotY);
         w.h = 0.72;
         w.w = 1.05;
         c.gazeW = FIX_W;
@@ -243,7 +234,7 @@ export function perform(w: Pose, f: EyeInput, a: Act, c: Cue): void {
       const v = u - c.count * c.hold;
       const k = smooth(v / 0.15) * (1 - smooth((v - 0.55) / 0.2));
       happy(w, 0.95 * k);
-      w.hop = -0.04 * k * calm;
+      w.hop = -0.04 * k;
       w.gx = 0;
       w.gy = 0;
       c.gazeW = FIX_W;

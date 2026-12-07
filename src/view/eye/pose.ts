@@ -48,6 +48,8 @@ export const IRIS = 0.44;
 export const BAND = 0.46;
 /** Scale of the outermost glow layer. */
 export const GLOW = 1.3;
+/** Largest screen extent any act reaches through squash and hop, in screen radii. */
+export const REACH = 1.22;
 /** Outline samples per edge. */
 export const STEPS = 18;
 /** Length of an outline buffer: both edges as x, y pairs. */

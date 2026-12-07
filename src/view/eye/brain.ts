@@ -12,17 +12,13 @@ const MAX_DT = 0.1;
 const DOZE = 0.5;
 const PEEK_GAP = 4;
 const WRITE_REST = 5;
-const BUSY_REST = 16;
+const BUY_REST = 2.5;
 const BUSY = 4;
 const BUSY_TAU = 8;
-const BUY_REST = 2.5;
-const BUY_BUSY_REST = 10;
 const BORED = 14;
 const BEAD_HOLD = 0.45;
 const BEAD_SPAN = 1.2;
 const BEAD_CYCLE = 4;
-const VIEW = -1;
-const EAST = -2;
 
 /** Behaviour and motion of the Oracle lens eye. */
 export class EyeBrain {
@@ -41,7 +37,6 @@ export class EyeBrain {
   private blinkAt = -9;
   private doubleBlink = false;
   private nextFix = 0;
-  private fix = VIEW;
   private fixX = 0;
   private fixY = 0;
   private microX = 0;
@@ -53,10 +48,9 @@ export class EyeBrain {
   private near = false;
   private watching = false;
   private lastEvent = 0;
+  private busy = 0;
   private writeOk = 0;
   private buyOk = 0;
-  private busy = 0;
-  private buys = 0;
   private nextIdle = 7;
   private nextPeek = 5;
   private lastPeek = -9;
@@ -89,26 +83,25 @@ export class EyeBrain {
     return this.seed / 4294967296;
   }
 
-  /** Reacts to a machine event; writes and purchases rest between reactions. */
+  /** Reacts to a machine event; reactions rest, three times longer while events stream in. */
   event(e: EyeEvent): void {
     const t = this.t;
     this.lastEvent = t;
-    if (e === "write" || e === "step") this.busy += 1;
-    if (e === "buy") this.buys += 1;
+    if (e !== "arrive") this.busy += 1;
     if (this.sleeping) {
-      if (e !== "write" && e !== "step" && !this.act && t - this.lastPeek > PEEK_GAP) this.peek();
-      return;
-    }
-    if (e === "buy") {
-      if (t >= this.buyOk && this.start("buy")) this.buyOk = t + (this.buys > BUSY ? BUY_BUSY_REST : BUY_REST);
+      if ((e === "buy" || e === "arrive") && !this.act && t - this.lastPeek > PEEK_GAP) this.peek();
       return;
     }
     if (e === "arrive") {
       this.start("arrive");
       return;
     }
-    const due = t >= this.writeOk || (e === "write" && this.eager > 0.3);
-    if (due && this.start("write")) this.writeOk = t + (this.busy > BUSY ? BUSY_REST : WRITE_REST);
+    const rest = this.busy > BUSY ? 3 : 1;
+    if (e === "buy") {
+      if (t >= this.buyOk && this.start("buy")) this.buyOk = t + rest * BUY_REST;
+    } else if ((t >= this.writeOk || (e === "write" && this.eager > 0.3)) && this.start("write")) {
+      this.writeOk = t + rest * WRITE_REST;
+    }
   }
 
   /** Blinks at once; preview hook. */
@@ -134,7 +127,7 @@ export class EyeBrain {
   private peek(): void {
     this.start("peek");
     this.lastPeek = this.t;
-    this.nextPeek = this.t + 7 + this.rand() * 5;
+    this.nextPeek = this.t + 10 + this.rand() * 6;
   }
 
   update(f: EyeInput, step: number): Pose {
@@ -159,9 +152,7 @@ export class EyeBrain {
       this.recheck = 1;
       this.reduced = reducedMotion();
     }
-    const fade = Math.exp(-dt / BUSY_TAU);
-    this.busy *= fade;
-    this.buys *= fade;
+    this.busy *= Math.exp(-dt / BUSY_TAU);
     if (Math.abs(f.pointerX - this.lastPx) + Math.abs(f.pointerY - this.lastPy) > 1.5) {
       this.lastPx = f.pointerX;
       this.lastPy = f.pointerY;
@@ -172,8 +163,8 @@ export class EyeBrain {
     if (f.bead) {
       if (t > this.beadFrom + BEAD_CYCLE) this.beadFrom = t;
       if (t - this.beadFrom < BEAD_SPAN) {
-        this.beadX = f.beadX;
-        this.beadY = f.beadY;
+        this.beadX = f.beadX - f.cx;
+        this.beadY = f.beadY - f.cy;
         this.beadUntil = t + BEAD_HOLD;
       }
     }
@@ -183,11 +174,10 @@ export class EyeBrain {
     if (this.drowse > DOZE && !this.sleeping) {
       this.sleeping = true;
       this.act = null;
-      this.nextPeek = t + 4 + this.rand() * 4;
+      this.nextPeek = t + 5 + this.rand() * 4;
     } else if (!f.asleep && this.sleeping) {
       this.sleeping = false;
-      this.act = null;
-      this.start("wake");
+      this.play("wake");
     }
   }
 
@@ -251,7 +241,7 @@ export class EyeBrain {
     }
     if (t < this.beadUntil) {
       this.mood = "following a carry";
-      look(w, f, this.beadX, this.beadY);
+      look(w, f, f.cx + this.beadX, f.cy + this.beadY);
       w.tilt = 0.14;
       w.w = 1.1;
       w.h = 1.1;
@@ -272,15 +262,17 @@ export class EyeBrain {
     return FIX_W;
   }
 
+  /** Holds a fixation on the view, a ring reader, or the cable; adds micro-saccades. */
   private wander(w: Pose, f: EyeInput, t: number): void {
     if (t > this.nextFix) {
       const r = this.rand();
-      this.fix = r < 0.35 || f.count === 0 ? VIEW : r > 0.85 ? EAST : Math.floor(this.rand() * f.count);
-      this.fixX = this.fix === EAST ? f.eastX : this.fix >= 0 ? f.points[2 * this.fix] : f.cx;
-      this.fixY = this.fix === EAST ? f.eastY : this.fix >= 0 ? f.points[2 * this.fix + 1] : f.cy;
+      const i = Math.floor(this.rand() * f.count);
+      const view = r < 0.35 || f.count === 0;
+      this.fixX = view ? 0 : (r > 0.85 ? f.eastX : f.points[2 * i]) - f.cx;
+      this.fixY = view ? 0 : (r > 0.85 ? f.eastY : f.points[2 * i + 1]) - f.cy;
       this.nextFix = t + 1 + this.rand() * 2.6;
     }
-    if (this.fix !== VIEW) look(w, f, this.fixX, this.fixY);
+    look(w, f, f.cx + this.fixX, f.cy + this.fixY);
     if (this.reduced) return;
     if (t > this.nextMicro) {
       this.microX = (this.rand() - 0.5) * 0.12;
@@ -307,8 +299,7 @@ export class EyeBrain {
     this.mood = MOOD[a];
     c.gazeW = gazeW;
     c.blink = -1;
-    c.reduced = this.reduced;
-    c.watching = this.near && t - this.lastMove < 3;
+    c.watching = this.watching;
     perform(w, f, a, c);
     if (c.blink >= 0) {
       this.blinkAt = t - c.blink;
@@ -324,16 +315,18 @@ export class EyeBrain {
     return s.step(goal, omega, dt);
   }
 
+  /** Springs the pose toward w; reduced motion keeps the screen still and round. */
   private settle(w: Pose, gazeW: number, dt: number): void {
     const p = this.pose;
     const k = this.sleeping ? 0.5 : 1;
+    const still = this.reduced;
     p.w = this.go(2, w.w, 18 * k, dt);
     p.h = this.go(3, w.h, 22 * k, dt);
     p.smile = this.go(4, w.smile, 18 * k, dt);
     p.tilt = this.go(5, w.tilt, 10, dt);
-    p.sx = this.go(6, w.sx, 18, dt);
-    p.sy = this.go(7, w.sy, 18, dt);
-    p.hop = this.go(8, w.hop, 14, dt);
+    p.sx = this.go(6, still ? 1 : w.sx, 18, dt);
+    p.sy = this.go(7, still ? 1 : w.sy, 18, dt);
+    p.hop = this.go(8, still ? 0 : w.hop, 14, dt);
     p.glow = this.go(9, w.glow, 8, dt);
     p.ring = this.go(10, w.ring, 10, dt);
     const len = Math.hypot(w.gx, w.gy);
@@ -350,7 +343,7 @@ export class EyeBrain {
     p.gy = this.go(1, gy, gazeW, dt);
   }
 
-  /** Adds blinks and the eager shiver over the settled pose. */
+  /** Adds blinks and the eager quiver over the settled pose. */
   private overlay(t: number): void {
     const p = this.pose;
     if (!this.sleeping && t > this.nextBlink) {
@@ -362,8 +355,8 @@ export class EyeBrain {
       }
     }
     if (this.shiver > 0.005) {
-      p.gx += 0.03 * this.shiver * Math.sin(t * 47);
-      p.gy += 0.024 * this.shiver * Math.sin(t * 39 + 1);
+      p.gx += 0.022 * this.shiver * Math.sin(t * 24);
+      p.gy += 0.016 * this.shiver * Math.sin(t * 19 + 1);
     }
     let u = t - this.blinkAt;
     if (this.doubleBlink && u > 0.24) u -= 0.24;

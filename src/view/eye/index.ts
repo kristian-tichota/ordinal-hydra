@@ -1,3 +1,3 @@
 export { EyeBrain, type EyeEvent } from "./brain";
 export { EyeDraw, type Pen } from "./draw";
-export { Pose, type EyeInput } from "./pose";
+export { Pose, REACH, type EyeInput } from "./pose";

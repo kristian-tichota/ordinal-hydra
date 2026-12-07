@@ -7,7 +7,7 @@ import { tapeReady } from "../math/tape";
 import type { Box } from "../ui/contract";
 import { TAU } from "./num";
 import { MachineFace } from "./face";
-import type { EyeInput } from "./eye";
+import { type EyeInput, REACH } from "./eye";
 import { Spring } from "./spring";
 import { LabelDial, blankTape, tapeModel } from "./tape";
 
@@ -40,6 +40,8 @@ const TRICKLE_COUNT = 8;
 const MAX_RINGS = 9;
 const MAX_TICKS = 48;
 const BEAVER = 3;
+/** Inset from the core's edge that clears its state dots, in pixels. */
+const DOT_RIM = 7.2;
 const RING_TEXT = new WeakMap<X, string>();
 
 /** Returns Ω of a label as text, cached per label term. */
@@ -854,9 +856,9 @@ export class OracleShow {
       const stuck = fixed || (ended && (!o.limit || tapeReady(o.tape)) && stalled(o));
       e.cx = this.cx;
       e.cy = this.cy;
-      e.L = coreR * 0.62;
+      e.L = Math.min(coreR * 0.62, (coreR - DOT_RIM) / REACH);
       e.asleep = stuck;
-      e.anticipation = stuck ? 0 : smoothstep(0.8, 0.99, prog) * (1 - smoothstep(0.15, 0.4, this.rates[n - 1]));
+      e.anticipation = smoothstep(0.8, 0.99, prog) * (1 - smoothstep(0.15, 0.4, this.rates[n - 1]));
       e.spin = flowOf(1);
       e.pointerX = pointerX;
       e.pointerY = pointerY;
@@ -889,15 +891,16 @@ export class OracleShow {
       e.eastY = outY;
       let sign = Math.imul(Math.imul(o.tape | 0, 31) + (o.states | 0), 31) + (o.halts | 0);
       for (let i = 0; i < o.program.length; i++) sign = Math.imul(sign, 31) + (o.program[i] | 0);
-      if (!o.auto) for (let i = 0; i < o.freq.length; i++) sign = Math.imul(sign, 31) + (o.freq[i] | 0);
+      if (!o.auto) sign = Math.imul(sign, 31) + (o.freq[0] | 0);
+      sign |= 0;
       const written = o.runWrites + o.labels.length;
       const brain = this.face.brain;
       if (this.written >= 0) {
-        if (o.auto === this.buyAuto && (sign | 0) !== this.buySign) brain.event("buy");
         if (written > this.written) brain.event("write");
         else if (wrote) brain.event("step");
+        else if (o.auto === this.buyAuto && sign !== this.buySign) brain.event("buy");
       }
-      this.buySign = sign | 0;
+      this.buySign = sign;
       this.buyAuto = o.auto;
       this.written = written;
       const here = this.station === 1 && this.pan > 0.97;
