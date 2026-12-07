@@ -1,0 +1,40 @@
+# Story
+
+The story lives in one manuscript, `src/config/story.md`. Each entry unlocks once, at a gate, and plays as a full-screen interlude that hides the whole interface. The Journal button in the tab strip lists every unlocked entry with its text and replays it.
+
+## Entries
+
+An entry starts with `## Title`. Header lines follow directly, then a blank line, then the body.
+
+| Header | Meaning |
+| --- | --- |
+| `when: <gate>` | Required. The gate that unlocks the entry. |
+| `id: <word>` | Saved identifier. The default is the title in lower case with dashes. A changed id unlocks the entry again as unread. |
+| `quiet: yes` | The entry goes to the Journal with a notice and does not play. |
+| `draft: yes` | The entry is hidden from players. With debug tools on, the Journal lists it and plays it. |
+
+Gates: `start` (the opening), `markup`, `boost`, `challenge`, `manifold`, `aleph`, `collapse`, `singularity`, `omega`, `verse` (the first of each layer), `puzzle`, `duel` (the first solved puzzle or won tier), any Playground milestone id (`graham`, `kirby-paris`, `tree`, `bho`, …), and `achievement <id>` (row × 10 + column − 10).
+
+## Body
+
+- Text lines form a paragraph. One paragraph shows at a time; the next one replaces it. Text MAY contain `<sup>`, `<sub>`, and `<i>`.
+- A blank line ends a block. After a block that showed text, the scene waits until the reader clicks or presses Space, unless the reader already acted with a `[wait]`.
+- The end of the entry waits the same way, then the interface returns.
+
+| Directive | Effect |
+| --- | --- |
+| `[hydra 0(00)0]` | Shows a hydra in puzzle notation; `[hydra]` shows a bare body. |
+| `[law n]`, `[law root]`, `[law 2]` | Regrowth: the counter (default), the root heads, or a constant. |
+| `[counter 3]`, `[counter off]` | Sets and shows the counter n, or hides it. |
+| `[ordinal]`, `[ordinal off]` | Shows the hydra's ordinal under it, or hides it. |
+| `[count]` | Adds the counter at which the hydra dies, from the duel engine. |
+| `[cut 12]` | Cuts 12 heads in the standard order, each faster than the last. |
+| `[wait]`, `[wait cut]` | Waits for a click, or for the reader to cut a head. |
+| `[hold 2]` | Waits 2 seconds. |
+| `[zoom 0.01 20]` | Zooms to 1 % over 20 seconds about the hydra's centre; `[zoom 1]` returns. |
+
+## Play Rules
+
+- The opening (`when: start`) plays on a save that has not begun. A save that has already begun only lists it.
+- An entry whose gate is met during play becomes due and plays after a short delay, never during a duel or puzzle. When several gates open in one step, only the latest entry plays. The others appear in the Journal.
+- Gates already met when a save loads unlock silently. Escape or Skip ends an entry; an ended entry counts as read.

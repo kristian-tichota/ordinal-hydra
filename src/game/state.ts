@@ -64,6 +64,8 @@ export interface State {
   baseless: { mostChal4: number; points: number; pointMs: number; advancedShift: boolean; mostEight: number };
   records: { achievements: number[]; rows: number[]; bestLevel: number; ms: number };
   verse: Verse;
+  /** Story entry ids read in the Journal or played, and interludes waiting to play. */
+  story: { read: string[]; due: string[] };
   playedMs: number;
   gameMs: number;
   lastTick: number;
@@ -243,6 +245,7 @@ export function fresh(): State {
     baseless: { mostChal4: 0, points: 0, pointMs: 0, advancedShift: false, mostEight: 0 },
     records: { achievements: [], rows: [1], bestLevel: 0, ms: 0 },
     verse: freshVerse(),
+    story: { read: [], due: [] },
     playedMs: 0,
     gameMs: 0,
     lastTick: Date.now(),

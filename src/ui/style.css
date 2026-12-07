@@ -119,6 +119,18 @@ sup {
   padding: 14px;
 }
 
+#app,
+.perf {
+  transition: opacity 0.6s ease;
+}
+
+body.story-on #app,
+body.story-on .perf {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.6s ease, visibility 0s 0.6s;
+}
+
 #app.fold {
   grid-template-columns: minmax(0, 1fr) auto;
 }
@@ -735,6 +747,10 @@ button.arm::after {
   justify-content: center;
   padding: 7px 9px;
   flex: none;
+}
+
+.tabs button.tool:not([hidden]) ~ button.tool {
+  margin-left: 0;
 }
 
 .tabs button.tool:not([hidden]) + button.gear {
@@ -3432,4 +3448,107 @@ kbd {
 
 .metric .line.blank {
   visibility: hidden;
+}
+
+.story {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  user-select: none;
+  transition: opacity 0.6s ease;
+}
+
+.story.aim {
+  cursor: pointer;
+}
+
+.story.closing {
+  opacity: 0;
+}
+
+.story-skip {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  opacity: 0.7;
+}
+
+.story-info {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 61%;
+  margin: 0;
+  text-align: center;
+  font-size: 15px;
+  color: var(--faint);
+}
+
+.story-text {
+  position: absolute;
+  left: 50%;
+  top: 68%;
+  width: min(34em, calc(100% - 32px));
+  margin: 0;
+  transform: translateX(-50%);
+  text-align: center;
+  font-size: 20px;
+  line-height: 1.5;
+  color: var(--strong);
+  opacity: 0;
+}
+
+.story-text.shown {
+  opacity: 1;
+  transition: opacity 0.9s ease;
+}
+
+.story-more {
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  width: 7px;
+  height: 7px;
+  margin-left: -3.5px;
+  border-radius: 50%;
+  background: var(--faint);
+  animation: story-more 1.8s ease-in-out infinite;
+}
+
+@keyframes story-more {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.pop.journal-menu {
+  width: min(420px, calc(100vw - 32px));
+}
+
+.journal-text {
+  margin: 0 0 8px;
+  line-height: 1.5;
+  color: var(--strong);
+}
+
+.journal-draft {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--faint);
+}
+
+.journal-play {
+  padding: 3px 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-text.shown,
+  .story {
+    transition: none;
+  }
+
+  .story-more {
+    animation: none;
+  }
 }

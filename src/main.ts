@@ -3,12 +3,14 @@ import { Controller } from "./app/controller";
 import { bindInput } from "./app/input";
 import { startLoop } from "./app/loop";
 import { settleLaurels } from "./game/arena";
+import { endStory } from "./game/story";
 import { inVerse } from "./game/rules";
 import { setNotation } from "./math/magnitude";
 import { load, save } from "./game/state";
 import { offline } from "./game/tick";
 import { setDebug } from "./ui/pages/debug";
 import { awayText, holdings } from "./ui/status";
+import { StoryPlayer, storyDirector } from "./ui/story";
 import { TAB, buildUi } from "./ui/ui";
 import "./ui/style.css";
 import { DuelShow } from "./view/duel";
@@ -18,6 +20,7 @@ import { GardenShow } from "./view/garden";
 import { HydraView } from "./view/hydra";
 import { PerfGraph } from "./view/perf";
 import { PuzzleShow } from "./view/puzzle";
+import { StoryStage } from "./view/story";
 import { createTextures } from "./view/textures";
 
 async function boot(): Promise<void> {
@@ -64,6 +67,11 @@ async function boot(): Promise<void> {
   game.dummyShow = new DummyShow(tex, view.headShapes, app.canvas);
   app.stage.addChildAt(game.dummyShow.layer, 3);
   app.stage.addChild(game.puzzleShow.layer);
+  game.storyStage = new StoryStage(tex);
+  app.stage.addChild(game.storyStage.layer);
+  game.story = new StoryPlayer(game.storyStage, (e) => endStory(game.s, e.id));
+  game.director = storyDirector(game.story, game.dueling, (text) => ui.toast(text, "journal"));
+  document.body.append(game.story.root);
   game.applyTheme();
   if (s.markupUnlocked) ui.showTab(inVerse(s) ? TAB.verse : TAB.markup);
 

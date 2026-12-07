@@ -96,6 +96,12 @@ interface PlaygroundCommands {
   playgroundSpot(i: number): { x: number; foot: number; top: number } | null;
 }
 
+/** Story: full-screen interludes and the Journal. */
+interface StoryCommands {
+  /** Plays a story entry full screen. */
+  playStory(id: string): void;
+}
+
 /** Dummy: a training hydra built and cut by hand. */
 interface DummyCommands {
   /** Shows the dummy on stage while its tab is open. */
@@ -182,7 +188,7 @@ interface DebugCommands {
 }
 
 /** Live state and the commands the interface invokes. */
-export interface Game extends MarkupCommands, BoosterCommands, ChallengeCommands, ArenaCommands, PuzzleCommands, PlaygroundCommands, DummyCommands, CollapseCommands, SingularityCommands, VerseCommands, OptionCommands, DebugCommands {
+export interface Game extends MarkupCommands, BoosterCommands, ChallengeCommands, ArenaCommands, PuzzleCommands, PlaygroundCommands, DummyCommands, StoryCommands, CollapseCommands, SingularityCommands, VerseCommands, OptionCommands, DebugCommands {
   s: State;
   /** Lets the hydra celebrate a notice shown at a screen point. */
   cheer(x: number, y: number): void;

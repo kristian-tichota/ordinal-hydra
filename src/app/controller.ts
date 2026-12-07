@@ -1,5 +1,6 @@
 import Decimal from "break_eternity.js";
 import { sound } from "../audio/sound";
+import { STORY } from "../config/story";
 import { type Ability, CORE, KEY_UPGRADES, type Lesson, PERKS, PUZZLES, type PerkId, REFUND_REST_MS, SOUND, type Seat, type Style } from "../config";
 import * as act from "../game/actions";
 import * as arena from "../game/arena";
@@ -26,6 +27,8 @@ import type { Pace } from "../view/pace";
 import type { HydraView } from "../view/hydra";
 import { EXCITED } from "../view/mood";
 import type { PuzzleShow } from "../view/puzzle";
+import type { StoryStage } from "../view/story";
+import type { StoryPlayer } from "../ui/story";
 
 const NOTATIONS = 3;
 
@@ -39,6 +42,9 @@ export class Controller implements Game {
   puzzleShow!: PuzzleShow;
   gardenShow!: GardenShow;
   dummyShow!: DummyShow;
+  storyStage!: StoryStage;
+  story!: StoryPlayer;
+  director: { update(s: State, now: number): void } | null = null;
   pace: Pace | null = null;
   private dummyWatcher: (() => void) | null = null;
 
@@ -57,12 +63,14 @@ export class Controller implements Game {
     this.puzzleShow.setTheme(this.s.settings.dark);
     this.gardenShow.setTheme(this.s.settings.dark);
     this.dummyShow.setTheme(this.s.settings.dark);
+    this.storyStage.setTheme(this.s.settings.dark);
   };
 
   fit = (): void => {
     const v = this.ui.viewport();
     this.gardenShow.setViewport(v.x, v.y, v.w, v.h);
     this.dummyShow.setViewport(v.x, v.y, v.w, v.h);
+    this.storyStage.setViewport(0, 0, window.innerWidth, window.innerHeight);
     if (this.puzzleShow.active) {
       const box = this.ui.puzzle.root;
       box.style.left = `${v.x}px`;
@@ -222,6 +230,11 @@ export class Controller implements Game {
 
   teaching = (): boolean => this.duelShow.teaching;
   dueling = (): boolean => this.duelShow.active || this.puzzleShow.active;
+
+  playStory = (id: string): void => {
+    const entry = STORY.find((e) => e.id === id);
+    if (entry && !this.dueling()) this.story.play(entry);
+  };
   buySteady = (): void => void arena.buySteady(this.s);
   buyLaw = (i: number): void => void arena.buyLaw(this.s, i);
   pickRegrowth = (rung: number): void => void arena.pickRegrowth(this.s, rung);
