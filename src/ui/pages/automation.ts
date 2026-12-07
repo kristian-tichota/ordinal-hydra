@@ -1,10 +1,11 @@
-import { VERSE } from "../../config";
+import { PERKS, VERSE } from "../../config";
+import { earnedPerk } from "../../game/arena";
 import { has, hasFunction, inVerse, milestone, tier2Speed } from "../../game/rules";
 import type { State } from "../../game/state";
 import { autoSpeed } from "../../game/verse";
 import type { Game } from "../contract";
-import { h, setHtmlOf, setShown } from "../dom";
-import { speedHtml } from "../format";
+import { bindHtml, h, setHtmlOf, setShown } from "../dom";
+import { prose, speedHtml } from "../format";
 import { type View, faint, line, section, setToggle, toggle } from "../kit";
 import { autoprestigersView } from "./autoprestigers";
 
@@ -18,6 +19,20 @@ const VERSE_AUTOS = ["Power", "Doubler", "Multiplier"];
 /** An automation view that also counts its revealed rows. */
 export interface Automation extends View {
   count(s: State): number;
+}
+
+function tidyRow(game: Game, root: HTMLElement): (s: State) => number {
+  const perks = section(root, "Perks");
+  const sw = toggle(() => game.togglePerk("autoMarkup"));
+  const row = line(perks.box, PERKS.autoMarkup.name, sw);
+  row.value.classList.add("hint");
+  bindHtml(row.value, () => prose(PERKS.autoMarkup.text));
+  return (s) => {
+    const on = !inVerse(s) && earnedPerk(s, "autoMarkup");
+    setShown(perks.box, on);
+    if (on) setToggle(sw, s.settings.perks.autoMarkup);
+    return on ? 1 : 0;
+  };
 }
 
 function tier2Rows(game: Game, root: HTMLElement): (s: State) => number {
@@ -66,12 +81,13 @@ function verseRows(game: Game, root: HTMLElement): (s: State) => number {
 /** Creates the Automation menu: every autobuyer and automatic reset by layer. */
 export function automationView(game: Game): Automation {
   const root = h("div", "automation");
+  const tidy = tidyRow(game, root);
   const tier2 = tier2Rows(game, root);
   const tier3 = autoprestigersView(game);
   root.append(tier3.root);
   const verse = verseRows(game, root);
   const tier3Open = (s: State): boolean => !inVerse(s) && milestone(s, TIER_3);
-  const count = (s: State): number => tier2(s) + (tier3Open(s) ? 1 : 0) + verse(s);
+  const count = (s: State): number => tidy(s) + tier2(s) + (tier3Open(s) ? 1 : 0) + verse(s);
   return {
     root,
     count,
