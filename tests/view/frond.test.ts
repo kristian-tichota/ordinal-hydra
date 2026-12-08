@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { classLimit } from "../../src/game/arena";
 import { OMEGA, type Ord, type Term, nat, natSum } from "../../src/math/ordinal";
 import { CLEAR, CUT, Fronds, MORPH, MOVE, SOW, SWEEP, TORCH, UNFOLD, WILT } from "../../src/view/frond";
+import { sweepEase } from "../../src/view/frond/runs";
 import { type Tally, cutOnce, drawn, neck } from "./tally";
 
 describe("frond hydra", () => {
@@ -206,6 +207,10 @@ describe("frond hydra", () => {
     const frontSize = Math.max(...mid.heads.map((h) => h[3]));
     expect(frontSize).toBeGreaterThan(22);
     expect(drawn(fronds, 1).heads.length).toBe(0);
+    expect(sweepEase(0)).toBe(0);
+    expect(sweepEase(1)).toBe(1);
+    expect(sweepEase(0.25) - sweepEase(0)).toBeLessThan(sweepEase(0.75) - sweepEase(0.5));
+    expect(Math.abs(sweepEase(0.501) - sweepEase(0.499))).toBeLessThan(0.004);
 
     fronds.sweep([{ exp: OMEGA, coef: 62 }], [{ exp: OMEGA, coef: 61 }], 64);
     const peak = drawn(fronds, 0.42);

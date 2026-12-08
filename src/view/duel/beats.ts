@@ -8,7 +8,7 @@ import { towerStepHtml } from "../../math/tower";
 import { DUEL_COUNTER, reducedMotion, replayAnim } from "../anim";
 import { Fronds, IDLE, SOW, SWEEP } from "../frond";
 import { SWEEP_BASE } from "../frond/consts";
-import { cruise } from "../frond/runs";
+import { sweepEase } from "../frond/runs";
 import { EXACT, clamp, clamp01 } from "../num";
 import { DuelBoard } from "./board";
 import { FULL, Plan, RATE_MAX, WHOLE, paceRate } from "./plan";
@@ -238,7 +238,7 @@ export class DuelBeats extends DuelBoard {
 
   /** Updates the solo counter in real time as a swept row drains. */
   private sweepTick(t: number): void {
-    const html = towerStepHtml(this.sweepFrom!, this.sweepTo!, cruise(clamp((t - 0.02) / 0.94, 0, 1), 0.12));
+    const html = towerStepHtml(this.sweepFrom!, this.sweepTo!, sweepEase(clamp((t - 0.02) / 0.94, 0, 1)));
     if (!html || html === this.live) return;
     this.live = html;
     this.write(html);
