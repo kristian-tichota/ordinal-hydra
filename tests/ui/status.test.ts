@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { CORE } from "../../src/config";
 import { boostCost, challengeGoal } from "../../src/game/rules";
 import { type State, fresh } from "../../src/game/state";
-import { PSI_START } from "../../src/math/psi";
+import { PSI_START, PSI_UNIT } from "../../src/math/psi";
+import { diagHtml } from "../../src/ui/controls";
 import { begun, eta, incrementyReady, nextGoal, progress, targetHtml } from "../../src/ui/status";
 
 function state(patch: Partial<State>): State {
@@ -58,5 +59,14 @@ describe("reveals", () => {
   it("flags Incrementy only once it can buy something", () => {
     expect(incrementyReady(fresh())).toBe(false);
     expect(incrementyReady(state({ upgrades: [8] }))).toBe(false);
+  });
+});
+
+describe("Diagonalize text", () => {
+  it("names the next ordinal only early in the ψ stage and only while Diagonalize is pressed by hand", () => {
+    const hand = state({ shifts: 7, factors: [...CORE.factorMax], ord: PSI_START, op: PSI_START, upgrades: [2, 3], autoMax: false, autoMarkup: false });
+    expect(diagHtml(hand, Infinity)).toMatch(/^→ /);
+    expect(diagHtml({ ...hand, autoMarkup: true }, Infinity)).toBe("");
+    for (const units of [36, 72, 1e4, 1e9]) expect(diagHtml({ ...hand, ord: units * PSI_UNIT, op: units * PSI_UNIT }, Infinity)).toBe("");
   });
 });

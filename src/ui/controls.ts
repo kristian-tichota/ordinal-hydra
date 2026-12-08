@@ -1,8 +1,8 @@
 import { CORE } from "../config";
 import { canMaximize } from "../game/actions";
-import { austere, canMarkup, inChal, inVerse, markupGain, markupNumber, ordCap, ordPoints, psiMode } from "../game/rules";
+import { austere, canMarkup, inChal, inVerse, markupGain, markupNumber, ordCap, ordPoints, psiMode, psiStepRate } from "../game/rules";
 import type { State } from "../game/state";
-import { psiHtml } from "../math/psi";
+import { PSI_START, PSI_UNIT, psiHtml } from "../math/psi";
 import type { Game } from "./contract";
 import { button, h, put, setHtml, setHtmlOf, setOff, setShown, setText } from "./dom";
 import { fmt, psiOpHtml } from "./format";
@@ -24,11 +24,20 @@ function pendingGain(s: State): number {
 }
 
 const SHOWN_DEPTH = 1;
+const MANUAL_STEPS = 2;
 
-function diagHtml(s: State, cap: number): string {
+/** The first ordinal at which one Diagonalize leaves the shown ordinal unchanged. */
+const STILL_FROM = ((): number => {
+  let x = PSI_START;
+  while (psiHtml(x, SHOWN_DEPTH) !== psiHtml(x + PSI_UNIT, SHOWN_DEPTH)) x += PSI_UNIT;
+  return x;
+})();
+
+/** Returns the ordinal one Diagonalize reaches; nothing from STILL_FROM on or while automation takes MANUAL_STEPS ψ steps per second. */
+export function diagHtml(s: State, cap: number): string {
   if (s.op >= cap) return psiOpHtml(cap, SHOWN_DEPTH);
-  const next = Math.min(ordPoints(s.ord, 3, 0), cap);
-  return psiHtml(next) !== psiHtml(s.ord) ? `→ ${psiHtml(next, SHOWN_DEPTH)}` : gainHtml(pendingGain(s));
+  if (s.ord >= STILL_FROM || psiStepRate(s) >= MANUAL_STEPS) return "";
+  return `→ ${psiHtml(Math.min(ordPoints(s.ord, 3, 0), cap), SHOWN_DEPTH)}`;
 }
 
 /** Creates the Successor, Maximize, and Markup buttons. */
@@ -49,6 +58,7 @@ export function buildControls(game: Game): Controls {
   let diagOrd = NaN;
   let diagCap = NaN;
   let diagOp = NaN;
+  let diagAuto = false;
   let lastKey = NaN;
 
   return {
@@ -72,10 +82,12 @@ export function buildControls(game: Game): Controls {
       markup.dataset["mood"] = diag ? "grow" : "dread";
       if (can && diag) {
         lastKey = NaN;
-        if (s.ord !== diagOrd || cap !== diagCap || s.op !== diagOp) {
+        const auto = psiStepRate(s) >= MANUAL_STEPS;
+        if (s.ord !== diagOrd || cap !== diagCap || s.op !== diagOp || auto !== diagAuto) {
           diagOrd = s.ord;
           diagCap = cap;
           diagOp = s.op;
+          diagAuto = auto;
           setHtml(gain, diagHtml(s, cap));
         }
       } else {

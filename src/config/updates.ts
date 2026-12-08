@@ -1,0 +1,63 @@
+/** Released versions, newest first, each with its date and short notes. */
+export const UPDATES: readonly { readonly version: string; readonly date: string; readonly notes: readonly string[] }[] = [
+  {
+    version: "0.5",
+    date: "8 Dec 2026",
+    notes: ["Diagonalize no longer flickers on large ψ ordinals; it names the next ordinal only early on, while pressed by hand", "Options: Updates page"],
+  },
+  {
+    version: "0.4.2",
+    date: "7 Dec 2026",
+    notes: ["Automation menu: switches for Tidy garden and Second nature"],
+  },
+  {
+    version: "0.4.1",
+    date: "6 Dec 2026",
+    notes: [
+      "Steady Markup button; Booster upgrades show their effects",
+      "Key Booster upgrades unlock by total Boosters earned",
+      "ψ puzzles stay open after the ordinal resets",
+      "Surplus Golden Apples and Lemmas buy two more Root levels",
+      "The ordinal holds at its last mark past the end",
+      "Quick puzzle finish restored, slightly slower",
+    ],
+  },
+  {
+    version: "0.4",
+    date: "5 Dec 2026",
+    notes: [
+      "The top toy unlocks on the first Collapse",
+      "A notice explains when WebGL is missing",
+      "Sound starts off",
+      "The stage holds still while the header changes",
+      "Puzzle finish spends unused cuts and counts the last heads",
+    ],
+  },
+  {
+    version: "0.3",
+    date: "3–4 Dec 2026",
+    notes: [
+      "Tabs: the open tab is named; main and side games are split",
+      "Automation gathered into one menu",
+      "Notation applies everywhere and switches live",
+      "Narrow windows and split view fit every page",
+      "Challenge 8 completions past three are counted",
+      "Playground: delta kite, toys stay on stage, hydras fetch fallen toys",
+    ],
+  },
+  {
+    version: "0.2",
+    date: "2 Dec 2026",
+    notes: [
+      "Dummy: large hydras fold into stacks and receding necks",
+      "Dummy: a symbol arc on each node replaces the tool bar",
+      "Dummy: exact undo; builds capped at the largest ordinal met",
+      "Dummy regrowth: 0, 1, 2, Counter, and root law",
+    ],
+  },
+  {
+    version: "0.1",
+    date: "1 Dec 2026",
+    notes: ["First release on GitHub Pages", "ψ copies split within the head cap", "The Dummy shows its written Buchholz term"],
+  },
+];
