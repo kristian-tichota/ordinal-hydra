@@ -52,3 +52,7 @@ The main loop follows [Ordinal Markup](https://github.com/PatcailMemer/Ordinal-M
 ## License
 
 Ordinal Hydra is licensed under the GNU Affero General Public License, version 3 or any later version. `NOTICE.md` lists the MIT-licensed works it includes.
+
+## AI Disclaimer
+
+Large language models have been utilized heavily in the making of this. This is not a strong excuse, but I suffer from finger tendinosis and rely on voice dictation and gesture recognition to use my PC.
