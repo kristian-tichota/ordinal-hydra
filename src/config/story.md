@@ -149,7 +149,7 @@ The counter stands beyond Graham's number.
 [hydra 0(0)]
 [ordinal off]
 [counter off]
-It is friendly. You will not meet many friendly beings here.
+It is friendly. You are unsure whether you will meet others.
 
 ## Marks
 when: kirby-paris
