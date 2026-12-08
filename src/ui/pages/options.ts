@@ -11,6 +11,7 @@ import { type Page, TAB, type Tabs } from "../tabs";
 import { achievementsView } from "./achievements";
 import { debugShown, debugView } from "./debug";
 import { statisticsView } from "./statistics";
+import { updatesView } from "./updates";
 
 
 const SETTINGS: readonly { label: string; key: SettingKey; visible?: (s: State) => boolean }[] = [
@@ -77,12 +78,13 @@ function settingsView(game: Game, confirm: Confirm): View {
   };
 }
 
-/** Creates the Options tab: Settings, Achievements and Statistics once one is earned, and the hidden Debug tools. */
+/** Creates the Options tab: Settings, Achievements and Statistics once one is earned, Updates, and the hidden Debug tools. */
 export function optionsPage(game: Game, confirm: Confirm, tabs: Tabs, recent: () => readonly { at: number; text: string }[]): Page {
   return tabbedPage(tabs, TAB.options, [
     { name: "Settings", view: settingsView(game, confirm) },
     { name: "Achievements", view: achievementsView(), visible: earned },
     { name: "Statistics", view: statisticsView(recent), visible: earned },
+    { name: "Updates", view: updatesView() },
     { name: "Debug", view: debugView(game), visible: debugShown },
   ]);
 }

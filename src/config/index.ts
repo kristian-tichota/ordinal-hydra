@@ -12,5 +12,6 @@ export * from "./singularity";
 export * from "./sound";
 export * from "./tree";
 export * from "./upgrades";
+export * from "./updates";
 export * from "./view";
 export * from "./verse";
