@@ -29,8 +29,6 @@ export class Heads {
   readonly layer = new Container();
   private readonly atlas = new HydraAtlas();
   private readonly ghost: Sprite[] = [];
-  /** Whether a head standing for copies shows a second arrowhead. */
-  marks = true;
   private readonly core: Sprite[] = [];
   private readonly mask: Sprite[] = [];
   private readonly eyes: Sprite[] = [];
@@ -214,7 +212,7 @@ export class Heads {
         eyes.scale.set(wide, sc);
         eyes.alpha = fade;
       }
-      ghost.visible = this.marks && slots.copies[s] > 1 && core.visible;
+      ghost.visible = slots.copies[s] > 1 && core.visible;
       if (ghost.visible) {
         ghost.texture = ghostTex;
         ghost.position.set(hx - fx * r * GHOST_BACK, hy - fy * r * GHOST_BACK);

@@ -6,38 +6,16 @@ import { dummyTerm, strike } from "../../game/dummy";
 import { type Regrowth, evaluate, prepare, strengthHtml } from "../../math/battle";
 import { type Hy, maxLabel, ordOf, parse, termOf } from "../../math/cut";
 import type { PNode } from "../../math/psi";
+import type { Box } from "../../ui/contract";
 import { reducedMotion } from "../anim";
 import { HydraView } from "../hydra";
 import { smoother } from "../num";
 import type { Textures } from "../textures";
 import { TreeBuf, buildPsi } from "../tree";
-import { Queue } from "./queue";
 
 /** Returns the regrowth of a scene law. */
 export function regrowthOf(law: StoryLaw): Regrowth {
   return law === "n" ? { kind: "lin" } : law === "root" ? { kind: "chorus" } : { kind: "const", c: law };
-}
-
-/** Draws a run of more identical siblings than this as one copy with a queue behind it. */
-export const SPLIT = 3;
-
-function runsOf(kids: readonly Hy[]): PNode[] {
-  const out: PNode[] = [];
-  for (let i = 0; i < kids.length; ) {
-    let j = i + 1;
-    while (j < kids.length && kids[j]!.key === kids[i]!.key) j++;
-    if (j - i > SPLIT) out.push({ ...toNode(kids[i]!), copies: j - i });
-    else for (let k = i; k < j; k++) out.push(toNode(kids[k]!));
-    i = j;
-  }
-  return out;
-}
-
-const toNode = (h: Hy): PNode => ({ label: h.label, kids: runsOf(h.kids) });
-
-/** Builds a tree in the story's look: every run kept whole, with room for the full ordinal structure. */
-export function buildRuns(buf: TreeBuf, tree: PNode): void {
-  buildPsi(buf, tree, undefined, 0, STORY_LOOK.cap, false);
 }
 
 /** Returns the head id the standard order cuts: last children down to a head. */
@@ -47,12 +25,10 @@ export function standardHead(root: Hy): number {
   return at === root ? -1 : at.id;
 }
 
-const plainNode = (h: Hy): PNode => ({ label: h.label, kids: h.kids.map(plainNode) });
+const toNode = (h: Hy): PNode => ({ label: h.label, kids: h.kids.map(toNode) });
 
-/** Builds a hydra in the main hydra's look, or in the story's queued look. */
-export function buildHydra(buf: TreeBuf, root: Hy, queued = false): void {
-  if (queued) buildRuns(buf, toNode(root));
-  else buildPsi(buf, plainNode(root));
+export function buildHydra(buf: TreeBuf, root: Hy): void {
+  buildPsi(buf, toNode(root));
 }
 
 /** Pairs each drawn node with the first hydra node of its run; false when the drawing folded the hydra. */
@@ -76,13 +52,15 @@ export class HydraScene {
   n = 0;
   law: Regrowth = { kind: "lin" };
   /** Holds the hydra; zoom and fades act on it alone. */
-  protected readonly frame = new Container();
+  private readonly frame = new Container();
   protected readonly view: HydraView;
-  protected readonly buf = new TreeBuf();
+  private readonly buf = new TreeBuf();
   protected hydra: Hy | null = null;
-  protected zoom = 1;
-  protected cx = 0;
-  protected cy = 0;
+  /** Screen box of the hydra's frame. */
+  protected readonly box: Box = { x: 0, y: 0, w: 0, h: 0 };
+  private zoom = 1;
+  private cx = 0;
+  private cy = 0;
   private readonly nodes: Hy[] = [];
   private readonly taken = new Int16Array(VIEW.maxNodes);
   private mapped = false;
@@ -93,13 +71,10 @@ export class HydraScene {
   private span = 0;
   private countKey = "";
   private countText = "";
-  private readonly queue: Queue;
-  private queued = false;
 
   constructor(tex: Textures) {
     this.view = new HydraView(tex);
-    this.queue = new Queue(tex.bar, this.view.headShapes);
-    this.frame.addChild(this.queue.layer, this.view.world);
+    this.frame.addChild(this.view.world);
     this.layer.addChild(this.frame);
     this.layer.visible = false;
   }
@@ -123,7 +98,12 @@ export class HydraScene {
   }
 
   setViewport(x: number, y: number, w: number, h: number): void {
-    this.view.setViewport(x, y + h * STORY_LOOK.top, w, h * (STORY_LOOK.floor - STORY_LOOK.top));
+    const b = this.box;
+    b.x = x;
+    b.y = y + h * STORY_LOOK.top;
+    b.w = w;
+    b.h = h * (STORY_LOOK.floor - STORY_LOOK.top);
+    this.view.setViewport(b.x, b.y, b.w, b.h);
   }
 
   /** Shows the hydra of a spec in cut notation. */
@@ -224,41 +204,19 @@ export class HydraScene {
     const lx = this.cx + (pointerX - this.cx) / this.zoom;
     const ly = this.cy + (pointerY - this.cy) / this.zoom;
     this.view.update(dt, this.time, lx, ly);
-    if (this.hydra && this.queued) this.queue.draw(this.view, this.buf);
-    else this.queue.clear();
-  }
-
-  /** Stops any eased zoom and holds the given factor. */
-  protected holdZoom(factor: number): void {
-    this.zoom = this.from = this.to = factor;
-    this.t = 1;
   }
 
   /** Takes the hydra's visual centre as the zoom centre. */
-  protected center(): void {
+  private center(): void {
     this.cx = this.view.screenX(0);
     this.cy = (this.view.screenY(0) + this.view.toScreenY(this.view.top)) / 2;
   }
 
-  /** Switches between the main hydra's look and runs drawn whole with queues behind them. */
-  protected setQueued(on: boolean): void {
-    this.queued = on;
-    this.view.setRunMarks(!on);
-  }
-
   protected rebuild(): void {
     const root = this.hydra!;
-    buildHydra(this.buf, root, this.queued);
+    buildHydra(this.buf, root);
     this.view.apply(this.buf);
     this.mapped = pairNodes(this.buf, root, this.nodes, this.taken);
-  }
-
-  /** Draws a tree without pairing it to a hydra, so no head can be cut. */
-  protected draw(tree: PNode): void {
-    if (this.queued) buildRuns(this.buf, tree);
-    else buildPsi(this.buf, tree);
-    this.view.apply(this.buf);
-    this.mapped = false;
   }
 
   private cut(id: number): boolean {

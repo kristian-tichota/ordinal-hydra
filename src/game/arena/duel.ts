@@ -1,7 +1,7 @@
 import Decimal from "break_eternity.js";
 import { type ClassId, type Gate, type Lesson, OPPONENTS, type OpponentSpec, PERKS, PSI_LEVEL, type PerkId, REST_CAP_MS, REST_MS, type Style, type TierGoal, type TierSpec } from "../../config";
-import { type Fighter, type Rules, type Strength, cmpStrength, evaluate, prepare } from "../../math/battle";
-import { omegaPow, parseOrd } from "../../math/ordinal";
+import { type Fighter, type Regrowth, type Rules, type Strength, cmpStrength, evaluate, prepare } from "../../math/battle";
+import { type Ord, omegaPow, parseOrd } from "../../math/ordinal";
 import { psiMode } from "../rules";
 import type { State } from "../state";
 import { fighter, weighIn } from "./fighter";
@@ -128,11 +128,19 @@ export function resolve(s: State, style: Style): DuelResult | null {
   };
 }
 
-/** Resolves a lesson: a duel on its fixed hydra that pays nothing. */
-export function lessonDuel(style: Style, rules: Rules, l: Lesson): DuelResult {
-  const raw: Fighter = { ord: parseOrd(l.hydra), term: null, label: "", n0: l.start, rawN0: l.start, regrowth: l.regrowth, aspects: l.aspect ? [l.aspect] : [], brood: l.brood ?? 0, divisor: 1, canopy: false, pulse: false };
+function unpaid(style: Style, rules: Rules, raw: Fighter): DuelResult {
   const prepared = prepare(rules, raw);
   return { rules, fighter: prepared, style, raw, strength: evaluate(rules, prepared), before: 0, after: 0, trimmed: false, restMs: 0, laurels: 0, apples: 0, perks: [] };
+}
+
+/** Resolves a lesson: a duel on its fixed hydra that pays nothing. */
+export function lessonDuel(style: Style, rules: Rules, l: Lesson): DuelResult {
+  return unpaid(style, rules, { ord: parseOrd(l.hydra), term: null, label: "", n0: l.start, rawN0: l.start, regrowth: l.regrowth, aspects: l.aspect ? [l.aspect] : [], brood: l.brood ?? 0, divisor: 1, canopy: false, pulse: false });
+}
+
+/** Resolves a duel of a plain hydra under no rules that pays nothing. */
+export function soloDuel(ord: Ord, n0: number, regrowth: Regrowth): DuelResult {
+  return unpaid(OPPONENTS[0].id, {}, { ord, term: null, label: "", n0, rawN0: n0, regrowth, aspects: [], brood: 0, divisor: 1, canopy: false, pulse: false });
 }
 
 /** Returns the rest after a given number of consecutive lost duels. */

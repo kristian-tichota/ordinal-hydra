@@ -18,7 +18,7 @@ Gates: `start` (the opening), `markup`, `boost`, `challenge`, `manifold`, `aleph
 ## Body
 
 - Text lines form a paragraph. One paragraph shows at a time; the next one replaces it. Text MAY contain `<sup>`, `<sub>`, and `<i>`.
-- A blank line ends a block. After a block that showed text, the scene waits until the reader clicks or presses Space, unless the reader already acted with a `[wait]`.
+- A blank line ends a block. After a block that showed text, the scene waits until the reader clicks or presses Space, unless a `[wait]` already ended the block.
 - The end of the entry waits the same way, then the interface returns.
 
 | Directive | Effect |
@@ -27,12 +27,13 @@ Gates: `start` (the opening), `markup`, `boost`, `challenge`, `manifold`, `aleph
 | `[law n]`, `[law root]`, `[law 2]` | Regrowth: the counter (default), the root heads, or a constant. |
 | `[counter 3]`, `[counter off]` | Sets and shows the counter n, or hides it. |
 | `[ordinal]`, `[ordinal off]` | Shows the hydra's ordinal under it, or hides it. |
-| `[count]` | Adds the counter at which the hydra dies, from the duel engine. |
+| `[count]`, `[count off]` | Adds the counter at which the hydra dies, from the duel engine, or removes it. |
 | `[cut 12]` | Cuts 12 heads in the standard order, each faster than the last. |
 | `[wait]`, `[wait cut]` | Waits for a click, or for the reader to cut a head. |
+| `[wait battle 0.4]`, `[wait battle]` | Waits until the battle has played 40 % of its seconds, or until it has ended. |
 | `[hold 2]` | Waits 2 seconds. |
 | `[zoom 0.01 20]` | Zooms to 1 % over 20 seconds about the hydra's centre; `[zoom 1]` returns. |
-| `[descend]` | The hydra plays itself to death by exact steps, faster and faster, with each run drawn as one copy and a queue of shrinking copies behind it. Once the counter outgrows exact numbers, whole terms fall; the hydra ends dead at its final count. |
+| `[battle]`, `[battle 48]` | The plain hydra changes into its Arena pose and fights itself by the Arena's frond rules without an opponent, its beats ending within 48 seconds (the default). The scene continues during the battle. The hydra returns dead, with its final counter. |
 
 ## Play Rules
 

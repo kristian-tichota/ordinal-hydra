@@ -3473,6 +3473,15 @@ kbd {
   opacity: 0.7;
 }
 
+.story-battle {
+  top: 3%;
+}
+
+.story-battle .who,
+.story-battle .goal {
+  display: none;
+}
+
 .story-info {
   position: absolute;
   left: 16px;

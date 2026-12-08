@@ -266,7 +266,7 @@ export class Fronds extends FrondDraw {
       pen.disc(this.x, top, r * 0.44, BG, 0, this.stand);
     }
     if (this.cover > 0.02) this.shield(shift);
-    if (this.armed && kind !== IDLE) this.drawSlash(t);
+    if (this.armed && this.foe && kind !== IDLE) this.drawSlash(t);
   }
 
   /** Draws a run of root heads whose new copies arrive as seeds. */

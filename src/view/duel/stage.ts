@@ -1,6 +1,6 @@
 import { Container, type Sprite } from "pixi.js";
 import { ROLE, SOLARIZED } from "../../config";
-import type { Ui } from "../../ui/ui";
+import type { Ui } from "../../ui/contract";
 import { clamp01, mix, smooth } from "../num";
 import { Fronds } from "../frond";
 import type { HydraView } from "../hydra";
@@ -34,6 +34,9 @@ const DARK_NECK_INK = [0.28, 0.1, 0, 0, 0];
 const DARK_NECK_HI = [0, 0, 0.12, 0.28, 0.42];
 const DARK_HEAD_INK = [0.06, 0, 0, 0, 0];
 const DARK_HEAD_HI = [0, 0.1, 0.22, 0.34, 0.46];
+
+/** Interface parts a duel draws into: its overlay and the stage box beside the panel. */
+export type DuelUi = Pick<Ui, "duel" | "viewport">;
 
 /** The duel layer: frond hydra, token, tones, layout, and the change with the main hydra. */
 export class DuelStage {
@@ -76,6 +79,8 @@ export class DuelStage {
   protected pale = 0;
   protected tokenPulse = 0;
   protected lesson = false;
+  /** Whether the duel runs without an opponent: no token, blade, goals, or verdict. */
+  protected solo = false;
   /** Screen y below the duel header. */
   protected stageTop = 0;
   /** Frond-unit box around every state of a lesson. */
@@ -94,7 +99,7 @@ export class DuelStage {
   constructor(
     protected readonly view: HydraView,
     protected readonly tex: Textures,
-    protected readonly ui: Ui,
+    protected readonly ui: DuelUi,
     parent: Container,
   ) {
     this.pen = new SpritePen(tex, view.headShapes);
@@ -110,6 +115,11 @@ export class DuelStage {
     this.dark = dark;
     this.glyph.tint = dark ? SOLARIZED.base03 : SOLARIZED.base3;
     this.paint();
+  }
+
+  /** Whether a change between the hydra on the stage and the duel hydra is in flight. */
+  get shifting(): boolean {
+    return this.shift !== STILL;
   }
 
   /** Places the duel hydra and pairs it with the figure the change starts from. */
@@ -216,7 +226,7 @@ export class DuelStage {
   }
 
   /** Hands the stage back to the main hydra. */
-  private settle(): void {
+  protected settle(): void {
     this.shift = STILL;
     this.held = false;
     this.layer.visible = false;

@@ -10,12 +10,13 @@ export type Beat =
   | { readonly kind: "law"; readonly law: StoryLaw }
   | { readonly kind: "counter"; readonly n: number | null }
   | { readonly kind: "ordinal"; readonly on: boolean }
-  | { readonly kind: "count" }
+  | { readonly kind: "count"; readonly on: boolean }
   | { readonly kind: "cut"; readonly times: number }
-  | { readonly kind: "wait"; readonly cut: boolean }
+  | { readonly kind: "wait"; readonly until: "click" | "cut" }
+  | { readonly kind: "wait"; readonly until: "battle"; readonly share: number }
   | { readonly kind: "hold"; readonly seconds: number }
   | { readonly kind: "zoom"; readonly factor: number; readonly seconds: number }
-  | { readonly kind: "descend" };
+  | { readonly kind: "battle"; readonly seconds: number };
 
 export interface StoryEntry {
   readonly id: string;
@@ -37,18 +38,11 @@ export const STORY_LOOK = {
   cutRatio: 0.82,
   cutMin: 0.06,
   zoomSeconds: 3,
-  /** Self-play: steps per second at the start, seconds per e-fold of that rate, and steps per frame. */
-  descendRate: 1.2,
-  descendGrowth: 2,
-  descendBurst: 400,
-  /** Whole last terms falling per second once the counter outgrows exact numbers, and seconds on the dead hydra. */
-  drainRate: 12,
-  descendRest: 1.5,
+  /** Seconds within which the beats of a battle end. */
+  battleSeconds: 48,
   /** Window height shares where the hydra's frame starts and ends. */
   top: 0.08,
   floor: 0.6,
-  /** Ends the story hydra may draw before deep levels fold. */
-  cap: 160,
   /** Pointer reach around a head, in head radii and at least in pixels. */
   reach: 1.6,
   reachPx: 14,
@@ -80,18 +74,19 @@ function directive(body: string, line: number): Beat {
     case "ordinal":
       return { kind: "ordinal", on: a !== "off" };
     case "count":
-      return { kind: "count" };
+      return { kind: "count", on: a !== "off" };
     case "cut":
       return { kind: "cut", times: a === undefined ? 1 : Math.floor(number(a, line, 1)) };
     case "wait":
+      if (a === "battle") return { kind: "wait", until: a, share: b === undefined ? 1 : Math.min(1, number(b, line)) };
       if (a !== undefined && a !== "cut") fail(line, `unknown wait "${a}"`);
-      return { kind: "wait", cut: a === "cut" };
+      return { kind: "wait", until: a ?? "click" };
     case "hold":
       return { kind: "hold", seconds: number(a, line) };
     case "zoom":
       return { kind: "zoom", factor: number(a, line, 1e-6), seconds: b === undefined ? STORY_LOOK.zoomSeconds : number(b, line) };
-    case "descend":
-      return { kind: "descend" };
+    case "battle":
+      return { kind: "battle", seconds: a === undefined ? STORY_LOOK.battleSeconds : number(a, line, 1) };
     default:
       return fail(line, `unknown directive "[${body}]"`);
   }
