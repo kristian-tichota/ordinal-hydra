@@ -20,6 +20,8 @@ const FADE_S = 0.14;
 export const COUNT_PAD = 28;
 const FIT_W = 620;
 const FIT_PAD = 20;
+const SOLO_GAP = 24;
+const SOLO_CAP = 0.62;
 const TOKEN = 22;
 const TOKEN_INSET = 46;
 const GLYPH = 1.45;
@@ -173,7 +175,7 @@ export class DuelStage {
     box.style.left = `${v.x}px`;
     box.style.width = `${v.w}px`;
     this.room = v.w - COUNT_PAD;
-    const top = Math.min(v.y + v.h * 0.52, Math.max(v.y, box.getBoundingClientRect().bottom));
+    const top = Math.min(v.y + v.h * (this.solo ? SOLO_CAP : 0.52), Math.max(v.y, box.getBoundingClientRect().bottom + (this.solo ? SOLO_GAP : 0)));
     this.stageTop = top;
     const h = Math.max(120, v.y + v.h - top);
     const f = this.fronds;

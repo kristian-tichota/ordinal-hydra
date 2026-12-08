@@ -189,6 +189,8 @@ export class DuelShow extends DuelBeats {
     this.judged = over || this.lesson || this.solo;
     this.midFrom = -1;
     this.midDone = false;
+    this.fallFrom = -1;
+    this.midBeats = 0;
     this.paused = this.stopped = false;
     this.stopAt = null;
     this.lone = null;

@@ -39,8 +39,10 @@ const QUIET_S = 0.07;
 const LOUD_RATE = 4;
 const CLIMB = 4;
 const LESSON_REST_S = 0.5;
-const SOLO_CLOSE_S = 9;
+const SOLO_CLOSE_S = 16;
 const SOLO_CLOSE_RATE = 1.5;
+const SOLO_FALL_S = 10;
+const SOLO_SLOW_ROWS = 4;
 
 /** Runs duel beats at a fitting rate, resolves each, then finishes and ends the duel. */
 export class DuelBeats extends DuelBoard {
@@ -88,6 +90,10 @@ export class DuelBeats extends DuelBoard {
   /** Seconds into a solo duel at which the smaller runs began to fall whole, −1 before, and whether they are gone. */
   protected midFrom = -1;
   protected midDone = false;
+  /** Seconds into a solo duel at which root copies began falling singly, −1 before. */
+  protected fallFrom = -1;
+  /** Beats a solo duel has played since the smaller runs began to fall whole. */
+  protected midBeats = 0;
   /** Whether the duel stops after the running beat, its clock still, until released. */
   paused = false;
   /** Stops the duel after the beat whose counter meets this test, then clears; null never stops. */
@@ -235,7 +241,7 @@ export class DuelBeats extends DuelBoard {
     this.flipped = false;
   }
 
-  /** Paces a solo duel at the base rate, except once: from the first beat past exact counters until one root run is left, the smaller runs fall whole, faster and faster; the closing runs at a brisker fixed rate. */
+  /** Paces a solo duel: whole runs, then single root copies, fall faster and faster. */
   private pace(): void {
     const plan = this.plan;
     const n = plan.battle.n;
@@ -243,12 +249,24 @@ export class DuelBeats extends DuelBoard {
     const now = this.elapsed / 1000;
     if (this.midFrom < 0 && runs > 1 && !(n.isFinite() && n.lte(EXACT))) this.midFrom = now;
     else if (this.midFrom >= 0 && runs < 2) this.midDone = true;
+    if (this.midDone && this.fallFrom < 0 && runs === 1 && this.lone && plan.battle.ord[0].coef < this.lone.coef - 1) this.fallFrom = now;
+    if (this.fallFrom >= 0) {
+      plan.level = FULL;
+      plan.most = 1;
+      const left = runs === 1 ? plan.battle.ord[0].coef : 0;
+      this.rate = paceRate(left * SWEEP_S, Math.max(MIN_LEFT_S, this.fallFrom + SOLO_FALL_S - now), SOLO_FALL_S);
+      return;
+    }
     if (this.midFrom < 0 || this.midDone) {
       plan.level = FULL;
       this.rate = this.midDone ? SOLO_CLOSE_RATE : 1;
       return;
     }
     plan.level = WHOLE;
+    if (this.midBeats++ < SOLO_SLOW_ROWS) {
+      this.rate = 1;
+      return;
+    }
     const end = this.endAt - SOLO_CLOSE_S;
     this.rate = paceRate((runs - 1) * SWEEP_S, Math.max(MIN_LEFT_S, end - now), Math.max(1, end - this.midFrom));
   }

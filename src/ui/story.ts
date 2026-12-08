@@ -1,8 +1,10 @@
+import "katex/dist/katex.min.css";
 import { type Aim, STORY, STORY_LOOK, type StoryEntry } from "../config/story";
 import type { State } from "../game/state";
 import { StoryWatch, opening } from "../game/story";
+import { reducedMotion } from "../view/anim";
 import { type StoryStage, regrowthOf } from "../view/story";
-import { button, h, setClass, setHtml, setShown } from "./dom";
+import { button, h, setClass, setHtml, setShown, setText } from "./dom";
 import { debugShown } from "./pages/debug";
 
 const IDLE = 0;
@@ -14,6 +16,47 @@ const CLOSING = 5;
 const BATTLE = 6;
 const CLOSE_S = 0.6;
 const ON = "story-on";
+const GO_ON = "Click or press Enter to continue";
+const CUT_HINT: Record<Aim, string> = { any: "Click a head to cut it", mark: "Click the marked head to cut it", plain: "Click a head without a mark to cut it" };
+const STOP = /[.!?…]/;
+const PAUSE = /[,;:—]/;
+
+/** Staggers each character's fade and each formula's sweep; returns the reveal's seconds. */
+function typeOut(root: HTMLElement): number {
+  const L = STORY_LOOK;
+  let t = 0;
+  let owed = 0;
+  const walk = (node: Node): void => {
+    for (const kid of [...node.childNodes]) {
+      if (kid instanceof HTMLElement && kid.classList.contains("tx-m")) {
+        const shown = kid.classList.contains("tx-d");
+        const d = Math.max(shown ? L.mathMin : L.typeFade, (kid.querySelector(".katex-html")?.textContent?.length ?? 0) / L.typeRate);
+        t += owed;
+        kid.style.animationDelay = `${t.toFixed(3)}s`;
+        kid.style.animationDuration = `${d.toFixed(3)}s`;
+        t += d;
+        owed = shown ? L.sentenceStop : 0;
+      } else if (kid.nodeType === Node.TEXT_NODE) {
+        const chars = [...(kid.textContent ?? "")];
+        const out = document.createDocumentFragment();
+        chars.forEach((ch, i) => {
+          if (ch.trim() === "") return out.append(ch);
+          t += owed;
+          const c = h("span", "tx-c", ch);
+          c.style.animationDelay = `${t.toFixed(3)}s`;
+          out.append(c);
+          t += 1 / L.typeRate;
+          const end = i + 1 >= chars.length || chars[i + 1]!.trim() === "";
+          owed = !end ? 0 : STOP.test(ch) ? L.sentenceStop : PAUSE.test(ch) ? L.clauseStop : 0;
+        });
+        kid.replaceWith(out);
+      } else walk(kid);
+    }
+  };
+  root.style.setProperty("--fade", `${L.typeFade}s`);
+  walk(root);
+  return t + L.typeFade;
+}
 
 /** Plays a story entry full screen: paragraphs, directives, and waits for the reader. */
 export class StoryPlayer {
@@ -23,6 +66,9 @@ export class StoryPlayer {
   private readonly picture = h("div", "duel story-battle story-picture");
   private readonly pictureCount = h("div", "count");
   private readonly more = h("span", "story-more");
+  /** Seconds the shown paragraph still takes to appear, and whether the reader sped it up. */
+  private typing = 0;
+  private hurried = false;
   private entry: StoryEntry | null = null;
   private at = 0;
   private wait = IDLE;
@@ -39,6 +85,7 @@ export class StoryPlayer {
   private aiming = false;
   /** Whether a battle ran at the last refresh. */
   private fought = false;
+  private readonly battleCount: HTMLElement | null;
 
   constructor(
     private readonly stage: StoryStage,
@@ -48,6 +95,7 @@ export class StoryPlayer {
     const skip = button("Skip", () => this.finish(), "story-skip", "Skip (Esc)");
     this.root.hidden = true;
     battle.classList.add("story-battle");
+    this.battleCount = battle.querySelector<HTMLElement>(".count");
     this.picture.append(this.pictureCount);
     this.root.append(skip, battle, this.picture, this.info, this.text, this.more);
     this.root.addEventListener("pointermove", () => this.stage.wake());
@@ -55,6 +103,7 @@ export class StoryPlayer {
       this.stage.wake();
       if (e.target === skip) return;
       if (this.wait === CUT && this.stage.cutAt(e.clientX, e.clientY, this.aim)) this.resume();
+      else if (this.typing > 0) this.hurry();
       else if (this.wait === CLICK) this.resume();
     });
     window.addEventListener(
@@ -66,7 +115,9 @@ export class StoryPlayer {
         this.stage.wake();
         if (e.repeat) return;
         if (e.key === "Escape") this.finish();
-        else if ((e.code === "Space" || e.code === "Enter") && this.wait === CLICK) this.resume();
+        else if (e.code !== "Space" && e.code !== "Enter") return;
+        else if (this.typing > 0) this.hurry();
+        else if (this.wait === CLICK) this.resume();
       },
       { capture: true },
     );
@@ -82,13 +133,15 @@ export class StoryPlayer {
     this.at = 0;
     this.wait = IDLE;
     this.answered = true;
+    this.typing = 0;
+    this.pictureCount.style.fontSize = "";
     this.ordinal = this.counter = this.count = false;
     this.stage.clear();
     this.stage.wake();
     this.stage.setCounter(0);
     this.stage.law = regrowthOf("n");
     this.stage.layer.visible = true;
-    setHtml(this.text, "");
+    this.text.innerHTML = "";
     setClass(this.text, "shown", false);
     setClass(this.root, "closing", false);
     this.refresh();
@@ -103,6 +156,8 @@ export class StoryPlayer {
     if (this.stage.battling !== this.fought) this.refresh();
     const aiming = this.wait === CUT && this.stage.aimAt(pointerX, pointerY, this.aim) >= 0;
     if (aiming !== this.aiming) setClass(this.root, "aim", (this.aiming = aiming));
+    if (this.typing > 0 && (this.typing -= dt) <= 0) this.refresh();
+    if (this.wait === HOLD && this.typing > 0) return;
     if (this.wait === HOLD || this.wait === CLOSING) {
       this.timer -= dt;
       if (this.timer > 0) return;
@@ -136,7 +191,7 @@ export class StoryPlayer {
     this.wait = CLOSING;
     this.timer = CLOSE_S;
     setClass(this.root, "closing", true);
-    setShown(this.more, false);
+    setClass(this.more, "shown", false);
     document.body.classList.remove(ON);
     this.done(e);
   }
@@ -147,6 +202,18 @@ export class StoryPlayer {
     this.root.hidden = true;
     this.stage.layer.visible = false;
     this.stage.clear();
+  }
+
+  /** Plays the rest of the shown paragraph's reveal faster; a second call ends it. */
+  private hurry(): void {
+    const k = STORY_LOOK.typeSkip;
+    for (const a of this.text.getAnimations({ subtree: true })) {
+      if (this.hurried) a.finish();
+      else a.playbackRate = k;
+    }
+    this.typing = this.hurried ? 0 : this.typing / k;
+    this.hurried = true;
+    if (this.typing === 0) this.refresh();
   }
 
   private resume(): void {
@@ -175,7 +242,9 @@ export class StoryPlayer {
           setClass(this.text, "shown", false);
           // Workaround: a forced reflow restarts the fade for the new paragraph.
           void this.text.offsetWidth;
-          setHtml(this.text, b.html);
+          this.text.innerHTML = b.html;
+          this.typing = reducedMotion() ? 0 : typeOut(this.text);
+          this.hurried = false;
           setClass(this.text, "shown", true);
           this.answered = false;
           break;
@@ -227,6 +296,7 @@ export class StoryPlayer {
   }
 
   private refresh(): void {
+    if (this.fought && !this.stage.battling && this.battleCount) this.pictureCount.style.fontSize = getComputedStyle(this.battleCount).fontSize;
     this.fought = this.stage.battling;
     const parts: string[] = [];
     const shown = this.stage.shown && !this.stage.battling;
@@ -238,7 +308,9 @@ export class StoryPlayer {
     setHtml(this.pictureCount, picture);
     setShown(this.picture, picture !== "");
     this.stage.reserve(picture ? this.picture.getBoundingClientRect().bottom + STORY_LOOK.reserveGap : 0);
-    setShown(this.more, this.wait === CLICK);
+    const hint = this.typing > 0 ? "" : this.wait === CLICK ? GO_ON : this.wait === CUT ? CUT_HINT[this.aim] : "";
+    if (hint) setText(this.more, hint);
+    setClass(this.more, "shown", hint !== "");
     this.stage.paused = this.wait === CLICK;
   }
 }

@@ -1,3 +1,4 @@
+import katex from "katex";
 import manuscript from "./story.md?raw";
 
 /** Regrowth law of a scene: the counter, the root heads, or a constant. */
@@ -47,31 +48,54 @@ export const STORY_LOOK = {
   /** Seconds between an unlock in play and its interlude. */
   delay: 1.2,
   /** Seconds of the first automatic cut, the factor per later cut, and the floor. */
-  cutFirst: 0.9,
-  cutRatio: 0.82,
-  cutMin: 0.06,
+  cutFirst: 1.6,
+  cutRatio: 0.9,
+  cutMin: 0.14,
+  /** Speed of the hydra's growth and of a battle against the game's. */
+  pace: 0.5,
+  /** Reveal rate in characters per second, fade seconds, and stops after sentences and clauses. */
+  typeRate: 60,
+  typeFade: 0.2,
+  sentenceStop: 0.4,
+  clauseStop: 0.15,
+  /** Least seconds of a displayed formula's reveal, and the speed-up a click gives. */
+  mathMin: 0.6,
+  typeSkip: 10,
   zoomSeconds: 3,
   /** Depth levels counted as a hydra's tip, and the frame share a tip zoom gives them. */
   tipDepth: 3,
   tipShare: 0.5,
   /** Counter cap for regrowth on the interlude stage, so copies past it are not drawn. */
   cutCap: 64,
-  /** Seconds within which the beats of a battle end. */
-  battleSeconds: 36,
+  /** Battle seconds, at the battle's pace, within which its beats end. */
+  battleSeconds: 56,
   /** Window height shares where the hydra's frame starts and ends, and the least it keeps below a reserved top. */
   top: 0.08,
-  floor: 0.6,
+  floor: 0.595,
   minFrame: 0.24,
   /** Window height share below which a zoomed hydra is clipped, above the text. */
   clipFloor: 0.66,
   /** Pixels between a counter picture and the hydra's frame below it. */
-  reserveGap: 16,
+  reserveGap: 32,
   /** Pointer reach around a head, in head radii and at least in pixels. */
   reach: 1.6,
   reachPx: 14,
 } as const;
 
 const FLAG = /^yes$/i;
+const MATH = /\$\$([\s\S]+?)\$\$|\$([^$]+)\$/g;
+
+/** Typesets `$$display$$` and `$inline$` TeX in a paragraph, each wrapped for the reveal. */
+export function typeset(text: string, line = 0): string {
+  return text.replace(MATH, (_, display: string | undefined, inline: string | undefined) => {
+    try {
+      const html = katex.renderToString((display ?? inline)!.trim(), { displayMode: display !== undefined, throwOnError: true });
+      return `<span class="tx-m${display !== undefined ? " tx-d" : ""}">${html}</span>`;
+    } catch (e) {
+      return fail(line, `bad formula: ${(e as Error).message}`);
+    }
+  });
+}
 
 function fail(line: number, text: string): never {
   throw new Error(`Story line ${line}: ${text}`);
@@ -147,7 +171,7 @@ export function parseStory(text: string): StoryEntry[] {
     const beats: Beat[] = [];
     let para: string[] = [];
     const flush = (): void => {
-      if (para.length > 0) beats.push({ kind: "say", html: para.join(" ") });
+      if (para.length > 0) beats.push({ kind: "say", html: typeset(para.join(" "), i) });
       para = [];
     };
     for (; i < lines.length && !lines[i]!.startsWith("## "); i++) {

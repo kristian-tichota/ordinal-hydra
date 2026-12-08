@@ -17,8 +17,9 @@ Gates: `start` (the opening), `markup`, `boost`, `challenge`, `manifold`, `aleph
 
 ## Body
 
-- Text lines form a paragraph. One paragraph shows at a time; the next one replaces it. Text MAY contain `<sup>`, `<sub>`, and `<i>`.
-- A blank line ends a block. After a block that showed text, the scene waits until the reader clicks or presses Space, unless a `[wait]` or `[wait cut]` already ended the block.
+- Text lines form a paragraph. One paragraph shows at a time; the next one replaces it. Text MAY contain `<sup>`, `<sub>`, `<i>`, inline TeX `$…$`, and display TeX `$$…$$`.
+- A paragraph appears character by character, with short stops after sentences and clauses; a formula sweeps in from the left. A click, Space, or Enter plays the rest faster.
+- A blank line ends a block. After a block that showed text, the scene waits until the reader clicks or presses Space or Enter, unless a `[wait]` or `[wait cut]` already ended the block. A faint line under the text names the awaited action.
 - The end of the entry waits the same way, then the interface returns.
 
 | Directive | Effect |
@@ -32,9 +33,9 @@ Gates: `start` (the opening), `markup`, `boost`, `challenge`, `manifold`, `aleph
 | `[wait]`, `[wait cut]`, `[wait cut mark]` | Waits for a click, or for the reader to cut a head or a marked head. |
 | `[wait fall]` | Waits for the reader to cut a head of an unmarked branch; those branches then fall at once. The counter becomes the one they die at, drawn as powers of ten above the hydra; marked branches stay. |
 | `[wait battle tower]`, `[wait battle]` | Lets the battle run until its counter first reaches a mark, then stands it still until the next click; `[wait battle]` waits until it shows its final counter. Marks: `counter 128` (a value), `tower`, `chain`, `arrows 10`, `layers 2` (a picture of at least that size). |
-| `[hold 2]` | Waits 2 seconds. |
+| `[hold 2]` | Waits 2 seconds after the paragraph has appeared. |
 | `[zoom 0.01 20]`, `[zoom tip 5]` | Zooms to 1 % over 20 seconds about the hydra's centre, or over 5 seconds onto its deepest heads (into an endless nest it dives without end); `[zoom 1]` returns. |
-| `[battle]`, `[battle 46]` | The plain hydra changes into its Arena pose and fights itself by the Arena's frond rules without an opponent, its beats ending within 46 seconds (default 36). Beats play at the base rate, except one stretch: from the first beat past exact counters until one root run is left, the smaller runs fall whole, faster and faster. The counter is drawn as a power of two, a tower of tens, a chain of towers, Knuth arrows, and Graham-like layers, one layer for each fallen copy of the root run. The scene continues during the battle; while it waits for a click, the battle stops after its running beat or holds its final counter. The hydra returns dead; its final counter stays drawn above it while the counter is shown. |
+| `[battle]`, `[battle 60]` | The plain hydra changes into its Arena pose and fights itself by the Arena's frond rules without an opponent, its beats ending within 60 battle seconds (default 50). Story battles and growth run at half the game's speed. Beats play at the base rate, except two stretches: from the first beat past exact counters until one root run is left, the smaller runs fall whole, faster and faster; once a second copy of that run has opened, the rest fall one by one, faster and faster. The counter is drawn as a power of two, a tower of tens, a chain of towers, Knuth arrows, and Graham-like layers, one layer for each fallen copy of the root run; a run too long to show recedes out of sight. The scene continues during the battle; while it waits for a click, the battle stops after its running beat or holds its final counter. The hydra returns dead; its final counter stays drawn above it while the counter is shown. |
 
 ## Play Rules
 

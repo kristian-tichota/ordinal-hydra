@@ -79,6 +79,8 @@ export class Plan {
   literal = false;
   /** Whether the last beat cut one copy, and whether that copy was a successor neck. */
   single = false;
+  /** Copies a sweep drops at most; Infinity drops whole runs. */
+  most = Infinity;
   stumped = false;
   /** Sound pitch class of the last beat. */
   pitch = 0;
@@ -113,6 +115,7 @@ export class Plan {
     this.reached = false;
     this.won = null;
     this.level = FULL;
+    this.most = Infinity;
     this.count = 0;
     this.stalls = 0;
     this.unfold.reset();
@@ -152,6 +155,7 @@ export class Plan {
     this.won = from.won;
     this.lifted = from.lifted;
     this.level = from.level;
+    this.most = from.most;
     this.literal = from.literal;
     this.count = from.count;
     this.stalls = from.stalls;
@@ -332,7 +336,7 @@ export class Plan {
     for (let i = 0; i < count && !this.reached && !this.battle.collapsed && this.battle.ord.length > 0; i++) {
       const b = this.battle;
       const runs = this.terms(b).length;
-      this.battle = this.unfold.sweep(b, this.rules, this.fighter, this.target);
+      this.battle = this.unfold.sweep(b, this.rules, this.fighter, this.target, this.most);
       this.mark(b, this.battle);
       this.arrive();
       if (!this.fighter.canopy && this.terms(this.battle).length >= runs) break;

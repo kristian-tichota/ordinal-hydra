@@ -88,6 +88,7 @@ export class HydraScene {
 
   constructor(tex: Textures) {
     this.view = new HydraView(tex);
+    this.view.pace = STORY_LOOK.pace;
     this.frame.addChild(this.view.world);
     this.nest = new Nest(tex, this.view.headShapes);
     this.frame.addChild(this.nest.layer);
