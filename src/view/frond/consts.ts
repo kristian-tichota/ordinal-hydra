@@ -10,7 +10,7 @@ export const CLEAR = 8;
 export const WILT = 9;
 export const SOW = 10;
 
-export const DUR = [0, 0.62, 1.05, 0.85, 1.25, 1.15, 2.5, 0.75, 1.85, 2.3, 0];
+export const DUR = [0, 0.62, 1.05, 0.85, 1.25, 1.15, 3.2, 0.75, 1.85, 2.3, 0];
 export const HIT = [0.28, 0.28, 0.24, 0.24, 0.22, 0.16, 0.08, 0.24, 0.25, 0.1, 0];
 export const FLIP = [0, 0.28, 0.24, 0.24, 0.22, 0.55, 0.96, 0.55, 0.6, 0.1, 0];
 export const BARE_SWEEP = 1;
@@ -62,7 +62,7 @@ export const FALL_Y = 44;
 export const FALL_SPIN = 1.25;
 export const GHOST = 0.28;
 export const RUSH_FRONDS = 9;
-export const RUSH_BLUR = 16.5;
+export const RUSH_BLUR = SHOWN;
 export const SLASH_ARC = 1.02;
 export const SLASH_R = 35;
 export const SLASH_W = 4.2;

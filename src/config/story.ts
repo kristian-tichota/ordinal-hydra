@@ -7,10 +7,13 @@ export type StoryLaw = "n" | "root" | number;
 /** Heads a reader's cut may take: any head, a marked head, or a head of an unmarked branch, which makes those branches fall at once. */
 export type Aim = "any" | "mark" | "plain";
 
-/** Battle counter stages in order: a value, then pictures of a tower, a chain of towers, arrows, layers. */
-export const MARKS = ["counter", "tower", "chain", "arrows", "layers"] as const;
+/** Battle stop stages in order: beat index, counter value, tower, chain, arrows, layers. */
+export const MARKS = ["beat", "counter", "tower", "chain", "arrows", "layers"] as const;
 
-/** A battle moment: the counter reaching a value, or its picture first showing a stage of at least a size. */
+/** Rule highlight extent: cut head only, with copied branch, or with anchor. */
+export type HighlightStage = "head" | "copy" | "all";
+
+/** Battle stop condition by beat index, counter value, or counter picture stage. */
 export interface BattleMark {
   readonly stage: (typeof MARKS)[number];
   readonly at: number;
@@ -24,6 +27,7 @@ export type Beat =
   | { readonly kind: "counter"; readonly n: number | null }
   | { readonly kind: "ordinal"; readonly on: boolean }
   | { readonly kind: "count"; readonly on: boolean }
+  | { readonly kind: "highlight"; readonly leaf: number | null; readonly stage: HighlightStage }
   | { readonly kind: "cut"; readonly times: number }
   | { readonly kind: "wait"; readonly until: "click" | "cut"; readonly aim: Aim }
   | { readonly kind: "wait"; readonly until: "battle"; readonly mark: BattleMark | null }
@@ -68,7 +72,7 @@ export const STORY_LOOK = {
   /** Counter cap for regrowth on the interlude stage, so copies past it are not drawn. */
   cutCap: 64,
   /** Battle seconds, at the battle's pace, within which its beats end. */
-  battleSeconds: 56,
+  battleSeconds: 68,
   /** Window height shares where the hydra's frame starts and ends, and the least it keeps below a reserved top. */
   top: 0.08,
   floor: 0.595,
@@ -128,6 +132,13 @@ function directive(body: string, line: number): Beat {
       return { kind: "ordinal", on: a !== "off" };
     case "count":
       return { kind: "count", on: a !== "off" };
+    case "highlight": {
+      if (a === "off") return { kind: "highlight", leaf: null, stage: "all" };
+      const leaf = a === undefined ? 0 : Math.floor(number(a, line, 1));
+      const stage = b ?? "all";
+      if (stage !== "head" && stage !== "copy" && stage !== "all") fail(line, `unknown highlight "${stage}"`);
+      return { kind: "highlight", leaf, stage };
+    }
     case "cut":
       return { kind: "cut", times: a === undefined ? 1 : Math.floor(number(a, line, 1)) };
     case "wait":

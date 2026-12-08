@@ -1,18 +1,22 @@
-import { Container, Graphics } from "pixi.js";
+import { BitmapText, Container, Graphics, NineSliceSprite } from "pixi.js";
 import { sound } from "../../audio/sound";
-import { VIEW } from "../../config";
-import { type Aim, STORY_LOOK, type StoryLaw } from "../../config/story";
-import { dummyTerm, strike } from "../../game/dummy";
+import { ROLE, SOLARIZED, VIEW } from "../../config";
+import { type Aim, type HighlightStage, STORY_LOOK, type StoryLaw } from "../../config/story";
+import { copiesOf, dummyTerm, strike } from "../../game/dummy";
 import { type Regrowth, type Strength, evaluate, prepare, strengthHtml } from "../../math/battle";
 import { type Hy, chainTo, maxLabel, ordOf, parse, termOf } from "../../math/cut";
 import type { PNode } from "../../math/psi";
 import type { Box } from "../../ui/contract";
 import { reducedMotion } from "../anim";
 import { HydraView } from "../hydra";
-import { clamp01, smoother } from "../num";
-import type { Textures } from "../textures";
+import { BENDS, Figure } from "../muster/figure";
+import { clamp01, mix, smoother } from "../num";
+import { PILL_RADIUS, type Textures } from "../textures";
 import { TreeBuf, buildPsi } from "../tree";
 import { Nest } from "./nest";
+
+const TAG_SCALE = 0.68;
+const TAG_PAD = 8;
 
 /** Returns the regrowth of a scene law. */
 export function regrowthOf(law: StoryLaw): Regrowth {
@@ -56,6 +60,20 @@ export class HydraScene {
   private readonly frame = new Container();
   /** Keeps a zoomed hydra off the counter picture and the text. */
   private readonly clip = new Graphics();
+  private readonly under = new Graphics();
+  private readonly over = new Container();
+  private readonly overGfx = new Graphics();
+  private readonly tag = new Container();
+  private readonly tagPill: NineSliceSprite;
+  private readonly tagText: BitmapText;
+  private tagKey = "";
+  private readonly inBranch = new Uint8Array(VIEW.maxNodes);
+  private readonly highlightFig = new Figure();
+  private markLeaf: number | null = null;
+  private markStage: HighlightStage = "all";
+  private hoverHead = -1;
+  private preview = false;
+  private dark = false;
   /** Endless nesting that a mark cut past the drawn copies leaves. */
   private readonly nest: Nest;
   protected readonly view: HydraView;
@@ -89,7 +107,16 @@ export class HydraScene {
   constructor(tex: Textures) {
     this.view = new HydraView(tex);
     this.view.pace = STORY_LOOK.pace;
-    this.frame.addChild(this.view.world);
+    this.tagPill = new NineSliceSprite({ texture: tex.pill, leftWidth: PILL_RADIUS, rightWidth: PILL_RADIUS, topHeight: PILL_RADIUS, bottomHeight: PILL_RADIUS });
+    this.tagPill.pivot.set(0, PILL_RADIUS);
+    this.tagPill.scale.set(TAG_SCALE);
+    this.tagText = new BitmapText({ text: "", style: { fontFamily: "sans-serif", fontSize: 14, fontWeight: "800", fill: 0xffffff } });
+    this.tagText.anchor.set(0, 0.5);
+    this.tagText.position.set(TAG_PAD, 0);
+    this.tag.addChild(this.tagPill, this.tagText);
+    this.tag.visible = false;
+    this.over.addChild(this.overGfx, this.tag);
+    this.frame.addChild(this.under, this.view.world, this.over);
     this.nest = new Nest(tex, this.view.headShapes);
     this.frame.addChild(this.nest.layer);
     this.layer.addChild(this.frame, this.clip);
@@ -107,6 +134,7 @@ export class HydraScene {
   }
 
   setTheme(dark: boolean): void {
+    this.dark = dark;
     this.view.setTheme(dark);
     this.nest.setTheme(dark);
   }
@@ -146,6 +174,8 @@ export class HydraScene {
   /** Shows the hydra of a spec in cut notation. */
   show(spec: string): void {
     this.hydra = parse(spec);
+    this.markLeaf = null;
+    this.hoverHead = -1;
     this.unnest();
     this.rebuild();
   }
@@ -153,8 +183,31 @@ export class HydraScene {
   /** Clears the stage and its zoom. */
   clear(): void {
     this.hydra = null;
+    this.markLeaf = null;
+    this.hoverHead = -1;
+    this.preview = false;
+    this.under.clear();
+    this.overGfx.clear();
+    this.tag.visible = false;
     this.unnest();
     this.zoom = this.from = this.to = this.t = this.peak = 1;
+  }
+
+  /** Highlights the regrowth rule on a 1-based leaf (0 for rightmost), or clears with null. */
+  highlight(leaf: number | null, stage: HighlightStage = "all"): void {
+    if (leaf !== null) this.preview = true;
+    this.markLeaf = leaf;
+    this.markStage = stage;
+  }
+
+  /** Tracks the hovered plain head during an awaited cut; pass NaN to clear. */
+  hover(x: number, y: number, aim: Aim): void {
+    if (!this.preview || aim !== "any" || Number.isNaN(x)) {
+      this.hoverHead = -1;
+      return;
+    }
+    const i = this.headAt(x, y);
+    this.hoverHead = i > 0 && this.nodes[i]?.label === 0 ? i : -1;
   }
 
   private unnest(): void {
@@ -310,6 +363,164 @@ export class HydraScene {
     const lx = this.cx + (pointerX - this.px) / this.zoom;
     const ly = this.cy + (pointerY - this.py) / this.zoom;
     this.view.update(dt, this.time, lx, ly);
+    this.drawHighlight();
+  }
+
+  private leafIndex(leaf: number): number {
+    if (!this.mapped) return -1;
+    const buf = this.buf;
+    let found = -1;
+    let count = 0;
+    for (let i = 1; i < buf.count; i++) {
+      if (buf.kids[i] !== 0) continue;
+      count++;
+      found = i;
+      if (leaf > 0 && count === leaf) return i;
+    }
+    return leaf === 0 ? found : -1;
+  }
+
+  private setTag(text: string, pillTint: number, textTint: number): number {
+    const key = `${text}|${pillTint}|${textTint}`;
+    if (key !== this.tagKey) {
+      this.tagKey = key;
+      this.tagText.text = text;
+      this.tagText.tint = textTint;
+      this.tagPill.tint = pillTint;
+      this.tagPill.width = (this.tagText.width + TAG_PAD * 2) / TAG_SCALE;
+    }
+    this.tag.visible = true;
+    return this.tagPill.width * TAG_SCALE;
+  }
+
+  private drawHighlight(): void {
+    const under = this.under;
+    const over = this.overGfx;
+    under.clear();
+    over.clear();
+    this.tag.visible = false;
+    const root = this.hydra;
+    if (!root || !this.mapped || this.nest.active || this.view.world.alpha < 0.05) return;
+    const idx = this.hoverHead >= 0 ? this.hoverHead : this.markLeaf !== null ? this.leafIndex(this.markLeaf) : -1;
+    const stage: HighlightStage = this.hoverHead >= 0 ? "all" : this.markStage;
+    if (idx <= 0 || this.nodes[idx]?.label !== 0) return;
+    const { view, buf, dark } = this;
+    const hs = view.slotOf(idx);
+    if (hs < 0) return;
+    const parent = buf.parent[idx];
+    const bare = parent === 0;
+    const anchor = bare ? -1 : buf.parent[parent];
+    const pulse = reducedMotion() ? 1 : 1 + 0.05 * Math.sin(this.time * 4.2);
+
+    if (!bare && (stage === "copy" || stage === "all")) {
+      const blue = dark ? mix(SOLARIZED.blue, 0xffffff, 0.25) : SOLARIZED.blue;
+      const mark = this.inBranch;
+      mark.fill(0, 0, buf.count);
+      mark[parent] = 1;
+      for (let k = parent + 1; k < buf.count; k++) if (k !== idx && mark[buf.parent[k]]) mark[k] = 1;
+      const fig = this.highlightFig;
+      view.pose(fig);
+      for (let k = parent; k < buf.count; k++) {
+        if (!mark[k]) continue;
+        const s = view.slotOf(k);
+        if (s < 0) continue;
+        const x = view.slotScreenX(s);
+        const y = view.slotScreenY(s);
+        const r = Math.max(6, view.slotRadius(s));
+        const ring = buf.kids[k] === 0 ? r * 1.48 + 3 : r + 4.5;
+        const ps = view.slotOf(buf.parent[k]);
+        if (ps >= 0) {
+          const alpha = k === parent ? (dark ? 0.34 : 0.26) : dark ? 0.44 : 0.36;
+          this.strokeNeck(fig, view.slotScreenX(ps), view.slotScreenY(ps), x, y, k === parent ? 10 : 12, blue, alpha);
+        }
+        under.circle(x, y, ring + 5).fill({ color: blue, alpha: dark ? 0.28 : 0.18 });
+        under.circle(x, y, ring).fill({ color: blue, alpha: dark ? 0.46 : 0.34 });
+        over.circle(x, y, ring).stroke({ color: blue, alpha: 0.9, width: 2.2 });
+      }
+    }
+
+    const hx = view.slotScreenX(hs);
+    const hy = view.slotScreenY(hs);
+    const hr = Math.max(8, view.slotRadius(hs));
+    const hRing = (hr * 1.48 + 4) * pulse;
+    under.circle(hx, hy, hRing + 5).fill({ color: ROLE.foe, alpha: dark ? 0.28 : 0.2 });
+    over.circle(hx, hy, hRing).stroke({ color: ROLE.foe, alpha: 0.95, width: 3 });
+
+    if (stage !== "all") return;
+    if (bare) {
+      const w = this.setTag("+1", ROLE.hydra, SOLARIZED.base03);
+      const tx = this.pickTagX(idx, hx, hy, hRing + 10, w, true);
+      this.tag.position.set(tx, hy - hr * 0.35);
+      return;
+    }
+    const as = view.slotOf(anchor);
+    if (as < 0) return;
+    const ax = view.slotScreenX(as);
+    const ay = view.slotScreenY(as);
+    const ar = Math.max(anchor === 0 ? VIEW.bodyRadius * view.scale : view.slotRadius(as), 7);
+    const ringR = (ar + 7) * pulse;
+    under.circle(ax, ay, ringR + 8).fill({ color: SOLARIZED.yellow, alpha: dark ? 0.32 : 0.24 });
+    over.circle(ax, ay, ringR).stroke({ color: SOLARIZED.yellow, alpha: 0.95, width: 3.2 });
+    const copies = Math.min(copiesOf(this.law, this.n, root), STORY_LOOK.cutCap);
+    const w = this.setTag(`×${copies}`, SOLARIZED.yellow, SOLARIZED.base03);
+    const ps = view.slotOf(parent);
+    const preferRight = anchor === 0 || ps < 0 || view.slotScreenX(ps) <= ax + 4;
+    const ty = anchor === 0 ? ay + 2 : ay;
+    this.tag.position.set(this.pickTagX(anchor, ax, ty, ringR + 10, w, preferRight), ty);
+  }
+
+  private strokeNeck(fig: Figure, px: number, py: number, x: number, y: number, width: number, color: number, alpha: number): void {
+    const under = this.under;
+    let fi = -1;
+    for (let i = 1; i < fig.count; i++) {
+      const p = fig.parent[i]!;
+      if (p >= 0 && Math.abs(fig.x[i]! - x) < 1 && Math.abs(fig.y[i]! - y) < 1 && Math.abs(fig.x[p]! - px) < 1 && Math.abs(fig.y[p]! - py) < 1) {
+        fi = i;
+        break;
+      }
+    }
+    if (fi > 0 && fig.bent[fi]! > 0) {
+      const p = fig.parent[fi]!;
+      const x0 = fig.x[p]!;
+      const y0 = fig.y[p]!;
+      const dx = fig.x[fi]! - x0;
+      const dy = fig.y[fi]! - y0;
+      const len = Math.hypot(dx, dy);
+      if (len >= 1e-3) {
+        const nx = dy / len;
+        const ny = -dx / len;
+        const at = fi * BENDS * 3;
+        const b = fig.bends;
+        under.moveTo(x0 + dx * b[at]! + nx * b[at + 1]!, y0 + dy * b[at]! + ny * b[at + 1]!);
+        for (let k = 1; k < BENDS; k++) {
+          const c = at + k * 3;
+          under.lineTo(x0 + dx * b[c]! + nx * b[c + 1]!, y0 + dy * b[c]! + ny * b[c + 1]!);
+        }
+        under.stroke({ color, alpha, width, cap: "round", join: "round" });
+        return;
+      }
+    }
+    under.moveTo(px, py).lineTo(x, y).stroke({ color, alpha, width, cap: "round" });
+  }
+
+  private pickTagX(skip: number, ax: number, ay: number, gap: number, w: number, preferRight: boolean): number {
+    const clearance = (cx: number): number => {
+      let best = Infinity;
+      for (let k = 0; k < this.buf.count; k++) {
+        if (k === skip) continue;
+        const s = this.view.slotOf(k);
+        if (s < 0) continue;
+        const d = Math.hypot(this.view.slotScreenX(s) - cx, this.view.slotScreenY(s) - ay) - this.view.slotRadius(s);
+        if (d < best) best = d;
+      }
+      return best;
+    };
+    const rx = ax + gap;
+    const lx = ax - gap - w;
+    const rc = clearance(rx + w / 2);
+    const lc = clearance(lx + w / 2);
+    if (preferRight) return rc + 6 >= lc ? rx : lx;
+    return lc + 6 >= rc ? lx : rx;
   }
 
   /** Takes the hydra's visual centre as the zoom centre. */
@@ -361,6 +572,8 @@ export class HydraScene {
       const slot = this.view.slotOf(i);
       sound.play("cut", slot >= 0 ? this.px + (this.view.slotScreenX(slot) - this.cx) * this.zoom : Number.NaN);
     }
+    this.markLeaf = null;
+    this.hoverHead = -1;
     this.hydra = hit.hydra;
     this.n = hit.n;
     this.rebuild();

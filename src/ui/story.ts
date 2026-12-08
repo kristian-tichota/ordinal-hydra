@@ -152,6 +152,8 @@ export class StoryPlayer {
 
   update(dt: number, pointerX: number, pointerY: number): void {
     if (!this.entry) return;
+    if (this.wait === CUT) this.stage.hover(pointerX, pointerY, this.aim);
+    else this.stage.hover(Number.NaN, Number.NaN, "any");
     this.stage.update(dt, pointerX, pointerY);
     if (this.stage.battling !== this.fought) this.refresh();
     const aiming = this.wait === CUT && this.stage.aimAt(pointerX, pointerY, this.aim) >= 0;
@@ -263,6 +265,9 @@ export class StoryPlayer {
           break;
         case "count":
           this.count = b.on;
+          break;
+        case "highlight":
+          this.stage.highlight(b.leaf, b.stage);
           break;
         case "cut":
           this.cutsLeft = b.times;

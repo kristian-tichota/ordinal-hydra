@@ -154,6 +154,47 @@ describe("frond hydra", () => {
     expect(tower.bad).toBe(0);
     expect(Math.abs(tower.heads.length - drawn(fronds, 0).heads.length)).toBeLessThan(12);
   });
+
+  it("advances a single-copy sweep of a large stack by one copy rather than reeling six", () => {
+    const fronds = new Fronds();
+    fronds.sweep([{ exp: OMEGA, coef: 62 }], [{ exp: OMEGA, coef: 61 }]);
+    const frontLen = (t: number): number => {
+      const roots = drawn(fronds, t).lines.filter((l) => l[0] === 0 && l[1] === 0);
+      return Math.hypot(roots[roots.length - 1]![2], roots[roots.length - 1]![3]);
+    };
+    const samples = Array.from({ length: 25 }, (_, i) => frontLen(0.1 + (i / 24) * 0.72));
+    let drops = 0;
+    for (let i = 1; i < samples.length; i++) if (samples[i]! > samples[i - 1]! + 15) drops++;
+    expect(drops).toBe(0);
+    expect(samples[samples.length - 1]!).toBeLessThan(samples[0]!);
+  });
+
+  it("slides rush rows smoothly without vast start flash, midpoint snap, or non-chain overlap", () => {
+    const fronds = new Fronds();
+    const row = (k: number, coef: number): Term => ({ exp: nat(k), coef });
+    fronds.rush([{ exp: OMEGA, coef: 63 }, row(63, 63), row(62, 64)], [{ exp: OMEGA, coef: 63 }, row(63, 63), ...Array.from({ length: 59 }, (_, i) => row(61 - i, 63)), row(3, 64)], 62, 3);
+    const angles = (t: number): number[] =>
+      drawn(fronds, t)
+        .lines.filter((l) => l[0] === 0 && l[1] === 0)
+        .map((l) => Math.atan2(-l[3], l[2]));
+    const a = angles(0.25);
+    const b = angles(0.29);
+    const maxDiff = Math.max(...a.slice(0, Math.min(a.length, b.length)).map((v, i) => Math.abs(v - b[i]!)));
+    expect(maxDiff).toBeGreaterThan(0.01);
+
+    fronds.rush([{ exp: OMEGA, coef: 62 }, row(64, 1)], [{ exp: OMEGA, coef: 62 }, ...Array.from({ length: 9 }, (_, i) => row(12 - i, Infinity)), row(3, Infinity)], 64, 3, true);
+    const roots = (t: number): number => drawn(fronds, t).lines.filter((l) => l[0] === 0 && l[1] === 0).length;
+    expect(roots(0)).toBeLessThan(25);
+    expect(roots(0.06)).toBeGreaterThanOrEqual(roots(0));
+    expect(drawn(fronds, 0.06).bad + drawn(fronds, 0.25).bad).toBe(0);
+
+    fronds.rush([row(21, 4), row(20, 2)], [row(21, 4), ...Array.from({ length: 17 }, (_, i) => row(19 - i, 4)), row(3, 8)], 20, 3);
+    const rootWeight = (t: number): number =>
+      drawn(fronds, t)
+        .lines.filter((l) => l[0] === 0 && l[1] === 0)
+        .reduce((s, l) => s + l[7], 0);
+    expect(Math.abs(rootWeight(0.491) - rootWeight(0.489))).toBeLessThan(1.5);
+  });
 });
 
 describe("lesson openings and the collapse", () => {
