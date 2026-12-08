@@ -93,6 +93,10 @@ export function journalDialog(trigger: HTMLButtonElement, game: Game, state: () 
         continue;
       }
       if (b.kind !== "say") continue;
+      if (b.tutorial) {
+        if (nodes.length > 0) gap = true;
+        continue;
+      }
       if (gap) {
         nodes.push(h("hr", "journal-break"));
         gap = false;
@@ -101,6 +105,7 @@ export function journalDialog(trigger: HTMLButtonElement, game: Game, state: () 
       p.innerHTML = b.html;
       nodes.push(p);
     }
+    if (nodes.length === 0) nodes.push(h("p", "journal-empty", "Interactive interlude. Press Replay to view."));
     article.replaceChildren(...nodes);
     body.scrollTop = 0;
   };

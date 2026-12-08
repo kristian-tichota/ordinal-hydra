@@ -29,6 +29,7 @@ Gates: `start` (the opening), `markup`, `boost`, `challenge`, `manifold`, `aleph
 | `[counter 3]`, `[counter off]` | Sets and shows the counter n, or hides it. |
 | `[ordinal]`, `[ordinal off]` | Shows the hydra's ordinal under it, or hides it. |
 | `[count]`, `[count off]` | Adds the counter at which the hydra dies, from the duel engine, or removes it. |
+| `[tutorial]`, `[tutorial off]` | Marks tutorial paragraphs to omit from the Journal overview while keeping them in the played interlude. |
 | `[highlight 2 copy]`, `[highlight off]` | Highlights a head's regrowth rule (1-based leaf, optional `head`/`copy`/`all`) or clears it. Plain `[wait cut]` previews hovered heads once `[highlight]` has appeared. |
 | `[cut 12]` | Cuts 12 heads in the standard order, each faster than the last. Regrowth on the stage stops at 64 copies; a lone one-head mark cut past that nests without end instead, copy after copy, each smaller, vanishing at a point. |
 | `[wait]`, `[wait cut]`, `[wait cut mark]` | Waits for a click, or for the reader to cut a head or a marked head. |
