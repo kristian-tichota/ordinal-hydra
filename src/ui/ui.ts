@@ -159,6 +159,7 @@ export function buildUi(game: Game): Ui {
   tabs.close();
 
   return {
+    covered: () => journal.open,
     update: () => {
       const s = game.s;
       if (formatEpoch() !== epoch) {
