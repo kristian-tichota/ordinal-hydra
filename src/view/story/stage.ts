@@ -1,10 +1,10 @@
 import { Container, Graphics } from "pixi.js";
 import { sound } from "../../audio/sound";
 import { VIEW } from "../../config";
-import { STORY_LOOK, type StoryLaw } from "../../config/story";
+import { type Aim, STORY_LOOK, type StoryLaw } from "../../config/story";
 import { dummyTerm, strike } from "../../game/dummy";
 import { type Regrowth, type Strength, evaluate, prepare, strengthHtml } from "../../math/battle";
-import { type Hy, heads, maxLabel, ordOf, parse, termOf } from "../../math/cut";
+import { type Hy, chainTo, maxLabel, ordOf, parse, termOf } from "../../math/cut";
 import type { PNode } from "../../math/psi";
 import type { Box } from "../../ui/contract";
 import { reducedMotion } from "../anim";
@@ -228,34 +228,32 @@ export class HydraScene {
     return best;
   }
 
-  /** Returns the tree index of the head under a screen point, marked heads only when asked, or −1. */
-  aimAt(x: number, y: number, mark: boolean): number {
+  /** Returns the tree index of the head under a screen point that an aim allows, or −1. */
+  aimAt(x: number, y: number, aim: Aim): number {
     const i = this.headAt(x, y);
-    return i >= 0 && (!mark || this.nodes[i]!.label > 0) ? i : -1;
+    if (i < 0 || aim === "any") return i;
+    const h = this.nodes[i]!;
+    if (aim === "mark") return h.label > 0 ? i : -1;
+    const branch = this.hydra ? chainTo(this.hydra, h.id)?.[1] : undefined;
+    return branch && maxLabel(branch) === 0 ? i : -1;
   }
 
-  /** Cuts the head under a screen point, a marked one when asked; false when no such head is there. */
-  cutAt(x: number, y: number, mark = false): boolean {
-    const i = this.aimAt(x, y, mark);
-    return i >= 0 && this.cut(this.nodes[i]!.id);
+  /** Cuts the head under a screen point that an aim allows; a plain aim lets the unmarked branches fall. False when no such head is there. */
+  cutAt(x: number, y: number, aim: Aim = "any"): boolean {
+    const i = this.aimAt(x, y, aim);
+    if (i < 0) return false;
+    if (aim === "plain") return this.fall();
+    return this.cut(this.nodes[i]!.id);
+  }
+
+  /** Lets the unmarked branches fall at once; false when the stage cannot. */
+  protected fall(): boolean {
+    return false;
   }
 
   /** Cuts the head the standard order picks; false when none is left. */
   cutNext(): boolean {
     return this.hydra !== null && this.cut(standardHead(this.hydra));
-  }
-
-  /** Cuts the first marked head; past the drawn copies, a lone marked branch nests without end. False when none is left. */
-  cutMark(): boolean {
-    const root = this.hydra;
-    const chain = root ? heads(root).find((c) => c[c.length - 1]!.label > 0) : undefined;
-    if (!root || !chain) return false;
-    const knot = chain[1]!;
-    const head = chain[chain.length - 1]!;
-    if (this.n <= STORY_LOOK.cutCap || chain.length !== 3 || root.kids.length !== 1 || head.label !== 1 || knot.label !== 0) return this.cut(head.id);
-    this.nest.show(knot.kids.filter((k) => k !== head).map(shapeOf), this.view.screenX(0), this.view.screenY(0));
-    sound.play("cut", this.px);
-    return true;
   }
 
   /** Returns the hydra's ordinal as HTML. */
@@ -325,6 +323,20 @@ export class HydraScene {
     this.peak = 1;
   }
 
+  /** Shows the endless nest when a lone one-head mark is cut past the drawn copies; false otherwise. */
+  private nests(root: Hy, id: number): boolean {
+    if (this.n <= STORY_LOOK.cutCap || root.kids.length !== 1) return false;
+    const chain = chainTo(root, id);
+    const knot = chain?.[1];
+    const head = chain?.[2];
+    if (!chain || chain.length !== 3 || !knot || !head || head.label !== 1 || knot.label !== 0) return false;
+    this.nest.show(knot.kids.filter((k) => k !== head).map(shapeOf), this.view.screenX(0), this.view.screenY(0));
+    const i = this.nodes.findIndex((h) => h.id === id);
+    if (i >= 0 && this.mapped) this.view.hit(i);
+    sound.play("cut", this.px);
+    return true;
+  }
+
   protected rebuild(): void {
     const root = this.hydra!;
     buildHydra(this.buf, root);
@@ -335,6 +347,7 @@ export class HydraScene {
   private cut(id: number): boolean {
     const root = this.hydra;
     if (!root || id < 0) return false;
+    if (this.nests(root, id)) return true;
     const hit = strike(root, Math.min(this.n, STORY_LOOK.cutCap), id, this.law);
     if (!hit) return false;
     const i = this.nodes.findIndex((h) => h.id === id);

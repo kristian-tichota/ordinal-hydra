@@ -60,15 +60,15 @@ export class StoryStage extends HydraScene {
   }
 
   /** Lets the unmarked branches fall at once; the counter becomes the one they die at, and marked branches stay. */
-  fall(): void {
+  protected override fall(): boolean {
     const root = this.hydra;
     const plain = root ? root.kids.filter((k) => maxLabel(k) === 0) : [];
-    if (!root || plain.length === 0) return;
-    const s = this.deathCount(node(root.label, plain));
-    if (!s) return;
+    const s = root && plain.length > 0 ? this.deathCount(node(root.label, plain)) : null;
+    if (!root || !s) return false;
     this.hydra = node(root.label, root.kids.filter((k) => maxLabel(k) > 0), root.id);
     this.rebuild();
     this.settle(s);
+    return true;
   }
 
   /** Takes a final count as the counter, drawn as text and as powers of ten. */

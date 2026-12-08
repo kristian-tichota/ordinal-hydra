@@ -4,7 +4,7 @@ import type { Box } from "../../ui/contract";
 import { reducedMotion } from "../anim";
 import { SpritePen } from "../duel/pen";
 import { BLINK, NEUTRAL, SWAY_A, SWAY_F } from "../mood/feels";
-import { clamp01, mix, smoother } from "../num";
+import { clamp01, mix, smooth, smoother } from "../num";
 import { Palette } from "../palette";
 import type { HydraAtlas, Textures } from "../textures";
 
@@ -32,9 +32,11 @@ const FAR_LEVELS = 14;
 const BEHIND = 4;
 const AHEAD = 160;
 const TINY = 0.25;
-const GROW_S = 0.05;
-const GROW_IN_S = 0.3;
-const COVER_S = 0.4;
+/** Seconds before the second copy starts to grow, the share by which each later wait shrinks, and the seconds a copy takes to grow. */
+const GROW_S = 0.7;
+const GROW_QUICKEN = 0.86;
+const GROW_IN_S = 0.6;
+const COVER_S = 0.6;
 const CENTER_LEVELS = 1.5;
 const PAD = 0.1;
 const FIT_LEVELS = 60;
@@ -216,18 +218,20 @@ export class Nest {
     pen.begin();
     for (let l = last - 1; l >= first; l--) {
       const i = l - first;
-      const alpha = clamp01((this.born - (l - u) * GROW_S) / GROW_IN_S);
-      if (alpha <= 0) continue;
-      const len = c * SHRINK ** (l - u);
+      const g = smooth(clamp01((this.born - (GROW_S * (1 - GROW_QUICKEN ** l)) / (1 - GROW_QUICKEN)) / GROW_IN_S));
+      if (g <= 0) continue;
+      const len = c * SHRINK ** (l - u) * g;
       const fade = FAR * clamp01((l - u) / FAR_LEVELS);
       const neck = mix(p.neck[0]!, p.bg, fade);
       const a = this.spine(l);
-      const x1 = px + c * dx[i + 1]!;
-      const y1 = py - c * dy[i + 1]!;
-      this.neck(px + c * dx[i]!, py - c * dy[i]!, a - TURN / 2, x1, y1, len, neck, alpha);
+      const x0 = px + c * dx[i]!;
+      const y0 = py - c * dy[i]!;
+      const x1 = x0 + (px + c * dx[i + 1]! - x0) * g;
+      const y1 = y0 + (py - c * dy[i + 1]! - y0) * g;
+      this.neck(x0, y0, a - TURN / 2, x1, y1, len, neck, g);
       const twig = TWIG_A * Math.sin(TAU * TWIG_F * this.time + l * PHASE * 1.3 + 1);
-      this.branch(this.sides, x1, y1, a + SIDE + twig, TWIG * len, len, l, fade, alpha);
-      pen.dot(x1, y1, Math.max(0.6, KNOT_R * len), neck, alpha);
+      this.branch(this.sides, x1, y1, a + SIDE + twig, TWIG * len, len, l, fade, g);
+      pen.dot(x1, y1, Math.max(0.6, KNOT_R * len), neck, g);
     }
     if (first === 0) {
       const x0 = px + c * dx[0]!;
