@@ -15,6 +15,7 @@ import { challengeIntensity } from "../view/challenge";
 import type { Fx } from "../view/fx";
 import type { HydraView } from "../view/hydra";
 import { HAPPY } from "../view/mood";
+import { smooth } from "../view/num";
 import { type Manual, Pace, RESET, STEADY, TOUCHED } from "../view/pace";
 import type { PerfGraph } from "../view/perf";
 import { xTree } from "../view/floors";
@@ -31,6 +32,7 @@ const ORACLE_GAP = 0.25;
 const TAPE_MS = 4;
 const ORACLE_LABEL_BASE = 64;
 const ORACLE_LOOKS: readonly number[] = [0, 9, 2, 5, 7, 1, 6];
+const RISE_S = 0.35;
 
 const MAIN = 0;
 const DUEL = 1;
@@ -85,6 +87,8 @@ class Loop {
     this.view.feel(HAPPY, 0.55, this.view.rootX, this.view.rootY, 0.9);
     this.view.glanceNeighbor(2);
   };
+  /** Seconds left of the main hydra fading in after a story interlude. */
+  private rise = 0;
 
   constructor(
     private readonly app: Application,
@@ -212,6 +216,7 @@ class Loop {
       this.fx.layer.scale.set(1);
       view.setNeighbor(0, 0, false);
     }
+    this.fadeIn(scene, dt);
     if (scene === MAIN && (game.dirty || this.stale)) {
       this.rebuild();
       game.dirty = false;
@@ -244,6 +249,19 @@ class Loop {
     this.oracleShown = next;
     this.oracleAt = this.time;
     return true;
+  }
+
+  /** Fades the main hydra in after a story interlude ends. */
+  private fadeIn(scene: number, dt: number): void {
+    if (scene === STORY) this.rise = RISE_S;
+    else if (this.rise <= 0) return;
+    else if (scene === MAIN) {
+      this.rise = Math.max(0, this.rise - dt);
+      this.view.world.alpha = smooth(1 - this.rise / RISE_S);
+    } else {
+      this.rise = 0;
+      if (scene !== DUEL) this.view.world.alpha = 1;
+    }
   }
 
   /** Takes the next Incrementyverse term once the rebuild gap has passed. */
