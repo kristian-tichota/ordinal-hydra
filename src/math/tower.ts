@@ -119,6 +119,9 @@ function arrowLine(base: string, arrows: string, arg: string, caption: string): 
 
 const NEAR = `<span class="tw-near">≈</span>`;
 const POWER_FROM = 2 ** 20;
+/** Arrows that a count climbs to on its way from one line of arrows to two layers, and the share where the layers show. */
+const CLIMB_ARROWS = 1e6;
+const LAYER_FROM = 0.96;
 
 /** Returns an exact power of two from 2²⁰ on as 2 with its exponent, else null. */
 function power(x: Decimal): string | null {
@@ -168,9 +171,18 @@ export function towerStepHtml(from: Strength, to: Strength, p: number): string |
     return towers < 2 ? towerHtml(from) : shapeHtml({ kind: "chain", towers, tens: toShape.tens, top: toShape.top }, true);
   }
   if (toShape.kind === "arrows" && toShape.arg > 4) {
+    const same = fromShape?.kind === "arrows" && fromShape.arrows === toShape.arrows;
+    const a = same ? fromShape.arg : 3;
+    if (toShape.arg <= a) return null;
     if (u < 0.06) return towerHtml(from);
-    const arg = Math.round(3 + (toShape.arg - 3) * u);
+    const arg = Math.round(a + (toShape.arg - a) * u);
     return shapeHtml({ kind: "arrows", arrows: toShape.arrows, arg }, true);
+  }
+  if (toShape.kind === "layers" && toShape.layers === 2 && fromShape?.kind === "arrows") {
+    if (u < 0.06) return towerHtml(from);
+    if (u >= LAYER_FROM) return towerHtml(to);
+    const arrows = Math.round(fromShape.arrows * (CLIMB_ARROWS / fromShape.arrows) ** ((u - 0.06) / (LAYER_FROM - 0.06)));
+    return shapeHtml({ kind: "arrows", arrows: Math.max(fromShape.arrows + 1, arrows), arg: 3 }, true);
   }
   return null;
 }

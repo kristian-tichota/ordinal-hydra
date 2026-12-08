@@ -2,7 +2,7 @@ import { type Ord, type Term, ZERO, cmp, finiteValue, isSucc, pred } from "../..
 import { type Pen } from "../duel/pen";
 import { clamp, smooth } from "../num";
 import { A_MIN, BACK, BARE_LEN, BODY, CROWN_BACK, CROWN_EVEN, CROWN_HEAD, CROWN_PITCH, CROWN_QUEUE, CROWN_SPAN, DEG, DEPTHS, DUR, FILL, FLIP, HEAD_SIZE, HIT, IDLE, INNER, LIFT, NECK_LEN, PITCH, QUEUE, RUNS, RUSH_FRONDS, SHOWN, SOLE_LEN, SOLE_SEAT, SOLE_SIZE, STAGGER, STALK, STEM, SWAY, SWEEP, SWEEP_BASE, TIPS, TOWER_BEND, TRUNK, WAIT_A0, WAIT_LEN, WAIT_SCALE, WAIT_SPAN } from "./consts";
-import { depthOf, drawnCount, height, sameStem, slotOf } from "./runs";
+import { depthOf, drawnCount, height, sameStem, slotOf, sweepEase } from "./runs";
 
 /** State, seating, poses, and live bounds of a frond hydra. */
 export class FrondLayout {
@@ -66,6 +66,8 @@ export class FrondLayout {
   protected readonly va = new Float64Array(RUNS);
   protected readonly chain = new Uint8Array(RUNS);
   protected readonly order = new Int8Array(RUNS);
+  /** Places of the runs in a staggered sweep, packed forward as rows in front drain. */
+  protected readonly packed = new Float64Array(RUNS);
   protected readonly tipRun = new Int16Array(TIPS);
   protected readonly tipX = new Float64Array(TIPS);
   protected readonly tipY = new Float64Array(TIPS);
@@ -284,9 +286,10 @@ export class FrondLayout {
   protected updateAim(t: number): void {
     const kind = this.kind;
     if (kind === SWEEP && this.tipCount > 1) {
+      this.pack(t, 0);
       for (let j = 0; j < this.tipCount; j++) {
         const k = this.tipRun[j];
-        this.aimExp(this.exps[k], this.vb[k]);
+        this.aimExp(this.exps[k], this.packed[k]);
         this.tipX[j] = this.tx;
         this.tipY[j] = this.ty;
         this.tipA[j] = this.ta;
@@ -338,6 +341,32 @@ export class FrondLayout {
     this.ty = y;
     this.ta = a;
     this.ts = clamp(s, 0.62, 1.12);
+  }
+
+  /** Packs the emptying rows of a staggered sweep forward into the gaps that rows in front leave; returns the share of the way the runs behind have moved. */
+  protected pack(t: number, shift: number): number {
+    const { n, vb, va, ca, order, packed } = this;
+    for (let k = 0; k < n; k++) packed[k] = vb[k];
+    if (this.kind !== SWEEP || this.lag <= 0 || this.canopy) return shift;
+    for (let k = 0; k < n; k++) if (order[k] >= 0 && ca[k] > 0) return shift;
+    let pull = 0;
+    let last = -1;
+    let gone = 0;
+    for (let o = 0; ; o++) {
+      let k = 0;
+      while (k < n && order[k] !== o) k++;
+      if (k === n) break;
+      if (last >= 0) pull += (vb[k] - vb[last]) * gone;
+      packed[k] = vb[k] - pull;
+      gone = sweepEase(clamp(((t * this.dur - o * this.lag) / this.base - 0.02) / 0.94, 0, 1));
+      last = k;
+    }
+    let f = -1;
+    for (let k = 0; k < n; k++) if (order[k] < 0 && va[k] < vb[k] && vb[k] > vb[last] && (f < 0 || vb[k] < vb[f])) f = k;
+    if (f < 0) return shift;
+    const follow = packed[last] + vb[f] - vb[last];
+    const v = follow + (va[f] - follow) * smooth((gone - 0.5) / 0.5);
+    return clamp((vb[f] - v) / (vb[f] - va[f]), 0, 1);
   }
 
   /** Sets bounded upper-arc pose of copy u at place v. */

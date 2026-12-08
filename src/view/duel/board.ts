@@ -86,11 +86,7 @@ export class DuelBoard extends DuelStage {
     return this.solo ? towerHtml(s) : strengthHtml(s);
   }
 
-  protected peekStrength(): Strength | null {
-    return tally(this.rules, this.fighter, this.plan.battle);
-  }
-
-  private strength(): Strength | null {
+  protected strength(): Strength | null {
     const b = this.plan.battle;
     return (this.solo && this.layered(b)) || tally(this.rules, this.fighter, b);
   }
