@@ -195,6 +195,25 @@ describe("frond hydra", () => {
         .reduce((s, l) => s + l[7], 0);
     expect(Math.abs(rootWeight(0.491) - rootWeight(0.489))).toBeLessThan(1.5);
   });
+
+  it("drains a large bare-head arch in lockstep from infinity and fans a full vanishing phantom on limit sweeps", () => {
+    const fronds = new Fronds();
+    const still = new Fronds();
+    fronds.sweep([neck(0, 64)], []);
+    still.rest([neck(0, 64)]);
+    expect(drawn(fronds, 0).heads.length).toBe(drawn(still, 0).heads.length);
+    const mid = drawn(fronds, 0.55);
+    const frontSize = Math.max(...mid.heads.map((h) => h[3]));
+    expect(frontSize).toBeGreaterThan(22);
+    expect(drawn(fronds, 1).heads.length).toBe(0);
+
+    fronds.sweep([{ exp: OMEGA, coef: 62 }], [{ exp: OMEGA, coef: 61 }], 64);
+    const peak = drawn(fronds, 0.42);
+    const rootAngles = peak.lines.filter((l) => l[0] === 0 && l[1] === 0).map((l) => Math.atan2(-l[3], l[2]));
+    expect(rootAngles.some((a) => a > 2.4)).toBe(true);
+    expect(rootAngles.some((a) => a < 0.35)).toBe(true);
+    expect(peak.bad).toBe(0);
+  });
 });
 
 describe("lesson openings and the collapse", () => {

@@ -62,9 +62,8 @@ export const STORY_LOOK = {
   typeFade: 0.2,
   sentenceStop: 0.4,
   clauseStop: 0.15,
-  /** Least seconds of a displayed formula's reveal, and the speed-up a click gives. */
+  /** Least seconds of a displayed formula's reveal. */
   mathMin: 0.6,
-  typeSkip: 10,
   zoomSeconds: 3,
   /** Depth levels counted as a hydra's tip, and the frame share a tip zoom gives them. */
   tipDepth: 3,

@@ -17,6 +17,7 @@ import { Nest } from "./nest";
 
 const TAG_SCALE = 0.68;
 const TAG_PAD = 8;
+const keyOf = (id: number): number => (Math.imul(id + 7, 0x9e3779b1) ^ 0x5bd1e995) | 0;
 
 /** Returns the regrowth of a scene law. */
 export function regrowthOf(law: StoryLaw): Regrowth {
@@ -556,8 +557,11 @@ export class HydraScene {
   protected rebuild(): void {
     const root = this.hydra!;
     buildHydra(this.buf, root);
-    this.view.apply(this.buf);
     this.mapped = pairNodes(this.buf, root, this.nodes, this.taken);
+    if (this.mapped) {
+      for (let i = 1; i < this.buf.count; i++) if (this.buf.times[i] === 1) this.buf.key[i] = keyOf(this.nodes[i]!.id);
+    }
+    this.view.apply(this.buf);
   }
 
   private cut(id: number): boolean {

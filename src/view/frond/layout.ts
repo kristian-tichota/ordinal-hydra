@@ -81,6 +81,7 @@ export class FrondLayout {
   protected readonly ghosts: Ord[] = [];
   protected ghostCount = 0;
   protected ghostTop = 0;
+  protected ghostVast = false;
   protected stem: Ord = ZERO;
   protected rushFrom = 0;
   protected rushTo = 0;

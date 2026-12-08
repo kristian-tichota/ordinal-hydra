@@ -66,9 +66,8 @@ export class StoryPlayer {
   private readonly picture = h("div", "duel story-battle story-picture");
   private readonly pictureCount = h("div", "count");
   private readonly more = h("span", "story-more");
-  /** Seconds the shown paragraph still takes to appear, and whether the reader sped it up. */
+  /** Seconds the shown paragraph still takes to appear. */
   private typing = 0;
-  private hurried = false;
   private entry: StoryEntry | null = null;
   private at = 0;
   private wait = IDLE;
@@ -101,9 +100,8 @@ export class StoryPlayer {
     this.root.addEventListener("pointermove", () => this.stage.wake());
     this.root.addEventListener("pointerdown", (e) => {
       this.stage.wake();
-      if (e.target === skip) return;
+      if (e.target === skip || this.typing > 0) return;
       if (this.wait === CUT && this.stage.cutAt(e.clientX, e.clientY, this.aim)) this.resume();
-      else if (this.typing > 0) this.hurry();
       else if (this.wait === CLICK) this.resume();
     });
     window.addEventListener(
@@ -115,8 +113,7 @@ export class StoryPlayer {
         this.stage.wake();
         if (e.repeat) return;
         if (e.key === "Escape") this.finish();
-        else if (e.code !== "Space" && e.code !== "Enter") return;
-        else if (this.typing > 0) this.hurry();
+        else if (this.typing > 0 || (e.code !== "Space" && e.code !== "Enter")) return;
         else if (this.wait === CLICK) this.resume();
       },
       { capture: true },
@@ -156,7 +153,7 @@ export class StoryPlayer {
     else this.stage.hover(Number.NaN, Number.NaN, "any");
     this.stage.update(dt, pointerX, pointerY);
     if (this.stage.battling !== this.fought) this.refresh();
-    const aiming = this.wait === CUT && this.stage.aimAt(pointerX, pointerY, this.aim) >= 0;
+    const aiming = this.wait === CUT && this.typing <= 0 && this.stage.aimAt(pointerX, pointerY, this.aim) >= 0;
     if (aiming !== this.aiming) setClass(this.root, "aim", (this.aiming = aiming));
     if (this.typing > 0 && (this.typing -= dt) <= 0) this.refresh();
     if (this.wait === HOLD && this.typing > 0) return;
@@ -206,18 +203,6 @@ export class StoryPlayer {
     this.stage.clear();
   }
 
-  /** Plays the rest of the shown paragraph's reveal faster; a second call ends it. */
-  private hurry(): void {
-    const k = STORY_LOOK.typeSkip;
-    for (const a of this.text.getAnimations({ subtree: true })) {
-      if (this.hurried) a.finish();
-      else a.playbackRate = k;
-    }
-    this.typing = this.hurried ? 0 : this.typing / k;
-    this.hurried = true;
-    if (this.typing === 0) this.refresh();
-  }
-
   private resume(): void {
     this.answered = true;
     this.wait = IDLE;
@@ -246,7 +231,6 @@ export class StoryPlayer {
           void this.text.offsetWidth;
           this.text.innerHTML = b.html;
           this.typing = reducedMotion() ? 0 : typeOut(this.text);
-          this.hurried = false;
           setClass(this.text, "shown", true);
           this.answered = false;
           break;

@@ -46,3 +46,15 @@ export function hasStems(exp: Ord): boolean {
 export function smoothScroll(t: number, turns: number): number {
   return turns * smooth(t);
 }
+
+/** Returns a smooth ease-in, constant-speed, ease-out progression on [0, 1]. */
+export function cruise(t: number, ramp: number): number {
+  const u = t <= 0 ? 0 : t >= 1 ? 1 : t;
+  const v = 1 / (1 - ramp);
+  if (u < ramp) return (0.5 * v * u * u) / ramp;
+  if (u > 1 - ramp) {
+    const d = 1 - u;
+    return 1 - (0.5 * v * d * d) / ramp;
+  }
+  return v * (u - 0.5 * ramp);
+}
