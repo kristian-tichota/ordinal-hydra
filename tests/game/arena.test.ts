@@ -44,6 +44,7 @@ import {
 } from "../../src/game/arena";
 import { deserialize, fresh, serialize } from "../../src/game/state";
 import { apples, lemmas } from "../../src/game/tree";
+import { clockSpeed } from "../../src/game/rules";
 import { play } from "../../src/game/tick";
 import { type Battle, cmpStrength, strike } from "../../src/math/battle";
 import { toText } from "../../src/math/ordinal";
@@ -264,6 +265,19 @@ describe("arena", () => {
     expect(hasPerk(s, "smartMax")).toBe(false);
     expect([togglePerk(s, "holdRepeat"), hasPerk(s, "holdRepeat"), earnedPerk(s, "holdRepeat")]).toEqual([true, false, true]);
     expect(togglePerk(s, "smartMax")).toBe(false);
+  });
+
+  it("lets a setting stop Tidy garden inside Challenges", () => {
+    const markups = (off: boolean): number => {
+      const s = fresh();
+      s.arena.tiers.heracles = 4;
+      Object.assign(s, { ord: 1000, challenge: 1 });
+      s.settings.tidyOffInChallenges = off;
+      play(s, 6000 / clockSpeed(s));
+      return s.best.markups;
+    };
+    expect(markups(false)).toBeGreaterThan(0);
+    expect(markups(true)).toBe(0);
   });
 
   it("pays a duel only when it is paid out", () => {

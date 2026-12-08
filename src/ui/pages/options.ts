@@ -1,4 +1,5 @@
 import { SOUND } from "../../config";
+import { earnedPerk } from "../../game/arena";
 import { challengesUnlocked } from "../../game/rules";
 import type { State } from "../../game/state";
 import type { Confirm } from "../confirm";
@@ -20,6 +21,7 @@ const SETTINGS: readonly { label: string; key: SettingKey; visible?: (s: State) 
   { label: "Bulk Boosting", key: "bulkBoost", visible: (s) => s.boostUnlocked },
   { label: "Boost before Refund", key: "boostOnRefund", visible: (s) => s.boostUnlocked },
   { label: "Boost before Challenge", key: "boostOnChallenge", visible: challengesUnlocked },
+  { label: "Turn off Tidy garden in Challenges", key: "tidyOffInChallenges", visible: (s) => challengesUnlocked(s) && earnedPerk(s, "autoMarkup") },
   { label: "Confirm resets", key: "confirmResets", visible: (s) => s.boostUnlocked || challengesUnlocked(s) },
 ];
 

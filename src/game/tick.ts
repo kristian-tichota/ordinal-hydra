@@ -149,7 +149,7 @@ function tierTwo(s: State, ms: number, b: number): void {
 
 function perks(s: State, ms: number): void {
   if (hasPerk(s, "autoShift") && s.shifts < 7 && s.op >= shiftCost(s)) factorShift(s);
-  if (!hasPerk(s, "autoMarkup") || s.op >= CORE.overflowOp) return;
+  if (!hasPerk(s, "autoMarkup") || s.op >= CORE.overflowOp || (s.settings.tidyOffInChallenges && inAnyChal(s))) return;
   s.acc.perk += ms;
   if (s.acc.perk < 5000) return;
   s.acc.perk = 0;
