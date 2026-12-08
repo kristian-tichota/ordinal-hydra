@@ -1,4 +1,5 @@
 import "katex/dist/katex.min.css";
+import { sound } from "../audio/sound";
 import { type Aim, STORY, STORY_LOOK, type StoryEntry } from "../config/story";
 import type { State } from "../game/state";
 import { StoryWatch, opening } from "../game/story";
@@ -20,12 +21,21 @@ const GO_ON = "Click or press Enter to continue";
 const CUT_HINT: Record<Aim, string> = { any: "Click a head to cut it", mark: "Click the marked head to cut it", plain: "Click a head without a mark to cut it" };
 const STOP = /[.!?…]/;
 const PAUSE = /[,;:—]/;
+const TYPE_STEP_S = 0.055;
+const MATH_STEP_S = 0.11;
 
 /** Staggers each character's fade and each formula's sweep; returns the reveal's seconds. */
-function typeOut(root: HTMLElement): number {
+function typeOut(root: HTMLElement, marks: number[]): number {
   const L = STORY_LOOK;
+  marks.length = 0;
   let t = 0;
   let owed = 0;
+  let lastMark = -Infinity;
+  const mark = (at: number, gap: number): void => {
+    if (at - lastMark < gap) return;
+    marks.push(at);
+    lastMark = at;
+  };
   const walk = (node: Node): void => {
     for (const kid of [...node.childNodes]) {
       if (kid instanceof HTMLElement && kid.classList.contains("tx-m")) {
@@ -34,6 +44,7 @@ function typeOut(root: HTMLElement): number {
         t += owed;
         kid.style.animationDelay = `${t.toFixed(3)}s`;
         kid.style.animationDuration = `${d.toFixed(3)}s`;
+        for (let m = t; m < t + d - 0.04; m += MATH_STEP_S) mark(m, TYPE_STEP_S);
         t += d;
         owed = shown ? L.sentenceStop : 0;
       } else if (kid.nodeType === Node.TEXT_NODE) {
@@ -45,6 +56,7 @@ function typeOut(root: HTMLElement): number {
           const c = h("span", "tx-c", ch);
           c.style.animationDelay = `${t.toFixed(3)}s`;
           out.append(c);
+          mark(t, TYPE_STEP_S);
           t += 1 / L.typeRate;
           const end = i + 1 >= chars.length || chars[i + 1]!.trim() === "";
           owed = !end ? 0 : STOP.test(ch) ? L.sentenceStop : PAUSE.test(ch) ? L.clauseStop : 0;
@@ -71,6 +83,9 @@ export class StoryPlayer {
   private readonly more = h("span", "story-more");
   /** Seconds the shown paragraph still takes to appear. */
   private typing = 0;
+  private readonly typeMarks: number[] = [];
+  private typeElapsed = 0;
+  private typeAt = 0;
   private entry: StoryEntry | null = null;
   private at = 0;
   private wait = IDLE;
@@ -140,6 +155,9 @@ export class StoryPlayer {
     this.wait = IDLE;
     this.answered = true;
     this.typing = 0;
+    this.typeMarks.length = 0;
+    this.typeElapsed = 0;
+    this.typeAt = 0;
     this.pictureCount.style.fontSize = "";
     this.ordinal = this.counter = this.count = false;
     this.ordShown = this.counterShown = this.countShown = false;
@@ -166,7 +184,15 @@ export class StoryPlayer {
     if (this.stage.battling !== this.fought) this.refresh();
     const aiming = this.wait === CUT && this.typing <= 0 && this.stage.aimAt(pointerX, pointerY, this.aim) >= 0;
     if (aiming !== this.aiming) setClass(this.root, "aim", (this.aiming = aiming));
-    if (this.typing > 0 && (this.typing -= dt) <= 0) this.refresh();
+    if (this.typing > 0) {
+      this.typeElapsed += dt;
+      if (this.typeAt < this.typeMarks.length && this.typeMarks[this.typeAt]! <= this.typeElapsed) {
+        const idx = this.typeAt;
+        while (this.typeAt < this.typeMarks.length && this.typeMarks[this.typeAt]! <= this.typeElapsed) this.typeAt++;
+        sound.play("type", NaN, (idx * 7) % 3 === 0 ? -1 : 0, 0.8 + ((idx * 13) % 5) * 0.05);
+      }
+      if ((this.typing -= dt) <= 0) this.refresh();
+    }
     if (this.wait === HOLD && this.typing > 0) return;
     if (this.wait === HOLD || this.wait === CLOSING) {
       this.timer -= dt;
@@ -200,6 +226,8 @@ export class StoryPlayer {
     if (!e || this.wait === CLOSING) return;
     this.wait = CLOSING;
     this.timer = CLOSE_S;
+    this.typeMarks.length = 0;
+    this.typeAt = 0;
     setClass(this.root, "closing", true);
     setClass(this.more, "shown", false);
     document.body.classList.remove(ON);
@@ -241,7 +269,10 @@ export class StoryPlayer {
           // Workaround: a forced reflow restarts the fade for the new paragraph.
           void this.text.offsetWidth;
           this.text.innerHTML = b.html;
-          this.typing = reducedMotion() ? 0 : typeOut(this.text);
+          this.typeMarks.length = 0;
+          this.typeElapsed = 0;
+          this.typeAt = 0;
+          this.typing = reducedMotion() ? 0 : typeOut(this.text, this.typeMarks);
           setClass(this.text, "shown", true);
           this.answered = false;
           break;
