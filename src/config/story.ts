@@ -20,7 +20,7 @@ export interface BattleMark {
 }
 
 export type Beat =
-  | { readonly kind: "say"; readonly html: string; readonly tutorial?: boolean }
+  | { readonly kind: "say"; readonly html: string }
   | { readonly kind: "break" }
   | { readonly kind: "hydra"; readonly spec: string }
   | { readonly kind: "law"; readonly law: StoryLaw }
@@ -46,6 +46,8 @@ export interface StoryEntry {
   /** Hidden from play; the Journal lists it while debug tools are on. */
   readonly draft: boolean;
   readonly beats: readonly Beat[];
+  /** Beat ranges, from inclusive to exclusive, of the tutorial segments. */
+  readonly lessons: readonly (readonly [number, number])[];
 }
 
 export const STORY_LOOK = {
@@ -179,10 +181,11 @@ export function parseStory(text: string): StoryEntry[] {
       head[m[1]!] = m[2]!.trim();
     }
     const beats: Beat[] = [];
+    const lessons: [number, number][] = [];
     let para: string[] = [];
-    let tutorial = false;
+    let lesson = -1;
     const flush = (): void => {
-      if (para.length > 0) beats.push(tutorial ? { kind: "say", html: typeset(para.join(" "), i), tutorial: true } : { kind: "say", html: typeset(para.join(" "), i) });
+      if (para.length > 0) beats.push({ kind: "say", html: typeset(para.join(" "), i) });
       para = [];
     };
     for (; i < lines.length && !lines[i]!.startsWith("## "); i++) {
@@ -193,15 +196,19 @@ export function parseStory(text: string): StoryEntry[] {
       } else if (line.startsWith("[") && line.endsWith("]")) {
         flush();
         const body = line.slice(1, -1).trim();
-        if (body === "tutorial" || body === "tutorial off") tutorial = body === "tutorial";
-        else beats.push(directive(body, i + 1));
+        if (body === "tutorial") lesson = lesson < 0 ? beats.length : lesson;
+        else if (body === "tutorial off") {
+          if (lesson >= 0) lessons.push([lesson, beats.length]);
+          lesson = -1;
+        } else beats.push(directive(body, i + 1));
       } else para.push(line);
     }
     flush();
     if (beats[beats.length - 1]?.kind === "break") beats.pop();
+    if (lesson >= 0) lessons.push([lesson, beats.length]);
     const when = head["when"];
     if (!when) fail(i, `entry "${title}" has no "when:" line`);
-    out.push({ id: head["id"] || slug(title), title, when, quiet: FLAG.test(head["quiet"] ?? ""), draft: FLAG.test(head["draft"] ?? ""), beats });
+    out.push({ id: head["id"] || slug(title), title, when, quiet: FLAG.test(head["quiet"] ?? ""), draft: FLAG.test(head["draft"] ?? ""), beats, lessons: lessons.map(([a, b]) => [a, Math.min(b, beats.length)] as const).filter(([a, b]) => b > a) });
   }
   return out;
 }
