@@ -23,7 +23,7 @@ const FIT_PAD = 20;
 const TOKEN = 22;
 const TOKEN_INSET = 46;
 const GLYPH = 1.45;
-const TONES = 5;
+export const TONES = 5;
 const LESSON_FLOOR = 110;
 const LESSON_PAD = 12;
 const LIGHT_NECK_INK = [0.58, 0.4, 0.22, 0.06, 0];
@@ -34,6 +34,20 @@ const DARK_NECK_INK = [0.28, 0.1, 0, 0, 0];
 const DARK_NECK_HI = [0, 0, 0.12, 0.28, 0.42];
 const DARK_HEAD_INK = [0.06, 0, 0, 0, 0];
 const DARK_HEAD_HI = [0, 0.1, 0.22, 0.34, 0.46];
+
+/** Fills depth-shaded neck and head tones of the hydra hue over a background, washed toward it by wash. */
+export function hydraTones(dark: boolean, bg: number, wash: number, neck: Uint32Array, head: Uint32Array): void {
+  const hue = ROLE.hydra;
+  const washMix = (dark ? 0.36 : 0.44) * wash;
+  for (let i = 0; i < TONES; i++) {
+    let n = dark ? mix(hue, SOLARIZED.base02, DARK_NECK_INK[i]) : mix(hue, SOLARIZED.base02, LIGHT_NECK_INK[i]);
+    n = dark ? mix(n, SOLARIZED.base2, DARK_NECK_HI[i]) : mix(n, bg, LIGHT_NECK_BG[i]);
+    let h = dark ? mix(hue, SOLARIZED.base02, DARK_HEAD_INK[i]) : mix(hue, SOLARIZED.base02, LIGHT_HEAD_INK[i]);
+    h = dark ? mix(h, SOLARIZED.base2, DARK_HEAD_HI[i]) : mix(h, bg, LIGHT_HEAD_BG[i]);
+    neck[i] = mix(n, bg, washMix);
+    head[i] = mix(h, bg, washMix);
+  }
+}
 
 /** Interface parts a duel draws into: its overlay and the stage box beside the panel. */
 export type DuelUi = Pick<Ui, "duel" | "viewport">;
@@ -239,16 +253,7 @@ export class DuelStage {
     const p = this.palette;
     p.set(this.dark, this.wash);
     const bg = p.bg;
-    const hue = ROLE.hydra;
-    const washMix = (this.dark ? 0.36 : 0.44) * this.wash;
-    for (let i = 0; i < TONES; i++) {
-      let n = this.dark ? mix(hue, SOLARIZED.base02, DARK_NECK_INK[i]) : mix(hue, SOLARIZED.base02, LIGHT_NECK_INK[i]);
-      n = this.dark ? mix(n, SOLARIZED.base2, DARK_NECK_HI[i]) : mix(n, bg, LIGHT_NECK_BG[i]);
-      let h = this.dark ? mix(hue, SOLARIZED.base02, DARK_HEAD_INK[i]) : mix(hue, SOLARIZED.base02, LIGHT_HEAD_INK[i]);
-      h = this.dark ? mix(h, SOLARIZED.base2, DARK_HEAD_HI[i]) : mix(h, bg, LIGHT_HEAD_BG[i]);
-      this.neckTones[i] = mix(n, bg, washMix);
-      this.headTones[i] = mix(h, bg, washMix);
-    }
+    hydraTones(this.dark, bg, this.wash, this.neckTones, this.headTones);
     const pale = this.dark ? 0.34 : 0.42;
     this.pen.setColors(this.neckTones, this.headTones, mix(this.tint, bg, pale * this.wash), mix(ROLE.hydra, bg, this.dark ? 0.3 : 0.45), bg);
   }

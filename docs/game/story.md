@@ -28,12 +28,13 @@ Gates: `start` (the opening), `markup`, `boost`, `challenge`, `manifold`, `aleph
 | `[counter 3]`, `[counter off]` | Sets and shows the counter n, or hides it. |
 | `[ordinal]`, `[ordinal off]` | Shows the hydra's ordinal under it, or hides it. |
 | `[count]`, `[count off]` | Adds the counter at which the hydra dies, from the duel engine, or removes it. |
-| `[cut 12]` | Cuts 12 heads in the standard order, each faster than the last. |
-| `[wait]`, `[wait cut]` | Waits for a click, or for the reader to cut a head. |
-| `[wait battle tower]`, `[wait battle]` | Lets the battle run until its counter first reaches a mark, then stands it still until the next click; `[wait battle]` waits for its last beat. Marks: `counter 128` (a value), `tower`, `chain`, `arrows 10`, `layers 2` (a picture of at least that size). |
+| `[cut 12]`, `[cut mark]` | Cuts 12 heads in the standard order, each faster than the last, or the first marked head. Regrowth on the stage stops at 64 copies; a lone one-head mark cut past that nests without end instead, each copy smaller, vanishing at a point. |
+| `[wait]`, `[wait cut]`, `[wait cut mark]` | Waits for a click, or for the reader to cut a head or a marked head. |
+| `[wait battle tower]`, `[wait battle]` | Lets the battle run until its counter first reaches a mark, then stands it still until the next click; `[wait battle]` waits until it shows its final counter. Marks: `counter 128` (a value), `tower`, `chain`, `arrows 10`, `layers 2` (a picture of at least that size). |
 | `[hold 2]` | Waits 2 seconds. |
-| `[zoom 0.01 20]` | Zooms to 1 % over 20 seconds about the hydra's centre; `[zoom 1]` returns. |
-| `[battle]`, `[battle 46]` | The plain hydra changes into its Arena pose and fights itself by the Arena's frond rules without an opponent, its beats ending within 46 seconds (default 36). Beats play at the base rate, except one stretch: from the first beat past exact counters until one root run is left, the smaller runs fall whole, faster and faster. The counter is drawn as a power of two, a tower of tens, a chain of towers, Knuth arrows, and Graham-like layers, one layer for each fallen copy of the root run. The scene continues during the battle; while it waits for a click, the battle stops after its running beat or holds its final counter. The hydra returns dead, with its final counter. |
+| `[zoom 0.01 20]`, `[zoom tip 5]` | Zooms to 1 % over 20 seconds about the hydra's centre, or over 5 seconds onto its deepest heads (into an endless nest it dives without end); `[zoom 1]` returns. |
+| `[fall]` | The hydra's unmarked branches fall at once. The counter becomes the one they die at, drawn as powers of ten above the hydra; marked branches stay. |
+| `[battle]`, `[battle 46]` | The plain hydra changes into its Arena pose and fights itself by the Arena's frond rules without an opponent, its beats ending within 46 seconds (default 36). Beats play at the base rate, except one stretch: from the first beat past exact counters until one root run is left, the smaller runs fall whole, faster and faster. The counter is drawn as a power of two, a tower of tens, a chain of towers, Knuth arrows, and Graham-like layers, one layer for each fallen copy of the root run. The scene continues during the battle; while it waits for a click, the battle stops after its running beat or holds its final counter. The hydra returns dead; its final counter stays drawn above it while the counter is shown. |
 
 ## Play Rules
 

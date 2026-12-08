@@ -20,12 +20,14 @@ export type Beat =
   | { readonly kind: "counter"; readonly n: number | null }
   | { readonly kind: "ordinal"; readonly on: boolean }
   | { readonly kind: "count"; readonly on: boolean }
-  | { readonly kind: "cut"; readonly times: number }
-  | { readonly kind: "wait"; readonly until: "click" | "cut" }
+  | { readonly kind: "cut"; readonly times: number; readonly mark: boolean }
+  | { readonly kind: "wait"; readonly until: "click" | "cut"; readonly mark: boolean }
   | { readonly kind: "wait"; readonly until: "battle"; readonly mark: BattleMark | null }
   | { readonly kind: "hold"; readonly seconds: number }
   | { readonly kind: "zoom"; readonly factor: number; readonly seconds: number }
-  | { readonly kind: "battle"; readonly seconds: number };
+  | { readonly kind: "zoom"; readonly tip: true; readonly seconds: number }
+  | { readonly kind: "battle"; readonly seconds: number }
+  | { readonly kind: "fall" };
 
 export interface StoryEntry {
   readonly id: string;
@@ -47,11 +49,21 @@ export const STORY_LOOK = {
   cutRatio: 0.82,
   cutMin: 0.06,
   zoomSeconds: 3,
+  /** Depth levels counted as a hydra's tip, and the frame share a tip zoom gives them. */
+  tipDepth: 3,
+  tipShare: 0.5,
+  /** Counter cap for regrowth on the interlude stage, so copies past it are not drawn. */
+  cutCap: 64,
   /** Seconds within which the beats of a battle end. */
   battleSeconds: 36,
-  /** Window height shares where the hydra's frame starts and ends. */
+  /** Window height shares where the hydra's frame starts and ends, and the least it keeps below a reserved top. */
   top: 0.08,
   floor: 0.6,
+  minFrame: 0.24,
+  /** Window height share below which a zoomed hydra is clipped, above the text. */
+  clipFloor: 0.66,
+  /** Pixels between a counter picture and the hydra's frame below it. */
+  reserveGap: 16,
   /** Pointer reach around a head, in head radii and at least in pixels. */
   reach: 1.6,
   reachPx: 14,
@@ -91,15 +103,20 @@ function directive(body: string, line: number): Beat {
     case "count":
       return { kind: "count", on: a !== "off" };
     case "cut":
-      return { kind: "cut", times: a === undefined ? 1 : Math.floor(number(a, line, 1)) };
+      if (a === "mark") return { kind: "cut", times: 1, mark: true };
+      return { kind: "cut", times: a === undefined ? 1 : Math.floor(number(a, line, 1)), mark: false };
     case "wait":
       if (a === "battle") return { kind: "wait", until: a, mark: b === undefined ? null : battleMark(b, args[2], line) };
       if (a !== undefined && a !== "cut") fail(line, `unknown wait "${a}"`);
-      return { kind: "wait", until: a ?? "click" };
+      if (b !== undefined && b !== "mark") fail(line, `unknown cut "${b}"`);
+      return { kind: "wait", until: a ?? "click", mark: b === "mark" };
     case "hold":
       return { kind: "hold", seconds: number(a, line) };
     case "zoom":
+      if (a === "tip") return { kind: "zoom", tip: true, seconds: b === undefined ? STORY_LOOK.zoomSeconds : number(b, line) };
       return { kind: "zoom", factor: number(a, line, 1e-6), seconds: b === undefined ? STORY_LOOK.zoomSeconds : number(b, line) };
+    case "fall":
+      return { kind: "fall" };
     case "battle":
       return { kind: "battle", seconds: a === undefined ? STORY_LOOK.battleSeconds : number(a, line, 1) };
     default:

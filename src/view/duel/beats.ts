@@ -105,6 +105,11 @@ export class DuelBeats extends DuelBoard {
     return this.active && this.phase === BLOWS;
   }
 
+  /** Whether the duel shows its final counter or has ended. */
+  get settled(): boolean {
+    return !this.active || this.phase === HOLD;
+  }
+
   private get still(): boolean {
     return this.paused || this.stopped;
   }

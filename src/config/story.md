@@ -101,3 +101,51 @@ The counter stands beyond Graham's number.
 [ordinal off]
 [counter off]
 It is friendly. You will not meet many friendly beings here.
+
+## Marks
+when: kirby-paris
+draft: yes
+
+[hydra 0(0(0)0)]
+[counter 64]
+You remember this hydra: four necks, a counter of sixty-four, and a battle that ended beyond Graham's number.
+
+Words alone can go further. Build Graham's number again, with Graham's number layers instead of sixty-four. Take the result as the new number of layers, and repeat that Graham's number times.
+
+[hydra 0(0(0)000)]
+Two more heads on the knot leave all of that behind.
+
+[hydra 0(0(0)1)]
+[counter 2]
+Back to four necks. Its lone head now carries a mark, a small head growing from its own. The hydra offers it to you.
+[wait cut mark]
+
+Where the mark was, the hydra grows a copy of itself, and inside that copy another: as many copies as the counter shows, here two. The innermost copy ends in a plain head.
+
+[hydra 0(0(0)0)0(0(0)1)]
+[counter 64]
+Set the four-necked hydra beside a marked one. The four necks fall first.
+
+[fall]
+They leave a counter beyond Graham's number, as before.
+
+[cut mark]
+Only now is the mark cut, with that counter. The hydra nests more than Graham's number copies of itself, each holding the next where its lone head was.
+[hold 6]
+
+[zoom tip 3]
+The fall toward the innermost copy does not end. In the first battle, copies stood side by side, one layer each. Here they nest: each copy does to the whole hydra inside it what the four necks did to a single head.
+[hold 6]
+
+[zoom 1 14]
+A hydra without a mark never grows taller than you drew it; its copies only spread wider. A mark grows a hydra as tall as the counter, so in the end it outlasts every hydra drawn without one.
+[hold 10]
+
+[hydra 0(0(0)2)]
+[counter off]
+A mark can carry two heads. Cut, it grows copies that carry marks of their own, and cutting each of those nests the whole hydra again.
+
+Arithmetic could not even prove that every plain hydra dies. Marked hydras escape far stronger proofs, and each extra head on a mark escapes stronger ones still. Yet every one of them dies.
+
+[counter off]
+Powers, towers, arrows: every way of writing numbers you have met falls behind. From here on, only hydras measure hydras.
