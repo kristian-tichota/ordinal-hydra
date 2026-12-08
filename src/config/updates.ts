@@ -3,7 +3,7 @@ export const UPDATES: readonly { readonly version: string; readonly date: string
   {
     version: "0.5",
     date: "8 Dec 2026",
-    notes: ["Diagonalize no longer flickers on large ψ ordinals; it names the next ordinal only early on, while pressed by hand", "Options: Updates page"],
+    notes: ["Diagonalize no longer flickers on large ψ ordinals; it names the next ordinal only early on, while pressed by hand", "Options: Updates page", "Settings: turn off Tidy garden inside Challenges"],
   },
   {
     version: "0.4.2",
