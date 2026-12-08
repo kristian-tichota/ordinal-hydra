@@ -29,7 +29,8 @@ function headPath(cx: number, cy: number, r: number, angle: number): string {
   return `M${pt(0, tipY * r)}L${pt(wingX * r, wingY * r)}Q${pt(0, notchY * r)} ${pt(-wingX * r, wingY * r)}Z`;
 }
 
-function renderTreeSvg(specStr: string, cooling: boolean): string {
+/** Returns a hydra spec drawn as an SVG silhouette, in the warm or the cool palette. */
+export function hydraSvg(specStr: string, cooling: boolean): string {
   const key = `${cooling ? 1 : 0}|${specStr}`;
   const cached = SIL_CACHE.get(key);
   if (cached !== undefined) return cached;
@@ -122,9 +123,9 @@ function renderTreeSvg(specStr: string, cooling: boolean): string {
 export function silhouetteHtml(spec: PuzzleSpec): string {
   if (spec.goal !== "shape") return "";
   if (spec.hydra2 !== undefined) {
-    return `<div class="sil-pair"><span class="sil-slot warm"><i class="sil-pol">+</i>${renderTreeSvg(spec.target ?? "", false)}</span><span class="sil-slot cool"><i class="sil-pol">−</i>${renderTreeSvg(spec.target2 ?? "", true)}</span></div>`;
+    return `<div class="sil-pair"><span class="sil-slot warm"><i class="sil-pol">+</i>${hydraSvg(spec.target ?? "", false)}</span><span class="sil-slot cool"><i class="sil-pol">−</i>${hydraSvg(spec.target2 ?? "", true)}</span></div>`;
   }
-  return `<div class="sil-pair"><span class="sil-slot warm">${renderTreeSvg(spec.target ?? "", false)}</span></div>`;
+  return `<div class="sil-pair"><span class="sil-slot warm">${hydraSvg(spec.target ?? "", false)}</span></div>`;
 }
 
 /** Appends a labelled scoreboard cell; a variable label keeps its case. */

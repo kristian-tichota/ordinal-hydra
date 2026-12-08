@@ -98,8 +98,8 @@ interface PlaygroundCommands {
 
 /** Story: full-screen interludes and the Journal. */
 interface StoryCommands {
-  /** Plays a story entry full screen. */
-  playStory(id: string): void;
+  /** Plays a story entry full screen, or only its tutorial segment of a given index. */
+  playStory(id: string, lesson?: number): void;
 }
 
 /** Dummy: a training hydra built and cut by hand. */

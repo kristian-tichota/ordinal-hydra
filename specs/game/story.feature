@@ -27,3 +27,4 @@ Feature: Story
 
   Scenario: Journal
     Then the Journal lists unlocked entries with their text and replays any of them
+    And each tutorial segment shows as a small picture of its hydra that plays that segment alone

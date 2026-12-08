@@ -2,9 +2,9 @@ import "katex/dist/katex.min.css";
 import { sound } from "../audio/sound";
 import { type Aim, STORY, STORY_LOOK, type StoryEntry } from "../config/story";
 import type { State } from "../game/state";
-import { StoryWatch, opening } from "../game/story";
+import { StoryWatch, opening, regrowthOf } from "../game/story";
 import { reducedMotion } from "../view/anim";
-import { type StoryStage, regrowthOf } from "../view/story";
+import type { StoryStage } from "../view/story";
 import { button, h, put, replay, setClass, setHtml, setShown, setText } from "./dom";
 import { debugShown } from "./pages/debug";
 

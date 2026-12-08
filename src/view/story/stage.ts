@@ -1,8 +1,9 @@
 import { BitmapText, Container, Graphics, NineSliceSprite } from "pixi.js";
 import { sound } from "../../audio/sound";
 import { ROLE, SOLARIZED, VIEW } from "../../config";
-import { type Aim, type HighlightStage, STORY_LOOK, type StoryLaw } from "../../config/story";
+import { type Aim, type HighlightStage, STORY_LOOK } from "../../config/story";
 import { copiesOf, dummyTerm, strike } from "../../game/dummy";
+import { standardHead } from "../../game/story";
 import { type Regrowth, type Strength, evaluate, prepare, strengthHtml } from "../../math/battle";
 import { type Hy, chainTo, maxLabel, ordOf, parse, termOf } from "../../math/cut";
 import type { PNode } from "../../math/psi";
@@ -18,18 +19,6 @@ import { Nest } from "./nest";
 const TAG_SCALE = 0.68;
 const TAG_PAD = 8;
 const keyOf = (id: number): number => (Math.imul(id + 7, 0x9e3779b1) ^ 0x5bd1e995) | 0;
-
-/** Returns the regrowth of a scene law. */
-export function regrowthOf(law: StoryLaw): Regrowth {
-  return law === "n" ? { kind: "lin" } : law === "root" ? { kind: "chorus" } : { kind: "const", c: law };
-}
-
-/** Returns the head id the standard order cuts: last children down to a head. */
-export function standardHead(root: Hy): number {
-  let at = root;
-  while (at.kids.length > 0) at = at.kids[at.kids.length - 1]!;
-  return at === root ? -1 : at.id;
-}
 
 const toNode = (h: Hy): PNode => ({ label: h.label, kids: h.kids.map(toNode) });
 

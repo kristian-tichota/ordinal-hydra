@@ -4026,6 +4026,63 @@ kbd {
   background: var(--line);
 }
 
+.journal-lesson {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 20px auto 24px;
+  padding: 6px 16px 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--round-s);
+  background: none;
+  box-shadow: none;
+  color: var(--act);
+  font-size: 13px;
+}
+
+.journal-lesson:hover {
+  background: color-mix(in srgb, var(--act) 7%, transparent);
+}
+
+.journal-lesson-pic {
+  display: flex;
+  height: 48px;
+  opacity: 0.5;
+  transition: opacity 0.2s;
+}
+
+.journal-lesson:hover .journal-lesson-pic {
+  opacity: 0.7;
+}
+
+.journal-lesson-pic .sil-svg {
+  max-width: 96px;
+}
+
+.journal-lesson-pic .sil-svg .sil-neck:not(.rose) {
+  stroke: color-mix(in srgb, var(--hydra) 62%, var(--strong));
+}
+
+.journal-lesson-pic .sil-svg .sil-body:not(.rose) {
+  fill: color-mix(in srgb, var(--hydra) 50%, var(--strong));
+}
+
+.journal-lesson-pic .sil-svg .sil-knot:not(.rose) {
+  fill: color-mix(in srgb, var(--hydra) 68%, var(--strong));
+}
+
+.journal-lesson-pic .sil-svg .sil-head:not(.rose) {
+  fill: var(--hydra);
+}
+
+.journal-lesson-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .journal-empty {
   margin: 0;
   font-size: 15px;

@@ -1,9 +1,10 @@
 import { STORY, type StoryEntry } from "../../config/story";
 import type { State } from "../../game/state";
-import { storyShown } from "../../game/story";
+import { lessons, storyShown } from "../../game/story";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setShown, setText } from "../dom";
 import { ICON } from "../format";
+import { hydraSvg } from "../puzzle";
 import { debugShown } from "./debug";
 
 export interface JournalDialog {
@@ -81,22 +82,40 @@ export function journalDialog(trigger: HTMLButtonElement, game: Game, state: () 
     setClass(dialog, "picking", on);
   };
 
+  const lessonCard = (e: StoryEntry, k: number, spec: string): HTMLElement => {
+    const card = button("", () => {
+      close();
+      game.playStory(e.id, k);
+    }, "journal-lesson", "Play this tutorial part alone");
+    const pic = h("span", "journal-lesson-pic");
+    pic.innerHTML = hydraSvg(spec, false);
+    const label = h("span", "journal-lesson-label");
+    label.innerHTML = `${ICON.play}<span>Play tutorial</span>`;
+    put(card, pic, label);
+    return card;
+  };
+
   const renderEntry = (e: StoryEntry): void => {
     setText(title, e.title);
     setShown(draftTag, e.draft);
     playBtn.setAttribute("aria-label", `Replay ${e.title}`);
     const nodes: HTMLElement[] = [];
+    const parts = lessons(e);
     let gap = false;
-    for (const b of e.beats) {
+    for (let i = 0; i < e.beats.length; i++) {
+      const k = e.lessons.findIndex(([from]) => from === i);
+      if (k >= 0) {
+        nodes.push(lessonCard(e, k, parts[k]!.spec));
+        gap = false;
+        i = e.lessons[k]![1] - 1;
+        continue;
+      }
+      const b = e.beats[i]!;
       if (b.kind === "battle" || (b.kind === "ordinal" && b.on) || (b.kind === "wait" && b.until === "battle" && b.mark === null)) {
         if (nodes.length > 0) gap = true;
         continue;
       }
       if (b.kind !== "say") continue;
-      if (b.tutorial) {
-        if (nodes.length > 0) gap = true;
-        continue;
-      }
       if (gap) {
         nodes.push(h("hr", "journal-break"));
         gap = false;

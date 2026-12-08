@@ -12,6 +12,7 @@ import * as omega from "../game/omega";
 import { canMarkup, singLevel, spentBoosters } from "../game/rules";
 import * as sing from "../game/singularity";
 import { type State, deserialize, exportSave, fresh, importSave, save } from "../game/state";
+import { lessons } from "../game/story";
 import { away } from "../game/tick";
 import * as verse from "../game/verse";
 import { type GiftMode, type Rules, strengthText } from "../math/battle";
@@ -231,9 +232,10 @@ export class Controller implements Game {
   teaching = (): boolean => this.duelShow.teaching;
   dueling = (): boolean => this.duelShow.active || this.puzzleShow.active;
 
-  playStory = (id: string): void => {
+  playStory = (id: string, lesson?: number): void => {
     const entry = STORY.find((e) => e.id === id);
-    if (entry && !this.dueling()) this.story.play(entry);
+    const play = entry && lesson !== undefined ? lessons(entry)[lesson]?.entry : entry;
+    if (play && !this.dueling()) this.story.play(play);
   };
   buySteady = (): void => void arena.buySteady(this.s);
   buyLaw = (i: number): void => void arena.buyLaw(this.s, i);

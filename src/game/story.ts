@@ -1,5 +1,8 @@
 import { MILESTONES } from "../config";
-import type { StoryEntry } from "../config/story";
+import { type Beat, STORY_LOOK, type StoryEntry, type StoryLaw } from "../config/story";
+import type { Regrowth } from "../math/battle";
+import { type Hy, parse, spec } from "../math/cut";
+import { strike } from "./dummy";
 import type { State } from "./state";
 
 type Test = (s: State) => boolean;
@@ -77,4 +80,53 @@ export class StoryWatch {
     const id = this.entries[due]!.id;
     if (!s.story.due.includes(id) && !s.story.read.includes(id)) s.story.due.push(id);
   }
+}
+
+/** Returns the regrowth of a scene law. */
+export function regrowthOf(law: StoryLaw): Regrowth {
+  return law === "n" ? { kind: "lin" } : law === "root" ? { kind: "chorus" } : { kind: "const", c: law };
+}
+
+/** Returns the head id the standard order cuts: last children down to a head. */
+export function standardHead(root: Hy): number {
+  let at = root;
+  while (at.kids.length > 0) at = at.kids[at.kids.length - 1]!;
+  return at === root ? -1 : at.id;
+}
+
+/** A tutorial segment that plays alone, and the hydra its first paragraph shows. */
+export interface Lesson {
+  readonly entry: StoryEntry;
+  readonly spec: string;
+}
+
+/** Returns the tutorial segments of an entry, each opening on the scene as it stands there. */
+export function lessons(e: StoryEntry): Lesson[] {
+  return e.lessons.map(([from, to]) => lesson(e, from, to));
+}
+
+function lesson(e: StoryEntry, from: number, to: number): Lesson {
+  const at: { root: Hy | null; n: number; counter: boolean; law: StoryLaw; ordinal: boolean; count: boolean; battle: Beat | null } = { root: null, n: 0, counter: false, law: "n", ordinal: false, count: false, battle: null };
+  const cutOnce = (): void => {
+    const hit = at.root && strike(at.root, Math.min(at.n, STORY_LOOK.cutCap), standardHead(at.root), regrowthOf(at.law));
+    if (hit) [at.root, at.n] = [hit.hydra, hit.n];
+  };
+  const scene = (b: Beat): void => {
+    if (b.kind === "hydra") [at.root, at.battle] = [parse(b.spec), null];
+    else if (b.kind === "law") at.law = b.law;
+    else if (b.kind === "counter") [at.counter, at.n] = [b.n !== null, b.n ?? at.n];
+    else if (b.kind === "ordinal") at.ordinal = b.on;
+    else if (b.kind === "count") at.count = b.on;
+    else if (b.kind === "battle") at.battle = b;
+    else if (b.kind === "cut") for (let k = 0; k < b.times; k++) cutOnce();
+    else if (b.kind === "wait" && b.until === "battle" && b.mark === null) [at.root, at.battle] = [parse(""), null];
+    else if (b.kind === "wait" && b.until === "cut" && b.aim === "any") cutOnce();
+  };
+  for (let i = 0; i < from; i++) scene(e.beats[i]!);
+  const setup: Beat[] = [{ kind: "law", law: at.law }, { kind: "counter", n: at.n }, { kind: "ordinal", on: at.ordinal }, { kind: "count", on: at.count }];
+  if (at.root) setup.unshift({ kind: "hydra", spec: spec(at.root) });
+  if (!at.counter) setup.push({ kind: "counter", n: null });
+  if (at.battle) setup.push(at.battle);
+  for (let i = from; i < to && e.beats[i]!.kind !== "say"; i++) scene(e.beats[i]!);
+  return { entry: { ...e, beats: [...setup, ...e.beats.slice(from, to)], lessons: [] }, spec: at.root ? spec(at.root) : "" };
 }

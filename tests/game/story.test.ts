@@ -3,17 +3,17 @@ import { VIEW } from "../../src/config";
 import { STORY, STORY_LOOK, type StoryEntry, parseStory } from "../../src/config/story";
 import { soloDuel } from "../../src/game/arena";
 import { deserialize, fresh, serialize } from "../../src/game/state";
-import { StoryWatch, endStory, gateTest, opening } from "../../src/game/story";
+import { StoryWatch, endStory, gateTest, lessons, opening, standardHead } from "../../src/game/story";
 import { type Strength, tally } from "../../src/math/battle";
 import { type Hy, ordOf, parse } from "../../src/math/cut";
 import { reaches } from "../../src/math/tower";
 import { SoloPace } from "../../src/view/duel/beats";
 import { Plan } from "../../src/view/duel/plan";
 import { Fronds } from "../../src/view/frond";
-import { buildHydra, pairNodes, standardHead } from "../../src/view/story";
+import { buildHydra, pairNodes } from "../../src/view/story";
 import { TreeBuf } from "../../src/view/tree";
 
-const entry = (id: string, when: string, extra: Partial<StoryEntry> = {}): StoryEntry => ({ id, title: id, when, quiet: false, draft: false, beats: [], ...extra });
+const entry = (id: string, when: string, extra: Partial<StoryEntry> = {}): StoryEntry => ({ id, title: id, when, quiet: false, draft: false, beats: [], lessons: [], ...extra });
 
 describe("story manuscript", () => {
   it("parses with unique ids, known gates, and readable hydras", () => {
@@ -32,7 +32,7 @@ describe("story manuscript", () => {
       { kind: "hydra", spec: "0(0)" },
       { kind: "break" },
       { kind: "zoom", factor: 0.1, seconds: 3 },
-      { kind: "say", html: "Next.", tutorial: true },
+      { kind: "say", html: "Next." },
       { kind: "highlight", leaf: 2, stage: "copy" },
       { kind: "highlight", leaf: null, stage: "all" },
       { kind: "wait", until: "cut", aim: "mark" },
@@ -43,6 +43,21 @@ describe("story manuscript", () => {
       { kind: "wait", until: "battle", mark: { stage: "arrows", at: 10 } },
       { kind: "count", on: false },
     ]);
+    expect(e!.lessons).toEqual([[4, 5]]);
+  });
+
+  it("plays each tutorial segment alone from the scene where it begins", () => {
+    const intro = STORY.find((e) => e.id === "intro")!;
+    const parts = lessons(intro);
+    expect(parts.length).toBe(intro.lessons.length);
+    parts.forEach((p, k) => {
+      const [from, to] = intro.lessons[k]!;
+      expect(p.entry.beats.slice(-(to - from))).toEqual(intro.beats.slice(from, to));
+    });
+    expect(parts[0]!.spec).toBe("000");
+    expect(parts[0]!.entry.beats[0]).toEqual({ kind: "hydra", spec: "000" });
+    const battle = parts.find((p) => p.entry.beats.some((b) => b.kind === "battle"))!;
+    expect(battle.spec).toBe("0(0(0)0)");
   });
 
   it("rejects unknown directives and entries without a gate", () => {
