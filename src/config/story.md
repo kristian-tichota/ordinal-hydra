@@ -60,13 +60,13 @@ It takes the stance in which it fights. Then it plays against itself once more.
 [wait]
 [battle]
 
-One wound, and sixty-four copies of a simpler branch line up. The first copy is wounded in turn and opens into a fan of rows, each one step simpler than the row before it.
+One wound, and sixty-four simpler copies line up. The first opens into a fan of rows, each one step simpler than the last.
 [wait battle 0.18]
 
-The simplest row falls first, and each of its copies doubles the counter. In the next row, each copy repeats that doubling as often as the counter says. In the row after it, each copy repeats the repeating.
+Each copy in the simplest row doubles the counter. A copy one row up repeats that doubling as often as the counter says; one row further, it repeats the repeating.
 [wait battle 0.37]
 
-Every row stacks one more layer of repetition onto the last: powers, towers, towers of towers. All copies in a row fight the same fight, so a whole row now falls in a single swing.
+Every row adds one more layer: powers, towers, towers of towers. Its copies all fight the same fight, so a whole row falls in one swing.
 [wait battle 0.55]
 
 You remember Graham's number, once called the largest number ever used in a serious proof. Before this little hydra's last head falls, the counter will far surpass Graham's number.
