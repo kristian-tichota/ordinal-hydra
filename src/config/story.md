@@ -4,7 +4,6 @@ The format is described in `docs/game/story.md`. Text above the first entry is i
 
 ## Intro
 when: start
-draft: yes
 
 You are a mathematician stuck in the realm of the Church–Kleene ordinal.
 You have heard its name before, yet you hardly recall its meaning.
