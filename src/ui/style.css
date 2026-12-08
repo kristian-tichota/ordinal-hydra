@@ -3839,6 +3839,7 @@ kbd {
   background: var(--bg);
   border-radius: 16px;
   box-shadow: 0 0 0 1px var(--line), 0 24px 56px -20px var(--shade);
+  contain: layout paint style;
 }
 
 .journal-nav {
@@ -4008,6 +4009,7 @@ kbd {
   padding: 28px 36px 48px;
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
+  overscroll-behavior: contain;
 }
 
 .journal-article {
