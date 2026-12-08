@@ -23,6 +23,7 @@ Feature: Story
   Scenario: Battle scene
     Given a scene in which the hydra fights itself
     Then each paragraph waits for the reader, and the battle stops until the reader goes on
+    And the counter is drawn as towers of tens, chains of towers, arrows, and layers
 
   Scenario: Journal
     Then the Journal lists unlocked entries with their text and replays any of them

@@ -3482,6 +3482,149 @@ kbd {
   display: none;
 }
 
+.tw,
+.tw-row,
+.tw-layers {
+  display: inline-flex;
+  align-items: stretch;
+  vertical-align: middle;
+}
+
+.tw-chain,
+.tw-arrows {
+  display: inline-grid;
+  grid-template-columns: auto auto auto;
+  vertical-align: middle;
+}
+
+.tw-chain > .tw-ub,
+.tw-chain > .tw-n:last-child {
+  grid-column: 1;
+}
+
+.tw-arrows {
+  column-gap: 0.1em;
+  justify-items: center;
+}
+
+.tw-stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.tw-layers {
+  font-size: 0.62em;
+}
+
+.tw-x {
+  align-self: center;
+  line-height: 1;
+  padding-top: 0.9em;
+}
+
+.duel .count .tw-x sup {
+  font-size: 0.8em;
+}
+
+.tw-n {
+  align-self: center;
+  justify-self: center;
+  font-size: 0.4em;
+  font-weight: 700;
+  color: var(--strong);
+}
+
+.tw-layers .tw-n {
+  font-size: 0.6em;
+}
+
+.tw-dots {
+  align-self: center;
+  padding: 0 0.12em;
+}
+
+.tw-near {
+  align-self: center;
+  font-size: 0.6em;
+  margin-right: 0.15em;
+}
+
+.tw-rb,
+.tw-ub {
+  display: grid;
+}
+
+.tw-rb {
+  grid-template-columns: 0.16em 0.16em;
+  grid-template-rows: 1fr 0.16em 0.16em 1fr;
+  margin: 0 0.1em;
+}
+
+.tw-ub {
+  grid-template-columns: 1fr 0.16em 0.16em 1fr;
+  grid-template-rows: 0.16em 0.16em;
+  margin: 0.06em 0 0.08em;
+  justify-self: stretch;
+}
+
+.tw-rb i,
+.tw-ub i {
+  border: 0 solid;
+}
+
+.tw-rb i:nth-child(1) {
+  grid-area: 1 / 1;
+  border-width: 0.06em 0.06em 0 0;
+  border-top-right-radius: 0.16em;
+}
+
+.tw-rb i:nth-child(2) {
+  grid-area: 2 / 2;
+  border-width: 0 0 0.06em 0.06em;
+  border-bottom-left-radius: 0.16em;
+  margin-left: -0.06em;
+}
+
+.tw-rb i:nth-child(3) {
+  grid-area: 3 / 2;
+  border-width: 0.06em 0 0 0.06em;
+  border-top-left-radius: 0.16em;
+  margin: -0.06em 0 0 -0.06em;
+}
+
+.tw-rb i:nth-child(4) {
+  grid-area: 4 / 1;
+  border-width: 0 0.06em 0.06em 0;
+  border-bottom-right-radius: 0.16em;
+}
+
+.tw-ub i:nth-child(1) {
+  grid-area: 1 / 1;
+  border-width: 0 0 0.06em 0.06em;
+  border-bottom-left-radius: 0.16em;
+}
+
+.tw-ub i:nth-child(2) {
+  grid-area: 2 / 2;
+  border-width: 0.06em 0.06em 0 0;
+  border-top-right-radius: 0.16em;
+  margin-top: -0.06em;
+}
+
+.tw-ub i:nth-child(3) {
+  grid-area: 2 / 3;
+  border-width: 0.06em 0 0 0.06em;
+  border-top-left-radius: 0.16em;
+  margin: -0.06em 0 0 -0.06em;
+}
+
+.tw-ub i:nth-child(4) {
+  grid-area: 1 / 4;
+  border-width: 0 0.06em 0.06em 0;
+  border-bottom-right-radius: 0.16em;
+}
+
 .story-info {
   position: absolute;
   left: 16px;

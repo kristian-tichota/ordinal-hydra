@@ -104,7 +104,7 @@ export class StoryPlayer {
       this.wait = IDLE;
       this.advance();
     } else if (this.wait === BATTLE) {
-      if (this.stage.battling && (this.until >= 1 || this.stage.progress < this.until)) return;
+      if (this.until >= 1 ? this.stage.striking : this.stage.progress < this.until) return;
       this.wait = IDLE;
       this.advance();
     } else if (this.wait === CUTS) {
@@ -196,7 +196,7 @@ export class StoryPlayer {
         case "wait":
           if (b.until === "battle") {
             this.until = b.share;
-            if (this.stage.battling) this.wait = BATTLE;
+            if (this.stage.striking) this.wait = BATTLE;
             break;
           }
           this.wait = b.until === "cut" ? (this.stage.alive ? CUT : IDLE) : CLICK;

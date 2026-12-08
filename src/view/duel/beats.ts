@@ -95,6 +95,11 @@ export class DuelBeats extends DuelBoard {
   protected onDone: () => void = () => undefined;
   protected rootAnim: Animation | null = null;
 
+  /** Whether the duel still plays beats. */
+  get striking(): boolean {
+    return this.active && this.phase === BLOWS;
+  }
+
   /** Returns the seconds the duel clock has run. */
   get seconds(): number {
     return this.elapsed / 1000;
@@ -213,7 +218,7 @@ export class DuelBeats extends DuelBoard {
     if (plan.battle.collapsed) this.rate = 1;
     this.played += fronds.dur;
     fronds.hold = clamp01((this.rate - HOLD_FROM) / (HOLD_FULL - HOLD_FROM));
-    if (plan.won) this.finalHtml = strengthHtml(plan.won);
+    if (plan.won) this.finalHtml = this.countHtml(plan.won);
     this.refit = true;
     this.beating = true;
     this.clock = carry;
@@ -377,7 +382,7 @@ export class DuelBeats extends DuelBoard {
     this.phase = HOLD;
     this.clock = 0;
     this.span = this.plan.reached ? WON_HOLD_S : HOLD_S;
-    this.write(`Σ ${this.finalHtml}`);
+    this.write(this.solo ? this.finalHtml : `Σ ${this.finalHtml}`);
     const lost = !this.gained && !this.lesson && !this.solo;
     duel.count.classList.toggle("lost", lost);
     this.countAnim = replayAnim(duel.count, this.countAnim, DUEL_COUNTER.bump, DUEL_COUNTER.bumpMs);
@@ -388,7 +393,7 @@ export class DuelBeats extends DuelBoard {
   }
 
   protected holding(dt: number): number {
-    this.clock += dt;
+    if (!this.paused) this.clock += dt;
     if (this.clock >= this.span) this.end();
     return 1;
   }

@@ -4,6 +4,7 @@ import type { TierSpec } from "../../config";
 import { goalStrength } from "../../game/arena";
 import { type Battle, type Fighter, type Rules, type Strength, bloodDrain, cmpStrength, shown, strengthHtml, tally } from "../../math/battle";
 import { bigText, numText } from "../../math/magnitude";
+import { towerHtml } from "../../math/tower";
 import { isSucc, isZero } from "../../math/ordinal";
 import { DUEL_COUNTER as PULSE, replayAnim } from "../anim";
 import { Plan } from "./plan";
@@ -78,6 +79,11 @@ export class DuelBoard extends DuelStage {
     this.countAnim = replayAnim(this.ui.duel.count, this.countAnim, PULSE.fall, PULSE.fallMs);
   }
 
+  /** Returns a count as text, or in a solo duel as a picture of powers of ten. */
+  protected countHtml(s: Strength): string {
+    return this.solo ? towerHtml(s) : strengthHtml(s);
+  }
+
   private strength(): Strength | null {
     return tally(this.rules, this.fighter, this.plan.battle);
   }
@@ -105,7 +111,7 @@ export class DuelBoard extends DuelStage {
 
   protected count(peak: Decimal | null): void {
     const s = this.strength();
-    const html = s ? strengthHtml(s) : "…";
+    const html = s ? this.countHtml(s) : "…";
     const state = this.plan.battle;
     const split = Boolean(this.rules.lull || this.rules.blood);
     const curVal = peak ?? new Decimal(this.rules.lull && !state.mark ? this.n0 : state.n);
