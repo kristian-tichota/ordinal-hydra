@@ -33,7 +33,7 @@ Gates: `start` (the opening), `markup`, `boost`, `challenge`, `manifold`, `aleph
 | `[wait battle 0.4]`, `[wait battle]` | Waits until the battle has played 40 % of its seconds, or until it has ended. |
 | `[hold 2]` | Waits 2 seconds. |
 | `[zoom 0.01 20]` | Zooms to 1 % over 20 seconds about the hydra's centre; `[zoom 1]` returns. |
-| `[battle]`, `[battle 48]` | The plain hydra changes into its Arena pose and fights itself by the Arena's frond rules without an opponent, its beats ending within 48 seconds (the default). The scene continues during the battle. The hydra returns dead, with its final counter. |
+| `[battle]`, `[battle 46]` | The plain hydra changes into its Arena pose and fights itself by the Arena's frond rules without an opponent, its beats ending within 46 seconds (the default). Beats play at the base rate, except one stretch: from the first beat past exact counters until one root run is left, the smaller runs fall whole, faster and faster. The scene continues during the battle. The hydra returns dead, with its final counter. |
 
 ## Play Rules
 

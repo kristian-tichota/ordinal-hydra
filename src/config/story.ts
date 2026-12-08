@@ -39,7 +39,7 @@ export const STORY_LOOK = {
   cutMin: 0.06,
   zoomSeconds: 3,
   /** Seconds within which the beats of a battle end. */
-  battleSeconds: 48,
+  battleSeconds: 46,
   /** Window height shares where the hydra's frame starts and ends. */
   top: 0.08,
   floor: 0.6,

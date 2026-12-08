@@ -6,7 +6,7 @@ import { numText } from "../../math/magnitude";
 import { type Term, cmp, nat, natSum } from "../../math/ordinal";
 import { DUEL_COUNTER, reducedMotion, replayAnim } from "../anim";
 import { Fronds, IDLE, SOW, SWEEP } from "../frond";
-import { clamp01 } from "../num";
+import { EXACT, clamp01 } from "../num";
 import { DuelBoard } from "./board";
 import { FULL, Plan, RATE_MAX, WHOLE, paceRate } from "./plan";
 import { FADE, IN, OUT } from "./stage";
@@ -39,6 +39,7 @@ const QUIET_S = 0.07;
 const LOUD_RATE = 4;
 const CLIMB = 4;
 const LESSON_REST_S = 0.5;
+const SOLO_CLOSE_S = 9;
 
 /** Runs duel beats at a fitting rate, resolves each, then finishes and ends the duel. */
 export class DuelBeats extends DuelBoard {
@@ -83,6 +84,9 @@ export class DuelBeats extends DuelBoard {
   protected early = false;
   /** Hydra of a lesson before Brood and the Spire apply, until its opening beat. */
   protected intro: readonly Term[] | null = null;
+  /** Seconds into a solo duel at which the smaller runs began to fall whole, −1 before, and whether they are gone. */
+  protected midFrom = -1;
+  protected midDone = false;
   protected target: Strength | null = null;
   protected gained = false;
   protected collapsed = false;
@@ -187,7 +191,8 @@ export class DuelBeats extends DuelBoard {
     let group = 1;
     const climb = 1 + (RATE_MAX - 1) * Math.min(1, this.elapsed / 1000 / Math.max(1, this.endAt - TAIL_S));
     this.rate = this.fits ? paceRate(rest, left, this.endAt) : this.judged ? climb : Math.min(climb, paceRate(rest, left, this.endAt));
-    if (this.judged && !this.fits) {
+    if (this.solo) this.pace();
+    else if (this.judged && !this.fits) {
       const tail = (plan.cost() * SWEEP_S) / RATE_TAIL;
       plan.level = left <= Math.min(TAIL_S, tail) ? WHOLE : FULL;
       if (plan.level === WHOLE) {
@@ -208,6 +213,24 @@ export class DuelBeats extends DuelBoard {
     this.clock = carry;
     this.struck = false;
     this.flipped = false;
+  }
+
+  /** Paces a solo duel at the base rate, except once: from the first beat past exact counters until one root run is left, the smaller runs fall whole, faster and faster, until the closing seconds. */
+  private pace(): void {
+    const plan = this.plan;
+    const n = plan.battle.n;
+    const runs = plan.runs().length;
+    const now = this.elapsed / 1000;
+    if (this.midFrom < 0 && runs > 1 && !(n.isFinite() && n.lte(EXACT))) this.midFrom = now;
+    else if (this.midFrom >= 0 && runs < 2) this.midDone = true;
+    if (this.midFrom < 0 || this.midDone) {
+      plan.level = FULL;
+      this.rate = 1;
+      return;
+    }
+    plan.level = WHOLE;
+    const end = this.endAt - SOLO_CLOSE_S;
+    this.rate = paceRate((runs - 1) * SWEEP_S, Math.max(MIN_LEFT_S, end - now), Math.max(1, end - this.midFrom));
   }
 
   /** Plays a lesson opening: the Gift as root heads, then the Spire lift. */

@@ -60,19 +60,19 @@ It takes the stance in which it fights. Then it plays against itself once more.
 [wait]
 [battle]
 
-Its necks straighten. Equal copies stand in a line behind the first, each smaller and paler than the one before it.
-[wait battle 0.2]
+One wound, and sixty-four copies of a simpler branch line up. The first copy is wounded in turn and opens into a fan of rows, each one step simpler than the row before it.
+[wait battle 0.18]
 
-A shape it has beaten once falls in a single swing from then on, with every copy behind it.
-[wait battle 0.38]
+The simplest row falls first, and each of its copies doubles the counter. In the next row, each copy repeats that doubling as often as the counter says. In the row after it, each copy repeats the repeating.
+[wait battle 0.37]
 
-Soon no row of digits could hold the counter. It can only be named by everything that has fallen so far.
+Every row stacks one more layer of repetition onto the last: powers, towers, towers of towers. All copies in a row fight the same fight, so a whole row now falls in a single swing.
 [wait battle 0.55]
 
 You remember Graham's number, once called the largest number ever used in a serious proof. Before this little hydra's last head falls, the counter will far surpass Graham's number.
-[wait battle 0.85]
+[wait battle 0.75]
 
-Every wound made it larger. Every wound also brought it closer to its end.
+Graham's number is built in sixty-four steps, each stacking as many layers of repetition as the step before it produced. The hydra does the same: every copy that falls opens the next into as many rows as the counter now holds.
 [wait battle]
 
 Its last head is gone. The counter stands far beyond Graham's number.
