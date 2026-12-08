@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { ASPECTS, COLLAPSE, CORE, LAWS, OPPONENTS, PERKS, type PerkId, ROUTES, SAVE_KEY, SAVE_VERSION, type Style } from "../config";
+import { ASPECTS, COLLAPSE, CORE, LAWS, OPPONENTS, PERKS, type PerkId, ROUTES, SAVE_KEY, SAVE_VERSION, SOUND, type Style } from "../config";
 import type { GiftMode } from "../math/battle";
 import { OmegaNum } from "../math/hyper";
 import { migrate } from "./migrate";
@@ -237,7 +237,7 @@ export function fresh(): State {
     playground: { milestones: [], toys: [] },
     best: { shifts: 0, markups: 0 },
     run: { ms: 0, bestRate: 0 },
-    settings: { dark: false, duelAnimation: true, perks: perksOn(), bulkBoost: true, boostOnRefund: false, boostOnChallenge: false, tidyOffInChallenges: false, offline: true, confirmResets: true, notation: 0, sound: 0 },
+    settings: { dark: false, duelAnimation: true, perks: perksOn(), bulkBoost: true, boostOnRefund: false, boostOnChallenge: false, tidyOffInChallenges: false, offline: true, confirmResets: true, notation: 0, sound: SOUND.on },
     collapse: freshCollapse(),
     dark: { ups: [0, 0, 0], manifolds: 0, max: false },
     sing: { dm: 0, m: 0, nw: 0, most: 0, spent: 0, bought: [], ever: [] },

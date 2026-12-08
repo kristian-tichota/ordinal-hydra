@@ -11,6 +11,7 @@ import { awayText, holdings } from "../ui/status";
 import { challengeIntensity } from "../view/challenge";
 import type { Fx } from "../view/fx";
 import type { HydraView } from "../view/hydra";
+import { smooth } from "../view/num";
 import { type Manual, Pace, RESET, STEADY, TOUCHED } from "../view/pace";
 import type { PerfGraph } from "../view/perf";
 import { TreeBuf, buildNumber, buildPsi } from "../view/tree";
@@ -22,6 +23,7 @@ const HUD_MS = 1000 / VIEW.hudHz;
 const SAVE_MS = 10000;
 const OFFLINE_MS = 1000;
 const MAX_SIM_STEPS = 6;
+const RISE_S = 0.35;
 
 const MAIN = 0;
 const DUEL = 1;
@@ -68,6 +70,8 @@ class Loop {
   private verseNext: B | null = null;
   private verseShown: B | null = null;
   private verseAt = -Infinity;
+  /** Seconds left of the main hydra fading in after a story interlude. */
+  private rise = 0;
 
   constructor(
     private readonly app: Application,
@@ -168,6 +172,7 @@ class Loop {
     game.gardenShow.setShown(scene === GARDEN);
     game.dummyShow.setShown(scene === DUMMY);
     view.world.visible = scene === MAIN || scene === DUEL;
+    this.fadeIn(scene, dt);
     if (scene === MAIN && (game.dirty || this.stale)) {
       this.rebuild();
       game.dirty = false;
@@ -180,6 +185,19 @@ class Loop {
     else if (scene === DUMMY) game.dummyShow.update(dt, pointer.x, pointer.y);
     else if (!game.duelShow.held) view.update(dt, (this.viewTime += dt), pointer.x, pointer.y);
     this.fx.update(dt);
+  }
+
+  /** Fades the main hydra in after a story interlude ends. */
+  private fadeIn(scene: number, dt: number): void {
+    if (scene === STORY) this.rise = RISE_S;
+    else if (this.rise <= 0) return;
+    else if (scene === MAIN) {
+      this.rise = Math.max(0, this.rise - dt);
+      this.view.world.alpha = smooth(1 - this.rise / RISE_S);
+    } else {
+      this.rise = 0;
+      if (scene !== DUEL) this.view.world.alpha = 1;
+    }
   }
 
   /** Takes the next Incrementyverse term once the rebuild gap has passed. */
