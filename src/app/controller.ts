@@ -52,6 +52,8 @@ export class Controller implements Game {
   director: { update(s: State, now: number): void } | null = null;
   pace: Pace | null = null;
   private dummyWatcher: (() => void) | null = null;
+  /** Sound level that toggleSound turns back on. */
+  private heard: number = SOUND.on;
 
   constructor(
     public s: State,
@@ -498,6 +500,14 @@ export class Controller implements Game {
 
   cycleSound = (): void => {
     this.s.settings.sound = (this.s.settings.sound + 1) % SOUND.levels.length;
+    sound.setLevel(this.s.settings.sound);
+    sound.unlock();
+  };
+
+  toggleSound = (): void => {
+    const level = this.s.settings.sound;
+    if (level > 0) this.heard = level;
+    this.s.settings.sound = level > 0 ? 0 : this.heard;
     sound.setLevel(this.s.settings.sound);
     sound.unlock();
   };

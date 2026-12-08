@@ -5,6 +5,7 @@ Feature: Interaction sounds
     Then every sound is synthesized from one small set of soft voices on one pentatonic scale
     And automatic purchases, resets, and growth stay silent
     And the Sound setting switches between off and three levels and starts off
+    And a story interlude shows a sound switch beside Skip that turns sound on at the last level used
 
   Scenario: Puzzle cuts
     When a head is cut

@@ -6,6 +6,7 @@ import { StoryWatch, opening, regrowthOf } from "../game/story";
 import { reducedMotion } from "../view/anim";
 import type { StoryStage } from "../view/story";
 import { button, h, put, replay, setClass, setHtml, setShown, setText } from "./dom";
+import { ICON } from "./format";
 import { debugShown } from "./pages/debug";
 
 const IDLE = 0;
@@ -109,22 +110,30 @@ export class StoryPlayer {
   private fought = false;
   private readonly battleCount: HTMLElement | null;
 
+  private readonly sound: HTMLButtonElement;
+
   constructor(
     private readonly stage: StoryStage,
     battle: HTMLElement,
     private readonly done: (e: StoryEntry) => void,
+    private readonly audio: { on(): boolean; toggle(): void },
   ) {
     const skip = button("Skip", () => this.finish(), "story-skip", "Skip (Esc)");
+    this.sound = button("", () => {
+      audio.toggle();
+      this.showSound();
+    }, "story-sound");
     this.root.hidden = true;
     battle.classList.add("story-battle");
     this.battleCount = battle.querySelector<HTMLElement>(".count");
     this.picture.append(this.pictureCount);
     put(this.info, this.ordEl, this.counterEl, this.countEl);
-    this.root.append(skip, battle, this.picture, this.info, this.text, this.more);
+    this.root.append(put(h("div", "story-corner"), this.sound, skip), battle, this.picture, this.info, this.text, this.more);
     this.root.addEventListener("pointermove", () => this.stage.wake());
     this.root.addEventListener("pointerdown", (e) => {
       this.stage.wake();
-      if (e.target === skip || this.typing > 0) return;
+      if (e.target instanceof Node && this.sound.parentElement!.contains(e.target)) return;
+      if (this.typing > 0) return;
       if (this.wait === CUT && this.stage.cutAt(e.clientX, e.clientY, this.aim)) this.resume();
       else if (this.wait === CLICK) this.resume();
     });
@@ -171,9 +180,19 @@ export class StoryPlayer {
     setClass(this.text, "shown", false);
     setClass(this.root, "closing", false);
     this.refresh();
+    this.showSound();
     this.root.hidden = false;
     document.body.classList.add(ON);
     this.advance();
+  }
+
+  private showSound(): void {
+    const on = this.audio.on();
+    this.sound.innerHTML = on ? ICON.soundOn : ICON.soundOff;
+    const label = on ? "Sound on" : "Sound off";
+    this.sound.setAttribute("aria-label", label);
+    this.sound.title = label;
+    setClass(this.sound, "on", on);
   }
 
   update(dt: number, pointerX: number, pointerY: number): void {

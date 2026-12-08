@@ -25,6 +25,8 @@ export const ICON = {
   check: glyphSvg(MARK_GLYPHS.check, "g"),
   perk: glyphSvg(MARK_GLYPHS.perk, "g"),
   play: glyphSvg(MARK_GLYPHS.play, "g"),
+  soundOn: glyphSvg(MARK_GLYPHS.soundOn, "g"),
+  soundOff: glyphSvg(MARK_GLYPHS.soundOff, "g"),
   pin: glyphSvg(MARK_GLYPHS.pin, "g pin-g"),
   clock: glyphSvg(MARK_GLYPHS.clock, "g"),
   shape: glyphSvg(MARK_GLYPHS.shape, "g"),
