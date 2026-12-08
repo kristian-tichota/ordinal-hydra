@@ -18,7 +18,7 @@ Gates: `start` (the opening), `markup`, `boost`, `challenge`, `manifold`, `aleph
 ## Body
 
 - Text lines form a paragraph. One paragraph shows at a time; the next one replaces it. Text MAY contain `<sup>`, `<sub>`, `<i>`, inline TeX `$…$`, and display TeX `$$…$$`.
-- A paragraph appears character by character, with short stops after sentences and clauses; a formula sweeps in from the left. A click, Space, or Enter plays the rest faster.
+- A paragraph appears character by character, with short stops after sentences and clauses; a formula sweeps in from the left. Input does not skip the reveal and only registers once the paragraph is complete.
 - A blank line ends a block. After a block that showed text, the scene waits until the reader clicks or presses Space or Enter, unless a `[wait]` or `[wait cut]` already ended the block. A faint line under the text names the awaited action.
 - The end of the entry waits the same way, then the interface returns.
 

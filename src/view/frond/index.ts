@@ -4,7 +4,7 @@ import { BG, FOE, HEAD, NECK, type Pen } from "../duel/pen";
 import { approach, clamp, smooth, smoother } from "../num";
 import { FrondDraw } from "./draw";
 import { AIM_W, BARE_SWEEP, BASE_LOOSE, BODY, CLEAR, CORE, CUT, FALL_SPIN, FALL_X, FALL_Y, GHOST, HEAD_SIZE, HEART_W, IDLE, KNOT, LIFT, MORPH, MOVE, NECK_W, RUSH, RUSH_BLUR, RUSH_FRONDS, SEED, SEED_SIZE, SHOWN, SHOW_W, SOW, SOW_FLY, SOW_GROW, SOW_LEAD, SOW_SPAN, SOW_STEP, SOW_TAIL, STAGGER, SWEEP, SWEEP_BASE, SWEEP_MAX, TIPS, TORCH, TRUNK, TRUNK_W, UNFOLD, WILT, WILT_FADE, WILT_FALL, WILT_FROM } from "./consts";
-import { drawnCount, limitOf, sameStem, smoothScroll } from "./runs";
+import { cruise, drawnCount, limitOf, sameStem, smoothScroll } from "./runs";
 
 export { CLEAR, CUT, IDLE, MORPH, MOVE, SOW, SWEEP, TORCH, UNFOLD, WILT } from "./consts";
 
@@ -69,6 +69,7 @@ export class Fronds extends FrondDraw {
     this.ghosts.length = 0;
     this.ghostCount = ghosts;
     this.ghostTop = kind !== null ? Math.min(kind - 1, 3) : isSucc(from) ? vb[src] - 1 : Math.min(2, vb[src] - 1);
+    this.ghostVast = ghosts > 0 && drains === 1 && kind === null && !isSucc(from);
     if (ghosts > 0 && drains === 1) {
       if (kind === null && isSucc(from)) for (let g = this.ghostTop, e = from; g >= 0 && isSucc(e); g--) this.ghosts.push((e = pred(e)));
       else for (let g = this.ghostTop; g >= 0; g--) this.ghosts.push(nat(g));
@@ -248,9 +249,12 @@ export class Fronds extends FrondDraw {
         else if (kind === SWEEP || kind >= MORPH) this.flowing(i, exp, v, t);
         else if (m > 0) this.frond(exp, m, v, 0, 0, 1, SHOWN);
       }
-      if (kind === SWEEP && this.ghosts.length > 0) {
-        const show = GHOST * Math.sin(smooth((t - 0.08) / 0.8) * Math.PI);
-        for (let g = 0; g < this.ghosts.length; g++) this.frond(this.ghosts[g], drawnCount(this.ghostCount), this.ghostTop - g, 0, 0, show, SHOWN);
+      if (kind === SWEEP && (this.ghostVast || this.ghosts.length > 0)) {
+        if (this.ghostVast) this.drawVastGhost(t);
+        else {
+          const show = GHOST * Math.sin(smooth((t - 0.08) / 0.8) * Math.PI);
+          for (let g = 0; g < this.ghosts.length; g++) this.frond(this.ghosts[g], drawnCount(this.ghostCount), this.ghostTop - g, 0, 0, show, SHOWN);
+        }
       }
     }
     const B = this.scale;
@@ -267,6 +271,34 @@ export class Fronds extends FrondDraw {
     }
     if (this.cover > 0.02) this.shield(shift);
     if (this.armed && this.foe && kind !== IDLE) this.drawSlash(t);
+  }
+
+  /** Draws a receding phantom cascade fanning toward the vanishing horizon for limit-ordinal sweeps. */
+  private drawVastGhost(t: number): void {
+    const p = smoothScroll(clamp((t - 0.1) / 0.82, 0, 1), 3) % 1;
+    const baseV = this.vb[this.src];
+    const rows = 7;
+    const os = this.os;
+    this.os = os * 0.85;
+    this.quiet = true;
+    for (let j = rows - 1; j >= 0; j--) {
+      const waveIn = smooth((t - 0.06 - j * 0.028) / 0.24);
+      const waveOut = 1 - smooth((t - 0.56 - j * 0.025) / 0.34);
+      const tailFade = clamp((rows - j) / 3, 0, 1);
+      const a = GHOST * 1.15 * waveIn * waveOut * tailFade;
+      if (a <= 0.01) continue;
+      this.bare = j < 3 ? j + 2 : 64;
+      this.frond(ZERO, Infinity, baseV + 1 + j, 0, p, a, SHOWN * waveIn);
+    }
+    this.bare = -1;
+    for (let g = 0; g < this.ghosts.length; g++) {
+      const waveIn = smooth((t - 0.06) / 0.24);
+      const waveOut = 1 - smooth((t - 0.56) / 0.34);
+      const a = GHOST * 1.1 * waveIn * waveOut;
+      if (a > 0.01) this.frond(this.ghosts[g], Infinity, this.ghostTop - g, 0, p, a, SHOWN * waveIn);
+    }
+    this.quiet = false;
+    this.os = os;
   }
 
   /** Draws a run of root heads whose new copies arrive as seeds. */
@@ -389,14 +421,35 @@ export class Fronds extends FrondDraw {
     const drains = this.ca[i] < this.cb[i] || (kind === SWEEP && this.order[i] >= 0);
     if (kind === SWEEP && drains) t = (t * this.dur - this.order[i] * this.lag) / this.base;
     const run = kind === CLEAR ? smooth((t - 0.05 - late) / 0.62) : smooth((t - 0.06) / 0.84);
-    const shrink = kind === CLEAR ? smooth((t - 0.3 - late) / 0.45) : smooth((t - 0.5) / 0.42);
     if (!drains) return this.frond(exp, Math.max(mB, mA), v, 0, 0, 1, limitOf(mB) + (limitOf(mA) - limitOf(mB)) * run);
     if (mB === Infinity) {
+      if (mA < SHOWN) {
+        const cap = kind === CLEAR ? 3 : 4;
+        const extra = Number.isFinite(this.cb[i]) ? Math.min(cap, Math.max(0, this.cb[i] - SHOWN)) : cap;
+        const total = extra + (SHOWN - mA);
+        const s = kind === CLEAR ? clamp((t - 0.04 - late) / 0.72, 0, 1) : clamp((t - 0.02) / 0.94, 0, 1);
+        const q = total * cruise(s, 0.12);
+        const end = total + mA - 1;
+        const leaf = exp.length === 0;
+        const lo = Math.max(0, Math.floor(q));
+        const hi = Math.min(end, Math.floor(q + SHOWN) + 1);
+        for (let k = hi; k >= lo; k--) {
+          const u = k - q;
+          if (u < -0.999 || u > SHOWN) continue;
+          this.place(v, Math.max(0, u), leaf);
+          const infFade = clamp((SHOWN - u) / 5, 0, 1);
+          const fade = u < 0 ? 1 + u : mA > 0 ? infFade + (1 - infFade) * s : infFade;
+          if (u < 0) this.pl *= 1 + u * 0.35;
+          this.pen.queue?.(k - lo);
+          this.copy(exp, fade, null, 0);
+        }
+        return;
+      }
       const max = kind === CLEAR ? 5 : 6;
       const diff = this.cb[i] - this.ca[i];
       const turns = Number.isFinite(diff) && diff > 0 ? Math.min(max, diff) : max;
       const p = turns === 1 ? run : smoothScroll(clamp(t, 0, 1), turns);
-      return this.frond(exp, mB, v, 0, p % 1, 1, SHOWN + (Math.min(SHOWN, mA) - SHOWN) * shrink);
+      return this.frond(exp, mB, v, 0, p % 1, 1, SHOWN);
     }
     const leaf = exp.length === 0;
     const p = Math.max(0, mB - mA) * run;
