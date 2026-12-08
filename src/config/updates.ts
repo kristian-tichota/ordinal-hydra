@@ -1,6 +1,15 @@
 /** Released versions, newest first, each with its date and short notes. */
 export const UPDATES: readonly { readonly version: string; readonly date: string; readonly notes: readonly string[] }[] = [
   {
+    version: "0.6",
+    date: "8 Dec 2026",
+    notes: [
+      "Story: an opening that teaches the hydra's rule and fights a battle past Graham's number",
+      "Journal: reread the story and replay each tutorial part alone",
+      "Story: a sound switch beside Skip and a short fade back into the game",
+    ],
+  },
+  {
     version: "0.5",
     date: "8 Dec 2026",
     notes: ["Diagonalize no longer flickers on large ψ ordinals; it names the next ordinal only early on, while pressed by hand", "Options: Updates page", "Settings: turn off Tidy garden inside Challenges", "New saves start with sound on"],
