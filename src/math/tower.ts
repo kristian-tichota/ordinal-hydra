@@ -134,6 +134,47 @@ export function towerHtml(s: Strength): string {
   return shapeHtml(shape, s.kind !== "num");
 }
 
+/** Returns an interpolated counter picture at share p in [0, 1] between two solo strengths, or null. */
+export function towerStepHtml(from: Strength, to: Strength, p: number): string | null {
+  const u = p <= 0 ? 0 : p >= 1 ? 1 : p;
+  if (u <= 0) return towerHtml(from);
+  if (u >= 1) return towerHtml(to);
+  const toShape = towerShape(to);
+  const fromShape = towerShape(from);
+  if (!toShape) {
+    if (from.kind !== "num" || to.kind !== "num" || !from.mag.isFinite() || !to.mag.isFinite()) return null;
+    if (from.mag.layer === 0 && to.mag.layer === 0 && to.mag.mag <= 1e6) {
+      return numText(Math.round(from.mag.mag + (to.mag.mag - from.mag.mag) * u));
+    }
+    if (from.mag.layer <= 1 && to.mag.layer <= 1) {
+      const a = from.mag.log2().toNumber();
+      const b = to.mag.log2().toNumber();
+      if (Number.isFinite(a) && Number.isFinite(b) && b > a + 1) {
+        return towerHtml({ kind: "num", mag: Decimal.pow(2, Math.round(a + (b - a) * u)) });
+      }
+    }
+    return null;
+  }
+  if (toShape.kind === "tower") {
+    const a = fromShape?.kind === "tower" ? fromShape.tens : 1;
+    if (toShape.tens <= a) return null;
+    const tens = Math.round(a + (toShape.tens - a) * u);
+    return tens < 2 ? towerHtml(from) : shapeHtml({ kind: "tower", tens, top: toShape.top }, to.kind !== "num");
+  }
+  if (toShape.kind === "chain") {
+    const a = fromShape?.kind === "chain" ? fromShape.towers : 1;
+    if (toShape.towers <= a) return null;
+    const towers = Math.round(a + (toShape.towers - a) * u);
+    return towers < 2 ? towerHtml(from) : shapeHtml({ kind: "chain", towers, tens: toShape.tens, top: toShape.top }, true);
+  }
+  if (toShape.kind === "arrows" && toShape.arrows <= 8 && toShape.arg > 4) {
+    if (u < 0.06) return towerHtml(from);
+    const arg = Math.round(3 + (toShape.arg - 3) * u);
+    return shapeHtml({ kind: "arrows", arrows: toShape.arrows, arg }, true);
+  }
+  return null;
+}
+
 /** Returns a tower top rounded to a whole number, and whether rounding moved it. */
 function topText(top: number): [string, boolean] {
   const r = Math.round(top);

@@ -2,7 +2,7 @@ import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
 import type { Strength } from "../../src/math/battle";
 import { OMEGA, ONE, type Ord, ZERO, nat, omegaPow } from "../../src/math/ordinal";
-import { reaches, towerShape } from "../../src/math/tower";
+import { reaches, towerHtml, towerShape, towerStepHtml } from "../../src/math/tower";
 
 const tall = Decimal.tetrate(10, 65.12);
 const rows = (top: number): Ord => Array.from({ length: top - 2 }, (_, i) => ({ exp: nat(top - i), coef: 63 }));
@@ -27,5 +27,20 @@ describe("tower pictures", () => {
     expect(reaches({ kind: "num", mag: tall }, "chain", 0)).toBe(false);
     expect(reaches(chain, "tower", 0)).toBe(true);
     expect(reaches(chain, "chain", 65)).toBe(false);
+  });
+
+  it("interpolates solo sweep counts across linear, doubling, tower, chain, and arrow stages", () => {
+    const n64: Strength = { kind: "num", mag: new Decimal(64) };
+    const n128: Strength = { kind: "num", mag: new Decimal(128) };
+    const p70: Strength = { kind: "num", mag: Decimal.pow(2, 70) };
+    const t64: Strength = { kind: "num", mag: tall };
+    const c64: Strength = { kind: "fgh", index: omegaPow(nat(3), 63), arg: tall, approx: false };
+    const a4: Strength = { kind: "fgh", index: rows(4), arg: tall, approx: true };
+    expect(towerStepHtml(n64, n128, 0.5)).toBe("96");
+    expect(towerStepHtml(n128, p70, 0.5)).toBe("2<sup>39</sup>");
+    expect(towerStepHtml(p70, t64, 0.5)).toContain("33 tens");
+    expect(towerStepHtml(t64, c64, 0.5)).toContain("33 towers");
+    expect(towerStepHtml(c64, a4, 0.5)).toContain("34");
+    expect(towerStepHtml(n128, p70, 1)).toBe(towerHtml(p70));
   });
 });

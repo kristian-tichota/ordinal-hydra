@@ -86,6 +86,10 @@ export class DuelBoard extends DuelStage {
     return this.solo ? towerHtml(s) : strengthHtml(s);
   }
 
+  protected peekStrength(): Strength | null {
+    return tally(this.rules, this.fighter, this.plan.battle);
+  }
+
   private strength(): Strength | null {
     const b = this.plan.battle;
     return (this.solo && this.layered(b)) || tally(this.rules, this.fighter, b);
@@ -127,7 +131,7 @@ export class DuelBoard extends DuelStage {
   }
 
   /** Shows the counter, or a given peak, and returns the count. */
-  protected count(peak: Decimal | null): Strength | null {
+  protected count(peak: Decimal | null, silent = false): Strength | null {
     const s = this.strength();
     const html = s ? this.countHtml(s) : "…";
     const state = this.plan.battle;
@@ -138,8 +142,8 @@ export class DuelBoard extends DuelStage {
     this.prevLiveN = curNum;
     const live = !split ? html : curVal.isFinite() ? bigText(curVal) : this.live;
     const moved = html !== (split ? this.sum || numText(this.n0) : this.live);
-    if (live !== this.live) this.setLive(live, dropped);
-    if (split && moved) this.setSum(html);
+    if (!silent && live !== this.live) this.setLive(live, dropped);
+    if (!silent && split && moved) this.setSum(html);
     if (s) this.pass(s);
     return s;
   }
