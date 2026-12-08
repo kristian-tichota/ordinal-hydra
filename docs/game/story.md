@@ -1,6 +1,6 @@
 # Story
 
-The story lives in one manuscript, `src/config/story.md`. Each entry unlocks once, at a gate, and plays as a full-screen interlude that hides the whole interface. The Journal button in the tab strip lists every unlocked entry with its text and replays it.
+The story lives in one manuscript, `src/config/story.md`. Each entry unlocks once, at a gate, and plays as a full-screen interlude that hides the whole interface. The Journal button in the tab strip opens a centered reader dialog where each unlocked entry can be opened individually for reading or replayed.
 
 ## Entries
 
