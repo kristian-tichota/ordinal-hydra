@@ -1,3 +1,5 @@
+import { AlphaFilter, type Container } from "pixi.js";
+
 /** Whether the player asks for reduced motion. */
 export const reducedMotion = (): boolean => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -30,3 +32,20 @@ export const PUZZLE_COUNTER = {
   bankMs: 180,
   fallMs: 340,
 };
+
+/** Fades one container as a single flattened picture, so its overlapping parts never show through each other. */
+export class WholeFade {
+  private readonly filter = new AlphaFilter({ alpha: 1, resolution: "inherit", antialias: "inherit" });
+  private on = false;
+
+  constructor(private readonly target: Container) {}
+
+  /** Sets the picture's alpha; a full alpha drops the offscreen pass. */
+  set(alpha: number): void {
+    const on = alpha < 0.999;
+    this.filter.alpha = alpha;
+    if (on === this.on) return;
+    this.on = on;
+    this.target.filters = on ? this.filter : null;
+  }
+}

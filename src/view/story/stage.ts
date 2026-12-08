@@ -8,7 +8,7 @@ import { type Regrowth, type Strength, evaluate, prepare, strengthHtml } from ".
 import { type Hy, chainTo, maxLabel, ordOf, parse, termOf } from "../../math/cut";
 import type { PNode } from "../../math/psi";
 import type { Box } from "../../ui/contract";
-import { reducedMotion } from "../anim";
+import { WholeFade, reducedMotion } from "../anim";
 import { HydraView } from "../hydra";
 import { BENDS, Figure } from "../muster/figure";
 import { clamp01, mix, smoother } from "../num";
@@ -44,6 +44,8 @@ export function pairNodes(buf: TreeBuf, root: Hy, nodes: Hy[], taken: Int16Array
 /** Interlude hydra in the game's renderer, cut by rule, zoomed about its centre or out of its deepest tip. */
 export class HydraScene {
   readonly layer = new Container();
+  /** Fades the whole stage as one picture when an interlude ends. */
+  readonly fade = new WholeFade(this.layer);
   n = 0;
   law: Regrowth = { kind: "lin" };
   /** Holds the hydra; zoom and fades act on it alone. */
