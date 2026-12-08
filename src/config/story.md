@@ -158,7 +158,6 @@ It is friendly. You are unsure whether you will meet others.
 
 ## Marks
 when: kirby-paris
-draft: yes
 
 [hydra 0(0(0)0)]
 [counter 64]
