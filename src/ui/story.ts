@@ -105,7 +105,8 @@ export class StoryPlayer {
       this.advance();
     } else if (this.wait === BATTLE) {
       if (this.stage.battling && (this.until >= 1 || this.stage.progress < this.until)) return;
-      this.resume();
+      this.wait = IDLE;
+      this.advance();
     } else if (this.wait === CUTS) {
       this.timer -= dt;
       if (this.timer > 0) return;
@@ -195,8 +196,10 @@ export class StoryPlayer {
         case "wait":
           if (b.until === "battle") {
             this.until = b.share;
-            this.wait = this.stage.battling ? BATTLE : IDLE;
-          } else this.wait = b.until === "cut" ? (this.stage.alive ? CUT : IDLE) : CLICK;
+            if (this.stage.battling) this.wait = BATTLE;
+            break;
+          }
+          this.wait = b.until === "cut" ? (this.stage.alive ? CUT : IDLE) : CLICK;
           if (this.wait === IDLE) this.answered = true;
           break;
         case "hold":
@@ -222,6 +225,7 @@ export class StoryPlayer {
     if (shown && this.counter) parts.push(`n ${this.stage.counterHtml()}${count ? ` → ${count}` : ""}`);
     setHtml(this.info, parts.join(" · "));
     setShown(this.more, this.wait === CLICK);
+    this.stage.paused = this.wait === CLICK;
   }
 }
 

@@ -20,5 +20,9 @@ Feature: Story
     Then the reader cuts a head of the drawn hydra under the game's regrowth rule
     And the counter and ordinal follow each cut
 
+  Scenario: Battle scene
+    Given a scene in which the hydra fights itself
+    Then each paragraph waits for the reader, and the battle stops until the reader goes on
+
   Scenario: Journal
     Then the Journal lists unlocked entries with their text and replays any of them

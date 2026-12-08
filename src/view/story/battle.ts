@@ -9,8 +9,7 @@ import { HydraScene } from "./stage";
 /** Interlude stage whose hydra can also fight itself in the Arena's frond pose. */
 export class StoryStage extends HydraScene {
   private readonly duel: DuelShow;
-  /** Seconds the running battle has played, and the seconds its beats end within. */
-  private fought = 0;
+  /** Seconds the running battle's beats end within. */
   private length = 1;
   /** Whether the hydra behind the battle has yet to become its bare body. */
   private falling = false;
@@ -28,7 +27,12 @@ export class StoryStage extends HydraScene {
 
   /** Returns the share of the battle's seconds played, or 1 without a battle. */
   get progress(): number {
-    return this.battling ? Math.min(1, this.fought / this.length) : 1;
+    return this.battling ? Math.min(1, this.duel.seconds / this.length) : 1;
+  }
+
+  /** Stops the battle after its running beat, or lets it go on. */
+  set paused(on: boolean) {
+    this.duel.paused = on;
   }
 
   /** Lets the shown plain hydra fight itself by the Arena's frond rules, its beats ending within seconds. */
@@ -37,7 +41,6 @@ export class StoryStage extends HydraScene {
     if (!root || maxLabel(root) > 0 || root.kids.length === 0) return;
     const result = soloDuel(ordOf(root), this.n, this.law);
     this.stop();
-    this.fought = 0;
     this.length = seconds;
     this.falling = true;
     this.duel.play(result, seconds, () => (this.finalHtml = strengthHtml(result.strength)));
@@ -75,7 +78,6 @@ export class StoryStage extends HydraScene {
 
   override update(dt: number, pointerX: number, pointerY: number): void {
     if (!this.layer.visible) return;
-    this.fought += dt;
     this.duel.update(dt);
     if (this.falling && !this.duel.shifting) {
       this.falling = false;
