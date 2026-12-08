@@ -55,4 +55,4 @@ Ordinal Hydra is licensed under the GNU Affero General Public License, version 3
 
 ## AI Disclaimer
 
-Large language models have been utilized heavily in the making of this. This is not a strong excuse, but I suffer from finger tendinosis and rely on voice dictation and gesture recognition to use my PC.
+Large language models were used heavily in the making of this game. I have finger tendinosis and operate my PC through voice dictation and gesture recognition, so working this way is what makes a project of this size possible for me.
