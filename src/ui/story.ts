@@ -216,7 +216,7 @@ export class StoryPlayer {
     if (this.wait === HOLD && this.typing > 0) return;
     if (this.wait === HOLD || this.wait === CLOSING) {
       this.timer -= dt;
-      if (this.wait === CLOSING) this.stage.layer.alpha = smooth(this.timer / CLOSE_S);
+      if (this.wait === CLOSING) this.stage.fade.set(smooth(this.timer / CLOSE_S));
       if (this.timer > 0) return;
       if (this.wait === CLOSING) return this.close();
       this.wait = IDLE;
@@ -260,7 +260,7 @@ export class StoryPlayer {
     this.wait = IDLE;
     this.root.hidden = true;
     this.stage.layer.visible = false;
-    this.stage.layer.alpha = 1;
+    this.stage.fade.set(1);
     this.stage.clear();
   }
 

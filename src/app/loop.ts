@@ -11,6 +11,7 @@ import { type X, cmp as xcmp } from "../math/extended";
 import { psiTree, termTree, verseTerm } from "../math/psi";
 import { warmTapes } from "../math/tape";
 import { awayText, holdings } from "../ui/status";
+import { WholeFade } from "../view/anim";
 import { challengeIntensity } from "../view/challenge";
 import type { Fx } from "../view/fx";
 import type { HydraView } from "../view/hydra";
@@ -89,6 +90,7 @@ class Loop {
   };
   /** Seconds left of the main hydra fading in after a story interlude. */
   private rise = 0;
+  private readonly rising: WholeFade;
 
   constructor(
     private readonly app: Application,
@@ -96,6 +98,7 @@ class Loop {
     { view, fx, perf, pointer }: Scene,
   ) {
     this.view = view;
+    this.rising = new WholeFade(view.world);
     this.fx = fx;
     this.perf = perf;
     this.pointer = pointer;
@@ -257,10 +260,10 @@ class Loop {
     else if (this.rise <= 0) return;
     else if (scene === MAIN) {
       this.rise = Math.max(0, this.rise - dt);
-      this.view.world.alpha = smooth(1 - this.rise / RISE_S);
+      this.rising.set(smooth(1 - this.rise / RISE_S));
     } else {
       this.rise = 0;
-      if (scene !== DUEL) this.view.world.alpha = 1;
+      this.rising.set(1);
     }
   }
 
