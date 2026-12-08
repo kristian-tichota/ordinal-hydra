@@ -19,7 +19,7 @@ describe("story manuscript", () => {
   });
 
   it("reads headers, paragraphs, and directives", () => {
-    const [e] = parseStory("# Story\nignored\n\n## The First Cut\nwhen: collapse\nquiet: yes\n\nOne line\nand its rest.\n[hydra 0(0)]\n\n\n[zoom 0.1]\nNext.\n[wait cut]\n[battle]\n[wait battle 0.4]\n[count off]\n\n");
+    const [e] = parseStory("# Story\nignored\n\n## The First Cut\nwhen: collapse\nquiet: yes\n\nOne line\nand its rest.\n[hydra 0(0)]\n\n\n[zoom 0.1]\nNext.\n[wait cut]\n[battle]\n[wait battle arrows 10]\n[count off]\n\n");
     expect(e).toMatchObject({ id: "the-first-cut", when: "collapse", quiet: true, draft: false });
     expect(e!.beats).toEqual([
       { kind: "say", html: "One line and its rest." },
@@ -29,7 +29,7 @@ describe("story manuscript", () => {
       { kind: "say", html: "Next." },
       { kind: "wait", until: "cut" },
       { kind: "battle", seconds: STORY_LOOK.battleSeconds },
-      { kind: "wait", until: "battle", share: 0.4 },
+      { kind: "wait", until: "battle", mark: { stage: "arrows", at: 10 } },
       { kind: "count", on: false },
     ]);
   });

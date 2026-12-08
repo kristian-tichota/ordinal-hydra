@@ -175,11 +175,12 @@ export class DuelStage {
     const minY = this.boxMinY;
     const maxY = this.boxMaxY;
     const pad = this.lesson ? LESSON_PAD : FIT_PAD;
-    const bw = Math.max(200, maxX - minX);
+    const reach = Math.max(-minX, maxX);
+    const bw = Math.max(200, this.solo ? 2 * reach : maxX - minX);
     const bh = Math.max(this.lesson ? LESSON_FLOOR : 180, maxY - minY);
     const scale = Math.max(0.12, Math.min(v.w / FIT_W, (v.w - pad * 2) / bw, (h - pad * 2) / bh));
     this.goalS = scale;
-    this.goalX = v.x + v.w / 2 - ((minX + maxX) / 2) * scale;
+    this.goalX = v.x + v.w / 2 - (this.solo ? 0 : ((minX + maxX) / 2) * scale);
     this.goalY = top + h - pad - maxY * scale;
     this.token.position.set(v.x + v.w - TOKEN_INSET, top + TOKEN_INSET);
     this.disc.scale.set(TOKEN / DISC_RADIUS);

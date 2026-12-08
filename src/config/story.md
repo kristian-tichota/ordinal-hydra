@@ -56,26 +56,46 @@ This game ends too, but only when the counter reaches two thousand and forty-eig
 [count off]
 It shows you a shape with just four necks.
 
-It takes the stance in which it fights. Then it plays against itself once more.
+Now it will play against itself once more, in the stance in which it fights.
 [wait]
 [battle]
 
-One wound, and sixty-four simpler copies line up. The first opens into a fan of rows, each one step simpler than the last.
-[wait battle 0.18]
+One wound, and sixty-four simpler copies line up, as many as the counter shows. The first opens into a fan of rows, each simpler than the one before.
+[wait battle counter 128]
+A copy in the simplest row, on the right, has just fallen, and the counter doubled.
 
-Each copy in the simplest row doubles the counter. A copy one row up repeats that doubling as often as the counter says; one row further, it repeats the repeating.
-[wait battle 0.37]
+[wait battle counter 1000]
+You watch the rest of that row fall at once; its copies are alike, and each doubles the counter. It began at sixty-four, 2<sup>6</sup>; each doubling adds one to the exponent, so sixty-four doublings make 2<sup>70</sup>, twenty-two digits long.
 
-Every row adds one more layer: powers, towers, towers of towers. Its copies all fight the same fight, so a whole row falls in one swing.
-[wait battle 0.55]
+[wait battle tower]
+The next row falls at once too. Each of its copies doubles the counter as many times as the counter says, which makes it about two to the power of itself. Copy by copy, the exponents stack into a tower.
 
-You remember Graham's number, once called the largest number ever used in a serious proof. Before this little hydra's last head falls, the counter will far surpass Graham's number.
-[wait battle 0.75]
+A tower is read from the top down: 2<sup>2<sup>2</sup></sup> is 2<sup>4</sup>, sixteen; one more two beneath gives 2<sup>16</sup>, 65,536. Written with tens, the counter is a tower of sixty-four tens, with about twenty-one at the very top.
 
-Graham's number is built in sixty-four steps, each stacking as many layers of repetition as the step before it produced. The hydra does the same: every copy that falls opens the next into as many rows as the counter now holds.
+[wait battle chain]
+One row further, each copy builds a tower as tall as the counter. Read from the right: each tower's value is how many tens the tower to its left holds.
+
+[wait battle arrows]
+Another row falls, and the counter outgrows any page, so you write arrows. One arrow is a power: 10↑3 is 10<sup>3</sup>. Two arrows are a tower: 10↑↑3 is 10<sup>10<sup>10</sup></sup>.
+
+Three arrows chain towers, as you just saw. Four arrows chain such chains, and so on; the counter already has four.
+
+[wait battle arrows 5]
+Every row that falls adds one arrow, and each arrow dwarfs everything the counter has been.
+
+[wait battle arrows 30]
+You remember Graham's number, once called the largest number ever used in a serious proof. It is built up from 3↑↑↑↑3: three, four arrows, three. The counter passed 3↑↑↑↑3 long ago; Graham's number is still far ahead.
+
+[wait battle arrows 63]
+The first of the sixty-four copies is spent. The second will open into about as many rows as the counter says, far too many to draw.
+
+[wait battle layers 2]
+Each of those rows added an arrow, so a new layer sits on top, with as many arrows as the layer below is worth. Each of the sixty-four copies gives one layer.
+
 [wait battle]
+The hydra's last head is gone, and the stack has sixty-four layers. Graham's number is such a stack too, sixty-four layers of threes, but its bottom layer is only 3↑↑↑↑3.
 
-Its last head is gone. The counter stands far beyond Graham's number.
+The counter stands beyond Graham's number.
 
 [hydra 0(0)]
 [ordinal off]

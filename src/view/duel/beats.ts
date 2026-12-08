@@ -40,6 +40,7 @@ const LOUD_RATE = 4;
 const CLIMB = 4;
 const LESSON_REST_S = 0.5;
 const SOLO_CLOSE_S = 9;
+const SOLO_CLOSE_RATE = 1.5;
 
 /** Runs duel beats at a fitting rate, resolves each, then finishes and ends the duel. */
 export class DuelBeats extends DuelBoard {
@@ -89,6 +90,10 @@ export class DuelBeats extends DuelBoard {
   protected midDone = false;
   /** Whether the duel stops after the running beat, its clock still, until released. */
   paused = false;
+  /** Stops the duel after the beat whose counter meets this test, then clears; null never stops. */
+  stopAt: ((s: Strength) => boolean) | null = null;
+  /** Whether the duel stands at its stopAt test until released. */
+  stopped = false;
   protected target: Strength | null = null;
   protected gained = false;
   protected collapsed = false;
@@ -100,20 +105,19 @@ export class DuelBeats extends DuelBoard {
     return this.active && this.phase === BLOWS;
   }
 
-  /** Returns the seconds the duel clock has run. */
-  get seconds(): number {
-    return this.elapsed / 1000;
+  private get still(): boolean {
+    return this.paused || this.stopped;
   }
 
   /** Advances consecutive duel beats continuously at the playback rate. */
   protected blows(dt: number): number {
     const fronds = this.fronds;
-    if (this.beating || !this.paused) this.elapsed += dt * 1000;
+    if (this.beating || !this.still) this.elapsed += dt * 1000;
     this.quiet -= dt;
     this.timers(dt);
     this.look();
     if (!this.beating) {
-      if (!this.paused && (this.wait -= dt) <= 0) this.next();
+      if (!this.still && (this.wait -= dt) <= 0) this.next();
     } else this.clock += dt * this.rate;
     for (let i = 0; this.beating; i++) {
       const t = Math.min(1, this.clock / fronds.dur);
@@ -148,7 +152,7 @@ export class DuelBeats extends DuelBoard {
         this.dropLate = false;
         this.fall();
       }
-      if (this.rest > 0 || this.paused) {
+      if (this.rest > 0 || this.still) {
         this.wait = this.rest;
         this.rest = 0;
         this.beating = false;
@@ -226,7 +230,7 @@ export class DuelBeats extends DuelBoard {
     this.flipped = false;
   }
 
-  /** Paces a solo duel at the base rate, except once: from the first beat past exact counters until one root run is left, the smaller runs fall whole, faster and faster, until the closing seconds. */
+  /** Paces a solo duel at the base rate, except once: from the first beat past exact counters until one root run is left, the smaller runs fall whole, faster and faster; the closing runs at a brisker fixed rate. */
   private pace(): void {
     const plan = this.plan;
     const n = plan.battle.n;
@@ -236,7 +240,7 @@ export class DuelBeats extends DuelBoard {
     else if (this.midFrom >= 0 && runs < 2) this.midDone = true;
     if (this.midFrom < 0 || this.midDone) {
       plan.level = FULL;
-      this.rate = 1;
+      this.rate = this.midDone ? SOLO_CLOSE_RATE : 1;
       return;
     }
     plan.level = WHOLE;
@@ -301,7 +305,11 @@ export class DuelBeats extends DuelBoard {
     const neckDone = this.rules.lull ? gained.gt(0) && (rested || plan.kind !== HEADS) : plan.clean && plan.kind !== HEADS;
     const quiet = plan.reached || this.rate > LOUD_RATE;
     const lone = this.lesson && Boolean(this.rules.lull) && !before.mark && !after.mark && gained.gt(0);
-    this.count(rested || lone ? gained.add(this.n0) : null);
+    const s = this.count(rested || lone ? gained.add(this.n0) : null);
+    if (s && this.stopAt?.(s)) {
+      this.stopAt = null;
+      this.stopped = true;
+    }
     if (quiet) return;
     if (this.fronds.kind >= SWEEP) sound.play("count", this.fronds.cutX);
     if (this.rules.torch && plan.stumped && plan.single && plan.kind === BLOW) sound.play(ABILITY_CUES.torch, this.fronds.cutX);
@@ -393,7 +401,7 @@ export class DuelBeats extends DuelBoard {
   }
 
   protected holding(dt: number): number {
-    if (!this.paused) this.clock += dt;
+    if (!this.still) this.clock += dt;
     if (this.clock >= this.span) this.end();
     return 1;
   }

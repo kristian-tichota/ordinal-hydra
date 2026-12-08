@@ -3550,6 +3550,20 @@ kbd {
   margin-right: 0.15em;
 }
 
+.tw-top {
+  position: relative;
+}
+
+.tw-top > .tw-near {
+  position: absolute;
+  right: 100%;
+  top: 0.35em;
+}
+
+.tw-rb.tw-in {
+  opacity: 0.45;
+}
+
 .tw-rb,
 .tw-ub {
   display: grid;

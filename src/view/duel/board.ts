@@ -5,7 +5,7 @@ import { goalStrength } from "../../game/arena";
 import { type Battle, type Fighter, type Rules, type Strength, bloodDrain, cmpStrength, shown, strengthHtml, tally } from "../../math/battle";
 import { bigText, numText } from "../../math/magnitude";
 import { towerHtml } from "../../math/tower";
-import { isSucc, isZero } from "../../math/ordinal";
+import { type Ord, cmp, isSucc, isZero } from "../../math/ordinal";
 import { DUEL_COUNTER as PULSE, replayAnim } from "../anim";
 import { Plan } from "./plan";
 import { DuelStage } from "./stage";
@@ -35,6 +35,8 @@ export class DuelBoard extends DuelStage {
   protected verdict = "";
   protected countAnim: Animation | null = null;
   private totalAnim: Animation | null = null;
+  /** Root run of a solo duel when it first stood alone: its exponent, copies, and counter. */
+  protected lone: { exp: Ord; coef: number; n: Decimal } | null = null;
 
   protected ladderGoals(tiers: readonly TierSpec[], from: number, to: number): void {
     const start: Strength = { kind: "num", mag: new Decimal(this.n0) };
@@ -85,7 +87,21 @@ export class DuelBoard extends DuelStage {
   }
 
   private strength(): Strength | null {
-    return tally(this.rules, this.fighter, this.plan.battle);
+    const b = this.plan.battle;
+    return (this.solo && this.layered(b)) || tally(this.rules, this.fighter, b);
+  }
+
+  /** Returns a solo count past exact counters once two copies of the lone root run fell: H of the fallen copies at the counter it began with. */
+  private layered(b: Battle): Strength | null {
+    if (b.ord.length !== 1 || b.collapsed) return null;
+    const [t] = b.ord;
+    if (!this.lone) {
+      if (t.coef > 1) this.lone = { exp: t.exp, coef: t.coef, n: b.n };
+      return null;
+    }
+    const gone = this.lone.coef - t.coef;
+    if (gone < 2 || cmp(t.exp, this.lone.exp) !== 0 || b.n.isFinite()) return null;
+    return { kind: "fgh", index: [{ exp: t.exp, coef: gone }], arg: this.lone.n, approx: true };
   }
 
   protected setLive(html: string, dropped = false): void {
@@ -107,9 +123,11 @@ export class DuelBoard extends DuelStage {
     el.innerHTML = html;
     const width = Math.max(el.offsetWidth, el.scrollWidth);
     if (width > this.room && this.room > 0) el.style.fontSize = `${(parseFloat(getComputedStyle(el).fontSize) * this.room) / width}px`;
+    if (this.solo) this.fit();
   }
 
-  protected count(peak: Decimal | null): void {
+  /** Shows the counter, or a given peak, and returns the count. */
+  protected count(peak: Decimal | null): Strength | null {
     const s = this.strength();
     const html = s ? this.countHtml(s) : "…";
     const state = this.plan.battle;
@@ -123,6 +141,7 @@ export class DuelBoard extends DuelStage {
     if (live !== this.live) this.setLive(live, dropped);
     if (split && moved) this.setSum(html);
     if (s) this.pass(s);
+    return s;
   }
 
   protected pass(s: Strength): void {

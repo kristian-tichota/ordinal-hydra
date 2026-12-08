@@ -30,10 +30,10 @@ Gates: `start` (the opening), `markup`, `boost`, `challenge`, `manifold`, `aleph
 | `[count]`, `[count off]` | Adds the counter at which the hydra dies, from the duel engine, or removes it. |
 | `[cut 12]` | Cuts 12 heads in the standard order, each faster than the last. |
 | `[wait]`, `[wait cut]` | Waits for a click, or for the reader to cut a head. |
-| `[wait battle 0.4]`, `[wait battle]` | Waits until the battle has played 40 % of its seconds, or until its last beat. The block then waits for a click as usual. |
+| `[wait battle tower]`, `[wait battle]` | Lets the battle run until its counter first reaches a mark, then stands it still until the next click; `[wait battle]` waits for its last beat. Marks: `counter 128` (a value), `tower`, `chain`, `arrows 10`, `layers 2` (a picture of at least that size). |
 | `[hold 2]` | Waits 2 seconds. |
 | `[zoom 0.01 20]` | Zooms to 1 % over 20 seconds about the hydra's centre; `[zoom 1]` returns. |
-| `[battle]`, `[battle 46]` | The plain hydra changes into its Arena pose and fights itself by the Arena's frond rules without an opponent, its beats ending within 46 seconds (the default). Beats play at the base rate, except one stretch: from the first beat past exact counters until one root run is left, the smaller runs fall whole, faster and faster. The counter is drawn as powers of ten: a tower of tens, a chain of towers, Knuth arrows, and Graham-like layers. The scene continues during the battle; while it waits for a click, the battle stops after its running beat or holds its final counter. The hydra returns dead, with its final counter. |
+| `[battle]`, `[battle 46]` | The plain hydra changes into its Arena pose and fights itself by the Arena's frond rules without an opponent, its beats ending within 46 seconds (default 36). Beats play at the base rate, except one stretch: from the first beat past exact counters until one root run is left, the smaller runs fall whole, faster and faster. The counter is drawn as a power of two, a tower of tens, a chain of towers, Knuth arrows, and Graham-like layers, one layer for each fallen copy of the root run. The scene continues during the battle; while it waits for a click, the battle stops after its running beat or holds its final counter. The hydra returns dead, with its final counter. |
 
 ## Play Rules
 
