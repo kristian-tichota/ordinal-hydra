@@ -167,6 +167,8 @@ interface OptionCommands {
   /** Steps the number notation: standard, scientific, engineering. */
   cycleNotation(): void;
   cycleSound(): void;
+  /** Turns sound off, or back on at the last level used. */
+  toggleSound(): void;
   /** The ordinal the hydra shows: the live one, steadied through fast resets. */
   shownOrd(): number;
   toggleTheme(): void;

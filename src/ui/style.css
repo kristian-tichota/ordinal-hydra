@@ -3477,11 +3477,44 @@ kbd {
   opacity: 0;
 }
 
-.story-skip {
+.story-corner {
   position: absolute;
   top: 14px;
   right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.story-skip {
   opacity: 0.7;
+}
+
+.story-sound {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: var(--round-s);
+  background: none;
+  box-shadow: none;
+  color: var(--faint);
+  opacity: 0.8;
+}
+
+.story-sound .g {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+}
+
+.story-sound.on {
+  color: var(--strong);
+}
+
+.story-sound:hover {
+  opacity: 1;
 }
 
 .story-battle {

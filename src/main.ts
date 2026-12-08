@@ -71,7 +71,7 @@ async function boot(): Promise<void> {
   const battle = duelOverlay();
   game.storyStage = new StoryStage(tex, battle);
   app.stage.addChild(game.storyStage.layer);
-  game.story = new StoryPlayer(game.storyStage, battle.root, (e) => endStory(game.s, e.id));
+  game.story = new StoryPlayer(game.storyStage, battle.root, (e) => endStory(game.s, e.id), { on: () => game.s.settings.sound > 0, toggle: () => game.toggleSound() });
   game.director = storyDirector(game.story, game.dueling, (text) => ui.toast(text, "journal"));
   document.body.append(game.story.root);
   game.applyTheme();

@@ -72,6 +72,8 @@ export const SOUND = {
   /** Master gain per Sound setting. */
   levels: [0, 0.18, 0.32, 0.55],
   names: ["Off", "Low", "Medium", "High"],
+  /** Level that a sound switch turns on before any level was chosen. */
+  on: 2,
   /** Shortest time in seconds between two plays of one cue. */
   gap: 0.035,
   countGap: 0.06,
