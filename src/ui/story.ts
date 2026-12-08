@@ -11,8 +11,7 @@ const CUT = 2;
 const HOLD = 3;
 const CUTS = 4;
 const CLOSING = 5;
-const DESCEND = 6;
-const INFO_S = 0.1;
+const BATTLE = 6;
 const CLOSE_S = 0.6;
 const ON = "story-on";
 
@@ -28,6 +27,8 @@ export class StoryPlayer {
   private timer = 0;
   private cutsLeft = 0;
   private gap = 0;
+  /** Share of the battle's seconds a battle wait lasts; 1 waits until the battle ends. */
+  private until = 1;
   /** Whether the reader has acted since the shown paragraph appeared. */
   private answered = true;
   private ordinal = false;
@@ -37,11 +38,13 @@ export class StoryPlayer {
 
   constructor(
     private readonly stage: StoryStage,
+    battle: HTMLElement,
     private readonly done: (e: StoryEntry) => void,
   ) {
     const skip = button("Skip", () => this.finish(), "story-skip", "Skip (Esc)");
     this.root.hidden = true;
-    this.root.append(skip, this.info, this.text, this.more);
+    battle.classList.add("story-battle");
+    this.root.append(skip, battle, this.info, this.text, this.more);
     this.root.addEventListener("pointermove", () => this.stage.wake());
     this.root.addEventListener("pointerdown", (e) => {
       this.stage.wake();
@@ -100,14 +103,9 @@ export class StoryPlayer {
       if (this.wait === CLOSING) return this.close();
       this.wait = IDLE;
       this.advance();
-    } else if (this.wait === DESCEND) {
-      this.timer -= dt;
-      if (this.stage.descending && this.timer > 0) return;
-      this.timer = INFO_S;
-      this.refresh();
-      if (this.stage.descending) return;
-      this.wait = IDLE;
-      this.advance();
+    } else if (this.wait === BATTLE) {
+      if (this.stage.battling && (this.until >= 1 || this.stage.progress < this.until)) return;
+      this.resume();
     } else if (this.wait === CUTS) {
       this.timer -= dt;
       if (this.timer > 0) return;
@@ -187,7 +185,7 @@ export class StoryPlayer {
           this.ordinal = b.on;
           break;
         case "count":
-          this.count = true;
+          this.count = b.on;
           break;
         case "cut":
           this.cutsLeft = b.times;
@@ -195,7 +193,10 @@ export class StoryPlayer {
           this.wait = CUTS;
           break;
         case "wait":
-          this.wait = b.cut ? (this.stage.alive ? CUT : IDLE) : CLICK;
+          if (b.until === "battle") {
+            this.until = b.share;
+            this.wait = this.stage.battling ? BATTLE : IDLE;
+          } else this.wait = b.until === "cut" ? (this.stage.alive ? CUT : IDLE) : CLICK;
           if (this.wait === IDLE) this.answered = true;
           break;
         case "hold":
@@ -205,9 +206,8 @@ export class StoryPlayer {
         case "zoom":
           this.stage.zoomTo(b.factor, b.seconds);
           break;
-        case "descend":
-          this.stage.descend();
-          if (this.stage.descending) this.wait = DESCEND;
+        case "battle":
+          this.stage.battle(b.seconds);
           break;
       }
     }
@@ -216,9 +216,10 @@ export class StoryPlayer {
 
   private refresh(): void {
     const parts: string[] = [];
-    if (this.stage.shown && this.ordinal) parts.push(this.stage.ordinalHtml());
+    const shown = this.stage.shown && !this.stage.battling;
+    if (shown && this.ordinal) parts.push(this.stage.ordinalHtml());
     const count = this.count ? this.stage.countHtml() : "";
-    if (this.stage.shown && this.counter) parts.push(`n ${this.stage.counterHtml()}${count ? ` → ${count}` : ""}`);
+    if (shown && this.counter) parts.push(`n ${this.stage.counterHtml()}${count ? ` → ${count}` : ""}`);
     setHtml(this.info, parts.join(" · "));
     setShown(this.more, this.wait === CLICK);
   }

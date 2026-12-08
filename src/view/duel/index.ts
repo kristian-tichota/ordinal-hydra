@@ -6,7 +6,6 @@ import { type Battle, cmpStrength, seek, strengthHtml } from "../../math/battle"
 import { numText } from "../../math/magnitude";
 import { cmp, isZero } from "../../math/ordinal";
 import { ICON, goalHtml, rewardHtml } from "../../ui/format";
-import type { Ui } from "../../ui/ui";
 import { replayAnim } from "../anim";
 import { SOW, WILT } from "../frond";
 import type { HydraView } from "../hydra";
@@ -14,7 +13,7 @@ import { approach } from "../num";
 import { WASH_W } from "../palette";
 import type { Textures } from "../textures";
 import { BLOWS, CUE_S, DuelBeats, FINISH, HOLD, STAND_S } from "./beats";
-import { COUNT_PAD, ENTER_S, FADE, IN, OUT } from "./stage";
+import { COUNT_PAD, type DuelUi, ENTER_S, FADE, IN, OUT } from "./stage";
 
 /** Header lines of a lesson: its name and the rule it shows. */
 export interface LessonCaption {
@@ -40,14 +39,30 @@ const DROP_LEAD_S = 0.6;
 export class DuelShow extends DuelBeats {
   private hurried = false;
 
-  constructor(view: HydraView, tex: Textures, ui: Ui, parent: Container) {
+  constructor(view: HydraView, tex: Textures, ui: DuelUi, parent: Container) {
     super(view, tex, ui, parent);
     ui.duel.end.addEventListener("click", () => this.skip());
   }
 
   /** Starts a duel; a lesson plays every cut at the base rate under its caption. */
   start(result: DuelResult, onDone: () => void, lesson: LessonCaption | null = null): void {
+    this.begin(result, onDone, lesson, 0);
+  }
+
+  /** Starts a duel without an opponent whose beats end within the given seconds. */
+  play(result: DuelResult, seconds: number, onDone: () => void): void {
+    this.begin(result, onDone, null, seconds);
+  }
+
+  /** Ends the playback and hides it at once, without a change back. */
+  halt(): void {
+    if (this.active) this.end(true);
+    this.settle();
+  }
+
+  private begin(result: DuelResult, onDone: () => void, lesson: LessonCaption | null, seconds: number): void {
     if (this.active) this.end();
+    this.solo = seconds > 0;
     this.fromView = !this.layer.visible || this.shift === FADE;
     if (this.fromView) {
       this.flying = false;
@@ -59,7 +74,7 @@ export class DuelShow extends DuelBeats {
     const over = this.slain();
     this.header(result, lesson, spec, over);
     this.prepare(result, lesson, spec, over);
-    this.restart(result, lesson, over);
+    this.restart(result, lesson, over, seconds);
     this.launch(result);
   }
 
@@ -80,7 +95,7 @@ export class DuelShow extends DuelBeats {
     this.scout.copy(this.plan);
     this.goals = [];
     this.won = [];
-    if (!lesson) this.ladderGoals(spec.tiers, result.before, result.after);
+    if (!lesson && !this.solo) this.ladderGoals(spec.tiers, result.before, result.after);
     this.goalAt = 0;
     const end = this.target ?? result.strength;
     this.reachCount = this.goals.filter((g) => cmpStrength(end, g) >= 0).length;
@@ -89,7 +104,7 @@ export class DuelShow extends DuelBeats {
     const gained = result.after > result.before;
     this.gained = gained;
     const perk = result.perks.length ? ` ${ICON.perk}${PERKS[result.perks[0]].name}` : "";
-    this.verdict = lesson ? "" : gained ? `${result.after}/${spec.tiers.length} ${rewardHtml(result.laurels, result.apples)}${perk}` : `<b class="lost">Lost</b> · rest ${Math.ceil(result.restMs / 1000)} s`;
+    this.verdict = lesson || this.solo ? "" : gained ? `${result.after}/${spec.tiers.length} ${rewardHtml(result.laurels, result.apples)}${perk}` : `<b class="lost">Lost</b> · rest ${Math.ceil(result.restMs / 1000)} s`;
     this.tint = ROLE.foe;
   }
 
@@ -103,11 +118,11 @@ export class DuelShow extends DuelBeats {
     duel.root.hidden = false;
     duel.root.classList.toggle("lesson", this.lesson);
     const allies = (aimed?.allies ?? []).map((id) => ` + ${opponent(id).name}`).join("");
-    duel.who.textContent = lesson ? lesson.who : `${spec.name}${allies}`;
+    duel.who.textContent = lesson ? lesson.who : this.solo ? "" : `${spec.name}${allies}`;
     if (lesson) duel.goal.textContent = lesson.text;
-    else duel.goal.innerHTML = targetText ? `Σ ≥ <b>${targetText}</b>` : "";
+    else duel.goal.innerHTML = targetText && !this.solo ? `Σ ≥ <b>${targetText}</b>` : "";
     duel.goal.classList.remove("won");
-    duel.end.hidden = over;
+    duel.end.hidden = over || this.solo;
     const from = f.rawN0 + (lesson ? f.brood : 0);
     this.sumShown = from === f.n0;
     duel.total.textContent = this.sumShown && (this.rules.lull || this.rules.blood) ? `Σ ${numText(f.n0)}` : "";
@@ -132,6 +147,7 @@ export class DuelShow extends DuelBeats {
       stage.reset();
       stage.hydria = f.pulse;
       stage.aegis = f.aspects.includes("aegis");
+      stage.foe = !this.solo;
     }
     fronds.armed = !over;
     this.plan.still(fronds);
@@ -145,7 +161,7 @@ export class DuelShow extends DuelBeats {
     fronds.poise();
     this.disc.tint = this.tint;
     this.glyph.texture = this.tex.emblems[OPPONENTS.indexOf(spec)];
-    this.token.visible = !lesson || spec.text !== undefined;
+    this.token.visible = !this.solo && (!lesson || spec.text !== undefined);
     this.tokenPulse = 0;
     this.token.scale.set(1);
     this.pale = 0;
@@ -154,7 +170,7 @@ export class DuelShow extends DuelBeats {
   }
 
   /** Resets the beat clock, the pacing look-ahead, and the counter. */
-  private restart(result: DuelResult, lesson: LessonCaption | null, over: boolean): void {
+  private restart(result: DuelResult, lesson: LessonCaption | null, over: boolean, seconds: number): void {
     const f = result.fighter;
     const from = f.rawN0 + (lesson ? f.brood : 0);
     this.active = true;
@@ -168,7 +184,7 @@ export class DuelShow extends DuelBeats {
     this.rest = 0;
     this.early = false;
     this.elapsed = 0;
-    this.endAt = lesson ? LESSON_MAX_S : VIEW.duelMaxMs / 1000 - CLEAR_S;
+    this.endAt = lesson ? LESSON_MAX_S : this.solo ? seconds : VIEW.duelMaxMs / 1000 - CLEAR_S;
     this.hurried = false;
     this.judged = over || this.lesson;
     this.fits = this.lesson;

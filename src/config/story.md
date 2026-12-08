@@ -53,12 +53,29 @@ This game ends too, but only when the counter reaches two thousand and forty-eig
 
 [hydra 0(0(0)0)]
 [counter 64]
+[count off]
 It shows you a shape with just four necks.
 
-You remember Graham's number, once called the largest number ever used in a serious proof. Before this little hydra's last head falls, the counter will far surpass Graham's number.
+It takes the stance in which it fights. Then it plays against itself once more.
 [wait]
-[descend]
-[hold 2.5]
+[battle]
+
+Its necks straighten. Equal copies stand in a line behind the first, each smaller and paler than the one before it.
+[wait battle 0.2]
+
+A shape it has beaten once falls in a single swing from then on, with every copy behind it.
+[wait battle 0.38]
+
+Soon no row of digits could hold the counter. It can only be named by everything that has fallen so far.
+[wait battle 0.55]
+
+You remember Graham's number, once called the largest number ever used in a serious proof. Before this little hydra's last head falls, the counter will far surpass Graham's number.
+[wait battle 0.85]
+
+Every wound made it larger. Every wound also brought it closer to its end.
+[wait battle]
+
+Its last head is gone. The counter stands far beyond Graham's number.
 
 [hydra 0(0)]
 [ordinal off]

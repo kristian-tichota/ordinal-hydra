@@ -97,17 +97,6 @@ export class HydraView {
     this.heads.setLabelBase(base);
   }
 
-  /** Shows or hides the copy marks of runs: badges and second arrowheads. */
-  setRunMarks(on: boolean): void {
-    this.badges.layer.visible = on;
-    this.heads.marks = on;
-  }
-
-  /** Returns the head or neck colour of a node kind at a depth. */
-  tone(kind: number, depth: number, neck: boolean): number {
-    return (neck ? this.palette.neck : this.palette.head)[toneOf(kind, depth)]!;
-  }
-
   /** Fades the hydra pale, or back to its colors. */
   setPale(pale: boolean): void {
     this.washGoal = pale ? 1 : 0;

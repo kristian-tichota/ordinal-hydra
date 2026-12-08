@@ -108,7 +108,7 @@ export class DuelBeats extends DuelBoard {
         this.tokenPulse = 1;
         if (this.quiet <= 0) {
           this.quiet = QUIET_S;
-          sound.play("strike", fronds.cutX, 0, fronds.kind >= SWEEP ? 0.97 : 0.91);
+          if (!this.solo) sound.play("strike", fronds.cutX, 0, fronds.kind >= SWEEP ? 0.97 : 0.91);
           sound.play("cut", fronds.cutX, this.plan.pitch);
         }
       }
@@ -349,11 +349,12 @@ export class DuelBeats extends DuelBoard {
     this.clock = 0;
     this.span = this.plan.reached ? WON_HOLD_S : HOLD_S;
     this.write(`Σ ${this.finalHtml}`);
-    duel.count.classList.toggle("lost", !this.gained && !this.lesson);
+    const lost = !this.gained && !this.lesson && !this.solo;
+    duel.count.classList.toggle("lost", lost);
     this.countAnim = replayAnim(duel.count, this.countAnim, DUEL_COUNTER.bump, DUEL_COUNTER.bumpMs);
     if (this.gained) duel.goal.classList.add("won");
     duel.verdict.innerHTML = this.verdict;
-    if (!this.gained && !this.lesson) sound.play("miss");
+    if (lost) sound.play("miss");
     return 1;
   }
 

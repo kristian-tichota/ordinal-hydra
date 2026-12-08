@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { VIEW } from "../../src/config";
-import { STORY, type StoryEntry, parseStory } from "../../src/config/story";
+import { STORY, STORY_LOOK, type StoryEntry, parseStory } from "../../src/config/story";
 import { deserialize, fresh, serialize } from "../../src/game/state";
-import { StoryWatch, endStory, gateTest, opening, playStart, playStep } from "../../src/game/story";
-import { type Hy, ordOf, parse } from "../../src/math/cut";
-import { cmp } from "../../src/math/ordinal";
+import { StoryWatch, endStory, gateTest, opening } from "../../src/game/story";
+import { type Hy, parse } from "../../src/math/cut";
 import { buildHydra, pairNodes, standardHead } from "../../src/view/story";
 import { TreeBuf } from "../../src/view/tree";
 
@@ -20,7 +19,7 @@ describe("story manuscript", () => {
   });
 
   it("reads headers, paragraphs, and directives", () => {
-    const [e] = parseStory("# Story\nignored\n\n## The First Cut\nwhen: collapse\nquiet: yes\n\nOne line\nand its rest.\n[hydra 0(0)]\n\n\n[zoom 0.1]\nNext.\n[wait cut]\n\n");
+    const [e] = parseStory("# Story\nignored\n\n## The First Cut\nwhen: collapse\nquiet: yes\n\nOne line\nand its rest.\n[hydra 0(0)]\n\n\n[zoom 0.1]\nNext.\n[wait cut]\n[battle]\n[wait battle 0.4]\n[count off]\n\n");
     expect(e).toMatchObject({ id: "the-first-cut", when: "collapse", quiet: true, draft: false });
     expect(e!.beats).toEqual([
       { kind: "say", html: "One line and its rest." },
@@ -28,7 +27,10 @@ describe("story manuscript", () => {
       { kind: "break" },
       { kind: "zoom", factor: 0.1, seconds: 3 },
       { kind: "say", html: "Next." },
-      { kind: "wait", cut: true },
+      { kind: "wait", until: "cut" },
+      { kind: "battle", seconds: STORY_LOOK.battleSeconds },
+      { kind: "wait", until: "battle", share: 0.4 },
+      { kind: "count", on: false },
     ]);
   });
 
@@ -93,23 +95,5 @@ describe("story stage", () => {
     const kid = root.kids[root.kids.length - 1]!;
     expect(standardHead(root)).toBe(kid.id);
     expect(standardHead(parse(""))).toBe(-1);
-  });
-});
-
-describe("story self-play", () => {
-  it("ends at the counter the cut rule reaches and only lowers the ordinal", () => {
-    for (const [spec, n0, end] of [["0(00)", 3, 24], ["0(000)", 2, 2048]] as const) {
-      const p = playStart(ordOf(parse(spec)), n0);
-      while (p.ord.length > 0) playStep(p);
-      expect(p.n.toNumber(), spec).toBe(end);
-    }
-    const p = playStart(ordOf(parse("0(0(0)0)")), 64);
-    for (let k = 0; k < 2000 && !p.over; k++) {
-      const before = p.ord;
-      playStep(p);
-      if (!p.over) expect(cmp(p.ord, before)).toBeLessThan(0);
-    }
-    expect(p.over).not.toBeNull();
-    expect(p.n.gt(1e300)).toBe(true);
   });
 });
