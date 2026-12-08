@@ -6,6 +6,7 @@ import { numText } from "../../math/magnitude";
 import { type Term, cmp, nat, natSum } from "../../math/ordinal";
 import { DUEL_COUNTER, reducedMotion, replayAnim } from "../anim";
 import { Fronds, IDLE, SOW, SWEEP } from "../frond";
+import { SWEEP_BASE } from "../frond/consts";
 import { EXACT, clamp01 } from "../num";
 import { DuelBoard } from "./board";
 import { FULL, Plan, RATE_MAX, WHOLE, paceRate } from "./plan";
@@ -39,10 +40,60 @@ const QUIET_S = 0.07;
 const LOUD_RATE = 4;
 const CLIMB = 4;
 const LESSON_REST_S = 0.5;
-const SOLO_CLOSE_S = 16;
-const SOLO_CLOSE_RATE = 1.5;
-const SOLO_FALL_S = 10;
+const SOLO_CLOSE_S = 28;
+const SOLO_CLOSE_RATE = 1;
+const SOLO_FALL_S = 14;
 const SOLO_SLOW_ROWS = 4;
+const SOLO_SLOW_FALL = 2;
+
+/** Paces a solo duel across whole-run sweeps and single root-copy drops. */
+export class SoloPace {
+  private midActive = false;
+  private midFrom = -1;
+  private midDone = false;
+  private fallActive = false;
+  private fallFrom = -1;
+  private midBeats = 0;
+  private fallBeats = 0;
+  private midPeak = 1;
+  private fallPeak = 1;
+
+  reset(): void {
+    this.midActive = this.midDone = this.fallActive = false;
+    this.midFrom = this.fallFrom = -1;
+    this.midBeats = this.fallBeats = 0;
+    this.midPeak = this.fallPeak = 1;
+  }
+
+  /** Configures plan for the next solo beat and returns its playback rate. */
+  step(plan: Plan, loneCoef: number, now: number, endAt: number): number {
+    const n = plan.battle.n;
+    const runs = plan.runs().length;
+    if (!this.midActive && runs > 1 && !(n.isFinite() && n.lte(EXACT))) this.midActive = true;
+    else if (this.midActive && runs < 2) this.midDone = true;
+    if (this.midDone && !this.fallActive && runs === 1 && loneCoef > 0 && plan.battle.ord[0].coef < loneCoef - 1) this.fallActive = true;
+    if (this.fallActive) {
+      plan.level = FULL;
+      plan.most = 1;
+      if (this.fallBeats++ < SOLO_SLOW_FALL) return 1;
+      if (this.fallFrom < 0) this.fallFrom = now;
+      const left = runs === 1 ? plan.battle.ord[0].coef : 0;
+      const fallEnd = Math.min(endAt, this.fallFrom + SOLO_FALL_S);
+      this.fallPeak = Math.max(this.fallPeak, paceRate(left * SWEEP_BASE, Math.max(MIN_LEFT_S, fallEnd - now), Math.max(1, fallEnd - this.fallFrom)));
+      return this.fallPeak;
+    }
+    if (!this.midActive || this.midDone) {
+      plan.level = FULL;
+      return this.midDone ? SOLO_CLOSE_RATE : 1;
+    }
+    plan.level = WHOLE;
+    if (this.midBeats++ < SOLO_SLOW_ROWS) return 1;
+    if (this.midFrom < 0) this.midFrom = now;
+    const end = endAt - SOLO_CLOSE_S;
+    this.midPeak = Math.max(this.midPeak, paceRate((runs - 1) * SWEEP_BASE, Math.max(MIN_LEFT_S, end - now), Math.max(1, end - this.midFrom)));
+    return this.midPeak;
+  }
+}
 
 /** Runs duel beats at a fitting rate, resolves each, then finishes and ends the duel. */
 export class DuelBeats extends DuelBoard {
@@ -87,17 +138,12 @@ export class DuelBeats extends DuelBoard {
   protected early = false;
   /** Hydra of a lesson before Brood and the Spire apply, until its opening beat. */
   protected intro: readonly Term[] | null = null;
-  /** Seconds into a solo duel at which the smaller runs began to fall whole, −1 before, and whether they are gone. */
-  protected midFrom = -1;
-  protected midDone = false;
-  /** Seconds into a solo duel at which root copies began falling singly, −1 before. */
-  protected fallFrom = -1;
-  /** Beats a solo duel has played since the smaller runs began to fall whole. */
-  protected midBeats = 0;
+  protected readonly soloPace = new SoloPace();
+  protected beat = 0;
   /** Whether the duel stops after the running beat, its clock still, until released. */
   paused = false;
-  /** Stops the duel after the beat whose counter meets this test, then clears; null never stops. */
-  stopAt: ((s: Strength) => boolean) | null = null;
+  /** Stops the duel once a beat matches this predicate; null never stops. */
+  stopAt: ((s: Strength | null, beat: number) => boolean) | null = null;
   /** Whether the duel stands at its stopAt test until released. */
   stopped = false;
   protected target: Strength | null = null;
@@ -243,32 +289,7 @@ export class DuelBeats extends DuelBoard {
 
   /** Paces a solo duel: whole runs, then single root copies, fall faster and faster. */
   private pace(): void {
-    const plan = this.plan;
-    const n = plan.battle.n;
-    const runs = plan.runs().length;
-    const now = this.elapsed / 1000;
-    if (this.midFrom < 0 && runs > 1 && !(n.isFinite() && n.lte(EXACT))) this.midFrom = now;
-    else if (this.midFrom >= 0 && runs < 2) this.midDone = true;
-    if (this.midDone && this.fallFrom < 0 && runs === 1 && this.lone && plan.battle.ord[0].coef < this.lone.coef - 1) this.fallFrom = now;
-    if (this.fallFrom >= 0) {
-      plan.level = FULL;
-      plan.most = 1;
-      const left = runs === 1 ? plan.battle.ord[0].coef : 0;
-      this.rate = paceRate(left * SWEEP_S, Math.max(MIN_LEFT_S, this.fallFrom + SOLO_FALL_S - now), SOLO_FALL_S);
-      return;
-    }
-    if (this.midFrom < 0 || this.midDone) {
-      plan.level = FULL;
-      this.rate = this.midDone ? SOLO_CLOSE_RATE : 1;
-      return;
-    }
-    plan.level = WHOLE;
-    if (this.midBeats++ < SOLO_SLOW_ROWS) {
-      this.rate = 1;
-      return;
-    }
-    const end = this.endAt - SOLO_CLOSE_S;
-    this.rate = paceRate((runs - 1) * SWEEP_S, Math.max(MIN_LEFT_S, end - now), Math.max(1, end - this.midFrom));
+    this.rate = this.soloPace.step(this.plan, this.lone?.coef ?? 0, this.elapsed / 1000, this.endAt);
   }
 
   /** Plays a lesson opening: the Gift as root heads, then the Spire lift. */
@@ -328,8 +349,9 @@ export class DuelBeats extends DuelBoard {
     const neckDone = this.rules.lull ? gained.gt(0) && (rested || plan.kind !== HEADS) : plan.clean && plan.kind !== HEADS;
     const quiet = plan.reached || this.rate > LOUD_RATE;
     const lone = this.lesson && Boolean(this.rules.lull) && !before.mark && !after.mark && gained.gt(0);
+    this.beat++;
     const s = this.count(rested || lone ? gained.add(this.n0) : null);
-    if (s && this.stopAt?.(s)) {
+    if (this.stopAt?.(s, this.beat)) {
       this.stopAt = null;
       this.stopped = true;
     }

@@ -175,7 +175,7 @@ export class Fronds extends FrondDraw {
     this.rushLimit = Math.min(RUSH_FRONDS, Math.max(0, maxAfter - to));
     this.rushVast = vast;
     if (vast) {
-      this.rushFront = this.rushFrontTo = this.rushRest = Infinity;
+      this.rushFrontTo = this.rushRest = Infinity;
       this.rushLimit = RUSH_FRONDS;
     }
     this.set(RUSH);
@@ -391,7 +391,13 @@ export class Fronds extends FrondDraw {
     const run = kind === CLEAR ? smooth((t - 0.05 - late) / 0.62) : smooth((t - 0.06) / 0.84);
     const shrink = kind === CLEAR ? smooth((t - 0.3 - late) / 0.45) : smooth((t - 0.5) / 0.42);
     if (!drains) return this.frond(exp, Math.max(mB, mA), v, 0, 0, 1, limitOf(mB) + (limitOf(mA) - limitOf(mB)) * run);
-    if (mB === Infinity) return this.frond(exp, mB, v, 0, smoothScroll(clamp(t, 0, 1), kind === CLEAR ? 5 : 6) % 1, 1, SHOWN + (Math.min(SHOWN, mA) - SHOWN) * shrink);
+    if (mB === Infinity) {
+      const max = kind === CLEAR ? 5 : 6;
+      const diff = this.cb[i] - this.ca[i];
+      const turns = Number.isFinite(diff) && diff > 0 ? Math.min(max, diff) : max;
+      const p = turns === 1 ? run : smoothScroll(clamp(t, 0, 1), turns);
+      return this.frond(exp, mB, v, 0, p % 1, 1, SHOWN + (Math.min(SHOWN, mA) - SHOWN) * shrink);
+    }
     const leaf = exp.length === 0;
     const p = Math.max(0, mB - mA) * run;
     for (let k = mB - 1; k >= Math.floor(p); k--) {
@@ -407,30 +413,46 @@ export class Fronds extends FrondDraw {
     const { n, exps, cb, vb, va, chain } = this;
     const share = this.chainShare(t);
     const from = this.rushFrom;
-    const level = from + (this.rushTo - from) * share;
+    const to = this.rushTo;
+    const level = to > 0 ? from * (to / from) ** share : from + (to - from) * share;
+    const maxRow = this.rushRestFrom > 0 ? from + 1 : from;
     const front = vb[this.src];
+    const spawned = from > to ? clamp((from - level) / (from - to), 0, 1) : share;
+    const far = front + Math.min(this.rushLimit, Math.max(0, maxRow - level)) + 1;
+    const scroll = Math.min(from - to, 10) * share;
+    const shift = share >= 1 ? 0 : scroll - Math.floor(scroll);
     const grown = this.rushVast ? smooth(t / 0.24) : 1;
     for (let i = 0; i < n; i++) {
       if (chain[i] || cb[i] <= 0) continue;
-      const v = vb[i] + (va[i] - vb[i]) * share;
+      const base = vb[i] + (va[i] - vb[i]) * spawned;
+      const v = va[i] > vb[i] ? Math.min(va[i], Math.max(base, far)) : base;
       this.frond(exps[i], drawnCount(cb[i]), v, 0, 0, 1, SHOWN);
     }
     this.quiet = true;
-    const restCount = this.rushRestFrom > 0 ? this.rushRestFrom : this.rushRest;
-    const restFade = this.rushRestFrom > 0 ? 1 : smooth(t / 0.28);
+    const frontCount = Math.max(this.rushFront, this.rushFrontTo);
+    const restCount = Math.max(this.rushRestFrom, this.rushRest);
+    const frontLim = limitOf(this.rushFront) + (limitOf(this.rushFrontTo) - limitOf(this.rushFront)) * share;
+    const restLim = this.rushRestFrom > 0 ? limitOf(this.rushRestFrom) + (limitOf(this.rushRest) - limitOf(this.rushRestFrom)) * share : this.rushVast ? 0.5 + (SHOWN - 0.5) * grown : limitOf(this.rushRest);
     for (let k = this.rushLimit; k >= 0; k--) {
-      const e = level + k;
-      const show = clamp(from + 2 - e, 0, 1);
-      if (show <= 0) continue;
-      const heads = Math.ceil(e - 1e-6);
-      const blur = e > RUSH_BLUR;
-      this.bare = blur ? 64 : heads;
-      this.f = blur || heads - e < 1e-3 ? 0 : heads - e;
-      const count = k === 0 ? (share > 0.5 ? this.rushFrontTo : this.rushFront) : restCount;
+      const e = level + k + shift;
+      const show = clamp(maxRow + 1 - e, 0, 1);
+      if (show <= 0.01) continue;
+      const edge = k === this.rushLimit ? 1 - shift : 1;
+      const count = k === 0 ? Math.max(frontCount, restCount) : restCount;
       if (count <= 0) continue;
-      const a = k > 0 ? show * grown * restFade : show;
-      const lim = k === 0 ? limitOf(this.rushFront) + (limitOf(this.rushFrontTo) - limitOf(this.rushFront)) * share : this.rushVast ? 0.5 + (SHOWN - 0.5) * grown : limitOf(count);
-      this.frond(this.stem, count, front + k, 0, 0, a, lim);
+      const a = k === 0 ? show : show * edge * grown;
+      if (a <= 0.01) continue;
+      const lim = k === 0 ? frontLim + (restLim - frontLim) * shift : restLim;
+      const heads = Math.ceil(e - 1e-6);
+      this.bare = e > RUSH_BLUR ? 64 : heads;
+      this.f = k === 0 && shift <= 1e-3 && e <= RUSH_BLUR ? clamp(heads - e, 0, 1) : 0;
+      this.frond(this.stem, count, front + k + shift, 0, 0, a, lim);
+    }
+    if (shift > 1e-3 && frontCount > 0) {
+      const heads = Math.ceil(level - 1e-6);
+      this.bare = level > RUSH_BLUR ? 64 : heads;
+      this.f = level > RUSH_BLUR ? shift : clamp(heads - level, 0, 1);
+      this.frond(this.stem, frontCount, front, 0, 0, smooth(shift / 0.25), frontLim);
     }
     this.bare = -1;
     this.quiet = false;

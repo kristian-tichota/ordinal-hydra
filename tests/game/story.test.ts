@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { VIEW } from "../../src/config";
 import { STORY, STORY_LOOK, type StoryEntry, parseStory } from "../../src/config/story";
+import { soloDuel } from "../../src/game/arena";
 import { deserialize, fresh, serialize } from "../../src/game/state";
 import { StoryWatch, endStory, gateTest, opening } from "../../src/game/story";
-import { type Hy, parse } from "../../src/math/cut";
+import { type Strength, tally } from "../../src/math/battle";
+import { type Hy, ordOf, parse } from "../../src/math/cut";
+import { reaches } from "../../src/math/tower";
+import { SoloPace } from "../../src/view/duel/beats";
+import { Plan } from "../../src/view/duel/plan";
+import { Fronds } from "../../src/view/frond";
 import { buildHydra, pairNodes, standardHead } from "../../src/view/story";
 import { TreeBuf } from "../../src/view/tree";
 
@@ -19,7 +25,7 @@ describe("story manuscript", () => {
   });
 
   it("reads headers, paragraphs, and directives", () => {
-    const [e] = parseStory("# Story\nignored\n\n## The First Cut\nwhen: collapse\nquiet: yes\n\nOne line\nand its rest.\n[hydra 0(0)]\n\n\n[zoom 0.1]\nNext.\n[wait cut mark]\n[wait fall]\n[zoom tip 4]\n[battle]\n[wait battle arrows 10]\n[count off]\n\n");
+    const [e] = parseStory("# Story\nignored\n\n## The First Cut\nwhen: collapse\nquiet: yes\n\nOne line\nand its rest.\n[hydra 0(0)]\n\n\n[zoom 0.1]\nNext.\n[highlight 2 copy]\n[highlight off]\n[wait cut mark]\n[wait fall]\n[zoom tip 4]\n[battle]\n[wait battle beat 4]\n[wait battle arrows 10]\n[count off]\n\n");
     expect(e).toMatchObject({ id: "the-first-cut", when: "collapse", quiet: true, draft: false });
     expect(e!.beats).toEqual([
       { kind: "say", html: "One line and its rest." },
@@ -27,10 +33,13 @@ describe("story manuscript", () => {
       { kind: "break" },
       { kind: "zoom", factor: 0.1, seconds: 3 },
       { kind: "say", html: "Next." },
+      { kind: "highlight", leaf: 2, stage: "copy" },
+      { kind: "highlight", leaf: null, stage: "all" },
       { kind: "wait", until: "cut", aim: "mark" },
       { kind: "wait", until: "cut", aim: "plain" },
       { kind: "zoom", tip: true, seconds: 4 },
       { kind: "battle", seconds: STORY_LOOK.battleSeconds },
+      { kind: "wait", until: "battle", mark: { stage: "beat", at: 4 } },
       { kind: "wait", until: "battle", mark: { stage: "arrows", at: 10 } },
       { kind: "count", on: false },
     ]);
@@ -38,6 +47,7 @@ describe("story manuscript", () => {
 
   it("rejects unknown directives and entries without a gate", () => {
     expect(() => parseStory("## A\nwhen: start\n\n[fly 3]\n")).toThrow(/line 4/);
+    expect(() => parseStory("## A\nwhen: start\n\n[highlight 1 bogus]\n")).toThrow(/line 4/);
     expect(() => parseStory("## A\n\nText.\n")).toThrow(/when/);
   });
 });
@@ -97,5 +107,45 @@ describe("story stage", () => {
     const kid = root.kids[root.kids.length - 1]!;
     expect(standardHead(root)).toBe(kid.id);
     expect(standardHead(parse(""))).toBe(-1);
+  });
+
+  it("hits every intro battle mark in order and drops post-layer-2 copies singly without decelerating", () => {
+    const intro = STORY.find((e) => e.id === "intro")!;
+    const marks = intro.beats.filter((b): b is Extract<typeof b, { kind: "wait"; until: "battle" }> => b.kind === "wait" && b.until === "battle" && b.mark !== null).map((b) => b.mark!);
+    expect(marks.length).toBeGreaterThan(10);
+    const res = soloDuel(ordOf(parse("0(0(0)0)")), 64, { kind: "lin" });
+    const plan = new Plan();
+    const fronds = new Fronds();
+    const pace = new SoloPace();
+    plan.start(res.fighter, res.rules, null, null);
+    let lone: { coef: number; n: typeof plan.battle.n } | null = null;
+    let elapsed = 1.15;
+    let nextMark = 0;
+    let beat = 0;
+    let fallCount = 0;
+    let prevFallRate = 0;
+    while (!plan.over && beat < 300) {
+      const before = plan.battle;
+      const rate = pace.step(plan, lone?.coef ?? 0, elapsed, STORY_LOOK.battleSeconds);
+      expect(plan.step(fronds, 1)).toBe(true);
+      beat++;
+      elapsed += fronds.dur / rate;
+      const b = plan.battle;
+      if (plan.most === 1 && before.ord.length === 1) {
+        const afterCoef = b.ord.length === 1 ? b.ord[0].coef : 0;
+        expect(before.ord[0].coef - afterCoef).toBe(1);
+        expect(rate).toBeGreaterThanOrEqual(prevFallRate - 0.05);
+        prevFallRate = rate;
+        fallCount++;
+      }
+      if (b.ord.length === 1 && !lone && b.ord[0].coef > 1) lone = { coef: b.ord[0].coef, n: b.n };
+      const s: Strength | null = b.ord.length === 1 && lone && b.ord[0].coef <= lone.coef - 2 && !b.n.isFinite() ? { kind: "fgh", index: [{ exp: b.ord[0].exp, coef: lone.coef - b.ord[0].coef }], arg: lone.n, approx: true } : tally(res.rules, res.fighter, b);
+      const m = marks[nextMark];
+      if (m && (m.stage === "beat" ? beat >= m.at : s !== null && reaches(s, m.stage, m.at))) nextMark++;
+    }
+    expect(nextMark).toBe(marks.length);
+    expect(fallCount).toBe(62);
+    expect(plan.over).toBe(true);
+    expect(elapsed).toBeLessThan(STORY_LOOK.battleSeconds);
   });
 });

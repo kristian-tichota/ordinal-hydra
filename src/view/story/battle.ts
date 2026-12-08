@@ -43,16 +43,17 @@ export class StoryStage extends HydraScene {
     if (!on) this.duel.stopped = false;
   }
 
-  /** Stops the battle after the beat whose counter reaches the mark; null lets it play to its last beat. */
+  /** Stops the battle when a beat reaches mark, or runs to completion for null. */
   stopAt(mark: BattleMark | null): void {
     this.duel.stopped = false;
-    this.duel.stopAt = mark && ((s) => reaches(s, mark.stage, mark.at));
+    this.duel.stopAt = mark && ((s, beat) => (mark.stage === "beat" ? beat >= mark.at : s !== null && reaches(s, mark.stage, mark.at)));
   }
 
   /** Lets the shown plain hydra fight itself by the Arena's frond rules, its beats ending within seconds. */
   battle(seconds: number): void {
     const root = this.hydra;
     if (!root || maxLabel(root) > 0 || root.kids.length === 0) return;
+    this.highlight(null);
     const result = soloDuel(ordOf(root), this.n, this.law);
     this.stop();
     this.falling = true;

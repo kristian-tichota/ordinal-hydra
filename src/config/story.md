@@ -18,18 +18,44 @@ A tiny creature greets you. It is a hydra.
 It wants to show you what it can do.
 [wait cut]
 
-It regrows entire copies, as many as its counter $n$ shows, according to a simple, computable rule.
+It regrows copies — as many as its counter $n$ shows — according to one exact rule.
 
-Now its heads rest on its body. It nudges one toward you.
+Now its heads rest straight on its body. It nudges one toward you.
 [wait cut]
 
-That head stays gone, and the counter rises by 1.
+A head directly on the body has nothing below it to copy. It stays gone, and the counter $n$ rises by 1.
+
+[hydra 0(00)]
+[counter 3]
+[highlight 2 head]
+Here is the exact regrowth rule. Suppose you cut a head above the body, marked in red.
+
+[highlight 2 copy]
+Look one step down to its knot. Remove the cut head, and keep everything else still attached to that knot — the branch lit in blue.
+
+[highlight 2 all]
+Look one step further down to the knot below that — here, the body, marked in gold with ×3. The blue branch regrows there as $n$ copies. Try cutting either head.
+[wait cut]
+
+All 3 copies grew from the body, each keeping the other head that stayed on the knot. The counter $n$ did not rise.
 
 [hydra 0(0(00))]
-It stretches a longer neck, proud of it, and waits.
+[counter 2]
+[highlight 2 all]
+Now look higher up, with $n = 2$. Two steps below the cut head is the lower knot, not the body — so the gold anchor sits there instead.
 [wait cut]
 
-This time whole branches return, each a copy of the branch you wounded.
+Both copies grew from that lower knot. Everything below the anchor stayed untouched.
+
+[hydra 0(0(0(0)0)0)]
+[counter 2]
+[highlight 2 all]
+Even on a branched hydra, the rule never changes. Cut this head, and everything still on its knot — whole sub-branches included — copies $n$ times onto the knot below it, leaving outside branches alone.
+
+Hover over the other heads to see what each cut would copy, then cut any head you like.
+[wait cut]
+
+Every cut follows that one rule: drop the head, copy what remains on its knot $n$ times, and attach those copies one step lower.
 
 [hydra 0(00)]
 [counter 3]
@@ -54,56 +80,69 @@ This game ends too, but only when the counter reaches 2,048, all from 1 extra he
 [hydra 0(0(0)0)]
 [counter 64]
 [count off]
-It shows you a shape with just 4 necks.
+It shows you a shape with just 4 necks: a knot carrying one tall neck and one side head, at $n = 64$.
 
 Now it will play against itself once more, in the stance in which it fights.
 [wait]
 [battle]
+[wait battle beat 1]
+One cut on the side head, and 64 copies of the tall neck line up on the body — as many as the counter shows.
 
-A single wound, and 64 simpler copies line up, as many as the counter shows. The first opens into a fan of rows, each simpler than the one before.
+[wait battle beat 2]
+The first tall neck opens: cutting its top head packs 64 copies of the stub onto its knot, turning it into a neck with 64 heads.
+
+[wait battle beat 4]
+Cutting one of those 64 heads makes 64 necks of 63 heads; cutting one of those makes 64 necks of 62. Next, that cascade runs all the way down to 3, 2, 1, and bare heads.
+
+[wait battle beat 8]
+Now 64 rows from that first tall neck stand fanned out in order — from 63 heads down to 64 bare heads on the right. The counter is still 64, because only bare heads on the body raise it.
+
 [wait battle counter 128]
-A copy in the simplest row, on the right, fell into 64 bare heads. Each head adds 1:
+Those 64 bare heads fall first, each adding 1:
 $$64 + 64 = 128$$
 
 [wait battle counter 1000]
-The rest of that row falls at once. Each of its 64 copies doubles the counter:
-$$64 = 2^{6} \to 2^{7} \to 2^{8} \to \cdots \to 2^{6+64} = 2^{70}$$
+The 63 remaining 1-head necks fall next. Each opens into $n$ bare heads and doubles the counter, doubling 128 sixty-three times:
+$$128 = 2^{7} \to 2^{8} \to 2^{9} \to \cdots \to 2^{7+63} = 2^{70}$$
 
 [wait battle tower]
-The next row falls at once too. Each copy opens into $n$ copies of the row before, so the counter doubles $n$ times: $n \to n \cdot 2^n > 2^n$. Repeated, the exponents stack into a tower:
+The 2-head row falls too. Cutting one neck spawns $n$ 1-head necks, doubling the counter $n$ times ($n \to n \cdot 2^n > 2^n$). Repeated, the exponents stack into a tower:
 $$2 \to 2^{2} \to 2^{2^{2}} = 2^{4} = 16 \to 2^{2^{2^{2}}} = 2^{16} = 65{,}536$$
 
-Written in tens, the counter is a tower of 64 tens, too tall to see its top.
+Written in tens, that 2-head row builds a tower of 64 tens, too tall to see its top.
 
 [wait battle chain]
-One row further, each copy builds a tower as tall as the counter:
+The 3-head row falls next. Each neck spawns $n$ 2-head necks, building a new tower as tall as the counter:
 $$n \;\to\; \underbrace{10^{10^{\cdot^{\cdot^{10}}}}}_{n \text{ tens}}$$
 Each tower gives the height of the tower to its left.
 
 [wait battle arrows]
-Another row falls, and towers no longer fit, so you write arrows. With 1 arrow you get a power, with 2 a tower:
+The 4-head row falls, and towers no longer fit, so you write arrows. One arrow gives a power, two a tower:
 $$10\uparrow 3 = 10^{3} \qquad 10\uparrow\uparrow 3 = 10\uparrow(10\uparrow 10) = 10^{10^{10}}$$
 
-With 3 arrows, towers chain, as you just saw. Each new arrow repeats the one before, and the counter has 4:
+With 3 arrows, towers chain, as you just saw. Each new arrow repeats the one before, so the 4-head row brings the counter to 4 arrows:
 $$10\uparrow\uparrow\uparrow 3 = 10\uparrow\uparrow(10\uparrow\uparrow 10)$$
 
 [wait battle arrows 5]
-Every row that falls adds an arrow, and each arrow dwarfs everything the counter has been.
+Each row further left carries 1 more head per knot, so clearing it adds 1 more arrow — and each arrow dwarfs everything before it.
 
 [wait battle arrows 30]
 You remember Graham's number $G$, once the largest number used in a serious proof. With $\uparrow^{m}$ for $m$ arrows:
 $$g_1 = 3\uparrow\uparrow\uparrow\uparrow 3 \quad g_2 = 3\uparrow^{g_1} 3 \quad g_3 = 3\uparrow^{g_2} 3 \quad \ldots \quad G = g_{64}$$
 
-The counter passed $g_1$ long ago. $G$ is still far ahead.
+The counter passed $g_1$ back at 4 arrows. $G$ is still far ahead.
 
 [wait battle arrows 63]
-The first of the 64 copies is spent. The second opens into about as many rows as the counter, far too many to draw.
+All 64 rows from the first tall neck are gone — 63 arrows in all. Now the second of the 64 tall necks steps forward.
+
+[wait battle beat 75]
+Cutting its top head packs as many heads onto its knot as the 63-arrow counter — ready to fan out into that many rows, far too many to draw.
 
 [wait battle layers 2]
-Each of those rows added an arrow, so a new layer sits on top, as in $g_2 = 3\uparrow^{g_1} 3$: the layer below says how many arrows it has. Each of the 64 copies adds 1 layer.
+Each of those rows adds another arrow, stacking a second layer on top, as in $g_2 = 3\uparrow^{g_1} 3$: the layer below counts the arrows above. Each remaining tall neck adds 1 full layer.
 
 [wait battle]
-The hydra's last head is gone. Its stack has 64 layers, like $G = g_{64}$, but built on tens instead of threes, and its bottom layer dwarfs $g_1$.
+The hydra's last head is gone. Its stack holds 64 layers, like $G = g_{64}$, built on tens instead of threes, and its bottom layer dwarfs $g_1$.
 
 The counter stands beyond Graham's number.
 
