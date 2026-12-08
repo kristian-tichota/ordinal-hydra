@@ -167,7 +167,7 @@ export function towerStepHtml(from: Strength, to: Strength, p: number): string |
     const towers = Math.round(a + (toShape.towers - a) * u);
     return towers < 2 ? towerHtml(from) : shapeHtml({ kind: "chain", towers, tens: toShape.tens, top: toShape.top }, true);
   }
-  if (toShape.kind === "arrows" && toShape.arrows <= 8 && toShape.arg > 4) {
+  if (toShape.kind === "arrows" && toShape.arg > 4) {
     if (u < 0.06) return towerHtml(from);
     const arg = Math.round(3 + (toShape.arg - 3) * u);
     return shapeHtml({ kind: "arrows", arrows: toShape.arrows, arg }, true);

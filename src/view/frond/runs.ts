@@ -47,14 +47,22 @@ export function smoothScroll(t: number, turns: number): number {
   return turns * smooth(t);
 }
 
-/** Returns a smooth ease-in, constant-speed, ease-out progression on [0, 1]. */
-export function cruise(t: number, ramp: number): number {
-  const u = t <= 0 ? 0 : t >= 1 ? 1 : t;
-  const v = 1 / (1 - ramp);
-  if (u < ramp) return (0.5 * v * u * u) / ramp;
-  if (u > 1 - ramp) {
-    const d = 1 - u;
-    return 1 - (0.5 * v * d * d) / ramp;
+const SWEEP_V0 = 0.25;
+const SWEEP_RAMP = 0.5;
+const SWEEP_END = 0.06;
+const SWEEP_V1 = (1 - (SWEEP_RAMP / 2) * SWEEP_V0) / (1 - (SWEEP_RAMP + SWEEP_END) / 2);
+
+/** Returns a continuous slow-start, accelerating, steady-cruise progression on [0, 1]. */
+export function sweepEase(t: number): number {
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  if (t < SWEEP_RAMP) {
+    const u = t / SWEEP_RAMP;
+    return SWEEP_V0 * t + (SWEEP_V1 - SWEEP_V0) * SWEEP_RAMP * (u * u * u - 0.5 * u * u * u * u);
   }
-  return v * (u - 0.5 * ramp);
+  const mid = 1 - SWEEP_END;
+  const atRamp = 0.5 * (SWEEP_V0 + SWEEP_V1) * SWEEP_RAMP;
+  if (t <= mid) return atRamp + SWEEP_V1 * (t - SWEEP_RAMP);
+  const d = (1 - t) / SWEEP_END;
+  return 1 - SWEEP_V1 * SWEEP_END * (d * d * d - 0.5 * d * d * d * d);
 }

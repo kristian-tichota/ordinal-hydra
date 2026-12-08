@@ -4,7 +4,7 @@ import { BG, FOE, HEAD, NECK, type Pen } from "../duel/pen";
 import { approach, clamp, smooth, smoother } from "../num";
 import { FrondDraw } from "./draw";
 import { AIM_W, BARE_SWEEP, BASE_LOOSE, BODY, CLEAR, CORE, CUT, FALL_SPIN, FALL_X, FALL_Y, GHOST, HEAD_SIZE, HEART_W, IDLE, KNOT, LIFT, MORPH, MOVE, NECK_W, RUSH, RUSH_BLUR, RUSH_FRONDS, SEED, SEED_SIZE, SHOWN, SHOW_W, SOW, SOW_FLY, SOW_GROW, SOW_LEAD, SOW_SPAN, SOW_STEP, SOW_TAIL, STAGGER, SWEEP, SWEEP_BASE, SWEEP_MAX, TIPS, TORCH, TRUNK, TRUNK_W, UNFOLD, WILT, WILT_FADE, WILT_FALL, WILT_FROM } from "./consts";
-import { cruise, drawnCount, limitOf, sameStem, smoothScroll } from "./runs";
+import { drawnCount, limitOf, sameStem, smoothScroll, sweepEase } from "./runs";
 
 export { CLEAR, CUT, IDLE, MORPH, MOVE, SOW, SWEEP, TORCH, UNFOLD, WILT } from "./consts";
 
@@ -424,11 +424,11 @@ export class Fronds extends FrondDraw {
     if (!drains) return this.frond(exp, Math.max(mB, mA), v, 0, 0, 1, limitOf(mB) + (limitOf(mA) - limitOf(mB)) * run);
     if (mB === Infinity) {
       if (mA < SHOWN) {
-        const cap = kind === CLEAR ? 3 : 4;
+        const cap = 3;
         const extra = Number.isFinite(this.cb[i]) ? Math.min(cap, Math.max(0, this.cb[i] - SHOWN)) : cap;
         const total = extra + (SHOWN - mA);
         const s = kind === CLEAR ? clamp((t - 0.04 - late) / 0.72, 0, 1) : clamp((t - 0.02) / 0.94, 0, 1);
-        const q = total * cruise(s, 0.12);
+        const q = total * sweepEase(s);
         const end = total + mA - 1;
         const leaf = exp.length === 0;
         const lo = Math.max(0, Math.floor(q));
@@ -452,7 +452,8 @@ export class Fronds extends FrondDraw {
       return this.frond(exp, mB, v, 0, p % 1, 1, SHOWN);
     }
     const leaf = exp.length === 0;
-    const p = Math.max(0, mB - mA) * run;
+    const step = kind === SWEEP && mB - mA > 1 ? sweepEase(clamp((t - 0.02) / 0.94, 0, 1)) : run;
+    const p = Math.max(0, mB - mA) * step;
     for (let k = mB - 1; k >= Math.floor(p); k--) {
       const u = k - p;
       this.place(v, Math.max(0, u), leaf);
