@@ -18,6 +18,7 @@ const CUTS = 4;
 const CLOSING = 5;
 const BATTLE = 6;
 const CLOSE_S = 0.6;
+const ENTER_S = 0.6;
 const ON = "story-on";
 const GO_ON = "Click or press Enter to continue";
 const CUT_HINT: Record<Aim, string> = { any: "Click a head to cut it", mark: "Click the marked head to cut it", plain: "Click a head without a mark to cut it" };
@@ -107,6 +108,8 @@ export class StoryPlayer {
   private lastOrd = "";
   private lastCounter = "";
   private aiming = false;
+  /** Seconds left of the fade into the interlude. */
+  private entering = 0;
   /** Whether a battle ran at the last refresh. */
   private fought = false;
   private readonly battleCount: HTMLElement | null;
@@ -158,6 +161,11 @@ export class StoryPlayer {
     return this.entry !== null;
   }
 
+  /** Share of the fade into the interlude that is done: the game fades out in the first half, the stage fades in over the second. */
+  get entered(): number {
+    return this.entry ? 1 - this.entering / ENTER_S : 1;
+  }
+
   play(entry: StoryEntry): void {
     if (this.entry) return;
     this.entry = entry;
@@ -179,10 +187,15 @@ export class StoryPlayer {
     this.stage.layer.visible = true;
     this.text.innerHTML = "";
     setClass(this.text, "shown", false);
-    setClass(this.root, "closing", false);
+    this.entering = reducedMotion() ? 0 : ENTER_S;
+    this.stage.fade.set(this.entering > 0 ? 0 : 1);
+    setClass(this.root, "closing", true);
     this.refresh();
     this.showSound();
     this.root.hidden = false;
+    // Workaround: a forced reflow lets the shown root fade in from transparent.
+    void this.root.offsetWidth;
+    setClass(this.root, "closing", false);
     document.body.classList.add(ON);
     this.advance();
   }
@@ -198,6 +211,10 @@ export class StoryPlayer {
 
   update(dt: number, pointerX: number, pointerY: number): void {
     if (!this.entry) return;
+    if (this.entering > 0) {
+      this.entering = Math.max(0, this.entering - dt);
+      this.stage.fade.set(smooth(2 * this.entered - 1));
+    }
     if (this.wait === CUT) this.stage.hover(pointerX, pointerY, this.aim);
     else this.stage.hover(Number.NaN, Number.NaN, "any");
     this.stage.update(dt, pointerX, pointerY);

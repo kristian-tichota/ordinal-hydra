@@ -3857,6 +3857,12 @@ kbd {
   justify-content: center;
   padding: 24px 18px;
   background: rgba(0, 43, 54, 0.42);
+  transition: opacity 0.26s ease;
+}
+
+.journal-backdrop.leaving {
+  opacity: 0;
+  pointer-events: none;
 }
 
 [data-theme="dark"] .journal-backdrop {

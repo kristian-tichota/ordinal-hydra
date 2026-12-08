@@ -74,6 +74,9 @@ class Loop {
   /** Seconds left of the main hydra fading in after a story interlude. */
   private rise = 0;
   private readonly rising: WholeFade;
+  /** Whether the main hydra still fades out under a starting interlude. */
+  private sinking = false;
+  private lastScene = -1;
 
   constructor(
     private readonly app: Application,
@@ -190,10 +193,17 @@ class Loop {
     this.fx.update(dt);
   }
 
-  /** Fades the main hydra in after a story interlude ends. */
+  /** Fades the main hydra out as a story interlude begins and back in after it ends. */
   private fadeIn(scene: number, dt: number): void {
-    if (scene === STORY) this.rise = RISE_S;
-    else if (this.rise <= 0) return;
+    const was = this.lastScene;
+    this.lastScene = scene;
+    if (scene === STORY) {
+      const k = this.game.story.entered;
+      this.sinking = (this.sinking || was === MAIN) && k < 0.5;
+      this.view.world.visible = this.sinking;
+      this.rising.set(this.sinking ? 1 - smooth(2 * k) : 1);
+      this.rise = RISE_S;
+    } else if (this.rise <= 0) return;
     else if (scene === MAIN) {
       this.rise = Math.max(0, this.rise - dt);
       this.rising.set(smooth(1 - this.rise / RISE_S));

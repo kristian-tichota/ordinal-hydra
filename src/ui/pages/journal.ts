@@ -7,6 +7,8 @@ import { ICON } from "../format";
 import { hydraSvg } from "../puzzle";
 import { debugShown } from "./debug";
 
+const LEAVE_MS = 260;
+
 export interface JournalDialog {
   readonly root: HTMLElement;
   readonly open: boolean;
@@ -67,6 +69,7 @@ export function journalDialog(trigger: HTMLButtonElement, game: Game, state: () 
   let renderedId = "";
   let isOpen = false;
   let picking = false;
+  let leaving = 0;
 
   const shown = (s: State): readonly StoryEntry[] => {
     const debug = debugShown();
@@ -181,6 +184,8 @@ export function journalDialog(trigger: HTMLButtonElement, game: Game, state: () 
     const list = shown(s);
     if (list.length === 0) return;
     isOpen = true;
+    window.clearTimeout(leaving);
+    setClass(root, "leaving", false);
     root.hidden = false;
     trigger.setAttribute("aria-expanded", "true");
     setClass(trigger, "new", false);
@@ -199,7 +204,11 @@ export function journalDialog(trigger: HTMLButtonElement, game: Game, state: () 
   const close = (): void => {
     if (!isOpen) return;
     isOpen = false;
-    root.hidden = true;
+    setClass(root, "leaving", true);
+    leaving = window.setTimeout(() => {
+      root.hidden = true;
+      setClass(root, "leaving", false);
+    }, LEAVE_MS);
     trigger.setAttribute("aria-expanded", "false");
   };
 

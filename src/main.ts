@@ -3,7 +3,8 @@ import { Controller } from "./app/controller";
 import { bindInput } from "./app/input";
 import { startLoop } from "./app/loop";
 import { settleLaurels } from "./game/arena";
-import { endStory } from "./game/story";
+import { STORY } from "./config/story";
+import { endStory, opening } from "./game/story";
 import { inVerse } from "./game/rules";
 import { setNotation } from "./math/magnitude";
 import { load, save } from "./game/state";
@@ -11,6 +12,7 @@ import { offline } from "./game/tick";
 import { duelOverlay } from "./ui/duel";
 import { setDebug } from "./ui/pages/debug";
 import { awayText, holdings } from "./ui/status";
+import { debugShown } from "./ui/pages/debug";
 import { StoryPlayer, storyDirector } from "./ui/story";
 import { TAB, buildUi } from "./ui/ui";
 import "./ui/style.css";
@@ -75,6 +77,16 @@ async function boot(): Promise<void> {
   game.director = storyDirector(game.story, game.dueling, (text) => ui.toast(text, "journal"));
   document.body.append(game.story.root);
   game.applyTheme();
+  const first = opening(s, STORY, debugShown());
+  if (first) {
+    const hidden = [document.getElementById("app")!, perf.canvas];
+    for (const el of hidden) el.style.transition = "none";
+    game.fit();
+    game.story.play(first);
+    // Workaround: a forced reflow hides the interface at once instead of fading it out.
+    void document.body.offsetWidth;
+    for (const el of hidden) el.style.transition = "";
+  }
   if (s.markupUnlocked) ui.showTab(inVerse(s) ? TAB.verse : TAB.markup);
 
   const pointer = bindInput(app.canvas, game, perf, view);
