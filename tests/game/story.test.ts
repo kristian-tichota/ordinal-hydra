@@ -25,14 +25,14 @@ describe("story manuscript", () => {
   });
 
   it("reads headers, paragraphs, and directives", () => {
-    const [e] = parseStory("# Story\nignored\n\n## The First Cut\nwhen: collapse\nquiet: yes\n\nOne line\nand its rest.\n[hydra 0(0)]\n\n\n[zoom 0.1]\nNext.\n[highlight 2 copy]\n[highlight off]\n[wait cut mark]\n[wait fall]\n[zoom tip 4]\n[battle]\n[wait battle beat 4]\n[wait battle arrows 10]\n[count off]\n\n");
+    const [e] = parseStory("# Story\nignored\n\n## The First Cut\nwhen: collapse\nquiet: yes\n\nOne line\nand its rest.\n[hydra 0(0)]\n\n\n[zoom 0.1]\n[tutorial]\nNext.\n[tutorial off]\n[highlight 2 copy]\n[highlight off]\n[wait cut mark]\n[wait fall]\n[zoom tip 4]\n[battle]\n[wait battle beat 4]\n[wait battle arrows 10]\n[count off]\n\n");
     expect(e).toMatchObject({ id: "the-first-cut", when: "collapse", quiet: true, draft: false });
     expect(e!.beats).toEqual([
       { kind: "say", html: "One line and its rest." },
       { kind: "hydra", spec: "0(0)" },
       { kind: "break" },
       { kind: "zoom", factor: 0.1, seconds: 3 },
-      { kind: "say", html: "Next." },
+      { kind: "say", html: "Next.", tutorial: true },
       { kind: "highlight", leaf: 2, stage: "copy" },
       { kind: "highlight", leaf: null, stage: "all" },
       { kind: "wait", until: "cut", aim: "mark" },

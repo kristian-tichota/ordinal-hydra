@@ -20,6 +20,7 @@ It wants to show you what it can do.
 
 It regrows entire copies, as many as its counter $n$ shows, according to a simple, computable rule.
 
+[tutorial]
 Now its heads rest on its body. It nudges one toward you.
 [wait cut]
 
@@ -63,12 +64,14 @@ Every cut follows that one rule: drop the head, and turn what remains on its kno
 [count]
 Its counter starts again at 3. Beneath it stand its ordinal, $\omega^2$, and the counter at which it dies. You recall that any ordinal decreases only finitely many times before reaching 0.
 
+[tutorial off]
 It plays the game against itself to show you. It grows wide, yet the ordinal shrinks.
 [wait]
 [cut 30]
 
 Then nothing is left. It is dead now, and it will always die.
 
+[tutorial]
 [hydra 0(000)]
 [counter 2]
 It returns with 1 more head on the same knot and plays again, from a counter of just 2.
@@ -77,6 +80,7 @@ It returns with 1 more head on the same knot and plays again, from a counter of 
 
 This game ends too, but only when the counter reaches 2,048, all from 1 extra head.
 
+[tutorial off]
 [hydra 0(0(0)0)]
 [counter 64]
 [count off]
@@ -85,6 +89,7 @@ It shows you a shape with just 4 necks: a knot carrying one tall neck and one si
 Now it will play against itself once more, in the stance in which it fights.
 [wait]
 [battle]
+[tutorial]
 [wait battle beat 1]
 One cut on the side head, and 64 copies of the tall neck line up on the body, as many as the counter shows.
 
@@ -144,6 +149,7 @@ Each of those rows adds another arrow, stacking a second layer on top, as in $g_
 [wait battle]
 The hydra's last head is gone. Its stack holds 64 layers, like $G = g_{64}$, built on tens instead of threes, and its bottom layer dwarfs $g_1$.
 
+[tutorial off]
 The counter stands beyond Graham's number.
 
 [hydra 0(0)]
@@ -171,6 +177,7 @@ Back to 4 necks. Its lone head now carries a mark, a small head growing from its
 
 Where the mark was, the hydra grows a copy of itself, and inside that copy another: as many copies as the counter shows, here 2. The innermost copy ends in a plain head.
 
+[tutorial]
 [hydra 0(0(0)0)0(0(0)1)]
 [counter 64]
 Set the 4-necked hydra beside a marked one, the counter at 64. Cut the 4 necks first.
@@ -181,6 +188,7 @@ The 4 necks are gone, with every head they grew along the way. The counter stand
 Now cut the mark, at that counter.
 [wait cut mark]
 
+[tutorial off]
 The hydra nests more than Graham's number copies of itself, each holding the next where its lone head was.
 [hold 6]
 

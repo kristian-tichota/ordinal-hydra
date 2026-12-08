@@ -20,7 +20,7 @@ export interface BattleMark {
 }
 
 export type Beat =
-  | { readonly kind: "say"; readonly html: string }
+  | { readonly kind: "say"; readonly html: string; readonly tutorial?: boolean }
   | { readonly kind: "break" }
   | { readonly kind: "hydra"; readonly spec: string }
   | { readonly kind: "law"; readonly law: StoryLaw }
@@ -180,8 +180,9 @@ export function parseStory(text: string): StoryEntry[] {
     }
     const beats: Beat[] = [];
     let para: string[] = [];
+    let tutorial = false;
     const flush = (): void => {
-      if (para.length > 0) beats.push({ kind: "say", html: typeset(para.join(" "), i) });
+      if (para.length > 0) beats.push(tutorial ? { kind: "say", html: typeset(para.join(" "), i), tutorial: true } : { kind: "say", html: typeset(para.join(" "), i) });
       para = [];
     };
     for (; i < lines.length && !lines[i]!.startsWith("## "); i++) {
@@ -191,7 +192,9 @@ export function parseStory(text: string): StoryEntry[] {
         if (beats.length > 0 && beats[beats.length - 1]!.kind !== "break") beats.push({ kind: "break" });
       } else if (line.startsWith("[") && line.endsWith("]")) {
         flush();
-        beats.push(directive(line.slice(1, -1), i + 1));
+        const body = line.slice(1, -1).trim();
+        if (body === "tutorial" || body === "tutorial off") tutorial = body === "tutorial";
+        else beats.push(directive(body, i + 1));
       } else para.push(line);
     }
     flush();
