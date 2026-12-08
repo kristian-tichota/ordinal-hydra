@@ -1,4 +1,4 @@
-import { STORY, STORY_LOOK, type StoryEntry } from "../config/story";
+import { type Aim, STORY, STORY_LOOK, type StoryEntry } from "../config/story";
 import type { State } from "../game/state";
 import { StoryWatch, opening } from "../game/story";
 import { type StoryStage, regrowthOf } from "../view/story";
@@ -28,8 +28,8 @@ export class StoryPlayer {
   private wait = IDLE;
   private timer = 0;
   private cutsLeft = 0;
-  /** Whether the running cuts, or the reader's awaited cut, take marked heads. */
-  private marking = false;
+  /** Heads the reader's awaited cut may take. */
+  private aim: Aim = "any";
   private gap = 0;
   /** Whether the reader has acted since the shown paragraph appeared. */
   private answered = true;
@@ -54,7 +54,7 @@ export class StoryPlayer {
     this.root.addEventListener("pointerdown", (e) => {
       this.stage.wake();
       if (e.target === skip) return;
-      if (this.wait === CUT && this.stage.cutAt(e.clientX, e.clientY, this.marking)) this.resume();
+      if (this.wait === CUT && this.stage.cutAt(e.clientX, e.clientY, this.aim)) this.resume();
       else if (this.wait === CLICK) this.resume();
     });
     window.addEventListener(
@@ -101,7 +101,7 @@ export class StoryPlayer {
     if (!this.entry) return;
     this.stage.update(dt, pointerX, pointerY);
     if (this.stage.battling !== this.fought) this.refresh();
-    const aiming = this.wait === CUT && this.stage.aimAt(pointerX, pointerY, this.marking) >= 0;
+    const aiming = this.wait === CUT && this.stage.aimAt(pointerX, pointerY, this.aim) >= 0;
     if (aiming !== this.aiming) setClass(this.root, "aim", (this.aiming = aiming));
     if (this.wait === HOLD || this.wait === CLOSING) {
       this.timer -= dt;
@@ -118,7 +118,7 @@ export class StoryPlayer {
       this.timer -= dt;
       if (this.timer > 0) return;
       for (; this.timer <= 0 && this.cutsLeft > 0; this.cutsLeft--) {
-        if (!(this.marking ? this.stage.cutMark() : this.stage.cutNext())) this.cutsLeft = 1;
+        if (!this.stage.cutNext()) this.cutsLeft = 1;
         this.gap = Math.max(STORY_LOOK.cutMin, this.gap * STORY_LOOK.cutRatio);
         this.timer += this.gap;
       }
@@ -197,7 +197,6 @@ export class StoryPlayer {
           break;
         case "cut":
           this.cutsLeft = b.times;
-          this.marking = b.mark;
           this.gap = this.timer = STORY_LOOK.cutFirst;
           this.wait = CUTS;
           break;
@@ -207,7 +206,7 @@ export class StoryPlayer {
             if (this.stage.striking) this.wait = BATTLE;
             break;
           }
-          this.marking = b.mark;
+          this.aim = b.aim;
           this.wait = b.until === "cut" ? (this.stage.alive ? CUT : IDLE) : CLICK;
           if (this.wait === IDLE) this.answered = true;
           break;
@@ -221,9 +220,6 @@ export class StoryPlayer {
           break;
         case "battle":
           this.stage.battle(b.seconds);
-          break;
-        case "fall":
-          this.stage.fall();
           break;
       }
     }

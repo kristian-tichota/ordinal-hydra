@@ -124,13 +124,15 @@ Where the mark was, the hydra grows a copy of itself, and inside that copy anoth
 
 [hydra 0(0(0)0)0(0(0)1)]
 [counter 64]
-Set the four-necked hydra beside a marked one. The four necks fall first.
+Set the four-necked hydra beside a marked one, the counter at sixty-four. Cut the four necks first.
+[wait fall]
 
-[fall]
-They leave a counter beyond Graham's number, as before.
+The four necks are gone, with every head they grew along the way. The counter stands where the first battle ended: beyond Graham's number.
 
-[cut mark]
-Only now is the mark cut, with that counter. The hydra nests more than Graham's number copies of itself, each holding the next where its lone head was.
+Now cut the mark, at that counter.
+[wait cut mark]
+
+The hydra nests more than Graham's number copies of itself, each holding the next where its lone head was.
 [hold 6]
 
 [zoom tip 3]

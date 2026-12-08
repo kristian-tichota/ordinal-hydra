@@ -3,6 +3,9 @@ import manuscript from "./story.md?raw";
 /** Regrowth law of a scene: the counter, the root heads, or a constant. */
 export type StoryLaw = "n" | "root" | number;
 
+/** Heads a reader's cut may take: any head, a marked head, or a head of an unmarked branch, which makes those branches fall at once. */
+export type Aim = "any" | "mark" | "plain";
+
 /** Battle counter stages in order: a value, then pictures of a tower, a chain of towers, arrows, layers. */
 export const MARKS = ["counter", "tower", "chain", "arrows", "layers"] as const;
 
@@ -20,14 +23,13 @@ export type Beat =
   | { readonly kind: "counter"; readonly n: number | null }
   | { readonly kind: "ordinal"; readonly on: boolean }
   | { readonly kind: "count"; readonly on: boolean }
-  | { readonly kind: "cut"; readonly times: number; readonly mark: boolean }
-  | { readonly kind: "wait"; readonly until: "click" | "cut"; readonly mark: boolean }
+  | { readonly kind: "cut"; readonly times: number }
+  | { readonly kind: "wait"; readonly until: "click" | "cut"; readonly aim: Aim }
   | { readonly kind: "wait"; readonly until: "battle"; readonly mark: BattleMark | null }
   | { readonly kind: "hold"; readonly seconds: number }
   | { readonly kind: "zoom"; readonly factor: number; readonly seconds: number }
   | { readonly kind: "zoom"; readonly tip: true; readonly seconds: number }
-  | { readonly kind: "battle"; readonly seconds: number }
-  | { readonly kind: "fall" };
+  | { readonly kind: "battle"; readonly seconds: number };
 
 export interface StoryEntry {
   readonly id: string;
@@ -103,20 +105,18 @@ function directive(body: string, line: number): Beat {
     case "count":
       return { kind: "count", on: a !== "off" };
     case "cut":
-      if (a === "mark") return { kind: "cut", times: 1, mark: true };
-      return { kind: "cut", times: a === undefined ? 1 : Math.floor(number(a, line, 1)), mark: false };
+      return { kind: "cut", times: a === undefined ? 1 : Math.floor(number(a, line, 1)) };
     case "wait":
       if (a === "battle") return { kind: "wait", until: a, mark: b === undefined ? null : battleMark(b, args[2], line) };
+      if (a === "fall") return { kind: "wait", until: "cut", aim: "plain" };
       if (a !== undefined && a !== "cut") fail(line, `unknown wait "${a}"`);
       if (b !== undefined && b !== "mark") fail(line, `unknown cut "${b}"`);
-      return { kind: "wait", until: a ?? "click", mark: b === "mark" };
+      return { kind: "wait", until: a ?? "click", aim: b === "mark" ? "mark" : "any" };
     case "hold":
       return { kind: "hold", seconds: number(a, line) };
     case "zoom":
       if (a === "tip") return { kind: "zoom", tip: true, seconds: b === undefined ? STORY_LOOK.zoomSeconds : number(b, line) };
       return { kind: "zoom", factor: number(a, line, 1e-6), seconds: b === undefined ? STORY_LOOK.zoomSeconds : number(b, line) };
-    case "fall":
-      return { kind: "fall" };
     case "battle":
       return { kind: "battle", seconds: a === undefined ? STORY_LOOK.battleSeconds : number(a, line, 1) };
     default:

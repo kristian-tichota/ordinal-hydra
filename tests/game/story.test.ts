@@ -19,7 +19,7 @@ describe("story manuscript", () => {
   });
 
   it("reads headers, paragraphs, and directives", () => {
-    const [e] = parseStory("# Story\nignored\n\n## The First Cut\nwhen: collapse\nquiet: yes\n\nOne line\nand its rest.\n[hydra 0(0)]\n\n\n[zoom 0.1]\nNext.\n[wait cut mark]\n[cut mark]\n[zoom tip 4]\n[fall]\n[battle]\n[wait battle arrows 10]\n[count off]\n\n");
+    const [e] = parseStory("# Story\nignored\n\n## The First Cut\nwhen: collapse\nquiet: yes\n\nOne line\nand its rest.\n[hydra 0(0)]\n\n\n[zoom 0.1]\nNext.\n[wait cut mark]\n[wait fall]\n[zoom tip 4]\n[battle]\n[wait battle arrows 10]\n[count off]\n\n");
     expect(e).toMatchObject({ id: "the-first-cut", when: "collapse", quiet: true, draft: false });
     expect(e!.beats).toEqual([
       { kind: "say", html: "One line and its rest." },
@@ -27,10 +27,9 @@ describe("story manuscript", () => {
       { kind: "break" },
       { kind: "zoom", factor: 0.1, seconds: 3 },
       { kind: "say", html: "Next." },
-      { kind: "wait", until: "cut", mark: true },
-      { kind: "cut", times: 1, mark: true },
+      { kind: "wait", until: "cut", aim: "mark" },
+      { kind: "wait", until: "cut", aim: "plain" },
       { kind: "zoom", tip: true, seconds: 4 },
-      { kind: "fall" },
       { kind: "battle", seconds: STORY_LOOK.battleSeconds },
       { kind: "wait", until: "battle", mark: { stage: "arrows", at: 10 } },
       { kind: "count", on: false },
