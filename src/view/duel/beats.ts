@@ -42,7 +42,8 @@ const QUIET_S = 0.07;
 const LOUD_RATE = 4;
 const CLIMB = 4;
 const LESSON_REST_S = 0.5;
-const SOLO_CLOSE_S = 28;
+const SOLO_MID_S = 8;
+const SOLO_MID_GROWTH = 1.45;
 const SOLO_CLOSE_RATE = 1;
 const SOLO_FALL_S = 14;
 const SOLO_SLOW_ROWS = 4;
@@ -91,8 +92,8 @@ export class SoloPace {
     plan.level = WHOLE;
     if (this.midBeats++ < SOLO_SLOW_ROWS) return 1;
     if (this.midFrom < 0) this.midFrom = now;
-    const end = endAt - SOLO_CLOSE_S;
-    this.midPeak = Math.max(this.midPeak, paceRate((runs - 1) * SWEEP_BASE, Math.max(MIN_LEFT_S, end - now), Math.max(1, end - this.midFrom)));
+    const end = Math.min(endAt, this.midFrom + SOLO_MID_S);
+    this.midPeak = Math.max(this.midPeak, Math.min(this.midPeak * SOLO_MID_GROWTH, paceRate((runs - 1) * SWEEP_BASE, Math.max(MIN_LEFT_S, end - now), Math.max(1, end - this.midFrom))));
     return this.midPeak;
   }
 }
