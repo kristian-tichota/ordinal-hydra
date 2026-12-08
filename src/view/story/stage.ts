@@ -450,7 +450,7 @@ export class HydraScene {
     if (stage !== "all") return;
     if (bare) {
       const w = this.setTag("+1", ROLE.hydra, SOLARIZED.base03);
-      const tx = this.pickTagX(idx, hx, hy, hRing + 10, w, true);
+      const tx = this.pickTagX(idx, hx, hr * 1.48 + 14, w, true);
       this.tag.position.set(tx, hy - hr * 0.35);
       return;
     }
@@ -464,10 +464,9 @@ export class HydraScene {
     over.circle(ax, ay, ringR).stroke({ color: SOLARIZED.yellow, alpha: 0.95, width: 3.2 });
     const copies = Math.min(copiesOf(this.law, this.n, root), STORY_LOOK.cutCap);
     const w = this.setTag(`×${copies}`, SOLARIZED.yellow, SOLARIZED.base03);
-    const ps = view.slotOf(parent);
-    const preferRight = anchor === 0 || ps < 0 || view.slotScreenX(ps) <= ax + 4;
+    const preferRight = anchor === 0 || buf.x[parent]! <= buf.x[anchor]! + 1;
     const ty = anchor === 0 ? ay + 2 : ay;
-    this.tag.position.set(this.pickTagX(anchor, ax, ty, ringR + 10, w, preferRight), ty);
+    this.tag.position.set(this.pickTagX(anchor, ax, ar + 17, w, preferRight), ty);
   }
 
   private strokeNeck(fig: Figure, px: number, py: number, x: number, y: number, width: number, color: number, alpha: number): void {
@@ -504,22 +503,24 @@ export class HydraScene {
     under.moveTo(px, py).lineTo(x, y).stroke({ color, alpha, width, cap: "round" });
   }
 
-  private pickTagX(skip: number, ax: number, ay: number, gap: number, w: number, preferRight: boolean): number {
-    const clearance = (cx: number): number => {
+  private pickTagX(skip: number, ax: number, gap: number, w: number, preferRight: boolean): number {
+    const { buf, view } = this;
+    const sc = view.scale;
+    const ox = buf.x[skip]!;
+    const oy = buf.y[skip]!;
+    const clearance = (dx: number): number => {
       let best = Infinity;
-      for (let k = 0; k < this.buf.count; k++) {
+      for (let k = 0; k < buf.count; k++) {
         if (k === skip) continue;
-        const s = this.view.slotOf(k);
-        if (s < 0) continue;
-        const d = Math.hypot(this.view.slotScreenX(s) - cx, this.view.slotScreenY(s) - ay) - this.view.slotRadius(s);
+        const d = Math.hypot((buf.x[k]! - ox) * sc - dx, (buf.y[k]! - oy) * sc) - buf.radius[k]! * sc;
         if (d < best) best = d;
       }
       return best;
     };
     const rx = ax + gap;
     const lx = ax - gap - w;
-    const rc = clearance(rx + w / 2);
-    const lc = clearance(lx + w / 2);
+    const rc = clearance(gap + w / 2);
+    const lc = clearance(-(gap + w / 2));
     if (preferRight) return rc + 6 >= lc ? rx : lx;
     return lc + 6 >= rc ? lx : rx;
   }
