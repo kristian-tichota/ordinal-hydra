@@ -3823,12 +3823,11 @@ kbd {
   align-items: center;
   justify-content: center;
   padding: 24px 18px;
-  background: rgba(0, 43, 54, 0.34);
-  backdrop-filter: blur(3px);
+  background: rgba(0, 43, 54, 0.42);
 }
 
 [data-theme="dark"] .journal-backdrop {
-  background: rgba(0, 14, 18, 0.62);
+  background: rgba(0, 14, 18, 0.7);
 }
 
 .journal-dialog {

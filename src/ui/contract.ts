@@ -223,6 +223,8 @@ export interface PuzzleOverlay extends DuelOverlay {
 /** Handles the entry, input, and duel view use to drive the interface. */
 export interface Ui {
   update(): void;
+  /** Whether a dialog covers the stage, so the stage need not be drawn. */
+  covered(): boolean;
   toast(text: string, key?: string): void;
   viewport(): Box;
   opTarget(): { x: number; y: number };

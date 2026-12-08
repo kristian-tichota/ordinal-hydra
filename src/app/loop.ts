@@ -116,6 +116,7 @@ class Loop {
       save(this.game.s);
     }
     this.perf.record(ticker.deltaMS, performance.now() - started);
+    if (this.game.ui.covered()) return;
     try {
       this.app.render();
     } catch (e) {
