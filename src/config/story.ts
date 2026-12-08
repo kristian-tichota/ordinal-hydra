@@ -3,6 +3,15 @@ import manuscript from "./story.md?raw";
 /** Regrowth law of a scene: the counter, the root heads, or a constant. */
 export type StoryLaw = "n" | "root" | number;
 
+/** Battle counter stages in order: a value, then pictures of a tower, a chain of towers, arrows, layers. */
+export const MARKS = ["counter", "tower", "chain", "arrows", "layers"] as const;
+
+/** A battle moment: the counter reaching a value, or its picture first showing a stage of at least a size. */
+export interface BattleMark {
+  readonly stage: (typeof MARKS)[number];
+  readonly at: number;
+}
+
 export type Beat =
   | { readonly kind: "say"; readonly html: string }
   | { readonly kind: "break" }
@@ -13,7 +22,7 @@ export type Beat =
   | { readonly kind: "count"; readonly on: boolean }
   | { readonly kind: "cut"; readonly times: number }
   | { readonly kind: "wait"; readonly until: "click" | "cut" }
-  | { readonly kind: "wait"; readonly until: "battle"; readonly share: number }
+  | { readonly kind: "wait"; readonly until: "battle"; readonly mark: BattleMark | null }
   | { readonly kind: "hold"; readonly seconds: number }
   | { readonly kind: "zoom"; readonly factor: number; readonly seconds: number }
   | { readonly kind: "battle"; readonly seconds: number };
@@ -39,7 +48,7 @@ export const STORY_LOOK = {
   cutMin: 0.06,
   zoomSeconds: 3,
   /** Seconds within which the beats of a battle end. */
-  battleSeconds: 46,
+  battleSeconds: 36,
   /** Window height shares where the hydra's frame starts and ends. */
   top: 0.08,
   floor: 0.6,
@@ -60,6 +69,12 @@ function number(word: string | undefined, line: number, min = 0): number {
   return v;
 }
 
+function battleMark(stage: string, at: string | undefined, line: number): BattleMark {
+  const m = MARKS.find((k) => k === stage);
+  if (!m) fail(line, `unknown battle mark "${stage}"`);
+  return { stage: m, at: at === undefined ? 0 : number(at, line) };
+}
+
 function directive(body: string, line: number): Beat {
   const [word = "", ...args] = body.trim().split(/\s+/);
   const [a, b] = args;
@@ -78,7 +93,7 @@ function directive(body: string, line: number): Beat {
     case "cut":
       return { kind: "cut", times: a === undefined ? 1 : Math.floor(number(a, line, 1)) };
     case "wait":
-      if (a === "battle") return { kind: "wait", until: a, share: b === undefined ? 1 : Math.min(1, number(b, line)) };
+      if (a === "battle") return { kind: "wait", until: a, mark: b === undefined ? null : battleMark(b, args[2], line) };
       if (a !== undefined && a !== "cut") fail(line, `unknown wait "${a}"`);
       return { kind: "wait", until: a ?? "click" };
     case "hold":

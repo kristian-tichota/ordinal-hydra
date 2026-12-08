@@ -1,6 +1,8 @@
 import { soloDuel } from "../../game/arena";
+import type { BattleMark } from "../../config/story";
 import { strengthHtml } from "../../math/battle";
 import { maxLabel, ordOf, parse } from "../../math/cut";
+import { reaches } from "../../math/tower";
 import type { FightOverlay } from "../../ui/contract";
 import { DuelShow } from "../duel";
 import type { Textures } from "../textures";
@@ -9,8 +11,6 @@ import { HydraScene } from "./stage";
 /** Interlude stage whose hydra can also fight itself in the Arena's frond pose. */
 export class StoryStage extends HydraScene {
   private readonly duel: DuelShow;
-  /** Seconds the running battle's beats end within. */
-  private length = 1;
   /** Whether the hydra behind the battle has yet to become its bare body. */
   private falling = false;
   private finalHtml: string | null = null;
@@ -25,19 +25,26 @@ export class StoryStage extends HydraScene {
     return this.duel.active || this.duel.shifting;
   }
 
-  /** Returns the share of the battle's seconds played, or 1 once its beats have ended. */
-  get progress(): number {
-    return this.duel.striking ? Math.min(1, this.duel.seconds / this.length) : 1;
-  }
-
   /** Whether the battle still plays beats. */
   get striking(): boolean {
     return this.duel.striking;
   }
 
-  /** Stops the battle after its running beat, or lets it go on. */
+  /** Whether the battle stands at its mark or has played its last beat. */
+  get stopped(): boolean {
+    return this.duel.stopped || !this.duel.striking;
+  }
+
+  /** Stops the battle after its running beat, or releases it from a pause and from its mark. */
   set paused(on: boolean) {
     this.duel.paused = on;
+    if (!on) this.duel.stopped = false;
+  }
+
+  /** Stops the battle after the beat whose counter reaches the mark; null lets it play to its last beat. */
+  stopAt(mark: BattleMark | null): void {
+    this.duel.stopped = false;
+    this.duel.stopAt = mark && ((s) => reaches(s, mark.stage, mark.at));
   }
 
   /** Lets the shown plain hydra fight itself by the Arena's frond rules, its beats ending within seconds. */
@@ -46,7 +53,6 @@ export class StoryStage extends HydraScene {
     if (!root || maxLabel(root) > 0 || root.kids.length === 0) return;
     const result = soloDuel(ordOf(root), this.n, this.law);
     this.stop();
-    this.length = seconds;
     this.falling = true;
     this.duel.play(result, seconds, () => (this.finalHtml = strengthHtml(result.strength)));
   }

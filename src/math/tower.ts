@@ -1,15 +1,15 @@
-import type Decimal from "break_eternity.js";
-import { type Strength, strengthHtml } from "./battle";
+import Decimal from "break_eternity.js";
+import { type Strength, cmpStrength, strengthHtml } from "./battle";
 import { OmegaNum, arrowIncrease, topArrow } from "./hyper";
 import { numText } from "./magnitude";
-import { finiteValue, isZero, type Ord } from "./ordinal";
+import { OMEGA, cmp, finiteValue, isZero, nat, type Ord } from "./ordinal";
 
 /** A count drawn as powers of ten: a tower, a chain of towers, Knuth arrows, or Graham-like layers. */
 export type TowerShape =
   | { kind: "tower"; tens: number; top: number }
   | { kind: "chain"; towers: number; tens: number; top: number }
   | { kind: "arrows"; arrows: number; arg: number }
-  | { kind: "layers"; layers: number; arrows: number };
+  | { kind: "layers"; layers: number; arrows: number; arg: number };
 
 const LITERAL_TENS = 3;
 const LITERAL_TOWERS = 3;
@@ -21,10 +21,8 @@ export function towerShape(s: Strength): TowerShape | null {
   if (s.kind === "num") return s.mag.isFinite() && s.mag.layer >= 2 ? { kind: "tower", tens: s.mag.layer, top: s.mag.mag } : null;
   if (s.kind !== "fgh" || !s.arg.isFinite()) return null;
   const [lead] = s.index;
-  if (s.index.length === 1 && lead.coef === 1 && isSuccOmega(lead.exp)) {
-    const n = s.arg.toNumber();
-    return Number.isSafeInteger(n) ? { kind: "layers", layers: n, arrows: n - 1 } : null;
-  }
+  const layers = s.index.length !== 1 ? 0 : isSuccOmega(lead.exp) && lead.coef === 1 ? s.arg.toNumber() : cmp(lead.exp, OMEGA) === 0 ? lead.coef : 0;
+  if (layers > 0) return layered(layers, s.arg.toNumber());
   const value = hardyValue(s.index, s.arg);
   if (!value) return null;
   const a = value.array;
@@ -32,6 +30,28 @@ export function towerShape(s: Strength): TowerShape | null {
   if (t <= 1) return (a[1] ?? 0) >= 2 ? { kind: "tower", tens: a[1], top: a[0] } : null;
   if (t === 2) return { kind: "chain", towers: a[2] + 1, tens: a[1] ?? 0, top: a[0] };
   return { kind: "arrows", arrows: t + 1, arg: a[t] + 2 };
+}
+
+const STAGES = ["counter", "tower", "chain", "arrows", "layers"];
+
+function size(p: TowerShape): number {
+  return p.kind === "tower" ? p.tens : p.kind === "chain" ? p.towers : p.kind === "arrows" ? p.arrows : p.layers;
+}
+
+/** Whether count s has reached a stage: a counter value, or a picture of a stage at or past a size. */
+export function reaches(s: Strength, stage: string, at: number): boolean {
+  if (stage === "counter") return cmpStrength(s, { kind: "num", mag: new Decimal(at) }) >= 0;
+  const p = towerShape(s);
+  const by = p ? STAGES.indexOf(p.kind) - STAGES.indexOf(stage) : -1;
+  return by > 0 || (by === 0 && size(p!) >= at);
+}
+
+/** Returns H_(ω^ω·layers)(n) drawn as layers of arrows over one copy of ω^ω, opened at n. */
+function layered(layers: number, n: number): TowerShape | null {
+  if (!Number.isSafeInteger(n) || n < 3) return null;
+  const bottom = towerShape({ kind: "fgh", index: [{ exp: nat(n - 1), coef: n }], arg: new Decimal(n), approx: true });
+  if (bottom?.kind !== "arrows") return null;
+  return layers === 1 ? bottom : { kind: "layers", layers, arrows: bottom.arrows, arg: bottom.arg };
 }
 
 /** Whether an ordinal is ω + 1. */
@@ -55,6 +75,7 @@ function hardyValue(index: Ord, arg: Decimal): OmegaNum | null {
 }
 
 const RIGHT = `<span class="tw-rb"><i></i><i></i><i></i><i></i></span>`;
+const INNER = `<span class="tw-rb tw-in"><i></i><i></i><i></i><i></i></span>`;
 const UNDER = `<span class="tw-ub"><i></i><i></i><i></i><i></i></span>`;
 
 /** Returns a staircase of tens under the given top, shortened by an ellipsis past three tens. */
@@ -79,31 +100,49 @@ function arrowLine(base: string, arrows: string, arg: string, caption: string): 
   return `<span class="tw-arrows"><span>${base}</span><span>${arrows}</span><span>${arg}</span><span></span>${UNDER}${tail}</span>`;
 }
 
+const NEAR = `<span class="tw-near">≈</span>`;
+const POWER_FROM = 2 ** 20;
+
+/** Returns an exact power of two from 2²⁰ on as 2 with its exponent, else null. */
+function power(x: Decimal): string | null {
+  if (x.lt(POWER_FROM) || x.layer > 1) return null;
+  const k = Math.round(x.log2().toNumber());
+  return Math.abs(x.log2().toNumber() - k) < 1e-9 && k < 1024 ? `2<sup>${k}</sup>` : null;
+}
+
 /** Returns the count as a picture of powers of ten where one fits, else as its usual text. */
 export function towerHtml(s: Strength): string {
   const shape = towerShape(s);
-  if (!shape) return strengthHtml(s);
-  return shapeHtml(shape, s.kind === "num" ? "" : `<span class="tw-near">≈</span>`);
+  if (!shape) return (s.kind === "num" && power(s.mag)) || strengthHtml(s);
+  return shapeHtml(shape, s.kind !== "num");
 }
 
-function shapeHtml(p: TowerShape, near: string): string {
+/** Returns a tower top rounded to a whole number, and whether rounding moved it. */
+function topText(top: number): [string, boolean] {
+  const r = Math.round(top);
+  return [numText(r, true), Math.abs(r - top) > 1e-9];
+}
+
+function shapeHtml(p: TowerShape, approx: boolean): string {
   if (p.kind === "tower") {
-    const top = numText(p.top, true);
+    const [top, moved] = topText(p.top);
+    const near = approx || moved ? NEAR : "";
     if (p.tens <= LITERAL_TENS) return near + stair(p.tens, top);
     return `<span class="tw">${near}${stair(p.tens, top)}${RIGHT}${label(p.tens, "tens")}</span>`;
   }
+  const near = approx ? NEAR : "";
   if (p.kind === "chain") {
     const plain = stair(LITERAL_TENS + 1, "");
     const parts = Array<string>(Math.min(p.towers, LITERAL_TOWERS) - 1).fill(plain);
     if (p.towers > LITERAL_TOWERS) parts.push(`<span class="tw-dots">⋯</span>`);
-    parts.push(stair(p.tens, numText(p.top, true)));
-    return `<span class="tw-chain"><span class="tw-row">${near}${parts.join(RIGHT)}</span>${RIGHT}${label(p.tens, "tens")}${UNDER}${label(p.towers, "towers")}</span>`;
+    parts.push(stair(p.tens, topText(p.top)[0]));
+    return `<span class="tw-chain"><span class="tw-row">${near}${parts.join(INNER)}</span>${RIGHT}${label(p.tens, "tens")}${UNDER}${label(p.towers, "towers")}</span>`;
   }
-  if (p.kind === "arrows") {
-    if (p.arrows <= LITERAL_ARROWS) return `${near}10${arrowRun(p.arrows)}${numText(p.arg)}`;
-    return arrowLine(`${near}10`, arrowRun(p.arrows), numText(p.arg), label(p.arrows, "arrows"));
-  }
-  const line = arrowLine("10", arrowRun(LITERAL_ARROWS + 1), "10", "");
-  const bottom = arrowLine("10", arrowRun(LITERAL_ARROWS + 1), "10", label(p.arrows, "arrows"));
-  return `<span class="tw-layers">${near}<span class="tw-stack">${line}${line}<span class="tw-dots">⋮</span>${bottom}</span>${RIGHT}${label(p.layers, "layers")}</span>`;
+  if (p.kind === "arrows") return arrowLine(`${near}10`, arrowRun(p.arrows), numText(p.arg), label(p.arrows, "arrows"));
+  const run = arrowRun(LITERAL_ARROWS + 1);
+  const line = arrowLine("10", run, "10", "");
+  const upper = p.layers <= LITERAL_TOWERS ? Array<string>(p.layers - 1).fill(line) : [line, line, `<span class="tw-dots">⋮</span>`];
+  const bottom = arrowLine("10", arrowRun(p.arrows), numText(p.arg), label(p.arrows, "arrows"));
+  upper[0] = `<span class="tw-top">${near}${upper[0]}</span>`;
+  return `<span class="tw-layers"><span class="tw-stack">${upper.join("")}${bottom}</span>${RIGHT}${label(p.layers, "layers")}</span>`;
 }

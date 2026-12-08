@@ -27,8 +27,6 @@ export class StoryPlayer {
   private timer = 0;
   private cutsLeft = 0;
   private gap = 0;
-  /** Share of the battle's seconds a battle wait lasts; 1 waits until the battle ends. */
-  private until = 1;
   /** Whether the reader has acted since the shown paragraph appeared. */
   private answered = true;
   private ordinal = false;
@@ -104,7 +102,7 @@ export class StoryPlayer {
       this.wait = IDLE;
       this.advance();
     } else if (this.wait === BATTLE) {
-      if (this.until >= 1 ? this.stage.striking : this.stage.progress < this.until) return;
+      if (!this.stage.stopped) return;
       this.wait = IDLE;
       this.advance();
     } else if (this.wait === CUTS) {
@@ -195,7 +193,7 @@ export class StoryPlayer {
           break;
         case "wait":
           if (b.until === "battle") {
-            this.until = b.share;
+            this.stage.stopAt(b.mark);
             if (this.stage.striking) this.wait = BATTLE;
             break;
           }
