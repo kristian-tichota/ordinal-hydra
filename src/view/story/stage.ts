@@ -12,7 +12,7 @@ import { HydraView } from "../hydra";
 import { clamp01, smoother } from "../num";
 import type { Textures } from "../textures";
 import { TreeBuf, buildPsi } from "../tree";
-import { Nest, type Shape } from "./nest";
+import { Nest } from "./nest";
 
 /** Returns the regrowth of a scene law. */
 export function regrowthOf(law: StoryLaw): Regrowth {
@@ -27,7 +27,6 @@ export function standardHead(root: Hy): number {
 }
 
 const toNode = (h: Hy): PNode => ({ label: h.label, kids: h.kids.map(toNode) });
-const shapeOf = (h: Hy): Shape => h.kids.map(shapeOf);
 
 export function buildHydra(buf: TreeBuf, root: Hy): void {
   buildPsi(buf, toNode(root));
@@ -139,7 +138,6 @@ export class HydraScene {
     b.w = v.w;
     b.h = Math.max(v.h * STORY_LOOK.minFrame, v.y + v.h * STORY_LOOK.floor - b.y);
     this.view.setViewport(b.x, b.y, b.w, b.h);
-    this.nest.setBox(b);
     const top = this.reserved > 0 ? this.reserved - STORY_LOOK.reserveGap / 2 : v.y;
     this.clip.clear().rect(v.x, top, v.w, v.y + v.h * STORY_LOOK.clipFloor - top).fill(0xffffff);
   }
@@ -307,10 +305,7 @@ export class HydraScene {
     this.frame.position.set(this.px, this.py);
     this.frame.scale.set(this.zoom);
     this.view.world.visible = this.hydra !== null;
-    if (this.nest.active) {
-      this.nest.update(dt);
-      this.view.world.alpha = 1 - this.nest.cover;
-    }
+    if (this.nest.active) this.nest.update(dt);
     const lx = this.cx + (pointerX - this.px) / this.zoom;
     const ly = this.cy + (pointerY - this.py) / this.zoom;
     this.view.update(dt, this.time, lx, ly);
@@ -323,16 +318,25 @@ export class HydraScene {
     this.peak = 1;
   }
 
-  /** Shows the endless nest when a lone one-head mark is cut past the drawn copies; false otherwise. */
+  /** Hands the hydra to the endless nest when a lone one-head mark is cut past the drawn copies; false otherwise. */
   private nests(root: Hy, id: number): boolean {
-    if (this.n <= STORY_LOOK.cutCap || root.kids.length !== 1) return false;
+    if (this.n <= STORY_LOOK.cutCap || root.kids.length !== 1 || !this.mapped) return false;
     const chain = chainTo(root, id);
     const knot = chain?.[1];
     const head = chain?.[2];
     if (!chain || chain.length !== 3 || !knot || !head || head.label !== 1 || knot.label !== 0) return false;
-    this.nest.show(knot.kids.filter((k) => k !== head).map(shapeOf), this.view.screenX(0), this.view.screenY(0));
-    const i = this.nodes.findIndex((h) => h.id === id);
-    if (i >= 0 && this.mapped) this.view.hit(i);
+    const fig = this.nest.figure;
+    this.view.pose(fig);
+    const at = (h: Hy): number => {
+      const slot = this.view.slotOf(this.nodes.indexOf(h));
+      if (slot < 0) return -1;
+      const x = this.view.slotScreenX(slot);
+      const y = this.view.slotScreenY(slot);
+      for (let i = 1; i < fig.count; i++) if (Math.abs(fig.x[i]! - x) < 0.5 && Math.abs(fig.y[i]! - y) < 0.5) return i;
+      return -1;
+    };
+    if (!this.nest.show(at(knot), at(head), this.box)) return false;
+    this.view.world.alpha = 0;
     sound.play("cut", this.px);
     return true;
   }
