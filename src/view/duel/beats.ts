@@ -87,22 +87,28 @@ export class DuelBeats extends DuelBoard {
   /** Seconds into a solo duel at which the smaller runs began to fall whole, −1 before, and whether they are gone. */
   protected midFrom = -1;
   protected midDone = false;
+  /** Whether the duel stops after the running beat, its clock still, until released. */
+  paused = false;
   protected target: Strength | null = null;
   protected gained = false;
   protected collapsed = false;
   protected onDone: () => void = () => undefined;
   protected rootAnim: Animation | null = null;
 
+  /** Returns the seconds the duel clock has run. */
+  get seconds(): number {
+    return this.elapsed / 1000;
+  }
+
   /** Advances consecutive duel beats continuously at the playback rate. */
   protected blows(dt: number): number {
     const fronds = this.fronds;
-    this.elapsed += dt * 1000;
+    if (this.beating || !this.paused) this.elapsed += dt * 1000;
     this.quiet -= dt;
     this.timers(dt);
     this.look();
     if (!this.beating) {
-      this.wait -= dt;
-      if (this.wait <= 0) this.next();
+      if (!this.paused && (this.wait -= dt) <= 0) this.next();
     } else this.clock += dt * this.rate;
     for (let i = 0; this.beating; i++) {
       const t = Math.min(1, this.clock / fronds.dur);
@@ -137,7 +143,7 @@ export class DuelBeats extends DuelBoard {
         this.dropLate = false;
         this.fall();
       }
-      if (this.rest > 0) {
+      if (this.rest > 0 || this.paused) {
         this.wait = this.rest;
         this.rest = 0;
         this.beating = false;
