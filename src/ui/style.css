@@ -3477,6 +3477,10 @@ kbd {
   top: 3%;
 }
 
+.story-picture .count {
+  font-size: clamp(20px, 3.8vw, 42px);
+}
+
 .story-battle .who,
 .story-battle .goal {
   display: none;

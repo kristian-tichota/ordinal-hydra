@@ -1,8 +1,8 @@
 import { soloDuel } from "../../game/arena";
 import type { BattleMark } from "../../config/story";
-import { strengthHtml } from "../../math/battle";
-import { maxLabel, ordOf, parse } from "../../math/cut";
-import { reaches } from "../../math/tower";
+import { type Strength, strengthHtml } from "../../math/battle";
+import { maxLabel, node, ordOf, parse } from "../../math/cut";
+import { reaches, towerHtml } from "../../math/tower";
 import type { FightOverlay } from "../../ui/contract";
 import { DuelShow } from "../duel";
 import type { Textures } from "../textures";
@@ -14,6 +14,8 @@ export class StoryStage extends HydraScene {
   /** Whether the hydra behind the battle has yet to become its bare body. */
   private falling = false;
   private finalHtml: string | null = null;
+  /** Final counter of the last battle drawn as powers of ten; empty before a battle ends. */
+  pictureHtml = "";
 
   constructor(tex: Textures, overlay: FightOverlay) {
     super(tex);
@@ -30,9 +32,9 @@ export class StoryStage extends HydraScene {
     return this.duel.striking;
   }
 
-  /** Whether the battle stands at its mark or has played its last beat. */
+  /** Whether the battle stands at its mark or shows its final counter. */
   get stopped(): boolean {
-    return this.duel.stopped || !this.duel.striking;
+    return this.duel.stopped || this.duel.settled;
   }
 
   /** Stops the battle after its running beat, or releases it from a pause and from its mark. */
@@ -54,7 +56,26 @@ export class StoryStage extends HydraScene {
     const result = soloDuel(ordOf(root), this.n, this.law);
     this.stop();
     this.falling = true;
-    this.duel.play(result, seconds, () => (this.finalHtml = strengthHtml(result.strength)));
+    this.duel.play(result, seconds, () => this.settle(result.strength));
+  }
+
+  /** Lets the unmarked branches fall at once; the counter becomes the one they die at, and marked branches stay. */
+  fall(): void {
+    const root = this.hydra;
+    const plain = root ? root.kids.filter((k) => maxLabel(k) === 0) : [];
+    if (!root || plain.length === 0) return;
+    const s = this.deathCount(node(root.label, plain));
+    if (!s) return;
+    this.hydra = node(root.label, root.kids.filter((k) => maxLabel(k) > 0), root.id);
+    this.rebuild();
+    this.settle(s);
+  }
+
+  /** Takes a final count as the counter, drawn as text and as powers of ten. */
+  private settle(s: Strength): void {
+    this.finalHtml = strengthHtml(s);
+    this.pictureHtml = towerHtml(s);
+    this.n = s.kind === "num" && s.mag.lt(Number.MAX_SAFE_INTEGER) ? s.mag.toNumber() : Infinity;
   }
 
   override show(spec: string): void {
@@ -69,6 +90,7 @@ export class StoryStage extends HydraScene {
 
   override setCounter(n: number): void {
     this.finalHtml = null;
+    this.pictureHtml = "";
     super.setCounter(n);
   }
 
@@ -102,5 +124,6 @@ export class StoryStage extends HydraScene {
     this.duel.halt();
     this.falling = false;
     this.finalHtml = null;
+    this.pictureHtml = "";
   }
 }

@@ -20,12 +20,16 @@ export class StoryPlayer {
   readonly root = h("div", "story");
   private readonly text = h("p", "story-text");
   private readonly info = h("p", "story-info");
+  private readonly picture = h("div", "duel story-battle story-picture");
+  private readonly pictureCount = h("div", "count");
   private readonly more = h("span", "story-more");
   private entry: StoryEntry | null = null;
   private at = 0;
   private wait = IDLE;
   private timer = 0;
   private cutsLeft = 0;
+  /** Whether the running cuts, or the reader's awaited cut, take marked heads. */
+  private marking = false;
   private gap = 0;
   /** Whether the reader has acted since the shown paragraph appeared. */
   private answered = true;
@@ -33,6 +37,8 @@ export class StoryPlayer {
   private counter = false;
   private count = false;
   private aiming = false;
+  /** Whether a battle ran at the last refresh. */
+  private fought = false;
 
   constructor(
     private readonly stage: StoryStage,
@@ -42,12 +48,13 @@ export class StoryPlayer {
     const skip = button("Skip", () => this.finish(), "story-skip", "Skip (Esc)");
     this.root.hidden = true;
     battle.classList.add("story-battle");
-    this.root.append(skip, battle, this.info, this.text, this.more);
+    this.picture.append(this.pictureCount);
+    this.root.append(skip, battle, this.picture, this.info, this.text, this.more);
     this.root.addEventListener("pointermove", () => this.stage.wake());
     this.root.addEventListener("pointerdown", (e) => {
       this.stage.wake();
       if (e.target === skip) return;
-      if (this.wait === CUT && this.stage.cutAt(e.clientX, e.clientY)) this.resume();
+      if (this.wait === CUT && this.stage.cutAt(e.clientX, e.clientY, this.marking)) this.resume();
       else if (this.wait === CLICK) this.resume();
     });
     window.addEventListener(
@@ -93,7 +100,8 @@ export class StoryPlayer {
   update(dt: number, pointerX: number, pointerY: number): void {
     if (!this.entry) return;
     this.stage.update(dt, pointerX, pointerY);
-    const aiming = this.wait === CUT && this.stage.headAt(pointerX, pointerY) >= 0;
+    if (this.stage.battling !== this.fought) this.refresh();
+    const aiming = this.wait === CUT && this.stage.aimAt(pointerX, pointerY, this.marking) >= 0;
     if (aiming !== this.aiming) setClass(this.root, "aim", (this.aiming = aiming));
     if (this.wait === HOLD || this.wait === CLOSING) {
       this.timer -= dt;
@@ -106,10 +114,11 @@ export class StoryPlayer {
       this.wait = IDLE;
       this.advance();
     } else if (this.wait === CUTS) {
+      if (this.stage.battling) return;
       this.timer -= dt;
       if (this.timer > 0) return;
       for (; this.timer <= 0 && this.cutsLeft > 0; this.cutsLeft--) {
-        if (!this.stage.cutNext()) this.cutsLeft = 1;
+        if (!(this.marking ? this.stage.cutMark() : this.stage.cutNext())) this.cutsLeft = 1;
         this.gap = Math.max(STORY_LOOK.cutMin, this.gap * STORY_LOOK.cutRatio);
         this.timer += this.gap;
       }
@@ -188,6 +197,7 @@ export class StoryPlayer {
           break;
         case "cut":
           this.cutsLeft = b.times;
+          this.marking = b.mark;
           this.gap = this.timer = STORY_LOOK.cutFirst;
           this.wait = CUTS;
           break;
@@ -197,6 +207,7 @@ export class StoryPlayer {
             if (this.stage.striking) this.wait = BATTLE;
             break;
           }
+          this.marking = b.mark;
           this.wait = b.until === "cut" ? (this.stage.alive ? CUT : IDLE) : CLICK;
           if (this.wait === IDLE) this.answered = true;
           break;
@@ -205,10 +216,14 @@ export class StoryPlayer {
           this.wait = HOLD;
           break;
         case "zoom":
-          this.stage.zoomTo(b.factor, b.seconds);
+          if ("tip" in b) this.stage.zoomTip(b.seconds);
+          else this.stage.zoomTo(b.factor, b.seconds);
           break;
         case "battle":
           this.stage.battle(b.seconds);
+          break;
+        case "fall":
+          this.stage.fall();
           break;
       }
     }
@@ -216,12 +231,17 @@ export class StoryPlayer {
   }
 
   private refresh(): void {
+    this.fought = this.stage.battling;
     const parts: string[] = [];
     const shown = this.stage.shown && !this.stage.battling;
     if (shown && this.ordinal) parts.push(this.stage.ordinalHtml());
     const count = this.count ? this.stage.countHtml() : "";
-    if (shown && this.counter) parts.push(`n ${this.stage.counterHtml()}${count ? ` → ${count}` : ""}`);
+    const picture = shown && this.counter ? this.stage.pictureHtml : "";
+    if (shown && this.counter && !picture) parts.push(`n ${this.stage.counterHtml()}${count ? ` → ${count}` : ""}`);
     setHtml(this.info, parts.join(" · "));
+    setHtml(this.pictureCount, picture);
+    setShown(this.picture, picture !== "");
+    this.stage.reserve(picture ? this.picture.getBoundingClientRect().bottom + STORY_LOOK.reserveGap : 0);
     setShown(this.more, this.wait === CLICK);
     this.stage.paused = this.wait === CLICK;
   }
