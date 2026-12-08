@@ -62,7 +62,7 @@ Now it will play against itself once more, in the stance in which it fights.
 
 One wound, and sixty-four simpler copies line up, as many as the counter shows. The first opens into a fan of rows, each simpler than the one before.
 [wait battle counter 128]
-A copy in the simplest row, on the right, has just fallen, and the counter doubled.
+One copy of the simplest row, on the right, has just fallen: it broke into bare heads, as many as the counter, each adding one, so the counter doubled.
 
 [wait battle counter 1000]
 You watch the rest of that row fall at once; its copies are alike, and each doubles the counter. It began at sixty-four, 2<sup>6</sup>; each doubling adds one to the exponent, so sixty-four doublings make 2<sup>70</sup>, twenty-two digits long.
@@ -73,7 +73,7 @@ The next row falls at once too. Each of its copies doubles the counter as many t
 A tower is read from the top down: 2<sup>2<sup>2</sup></sup> is 2<sup>4</sup>, sixteen; one more two beneath gives 2<sup>16</sup>, 65,536. Written with tens, the counter is a tower of sixty-four tens, with about twenty-one at the very top.
 
 [wait battle chain]
-One row further, each copy builds a tower as tall as the counter. Read from the right: each tower's value is how many tens the tower to its left holds.
+One row further, each copy builds a tower as tall as the counter. Read from the right: each tower's value is how many tens the tower to its left holds; the leftmost is the counter.
 
 [wait battle arrows]
 Another row falls, and the counter outgrows any page, so you write arrows. One arrow is a power: 10↑3 is 10<sup>3</sup>. Two arrows are a tower: 10↑↑3 is 10<sup>10<sup>10</sup></sup>.
