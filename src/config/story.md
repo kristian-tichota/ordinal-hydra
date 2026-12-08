@@ -18,12 +18,12 @@ A tiny creature greets you. It is a hydra.
 It wants to show you what it can do.
 [wait cut]
 
-It regrows entire copies, according to a simple, computable rule.
+It regrows entire copies, as many as its counter $n$ shows, according to a simple, computable rule.
 
 Now its heads rest on its body. It nudges one toward you.
 [wait cut]
 
-That head stays gone. The hydra's counter rises by one. It dictates the number of grown copies.
+That head stays gone, and the counter rises by 1.
 
 [hydra 0(0(00))]
 It stretches a longer neck, proud of it, and waits.
@@ -35,7 +35,7 @@ This time whole branches return, each a copy of the branch you wounded.
 [counter 3]
 [ordinal]
 [count]
-The symbol ω<sup>2</sup> appears beneath it. You recall that any ordinal decreases only finitely many times before reaching zero.
+Its counter starts again at 3. Beneath it stand its ordinal, $\omega^2$, and the counter at which it dies. You recall that any ordinal decreases only finitely many times before reaching 0.
 
 It plays the game against itself to show you. It grows wide, yet the ordinal shrinks.
 [wait]
@@ -45,55 +45,65 @@ Then nothing is left. It is dead now, and it will always die.
 
 [hydra 0(000)]
 [counter 2]
-It returns, with one more head on the same knot, and plays again.
+It returns with 1 more head on the same knot and plays again, from a counter of just 2.
 [wait]
 [cut 40]
 
-This game ends too, but only when the counter reaches two thousand and forty-eight. Just from one singular additional head.
+This game ends too, but only when the counter reaches 2,048, all from 1 extra head.
 
 [hydra 0(0(0)0)]
 [counter 64]
 [count off]
-It shows you a shape with just four necks.
+It shows you a shape with just 4 necks.
 
 Now it will play against itself once more, in the stance in which it fights.
 [wait]
 [battle]
 
-One wound, and sixty-four simpler copies line up, as many as the counter shows. The first opens into a fan of rows, each simpler than the one before.
+A single wound, and 64 simpler copies line up, as many as the counter shows. The first opens into a fan of rows, each simpler than the one before.
 [wait battle counter 128]
-One copy of the simplest row, on the right, has just fallen: it broke into bare heads, as many as the counter, each adding one, so the counter doubled.
+A copy in the simplest row, on the right, fell into 64 bare heads. Each head adds 1:
+$$64 + 64 = 128$$
 
 [wait battle counter 1000]
-You watch the rest of that row fall at once; its copies are alike, and each doubles the counter. It began at sixty-four, 2<sup>6</sup>; each doubling adds one to the exponent, so sixty-four doublings make 2<sup>70</sup>, twenty-two digits long.
+The rest of that row falls at once. Each of its 64 copies doubles the counter:
+$$64 = 2^{6} \to 2^{7} \to 2^{8} \to \cdots \to 2^{6+64} = 2^{70}$$
 
 [wait battle tower]
-The next row falls at once too. Each of its copies doubles the counter as many times as the counter says, which makes it about two to the power of itself. Copy by copy, the exponents stack into a tower.
+The next row falls at once too. Each copy opens into $n$ copies of the row before, so the counter doubles $n$ times: $n \to n \cdot 2^n > 2^n$. Repeated, the exponents stack into a tower:
+$$2 \to 2^{2} \to 2^{2^{2}} = 2^{4} = 16 \to 2^{2^{2^{2}}} = 2^{16} = 65{,}536$$
 
-A tower is read from the top down: 2<sup>2<sup>2</sup></sup> is 2<sup>4</sup>, sixteen; one more two beneath gives 2<sup>16</sup>, 65,536. Written with tens, the counter is a tower of sixty-four tens, with about twenty-one at the very top.
+Written in tens, the counter is a tower of 64 tens, too tall to see its top.
 
 [wait battle chain]
-One row further, each copy builds a tower as tall as the counter. Read from the right: each tower's value is how many tens the tower to its left holds; the leftmost is the counter.
+One row further, each copy builds a tower as tall as the counter:
+$$n \;\to\; \underbrace{10^{10^{\cdot^{\cdot^{10}}}}}_{n \text{ tens}}$$
+Each tower gives the height of the tower to its left.
 
 [wait battle arrows]
-Another row falls, and the counter outgrows any page, so you write arrows. One arrow is a power: 10↑3 is 10<sup>3</sup>. Two arrows are a tower: 10↑↑3 is 10<sup>10<sup>10</sup></sup>.
+Another row falls, and towers no longer fit, so you write arrows. With 1 arrow you get a power, with 2 a tower:
+$$10\uparrow 3 = 10^{3} \qquad 10\uparrow\uparrow 3 = 10\uparrow(10\uparrow 10) = 10^{10^{10}}$$
 
-Three arrows chain towers, as you just saw. Four arrows chain such chains, and so on; the counter already has four.
+With 3 arrows, towers chain, as you just saw. Each new arrow repeats the one before, and the counter has 4:
+$$10\uparrow\uparrow\uparrow 3 = 10\uparrow\uparrow(10\uparrow\uparrow 10)$$
 
 [wait battle arrows 5]
-Every row that falls adds one arrow, and each arrow dwarfs everything the counter has been.
+Every row that falls adds an arrow, and each arrow dwarfs everything the counter has been.
 
 [wait battle arrows 30]
-You remember Graham's number, once called the largest number ever used in a serious proof. It is built up from 3↑↑↑↑3: three, four arrows, three. The counter passed 3↑↑↑↑3 long ago; Graham's number is still far ahead.
+You remember Graham's number $G$, once the largest number used in a serious proof. With $\uparrow^{m}$ for $m$ arrows:
+$$g_1 = 3\uparrow\uparrow\uparrow\uparrow 3 \quad g_2 = 3\uparrow^{g_1} 3 \quad g_3 = 3\uparrow^{g_2} 3 \quad \ldots \quad G = g_{64}$$
+
+The counter passed $g_1$ long ago. $G$ is still far ahead.
 
 [wait battle arrows 63]
-The first of the sixty-four copies is spent. The second will open into about as many rows as the counter says, far too many to draw.
+The first of the 64 copies is spent. The second opens into about as many rows as the counter, far too many to draw.
 
 [wait battle layers 2]
-Each of those rows added an arrow, so a new layer sits on top, with as many arrows as the layer below is worth. Each of the sixty-four copies gives one layer.
+Each of those rows added an arrow, so a new layer sits on top, as in $g_2 = 3\uparrow^{g_1} 3$: the layer below says how many arrows it has. Each of the 64 copies adds 1 layer.
 
 [wait battle]
-The hydra's last head is gone, and the stack has sixty-four layers. Graham's number is such a stack too, sixty-four layers of threes, but its bottom layer is only 3↑↑↑↑3.
+The hydra's last head is gone. Its stack has 64 layers, like $G = g_{64}$, but built on tens instead of threes, and its bottom layer dwarfs $g_1$.
 
 The counter stands beyond Graham's number.
 
@@ -108,26 +118,26 @@ draft: yes
 
 [hydra 0(0(0)0)]
 [counter 64]
-You remember this hydra: four necks, a counter of sixty-four, and a battle that ended beyond Graham's number.
+You remember this hydra: 4 necks, a counter of 64, and a battle that ended beyond Graham's number.
 
-Words alone can go further. Build Graham's number again, with Graham's number layers instead of sixty-four. Take the result as the new number of layers, and repeat that Graham's number times.
+Words alone can go further. Build Graham's number again, with $G$ layers instead of 64. Take the result as the new number of layers, and repeat that $G$ times.
 
 [hydra 0(0(0)000)]
-Two more heads on the knot leave all of that behind.
+A knot with 2 more heads leaves all of that behind.
 
 [hydra 0(0(0)1)]
 [counter 2]
-Back to four necks. Its lone head now carries a mark, a small head growing from its own. The hydra offers it to you.
+Back to 4 necks. Its lone head now carries a mark, a small head growing from its own. The hydra offers it to you.
 [wait cut mark]
 
-Where the mark was, the hydra grows a copy of itself, and inside that copy another: as many copies as the counter shows, here two. The innermost copy ends in a plain head.
+Where the mark was, the hydra grows a copy of itself, and inside that copy another: as many copies as the counter shows, here 2. The innermost copy ends in a plain head.
 
 [hydra 0(0(0)0)0(0(0)1)]
 [counter 64]
-Set the four-necked hydra beside a marked one, the counter at sixty-four. Cut the four necks first.
+Set the 4-necked hydra beside a marked one, the counter at 64. Cut the 4 necks first.
 [wait fall]
 
-The four necks are gone, with every head they grew along the way. The counter stands where the first battle ended: beyond Graham's number.
+The 4 necks are gone, with every head they grew along the way. The counter stands where the first battle ended: beyond Graham's number.
 
 Now cut the mark, at that counter.
 [wait cut mark]
@@ -136,7 +146,7 @@ The hydra nests more than Graham's number copies of itself, each holding the nex
 [hold 6]
 
 [zoom tip 3]
-The fall toward the innermost copy does not end. In the first battle, copies stood side by side, one layer each. Here they nest: each copy does to the whole hydra inside it what the four necks did to a single head.
+The fall toward the innermost copy does not end. In the first battle, copies stood side by side, one layer each. Here they nest: each copy does to the whole hydra inside it what the 4 necks did to a single head.
 [hold 6]
 
 [zoom 1 14]
@@ -145,7 +155,7 @@ A hydra without a mark never grows taller than you drew it; its copies only spre
 
 [hydra 0(0(0)2)]
 [counter off]
-A mark can carry two heads. Cut, it grows copies that carry marks of their own, and cutting each of those nests the whole hydra again.
+A mark can carry 2 heads. Cut, it grows copies that carry marks of their own, and cutting each of those nests the whole hydra again.
 
 Arithmetic could not even prove that every plain hydra dies. Marked hydras escape far stronger proofs, and each extra head on a mark escapes stronger ones still. Yet every one of them dies.
 

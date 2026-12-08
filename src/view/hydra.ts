@@ -354,6 +354,11 @@ export class HydraView {
     popTint[i] = this.palette.head[this.slots.look[s] & 15];
   }
 
+  /** Scales how fast necks grow, shrink, and bend; 1 is the game's. */
+  set pace(v: number) {
+    this.motion.pace = v;
+  }
+
   update(dt: number, time: number, pointerX: number, pointerY: number): void {
     const slots = this.slots;
     const camera = this.camera;

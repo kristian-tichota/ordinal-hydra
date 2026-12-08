@@ -93,8 +93,8 @@ export class Unfold {
     return this.held(b, next, rules, f, cap);
   }
 
-  /** Drops the run under the blade in one exact step, short of collapse and target. */
-  sweep(b: Battle, rules: Rules, f: Fighter, target: Strength | null = null): Battle {
+  /** Drops up to `most` copies of the run under the blade, short of collapse and target. */
+  sweep(b: Battle, rules: Rules, f: Fighter, target: Strength | null = null, most = Infinity): Battle {
     if (b.ord.length === 0 || b.collapsed) return b;
     const cap = this.finalOf(rules, f);
     const short = (x: Battle | null): boolean => {
@@ -104,7 +104,7 @@ export class Unfold {
     };
     const cur = shown(b, rules, f.n0);
     const gap = target?.kind === "num" && cur.isFinite() ? target.mag.sub(cur).sub(1).floor() : new Decimal(0);
-    return this.held(b, f.canopy ? this.sweepTop(b, rules, f, short, cap, gap) : this.sweepLast(b, rules, f, short, cap, gap), rules, f, cap);
+    return this.held(b, f.canopy ? this.sweepTop(b, rules, f, short, cap, gap) : this.sweepLast(b, rules, f, short, cap, gap, most), rules, f, cap);
   }
 
   private held(b: Battle, next: Battle, rules: Rules, f: Fighter, cap: Strength): Battle {
@@ -118,10 +118,10 @@ export class Unfold {
     return next;
   }
 
-  private sweepLast(b: Battle, rules: Rules, f: Fighter, short: (x: Battle | null) => boolean, cap: Strength, gap: Decimal): Battle {
+  private sweepLast(b: Battle, rules: Rules, f: Fighter, short: (x: Battle | null) => boolean, cap: Strength, gap: Decimal, most: number): Battle {
     const t = b.ord[b.ord.length - 1];
     this.kind = isZero(t.exp) ? HEADS : COPIES;
-    const whole = evalDrop(b, rules, f, t.coef, cap);
+    const whole = evalDrop(b, rules, f, Math.min(t.coef, most), cap);
     if (short(whole)) return whole!;
     if (isZero(t.exp) && gap.gte(1) && gap.lt(t.coef)) {
       const near = evalDrop(b, rules, f, gap.toNumber(), cap);

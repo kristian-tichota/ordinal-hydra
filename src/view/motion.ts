@@ -36,6 +36,8 @@ export class Motion {
   root = -1;
   /** Scales the travelling wave; 1 is the full sway. */
   calm = 1;
+  /** Scales the speed of every spring; 1 is the game's. */
+  pace = 1;
   private readonly activeKids = new Int16Array(SLOTS);
 
   /** Advances every used slot; lean and reach offset each rest, and brisk stiffens joints. */
@@ -43,8 +45,8 @@ export class Motion {
     this.root = -1;
     const wave = time * WAVE_W;
     this.countKids(slots);
-    this.stepLive(slots, step, wave, this.calm * mod.swayScale, lean, reach, brisk, mod);
-    this.stepDying(slots, step, wave);
+    this.stepLive(slots, step * this.pace, wave, this.calm * mod.swayScale, lean, reach, brisk, mod);
+    this.stepDying(slots, step * this.pace, wave);
     this.releaseGone(slots);
   }
 

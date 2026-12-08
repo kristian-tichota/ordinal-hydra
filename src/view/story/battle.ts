@@ -1,5 +1,5 @@
 import { soloDuel } from "../../game/arena";
-import type { BattleMark } from "../../config/story";
+import { type BattleMark, STORY_LOOK } from "../../config/story";
 import { type Strength, strengthHtml } from "../../math/battle";
 import { maxLabel, node, ordOf, parse } from "../../math/cut";
 import { reaches, towerHtml } from "../../math/tower";
@@ -111,7 +111,7 @@ export class StoryStage extends HydraScene {
 
   override update(dt: number, pointerX: number, pointerY: number): void {
     if (!this.layer.visible) return;
-    this.duel.update(dt);
+    this.duel.update(dt * STORY_LOOK.pace);
     if (this.falling && !this.duel.shifting) {
       this.falling = false;
       this.hydra = parse("");

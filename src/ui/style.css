@@ -3517,6 +3517,21 @@ kbd {
   align-items: center;
 }
 
+.tw-run,
+.tw-far {
+  display: inline-flex;
+  align-items: center;
+}
+
+.tw-row > .tw-far {
+  align-items: stretch;
+  align-self: center;
+}
+
+.tw-stack > .tw-far {
+  display: flex;
+}
+
 .tw-layers {
   font-size: 0.62em;
 }
@@ -3525,10 +3540,6 @@ kbd {
   align-self: center;
   line-height: 1;
   padding-top: 0.9em;
-}
-
-.duel .count .tw-x sup {
-  font-size: 0.8em;
 }
 
 .tw-n {
@@ -3543,25 +3554,16 @@ kbd {
   font-size: 0.6em;
 }
 
-.tw-dots {
-  align-self: center;
-  padding: 0 0.12em;
+.tw > .tw-near,
+.tw-row > .tw-near {
+  align-self: flex-end;
+  margin-bottom: 0.3em;
 }
 
 .tw-near {
   align-self: center;
   font-size: 0.6em;
   margin-right: 0.15em;
-}
-
-.tw-top {
-  position: relative;
-}
-
-.tw-top > .tw-near {
-  position: absolute;
-  right: 100%;
-  top: 0.35em;
 }
 
 .tw-rb.tw-in {
@@ -3647,7 +3649,7 @@ kbd {
   position: absolute;
   left: 16px;
   right: 16px;
-  top: 61%;
+  top: 61.5%;
   margin: 0;
   text-align: center;
   font-size: 15px;
@@ -3670,25 +3672,62 @@ kbd {
 
 .story-text.shown {
   opacity: 1;
-  transition: opacity 0.9s ease;
+}
+
+.story-text .tx-c {
+  animation: story-type var(--fade) ease-out both;
+}
+
+.story-text .tx-m {
+  display: inline-block;
+  mask-image: linear-gradient(90deg, #000 40%, transparent 60%);
+  mask-size: 250% 100%;
+  mask-repeat: no-repeat;
+  animation: story-sweep 1s linear both;
+}
+
+.story-text .tx-d {
+  display: block;
+  width: fit-content;
+  margin-inline: auto;
+}
+
+.tx-d .katex-display {
+  margin: 0.45em 0;
+}
+
+@keyframes story-type {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes story-sweep {
+  from {
+    mask-position: 100% 0;
+  }
+
+  to {
+    mask-position: 0 0;
+  }
 }
 
 .story-more {
   position: absolute;
   left: 50%;
   bottom: 6%;
-  width: 7px;
-  height: 7px;
-  margin-left: -3.5px;
-  border-radius: 50%;
-  background: var(--faint);
-  animation: story-more 1.8s ease-in-out infinite;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  color: var(--faint);
+  opacity: 0;
+  transition: opacity 0.8s ease;
+  pointer-events: none;
 }
 
-@keyframes story-more {
-  50% {
-    opacity: 0.25;
-  }
+.story-more.shown {
+  opacity: 0.7;
 }
 
 .pop.journal-menu {
@@ -3713,12 +3752,12 @@ kbd {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .story-text.shown,
-  .story {
+  .story,
+  .story-more {
     transition: none;
   }
 
-  .story-more {
+  .story-text .tx-m {
     animation: none;
   }
 }
