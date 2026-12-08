@@ -4,10 +4,12 @@ import { ABILITY_CUES, type Cue } from "../../config";
 import { BLOW, HEADS, type Strength, strengthHtml } from "../../math/battle";
 import { numText } from "../../math/magnitude";
 import { type Term, cmp, nat, natSum } from "../../math/ordinal";
+import { towerStepHtml } from "../../math/tower";
 import { DUEL_COUNTER, reducedMotion, replayAnim } from "../anim";
 import { Fronds, IDLE, SOW, SWEEP } from "../frond";
 import { SWEEP_BASE } from "../frond/consts";
-import { EXACT, clamp01 } from "../num";
+import { cruise } from "../frond/runs";
+import { EXACT, clamp, clamp01 } from "../num";
 import { DuelBoard } from "./board";
 import { FULL, Plan, RATE_MAX, WHOLE, paceRate } from "./plan";
 import { FADE, IN, OUT } from "./stage";
@@ -140,6 +142,8 @@ export class DuelBeats extends DuelBoard {
   protected intro: readonly Term[] | null = null;
   protected readonly soloPace = new SoloPace();
   protected beat = 0;
+  protected sweepFrom: Strength | null = null;
+  protected sweepTo: Strength | null = null;
   /** Whether the duel stops after the running beat, its clock still, until released. */
   paused = false;
   /** Stops the duel once a beat matches this predicate; null never stops. */
@@ -179,6 +183,7 @@ export class DuelBeats extends DuelBoard {
     for (let i = 0; this.beating; i++) {
       const t = Math.min(1, this.clock / fronds.dur);
       if (fronds.kind === SOW) this.pay(fronds.sown(t));
+      if (this.sweepFrom && this.sweepTo) this.sweepTick(t);
       if (!this.struck && t >= fronds.hit && fronds.kind !== IDLE) {
         this.struck = true;
         this.tokenPulse = 1;
@@ -193,6 +198,11 @@ export class DuelBeats extends DuelBoard {
         this.resolve();
       }
       if (this.clock < fronds.dur) break;
+      if (this.sweepTo) {
+        const html = this.countHtml(this.sweepTo);
+        if (html !== this.live) this.setLive(html);
+        this.sweepFrom = this.sweepTo = null;
+      }
       this.lifting = false;
       if (this.closing) this.intro = null;
       if (this.closing && this.dropLate) {
@@ -224,6 +234,14 @@ export class DuelBeats extends DuelBoard {
       this.fit();
     }
     return this.beating && fronds.dur > 0 ? Math.min(1, this.clock / fronds.dur) : 0;
+  }
+
+  /** Updates the solo counter in real time as a swept row drains. */
+  private sweepTick(t: number): void {
+    const html = towerStepHtml(this.sweepFrom!, this.sweepTo!, cruise(clamp((t - 0.02) / 0.94, 0, 1), 0.12));
+    if (!html || html === this.live) return;
+    this.live = html;
+    this.write(html);
   }
 
   /** Plays the opening cues in turn and lets a lulled counter fall. */
@@ -273,7 +291,16 @@ export class DuelBeats extends DuelBoard {
       }
     }
     if (this.lesson) fronds.armed = true;
+    const beforeStrength = this.solo ? this.peekStrength() : null;
+    this.sweepFrom = this.sweepTo = null;
     if (this.endAt - this.elapsed / 1000 < -GRACE_S || !plan.step(fronds, group)) return this.finish();
+    if (this.solo && fronds.kind === SWEEP && this.rate < 3 && beforeStrength) {
+      const afterStrength = this.peekStrength();
+      if (afterStrength && towerStepHtml(beforeStrength, afterStrength, 0.5) !== null) {
+        this.sweepFrom = beforeStrength;
+        this.sweepTo = afterStrength;
+      }
+    }
     this.early = this.lesson && Boolean(plan.battle.collapsed);
     if (this.early) fronds.armed = true;
     if (plan.battle.collapsed) this.rate = 1;
@@ -350,7 +377,8 @@ export class DuelBeats extends DuelBoard {
     const quiet = plan.reached || this.rate > LOUD_RATE;
     const lone = this.lesson && Boolean(this.rules.lull) && !before.mark && !after.mark && gained.gt(0);
     this.beat++;
-    const s = this.count(rested || lone ? gained.add(this.n0) : null);
+    const liveSweep = this.sweepFrom !== null && this.sweepTo !== null;
+    const s = this.count(rested || lone ? gained.add(this.n0) : null, liveSweep);
     if (this.stopAt?.(s, this.beat)) {
       this.stopAt = null;
       this.stopped = true;
@@ -382,6 +410,7 @@ export class DuelBeats extends DuelBoard {
     this.cues.length = 0;
     this.beating = false;
     this.closing = false;
+    this.sweepFrom = this.sweepTo = null;
     const before = plan.battle;
     const shown = plan.runs();
     if (this.target && !plan.reached && !this.collapsed) {

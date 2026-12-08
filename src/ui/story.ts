@@ -4,7 +4,7 @@ import type { State } from "../game/state";
 import { StoryWatch, opening } from "../game/story";
 import { reducedMotion } from "../view/anim";
 import { type StoryStage, regrowthOf } from "../view/story";
-import { button, h, setClass, setHtml, setShown, setText } from "./dom";
+import { button, h, put, replay, setClass, setHtml, setShown, setText } from "./dom";
 import { debugShown } from "./pages/debug";
 
 const IDLE = 0;
@@ -62,7 +62,10 @@ function typeOut(root: HTMLElement): number {
 export class StoryPlayer {
   readonly root = h("div", "story");
   private readonly text = h("p", "story-text");
-  private readonly info = h("p", "story-info");
+  private readonly info = h("div", "story-info");
+  private readonly ordEl = h("span", "story-stat story-ord");
+  private readonly counterEl = h("span", "story-stat story-counter");
+  private readonly countEl = h("span", "story-stat story-count");
   private readonly picture = h("div", "duel story-battle story-picture");
   private readonly pictureCount = h("div", "count");
   private readonly more = h("span", "story-more");
@@ -81,6 +84,11 @@ export class StoryPlayer {
   private ordinal = false;
   private counter = false;
   private count = false;
+  private ordShown = false;
+  private counterShown = false;
+  private countShown = false;
+  private lastOrd = "";
+  private lastCounter = "";
   private aiming = false;
   /** Whether a battle ran at the last refresh. */
   private fought = false;
@@ -96,6 +104,7 @@ export class StoryPlayer {
     battle.classList.add("story-battle");
     this.battleCount = battle.querySelector<HTMLElement>(".count");
     this.picture.append(this.pictureCount);
+    put(this.info, this.ordEl, this.counterEl, this.countEl);
     this.root.append(skip, battle, this.picture, this.info, this.text, this.more);
     this.root.addEventListener("pointermove", () => this.stage.wake());
     this.root.addEventListener("pointerdown", (e) => {
@@ -133,6 +142,8 @@ export class StoryPlayer {
     this.typing = 0;
     this.pictureCount.style.fontSize = "";
     this.ordinal = this.counter = this.count = false;
+    this.ordShown = this.counterShown = this.countShown = false;
+    this.lastOrd = this.lastCounter = "";
     this.stage.clear();
     this.stage.wake();
     this.stage.setCounter(0);
@@ -287,13 +298,36 @@ export class StoryPlayer {
   private refresh(): void {
     if (this.fought && !this.stage.battling && this.battleCount) this.pictureCount.style.fontSize = getComputedStyle(this.battleCount).fontSize;
     this.fought = this.stage.battling;
-    const parts: string[] = [];
     const shown = this.stage.shown && !this.stage.battling;
-    if (shown && this.ordinal) parts.push(this.stage.ordinalHtml());
-    const count = this.count ? this.stage.countHtml() : "";
     const picture = shown && this.counter ? this.stage.pictureHtml : "";
-    if (shown && this.counter && !picture) parts.push(`n ${this.stage.counterHtml()}${count ? ` → ${count}` : ""}`);
-    setHtml(this.info, parts.join(" · "));
+    const showOrd = shown && this.ordinal;
+    const showCounter = shown && this.counter && !picture;
+    const count = showCounter && this.count ? this.stage.countHtml() : "";
+    const showCount = count !== "";
+    setShown(this.ordEl, showOrd);
+    if (showOrd) {
+      const html = this.stage.ordinalHtml();
+      setHtml(this.ordEl, html);
+      if (!this.ordShown) replay(this.ordEl, "intro");
+      else if (html !== this.lastOrd) replay(this.ordEl, "tick");
+      this.lastOrd = html;
+    }
+    this.ordShown = showOrd;
+    setShown(this.counterEl, showCounter);
+    if (showCounter) {
+      const val = this.stage.counterHtml();
+      setHtml(this.counterEl, `<span class="story-stat-k">n</span> <b>${val}</b>`);
+      if (!this.counterShown) replay(this.counterEl, "intro");
+      else if (val !== this.lastCounter) replay(this.counterEl, "tick");
+      this.lastCounter = val;
+    }
+    this.counterShown = showCounter;
+    setShown(this.countEl, showCount);
+    if (showCount) {
+      setHtml(this.countEl, `→ ${count}`);
+      if (!this.countShown) replay(this.countEl, "intro");
+    }
+    this.countShown = showCount;
     setHtml(this.pictureCount, picture);
     setShown(this.picture, picture !== "");
     this.stage.reserve(picture ? this.picture.getBoundingClientRect().bottom + STORY_LOOK.reserveGap : 0);
