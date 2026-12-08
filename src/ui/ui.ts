@@ -21,7 +21,7 @@ import { automationView } from "./pages/automation";
 import { boostersPage } from "./pages/boosters";
 import { challengesPage } from "./pages/challenges";
 import { dummyPage } from "./pages/dummy";
-import { journalView } from "./pages/journal";
+import { journalDialog } from "./pages/journal";
 import { collapsePage } from "./pages/collapse";
 import { markupPage } from "./pages/markup";
 import { optionsPage } from "./pages/options";
@@ -149,15 +149,13 @@ export function buildUi(game: Game): Ui {
   journalButton.innerHTML = ICON.journal;
   journalButton.setAttribute("aria-label", "Journal");
   tabs.addTool(journalButton);
-  const journal = journalView(game, () => journalMenu.close());
-  const journalMenu = new Popover(journalButton, tabs.panel, journal, state);
-  journalMenu.root.classList.add("journal-menu");
+  const journal = journalDialog(journalButton, game, state);
   let autoSeen = -1;
   let epoch = formatEpoch();
   const duel = duelOverlay();
   const puzzle = puzzleOverlay(game);
   put(app, hud.root, controls.root, tabs.panel, toasts.root, oracleViews);
-  document.body.append(duel.root, puzzle.root);
+  document.body.append(duel.root, puzzle.root, journal.root);
   tabs.close();
 
   return {
@@ -177,8 +175,8 @@ export function buildUi(game: Game): Ui {
       autoSeen = autoCount;
       autoMenu.update(s);
       setShown(journalButton, journal.shown(s).length > 0);
-      setClass(journalButton, "new", !journalMenu.shown && journal.unread(s) > 0);
-      journalMenu.update(s);
+      setClass(journalButton, "new", !journal.open && journal.unread(s) > 0);
+      journal.update(s);
       const run = game.puzzleRun();
       puzzle.update(run, run !== null && nextPuzzle(s, run.spec.id) !== null);
       syncOracleViews();
