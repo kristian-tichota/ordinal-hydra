@@ -1,6 +1,6 @@
 import type { RuleId } from "./arena";
 
-export type VoiceId = "pop" | "bell" | "knock" | "tick" | "breath";
+export type VoiceId = "pop" | "bell" | "knock" | "tick" | "breath" | "type";
 
 export interface Voice {
   /** Sine partials as frequency ratio, gain, and decay time in seconds. */
@@ -23,6 +23,7 @@ export const VOICES: Readonly<Record<VoiceId, Voice>> = {
   knock: { partials: [[1, 1, 0.05], [2.4, 0.32, 0.024], [4.1, 0.08, 0.012]], attack: 0.002, length: 0.16, bend: 1.25, bendTime: 0.012, noise: 0.22, noiseTime: 0.008, tone: 1800, gain: 0.55, ref: 2 },
   tick: { partials: [[1, 1, 0.014], [2.7, 0.28, 0.008]], attack: 0.001, length: 0.05, bend: 1, bendTime: 0.01, noise: 0.12, noiseTime: 0.004, tone: 4000, gain: 0.2, ref: 14 },
   breath: { partials: [], attack: 0.03, length: 0.34, bend: 1, bendTime: 0.01, noise: 1, noiseTime: 0.1, tone: 1300, gain: 0.22, ref: 2 },
+  type: { partials: [[1, 1, 0.018], [2.2, 0.22, 0.009]], attack: 0.0015, length: 0.048, bend: 1.12, bendTime: 0.006, noise: 0.36, noiseTime: 0.006, tone: 2200, gain: 0.14, ref: 6 },
 };
 
 /** Pitch of scale step 0 in Hz; steps walk a major pentatonic scale. */
@@ -34,6 +35,7 @@ export type Note = readonly [VoiceId, number, number, number];
 
 export const CUES = {
   tick: [["tick", 14, 0.75, 0]],
+  type: [["type", 6, 0.65, 0]],
   poke: [["pop", 7, 0.5, 0]],
   cut: [["pop", 6, 0.75, 0]],
   grow: [["pop", 8, 0.28, 0]],
