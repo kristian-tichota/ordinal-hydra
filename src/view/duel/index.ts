@@ -2,7 +2,7 @@ import Decimal from "break_eternity.js";
 import type { Container } from "pixi.js";
 import { ABILITY_CUES, OPPONENTS, type OpponentSpec, PERKS, ROLE, type RuleId, VIEW } from "../../config";
 import { type DuelResult, goalStrength, opponent } from "../../game/arena";
-import { type Battle, cmpStrength, seek, strengthHtml } from "../../math/battle";
+import { type Battle, cmpStrength, seek } from "../../math/battle";
 import { numText } from "../../math/magnitude";
 import { cmp, isZero } from "../../math/ordinal";
 import { ICON, goalHtml, rewardHtml } from "../../ui/format";
@@ -100,7 +100,7 @@ export class DuelShow extends DuelBeats {
     const end = this.target ?? result.strength;
     this.reachCount = this.goals.filter((g) => cmpStrength(end, g) >= 0).length;
     this.onDone = onDone;
-    this.finalHtml = strengthHtml(end);
+    this.finalHtml = this.countHtml(end);
     const gained = result.after > result.before;
     this.gained = gained;
     const perk = result.perks.length ? ` ${ICON.perk}${PERKS[result.perks[0]].name}` : "";

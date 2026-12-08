@@ -25,9 +25,14 @@ export class StoryStage extends HydraScene {
     return this.duel.active || this.duel.shifting;
   }
 
-  /** Returns the share of the battle's seconds played, or 1 without a battle. */
+  /** Returns the share of the battle's seconds played, or 1 once its beats have ended. */
   get progress(): number {
-    return this.battling ? Math.min(1, this.duel.seconds / this.length) : 1;
+    return this.duel.striking ? Math.min(1, this.duel.seconds / this.length) : 1;
+  }
+
+  /** Whether the battle still plays beats. */
+  get striking(): boolean {
+    return this.duel.striking;
   }
 
   /** Stops the battle after its running beat, or lets it go on. */
