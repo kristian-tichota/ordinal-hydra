@@ -291,11 +291,11 @@ export class DuelBeats extends DuelBoard {
       }
     }
     if (this.lesson) fronds.armed = true;
-    const beforeStrength = this.solo ? this.peekStrength() : null;
+    const beforeStrength = this.solo ? this.strength() : null;
     this.sweepFrom = this.sweepTo = null;
     if (this.endAt - this.elapsed / 1000 < -GRACE_S || !plan.step(fronds, group)) return this.finish();
     if (this.solo && fronds.kind === SWEEP && this.rate < 3 && beforeStrength) {
-      const afterStrength = this.peekStrength();
+      const afterStrength = this.strength();
       if (afterStrength && towerStepHtml(beforeStrength, afterStrength, 0.5) !== null) {
         this.sweepFrom = beforeStrength;
         this.sweepTo = afterStrength;

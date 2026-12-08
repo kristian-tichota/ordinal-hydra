@@ -5,6 +5,13 @@ import { CLEAR, CUT, Fronds, MORPH, MOVE, SOW, SWEEP, TORCH, UNFOLD, WILT } from
 import { sweepEase } from "../../src/view/frond/runs";
 import { type Tally, cutOnce, drawn, neck } from "./tally";
 
+class Packed extends Fronds {
+  at(t: number, k: number): number {
+    const share = this.pack(t, 1);
+    return this.order[k] < 0 ? this.vb[k] + (this.va[k] - this.vb[k]) * share : this.packed[k];
+  }
+}
+
 describe("frond hydra", () => {
   it("stands the copy that is cut next in front at full size and queues the rest behind it", () => {
     const fronds = new Fronds();
@@ -195,6 +202,21 @@ describe("frond hydra", () => {
         .lines.filter((l) => l[0] === 0 && l[1] === 0)
         .reduce((s, l) => s + l[7], 0);
     expect(Math.abs(rootWeight(0.491) - rootWeight(0.489))).toBeLessThan(1.5);
+  });
+
+  it("packs the rows of a staggered sweep forward and keeps the runs behind them in line", () => {
+    const fronds = new Packed();
+    const row = (k: number): Term => ({ exp: nat(k), coef: Infinity });
+    fronds.sweep([{ exp: OMEGA, coef: 62 }, ...Array.from({ length: 10 }, (_, i) => row(12 - i))], [{ exp: OMEGA, coef: 62 }]);
+    let was = fronds.at(0, 0);
+    for (let t = 0; t <= 1; t += 0.05) {
+      const tall = fronds.at(t, 0);
+      expect(tall).toBeLessThanOrEqual(was + 1e-9);
+      if (t <= 0.75) expect(tall).toBeGreaterThan(fronds.at(t, 1));
+      for (let k = 1; k < 10; k++) expect(fronds.at(t, k)).toBeGreaterThanOrEqual(fronds.at(t, k + 1) - 1e-9);
+      was = tall;
+    }
+    expect(fronds.at(1, 0)).toBeCloseTo(1);
   });
 
   it("drains a large bare-head arch in lockstep from infinity and fans a full vanishing phantom on limit sweeps", () => {

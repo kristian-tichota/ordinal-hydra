@@ -237,10 +237,11 @@ export class Fronds extends FrondDraw {
     if (this.lift || this.stand > 0.02) this.drawBase(t);
     if (kind === RUSH) this.rushing(t);
     else {
+      const held = this.pack(t, shift);
       for (let i = 0; i < n; i++) {
         const exp = exps[i];
         const m = drawnCount(cb[i]);
-        const v = vb[i] + (va[i] - vb[i]) * shift;
+        const v = this.order[i] >= 0 && kind === SWEEP ? this.packed[i] + (va[i] - vb[i]) * shift : vb[i] + (va[i] - vb[i]) * (this.order[i] < 0 ? held : shift);
         if (kind === WILT) this.frond(exp, m, v, 0, 0, 1 - smooth((t - WILT_FADE) / (1 - WILT_FADE)), SHOWN);
         else if (kind === SOW) this.sowing(i, exp, v, t);
         else if (kind === CUT && i === src) this.cutting(m, v, t);

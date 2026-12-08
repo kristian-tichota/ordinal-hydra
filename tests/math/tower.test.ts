@@ -43,4 +43,14 @@ describe("tower pictures", () => {
     expect(towerStepHtml(c64, a4, 0.5)).toContain("34");
     expect(towerStepHtml(n128, p70, 1)).toBe(towerHtml(p70));
   });
+
+  it("never steps a solo count back and climbs arrows on the way to two layers", () => {
+    const a63: Strength = { kind: "fgh", index: rows(63), arg: tall, approx: true };
+    const l2: Strength = { kind: "fgh", index: omegaPow(OMEGA, 2), arg: new Decimal(64), approx: true };
+    expect(towerStepHtml(a63, a63, 0.5)).toBeNull();
+    const arrows = (u: number): number => Number(/([\d,]+) arrows/.exec(towerStepHtml(a63, l2, u) ?? "")![1].replace(/,/g, ""));
+    expect(arrows(0.2)).toBeGreaterThan(63);
+    expect(arrows(0.8)).toBeGreaterThan(arrows(0.2));
+    expect(towerStepHtml(a63, l2, 0.99)).toBe(towerHtml(l2));
+  });
 });
