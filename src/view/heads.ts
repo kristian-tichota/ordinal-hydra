@@ -26,8 +26,8 @@ const TURN = 1;
 const SPROUT_KNOT = 0.2;
 const SPROUT_WIDTH = 0.13;
 
-/** A head's label mini-hydra in head units: base offset toward the tip, stem length and width, knot radius, and mini head scale. */
-export const SPROUT = { tip: TIP / HEAD.unit, stem: STEM, width: SPROUT_WIDTH, knot: SPROUT_KNOT, mini: MINI } as const;
+/** A head's label mini-hydra in head units: base offset toward the tip, stem length and width, knot radius, mini head scale, and fan angle of several heads. */
+export const SPROUT = { tip: TIP / HEAD.unit, stem: STEM, width: SPROUT_WIDTH, knot: SPROUT_KNOT, mini: MINI, splay: SPLAY } as const;
 
 /** Per-node sprites: knot discs, arrowheads with eyes and a ghost copy, and label mini-hydras. */
 export class Heads {
