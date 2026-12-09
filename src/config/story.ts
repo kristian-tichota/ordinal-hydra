@@ -215,4 +215,6 @@ export function parseStory(text: string): StoryEntry[] {
   return out;
 }
 
-export const STORY: readonly StoryEntry[] = parseStory(manuscript);
+const local = Object.values(import.meta.glob<string>("./story.local.md", { query: "?raw", import: "default", eager: true }));
+
+export const STORY: readonly StoryEntry[] = parseStory([manuscript, ...local].join("\n"));
