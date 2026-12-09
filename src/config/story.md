@@ -168,7 +168,7 @@ Your ally has learnt a new ability. It's eager to show you.
 [ordinal]
 First it takes a shape you remember: 4 necks, a counter of 64, and a battle that ended beyond Graham's number, $G = g_{64}$, a stack of 64 layers. Beneath it stands its ordinal.
 
-When a hydra with ordinal $\alpha$ plays itself from counter $n$, it dies at the counter $H_\alpha(n)$, the Hardy hierarchy. A head cut from the body lowers $\alpha$ by 1 and raises $n$ by 1; any other cut trades a limit $\lambda$ for the smaller $\lambda[n]$:
+When a hydra with ordinal $\alpha$ plays itself from counter $n$, it dies at the counter $H_\alpha(n)$, the Hardy hierarchy. It cuts heads on the body first, each lowering $\alpha$ by 1 and raising $n$ by 1; each other cut trades a limit $\lambda$ for the smaller $\lambda[n]$:
 $$H_0(n) = n \qquad H_{\alpha+1}(n) = H_\alpha(n+1) \qquad H_\lambda(n) = H_{\lambda[n]}(n)$$
 
 The battle you remember:
@@ -188,7 +188,7 @@ $$\omega,\;\; \omega^{\omega},\;\; \omega^{\omega^{\omega}},\;\; \ldots \;\longr
 [counter 3]
 Now it shows you the ability: 2 necks and 1 head, and that head carries a mark, a small head growing from its own. Hydras without marks are plain.
 
-Its ordinal writes the mark as $\Omega$. The whole hydra, $\psi(\Omega)$, is exactly $\varepsilon_0$, past every plain hydra.
+Its ordinal writes the marked head as $\Omega$. The whole hydra, $\psi(\Omega)$, is exactly $\varepsilon_0$, past every plain hydra.
 
 [highlight 1 head]
 Here is the rule of a marked head. Suppose you cut it, in red. Its mark goes with it.
@@ -217,7 +217,7 @@ Now the marked head shares its knot with a tall neck. Everything on that knot bu
 
 The knot keeps its tall neck, and 2 new copies stand above it, each in the last one's gap, each with its own tall neck. A plain head fills the last gap.
 
-A plain cut copies sideways, onto the knot below, so a plain hydra never grows taller. A marked head copies into its own place, so every copy makes the hydra taller, and the counter sets how many.
+A plain cut copies sideways, onto the knot below, so a plain hydra never grows taller. A marked head copies into its own place, so each copy stands on the one before, and the counter sets how many.
 
 [tutorial off]
 [tutorial]
@@ -244,7 +244,7 @@ Deep in the spiral, too small to see, the innermost copy has the 4-necked shape:
 [hydra 0(0(0)2)]
 [counter 2]
 [ordinal]
-A mark can carry 2 heads; the hydra draws that head, mark and neck, in rose. The ordinal writes it $\Omega_2$, where the 1-head mark was $\Omega$.
+A mark can carry 2 heads; the hydra draws that head, mark and neck, in rose. The ordinal writes that head $\Omega_2$, where the head with a 1-head mark was $\Omega$.
 
 [ordinal off]
 [highlight 1 all]
@@ -267,7 +267,7 @@ So nearly the whole hydra is blue, marked knots included. It grows 2 new copies,
 
 Along the arch, the hydra now repeats 3 times: the old one and 2 copies, each in the last one's gap, marked knots and all. A plain head fills the last gap.
 
-Once a marked knot loses every branch, it becomes a marked head, and cutting it nests again, down to the first plain knot below it.
+Once one of these marked knots loses every branch, it becomes a marked head itself, and cutting it nests again, down to the first plain knot below it.
 
 Every marked head follows one rule: reach down to the first knot with a smaller mark, or none. Copy everything on it but the cut head $n$ times, each in the last one's gap. Each copy's lowest knot and the last head get a mark 1 head smaller.
 
