@@ -435,10 +435,11 @@ export class HydraScene {
     over.circle(hx, hy, hRing).stroke({ color: ROLE.foe, alpha: 0.95, width: 3 });
 
     if (stage !== "all") return;
-    const copies = Math.min(copiesOf(this.law, this.n, root), STORY_LOOK.cutCap);
+    const r = copiesOf(this.law, this.n, root);
+    const copies = r > STORY_LOOK.cutCap ? "×n" : `×${r}`;
     if (bare || u >= 0) {
       if (!bare) over.circle(hx, hy, hRing + 6).stroke({ color: SOLARIZED.yellow, alpha: 0.95, width: 3.2 });
-      const w = bare ? this.setTag("+1", ROLE.hydra, SOLARIZED.base03) : this.setTag(`×${copies}`, SOLARIZED.yellow, SOLARIZED.base03);
+      const w = bare ? this.setTag("+1", ROLE.hydra, SOLARIZED.base03) : this.setTag(copies, SOLARIZED.yellow, SOLARIZED.base03);
       const tx = this.pickTagX(idx, hx, hr * 1.48 + (bare ? 14 : 20), w, true);
       this.tag.position.set(tx, hy - hr * 0.35);
       return;
@@ -451,7 +452,7 @@ export class HydraScene {
     const ringR = (ar + 7) * pulse;
     under.circle(ax, ay, ringR + 8).fill({ color: SOLARIZED.yellow, alpha: dark ? 0.32 : 0.24 });
     over.circle(ax, ay, ringR).stroke({ color: SOLARIZED.yellow, alpha: 0.95, width: 3.2 });
-    const w = this.setTag(`×${copies}`, SOLARIZED.yellow, SOLARIZED.base03);
+    const w = this.setTag(copies, SOLARIZED.yellow, SOLARIZED.base03);
     const preferRight = anchor === 0 || buf.x[parent]! <= buf.x[anchor]! + 1;
     const ty = anchor === 0 ? ay + 2 : ay;
     this.tag.position.set(this.pickTagX(anchor, ax, ar + 17, w, preferRight), ty);
@@ -568,7 +569,7 @@ export class HydraScene {
     this.markLeaf = null;
     this.hoverHead = -1;
     this.hydra = hit.hydra;
-    this.n = hit.n;
+    if (!hit.cut) this.n++;
     this.rebuild();
     return true;
   }
