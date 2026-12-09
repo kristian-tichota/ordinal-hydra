@@ -1,7 +1,6 @@
 import { Container } from "pixi.js";
 import { VIEW } from "../../config";
 import type { Box } from "../../ui/contract";
-import { reducedMotion } from "../anim";
 import { SpritePen } from "../duel/pen";
 import { BLINK, NEUTRAL, SWAY_A, SWAY_F } from "../mood/feels";
 import { ARROWHEAD, BENDS, Figure, KNOT } from "../muster/figure";
@@ -11,7 +10,6 @@ import type { HydraAtlas, Textures } from "../textures";
 
 const TAU = Math.PI * 2;
 const MAX_RATIO = 0.9;
-const BEHIND = 4;
 const AHEAD = 200;
 const TINY = 0.3;
 const FAR = 0.72;
@@ -24,15 +22,10 @@ const GROW_IN_S = 0.6;
 const CUT_S = 0.25;
 /** Seconds after the cut over which idle motion fades in. */
 const LIVE_S = 1.4;
-const CENTER_LEVELS = 1.5;
 /** Levels measured for the fit, the box share kept free around the nest, and the seconds the camera takes to fit it. */
 const FIT_LEVELS = 60;
 const FIT_PAD = 0.06;
 const FIT_S = 2.5;
-/** Dive speed in levels per second at the end of its ramp, the seconds over which it then grows e-fold, and its cap. */
-const DIVE = 1.2;
-const DIVE_GROWTH_S = 1.1;
-const DIVE_MAX = 1e9;
 /** Idle motion: breathing of the copy ratio, side branch sway, head turns, and blinks. */
 const BREATHE_R = 0.012;
 const BREATHE_A = 0.035;
@@ -74,7 +67,7 @@ class Stamp {
   readonly side = new Uint8Array(PARTS * 4);
 }
 
-/** Copies of the real hydra nested without end where its marked head was, each similar to the last, vanishing at a point; the camera can dive toward it ever faster. */
+/** Copies of the real hydra nested without end where its marked head was, each similar to the last, vanishing at a point. */
 export class Nest {
   readonly layer = new Container();
   /** The figure the real hydra is posed into before show. */
@@ -101,25 +94,13 @@ export class Nest {
   /** The copy ratio as a complex number in screen coordinates. */
   private zr = 0.8;
   private zi = 0;
-  /** Camera depth in levels, its glide back, and the dive's time and ramp. */
-  private u = 0;
-  private from = 0;
-  private t = 1;
-  private span = 0;
-  private diving = false;
-  private diveT = 0;
-  private ramp = 0;
-  private midX = 0;
-  private midY = 0;
   /** Camera fit at rest: scale about the origin, then shift. */
   private fitK = 1;
   private fitX = 0;
   private fitY = 0;
-  /** Per frame: the fixed point, where it sits on screen, the level transform, and a side branch's sway. */
+  /** Per frame: the fixed point, the level transform, and a side branch's sway. */
   private fx = 0;
   private fy = 0;
-  private px = 0;
-  private py = 0;
   private ar = 1;
   private ai = 0;
   private rc = 1;
@@ -167,15 +148,10 @@ export class Nest {
     this.cutSize = f.size[cut]!;
     this.cutTint = f.capTint[cut]!;
     this.record(knot, cut);
-    this.midX = box.x + box.w / 2;
-    this.midY = box.y + box.h / 2;
     this.fit(box);
     this.shown = true;
     this.layer.visible = true;
     this.born = 0;
-    this.u = this.from = 0;
-    this.t = 1;
-    this.diving = false;
     return true;
   }
 
@@ -188,33 +164,9 @@ export class Nest {
     this.palette.set(dark);
   }
 
-  /** Dives toward the vanishing point, reaching speed over seconds, then ever faster without end. */
-  dive(seconds: number): void {
-    this.t = 1;
-    this.diving = true;
-    this.diveT = 0;
-    this.ramp = reducedMotion() ? 0 : seconds;
-  }
-
-  /** Glides the camera back to the body over seconds. */
-  rise(seconds: number): void {
-    this.diving = false;
-    this.from = this.u;
-    this.span = reducedMotion() ? 0 : seconds;
-    this.t = 0;
-  }
-
   update(dt: number): void {
     if (!this.shown) return;
     this.born += dt;
-    if (this.t < 1) {
-      this.t = this.span > 0 ? Math.min(1, this.t + dt / this.span) : 1;
-      this.u = this.from * (1 - smoother(this.t));
-    } else if (this.diving) {
-      this.diveT += dt;
-      const r = this.diveT - this.ramp;
-      this.u += dt * Math.min(DIVE_MAX, DIVE * (r < 0 ? smoother(this.diveT / this.ramp) : Math.exp(r / DIVE_GROWTH_S)));
-    }
     this.draw();
   }
 
@@ -351,7 +303,6 @@ export class Nest {
 
   private draw(): void {
     const { pen, stamp: s } = this;
-    const u = this.u;
     const time = this.born;
     const live = smooth(clamp01((time - CUT_S) / LIVE_S));
     const br = 1 + live * BREATHE_R * Math.sin(TAU * BREATHE_F * time);
@@ -367,24 +318,20 @@ export class Nest {
     const ni = this.knotY - (zr * this.bodyY + zi * this.bodyX);
     this.fx = (nr * dr + ni * di) / dd;
     this.fy = (ni * dr - nr * di) / dd;
-    const first = Math.max(0, Math.floor(u) - BEHIND);
-    const k = first === 0 ? clamp01(u / CENTER_LEVELS) : 1;
-    this.px = this.fx + (this.midX - this.fx) * k;
-    this.py = this.fy + (this.midY - this.fy) * k;
     const reach = Math.hypot(this.bodyX - this.fx, this.bodyY - this.fy) + this.bodyR;
-    this.fitting = smoother(clamp01(time / FIT_S)) * (1 - k);
+    this.fitting = smoother(clamp01(time / FIT_S));
     const fk = 1 + (this.fitK - 1) * this.fitting;
     const bg = this.palette.bg;
     pen.begin();
-    for (let l = first + AHEAD; l >= first; l--) {
-      const scale = mod ** (l - u);
+    for (let l = AHEAD; l >= 0; l--) {
+      const scale = mod ** l;
       if (scale * reach < TINY) continue;
       const sz = scale * fk;
       const g = l === 0 ? 1 : smooth(clamp01((time - (GROW_S * (1 - GROW_QUICKEN ** (l - 1))) / (1 - GROW_QUICKEN)) / GROW_IN_S));
       if (g <= 0) continue;
-      this.ar = scale * Math.cos(arg * (l - u));
-      this.ai = scale * Math.sin(arg * (l - u));
-      const fade = FAR * clamp01((l - u) / FAR_LEVELS);
+      this.ar = scale * Math.cos(arg * l);
+      this.ai = scale * Math.sin(arg * l);
+      const fade = FAR * clamp01(l / FAR_LEVELS);
       this.sway(0, l, live, time);
       this.put(this.bodyX, this.bodyY, 0, 0, 1);
       const bx = this.ox;
@@ -407,21 +354,18 @@ export class Nest {
         const a = this.sway(side, l, live, time);
         this.put(s.hx[j]!, s.hy[j]!, bx, by, g);
         const key = l * 7 + j;
-        const face = s.hturn[j]! - arg * (l - u) - a + live * (LOOK_A * Math.sin(TAU * LOOK_F * time + key * 2.1) + SWAY_A[NEUTRAL]! * Math.sin(TAU * SWAY_F[NEUTRAL]! * time + key));
+        const face = s.hturn[j]! - arg * l - a + live * (LOOK_A * Math.sin(TAU * LOOK_F * time + key * 2.1) + SWAY_A[NEUTRAL]! * Math.sin(TAU * SWAY_F[NEUTRAL]! * time + key));
         const shut = (time / VIEW.blinkEvery + ((key * 0.618) % 1)) % 1 < BLINK_S / VIEW.blinkEvery;
         this.head(this.ox, this.oy, face, s.hsize[j]! * sz * g, s.hlx[j]! * sz, s.hly[j]! * sz, mix(s.htint[j]!, bg, fade), mix(s.heye[j]!, bg, fade), g, live > 0 && shut ? BLINK : s.hlook[j]!);
       }
       if (l === 0) this.cutHead(time);
     }
-    if (first === 0) {
-      const r = mod ** -u;
-      this.ar = r * Math.cos(-arg * u);
-      this.ai = r * Math.sin(-arg * u);
-      this.sway(0, 0, live, time);
-      this.put(this.bodyX, this.bodyY, 0, 0, 1);
-      pen.dot(this.ox, this.oy, this.bodyR * r * fk, this.bodyTint, 1);
-      if (this.coreR > 0) pen.dot(this.ox, this.oy, this.coreR * r * fk, this.coreTint, 1);
-    }
+    this.ar = 1;
+    this.ai = 0;
+    this.sway(0, 0, live, time);
+    this.put(this.bodyX, this.bodyY, 0, 0, 1);
+    pen.dot(this.ox, this.oy, this.bodyR * fk, this.bodyTint, 1);
+    if (this.coreR > 0) pen.dot(this.ox, this.oy, this.coreR * fk, this.coreTint, 1);
     pen.end();
   }
 
@@ -456,8 +400,8 @@ export class Nest {
     const ky = this.knotY;
     const sx = kx + (x - kx) * this.rc - (y - ky) * this.rs - this.fx;
     const sy = ky + (x - kx) * this.rs + (y - ky) * this.rc - this.fy;
-    const ox = this.px + this.ar * sx - this.ai * sy;
-    const oy = this.py + this.ar * sy + this.ai * sx;
+    const ox = this.fx + this.ar * sx - this.ai * sy;
+    const oy = this.fy + this.ar * sy + this.ai * sx;
     const gx = bx + (ox - bx) * g;
     const gy = by + (oy - by) * g;
     const f = this.fitting;
@@ -465,6 +409,6 @@ export class Nest {
     this.oy = gy + (this.fitY + this.fitK * gy - gy) * f;
   }
 
-  /** Share of the camera fit in effect: eased in after the cut, eased out as the camera dives. */
+  /** Share of the camera fit in effect, eased in after the cut. */
   private fitting = 0;
 }
