@@ -9,6 +9,7 @@ import { type Hy, chainTo, maxLabel, ordOf, parse, termOf } from "../../math/cut
 import type { PNode } from "../../math/psi";
 import type { Box } from "../../ui/contract";
 import { WholeFade, reducedMotion } from "../anim";
+import { SPROUT } from "../heads";
 import { HydraView } from "../hydra";
 import { BENDS, Figure } from "../muster/figure";
 import { approach, clamp01, mix, smooth, smoother } from "../num";
@@ -18,8 +19,10 @@ import { Nest } from "./nest";
 
 const TAG_SCALE = 0.68;
 const TAG_PAD = 8;
-/** Head radii by which a ring on an indexed head shifts toward and widens over its index. */
-const INDEX_REACH = 1.3;
+/** Ring radius around a head, in head radii. */
+const HEAD_RING = 1.48;
+/** Points per arc of the outline around a head and its index. */
+const HULL_STEPS = 24;
 /** Seconds over which a highlight fades after its cut. */
 const GLOW_S = 0.35;
 /** Rate at which the hydra's pace eases toward its goal. */
@@ -30,6 +33,26 @@ const toNode = (h: Hy): PNode => ({ label: h.label, kids: h.kids.map(toNode) });
 
 export function buildHydra(buf: TreeBuf, root: Hy): void {
   buildPsi(buf, toNode(root));
+}
+
+/** Adds to g the outline around a circle and a smaller one, writing its points into pts; a lone circle when r2 is 0 or inside. */
+function hull(g: Graphics, pts: number[], x1: number, y1: number, r1: number, x2: number, y2: number, r2: number): Graphics {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const d = Math.hypot(dx, dy);
+  if (r2 <= 0 || d + r2 <= r1) return g.circle(x1, y1, r1);
+  const phi = Math.atan2(dy, dx);
+  const a = Math.acos(Math.max(-1, Math.min(1, (r1 - r2) / d)));
+  const back = HULL_STEPS + 1;
+  for (let k = 0; k <= HULL_STEPS; k++) {
+    const front = phi - a + (2 * a * k) / HULL_STEPS;
+    pts[2 * k] = x2 + r2 * Math.cos(front);
+    pts[2 * k + 1] = y2 + r2 * Math.sin(front);
+    const rear = phi + a + ((2 * Math.PI - 2 * a) * k) / HULL_STEPS;
+    pts[2 * (back + k)] = x1 + r1 * Math.cos(rear);
+    pts[2 * (back + k) + 1] = y1 + r1 * Math.sin(rear);
+  }
+  return g.poly(pts);
 }
 
 /** Pairs each drawn node with the first hydra node of its run; false when the drawing folded the hydra. */
@@ -67,6 +90,10 @@ export class HydraScene {
   private tagKey = "";
   private readonly inBranch = new Uint8Array(VIEW.maxNodes);
   private readonly highlightFig = new Figure();
+  /** Outline points of the glow, ring, and gold ring around an indexed head. */
+  private readonly hullGlow: number[] = new Array(4 * (HULL_STEPS + 1)).fill(0);
+  private readonly hullRing: number[] = new Array(4 * (HULL_STEPS + 1)).fill(0);
+  private readonly hullGold: number[] = new Array(4 * (HULL_STEPS + 1)).fill(0);
   private markLeaf: number | null = null;
   private markStage: HighlightStage = "all";
   private hoverHead = -1;
@@ -454,7 +481,7 @@ export class HydraScene {
         const x = view.slotScreenX(s);
         const y = view.slotScreenY(s);
         const r = Math.max(6, view.slotRadius(s));
-        const ring = buf.kids[k] === 0 ? r * 1.48 + 3 : r + 4.5;
+        const ring = buf.kids[k] === 0 ? r * HEAD_RING + 3 : r + 4.5;
         const ps = view.slotOf(buf.parent[k]);
         if (ps >= 0) {
           const alpha = k === base ? (dark ? 0.34 : 0.26) : dark ? 0.44 : 0.36;
@@ -466,32 +493,39 @@ export class HydraScene {
       }
     }
 
-    let hx = view.slotScreenX(hs);
-    let hy = view.slotScreenY(hs);
+    const hx = view.slotScreenX(hs);
+    const hy = view.slotScreenY(hs);
     const hr = Math.max(8, view.slotRadius(hs));
-    let reach = 0;
+    const hRing = (hr * HEAD_RING + 4) * pulse;
+    let ix = hx;
+    let iy = hy;
+    let iRing = 0;
     if (u >= 0) {
       const fig = this.highlightFig;
       view.pose(fig);
       const fi = this.figureAt(fig, hx, hy);
       if (fi > 0) {
-        reach = hr * INDEX_REACH;
-        hx += Math.cos(fig.turn[fi]!) * reach;
-        hy -= Math.sin(fig.turn[fi]!) * reach;
+        const fan = u > 0 ? SPROUT.splay / 2 : 0;
+        const along = hr * (SPROUT.tip + SPROUT.stem * Math.cos(fan));
+        ix = hx + Math.cos(fig.turn[fi]!) * along;
+        iy = hy - Math.sin(fig.turn[fi]!) * along;
+        iRing = (hr * (SPROUT.stem * Math.sin(fan) + HEAD_RING * SPROUT.mini) + 4) * pulse;
       }
     }
-    const hRing = (hr * 1.48 + 4 + reach) * pulse;
-    under.circle(hx, hy, hRing + 5).fill({ color: ROLE.foe, alpha: dark ? 0.28 : 0.2 });
-    over.circle(hx, hy, hRing).stroke({ color: ROLE.foe, alpha: 0.95, width: 3 });
+    const pad = (r: number): number => (r > 0 ? r + 5 : 0);
+    hull(under, this.hullGlow, hx, hy, hRing + 5, ix, iy, pad(iRing)).fill({ color: ROLE.foe, alpha: dark ? 0.28 : 0.2 });
+    hull(over, this.hullRing, hx, hy, hRing, ix, iy, iRing).stroke({ color: ROLE.foe, alpha: 0.95, width: 3 });
 
     if (stage !== "all") return;
     const r = copiesOf(this.law, this.n, root);
     const copies = r > STORY_LOOK.cutCap ? "×n" : `×${r}`;
     if (bare || u >= 0) {
-      if (!bare) over.circle(hx, hy, hRing + 6).stroke({ color: SOLARIZED.yellow, alpha: 0.95, width: 3.2 });
+      if (!bare) hull(over, this.hullGold, hx, hy, hRing + 6, ix, iy, iRing > 0 ? iRing + 6 : 0).stroke({ color: SOLARIZED.yellow, alpha: 0.95, width: 3.2 });
       const w = bare ? this.setTag("+1", ROLE.hydra, SOLARIZED.base03) : this.setTag(copies, SOLARIZED.yellow, SOLARIZED.base03);
-      const tx = this.pickTagX(idx, hx, hr * 1.48 + reach + (bare ? 14 : 20), w, true);
-      this.tag.position.set(tx, hy - hr * 0.35);
+      const cx = (hx + ix) / 2;
+      const half = Math.max(Math.abs(hx - cx) + hRing, Math.abs(ix - cx) + iRing);
+      const tx = this.pickTagX(idx, cx, half + (bare ? 10 : 16), w, true);
+      this.tag.position.set(tx, (hy + iy) / 2 - hr * 0.35);
       return;
     }
     const as = view.slotOf(anchor);
