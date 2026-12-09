@@ -11,7 +11,7 @@ import type { Box } from "../../ui/contract";
 import { WholeFade, reducedMotion } from "../anim";
 import { HydraView } from "../hydra";
 import { BENDS, Figure } from "../muster/figure";
-import { clamp01, mix, smoother } from "../num";
+import { approach, clamp01, mix, smooth, smoother } from "../num";
 import { PILL_RADIUS, type Textures } from "../textures";
 import { TreeBuf, buildPsi } from "../tree";
 import { Nest } from "./nest";
@@ -20,6 +20,10 @@ const TAG_SCALE = 0.68;
 const TAG_PAD = 8;
 /** Head radii by which a ring on an indexed head shifts toward and widens over its index. */
 const INDEX_REACH = 1.3;
+/** Seconds over which a highlight fades after its cut. */
+const GLOW_S = 0.35;
+/** Rate at which the hydra's pace eases toward its goal. */
+const PACE_RATE = 4;
 const keyOf = (id: number): number => (Math.imul(id + 7, 0x9e3779b1) ^ 0x5bd1e995) | 0;
 
 const toNode = (h: Hy): PNode => ({ label: h.label, kids: h.kids.map(toNode) });
@@ -68,6 +72,13 @@ export class HydraScene {
   private hoverHead = -1;
   private preview = false;
   private dark = false;
+  /** Share of the last highlight still shown after a cut. */
+  private glow = 0;
+  /** Whether the hydra waits for the nest to fold back before it shows. */
+  private held = false;
+  /** Pace of the hydra's growth now and the pace it eases toward. */
+  private paceNow: number = STORY_LOOK.pace;
+  private paceGoal: number = STORY_LOOK.pace;
   /** Endless nesting that a mark cut past the drawn copies leaves. */
   private readonly nest: Nest;
   protected readonly view: HydraView;
@@ -165,13 +176,22 @@ export class HydraScene {
     this.clip.clear().rect(v.x, top, v.w, v.y + v.h * STORY_LOOK.clipFloor - top).fill(0xffffff);
   }
 
-  /** Shows the hydra of a spec in cut notation. */
+  /** Shows the hydra of a spec in cut notation, after any nest folds back. */
   show(spec: string): void {
     this.hydra = parse(spec);
     this.markLeaf = null;
     this.hoverHead = -1;
-    this.unnest();
+    if (this.nest.active) {
+      this.nest.leave();
+      this.held = true;
+      return;
+    }
     this.rebuild();
+  }
+
+  /** Sets the pace the hydra's growth eases toward; 1 is the game's. */
+  set pace(v: number) {
+    this.paceGoal = v;
   }
 
   /** Clears the stage and its zoom. */
@@ -180,6 +200,8 @@ export class HydraScene {
     this.markLeaf = null;
     this.hoverHead = -1;
     this.preview = false;
+    this.glow = 0;
+    this.paceNow = this.paceGoal = STORY_LOOK.pace;
     this.under.clear();
     this.overGfx.clear();
     this.tag.visible = false;
@@ -200,9 +222,17 @@ export class HydraScene {
   }
 
   private unnest(): void {
+    this.held = false;
     if (!this.nest.active) return;
     this.nest.hide();
     this.view.world.alpha = 1;
+  }
+
+  /** Returns the stage to the view once the nest has folded back into the body. */
+  private handBack(): void {
+    this.unnest();
+    this.view.prune();
+    if (this.hydra) this.rebuild();
   }
 
   /** Eases the zoom to factor over seconds, in log scale about the hydra's centre. */
@@ -248,7 +278,7 @@ export class HydraScene {
 
   /** Returns the tree index of the head under a screen point, or −1. */
   headAt(x: number, y: number): number {
-    if (!this.mapped) return -1;
+    if (!this.mapped || this.nest.active) return -1;
     const { view, buf } = this;
     const lx = this.cx + (x - this.px) / this.zoom;
     const ly = this.cy + (y - this.py) / this.zoom;
@@ -341,11 +371,17 @@ export class HydraScene {
     this.frame.position.set(this.px, this.py);
     this.frame.scale.set(this.zoom);
     this.view.world.visible = this.hydra !== null;
-    if (this.nest.active) this.nest.update(dt);
+    if (this.nest.active) {
+      this.view.world.alpha = 0;
+      this.nest.update(dt);
+    }
+    if (this.held && this.nest.left) this.handBack();
+    this.paceNow = approach(this.paceNow, this.paceGoal, PACE_RATE, dt);
+    this.view.pace = this.paceNow;
     const lx = this.cx + (pointerX - this.px) / this.zoom;
     const ly = this.cy + (pointerY - this.py) / this.zoom;
     this.view.update(dt, this.time, lx, ly);
-    this.drawHighlight();
+    this.drawHighlight(dt);
   }
 
   private leafIndex(leaf: number): number {
@@ -375,9 +411,15 @@ export class HydraScene {
     return this.tagPill.width * TAG_SCALE;
   }
 
-  private drawHighlight(): void {
+  private drawHighlight(dt: number): void {
     const under = this.under;
     const over = this.overGfx;
+    if (this.glow > 0) {
+      this.glow = Math.max(0, this.glow - dt / GLOW_S);
+      under.alpha = this.over.alpha = smooth(this.glow);
+      if (this.glow > 0) return;
+    }
+    under.alpha = this.over.alpha = 1;
     under.clear();
     over.clear();
     this.tag.visible = false;
@@ -571,7 +613,11 @@ export class HydraScene {
   private cut(id: number): boolean {
     const root = this.hydra;
     if (!root || id < 0) return false;
-    if (this.nests(root, id)) return true;
+    const lit = this.markLeaf !== null || this.hoverHead >= 0;
+    if (this.nests(root, id)) {
+      if (lit) this.glow = 1;
+      return true;
+    }
     const hit = strike(root, Math.min(this.n, STORY_LOOK.cutCap), id, this.law);
     if (!hit) return false;
     const i = this.nodes.findIndex((h) => h.id === id);
@@ -580,6 +626,7 @@ export class HydraScene {
       const slot = this.view.slotOf(i);
       sound.play("cut", slot >= 0 ? this.px + (this.view.slotScreenX(slot) - this.cx) * this.zoom : Number.NaN);
     }
+    if (lit) this.glow = 1;
     this.markLeaf = null;
     this.hoverHead = -1;
     this.hydra = hit.hydra;

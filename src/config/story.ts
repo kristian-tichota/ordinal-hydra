@@ -60,6 +60,8 @@ export const STORY_LOOK = {
   cutMin: 0.14,
   /** Speed of the hydra's growth and of a battle against the game's. */
   pace: 0.5,
+  /** Least pace times the gap between automatic cuts, so each regrowth settles before the next cut. */
+  cutGrow: 0.9,
   /** Reveal rate in characters per second, fade seconds, and stops after sentences and clauses. */
   typeRate: 60,
   typeFade: 0.2,

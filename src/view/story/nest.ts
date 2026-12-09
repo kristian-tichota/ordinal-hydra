@@ -2,8 +2,9 @@ import { Container } from "pixi.js";
 import { VIEW } from "../../config";
 import type { Box } from "../../ui/contract";
 import { SpritePen } from "../duel/pen";
+import { SPROUT } from "../heads";
 import { BLINK, NEUTRAL, SWAY_A, SWAY_F } from "../mood/feels";
-import { ARROWHEAD, BENDS, Figure, KNOT } from "../muster/figure";
+import { ARROWHEAD, BENDS, BUST, Figure, KNOT } from "../muster/figure";
 import { clamp01, mix, smooth, smoother } from "../num";
 import { Palette } from "../palette";
 import type { HydraAtlas, Textures } from "../textures";
@@ -20,6 +21,8 @@ const GROW_S = 0.7;
 const GROW_QUICKEN = 0.86;
 const GROW_IN_S = 0.6;
 const CUT_S = 0.25;
+/** Seconds the nest takes to fold back into the body. */
+const LEAVE_S = 0.9;
 /** Seconds after the cut over which idle motion fades in. */
 const LIVE_S = 1.4;
 /** Levels measured for the fit, the box share kept free around the nest, and the seconds the camera takes to fit it. */
@@ -40,6 +43,8 @@ const PHASE = 1.7;
 /** The copy that repeats, as the real hydra drew it at the cut: neck segments, knots, and heads in screen pixels, each tagged with its side branch (0 for the trunk). */
 class Stamp {
   segs = 0;
+  /** Segments from this index on belong to the cut head's neck. */
+  cutFrom = 0;
   readonly sx0 = new Float64Array(PARTS * BENDS);
   readonly sy0 = new Float64Array(PARTS * BENDS);
   readonly sx1 = new Float64Array(PARTS * BENDS);
@@ -91,6 +96,11 @@ export class Nest {
   private cutTurn = 0;
   private cutSize = 0;
   private cutTint = 0;
+  private cutLook = 0;
+  private cutLx = 0;
+  private cutLy = 0;
+  private cutEye = 0;
+  private cutNeck = 0;
   /** The copy ratio as a complex number in screen coordinates. */
   private zr = 0.8;
   private zi = 0;
@@ -107,6 +117,17 @@ export class Nest {
   private rs = 0;
   private ox = 0;
   private oy = 0;
+  /** Per frame: the growth homothety of the level drawn, as offset and scale. */
+  private hx = 0;
+  private hy = 0;
+  private hs = 1;
+  /** Per level: the growth homothety from every enclosing copy, and the level's own growth. */
+  private readonly lvX = new Float64Array(AHEAD + 1);
+  private readonly lvY = new Float64Array(AHEAD + 1);
+  private readonly lvS = new Float64Array(AHEAD + 1);
+  private readonly lvG = new Float64Array(AHEAD + 1);
+  /** Seconds since the nest began to fold back, or −1. */
+  private leaving = -1;
 
   constructor(tex: Textures, atlas: HydraAtlas) {
     this.pen = new SpritePen(tex, atlas, 8000);
@@ -147,17 +168,33 @@ export class Nest {
     this.cutTurn = f.turn[cut]!;
     this.cutSize = f.size[cut]!;
     this.cutTint = f.capTint[cut]!;
+    this.cutLook = f.look[cut]! > 0 ? f.look[cut]! - 1 : NEUTRAL;
+    this.cutLx = f.lookX[cut]!;
+    this.cutLy = f.lookY[cut]!;
+    this.cutEye = f.lookTint[cut]!;
+    this.cutNeck = f.tint[cut]!;
     this.record(knot, cut);
     this.fit(box);
     this.shown = true;
     this.layer.visible = true;
     this.born = 0;
+    this.leaving = -1;
     return true;
   }
 
   hide(): void {
     this.shown = false;
     this.layer.visible = false;
+  }
+
+  /** Starts folding every copy back into the body, with the camera back at rest. */
+  leave(): void {
+    if (this.shown && this.leaving < 0) this.leaving = 0;
+  }
+
+  /** Whether the nest has folded back into the body. */
+  get left(): boolean {
+    return this.leaving >= LEAVE_S;
   }
 
   setTheme(dark: boolean): void {
@@ -167,6 +204,7 @@ export class Nest {
   update(dt: number): void {
     if (!this.shown) return;
     this.born += dt;
+    if (this.leaving >= 0) this.leaving = Math.min(LEAVE_S, this.leaving + dt);
     this.draw();
   }
 
@@ -260,6 +298,8 @@ export class Nest {
         s.hs[k] = side[i]!;
       }
     }
+    s.cutFrom = s.segs;
+    this.neck(cut, 0);
   }
 
   /** Samples the neck into node i along its drawn curve. */
@@ -319,63 +359,116 @@ export class Nest {
     this.fx = (nr * dr + ni * di) / dd;
     this.fy = (ni * dr - nr * di) / dd;
     const reach = Math.hypot(this.bodyX - this.fx, this.bodyY - this.fy) + this.bodyR;
-    this.fitting = smoother(clamp01(time / FIT_S));
+    const stay = this.leaving < 0 ? 1 : 1 - smoother(this.leaving / LEAVE_S);
+    this.fitting = smoother(clamp01(time / FIT_S)) * stay;
     const fk = 1 + (this.fitK - 1) * this.fitting;
+    const last = this.levels(mod, arg, reach, stay, time);
     const bg = this.palette.bg;
     pen.begin();
-    for (let l = AHEAD; l >= 0; l--) {
+    for (let l = last; l >= 0; l--) {
       const scale = mod ** l;
-      if (scale * reach < TINY) continue;
-      const sz = scale * fk;
-      const g = l === 0 ? 1 : smooth(clamp01((time - (GROW_S * (1 - GROW_QUICKEN ** (l - 1))) / (1 - GROW_QUICKEN)) / GROW_IN_S));
-      if (g <= 0) continue;
       this.ar = scale * Math.cos(arg * l);
       this.ai = scale * Math.sin(arg * l);
+      this.hx = this.lvX[l]!;
+      this.hy = this.lvY[l]!;
+      this.hs = this.lvS[l]!;
+      const g = this.lvG[l]!;
+      const sz = scale * this.hs * fk;
       const fade = FAR * clamp01(l / FAR_LEVELS);
-      this.sway(0, l, live, time);
-      this.put(this.bodyX, this.bodyY, 0, 0, 1);
-      const bx = this.ox;
-      const by = this.oy;
-      for (let j = 0; j < s.segs; j++) {
+      for (let j = 0; j < s.cutFrom; j++) {
         this.sway(s.ss[j]!, l, live, time);
-        this.put(s.sx0[j]!, s.sy0[j]!, bx, by, g);
+        this.put(s.sx0[j]!, s.sy0[j]!);
         const x0 = this.ox;
         const y0 = this.oy;
-        this.put(s.sx1[j]!, s.sy1[j]!, bx, by, g);
-        pen.seg(x0, y0, this.ox, this.oy, Math.max(0.6, s.sw[j]! * sz * g), mix(s.st[j]!, bg, fade), g);
+        this.put(s.sx1[j]!, s.sy1[j]!);
+        pen.seg(x0, y0, this.ox, this.oy, Math.max(0.6, s.sw[j]! * sz), mix(s.st[j]!, bg, fade), g);
       }
       for (let j = 0; j < s.dots; j++) {
         this.sway(s.ds[j]!, l, live, time);
-        this.put(s.dx[j]!, s.dy[j]!, bx, by, g);
-        pen.dot(this.ox, this.oy, Math.max(0.6, s.dr[j]! * sz * g), mix(s.dt[j]!, bg, fade), g);
+        this.put(s.dx[j]!, s.dy[j]!);
+        pen.dot(this.ox, this.oy, Math.max(0.6, s.dr[j]! * sz), mix(s.dt[j]!, bg, fade), g);
       }
       for (let j = 0; j < s.heads; j++) {
         const side = s.hs[j]!;
         const a = this.sway(side, l, live, time);
-        this.put(s.hx[j]!, s.hy[j]!, bx, by, g);
+        this.put(s.hx[j]!, s.hy[j]!);
         const key = l * 7 + j;
         const face = s.hturn[j]! - arg * l - a + live * (LOOK_A * Math.sin(TAU * LOOK_F * time + key * 2.1) + SWAY_A[NEUTRAL]! * Math.sin(TAU * SWAY_F[NEUTRAL]! * time + key));
         const shut = (time / VIEW.blinkEvery + ((key * 0.618) % 1)) % 1 < BLINK_S / VIEW.blinkEvery;
-        this.head(this.ox, this.oy, face, s.hsize[j]! * sz * g, s.hlx[j]! * sz, s.hly[j]! * sz, mix(s.htint[j]!, bg, fade), mix(s.heye[j]!, bg, fade), g, live > 0 && shut ? BLINK : s.hlook[j]!);
+        this.head(this.ox, this.oy, face, s.hsize[j]! * sz, s.hlx[j]! * sz, s.hly[j]! * sz, mix(s.htint[j]!, bg, fade), mix(s.heye[j]!, bg, fade), g, live > 0 && shut ? BLINK : s.hlook[j]!);
       }
-      if (l === 0) this.cutHead(time);
+      if (l === 0) this.cutHead(time, fk);
     }
     this.ar = 1;
     this.ai = 0;
+    this.hx = this.hy = 0;
+    this.hs = 1;
     this.sway(0, 0, live, time);
-    this.put(this.bodyX, this.bodyY, 0, 0, 1);
+    this.put(this.bodyX, this.bodyY);
     pen.dot(this.ox, this.oy, this.bodyR * fk, this.bodyTint, 1);
     if (this.coreR > 0) pen.dot(this.ox, this.oy, this.coreR * fk, this.coreTint, 1);
     pen.end();
   }
 
-  /** Draws the cut head shrinking away where the first copy grows. */
-  private cutHead(time: number): void {
+  /** Composes each level's growth about its base with every enclosing level's; returns the deepest level drawn. */
+  private levels(mod: number, arg: number, reach: number, stay: number, time: number): number {
+    const bx0 = this.bodyX - this.fx;
+    const by0 = this.bodyY - this.fy;
+    let hx = 0;
+    let hy = 0;
+    let hs = 1;
+    for (let l = 0; l <= AHEAD; l++) {
+      const scale = mod ** l;
+      const g = l === 0 ? 1 : smooth(clamp01((time - (GROW_S * (1 - GROW_QUICKEN ** (l - 1))) / (1 - GROW_QUICKEN)) / GROW_IN_S));
+      const own = g * stay;
+      const c = scale * Math.cos(arg * l);
+      const sn = scale * Math.sin(arg * l);
+      const bx = this.fx + c * bx0 - sn * by0;
+      const by = this.fy + c * by0 + sn * bx0;
+      hx += hs * bx * (1 - own);
+      hy += hs * by * (1 - own);
+      hs *= own;
+      if (g <= 0 || hs * scale * reach < TINY) return l - 1;
+      this.lvX[l] = hx;
+      this.lvY[l] = hy;
+      this.lvS[l] = hs;
+      this.lvG[l] = g;
+    }
+    return AHEAD;
+  }
+
+  /** Draws the cut head, with its neck and index, retracting into the knot where the first copy grows. */
+  private cutHead(time: number, fk: number): void {
     const t = clamp01(time / CUT_S);
     if (t >= 1) return;
+    const { pen, stamp: s } = this;
+    const k = 1 - smooth(t);
+    const kx = this.knotX;
+    const ky = this.knotY;
     this.sway(0, 0, 0, time);
-    this.put(this.cutX, this.cutY, 0, 0, 1);
-    this.pen.bust(this.ox, this.oy, this.cutTurn, this.cutSize * (1 - smooth(t)), this.cutTint, 1 - t);
+    for (let j = s.cutFrom; j < s.segs; j++) {
+      this.put(kx + (s.sx0[j]! - kx) * k, ky + (s.sy0[j]! - ky) * k);
+      const x0 = this.ox;
+      const y0 = this.oy;
+      this.put(kx + (s.sx1[j]! - kx) * k, ky + (s.sy1[j]! - ky) * k);
+      pen.seg(x0, y0, this.ox, this.oy, Math.max(0.6, s.sw[j]! * fk * k), s.st[j]!, k);
+    }
+    this.put(kx + (this.cutX - kx) * k, ky + (this.cutY - ky) * k);
+    const x = this.ox;
+    const y = this.oy;
+    const size = this.cutSize * fk * k;
+    const turn = this.cutTurn;
+    const ux = Math.cos(turn);
+    const uy = -Math.sin(turn);
+    const unit = size / BUST;
+    const bx = x + ux * SPROUT.tip * unit;
+    const by = y + uy * SPROUT.tip * unit;
+    const mx = bx + ux * SPROUT.stem * unit;
+    const my = by + uy * SPROUT.stem * unit;
+    pen.seg(bx, by, mx, my, Math.max(0.6, SPROUT.width * unit), this.cutNeck, k);
+    pen.dot(bx, by, SPROUT.knot * unit, this.cutNeck, k);
+    this.head(mx, my, turn, SPROUT.mini * size, 0, 0, this.cutTint, this.cutEye, k, this.cutLook);
+    this.head(x, y, turn, size, this.cutLx * fk * k, this.cutLy * fk * k, this.cutTint, this.cutEye, k, this.cutLook);
   }
 
   private head(x: number, y: number, face: number, size: number, lx: number, ly: number, tint: number, eye: number, alpha: number, look: number): void {
@@ -394,16 +487,14 @@ export class Nest {
     return a;
   }
 
-  /** Maps a point of the stamp through the sway, the level transform, and growth from a base point into ox, oy. */
-  private put(x: number, y: number, bx: number, by: number, g: number): void {
+  /** Maps a point of the stamp through the sway, the level transform, the growth homothety, and the camera fit into ox, oy. */
+  private put(x: number, y: number): void {
     const kx = this.knotX;
     const ky = this.knotY;
     const sx = kx + (x - kx) * this.rc - (y - ky) * this.rs - this.fx;
     const sy = ky + (x - kx) * this.rs + (y - ky) * this.rc - this.fy;
-    const ox = this.fx + this.ar * sx - this.ai * sy;
-    const oy = this.fy + this.ar * sy + this.ai * sx;
-    const gx = bx + (ox - bx) * g;
-    const gy = by + (oy - by) * g;
+    const gx = this.hx + this.hs * (this.fx + this.ar * sx - this.ai * sy);
+    const gy = this.hy + this.hs * (this.fy + this.ar * sy + this.ai * sx);
     const f = this.fitting;
     this.ox = gx + (this.fitX + this.fitK * gx - gx) * f;
     this.oy = gy + (this.fitY + this.fitK * gy - gy) * f;

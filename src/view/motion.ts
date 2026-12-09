@@ -3,6 +3,7 @@ import { TAU, wrap } from "./num";
 import { DYING, FREE, LIVE, SLOTS, Slots } from "./slots";
 import { BRISK_GAIN } from "./mood";
 import { settle } from "./spring";
+import { PLAIN } from "./tree";
 
 const PHI = (1 + Math.sqrt(5)) / 2;
 const GONE = 0.4;
@@ -12,6 +13,7 @@ const BEND_W = 7;
 const LEN_W = 9;
 const RETRACT_W = 14;
 const FUSE_W = 6;
+const SPROUT_GONE = 0.02;
 const WAVE_W = TAU * 0.28;
 const WAVE_K = 0.7;
 const WAVE_M = 1.2;
@@ -71,6 +73,7 @@ export class Motion {
       if (state[s] !== LIVE) continue;
       const p = parent[s];
       settle(radius, growth, s, restRadius[s], GROW_W, step);
+      this.stepSprout(slots, s, step);
       if (p < 0) {
         x[s] = 0;
         y[s] = 0;
@@ -99,6 +102,18 @@ export class Motion {
       turn[s] = a;
       x[s] = x[p] + len[s] * Math.sin(a);
       y[s] = y[p] - len[s] * Math.cos(a);
+    }
+  }
+
+  /** Grows the mini-hydra of slot s toward its label, first shrinking away a label that changed. */
+  private stepSprout(slots: Slots, s: number, step: number): void {
+    const { kind, shownKind, sprout, vsprout } = slots;
+    if (kind[s] === shownKind[s]) return settle(sprout, vsprout, s, 1, GROW_W, step);
+    if (shownKind[s] !== PLAIN) settle(sprout, vsprout, s, 0, SHRINK_W, step);
+    if (shownKind[s] === PLAIN || sprout[s] < SPROUT_GONE) {
+      shownKind[s] = kind[s];
+      sprout[s] = 0;
+      vsprout[s] = 0;
     }
   }
 
