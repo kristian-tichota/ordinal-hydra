@@ -13,6 +13,8 @@ An entry starts with `## Title`. Header lines follow directly, then a blank line
 | `quiet: yes` | The entry goes to the Journal with a notice and does not play. |
 | `draft: yes` | The entry is hidden from players. With debug tools on, the Journal lists it and plays it. |
 
+The git-ignored file `src/config/story.local.md`, when present, holds local entries in the same format; they follow the manuscript entries.
+
 Gates: `start` (the opening), `markup`, `boost`, `challenge`, `manifold`, `aleph`, `collapse`, `singularity`, `omega`, `verse` (the first of each layer), `puzzle`, `duel` (the first solved puzzle or won tier), any Playground milestone id (`graham`, `kirby-paris`, `tree`, `bho`, …), and `achievement <id>` (row × 10 + column − 10).
 
 ## Body
