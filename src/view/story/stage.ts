@@ -19,7 +19,7 @@ import { Nest } from "./nest";
 const TAG_SCALE = 0.68;
 const TAG_PAD = 8;
 /** Head radii by which a ring on an indexed head shifts toward and widens over its index. */
-const INDEX_REACH = 0.75;
+const INDEX_REACH = 1.3;
 const keyOf = (id: number): number => (Math.imul(id + 7, 0x9e3779b1) ^ 0x5bd1e995) | 0;
 
 const toNode = (h: Hy): PNode => ({ label: h.label, kids: h.kids.map(toNode) });
