@@ -18,6 +18,8 @@ import { Nest } from "./nest";
 
 const TAG_SCALE = 0.68;
 const TAG_PAD = 8;
+/** Head radii by which a ring on an indexed head shifts toward and widens over its index. */
+const INDEX_REACH = 0.75;
 const keyOf = (id: number): number => (Math.imul(id + 7, 0x9e3779b1) ^ 0x5bd1e995) | 0;
 
 const toNode = (h: Hy): PNode => ({ label: h.label, kids: h.kids.map(toNode) });
@@ -422,10 +424,21 @@ export class HydraScene {
       }
     }
 
-    const hx = view.slotScreenX(hs);
-    const hy = view.slotScreenY(hs);
+    let hx = view.slotScreenX(hs);
+    let hy = view.slotScreenY(hs);
     const hr = Math.max(8, view.slotRadius(hs));
-    const hRing = (hr * 1.48 + 4) * pulse;
+    let reach = 0;
+    if (u >= 0) {
+      const fig = this.highlightFig;
+      view.pose(fig);
+      const fi = this.figureAt(fig, hx, hy);
+      if (fi > 0) {
+        reach = hr * INDEX_REACH;
+        hx += Math.cos(fig.turn[fi]!) * reach;
+        hy -= Math.sin(fig.turn[fi]!) * reach;
+      }
+    }
+    const hRing = (hr * 1.48 + 4 + reach) * pulse;
     under.circle(hx, hy, hRing + 5).fill({ color: ROLE.foe, alpha: dark ? 0.28 : 0.2 });
     over.circle(hx, hy, hRing).stroke({ color: ROLE.foe, alpha: 0.95, width: 3 });
 
@@ -435,7 +448,7 @@ export class HydraScene {
     if (bare || u >= 0) {
       if (!bare) over.circle(hx, hy, hRing + 6).stroke({ color: SOLARIZED.yellow, alpha: 0.95, width: 3.2 });
       const w = bare ? this.setTag("+1", ROLE.hydra, SOLARIZED.base03) : this.setTag(copies, SOLARIZED.yellow, SOLARIZED.base03);
-      const tx = this.pickTagX(idx, hx, hr * 1.48 + (bare ? 14 : 20), w, true);
+      const tx = this.pickTagX(idx, hx, hr * 1.48 + reach + (bare ? 14 : 20), w, true);
       this.tag.position.set(tx, hy - hr * 0.35);
       return;
     }
@@ -451,6 +464,12 @@ export class HydraScene {
     const preferRight = anchor === 0 || buf.x[parent]! <= buf.x[anchor]! + 1;
     const ty = anchor === 0 ? ay + 2 : ay;
     this.tag.position.set(this.pickTagX(anchor, ax, ar + 17, w, preferRight), ty);
+  }
+
+  /** Returns the figure node drawn at a screen point, or −1. */
+  private figureAt(fig: Figure, x: number, y: number): number {
+    for (let i = 1; i < fig.count; i++) if (Math.abs(fig.x[i]! - x) < 1 && Math.abs(fig.y[i]! - y) < 1) return i;
+    return -1;
   }
 
   private strokeNeck(fig: Figure, px: number, py: number, x: number, y: number, width: number, color: number, alpha: number): void {

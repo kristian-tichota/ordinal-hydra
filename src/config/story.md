@@ -242,7 +242,7 @@ The hydra nests more than Graham's number new copies, each in the previous one's
 
 Deep in the spiral, too small to see, the innermost copy has the 4-necked shape: a knot with a tall neck and 1 head. In each outer copy, that head's place holds all the copies inside it.
 
-1 head in that place carried the first battle beyond Graham's number, and 2 more heads there passed all those words. Here, those places hold whole hydras, one inside the next, more than $G$ deep.
+1 head in that place carried the first battle beyond Graham's number, and 2 more heads there passed the whole $g_G$ chain. Here, those places hold whole hydras, one inside the next, more than $G$ deep.
 
 [tutorial off]
 [counter off]
@@ -285,7 +285,7 @@ Then nothing is left. The hydra that once carried the counter beyond Graham's nu
 Tame the indexed hydra too. Its ordinal, $\psi(\Omega)$, has no $\omega$ to replace, so cut its indexed head first: it grows 3 new copies, each in the previous one's gap.
 [wait cut mark]
 
-The cut left the same tower of 4 $\omega$s as at $n = 3$. Replace each with 3:
+The cut left the same tower of 4 $\omega$s as at $n = 3$. Replace each with 3:
 $$\omega^{\omega^{\omega^{\omega}}} \;\to\; 3^{3^{3^{3}}} = 3^{7{,}625{,}597{,}484{,}987}$$
 
 That number has 3,638,334,640,025 digits. Tamed, the indexed hydra still holds out far longer than the 4-necked one.
