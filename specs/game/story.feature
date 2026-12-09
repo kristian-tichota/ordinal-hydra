@@ -22,7 +22,6 @@ Feature: Story
 
   Scenario: Continuous motion
     Then every change of the drawn hydra animates without jumps, an index shrinking away when its head loses it
-    And automatic cuts let each regrowth reach full size before the next cut
 
   Scenario: Battle scene
     Given a scene in which the hydra fights itself

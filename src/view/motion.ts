@@ -40,6 +40,8 @@ export class Motion {
   calm = 1;
   /** Scales the speed of every spring; 1 is the game's. */
   pace = 1;
+  /** Whether a changed label shrinks away and grows back instead of switching at once. */
+  sprouting = false;
   private readonly activeKids = new Int16Array(SLOTS);
 
   /** Advances every used slot; lean and reach offset each rest, and brisk stiffens joints. */
@@ -108,6 +110,12 @@ export class Motion {
   /** Grows the mini-hydra of slot s toward its label, first shrinking away a label that changed. */
   private stepSprout(slots: Slots, s: number, step: number): void {
     const { kind, shownKind, sprout, vsprout } = slots;
+    if (!this.sprouting) {
+      shownKind[s] = kind[s];
+      sprout[s] = 1;
+      vsprout[s] = 0;
+      return;
+    }
     if (kind[s] === shownKind[s]) return settle(sprout, vsprout, s, 1, GROW_W, step);
     if (shownKind[s] !== PLAIN) settle(sprout, vsprout, s, 0, SHRINK_W, step);
     if (shownKind[s] === PLAIN || sprout[s] < SPROUT_GONE) {

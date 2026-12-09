@@ -12,7 +12,7 @@ import { WholeFade, reducedMotion } from "../anim";
 import { SPROUT } from "../heads";
 import { HydraView } from "../hydra";
 import { BENDS, Figure } from "../muster/figure";
-import { approach, clamp01, mix, smooth, smoother } from "../num";
+import { clamp01, mix, smooth, smoother } from "../num";
 import { PILL_RADIUS, type Textures } from "../textures";
 import { TreeBuf, buildPsi } from "../tree";
 import { Nest } from "./nest";
@@ -25,8 +25,6 @@ const HEAD_RING = 1.48;
 const HULL_STEPS = 24;
 /** Seconds over which a highlight fades after its cut. */
 const GLOW_S = 0.35;
-/** Rate at which the hydra's pace eases toward its goal. */
-const PACE_RATE = 4;
 const keyOf = (id: number): number => (Math.imul(id + 7, 0x9e3779b1) ^ 0x5bd1e995) | 0;
 
 const toNode = (h: Hy): PNode => ({ label: h.label, kids: h.kids.map(toNode) });
@@ -103,9 +101,6 @@ export class HydraScene {
   private glow = 0;
   /** Whether the hydra waits for the nest to fold back before it shows. */
   private held = false;
-  /** Pace of the hydra's growth now and the pace it eases toward. */
-  private paceNow: number = STORY_LOOK.pace;
-  private paceGoal: number = STORY_LOOK.pace;
   /** Endless nesting that a mark cut past the drawn copies leaves. */
   private readonly nest: Nest;
   protected readonly view: HydraView;
@@ -139,6 +134,7 @@ export class HydraScene {
   constructor(tex: Textures) {
     this.view = new HydraView(tex);
     this.view.pace = STORY_LOOK.pace;
+    this.view.sprouting = true;
     this.tagPill = new NineSliceSprite({ texture: tex.pill, leftWidth: PILL_RADIUS, rightWidth: PILL_RADIUS, topHeight: PILL_RADIUS, bottomHeight: PILL_RADIUS });
     this.tagPill.pivot.set(0, PILL_RADIUS);
     this.tagPill.scale.set(TAG_SCALE);
@@ -216,11 +212,6 @@ export class HydraScene {
     this.rebuild();
   }
 
-  /** Sets the pace the hydra's growth eases toward; 1 is the game's. */
-  set pace(v: number) {
-    this.paceGoal = v;
-  }
-
   /** Clears the stage and its zoom. */
   clear(): void {
     this.hydra = null;
@@ -228,7 +219,6 @@ export class HydraScene {
     this.hoverHead = -1;
     this.preview = false;
     this.glow = 0;
-    this.paceNow = this.paceGoal = STORY_LOOK.pace;
     this.under.clear();
     this.overGfx.clear();
     this.tag.visible = false;
@@ -403,8 +393,6 @@ export class HydraScene {
       this.nest.update(dt);
     }
     if (this.held && this.nest.left) this.handBack();
-    this.paceNow = approach(this.paceNow, this.paceGoal, PACE_RATE, dt);
-    this.view.pace = this.paceNow;
     const lx = this.cx + (pointerX - this.px) / this.zoom;
     const ly = this.cy + (pointerY - this.py) / this.zoom;
     this.view.update(dt, this.time, lx, ly);
@@ -496,10 +484,11 @@ export class HydraScene {
     const hx = view.slotScreenX(hs);
     const hy = view.slotScreenY(hs);
     const hr = Math.max(8, view.slotRadius(hs));
-    const hRing = (hr * HEAD_RING + 4) * pulse;
+    const hBase = hr * HEAD_RING + 4;
+    const hRing = hBase * pulse;
     let ix = hx;
     let iy = hy;
-    let iRing = 0;
+    let iBase = 0;
     if (u >= 0) {
       const fig = this.highlightFig;
       view.pose(fig);
@@ -509,9 +498,10 @@ export class HydraScene {
         const along = hr * (SPROUT.tip + SPROUT.stem * Math.cos(fan));
         ix = hx + Math.cos(fig.turn[fi]!) * along;
         iy = hy - Math.sin(fig.turn[fi]!) * along;
-        iRing = (hr * (SPROUT.stem * Math.sin(fan) + HEAD_RING * SPROUT.mini) + 4) * pulse;
+        iBase = hr * (SPROUT.stem * Math.sin(fan) + HEAD_RING * SPROUT.mini) + 4;
       }
     }
+    const iRing = iBase * pulse;
     const pad = (r: number): number => (r > 0 ? r + 5 : 0);
     hull(under, this.hullGlow, hx, hy, hRing + 5, ix, iy, pad(iRing)).fill({ color: ROLE.foe, alpha: dark ? 0.28 : 0.2 });
     hull(over, this.hullRing, hx, hy, hRing, ix, iy, iRing).stroke({ color: ROLE.foe, alpha: 0.95, width: 3 });
@@ -523,7 +513,7 @@ export class HydraScene {
       if (!bare) hull(over, this.hullGold, hx, hy, hRing + 6, ix, iy, iRing > 0 ? iRing + 6 : 0).stroke({ color: SOLARIZED.yellow, alpha: 0.95, width: 3.2 });
       const w = bare ? this.setTag("+1", ROLE.hydra, SOLARIZED.base03) : this.setTag(copies, SOLARIZED.yellow, SOLARIZED.base03);
       const cx = (hx + ix) / 2;
-      const half = Math.max(Math.abs(hx - cx) + hRing, Math.abs(ix - cx) + iRing);
+      const half = Math.max(Math.abs(hx - cx) + hBase, Math.abs(ix - cx) + iBase);
       const tx = this.pickTagX(idx, cx, half + (bare ? 10 : 16), w, true);
       this.tag.position.set(tx, (hy + iy) / 2 - hr * 0.35);
       return;
@@ -647,7 +637,7 @@ export class HydraScene {
   private cut(id: number): boolean {
     const root = this.hydra;
     if (!root || id < 0) return false;
-    const lit = this.markLeaf !== null || this.hoverHead >= 0;
+    const lit = (this.markLeaf !== null || this.hoverHead >= 0) && (this.nodes.find((h) => h.id === id)?.label ?? 0) > 0;
     if (this.nests(root, id)) {
       if (lit) this.glow = 1;
       return true;
