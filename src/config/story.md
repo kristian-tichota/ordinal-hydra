@@ -315,7 +315,7 @@ Tame the marked hydra too. Its ordinal, $\psi(\Omega)$, has no $\omega$ to repla
 The cut left the same tower of 4 $\omega$s as at $n = 3$. Replace each with 3:
 $$\omega^{\omega^{\omega^{\omega}}} \;\to\; 3^{3^{3^{3}}} = 3^{7{,}625{,}597{,}484{,}987}$$
 
-That number has more than 3 trillion digits. Tamed, the marked hydra still holds out far longer than the 4-necked one.
+That number has 3,638,334,640,025 digits. Tamed, the marked hydra still holds out far longer than the 4-necked one.
 
 Yet its tower holds just 4 threes, nowhere near Graham's number. Even $3\uparrow\uparrow\uparrow 3$, short of $g_1$, is a tower of 7,625,597,484,987 threes.
 
