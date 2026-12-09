@@ -19,6 +19,12 @@ Feature: Tree
     And the run resets by the depth of the leaf, up to the largest reset reached
     And inside the Incrementyverse only its ordinal resets
 
+  Scenario: Collapse-depth respec warns first
+    When a removal would cause a Collapse reset
+    Then a blocking overlay lists what the player loses before anything resets
+    And only a settings switch, on by default and for older saves, turns the overlay off
+    And removals with smaller resets act as before
+
   Scenario: Each route leads somewhere
     Then the rising and constant routes together lead before the first Collapse
     And a re-climb route leads from a Collapse into the Omega Challenges

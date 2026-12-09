@@ -35,6 +35,7 @@ import { begun } from "./status";
 import { Tabs } from "./tabs";
 import { toastStack } from "./toasts";
 import { portalTransition } from "./transition";
+import { warningOverlay } from "./warning";
 
 export type { AutoLimit, Autoprestiger, Game, SettingKey, Switch, Ui } from "./contract";
 export { HOTKEYS, type Hotkey, keyCode } from "./keys";
@@ -54,6 +55,7 @@ export function buildUi(game: Game): Ui {
   const confirm = new Confirm(toasts.show, state, () => {
     if (game.s.settings.confirmResets) game.toggleSetting("confirmResets");
   });
+  const warning = warningOverlay(state);
   const announcer = recordAnnouncer(toasts.show);
   const transition = portalTransition();
   const hud = buildHud((i) => tabs.show(i));
@@ -89,7 +91,7 @@ export function buildUi(game: Game): Ui {
   tabs.add("verse", { name: "Incrementyverse", visible: inVerse, page: versePage(game, confirm, tabs), icon: TAB_ICON.verse });
   tabs.add("arena", { name: "Arena", visible: opened, page: arenaPage(game, tabs), icon: TAB_ICON.arena, divide: true });
   tabs.add("puzzles", { name: "Puzzles", visible: opened, page: puzzlesPage(game, tabs), icon: TAB_ICON.puzzles });
-  tabs.add("tree", { name: "Tree", visible: (s) => applesEarned(s) > 0 || lemmasEarned(s) > 0, page: treePage(game, confirm, viewport), icon: TAB_ICON.tree });
+  tabs.add("tree", { name: "Tree", visible: (s) => applesEarned(s) > 0 || lemmasEarned(s) > 0, page: treePage(game, confirm, warning, viewport), icon: TAB_ICON.tree });
   tabs.add("playground", { name: "Playground", visible: playgroundOpen, page: playgroundPage(game, tabs, viewport), icon: TAB_ICON.playground, pinnable: false });
   tabs.add("dummy", { name: "Dummy", visible: dummyOpen, page: dummyPage(game), icon: TAB_ICON.dummy, pinnable: false });
   tabs.add("options", { name: "Options", visible: () => true, page: optionsPage(game, confirm, tabs, toasts.recent), icon: ICON.gear, utility: true });
@@ -109,7 +111,7 @@ export function buildUi(game: Game): Ui {
   const duel = duelOverlay();
   const puzzle = puzzleOverlay(game);
   put(app, hud.root, controls.root, tabs.panel, toasts.root);
-  document.body.append(duel.root, puzzle.root, journal.root);
+  document.body.append(duel.root, puzzle.root, journal.root, warning.root);
   tabs.close();
 
   return {
@@ -120,6 +122,7 @@ export function buildUi(game: Game): Ui {
         refreshBound();
       }
       confirm.update();
+      warning.update(s);
       hud.update(s, game.shownOrd());
       controls.update(s);
       tabs.update(s);

@@ -6,7 +6,7 @@ import { boostCost, boosters, cardinalGain, challengeGoal, clockSpeed, shiftCost
 import { OmegaNum } from "../../src/math/hyper";
 import { type State, deserialize, fresh, serialize } from "../../src/game/state";
 import { tick } from "../../src/game/tick";
-import { RESET, apples, heldCost, leafPrice, lemmas, pickLeaf, pickReset, placeLeaf, raiseRoot, stepTree } from "../../src/game/tree";
+import { RESET, apples, heldCost, leafPrice, lemmas, pickLeaf, pickPreview, pickReset, placeLeaf, raiseRoot, stepTree } from "../../src/game/tree";
 
 const D = ROUTE.dilation;
 const R = ROUTE.recurrence;
@@ -74,6 +74,22 @@ describe("tree", () => {
     s.op = 1e6;
     s.playedMs = 5000;
     expect([pickLeaf(s, D, 2), s.shifts, s.op, s.tree.held[D], s.tree.resets[RESET.boost - 1]]).toEqual([true, 0, 0, 0b1111001, 5000]);
+  });
+
+  it("previews a Collapse-depth removal on a copy and leaves the state untouched", () => {
+    const built = rich();
+    for (const k of [0, 2, 3, 4, 5, TOP]) placeLeaf(built, D, k);
+    built.boostUnlocked = true;
+    built.collapse.unlocked = true;
+    built.boosts = 1240;
+    built.completions = [3, 3, 3, 3, 0, 0, 0, 0];
+    const s = deserialize(serialize(built));
+    const before = serialize(s);
+    const after = pickPreview(s, D, TOP);
+    expect(serialize(s)).toBe(before);
+    pickLeaf(s, D, TOP);
+    expect(serialize(after)).toBe(serialize(s));
+    expect([after.boosts, after.completions[0], after.tree.held[D]]).toEqual([0, 0, 0b0111101]);
   });
 
   it("resets only the Incrementyverse ordinal for a removal inside", () => {
