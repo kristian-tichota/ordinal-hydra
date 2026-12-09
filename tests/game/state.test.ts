@@ -30,6 +30,11 @@ describe("saves", () => {
     expect([t.puzzles, "labours" in t]).toEqual([["exact-1", "least-1"], false]);
   });
 
+  it("turns the tree Collapse warning on for an older save and keeps its other switches", () => {
+    const t = deserialize(JSON.stringify({ boosts: 9, settings: { confirmResets: false, offline: false } }));
+    expect([t.settings.warnTree, t.settings.confirmResets, t.settings.offline, t.boosts]).toEqual([true, false, false, 9]);
+  });
+
   it("pads short tuples and replaces entries of the wrong type", () => {
     const t = deserialize(JSON.stringify({ completions: [3, 3, 3, 3, 3, 3, 3], dark: { ups: [1, "x"] }, verse: { orbs: [true, 1] }, records: { rows: [1, 3, 5] } }));
     expect([t.completions, t.dark.ups, t.verse.orbs, t.records.rows]).toEqual([[3, 3, 3, 3, 3, 3, 3, 0], [1, 0, 0], [true, false, false], [1, 3, 5]]);

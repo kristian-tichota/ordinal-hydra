@@ -1,13 +1,14 @@
 import { LEAVES, ROOT, ROUTE, ROUTES, TAB_GLYPHS, TOP, TREE, TREE_GLYPHS } from "../../config";
 import { belowPeak, clockSpeed, holds, inductionCount, leafCount, peakOf, riseShare, routeClocks } from "../../game/rules";
 import type { State } from "../../game/state";
-import { RESET, type Reset, apples, canPlace, canRaiseRoot, leafPrice, leafTax, lemmas, needs, pickReset, rootPrice, supported } from "../../game/tree";
+import { RESET, type Reset, apples, canPlace, canRaiseRoot, leafPrice, leafTax, lemmas, needs, pickPreview, pickReset, rootPrice, supported } from "../../game/tree";
 import { type Confirm, type Guarded, RUN_RESET } from "../confirm";
 import type { Box, Game } from "../contract";
 import { bindHtml, button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText, setTextOf } from "../dom";
-import { ICON, appleCost, duration, fmt, glyphSvg, prose, shortHtml, times } from "../format";
+import { type Amount, ICON, appleCost, challengeName, duration, fmt, glyphSvg, prose, shortHtml, times } from "../format";
 import { type View, faint, line, section } from "../kit";
 import type { Page } from "../tabs";
+import type { Warning } from "../warning";
 
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -112,6 +113,43 @@ function tipHtml(s: State, r: number, k: number): string {
   return `<div class="title"><span>${glyphSvg(TREE_GLYPHS[spec.glyph], "g")}${spec.name}</span></div><div class="faint">${ROUTES[r].name} · ${LAYER_NAMES[k >> 1]}</div><div class="tip-effect">${prose(spec.text)}</div><div class="tip-status">${status}</div>`;
 }
 
+const sum = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0);
+const completions = (s: State): number => sum(s.completions) + s.nineCompletions;
+
+/** Whether removing leaf k of route r ends the Collapse run behind the warning overlay. */
+const warned = (s: State, r: number, k: number): boolean => s.settings.warnTree && holds(s, r, k) && pickReset(s, r, k) === RESET.collapse;
+
+/** Lists what removing leaf k of route r takes, read from the removal run on a copy. */
+function lossHtml(s: State, r: number, k: number): string {
+  const after = pickPreview(s, r, k);
+  const gone = s.tree.held[r] & ~after.tree.held[r];
+  const leaves = ROUTES[r].leaves.filter((_, j) => ((gone >> j) & 1) === 1).map((l) => l.name);
+  const back = priceHtml((apples(after) - apples(s)) * PRICE_KEY + lemmas(after) - lemmas(s));
+  const rows: string[] = [];
+  const row = (name: string, from: Amount, to: Amount): void => void rows.push(`<li><span>${name}</span><b>${fmt(from)} → ${fmt(to)}</b></li>`);
+  const fall = (name: string, from: number, to: number): void => {
+    if (to < from) row(name, from, to);
+  };
+  fall("Factor Boosts", s.boosts, after.boosts);
+  fall("Upgrades", s.upgrades.length, after.upgrades.length);
+  fall("Challenge completions", completions(s), completions(after));
+  fall("Factor Shifts", s.shifts, after.shifts);
+  if (after.incrementy.lt(s.incrementy)) row("Incrementy", s.incrementy, after.incrementy);
+  fall("Manifolds", s.manifolds, after.manifolds);
+  fall("Incrementy upgrades", sum(s.iups), sum(after.iups));
+  fall("Dark upgrades", sum(s.dark.ups), sum(after.dark.ups));
+  fall("Dark Manifolds", s.dark.manifolds, after.dark.manifolds);
+  fall("OP", s.op, after.op);
+  if (s.challenge > 0 && after.challenge === 0) rows.push(`<li><span>${challengeName(s.challenge)}</span><b>left</b></li>`);
+  const run = duration((s.playedMs - s.tree.resets[RESET.collapse - 1]) / 1000);
+  return (
+    `<p class="warn-lead">Collapse reset without Cardinals</p>` +
+    `<p>Removes ${leaves.join(", ")} and returns ${back}. Ends the current Collapse run of ${run}. Before the Collapse unlock, the same removal caused only a Factor Boost reset.</p>` +
+    `<ul class="warn-loss">${rows.join("")}</ul>` +
+    `<p class="faint">To turn off this warning, use Options.</p>`
+  );
+}
+
 const f1 = (x: number): string => x.toFixed(1);
 
 /** Returns a vertical cubic curve between two points. */
@@ -160,17 +198,21 @@ function rootButton(game: Game, stage: HTMLElement): { rootNode: HTMLButtonEleme
 }
 
 /** Creates a guarded button per leaf; show and hide follow hover and focus. */
-function leafNodes(game: Game, confirm: Confirm, stage: HTMLElement, show: (node: Node) => void, hide: (node: Node) => void): Node[] {
+function leafNodes(game: Game, confirm: Confirm, warn: Warning, stage: HTMLElement, show: (node: Node) => void, hide: (node: Node) => void): Node[] {
   const nodes: Node[] = [];
   ROUTES.forEach((spec, r) => {
     for (let k = 0; k < LEAVES; k++) {
       const leaf = spec.leaves[k];
       const guard = confirm.button("", {
         name: `Removing ${leaf.name}`,
-        act: () => (holds(game.s, r, k) ? game.pickLeaf(r, k) : game.placeLeaf(r, k)),
+        act: () => {
+          if (!holds(game.s, r, k)) return game.placeLeaf(r, k);
+          if (!warned(game.s, r, k)) return game.pickLeaf(r, k);
+          warn.show({ title: `Remove ${leaf.name}?`, body: (s) => lossHtml(s, r, k), confirm: "Remove and reset", act: () => game.pickLeaf(r, k), valid: (s) => warned(s, r, k) });
+        },
         enabled: (s) => holds(s, r, k) || canPlace(s, r, k),
         cls: `tnode ${k === TOP ? "ttop" : SHAPE[k % 2]}`,
-        resets: (s) => (holds(s, r, k) ? RESET_TEXT[pickReset(s, r, k)] : ""),
+        resets: (s) => (holds(s, r, k) && !warned(s, r, k) ? RESET_TEXT[pickReset(s, r, k)] : ""),
       });
       guard.el.setAttribute("aria-label", leaf.name);
       guard.el.innerHTML = glyphSvg(TREE_GLYPHS[leaf.glyph], "g");
@@ -225,7 +267,7 @@ function updateNode(s: State, n: Node): void {
 }
 
 /** Creates the Tree tab: purse, clock, root, and routes beside the staged tree. */
-export function treePage(game: Game, confirm: Confirm, viewport: () => Box): Page {
+export function treePage(game: Game, confirm: Confirm, warn: Warning, viewport: () => Box): Page {
   const root = h("section", "page");
   const head = section(root, "Tree");
   const clock = faint(line(head.box, "Clock"));
@@ -238,6 +280,7 @@ export function treePage(game: Game, confirm: Confirm, viewport: () => Box): Pag
   const nodes = leafNodes(
     game,
     confirm,
+    warn,
     stage,
     (node) => {
       hovered = node;

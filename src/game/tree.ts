@@ -3,7 +3,7 @@ import { resetBoost, resetCollapse, resetRun } from "./actions";
 import { applesEarned } from "./arena";
 import { lemmasEarned } from "./lemmas";
 import { belowPeak, completionSum, holds, inVerse, singLevel, topLayer } from "./rules";
-import type { State } from "./state";
+import { type State, deserialize, serialize } from "./state";
 import { resetVerseOrdinal } from "./verse";
 
 export type Purse = "apples" | "lemmas";
@@ -137,6 +137,13 @@ export function pickLeaf(s: State, r: number, k: number): boolean {
   reset(s, kind);
   s.tree.resets[kind - 1] = s.playedMs;
   return true;
+}
+
+/** Returns the state removing leaf k of route r leads to, computed on a copy. */
+export function pickPreview(s: State, r: number, k: number): State {
+  const copy = deserialize(serialize(s));
+  pickLeaf(copy, r, k);
+  return copy;
 }
 
 /** Returns the next root level's price, or null at the last level. */

@@ -20,7 +20,7 @@ const SKIPS: readonly (readonly [string, number])[] = [
 ];
 const SPEEDS = [0, 1, 10, 100, 1000];
 const FLAT_ARRAY = /\[[^[\]{}]*\]/g;
-const KEPT = ["dark", "notation", "sound", "duelAnimation", "confirmResets"] as const;
+const KEPT = ["dark", "notation", "sound", "duelAnimation", "confirmResets", "warnTree"] as const;
 const CHALLENGE_ROWS = [
   [1, 2, 3, 4],
   [5, 6, 7, 8],

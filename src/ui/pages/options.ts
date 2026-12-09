@@ -23,6 +23,7 @@ const SETTINGS: readonly { label: string; key: SettingKey; visible?: (s: State) 
   { label: "Boost before Challenge", key: "boostOnChallenge", visible: challengesUnlocked },
   { label: "Turn off Tidy garden in Challenges", key: "tidyOffInChallenges", visible: (s) => challengesUnlocked(s) && earnedPerk(s, "autoMarkup") },
   { label: "Confirm resets", key: "confirmResets", visible: (s) => s.boostUnlocked || challengesUnlocked(s) },
+  { label: "Warn before tree Collapse resets", key: "warnTree", visible: (s) => s.collapse.unlocked },
 ];
 
 const kbd = (keys: string): string =>
