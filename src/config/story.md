@@ -248,7 +248,9 @@ Deep in the spiral, too small to see, the innermost copy has the 4-necked shape:
 [counter off]
 You recall a theorem of Kirby and Paris. First-order Peano Arithmetic proves, for each plain hydra on its own, that it dies. It cannot prove that every plain hydra dies.
 
-A single indexed hydra already escapes it. Peano Arithmetic cannot prove that the 2-necked indexed hydra dies from every counter $n$: that would mean $H_{\psi(\Omega)}(n)$ exists for every $n$. Yet every indexed hydra dies.
+[hydra 0(1)]
+[ordinal]
+A single indexed hydra already escapes it. Cut at counter $n$, the 2-necked indexed hydra becomes a plain tower of $n+1$ $\omega$s, which dies at $H_{\psi(\Omega)}(n)$. Peano Arithmetic cannot prove that every such tower dies. Yet every indexed hydra dies.
 
 Powers, towers, arrows, $g_{g_G}$: every way of writing numbers you have met falls behind these hydras. From here on, only hydras measure hydras.
 
