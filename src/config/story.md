@@ -167,92 +167,75 @@ Your ally has learnt a new ability. It's eager to show you.
 [hydra 0(0(0)0)]
 [counter 64]
 [ordinal]
-First it takes a shape you remember: 4 necks, a counter of 64, and a battle that ended beyond Graham's number, $G = g_{64}$, a stack of 64 layers. Beneath it stands its ordinal.
+First it takes a shape you remember: 4 necks at counter 64. Its battle ended beyond Graham's number $G = g_{64}$, a stack of 64 layers. Its ordinal stands beneath.
 
-When a hydra with ordinal $\alpha$ plays itself from counter $n$, it dies at the counter $H_\alpha(n)$, the Hardy hierarchy.
-
-It cuts heads on the body first, each lowering $\alpha$ by 1 and raising $n$ by 1. Each other cut trades a limit $\lambda$ for the smaller $\lambda[n]$:
+A hydra with ordinal $\alpha$, playing itself from counter $n$, dies at $H_\alpha(n)$, the Hardy hierarchy. Heads on the body go first, each lowering $\alpha$ by 1 and raising $n$ by 1. Other cuts trade a limit $\lambda$ for the smaller $\lambda[n]$:
 $$H_0(n) = n \qquad H_{\alpha+1}(n) = H_\alpha(n+1) \qquad H_\lambda(n) = H_{\lambda[n]}(n)$$
 
-The battle you remember:
-$$H_{\omega^{\omega+1}}(64) > G$$
-
-Words can name more. Stack $G$ layers instead of 64, then as many layers as that result, and repeat:
+The battle you remember: $H_{\omega^{\omega+1}}(64) > G$. Stack $G$ layers instead of 64, then as many layers as that result, and repeat:
 $$g_{G} \;\to\; g_{g_{G}} \;\to\; g_{g_{g_{G}}} \;\to\; \cdots \qquad (G \text{ steps})$$
 
 [hydra 0(0(0)000)]
-2 more heads beside its side head leave all of that behind: $H_{\omega^{\omega+3}}(64)$ passes the whole chain, while the ordinal only rises to $\omega^{\omega+3}$.
+2 more heads beside the side head raise the ordinal only to $\omega^{\omega+3}$, yet $H_{\omega^{\omega+3}}(64)$ passes that whole chain.
 
-Add heads, knots, and necks as you like. Every such hydra still dies, and its ordinal stays below some tower of $\omega$. Past every tower lies $\varepsilon_0$:
+Add as many heads and necks as you like: the hydra still dies, its ordinal below some tower of $\omega$s, and every tower lies below $\varepsilon_0$:
 $$\omega,\;\; \omega^{\omega},\;\; \omega^{\omega^{\omega}},\;\; \ldots \;\longrightarrow\; \varepsilon_0$$
 
 [tutorial]
 [hydra 0(1)]
 [counter 3]
-Now it shows you the ability: 2 necks and 1 head, and that head carries an index of 1 head, a small head growing from it. Hydras without indices are plain.
-
-Its ordinal writes the indexed head as $\Omega$. The whole hydra, $\psi(\Omega)$, is exactly $\varepsilon_0$, past every plain hydra.
+Then it shows you the ability: its only head carries an index of 1 head, a small head growing from it. Hydras without indices are plain. Its ordinal writes the indexed head as $\Omega$ and the whole hydra as $\psi(\Omega) = \varepsilon_0$.
 
 [highlight 1 head]
-Here is the rule of an indexed head. Suppose you cut it, in red. Its index goes with it.
+Suppose you cut the indexed head, marked in red. Its index goes with it.
 
 [highlight 1 copy]
-Look one step down to its knot. Remove the indexed head, and keep everything else on that knot: here, just the knot and its neck, lit in blue. A gap stays where the indexed head was.
+Everything else on its knot stays, lit in blue: here just the knot and its neck. A gap opens where the indexed head was.
 
 [highlight 1 all]
-Unlike a plain cut, the copies do not go one step lower. The blue part grows a new copy into the gap, ringed in gold with ×3. That copy has the same gap, and the next copy grows there.
-
-3 new copies grow, as the counter shows, each in the previous one's gap. The blue part stays below and does not count. A plain head fills the last gap. Cut the indexed head.
+The blue part grows a copy into the gap, ringed in gold with ×3. Each copy leaves a gap for the next: 3 new copies, as the counter shows, and a plain head in the last.
 [wait cut mark]
 
-The indexed head is gone, and the hydra is plain: a single tall neck, 3 knots taller than before. The counter $n$ did not rise.
-
-Its ordinal fell, as on every cut, to a tower of 4 $\omega$s, 1 more than the counter:
+The hydra is plain: a single tall neck, 3 knots taller. The counter stayed at 3. Its ordinal fell, as on every cut, to a tower of 4 $\omega$s:
 $$\psi(\Omega) \;\to\; \omega^{\omega^{\omega^{\omega}}}$$
 
-A larger counter builds a taller tower. Every plain hydra lies below some tower, so for every $\alpha < \varepsilon_0$, $H_{\psi(\Omega)}(n)$ outgrows $H_\alpha(n)$ once $n$ is large enough.
+At counter $n$ the tower has $n+1$ $\omega$s, and every plain hydra lies below some tower. So for every $\alpha < \varepsilon_0$, $H_{\psi(\Omega)}(n)$ outgrows $H_\alpha(n)$ once $n$ is large enough.
 
 [hydra 0(0(0)1)]
 [counter 2]
 [highlight 1 all]
-Now the indexed head shares its knot with a tall neck. Everything on that knot but the indexed head is blue, the tall neck too. Cut the indexed head, at $n = 2$.
+This time the indexed head shares its knot with a tall neck, so the blue part takes that neck along.
 [wait cut mark]
 
-The knot keeps its tall neck, and 2 new copies stand above it, each in the previous one's gap, each with its own tall neck. A plain head fills the last gap.
+Above the knot stand 2 new copies, each with its own tall neck, and a plain head in the last gap.
 
-On a plain knot, a head with a 1-head index always follows that rule: drop it, keep everything else on its knot, and grow $n$ new copies of that, each in the previous one's gap, with a plain head in the last gap.
-
-A plain cut copies sideways, onto the knot below, so a plain hydra never grows taller. An indexed head copies into its own place, so each copy stands on the one before, and the counter sets how many.
+A plain cut copies sideways onto the knot below, so a plain hydra never grows taller. On a plain knot, a head with a 1-head index stacks its $n$ new copies one on another instead.
 
 [tutorial off]
 [tutorial]
 [hydra 0(0(0)0)0(0(0)1)]
 [counter 64]
 [ordinal off]
-The plain 4-necked hydra returns beside the indexed one, on the same body, the counter at 64. You know how its battle ends.
+The 4-necked hydra returns beside the indexed one, at counter 64. You know how its battle ends.
 
 [fall]
-The plain hydra is gone. The counter stands where its battle ended, drawn above: $H_{\omega^{\omega+1}}(64)$, 64 layers, beyond Graham's number.
+The plain hydra is gone, and the counter is $H_{\omega^{\omega+1}}(64)$: 64 layers, beyond Graham's number.
 
 [highlight 1 all]
-Now cut the indexed head at that counter. Its blue part, the knot with its tall neck, grows that many new copies.
+Cut the indexed head at that counter. Its blue part, the knot with its tall neck, grows that many new copies.
 [wait cut mark]
 
-The hydra nests more than Graham's number new copies, each in the previous one's gap, each with its own tall neck. They shrink into a spiral, far too many to draw.
+More than $G$ new copies nest in a shrinking spiral, each with its own tall neck, far too many to draw.
 
-Deep in the spiral, too small to see, the innermost copy has the 4-necked shape: a knot with a tall neck and 1 head. In each outer copy, that head's place holds all the copies inside it.
-
-1 head in that place carried the first battle beyond Graham's number, and 2 more heads there passed the whole $g_G$ chain. Here, those places hold whole hydras, one inside the next, more than $G$ deep.
+The innermost copy, too small to see, has the 4-necked shape, where 1 side head carried a battle beyond $G$ and 2 more passed the $g_G$ chain. In the outermost copy, that head's place holds whole hydras, nested more than $G$ deep.
 
 [tutorial off]
 [counter off]
-You recall a theorem of Kirby and Paris. First-order Peano Arithmetic proves, for each plain hydra on its own, that it dies. It cannot prove that every plain hydra dies.
+You recall the Kirby–Paris theorem. First-order Peano Arithmetic proves of each plain hydra that it dies, but not that every plain hydra dies.
 
 [hydra 0(1)]
 [ordinal]
-A single indexed hydra already escapes it. Cut at counter $n$, the 2-necked indexed hydra becomes a plain tower of $n+1$ $\omega$s, which dies at $H_{\psi(\Omega)}(n)$. Peano Arithmetic cannot prove that every such tower dies. Yet every indexed hydra dies.
-
-Powers, towers, arrows, $g_{g_G}$: every way of writing numbers you have met falls behind these hydras. From here on, only hydras measure hydras.
+A single indexed hydra already escapes Peano Arithmetic. Cut at counter $n$, it becomes a plain tower of $n+1$ $\omega$s that dies at $H_{\psi(\Omega)}(n)$, and Peano Arithmetic cannot prove that every such tower dies. Every indexed hydra still dies.
 
 [tutorial]
 [hydra 0(0(0)0)]
@@ -260,19 +243,15 @@ Powers, towers, arrows, $g_{g_G}$: every way of writing numbers you have met fal
 [law 3]
 [ordinal]
 [count]
-Unless you tame them. Fix the regrowth: every cut copies as if $n = 3$, whatever the counter shows. The counter starts at 0 and counts only the heads cut from the body.
-
-Tamed, the 4-necked hydra dies at 81. Replace every $\omega$ in its ordinal with 3:
+Hydras can also be tamed: every cut copies as if $n = 3$, whatever the counter shows. The counter starts at 0 and counts only heads cut from the body. Tamed, this 4-necked hydra dies at 81, each $\omega$ in its ordinal replaced by 3:
 $$\omega^{\omega+1} \;\to\; 3^{3+1} = 81$$
 
 Untamed, each head cut from the body raised $n$, and with it every later regrowth: the Hardy hierarchy. Tamed, regrowth stays at 3 and the counter only tallies: the slow-growing hierarchy, whose $G$ is not Graham's.
 $$H_{\alpha+1}(n) = H_\alpha(n+1) \qquad G_{\alpha+1}(3) = G_\alpha(3) + 1$$
-
-The same hydra, untamed and tamed:
 $$H_{\omega^{\omega+1}}(64) > G \qquad G_{\omega^{\omega+1}}(3) = 81$$
 
 [tutorial off]
-It plays itself, tamed, to show you.
+It plays itself, tamed.
 [wait]
 [cut 124]
 
@@ -282,21 +261,19 @@ Then nothing is left. The hydra that once carried the counter beyond Graham's nu
 [hydra 0(1)]
 [counter 0]
 [highlight 1 all]
-Tame the indexed hydra too. Its ordinal, $\psi(\Omega)$, has no $\omega$ to replace, so cut its indexed head first: it grows 3 new copies, each in the previous one's gap.
+Tame the indexed hydra too. With no $\omega$ in $\psi(\Omega)$ to replace, cut the indexed head first: it grows 3 new copies.
 [wait cut mark]
 
-The cut left the same tower of 4 $\omega$s as at $n = 3$. Replace each with 3:
+The cut left the same tower of 4 $\omega$s as at $n = 3$. Replace each with 3:
 $$\omega^{\omega^{\omega^{\omega}}} \;\to\; 3^{3^{3^{3}}} = 3^{7{,}625{,}597{,}484{,}987}$$
+That number has 3,638,334,640,025 digits. The tamed 4-necked hydra stopped at 81.
 
-That number has 3,638,334,640,025 digits. Tamed, the indexed hydra still holds out far longer than the 4-necked one.
-
-Yet its tower holds just 4 threes, nowhere near Graham's number. Even $3\uparrow\uparrow\uparrow 3$, short of $g_1$, is a tower of 7,625,597,484,987 threes.
+Its tower holds only 4 threes, nowhere near Graham's number: even $3\uparrow\uparrow\uparrow 3$, short of $g_1$, is a tower of 7,625,597,484,987 threes.
 
 [tutorial off]
 [counter off]
 [ordinal off]
 Tamed hydras grow slowly. However, you have an inkling that eventually, even with this slow growing rule, the tamed hydra will reach Graham's number again.
-
 
 ## Bachmann–Howard
 when: bho
