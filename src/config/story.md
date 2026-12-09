@@ -168,7 +168,9 @@ Your ally has learnt a new ability. It's eager to show you.
 [ordinal]
 First it takes a shape you remember: 4 necks, a counter of 64, and a battle that ended beyond Graham's number, $G = g_{64}$, a stack of 64 layers. Beneath it stands its ordinal.
 
-When a hydra with ordinal $\alpha$ plays itself from counter $n$, it dies at the counter $H_\alpha(n)$, the Hardy hierarchy. It cuts heads on the body first, each lowering $\alpha$ by 1 and raising $n$ by 1; each other cut trades a limit $\lambda$ for the smaller $\lambda[n]$:
+When a hydra with ordinal $\alpha$ plays itself from counter $n$, it dies at the counter $H_\alpha(n)$, the Hardy hierarchy.
+
+It cuts heads on the body first, each lowering $\alpha$ by 1 and raising $n$ by 1. Each other cut trades a limit $\lambda$ for the smaller $\lambda[n]$:
 $$H_0(n) = n \qquad H_{\alpha+1}(n) = H_\alpha(n+1) \qquad H_\lambda(n) = H_{\lambda[n]}(n)$$
 
 The battle you remember:
@@ -224,7 +226,7 @@ A plain cut copies sideways, onto the knot below, so a plain hydra never grows t
 [hydra 0(0(0)0)0(0(0)1)]
 [counter 64]
 [ordinal off]
-The plain 4-necked hydra returns beside the marked one, on the same body, the counter at 64. Cut any head of the plain one: its whole first battle plays out at once.
+The plain 4-necked hydra returns beside the marked one, on the same body, the counter at 64. Cut a head of the plain one: it replays its whole first battle at once.
 [wait fall]
 
 The plain hydra is gone, with every head it grew along the way. The counter stands where the first battle ended, drawn above: $H_{\omega^{\omega+1}}(64)$, 64 layers, beyond Graham's number.
@@ -235,7 +237,7 @@ Now cut the marked head at that counter. Its blue part, the knot with its tall n
 
 The hydra nests more than Graham's number copies of itself, each in the last one's gap, each with its own tall neck. They shrink into a spiral, far too many to draw.
 
-Deep in the spiral, too small to see, the innermost copy has the 4-necked shape: a knot with a tall neck and 1 head. In every other copy, that head's place holds all the copies inside it.
+Deep in the spiral, too small to see, the innermost copy has the 4-necked shape: a knot with a tall neck and 1 head. In each outer copy, that head's place holds all the copies inside it.
 
 1 head in that place carried the first battle beyond Graham's number, and 2 more heads there passed all those words. Here, those places hold whole hydras, one inside the next, more than $G$ deep.
 
@@ -250,7 +252,7 @@ A mark can carry 2 heads; the hydra draws that head, mark and neck, in rose. The
 [highlight 1 all]
 The blue part and the gold ring work as before: 2 new copies, each in the last one's gap.
 
-1 part of the rule shows only now. Each copy's lowest knot carries a mark 1 head smaller than the cut one, and so does the head in the last gap. With 1 head, 1 smaller was none. Cut the marked head.
+The rule has a last part, hidden until now. Each copy's lowest knot carries a mark 1 head smaller than the cut one, and so does the head in the last gap. With 1 head, 1 smaller was none. Cut the marked head.
 [wait cut mark]
 
 Each copy's lowest knot now carries a 1-head mark, a small head beside the knot, and so does the head in the last gap.
@@ -267,7 +269,7 @@ So nearly the whole hydra is blue, marked knots included. It grows 2 new copies,
 
 Along the arch, the hydra now repeats 3 times: the old one and 2 copies, each in the last one's gap, marked knots and all. A plain head fills the last gap.
 
-Once one of these marked knots loses every branch, it becomes a marked head itself, and cutting it nests again, down to the first plain knot below it.
+Once one of these marked knots loses every branch but its mark, it becomes a marked head itself, and cutting it nests again, down to the first plain knot below it.
 
 Every marked head follows one rule: reach down to the first knot with a smaller mark, or none. Copy everything on it but the cut head $n$ times, each in the last one's gap. Each copy's lowest knot and the last head get a mark 1 head smaller.
 
@@ -290,8 +292,8 @@ Unless you tame them. Fix the regrowth: every cut copies as if $n = 3$, whatever
 Tamed, the 4-necked hydra dies at 81. Replace every $\omega$ in its ordinal with 3:
 $$\omega^{\omega+1} \;\to\; 3^{3+1} = 81$$
 
-Untamed, a head cut from the body raised the $n$ that later cuts copy by: the Hardy hierarchy. Tamed, that $n$ stays 3 and the counter only tallies: the slow-growing hierarchy, whose $G$ is not Graham's.
-$$H_{\alpha+1}(n) = H_\alpha(n+1) \qquad G_{\alpha+1}(n) = G_\alpha(n) + 1$$
+Untamed, each head cut from the body raised $n$, and with it every later regrowth: the Hardy hierarchy. Tamed, regrowth stays at 3 and the counter only tallies: the slow-growing hierarchy, whose $G$ is not Graham's.
+$$H_{\alpha+1}(n) = H_\alpha(n+1) \qquad G_{\alpha+1}(3) = G_\alpha(3) + 1$$
 
 The same hydra, untamed and tamed:
 $$H_{\omega^{\omega+1}}(64) > G \qquad G_{\omega^{\omega+1}}(3) = 81$$
