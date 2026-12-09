@@ -160,10 +160,13 @@ It is friendly. You are unsure whether you will meet others.
 when: kirby-paris
 draft: yes
 
+[hydra 0(0)]
+Your ally has learnt a new ability. It's eager to show you.
+
 [hydra 0(0(0)0)]
 [counter 64]
 [ordinal]
-You remember this hydra: 4 necks, a counter of 64, and a battle that ended beyond Graham's number, $G = g_{64}$, a stack of 64 layers. Beneath it stands its ordinal.
+First it takes a shape you remember: 4 necks, a counter of 64, and a battle that ended beyond Graham's number, $G = g_{64}$, a stack of 64 layers. Beneath it stands its ordinal.
 
 Words can name more. Stack $G$ layers instead of 64, then as many layers as that result, and repeat:
 $$g_{G} \;\to\; g_{g_{G}} \;\to\; g_{g_{g_{G}}} \;\to\; \cdots \qquad (G \text{ steps})$$
@@ -177,7 +180,7 @@ $$\omega,\;\; \omega^{\omega},\;\; \omega^{\omega^{\omega}},\;\; \ldots \;\longr
 [tutorial]
 [hydra 0(1)]
 [counter 3]
-You meet another hydra, with 2 necks and 1 head. That head carries a mark, a small head growing from its own. Hydras without marks are plain.
+Now it shows you the ability: 2 necks and 1 head, and that head carries a mark, a small head growing from its own. Hydras without marks are plain.
 
 Its ordinal writes the mark as $\Omega$. The whole hydra, $\psi(\Omega)$, is exactly $\varepsilon_0$, past every plain hydra.
 
