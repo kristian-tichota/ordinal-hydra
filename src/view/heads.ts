@@ -23,6 +23,11 @@ const STEM = 1.6;
 const SPLAY = 1.8;
 const KNOT_UNIT = 2.6;
 const TURN = 1;
+const SPROUT_KNOT = 0.2;
+const SPROUT_WIDTH = 0.13;
+
+/** A head's label mini-hydra in head units: base offset toward the tip, stem length and width, knot radius, and mini head scale. */
+export const SPROUT = { tip: TIP / HEAD.unit, stem: STEM, width: SPROUT_WIDTH, knot: SPROUT_KNOT, mini: MINI } as const;
 
 /** Per-node sprites: knot discs, arrowheads with eyes and a ghost copy, and label mini-hydras. */
 export class Heads {
@@ -157,7 +162,8 @@ export class Heads {
       const fade = r <= SHOWN ? 0 : Math.min(1, (r - SHOWN) / FADE_SPAN);
       core.visible = fade > 0;
       core.alpha = fade;
-      const labelled = slots.kind[s] !== PLAIN && core.visible;
+      const labelled = slots.shownKind[s] !== PLAIN && slots.sprout[s] > 0 && core.visible;
+      const bud = Math.max(0, slots.sprout[s]);
       if (!slots.leaf[s]) {
         const ex = tangentX[s];
         const ey = tangentY[s];
@@ -178,7 +184,7 @@ export class Heads {
           const h = this.proxyAt[s] === frame ? this.proxy[s] : s;
           const turn = moods.face[h] - Math.atan2(tangentX[h], -tangentY[h]);
           const dir = Math.atan2(ex, -ey) + Math.PI / 2 + TURN * Math.atan2(Math.sin(turn), Math.cos(turn));
-          this.sprout(s, slots.kind[s], x[s] - ey * r, y[s] + ex * r, dir, r * swell * KNOT_UNIT, fade, moods.eye(h), moods.eyeX[h], moods.eyeY[h], moods.bob[h], hollow);
+          this.sprout(s, slots.shownKind[s], x[s] - ey * r, y[s] + ex * r, dir, r * swell * KNOT_UNIT * bud, fade, moods.eye(h), moods.eyeX[h], moods.eyeY[h], moods.bob[h], hollow);
         }
         continue;
       }
@@ -222,7 +228,7 @@ export class Heads {
       }
       if (labelled) {
         const ly = TIP * sc;
-        this.sprout(s, slots.kind[s], hx + fx * ly, hy + fy * ly, aim, r * swell * moods.size[s], fade, moods.eye(s), moods.eyeX[s], moods.eyeY[s], moods.bob[s], hollow);
+        this.sprout(s, slots.shownKind[s], hx + fx * ly, hy + fy * ly, aim, r * swell * moods.size[s] * bud, fade, moods.eye(s), moods.eyeX[s], moods.eyeY[s], moods.bob[s], hollow);
       }
     }
     for (let i = this.heads; i < this.shownHeads; i++) this.stem[i].visible = this.mini[i].visible = this.miniEyes[i].visible = false;
@@ -258,7 +264,7 @@ export class Heads {
     knot.alpha = fade;
     knot.tint = hollow > 0.45 ? this.bgTint : this.neckTint[s];
     knot.position.set(bx, by);
-    knot.scale.set((0.2 * unit) / DISC_RADIUS);
+    knot.scale.set((SPROUT_KNOT * unit) / DISC_RADIUS);
     const len = STEM * unit;
     const stemLen = hollow > 0.45 ? len * 0.72 : len;
     const sc = (MINI * unit) / HEAD.unit;
@@ -274,7 +280,7 @@ export class Heads {
       stem.visible = true;
       stem.alpha = fade;
       stem.tint = this.neckTint[s];
-      placeBar(stem, bx, by, a - Math.PI / 2, stemLen, 0.13 * unit);
+      placeBar(stem, bx, by, a - Math.PI / 2, stemLen, SPROUT_WIDTH * unit);
       const mini = this.mini[i];
       mini.visible = true;
       mini.alpha = fade;

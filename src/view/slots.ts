@@ -43,6 +43,10 @@ export class Slots {
   readonly vlen = new Float32Array(SLOTS);
   readonly turn = new Float64Array(SLOTS);
   readonly fresh = new Uint8Array(SLOTS);
+  /** The label drawn on a node and the growth of its mini-hydra, which shrinks away before the label changes. */
+  readonly shownKind = new Uint8Array(SLOTS);
+  readonly sprout = new Float32Array(SLOTS);
+  readonly vsprout = new Float32Array(SLOTS);
   /** The live slot a dying slot fuses into, or -1 to retract. */
   readonly into = new Int16Array(SLOTS).fill(-1);
   readonly intoKey = new Int32Array(SLOTS);
@@ -104,6 +108,11 @@ export class Slots {
       this.depth[s] = Math.min(DEPTHS - 1, buf.depth[i]);
       this.leaf[s] = buf.kids[i] === 0 && i > 0 ? 1 : 0;
       this.kind[s] = buf.kind[i];
+      if (this.born[s] === stamp) {
+        this.shownKind[s] = buf.kind[i];
+        this.sprout[s] = 1;
+        this.vsprout[s] = 0;
+      }
       this.restX[s] = buf.x[i];
       this.restY[s] = buf.y[i];
       this.angle[s] = buf.angle[i];

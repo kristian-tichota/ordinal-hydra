@@ -354,6 +354,13 @@ export class HydraView {
     popTint[i] = this.palette.head[this.slots.look[s] & 15];
   }
 
+  /** Removes every node but the body at once. */
+  prune(): void {
+    const slots = this.slots;
+    for (let s = 0; s < SLOTS; s++) if (slots.state[s] !== FREE && slots.parent[s] >= 0) slots.release(s);
+    this.drop();
+  }
+
   /** Scales how fast necks grow, shrink, and bend; 1 is the game's. */
   set pace(v: number) {
     this.motion.pace = v;
