@@ -192,14 +192,9 @@ export class HydraScene {
     this.markStage = stage;
   }
 
-  /** Tracks the hovered plain head during an awaited cut; pass NaN to clear. */
+  /** Tracks the hovered head an awaited cut may take; pass NaN to clear. */
   hover(x: number, y: number, aim: Aim): void {
-    if (!this.preview || aim !== "any" || Number.isNaN(x)) {
-      this.hoverHead = -1;
-      return;
-    }
-    const i = this.headAt(x, y);
-    this.hoverHead = i > 0 && this.nodes[i]?.label === 0 ? i : -1;
+    this.hoverHead = this.preview && aim !== "plain" && !Number.isNaN(x) ? this.aimAt(x, y, aim) : -1;
   }
 
   private unnest(): void {
@@ -210,7 +205,6 @@ export class HydraScene {
 
   /** Eases the zoom to factor over seconds, in log scale about the hydra's centre. */
   zoomTo(factor: number, seconds: number): void {
-    if (this.nest.active) return this.nest.rise(seconds);
     if (this.zoom === 1) this.center();
     this.from = this.zoom;
     this.to = factor;
@@ -218,9 +212,8 @@ export class HydraScene {
     this.t = 0;
   }
 
-  /** Eases over seconds to a zoom that frames the hydra's deepest heads in the middle; zooming back to 1 brings them home. */
+  /** Eases over seconds to a zoom that frames the hydra's deepest heads in the middle. */
   zoomTip(seconds: number): void {
-    if (this.nest.active) return this.nest.dive(seconds);
     const { view, buf, box } = this;
     let deep = 0;
     for (let i = 1; i < buf.count; i++) deep = Math.max(deep, buf.depth[i]!);
@@ -395,24 +388,27 @@ export class HydraScene {
     if (!root || !this.mapped || this.nest.active || this.view.world.alpha < 0.05) return;
     const idx = this.hoverHead >= 0 ? this.hoverHead : this.markLeaf !== null ? this.leafIndex(this.markLeaf) : -1;
     const stage: HighlightStage = this.hoverHead >= 0 ? "all" : this.markStage;
-    if (idx <= 0 || this.nodes[idx]?.label !== 0) return;
+    if (idx <= 0) return;
     const { view, buf, dark } = this;
     const hs = view.slotOf(idx);
     if (hs < 0) return;
     const parent = buf.parent[idx];
     const bare = parent === 0;
-    const anchor = bare ? -1 : buf.parent[parent];
+    const u = buf.kind[idx]! - 1;
+    let base = parent;
+    while (u >= 0 && buf.depth[base]! > 1 && buf.kind[base]! > u) base = buf.parent[base];
+    const anchor = bare || u >= 0 ? -1 : buf.parent[parent];
     const pulse = reducedMotion() ? 1 : 1 + 0.05 * Math.sin(this.time * 4.2);
 
     if (!bare && (stage === "copy" || stage === "all")) {
       const blue = dark ? mix(SOLARIZED.blue, 0xffffff, 0.25) : SOLARIZED.blue;
       const mark = this.inBranch;
       mark.fill(0, 0, buf.count);
-      mark[parent] = 1;
-      for (let k = parent + 1; k < buf.count; k++) if (k !== idx && mark[buf.parent[k]]) mark[k] = 1;
+      mark[base] = 1;
+      for (let k = base + 1; k < buf.count; k++) if (k !== idx && mark[buf.parent[k]]) mark[k] = 1;
       const fig = this.highlightFig;
       view.pose(fig);
-      for (let k = parent; k < buf.count; k++) {
+      for (let k = base; k < buf.count; k++) {
         if (!mark[k]) continue;
         const s = view.slotOf(k);
         if (s < 0) continue;
@@ -422,8 +418,8 @@ export class HydraScene {
         const ring = buf.kids[k] === 0 ? r * 1.48 + 3 : r + 4.5;
         const ps = view.slotOf(buf.parent[k]);
         if (ps >= 0) {
-          const alpha = k === parent ? (dark ? 0.34 : 0.26) : dark ? 0.44 : 0.36;
-          this.strokeNeck(fig, view.slotScreenX(ps), view.slotScreenY(ps), x, y, k === parent ? 10 : 12, blue, alpha);
+          const alpha = k === base ? (dark ? 0.34 : 0.26) : dark ? 0.44 : 0.36;
+          this.strokeNeck(fig, view.slotScreenX(ps), view.slotScreenY(ps), x, y, k === base ? 10 : 12, blue, alpha);
         }
         under.circle(x, y, ring + 5).fill({ color: blue, alpha: dark ? 0.28 : 0.18 });
         under.circle(x, y, ring).fill({ color: blue, alpha: dark ? 0.46 : 0.34 });
@@ -439,9 +435,11 @@ export class HydraScene {
     over.circle(hx, hy, hRing).stroke({ color: ROLE.foe, alpha: 0.95, width: 3 });
 
     if (stage !== "all") return;
-    if (bare) {
-      const w = this.setTag("+1", ROLE.hydra, SOLARIZED.base03);
-      const tx = this.pickTagX(idx, hx, hr * 1.48 + 14, w, true);
+    const copies = Math.min(copiesOf(this.law, this.n, root), STORY_LOOK.cutCap);
+    if (bare || u >= 0) {
+      if (!bare) over.circle(hx, hy, hRing + 6).stroke({ color: SOLARIZED.yellow, alpha: 0.95, width: 3.2 });
+      const w = bare ? this.setTag("+1", ROLE.hydra, SOLARIZED.base03) : this.setTag(`×${copies}`, SOLARIZED.yellow, SOLARIZED.base03);
+      const tx = this.pickTagX(idx, hx, hr * 1.48 + (bare ? 14 : 20), w, true);
       this.tag.position.set(tx, hy - hr * 0.35);
       return;
     }
@@ -453,7 +451,6 @@ export class HydraScene {
     const ringR = (ar + 7) * pulse;
     under.circle(ax, ay, ringR + 8).fill({ color: SOLARIZED.yellow, alpha: dark ? 0.32 : 0.24 });
     over.circle(ax, ay, ringR).stroke({ color: SOLARIZED.yellow, alpha: 0.95, width: 3.2 });
-    const copies = Math.min(copiesOf(this.law, this.n, root), STORY_LOOK.cutCap);
     const w = this.setTag(`×${copies}`, SOLARIZED.yellow, SOLARIZED.base03);
     const preferRight = anchor === 0 || buf.x[parent]! <= buf.x[anchor]! + 1;
     const ty = anchor === 0 ? ay + 2 : ay;
