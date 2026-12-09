@@ -194,7 +194,7 @@ export class HydraScene {
 
   /** Tracks the hovered head an awaited cut may take; pass NaN to clear. */
   hover(x: number, y: number, aim: Aim): void {
-    this.hoverHead = this.preview && aim !== "plain" && !Number.isNaN(x) ? this.aimAt(x, y, aim) : -1;
+    this.hoverHead = this.preview && !Number.isNaN(x) ? this.aimAt(x, y, aim) : -1;
   }
 
   private unnest(): void {
@@ -269,22 +269,17 @@ export class HydraScene {
   aimAt(x: number, y: number, aim: Aim): number {
     const i = this.headAt(x, y);
     if (i < 0 || aim === "any") return i;
-    const h = this.nodes[i]!;
-    if (aim === "mark") return h.label > 0 ? i : -1;
-    const branch = this.hydra ? chainTo(this.hydra, h.id)?.[1] : undefined;
-    return branch && maxLabel(branch) === 0 ? i : -1;
+    return this.nodes[i]!.label > 0 ? i : -1;
   }
 
-  /** Cuts the head under a screen point that an aim allows; a plain aim lets the unmarked branches fall. False when no such head is there. */
+  /** Cuts the head under a screen point that an aim allows; false when no such head is there. */
   cutAt(x: number, y: number, aim: Aim = "any"): boolean {
     const i = this.aimAt(x, y, aim);
-    if (i < 0) return false;
-    if (aim === "plain") return this.fall();
-    return this.cut(this.nodes[i]!.id);
+    return i >= 0 && this.cut(this.nodes[i]!.id);
   }
 
   /** Lets the unmarked branches fall at once; false when the stage cannot. */
-  protected fall(): boolean {
+  fall(): boolean {
     return false;
   }
 

@@ -4,8 +4,8 @@ import manuscript from "./story.md?raw";
 /** Regrowth law of a scene: the counter, the root heads, or a constant. */
 export type StoryLaw = "n" | "root" | number;
 
-/** Heads a reader's cut may take: any head, a marked head, or a head of an unmarked branch, which makes those branches fall at once. */
-export type Aim = "any" | "mark" | "plain";
+/** Heads a reader's cut may take: any head or a marked head. */
+export type Aim = "any" | "mark";
 
 /** Battle stop stages in order: beat index, counter value, tower, chain, arrows, layers. */
 export const MARKS = ["beat", "counter", "tower", "chain", "arrows", "layers"] as const;
@@ -29,6 +29,7 @@ export type Beat =
   | { readonly kind: "count"; readonly on: boolean }
   | { readonly kind: "highlight"; readonly leaf: number | null; readonly stage: HighlightStage }
   | { readonly kind: "cut"; readonly times: number }
+  | { readonly kind: "fall" }
   | { readonly kind: "wait"; readonly until: "click" | "cut"; readonly aim: Aim }
   | { readonly kind: "wait"; readonly until: "battle"; readonly mark: BattleMark | null }
   | { readonly kind: "hold"; readonly seconds: number }
@@ -140,11 +141,12 @@ function directive(body: string, line: number): Beat {
       if (stage !== "head" && stage !== "copy" && stage !== "all") fail(line, `unknown highlight "${stage}"`);
       return { kind: "highlight", leaf, stage };
     }
+    case "fall":
+      return { kind: "fall" };
     case "cut":
       return { kind: "cut", times: a === undefined ? 1 : Math.floor(number(a, line, 1)) };
     case "wait":
       if (a === "battle") return { kind: "wait", until: a, mark: b === undefined ? null : battleMark(b, args[2], line) };
-      if (a === "fall") return { kind: "wait", until: "cut", aim: "plain" };
       if (a !== undefined && a !== "cut") fail(line, `unknown wait "${a}"`);
       if (b !== undefined && b !== "mark") fail(line, `unknown cut "${b}"`);
       return { kind: "wait", until: a ?? "click", aim: b === "mark" ? "mark" : "any" };
