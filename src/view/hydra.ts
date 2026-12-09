@@ -361,6 +361,11 @@ export class HydraView {
     this.drop();
   }
 
+  /** Whether a changed label shrinks away and grows back instead of switching at once. */
+  set sprouting(on: boolean) {
+    this.motion.sprouting = on;
+  }
+
   /** Scales how fast necks grow, shrink, and bend; 1 is the game's. */
   set pace(v: number) {
     this.motion.pace = v;

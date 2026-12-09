@@ -251,10 +251,8 @@ export class StoryPlayer {
         this.gap = Math.max(STORY_LOOK.cutMin, this.gap * STORY_LOOK.cutRatio);
         this.timer += this.gap;
       }
-      this.stage.pace = Math.max(STORY_LOOK.pace, STORY_LOOK.cutGrow / this.gap);
       this.refresh();
       if (this.cutsLeft > 0) return;
-      this.stage.pace = STORY_LOOK.pace;
       this.wait = IDLE;
       this.advance();
     }
