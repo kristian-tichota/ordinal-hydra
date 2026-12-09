@@ -156,7 +156,8 @@ The counter stands beyond Graham's number.
 [counter off]
 It is friendly. You are unsure whether you will meet others.
 
-## Marks
+## Indices
+id: marks
 when: kirby-paris
 draft: yes
 
@@ -188,23 +189,23 @@ $$\omega,\;\; \omega^{\omega},\;\; \omega^{\omega^{\omega}},\;\; \ldots \;\longr
 [tutorial]
 [hydra 0(1)]
 [counter 3]
-Now it shows you the ability: 2 necks and 1 head, and that head carries a mark, a small head growing from its own. Hydras without marks are plain.
+Now it shows you the ability: 2 necks and 1 head, and that head carries an index, a small head growing from its own. Hydras without indices are plain.
 
-Its ordinal writes the marked head as $\Omega$. The whole hydra, $\psi(\Omega)$, is exactly $\varepsilon_0$, past every plain hydra.
+Its ordinal writes the indexed head as $\Omega$. The whole hydra, $\psi(\Omega)$, is exactly $\varepsilon_0$, past every plain hydra.
 
 [highlight 1 head]
-Here is the rule of a marked head. Suppose you cut it, in red. Its mark goes with it.
+Here is the rule of an indexed head. Suppose you cut it, in red. Its index goes with it.
 
 [highlight 1 copy]
-Look one step down to its knot. Remove the marked head, and keep everything else on that knot: here, just the knot and its neck, lit in blue. A gap stays where the marked head was.
+Look one step down to its knot. Remove the indexed head, and keep everything else on that knot: here, just the knot and its neck, lit in blue. A gap stays where the indexed head was.
 
 [highlight 1 all]
 Unlike a plain cut, the copies do not go one step lower. The blue part grows a new copy into the gap, ringed in gold with ×3. That copy has the same gap, and the next copy grows there.
 
-3 new copies grow, as the counter shows, each in the last one's gap. The blue part stays below and does not count. A plain head fills the last gap. Cut the marked head.
+3 new copies grow, as the counter shows, each in the last one's gap. The blue part stays below and does not count. A plain head fills the last gap. Cut the indexed head.
 [wait cut mark]
 
-The marked head is gone, and the hydra is plain: a single tall neck, 3 knots taller than before. The counter $n$ did not rise.
+The indexed head is gone, and the hydra is plain: a single tall neck, 3 knots taller than before. The counter $n$ did not rise.
 
 Its ordinal fell, as on every cut, to a tower of 4 $\omega$s, 1 more than the counter:
 $$\psi(\Omega) \;\to\; \omega^{\omega^{\omega^{\omega}}}$$
@@ -214,25 +215,25 @@ A larger counter builds a taller tower. Every plain hydra lies below some tower,
 [hydra 0(0(0)1)]
 [counter 2]
 [highlight 1 all]
-Now the marked head shares its knot with a tall neck. Everything on that knot but the marked head is blue, the tall neck too. Cut the marked head, at $n = 2$.
+Now the indexed head shares its knot with a tall neck. Everything on that knot but the indexed head is blue, the tall neck too. Cut the indexed head, at $n = 2$.
 [wait cut mark]
 
 The knot keeps its tall neck, and 2 new copies stand above it, each in the last one's gap, each with its own tall neck. A plain head fills the last gap.
 
-A plain cut copies sideways, onto the knot below, so a plain hydra never grows taller. A marked head copies into its own place, so each copy stands on the one before, and the counter sets how many.
+A plain cut copies sideways, onto the knot below, so a plain hydra never grows taller. An indexed head copies into its own place, so each copy stands on the one before, and the counter sets how many.
 
 [tutorial off]
 [tutorial]
 [hydra 0(0(0)0)0(0(0)1)]
 [counter 64]
 [ordinal off]
-The plain 4-necked hydra returns beside the marked one, on the same body, the counter at 64. You know how its battle ends.
+The plain 4-necked hydra returns beside the indexed one, on the same body, the counter at 64. You know how its battle ends.
 
 [fall]
 The plain hydra is gone. The counter stands where its battle ended, drawn above: $H_{\omega^{\omega+1}}(64)$, 64 layers, beyond Graham's number.
 
 [highlight 1 all]
-Now cut the marked head at that counter. Its blue part, the knot with its tall neck, grows that many new copies.
+Now cut the indexed head at that counter. Its blue part, the knot with its tall neck, grows that many new copies.
 [wait cut mark]
 
 The hydra nests more than Graham's number copies of itself, each in the last one's gap, each with its own tall neck. They shrink into a spiral, far too many to draw.
@@ -246,38 +247,38 @@ Deep in the spiral, too small to see, the innermost copy has the 4-necked shape:
 [hydra 0(0(0)2)]
 [counter 2]
 [ordinal]
-A mark can carry 2 heads; the hydra draws that head, mark and neck, in rose. The ordinal writes that head $\Omega_2$, where the head with a 1-head mark was $\Omega$.
+An index can carry 2 heads; the hydra draws that head, index and neck, in rose. The ordinal writes that head $\Omega_2$, its index as the subscript, where the head with a 1-head index was $\Omega = \Omega_1$.
 
 [ordinal off]
 [highlight 1 all]
 The blue part and the gold ring work as before: 2 new copies, each in the last one's gap.
 
-The rule has a last part, hidden until now. Each copy's lowest knot carries a mark 1 head smaller than the cut one, and so does the head in the last gap. With 1 head, 1 smaller was none. Cut the marked head.
+The rule has a last part, hidden until now. Each copy's lowest knot carries an index 1 head smaller than the cut one, and so does the head in the last gap. With 1 head, 1 smaller was none. Cut the indexed head.
 [wait cut mark]
 
-Each copy's lowest knot now carries a 1-head mark, a small head beside the knot, and so does the head in the last gap.
+Each copy's lowest knot now carries a 1-head index, a small head beside the knot, and so does the head in the last gap.
 
 [highlight 1 head]
-Now take that last head, in red. Its mark has 1 head, like the marks on the knots below it.
+Now take that last head, in red. Its index has 1 head, like the indices on the knots below it.
 
 [highlight 1 copy]
-Its blue part does not stop at its own knot. It reaches down past every knot whose mark has at least as many heads, to the first with fewer: here, the plain knot on the body.
+Its blue part does not stop at its own knot. It reaches down past every knot whose index has at least as many heads, to the first with fewer: here, the plain knot on the body.
 
 [highlight 1 all]
-So nearly the whole hydra is blue, marked knots included. It grows 2 new copies, each in the last one's gap, ringed in gold. Cut the marked head.
+So nearly the whole hydra is blue, indexed knots included. It grows 2 new copies, each in the last one's gap, ringed in gold. Cut the indexed head.
 [wait cut mark]
 
-Along the arch, the hydra now repeats 3 times: the old one and 2 copies, each in the last one's gap, marked knots and all. A plain head fills the last gap.
+Along the arch, the hydra now repeats 3 times: the old one and 2 copies, each in the last one's gap, indexed knots and all. A plain head fills the last gap.
 
-Once one of these marked knots loses every branch but its mark, it becomes a marked head itself, and cutting it nests again, down to the first plain knot below it.
+Once one of these indexed knots loses every branch but its index, it becomes an indexed head itself, and cutting it nests again, down to the first plain knot below it.
 
-Every marked head follows one rule: reach down to the first knot with a smaller mark, or none. Copy everything on it but the cut head $n$ times, each in the last one's gap. Each copy's lowest knot and the last head get a mark 1 head smaller.
+Every indexed head follows one rule: reach down to the first knot with a smaller index, or none. Copy everything on it but the cut head $n$ times, each in the last one's gap. Each copy's lowest knot and the last head get an index 1 head smaller.
 
 [tutorial off]
 [counter off]
 You recall a theorem of Kirby and Paris. First-order Peano Arithmetic proves, for each plain hydra on its own, that it dies. It cannot prove that every plain hydra dies.
 
-Marked hydras lie far beyond it. Even with 1-head marks, proving that every hydra dies needs more than the theory $\mathsf{ID}_1$ of inductive definitions, and each extra head on a mark needs a stronger theory still. Yet every one of them dies.
+Indexed hydras lie far beyond it. Even with 1-head indices, proving that every hydra dies needs more than the theory $\mathsf{ID}_1$ of inductive definitions, and each extra head on an index needs a stronger theory still. Yet every one of them dies.
 
 Powers, towers, arrows, $g_{g_G}$: every way of writing numbers you have met falls behind these hydras. From here on, only hydras measure hydras.
 
@@ -309,13 +310,13 @@ Then nothing is left. The hydra that once carried the counter beyond Graham's nu
 [hydra 0(1)]
 [counter 0]
 [highlight 1 all]
-Tame the marked hydra too. Its ordinal, $\psi(\Omega)$, has no $\omega$ to replace, so cut its marked head first: it grows 3 new copies, each in the last one's gap.
+Tame the indexed hydra too. Its ordinal, $\psi(\Omega)$, has no $\omega$ to replace, so cut its indexed head first: it grows 3 new copies, each in the last one's gap.
 [wait cut mark]
 
 The cut left the same tower of 4 $\omega$s as at $n = 3$. Replace each with 3:
 $$\omega^{\omega^{\omega^{\omega}}} \;\to\; 3^{3^{3^{3}}} = 3^{7{,}625{,}597{,}484{,}987}$$
 
-That number has 3,638,334,640,025 digits. Tamed, the marked hydra still holds out far longer than the 4-necked one.
+That number has 3,638,334,640,025 digits. Tamed, the indexed hydra still holds out far longer than the 4-necked one.
 
 Yet its tower holds just 4 threes, nowhere near Graham's number. Even $3\uparrow\uparrow\uparrow 3$, short of $g_1$, is a tower of 7,625,597,484,987 threes.
 
