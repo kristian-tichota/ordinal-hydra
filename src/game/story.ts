@@ -109,7 +109,7 @@ function lesson(e: StoryEntry, from: number, to: number): Lesson {
   const at: { root: Hy | null; n: number; counter: boolean; law: StoryLaw; ordinal: boolean; count: boolean; battle: Beat | null } = { root: null, n: 0, counter: false, law: "n", ordinal: false, count: false, battle: null };
   const cutOnce = (): void => {
     const hit = at.root && strike(at.root, Math.min(at.n, STORY_LOOK.cutCap), standardHead(at.root), regrowthOf(at.law));
-    if (hit) [at.root, at.n] = [hit.hydra, hit.n];
+    if (hit) [at.root, at.n] = [hit.hydra, hit.cut ? at.n : at.n + 1];
   };
   const scene = (b: Beat): void => {
     if (b.kind === "hydra") [at.root, at.battle] = [parse(b.spec), null];
