@@ -21,7 +21,7 @@ const CLOSE_S = 0.6;
 const ENTER_S = 0.6;
 const ON = "story-on";
 const GO_ON = "Click or press Enter to continue";
-const CUT_HINT: Record<Aim, string> = { any: "Click a head to cut it", mark: "Click the marked head to cut it", plain: "Click a head on a branch without marks to cut it" };
+const CUT_HINT: Record<Aim, string> = { any: "Click a head to cut it", mark: "Click the marked head to cut it" };
 const STOP = /[.!?…]/;
 const PAUSE = /[,;:—]/;
 const TYPE_STEP_S = 0.055;
@@ -333,6 +333,9 @@ export class StoryPlayer {
           break;
         case "highlight":
           this.stage.highlight(b.leaf, b.stage);
+          break;
+        case "fall":
+          this.stage.fall();
           break;
         case "cut":
           this.cutsLeft = b.times;

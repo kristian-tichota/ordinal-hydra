@@ -33,7 +33,7 @@ Gates: `start` (the opening), `markup`, `boost`, `challenge`, `manifold`, `aleph
 | `[highlight 2 copy]`, `[highlight off]` | Highlights a head's regrowth rule (1-based leaf, optional `head`/`copy`/`all`) or clears it. On a marked head, the copied part reaches down to the first knot with a smaller mark, and the gold ring circles the head's own place. Once `[highlight]` has appeared, `[wait cut]` and `[wait cut mark]` preview the heads they may take on hover. |
 | `[cut 12]` | Cuts 12 heads in the standard order, each faster than the last. Regrowth on the stage stops at 64 copies; a lone one-head mark cut past that nests without end instead, copy after copy, each smaller, vanishing at a point. |
 | `[wait]`, `[wait cut]`, `[wait cut mark]` | Waits for a click, or for the reader to cut a head or a marked head. |
-| `[wait fall]` | Waits for the reader to cut a head of an unmarked branch; those branches then fall at once. The counter becomes the one they die at, drawn as powers of ten above the hydra; marked branches stay. |
+| `[fall]` | The unmarked branches fall at once. The counter becomes the one they die at, drawn as powers of ten above the hydra; marked branches stay. |
 | `[wait battle tower]`, `[wait battle]` | Lets the battle run until its counter or beat index first reaches a mark, then stands it still until the next click; `[wait battle]` waits until it shows its final counter. Marks: `beat 4`, `counter 128`, `tower`, `chain`, `arrows 10`, `layers 2`. |
 | `[hold 2]` | Waits 2 seconds after the paragraph has appeared. |
 | `[zoom 0.01 20]`, `[zoom tip 5]` | Zooms to 1 % over 20 seconds about the hydra's centre, or over 5 seconds onto its deepest heads; `[zoom 1]` returns. |

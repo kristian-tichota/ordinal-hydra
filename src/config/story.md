@@ -226,10 +226,10 @@ A plain cut copies sideways, onto the knot below, so a plain hydra never grows t
 [hydra 0(0(0)0)0(0(0)1)]
 [counter 64]
 [ordinal off]
-The plain 4-necked hydra returns beside the marked one, on the same body, the counter at 64. Cut a head of the plain one: it replays its whole first battle at once.
-[wait fall]
+The plain 4-necked hydra returns beside the marked one, on the same body, the counter at 64. You know how its battle ends.
 
-The plain hydra is gone, with every head it grew along the way. The counter stands where the first battle ended, drawn above: $H_{\omega^{\omega+1}}(64)$, 64 layers, beyond Graham's number.
+[fall]
+The plain hydra is gone. The counter stands where its battle ended, drawn above: $H_{\omega^{\omega+1}}(64)$, 64 layers, beyond Graham's number.
 
 [highlight 1 all]
 Now cut the marked head at that counter. Its blue part, the knot with its tall neck, grows that many new copies.
