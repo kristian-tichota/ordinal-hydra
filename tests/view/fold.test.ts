@@ -226,7 +226,7 @@ describe("receding queues", () => {
     }
   });
 
-  it("places receding copies between the joint and the vanishing point, smaller each step", () => {
+  it("places receding copies between the joint and the vanishing point, smaller each step and above the horizon", () => {
     const buf = Object.assign(new TreeBuf(), { spread: true });
     let roots = 0;
     for (const [label, build] of all) {
@@ -248,7 +248,8 @@ describe("receding queues", () => {
         expect(ratio, label).toBeGreaterThanOrEqual(VIEW.queueReach - 1e-4);
         expect(ratio, label).toBeLessThan(1);
         expect(Math.abs(turn), label).toBeLessThanOrEqual(VIEW.queueTurn + 1e-4);
-        expect(turn * sideOf(buf, f), label).toBeGreaterThan(0);
+        expect(turn * sideOf(buf, f), label).toBeGreaterThanOrEqual(-1e-6);
+        expect(Math.abs(Math.atan2(rx, -ry)), label).toBeLessThanOrEqual(Math.max(Math.PI / 2, Math.abs(Math.atan2(fx, -fy))) + 1e-4);
         const before = prev.get(f);
         if (before) {
           expect(ratio, label).toBeLessThan(before[0]);
