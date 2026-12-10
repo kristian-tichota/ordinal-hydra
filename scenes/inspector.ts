@@ -62,7 +62,11 @@ export class Inspector {
     const p = this.app.place();
     const key = p ? `${p.entry.id}/${p.scene.id}/${this.tab}` : "";
     if ((full || key !== this.shown) && this.shown.endsWith(`/${this.tab}`) && !this.typed && this.typing()) {
-      if (!this.waiting) this.pane.addEventListener("focusout", () => this.afterClick(() => ((this.waiting = false), this.render(true))), { once: true });
+      if (!this.waiting) {
+        const go = (): void => this.afterClick(() => this.waiting && ((this.waiting = false), this.render(true)));
+        this.pane.addEventListener("focusout", go, { once: true });
+        const poll = window.setInterval(() => (!this.waiting ? clearInterval(poll) : !this.typing() && (clearInterval(poll), go())), 400);
+      }
       this.waiting = true;
       return this.highlight();
     }
@@ -92,7 +96,7 @@ export class Inspector {
     requestAnimationFrame(() => this.highlight());
   }
 
-  /** Runs fn after a pointer press in progress ends, so a rebuild never swallows the click. */
+  /** Runs fn once a pointer press ends, so a rebuild never swallows a click. */
   private afterClick(fn: () => void): void {
     if (!this.pressed) return void setTimeout(fn);
     window.addEventListener("pointerup", () => setTimeout(fn), { once: true, capture: true });
@@ -158,6 +162,7 @@ export class Inspector {
   }
 
   async settle(e: EntryInfo, c: SceneInfo, on: boolean): Promise<void> {
+    if (this.drafts.sources.has(this.app.sceneKey(e, c))) return toast("Apply or cancel the scene's story-file text first");
     const result = await this.app.applyBoth(e.file, (text, a) => {
       const scene = a.entries.find((x) => x.id === e.id)?.scenes.find((x) => x.id === c.id);
       return scene ? settle(text, scene.lines[0], scene.title, on, scene.implicit) : null;
@@ -202,7 +207,7 @@ export class Inspector {
     }
 
     const key = app.sceneKey(e, c);
-    for (const [k, d] of this.drafts.detached(app.analysis, e.id, (id) => this.itemAt(id))) this.pane.append(detachedBox(this.drafts, k, d, () => (app.renderTop(), this.render(true))));
+    for (const [k, d] of this.drafts.detached(app.analysis, e.id, (entry, text) => this.textCount(entry, text) > 0)) this.pane.append(detachedBox(this.drafts, k, d, () => (app.renderTop(), this.render(true))));
     this.pane.append(noteField(app, key, "Note on this scene"));
 
     if (this.source === key && !preview) return this.renderSource(e, c);
@@ -255,6 +260,12 @@ export class Inspector {
     return item ? [item.lines[0], item.lines[1]] : null;
   }
 
+  /** Counts the text items of an entry that show a text. */
+  private textCount(entry: string, text: string): number {
+    const steps = this.app.analysis.entries.find((x) => x.id === entry)?.scenes.flatMap((c) => c.steps) ?? [];
+    return steps.reduce((n, s) => n + s.items.filter((i) => i.kind === "text" && shown(i) === text).length, 0);
+  }
+
   /** Finds a field's paragraph by its text: under its key, else the entry's only match. */
   private locate(e: EntryInfo, id: string, held: string): string | null {
     const at = this.itemAt(id);
@@ -275,13 +286,14 @@ export class Inspector {
 
   private textField(e: EntryInfo, c: SceneInfo, key: string, item: Item, locked: boolean, noteRef: { key: string }): HTMLElement {
     const app = this.app;
-    const mine = this.drafts.field(key, item);
+    const mine = this.drafts.field(key, item, e.id, this.textCount(e.id, shown(item)) === 1);
     let draftId = mine?.[0] ?? null;
     const draft = mine?.[1];
     const t = Object.assign(h("textarea", "text-field"), { value: draft?.typed ?? shown(item), rows: 1, spellcheck: true, readOnly: locked });
     const token = ++this.tokens;
     let id = key;
     let held = shown(item);
+    let anchor = noteRef.key.slice(app.sceneKey(e, c).length + 1);
     t.dataset["key"] = id;
     const note = h("div", "error");
     const show = (reason: "structure" | "blocked" | null, error = ""): void => {
@@ -309,15 +321,15 @@ export class Inspector {
       if (draftId) this.drafts.fields.delete(draftId);
       draftId = null;
       id = t.dataset["key"] = found;
-      const before = this.anchorAt(e, id);
       this.typed = true;
       app.edit(e.file, splice(app.work[e.file] ?? "", range, lines), id);
       this.typed = false;
       held = lines.map((l) => l.trim()).join("\n");
       const after = this.anchorAt(e, id);
-      if (before && after && before !== after) {
-        app.moveNote(`${app.sceneKey(e, c)}@${before}`, `${app.sceneKey(e, c)}@${after}`, true);
+      if (after && after !== anchor) {
+        app.moveNote(`${app.sceneKey(e, c)}@${anchor}`, `${app.sceneKey(e, c)}@${after}`, true);
         noteRef.key = `${app.sceneKey(e, c)}@${after}`;
+        anchor = after;
       }
       const broken = app.broken.includes(e.file);
       this.breaker = broken ? { token, range: [range[0], range[0] + lines.length] } : null;
@@ -367,7 +379,7 @@ export class Inspector {
         chip.replaceChildren(plain);
       };
       let done = false;
-      /** Applies the instruction once; false, with the error shown, when it would break the story text. */
+      /** Applies the instruction once; false when it would break the story text. */
       const commit = (): boolean => {
         const v = input.value.trim();
         if (done || v === plain) return true;

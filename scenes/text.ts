@@ -109,23 +109,18 @@ export function mergeScenes(base: string, disk: string, work: string, ranges: re
     if ((d === null && w !== null && w !== b) || (w === null && d !== null && d !== b)) return null;
   }
   const [from, r] = sw !== sb ? [work, rw] : [disk, rd];
+  const moved = sd !== sb || sw !== sb;
   const outside: string[] = [];
   const both: string[] = [];
   let text = from;
   for (const [k, range] of [...r].sort((x, y) => y[1][0] - x[1][0])) {
     const [b, d, w] = [scene(base, rb, k), scene(disk, rd, k), scene(work, rw, k)];
     let pick = d ?? w!;
-    if (b !== null && d !== null && w !== null) {
-      if (w === b || w === d) pick = d;
-      else if (d === b) pick = w;
-      else {
-        pick = w;
-        both.push(k);
-      }
-    } else if (w !== null && (d === null || (b === null && d !== w))) {
+    if (d !== null && w !== null && d !== w && w !== b) {
+      if (d !== b && (moved || b === null)) return null;
       pick = w;
-      if (d !== null) both.push(k);
-    }
+      if (d !== b) both.push(k);
+    } else if (d === null) pick = w!;
     if (d !== null && d !== b && pick === d && w !== d) outside.push(k);
     text = splice(text, range, lines(pick));
   }
