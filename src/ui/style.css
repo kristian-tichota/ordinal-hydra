@@ -853,19 +853,20 @@ button.menu[aria-expanded="true"] {
   content: "";
   position: absolute;
   top: 50%;
-  right: 3px;
-  width: 5px;
-  height: 5px;
-  margin-top: -2.5px;
+  left: calc(100% + 10px);
+  width: 9px;
+  height: 9px;
+  margin-top: -4.5px;
   border-radius: 50%;
   background: var(--act);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--act) 25%, transparent);
   animation: breathe 2.4s ease-in-out infinite;
 }
 
 @keyframes breathe {
   50% {
-    opacity: 0.3;
-    transform: scale(0.7);
+    opacity: 0.55;
+    transform: scale(0.75);
   }
 }
 
