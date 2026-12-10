@@ -1,0 +1,154 @@
+import type { FileName } from "./bridge";
+import { ago, button, h, put, toast } from "./dom";
+import type { App } from "./main";
+import type { Version } from "./store";
+import { server } from "./store";
+import { GROUPS, MODULE_NAMES } from "./tunables";
+
+/** Shows the step reference, the scene, and the save state in the top bar. */
+export function renderTop(app: App, where: HTMLElement, saveState: HTMLElement): void {
+  const p = app.place();
+  where.replaceChildren();
+  if (p) {
+    const ref = h("span", "ref", app.ref(p));
+    ref.title = "Copy the step reference";
+    ref.addEventListener("click", () => {
+      void navigator.clipboard?.writeText(app.ref(p));
+      toast(`Copied “${app.ref(p)}”`);
+    });
+    const mods = p.scene.modules.map((m) => MODULE_NAMES[m]).join(", ");
+    put(where, ref, h("span", "ref-scene", p.scene.title), mods ? h("span", "tag prog", `◆ ${mods}`) : h("span", "tag", "standard"), p.scene.settled ? h("span", "tag", "✓ settled") : null);
+  }
+  saveState.replaceChildren();
+  const conflicts = [...app.conflict].map((f) => put(h("span", "dirty", `${f} changed on disk `), button("Load it", () => app.takeDisk(f), "", "Drop the edits here and load the disk version")));
+  if (app.dirty()) put(saveState, ...conflicts, h("span", "dirty", "Unsaved changes"), button("Save", () => void app.save(), "primary", "Save to the story files (Ctrl+S)"));
+  else put(saveState, ...conflicts, h("span", "saved", "Saved"));
+}
+
+/** Lists each entry and its scenes with their marks, and the legend. */
+export function renderList(app: App, list: HTMLElement): void {
+  const view = app.view();
+  const p = app.place();
+  list.replaceChildren();
+  for (const e of view.entries) {
+    const head = put(h("div", "entry-head"), e.title);
+    if (e.file === "story.local.md") put(head, h("span", "tag", "local"));
+    if (e.draft) put(head, h("span", "tag", "draft"));
+    list.append(head);
+    e.scenes.forEach((c, j) => {
+      const row = h("div", "scene-row");
+      if (p && p.entry.id === e.id && p.scene.id === c.id) row.classList.add("cur");
+      if (c.settled) row.classList.add("settled");
+      if (c.modules.length > 0) row.classList.add("prog");
+      const tick = button("✓", () => void app.inspector.settle(e, c, !c.settled), `settle${c.settled ? " yes" : ""}`, c.settled ? "Settled; click to reopen" : "Open; click to mark settled");
+      const marks = h("span", "scene-marks");
+      if (app.changed(e, c)) put(marks, Object.assign(h("span", "dot"), { title: "Changed since last viewed" }));
+      if (app.notes[app.sceneKey(e, c)]?.text || Object.keys(app.notes[app.sceneKey(e, c)]?.steps ?? {}).length > 0) put(marks, Object.assign(h("span", "", "✎"), { title: "Has notes" }));
+      const props = app.proposals.filter((x) => x.entry === e.id && x.scene === c.id).length;
+      if (props > 0) put(marks, Object.assign(h("span", "tag", `${props} proposal${props > 1 ? "s" : ""}`), { title: "Proposals for this scene" }));
+      if (c.modules.length > 0) put(marks, Object.assign(h("span", "mark-prog", "◆"), { title: `Programmatic: ${c.modules.map((m) => MODULE_NAMES[m]).join(", ")}` }));
+      put(row, tick, h("span", "scene-no", String(j + 1)), h("span", "scene-title", c.title), marks);
+      row.title = `${c.title} · ${c.steps.length} steps`;
+      row.addEventListener("click", () => c.steps[0] && app.go(e.id, c.steps[0].index));
+      list.append(row);
+    });
+  }
+  const legend = put(
+    h("div", "legend"),
+    put(h("div"), h("b", "", "◆ Programmatic"), " scenes run bespoke animation code with parameters to tune."),
+    put(h("div"), h("b", "", "Standard"), " scenes use only the story file's standard instructions over the game's hydra."),
+    put(h("div"), h("b", "", "✓ Settled"), " scenes are final; open scenes may change."),
+    put(h("div"), h("b", "", "● Blue dot"), ": changed since last viewed."),
+  );
+  list.append(legend);
+}
+
+/** Shows one segment per step of the entry, scenes apart. */
+export function renderStrip(app: App, strip: HTMLElement, count: HTMLElement): void {
+  const p = app.place();
+  strip.replaceChildren();
+  if (!p) return;
+  for (const [j, c] of p.entry.scenes.entries()) {
+    for (const [k, s] of c.steps.entries()) {
+      const seg = h("button", "seg");
+      if (s.index < app.pos.step) seg.classList.add("past");
+      if (s.index === p.step.index) seg.classList.add("cur");
+      if (s.modules.length > 0) seg.classList.add("prog");
+      if (k === 0 && j > 0) seg.classList.add("scene-start");
+      const first = s.items.find((i) => i.kind === "text")?.source.replace(/\s+/g, " ").slice(0, 60) ?? "";
+      seg.title = `${p.entry.title} ${j + 1}.${k + 1} · ${c.title}${first ? `\n${first}…` : ""}`;
+      seg.addEventListener("click", () => app.go(p.entry.id, s.index));
+      strip.append(seg);
+    }
+  }
+  count.textContent = `${p.sceneNo}.${p.stepNo}`;
+}
+
+/** Shows the proposal banner while one plays and the end banner. */
+export function renderBanners(app: App, banner: HTMLElement, endBanner: HTMLElement): void {
+  const pv = app.preview;
+  banner.hidden = !pv;
+  if (pv) {
+    banner.replaceChildren(
+      h("span", "", `Proposal “${pv.proposal.name}”`),
+      button("Adopt", () => void app.adopt(pv.proposal), "primary", "Write this version into the story file"),
+      button("Back to current", () => app.endPreview(), "", "Play the story file's version again"),
+    );
+  }
+  const e = app.entry();
+  endBanner.replaceChildren(
+    h("span", "", "End of the entry"),
+    button("Replay entry", () => e && app.go(e.id, 0)),
+    button("Replay last step", () => e && app.go(e.id, e.steps - 1)),
+  );
+}
+
+/** Lists earlier saved versions of each story file; Load puts one into the editor. */
+export function versionsPop(app: App, pop: HTMLElement, lists: readonly (readonly [FileName, Version[]])[], close: () => void): void {
+  for (const [f, list] of lists) {
+    if (app.base[f] === null) continue;
+    pop.append(h("h3", "", f === "story.md" ? "Story (public)" : "Local drafts"));
+    if (list.length === 0) pop.append(h("div", "hint", "No earlier versions yet. Each save keeps the version it replaces."));
+    for (const v of list.slice(0, 60)) {
+      const when = new Date(v.time);
+      const row = put(h("div", "version"), h("span", "", `${when.toLocaleString()} · ${ago(v.time)}`));
+      row.append(
+        button(
+          "Load",
+          async () => {
+            const text = await server.version(f, v.id);
+            close();
+            app.edit(f, text, false);
+            app.seek();
+            toast("Loaded the earlier version; Save keeps it");
+          },
+          "",
+          "Load this version into the editor; Save writes it to the file",
+        ),
+      );
+      pop.append(row);
+    }
+  }
+}
+
+/** Lists the keys and explains step references and parameters. */
+export function helpPop(pop: HTMLElement): void {
+  pop.append(h("h3", "", "Keys"));
+  const keys = h("div", "keys");
+  const rows: [string, string][] = [
+    ["Space, Enter", "Continue the story (as in the game)"],
+    ["P", "Play or pause"],
+    ["← →", "Previous or next step"],
+    ["Shift ← →", "Previous or next scene"],
+    ["R", "Replay the step"],
+    ["A", "Auto: continue and cut by itself"],
+    ["[ ]", "Slower or faster"],
+    ["F", "Full view at game size"],
+    ["L", "Fold or unfold the scene list"],
+    ["Ctrl S", "Save"],
+    ["Esc", "Inside the preview: Skip, as in the game"],
+  ];
+  for (const [k, v] of rows) put(keys, h("kbd", "", k), h("span", "", v));
+  pop.append(keys, h("h3", "", "Step references"), h("div", "hint", "“Intro 7.3” is step 3 of scene 7 of the Intro. The address bar keeps it, so a reload returns to the same step."));
+  pop.append(h("h3", "", "Parameters"), h("div", "hint", `Programmatic scenes expose their animation parameters in the Parameters tab: ${GROUPS.filter((g) => g.modules.length > 0).map((g) => g.title).join(", ")}.`));
+}

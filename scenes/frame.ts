@@ -16,7 +16,7 @@ const BUDGET_MS = 24;
 const SETTLE_S = 3;
 const AUTO_S = 2;
 const SOUND_LEVEL = 2;
-const TOOL_KEYS = new Set(["ArrowLeft", "ArrowRight", "KeyP", "KeyR", "KeyA", "KeyF", "BracketLeft", "BracketRight"]);
+const TOOL_KEYS = new Set(["ArrowLeft", "ArrowRight", "KeyP", "KeyR", "KeyA", "KeyF", "KeyL", "BracketLeft", "BracketRight"]);
 const LOOKS: Record<string, object> = { STORY_LOOK, NEST_LOOK, SOLO_LOOK, TOWER_LOOK };
 
 const nextFrame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => r()));

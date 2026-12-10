@@ -38,6 +38,8 @@ export const ICON = {
   soundOff: svg('<path d="M2 6h3l4-3.5v11L5 10H2z"/><path d="M10.5 5.5l1-1L13 6l1.5-1.5 1 1L14 7l1.5 1.5-1 1L13 8l-1.5 1.5-1-1L12 7z"/>'),
   moon: svg('<path d="M13 10.5A6 6 0 0 1 5.5 3a6 6 0 1 0 7.5 7.5z"/>'),
   sun: svg('<circle cx="8" cy="8" r="3"/><path d="M7.3 0h1.4v2.5H7.3zM7.3 13.5h1.4V16H7.3zM0 7.3h2.5v1.4H0zM13.5 7.3H16v1.4h-2.5zM2.2 3.2l1-1 1.8 1.8-1 1zM11 12l1-1 1.8 1.8-1 1zM11 4l1.8-1.8 1 1L12 5zM2.2 12.8 4 11l1 1-1.8 1.8z"/>'),
+  fold: svg('<path d="M2 2h2v12H2zM12.5 3.5 8 8l4.5 4.5-1.4 1.4L5.2 8l5.9-5.9z"/>'),
+  unfold: svg('<path d="M2 2h2v12H2zM6.5 3.5 11 8l-4.5 4.5 1.4 1.4L13.8 8 7.9 2.1z"/>'),
   note: svg('<path d="M3 2h10v8l-4 4H3zM9 10v3l3-3z"/>'),
 };
 
