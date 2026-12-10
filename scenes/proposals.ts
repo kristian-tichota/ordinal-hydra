@@ -36,7 +36,8 @@ export abstract class Proposing extends Workspace {
     if (errors === null) return toast("The scene of this proposal no longer exists");
     if (errors.length > 0) return void alert(`This proposal does not play; the story text would have errors:\n${errors.map(readable).join("\n")}`);
     this.preview = this.previewOf(p);
-    const c = this.preview?.analysis.entries.find((x) => x.id === p.entry)?.scenes.find((x) => x.id === p.scene);
+    const j = this.analysis.entries.find((x) => x.id === p.entry)?.scenes.findIndex((x) => x.id === p.scene) ?? 0;
+    const c = this.preview?.analysis.entries.find((x) => x.id === p.entry)?.scenes[j];
     this.go(p.entry, c?.steps[0]?.index ?? 0);
   }
 
