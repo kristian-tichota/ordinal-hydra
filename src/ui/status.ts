@@ -1,7 +1,7 @@
 import { BASELESS, CORE, INCREMENTY_UPGRADES } from "../config";
-import { canManifold, incrementyAvailable } from "../game/actions";
+import { canBoost, canManifold, incrementyAvailable } from "../game/actions";
 import { slowCounterOpen } from "../game/playground";
-import { base, boostCost, canMarkup, challengeGoal, clockSpeed, hadFunction, inChal, inVerse, incrementyUnlocked, markupGain, markupMult, passiveOp, psiMode, psiStepRate, shiftAllowed, shiftCost } from "../game/rules";
+import { base, boostBulk, boostCost, boostStageCost, canMarkup, challengeGoal, clockSpeed, hadFunction, inChal, inVerse, incrementyUnlocked, markupGain, markupMult, passiveOp, psiMode, psiStepRate, shiftAllowed, shiftCost } from "../game/rules";
 import Decimal from "break_eternity.js";
 import type { State } from "../game/state";
 import { hardy, slow, strengthHtml } from "../math/battle";
@@ -15,6 +15,8 @@ import { challengeName, duration, fmt } from "./format";
 export interface Goal {
   name: string;
   cost: number;
+  start?: number;
+  met?: number;
 }
 
 /** Whether the player has reached Markup, a Factor Shift, or Factor Boosts. */
@@ -30,8 +32,17 @@ export function nextGoal(s: State): Goal | null {
     return Number.isFinite(cost) ? { name: challengeName(s.challenge), cost } : null;
   }
   if (shiftAllowed(s) && Number.isFinite(shiftCost(s))) return { name: "Factor Shift", cost: shiftCost(s) };
-  if (s.boostUnlocked) return { name: "Factor Boost", cost: boostCost(s) };
-  return null;
+  if (!s.boostUnlocked) return null;
+  const met = boostStages(s);
+  if (met === 0) return { name: "Factor Boost", cost: boostCost(s) };
+  const start = boostStageCost(s, met - 1);
+  const next = boostStageCost(s, met);
+  return Number.isFinite(next) ? { name: "Factor Boost", cost: next, start, met } : { name: "Factor Boost", cost: start, met };
+}
+
+/** Returns the bulk Factor Boost stages a press meets, 0 unless a boost is ready and can bulk. */
+export function boostStages(s: State): number {
+  return canBoost(s) && Number.isFinite(boostStageCost(s, 1)) ? boostBulk(s) : 0;
 }
 
 /** Returns the smallest ordinal whose Markup reaches cost, as html. */
@@ -74,10 +85,11 @@ export function counterHtml(s: State, shown: number): [string, string] {
   return [`${f}<sub>${toHtml(ordinal, 4)}</sub>(${b})${eq}`, `${f}<sub>${toHtml(ordinal, 2, 2)}</sub>(${b})${eq}`];
 }
 
-/** Returns progress toward cost in [0, 1] on a logarithmic scale, counting pending Markup OP. */
-export function progress(s: State, cost: number): number {
+/** Returns log-scale progress toward cost in [0, 1], from start when given, counting pending Markup OP. */
+export function progress(s: State, cost: number, start = 0): number {
   const have = s.op + (canMarkup(s) && s.op < CORE.overflowOp ? markupGain(s) : 0);
   if (have >= cost) return 1;
+  if (start > 0 && have >= start) return Math.log(have / start) / Math.log(cost / start);
   const floor = PSI_START - PSI_UNIT;
   if (cost >= CORE.overflowOp && have >= PSI_START) return Math.log(have / floor) / Math.log(cost / floor);
   return Math.max(0, Math.log10(have + 1) / Math.log10(cost + 1));

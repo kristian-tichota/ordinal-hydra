@@ -1272,7 +1272,8 @@ button.menu[aria-expanded="true"] {
   grid-area: 2 / 2 / 3 / -1;
 }
 
-.chal-ref {
+.chal-ref,
+.met {
   white-space: nowrap;
 }
 

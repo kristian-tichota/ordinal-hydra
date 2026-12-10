@@ -35,6 +35,7 @@ const verseChipHtml = (x: OmegaNum): string => ICON.incrementy + fmt(x);
 const etaText = (sec: number): string => `≈ ${duration(sec)}`;
 const meterHtml = (rate: number): string => `${fmt(rate)} OP/s`;
 const bestHtml = (best: number): string => `best ${fmt(best)}`;
+const metHtml = (met: number): string => `${ICON.check}${fmt(met)}`;
 
 /** Lists the clock's factors other than 1, for the clock chip's hint. */
 function clockHint(s: State): string {
@@ -213,6 +214,7 @@ function goalMetric(): { root: HTMLElement; update(s: State): void } {
   const root = h("div", "metric");
   const goalLine = h("div", "line");
   const goalName = h("span");
+  const met = h("span", "met");
   const target = h("span", "label strong");
   const until = h("span");
   const bar = h("div", "bar");
@@ -220,7 +222,7 @@ function goalMetric(): { root: HTMLElement; update(s: State): void } {
   const meter = h("div", "line note");
   const rate = h("span");
   const best = h("span", "faint");
-  put(goalLine, goalName, target, until);
+  put(goalLine, goalName, met, target, until);
   put(bar, fill);
   put(meter, rate, best);
   put(root, goalLine, bar, meter);
@@ -262,11 +264,13 @@ function goalMetric(): { root: HTMLElement; update(s: State): void } {
       setShown(target, showTarget);
       setShown(until, timed || reached);
       setShown(bar, showBar);
+      setShown(met, !!goal?.met);
       if (goal) {
         setText(goalName, goal.name);
+        if (goal.met) setHtmlOf(met, goal.met, metHtml);
         if (showTarget) updateTarget(s, goal.cost);
         if (timed || reached) setHtml(until, timed ? etaText(Math.ceil(time)) : "✓");
-        if (showBar) setFill(progress(s, goal.cost));
+        if (showBar) setFill(progress(s, goal.cost, goal.start));
       }
       const metered = hasPerk(s, "markupMeter") && s.op < CORE.overflowOp;
       const live = metered && s.run.ms > 1000;

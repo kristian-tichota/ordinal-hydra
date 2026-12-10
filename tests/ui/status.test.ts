@@ -6,7 +6,7 @@ import { boostCost, challengeGoal } from "../../src/game/rules";
 import { type State, deserialize, fresh, serialize } from "../../src/game/state";
 import { OmegaNum } from "../../src/math/hyper";
 import { bigText, setNotation } from "../../src/math/magnitude";
-import { BHO, MARKS, PSI_START, PSI_UNIT, psiTerm } from "../../src/math/psi";
+import { BHO, MARKS, PSI_START, PSI_UNIT, markValue, psiTerm } from "../../src/math/psi";
 import { slowTerm } from "../../src/math/slow";
 import { diagHtml } from "../../src/ui/controls";
 import { begun, counterHtml, eta, incrementyReady, nextGoal, progress, slowCounter, targetHtml } from "../../src/ui/status";
@@ -22,6 +22,21 @@ describe("next goal", () => {
     expect(nextGoal(fresh())).toEqual({ name: "Factor Shift", cost: 200 });
     const b = state({ boostUnlocked: true, shifts: 7 });
     expect(nextGoal(b)).toEqual({ name: "Factor Boost", cost: boostCost(b) });
+  });
+
+  it("counts the bulk Factor Boost marks met and aims at the next one", () => {
+    const b = (boosts: number, op: number, bulk = true): State => {
+      const s = state({ boostUnlocked: true, shifts: 7, boosts, op });
+      s.settings.bulkBoost = bulk;
+      return s;
+    };
+    const two = b(4, markValue(8) * 1.5);
+    expect(nextGoal(two)).toEqual({ name: "Factor Boost", cost: markValue(9), start: markValue(8), met: 2 });
+    expect(progress(two, markValue(9), markValue(8))).toBeCloseTo(Math.log(1.5) / Math.log(markValue(9) / markValue(8)), 9);
+    expect(nextGoal(b(4, markValue(8) * 1.5, false))).toEqual({ name: "Factor Boost", cost: boostCost(two) });
+    expect(nextGoal({ ...two, challenge: 2 })?.met).toBeUndefined();
+    expect(nextGoal(b(22, BHO))).toEqual({ name: "Factor Boost", cost: BHO, met: 3 });
+    expect(nextGoal(b(30, Infinity))).toEqual({ name: "Factor Boost", cost: boostCost(b(30, 0)) });
   });
 
   it("is absent when no shift is left and boosts are locked, or in Challenge 9", () => {

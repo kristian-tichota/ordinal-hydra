@@ -36,6 +36,11 @@ Feature: Ordinal loop
     Then a Factor Boost grants Boosters for upgrades and Challenges
     And an unlock upgrade opens once the Boosters earned, spent or not, reach its mark
 
+  Scenario: Bulk Factor Boost stages
+    Given bulk boosting is on and a Factor Boost is ready
+    Then the goal line and the Boosters tab show the boost marks already met
+    And the next mark, with the goal bar filling from the last met mark
+
   Scenario: Incrementy
     Given the Incrementy upgrade
     When the ordinal is on the psi scale
