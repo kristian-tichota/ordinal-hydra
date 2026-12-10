@@ -353,23 +353,24 @@ export class Folder {
     }
   }
 
-  /** Emits the receding copies of folded run a behind its front, keyed as when the run splits. */
+  /** Emits folded run a's receding copies newest first, keyed by copy as when the run splits. */
   private recede(buf: TreeBuf, a: number, b: number, out: number, salt: number, front: number): void {
     const rep = this.eldest[a];
     const exact = this.members[a] === this.run[b];
     const baseKey = buf.key[rep] ^ salt;
-    let last = buf.rank[rep];
+    const run = this.run[b];
+    let last = Infinity;
     for (let u = 1; u <= this.back[b] && this.outCount < MAX; u++) {
       const r = this.outCount;
       if (exact) {
         let d = -1;
-        for (let e = a, k = this.members[a]; k > 0 && e >= 0; k--, e = this.next[e]) if (buf.rank[e] > last && (d < 0 || buf.rank[e] < buf.rank[d])) d = e;
-        if (d < 0) return;
+        for (let e = a, k = this.members[a]; k > 0 && e >= 0; k--, e = this.next[e]) if (buf.rank[e] < last && (d < 0 || buf.rank[e] > buf.rank[d])) d = e;
+        if (d < 0 || d === rep) return;
         last = buf.rank[d];
         this.emit(buf, d, b, out, buf.mult[d], false, salt, -1);
       } else {
-        const tag = this.show[b] - 1 + u;
-        this.emit(buf, rep, b, out, 1, false, childKey(baseKey, tag), tag);
+        const copy = Number.isSafeInteger(run) ? run - u : -u;
+        this.emit(buf, rep, b, out, 1, false, childKey(baseKey, copy), Math.min(copy, 0x7fff));
       }
       this.outQueue[r] = u;
       this.outTwin[r] = front;
