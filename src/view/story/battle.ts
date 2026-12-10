@@ -1,7 +1,8 @@
 import { soloDuel } from "../../game/arena";
 import { type BattleMark, STORY_LOOK } from "../../config/story";
 import { type Strength, strengthHtml } from "../../math/battle";
-import { maxLabel, node, ordOf, parse } from "../../math/cut";
+import { fallen } from "../../game/story";
+import { maxLabel, ordOf, parse } from "../../math/cut";
 import { reaches, towerHtml } from "../../math/tower";
 import type { FightOverlay } from "../../ui/contract";
 import { DuelShow } from "../duel";
@@ -62,13 +63,11 @@ export class StoryStage extends HydraScene {
 
   /** Lets the unmarked branches fall at once; the counter becomes the one they die at, and marked branches stay. */
   override fall(): boolean {
-    const root = this.hydra;
-    const plain = root ? root.kids.filter((k) => maxLabel(k) === 0) : [];
-    const s = root && plain.length > 0 ? this.deathCount(node(root.label, plain)) : null;
-    if (!root || !s) return false;
-    this.hydra = node(root.label, root.kids.filter((k) => maxLabel(k) > 0), root.id);
+    const f = this.hydra && fallen(this.hydra, this.n, this.law);
+    if (!f) return false;
+    this.hydra = f.root;
     this.rebuild();
-    this.settle(s);
+    this.settle(f.strength);
     return true;
   }
 

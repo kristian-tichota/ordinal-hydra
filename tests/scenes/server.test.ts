@@ -1,0 +1,115 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
+import { OwnWrites, archiveProposal, isSegment, listProposals, patchTunables, snapshot, version, versions, writeAtomic } from "../../scenes/server";
+
+const SOURCE = [
+  "export const A_LOOK = {",
+  "  /** Seconds of a step. */",
+  "  step: 1.5,",
+  "  /** Shift, small value, and big value. */",
+  "  shift: -2,",
+  "  tiny: 1e-6,",
+  "  big: 2.5E+21,",
+  "  name: \"x\",",
+  "} as const;",
+  "",
+  "export const B_LOOK = {",
+  "  step: 3,",
+  "} as const;",
+  "",
+].join("\n");
+
+const scratch = mkdtempSync(path.join(tmpdir(), "scenes-"));
+afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+
+describe("patchTunables", () => {
+  it("replaces numbers in every form, inside the named block only", () => {
+    const out = patchTunables(SOURCE, [
+      { object: "A_LOOK", key: "step", value: 0.25 },
+      { object: "A_LOOK", key: "shift", value: 3 },
+      { object: "A_LOOK", key: "tiny", value: -1e-7 },
+      { object: "A_LOOK", key: "big", value: 1e21 },
+    ]);
+    expect(out.split("\n").slice(2, 7)).toEqual(["  step: 0.25,", "  /** Shift, small value, and big value. */", "  shift: 3,", "  tiny: -1e-7,", "  big: 1e+21,"]);
+    expect(out).toContain("export const B_LOOK = {\n  step: 3,\n");
+    expect(patchTunables(SOURCE, [{ object: "B_LOOK", key: "step", value: 4 }])).toContain("B_LOOK = {\n  step: 4,\n");
+  });
+
+  it("writes the shortest exact number", () => {
+    const out = patchTunables(SOURCE, [{ object: "A_LOOK", key: "step", value: 0.1 + 0.2 }]);
+    expect(out).toContain("  step: 0.30000000000000004,");
+    expect(Number(/step: ([^,]+),/.exec(out)![1])).toBe(0.1 + 0.2);
+  });
+
+  it("keeps the source when nothing changes", () => {
+    expect(patchTunables(SOURCE, [])).toBe(SOURCE);
+    expect(patchTunables(SOURCE, [{ object: "A_LOOK", key: "shift", value: -2 }])).toBe(SOURCE);
+  });
+
+  it("throws on unknown objects, keys, and non-finite values", () => {
+    expect(() => patchTunables(SOURCE, [{ object: "C_LOOK", key: "step", value: 1 }])).toThrow(/unknown tunable object C_LOOK/);
+    expect(() => patchTunables(SOURCE, [{ object: "B_LOOK", key: "shift", value: 1 }])).toThrow(/unknown tunable B_LOOK\.shift/);
+    expect(() => patchTunables(SOURCE, [{ object: "A_LOOK", key: "name", value: 1 }])).toThrow(/unknown tunable A_LOOK\.name/);
+    expect(() => patchTunables(SOURCE, [{ object: "A_LOOK", key: "step", value: NaN }])).toThrow(/not a finite number/);
+    expect(() => patchTunables(SOURCE, [{ object: "A_LOOK", key: "step", value: Infinity }])).toThrow(/not a finite number/);
+  });
+});
+
+describe("isSegment", () => {
+  it("accepts slugs and rejects paths", () => {
+    expect(["intro", "graham-battle", "v2", "a_b"].every(isSegment)).toBe(true);
+    expect(["", "..", ".", ".hidden", "a/b", "a\\b", "a.md", "é", " a", "-a", 3, null, "x".repeat(101)].some(isSegment)).toBe(false);
+  });
+});
+
+describe("history", () => {
+  it("lists versions newest first and keeps at most the cap", () => {
+    const dir = path.join(scratch, "history", "story.md");
+    const ids = Array.from({ length: 7 }, (_, i) => snapshot(dir, `text ${i}`, 5));
+    const list = versions(dir);
+    expect(list.map((v) => v.id)).toEqual(ids.slice(2).reverse());
+    expect(list.map((v) => v.time)).toEqual([...list.map((v) => v.time)].sort((a, b) => b - a));
+    expect(version(dir, list[0]!.id)).toBe("text 6");
+    expect(list[0]!.size).toBe(6);
+    expect(version(dir, ids[0]!)).toBeNull();
+    expect(version(dir, "../x")).toBeNull();
+    expect(versions(path.join(scratch, "missing"))).toEqual([]);
+  });
+});
+
+describe("proposals", () => {
+  it("lists valid proposals and archives one", () => {
+    const data = path.join(scratch, "data");
+    const at = path.join(data, "proposals", "intro", "first-cut");
+    mkdirSync(at, { recursive: true });
+    writeFileSync(path.join(at, "shorter.md"), "one");
+    writeFileSync(path.join(at, "notes.txt"), "skip");
+    expect(listProposals(path.join(data, "proposals")).map(({ entry, scene, name, text }) => [entry, scene, name, text])).toEqual([
+      ["intro", "first-cut", "shorter", "one"],
+    ]);
+    expect(() => archiveProposal(data, "intro", "..", "shorter")).toThrow(/bad proposal path/);
+    expect(() => archiveProposal(data, "intro", "first-cut", "none")).toThrow(/no such proposal/);
+    const to = archiveProposal(data, "intro", "first-cut", "shorter");
+    expect(readFileSync(to, "utf8")).toBe("one");
+    expect(existsSync(path.join(at, "shorter.md"))).toBe(false);
+    expect(listProposals(path.join(data, "proposals"))).toEqual([]);
+  });
+});
+
+describe("own writes", () => {
+  it("count as own until the disk text changes", () => {
+    const file = path.join(scratch, "own.md");
+    const own = new OwnWrites();
+    expect(own.has(file)).toBe(false);
+    own.note(file, "mine");
+    writeAtomic(file, "mine", path.join(scratch, "tmp"));
+    expect(own.has(file)).toBe(true);
+    expect(own.has(file)).toBe(true);
+    writeFileSync(file, "theirs");
+    expect(own.has(file)).toBe(false);
+    writeFileSync(file, "mine");
+    expect(own.has(file)).toBe(false);
+  });
+});

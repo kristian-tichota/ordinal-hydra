@@ -1,4 +1,5 @@
 import Decimal from "break_eternity.js";
+import { TOWER_LOOK } from "../config/story";
 import { type Strength, cmpStrength, strengthHtml } from "./battle";
 import { OmegaNum, arrowIncrease, topArrow } from "./hyper";
 import { numText } from "./magnitude";
@@ -76,27 +77,17 @@ function hardyValue(index: Ord, arg: Decimal): OmegaNum | null {
 const RIGHT = `<span class="tw-rb"><i></i><i></i><i></i><i></i></span>`;
 const INNER = `<span class="tw-rb tw-in"><i></i><i></i><i></i><i></i></span>`;
 const UNDER = `<span class="tw-ub"><i></i><i></i><i></i><i></i></span>`;
-/** Scale per receding step of a tower, chain, arrow run, and layer stack; opacity per step. */
-const LEVEL = 0.72;
-const TOWER = 0.64;
-const ARROW = 0.8;
-const LAYER = 0.64;
-const FADE = 0.86;
-/** Steps drawn of an endless run, and towers of a chain that keep braces. */
-const DEPTH = 24;
-const BRACED = 5;
-const EXPONENT = `font-size:${LEVEL}em;opacity:${FADE};vertical-align:0.75em`;
 
 /** Returns the style of the k-th step of a run receding by scale. */
 function far(k: number, scale: number): string {
-  return `font-size:${(scale ** k).toFixed(4)}em;opacity:${(FADE ** k).toFixed(3)}`;
+  return `font-size:${(scale ** k).toFixed(4)}em;opacity:${(TOWER_LOOK.fade ** k).toFixed(3)}`;
 }
 
-/** Returns a tower of tens, each exponent smaller and fainter, topped by top within DEPTH. */
+/** Returns a tower of tens, each exponent smaller and fainter, topped by top within the drawn depth. */
 function stair(count: number, top: string): string {
-  const shown = Math.min(count, DEPTH);
-  let html = count > DEPTH ? "" : top;
-  for (let i = shown - 1; i >= 0; i--) html = html ? `10<sup style="${EXPONENT}">${html}</sup>` : "10";
+  const shown = Math.min(count, TOWER_LOOK.depth);
+  let html = count > TOWER_LOOK.depth ? "" : top;
+  for (let i = shown - 1; i >= 0; i--) html = html ? `10<sup style="font-size:${TOWER_LOOK.level}em;opacity:${TOWER_LOOK.fade};vertical-align:0.75em">${html}</sup>` : "10";
   return `<span class="tw-x">${html}</span>`;
 }
 
@@ -104,10 +95,10 @@ function label(n: number, unit: string): string {
   return `<span class="tw-n">${numText(n)} ${unit}</span>`;
 }
 
-/** Returns n arrows, each smaller and fainter, receding out of sight past DEPTH. */
+/** Returns n arrows, each smaller and fainter, receding out of sight past the drawn depth. */
 function arrowRun(n: number): string {
   let html = "";
-  for (let i = 0; i < Math.min(n, DEPTH); i++) html += `<span style="${far(i, ARROW)}">↑</span>`;
+  for (let i = 0; i < Math.min(n, TOWER_LOOK.depth); i++) html += `<span style="${far(i, TOWER_LOOK.arrow)}">↑</span>`;
   return `<span class="tw-run">${html}</span>`;
 }
 
@@ -202,19 +193,19 @@ function shapeHtml(p: TowerShape, approx: boolean): string {
   }
   const near = approx ? NEAR : "";
   if (p.kind === "chain") {
-    const shown = Math.min(p.towers, DEPTH);
+    const shown = Math.min(p.towers, TOWER_LOOK.depth);
     const parts: string[] = [];
     for (let i = 0; i < shown; i++) {
       const last = i === p.towers - 1;
       const tower = last ? stair(p.tens, topText(p.top)[0]) : stair(Infinity, "");
-      parts.push(`<span class="tw-far" style="${far(i, TOWER)}">${tower}${last || i >= BRACED ? "" : INNER}</span>`);
+      parts.push(`<span class="tw-far" style="${far(i, TOWER_LOOK.tower)}">${tower}${last || i >= TOWER_LOOK.braced ? "" : INNER}</span>`);
     }
     const seen = p.towers <= LITERAL_TOWERS ? `${RIGHT}${label(p.tens, "tens")}` : "";
     return `<span class="tw-chain"><span class="tw-row">${near}${parts.join("")}</span>${seen}${UNDER}${label(p.towers, "towers")}</span>`;
   }
   if (p.kind === "arrows") return arrowLine(`${near}10`, arrowRun(p.arrows), numText(p.arg), label(p.arrows, "arrows"));
   const lines: string[] = [];
-  for (let i = Math.min(p.layers, DEPTH) - 1; i >= 1; i--) lines.push(`<span class="tw-far" style="${far(i, LAYER)}">${arrowLine("10", arrowRun(Infinity), "3", "")}</span>`);
+  for (let i = Math.min(p.layers, TOWER_LOOK.depth) - 1; i >= 1; i--) lines.push(`<span class="tw-far" style="${far(i, TOWER_LOOK.layer)}">${arrowLine("10", arrowRun(Infinity), "3", "")}</span>`);
   const bottom = arrowLine(`${near}10`, arrowRun(p.arrows), numText(p.arg), label(p.arrows, "arrows"));
   return `<span class="tw-layers"><span class="tw-stack">${lines.join("")}${bottom}</span>${RIGHT}${label(p.layers, "layers")}</span>`;
 }

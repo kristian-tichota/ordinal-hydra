@@ -37,6 +37,17 @@ export type Beat =
   | { readonly kind: "zoom"; readonly tip: true; readonly seconds: number }
   | { readonly kind: "battle"; readonly seconds: number };
 
+/** A named part of an entry for navigation; play ignores it. */
+export interface StoryScene {
+  readonly id: string;
+  readonly title: string;
+  /** First beat of the scene. */
+  readonly from: number;
+  readonly settled: boolean;
+  /** Line of the scene heading in the parsed text, from 0. */
+  readonly line: number;
+}
+
 export interface StoryEntry {
   readonly id: string;
   readonly title: string;
@@ -49,6 +60,11 @@ export interface StoryEntry {
   readonly beats: readonly Beat[];
   /** Beat ranges, from inclusive to exclusive, of the tutorial segments. */
   readonly lessons: readonly (readonly [number, number])[];
+  readonly scenes: readonly StoryScene[];
+  /** First and last line of each beat in the parsed text, from 0; empty for derived entries. */
+  readonly spans: readonly (readonly [number, number])[];
+  /** Lines of the entry in the parsed text, from its heading to the next, exclusive. */
+  readonly lines: readonly [number, number];
 }
 
 export const STORY_LOOK = {
@@ -86,6 +102,70 @@ export const STORY_LOOK = {
   /** Pointer reach around a head, in head radii and at least in pixels. */
   reach: 1.6,
   reachPx: 14,
+} as const;
+
+/** Endless nest left by a lone one-head index cut past the drawn copies. */
+export const NEST_LOOK = {
+  /** Largest size of a copy against the one it grows on. */
+  maxRatio: 0.9,
+  /** Seconds before the second copy grows, the share each later wait keeps, and seconds a copy takes to grow. */
+  growS: 0.7,
+  growQuicken: 0.86,
+  growInS: 0.6,
+  /** Seconds the cut head takes to retract, and the nest to fold back into the body. */
+  cutS: 0.25,
+  leaveS: 0.9,
+  /** Seconds after the cut over which idle motion fades in. */
+  liveS: 1.4,
+  /** Box share kept free around the nest, and seconds the camera takes to fit it. */
+  fitPad: 0.06,
+  fitS: 2.5,
+  /** Breathing of the copy ratio: size and turn amplitudes, and cycles per second. */
+  breatheR: 0.012,
+  breatheA: 0.035,
+  breatheF: 0.09,
+  /** Side branch sway in radians and cycles per second. */
+  twigA: 0.06,
+  twigF: 0.21,
+  /** Head turns in radians and cycles per second, and seconds of a blink. */
+  lookA: 0.12,
+  lookF: 0.11,
+  blinkS: 0.13,
+  /** Fade of the farthest copies, and the levels over which it sets in. */
+  far: 0.72,
+  farLevels: 14,
+} as const;
+
+/** Solo battle pacing: whole runs sweep, then single root copies fall, faster and faster. */
+export const SOLO_LOOK = {
+  /** Battle seconds of the whole-run stretch, and its rate growth per beat. */
+  midS: 8,
+  growth: 1.45,
+  /** Beats at the base rate before the whole-run stretch. */
+  slowRows: 4,
+  /** Battle seconds of the root-copy stretch, its rate growth per beat, and beats at the base rate before it. */
+  fallS: 5,
+  fallGrowth: 1.8,
+  slowFall: 2,
+  /** Rate of the beats after the whole-run stretch until the root-copy stretch. */
+  closeRate: 1,
+  /** Window height share the battle may use from the top, and pixels between the counter and the battle. */
+  cap: 0.62,
+  gap: 24,
+} as const;
+
+/** Counter pictures: each receding step of a tower, chain, arrow run, or layer stack is smaller and fainter. */
+export const TOWER_LOOK = {
+  /** Scale per step of a tower, a chain, an arrow run, and a layer stack. */
+  level: 0.72,
+  tower: 0.64,
+  arrow: 0.8,
+  layer: 0.64,
+  /** Opacity per step. */
+  fade: 0.86,
+  /** Steps drawn of an endless run, and towers of a chain that keep braces. */
+  depth: 24,
+  braced: 5,
 } as const;
 
 const FLAG = /^yes$/i;
@@ -168,33 +248,63 @@ const slug = (title: string): string =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 
-/** Parses the manuscript: `## Title`, `key: value` lines, then blocks of text and `[directives]`. */
+/** Reads `key: value` lines from line i on; returns the next line and the values. */
+function header(lines: readonly string[], i: number, keys: readonly string[] | null): [number, Record<string, string>] {
+  const out: Record<string, string> = {};
+  for (; i < lines.length && lines[i]!.trim() !== "" && !lines[i]!.startsWith("## "); i++) {
+    const m = /^([a-z]+):\s*(.*)$/.exec(lines[i]!.trim());
+    if (!m || (keys && !keys.includes(m[1]!))) {
+      if (keys) break;
+      fail(i + 1, `expected "key: value", got "${lines[i]}"`);
+    }
+    out[m[1]!] = m[2]!.trim();
+  }
+  return [i, out];
+}
+
+/** Parses the manuscript: `## Title`, `key: value` lines, then blocks of text, `[directives]`, and `### Scene` headings. */
 export function parseStory(text: string): StoryEntry[] {
   const out: StoryEntry[] = [];
   const lines = text.split(/\r?\n/);
   let i = 0;
   while (i < lines.length && !lines[i]!.startsWith("## ")) i++;
   while (i < lines.length) {
+    const start = i;
     const title = lines[i]!.slice(3).trim();
-    const head: Record<string, string> = {};
-    for (i++; i < lines.length && lines[i]!.trim() !== "" && !lines[i]!.startsWith("## "); i++) {
-      const m = /^([a-z]+):\s*(.*)$/.exec(lines[i]!.trim());
-      if (!m) fail(i + 1, `expected "key: value", got "${lines[i]}"`);
-      head[m[1]!] = m[2]!.trim();
-    }
+    const [body, head] = header(lines, i + 1, null);
+    i = body;
     const beats: Beat[] = [];
+    const spans: (readonly [number, number])[] = [];
     const lessons: [number, number][] = [];
+    const scenes: StoryScene[] = [];
     let para: string[] = [];
+    let paraAt = 0;
     let lesson = -1;
+    const push = (b: Beat, from: number, to = from): void => {
+      beats.push(b);
+      spans.push([from, to]);
+    };
     const flush = (): void => {
-      if (para.length > 0) beats.push({ kind: "say", html: typeset(para.join(" "), i) });
+      if (para.length > 0) push({ kind: "say", html: typeset(para.join(" "), i) }, paraAt, paraAt + para.length - 1);
       para = [];
+    };
+    const breakAt = (at: number): void => {
+      if (beats.length > 0 && beats[beats.length - 1]!.kind !== "break") push({ kind: "break" }, at);
     };
     for (; i < lines.length && !lines[i]!.startsWith("## "); i++) {
       const line = lines[i]!.trim();
       if (line === "") {
         flush();
-        if (beats.length > 0 && beats[beats.length - 1]!.kind !== "break") beats.push({ kind: "break" });
+        breakAt(i);
+      } else if (lines[i]!.startsWith("### ")) {
+        flush();
+        breakAt(i);
+        const name = lines[i]!.slice(4).trim();
+        const [next, flags] = header(lines, i + 1, ["settled"]);
+        let id = slug(name) || "scene";
+        for (let k = 2; scenes.some((c) => c.id === id); k++) id = `${slug(name) || "scene"}-${k}`;
+        scenes.push({ id, title: name, from: beats.length, settled: FLAG.test(flags["settled"] ?? ""), line: i });
+        i = next - 1;
       } else if (line.startsWith("[") && line.endsWith("]")) {
         flush();
         const body = line.slice(1, -1).trim();
@@ -202,15 +312,32 @@ export function parseStory(text: string): StoryEntry[] {
         else if (body === "tutorial off") {
           if (lesson >= 0) lessons.push([lesson, beats.length]);
           lesson = -1;
-        } else beats.push(directive(body, i + 1));
-      } else para.push(line);
+        } else push(directive(body, i + 1), i);
+      } else {
+        if (para.length === 0) paraAt = i;
+        para.push(line);
+      }
     }
     flush();
-    if (beats[beats.length - 1]?.kind === "break") beats.pop();
+    if (beats[beats.length - 1]?.kind === "break") {
+      beats.pop();
+      spans.pop();
+    }
     if (lesson >= 0) lessons.push([lesson, beats.length]);
     const when = head["when"];
     if (!when) fail(i, `entry "${title}" has no "when:" line`);
-    out.push({ id: head["id"] || slug(title), title, when, quiet: FLAG.test(head["quiet"] ?? ""), draft: FLAG.test(head["draft"] ?? ""), beats, lessons: lessons.map(([a, b]) => [a, Math.min(b, beats.length)] as const).filter(([a, b]) => b > a) });
+    out.push({
+      id: head["id"] || slug(title),
+      title,
+      when,
+      quiet: FLAG.test(head["quiet"] ?? ""),
+      draft: FLAG.test(head["draft"] ?? ""),
+      beats,
+      lessons: lessons.map(([a, b]) => [a, Math.min(b, beats.length)] as const).filter(([a, b]) => b > a),
+      scenes: scenes.map((c) => ({ ...c, from: Math.min(c.from, beats.length) })),
+      spans,
+      lines: [start, i],
+    });
   }
   return out;
 }

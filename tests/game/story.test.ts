@@ -13,7 +13,7 @@ import { Fronds } from "../../src/view/frond";
 import { buildHydra, pairNodes } from "../../src/view/story";
 import { TreeBuf } from "../../src/view/tree";
 
-const entry = (id: string, when: string, extra: Partial<StoryEntry> = {}): StoryEntry => ({ id, title: id, when, quiet: false, draft: false, beats: [], lessons: [], ...extra });
+const entry = (id: string, when: string, extra: Partial<StoryEntry> = {}): StoryEntry => ({ id, title: id, when, quiet: false, draft: false, beats: [], lessons: [], scenes: [], spans: [], lines: [0, 0], ...extra });
 
 describe("story manuscript", () => {
   it("parses with unique ids, known gates, and readable hydras", () => {

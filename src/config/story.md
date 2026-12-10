@@ -5,6 +5,7 @@ The format is described in `docs/game/story.md`. Text above the first entry is i
 ## Intro
 when: start
 
+### Arrival
 You are a mathematician stuck in the realm of the Church–Kleene ordinal.
 You have heard its name before, yet you hardly recall its meaning.
 
@@ -19,12 +20,14 @@ It wants to show you what it can do.
 
 It regrows entire copies, as many as its counter $n$ shows, according to a simple, computable rule.
 
+### Heads on the body
 [tutorial]
 Now its heads rest on its body. It nudges one toward you.
 [wait cut]
 
 A head directly on the body has nothing below it to copy. It stays gone, and the counter $n$ rises by 1.
 
+### The regrowth rule
 [hydra 0(00)]
 [counter 3]
 [highlight 2 head]
@@ -39,6 +42,7 @@ Look one step further down to the knot below that: here, the body, marked in gol
 
 Now 3 copies stand on the body: the blue branch that stayed, plus 2 new copies beside it. The counter $n$ did not rise.
 
+### Anchor below
 [hydra 0(0(00))]
 [counter 3]
 [highlight 2 all]
@@ -47,6 +51,7 @@ Now look higher up, still with $n = 3$. Two steps below the cut head is the lowe
 
 All 3 copies now sit on that lower knot: the remaining branch plus 2 new copies. Everything below the anchor stayed untouched.
 
+### A branched hydra
 [hydra 0(0(0(0)0)0)]
 [counter 3]
 [highlight 2 all]
@@ -57,6 +62,7 @@ Hover over the other heads to see what each cut would copy, then cut any head yo
 
 Every cut follows that one rule: drop the head, and turn what remains on its knot into $n$ copies in total, with the staying branch as the first copy, attached one step lower.
 
+### It plays itself
 [hydra 0(00)]
 [counter 3]
 [ordinal]
@@ -70,6 +76,7 @@ It plays the game against itself to show you. It grows wide, yet the ordinal shr
 
 Then nothing is left. It is dead now, and it will always die.
 
+### One more head
 [tutorial]
 [hydra 0(000)]
 [counter 2]
@@ -79,6 +86,7 @@ It returns with 1 more head on the same knot and plays again, from a counter of 
 
 This game ends too, but only when the counter reaches 2,048, all from 1 extra head.
 
+### Graham battle
 [tutorial off]
 [hydra 0(0(0)0)]
 [counter 64]
@@ -148,6 +156,7 @@ Each of those rows adds another arrow, stacking a second layer on top, as in $g_
 [wait battle]
 The hydra's last head is gone. Its stack holds 64 layers, like $G = g_{64}$, built on tens instead of threes, and its bottom layer dwarfs $g_1$.
 
+### Beyond Graham
 [tutorial off]
 The counter stands beyond Graham's number.
 

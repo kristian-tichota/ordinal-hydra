@@ -112,6 +112,8 @@ export class StoryPlayer {
   private entering = 0;
   /** Whether a battle ran at the last refresh. */
   private fought = false;
+  /** Shows paragraphs and the entry at once, without typing or fades. */
+  instant = false;
   private readonly battleCount: HTMLElement | null;
 
   private readonly sound: HTMLButtonElement;
@@ -161,6 +163,24 @@ export class StoryPlayer {
     return this.entry !== null;
   }
 
+  /** Index of the next beat to run. */
+  get beat(): number {
+    return this.at;
+  }
+
+  /** The reader's action the entry waits for, or null. */
+  get pause(): "click" | "cut" | null {
+    return this.typing > 0 ? null : this.wait === CLICK ? "click" : this.wait === CUT ? "cut" : null;
+  }
+
+  /** Takes the awaited action as a reader would: a click, or the cut `readerHead` picks; false when none is awaited. */
+  answer(): boolean {
+    const p = this.pause;
+    if (p === null || (p === "cut" && !this.stage.cutReader(this.aim))) return false;
+    this.resume();
+    return true;
+  }
+
   /** Share of the fade into the interlude that is done: the game fades out in the first half, the stage fades in over the second. */
   get entered(): number {
     return this.entry ? 1 - this.entering / ENTER_S : 1;
@@ -187,9 +207,9 @@ export class StoryPlayer {
     this.stage.layer.visible = true;
     this.text.innerHTML = "";
     setClass(this.text, "shown", false);
-    this.entering = reducedMotion() ? 0 : ENTER_S;
+    this.entering = reducedMotion() || this.instant ? 0 : ENTER_S;
     this.stage.fade.set(this.entering > 0 ? 0 : 1);
-    setClass(this.root, "closing", true);
+    setClass(this.root, "closing", this.entering > 0);
     this.refresh();
     this.showSound();
     this.root.hidden = false;
@@ -272,6 +292,14 @@ export class StoryPlayer {
     this.done(e);
   }
 
+  /** Ends the entry at once, without fades or a record. */
+  halt(): void {
+    if (!this.entry) return;
+    document.body.classList.remove(ON);
+    setClass(this.root, "closing", false);
+    this.close();
+  }
+
   private close(): void {
     this.entry = null;
     this.wait = IDLE;
@@ -311,7 +339,7 @@ export class StoryPlayer {
           this.typeMarks.length = 0;
           this.typeElapsed = 0;
           this.typeAt = 0;
-          this.typing = reducedMotion() ? 0 : typeOut(this.text, this.typeMarks);
+          this.typing = reducedMotion() || this.instant ? 0 : typeOut(this.text, this.typeMarks);
           setClass(this.text, "shown", true);
           this.answered = false;
           break;
