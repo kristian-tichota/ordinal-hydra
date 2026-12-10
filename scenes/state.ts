@@ -48,7 +48,7 @@ export abstract class Workspace {
   seenOk = true;
   private retries = 0;
   private readonly seenDue = new Set<string>();
-  private undos: { file: FileName; text: string; label: string; at: number; moves: [string, string][] }[] = [];
+  private undos: ({ file: FileName; text: string; label: string; at: number; moves: [string, string][]; where: string } | { barrier: string })[] = [];
   /** Last working text of each file that parsed. */
   private readonly good: Record<FileName, string | null> = { "story.md": null, "story.local.md": null };
 
@@ -81,7 +81,7 @@ export abstract class Workspace {
     this.analysis = { entries: FILE_NAMES.flatMap(keep), errors: next.errors };
     for (const f of FILE_NAMES) if (!this.broken.includes(f)) this.good[f] = this.work[f];
     for (const [f, old] of this.later) {
-      if (this.broken.includes(f)) continue;
+      if (this.broken.includes(f) || !this.parses(f, this.base[f] ?? "")) continue;
       this.later.delete(f);
       const m = this.merge(f, old, this.base[f] ?? "", this.work[f] ?? "");
       const both = m ? m.both : ["the whole file"];
@@ -204,7 +204,8 @@ export abstract class Workspace {
   moveNote(from: string, to: string, undoable = false): void {
     const n = this.notes[from];
     if (!n || from === to || this.notes[to]) return;
-    if (undoable) this.undos[this.undos.length - 1]?.moves.push([from, to]);
+    const top = this.undos[this.undos.length - 1];
+    if (undoable && top && !("barrier" in top)) top.moves.push([from, to]);
     this.notes[to] = n;
     delete this.notes[from];
     this.saveNotes(from);
@@ -280,12 +281,12 @@ export abstract class Workspace {
   }
 
   /** Replaces a file's working text and replays the step soon; label groups typing for undo. */
-  edit(file: FileName, text: string, label = ""): void {
+  edit(file: FileName, text: string, label = "", where: string = file): void {
     const was = this.work[file] ?? "";
     if (text === was) return;
     const last = this.undos[this.undos.length - 1];
     const now = performance.now();
-    if (!last || !label || last.label !== label || last.file !== file || now - last.at > 1500) this.undos.push({ file, text: was, label, at: now, moves: [] });
+    if (!last || "barrier" in last || !label || last.label !== label || last.file !== file || now - last.at > 1500) this.undos.push({ file, text: was, label, at: now, moves: [], where });
     else last.at = now;
     if (this.undos.length > 200) this.undos.shift();
     this.replace(file, text);
@@ -293,16 +294,27 @@ export abstract class Workspace {
 
   /** Forgets the undo steps of a file whose text came from disk. */
   private dropUndo(file: FileName): void {
-    this.undos = this.undos.filter((u) => u.file !== file);
+    this.undos = this.undos.filter((u) => "barrier" in u || u.file !== file);
   }
 
   /** Takes back the last edit made here; false when none is left. */
   undo(): boolean {
     const u = this.undos.pop();
     if (!u) return false;
+    if ("barrier" in u) {
+      toast(`Ctrl+Z cannot take back ${u.barrier}; press it again to undo the edit before`);
+      return true;
+    }
     for (const [from, to] of u.moves.reverse()) this.moveNote(to, from);
     this.replace(u.file, u.text);
+    toast(`Undid an edit in ${u.where}`);
     return true;
+  }
+
+  /** Marks an action Ctrl+Z cannot take back, so undo stops there once. */
+  barrier(what: string): void {
+    const top = this.undos[this.undos.length - 1];
+    if (!top || !("barrier" in top) || top.barrier !== what) this.undos.push({ barrier: what });
   }
 
   private replace(file: FileName, text: string, replay = true): void {
@@ -333,7 +345,7 @@ export abstract class Workspace {
   }
 
   /** Applies a change to the saved and working texts, saving only it; false when unsaved. */
-  async applyBoth(file: FileName, change: (text: string, a: Analysis) => string | null, replay = true): Promise<"saved" | "unsaved" | "refused"> {
+  async applyBoth(file: FileName, change: (text: string, a: Analysis) => string | null, replay = true, what = "a saved change"): Promise<"saved" | "unsaved" | "refused"> {
     const base = this.base[file];
     if (!this.api || base === null) return "refused";
     if (this.broken.includes(file)) {
@@ -349,6 +361,7 @@ export abstract class Workspace {
     }
     if (work !== null) {
       this.dropUndo(file);
+      this.barrier(what);
       this.replace(file, work, replay);
     }
     if (saved === null) return work === null ? "refused" : "unsaved";
@@ -419,11 +432,11 @@ export abstract class Workspace {
     if (kind !== "files") return;
     const disk = await server.files();
     let reload = false;
-    let notice = "The story file changed on disk; the preview reloaded";
+    let notice = "The story file changed on disk";
     for (const f of FILE_NAMES) {
       if (file && file !== f) continue;
       if (disk[f] === this.base[f]) continue;
-      if (this.work[f] !== this.base[f] && this.broken.includes(f)) {
+      if (this.work[f] !== this.base[f] && (this.broken.includes(f) || this.later.has(f) || !this.parses(f, disk[f] ?? ""))) {
         if (!this.later.has(f)) this.later.set(f, this.base[f] ?? "");
         this.base[f] = disk[f]!;
         continue;
@@ -441,14 +454,22 @@ export abstract class Workspace {
     }
     this.reanalyzeSaved();
     this.initSeen(false);
-    if (reload) {
-      const p = this.place();
-      this.reanalyze();
-      if (p) this.keepPlace(p);
-      this.render();
-      this.seek();
-      toast(notice);
-    } else this.render();
+    const p = this.place();
+    const played = (): string => {
+      const e = this.entry();
+      return e ? slice(this.files()[e.file] ?? "", e.lines) : "";
+    };
+    const before = played();
+    this.reanalyze();
+    if (p) this.keepPlace(p);
+    this.render();
+    if (played() !== before || !this.entry()) this.seek();
+    if (reload) toast(notice);
+  }
+
+  /** Whether a file text parses, so the game could load it. */
+  private parses(f: FileName, text: string): boolean {
+    return !this.api || !/^## /m.test(text) || this.api.analyze({ ...this.work, [f]: text }).entries.some((e) => e.file === f);
   }
 
   /** Merges an outside change into the unsaved edits by scene; null when impossible. */
@@ -478,6 +499,7 @@ export abstract class Workspace {
 
   tune(object: string, key: string, value: number): void {
     (this.workTune[object] ??= {})[key] = value;
+    this.barrier("parameter changes");
     this.api?.tune(object, key, value);
     this.renderTop();
   }

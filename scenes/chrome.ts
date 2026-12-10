@@ -173,7 +173,7 @@ export function versionsPop(app: App, pop: HTMLElement, lists: readonly (readonl
             }
             const text = await server.version(f, v.id);
             close();
-            app.edit(f, text);
+            app.edit(f, text, "", "the loaded version");
             app.seek();
             toast("Loaded the earlier version as unsaved edits");
           },
