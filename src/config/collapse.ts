@@ -46,5 +46,5 @@ export const SLUGGISH_TEXT: readonly string[] = [
   "+15 OP/s · Markup at 100 · bulk Challenge completion",
   "Tier 3 automation · Booster boost ≥ 10 + 9√B",
   "Distribute All · Tier 3 upgrades",
-  "Keep Incrementy on Collapse · Booster and Collapse autobuyers · auto-complete · Markup at 10 · endless Challenge 8",
+  "Keep Incrementy on Collapse · Booster and Collapse autobuyers · auto-complete · Markup at 10 · Markup autobuyer fires if Tier 1 ≤ 0.01 (not in Challenge 8) · endless Challenge 8",
 ];
