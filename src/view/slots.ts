@@ -34,8 +34,6 @@ export class Slots {
   /** Queue place of each node of a receding copy, else 0; whether a node fronts a queue. */
   readonly recede = new Uint8Array(SLOTS);
   readonly fronted = new Uint8Array(SLOTS);
-  /** For a queue front, the root of its deepest receding copy; else -1. */
-  readonly vanish = new Int16Array(SLOTS).fill(-1);
   /** Queue place eased toward recede, which delays sway and heartbeat. */
   readonly lag = new Float32Array(SLOTS);
   readonly vlag = new Float32Array(SLOTS);
@@ -190,6 +188,7 @@ export class Slots {
     this.aimDying(stamp, cands);
     this.inheritAims(stamp);
     this.startFresh(buf, stamp);
+    this.twins.peel(this, buf, stamp);
     this.pinFuse(stamp);
   }
 
@@ -203,8 +202,8 @@ export class Slots {
       const t = this.slotOf[i];
       if (t < 0) continue;
       const fresh = born[t] === stamp;
-      if ((fresh ? this.twins.cloned[t] === stamp : this.grew[t] !== stamp || this.twins.absorbed[t] === stamp || this.stub[t] === 1) || born[parent[t]] === stamp) continue;
-      const end = this.vanish[t] >= 0 ? this.vanish[t] : this.slotOf[tip[i]] < 0 ? t : this.slotOf[tip[i]];
+      if ((fresh ? this.twins.cloned[t] === stamp || buf.queue[i] > 1 : this.grew[t] !== stamp || this.twins.absorbed[t] === stamp || this.stub[t] === 1) || born[parent[t]] === stamp) continue;
+      const end = this.slotOf[tip[i]] < 0 ? t : this.slotOf[tip[i]];
       candParent[cands] = parent[t];
       candTip[cands] = end;
       candFresh[cands] = fresh ? 1 : 0;
@@ -221,7 +220,7 @@ export class Slots {
     return cands;
   }
 
-  /** Aims each removed node at the nearest target tip; a live stub's children retract. */
+  /** Aims each removed node at the nearest target tip; queued copies and a stub's children retract. */
   private aimDying(stamp: number, cands: number): void {
     const { parent, died, targetAt, into, fusing, x, y, restX, restY, candTip, candParent, candFresh } = this;
     for (let s = 0; s < SLOTS; s++) {
@@ -229,7 +228,7 @@ export class Slots {
       into[s] = -1;
       fusing[s] = 0;
       const p = parent[s];
-      if (p < 0 || this.state[p] !== LIVE || this.stub[p] === 1) continue;
+      if (p < 0 || this.state[p] !== LIVE || this.stub[p] === 1 || this.recede[s] > 0) continue;
       let a = p;
       while (a >= 0 && targetAt[a] !== stamp) a = parent[a];
       if (a < 0) continue;

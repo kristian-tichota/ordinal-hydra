@@ -21,15 +21,10 @@ export class Twins {
   private readonly pairA = new Int16Array(SLOTS);
   private readonly pairB = new Int16Array(SLOTS);
 
-  /** Sets each matched slot's queue place, its front, and each front's deepest receding copy. */
+  /** Sets each matched slot's queue place and front, and flags the fronts of queues. */
   queue(slots: Slots, buf: TreeBuf, stamp: number): void {
-    const { slotOf, recede, fronted, vanish, mirrorOf, born, lag, vlag } = slots;
-    for (let i = 0; i < buf.count; i++) {
-      const s = slotOf[i];
-      if (s < 0) continue;
-      fronted[s] = 0;
-      vanish[s] = -1;
-    }
+    const { slotOf, recede, fronted, mirrorOf, born, lag, vlag } = slots;
+    for (let i = 0; i < buf.count; i++) if (slotOf[i] >= 0) fronted[slotOf[i]] = 0;
     for (let i = 0; i < buf.count; i++) {
       const s = slotOf[i];
       if (s < 0) continue;
@@ -41,9 +36,7 @@ export class Twins {
         lag[s] = recede[s];
         vlag[s] = 0;
       }
-      if (buf.queue[i] === 0 || m < 0) continue;
-      fronted[m] = 1;
-      if (vanish[m] < 0 || recede[vanish[m]] < recede[s]) vanish[m] = s;
+      if (buf.queue[i] > 0 && m >= 0) fronted[m] = 1;
     }
   }
 
@@ -68,7 +61,7 @@ export class Twins {
     for (let s = 0; s < SLOTS; s++) {
       const p = parent[s];
       const t = this.of[s];
-      if (died[s] !== stamp || p < 0 || t < 0 || state[p] !== LIVE || state[t] !== LIVE || key[t] !== this.ofKey[s] || parent[t] !== p || grew[t] !== stamp) continue;
+      if (died[s] !== stamp || p < 0 || t < 0 || slots.recede[s] > 0 || state[p] !== LIVE || state[t] !== LIVE || key[t] !== this.ofKey[s] || parent[t] !== p || grew[t] !== stamp) continue;
       pairA[top] = s;
       pairB[top++] = t;
     }
@@ -92,15 +85,26 @@ export class Twins {
     }
   }
 
-  /** Starts each new copy on the twin whose count it took, pairing descendants by angle. */
+  /** Starts each new split copy on the twin whose count it took, pairing descendants by angle. */
   split(slots: Slots, buf: TreeBuf, stamp: number): void {
-    const { state, parent, born, fell, slotOf } = slots;
+    this.start(slots, buf, stamp, false);
+  }
+
+  /** Peels each new nearest queued copy off its front unless removed heads gather into it. */
+  peel(slots: Slots, buf: TreeBuf, stamp: number): void {
+    this.start(slots, buf, stamp, true);
+  }
+
+  /** Starts new split or nearest queued copies on their twins' poses, pairing descendants by angle. */
+  private start(slots: Slots, buf: TreeBuf, stamp: number, queued: boolean): void {
+    const { state, parent, born, fell, fresh, slotOf } = slots;
     const { pairA, pairB, kidsA, kidsB } = this;
     let top = 0;
     for (let i = 1; i < buf.count; i++) {
       const c = slotOf[i];
       const t = buf.twin[i] >= 0 ? slotOf[buf.twin[i]] : -1;
-      if (c < 0 || t < 0 || born[c] !== stamp || fell[t] !== stamp || state[t] !== LIVE || parent[t] !== parent[c]) continue;
+      if (c < 0 || t < 0 || born[c] !== stamp || born[t] === stamp || state[t] !== LIVE || parent[t] !== parent[c]) continue;
+      if (queued ? buf.queue[i] !== 1 || fresh[c] !== 1 : buf.queue[i] !== 0 || fell[t] !== stamp) continue;
       pairA[top] = c;
       pairB[top++] = t;
     }

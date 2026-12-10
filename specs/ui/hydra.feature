@@ -93,6 +93,7 @@ Feature: Hydra view
     And repeated copies of a term split into separate necks while the cap allows
     And copies that do not fit recede behind the front copy, smaller toward a vanishing point, alive and without a ×n badge
     And a copy that folds away slides onto the copy that stays instead of flying elsewhere
+    And a new copy of a queued run appears right behind the front while the receding copies step back one place
     And an end that stands for a hidden branch shows no ×n badge and keeps two lens strands beside its neck
     And when a copy leaves a folded head, its ×n badge swells once
     And crowded heads shrink and stagger instead of lengthening the necks
