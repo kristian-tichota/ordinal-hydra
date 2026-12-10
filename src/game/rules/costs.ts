@@ -69,11 +69,18 @@ export function boostCost(s: State): number {
   return s.boosts >= LIFTED_BOOSTS ? ordCap(s) : BHO;
 }
 
+/** Returns the OP a bulk Factor Boost needs for the given 0-based stage, Infinity past the last. */
+export function boostStageCost(s: State, stage: number): number {
+  if (stage === 0) return boostCost(s);
+  const mark = s.boosts + 3 + stage;
+  return s.settings.bulkBoost && mark <= BHO_MARK ? markValue(mark) : Infinity;
+}
+
 export function boostBulk(s: State): number {
   if (s.op < boostCost(s)) return 0;
-  if (!s.settings.bulkBoost) return 1;
   let n = 1;
-  while (s.boosts + 3 + n <= BHO_MARK && s.op >= markValue(s.boosts + 3 + n)) n++;
+  let cost = boostStageCost(s, 1);
+  while (Number.isFinite(cost) && s.op >= cost) cost = boostStageCost(s, ++n);
   return n;
 }
 

@@ -1,6 +1,6 @@
 import { KEY_UPGRADES, UPGRADES, type UpgradeSpec } from "../../config";
 import { canBoost, upgradeAvailable, upgradeVisible } from "../../game/actions";
-import { boostBulk, boostCost, boostMult, boosterFactor, boosters, has, incrementyUnlocked, singLevel, spentBoosters, tier2Speed, upgradeCost } from "../../game/rules";
+import { boostBulk, boostMult, boostStageCost, boosterFactor, boosters, has, incrementyUnlocked, singLevel, spentBoosters, tier2Speed, upgradeCost } from "../../game/rules";
 import type { State } from "../../game/state";
 import { type Confirm, RUN_RESET } from "../confirm";
 import type { Game } from "../contract";
@@ -8,7 +8,7 @@ import { h, setClass, setHtml, setHtmlOf, setShown } from "../dom";
 import { ICON, boosterCost, fmt, liveTimesHtml, psiOpHtml, shortHtml } from "../format";
 import { hint } from "../keys";
 import { type Upgrade, type View, effectLine, glyphed, grid, line, lock, setUpgrade, upgrade } from "../kit";
-import { incrementyReady } from "../status";
+import { boostStages, incrementyReady } from "../status";
 import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
 import { incrementyView } from "./incrementy";
@@ -18,6 +18,15 @@ const refundHtml = (spent: number): string => (spent > 0 ? `Refund · ${shortHtm
 
 const triangle = (n: number): number => (n * (n + 1)) / 2;
 const rateHtml = (x: number): string => `${shortHtml(x)}<wbr>/s`;
+
+/** Returns the Factor Boost count, the bulk stages met, and the OP the next stage needs. */
+function boostRowHtml(s: State): string {
+  const met = boostStages(s);
+  const next = boostStageCost(s, met);
+  const done = met > 0 ? ` <span class="met">${ICON.check}${fmt(met)}</span>` : "";
+  const cost = Number.isFinite(next) ? ` <span class="faint">≥ ${psiOpHtml(next)}</span>` : "";
+  return `<b>${fmt(s.boosts)}</b>${done}${cost}`;
+}
 
 interface Effect {
   value: (s: State) => number;
@@ -95,7 +104,7 @@ export function boostersPage(game: Game, confirm: Confirm, tabs: Tabs): Boosters
         setHtmlOf(count.value, boosters(s), countHtml);
         setHtmlOf(refund.el, spentBoosters(s), refundHtml);
         refund.update(s);
-        setHtml(boostRow.value, `<b>${fmt(s.boosts)}</b> <span class="faint">≥ ${psiOpHtml(boostCost(s))}</span>`);
+        setHtml(boostRow.value, boostRowHtml(s));
         setHtml(boost.el, `+${singLevel(s) > 1 ? "" : ICON.boosters}${fmt(boostGain(s))}`);
         boost.update(s);
         setClass(boost.el, "spill", canBoost(s) && incrementyReady(s));
