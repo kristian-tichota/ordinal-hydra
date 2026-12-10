@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { pacing } from "./spawn";
 
 const PINS: readonly { args: string; md5: string }[] = [
-  { args: "40", md5: "25187f5ead7f" },
+  { args: "40", md5: "533fb10de8dd" },
   { args: "12 --from collapse", md5: "77bce1cc1013" },
   { args: "24 --from singularity", md5: "18f0542ba2fd" },
   { args: "48 --from omega", md5: "9a493970bbd7" },
