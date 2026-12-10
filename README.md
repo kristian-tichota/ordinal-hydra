@@ -20,7 +20,7 @@ Play it at <https://kristian-tichota.github.io/ordinal-hydra/>. Progress saves i
 | `npm run perf` | Measures frame times of the built game in headless Chromium. |
 | `npm run scenes` | Opens the scene maker for story scenes. |
 
-`main` is the released game; every push to it runs the tests and publishes the build to GitHub Pages. `dev` holds the stage after the Incrementyverse, which is in development. `hydra.debug()` in the browser console opens the debug tools.
+`main` is the released game; every push to it runs the tests and publishes the build to GitHub Pages. `dev` holds the stage after the Incrementyverse, which is in development.
 
 ## Credits
 
