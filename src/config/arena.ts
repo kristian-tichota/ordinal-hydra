@@ -120,11 +120,6 @@ export const CLASSES: Readonly<Record<ClassId, WeightClass>> = {
   doubleExponential: { name: "Double exponential", base: 3, bound: omegaPow(OMEGA) },
 };
 
-export const DUEL_RULE = "Fights a copy of your hydra, smallest head first. Root head: +1 counter. Deeper head: copies parent neck\u00a0×\u00a0regrowth. Score\u00a0=\u00a0final counter.";
-
-/** Base rule once a rule that lowers or resets the counter during a duel is revealed. */
-export const DUEL_RULE_DROPS = "Fights a copy of your hydra, smallest head first. Root head: +1 counter. Deeper head: copies parent neck\u00a0×\u00a0regrowth. Score\u00a0=\u00a0start counter + all\u00a0+1s (drops and resets do not subtract).";
-export const TRIM_RULE = "Hydras above the limit are trimmed to the largest below it, in that base.";
 
 export type Prize = "laurels" | "apples" | "lemmas";
 

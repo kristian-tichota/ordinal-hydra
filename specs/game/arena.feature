@@ -58,7 +58,6 @@ Feature: Arena
     When the hydra exceeds the size limit or reaches the ψ scale
     Then the duel hydra is cut to the size limit with the limit's base as its counter
     And the row shows the Size limit tag
-    And the base rule bar states the size limit rule while an open goal is trimmed
     And no single build sweeps the size limits
 
   Scenario: Challenge lockout
