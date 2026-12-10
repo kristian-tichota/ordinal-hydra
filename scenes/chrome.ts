@@ -120,7 +120,7 @@ function differs(app: App, f: FileName, text: string): string[] {
 
 /** Lists saved versions with the scenes they word differently; Load puts one into the editor. */
 export function versionsPop(app: App, pop: HTMLElement, lists: readonly (readonly [FileName, Version[]])[], close: () => void): void {
-  pop.append(h("div", "hint", "Each save keeps the version it replaces. Load plays a version in the preview as unsaved edits; Save keeps it, Ctrl+Z takes it back."));
+  pop.append(h("div", "hint", "Each save keeps the version it replaces. Load plays a version in the preview as unsaved edits; Save keeps it, Ctrl+Z takes it back. Unsaved edits are saved first."));
   for (const [f, list] of lists) {
     if (app.base[f] === null) continue;
     pop.append(h("h3", "", f === "story.md" ? "Story (public)" : "Local drafts"));

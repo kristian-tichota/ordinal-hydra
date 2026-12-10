@@ -26,4 +26,4 @@ Standard steps use only the directives over the game's hydra renderer. Programma
 
 ## Local Data
 
-The git-ignored directory `.scenes/` holds `history/` (the version each save replaced; Versions loads one back as unsaved edits), `notes.json` (scene notes, and step notes keyed by the step's first words; notes whose step or scene changed show with Attach and Delete), `seen.json`, `proposals/<entry>/<scene>/<name>.md` (a scene's text; Adopt writes it into the story file; a renamed scene takes its proposals along), and `archive/` (adopted and dismissed proposals). Open tool pages follow each other's saves.
+The git-ignored directory `.scenes/` holds `history/` (the version each save replaced; Versions loads one back as unsaved edits, after saving any unsaved edits), `notes.json` (scene notes, and step notes keyed by the step's first words; notes whose step or scene changed show with Attach and Delete), `seen.json`, `proposals/<entry>/<scene>/<name>.md` (a scene's text; Adopt writes it into the story file; a renamed scene takes its proposals along), and `archive/` (adopted and dismissed proposals). Open tool pages follow each other's saves.
