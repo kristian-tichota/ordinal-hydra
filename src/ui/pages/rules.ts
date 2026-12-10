@@ -4,25 +4,35 @@ import type { State } from "../../game/state";
 import type { Game } from "../contract";
 import { button, h, put, setOff, setShown, setText } from "../dom";
 import { ICON, emblemSvg } from "../format";
-import type { View } from "../kit";
+import { type View, section } from "../kit";
 
 /** Returns the header line of a lesson: its name and its setup. */
 function setupText(name: string, l: Lesson): string {
-  const gift = l.brood ? ` · Gift +${l.brood}` : "";
-  const regrowth = l.regrowth.kind === "const" ? ` · regrowth ${l.regrowth.c}` : "";
-  return `${name}${gift}${regrowth} · start counter ${l.start}`;
+  const parts: string[] = [];
+  if (l.brood) parts.push(`+${l.brood} root heads`);
+  if (l.regrowth.kind === "const") parts.push(`regrowth ${l.regrowth.c}`);
+  parts.push(`start counter ${l.start}`);
+  return `${name}: ${parts.join(", ")}`;
 }
 
-/** Lists the base rule and each revealed single rule with the lesson that shows it. */
+interface Row {
+  el: HTMLElement;
+  play: HTMLButtonElement | null;
+  note: HTMLElement;
+  shown: (s: State) => boolean;
+}
+
+/** Lists the base rule and each revealed rule with its lesson, grouped by kind. */
 export function rulesView(game: Game): View & { count: (s: State) => number } {
   const root = h("div", "arena-rules");
   let on: HTMLButtonElement | null = null;
-  const add = (icon: string, name: string, text: string, lesson: Lesson | null, foe: OpponentSpec, shown: (s: State) => boolean): { el: HTMLElement; play: HTMLButtonElement | null; note: HTMLElement; shown: (s: State) => boolean } => {
+  const add = (box: HTMLElement, icon: string, name: string, text: string, lesson: Lesson | null, foe: OpponentSpec, shown: (s: State) => boolean): Row => {
     const note = h("div", "note", text);
+    note.hidden = text === "";
     const head = h("div", "stack-head");
     head.innerHTML = `<span class="name">${name}</span>${icon}`;
     const el = put(h("div", "row stack"), put(h("div", "grow"), head, note));
-    root.append(el);
+    box.append(el);
     if (!lesson) return { el, play: null, note, shown };
     const who = setupText(name, lesson);
     const play = button(
@@ -49,14 +59,20 @@ export function rulesView(game: Game): View & { count: (s: State) => number } {
       return tier !== undefined && gateMet(s, o.gate) && weighIn(s, tier.cls).trimmed;
     });
   const plain = OPPONENTS[0];
+  const base = section(root, "Duel").box;
+  const regrowth = section(root, "Regrowth").box;
+  const start = section(root, "Start counter").box;
+  const modifier = section(root, "Modifier").box;
+  const foes = section(root, "Opponents").box;
   const rows = [
-    add("", "Duel", DUEL_RULE, plain.lesson!, plain, () => true),
-    add(ICON.bolt, "Zeus", TRIM_RULE, null, plain, trims),
-    ...LAWS.map((l, i) => add("", l.label, `Regrowth = ${l.label.toLowerCase()}`, l.lesson!, plain, (s) => s.arena.laws[i] || gateMet(s, l.gate))),
-    add("", BROOD.name, BROOD.text, BROOD.lesson, plain, (s) => s.arena.brood || gateMet(s, BROOD.gate)),
-    ...ASPECTS.map((a, i) => add(emblemSvg(a.glyph, "g charm"), a.name, a.text, a.lesson, plain, (s) => s.arena.aspects[i] || gateMet(s, a.gate))),
-    ...OPPONENTS.filter((o) => o.lesson && o.text).map((o) => add(`<i class="tok">${emblemSvg(o.glyph, "")}</i>`, o.name, o.text!, o.lesson!, o, (s) => gateMet(s, o.gate))),
+    add(base, "", "Base rule", DUEL_RULE, plain.lesson!, plain, () => true),
+    add(base, ICON.bolt, "Size limit", TRIM_RULE, null, plain, trims),
+    ...LAWS.map((l, i) => add(regrowth, "", `Regrowth ${l.label}`, "", l.lesson!, plain, (s) => s.arena.laws[i] || gateMet(s, l.gate))),
+    add(start, "", BROOD.name, BROOD.text, BROOD.lesson, plain, (s) => s.arena.brood || gateMet(s, BROOD.gate)),
+    ...ASPECTS.map((a, i) => add(modifier, emblemSvg(a.glyph, "g charm"), a.name, a.text, a.lesson, plain, (s) => s.arena.aspects[i] || gateMet(s, a.gate))),
+    ...OPPONENTS.filter((o) => o.lesson && o.text).map((o) => add(foes, `<i class="tok">${emblemSvg(o.glyph, "")}</i>`, o.name, o.text!, o.lesson!, o, (s) => gateMet(s, o.gate))),
   ];
+  const boxes = [base, regrowth, start, modifier, foes].map((box) => ({ box, rows: rows.filter((r) => box.contains(r.el)) }));
   return {
     root,
     count: (s) => rows.reduce((n, r) => n + (r.play && r.shown(s) ? 1 : 0), 0),
@@ -72,6 +88,7 @@ export function rulesView(game: Game): View & { count: (s: State) => number } {
         setShown(r.el, r.shown(s));
         if (r.play) setOff(r.play, busy);
       }
+      for (const b of boxes) setShown(b.box, b.rows.some((r) => !r.el.hidden));
     },
   };
 }

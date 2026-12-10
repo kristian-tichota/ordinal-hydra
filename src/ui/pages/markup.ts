@@ -19,7 +19,7 @@ const shiftPriceHtml = (cost: number): string => (Number.isFinite(cost) ? opCost
 const levelHtml = (x: number): string => `<b>${times(x)}</b>`;
 const quadText = (x: number): string => `Quadrupler ${times(x)}`;
 const dynamicText = (x: number): string => `Dynamic Factor ${times(x, 3)}`;
-const tierText = (x: number): string => `${ROUTES[ROUTE.dilation].name} ${times(x, 2)}`;
+const tierText = (x: number): string => `${ROUTES[ROUTE.dilation].leaves[2].name} ${times(x, 2)}`;
 const driftHtml = (x: number): string => `${x.toFixed(2)}/s until Tier 2`;
 
 /** Creates the Factors view: Tier 1 autoclickers, Factors, and Factor Shift. */
@@ -36,7 +36,7 @@ function factorsView(game: Game): View {
     const [owned, speed] = amountRate(line(tier1.box, name, buy));
     return { key, buy, owned, speed };
   });
-  const psiRow = faint(line(tier1.box, "Diagonalize"));
+  const psiRow = faint(line(tier1.box, "Markup"));
   const factors = section(root, "Factors");
   const rows = CORE.factorMax.map((_, i) => {
     const buy = button("", () => game.buyFactor(i));

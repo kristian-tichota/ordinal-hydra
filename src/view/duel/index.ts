@@ -104,7 +104,7 @@ export class DuelShow extends DuelBeats {
     const gained = result.after > result.before;
     this.gained = gained;
     const perk = result.perks.length ? ` ${ICON.perk}${PERKS[result.perks[0]].name}` : "";
-    this.verdict = lesson || this.solo ? "" : gained ? `${result.after}/${spec.tiers.length} ${rewardHtml(result.laurels, result.apples)}${perk}` : `<b class="lost">Lost</b> · rest ${Math.ceil(result.restMs / 1000)} s`;
+    this.verdict = lesson || this.solo ? "" : gained ? `${result.after}/${spec.tiers.length} ${rewardHtml(result.laurels, result.apples)}${perk}` : `<b class="lost">Lost</b>, ${Math.ceil(result.restMs / 1000)} s cooldown`;
     this.tint = ROLE.foe;
   }
 
@@ -117,15 +117,15 @@ export class DuelShow extends DuelBeats {
     this.rootAnim?.cancel();
     duel.root.hidden = false;
     duel.root.classList.toggle("lesson", this.lesson);
-    const allies = (aimed?.allies ?? []).map((id) => ` + ${opponent(id).name}`).join("");
+    const allies = (aimed?.allies ?? []).map((id) => `, ${opponent(id).name}`).join("");
     duel.who.textContent = lesson ? lesson.who : this.solo ? "" : `${spec.name}${allies}`;
     if (lesson) duel.goal.textContent = lesson.text;
-    else duel.goal.innerHTML = targetText && !this.solo ? `Σ ≥ <b>${targetText}</b>` : "";
+    else duel.goal.innerHTML = targetText && !this.solo ? `Score ≥ <b>${targetText}</b>` : "";
     duel.goal.classList.remove("won");
     duel.end.hidden = over || this.solo;
     const from = f.rawN0 + (lesson ? f.brood : 0);
     this.sumShown = from === f.n0;
-    duel.total.textContent = this.sumShown && (this.rules.lull || this.rules.blood) ? `Σ ${numText(f.n0)}` : "";
+    duel.total.textContent = this.sumShown && (this.rules.lull || this.rules.blood) ? `Score ${numText(f.n0)}` : "";
     duel.verdict.textContent = "";
     duel.mark(0, 0, "");
     duel.count.classList.toggle("frozen", f.canopy && !f.pulse && !this.rules.blood);

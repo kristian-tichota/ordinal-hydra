@@ -101,7 +101,7 @@ export class Controller implements Game {
     if (!run()) return false;
     this.dirty = true;
     const gain = this.s.collapse.cardinals.sub(before);
-    this.ui.toast(`Collapse · +${bigText(gain)} Cardinal${gain.eq(1) ? "" : "s"}`, "collapse");
+    this.ui.toast(`Collapse: +${bigText(gain)} Cardinal${gain.eq(1) ? "" : "s"}`, "collapse");
     return true;
   }
 
@@ -208,7 +208,7 @@ export class Controller implements Game {
     pay();
     const foe = arena.opponent(style);
     const won = result.after > result.before;
-    this.ui.toast(`${foe.name} ${result.after} / ${foe.tiers.length} · Σ ${strengthText(result.strength)}${won ? "" : ` · Lost · rest ${Math.ceil(result.restMs / 1000)} s`}`, "duel");
+    this.ui.toast(`${foe.name} (${result.after}/${foe.tiers.length}): Score ${strengthText(result.strength)}${won ? "" : `, lost, ${Math.ceil(result.restMs / 1000)} s cooldown`}`, "duel");
     if (won) this.ui.toast(rewardText(result.laurels, result.apples), "duel-pay");
   };
 
@@ -228,7 +228,7 @@ export class Controller implements Game {
 
   private refunded(act: () => boolean): void {
     const before = arena.laurels(this.s);
-    if (act()) this.ui.toast(`Refund +${arena.laurels(this.s) - before} · rest ${Math.round(REFUND_REST_MS / 1000)} s`, "refund");
+    if (act()) this.ui.toast(`Refund +${arena.laurels(this.s) - before} · cooldown ${Math.round(REFUND_REST_MS / 1000)} s`, "refund");
   }
 
   teaching = (): boolean => this.duelShow.teaching;

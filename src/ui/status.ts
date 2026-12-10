@@ -140,7 +140,7 @@ export function holdings(s: State): Holdings {
 /** Describes time away and what grew during it. */
 export function awayText(ms: number, before: Holdings, s: State, head = "Offline"): string {
   const parts = [`${head} · ${duration(ms / 1000)}`];
-  if (s.boosts > before.boosts) parts.push(`+${fmt(s.boosts - before.boosts)} Boosts`);
+  if (s.boosts > before.boosts) parts.push(`+${fmt(s.boosts - before.boosts)} Factor Boosts`);
   if (s.collapse.cardinals.gt(before.cardinals)) parts.push(`+${fmt(s.collapse.cardinals.sub(before.cardinals))} Cardinals`);
   if (s.op > before.op) parts.push(`OP ${fmt(s.op)}`);
   if (s.incrementy.gt(before.incrementy)) parts.push(`Incrementy ${fmt(s.incrementy)}`);

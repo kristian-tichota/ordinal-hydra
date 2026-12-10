@@ -1,6 +1,6 @@
-# Dummy
+# Practice
 
-The Dummy tab opens once a puzzle is solved or an Arena tier is won. While it is the current tab, a training hydra replaces the main hydra on stage and the main game keeps running. The dummy is built and cut by hand; it pays nothing and changes no game state. The panel carries only size, Undo, Reset, regrowth laws, and the counter.
+The Practice tab (`dummy`) opens once a puzzle is solved or an Arena goal is reached. While it is the current tab, a training hydra replaces the main hydra on stage and the main game keeps running. The dummy is built and cut by hand; it pays nothing and changes no game state. The panel carries only size, Undo, Reset, regrowth laws, and the counter.
 
 ## Look and Motion
 

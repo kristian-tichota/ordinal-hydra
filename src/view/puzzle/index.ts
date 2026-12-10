@@ -117,7 +117,7 @@ export class PuzzleShow extends PuzzleMarks {
     setShown(o.goal, spec.goal !== "shape");
     if (spec.goal === "shape") setHtml(o.target, silhouetteHtml(spec));
     o.goal.textContent = spec.byCuts ? "Slay" : spec.goal === "shape" ? "" : `${GOAL_SIGN[spec.goal]} ${spec.count}`;
-    o.goalSub.textContent = spec.byCuts ? `in ≤ ${spec.cuts} cuts` : spec.goal === "shape" ? "match the shape" : "final n";
+    o.goalSub.textContent = spec.byCuts ? `in ≤ ${spec.cuts} cuts` : spec.goal === "shape" ? "match the shape" : "score";
     this.rest();
   }
 

@@ -3,7 +3,7 @@ import type { ToyId } from "./glyphs";
 /** A milestone's first ordinal: a power of ω, a ψ mark index, or the BHO. */
 export type MilestoneGoal = { pow: "2" | "3" | "w" | "w+1" } | { mark: number } | { bho: true };
 
-/** A hydra milestone; sizes count from n for r(n)=n and from n₀ for r(n)=c. */
+/** A hydra milestone; counts start from n, or from n₀ under constant regrowth c. */
 export interface MilestoneSpec {
   id: string;
   name: string;
@@ -13,11 +13,11 @@ export interface MilestoneSpec {
   alias: string;
   /** Null until the hydra can climb past the BHO. */
   at: MilestoneGoal | null;
-  /** Count under r(n) = n. */
+  /** Count when regrowth equals the counter. */
   fast: string;
-  /** Count under r(n) = c. */
+  /** Count under constant regrowth c. */
   steady: string;
-  /** Where r(n)=c matches r(n)=n: "at" or "near" a hydra; "" when they agree. */
+  /** Where constant regrowth catches up: "at" or "near" a hydra; "" when they agree. */
   same: string;
 }
 
@@ -35,9 +35,9 @@ export const MILESTONES: readonly MilestoneSpec[] = [
   { id: "ackermann-ordinal", name: "Ackermann ordinal", ord: "ψ(Ω<sup>Ω<sup>2</sup></sup>)", alias: "φ(1, 0, 0, 0)", at: { mark: 12 }, fast: "Four-argument Veblen", steady: "≈ f<sub>ω<sup>2</sup>+1</sub>(c)", same: `near ψ(${W2}<sup>${W2}<sup>2</sup></sup>)` },
   { id: "tree", name: "TREE(3)", ord: "ψ(Ω<sup>Ω<sup>ω</sup></sup>)", alias: "Small Veblen", at: { mark: 39 }, fast: "Kruskal; TREE(n) grows at least near here", steady: "≈ f<sub>ω<sup>ω</sup>+1</sub>(c)", same: `near ψ(${W2}<sup>${W2}<sup>ω</sup></sup>)` },
   { id: "bho", name: "Bachmann–Howard", ord: "ψ(Ω<sub>2</sub>)", alias: "ψ(ε<sub>Ω+1</sub>)", at: { bho: true }, fast: "Past the large Veblen ordinal", steady: "≈ f<sub>ε<sub>0</sub></sub>(c)", same: "at ψ(Ω<sub>3</sub>)" },
-  { id: "scg", name: "SCG(13)", ord: "ψ(Ω<sub>ω</sub>)", alias: "Buchholz's ordinal", at: null, fast: "Friedman's SCG(n) grows at least near here", steady: "≈ r(n) = n", same: "" },
-  { id: "tfbo", name: "Buchholz hydra", ord: "ψ(ε<sub>Ω<sub>ω</sub>+1</sub>)", alias: "Takeuti–Feferman–Buchholz", at: null, fast: "Every Buchholz hydra lies below", steady: "≈ r(n) = n", same: "" },
-  { id: "ebo", name: "Extended Buchholz", ord: "ψ(Ω<sub>Ω<sub>Ω<sub>…</sub></sub></sub>)", alias: "", at: null, fast: "A label equals its own Ω", steady: "≈ r(n) = n", same: "" },
+  { id: "scg", name: "SCG(13)", ord: "ψ(Ω<sub>ω</sub>)", alias: "Buchholz's ordinal", at: null, fast: "Friedman's SCG(n) grows at least near here", steady: "≈ regrowth = counter", same: "" },
+  { id: "tfbo", name: "Buchholz hydra", ord: "ψ(ε<sub>Ω<sub>ω</sub>+1</sub>)", alias: "Takeuti–Feferman–Buchholz", at: null, fast: "Every Buchholz hydra lies below", steady: "≈ regrowth = counter", same: "" },
+  { id: "ebo", name: "Extended Buchholz", ord: "ψ(Ω<sub>Ω<sub>Ω<sub>…</sub></sub></sub>)", alias: "", at: null, fast: "A label equals its own Ω", steady: "≈ regrowth = counter", same: "" },
 ];
 
 /** A toy and the feat that unlocks it. */
@@ -49,8 +49,8 @@ export interface ToySpec {
 
 export const TOYS: readonly ToySpec[] = [
   { id: "ball", name: "Ball", feat: "Solve a puzzle" },
-  { id: "bubbles", name: "Bubbles", feat: "Solve every armed puzzle" },
+  { id: "bubbles", name: "Bubbles", feat: "Solve every puzzle with tools" },
   { id: "hoop", name: "Hoop", feat: "Solve every contest" },
-  { id: "kite", name: "Kite", feat: "Win every Arena tier" },
+  { id: "kite", name: "Kite", feat: "Reach every Arena goal" },
   { id: "top", name: "Top", feat: "Collapse once" },
 ];

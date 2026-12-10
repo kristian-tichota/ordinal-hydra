@@ -82,6 +82,6 @@ export const FUNCTIONS: readonly FunctionSpec[] = [
   { id: 115, cost: Infinity, big: "ee8", after: [103], text: "Incrementy autobuyers ×10" },
   { id: 121, cost: 0, after: [115], text: "At most one Function per row", verseUpgrade: 4 },
   { id: 131, cost: Infinity, big: "10^^100", after: [121], text: "Each orbless Fractal Shift: Fractal Engine +150%" },
-  { id: 132, cost: Infinity, big: "10^^^^100", after: [121], text: "Energy Orbs grow ×1.75 faster" },
+  { id: 132, cost: Infinity, big: "10^^^^100", after: [121], text: "Energy Orb effectiveness grows ×1.75 faster" },
   { id: 141, cost: 0, after: [131], text: "Fractal Shifts boost the Fractal Engine", fractalShifts: 5 },
 ];

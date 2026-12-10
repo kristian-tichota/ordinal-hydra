@@ -48,7 +48,7 @@ export function journalDialog(trigger: HTMLButtonElement, game: Game, state: () 
   const draftTag = h("span", "journal-draft", "Draft");
   put(titleWrap, title, draftTag);
   const actions = h("div", "journal-actions");
-  const playBtn = button("", () => replay(), "journal-play", "Replay interlude");
+  const playBtn = button("", () => replay(), "journal-play", "Replay story");
   playBtn.innerHTML = `${ICON.play}<span>Replay</span>`;
   const closeBtn = button("×", () => close(), "journal-close", "Close (Esc)");
   closeBtn.setAttribute("aria-label", "Close Journal");
@@ -127,7 +127,7 @@ export function journalDialog(trigger: HTMLButtonElement, game: Game, state: () 
       p.innerHTML = b.html;
       nodes.push(p);
     }
-    if (nodes.length === 0) nodes.push(h("p", "journal-empty", "Interactive interlude. Press Replay to view."));
+    if (nodes.length === 0) nodes.push(h("p", "journal-empty", "No text here. Press Replay to watch."));
     article.replaceChildren(...nodes);
     body.scrollTop = 0;
   };

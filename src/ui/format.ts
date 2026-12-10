@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { CHALLENGE_GLYPHS, CORE, CURRENCY_GLYPHS, type CurrencyId, EMBLEM_GLYPHS, type EmblemId, type Glyph, MARK_GLYPHS, OMEGA_CHALLENGE_GLYPHS, TAB_GLYPHS, type TabGlyphId, type TierGoal } from "../config";
+import { CHALLENGE_GLYPHS, CORE, CURRENCY_GLYPHS, type CurrencyId, EMBLEM_GLYPHS, type EmblemId, type Glyph, MARK_GLYPHS, OMEGA_CHALLENGE_GLYPHS, PRIZE_NAMES, type Prize, TAB_GLYPHS, type TabGlyphId, type TierGoal } from "../config";
 import { OmegaNum, hugeText, hugeToDecimal, topArrow } from "../math/hyper";
 import { bigText, log10Of, mantissaText, numText, shownExponent } from "../math/magnitude";
 import { fromInt, parseOrd, toHtml } from "../math/ordinal";
@@ -160,7 +160,7 @@ export const omegaCost = priced(ICON.alephOmega);
 export const laurelCost = (n: number): string => ICON.laurels + n;
 export const appleCost = (n: number): string => ICON.apples + n;
 
-/** Formats an Arena tier goal compactly as HTML. */
+/** Formats an Arena goal compactly as HTML. */
 export function goalHtml(goal: TierGoal): string {
   if (typeof goal === "number") return goal >= SHORT_FROM ? shortHtml(goal) : fmt(goal);
   if ("e" in goal) return `10<sup>${goal.e}</sup>`;
@@ -169,15 +169,18 @@ export function goalHtml(goal: TierGoal): string {
   return `f<sub>${toHtml(parseOrd(goal.fgh))}</sub>(10)`;
 }
 
-/** Names the Laurels and Golden Apples a duel won. */
+/** Names an amount of a side-game currency, as in "2 Arena points". */
+export const prizeText = (id: Prize, n: number): string => `${n} ${PRIZE_NAMES[id][n === 1 ? 0 : 1]}`;
+
+/** Names the Arena points and Trophies a duel won. */
 export function rewardText(laurels: number, apples: number): string {
   const parts: string[] = [];
-  if (laurels > 0) parts.push(`+${laurels} Laurel${laurels === 1 ? "" : "s"}`);
-  if (apples > 0) parts.push(`+${apples} Golden Apple${apples === 1 ? "" : "s"}`);
-  return parts.join(" · ");
+  if (laurels > 0) parts.push(`+${prizeText("laurels", laurels)}`);
+  if (apples > 0) parts.push(`+${prizeText("apples", apples)}`);
+  return parts.join(", ");
 }
 
-/** Shows the Laurels and Golden Apples a duel won as glyphs. */
+/** Shows the Arena points and Trophies a duel won as glyphs. */
 export function rewardHtml(laurels: number, apples: number): string {
   const parts: string[] = [];
   if (laurels > 0) parts.push(`+${laurelCost(laurels)}`);

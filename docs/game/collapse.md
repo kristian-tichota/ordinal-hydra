@@ -20,7 +20,7 @@ Each multiplier is `log₁₀(power + 10)`. One of each ℵ converts to one ℵ�
 
 ## Sluggish Milestones
 
-The fewest Factor Boosts at any Collapse unlock milestones at ∞, 20, 15, 12, 10, and 1 boosts. Each adds one Booster. The milestones grant passive OP inflow, reduced rewards for uncompleted Challenges, a lower Markup requirement, Tier 3 automation, and autobuyers.
+The fewest Factor Boosts at any Collapse unlock milestones at ∞, 20, 15, 12, 10, and 1 Factor Boosts. Each adds one Booster. The milestones grant passive OP inflow, reduced rewards for uncompleted Challenges, a lower Markup requirement, Tier 3 automation, and autobuyers.
 
 ## Large Numbers
 

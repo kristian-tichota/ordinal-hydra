@@ -1,13 +1,14 @@
 /** Released versions, newest first, each with its date and short notes. */
 export const UPDATES: readonly { readonly version: string; readonly date: string; readonly notes: readonly string[] }[] = [
   {
-    version: "0.9",
+    version: "0.8",
     date: "10 Dec 2026",
     notes: [
       "Hydra: merging copies slide onto each other instead of flying upward",
       "Hydra: crowded copies recede behind the front copy, which shows their exact count",
       "Hydra: heads merge into the larger branch, which swells as its count rises",
       "Hydra: smoother, more natural growth overall",
+      "Plainer names: Arena opponents, abilities, perks, currencies and tree leaves are named by what they do",
     ],
   },
   {

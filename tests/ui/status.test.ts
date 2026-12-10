@@ -9,7 +9,8 @@ import { bigText, setNotation } from "../../src/math/magnitude";
 import { BHO, MARKS, PSI_START, PSI_UNIT, markValue, psiTerm } from "../../src/math/psi";
 import { slowTerm } from "../../src/math/slow";
 import { diagHtml } from "../../src/ui/controls";
-import { begun, boostStages, counterHtml, eta, incrementyReady, nextGoal, progress, slowCounter, targetHtml } from "../../src/ui/status";
+import { duration } from "../../src/ui/format";
+import { awayText, begun, boostStages, counterHtml, eta, holdings, incrementyReady, nextGoal, progress, slowCounter, targetHtml } from "../../src/ui/status";
 
 function state(patch: Partial<State>): State {
   return Object.assign(fresh(), patch);
@@ -84,8 +85,8 @@ describe("reveals", () => {
   });
 });
 
-describe("Diagonalize text", () => {
-  it("names the next ordinal only early in the ψ stage and only while Diagonalize is pressed by hand", () => {
+describe("ψ Markup text", () => {
+  it("names the next ordinal only early in the ψ stage and only while Markup is pressed by hand", () => {
     const hand = state({ shifts: 7, factors: [...CORE.factorMax], ord: PSI_START, op: PSI_START, upgrades: [2, 3], autoMax: false, autoMarkup: false });
     expect(diagHtml(hand, Infinity)).toMatch(/^→ /);
     expect(diagHtml({ ...hand, autoMarkup: true }, Infinity)).toBe("");
@@ -194,5 +195,16 @@ describe("header counter", () => {
     const s = passed({ ord: 100 });
     const t = deserialize(serialize(s));
     expect([t.settings.slowCounter, slowCounterOpen(t), full(t)]).toEqual([true, true, full(s)]);
+  });
+});
+
+describe("time away", () => {
+  it("names the time, then gains, then totals", () => {
+    const s = fresh();
+    const before = holdings(s);
+    expect(awayText(3600e3, before, s)).toBe(`Offline · ${duration(3600)}`);
+    s.boosts = 5;
+    s.op = 100;
+    expect(awayText(3600e3, before, s, "Skip")).toBe(`Skip · ${duration(3600)} · +5 Factor Boosts · OP 100`);
   });
 });

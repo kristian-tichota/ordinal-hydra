@@ -33,7 +33,7 @@ function perksView(game: Game): View {
   };
 }
 
-/** Creates the Arena tab: Duels with the Laurel balance, Perks, and Rules. */
+/** Creates the Arena tab: Duels with the Arena point balance, Perks, and Rules. */
 export function arenaPage(game: Game, tabs: Tabs): Page {
   const rules = rulesView(game);
   const page = tabbedPage(tabs, TAB.arena, [

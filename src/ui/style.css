@@ -2206,13 +2206,6 @@ body.staged > .badge {
   background: var(--panel);
 }
 
-.duel.puzzle .pz-lab.var {
-  font-size: 15px;
-  font-style: italic;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
 .duel.puzzle .pz-lab {
   font-size: 11px;
   font-weight: 700;
@@ -3083,11 +3076,15 @@ kbd {
 }
 
 .card .plaque-rule {
-  margin: 3px 0 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  min-height: 0;
+  margin: 5px 0 0;
 }
 
 .plaque-rule .name {
-  min-width: 5.4em;
+  min-width: 0;
   font-size: var(--small);
   color: var(--faint);
 }
@@ -3095,10 +3092,6 @@ kbd {
 .plaque-rule .grow {
   font-weight: 600;
   color: var(--strong);
-}
-
-.plaque-same {
-  padding-left: 5.4em;
 }
 
 .plaque-tame {

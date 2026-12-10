@@ -13,9 +13,9 @@ import { engineView, orbsView } from "./fractal";
 const ENGINE_UPGRADE = 4;
 const BASIC_UPGRADES = 3;
 
-const multifoldsHtml = (x: OmegaNum): string => `Multifolds ${fmt(x)}`;
+const multifoldsHtml = (x: OmegaNum): string => `Manifolds ${fmt(x)}`;
 
-/** Creates the Incrementy view: Multifolds and the three upgrades. */
+/** Creates the Incrementy view: Manifolds and the three upgrades. */
 function incrementyView(game: Game): View {
   const root = h("div");
   const [multifolds] = tags(root, 1);

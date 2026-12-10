@@ -6,7 +6,7 @@ import { glyphSvg } from "../format";
 import { line, section } from "../kit";
 import { type Page, TAB, type Tabs } from "../tabs";
 
-const TAME = "r(n) = 0 or 1: count ≤ n₀ + root necks";
+const TAME = "Regrowth 0 or 1: count ≤ start counter + root necks";
 const CARD_GAP = 28;
 const CARD_W = 300;
 const EDGE = 8;
@@ -32,10 +32,10 @@ function moveTo(el: HTMLElement, x: number, y: number): void {
   if (el.style.top !== top) el.style.top = top;
 }
 
-/** Creates the Playground tab: milestones and toys in the panel, labels on stage. */
+/** Creates the Playground tab: ordinals reached and toys in the panel, labels on stage. */
 export function playgroundPage(game: Game, tabs: Tabs, viewport: () => Box): Page {
   const root = h("section", "page");
-  const miles = line(root, "Milestones");
+  const miles = line(root, "Ordinals reached");
   const toySec = section(root, "Toys");
   const toys = TOYS.map((t) => {
     const row = toySec.box.appendChild(h("div", "row pg-toy-row"));
@@ -102,8 +102,8 @@ export function playgroundPage(game: Game, tabs: Tabs, viewport: () => Box): Pag
   put(title, name, ord, close);
   const alias = h("div", "faint plaque-alias");
   const rules = h("div", "plaque-rules");
-  const fast = rule(rules, "r(n) = n");
-  const steady = rule(rules, "r(n) = c");
+  const fast = rule(rules, "Regrowth = counter");
+  const steady = rule(rules, "Constant regrowth");
   const same = rules.appendChild(h("div", "faint plaque-same"));
   put(card, title, alias, rules, h("div", "faint plaque-tame", TAME));
 

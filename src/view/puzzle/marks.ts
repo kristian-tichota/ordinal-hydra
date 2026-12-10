@@ -16,7 +16,7 @@ const HOME_HEIGHT = 0.36;
 const SOLVED = "Solved";
 const MISSED = "Missed";
 const SPENT = "Out of cuts";
-const OVERGROWN = "Overgrown";
+const OVERGROWN = "Over 64 nodes";
 
 /** Marks around the foe hydras: portals, polarity, aim tag, Crab token, badge, and counters. */
 export class PuzzleMarks extends PuzzleBoard {
@@ -169,7 +169,7 @@ export class PuzzleMarks extends PuzzleBoard {
     this.prevDisplay = display;
 
     const showTotal = pos.bank > 0 && !addBank;
-    o.total.textContent = addBank ? "final n" : pos.frozen && !this.judged ? "frozen" : showTotal ? `+${pos.bank} banked` : "regrowth";
+    o.total.textContent = addBank ? "score" : pos.frozen && !this.judged ? "frozen" : showTotal ? `+${pos.bank} banked` : "regrowth";
     setClass(o.total, "strong", showTotal || (pos.frozen && !this.judged));
     if (showTotal && pos.bank !== this.prevBank) this.totalAnim = replayAnim(o.total, this.totalAnim, PULSE.tick, PULSE.bankMs);
     this.prevBank = pos.bank;
@@ -177,7 +177,7 @@ export class PuzzleMarks extends PuzzleBoard {
     const showTurn = !this.judged && run.phase === "play" && run.seat !== null;
     setShown(o.turn, showTurn);
     if (showTurn) {
-      setText(o.turn, run.crab ? "Crab" : "Your cut");
+      setText(o.turn, run.crab ? "Opponent's cut" : "Your cut");
       setClass(o.turn, "foe", run.crab);
     }
 
@@ -264,7 +264,7 @@ export class PuzzleMarks extends PuzzleBoard {
     this.minusMark.scale.set((VIEW.bodyRadius * this.view2.scale * 0.92) / EMBLEM_SIZE);
   }
 
-  /** Writes what cutting the aimed node does: regrown copies, a change of n, or Drain. */
+  /** Writes what cutting the aimed node does: regrown copies, a counter change, or label −1. */
   protected label(id: number, side: Side): void {
     const run = this.run!;
     const p = run.pos;

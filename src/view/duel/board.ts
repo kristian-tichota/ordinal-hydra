@@ -15,7 +15,7 @@ const MARK_BAND = 70;
 const MARK_LEFT = 80;
 const MARK_RIGHT = 170;
 
-/** The duel counter, its Σ line, the goal ladder, and the labels of lesson cuts. */
+/** The duel counter, its score line, the goal ladder, and the labels of lesson cuts. */
 export class DuelBoard extends DuelStage {
   protected readonly plan = new Plan();
   protected dropIn = 0;
@@ -72,7 +72,7 @@ export class DuelBoard extends DuelStage {
     this.dropIn = 0;
     if (!this.sumShown) {
       this.sumShown = true;
-      if (this.rules.lull || this.rules.blood) this.ui.duel.total.textContent = `Σ ${numText(this.n0)}`;
+      if (this.rules.lull || this.rules.blood) this.ui.duel.total.textContent = `Score ${numText(this.n0)}`;
     }
     const html = numText(this.n0);
     if (html === this.live) return;
@@ -113,7 +113,7 @@ export class DuelBoard extends DuelStage {
 
   private setSum(html: string): void {
     this.sum = html;
-    this.ui.duel.total.innerHTML = `Σ ${html}`;
+    this.ui.duel.total.innerHTML = `Score ${html}`;
     this.totalAnim = replayAnim(this.ui.duel.total, this.totalAnim, PULSE.tick, PULSE.tickMs);
   }
 

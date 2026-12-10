@@ -40,7 +40,7 @@ Feature: Hydra view
     Then every neck straightens and glides to a place in the battle pose, and glides back after the duel
     And surplus necks fold onto a neighbour, and the copies of each queue unfold from its front
     And lens strands close and eyes fade as the hydra stiffens, and no part of the change is a fade of the whole hydra
-    And with the Spire the whole hydra rises on one neck, and a skip during the change turns the hydra toward the result
+    And with One root neck the whole hydra rises on one neck, and a skip during the change turns the hydra toward the result
     And a duel keeps the hydra's shape in depth tones within an upper arc, and a hydra of tall necks fills the fan
     And deep outer branches fold into buds instead of disappearing, and a neck fades toward the background as it shrinks
 
@@ -60,17 +60,17 @@ Feature: Hydra view
     And a duel never ends with the hydra fading in place
     And when the counter reaches 0 the core of the body goes out and every neck sinks to the ground; a skip speeds this up and never removes the hydra at once
 
-  Scenario: Spire duels
-    Then the hydra on a Spire stem fights exactly as it does without the stem, and each cut of a head on the stem adds stems to a queue behind it
+  Scenario: One root neck duels
+    Then the hydra on the One root neck stem fights exactly as it does without the stem, and each cut of a head on the stem adds stems to a queue behind it
     And when the stem is spent it retracts, and the smallest waiting stems stand up as ordinary necks and fight by the regular rules
-    And a Spire hydra that fights as one root neck keeps that neck in one place, short, under an enlarged crown
+    And a One root neck hydra that fights as one root neck keeps that neck in one place, short, under an enlarged crown
 
   Scenario: Rules hinted, then shown
-    Then each opponent and charm carries one terse, suggestive line
+    Then each opponent and modifier name states its rule, and the Rules sub-tab states it in full
     And a won duel stops at the blow that reaches the goal and shows that hydra
     And an ability shows in the counter and in what regrows; a seared stump shows one red dot
     And a duel shows only what changes the count, the hydra, or the rules in play, and the live counter and the running total show apart where they differ
-    And each worn charm shows on the dueling hydra: water at the neck bases, a trunk under the hydra, or a band over the bare heads
+    And the worn modifier shows on the dueling hydra: water at the neck bases, a trunk under the hydra, or a band over the bare heads
 
   Scenario: Look
     Then the hydra is a flat teal node-link tree rooted in its body, and every branch point is a visible knot
@@ -107,6 +107,7 @@ Feature: Hydra view
 
   Scenario: Terse interface
     Then labels are names, numbers, and icons, and no text explains a mechanic
+    And every name outside Ordinal Markup states what its element does
     And upgrades, Challenge rules and rewards, perks, and regrowth steps state their effect in one line
     And a purchase made in view flashes once, and header chips open their tabs
     And every action that resets the run acts only on a second press and names what it resets
@@ -115,7 +116,7 @@ Feature: Hydra view
 
   Scenario: Calm header
     When the ordinal grows on the ψ scale
-    Then the header shows its exact ψ steps per second and the automation tier that drives them, or says so at the ordinal cap
+    Then the header shows its exact Markups per second and the automation tier that drives them, or says so at the ordinal cap
     And the ordinal abbreviates its nested slots instead of overflowing the header, shows two levels, and changes at most once per second
 
   Scenario: Side-panel tabs
@@ -123,7 +124,7 @@ Feature: Hydra view
     And outside the split view an open tab joins its page without a step at any corner
     And tab names show only while every name fits in full; otherwise the open tab keeps its name, and every other tab shows its glyph and names its page on hover
     And a divider separates the main-game tabs from the side games
-    And every autobuyer and automatic reset sits in one Automation menu, which also switches the Tidy garden and Second nature perks, and the Collapse Milestones open as a menu
+    And every autobuyer and automatic reset sits in one Automation menu, which also switches the Auto Markup and Auto Factor Shift perks, and the Collapse Milestones open as a menu
     And bought upgrades recede while affordable ones carry the action ring
     And the Playground and a played puzzle use the full stage beside the panel
     And the stage beside the panel holds still while header lines appear, hide, or wrap, and while the Markup button text changes

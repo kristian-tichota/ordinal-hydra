@@ -18,8 +18,8 @@ const powerHtml = (x: Decimal): string => `Power ${fmt(x)}`;
 export function cardinalsView(game: Game): View {
   const root = h("div", "alephs");
   const rows = ALEPHS.map((spec, i) => {
-    const one = button("+1", () => game.assign(i, false), "small");
-    const all = button("All", () => game.assign(i, true), "small");
+    const one = button("Assign 1", () => game.assign(i, false), "small");
+    const all = button("Assign all", () => game.assign(i, true), "small");
     const row = line(root, spec.name, one, all);
     const count = h("b");
     const power = h("span", "faint");

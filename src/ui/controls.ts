@@ -4,7 +4,7 @@ import { austere, canMarkup, inChal, inVerse, markupGain, markupNumber, ordCap, 
 import type { State } from "../game/state";
 import { PSI_START, PSI_UNIT, psiHtml } from "../math/psi";
 import type { Game } from "./contract";
-import { button, h, put, setHtml, setHtmlOf, setOff, setShown, setText } from "./dom";
+import { button, h, put, setHtml, setHtmlOf, setOff, setShown } from "./dom";
 import { fmt, psiOpHtml } from "./format";
 import { hint } from "./keys";
 
@@ -26,14 +26,14 @@ function pendingGain(s: State): number {
 const SHOWN_DEPTH = 1;
 const MANUAL_STEPS = 2;
 
-/** The first ordinal at which one Diagonalize leaves the shown ordinal unchanged. */
+/** The first ordinal at which one ψ Markup leaves the shown ordinal unchanged. */
 const STILL_FROM = ((): number => {
   let x = PSI_START;
   while (psiHtml(x, SHOWN_DEPTH) !== psiHtml(x + PSI_UNIT, SHOWN_DEPTH)) x += PSI_UNIT;
   return x;
 })();
 
-/** Returns the ordinal one Diagonalize reaches; nothing from STILL_FROM on or while automation takes MANUAL_STEPS ψ steps per second. */
+/** Returns the ordinal one ψ Markup reaches; empty past STILL_FROM or under fast automation. */
 export function diagHtml(s: State, cap: number): string {
   if (s.op >= cap) return psiOpHtml(cap, SHOWN_DEPTH);
   if (s.ord >= STILL_FROM || psiStepRate(s) >= MANUAL_STEPS) return "";
@@ -44,6 +44,7 @@ export function diagHtml(s: State, cap: number): string {
 export function buildControls(game: Game): Controls {
   const root = h("div", "actions");
   const clicks = h("small");
+  clicks.title = "Manual clicks left this Markup";
   const markupLabel = h("span", "", "Markup");
   const gain = h("small");
   const successor = button("Successor", () => game.successor(), "big", hint("successor"));
@@ -78,7 +79,6 @@ export function buildControls(game: Game): Controls {
       const can = canMarkup(s);
       const cap = ordCap(s);
       setOff(markup, !can || (diag && s.op >= cap));
-      setText(markupLabel, diag ? "Diagonalize" : "Markup");
       markup.dataset["mood"] = diag ? "grow" : "dread";
       if (can && diag) {
         lastKey = NaN;

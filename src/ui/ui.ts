@@ -93,7 +93,7 @@ export function buildUi(game: Game): Ui {
   tabs.add("puzzles", { name: "Puzzles", visible: opened, page: puzzlesPage(game, tabs), icon: TAB_ICON.puzzles });
   tabs.add("tree", { name: "Tree", visible: (s) => applesEarned(s) > 0 || lemmasEarned(s) > 0, page: treePage(game, confirm, warning, viewport), icon: TAB_ICON.tree });
   tabs.add("playground", { name: "Playground", visible: playgroundOpen, page: playgroundPage(game, tabs, viewport), icon: TAB_ICON.playground, pinnable: false });
-  tabs.add("dummy", { name: "Dummy", visible: dummyOpen, page: dummyPage(game), icon: TAB_ICON.dummy, pinnable: false });
+  tabs.add("dummy", { name: "Practice", visible: dummyOpen, page: dummyPage(game), icon: TAB_ICON.dummy, pinnable: false });
   tabs.add("options", { name: "Options", visible: () => true, page: optionsPage(game, confirm, tabs, toasts.recent), icon: ICON.gear, utility: true });
   const autoButton = button("", () => undefined, "", "Automation");
   autoButton.innerHTML = ICON.auto;

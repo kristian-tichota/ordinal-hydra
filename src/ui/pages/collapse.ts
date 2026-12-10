@@ -32,16 +32,16 @@ export interface CollapsePage extends Page {
 
 /** Creates the Collapse tab: Cardinals, Collapse and restart, and its sub-tabs. */
 export function collapsePage(game: Game, confirm: Confirm, tabs: Tabs): CollapsePage {
-  const restart = confirm.button("Restart", { name: "Restart", act: () => game.restartCollapse(), enabled: (s) => s.collapse.unlocked });
-  const collapse = confirm.button("", { name: "Collapse", act: () => game.collapse(), enabled: canCollapse, cls: "gold", hint: hint("collapse"), resets: "Boosts, most upgrades, Challenge completions, and the run" });
+  const restart = confirm.button("Reset, no Cardinals", { name: "Reset without Cardinals", act: () => game.restartCollapse(), enabled: (s) => s.collapse.unlocked });
+  const collapse = confirm.button("", { name: "Collapse", act: () => game.collapse(), enabled: canCollapse, cls: "gold", hint: hint("collapse"), resets: "Factor Boosts, most upgrades, Challenge completions, and the run" });
   const milestonesButton = button("Milestones", () => undefined, "small menu");
   const milestones = new Popover(milestonesButton, tabs.panel, milestonesView(), tabs.state);
   const page = tabbedPage(
     tabs,
     TAB.collapse,
     [
-      { name: "Power", view: cardinalsView(game), visible: outside },
-      { name: "Upgrades", view: alephView(game), visible: outside },
+      { name: "Aleph Power", view: cardinalsView(game), visible: outside },
+      { name: "Aleph Upgrades", view: alephView(game), visible: outside },
       { name: "Singularity", view: singularityView(game, confirm), visible: singularityUnlocked },
       { name: "Functions", view: functionsView(game, confirm), visible: functionsUnlocked },
       { name: "Portal", view: portalView(game, confirm), visible: (s) => hadFunction(s, VERSE.portalFunction) && outside(s) },

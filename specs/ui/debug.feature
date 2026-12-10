@@ -14,5 +14,5 @@ Feature: Debug tools
   Scenario: Time and edits
     Then time skips play real time as offline progress and report the gains
     And the game speed can pause or run up to 1000 times faster
-    And Challenge and Omega Challenge completions, resources, Arena tiers, and puzzles can be set
+    And Challenge and Omega Challenge completions, resources, Arena goals, and puzzles can be set
     And the whole state can be read and applied as JSON

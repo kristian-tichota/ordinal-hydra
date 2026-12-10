@@ -11,10 +11,10 @@ import { setPicked } from "./kit";
 
 const toolHtml = (glyph: EmblemId, name: string, n: number): string => `${emblemSvg(glyph, "g")}${name} <b>×${n}</b>`;
 const TOOL_HINT = {
-  brand: "Brand: a head on a root neck falls without regrowing; n + 1",
-  drain: "Drain: lowers a label by one without regrowing",
-  note: "Note: n drops to 1; the rest is banked",
-  freeze: "Freeze: n stays fixed for the rest of the attempt",
+  brand: "No regrowth: a head on a root neck falls without regrowing; counter ±1",
+  drain: "Label −1: lowers a label by one without regrowing",
+  note: "Bank: counter drops to 1; the rest is banked",
+  freeze: "Freeze: counter stays fixed for the rest of the attempt",
 } as const;
 
 const SIL_BUF = new TreeBuf();
@@ -128,9 +128,9 @@ export function silhouetteHtml(spec: PuzzleSpec): string {
   return `<div class="sil-pair"><span class="sil-slot warm">${hydraSvg(spec.target ?? "", false)}</span></div>`;
 }
 
-/** Appends a labelled scoreboard cell; a variable label keeps its case. */
-function cell(board: HTMLElement, label: string, variable: boolean, ...parts: HTMLElement[]): void {
-  board.append(put(h("div", "pz-cell"), h("div", variable ? "pz-lab var" : "pz-lab", label), ...parts));
+/** Appends a labelled scoreboard cell. */
+function cell(board: HTMLElement, label: string, ...parts: HTMLElement[]): void {
+  board.append(put(h("div", "pz-cell"), h("div", "pz-lab", label), ...parts));
 }
 
 /** Creates the hidden puzzle overlay: scoreboard, turn, verdict, and controls. */
@@ -147,9 +147,9 @@ export function puzzleOverlay(game: Game): PuzzleOverlay {
   const pips = h("div", "cut-pips");
   pips.setAttribute("aria-hidden", "true");
   const cutsSub = h("div", "pz-sub");
-  cell(board, "Goal", false, goal, target, goalSub);
-  cell(board, "n", true, count, total);
-  cell(board, "Cuts left", false, pips, cutsSub);
+  cell(board, "Goal", goal, target, goalSub);
+  cell(board, "Counter", count, total);
+  cell(board, "Cuts left", pips, cutsSub);
   const turn = h("div", "turn");
   const verdict = h("div", "verdict");
   const seatLabel = h("span", "seat-label", "Turn order");
@@ -198,9 +198,9 @@ export function puzzleOverlay(game: Game): PuzzleOverlay {
       setShown(note, (spec.note ?? 0) > 0);
       setShown(freeze, (spec.freeze ?? 0) > 0);
       setShown(next, won && hasNext);
-      setHtml(brand, toolHtml("flame", "Brand", pos.brand));
-      setHtml(drain, toolHtml("drop", "Drain", pos.drain));
-      setHtml(note, toolHtml("note", "Note", pos.note));
+      setHtml(brand, toolHtml("flame", "No regrowth", pos.brand));
+      setHtml(drain, toolHtml("drop", "Label −1", pos.drain));
+      setHtml(note, toolHtml("note", "Bank", pos.note));
       setHtml(freeze, toolHtml("arrow", "Freeze", pos.freeze));
       setPicked(brand, run.weapon === "brand");
       setPicked(drain, run.weapon === "drain");

@@ -7,12 +7,12 @@ export const HOTKEYS = {
   boost: { key: "B", name: "Factor Boost" },
   collapse: { key: "C", name: "Collapse" },
   refund: { key: "R", name: "Refund" },
-  incrementy: { key: "I", name: "Incrementy" },
-  duel: { key: "D", name: "Duel" },
+  incrementy: { key: "I", name: "Max Incrementy" },
+  duel: { key: "D", name: "Repeat duel" },
   skip: { key: "Esc", name: "Skip duel, leave Puzzle" },
   undo: { key: "Z", name: "Undo cut" },
   theme: { key: "T", name: "Theme" },
-  frames: { key: "F3", name: "Frames" },
+  frames: { key: "F3", name: "Frame times" },
 } as const;
 
 export type Hotkey = keyof typeof HOTKEYS;

@@ -3,16 +3,16 @@ import { activeGiftMode, gateMet, laurels, ownsRung, pickedGift, pickedRung, wor
 import type { State } from "../../game/state";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtml, setOff, setShown, setTextOf, setTitle } from "../dom";
-import { emblemSvg, laurelCost } from "../format";
-import { faint, line, section, setPicked, setToggle, toggle } from "../kit";
+import { emblemSvg, laurelCost, prizeText } from "../format";
+import { line, section, setPicked, setToggle, toggle } from "../kit";
 
 export const REFUND_SEC = Math.round(REFUND_REST_MS / 1000);
 
-const refundTitle = (name: string, cost: number): string => `Refund ${name} (+${cost} Laurel${cost === 1 ? "" : "s"}, ${REFUND_SEC} s rest)`;
+const refundTitle = (name: string, cost: number): string => `Refund ${name} (+${prizeText("laurels", cost)}, ${REFUND_SEC} s cooldown)`;
 
 export function gateShort(g?: Gate): string {
   if (g?.psi) return "ψ";
-  if (g?.boosts) return `Boost ${g.boosts}`;
+  if (g?.boosts) return `Factor Boost ${g.boosts}`;
   if (g?.shifts) return `Shift ${g.shifts}`;
   if (g?.markups) return "Markup";
   return "Locked";
@@ -29,8 +29,8 @@ export function gateFull(g?: Gate): string {
 function giftText(key: number): string {
   const brood = key >= 100;
   const val = GIFT[key % 100].value;
-  if (val === 0) return "Start counter = base";
-  return brood ? `Start counter = base; +${val} root heads` : `Start counter = base + ${val}`;
+  if (val === 0) return "base";
+  return brood ? `base, +${val} root heads` : `base + ${val}`;
 }
 
 function setAction(sw: HTMLButtonElement, owned: boolean, active: boolean, priced: string, canBuy: boolean, open: boolean): void {
@@ -85,7 +85,7 @@ function refundButton(act: () => void): HTMLButtonElement {
   return b;
 }
 
-/** Builds the Regrowth, Gift, and Aspects sections; returns their update. */
+/** Builds the Regrowth, Start counter, and Modifier sections; returns their update. */
 export function abilities(game: Game, root: HTMLElement): (s: State, open: boolean) => void {
   const regrowth = section(root, "Regrowth");
   const steadyRow = regrowth.box.appendChild(h("div", "picks"));
@@ -96,12 +96,12 @@ export function abilities(game: Game, root: HTMLElement): (s: State, open: boole
     const b = button("", () => (ownsRung(game.s, idx) ? game.pickRegrowth(idx) : game.buyLaw(i)));
     b.setAttribute("aria-pressed", "false");
     const back = refundButton(() => game.refundAbility("law", i));
-    back.title = refundTitle(spec.label, spec.cost);
+    back.title = refundTitle(`Regrowth ${spec.label}`, spec.cost);
     put(steadyRow, b, back);
     return { spec, i, idx, b, back, priced: `${spec.label}<small>${laurelCost(spec.cost)}</small>` };
   });
 
-  const gift = section(root, "Gift");
+  const gift = section(root, "Start counter");
   const giftRow = gift.box.appendChild(h("div", "picks"));
   const gifts = pills(giftRow, GIFT, (i) => (i <= game.s.arena.gift ? game.pickGift(i) : game.buyGift()));
   const giftBack = giftRow.appendChild(refundButton(() => game.refundAbility("gift")));
@@ -111,19 +111,15 @@ export function abilities(game: Game, root: HTMLElement): (s: State, open: boole
   });
   const broodBack = refundButton(() => game.refundAbility("brood"));
   broodBack.title = refundTitle(BROOD.name, BROOD.cost);
-  const broodRow = faint(line(gift.box, BROOD.name, broodBack, broodSw));
-  broodRow.value.textContent = BROOD.text;
-  broodRow.value.classList.add("hint");
+  const broodRow = line(gift.box, BROOD.name, broodBack, broodSw);
   const broodPriced = laurelCost(BROOD.cost);
 
-  const aspectBox = section(root, "Aspects");
+  const aspectBox = section(root, "Modifier");
   const aspects = ASPECTS.map((spec, i) => {
     const sw = toggle(() => game.useAspect(i));
     const back = refundButton(() => game.refundAbility("aspect", i));
     back.title = refundTitle(spec.name, spec.cost);
-    const row = faint(line(aspectBox.box, spec.name, back, sw));
-    row.value.textContent = spec.text;
-    row.value.classList.add("hint");
+    const row = line(aspectBox.box, spec.name, back, sw);
     row.label.insertAdjacentHTML("afterbegin", emblemSvg(spec.glyph, "g charm"));
     return { spec, i, sw, back, row, priced: laurelCost(spec.cost) };
   });
@@ -165,7 +161,7 @@ export function abilities(game: Game, root: HTMLElement): (s: State, open: boole
     setPills(gifts, GIFT, s, ownedRank, pick, have, open);
     setShown(giftBack, ownedRank > 0);
     if (ownedRank > 0) {
-      setTitle(giftBack, refundTitle(`Gift ${GIFT[ownedRank].label}`, GIFT[ownedRank].cost));
+      setTitle(giftBack, refundTitle(`Start counter ${GIFT[ownedRank].label}`, GIFT[ownedRank].cost));
       setOff(giftBack, !open);
     }
     setShown(broodRow.el, broodOpen);

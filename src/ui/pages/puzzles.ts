@@ -1,9 +1,9 @@
-import { GOAL_SIGN, PUZZLES, type PuzzleSpec } from "../../config";
+import { GOAL_SIGN, PUZZLES, type PuzzleSpec, lemmasOf } from "../../config";
 import { nextPuzzle, puzzleOpen, puzzleShown } from "../../game/puzzles";
 import type { State } from "../../game/state";
 import type { Game } from "../contract";
 import { button, h, put, replay, setClass, setHtml, setOff, setShown, setText } from "../dom";
-import { ICON, emblemSvg, roman } from "../format";
+import { ICON, emblemSvg, prizeText, roman } from "../format";
 import { card, section, setPicked } from "../kit";
 import { silhouetteHtml } from "../puzzle";
 import { type Page, TAB, type Tabs } from "../tabs";
@@ -42,14 +42,15 @@ function detailTagsHtml(spec: PuzzleSpec): string {
     tags.push(`<span class="tag strong-tag">${GOAL_SIGN[spec.goal]} <b>${spec.count}</b></span>`);
     tags.push(`<span class="tag">${spec.cuts} cuts</span>`);
   }
-  tags.push(`<span class="tag${spec.n0 === 0 ? " zero-tag" : ""}">n₀ = ${spec.n0}</span>`);
+  tags.push(`<span class="tag${spec.n0 === 0 ? " zero-tag" : ""}">Start counter ${spec.n0}</span>`);
   if (hasPortal(spec)) tags.push(`<span class="tag act-tag">${ICON.portal}Portal</span>`);
-  if (isDual(spec)) tags.push(`<span class="tag">${ICON.dual}Dual +/−</span>`);
+  if (isDual(spec)) tags.push(`<span class="tag">${ICON.dual}Two hydras</span>`);
   if (spec.kind === "contest") tags.push(`<span class="tag foe-tag">${emblemSvg("pincer", "g")}Contest</span>`);
-  if (spec.brand) tags.push(`<span class="tag foe-tag">${emblemSvg("flame", "g")}Brand ×${spec.brand}</span>`);
-  if (spec.drain) tags.push(`<span class="tag rose-tag">${emblemSvg("drop", "g")}Drain ×${spec.drain}</span>`);
-  if (spec.note) tags.push(`<span class="tag foe-tag">${emblemSvg("note", "g")}Note ×${spec.note}</span>`);
+  if (spec.brand) tags.push(`<span class="tag foe-tag">${emblemSvg("flame", "g")}No regrowth ×${spec.brand}</span>`);
+  if (spec.drain) tags.push(`<span class="tag rose-tag">${emblemSvg("drop", "g")}Label −1 ×${spec.drain}</span>`);
+  if (spec.note) tags.push(`<span class="tag foe-tag">${emblemSvg("note", "g")}Bank ×${spec.note}</span>`);
   if (spec.freeze) tags.push(`<span class="tag act-tag">${emblemSvg("arrow", "g")}Freeze ×${spec.freeze}</span>`);
+  tags.push(`<span class="tag">${ICON.lemmas}+${prizeText("lemmas", lemmasOf(spec))}</span>`);
   return tags.join("");
 }
 
@@ -69,12 +70,12 @@ interface MapEdge {
 /** Legend entries in the order of legendFlags: an icon and a label each. */
 const LEGEND: readonly [string, string][] = [
   [`<i class="badge-dot">${emblemSvg("pincer", "g")}</i>`, "Contest"],
-  [`<i class="badge-dot">${emblemSvg("flame", "g")}</i>`, "Brand"],
-  [`<i class="badge-dot">${emblemSvg("note", "g")}</i>`, "Note"],
-  [`<i class="badge-dot rose">${emblemSvg("drop", "g")}</i>`, "Drain"],
+  [`<i class="badge-dot">${emblemSvg("flame", "g")}</i>`, "No regrowth"],
+  [`<i class="badge-dot">${emblemSvg("note", "g")}</i>`, "Bank"],
+  [`<i class="badge-dot rose">${emblemSvg("drop", "g")}</i>`, "Label −1"],
   [`<i class="badge-dot act">${emblemSvg("arrow", "g")}</i>`, "Freeze"],
   [`<i class="badge-dot act">${ICON.portal}</i>`, "Portal"],
-  [`<i class="badge-dot ink">${ICON.dual}</i>`, "Dual +/−"],
+  [`<i class="badge-dot ink">${ICON.dual}</i>`, "Two hydras"],
   [`<i class="shape-dot">${ICON.shape}</i>`, "Target"],
   [`<i class="psi-dot"></i>`, "ψ"],
 ];

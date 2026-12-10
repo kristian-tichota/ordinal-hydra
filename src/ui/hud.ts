@@ -28,6 +28,10 @@ export interface Hud {
   update(s: State, shown: number): void;
 }
 
+const CAP_HINT = "Ordinal at its cap: BHO × Singularity level";
+/** Hints of the count expression under Hardy H and slow-growing G. */
+const COUNT_HINTS = ["Counter at which this hydra dies, starting from the base", "Root heads cut when every cut regrows as many copies as the base"];
+
 const challengeChipHtml = (c: number): string => `${challengeSvg(c)}${challengeName(c)}`;
 const opChipHtml = (op: number): string => `${ICON.op}${fmt(op)} OP`;
 const BOUNCE = 1.05;
@@ -36,14 +40,14 @@ const etaText = (sec: number): string => `≈ ${duration(sec)}`;
 const meterHtml = (rate: number): string => `${fmt(rate)} OP/s`;
 const bestHtml = (best: number): string => `best ${fmt(best)}`;
 
-/** Lists the clock's factors other than 1, for the clock chip's hint. */
+/** Lists the game speed's factors other than 1, for the game speed chip's hint. */
 function clockHint(s: State): string {
-  const parts = [`Game speed ${times(clockSpeed(s), 2)}`, `base ${times(CLOCK_BASE, 2)}`];
+  const parts = [`start ${times(CLOCK_BASE, 2)}`];
   if (s.tree.root > 0) parts.push(`${ROOT.name} ${times(rootClock(s), 2)}`);
   routeClocks(s).forEach((m, r) => {
     if (m !== 1) parts.push(`${ROUTES[r].name} ${times(m, 2)}`);
   });
-  return parts.join(" · ");
+  return `Game speed ${times(clockSpeed(s), 2)} = ${parts.join(" × ")}`;
 }
 
 /** Creates the count expression line, scaled to fit and abbreviated when very long. */
@@ -127,12 +131,13 @@ function hardyText(): { root: HTMLElement; update(s: State, shown: number): void
     over = s.over;
     hardyBase = b;
     slow = g;
+    setTitle(hardy.root, COUNT_HINTS[g ? 1 : 0]!);
     const [full, short] = counterHtml(s, shown);
     hardy.show(full, short);
   };
 
   let shownRate = "";
-  /** Shows the ψ steps per real second, or the cap that stops them, and refits the line when the tag changes. */
+  /** Shows Markups per real second or the cap, refitting the line when the tag changes. */
   const updateRate = (s: State): void => {
     const psi = psiMode(s) && !inVerse(s);
     const capped = psi && s.ord >= ordCap(s);
@@ -140,12 +145,12 @@ function hardyText(): { root: HTMLElement; update(s: State, shown: number): void
     setShown(hardy.rate, capped || steps > 0);
     let html = "";
     if (capped) {
-      setTitle(hardy.rate, "");
+      setTitle(hardy.rate, CAP_HINT);
       html = "cap";
     } else if (steps > 0) {
       const tier = tier2Owned(s) ? "Tier 2" : "Tier 1";
       html = `${tier} · ${speedHtml(steps)}`;
-      setTitle(hardy.rate, `ψ steps per second: ${tier} ×${numText(psiStepRate(s))} × game speed ×${numText(clockSpeed(s))}`);
+      setTitle(hardy.rate, `Markups per second: ${tier} ×${numText(psiStepRate(s))} × game speed ×${numText(clockSpeed(s))}`);
     }
     if (html) setHtml(hardy.rate, html);
     if (html === shownRate) return;
@@ -293,8 +298,11 @@ export function buildHud(open: (tab: number) => void): Hud {
   let slow = false;
   const clock = clockChip();
   const verseChip = h("span", "chip");
+  verseChip.title = "Incrementy";
   const laurelChip = h("span", "chip");
+  laurelChip.title = "Arena points";
   const appleChip = h("span", "chip");
+  appleChip.title = "Trophies";
   const challengeChip = h("span", "chip");
   const omega = omegaChip();
   const metric = goalMetric();
