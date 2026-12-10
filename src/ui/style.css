@@ -1512,8 +1512,6 @@ button.menu[aria-expanded="true"] {
 
 .arena-build .arena-head {
   margin: 0 0 6px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--line);
   min-height: 28px;
 }
 
@@ -1566,8 +1564,7 @@ button.menu[aria-expanded="true"] {
   align-items: center;
   column-gap: 8px;
   row-gap: 2px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--line);
+  padding: 5px 0;
   font-size: 13px;
 }
 
