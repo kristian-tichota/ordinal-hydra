@@ -961,11 +961,6 @@ button.menu[aria-expanded="true"] {
   color: var(--strong);
 }
 
-.stack-head .kind {
-  font-size: var(--small);
-  color: var(--faint);
-}
-
 .row.stack .note {
   margin: 1px 0 0;
   font-size: var(--small);
@@ -1430,8 +1425,16 @@ button.menu[aria-expanded="true"] {
   padding: 4px 7px;
 }
 
+.arena-build .law-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-wrap: nowrap;
+}
+
 .arena-build button.unbuy,
-.arena-build button.demo {
+.arena-build button.demo,
+.arena-build .picks button.demo {
   min-width: 0;
   padding-inline: 5px;
   background: none;
@@ -1439,7 +1442,8 @@ button.menu[aria-expanded="true"] {
   color: var(--faint);
 }
 
-.arena-build button.demo {
+.arena-build button.demo,
+.arena-build .picks button.demo {
   padding: 3px 6px;
   color: var(--text);
 }
@@ -1461,10 +1465,6 @@ button.menu[aria-expanded="true"] {
   background: var(--fill);
   color: var(--on-fill);
   box-shadow: none;
-}
-
-.arena-build .picks button.demo {
-  margin-left: -4px;
 }
 
 .arena-rule {
@@ -1671,11 +1671,17 @@ button.menu[aria-expanded="true"] {
 .foe-row.done {
   order: 2;
   padding: 4px 0;
-  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
 }
 
 .foe-row.done .info {
-  grid-column: auto;
+  grid-row: 1;
+  grid-column: 3;
+}
+
+.foe-row.done .foe-acts {
+  grid-row: 1;
+  grid-column: 4;
 }
 
 .foe-row.done .tok {
@@ -3552,6 +3558,10 @@ kbd {
 
   .foe-row:not(.done) {
     grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .foe-row .name {
+    white-space: normal;
   }
 
   .grid {

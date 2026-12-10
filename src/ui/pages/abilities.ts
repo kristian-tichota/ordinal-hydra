@@ -149,8 +149,8 @@ export function abilities(game: Game, root: HTMLElement, demos: DemoDeck): (s: S
     const back = refundButton(() => game.refundAbility("law", i));
     back.title = refundTitle(`Regrowth ${spec.label}`, spec.cost);
     const play = demos.button(`Regrowth ${spec.label}`, spec.lesson!, plain, "");
-    put(steadyRow, b, play, back);
-    return { spec, i, idx, b, play, back, priced: `${spec.label}<small>${laurelCost(spec.cost)}</small>` };
+    const group = steadyRow.appendChild(put(h("span", "law-pick"), b, play, back));
+    return { spec, i, idx, group, b, back, priced: `${spec.label}<small>${laurelCost(spec.cost)}</small>` };
   });
 
   const gift = section(root, "Start counter");
@@ -192,13 +192,12 @@ export function abilities(game: Game, root: HTMLElement, demos: DemoDeck): (s: S
   };
 
   const updateLaws = (s: State, have: number, pick: number, open: boolean): void => {
-    for (const { spec, i, idx, b, play, back, priced } of laws) {
+    for (const { spec, i, idx, group, b, back, priced } of laws) {
       const owned = s.arena.laws[i];
       const shown = owned || gateMet(s, spec.gate);
-      setShown(b, shown);
-      setShown(play, shown);
-      setShown(back, owned);
+      setShown(group, shown);
       if (!shown) continue;
+      setShown(back, owned);
       setOff(back, !open);
       setClass(b, "owned", owned);
       setPicked(b, pick === idx);

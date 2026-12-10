@@ -29,7 +29,7 @@ A battle starts from state `(α, n)`. Cutting a bare root head adds 1 to `n`; cu
 | Drop to 1 + Divided regrowth | `lull`, `hubris` | Both rules |
 | Costly regrowth + Largest first | `blood`, `volley` | Both rules |
 
-A regrowth of zero copies removes the cut neck with its subtree; a duel that ends at 0 keeps the score reached before the fatal cut. Each rule has one math sign (`EMBLEM_GLYPHS`): Standard ○, Drop to 1 ↓1, Root neck +1 ×0, Costly regrowth −, Largest first descending bars, Divided regrowth ÷, +1 per cut +1, One root neck (1), size limit ≤. A combined opponent has no sign of its own and shows the signs of its parts side by side. "Largest first" is one rule for the opponent and the modifier, so the Rules sub-tab shows it once, marked "Opponent and modifier".
+A regrowth of zero copies removes the cut neck with its subtree; a duel that ends at 0 keeps the score reached before the fatal cut. Each rule has one math sign (`EMBLEM_GLYPHS`): Standard ○, Drop to 1 ↓1, Root neck +1 ×0, Costly regrowth −, Largest first descending bars, Divided regrowth ÷, +1 per cut +1, One root neck (1), size limit ≤. A combined opponent has no sign of its own and shows the signs of its parts side by side. Finished single-rule opponents keep their `▶` demo button and rule tooltip on their single collapsed line.
 
 ## Size Limits
 

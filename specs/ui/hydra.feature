@@ -66,7 +66,7 @@ Feature: Hydra view
     And a One root neck hydra that fights as one root neck keeps that neck in one place, short, under an enlarged crown
 
   Scenario: Rules hinted, then shown
-    Then each opponent and modifier name states its rule, and the Rules sub-tab states it in full
+    Then each opponent and modifier name states its rule, and the Duels view states each rule inline with a demo button
     And a won duel stops at the blow that reaches the goal and shows that hydra
     And an ability shows in the counter and in what regrows; a seared stump shows one red dot
     And a duel shows only what changes the count, the hydra, or the rules in play, and the live counter and the running total show apart where they differ
@@ -133,7 +133,7 @@ Feature: Hydra view
     And the Tree tab covers a running duel or puzzle, which returns when the tab closes
     And a puzzle labels its goal, n, and cuts left, and pointing at a head shows what cutting it does
     And Challenges show as a flat list whose rows state rules, reward, goal, and entry without a click, with shared phrases stated once and other Challenges shown as glyphs
-    And opponents fit two lines each and perks are a list of switches
+    And open opponents show their name, inline rule, and goal, finished opponents collapse to one line, and perks are a list of switches
 
   Scenario: Access
     Then every action has a native button and a key

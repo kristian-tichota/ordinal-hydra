@@ -32,9 +32,9 @@ Feature: Arena
     Then every name states what its rule does, without imagery
     And an opponent's name is its rule, and a combined opponent joins the names of its parts
     And the Duels view states the base duel rule once at the top, plus the size limit rule while any open goal is trimmed
-    And each revealed ability with a rule and each open opponent displays its plain-language rule inline with a demo button
+    And each revealed ability with a rule and each single-rule opponent displays its plain-language rule inline with a demo button
     And each opponent row shows its record, next score goal with its prize, and the Size limit tag and extra rules when they apply
-    And finished opponents collapse to one line
+    And finished opponents collapse to one line while keeping demo access for single-rule opponents
     And rows list open goals first, then gated goals, then finished opponents
     And regrowth steps and laws form one pick group with exactly one marked option
     And a lost duel ends on a dimmed score
