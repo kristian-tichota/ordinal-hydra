@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Beats, Pace, RESET, STEADY, TOUCHED, rank } from "../../src/view/pace";
+import { HELD, Pace, RESET, STEADY, TOUCHED, rank } from "../../src/view/pace";
 
 const DT = 1 / 60;
 
@@ -70,37 +70,92 @@ describe("pace", () => {
     expect(held).toBe(true);
   });
 
-  it("holds a loop's peak until the loop lapses, and shows a flushed stage at once", () => {
+  it("holds a loop's peak for at most two seconds after the loop peaks lower", () => {
     const pace = new Pace();
+    const shown: number[] = [];
     const loop = (seconds: number, peak: number): void => {
-      for (let f = 0; f < seconds * 60; f++) pace.step(f % 12 === 11 ? peak : 0, 0, 3, f % 12 === 11, DT, STEADY);
+      for (let f = 0; f < seconds * 60; f++) {
+        pace.step(f % 12 === 11 ? peak : 0, 0, 3, f % 12 === 11, DT, STEADY);
+        shown.push(pace.ord);
+      }
     };
     loop(4, 6e291);
-    loop(6, 5e291);
-    expect(pace.ord).toBe(6e291);
-    pace.flush();
-    loop(0.4, 5e291);
-    expect(pace.ord).toBe(5e291);
+    expect(new Set(shown.slice(60))).toEqual(new Set([6e291]));
+    shown.length = 0;
+    loop(4, 5e291);
+    const drop = shown.indexOf(5e291);
+    expect(drop * DT).toBeGreaterThan(1.5);
+    expect(drop * DT).toBeLessThan(2.1);
+    expect(new Set(shown.slice(drop))).toEqual(new Set([5e291]));
     for (let f = 0; f < 240; f++) pace.step(0, 0, 10, false, DT, STEADY);
     expect(pace.ord).toBe(0);
+  });
+
+  it("shows a restaged loop's peak at once, up or down, and holds it", () => {
+    const pace = new Pace();
+    const loop = (frames: number, peak: number, psi: boolean): void => {
+      for (let f = 0; f < frames; f++) {
+        pace.step(f % 12 === 11 ? peak : 0, 0, psi ? 3 : 4, psi && f % 12 === 11, DT, STEADY);
+        expect(pace.ord).toBe(peak);
+      }
+    };
+    loop(1, 0, false);
+    for (let f = 0; f < 240; f++) pace.step(f % 12 === 11 ? 6e291 : 0, 0, 3, f % 12 === 11, DT, STEADY);
+    for (const [peak, psi] of [[3e41, false], [5e291, true], [7e291, true], [3e41, false]] as const) {
+      pace.restage(peak, 0, psi ? 3 : 4, psi, 0.2);
+      expect(pace.step(1, 0, 10, false, DT, RESET)).toBe(true);
+      expect(pace.ord).toBe(peak);
+      loop(600, peak, psi);
+    }
+  });
+
+  it("shows the live ordinal at once after a restage without a loop", () => {
+    const pace = new Pace();
+    run(2, () => 5e9, 10, pace);
+    pace.restage();
+    expect(pace.step(40, 0, 10, false, DT, STEADY)).toBe(true);
+    expect(pace.ord).toBe(40);
+  });
+
+  it("keeps a restaged peak through held frames, then follows the run", () => {
+    const pace = new Pace();
+    run(2, () => 5e9, 10, pace);
+    pace.restage(7e291, 0, 3, true, 0.2);
+    pace.step(0, 0, 10, false, DT, STEADY);
+    for (let f = 0; f < 120; f++) expect(pace.step(1, 0, 10, false, DT, HELD)).toBe(false);
+    expect(pace.ord).toBe(7e291);
+    for (let f = 0; f < 600; f++) pace.step(f % 12 === 11 ? 7e291 : 0, 0, 3, f % 12 === 11, DT, STEADY);
+    expect(pace.ord).toBe(7e291);
+    expect(pace.tier).toBe(0);
+  });
+
+  it("shows a held loop's peak in full once its climbs only return to it", () => {
+    const pace = new Pace();
+    const tiers: number[] = [];
+    for (let f = 0; f < 900; f++) {
+      const peak = 6e291 * (1 - 0.05 * Math.floor(f / 240));
+      const k = f % 12;
+      pace.step(k >= 8 ? peak * (1 - 0.001 * (11 - k)) : 0, 0, 3, k >= 8, DT, STEADY);
+      if (f >= 300) tiers.push(pace.tier);
+    }
+    expect(Math.max(...tiers)).toBe(0);
+  });
+
+  it("reveals a ψ remainder hidden by one fast step at once instead of halving", () => {
+    const pace = new Pace();
+    const shown = new Set<number>();
+    for (let f = 0; f < 600; f++) {
+      pace.step(f < 30 ? 9e290 : 9.1e290, 0, 3, true, DT, STEADY);
+      if (f >= 30) shown.add(pace.floor);
+    }
+    expect(pace.floor).toBe(-Infinity);
+    expect(shown.size).toBeLessThanOrEqual(3);
   });
 
   it("ranks the ψ scale above every base and nested powers across bases", () => {
     expect(rank(4e270, 3, true)).toBeGreaterThan(rank(1e300, 3, false));
     expect(rank(27, 3, false)).toBeGreaterThan(rank(99999, 10, false));
     expect(rank(9, 10, false)).toBeGreaterThan(rank(8, 9, false));
-  });
-
-  it("plays one beat per Collapse, at most five a second", () => {
-    const count = (every: number): number => {
-      const beats = new Beats();
-      let n = 0;
-      for (let f = 0; f < 600; f++) if (beats.step(f % every === 0 ? 1 : 0, DT) > 0) n++;
-      return n;
-    };
-    expect(count(30)).toBe(20);
-    expect(count(3)).toBeLessThanOrEqual(51);
-    expect(count(3)).toBeGreaterThanOrEqual(49);
   });
 
   it("shows an automatic reset after a short hold and a manual one at once", () => {

@@ -47,8 +47,6 @@ export class Controller implements Game {
   story!: StoryPlayer;
   director: { update(s: State, now: number): void } | null = null;
   pace: Pace | null = null;
-  /** Collapses made by the player since the last frame. */
-  collapses = 0;
   /** Whether the player changed what the run can reach since the last frame. */
   restaged = false;
   private dummyWatcher: (() => void) | null = null;
@@ -103,8 +101,7 @@ export class Controller implements Game {
     const before = new Decimal(this.s.collapse.cardinals);
     if (!this.duelShow.active) this.popHydra();
     if (!run()) return false;
-    this.dirty = true;
-    this.collapses++;
+    this.restage(true);
     const gain = this.s.collapse.cardinals.sub(before);
     this.ui.toast(`Collapse: +${bigText(gain)} Cardinal${gain.eq(1) ? "" : "s"}`, "collapse");
     return true;
@@ -117,10 +114,6 @@ export class Controller implements Game {
     if (this.gardenShow.open) this.gardenShow.sync(next);
     this.applyTheme();
     this.dirty = true;
-  }
-
-  private redraw(changed: boolean): void {
-    if (changed) this.dirty = true;
   }
 
   /** Redraws after a change of what the run can reach, showing its new peak at once. */
@@ -168,7 +161,9 @@ export class Controller implements Game {
   };
 
   refund = (): void => {
-    if (spentBoosters(this.s) > 0) act.refund(this.s);
+    if (spentBoosters(this.s) === 0) return;
+    act.refund(this.s);
+    this.restage(true);
   };
 
   buyUpgrade = (u: number): void => {
@@ -178,7 +173,7 @@ export class Controller implements Game {
 
   applyPreset = (i: number): void => {
     const p = this.s.presets[i];
-    if (p) act.applyPreset(this.s, p.ups);
+    if (p) this.restage(act.applyPreset(this.s, p.ups) > 0);
   };
 
   addPreset = (): number => act.addPreset(this.s);
@@ -193,12 +188,13 @@ export class Controller implements Game {
     if (act.manifold(this.s)) this.ui.toast(`Manifold ${this.s.manifolds}`, "manifold");
   };
 
-  enterChallenge = (c: number): void => void act.enterChallenge(this.s, c);
-  exitChallenge = (): void => void act.exitChallenge(this.s);
+  enterChallenge = (c: number): void => this.restage(act.enterChallenge(this.s, c));
+  exitChallenge = (): void => this.restage(act.exitChallenge(this.s));
 
   completeChallenge = (): void => {
     const c = this.s.challenge;
     if (!act.completeChallenge(this.s)) return;
+    this.restage(true);
     const done = this.s.completions[c - 1];
     this.ui.toast(`Challenge ${c} · ${done > CORE.completions ? `✓ ${done}` : `${done} / ${CORE.completions}`}`);
   };
@@ -345,28 +341,33 @@ export class Controller implements Game {
     if (act.canCollapse(this.s)) this.collapsed(() => act.collapse(this.s));
   };
 
-  restartCollapse = (): void => this.redraw(act.restartCollapse(this.s));
+  restartCollapse = (): void => this.restage(act.restartCollapse(this.s));
   assign = (i: number, all: boolean): void => void col.assign(this.s, i, all);
   distribute = (): void => void col.distribute(this.s);
   buyOmega = (half: boolean): void => void col.buyOmega(this.s, half);
   buyAleph = (n: number): void => void col.buyAleph(this.s, n);
-  buyAutoprestiger = (kind: Autoprestiger): void => void col.buyAutoprestiger(this.s, kind);
-  maxAutoprestigers = (): void => void col.maxAutoprestigers(this.s);
+  buyAutoprestiger = (kind: Autoprestiger): void => this.restage(col.buyAutoprestiger(this.s, kind));
+  maxAutoprestigers = (): void => this.restage(col.maxAutoprestigers(this.s));
 
   setAutoLimit = (key: AutoLimit, value: number): void => {
     const whole = Math.max(0, Math.floor(value));
     this.s.collapse.qol[key] = key === "completeAt" ? Math.min(CORE.completions, whole) : whole;
+    this.restage(true);
   };
 
   buyDark = (i: number): void => void sing.buyDark(this.s, i);
   getDarkManifolds = (): void => void sing.getDarkManifolds(this.s);
 
   raiseSingularity = (lever: sing.Lever): void => {
-    if (sing.raiseSingularity(this.s, lever)) this.ui.toast(`Singularity ${singLevel(this.s)}`, "singularity");
+    if (!sing.raiseSingularity(this.s, lever)) return;
+    this.restage(true);
+    this.ui.toast(`Singularity ${singLevel(this.s)}`, "singularity");
   };
 
   lowerSingularity = (): void => {
-    if (sing.lowerSingularity(this.s)) this.ui.toast(`Singularity ${singLevel(this.s)}`, "singularity");
+    if (!sing.lowerSingularity(this.s)) return;
+    this.restage(true);
+    this.ui.toast(`Singularity ${singLevel(this.s)}`, "singularity");
   };
 
   maximizeSingularity = (): void => this.restage(omega.maximizeSingularity(this.s));
@@ -396,23 +397,24 @@ export class Controller implements Game {
       case "autoMax":
       case "autoMarkup":
         s[key] = !s[key];
-        return;
+        break;
       case "autoShift":
       case "autoBoost":
         s.collapse[key] = !s.collapse[key];
-        return;
+        break;
       case "collapseFirst":
         s.omega.collapseFirst = !s.omega.collapseFirst;
-        return;
+        break;
       case "advancedShift":
         s.baseless.advancedShift = !s.baseless.advancedShift;
-        return;
+        break;
       case "darkMax":
         s.dark.max = !s.dark.max;
-        return;
+        break;
       default:
         s.collapse.qol[key] = !s.collapse.qol[key];
     }
+    this.restage(true);
   };
 
   toggleSetting = (key: SettingKey): void => {
