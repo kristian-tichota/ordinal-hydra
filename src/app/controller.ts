@@ -164,6 +164,16 @@ export class Controller implements Game {
     if (act.upgradeAvailable(this.s, u) && this.collapsed(() => act.buyUpgrade(this.s, u))) this.ui.showTab(TAB.collapse);
   };
 
+  applyPreset = (i: number): void => {
+    const p = this.s.presets[i];
+    if (p) act.applyPreset(this.s, p.ups);
+  };
+
+  addPreset = (): number => act.addPreset(this.s);
+  renamePreset = (i: number, name: string): void => act.renamePreset(this.s, i, name);
+  pickPresetUpgrade = (i: number, u: number): void => act.pickPresetUpgrade(this.s, i, u);
+  deletePreset = (i: number): void => act.deletePreset(this.s, i);
+
   buyIncrementy = (i: number): void => void act.buyIncrementy(this.s, i);
   maxIncrementy = (): void => act.maxIncrementy(this.s);
 

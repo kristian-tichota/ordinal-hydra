@@ -24,11 +24,18 @@ interface MarkupCommands {
   shift(): void;
 }
 
-/** Factor Boost, Refund, Booster Upgrades, Incrementy, and Manifolds. */
+/** Factor Boost, Refund, Booster Upgrades and their presets, Incrementy, and Manifolds. */
 interface BoosterCommands {
   boost(): void;
   refund(): void;
   buyUpgrade(u: number): void;
+  applyPreset(i: number): void;
+  /** Appends an empty preset and returns its index, or -1 at the limit. */
+  addPreset(): number;
+  renamePreset(i: number, name: string): void;
+  /** Adds or removes upgrade u in preset i together with its column prerequisites or dependants. */
+  pickPresetUpgrade(i: number, u: number): void;
+  deletePreset(i: number): void;
   buyIncrementy(i: number): void;
   maxIncrementy(): void;
   manifold(): void;

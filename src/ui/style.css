@@ -285,7 +285,8 @@ body:has(> .duel:not(.puzzle):not([hidden])) .hud {
 button.primary .cur,
 button.gold .cur,
 button.arm .cur,
-.up.bought .cur {
+.up.bought .cur,
+.picks button[aria-pressed="true"] .cur {
   color: currentColor;
 }
 
@@ -1774,6 +1775,10 @@ button.menu[aria-expanded="true"] {
   opacity: 1;
 }
 
+.picks button[aria-pressed="true"] small {
+  color: currentColor;
+}
+
 .detail {
   min-height: 2.8em;
 }
@@ -2115,6 +2120,17 @@ body.staged > .badge {
   background: var(--panel);
   color: var(--strong);
   font: var(--small) ui-monospace, monospace;
+}
+
+.row input[type="text"] {
+  width: 100%;
+  max-width: 180px;
+  padding: 4px var(--gap);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--strong);
+  font: inherit;
 }
 
 .toasts {
