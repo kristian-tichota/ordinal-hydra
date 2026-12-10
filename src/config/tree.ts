@@ -12,9 +12,9 @@ export interface RouteSpec {
   id: RouteId;
   name: string;
   text: string;
-  /** Whether the first Puzzle point leaf opens only once the first Trophy leaf is held. */
+  /** Whether the first Piece leaf opens only once the first Trophy leaf is held. */
   lemmasNeedBase: boolean;
-  /** Trophy and Puzzle point leaves of layers 1–3 in turn, then the top leaf. */
+  /** Trophy and Piece leaves of layers 1–3 in turn, then the top leaf. */
   leaves: readonly LeafSpec[];
 }
 

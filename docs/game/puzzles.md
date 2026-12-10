@@ -35,7 +35,7 @@ Puzzles form a left-to-right directed graph across 8 columns. One puzzle opens a
 
 ## Puzzle Points
 
-A puzzle pays Puzzle points once, on its first solve: 1 in map columns 1–3, 2 in columns 4–6, and 3 from column 7. Each puzzle card shows its payout. Puzzle points buy leaves of the tree (`tree.md`).
+A puzzle pays Pieces once, on its first solve: 1 in map columns 1–3, 2 in columns 4–6, and 3 from column 7. Each puzzle card shows its payout. Pieces buy leaves of the tree (`tree.md`).
 
 ## Verification and Interface
 

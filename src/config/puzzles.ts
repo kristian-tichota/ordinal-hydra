@@ -32,10 +32,10 @@ export interface PuzzleSpec {
 
 export const GOAL_SIGN: Record<GoalKind, string> = { least: "≥", most: "≤", exact: "=", shape: "◈" };
 
-/** Puzzle points a solved puzzle pays, by its map column. */
+/** Pieces a solved puzzle pays, by its map column. */
 export const LEMMAS_BY_COLUMN: readonly number[] = [1, 1, 1, 2, 2, 2, 3, 3];
 
-/** Returns the Puzzle points a puzzle pays on its first solve. */
+/** Returns the Pieces a puzzle pays on its first solve. */
 export const lemmasOf = (p: PuzzleSpec): number => LEMMAS_BY_COLUMN[Math.min(LEMMAS_BY_COLUMN.length - 1, Math.floor(p.at[0]))] ?? 0;
 
 /** Maximum loose root heads drawn singly before folding into one counted head. */

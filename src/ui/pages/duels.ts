@@ -137,13 +137,13 @@ function foes(game: Game, root: HTMLElement, demos: DemoDeck): (s: State, open: 
   };
 }
 
-/** Lists the Arena point balance, base rule, abilities, and opponents with inline rules and demos. */
+/** Lists the Shield balance, base rule, abilities, and opponents with inline rules and demos. */
 export function duelsView(game: Game): View {
   const root = h("div", "arena-build");
   const demos = createDemos(game);
   const refund = button("", () => game.refundAllArena(), "small");
   refund.title = `Refund all abilities (${REFUND_SEC} s cooldown)`;
-  const balance = glyphed(line(root, "Arena points", refund), ICON.laurels);
+  const balance = glyphed(line(root, "Shields", refund), ICON.laurels);
   balance.el.classList.add("arena-head");
   const updateHead = (s: State, open: boolean): void => {
     const earned = laurelsEarned(s);
