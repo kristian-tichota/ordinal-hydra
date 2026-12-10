@@ -74,7 +74,7 @@ export abstract class Proposing extends Workspace {
     const scene = entry?.scenes.find((x) => x.id === p.scene);
     if (!entry || !scene) return toast("The scene of this proposal no longer exists");
     const edited = comparable(this.sceneText(entry, scene)) !== this.savedText(entry.id, scene.id);
-    if (edited && !confirm(`“${scene.title}” has unsaved edits. Adopting replaces them; Ctrl+Z takes it back. Continue?`)) return;
+    if (edited && !confirm(`“${scene.title}” has unsaved edits. Adopting replaces them for good. Continue?`)) return;
     const result = await this.applyBoth(entry.file, (text, a) => {
       const c = a.entries.find((x) => x.id === p.entry)?.scenes.find((x) => x.id === p.scene);
       return c ? this.substitute(text, c, p) : null;

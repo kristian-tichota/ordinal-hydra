@@ -356,15 +356,15 @@ export abstract class Workspace {
       for (const f of FILE_NAMES) {
         const text = this.work[f];
         if (text === null || text === this.base[f]) continue;
-        const both = [...(this.conflict.get(f) ?? [])].join(", ");
+        const both = [...(this.conflict.get(f) ?? [])].join(", ") || "some scenes";
         const ask = `${f} changed on disk while it had unsaved edits here, and both changed ${both}. Save keeps the version here of those; the disk version stays in Versions. Continue?`;
         if (this.conflict.has(f) && !confirm(ask)) return;
         try {
           await server.save(f, text, this.base[f]);
         } catch (e) {
           if ((e as { status?: number }).status !== 409) throw e;
-          if (!confirm(ask)) return;
-          await server.save(f, text, null);
+          await this.external("files", f);
+          return toast(`${f} had changed on disk and was merged here; check it, then save again`);
         }
         this.base[f] = text;
         this.conflict.delete(f);
