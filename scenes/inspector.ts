@@ -142,11 +142,12 @@ export class Inspector {
   }
 
   async settle(e: EntryInfo, c: SceneInfo, on: boolean): Promise<void> {
-    const ok = await this.app.applyBoth(e.file, (text, a) => {
+    const result = await this.app.applyBoth(e.file, (text, a) => {
       const scene = a.entries.find((x) => x.id === e.id)?.scenes.find((x) => x.id === c.id);
       return scene ? settle(text, scene.lines[0], scene.title, on, scene.implicit) : null;
     });
-    toast(ok ? (on ? `“${c.title}” settled` : `“${c.title}” reopened`) : "Not saved; the mark waits for Save");
+    if (result === "saved") toast(on ? `“${c.title}” settled` : `“${c.title}” reopened`);
+    else if (result === "unsaved") toast("Marked in the editor; Save keeps the mark");
   }
 
   private renderText(e: EntryInfo, c: SceneInfo): void {
@@ -186,7 +187,7 @@ export class Inspector {
     if (this.source === key && !preview) return this.renderSource(e, c);
     if (c.steps.length === 0) this.pane.append(h("div", "hint", "This scene has no step of its own; its heading does not follow a pause. Use “Edit story-file text”."));
     c.steps.forEach((s, k) => this.pane.append(this.stepCard(e, c, s, k, !!preview)));
-    orphanNotes(app, this.pane, e, c, () => this.render(true));
+    if (!preview) orphanNotes(app, this.pane, e, c, () => this.render(true));
     if (!preview) this.pane.append(put(h("div", "row"), h("span", "grow"), button("Edit story-file text", () => this.openSource(c), "", "Edit this scene as written in the story file, with its instructions")));
   }
 
@@ -204,7 +205,7 @@ export class Inspector {
       button(no, () => app.go(e.id, s.index), "step-ref", `Play from ${ref}`),
       ...s.modules.map((m) => h("span", "tag prog", `◆ ${MODULE_NAMES[m]}`)),
       h("span", "grow"),
-      button(ICON.note, () => (this.openNotes.has(noteKey) ? this.openNotes.delete(noteKey) : this.openNotes.add(noteKey), this.render(true)), stepNote ? "quiet on" : "quiet", "Note on this step"),
+      !locked && button(ICON.note, () => (this.openNotes.has(noteKey) ? this.openNotes.delete(noteKey) : this.openNotes.add(noteKey), this.render(true)), stepNote ? "quiet on" : "quiet", "Note on this step"),
       button(ICON.play, () => app.go(e.id, s.index), "quiet", `Play from ${ref}`),
     );
     card.append(head);
@@ -221,7 +222,7 @@ export class Inspector {
       card.append(this.textField(e, c, id, item, locked));
     });
     if (chips) card.append(chips);
-    if (stepNote || this.openNotes.has(noteKey)) card.append(noteField(app, noteKey, `Note on step ${ref}`, no));
+    if (!locked && (stepNote || this.openNotes.has(noteKey))) card.append(noteField(app, noteKey, `Note on step ${ref}`, no));
     return card;
   }
 
@@ -256,7 +257,9 @@ export class Inspector {
     show(draft?.reason ?? null);
     const hold = (reason: "structure" | "blocked"): void => {
       const was = this.drafts.fields.get(id);
-      const kept = was && was.original === shown(item) ? was : { entry: e.id, scene: app.sceneKey(e, c), title: `${e.title} ${e.scenes.indexOf(c) + 1}`, original: shown(item), typed: "", reason };
+      const now = this.itemAt(id);
+      const original = now ? shown(now) : shown(item);
+      const kept = was && was.original === original ? was : { entry: e.id, scene: app.sceneKey(e, c), title: `${e.title} ${e.scenes.indexOf(c) + 1}`, original, typed: "", reason };
       this.drafts.fields.set(id, { ...kept, typed: t.value, reason });
       app.renderTop();
       show(reason);
@@ -273,7 +276,7 @@ export class Inspector {
       app.edit(e.file, splice(app.work[e.file] ?? "", range, lines), id);
       this.typed = false;
       const after = this.anchorAt(e, id);
-      if (before && after && before !== after) app.moveNote(`${app.sceneKey(e, c)}@${before}`, `${app.sceneKey(e, c)}@${after}`);
+      if (before && after && before !== after) app.moveNote(`${app.sceneKey(e, c)}@${before}`, `${app.sceneKey(e, c)}@${after}`, true);
       const broken = app.broken.includes(e.file);
       this.breaker = broken ? { key: id, range: [range[0], range[0] + lines.length] } : null;
       show(null, broken ? `Not shown in the preview yet: ${app.analysis.errors.map(readable).join("; ")}` : "");
@@ -415,12 +418,14 @@ export class Inspector {
       return toast(`Another scene of ${e.title} already has that name`);
     }
     const old = app.sceneKey(e, c);
-    const ok = await app.applyBoth(e.file, (text, a) => {
+    const result = await app.applyBoth(e.file, (text, a) => {
       const scene = a.entries.find((x) => x.id === e.id)?.scenes.find((x) => x.id === c.id);
       return scene ? rename(text, scene.lines[0], title, scene.implicit) : null;
     });
-    if (!ok) return restore();
+    if (result === "refused") return restore();
+    if (result === "unsaved") toast("Renamed in the editor; Save keeps the name");
     app.moveScene(old, app.sceneKey(e, renamed));
+    await app.moveProposals(e.id, c.id, renamed.id);
     const now = app.analysis.entries.find((x) => x.id === e.id)?.scenes[j];
     if (now) app.markSeen(e, now);
     app.render();

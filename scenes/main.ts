@@ -2,7 +2,8 @@ import { FILE_NAMES, type FrameApi, type Status, TOOL_KEYS } from "./bridge";
 import { helpPop, renderBanners, renderList, renderStrip, renderTop, versionsPop } from "./chrome";
 import { ICON, button, h, put, toast } from "./dom";
 import { Inspector } from "./inspector";
-import { type Place, Workspace } from "./state";
+import { Proposing } from "./proposals";
+import type { Place } from "./state";
 import { server } from "./store";
 
 const SPEEDS = [0.25, 0.5, 1, 2, 4];
@@ -18,7 +19,7 @@ const readPrefs = (): Record<string, unknown> => {
 };
 
 /** The scene maker page: scene list, preview frame, transport, and side panel. */
-export class App extends Workspace {
+export class App extends Proposing {
   status: Status | null = null;
   playing = true;
   speed = 1;

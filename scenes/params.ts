@@ -1,6 +1,7 @@
 import type { EntryInfo, SceneInfo } from "./bridge";
 import { ICON, ago, button, h, put } from "./dom";
 import type { App } from "./main";
+import { proposalKey } from "./proposals";
 import { comparable, diffHtml, wordDiff } from "./text";
 import { GROUPS, type Knob, type KnobGroup } from "./tunables";
 
@@ -70,10 +71,7 @@ function knob(app: App, k: Knob): HTMLElement {
     reset.style.visibility = v !== saved ? "visible" : "hidden";
   };
   range.addEventListener("input", () => set(Number(range.value), false));
-  range.addEventListener("change", () => {
-    set(Number(range.value), true);
-    range.blur();
-  });
+  range.addEventListener("change", () => set(Number(range.value), true));
   num.addEventListener("change", () => (num.value.trim() === "" ? (num.value = range.value) : set(Number(num.value), true)));
   mark(value);
   return put(row, label, range, put(h("span", "knob-value"), num, h("span", "unit", k.unit)), reset);
@@ -91,7 +89,7 @@ export function renderProposals(app: App, pane: HTMLElement, e: EntryInfo, c: Sc
   if (list.length === 0) pane.append(h("div", "hint", "No proposals for this scene. Alternative versions prepared on request appear here at once."));
   const current = comparable(app.sceneText(e, c));
   for (const p of list) {
-    const playing = app.preview?.proposal === p;
+    const playing = !!app.preview && proposalKey(app.preview.proposal) === proposalKey(p);
     const text = h("pre", "", p.text.trim());
     const diff = h("div", "diff");
     diff.innerHTML = diffHtml(wordDiff(current, comparable(p.text)));
@@ -119,6 +117,12 @@ export function renderProposals(app: App, pane: HTMLElement, e: EntryInfo, c: Sc
     const entry = app.analysis.entries.find((x) => x.id === p.entry);
     const scene = entry?.scenes.find((x) => x.id === p.scene);
     const j = entry && scene ? entry.scenes.indexOf(scene) + 1 : 0;
-    pane.append(put(h("div", "row"), h("span", "grow", `${entry?.title ?? p.entry} ${j || "?"} · ${scene?.title ?? p.scene} · ${p.name}`), button("Open", () => scene?.steps[0] && app.go(p.entry, scene.steps[0].index))));
+    const row = put(h("div", "row"), h("span", "grow", `${entry?.title ?? p.entry} ${j || "?"} · ${scene?.title ?? `${p.scene} (no longer exists)`} · ${p.name}`));
+    if (scene) row.append(button("Open", () => scene.steps[0] && app.go(p.entry, scene.steps[0].index)));
+    else {
+      if (p.entry === e.id) row.append(button("Move to this scene", () => void app.moveProposals(e.id, p.scene, c.id).then(() => app.render())));
+      row.append(button("Dismiss", () => void app.dismiss(p), "quiet"));
+    }
+    pane.append(row);
   }
 }
