@@ -20,7 +20,10 @@ export function renderTop(app: App, where: HTMLElement, saveState: HTMLElement):
     put(where, ref, h("span", "ref-scene", p.scene.title), mods ? h("span", "tag prog", `◆ ${mods}`) : h("span", "tag", "standard"), p.scene.settled ? h("span", "tag", "✓ settled") : null);
   }
   saveState.replaceChildren();
-  const conflicts = [...app.conflict].map(([f, both]) => put(h("span", "dirty", `${f}: an outside edit also changed ${[...both].join(", ")} `), button("Load it", () => app.takeDisk(f), "", "Drop the edits here and load the disk version")));
+  const conflicts = [...app.conflict].map(([f, both]) => {
+    const text = `${f}: an outside edit also changed ${[...both].join(", ")}`;
+    return put(Object.assign(h("span", "dirty", text), { title: text }), button("Load it", () => app.takeDisk(f), "", "Drop the edits here and load the disk version"));
+  });
   if (app.dirty()) put(saveState, ...conflicts, h("span", "dirty", "Unsaved changes"), button("Save", () => void app.save(), "primary", "Save to the story files (Ctrl+S)"));
   else put(saveState, ...conflicts, h("span", "saved", "Saved"));
 }

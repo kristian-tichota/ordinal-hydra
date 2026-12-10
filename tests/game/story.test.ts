@@ -93,6 +93,7 @@ describe("story manuscript", () => {
   it("rejects unknown directives and entries without a gate", () => {
     expect(() => parseStory("## A\nwhen: start\n\n[fly 3]\n")).toThrow(/line 4/);
     expect(() => parseStory("## A\nwhen: start\n\n[highlight 1 bogus]\n")).toThrow(/line 4/);
+    expect(() => parseStory("## A\nwhen: start\n\n[hydra 0(00]\n")).toThrow(/line 4: bad hydra/);
     expect(() => parseStory("## A\n\nText.\n")).toThrow(/when/);
   });
 });

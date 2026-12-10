@@ -425,3 +425,15 @@ textarea {
     display: none;
   }
 }
+
+.top .row {
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.top .row .dirty {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
