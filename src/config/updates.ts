@@ -9,6 +9,7 @@ export const UPDATES: readonly { readonly version: string; readonly date: string
       "Hard reset: also asks for a typed phrase in an overlay that blurs the game",
       "Boosters: named upgrade presets buy their upgrades in a set order until Boosters run out and show their total cost",
       "Boosters: a breathing blue dot beside the Incrementy sub-tab marks an affordable Incrementy upgrade or Manifold",
+      "Hydra: fast Collapse loops keep a steady hydra and header ordinal; each Collapse plays one beat, at most five a second, in which the necks draw in and a swell runs to the body",
     ],
   },
   {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Pace, RESET, STEADY, TOUCHED } from "../../src/view/pace";
+import { Beats, Pace, RESET, STEADY, TOUCHED, rank } from "../../src/view/pace";
 
 const DT = 1 / 60;
 
@@ -55,6 +55,37 @@ describe("pace", () => {
     expect(Math.min(...fast)).toBeGreaterThanOrEqual(500);
     const slow = run(12, saw(240));
     expect(slow.filter((v, i) => i > 0 && v < slow[i - 1] / 2).length).toBe(2);
+  });
+
+  it("holds the ψ peak of a cycle that passes through several bases", () => {
+    const pace = new Pace();
+    let held = true;
+    for (let f = 0; f < 600; f++) {
+      const k = f % 36;
+      const base = k < 6 ? 10 : k < 12 ? 5 : k < 24 ? 4 : 3;
+      const ord = k === 35 ? (f % 72 === 35 ? 5e291 : 4.9e291) : k >= 18 && k < 24 ? 3e60 : 0;
+      pace.step(ord, 0, base, k === 35, DT, STEADY);
+      if (f >= 120) held &&= pace.psi;
+    }
+    expect(held).toBe(true);
+  });
+
+  it("ranks the ψ scale above every base and nested powers across bases", () => {
+    expect(rank(4e270, 3, true)).toBeGreaterThan(rank(1e300, 3, false));
+    expect(rank(27, 3, false)).toBeGreaterThan(rank(99999, 10, false));
+    expect(rank(9, 10, false)).toBeGreaterThan(rank(8, 9, false));
+  });
+
+  it("plays one beat per Collapse, at most five a second", () => {
+    const count = (every: number): number => {
+      const beats = new Beats();
+      let n = 0;
+      for (let f = 0; f < 600; f++) if (beats.step(f % every === 0 ? 1 : 0, DT) > 0) n++;
+      return n;
+    };
+    expect(count(30)).toBe(20);
+    expect(count(3)).toBeLessThanOrEqual(51);
+    expect(count(3)).toBeGreaterThanOrEqual(49);
   });
 
   it("shows an automatic reset after a short hold and a manual one at once", () => {
