@@ -15,7 +15,7 @@ The preview plays a step as the game does: clicks, cuts, typing, and battles. A 
 
 ## Standard and Programmatic Code
 
-Standard steps use only the directives over the game's hydra renderer. Programmatic steps run bespoke code: the solo battle (`SOLO_LOOK`), its counter picture (`TOWER_LOOK`), the fall, the endless nest (`NEST_LOOK`), and the zoom. These tables live in `src/config/story.ts`; the Parameters tab changes them live and Save writes them there.
+Standard steps use only the directives over the game's hydra renderer. Programmatic steps run bespoke code: the solo battle (`SOLO_LOOK`), its counter picture (`TOWER_LOOK`), the fall, the endless nest (`NEST_LOOK`), and the zoom. These tables live in `src/config/story.ts`; the Parameters tab changes them live and Save writes them there. Versions lists earlier parameter sets; Use loads one as unsaved values.
 
 ## Editing
 

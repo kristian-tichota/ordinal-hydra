@@ -133,8 +133,9 @@ export abstract class Proposing extends Workspace {
   /** Renames a scene and saves the heading; false when refused. */
   async renameScene(e: EntryInfo, c: SceneInfo, title: string): Promise<boolean> {
     const j = e.scenes.indexOf(c);
-    if (!title || title === c.title || !this.api || this.broken.includes(e.file)) return false;
-    const candidate = this.api.analyze({ ...this.work, [e.file]: rename(this.work[e.file] ?? "", c.lines[0], title, c.implicit) }).entries.find((x) => x.id === e.id);
+    const cur = this.analysis.entries.find((x) => x.id === e.id)?.scenes.find((x) => x.id === c.id);
+    if (!title || title === c.title || !this.api || !cur || this.broken.includes(e.file)) return false;
+    const candidate = this.api.analyze({ ...this.work, [e.file]: rename(this.work[e.file] ?? "", cur.lines[0], title, cur.implicit) }).entries.find((x) => x.id === e.id);
     if (!candidate?.scenes[j] || candidate.scenes.some((x, i) => i !== j && x.id !== e.scenes[i]?.id)) {
       toast(`Another scene of ${e.title} already has that name`);
       return false;

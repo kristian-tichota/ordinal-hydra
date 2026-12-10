@@ -4,7 +4,8 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { analyze } from "../../scenes/analyze";
 import { comparable, diffHtml, mergeScenes, rename, settle, wordDiff } from "../../scenes/text";
-import { parseStory } from "../../src/config/story";
+import { NEST_LOOK, SOLO_LOOK, STORY_LOOK, TOWER_LOOK, parseStory } from "../../src/config/story";
+import { GROUPS, readTunables } from "../../scenes/tunables";
 import { OwnWrites, archiveProposal, isSegment, listProposals, patchTunables, snapshot, version, versions, writeAtomic } from "../../scenes/server";
 
 const SOURCE = [
@@ -175,6 +176,14 @@ describe("scene merge", () => {
     const out = merge(base.replace("First.", "First, outside.").replace("Second.", "Second, outside."), base.replace("First.", "First, here."));
     expect(out?.text).toBe(base.replace("First.", "First, here.").replace("Second.", "Second, outside."));
     expect(out?.both).toEqual(["one"]);
+  });
+});
+
+describe("tunables", () => {
+  it("reads every knob of the story config as the game holds it", () => {
+    const read = readTunables(readFileSync("src/config/story.ts", "utf8"));
+    const looks: Record<string, object> = { STORY_LOOK, NEST_LOOK, SOLO_LOOK, TOWER_LOOK };
+    for (const k of GROUPS.flatMap((g) => g.knobs)) expect(read[k.object]?.[k.key], `${k.object}.${k.key}`).toBe((looks[k.object] as Record<string, number>)[k.key]);
   });
 });
 

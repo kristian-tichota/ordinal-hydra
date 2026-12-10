@@ -29,8 +29,8 @@ export const server = {
   /** Writes a story file; rejects with status 409 when the disk differs from base. */
   save: (file: FileName, text: string, base: string | null): Promise<unknown> => call("save", send("POST", base === null ? { file, text } : { file, text, base })),
   tune: (changes: readonly Change[]): Promise<unknown> => call("tune", send("POST", { changes })),
-  history: async (file: FileName): Promise<Version[]> => (await call<{ versions: Version[] }>(`history?file=${encodeURIComponent(file)}`)).versions,
-  version: async (file: FileName, id: string): Promise<string> => (await call<{ text: string }>(`history/version?file=${encodeURIComponent(file)}&id=${encodeURIComponent(id)}`)).text,
+  history: async (file: FileName | "story.ts"): Promise<Version[]> => (await call<{ versions: Version[] }>(`history?file=${encodeURIComponent(file)}`)).versions,
+  version: async (file: FileName | "story.ts", id: string): Promise<string> => (await call<{ text: string }>(`history/version?file=${encodeURIComponent(file)}&id=${encodeURIComponent(id)}`)).text,
   proposals: async (): Promise<Proposal[]> => (await call<{ proposals: Proposal[] }>("proposals")).proposals,
   dismiss: (p: Proposal): Promise<unknown> => call(`proposals?entry=${encodeURIComponent(p.entry)}&scene=${encodeURIComponent(p.scene)}&name=${encodeURIComponent(p.name)}`, { method: "DELETE" }),
   moveProposals: (entry: string, from: string, to: string): Promise<unknown> => call("proposals/move", send("POST", { entry, from, to })),
