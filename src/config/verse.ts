@@ -44,7 +44,7 @@ export const VERSE_UPGRADES: readonly { id: number; cost: string; text: string }
 
 export const FRACTAL_UPGRADES: readonly { base: number; step: number; text: string }[] = [
   { base: 2, step: 1, text: "Fractal Engine ×2" },
-  { base: 3, step: 2, text: "Energy Orbs grow 20% faster" },
+  { base: 3, step: 2, text: "Energy Orb effectiveness grows 20% faster" },
   { base: 5, step: 3, text: "Energy Orb base +0.3" },
   { base: 10, step: 5, text: "First three Fractal Upgrades one arrow cheaper" },
 ];

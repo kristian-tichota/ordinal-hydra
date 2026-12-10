@@ -460,7 +460,7 @@ export class DuelBeats extends DuelBoard {
     this.phase = HOLD;
     this.clock = 0;
     this.span = this.plan.reached ? WON_HOLD_S : HOLD_S;
-    this.write(this.solo ? this.finalHtml : `Σ ${this.finalHtml}`);
+    this.write(this.solo ? this.finalHtml : `Score ${this.finalHtml}`);
     const lost = !this.gained && !this.lesson && !this.solo;
     duel.count.classList.toggle("lost", lost);
     this.countAnim = replayAnim(duel.count, this.countAnim, DUEL_COUNTER.bump, DUEL_COUNTER.bumpMs);

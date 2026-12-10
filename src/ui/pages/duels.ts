@@ -1,4 +1,4 @@
-import { CLASSES, type ClassId, OPPONENTS, type OpponentSpec, PERKS, type RuleId, type TierSpec } from "../../config";
+import { CLASSES, type ClassId, OPPONENTS, type OpponentSpec, PERKS, type TierSpec } from "../../config";
 import { arenaOpen, gateMet, laurelsEarned, laurelsSpent, opponent, restLeft, tierOpen, weighIn } from "../../game/arena";
 import type { State } from "../../game/state";
 import { omegaPow, toHtml } from "../../math/ordinal";
@@ -10,48 +10,34 @@ import { type View, glyphed, line, section } from "../kit";
 import { REFUND_SEC, abilities, gateFull, gateShort } from "./abilities";
 
 const TOTAL_TIERS = OPPONENTS.reduce((sum, o) => sum + o.tiers.length, 0);
-const CLOSED = ' <span class="faint">· closed in Challenges</span>';
+const CLOSED = ' <span class="faint">(closed in Challenges)</span>';
 
 const restText = (sec: number): string => (sec < 60 ? `${sec} s` : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`);
-const refundAllText = (spent: number): string => (spent > 0 ? `Refund · ${spent}` : "Refund");
+const refundAllText = (spent: number): string => (spent > 0 ? `Refund ${spent}` : "Refund");
 const wonTotalText = (won: number): string => `${won} / ${TOTAL_TIERS}`;
 
 function trimHtml(id: ClassId): string {
   const cls = CLASSES[id];
-  return `<span class="cls" title="Zeus trims the hydra to the ${cls.name} limit">${ICON.bolt}&lt; ${toHtml(omegaPow(cls.bound))}, base ${cls.base}</span>`;
+  return `<span class="cls" title="Size limit">${ICON.bolt}&lt; ${toHtml(omegaPow(cls.bound))}, base ${cls.base}</span>`;
 }
 
 function tierHtml(ladder: readonly TierSpec[], tier: number): string {
   const goal = ladder[tier];
   if (!goal) return ICON.check;
-  const perk = goal.perk ? `<span title="${PERKS[goal.perk].name}: ${PERKS[goal.perk].text}">${ICON.perk}<span class="perk-name">${PERKS[goal.perk].name}</span></span>` : "";
+  const perk = goal.perk ? `${ICON.perk}<span class="perk-name">${PERKS[goal.perk].name}</span>` : "";
   const prize = [goal.laurels > 0 ? laurelCost(goal.laurels) : "", goal.apples > 0 ? appleCost(goal.apples) : "", perk].filter(Boolean).join(" ");
-  return `Σ ≥ <span class="label strong">${goalHtml(goal.goal)}</span>${prize ? ` <span class="prize">→ ${prize}</span>` : ""}`;
+  return `Score ≥ <span class="label strong">${goalHtml(goal.goal)}</span>${prize ? ` <span class="prize">→ ${prize}</span>` : ""}`;
 }
 
 function foeTag(a: OpponentSpec): string {
-  return `<span class="ally-tag" title="${a.name}: ${a.text ?? ""}"><i class="tok ally">${emblemSvg(a.glyph, "")}</i>${a.name}</span>`;
+  return `<span class="ally-tag"><i class="tok ally">${emblemSvg(a.glyph, "")}</i>${a.name}</span>`;
 }
 
-/** Returns the opponents whose single rules an opponent combines. */
-function parts(spec: OpponentSpec): OpponentSpec[] {
-  return OPPONENTS.filter((o) => {
-    const keys = Object.keys(o.rules) as RuleId[];
-    return keys.length === 1 && spec.rules[keys[0]];
-  });
-}
-
-/** Returns the hint of an opponent, or the opponents whose single rules it combines. */
-function hintHtml(spec: OpponentSpec): string {
-  return spec.text ?? parts(spec).map(foeTag).join(" + ");
-}
-
-function ruleHtml(spec: OpponentSpec, tier: number): string {
+/** Names the extra rules that join a goal, or returns "". */
+function extrasHtml(spec: OpponentSpec, tier: number): string {
   const allies = spec.tiers[tier]?.allies;
-  const own = hintHtml(spec);
-  if (!allies || allies.length === 0) return own;
-  const tags = allies.map((id) => foeTag(opponent(id))).join(" + ");
-  return own ? `${own} <span class="allies">· ${tags}</span>` : tags;
+  if (!allies || allies.length === 0) return "";
+  return `<span class="allies">Extra rules: ${allies.map((id) => foeTag(opponent(id))).join(", ")}</span>`;
 }
 
 function foes(game: Game, root: HTMLElement): (s: State, open: boolean) => void {
@@ -67,7 +53,7 @@ function foes(game: Game, root: HTMLElement): (s: State, open: boolean) => void 
     duel.dataset["mood"] = "fight";
     const rule = h("div", "rule");
     put(el, name, record, next, duel, rule);
-    const hints = [...spec.tiers.map((_, t) => ruleHtml(spec, t)), hintHtml(spec)];
+    const hints = [...spec.tiers.map((_, t) => extrasHtml(spec, t)), ""];
     const trims = spec.tiers.map((t) => trimHtml(t.cls));
     const recordText = (key: number): string => `${Math.min(key, spec.tiers.length)} / ${spec.tiers.length}`;
     const nextHtml = (key: number): string => tierHtml(spec.tiers, key);
@@ -109,7 +95,7 @@ function foes(game: Game, root: HTMLElement): (s: State, open: boolean) => void 
       setClass(duel, "locked-btn", locked);
       const label = locked ? gateShort(gate) : rest > 0 ? restText(rest) : "Duel";
       if (duel.textContent !== label) duel.textContent = label;
-      const tip = locked ? gateFull(gate) : rest > 0 ? "Resting" : last === spec.id ? hint("duel") : "";
+      const tip = locked ? gateFull(gate) : rest > 0 ? "Cooldown" : last === spec.id ? hint("duel") : "";
       setTitle(duel, tip);
       setOff(duel, dueling || rest > 0 || !open || locked);
     }
@@ -117,12 +103,12 @@ function foes(game: Game, root: HTMLElement): (s: State, open: boolean) => void 
   };
 }
 
-/** Lists the Laurel balance, the abilities, and the opponents. */
+/** Lists the Arena point balance, the abilities, and the opponents. */
 export function duelsView(game: Game): View {
   const root = h("div", "arena-build");
   const refund = button("", () => game.refundAllArena(), "small");
-  refund.title = `Refund all abilities (${REFUND_SEC} s rest)`;
-  const balance = glyphed(line(root, "Laurels", refund), ICON.laurels);
+  refund.title = `Refund all abilities (${REFUND_SEC} s cooldown)`;
+  const balance = glyphed(line(root, "Arena points", refund), ICON.laurels);
   balance.el.classList.add("arena-head");
   const updateHead = (s: State, open: boolean): void => {
     const earned = laurelsEarned(s);

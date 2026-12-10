@@ -13,9 +13,9 @@ Feature: Playground
     And an unreached milestone shows only a question mark
 
   Scenario: Size rules
-    Then each plaque states the count under r(n) = n and under a fixed regrowth r(n) = c
-    And each plaque names the hydra at which the fixed regrowth catches up
-    And r(n) = 0 or 1 keeps every hydra tame
+    Then each plaque states the count under regrowth = counter and under a constant regrowth c, in plain words
+    And each plaque names the hydra at which the constant regrowth catches up
+    And regrowth 0 or 1 keeps every hydra tame
 
   Scenario: Play
     Given toys unlocked by feats

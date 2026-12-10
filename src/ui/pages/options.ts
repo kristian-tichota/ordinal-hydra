@@ -1,11 +1,11 @@
-import { SOUND } from "../../config";
+import { PERKS, SOUND } from "../../config";
 import { earnedPerk } from "../../game/arena";
 import { slowCounterOpen } from "../../game/playground";
 import { challengesUnlocked } from "../../game/rules";
 import type { State } from "../../game/state";
 import type { Confirm } from "../confirm";
 import type { Game, SettingKey } from "../contract";
-import { button, h, put, setShown, setText } from "../dom";
+import { button, h, put, setShown, setText, setTitle } from "../dom";
 import { HOTKEYS, PIN_KEY, TAB_KEYS, hint } from "../keys";
 import { type View, line, section, setToggle, toggle } from "../kit";
 import { tabbedPage } from "../subtabs";
@@ -19,10 +19,10 @@ import { updatesView } from "./updates";
 const SETTINGS: readonly { label: string; key: SettingKey; visible?: (s: State) => boolean }[] = [
   { label: "Duel animation", key: "duelAnimation" },
   { label: "Offline Progress", key: "offline" },
-  { label: "Bulk Boosting", key: "bulkBoost", visible: (s) => s.boostUnlocked },
-  { label: "Boost before Refund", key: "boostOnRefund", visible: (s) => s.boostUnlocked },
-  { label: "Boost before Challenge", key: "boostOnChallenge", visible: challengesUnlocked },
-  { label: "Turn off Tidy garden in Challenges", key: "tidyOffInChallenges", visible: (s) => challengesUnlocked(s) && earnedPerk(s, "autoMarkup") },
+  { label: "Bulk Factor Boosts", key: "bulkBoost", visible: (s) => s.boostUnlocked },
+  { label: "Factor Boost before Refund", key: "boostOnRefund", visible: (s) => s.boostUnlocked },
+  { label: "Factor Boost before Challenge", key: "boostOnChallenge", visible: challengesUnlocked },
+  { label: `Turn off ${PERKS.autoMarkup.name} in Challenges`, key: "tidyOffInChallenges", visible: (s) => challengesUnlocked(s) && earnedPerk(s, "autoMarkup") },
   { label: "Confirm resets", key: "confirmResets", visible: (s) => s.boostUnlocked || challengesUnlocked(s) },
   { label: "Warn before tree Collapse resets", key: "warnTree", visible: (s) => s.collapse.unlocked },
 ];
@@ -38,8 +38,9 @@ const KEYS_HTML = [...Object.values(HOTKEYS), TAB_KEYS, PIN_KEY].map(({ key, nam
 const earned = (s: State): boolean => s.records.achievements.length > 0;
 const NOTATION_NAMES = ["Standard", "Scientific", "Engineering"];
 const HIERARCHY_NAMES = ["Hardy H", "Slow-growing G"];
+const HIERARCHY_HINTS = ["Each cut regrows as many copies as the counter", "Each cut regrows as many copies as the base"];
 
-/** Creates the Settings view: theme, notation, hierarchy, sound, switches, save transfer, hard reset, and keys. */
+/** Creates the Settings view: theme, notation, header count, sound, switches, saves, and keys. */
 function settingsView(game: Game, confirm: Confirm): View {
   const root = h("div");
   const theme = button("", () => game.toggleTheme(), "toggle", hint("theme"));
@@ -47,7 +48,7 @@ function settingsView(game: Game, confirm: Confirm): View {
   const notation = button("", () => game.cycleNotation(), "toggle");
   line(root, "Notation", notation);
   const hierarchy = button("", () => game.toggleSetting("slowCounter"), "toggle");
-  const hierarchyRow = line(root, "Hierarchy", hierarchy);
+  const hierarchyRow = line(root, "Header count", hierarchy);
   const audio = button("", () => game.cycleSound(), "toggle");
   line(root, "Sound", audio);
   const rows = SETTINGS.map(({ label, key, visible }) => {
@@ -79,6 +80,7 @@ function settingsView(game: Game, confirm: Confirm): View {
       setText(audio, SOUND.names[s.settings.sound] ?? SOUND.names[0]);
       setShown(hierarchyRow.el, slowCounterOpen(s));
       setText(hierarchy, HIERARCHY_NAMES[s.settings.slowCounter ? 1 : 0]!);
+      setTitle(hierarchy, HIERARCHY_HINTS[s.settings.slowCounter ? 1 : 0]!);
       for (const { key, visible, sw, row } of rows) {
         setToggle(sw, s.settings[key]);
         if (visible) setShown(row.el, visible(s));

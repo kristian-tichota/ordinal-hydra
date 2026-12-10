@@ -5,7 +5,7 @@
 - Beyond `ε₀` the labels follow the Ordinal Markup scale. Growth is not a hydra operation there; duels play the Buchholz battle.
 - Slow-growing counts on Buchholz hydras are ranked by an estimate of the Girard–Wainer level shift.
 - From a new save the pacing bot reaches the Incrementyverse portal but not the `10⁵⁴⁰` best Incrementy that entry needs; the Incrementyverse is played from a prepared save (`--from verse`).
-- Arena tiers end before the first Factor Boost. Past their bounds, Zeus trims every hydra to its class limit; a separate `ψ`-stage Arena is proposed.
+- Arena goals end before the first Factor Boost. Past their bounds, every hydra is cut to its size limit; a separate `ψ`-stage Arena is proposed.
 
 ## Next Layers
 

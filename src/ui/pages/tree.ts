@@ -6,7 +6,7 @@ import { type Confirm, type Guarded, RUN_RESET } from "../confirm";
 import type { Box, Game } from "../contract";
 import { bindHtml, button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText, setTextOf } from "../dom";
 import { type Amount, ICON, appleCost, challengeName, duration, fmt, glyphSvg, prose, shortHtml, times } from "../format";
-import { type View, faint, line, section } from "../kit";
+import { type View, faint, glyphed, line, section } from "../kit";
 import type { Page } from "../tabs";
 import type { Warning } from "../warning";
 
@@ -22,10 +22,9 @@ const RESET_NAME: Record<Reset, string> = { [RESET.shift]: "Factor Shift", [RESE
 const SHAPE = ["tapple", "tlemma"];
 
 const clockText = (centi: number): string => times(centi / 100, 2);
-const purseHtml = (key: number): string => `${appleCost(Math.floor(key / PRICE_KEY))} ${ICON.lemmas}${key % PRICE_KEY}`;
 const rootText = (n: number): string => `${n} / ${ROOT.apples.length}`;
 
-/** Renders a price in Golden Apples and Lemmas, leaving out a zero part. */
+/** Renders a price in Trophies and Puzzle points, leaving out a zero part. */
 function priceHtml(key: number): string {
   const a = Math.floor(key / PRICE_KEY);
   const l = key % PRICE_KEY;
@@ -47,7 +46,7 @@ interface Edge {
   d: () => string;
 }
 
-/** Creates the root row in the panel: Golden Apples held in a clock factor. */
+/** Creates the root row in the panel: Trophies held in a game speed factor. */
 function rootRow(game: Game, parent: HTMLElement): View {
   const more = button("", () => game.raiseRoot());
   const el = h("div", "row stack");
@@ -193,7 +192,7 @@ function rootButton(game: Game, stage: HTMLElement): { rootNode: HTMLButtonEleme
   const rootNode = stage.appendChild(button("", () => game.raiseRoot(), "tnode troot"));
   rootNode.innerHTML = `${glyphSvg(TAB_GLYPHS.tree, "g")}<small class="tnode-price"></small>`;
   rootNode.setAttribute("aria-label", ROOT.name);
-  rootNode.title = `${ROOT.name} · ${ROOT.text}`;
+  rootNode.title = `${ROOT.name}: ${ROOT.text}`;
   return { rootNode, rootLevel: rootNode.querySelector("small")! };
 }
 
@@ -266,11 +265,13 @@ function updateNode(s: State, n: Node): void {
   setHtmlOf(price, p.apples * PRICE_KEY + p.lemmas, priceHtml);
 }
 
-/** Creates the Tree tab: purse, clock, root, and routes beside the staged tree. */
+/** Creates the Tree tab: currencies, game speed, root, and routes beside the staged tree. */
 export function treePage(game: Game, confirm: Confirm, warn: Warning, viewport: () => Box): Page {
   const root = h("section", "page");
   const head = section(root, "Tree");
-  const clock = faint(line(head.box, "Clock"));
+  const trophies = glyphed(line(head.box, "Trophies"), ICON.apples).value;
+  const points = glyphed(line(head.box, "Puzzle points"), ICON.lemmas).value;
+  const clock = faint(line(head.box, "Game speed"));
   const rootView = rootRow(game, head.box);
   const routeLines = ROUTES.map((spec) => faint(line(head.box, spec.name)).value);
   const { stage, svg, labels, tip } = treeShell();
@@ -364,7 +365,8 @@ export function treePage(game: Game, confirm: Confirm, warn: Warning, viewport: 
       tip.hidden = true;
     },
     update: (s) => {
-      setHtmlOf(head.value, Math.max(0, apples(s)) * PRICE_KEY + Math.max(0, lemmas(s)), purseHtml);
+      setTextOf(trophies, Math.max(0, apples(s)), String);
+      setTextOf(points, Math.max(0, lemmas(s)), String);
       setTextOf(clock.value, Math.round(clockSpeed(s) * 100), clockText);
       rootView.update(s);
       routeLines.forEach((el, r) => setHtml(el, routeState(s, r)));

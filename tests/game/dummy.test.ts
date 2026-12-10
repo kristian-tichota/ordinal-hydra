@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DUMMY_CEILINGS, DUMMY_LIMITS, DUMMY_START, MILESTONES } from "../../src/config";
+import { DUMMY_CEILINGS, DUMMY_LIMITS, DUMMY_START, LAWS, MILESTONES } from "../../src/config";
 import { type DummyActions, type DummyKit, LAW_OPTIONS, actionsAt, dummyOpen, dummyTerm, fits, grow, kitOf, prune, relabel, sizeOf, strike, valueOf } from "../../src/game/dummy";
 import { fresh } from "../../src/game/state";
 import { big, termHtml } from "../../src/math/buchholz";
@@ -125,8 +125,8 @@ describe("dummy cuts", () => {
     const root = parse("0(0(00))0");
     const head = idAt(root, 0, 0, 0);
     expect(spec(strike(root, 1, head, law("2"))!.hydra)).toBe("0(0(0)0(0))0");
-    expect(spec(strike(root, 1, head, law("Counter"))!.hydra)).toBe("0(0(0))0");
-    expect(spec(strike(root, 1, head, law("Root necks + root heads"))!.hydra)).toBe("0(0(0)0(0))0");
+    expect(spec(strike(root, 1, head, LAWS[0]!.value)!.hydra)).toBe("0(0(0))0");
+    expect(spec(strike(root, 1, head, LAWS[1]!.value)!.hydra)).toBe("0(0(0)0(0))0");
     expect(spec(strike(root, 1, head, law("0"))!.hydra)).toBe("00");
   });
 

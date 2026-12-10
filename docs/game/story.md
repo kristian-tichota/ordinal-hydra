@@ -17,7 +17,7 @@ A line `### Name` after a blank line inside an entry starts a named scene for th
 
 The git-ignored file `src/config/story.local.md`, when present, holds local entries in the same format; they follow the manuscript entries.
 
-Gates: `start` (the opening), `markup`, `boost`, `challenge`, `manifold`, `aleph`, `collapse`, `singularity`, `omega`, `verse` (the first of each layer), `puzzle`, `duel` (the first solved puzzle or won tier), any Playground milestone id (`graham`, `kirby-paris`, `tree`, `bho`, …), and `achievement <id>` (row × 10 + column − 10).
+Gates: `start` (the opening), `markup`, `boost`, `challenge`, `manifold`, `aleph`, `collapse`, `singularity`, `omega`, `verse` (the first of each layer), `puzzle`, `duel` (the first solved puzzle or reached Arena goal), any Playground milestone id (`graham`, `kirby-paris`, `tree`, `bho`, …), and `achievement <id>` (row × 10 + column − 10).
 
 ## Body
 

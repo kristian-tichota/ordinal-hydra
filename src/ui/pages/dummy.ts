@@ -23,9 +23,9 @@ export function dummyPage(game: Game): Page {
   });
   const minus = button("−", () => game.dummyStep(-1), "small");
   const plus = button("+", () => game.dummyStep(1), "small");
-  minus.setAttribute("aria-label", "Lower n");
-  plus.setAttribute("aria-label", "Raise n");
-  const counter = line(regrowth.box, "n", minus, plus);
+  minus.setAttribute("aria-label", "Lower the counter");
+  plus.setAttribute("aria-label", "Raise the counter");
+  const counter = line(regrowth.box, "Counter", minus, plus);
   const stage = dummyStage(game);
 
   return {

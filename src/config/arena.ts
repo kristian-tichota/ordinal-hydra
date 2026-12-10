@@ -34,8 +34,8 @@ export const STEADY: readonly AbilityStep<Regrowth>[] = [
 ];
 
 export const LAWS: readonly AbilityStep<Regrowth>[] = [
-  { value: { kind: "lin" }, label: "Counter", cost: 4, gate: { shifts: 2 }, lesson: lesson("w*2+1", { kind: "lin" }, 2) },
-  { value: { kind: "chorus" }, label: "Root necks + root heads", cost: 5, gate: { shifts: 2 }, lesson: lesson("w^2+w*2", { kind: "chorus" }, 3) },
+  { value: { kind: "lin" }, label: "= counter", cost: 4, gate: { shifts: 2 }, lesson: lesson("w*2+1", { kind: "lin" }, 2) },
+  { value: { kind: "chorus" }, label: "= root necks + root heads", cost: 5, gate: { shifts: 2 }, lesson: lesson("w^2+w*2", { kind: "chorus" }, 3) },
 ];
 
 export const REGROWTH: readonly AbilityStep<Regrowth>[] = [...STEADY, ...LAWS];
@@ -53,9 +53,9 @@ export interface AspectSpec {
 }
 
 export const ASPECTS: readonly AspectSpec[] = [
-  { id: "hydria", name: "Hydria", text: "Any head: counter\u00a0+1; regrowth ÷ 2, rounded\u00a0down", glyph: "hydria", cost: 3, gate: { shifts: 3 }, lesson: lesson("w^2+1", 2, 3, { aspect: "hydria" }) },
-  { id: "spire", name: "Spire", text: "Whole hydra on one root neck; counter drops to\u00a01 at start", glyph: "spire", cost: 5, gate: { shifts: 2 }, lesson: lesson("2", 2, 3, { aspect: "spire" }) },
-  { id: "aegis", name: "Aegis", text: "Largest root neck first, root heads last", glyph: "shield", cost: 5, gate: { shifts: 4 }, lesson: lesson("w^2+w+1", 2, 3, { aspect: "aegis" }) },
+  { id: "hydria", name: "+1 per cut", text: "Any head: counter\u00a0+1; regrowth ÷ 2, rounded\u00a0down", glyph: "hydria", cost: 3, gate: { shifts: 3 }, lesson: lesson("w^2+1", 2, 3, { aspect: "hydria" }) },
+  { id: "spire", name: "One root neck", text: "Whole hydra on one root neck; counter drops to\u00a01 at start", glyph: "spire", cost: 5, gate: { shifts: 2 }, lesson: lesson("2", 2, 3, { aspect: "spire" }) },
+  { id: "aegis", name: "Largest first", text: "Largest root neck first, root heads last", glyph: "shield", cost: 5, gate: { shifts: 4 }, lesson: lesson("w^2+w+1", 2, 3, { aspect: "aegis" }) },
 ];
 
 export const REST_MS = 15000;
@@ -73,7 +73,7 @@ export const GIFT: readonly AbilityStep<number>[] = [
   { value: 16, label: "+16", cost: 2, gate: { shifts: 5 } },
 ];
 
-export const BROOD = { name: "Brood", text: "Gift as root heads", cost: 2, gate: { shifts: 2 } as Gate, lesson: lesson("w", 2, 3, { brood: 2 }) } as const;
+export const BROOD = { name: "As root heads", text: "Start counter bonus as root heads", cost: 2, gate: { shifts: 2 } as Gate, lesson: lesson("w", 2, 3, { brood: 2 }) } as const;
 
 export const CLOCK_BASE = 0.2;
 
@@ -90,16 +90,16 @@ export type PerkId =
   | "challengeTarget";
 
 export const PERKS: Record<PerkId, { name: string; text: string }> = {
-  holdRepeat: { name: "Steady hand", text: "Hold Successor or Maximize: 8 clicks/s" },
-  smartMax: { name: "Reflex", text: "Manual Successor maximizes a full last digit" },
-  target: { name: "Surveyor", text: "Next Factor Shift or Boost as an ordinal" },
-  bar: { name: "Gauge", text: "Progress bar to the next Factor Shift or Boost" },
-  eta: { name: "Almanac", text: "Time to the next Factor Shift or Boost" },
-  headStart: { name: "Head start", text: "Factor Shift keeps 1 Successor and 1 Maximize autoclicker" },
-  markupMeter: { name: "Scales", text: "OP/s of the run and its best" },
-  autoMarkup: { name: "Tidy garden", text: "Below 1e265 OP: Markup every 5 s if it doubles OP" },
-  autoShift: { name: "Second nature", text: "Factor Shift when affordable" },
-  challengeTarget: { name: "Cartographer", text: "Challenge goals as ordinals" },
+  holdRepeat: { name: "Hold to repeat", text: "Hold Successor or Maximize: 8 clicks/s" },
+  smartMax: { name: "Successor maximizes", text: "Manual Successor maximizes a full last digit" },
+  target: { name: "Goal ordinal", text: "Next Factor Shift or Factor Boost as an ordinal" },
+  bar: { name: "Progress bar", text: "Progress bar to the next Factor Shift or Factor Boost" },
+  eta: { name: "Time to goal", text: "Time to the next Factor Shift or Factor Boost" },
+  headStart: { name: "Keep autoclickers", text: "Factor Shift keeps 1 Successor and 1 Maximize autoclicker" },
+  markupMeter: { name: "OP/s meter", text: "OP/s of the run and its best" },
+  autoMarkup: { name: "Auto Markup", text: "Below 1e265 OP: Markup every 5 s if it doubles OP" },
+  autoShift: { name: "Auto Factor Shift", text: "Factor Shift when affordable" },
+  challengeTarget: { name: "Challenge goal ordinals", text: "Challenge goals as ordinals" },
 };
 
 export type ClassId = "linear" | "polynomial" | "exponential" | "doubleExponential";
@@ -119,11 +119,16 @@ export const CLASSES: Readonly<Record<ClassId, WeightClass>> = {
   doubleExponential: { name: "Double exponential", base: 3, bound: omegaPow(OMEGA) },
 };
 
-export const DUEL_RULE = "Smallest first · Root head: counter\u00a0+1 · Other head: its neck\u00a0×\u00a0regrowth · Σ\u00a0=\u00a0counter";
+export const DUEL_RULE = "Smallest first · Root head: counter\u00a0+1 · Other head: its neck\u00a0×\u00a0regrowth · Score\u00a0=\u00a0counter";
 
 /** Ending of the base rule once a rule that lowers the counter is revealed. */
 export const DUEL_RULE_DROPS = " ignoring later drops";
-export const TRIM_RULE = "Hydra above the tier bound: cut to the largest below it, in the tier base";
+export const TRIM_RULE = "Hydra above the size limit: cut to the largest below it, in the limit's base";
+
+export type Prize = "laurels" | "apples" | "lemmas";
+
+/** Singular and plural names of the side-game currencies. */
+export const PRIZE_NAMES: Readonly<Record<Prize, readonly [string, string]>> = { laurels: ["Arena point", "Arena points"], apples: ["Trophy", "Trophies"], lemmas: ["Puzzle point", "Puzzle points"] };
 
 /** A count goal: a number, 10^e, 10^10^ee, 10↑↑tower, or f_α(10). */
 export type TierGoal = number | { e: number } | { ee: number } | { tower: number } | { fgh: string };
@@ -134,7 +139,7 @@ export interface TierSpec {
   laurels: number;
   apples: number;
   perk?: PerkId;
-  /** Opponents whose rules join this tier. */
+  /** Opponents whose rules join this goal as extra rules. */
   allies?: readonly Style[];
   /** Main progress this tier requires beyond its opponent's gate. */
   gate?: Gate;
@@ -144,7 +149,7 @@ export interface OpponentSpec {
   id: Style;
   name: string;
   glyph: EmblemId;
-  /** Hint line; an opponent with rules and no hint combines the rules of others. */
+  /** Rule text; an opponent with rules and no text combines the rules of others. */
   text?: string;
   rules: Rules;
   gate: Gate;
@@ -159,7 +164,7 @@ const tier = (cls: ClassId, goal: TierGoal, laurels: number, apples: number, opt
 export const OPPONENTS: readonly OpponentSpec[] = [
   {
     id: "heracles",
-    name: "Heracles",
+    name: "Standard",
     glyph: "club",
     rules: {},
     gate: {},
@@ -174,7 +179,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
   },
   {
     id: "orpheus",
-    name: "Orpheus",
+    name: "Drop to 1",
     glyph: "note",
     text: "Counter drops to\u00a01 at start and after each original root head or root neck",
     rules: { lull: true },
@@ -188,7 +193,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
   },
   {
     id: "iolaus",
-    name: "Iolaus",
+    name: "Root neck +1",
     glyph: "flame",
     text: "Head directly on a root neck: counter\u00a0+1, neck\u00a0×\u00a01",
     rules: { torch: true },
@@ -202,7 +207,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
   },
   {
     id: "medea",
-    name: "Medea",
+    name: "Costly regrowth",
     glyph: "drop",
     text: "Counter −⅓ regrowth, rounded\u00a0up; 0\u00a0ends\u00a0duel",
     rules: { blood: true },
@@ -215,7 +220,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
   },
   {
     id: "apollo",
-    name: "Apollo",
+    name: "Largest first",
     glyph: "arrow",
     text: "Largest root neck first, root heads last",
     rules: { volley: true },
@@ -228,7 +233,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
   },
   {
     id: "nemesis",
-    name: "Nemesis",
+    name: "Divided regrowth",
     glyph: "scales",
     text: "Regrowth ÷ start counter (before\u00a0drops), rounded\u00a0down",
     rules: { hubris: true },
@@ -238,7 +243,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
   },
   {
     id: "hermes",
-    name: "Hermes",
+    name: "Drop to 1 + Divided regrowth",
     glyph: "caduceus",
     rules: { lull: true, hubris: true },
     gate: { shifts: 5 },
@@ -249,7 +254,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
   },
   {
     id: "philoctetes",
-    name: "Philoctetes",
+    name: "Costly regrowth + Largest first",
     glyph: "bow",
     rules: { blood: true, volley: true },
     gate: { shifts: 5 },

@@ -1,9 +1,9 @@
-Feature: Dummy
+Feature: Practice
   A training hydra on the stage that the player builds and cuts by hand, built only from what the save has encountered.
 
   Scenario: Opening
-    Given a solved puzzle or a won Arena tier
-    Then the Dummy tab appears and its stage replaces the main hydra while it is current
+    Given a solved puzzle or a reached Arena goal
+    Then the Practice tab appears and its stage replaces the main hydra while it is current
     And the main game keeps running and the dummy pays nothing
 
   Scenario: Look

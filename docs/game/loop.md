@@ -10,11 +10,11 @@ The state is one counter `ord` and the base `b`. The hydra is the hereditary bas
 | --- | --- |
 | Successor | One head sprouts at the root. |
 | Maximize | A full last digit fuses into a taller neck. The Hardy number does not change. |
-| Markup | The hydra pops and pays its base-10 value as OP; past `ε₀` it diagonalizes `ψ` upward without resetting. |
+| Markup | The hydra pops and pays its base-10 value as OP; past `ε₀` it raises the `ψ` ordinal one step without resetting. |
 | Factor Shift | The base decreases by 1 and one Factor is added. |
 | Factor Boost | Everything resets for Boosters. |
 
-The header shows `H_α(b)`, the length of the Kirby–Paris battle that starts at counter `b`. Once the hydra has passed `ψ(Ω)`, the Hierarchy setting switches it to `G_α(b)`: the root heads cut when every cut regrows `b` copies, along the hydra's own cuts. Below `ψ(Ω)` this is the value of `α` in base `b`. The value shows while a fixed work budget reaches it, up to about `ψ(Ω·ω^ω)` on the `ψ` scale; past that only `G_α(b)` shows.
+The header shows `H_α(b)`, the length of the Kirby–Paris battle that starts at counter `b`. Once the hydra has passed `ψ(Ω)`, the Header count setting switches it to `G_α(b)`: the root heads cut when every cut regrows `b` copies, along the hydra's own cuts. Below `ψ(Ω)` this is the value of `α` in base `b`. The value shows while a fixed work budget reaches it, up to about `ψ(Ω·ω^ω)` on the `ψ` scale; past that only `G_α(b)` shows.
 
 ## Layers in Scope
 
@@ -31,9 +31,9 @@ The header shows `H_α(b)`, the length of the Kirby–Paris battle that starts a
 | Challenge 8 | Buying a Booster upgrade fails the Challenge | Booster upgrades cannot be bought |
 | Max All autobuyer in Challenge 8 | Stops only at the Factor Shift cost | Also stops at the Challenge goal |
 | Tier 2 without the Markup autobuyer | Max All progress accumulates without bound | The accumulator holds at one period |
-| Post-`ε₀` Markup | Alternates Markup (resetting `ord` to `0`) and Max All | Single-button Diagonalize keeps `ord` and syncs Tier 1; Tier 1 passively diagonalizes at `max(0.25, log₁₀(Tier 1)/6)/s` until both Tier 2 autobuyers are owned |
+| Post-`ε₀` Markup | Alternates Markup (resetting `ord` to `0`) and Max All | The Markup button keeps `ord` and syncs Tier 1; Tier 1 passively runs `max(0.25, log₁₀(Tier 1)/6)` Markups per second until both Tier 2 autobuyers are owned |
 | Game clock | Real time | ×0.2, raised by the tree (`tree.md`) |
-| Arena and puzzles | Absent | Golden Apples and Lemmas buy tree leaves (`tree.md`) that speed the clock, Tier 1 and 2, Dynamic Factor growth, Incrementy, and Cardinals; perks add automatic Markup below `1e265`, automatic Factor Shift, and a head start |
+| Arena and puzzles | Absent | Trophies and Puzzle points buy tree leaves (`tree.md`) that speed the clock, Tier 1 and 2, Dynamic Factor growth, Incrementy, and Cardinals; perks add automatic Markup below `1e265`, automatic Factor Shift, and a head start |
 
 ## Pacing
 

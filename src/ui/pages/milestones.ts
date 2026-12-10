@@ -12,8 +12,8 @@ const baseOrdHtml = (x: number): string => toHtml(fromInt(x, BASELESS.base));
 const bestHtml = (x: number): string => (x > 0 ? toHtml(fromInt(x, BASELESS.base), 1, BEST_EXPONENT_TERMS) : "");
 
 function boostsName(n: number): string {
-  if (n >= COLLAPSE.sluggish[0]) return "∞ Boosts";
-  return n === 1 ? "1 Boost" : `${n} Boosts`;
+  if (n >= COLLAPSE.sluggish[0]) return "Any Collapse";
+  return n === 1 ? "≤ 1 Factor Boost" : `≤ ${n} Factor Boosts`;
 }
 
 /** Appends milestone rows: a bold requirement and its effect. */

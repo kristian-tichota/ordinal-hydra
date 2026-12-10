@@ -15,7 +15,7 @@ Feature: Ordinal loop
 
   Scenario: Slow-growing counter
     Given the hydra has passed psi of Omega once
-    When the player switches the hierarchy to slow-growing
+    When the player switches the header count to slow-growing
     Then the header shows G of the ordinal at the base instead of H
     And its exact value while it is in reach, else only the expression
 
@@ -24,9 +24,9 @@ Feature: Ordinal loop
     When the player performs a Factor Shift
     Then the base decreases by 1 and one Factor is added
 
-  Scenario: Diagonalization on the psi scale
+  Scenario: Markup on the psi scale
     Given the ordinal has reached epsilon zero at base 3 outside Challenge 1
-    When the player diagonalizes or waits before owning both Tier 2 autobuyers
+    When the player performs a Markup or waits before owning both Tier 2 autobuyers
     Then the ordinal and OP advance together with Tier 1 autoclickers synced
     And Tier 2 progression after owning both autobuyers remains unchanged
 
@@ -38,7 +38,7 @@ Feature: Ordinal loop
 
   Scenario: Bulk Factor Boost stages
     Given bulk boosting is on and a Factor Boost is ready
-    Then the goal line and the Boosters tab show the boost marks already met
+    Then the goal line and the Boosters tab show the Factor Boost marks already met
     And the next mark, with the goal bar filling from the last met mark
 
   Scenario: Incrementy

@@ -6,7 +6,7 @@ const ARM_MS = 2500;
 const ARM_GAP_MS = 300;
 
 /** What a reset of the run clears. */
-export const RUN_RESET = "the ordinal, OP, Factors, Shifts, and Incrementy";
+export const RUN_RESET = "the ordinal, OP, Factors, Factor Shifts, and Incrementy";
 
 export interface Guarded {
   readonly el: HTMLButtonElement;
