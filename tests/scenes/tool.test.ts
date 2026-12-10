@@ -127,7 +127,7 @@ describe("scene analysis", () => {
     const steps = intro.scenes.flatMap((c) => c.steps);
     expect(steps.map((s) => s.index)).toEqual([...Array(intro.steps).keys()]);
     for (const c of intro.scenes) for (const s of c.steps) expect(s.lines[0] >= c.lines[0] && s.lines[1] <= c.lines[1]).toBe(true);
-    expect(intro.scenes.filter((c) => c.modules.length > 0).map((c) => c.modules)).toEqual([["battle"]]);
+    expect(intro.scenes.filter((c) => c.modules.length > 0).map((c) => c.title)).toEqual(["Graham battle", "Beyond Graham"]);
     const lines = text.split("\n");
     for (const s of steps) for (const i of s.items) expect(i.source).toBe(lines.slice(i.lines[0], i.lines[1]).join("\n"));
   });

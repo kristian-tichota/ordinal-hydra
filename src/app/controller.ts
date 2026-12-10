@@ -1,6 +1,6 @@
 import Decimal from "break_eternity.js";
 import { sound } from "../audio/sound";
-import { STORY } from "../config/story";
+import { story } from "../config/story";
 import { type Ability, CORE, KEY_UPGRADES, type Lesson, PERKS, PUZZLES, type PerkId, REFUND_REST_MS, SOUND, type Seat, type Style } from "../config";
 import * as act from "../game/actions";
 import * as arena from "../game/arena";
@@ -235,7 +235,7 @@ export class Controller implements Game {
   dueling = (): boolean => this.duelShow.active || this.puzzleShow.active;
 
   playStory = (id: string, lesson?: number): void => {
-    const entry = STORY.find((e) => e.id === id);
+    const entry = story().find((e) => e.id === id);
     const play = entry && lesson !== undefined ? lessons(entry)[lesson]?.entry : entry;
     if (play && !this.dueling()) this.story.play(play);
   };

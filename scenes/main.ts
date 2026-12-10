@@ -113,6 +113,7 @@ export class App extends Proposing {
     window.addEventListener("beforeunload", (e) => {
       if (this.dirty() || this.inspector.drafting()) e.preventDefault();
     });
+    window.addEventListener("focus", () => void this.loadProposals());
     window.addEventListener("pagehide", () => {
       void this.flush("notes", true);
       void this.flush("seen", true);
@@ -408,7 +409,14 @@ export class App extends Proposing {
     return super.dirty() || this.inspector.drafting();
   }
 
-  override async save(): Promise<void> {
+  private saving: Promise<void> | null = null;
+
+  override save(): Promise<void> {
+    this.saving ??= this.saveOnce().finally(() => (this.saving = null));
+    return this.saving;
+  }
+
+  private async saveOnce(): Promise<void> {
     if (this.inspector.drafting()) return void alert(`Not saved: text typed in the side panel is not applied yet, in ${this.inspector.drafts.where().join(", ")}. Apply or discard it first.`);
     return super.save();
   }

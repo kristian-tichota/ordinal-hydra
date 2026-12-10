@@ -1,6 +1,6 @@
 import "katex/dist/katex.min.css";
 import { sound } from "../audio/sound";
-import { type Aim, STORY, STORY_LOOK, type StoryEntry } from "../config/story";
+import { type Aim, story, STORY_LOOK, type StoryEntry } from "../config/story";
 import type { State } from "../game/state";
 import { StoryWatch, opening, regrowthOf } from "../game/story";
 import { reducedMotion } from "../view/anim";
@@ -439,7 +439,7 @@ export class StoryPlayer {
 
 /** Plays due interludes and the opening of a save that has not begun. */
 export function storyDirector(player: StoryPlayer, blocked: () => boolean, toast: (text: string) => void): { update(s: State, now: number): void } {
-  const watch = new StoryWatch(STORY);
+  const watch = new StoryWatch(story());
   let checked: State | null = null;
   let since = 0;
   return {
@@ -449,7 +449,7 @@ export function storyDirector(player: StoryPlayer, blocked: () => boolean, toast
       if (player.active) return;
       if (checked !== s) {
         checked = s;
-        const first = opening(s, STORY, debug);
+        const first = opening(s, story(), debug);
         if (first) return player.play(first);
       }
       const id = s.story.due[0];
@@ -460,7 +460,7 @@ export function storyDirector(player: StoryPlayer, blocked: () => boolean, toast
       since ||= now;
       if (now - since < STORY_LOOK.delay * 1000) return;
       since = 0;
-      const entry = STORY.find((e) => e.id === id);
+      const entry = story().find((e) => e.id === id);
       if (entry && (debug || !entry.draft)) player.play(entry);
       else s.story.due.shift();
     },

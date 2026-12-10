@@ -2,7 +2,7 @@ import { Controller } from "./app/controller";
 import { bindInput } from "./app/input";
 import { createApp, startLoop } from "./app/loop";
 import { settleLaurels } from "./game/arena";
-import { STORY } from "./config/story";
+import { story } from "./config/story";
 import { endStory, opening } from "./game/story";
 import { inVerse } from "./game/rules";
 import { setNotation } from "./math/magnitude";
@@ -59,7 +59,7 @@ async function boot(): Promise<void> {
   game.director = storyDirector(game.story, game.dueling, (text) => ui.toast(text, "journal"));
   document.body.append(game.story.root);
   game.applyTheme();
-  const first = opening(s, STORY, debugShown());
+  const first = opening(s, story(), debugShown());
   if (first) {
     const hidden = [document.getElementById("app")!, perf.canvas];
     for (const el of hidden) el.style.transition = "none";

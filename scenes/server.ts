@@ -257,6 +257,7 @@ export default function scenes(): Plugin {
     if (next !== source) {
       snapshot(historyDir("story.ts"), source);
       write(file, next);
+      known.set(file, next);
       emit({ kind: "tune", client: client(req) });
     }
     json(res, 200, { ok: true });
@@ -336,7 +337,7 @@ export default function scenes(): Plugin {
       root = config.root;
     },
     configureServer(server) {
-      const stories = new Map(Object.entries(STORY_FILES).map(([name, rel]) => [at(rel), name]));
+      const stories = new Map([...Object.entries(STORY_FILES).map(([name, rel]) => [at(rel), name] as const), [at(TUNABLES), "story.ts"] as const]);
       for (const file of stories.keys()) known.set(file, readText(file));
       server.watcher.on("all", (kind, raw) => {
         const file = normalizePath(raw);
@@ -347,7 +348,7 @@ export default function scenes(): Plugin {
           const now = readText(file);
           if (was && now !== was) snapshot(historyDir(story), was);
           known.set(file, now);
-          emit({ kind: "files", file: story });
+          if (story !== "story.ts") emit({ kind: "files", file: story });
         }
         else if (file.startsWith(`${at(DATA, "proposals")}/`)) emit({ kind: "proposals" });
         else if (file === at(DATA, "notes.json")) emit({ kind: "notes" });

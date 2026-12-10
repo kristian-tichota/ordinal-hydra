@@ -174,19 +174,22 @@ export class SceneSim {
   ordinal = false;
   count = false;
   battle: Beat | null = null;
+  /** Bespoke picture still shown after its beat: a battle's or fall's counter, or the nest. */
+  lingers: StoryModule | null = null;
   private leaf: number | null = null;
 
   /** Applies a beat; returns the bespoke module it runs, or null. */
   apply(b: Beat): StoryModule | null {
     switch (b.kind) {
       case "hydra":
-        [this.root, this.battle, this.leaf] = [parse(b.spec), null, null];
+        [this.root, this.battle, this.leaf, this.lingers] = [parse(b.spec), null, null, null];
         return null;
       case "law":
         this.law = b.law;
         return null;
       case "counter":
         [this.counter, this.n] = [b.n !== null, b.n ?? this.n];
+        if (this.lingers !== "nest") this.lingers = null;
         return null;
       case "ordinal":
         this.ordinal = b.on;
@@ -207,14 +210,14 @@ export class SceneSim {
       }
       case "fall": {
         const f = this.root && fallen(this.root, this.n, regrowthOf(this.law));
-        if (f) [this.root, this.n] = [f.root, f.n];
+        if (f) [this.root, this.n, this.lingers] = [f.root, f.n, "fall"];
         return "fall";
       }
       case "zoom":
         return "zoom";
       case "wait":
         if (b.until === "battle") {
-          if (b.mark === null) [this.root, this.battle] = [parse(""), null];
+          if (b.mark === null) [this.root, this.battle, this.lingers] = [parse(""), null, "battle"];
           return "battle";
         }
         return b.until === "cut" && this.root ? this.cut(readerHead(this.root, b.aim, this.leaf)) : null;
@@ -227,7 +230,7 @@ export class SceneSim {
     const root = this.root;
     if (!root || id < 0) return null;
     this.leaf = null;
-    if (nestsAt(root, this.n, id)) return "nest";
+    if (nestsAt(root, this.n, id)) return (this.lingers = "nest");
     const hit = strike(root, Math.min(this.n, STORY_LOOK.cutCap), id, regrowthOf(this.law));
     if (hit) [this.root, this.n] = [hit.hydra, hit.cut ? this.n : this.n + 1];
     return null;
@@ -237,7 +240,7 @@ export class SceneSim {
 /** Returns the bespoke module each beat of an entry runs, or null. */
 export function storyModules(e: StoryEntry): (StoryModule | null)[] {
   const sim = new SceneSim();
-  return e.beats.map((b) => sim.apply(b));
+  return e.beats.map((b) => sim.apply(b) ?? sim.lingers);
 }
 
 /** A tutorial segment that plays alone, and the hydra its first paragraph shows. */
