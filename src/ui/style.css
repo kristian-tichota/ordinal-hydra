@@ -2572,7 +2572,35 @@ body.staged > .badge {
 }
 
 .puzzle-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 92px;
   margin-top: 0;
+}
+
+.puzzle-card .pz-pic {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  flex: none;
+}
+
+.puzzle-card .pz-pic .sil-slot {
+  min-width: 0;
+}
+
+.puzzle-card .pz-to {
+  color: var(--faint);
+}
+
+.puzzle-card .pz-side {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  flex: none;
 }
 
 .puzzle-card.active {
@@ -2600,7 +2628,9 @@ body.staged > .badge {
 }
 
 .puzzle-card .tags {
-  margin: 8px 0 0;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
   gap: 5px;
 }
 
@@ -2633,22 +2663,6 @@ body.staged > .badge {
 .puzzle-card .strong-tag {
   color: var(--strong);
   font-weight: 700;
-}
-
-.puzzle-card .zero-tag {
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-
-.puzzle-card .psi-tag {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 6px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 750;
-  color: var(--super);
-  background: color-mix(in srgb, var(--super) 14%, var(--bg));
 }
 
 .puzzle-bar {

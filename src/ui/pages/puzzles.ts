@@ -3,9 +3,9 @@ import { nextPuzzle, puzzleOpen, puzzleShown } from "../../game/puzzles";
 import type { State } from "../../game/state";
 import type { Game } from "../contract";
 import { button, h, put, replay, setClass, setHtml, setOff, setShown, setText } from "../dom";
-import { ICON, emblemSvg, prizeText, roman } from "../format";
-import { card, section, setPicked } from "../kit";
-import { silhouetteHtml } from "../puzzle";
+import { ICON, emblemSvg, roman } from "../format";
+import { section, setPicked } from "../kit";
+import { hydraSvg, silhouetteHtml } from "../puzzle";
 import { type Page, TAB, type Tabs } from "../tabs";
 
 const COLS = 1 + Math.max(...PUZZLES.map((p) => p.at[0]));
@@ -32,25 +32,26 @@ function badgesHtml(spec: PuzzleSpec): string {
   return parts.length > 0 ? `<span class="${cls}" aria-hidden="true">${parts.join("")}</span>` : "";
 }
 
-function detailTagsHtml(spec: PuzzleSpec): string {
+/** Draws a puzzle's starting hydras and, for a shape goal, the target after an arrow. */
+function pictureHtml(spec: PuzzleSpec): string {
+  const second = spec.hydra2 !== undefined ? `<span class="sil-slot cool">${hydraSvg(spec.hydra2, true)}</span>` : "";
+  const target = spec.goal === "shape" ? `<span class="pz-to">→</span>${silhouetteHtml(spec)}` : "";
+  return `<div class="sil-pair"><span class="sil-slot warm">${hydraSvg(spec.hydra, false)}</span>${second}</div>${target}`;
+}
+
+/** Lists a puzzle's goal, its extra rules with their uses, and its Pieces. */
+function cardTagsHtml(spec: PuzzleSpec): string {
   const tags: string[] = [];
-  if (spec.byCuts) tags.push(`<span class="tag strong-tag">≤ <b>${spec.cuts}</b> cuts</span>`);
-  else if (spec.goal === "shape") {
-    tags.push(`<span class="tag strong-tag">${ICON.shape}<b>Target</b></span>`);
-    tags.push(`<span class="tag">${spec.cuts} cuts</span>`);
-  } else {
-    tags.push(`<span class="tag strong-tag">${GOAL_SIGN[spec.goal]} <b>${spec.count}</b></span>`);
-    tags.push(`<span class="tag">${spec.cuts} cuts</span>`);
-  }
-  tags.push(`<span class="tag${spec.n0 === 0 ? " zero-tag" : ""}">Start counter ${spec.n0}</span>`);
-  if (hasPortal(spec)) tags.push(`<span class="tag act-tag">${ICON.portal}Portal</span>`);
-  if (isDual(spec)) tags.push(`<span class="tag">${ICON.dual}Two hydras</span>`);
-  if (spec.kind === "contest") tags.push(`<span class="tag foe-tag">${emblemSvg("contest", "g")}Contest</span>`);
-  if (spec.brand) tags.push(`<span class="tag foe-tag">${emblemSvg("rootNeck", "g")}No regrowth ×${spec.brand}</span>`);
-  if (spec.drain) tags.push(`<span class="tag rose-tag">${emblemSvg("label", "g")}Label −1 ×${spec.drain}</span>`);
-  if (spec.note) tags.push(`<span class="tag foe-tag">${emblemSvg("drop", "g")}Bank ×${spec.note}</span>`);
-  if (spec.freeze) tags.push(`<span class="tag act-tag">${emblemSvg("freeze", "g")}Freeze ×${spec.freeze}</span>`);
-  tags.push(`<span class="tag">${ICON.lemmas}+${prizeText("lemmas", lemmasOf(spec))}</span>`);
+  const tag = (cls: string, title: string, html: string): void => void tags.push(`<span class="tag ${cls}" title="${title}">${html}</span>`);
+  if (spec.byCuts) tag("strong-tag", "Goal", `≤ <b>${spec.cuts}</b> cuts`);
+  else if (spec.goal !== "shape") tag("strong-tag", "Goal", `${GOAL_SIGN[spec.goal]} <b>${spec.count}</b>`);
+  if (hasPortal(spec)) tag("act-tag", "Portal", ICON.portal);
+  if (spec.kind === "contest") tag("foe-tag", "Contest", emblemSvg("contest", "g"));
+  if (spec.brand) tag("foe-tag", "No regrowth", `${emblemSvg("rootNeck", "g")}×${spec.brand}`);
+  if (spec.drain) tag("rose-tag", "Label −1", `${emblemSvg("label", "g")}×${spec.drain}`);
+  if (spec.note) tag("foe-tag", "Bank", `${emblemSvg("drop", "g")}×${spec.note}`);
+  if (spec.freeze) tag("act-tag", "Freeze", `${emblemSvg("freeze", "g")}×${spec.freeze}`);
+  tag("", "Pieces", `${ICON.lemmas}+${lemmasOf(spec)}`);
   return tags.join("");
 }
 
@@ -136,17 +137,16 @@ function mapEdges(lines: SVGSVGElement, nodes: readonly MapNode[], byId: Map<str
 /** Creates the Puzzles tab page: active card, progress bar, constellation map, and legend. */
 export function puzzlesPage(game: Game, tabs: Tabs): Page {
   const root = h("section", "page");
-  const now = card(root, "", "puzzle-card");
-  const title = now.el.querySelector(".title > span")!;
+  const now = { el: root.appendChild(h("div", "card puzzle-card")) };
+  const pic = now.el.appendChild(h("div", "pz-pic sil-preview"));
   const tags = now.el.appendChild(h("div", "tags"));
-  const silBox = now.el.appendChild(h("div", "sil-preview"));
-  silBox.hidden = true;
+  const side = now.el.appendChild(h("div", "pz-side"));
   const statusMark = h("span", "solved-mark");
   statusMark.innerHTML = ICON.check;
   const playBtn = button("Play", () => {
     if (shownSpec) game.puzzle(shownSpec.id);
   }, "small primary");
-  put(now.side, statusMark, playBtn);
+  put(side, statusMark, playBtn);
 
   const head = section(root, "Puzzles");
   const bar = head.box.appendChild(h("div", "bar puzzle-bar"));
@@ -208,8 +208,7 @@ export function puzzlesPage(game: Game, tabs: Tabs): Page {
     return [won, shown];
   };
 
-  let tallest = 0;
-  /** Shows the played, hovered, next, or last puzzle; the card never shrinks. */
+  /** Shows the played, hovered, next, or last puzzle. */
   const updateCard = (s: State): void => {
     const run = game.puzzleRun();
     const lastSolved = PUZZLES.find((p) => p.id === s.puzzles[s.puzzles.length - 1]) ?? null;
@@ -218,21 +217,17 @@ export function puzzlesPage(game: Game, tabs: Tabs): Page {
     shownSpec = preview;
     setShown(now.el, preview !== null);
     if (!preview) return;
-    const entry = byId.get(preview.id)!;
     const isActive = run?.spec.id === preview.id;
     const isSolved = s.puzzles.includes(preview.id);
     setClass(now.el, "active", isActive);
     setClass(now.el, "psi", preview.gate.psi === true);
-    setHtml(title, preview.gate.psi ? `${entry.name}<span class="psi-tag">ψ</span>` : entry.name);
-    setHtml(tags, detailTagsHtml(preview));
-    setShown(silBox, preview.goal === "shape");
-    if (preview.goal === "shape") setHtml(silBox, silhouetteHtml(preview));
+    if (changed) {
+      setHtml(pic, pictureHtml(preview));
+      setHtml(tags, cardTagsHtml(preview));
+    }
     setShown(statusMark, isSolved);
     setShown(playBtn, !isActive && puzzleOpen(s, preview));
     setText(playBtn, isSolved ? "Replay" : "Play");
-    if (!changed || now.el.offsetHeight <= tallest) return;
-    tallest = now.el.offsetHeight;
-    now.el.style.minHeight = `${tallest}px`;
   };
 
   return {
