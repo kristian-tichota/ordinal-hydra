@@ -146,6 +146,7 @@ export function abilities(game: Game, root: HTMLElement, demos: DemoDeck): (s: S
     const idx = STEADY.length + i;
     const b = button("", () => (ownsRung(game.s, idx) ? game.pickRegrowth(idx) : game.buyLaw(i)));
     b.setAttribute("aria-pressed", "false");
+    if (spec.tip) b.title = spec.tip;
     const back = refundButton(() => game.refundAbility("law", i));
     back.title = refundTitle(`Regrowth ${spec.label}`, spec.cost);
     const play = demos.button(`Regrowth ${spec.label}`, spec.lesson!, plain, "");

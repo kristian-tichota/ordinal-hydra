@@ -24,6 +24,7 @@ export interface AbilityStep<T> {
   cost: number;
   gate: Gate;
   lesson?: Lesson;
+  tip?: string;
 }
 
 export const STEADY: readonly AbilityStep<Regrowth>[] = [
@@ -34,8 +35,8 @@ export const STEADY: readonly AbilityStep<Regrowth>[] = [
 ];
 
 export const LAWS: readonly AbilityStep<Regrowth>[] = [
-  { value: { kind: "lin" }, label: "= counter", cost: 4, gate: { shifts: 2 }, lesson: lesson("w*2+1", { kind: "lin" }, 2) },
-  { value: { kind: "chorus" }, label: "= root necks + root heads", cost: 5, gate: { shifts: 2 }, lesson: lesson("w^2+w*2", { kind: "chorus" }, 3) },
+  { value: { kind: "lin" }, label: "= counter", cost: 4, gate: { shifts: 2 }, lesson: lesson("w*2+1", { kind: "lin" }, 2), tip: "Regrowth equals the live counter on each deeper cut" },
+  { value: { kind: "chorus" }, label: "= root necks + root heads", cost: 5, gate: { shifts: 2 }, lesson: lesson("w^2+w*2", { kind: "chorus" }, 3), tip: "Regrowth equals the count of root necks plus bare root heads on the body" },
 ];
 
 export const REGROWTH: readonly AbilityStep<Regrowth>[] = [...STEADY, ...LAWS];
@@ -119,10 +120,10 @@ export const CLASSES: Readonly<Record<ClassId, WeightClass>> = {
   doubleExponential: { name: "Double exponential", base: 3, bound: omegaPow(OMEGA) },
 };
 
-export const DUEL_RULE = "Cuts smallest head first. Root head: counter\u00a0+1. Deeper head: copies neck\u00a0×\u00a0regrowth. Score\u00a0=\u00a0counter";
+export const DUEL_RULE = "Fights a copy of your hydra, smallest head first. Root head: +1 counter. Deeper head: copies parent neck\u00a0×\u00a0regrowth. Score\u00a0=\u00a0final counter.";
 
-/** Ending of the base rule once a rule that lowers the counter is revealed. */
-export const DUEL_RULE_DROPS = " (ignores later drops)";
+/** Base rule once a rule that lowers or resets the counter during a duel is revealed. */
+export const DUEL_RULE_DROPS = "Fights a copy of your hydra, smallest head first. Root head: +1 counter. Deeper head: copies parent neck\u00a0×\u00a0regrowth. Score\u00a0=\u00a0start counter + all\u00a0+1s (drops and resets do not subtract).";
 export const TRIM_RULE = "Hydras above the limit are trimmed to the largest below it, in that base.";
 
 export type Prize = "laurels" | "apples" | "lemmas";
@@ -183,7 +184,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "orpheus",
     name: "Drop to 1",
     glyph: "drop",
-    text: "Counter resets to\u00a01 at start and after each original root head or neck",
+    text: "Counter starts at\u00a01 and resets to\u00a01 after clearing each original root head or neck",
     rules: { lull: true },
     gate: { markups: 1 },
     lesson: lesson("w^2+w+1", 2, 5),
@@ -237,7 +238,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "nemesis",
     name: "Divided regrowth",
     glyph: "divided",
-    text: "Divides regrowth by starting counter (before\u00a0drops), rounded\u00a0down",
+    text: "Divides regrowth by starting counter (before drops to\u00a01), rounded\u00a0down",
     rules: { hubris: true },
     gate: { shifts: 3 },
     lesson: lesson("w^2+w+2", 2, 3),
