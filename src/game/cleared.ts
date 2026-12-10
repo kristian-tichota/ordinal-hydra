@@ -13,6 +13,8 @@ export class Cleared {
   count = 0;
   /** Entries read so far. */
   read = 0;
+  /** Collapses made so far. */
+  collapses = 0;
 
   push(s: State): void {
     const i = this.count++ % SIZE;
@@ -39,6 +41,12 @@ export function watchCleared(s: State): Cleared {
     watched.set(s, w);
   }
   return w;
+}
+
+/** Counts a Collapse, when the state is watched. */
+export function noteCollapse(s: State): void {
+  const w = watched.get(s);
+  if (w) w.collapses++;
 }
 
 /** Records the ordinal a reset is about to clear, when the state is watched. */

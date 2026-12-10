@@ -1,7 +1,7 @@
 import Decimal from "break_eternity.js";
 import { BASELESS, COLLAPSE, CORE, INCREMENTY_UPGRADES, KEY_ALEPHS, KEY_UPGRADES, OMEGA, PRESETS, PRESET_UPGRADES, UPGRADES } from "../config";
 import { hasPerk } from "./arena";
-import { noteCleared } from "./cleared";
+import { noteCleared, noteCollapse } from "./cleared";
 import { NINE, austere, challengesUnlocked, incrementyExtended, incrementyUnlocked, autoCost, base, boostBulk, boosters, canMarkup, cardinalGain, challengeGoal, completionSum, factorCost, baselessLevel, boostMult, hadFunction, has, hasAleph, inAnyChal, inChal, inVerse, omegaComp, ordCap, psiMode, upgradeCost, incrementyCost, incrementyMult, manifoldGoal, markupGain, milestone, ordPoints, shiftAllowed, shiftCost, totalBoosters } from "./rules";
 import type { State } from "./state";
 
@@ -96,6 +96,7 @@ export function resetCollapse(s: State): void {
 }
 
 function bank(s: State, cards: Decimal): void {
+  noteCollapse(s);
   const c = s.collapse;
   c.cardinals = c.cardinals.add(cards);
   if (cards.gte(c.mostOnce)) c.mostOnce = cards;
