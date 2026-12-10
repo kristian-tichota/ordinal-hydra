@@ -7,6 +7,8 @@ export interface Subtab {
   name: string;
   view: View;
   visible?: (s: State) => boolean;
+  /** Shows a breathing dot on the closed sub-tab while it holds. */
+  cue?: (s: State) => boolean;
 }
 
 const ROWS_FROM = 6;
@@ -51,6 +53,7 @@ class Subtabs {
         this.tabs.flag(this.tab);
       }
       setShown(b, on);
+      setClass(b, "cue", on && i !== this.current && (this.entries[i].cue?.(s) ?? false));
       if (on) {
         shown++;
         if (first < 0) first = i;
@@ -81,6 +84,7 @@ class Subtabs {
       select(this.buttons[j], j === i);
     }
     setClass(this.buttons[i], "new", false);
+    setClass(this.buttons[i], "cue", false);
   }
 }
 
