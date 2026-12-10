@@ -87,12 +87,15 @@ function resetAll(app: App): void {
 export function renderProposals(app: App, pane: HTMLElement, e: EntryInfo, c: SceneInfo): void {
   const list = app.proposals.filter((x) => x.entry === e.id && x.scene === c.id);
   if (list.length === 0) pane.append(h("div", "hint", "No proposals for this scene. Alternative versions prepared on request appear here at once."));
-  const current = comparable(app.sceneText(e, c));
+  const real = app.analysis.entries.find((x) => x.id === e.id)?.scenes.find((x) => x.id === c.id);
+  const now = real ? app.sceneText(e, real) : "";
+  const current = comparable(now);
+  const heading = real && !real.implicit ? `${now.split("\n")[0]}\n` : "";
   for (const p of list) {
     const playing = !!app.preview && proposalKey(app.preview.proposal) === proposalKey(p);
     const text = h("pre", "", p.text.trim());
     const diff = h("div", "diff");
-    diff.innerHTML = diffHtml(wordDiff(current, comparable(p.text)));
+    diff.innerHTML = diffHtml(wordDiff(current, comparable(p.text.startsWith("### ") ? p.text : heading + p.text)));
     const changes = put(h("details"), h("summary", "", "Show changes"), diff);
     pane.append(
       put(

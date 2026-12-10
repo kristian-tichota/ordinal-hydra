@@ -37,8 +37,8 @@ export abstract class Workspace {
   seen: Seen = {};
   proposals: Proposal[] = [];
   preview: Preview | null = null;
-  /** Files changed on disk while edited here. */
-  conflict = new Set<FileName>();
+  /** Files changed on disk while edited here, with the scenes both sides changed. */
+  conflict = new Map<FileName, Set<string>>();
   private notesTimer = 0;
   private seenTimer = 0;
   private readonly notesDue = new Set<string>();
@@ -186,7 +186,7 @@ export abstract class Workspace {
     return Object.entries(this.notes).flatMap(([k, n]) => (k.startsWith(`${scene}@`) ? [[k.slice(scene.length + 1), n] as [string, Note]] : []));
   }
 
-  /** Moves one note to another key unless one is there; undoable ties it to the last edit. */
+  /** Moves a note to a free key; undoable ties the move to the last edit. */
   moveNote(from: string, to: string, undoable = false): void {
     const n = this.notes[from];
     if (!n || from === to || this.notes[to]) return;
@@ -330,7 +330,10 @@ export abstract class Workspace {
       alert(`Not applied; the story text would have errors:\n${errors.map(readable).join("\n")}`);
       return "refused";
     }
-    if (work !== null) this.edit(file, work);
+    if (work !== null) {
+      this.dropUndo(file);
+      this.replace(file, work);
+    }
     if (saved === null) return work === null ? "refused" : "unsaved";
     const seen = this.current();
     try {
@@ -353,7 +356,8 @@ export abstract class Workspace {
       for (const f of FILE_NAMES) {
         const text = this.work[f];
         if (text === null || text === this.base[f]) continue;
-        const ask = `${f} changed on disk while it had unsaved edits here. Overwrite the disk version with this one? It stays in Versions.`;
+        const both = [...(this.conflict.get(f) ?? [])].join(", ");
+        const ask = `${f} changed on disk while it had unsaved edits here, and both changed ${both}. Save keeps the version here of those; the disk version stays in Versions. Continue?`;
         if (this.conflict.has(f) && !confirm(ask)) return;
         try {
           await server.save(f, text, this.base[f]);
@@ -393,16 +397,19 @@ export abstract class Workspace {
     if (kind !== "files") return;
     const disk = await server.files();
     let reload = false;
+    let notice = "The story file changed on disk; the preview reloaded";
     for (const f of FILE_NAMES) {
       if (file && file !== f) continue;
       if (disk[f] === this.base[f]) continue;
-      const merged = this.work[f] === this.base[f] ? { text: disk[f]!, outside: [] } : this.merge(f, this.base[f] ?? "", disk[f] ?? "", this.work[f] ?? "");
+      const merged = this.work[f] === this.base[f] ? { text: disk[f]!, outside: [], both: [] } : this.merge(f, this.base[f] ?? "", disk[f] ?? "", this.work[f] ?? "");
       if (merged) {
-        if (merged.outside.length > 0 && this.work[f] !== this.base[f]) toast(`Merged the outside change to ${merged.outside.join(", ")} with the unsaved edits here`);
+        if (merged.outside.length > 0 && this.work[f] !== this.base[f]) notice = `Merged the outside change to ${merged.outside.join(", ")} with the unsaved edits here`;
         this.work[f] = merged.text;
         this.dropUndo(f);
         reload = true;
-      } else this.conflict.add(f);
+      }
+      const both = !merged ? ["the whole file"] : merged.both;
+      if (both.length > 0) this.conflict.set(f, new Set([...(this.conflict.get(f) ?? []), ...both]));
       this.base[f] = disk[f]!;
     }
     this.reanalyzeSaved();
@@ -413,13 +420,13 @@ export abstract class Workspace {
       if (p) this.keepPlace(p);
       this.render();
       this.seek();
-      toast("The story file changed on disk; the preview reloaded");
+      toast(notice);
     } else this.render();
   }
 
-  /** Merges an outside change of a file into its unsaved edits by scene; null when they collide. */
-  private merge(f: FileName, base: string, disk: string, work: string): { text: string; outside: string[] } | null {
-    if (!this.api || this.conflict.has(f)) return null;
+  /** Merges an outside change into the unsaved edits by scene; null when impossible. */
+  private merge(f: FileName, base: string, disk: string, work: string): { text: string; outside: string[]; both: string[] } | null {
+    if (!this.api) return null;
     const ranges: Map<string, Lines>[] = [];
     for (const text of [base, disk, work]) {
       const a = this.api.analyze({ ...this.work, [f]: text });
@@ -429,7 +436,7 @@ export abstract class Workspace {
     const merged = mergeScenes(base, disk, work, ranges);
     if (!merged) return null;
     const titles = new Map<string, string>(this.saved.entries.flatMap((e) => e.scenes.map((c) => [`${e.id}/${c.id}`, `${e.title} ${e.scenes.indexOf(c) + 1}`] as const)));
-    return { text: merged.text, outside: merged.outside.map((k) => titles.get(k) ?? k) };
+    return { text: merged.text, outside: merged.outside.map((k) => titles.get(k) ?? k), both: merged.both.map((k) => titles.get(k) ?? k) };
   }
 
   /** Drops a file's working edits and takes the disk version. */

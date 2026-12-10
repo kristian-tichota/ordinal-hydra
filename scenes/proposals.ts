@@ -24,7 +24,7 @@ export abstract class Proposing extends Workspace {
     return { proposal, files, analysis: this.api.analyze(files) };
   }
 
-  /** Returns the errors a proposal adds to the story text, or null when its scene is gone. */
+  /** Returns the errors a proposal adds, or null when its scene is gone. */
   private proposalErrors(p: Proposal): string[] | null {
     const e = this.analysis.entries.find((x) => x.id === p.entry);
     const pv = this.previewOf(p);

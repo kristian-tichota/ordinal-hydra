@@ -16,7 +16,7 @@ const TABS: readonly [Tab, string][] = [
 ];
 const STRUCTURE = /^\s*$|^\s*\[.*\]\s*$|^\s*#/;
 const REFUSED = "Blank lines, [instructions], and # headings change the steps, so this field keeps them unsaved.";
-const BLOCKED = "Another field has an error, so this text waits unsaved until it is fixed.";
+const BLOCKED = "This text waits unsaved: another field has an error, or the paragraph changed on disk.";
 
 
 /** Side panel: the scene's text and notes, programmatic parameters, and proposals. */
@@ -34,7 +34,10 @@ export class Inspector {
   /** Whether the next render comes from typing in a field of this panel. */
   private typed = false;
   /** Field whose text left its file unparsable, and that field's line range. */
-  private breaker: { key: string; range: [number, number] } | null = null;
+  private breaker: { token: number; range: [number, number] } | null = null;
+  private tokens = 0;
+  /** Whether a rebuild waits for the reader to leave a field. */
+  private waiting = false;
   private readonly cards = new Map<number, HTMLElement>();
   private readonly openNotes = new Set<string>();
 
@@ -55,7 +58,11 @@ export class Inspector {
   render(full: boolean): void {
     const p = this.app.place();
     const key = p ? `${p.entry.id}/${p.scene.id}/${this.tab}` : "";
-    if (key !== this.shown && this.shown.endsWith(`/${this.tab}`) && this.typing()) return void this.pane.addEventListener("focusout", () => setTimeout(() => this.render(true)), { once: true });
+    if ((full || key !== this.shown) && this.shown.endsWith(`/${this.tab}`) && !this.typed && this.typing()) {
+      if (!this.waiting) this.pane.addEventListener("focusout", () => setTimeout(() => ((this.waiting = false), this.render(true))), { once: true });
+      this.waiting = true;
+      return this.highlight();
+    }
     if (key !== this.shown) {
       this.source = p && this.drafts.sources.has(this.app.sceneKey(p.entry, p.scene)) ? this.app.sceneKey(p.entry, p.scene) : null;
       this.scrolled = "";
@@ -148,6 +155,11 @@ export class Inspector {
     });
     if (result === "saved") toast(on ? `“${c.title}” settled` : `“${c.title}” reopened`);
     else if (result === "unsaved") toast("Marked in the editor; Save keeps the mark");
+    const now = this.app.analysis.entries.find((x) => x.id === e.id)?.scenes[e.scenes.indexOf(c)];
+    if (result === "refused" || !now || now.id === c.id) return;
+    this.app.moveScene(this.app.sceneKey(e, c), this.app.sceneKey(e, now));
+    await this.app.moveProposals(e.id, c.id, now.id);
+    this.app.render();
   }
 
   private renderText(e: EntryInfo, c: SceneInfo): void {
@@ -199,6 +211,7 @@ export class Inspector {
     const ref = `${e.title} ${no}`;
     const key = app.sceneKey(e, c);
     const noteKey = `${key}@${anchorOf(s)}`;
+    const noteRef = { key: noteKey };
     const stepNote = app.note(noteKey);
     const head = put(
       h("div", "step-head"),
@@ -219,18 +232,27 @@ export class Inspector {
       }
       if (chips) card.append(chips);
       chips = null;
-      card.append(this.textField(e, c, id, item, locked));
+      card.append(this.textField(e, c, id, item, locked, noteRef));
     });
     if (chips) card.append(chips);
-    if (!locked && (stepNote || this.openNotes.has(noteKey))) card.append(noteField(app, noteKey, `Note on step ${ref}`, no));
+    if (!locked && (stepNote || this.openNotes.has(noteKey))) card.append(noteField(app, noteRef, `Note on step ${ref}`, no));
     return card;
   }
 
   /** Returns an item's current line range, or null while its file does not parse. */
   private range(e: EntryInfo, id: string): [number, number] | null {
-    if (this.app.broken.includes(e.file)) return this.breaker?.key === id ? this.breaker.range : null;
+    if (this.app.broken.includes(e.file)) return null;
     const item = this.itemAt(id);
     return item ? [item.lines[0], item.lines[1]] : null;
+  }
+
+  /** Finds a field's paragraph by its text: under its key, else the entry's only match. */
+  private locate(e: EntryInfo, id: string, held: string): string | null {
+    const at = this.itemAt(id);
+    if (at && shown(at) === held) return id;
+    const found: string[] = [];
+    for (const s of this.app.analysis.entries.find((x) => x.id === e.id)?.scenes.flatMap((c) => c.steps) ?? []) s.items.forEach((item, i) => item.kind === "text" && shown(item) === held && found.push(`${e.id}/${s.index}/${i}`));
+    return found.length === 1 ? found[0]! : null;
   }
 
   /** Returns the item a field key `entry/step/item` names in the current analysis. */
@@ -242,10 +264,13 @@ export class Inspector {
       .find((s) => s.index === Number(step))?.items[Number(i)];
   }
 
-  private textField(e: EntryInfo, c: SceneInfo, id: string, item: Item, locked: boolean): HTMLElement {
+  private textField(e: EntryInfo, c: SceneInfo, key: string, item: Item, locked: boolean, noteRef: { key: string }): HTMLElement {
     const app = this.app;
-    const draft = this.drafts.field(id, item);
+    const draft = this.drafts.field(key, item);
     const t = Object.assign(h("textarea", "text-field"), { value: draft?.typed ?? shown(item), rows: 1, spellcheck: true, readOnly: locked });
+    const token = ++this.tokens;
+    let id = key;
+    let held = shown(item);
     t.dataset["key"] = id;
     const note = h("div", "error");
     const show = (reason: "structure" | "blocked" | null, error = ""): void => {
@@ -257,9 +282,7 @@ export class Inspector {
     show(draft?.reason ?? null);
     const hold = (reason: "structure" | "blocked"): void => {
       const was = this.drafts.fields.get(id);
-      const now = this.itemAt(id);
-      const original = now ? shown(now) : shown(item);
-      const kept = was && was.original === original ? was : { entry: e.id, scene: app.sceneKey(e, c), title: `${e.title} ${e.scenes.indexOf(c) + 1}`, original, typed: "", reason };
+      const kept = was && was.original === held ? was : { entry: e.id, scene: app.sceneKey(e, c), title: `${e.title} ${e.scenes.indexOf(c) + 1}`, original: held, typed: "", reason };
       this.drafts.fields.set(id, { ...kept, typed: t.value, reason });
       app.renderTop();
       show(reason);
@@ -268,17 +291,24 @@ export class Inspector {
       fit(t);
       const lines = t.value.split("\n").map((l) => l.trimEnd());
       if (lines.some((l) => STRUCTURE.test(l))) return hold("structure");
-      const range = this.range(e, id);
-      if (!range) return hold("blocked");
+      const mine = app.broken.includes(e.file) && this.breaker?.token === token;
+      const found = mine ? id : this.locate(e, id, held);
+      const range = mine ? this.breaker!.range : found && this.range(e, found);
+      if (!found || !range) return hold("blocked");
       this.drafts.fields.delete(id);
+      id = t.dataset["key"] = found;
       const before = this.anchorAt(e, id);
       this.typed = true;
       app.edit(e.file, splice(app.work[e.file] ?? "", range, lines), id);
       this.typed = false;
+      held = lines.map((l) => l.trim()).join("\n");
       const after = this.anchorAt(e, id);
-      if (before && after && before !== after) app.moveNote(`${app.sceneKey(e, c)}@${before}`, `${app.sceneKey(e, c)}@${after}`, true);
+      if (before && after && before !== after) {
+        app.moveNote(`${app.sceneKey(e, c)}@${before}`, `${app.sceneKey(e, c)}@${after}`, true);
+        noteRef.key = `${app.sceneKey(e, c)}@${after}`;
+      }
       const broken = app.broken.includes(e.file);
-      this.breaker = broken ? { key: id, range: [range[0], range[0] + lines.length] } : null;
+      this.breaker = broken ? { token, range: [range[0], range[0] + lines.length] } : null;
       show(null, broken ? `Not shown in the preview yet: ${app.analysis.errors.map(readable).join("; ")}` : "");
       app.renderTop();
     });

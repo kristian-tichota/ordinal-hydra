@@ -163,8 +163,10 @@ describe("scene merge", () => {
     expect(out?.outside).toEqual(["two"]);
   });
 
-  it("refuses when both sides changed one scene", () => {
-    expect(merge(base.replace("First.", "First, outside."), base.replace("First.", "First, here."))).toBeNull();
+  it("keeps the version here of a scene both sides changed, and lists it", () => {
+    const out = merge(base.replace("First.", "First, outside.").replace("Second.", "Second, outside."), base.replace("First.", "First, here."));
+    expect(out?.text).toBe(base.replace("First.", "First, here.").replace("Second.", "Second, outside."));
+    expect(out?.both).toEqual(["one"]);
   });
 });
 

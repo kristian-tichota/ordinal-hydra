@@ -96,8 +96,8 @@ export function diffHtml(ops: readonly Op[], context = 12): string {
     .join("");
 }
 
-/** Merges an outside change into edits made here, scene by scene; null when both changed one scene. */
-export function mergeScenes(base: string, disk: string, work: string, ranges: readonly ReadonlyMap<string, Lines>[]): { text: string; outside: string[] } | null {
+/** Merges an outside change into edits here by scene; both lists scenes kept from here. */
+export function mergeScenes(base: string, disk: string, work: string, ranges: readonly ReadonlyMap<string, Lines>[]): { text: string; outside: string[]; both: string[] } | null {
   const [rb, rd, rw] = ranges as [ReadonlyMap<string, Lines>, ReadonlyMap<string, Lines>, ReadonlyMap<string, Lines>];
   const keys = [...rb.keys()];
   if (keys.length !== rd.size || keys.length !== rw.size || keys.some((k) => !rd.has(k) || !rw.has(k))) return null;
@@ -106,15 +106,19 @@ export function mergeScenes(base: string, disk: string, work: string, ranges: re
   if (xw !== xb && xd !== xb && xw !== xd) return null;
   const pick = new Map<string, string>();
   const outside: string[] = [];
+  const both: string[] = [];
   for (const k of keys) {
     const [b, d, w] = [slice(base, rb.get(k)!), slice(disk, rd.get(k)!), slice(work, rw.get(k)!)];
     if (w === b || w === d) pick.set(k, d);
     else if (d === b) pick.set(k, w);
-    else return null;
-    if (d !== b) outside.push(k);
+    else {
+      pick.set(k, w);
+      both.push(k);
+    }
+    if (d !== b && w === b) outside.push(k);
   }
   const [from, r] = xw === xb ? [disk, rd] : [work, rw];
   let text = from;
   for (const [k, range] of [...r].sort((a, b) => b[1][0] - a[1][0])) text = splice(text, range, lines(pick.get(k)!));
-  return { text, outside };
+  return { text, outside, both };
 }
