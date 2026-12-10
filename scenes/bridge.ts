@@ -104,7 +104,7 @@ export interface FrameApi {
   /** Takes each awaited click or cut by itself after a reading delay. */
   setAuto(on: boolean): void;
   /** Sends Escape to the tool instead of skipping the entry. */
-  setFull(on: boolean): void;
+  setEscape(capture: boolean): void;
   setTheme(dark: boolean): void;
   setSound(on: boolean): void;
   tunables(): Tunables;

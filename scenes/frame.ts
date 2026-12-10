@@ -24,13 +24,13 @@ const nextFrame = (): Promise<void> => new Promise((r) => requestAnimationFrame(
 async function boot(): Promise<void> {
   let onStatus: (s: Status) => void = () => undefined;
   let onKey: (code: string, shift: boolean) => void = () => undefined;
-  let full = false;
+  let capture = false;
   window.addEventListener(
     "keydown",
     (e) => {
       const mod = e.ctrlKey || e.metaKey;
       const save = mod && (e.code === "KeyS" || e.code === "KeyZ");
-      const tool = save ? (e.code === "KeyS" ? "Save" : "Undo") : e.key === "?" ? "Help" : full && e.key === "Escape" ? "ExitFull" : e.code;
+      const tool = save ? (e.code === "KeyS" ? "Save" : "Undo") : e.key === "?" ? "Help" : capture && e.key === "Escape" ? "Close" : e.code;
       if (!save && (mod || e.altKey || !(TOOL_KEYS.includes(tool) || tool !== e.code))) return;
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -166,7 +166,7 @@ async function boot(): Promise<void> {
     },
     setSpeed: (r) => void (speed = r),
     setAuto: (on) => void (auto = on),
-    setFull: (on) => void (full = on),
+    setEscape: (on) => void (capture = on),
     setTheme: (dark) => {
       document.documentElement.dataset["theme"] = dark ? "dark" : "light";
       stage.setTheme(dark);

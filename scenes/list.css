@@ -31,6 +31,13 @@
   font-weight: 800;
 }
 
+.folded .entry-head .entry-short {
+  display: block;
+  font-size: 11px;
+  text-align: center;
+  color: var(--faint);
+}
+
 .folded .entry-head {
   font-size: 0;
   padding: 6px 8px;
@@ -169,4 +176,8 @@
   font-weight: 800;
   line-height: 16px;
   text-align: center;
+}
+
+.entry-short {
+  display: none;
 }

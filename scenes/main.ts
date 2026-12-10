@@ -123,11 +123,13 @@ export class App extends Workspace {
   }
 
   private async load(): Promise<void> {
-    const [files, notes, seen, proposals] = await Promise.all([server.files(), server.notes().catch(() => ({})), server.seen().catch(() => ({})), server.proposals().catch(() => [])]);
+    const failed = (what: string) => (): null => (toast(`${what} could not be read; reload to try again`), null);
+    const [files, notes, seen, proposals] = await Promise.all([server.files(), server.notes().catch(failed("Notes")), server.seen().catch(failed("Seen marks")), server.proposals().catch(() => [])]);
     this.base = { ...files };
     this.work = { ...files };
-    this.notes = notes;
-    this.seen = seen;
+    this.notes = notes ?? {};
+    this.seen = seen ?? {};
+    this.seenOk = seen !== null;
     this.proposals = proposals;
     this.ready = true;
     this.sync();
@@ -148,7 +150,7 @@ export class App extends Workspace {
     api.setAuto(this.auto);
     api.setSound(this.soundOn);
     api.setPlaying(this.playing);
-    api.setFull(this.full);
+    api.setEscape(this.full || this.pop !== null);
     const disk = api.tunables();
     for (const [obj, vals] of Object.entries(disk)) {
       for (const [key, v] of Object.entries(vals)) {
@@ -185,7 +187,7 @@ export class App extends Workspace {
     else if (code === "Save") void this.save();
     else if (code === "Help") this.help();
     else if (code === "Undo" && !this.undo()) toast("Nothing to undo");
-    else if (code === "ExitFull") this.setFull(false);
+    else if (code === "Close") this.pop ? this.closePop() : this.setFull(false);
   }
 
   private keydown(e: KeyboardEvent): void {
@@ -270,7 +272,7 @@ export class App extends Workspace {
 
   setFull(on: boolean): void {
     this.full = on;
-    this.api?.setFull(on);
+    this.api?.setEscape(on || this.pop !== null);
     document.body.classList.toggle("full", on);
     this.fullHint.hidden = !on;
     this.fullHint.classList.remove("gone");
@@ -402,7 +404,7 @@ export class App extends Workspace {
   }
 
   override async save(): Promise<void> {
-    if (this.inspector.drafting()) return void alert("Not saved: text typed in this panel is not applied yet. Apply or cancel the story-file text, or fix the field marked in red, first.");
+    if (this.inspector.drafting()) return void alert(`Not saved: text typed in the side panel is not applied yet, in ${this.inspector.drafts.where().join(", ")}. Apply or discard it first.`);
     return super.save();
   }
 
@@ -413,6 +415,7 @@ export class App extends Workspace {
   private closePop(): void {
     this.pop?.remove();
     this.pop = null;
+    this.api?.setEscape(this.full);
   }
 
   private openPop(build: (pop: HTMLElement) => void): void {
@@ -421,6 +424,7 @@ export class App extends Workspace {
     build(pop);
     document.body.append(pop);
     this.pop = pop;
+    this.api?.setEscape(true);
     setTimeout(() => {
       const away = (ev: PointerEvent): void => {
         if (pop.contains(ev.target as Node)) return;

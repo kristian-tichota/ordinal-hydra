@@ -170,7 +170,7 @@ export default function scenes(): Plugin {
   const own = new OwnWrites();
   const clients = new Set<ServerResponse>();
   const pending = new Set<string>();
-  /** Last text of each story file seen here, kept in history when an outside edit replaces it. */
+  /** Last known text of each story file, kept in history when edited outside. */
   const known = new Map<string, string | null>();
   const at = (...parts: string[]): string => normalizePath(path.join(root, ...parts));
   const data = (): string => at(DATA);

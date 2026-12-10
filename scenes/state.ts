@@ -42,6 +42,9 @@ export abstract class Workspace {
   private notesTimer = 0;
   private seenTimer = 0;
   private readonly notesDue = new Set<string>();
+  /** Whether the stored seen marks were read; without them no mark is shown or written. */
+  seenOk = true;
+  private retries = 0;
   private readonly seenDue = new Set<string>();
   private undos: { file: FileName; text: string; label: string; at: number }[] = [];
   /** Last working text of each file that parsed. */
@@ -121,7 +124,7 @@ export abstract class Workspace {
   changed(e: EntryInfo, c: SceneInfo): boolean {
     const was = this.seen[this.sceneKey(e, c)];
     const now = this.savedText(e.id, c.id);
-    return was !== undefined && now !== null && was !== now;
+    return this.seenOk && was !== undefined && now !== null && was !== now;
   }
 
   markSeen(e: EntryInfo, c: SceneInfo): void {
@@ -154,6 +157,7 @@ export abstract class Workspace {
 
   /** Marks unmarked scenes seen when quiet, else empty, so they show as changed. */
   protected initSeen(quiet: boolean): void {
+    if (!this.seenOk) return;
     for (const e of this.saved.entries) {
       for (const c of e.scenes) {
         const k = this.sceneKey(e, c);
@@ -207,6 +211,7 @@ export abstract class Workspace {
   }
 
   saveSeen(key: string): void {
+    if (!this.seenOk) return;
     this.seenDue.add(key);
     clearTimeout(this.seenTimer);
     this.seenTimer = window.setTimeout(() => void this.flush("seen"), 400);
@@ -227,11 +232,15 @@ export abstract class Workspace {
     for (const k of due) values[k] = (map === "notes" ? this.notes[k] : this.seen[k]) ?? null;
     due.clear();
     return server.patch(map, values, keepalive).then(
-      () => true,
+      () => {
+        this.retries = 0;
+        return true;
+      },
       () => {
         for (const k of Object.keys(values)) due.add(k);
-        toast(map === "notes" ? "Notes were not saved; retrying" : "Seen marks were not saved; retrying");
-        if (!keepalive) setTimeout(() => void this.flush(map), 3000);
+        const again = !keepalive && ++this.retries <= 5;
+        toast(`${map === "notes" ? "Notes were" : "Seen marks were"} not saved${again ? "; retrying" : ""}`);
+        if (again) setTimeout(() => void this.flush(map), 3000 * this.retries);
         return false;
       },
     );

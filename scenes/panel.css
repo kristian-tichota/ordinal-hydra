@@ -28,6 +28,7 @@
 }
 
 .pane {
+  scrollbar-gutter: stable;
   overflow-y: auto;
   padding: 12px;
   display: flex;
