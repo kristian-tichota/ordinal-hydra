@@ -18,11 +18,12 @@ import type { Fx } from "../view/fx";
 import type { HydraView } from "../view/hydra";
 import { HAPPY } from "../view/mood";
 import { smooth } from "../view/num";
-import { Beats, type Manual, Pace, RESET, STEADY, TOUCHED, rank } from "../view/pace";
+import { HELD, type Manual, Pace, RESET, STEADY, TOUCHED, rank } from "../view/pace";
 import type { PerfGraph } from "../view/perf";
 import { xTree } from "../view/floors";
 import { TreeBuf, buildNumber, buildPsi } from "../view/tree";
 import type { Controller } from "./controller";
+import { type Foresight, foresee } from "./foresee";
 import type { Pointer } from "./input";
 
 const SIM_MS = 1000 / VIEW.simHz;
@@ -88,9 +89,10 @@ export function startLoop(app: Application, game: Controller, scene: Scene): Pac
 class Loop {
   readonly pace = new Pace();
   private readonly buf = Object.assign(new TreeBuf(), { spread: true });
-  private readonly beats = new Beats();
-  /** Seconds until the deepest point of the playing Collapse beat, or below 0 for none. */
-  private trough = -1;
+  /** What the last player change leads to, from a copy of the run played ahead. */
+  private readonly sight: Foresight = { ord: 0, over: 0, base: 10, psi: false, period: Infinity, skip: 0 };
+  /** Simulation steps left that a player change skips: the cycle in progress before it and a settling transient. */
+  private skip = 0;
   private readonly view: HydraView;
   private readonly fx: Fx;
   private readonly perf: PerfGraph;
@@ -204,12 +206,17 @@ class Loop {
     this.simCarry += elapsed;
     for (let steps = 0; this.simCarry >= SIM_MS && steps < MAX_SIM_STEPS; steps++) {
       play(s, SIM_MS * this.game.speed);
+      this.simCarry -= SIM_MS;
+      if (this.skip > 0) {
+        this.skip--;
+        cleared.skip();
+        continue;
+      }
       this.sample(s.ord, s.over, base(s), psiMode(s));
       for (; cleared.read < cleared.count; cleared.read++) {
         const i = cleared.read % cleared.ord.length;
         this.sample(cleared.ord[i], cleared.over[i], cleared.base[i], cleared.psi[i] === 1);
       }
-      this.simCarry -= SIM_MS;
     }
     if (this.simCarry >= SIM_MS) this.simCarry = 0;
   }
@@ -248,19 +255,11 @@ class Loop {
       this.oracleBase = inOr;
       view.setLabelBase(inOr ? ORACLE_LABEL_BASE : 10);
     }
+    const held = this.peakRank === -Infinity && this.skip > 0;
     if (this.peakRank === -Infinity) this.sample(s.ord, s.over, base(s), psiMode(s));
-    if (game.restaged) pace.flush();
+    if (game.restaged) this.restage();
     game.restaged = false;
-    const cycles = pace.cycles;
-    const changed = inOr ? this.oracleDue(s) : inVerse(s) ? this.verseDue() : pace.step(this.peakOrd, this.peakOver, this.peakBase, this.peakPsi, dt, acted);
-    const beat = this.beats.step((s.collapse.unlocked ? pace.cycles - cycles : 0) + game.collapses, dt);
-    game.collapses = 0;
-    let swap = !this.beats.busy || (changed && pace.urgent);
-    if (beat > 0) this.trough = beat / 2;
-    else if (this.trough >= 0) {
-      this.trough -= dt;
-      swap ||= this.trough < 0;
-    }
+    const changed = inOr ? this.oracleDue(s) : inVerse(s) ? this.verseDue() : pace.step(this.peakOrd, this.peakOver, this.peakBase, this.peakPsi, dt, held ? HELD : acted);
     this.stale ||= changed;
     const scene = this.scene();
     const showOracle = scene === MAIN && inOr;
@@ -288,8 +287,7 @@ class Loop {
       view.setNeighbor(0, 0, false);
     }
     this.fadeIn(scene, dt);
-    if (beat > 0 && scene === MAIN) view.collapse(beat);
-    if (scene === MAIN && (game.dirty || (this.stale && swap))) {
+    if (scene === MAIN && (game.dirty || this.stale)) {
       this.rebuild();
       game.dirty = false;
       this.stale = false;
@@ -321,6 +319,17 @@ class Loop {
     this.oracleShown = next;
     this.oracleAt = this.time;
     return true;
+  }
+
+  /** Shows what a player change of the run leads to at once: the peak of its new loop, read from a copy played ahead. */
+  private restage(): void {
+    const { game, pace, sight } = this;
+    const s = game.s;
+    this.skip = 0;
+    if (inVerse(s) || game.duelShow.active || game.speed === 0) return pace.restage();
+    foresee(s, SIM_MS * game.speed, SIM_MS / 1000, sight);
+    this.skip = sight.skip;
+    pace.restage(sight.ord, sight.over, sight.base, sight.psi, sight.period);
   }
 
   /** Fades the main hydra out as a story interlude begins and back in after it ends. */

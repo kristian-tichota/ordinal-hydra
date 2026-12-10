@@ -10,8 +10,8 @@ Feature: Hydra view
   Scenario: Fast growth
     When the ordinal grows or resets faster than about five times a second
     Then at most about five heads appear per second, and the terms that change faster stay hidden until growth slows
-    And fast automatic resets hold the peak of their loop, also across bases and the ψ scale, while player commands show at once
-    And after Collapse, fast reset loops keep a soft continuous inward pulse at three to five cycles a second
+    And fast automatic resets hold the peak of their loop, also across bases and the ψ scale
+    And a player change of what the loop reaches shows the new loop's peak at once and holds it
     And heads that a rebuild removes fuse into the new head instead of retracting
 
   Scenario: Moods

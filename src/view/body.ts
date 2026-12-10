@@ -29,14 +29,6 @@ export class Heartbeat {
       this.swell[d] = 1 + VIEW.beatAmp * ampScale * this.pulse[d];
     }
   }
-
-  /** Adds a pulse per depth on top of the heartbeat. */
-  add(extra: Float64Array, maxDepth: number, ampScale = 1): void {
-    for (let d = 0; d <= maxDepth; d++) {
-      this.pulse[d] += extra[d];
-      this.swell[d] = 1 + VIEW.beatAmp * ampScale * this.pulse[d];
-    }
-  }
 }
 
 /** The root disc with its heart, hollow cutout, shadow, and seared embers. */
