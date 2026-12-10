@@ -22,8 +22,8 @@ Standard steps use only the directives over the game's hydra renderer. Programma
 - Text fields change wording only; text with blank lines, directives, or headings stays unsaved in the field until moved into "Edit story-file text". Save refuses while such text waits and names its scenes. Unsaved text whose place in the story changed shows with Copy and Discard. A chip or an edit that breaks the manuscript is refused or shown as an error, and the preview keeps the last valid version.
 - Renaming a scene and toggling its settled mark save at once.
 - While a field of the panel has focus, the panel stays on its scene, even when the preview moves on.
-- Save writes `src/config/story.md` and `src/config/story.local.md`. When a file changed on disk while it had unsaved edits, Save asks before it overwrites the disk version.
+- Save writes `src/config/story.md` and `src/config/story.local.md`. A change made on disk to other scenes than those edited here merges into the unsaved edits; when both changed one scene, Save asks before it overwrites the disk version.
 
 ## Local Data
 
-The git-ignored directory `.scenes/` holds `history/` (the version each save replaced; Versions loads one back as unsaved edits), `notes.json` (scene notes, and step notes keyed by the step's first words; notes whose step or scene changed show with Attach and Delete), `seen.json`, `proposals/<entry>/<scene>/<name>.md` (a scene's text; Adopt writes it into the story file), and `archive/` (adopted and dismissed proposals). Open tool pages follow each other's saves.
+The git-ignored directory `.scenes/` holds `history/` (the version each save replaced; Versions loads one back as unsaved edits), `notes.json` (scene notes, and step notes keyed by the step's first words; notes whose step or scene changed show with Attach and Delete), `seen.json`, `proposals/<entry>/<scene>/<name>.md` (a scene's text; Adopt writes it into the story file; a renamed scene takes its proposals along), and `archive/` (adopted and dismissed proposals). Open tool pages follow each other's saves.

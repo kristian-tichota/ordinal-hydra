@@ -129,6 +129,17 @@ export function archiveProposal(data: string, entry: string, scene: string, name
   return to;
 }
 
+/** Moves every proposal of a scene to another scene id, keeping files whose names are taken. */
+export function moveProposals(data: string, entry: string, from: string, to: string): void {
+  if (![entry, from, to].every(isSegment)) throw new HttpError(400, "bad proposal path");
+  const src = path.join(data, "proposals", entry, from);
+  if (!existsSync(src) || from === to) return;
+  const dst = path.join(data, "proposals", entry, to);
+  mkdirSync(dst, { recursive: true });
+  for (const file of readdirSync(src)) if (!existsSync(path.join(dst, file))) renameSync(path.join(src, file), path.join(dst, file));
+  if (readdirSync(src).length === 0) rmSync(src, { recursive: true });
+}
+
 /** Remembers the plugin's own writes; a file counts as own while its disk text matches. */
 export class OwnWrites {
   private readonly want = new Map<string, string | null>();
@@ -297,6 +308,12 @@ export default function scenes(): Plugin {
         archiveProposal(data(), q("entry"), q("scene"), q("name"));
         emit({ kind: "proposals", client: client(req) });
         return json(res, 200, { ok: true });
+      case "POST /proposals/move": {
+        const { entry, from, to } = (await body(req)) as { entry?: unknown; from?: unknown; to?: unknown };
+        moveProposals(data(), String(entry), String(from), String(to));
+        emit({ kind: "proposals" });
+        return json(res, 200, { ok: true });
+      }
       case "GET /notes":
         return json(res, 200, readJson(at(DATA, "notes.json")));
       case "GET /seen":

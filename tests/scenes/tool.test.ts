@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { analyze } from "../../scenes/analyze";
-import { comparable, diffHtml, rename, settle, wordDiff } from "../../scenes/text";
+import { comparable, diffHtml, mergeScenes, rename, settle, wordDiff } from "../../scenes/text";
 import { parseStory } from "../../src/config/story";
 import { OwnWrites, archiveProposal, isSegment, listProposals, patchTunables, snapshot, version, versions, writeAtomic } from "../../scenes/server";
 
@@ -149,3 +149,22 @@ describe("manuscript edits", () => {
     expect(comparable("### A\nsettled: yes\nText.\n")).toBe("### A\nText.");
   });
 });
+
+describe("scene merge", () => {
+  const base = "## A\nwhen: start\n\n### One\nFirst.\n\n### Two\nSecond.\n";
+  const scenes = (text: string): Map<string, readonly [number, number]> => {
+    const { analysis } = analyze({ "story.md": text, "story.local.md": null });
+    return new Map(analysis.entries[0]!.scenes.map((c) => [c.id, c.lines] as const));
+  };
+  const merge = (disk: string, work: string) => mergeScenes(base, disk, work, [base, disk, work].map(scenes));
+  it("keeps edits here and outside changes when they touch different scenes", () => {
+    const out = merge(base.replace("Second.", "Second, outside."), base.replace("First.", "First, here."));
+    expect(out?.text).toBe(base.replace("Second.", "Second, outside.").replace("First.", "First, here."));
+    expect(out?.outside).toEqual(["two"]);
+  });
+
+  it("refuses when both sides changed one scene", () => {
+    expect(merge(base.replace("First.", "First, outside."), base.replace("First.", "First, here."))).toBeNull();
+  });
+});
+

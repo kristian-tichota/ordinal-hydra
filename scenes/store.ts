@@ -33,6 +33,7 @@ export const server = {
   version: async (file: FileName, id: string): Promise<string> => (await call<{ text: string }>(`history/version?file=${encodeURIComponent(file)}&id=${encodeURIComponent(id)}`)).text,
   proposals: async (): Promise<Proposal[]> => (await call<{ proposals: Proposal[] }>("proposals")).proposals,
   dismiss: (p: Proposal): Promise<unknown> => call(`proposals?entry=${encodeURIComponent(p.entry)}&scene=${encodeURIComponent(p.scene)}&name=${encodeURIComponent(p.name)}`, { method: "DELETE" }),
+  moveProposals: (entry: string, from: string, to: string): Promise<unknown> => call("proposals/move", send("POST", { entry, from, to })),
   notes: (): Promise<Notes> => call<Notes>("notes"),
   seen: (): Promise<Seen> => call<Seen>("seen"),
   /** Merges keys into a stored map; null values delete keys. */
