@@ -1,13 +1,13 @@
-import { CLASSES, type ClassId, OPPONENTS, type OpponentSpec, PERKS, type TierSpec } from "../../config";
+import { ASPECTS, CLASSES, type ClassId, DUEL_RULE, DUEL_RULE_DROPS, OPPONENTS, type OpponentSpec, PERKS, TRIM_RULE, type TierSpec } from "../../config";
 import { arenaOpen, gateMet, laurelsEarned, laurelsSpent, opponent, restLeft, tierOpen, weighIn } from "../../game/arena";
 import type { State } from "../../game/state";
 import { omegaPow, toHtml } from "../../math/ordinal";
 import type { Game } from "../contract";
-import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setTextOf, setTitle } from "../dom";
-import { ICON, appleCost, foeTokens, goalHtml, laurelCost } from "../format";
+import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText, setTextOf, setTitle } from "../dom";
+import { ICON, appleCost, escapeHtml, foeTokens, goalHtml, laurelCost } from "../format";
 import { hint } from "../keys";
 import { type View, glyphed, line, section } from "../kit";
-import { REFUND_SEC, abilities, gateFull, gateShort } from "./abilities";
+import { type DemoDeck, REFUND_SEC, abilities, createDemos, gateFull, gateShort } from "./abilities";
 
 const TOTAL_TIERS = OPPONENTS.reduce((sum, o) => sum + o.tiers.length, 0);
 const CLOSED = ' <span class="faint">(closed in Challenges)</span>';
@@ -29,17 +29,39 @@ function tierHtml(ladder: readonly TierSpec[], tier: number): string {
   return `Score ≥ <span class="label strong">${goalHtml(goal.goal)}</span>${prize ? ` <span class="prize">→ ${prize}</span>` : ""}`;
 }
 
-/** Shows an extra opponent as its rule signs, named in the hover title. */
-const foeTag = (a: OpponentSpec): string => `<span class="ally-tag" title="${a.name}">${foeTokens(a, "tok ally")}</span>`;
+/** Shows an extra opponent with its rule sign and name. */
+const foeTag = (a: OpponentSpec): string => `<span class="ally-tag">${foeTokens(a, "tok ally")}${a.name}</span>`;
 
-/** Shows the extra rules that join a goal as signs, or returns "". */
-function extrasHtml(spec: OpponentSpec, tier: number): string {
+/** Builds the rule line of an opponent at tier: its own rule and any extra tier rules. */
+function descHtml(spec: OpponentSpec, tier: number): string {
+  const parts: string[] = [];
+  if (spec.text) parts.push(escapeHtml(spec.text));
   const allies = spec.tiers[tier]?.allies;
-  if (!allies || allies.length === 0) return "";
-  return `Extra rules ${allies.map((id) => foeTag(opponent(id))).join("")}`;
+  if (allies && allies.length > 0) parts.push(`<span class="allies">Extra: ${allies.map((id) => foeTag(opponent(id))).join(", ")}</span>`);
+  return parts.join(" · ");
 }
 
-function foes(game: Game, root: HTMLElement): (s: State, open: boolean) => void {
+function baseRuleBar(root: HTMLElement, demos: DemoDeck): (s: State) => void {
+  const plain = OPPONENTS[0];
+  const main = h("div", "rule-main", `${DUEL_RULE}.`);
+  const trim = h("div", "rule-trim");
+  trim.innerHTML = `${ICON.limit}${escapeHtml(TRIM_RULE)}`;
+  const play = demos.button("Base rule", plain.lesson!, plain, () => main.textContent ?? `${DUEL_RULE}.`);
+  root.append(put(h("div", "arena-rule"), put(h("div", "grow"), main, trim), play));
+  return (s) => {
+    const drops =
+      ASPECTS.some((a, i) => a.id === "spire" && (s.arena.aspects[i] || gateMet(s, a.gate))) ||
+      OPPONENTS.some((o) => (o.rules.lull || o.rules.blood) && gateMet(s, o.gate));
+    setText(main, `${drops ? DUEL_RULE + DUEL_RULE_DROPS : DUEL_RULE}.`);
+    const trimmed = OPPONENTS.some((o) => {
+      const tier = o.tiers[s.arena.tiers[o.id]];
+      return tier !== undefined && gateMet(s, o.gate) && weighIn(s, tier.cls).trimmed;
+    });
+    setShown(trim, trimmed);
+  };
+}
+
+function foes(game: Game, root: HTMLElement, demos: DemoDeck): (s: State, open: boolean) => void {
   const foeSec = section(root, "Opponents");
   const list = foeSec.box.appendChild(h("div", "foe-list"));
   const cards = OPPONENTS.map((spec) => {
@@ -47,19 +69,21 @@ function foes(game: Game, root: HTMLElement): (s: State, open: boolean) => void 
     const name = h("span", "name");
     name.innerHTML = `${foeTokens(spec)}${spec.name}`;
     const record = h("span", "record");
-    const allies = h("span", "allies");
-    const next = h("span", "next");
+    const play = spec.lesson && spec.id !== "heracles" ? demos.button(spec.name, spec.lesson, spec, spec.text ?? "") : null;
     const duel = button("Duel", () => game.duel(spec.id), "primary");
     duel.dataset["mood"] = "fight";
+    const acts = put(h("div", "foe-acts"), ...(play ? [play, duel] : [duel]));
+    const desc = h("div", "foe-desc");
+    const next = h("span", "next");
     const rule = h("span", "rule");
-    put(el, name, record, allies, duel, put(h("div", "info"), next, rule));
-    const hints = [...spec.tiers.map((_, t) => extrasHtml(spec, t)), ""];
+    put(el, name, record, acts, desc, put(h("div", "info"), next, rule));
+    const descs = [...spec.tiers.map((_, t) => descHtml(spec, t)), ""];
     const trims = [...spec.tiers.map((t) => trimHtml(t.cls)), ""];
     const recordText = (key: number): string => `${Math.min(key, spec.tiers.length)} / ${spec.tiers.length}`;
     const nextHtml = (key: number): string => tierHtml(spec.tiers, key);
-    const hintHtml = (key: number): string => hints[key] ?? "";
+    const descHtmlOf = (key: number): string => descs[key] ?? "";
     const trimHtmlOf = (key: number): string => trims[key] ?? "";
-    return { spec, el, record, allies, rule, hints, next, duel, recordText, nextHtml, hintHtml, trimHtmlOf };
+    return { spec, el, record, play, acts, desc, descs, rule, next, duel, recordText, nextHtml, descHtmlOf, trimHtmlOf };
   });
 
   return (s, open) => {
@@ -67,7 +91,7 @@ function foes(game: Game, root: HTMLElement): (s: State, open: boolean) => void 
     const last = game.lastStyle;
     let won = 0;
     for (const card of cards) {
-      const { spec, el, record, allies, rule, hints, next, duel, recordText, nextHtml, hintHtml, trimHtmlOf } = card;
+      const { spec, el, record, play, acts, desc, descs, rule, next, duel, recordText, nextHtml, descHtmlOf, trimHtmlOf } = card;
       const tier = s.arena.tiers[spec.id];
       won += Math.min(tier, spec.tiers.length);
       const shown = gateMet(s, spec.gate);
@@ -79,11 +103,12 @@ function foes(game: Game, root: HTMLElement): (s: State, open: boolean) => void 
       setClass(el, "gated", !done && !ready);
       setTextOf(record, tier, recordText);
       setHtmlOf(next, tier, nextHtml);
-      setShown(duel, !done);
+      setShown(acts, !done);
+      if (play) setShown(play, !done);
       const at = Math.min(tier, spec.tiers.length);
       const trimmed = !done && weighIn(s, spec.tiers[at].cls).trimmed;
-      setShown(allies, hints[at] !== "");
-      setHtmlOf(allies, at, hintHtml);
+      setShown(desc, !done && descs[at] !== "");
+      setHtmlOf(desc, at, descHtmlOf);
       setShown(rule, trimmed);
       setHtmlOf(rule, at, trimHtmlOf);
       if (done) continue;
@@ -103,9 +128,10 @@ function foes(game: Game, root: HTMLElement): (s: State, open: boolean) => void 
   };
 }
 
-/** Lists the Arena point balance, the abilities, and the opponents. */
+/** Lists the Arena point balance, base rule, abilities, and opponents with inline rules and demos. */
 export function duelsView(game: Game): View {
   const root = h("div", "arena-build");
+  const demos = createDemos(game);
   const refund = button("", () => game.refundAllArena(), "small");
   refund.title = `Refund all abilities (${REFUND_SEC} s cooldown)`;
   const balance = glyphed(line(root, "Arena points", refund), ICON.laurels);
@@ -119,15 +145,18 @@ export function duelsView(game: Game): View {
     setTextOf(refund, spent, refundAllText);
     setOff(refund, spent === 0 || !open);
   };
-  const updateAbilities = abilities(game, root);
-  const updateFoes = foes(game, root);
+  const updateBase = baseRuleBar(root, demos);
+  const updateAbilities = abilities(game, root, demos);
+  const updateFoes = foes(game, root, demos);
   return {
     root,
     update: (s) => {
       const open = arenaOpen(s);
       updateHead(s, open);
+      updateBase(s);
       updateAbilities(s, open);
       updateFoes(s, open);
+      demos.sync();
     },
   };
 }

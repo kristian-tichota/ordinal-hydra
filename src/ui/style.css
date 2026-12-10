@@ -1411,7 +1411,8 @@ button.menu[aria-expanded="true"] {
   padding: 4px 7px;
 }
 
-.arena-build button.unbuy {
+.arena-build button.unbuy,
+.arena-build button.demo {
   min-width: 0;
   padding-inline: 5px;
   background: none;
@@ -1419,10 +1420,72 @@ button.menu[aria-expanded="true"] {
   color: var(--faint);
 }
 
+.arena-build button.demo {
+  padding: 3px 6px;
+  color: var(--text);
+}
+
+.arena-build button.demo .g {
+  margin: 0;
+}
+
+.arena-build button.demo:hover:not(:disabled) {
+  color: var(--strong);
+  background: color-mix(in srgb, var(--line) 60%, transparent);
+}
+
+.arena-build button.unbuy:hover:not(:disabled) {
+  color: var(--strong);
+}
+
+.arena-build button.demo.on {
+  background: var(--fill);
+  color: var(--on-fill);
+  box-shadow: none;
+}
+
+.arena-build .picks button.demo {
+  margin-left: -4px;
+}
+
+.arena-rule {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  border-radius: var(--r);
+  background: color-mix(in srgb, var(--line) 42%, transparent);
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.arena-rule .rule-trim {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--faint);
+}
+
 .arena-build .row {
   margin: 3px 0;
   min-height: 26px;
   gap: 6px;
+}
+
+.arena-build .row.stack {
+  margin: 0;
+  padding: 4px 0;
+}
+
+.arena-build .row.stack .stack-head .name {
+  font-size: 12.5px;
+}
+
+.arena-build .row.stack .note {
+  font-size: 11.5px;
+  line-height: 1.3;
+  margin-top: 1px;
 }
 
 .arena-build .row > .name {
@@ -1457,12 +1520,6 @@ button.menu[aria-expanded="true"] {
   color: var(--text);
 }
 
-.arena-rules button.on {
-  background: var(--fill);
-  color: var(--on-fill);
-  box-shadow: none;
-}
-
 .duel .cut-mark {
   position: fixed;
   display: inline-flex;
@@ -1492,7 +1549,7 @@ button.menu[aria-expanded="true"] {
 
 .foe-row {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   column-gap: 8px;
   row-gap: 2px;
@@ -1514,6 +1571,20 @@ button.menu[aria-expanded="true"] {
   white-space: nowrap;
 }
 
+.foe-row .foe-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: end;
+}
+
+.foe-row .foe-desc {
+  grid-column: 1 / -1;
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: var(--faint);
+}
+
 .foe-row .info {
   grid-column: 1 / -1;
   display: flex;
@@ -1527,8 +1598,7 @@ button.menu[aria-expanded="true"] {
   white-space: nowrap;
 }
 
-.foe-row button {
-  grid-column: -2;
+.foe-row .foe-acts > button:not(.small) {
   min-width: 58px;
   padding: 4px 10px;
 }
@@ -1560,17 +1630,14 @@ button.menu[aria-expanded="true"] {
 }
 
 .foe-row .allies {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11.5px;
-  color: var(--faint);
-  white-space: nowrap;
+  color: var(--text);
 }
 
 .foe-row .ally-tag {
   display: inline-flex;
   align-items: center;
+  gap: 3px;
+  vertical-align: baseline;
 }
 
 .foe-row.done > :not(.rule),
@@ -1603,14 +1670,12 @@ button.menu[aria-expanded="true"] {
   height: 10px;
 }
 
-.arena-rules .row.stack,
 .arena-perks .row.stack {
   margin: 0;
   padding: 7px 0;
   border-bottom: 1px solid var(--line);
 }
 
-.arena-rules .row.stack:last-child,
 .arena-perks .row.stack:last-child {
   border-bottom: none;
 }
@@ -3464,7 +3529,7 @@ kbd {
   }
 
   .foe-row:not(.done) {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .grid {
