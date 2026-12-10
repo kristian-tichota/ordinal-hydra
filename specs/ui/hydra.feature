@@ -75,7 +75,7 @@ Feature: Hydra view
   Scenario: Look
     Then the hydra is a flat teal node-link tree rooted in its body, and every branch point is a visible knot
     And each head is an arrowhead with slit eyes that points along its neck
-    And no two nodes overlap at rest
+    And no two nodes overlap at rest, and no neck stretches far beyond its ring step while its neighbours leave room
     And the palette is Solarized light with a toggle to dark
     And shape marks identity and colour marks role: hydra, currency, opponent, action
     And every currency has its own glyph in one shared currency colour, and each tab and Challenge carries its own ink glyph
@@ -84,7 +84,7 @@ Feature: Hydra view
   Scenario: Beyond the Bachmann–Howard ordinal
     When the ordinal passes the Bachmann–Howard ordinal
     Then the hydra keeps growing as the exact Buchholz hydra of the shown mark
-    And a labelled neck sprouts a mini-hydra of its label
+    And a labelled neck sprouts a mini-hydra of its label that turns smoothly with its host, also when the tree rebuilds
     And a Buchholz hydra keeps its stalk and settled necks while only its changed tail regrows
 
   Scenario: Large hydra

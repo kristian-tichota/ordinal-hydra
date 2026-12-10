@@ -391,7 +391,7 @@ export class HydraView {
     this.beat.update(this.beatTime, DEPTHS - 1, ch.singleBeat, ch.beatAmpScale);
     this.necks.draw(slots, this.waveTime, camera.scale, ch.neckWidthScale, ch.waveAmpScale, ch.sag, step);
     this.moods.stepFace(slots, step);
-    this.heads.draw(slots, this.beat, this.moods, ch.hollow, ch.headScale, ch.headWidthScale);
+    this.heads.draw(slots, this.beat, this.moods, step, ch.hollow, ch.headScale, ch.headWidthScale);
     const root = this.motion.root;
     const bodyRadius = (root >= 0 ? Math.max(0, slots.radius[root]) : VIEW.bodyRadius) * ch.bodyScale;
     if (root >= 0) this.body.draw(bodyRadius, this.beat.pulse[0], ch.hollow, ch.beatAmpScale, ch.hideHeart, ch.showCoreBare);

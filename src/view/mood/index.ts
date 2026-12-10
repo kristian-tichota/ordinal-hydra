@@ -8,6 +8,7 @@ import { IMPULSES, KICK, Stimuli } from "./stimuli";
 export { ANGRY, BLINK, BRISK_GAIN, CURIOUS, DREAD, EXCITED, FEELS, FIGHT, GROW, HAPPY, type Interest, LURE_BEND, LURE_REACH, MEH, NEUTRAL, SAD, SCARED, SLEEPY, WINCE } from "./feels";
 
 const LAG = 0.35;
+const REST_W = 7;
 const MAX_TURN = 0.75;
 const HEAD_W = 4;
 const EYE_W = 10;
@@ -391,7 +392,9 @@ export class Moods extends Stimuli {
       const s = slots.order[n];
       if (state[s] === FREE || parent[s] < 0 || !leaf[s]) continue;
       let base = Math.atan2(tangentX[s], -tangentY[s]);
-      base += wrap(angle[s] - base) * LAG;
+      this.rest[s] = angle[s] + wrap(this.rest[s] - angle[s]);
+      settle(this.rest, this.vrest, s, angle[s], REST_W, dt);
+      base += wrap(this.rest[s] - base) * LAG;
       let gw = this.gazeW[s];
       let rel = 0;
       if (gw > 0) {

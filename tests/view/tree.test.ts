@@ -83,6 +83,20 @@ describe("tree folding", () => {
     }
   });
 
+  it("keeps ψ necks short and nodes apart up to the BHO", () => {
+    const buf = new TreeBuf();
+    for (const k of [12.5, 38.5, 39.5, 39.9]) {
+      buildPsi(buf, psiTree(PSI_START * 3 ** k));
+      const scale = Math.hypot(buf.x[1], buf.y[1]) / VIEW.ring;
+      for (let i = 1; i < buf.count; i++) {
+        const p = buf.parent[i];
+        const step = VIEW.ring * Math.max(VIEW.ringMin, VIEW.ringShrink ** (buf.depth[i] - 1)) * scale;
+        expect(Math.hypot(buf.x[i] - buf.x[p], buf.y[i] - buf.y[p])).toBeLessThan(5.5 * step);
+        for (let j = i + 1; j < buf.count; j++) expect(Math.hypot(buf.x[i] - buf.x[j], buf.y[i] - buf.y[j])).toBeGreaterThanOrEqual(buf.radius[i] + buf.radius[j]);
+      }
+    }
+  });
+
   it("splits a ψ term's copies while they fit the head cap", () => {
     const head = { label: 0, kids: [] };
     const buf = new TreeBuf();

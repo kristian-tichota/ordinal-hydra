@@ -58,6 +58,9 @@ export class Stimuli {
   protected readonly bobF = new Float32Array(SLOTS);
   protected readonly vbobF = new Float32Array(SLOTS);
   protected readonly bobPh = new Float32Array(SLOTS);
+  /** Each head's layout angle, eased toward its rest after a rebuild. */
+  protected readonly rest = new Float64Array(SLOTS);
+  protected readonly vrest = new Float64Array(SLOTS);
   protected readonly poke = new Float32Array(SLOTS);
   protected readonly pet = new Float32Array(SLOTS);
   protected readonly flinch = new Float32Array(SLOTS);
@@ -124,6 +127,8 @@ export class Stimuli {
       this.vflare[s] = this.vsize[s] = 0;
       this.reach[s] = this.vreach[s] = 0;
       this.lean[s] = this.leanGoal[s] = this.vlean[s] = 0;
+      this.rest[s] = angle[s];
+      this.vrest[s] = 0;
       this.swayA[s] = this.bobA[s] = this.vswayA[s] = this.vbobA[s] = 0;
       this.swayF[s] = SWAY_F[NEUTRAL];
       this.bobF[s] = BOB_F[NEUTRAL];

@@ -3,7 +3,9 @@ import type { Heartbeat } from "./body";
 import type { Moods } from "./mood";
 import { BUST, type Figure } from "./muster";
 import type { Palette } from "./palette";
+import { wrap } from "./num";
 import { DEPTHS, FREE, LIVE, SLOTS, Slots } from "./slots";
+import { settle } from "./spring";
 import { DISC_RADIUS, HEAD, HydraAtlas, type Textures, centered, placeBar } from "./textures";
 import { PLAIN } from "./tree";
 
@@ -25,6 +27,7 @@ const KNOT_UNIT = 2.6;
 const TURN = 1;
 const SPROUT_KNOT = 0.2;
 const SPROUT_WIDTH = 0.13;
+const LABEL_W = 14;
 
 /** A head's label mini-hydra in head units: base offset toward the tip, stem length and width, knot radius, mini head scale, and fan angle of several heads. */
 export const SPROUT = { tip: TIP / HEAD.unit, stem: STEM, width: SPROUT_WIDTH, knot: SPROUT_KNOT, mini: MINI, splay: SPLAY } as const;
@@ -63,6 +66,13 @@ export class Heads {
   private readonly proxy = new Int16Array(SLOTS);
   private readonly proxyAt = new Uint32Array(SLOTS);
   private frame = 0;
+  /** Each label mini-hydra's eased direction and bob, with their velocities, the key it eases for, and the frame it was last drawn. */
+  private readonly tilt = new Float32Array(SLOTS);
+  private readonly vtilt = new Float32Array(SLOTS);
+  private readonly nod = new Float32Array(SLOTS);
+  private readonly vnod = new Float32Array(SLOTS);
+  private readonly tiltKey = new Int32Array(SLOTS);
+  private readonly tiltAt = new Uint32Array(SLOTS);
 
   constructor(private readonly tex: Textures) {
     for (let i = 0; i < SLOTS; i++) {
@@ -195,7 +205,7 @@ export class Heads {
   }
 
   /** Places every node sprite; heads take their facing, posture and eyes from the moods. */
-  draw(slots: Slots, beat: Heartbeat, moods: Moods, hollow = 0, headScale = 1, headWidthScale = 1): void {
+  draw(slots: Slots, beat: Heartbeat, moods: Moods, step: number, hollow = 0, headScale = 1, headWidthScale = 1): void {
     const { state, parent, x, y, radius, restRadius, tangentX, tangentY } = slots;
     this.heads = 0;
     this.knots = 0;
@@ -238,7 +248,8 @@ export class Heads {
           const h = this.proxyAt[s] === frame ? this.proxy[s] : s;
           const turn = moods.face[h] - Math.atan2(tangentX[h], -tangentY[h]);
           const dir = Math.atan2(ex, -ey) + Math.PI / 2 + TURN * Math.atan2(Math.sin(turn), Math.cos(turn));
-          this.sprout(s, slots.shownKind[s], x[s] - ey * r, y[s] + ex * r, dir, r * swell * KNOT_UNIT * bud, fade, moods.eye(h), moods.eyeX[h], moods.eyeY[h], moods.bob[h], hollow);
+          const a = this.ease(slots, s, dir, moods.bob[h], step);
+          this.sprout(s, slots.shownKind[s], x[s] - ey * r, y[s] + ex * r, a, r * swell * KNOT_UNIT * bud, fade, moods.eye(h), moods.eyeX[h], moods.eyeY[h], this.nod[s], hollow);
         }
         continue;
       }
@@ -282,7 +293,8 @@ export class Heads {
       }
       if (labelled) {
         const ly = TIP * sc;
-        this.sprout(s, slots.shownKind[s], hx + fx * ly, hy + fy * ly, aim, r * swell * moods.size[s] * bud, fade, moods.eye(s), moods.eyeX[s], moods.eyeY[s], moods.bob[s], hollow);
+        const a = this.ease(slots, s, aim, moods.bob[s], step);
+        this.sprout(s, slots.shownKind[s], hx + fx * ly, hy + fy * ly, a, r * swell * moods.size[s] * bud, fade, moods.eye(s), moods.eyeX[s], moods.eyeY[s], this.nod[s], hollow);
       }
     }
     for (let i = this.heads; i < this.shownHeads; i++) this.stem[i].visible = this.mini[i].visible = this.miniEyes[i].visible = false;
@@ -308,6 +320,24 @@ export class Heads {
         this.proxyAt[p] = frame;
       }
     }
+  }
+
+  /** Eases the label direction and bob of slot s toward dir and bob; returns the direction, and a label not drawn last frame starts at its goal. */
+  private ease(slots: Slots, s: number, dir: number, bob: number, step: number): number {
+    const { tilt, vtilt, nod, vnod } = this;
+    if (this.tiltAt[s] === 0 || this.tiltAt[s] !== this.frame - 1 || this.tiltKey[s] !== slots.key[s]) {
+      tilt[s] = dir;
+      vtilt[s] = 0;
+      nod[s] = bob;
+      vnod[s] = 0;
+    } else {
+      tilt[s] = dir + wrap(tilt[s] - dir);
+      settle(tilt, vtilt, s, dir, LABEL_W, step);
+      settle(nod, vnod, s, bob, LABEL_W, step);
+    }
+    this.tiltAt[s] = this.frame;
+    this.tiltKey[s] = slots.key[s];
+    return tilt[s];
   }
 
   /** Grows a label mini-hydra from a base point: one necked head per unit. */
