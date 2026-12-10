@@ -56,7 +56,7 @@ export class Twins {
 
   /** Slides each removed copy onto the twin that took its count, pairing descendants by angle. */
   merge(slots: Slots, stamp: number): void {
-    const { state, parent, key, died, grew, x, y } = slots;
+    const { state, parent, key, died, grew, turn, len } = slots;
     const { pairA, pairB, kidsA, kidsB } = this;
     this.link(slots);
     let top = 0;
@@ -70,11 +70,15 @@ export class Twins {
     while (top > 0) {
       const a = pairA[--top];
       const b = pairB[top];
+      const pa = parent[a];
+      const pb = parent[b];
+      const angA = turn[a] - (pa >= 0 ? turn[pa] : 0);
+      const angB = turn[b] - (pb >= 0 ? turn[pb] : 0);
       slots.into[a] = b;
       slots.intoKey[a] = key[b];
       slots.fusing[a] = MERGE;
-      slots.fuseX[a] = x[a] - x[b];
-      slots.fuseY[a] = y[a] - y[b];
+      slots.fuseX[a] = wrap(angA - angB);
+      slots.fuseY[a] = len[a] - len[b];
       slots.slide[a] = 1;
       slots.vslide[a] = 0;
       this.absorbed[b] = stamp;
