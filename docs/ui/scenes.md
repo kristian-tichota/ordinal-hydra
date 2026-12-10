@@ -11,7 +11,7 @@
 
 ## Play
 
-The preview plays a step as the game does: clicks, cuts, typing, and battles. A seek replays the entry from its start at high speed, taking the reader's clicks and cuts as `readerHead` picks them after each paragraph appears, then plays the target step live. P pauses all motion; while paused, a step shows its end state, and play continues from there. `[` and `]` change the speed, and Auto answers each pause after 2 s. Ctrl+Z, outside text fields, takes back the last edit made in the tool.
+The preview plays a step as the game does: clicks, cuts, typing, and battles. A jump rebuilds the entry from its start out of sight, without typing, taking the reader's clicks and cuts as `readerHead` picks them and ending a battle at once when the target lies past it; then the target step plays live. P pauses all motion; while paused, a step shows its end state, and play continues from there. `[` and `]` change the speed, and Auto answers each pause after 2 s. Ctrl+Z, outside text fields, takes back the last edit made in the tool.
 
 ## Standard and Programmatic Code
 
