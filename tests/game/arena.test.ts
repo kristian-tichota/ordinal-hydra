@@ -1,6 +1,6 @@
 import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
-import { ASPECTS, BROOD, CLASSES, type ClassId, GIFT, LAWS, OPPONENTS, REFUND_REST_MS, REGROWTH, REST_CAP_MS, REST_MS, SAVE_VERSION, STEADY, type Style, opponentSigns } from "../../src/config";
+import { ASPECTS, BROOD, CLASSES, type ClassId, GIFT, LAWS, OPPONENTS, REGROWTH, REST_CAP_MS, REST_MS, SAVE_VERSION, STEADY, type Style, opponentSigns } from "../../src/config";
 import {
   activeGiftMode,
   applesEarned,
@@ -397,7 +397,7 @@ describe("arena", () => {
     expect([t.tiers.heracles, t.tiers.hermes, t.tiers.philoctetes]).toEqual([4, 2, 1]);
   });
 
-  it("refunds abilities at once and rests every opponent", () => {
+  it("refunds abilities at once without resting any opponent", () => {
     const s = fresh();
     s.best.shifts = 3;
     s.best.markups = 1;
@@ -409,11 +409,9 @@ describe("arena", () => {
     expect([refundAbility(s, "aspect", 0), s.arena.aspects[0], s.arena.worn]).toEqual([true, false, 0]);
     expect([refundAbility(s, "brood"), s.arena.brood, s.arena.giftMode]).toEqual([true, false, "rage"]);
     expect([refundAbility(s, "steady"), refundAbility(s, "steady"), refundAbility(s, "gift")]).toEqual([true, false, false]);
-    expect([laurels(s), s.arena.pick, canDuel(s, "heracles"), restLeft(s, "orpheus")]).toEqual([10, 0, false, REFUND_REST_MS]);
-    s.playedMs += REFUND_REST_MS;
-    expect(canDuel(s, "heracles")).toBe(true);
+    expect([laurels(s), s.arena.pick, canDuel(s, "heracles"), restLeft(s, "orpheus")]).toEqual([10, 0, true, 0]);
     expect([buySteady(s), buyGift(s), buyBrood(s), useAspect(s, 0)]).toEqual([true, true, true, true]);
-    expect([refundAll(s), refundAll(s), laurelsSpent(s), laurels(s), s.arena.pick, restLeft(s, "heracles")]).toEqual([true, false, 0, 10, 0, REFUND_REST_MS]);
+    expect([refundAll(s), refundAll(s), laurelsSpent(s), laurels(s), s.arena.pick, restLeft(s, "heracles")]).toEqual([true, false, 0, 10, 0, 0]);
   });
 
   it("refunds an overspent loaded save without rest", () => {

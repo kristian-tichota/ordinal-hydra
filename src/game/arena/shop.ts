@@ -1,4 +1,4 @@
-import { ASPECTS, type Ability, BROOD, GIFT, type Gate, LAWS, OPPONENTS, type OpponentSpec, REFUND_REST_MS, REGROWTH, STEADY, type TierSpec } from "../../config";
+import { ASPECTS, type Ability, BROOD, GIFT, type Gate, LAWS, OPPONENTS, type OpponentSpec, REGROWTH, STEADY, type TierSpec } from "../../config";
 import type { GiftMode } from "../../math/battle";
 import type { State } from "../state";
 import { arenaOpen, gateMet } from "./duel";
@@ -43,11 +43,6 @@ export function laurels(s: State): number {
   return laurelsEarned(s) - laurelsSpent(s);
 }
 
-function restAll(s: State): void {
-  const until = s.playedMs + REFUND_REST_MS;
-  for (const o of OPPONENTS) s.arena.rest[o.id] = Math.max(s.arena.rest[o.id], until);
-}
-
 function clearAbilities(a: State["arena"]): void {
   a.steady = 0;
   a.laws.fill(false);
@@ -60,20 +55,19 @@ function clearAbilities(a: State["arena"]): void {
   a.worn = 0;
 }
 
-/** Refunds all owned Arena abilities and rests every opponent for REFUND_REST_MS. */
+/** Refunds all owned Arena abilities. */
 export function refundAll(s: State): boolean {
   if (!arenaOpen(s) || laurelsSpent(s) === 0) return false;
   clearAbilities(s.arena);
-  restAll(s);
   return true;
 }
 
-/** Refunds every ability without rest when a loaded save spends more Laurels than it earned. */
+/** Refunds every ability when a loaded save spends more Laurels than it earned. */
 export function settleLaurels(s: State): void {
   if (laurels(s) < 0) clearAbilities(s.arena);
 }
 
-/** Refunds an Arena ability and rests every opponent for REFUND_REST_MS. */
+/** Refunds an Arena ability. */
 export function refundAbility(s: State, kind: Ability, i = 0): boolean {
   if (!arenaOpen(s)) return false;
   const a = s.arena;
@@ -90,7 +84,6 @@ export function refundAbility(s: State, kind: Ability, i = 0): boolean {
     a.worn &= ~(1 << i);
   } else return false;
   if (!ownsRung(s, a.pick)) for (a.pick = REGROWTH.length - 1; !ownsRung(s, a.pick); a.pick--);
-  restAll(s);
   return true;
 }
 

@@ -61,7 +61,6 @@ export const ASPECTS: readonly AspectSpec[] = [
 
 export const REST_MS = 15000;
 export const REST_CAP_MS = 30000;
-export const REFUND_REST_MS = 15000;
 
 export type Ability = "steady" | "law" | "gift" | "brood" | "aspect";
 
