@@ -14,9 +14,9 @@ Feature: Puzzles
     And a puzzle shows once its main-game gate is met and its prerequisites show, and opens once its prerequisites are solved
     And plain contests stay in the pre-collapse lane, while crowned and late-game puzzles wait for the ψ scale
 
-  Scenario: Puzzle points
+  Scenario: Pieces
     When a puzzle is solved for the first time
-    Then it pays Puzzle points by its difficulty, and Puzzle points buy leaves of the tree
+    Then it pays Pieces by its difficulty, and Pieces buy leaves of the tree
     And each puzzle card shows its payout
 
   Scenario: Portals and tools

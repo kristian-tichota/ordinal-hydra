@@ -24,7 +24,7 @@ const SHAPE = ["tapple", "tlemma"];
 const clockText = (centi: number): string => times(centi / 100, 2);
 const rootText = (n: number): string => `${n} / ${ROOT.apples.length}`;
 
-/** Renders a price in Trophies and Puzzle points, leaving out a zero part. */
+/** Renders a price in Trophies and Pieces, leaving out a zero part. */
 function priceHtml(key: number): string {
   const a = Math.floor(key / PRICE_KEY);
   const l = key % PRICE_KEY;
@@ -270,7 +270,7 @@ export function treePage(game: Game, confirm: Confirm, warn: Warning, viewport: 
   const root = h("section", "page");
   const head = section(root, "Tree");
   const trophies = glyphed(line(head.box, "Trophies"), ICON.apples).value;
-  const points = glyphed(line(head.box, "Puzzle points"), ICON.lemmas).value;
+  const points = glyphed(line(head.box, "Pieces"), ICON.lemmas).value;
   const clock = faint(line(head.box, "Game speed"));
   const rootView = rootRow(game, head.box);
   const routeLines = ROUTES.map((spec) => faint(line(head.box, spec.name)).value);

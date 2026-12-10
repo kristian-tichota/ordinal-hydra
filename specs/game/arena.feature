@@ -4,7 +4,7 @@ Feature: Arena
   Scenario: Duel and rewards
     Given an unlocked opponent
     When a duel ends past the opponent's lowest unreached goal
-    Then that one goal pays Arena points or Trophies once
+    Then that one goal pays Shields or Trophies once
     And the main game pauses during playback
     And a losing duel puts that opponent on a 15 s cooldown, doubling to at most 30 s until a win
     And no pre-duel count preview or mathematical formula appears in the interface
@@ -13,14 +13,14 @@ Feature: Arena
     Given owned regrowth options, start counter ranks, "As root heads", and modifiers
     Then the player combines one regrowth, one start counter rank added to the counter or as root heads, and one modifier at a time
     And owned regrowth constants and start counter ranks dial freely without cooldown
-    And abilities require main-game progress and cost more Arena points in total than the Arena pays
-    And refunding an ability returns Arena points immediately and puts all opponents on a 15 s cooldown
+    And abilities require main-game progress and cost more Shields in total than the Arena pays
+    And refunding an ability returns Shields immediately and puts all opponents on a 15 s cooldown
     And a refunded ability shows its price again instead of a switch
 
   Scenario: Extra rules and progression order
     Given multiple open goals that may bring extra rules
     Then the rules of every extra opponent join the duel and the row shows each one's sign and name inline
-    And the Arena pays fewer Arena points than all abilities cost, so reasoning about build costs reveals which open goals to clear first
+    And the Arena pays fewer Shields than all abilities cost, so reasoning about build costs reveals which open goals to clear first
     And each goal is solvable on maximized hydras around the Factor Shift where it opens
 
   Scenario: Counterintuitive interactions
@@ -38,7 +38,7 @@ Feature: Arena
     And rows list open goals first, then gated goals, then finished opponents
     And regrowth steps and laws form one pick group with exactly one marked option
     And a lost duel ends on a dimmed score
-    And a refund announces its Arena points and the cooldown it causes
+    And a refund announces its Shields and the cooldown it causes
 
   Scenario: Lessons
     Given the inline demo buttons in the Duels view

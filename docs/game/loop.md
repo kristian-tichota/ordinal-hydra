@@ -33,7 +33,7 @@ The header shows `H_α(b)`, the length of the Kirby–Paris battle that starts a
 | Tier 2 without the Markup autobuyer | Max All progress accumulates without bound | The accumulator holds at one period |
 | Post-`ε₀` Markup | Alternates Markup (resetting `ord` to `0`) and Max All | The Markup button keeps `ord` and syncs Tier 1; Tier 1 passively runs `max(0.25, log₁₀(Tier 1)/6)` Markups per second until both Tier 2 autobuyers are owned |
 | Game clock | Real time | ×0.2, raised by the tree (`tree.md`) |
-| Arena and puzzles | Absent | Trophies and Puzzle points buy tree leaves (`tree.md`) that speed the clock, Tier 1 and 2, Dynamic Factor growth, Incrementy, and Cardinals; perks add automatic Markup below `1e265`, automatic Factor Shift, and a head start |
+| Arena and puzzles | Absent | Trophies and Pieces buy tree leaves (`tree.md`) that speed the clock, Tier 1 and 2, Dynamic Factor growth, Incrementy, and Cardinals; perks add automatic Markup below `1e265`, automatic Factor Shift, and a head start |
 
 ## Pacing
 

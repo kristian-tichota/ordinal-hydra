@@ -129,7 +129,7 @@ export const TRIM_RULE = "Hydras above the limit are trimmed to the largest belo
 export type Prize = "laurels" | "apples" | "lemmas";
 
 /** Singular and plural names of the side-game currencies. */
-export const PRIZE_NAMES: Readonly<Record<Prize, readonly [string, string]>> = { laurels: ["Arena point", "Arena points"], apples: ["Trophy", "Trophies"], lemmas: ["Puzzle point", "Puzzle points"] };
+export const PRIZE_NAMES: Readonly<Record<Prize, readonly [string, string]>> = { laurels: ["Shield", "Shields"], apples: ["Trophy", "Trophies"], lemmas: ["Piece", "Pieces"] };
 
 /** A count goal: a number, 10^e, 10^10^ee, 10↑↑tower, or f_α(10). */
 export type TierGoal = number | { e: number } | { ee: number } | { tower: number } | { fgh: string };

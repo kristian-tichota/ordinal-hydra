@@ -13,13 +13,6 @@ function circle(cx: number, cy: number, r: number): string {
   return `M${r2(cx - r)} ${cy} a${r} ${r} 0 1 0 ${r2(2 * r)} 0 a${r} ${r} 0 1 0 ${r2(-2 * r)} 0Z`;
 }
 
-/** Returns path data for an ellipse turned by deg degrees. */
-function oval(cx: number, cy: number, rx: number, ry: number, deg: number): string {
-  const dx = rx * Math.cos((deg * Math.PI) / 180);
-  const dy = rx * Math.sin((deg * Math.PI) / 180);
-  return `M${r2(cx + dx)} ${r2(cy + dy)} a${rx} ${ry} ${deg} 1 0 ${r2(-2 * dx)} ${r2(-2 * dy)} a${rx} ${ry} ${deg} 1 0 ${r2(2 * dx)} ${r2(2 * dy)}Z`;
-}
-
 /** Returns path data for an axis-aligned ellipse. */
 function ellipse(cx: number, cy: number, rx: number, ry: number): string {
   return `M${r2(cx + rx)} ${cy} a${rx} ${ry} 0 1 0 ${r2(-2 * rx)} 0 a${rx} ${ry} 0 1 0 ${r2(2 * rx)} 0Z`;
@@ -52,9 +45,8 @@ export const CURRENCY_GLYPHS = {
   laurels: small([0, "M12 2.4L20.4 5.4V12.2C20.4 17 16.6 20.4 12 22C7.4 20.4 3.6 17 3.6 12.2V5.4Z"]),
   lemmas: small([0, "M3.2 8.4H8.1A2.7 2.7 0 1 1 11.9 8.4H16.6V12.8A2.7 2.7 0 1 1 16.6 16.6V21H3.2V17.2A2.5 2.5 0 0 0 3.2 12.2Z"]),
   apples: small(
-    [0, "M12 8.4C10.2 6.2 3.6 5.8 3.6 12.8C3.6 18 6.8 21.6 9.4 21.6C10.8 21.6 11 21 12 21C13 21 13.2 21.6 14.6 21.6C17.2 21.6 20.4 18 20.4 12.8C20.4 5.8 13.8 6.2 12 8.4Z"],
-    [0, oval(17.2, 4.4, 3, 1.5, -28)],
-    [2, "M12 8C12 5.6 12.8 3.6 14.2 2.6"],
+    [0, "M6.4 3.2H17.6V9.4C17.6 12.8 15.1 14.8 12 14.8C8.9 14.8 6.4 12.8 6.4 9.4ZM10.4 14.2H13.6V18.2H16.8V21H7.2V18.2H10.4Z"],
+    [2.1, "M6.4 5.2H3.4C2.5 5.2 2.4 9.9 6.8 10.9M17.6 5.2H20.6C21.5 5.2 21.6 9.9 17.2 10.9"],
   ),
 } as const satisfies Record<string, Glyph>;
 

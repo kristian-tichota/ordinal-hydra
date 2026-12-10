@@ -1,19 +1,19 @@
 Feature: Tree
-  Trophies and Puzzle points buy leaves of one shared tree that speeds the main game.
+  Trophies and Pieces buy leaves of one shared tree that speeds the main game.
 
   Scenario: Routes exclude each other
     Given four routes of three layers and a top
-    Then each layer holds one Trophy leaf and one Puzzle point leaf
+    Then each layer holds one Trophy leaf and one Piece leaf
     And a second route that holds a currency doubles that currency's held cost
     And the full supply reaches one top but not two
     And the root's last two levels take exactly the supply one full route leaves
-    And Puzzle point leaves that refine a route's first Trophy leaf need that leaf
+    And Piece leaves that refine a route's first Trophy leaf need that leaf
 
   Scenario: Skill tree
     Then the routes stand as stems from one root with an icon per leaf and the currency in the leaf's shape
     And every route and leaf name states its effect
     And hovering a leaf shows its effect, its taxed price or what it needs, and for a held leaf its reset and the time since the last one
-    And the panel names Trophies and Puzzle points beside their icons and shows the game speed
+    And the panel names Trophies and Pieces beside their icons and shows the game speed
 
   Scenario: Respec costs a reset
     When the player removes a leaf

@@ -175,10 +175,10 @@ export function goalHtml(goal: TierGoal): string {
   return `f<sub>${toHtml(parseOrd(goal.fgh))}</sub>(10)`;
 }
 
-/** Names an amount of a side-game currency, as in "2 Arena points". */
+/** Names an amount of a side-game currency, as in "2 Shields". */
 export const prizeText = (id: Prize, n: number): string => `${n} ${PRIZE_NAMES[id][n === 1 ? 0 : 1]}`;
 
-/** Names the Arena points and Trophies a duel won. */
+/** Names the Shields and Trophies a duel won. */
 export function rewardText(laurels: number, apples: number): string {
   const parts: string[] = [];
   if (laurels > 0) parts.push(`+${prizeText("laurels", laurels)}`);
@@ -186,7 +186,7 @@ export function rewardText(laurels: number, apples: number): string {
   return parts.join(", ");
 }
 
-/** Shows the Arena points and Trophies a duel won as glyphs. */
+/** Shows the Shields and Trophies a duel won as glyphs. */
 export function rewardHtml(laurels: number, apples: number): string {
   const parts: string[] = [];
   if (laurels > 0) parts.push(`+${laurelCost(laurels)}`);
