@@ -1,6 +1,14 @@
 /** Released versions, newest first, each with its date and short notes. */
 export const UPDATES: readonly { readonly version: string; readonly date: string; readonly notes: readonly string[] }[] = [
   {
+    version: "0.8.2",
+    date: "10 Dec 2026",
+    notes: [
+      "Challenge 8: keeps bought Max All and Markup autobuyers instead of refunding them on entry",
+      "Sluggish Milestones: states the 1-Boost Tier 1 ≤ 0.01 Markup autobuyer rule and its Challenge 8 exception",
+    ],
+  },
+  {
     version: "0.8.1",
     date: "10 Dec 2026",
     notes: [
