@@ -31,7 +31,7 @@ export function renderList(app: App, list: HTMLElement): void {
   const p = app.place();
   list.replaceChildren();
   for (const e of view.entries) {
-    const head = put(h("div", "entry-head"), e.title);
+    const head = put(h("div", "entry-head"), e.title, h("span", "entry-short", e.title.slice(0, 3)));
     if (e.file === "story.local.md") put(head, h("span", "tag", "local"));
     if (e.draft) put(head, h("span", "tag", "draft"));
     list.append(head);
@@ -127,7 +127,7 @@ export function versionsPop(app: App, pop: HTMLElement, lists: readonly (readonl
     if (list.length === 0) pop.append(h("div", "hint", "No earlier versions yet."));
     list.forEach((v, i) => {
       const what = h("span", "hint", i < 30 ? "…" : "");
-      const row = put(h("div", "version"), put(h("span", ""), new Date(v.time).toLocaleString(), " · ", ago(v.time), h("br"), what));
+      const row = put(h("div", "version"), put(h("span", ""), `In use until ${new Date(v.time).toLocaleString()} · ${ago(v.time)}`, h("br"), what));
       if (i < 30)
         void server.version(f, v.id).then((text) => {
           const d = differs(app, f, text);
@@ -169,7 +169,7 @@ export function helpPop(pop: HTMLElement): void {
     ["L", "Fold or unfold the scene list"],
     ["Ctrl S", "Save"],
     ["Ctrl Z", "Undo the last edit made here (outside text fields)"],
-    ["Esc", "Inside the preview: Skip, as in the game"],
+    ["Esc", "Skip the entry, as in the game; first closes a popup or full view"],
   ];
   for (const [k, v] of rows) put(keys, h("kbd", "", k), h("span", "", v));
   pop.append(keys, h("h3", "", "Step references"), h("div", "hint", "“Intro 7.3” is step 3 of scene 7 of the Intro. The address bar keeps it, so a reload returns to the same step."));

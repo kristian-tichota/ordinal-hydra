@@ -1,6 +1,8 @@
 import type { EntryInfo, Item, SceneInfo, StepInfo } from "./bridge";
 import { ICON, button, fit, h, put, toast } from "./dom";
+import { Drafts, detachedBox, shown } from "./drafts";
 import type { App } from "./main";
+import { anchorOf, noteField, orphanNotes } from "./notes";
 import { renderParams, renderProposals } from "./params";
 import { readable } from "./state";
 import { diffHtml, rename, settle, splice, wordDiff } from "./text";
@@ -13,11 +15,9 @@ const TABS: readonly [Tab, string][] = [
   ["proposals", "Proposals"],
 ];
 const STRUCTURE = /^\s*$|^\s*\[.*\]\s*$|^\s*#/;
-const ANCHOR = 48;
 const REFUSED = "Blank lines, [instructions], and # headings change the steps, so this field keeps them unsaved.";
+const BLOCKED = "Another field has an error, so this text waits unsaved until it is fixed.";
 
-/** Returns the first words of a step's text, which key its note. */
-export const anchorOf = (s: StepInfo): string => s.items.find((i) => i.kind === "text")?.source.replace(/\s+/g, " ").trim().slice(0, ANCHOR) ?? `step ${s.index + 1}`;
 
 /** Side panel: the scene's text and notes, programmatic parameters, and proposals. */
 export class Inspector {
@@ -27,10 +27,8 @@ export class Inspector {
   tab: Tab;
   /** Scene whose story-file text is open, keyed `entry/scene`. */
   private source: string | null = null;
-  /** Story-file text of each scene as opened and as typed, until applied or cancelled. */
-  private readonly drafts = new Map<string, { opened: string; text: string }>();
-  /** Text typed into a field that it cannot take, by field key. */
-  private readonly refused = new Map<string, string>();
+  /** Unapplied text typed in this panel. */
+  readonly drafts = new Drafts();
   private shown = "";
   private scrolled = "";
   /** Whether the next render comes from typing in a field of this panel. */
@@ -46,6 +44,12 @@ export class Inspector {
   ) {
     this.tab = TABS.some(([t]) => t === tab) ? (tab as Tab) : "text";
     this.root.append(this.tabBar, this.pane);
+    let width = 0;
+    new ResizeObserver(() => {
+      if (this.pane.clientWidth === width) return;
+      width = this.pane.clientWidth;
+      for (const t of this.pane.querySelectorAll("textarea")) fit(t);
+    }).observe(this.pane);
   }
 
   render(full: boolean): void {
@@ -53,7 +57,7 @@ export class Inspector {
     const key = p ? `${p.entry.id}/${p.scene.id}/${this.tab}` : "";
     if (key !== this.shown && this.shown.endsWith(`/${this.tab}`) && this.typing()) return void this.pane.addEventListener("focusout", () => setTimeout(() => this.render(true)), { once: true });
     if (key !== this.shown) {
-      this.source = p && this.drafts.has(this.app.sceneKey(p.entry, p.scene)) ? this.app.sceneKey(p.entry, p.scene) : null;
+      this.source = p && this.drafts.sources.has(this.app.sceneKey(p.entry, p.scene)) ? this.app.sceneKey(p.entry, p.scene) : null;
       this.scrolled = "";
       full = true;
     }
@@ -99,9 +103,9 @@ export class Inspector {
     );
   }
 
-  /** Whether story-file text was typed and not yet applied. */
+  /** Whether text typed in this panel waits unapplied. */
   drafting(): boolean {
-    return this.refused.size > 0 || [...this.drafts.values()].some((d) => d.text !== d.opened);
+    return this.drafts.pending();
   }
 
   private typing(): boolean {
@@ -150,7 +154,7 @@ export class Inspector {
     const preview = app.preview;
     if (app.broken.length > 0) this.pane.append(h("div", "error", `The story text has an error, so the preview keeps the last valid version:\n${app.analysis.errors.map(readable).join("\n")}`));
     else for (const err of app.analysis.errors) this.pane.append(h("div", "error", readable(err)));
-    const drafted = this.drafts.has(app.sceneKey(e, c));
+    const drafted = this.drafts.sources.has(app.sceneKey(e, c));
     const name = Object.assign(h("input", "scene-name"), { type: "text", value: c.title, title: drafted ? "Apply or cancel the story-file text before renaming" : "Scene name; a change saves at once", readOnly: !!preview || drafted });
     name.dataset["key"] = "name";
     name.addEventListener("change", () => void this.rename(e, c, name.value.trim(), name));
@@ -176,29 +180,14 @@ export class Inspector {
     }
 
     const key = app.sceneKey(e, c);
-    this.pane.append(this.noteField(key, "Note on this scene"));
+    for (const [k, d] of this.drafts.detached(app.analysis, e.id, (id) => this.itemAt(id))) this.pane.append(detachedBox(this.drafts, k, d, () => (app.renderTop(), this.render(true))));
+    this.pane.append(noteField(app, key, "Note on this scene"));
 
     if (this.source === key && !preview) return this.renderSource(e, c);
     if (c.steps.length === 0) this.pane.append(h("div", "hint", "This scene has no step of its own; its heading does not follow a pause. Use “Edit story-file text”."));
     c.steps.forEach((s, k) => this.pane.append(this.stepCard(e, c, s, k, !!preview)));
-    this.orphanNotes(e, c);
+    orphanNotes(app, this.pane, e, c, () => this.render(true));
     if (!preview) this.pane.append(put(h("div", "row"), h("span", "grow"), button("Edit story-file text", () => this.openSource(c), "", "Edit this scene as written in the story file, with its instructions")));
-  }
-
-  private noteField(key: string, placeholder: string, step?: string): HTMLElement {
-    const t = Object.assign(h("textarea", "note"), { value: this.app.note(key), placeholder, rows: 1 });
-    t.dataset["key"] = key;
-    const state = h("span", "note-state");
-    t.addEventListener("input", () => {
-      fit(t);
-      state.textContent = "";
-      this.app.setNote(key, t.value, step, () => {
-        state.textContent = "Saved";
-        this.app.render(false);
-      });
-    });
-    requestAnimationFrame(() => fit(t));
-    return put(h("div", "note-box"), t, state);
   }
 
   private stepCard(e: EntryInfo, c: SceneInfo, s: StepInfo, k: number, locked: boolean): HTMLElement {
@@ -232,79 +221,63 @@ export class Inspector {
       card.append(this.textField(e, c, id, item, locked));
     });
     if (chips) card.append(chips);
-    if (stepNote || this.openNotes.has(noteKey)) card.append(this.noteField(noteKey, `Note on step ${ref}`, no));
+    if (stepNote || this.openNotes.has(noteKey)) card.append(noteField(app, noteKey, `Note on step ${ref}`, no));
     return card;
-  }
-
-  /** Shows notes whose step or scene no longer exists, with ways to attach or delete them. */
-  private orphanNotes(e: EntryInfo, c: SceneInfo): void {
-    const app = this.app;
-    const key = app.sceneKey(e, c);
-    const here = c.steps.find((x) => x.index === app.pos.step) ?? c.steps[0];
-    const live = new Set(c.steps.map(anchorOf));
-    const box = (title: string, text: string, attach: [string, () => void], drop: () => void): HTMLElement =>
-      put(h("div", "orphan"), h("div", "hint", title), h("div", "", text), put(h("div", "row"), h("span", "grow"), button("Delete note", drop), button(attach[0], attach[1])));
-    for (const [anchor, note] of app.stepNotes(key)) {
-      if (live.has(anchor) || !here) continue;
-      const to = `${key}@${anchorOf(here)}`;
-      const at = `${e.scenes.indexOf(c) + 1}.${c.steps.indexOf(here) + 1}`;
-      this.pane.append(
-        box(`Note on a step whose opening changed (was ${note.step ?? "?"}, “${anchor}…”)`, note.text, [`Attach to ${at}`, () => (app.moveNote(`${key}@${anchor}`, to), this.render(true))], () => (app.setNote(`${key}@${anchor}`, ""), this.render(true))),
-      );
-    }
-    const ids = new Set(e.scenes.map((x) => x.id));
-    const gone = new Set(Object.keys(app.notes).flatMap((k) => (k.startsWith(`${e.id}/`) && !ids.has(k.slice(e.id.length + 1).split("@")[0]!) ? [k.slice(0, k.indexOf("@") < 0 ? k.length : k.indexOf("@"))] : [])));
-    for (const old of gone) {
-      const text = [app.note(old), ...app.stepNotes(old).map(([, n]) => `${n.step ?? "?"}: ${n.text}`)].filter(Boolean).join("\n");
-      this.pane.append(
-        box(`Notes on a scene that no longer exists (“${old.slice(e.id.length + 1)}”)`, text, ["Attach to this scene", () => (app.moveScene(old, key), this.render(true))], () => {
-          for (const k of Object.keys(app.notes)) if (k === old || k.startsWith(`${old}@`)) app.setNote(k, "");
-          this.render(true);
-        }),
-      );
-    }
   }
 
   /** Returns an item's current line range, or null while its file does not parse. */
   private range(e: EntryInfo, id: string): [number, number] | null {
     if (this.app.broken.includes(e.file)) return this.breaker?.key === id ? this.breaker.range : null;
-    const [step, i] = id.split("/").slice(1).map(Number);
-    const item = this.app.analysis.entries.find((x) => x.id === e.id)?.scenes.flatMap((c) => c.steps).find((s) => s.index === step)?.items[i!];
+    const item = this.itemAt(id);
     return item ? [item.lines[0], item.lines[1]] : null;
   }
 
+  /** Returns the item a field key `entry/step/item` names in the current analysis. */
+  private itemAt(id: string): Item | undefined {
+    const [entry, step, i] = id.split("/");
+    return this.app.analysis.entries
+      .find((x) => x.id === entry)
+      ?.scenes.flatMap((c) => c.steps)
+      .find((s) => s.index === Number(step))?.items[Number(i)];
+  }
+
   private textField(e: EntryInfo, c: SceneInfo, id: string, item: Item, locked: boolean): HTMLElement {
-    const t = Object.assign(h("textarea", "text-field"), { value: this.refused.get(id) ?? item.source.split("\n").map((l) => l.trim()).join("\n"), rows: 1, spellcheck: true, readOnly: locked });
+    const app = this.app;
+    const draft = this.drafts.field(id, item);
+    const t = Object.assign(h("textarea", "text-field"), { value: draft?.typed ?? shown(item), rows: 1, spellcheck: true, readOnly: locked });
     t.dataset["key"] = id;
     const note = h("div", "error");
-    const move = button("Edit as story-file text", () => this.moveToSource(e, c, id, t.value), "", "Open the scene's story-file text with this paragraph as typed");
-    const show = (text: string, movable = false): void => {
-      note.textContent = text;
-      note.hidden = text === "";
-      if (movable) note.append(" ", move);
+    const show = (reason: "structure" | "blocked" | null, error = ""): void => {
+      note.replaceChildren(reason === "structure" ? REFUSED : reason === "blocked" ? BLOCKED : error);
+      note.hidden = !reason && !error;
+      if (reason === "structure") note.append(" ", button("Edit as story-file text", () => this.moveToSource(e, c, id, t.value), "", "Open the scene's story-file text with this paragraph as typed"));
+      if (reason === "blocked") note.append(" ", button("Apply", () => t.dispatchEvent(new Event("input")), "", "Apply the text once the other error is fixed"));
     };
-    if (this.refused.has(id)) show(REFUSED, true);
-    else show("");
+    show(draft?.reason ?? null);
+    const hold = (reason: "structure" | "blocked"): void => {
+      const was = this.drafts.fields.get(id);
+      const kept = was && was.original === shown(item) ? was : { entry: e.id, scene: app.sceneKey(e, c), title: `${e.title} ${e.scenes.indexOf(c) + 1}`, original: shown(item), typed: "", reason };
+      this.drafts.fields.set(id, { ...kept, typed: t.value, reason });
+      app.renderTop();
+      show(reason);
+    };
     t.addEventListener("input", () => {
       fit(t);
       const lines = t.value.split("\n").map((l) => l.trimEnd());
-      if (lines.some((l) => STRUCTURE.test(l))) {
-        this.refused.set(id, t.value);
-        this.app.renderTop();
-        return show(REFUSED, true);
-      }
-      this.refused.delete(id);
+      if (lines.some((l) => STRUCTURE.test(l))) return hold("structure");
       const range = this.range(e, id);
-      if (!range) return show("Another field has an error; fix it first.");
+      if (!range) return hold("blocked");
+      this.drafts.fields.delete(id);
       const before = this.anchorAt(e, id);
       this.typed = true;
-      this.app.edit(e.file, splice(this.app.work[e.file] ?? "", range, lines), id);
+      app.edit(e.file, splice(app.work[e.file] ?? "", range, lines), id);
       this.typed = false;
       const after = this.anchorAt(e, id);
-      if (before && after && before !== after) this.app.moveNote(`${this.app.sceneKey(e, c)}@${before}`, `${this.app.sceneKey(e, c)}@${after}`);
-      const broken = this.app.broken.includes(e.file);
+      if (before && after && before !== after) app.moveNote(`${app.sceneKey(e, c)}@${before}`, `${app.sceneKey(e, c)}@${after}`);
+      const broken = app.broken.includes(e.file);
       this.breaker = broken ? { key: id, range: [range[0], range[0] + lines.length] } : null;
-      show(broken ? `Not shown in the preview yet: ${this.app.analysis.errors.map(readable).join("; ")}` : "");
+      show(null, broken ? `Not shown in the preview yet: ${app.analysis.errors.map(readable).join("; ")}` : "");
+      app.renderTop();
     });
     requestAnimationFrame(() => fit(t));
     return put(h("div", "field"), t, note);
@@ -323,12 +296,13 @@ export class Inspector {
     const range = this.range(e, id);
     if (!range) return toast("Fix the error in the story text first");
     const text = this.app.sceneText(e, c);
-    const at = range[0] - c.lines[0];
     const lines = text.split("\n");
-    lines.splice(at, range[1] - range[0], ...typed.split("\n"));
-    this.drafts.set(this.app.sceneKey(e, c), { opened: text, text: lines.join("\n") });
-    this.refused.delete(id);
-    this.source = this.app.sceneKey(e, c);
+    lines.splice(range[0] - c.lines[0], range[1] - range[0], ...typed.split("\n"));
+    const key = this.app.sceneKey(e, c);
+    if (this.drafts.sources.has(key)) return toast("Apply or cancel the open story-file text first");
+    this.drafts.sources.set(key, { entry: e.id, scene: key, title: `${e.title} ${e.scenes.indexOf(c) + 1}`, opened: text, text: lines.join("\n") });
+    this.drafts.fields.delete(id);
+    this.source = key;
     this.render(true);
   }
 
@@ -382,7 +356,7 @@ export class Inspector {
     if (!p) return;
     const key = this.app.sceneKey(p.entry, c);
     const text = this.app.sceneText(p.entry, c);
-    if (!this.drafts.has(key)) this.drafts.set(key, { opened: text, text });
+    if (!this.drafts.sources.has(key)) this.drafts.sources.set(key, { entry: p.entry.id, scene: key, title: `${p.entry.title} ${p.entry.scenes.indexOf(c) + 1}`, opened: text, text });
     this.source = key;
     this.render(true);
   }
@@ -390,7 +364,7 @@ export class Inspector {
   private renderSource(e: EntryInfo, c: SceneInfo): void {
     const app = this.app;
     const key = app.sceneKey(e, c);
-    const draft = this.drafts.get(key)!;
+    const draft = this.drafts.sources.get(key)!;
     const t = Object.assign(h("textarea", "source"), { value: draft.text, spellcheck: false });
     t.dataset["key"] = "source";
     t.addEventListener("input", () => (draft.text = t.value));
@@ -401,7 +375,7 @@ export class Inspector {
       note.textContent = text;
     };
     const close = (): void => {
-      this.drafts.delete(key);
+      this.drafts.sources.delete(key);
       this.source = null;
     };
     const apply = (): void => {
