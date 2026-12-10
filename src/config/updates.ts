@@ -12,6 +12,7 @@ export const UPDATES: readonly { readonly version: string; readonly date: string
       "Move Pieces to a header chip",
       "Compact the puzzle card",
       "Enlarge the portal sign",
+      "Drop the base rule text from Duels",
       "Add Booster upgrade presets with buy order and total cost",
       "Mark an affordable Incrementy upgrade or Manifold with a dot",
       "Ask for a typed phrase before a hard reset",
