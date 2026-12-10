@@ -442,7 +442,8 @@ export class App extends Proposing {
 
   private async versions(): Promise<void> {
     const lists = await Promise.all(FILE_NAMES.map(async (f) => [f, await server.history(f).catch(() => [])] as const));
-    this.openPop((pop) => versionsPop(this, pop, lists, () => this.closePop()));
+    const tunes = await server.history("story.ts").catch(() => []);
+    this.openPop((pop) => versionsPop(this, pop, lists, tunes, () => this.closePop()));
   }
 
   private help(): void {

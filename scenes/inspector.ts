@@ -205,7 +205,7 @@ export class Inspector {
     if (c.steps.length === 0) this.pane.append(h("div", "hint", "This scene has no step of its own; its heading does not follow a pause. Use “Edit story-file text”."));
     c.steps.forEach((s, k) => this.pane.append(this.stepCard(e, c, s, k, !!preview)));
     if (!preview) orphanNotes(app, this.pane, e, c, () => this.render(true));
-    if (!preview) this.pane.append(put(h("div", "row"), h("span", "grow"), button("Edit story-file text", () => this.openSource(c), "", "Edit this scene as written in the story file, with its instructions")));
+    if (!preview) this.pane.append(put(h("div", "row"), h("span", "grow"), button("Edit story-file text", () => this.openSource(e, c), "", "Edit this scene as written in the story file, with its instructions")));
   }
 
   private stepCard(e: EntryInfo, c: SceneInfo, s: StepInfo, k: number, locked: boolean): HTMLElement {
@@ -349,12 +349,18 @@ export class Inspector {
   }
 
   /** Opens the scene's story-file text with a field's paragraph replaced by text the field refused. */
+  /** Returns a scene as the current analysis has it, found by id. */
+  private current(e: EntryInfo, c: SceneInfo): SceneInfo | undefined {
+    return this.app.broken.includes(e.file) ? undefined : this.app.analysis.entries.find((x) => x.id === e.id)?.scenes.find((x) => x.id === c.id);
+  }
+
   private moveToSource(e: EntryInfo, c: SceneInfo, id: string, typed: string, draftId: string | null): void {
     const range = this.range(e, id);
-    if (!range) return toast("Fix the error in the story text first");
-    const text = this.app.sceneText(e, c);
+    const now = this.current(e, c);
+    if (!range || !now) return toast("Fix the error in the story text first");
+    const text = this.app.sceneText(e, now);
     const lines = text.split("\n");
-    lines.splice(range[0] - c.lines[0], range[1] - range[0], ...typed.split("\n"));
+    lines.splice(range[0] - now.lines[0], range[1] - range[0], ...typed.split("\n"));
     const key = this.app.sceneKey(e, c);
     if (this.drafts.sources.has(key)) return toast("Apply or cancel the open story-file text first");
     this.drafts.sources.set(key, { entry: e.id, scene: key, title: `${e.title} ${e.scenes.indexOf(c) + 1}`, opened: text, text: lines.join("\n") });
@@ -416,12 +422,12 @@ export class Inspector {
     return chip;
   }
 
-  private openSource(c: SceneInfo): void {
-    const p = this.app.place();
-    if (!p) return;
-    const key = this.app.sceneKey(p.entry, c);
-    const text = this.app.sceneText(p.entry, c);
-    if (!this.drafts.sources.has(key)) this.drafts.sources.set(key, { entry: p.entry.id, scene: key, title: `${p.entry.title} ${p.entry.scenes.indexOf(c) + 1}`, opened: text, text });
+  private openSource(e: EntryInfo, c: SceneInfo): void {
+    const now = this.current(e, c);
+    if (!now) return toast("Fix the error in the story text first");
+    const key = this.app.sceneKey(e, now);
+    const text = this.app.sceneText(e, now);
+    if (!this.drafts.sources.has(key)) this.drafts.sources.set(key, { entry: e.id, scene: key, title: `${e.title} ${e.scenes.indexOf(c) + 1}`, opened: text, text });
     this.source = key;
     this.render(true);
   }

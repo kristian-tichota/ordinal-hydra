@@ -3,7 +3,7 @@ import { ago, button, h, put, toast } from "./dom";
 import type { App } from "./main";
 import { server } from "./store";
 import { comparable, slice } from "./text";
-import { GROUPS, MODULE_NAMES } from "./tunables";
+import { GROUPS, MODULE_NAMES, readTunables } from "./tunables";
 
 /** Shows the step reference, the scene, and the save state in the top bar. */
 export function renderTop(app: App, where: HTMLElement, saveState: HTMLElement): void {
@@ -115,11 +115,37 @@ function differs(app: App, f: FileName, text: string): string[] {
       if (!was || comparable(slice(text, was.lines)) !== app.savedText(e.id, c.id)) out.add(c.title);
     }
   }
+  for (const e of old.entries.filter((x) => x.file === f)) for (const c of e.scenes) if (app.savedText(e.id, c.id) === null) out.add(`${c.title} (not in the saved file)`);
   return [...out];
 }
 
+/** Lists saved parameter versions with their differences; Use loads one as unsaved values. */
+function tunesPop(app: App, pop: HTMLElement, list: readonly Version[], close: () => void): void {
+  pop.append(h("h3", "", "Parameters"));
+  if (list.length === 0) pop.append(h("div", "hint", "No earlier versions yet."));
+  for (const v of list.slice(0, 30)) {
+    const what = h("span", "hint", "…");
+    const use = button("Use", () => undefined, "", "Load these values as unsaved parameters");
+    use.disabled = true;
+    pop.append(put(h("div", "version"), put(h("span", ""), `In use until ${new Date(v.time).toLocaleString()} · ${ago(v.time)}`, h("br"), what), use));
+    void server.version("story.ts", v.id).then((source) => {
+      const old = readTunables(source);
+      const diff = GROUPS.flatMap((g) => g.knobs).filter((k) => old[k.object]?.[k.key] !== undefined && old[k.object]![k.key] !== app.savedTune[k.object]?.[k.key]);
+      what.textContent = diff.length === 0 ? "Same values as saved" : `Differs in ${diff.map((k) => `${k.label} (${app.savedTune[k.object]?.[k.key]} → ${old[k.object]![k.key]})`).join(", ")}`;
+      use.disabled = diff.length === 0;
+      use.onclick = (): void => {
+        for (const k of diff) app.tune(k.object, k.key, old[k.object]![k.key]!);
+        close();
+        app.replay();
+        app.render();
+        toast("Loaded the earlier parameter values as unsaved");
+      };
+    });
+  }
+}
+
 /** Lists saved versions with the scenes they word differently; Load puts one into the editor. */
-export function versionsPop(app: App, pop: HTMLElement, lists: readonly (readonly [FileName, Version[]])[], close: () => void): void {
+export function versionsPop(app: App, pop: HTMLElement, lists: readonly (readonly [FileName, Version[]])[], tunes: readonly Version[], close: () => void): void {
   pop.append(h("div", "hint", "Each save keeps the version it replaces. Load plays a version in the preview as unsaved edits; Save keeps it, Ctrl+Z takes it back. Unsaved edits are saved first."));
   for (const [f, list] of lists) {
     if (app.base[f] === null) continue;
@@ -155,6 +181,7 @@ export function versionsPop(app: App, pop: HTMLElement, lists: readonly (readonl
       pop.append(row);
     });
   }
+  tunesPop(app, pop, tunes, close);
 }
 
 /** Lists the keys and explains step references and parameters. */

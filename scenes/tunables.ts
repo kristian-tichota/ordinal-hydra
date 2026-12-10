@@ -103,3 +103,14 @@ export const GROUPS: readonly KnobGroup[] = [
     ],
   },
 ];
+
+/** Reads the numeric tunables of every `export const NAME = { … } as const;` block of a source. */
+export function readTunables(source: string): Record<string, Record<string, number>> {
+  const out: Record<string, Record<string, number>> = {};
+  for (const m of source.matchAll(/^export const (\w+) = \{\n([\s\S]*?)^\} as const;/gm)) {
+    const values: Record<string, number> = {};
+    for (const l of m[2]!.matchAll(/^ {2}(\w+): (-?[\d.]+(?:e[+-]?\d+)?),$/gim)) values[l[1]!] = Number(l[2]);
+    out[m[1]!] = values;
+  }
+  return out;
+}
