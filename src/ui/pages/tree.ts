@@ -6,7 +6,7 @@ import { type Confirm, type Guarded, RUN_RESET } from "../confirm";
 import type { Box, Game } from "../contract";
 import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText, setTextOf } from "../dom";
 import { type Amount, ICON, appleCost, challengeName, duration, fmt, glyphSvg, prose, shortHtml, times } from "../format";
-import { type View, faint, glyphed, line, section } from "../kit";
+import { type View, faint, line, section } from "../kit";
 import type { Page } from "../tabs";
 import type { Warning } from "../warning";
 
@@ -254,11 +254,10 @@ function updateNode(s: State, n: Node): void {
   setHtmlOf(price, p.apples * PRICE_KEY + p.lemmas, priceHtml);
 }
 
-/** Creates the Tree tab: Pieces, the root, and live route states beside the staged tree. */
+/** Creates the Tree tab: the root and live route states beside the staged tree. */
 export function treePage(game: Game, confirm: Confirm, warn: Warning, viewport: () => Box): Page {
   const root = h("section", "page");
   const head = section(root, "Tree");
-  const points = glyphed(line(head.box, "Pieces"), ICON.lemmas).value;
   const rootView = rootRow(game, head.box);
   const routeLines = ROUTES.map((spec) => faint(line(head.box, spec.name)));
   const { stage, svg, labels, tip } = treeShell();
@@ -352,7 +351,6 @@ export function treePage(game: Game, confirm: Confirm, warn: Warning, viewport: 
       tip.hidden = true;
     },
     update: (s) => {
-      setTextOf(points, Math.max(0, lemmas(s)), String);
       rootView.update(s);
       routeLines.forEach((row, r) => {
         const state = routeState(s, r);

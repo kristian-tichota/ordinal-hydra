@@ -165,6 +165,7 @@ export const fnCost = priced(ICON.functions);
 export const omegaCost = priced(ICON.alephOmega);
 export const laurelCost = (n: number): string => ICON.laurels + n;
 export const appleCost = (n: number): string => ICON.apples + n;
+export const lemmaCost = (n: number): string => ICON.lemmas + n;
 
 /** Formats an Arena goal compactly as HTML. */
 export function goalHtml(goal: TierGoal): string {
