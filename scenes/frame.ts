@@ -28,9 +28,10 @@ async function boot(): Promise<void> {
   window.addEventListener(
     "keydown",
     (e) => {
-      const save = (e.ctrlKey || e.metaKey) && e.code === "KeyS";
-      const tool = save ? "Save" : e.key === "?" ? "Help" : full && e.key === "Escape" ? "ExitFull" : e.code;
-      if (!save && (e.ctrlKey || e.metaKey || e.altKey || !(TOOL_KEYS.includes(tool) || tool !== e.code))) return;
+      const mod = e.ctrlKey || e.metaKey;
+      const save = mod && (e.code === "KeyS" || e.code === "KeyZ");
+      const tool = save ? (e.code === "KeyS" ? "Save" : "Undo") : e.key === "?" ? "Help" : full && e.key === "Escape" ? "ExitFull" : e.code;
+      if (!save && (mod || e.altKey || !(TOOL_KEYS.includes(tool) || tool !== e.code))) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       onKey(tool, e.shiftKey);
@@ -116,6 +117,7 @@ async function boot(): Promise<void> {
       sound.setLevel(0);
       player.halt();
       player.play(found);
+      const stop = playing ? target - 1 : target;
       let answered = 0;
       let waited = 0;
       let t0 = performance.now();
@@ -126,9 +128,9 @@ async function boot(): Promise<void> {
         }
         return mine === token;
       };
-      while (target > 0 && player.active) {
+      while (stop >= 0 && player.active) {
         if (player.pause !== null && waited >= READ_S) {
-          if (answered === target - 1 || !player.answer()) break;
+          if (answered === stop || !player.answer()) break;
           answered++;
           waited = 0;
         } else {
@@ -137,7 +139,7 @@ async function boot(): Promise<void> {
         }
         if (!(await pace())) return;
       }
-      for (let t = 0; target > 0 && t < SETTLE_S; t += DT) {
+      for (let t = 0; stop >= 0 && t < SETTLE_S; t += DT) {
         player.update(DT, Number.NaN, Number.NaN);
         if (!(await pace())) return;
       }
@@ -150,7 +152,7 @@ async function boot(): Promise<void> {
       }
       seeking = false;
       sound.setLevel(soundOn ? SOUND_LEVEL : 0);
-      landing = target > 0 && player.pause !== null;
+      landing = playing && target > 0 && player.pause !== null;
       landTo = target;
       settleLanding();
     },

@@ -43,7 +43,7 @@ export function renderList(app: App, list: HTMLElement): void {
       const tick = button("✓", () => void app.inspector.settle(e, c, !c.settled), `settle${c.settled ? " yes" : ""}`, c.settled ? "Settled; click to reopen" : "Open; click to mark settled");
       const marks = h("span", "scene-marks");
       if (app.changed(e, c)) put(marks, Object.assign(h("span", "dot"), { title: "Changed since last viewed" }));
-      if (app.notes[app.sceneKey(e, c)]?.text || Object.keys(app.notes[app.sceneKey(e, c)]?.steps ?? {}).length > 0) put(marks, Object.assign(h("span", "", "✎"), { title: "Has notes" }));
+      if (app.note(app.sceneKey(e, c)) || app.stepNotes(app.sceneKey(e, c)).length > 0) put(marks, Object.assign(h("span", "", "✎"), { title: "Has notes" }));
       const props = app.proposals.filter((x) => x.entry === e.id && x.scene === c.id).length;
       if (props > 0) put(marks, Object.assign(h("span", "count-badge", String(props)), { title: `${props} proposal${props > 1 ? "s" : ""} for this scene` }));
       if (c.modules.length > 0) put(marks, Object.assign(h("span", "mark-prog", "◆"), { title: `Programmatic: ${c.modules.map((m) => MODULE_NAMES[m]).join(", ")}` }));

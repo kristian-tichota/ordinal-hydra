@@ -40,7 +40,7 @@ interface Scene {
   pointer: Pointer;
 }
 
-/** Creates the Pixi application on the stage element; null, with a note shown, when WebGL is missing. */
+/** Creates the Pixi application on the stage; null, with a note, without WebGL. */
 export async function createApp(): Promise<Application | null> {
   const app = new Application();
   const host = document.getElementById("stage")!;

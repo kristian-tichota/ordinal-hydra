@@ -110,7 +110,7 @@ export class App extends Workspace {
       if (to.entry !== at.entry || to.step !== at.step) this.go(to.entry, to.step);
     });
     window.addEventListener("beforeunload", (e) => {
-      if (this.dirty()) e.preventDefault();
+      if (this.dirty() || this.inspector.drafting()) e.preventDefault();
     });
     window.addEventListener("pagehide", () => {
       void this.flush("notes", true);
@@ -168,7 +168,7 @@ export class App extends Workspace {
     this.reanalyze();
     this.reanalyzeSaved();
     if (!this.pos.entry) this.fromHash();
-    this.initSeen();
+    this.initSeen(Object.keys(this.seen).length === 0);
     this.render();
     this.seek();
   }
@@ -184,6 +184,7 @@ export class App extends Workspace {
     else if (code === "BracketLeft" || code === "BracketRight") this.setSpeed(SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, SPEEDS.indexOf(this.speed) + (code === "BracketLeft" ? -1 : 1)))]!);
     else if (code === "Save") void this.save();
     else if (code === "Help") this.help();
+    else if (code === "Undo" && !this.undo()) toast("Nothing to undo");
     else if (code === "ExitFull") this.setFull(false);
   }
 

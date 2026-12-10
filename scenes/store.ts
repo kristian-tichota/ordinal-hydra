@@ -1,18 +1,13 @@
 import type { Change, FileName, Files, Proposal, Version } from "./bridge";
 
-export interface StepNote {
+/** A note on a scene (key `entry/scene`) or on a step (key `entry/scene@first words`). */
+export interface Note {
   readonly text: string;
-  /** Step reference when the note was written, such as "8.3". */
-  readonly step: string;
+  /** Step reference when a step note was written, such as "8.3". */
+  readonly step?: string;
 }
 
-export interface SceneNote {
-  text?: string;
-  /** Step notes keyed by the first words of the step's text. */
-  steps?: Record<string, StepNote>;
-}
-
-export type Notes = Record<string, SceneNote>;
+export type Notes = Record<string, Note>;
 export type Seen = Record<string, string>;
 
 const BASE = "/__scenes/";

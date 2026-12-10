@@ -337,7 +337,7 @@ export class HydraScene {
     return this.hydra !== null && this.cut(standardHead(this.hydra));
   }
 
-  /** Cuts the head a reader takes on an awaited cut, as `readerHead` picks it; false when none is allowed. */
+  /** Cuts the head `readerHead` picks for an awaited cut; false when none is allowed. */
   cutReader(aim: Aim): boolean {
     return this.hydra !== null && this.cut(readerHead(this.hydra, aim, this.markLeaf));
   }
