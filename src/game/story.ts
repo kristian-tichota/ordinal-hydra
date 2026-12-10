@@ -152,7 +152,9 @@ export function storySteps(e: StoryEntry): number[] {
     else if (b.kind === "wait" && b.until !== "battle") pause = true;
     if (!pause) return;
     answered = true;
-    if (i + 1 < e.beats.length) out.push(i + 1);
+    let next = i + 1;
+    while (e.beats[next]?.kind === "break") next++;
+    if (next < e.beats.length) out.push(next);
   });
   return out;
 }
