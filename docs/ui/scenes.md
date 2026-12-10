@@ -19,10 +19,10 @@ Standard steps use only the directives over the game's hydra renderer. Programma
 
 ## Editing
 
-- Text fields change wording only; blank lines, directives, and headings go through "Edit story-file text". A chip or an edit that breaks the manuscript is refused or shown as an error, and the preview keeps the last valid version.
+- Text fields change wording only; text with blank lines, directives, or headings stays unsaved in the field until moved into "Edit story-file text". Save refuses while such text waits. A chip or an edit that breaks the manuscript is refused or shown as an error, and the preview keeps the last valid version.
 - Renaming a scene and toggling its settled mark save at once.
 - Save writes `src/config/story.md` and `src/config/story.local.md`. When a file changed on disk while it had unsaved edits, Save asks before it overwrites the disk version.
 
 ## Local Data
 
-The git-ignored directory `.scenes/` holds `history/` (the version each save replaced; Versions loads one back as unsaved edits), `notes.json` (scene notes and step notes keyed by the step's first words), `seen.json`, `proposals/<entry>/<scene>/<name>.md` (a scene's text; Adopt writes it into the story file), and `archive/` (adopted and dismissed proposals). Open tool pages follow each other's saves.
+The git-ignored directory `.scenes/` holds `history/` (the version each save replaced; Versions loads one back as unsaved edits), `notes.json` (scene notes, and step notes keyed by the step's first words; notes whose step or scene changed show with Attach and Delete), `seen.json`, `proposals/<entry>/<scene>/<name>.md` (a scene's text; Adopt writes it into the story file), and `archive/` (adopted and dismissed proposals). Open tool pages follow each other's saves.

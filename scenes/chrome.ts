@@ -168,6 +168,7 @@ export function helpPop(pop: HTMLElement): void {
     ["F", "Full view at game size"],
     ["L", "Fold or unfold the scene list"],
     ["Ctrl S", "Save"],
+    ["Ctrl Z", "Undo the last edit made here (outside text fields)"],
     ["Esc", "Inside the preview: Skip, as in the game"],
   ];
   for (const [k, v] of rows) put(keys, h("kbd", "", k), h("span", "", v));

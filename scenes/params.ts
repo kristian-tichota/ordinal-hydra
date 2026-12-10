@@ -55,8 +55,9 @@ function knob(app: App, k: Knob): HTMLElement {
   range.setAttribute("aria-label", k.label);
   const num = Object.assign(h("input"), { type: "number", step: String(k.step), value: String(value) });
   num.setAttribute("aria-label", k.label);
-  const set = (v: number, replay: boolean): void => {
-    if (!Number.isFinite(v)) return;
+  const set = (raw: number, replay: boolean): void => {
+    if (!Number.isFinite(raw)) return;
+    const v = Math.min(k.max, Math.max(k.min, raw));
     range.value = num.value = String(v);
     app.tune(k.object, k.key, v);
     mark(v);

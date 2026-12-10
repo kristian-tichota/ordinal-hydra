@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, s
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { normalizePath, type Plugin } from "vite";
-import { type Change, FILE_NAMES, type Proposal, type Version } from "./bridge";
+import { type Change, FILE_NAMES, type Proposal, type Version } from "./bridge.ts";
 
 export const STORY_FILES: Readonly<Record<string, string>> = Object.fromEntries(FILE_NAMES.map((f) => [f, `src/config/${f}`]));
 const TUNABLES = "src/config/story.ts";
@@ -170,6 +170,8 @@ export default function scenes(): Plugin {
   const own = new OwnWrites();
   const clients = new Set<ServerResponse>();
   const pending = new Set<string>();
+  /** Last text of each story file seen here, kept in history when an outside edit replaces it. */
+  const known = new Map<string, string | null>();
   const at = (...parts: string[]): string => normalizePath(path.join(root, ...parts));
   const data = (): string => at(DATA);
 
@@ -223,6 +225,7 @@ export default function scenes(): Plugin {
     if (disk !== text) {
       if (disk !== null) snapshot(historyDir(file as string), disk);
       write(target, text);
+      known.set(target, text);
       emit({ kind: "files", file: file as string, client: client(req) });
     }
     json(res, 200, { ok: true });
@@ -317,11 +320,18 @@ export default function scenes(): Plugin {
     },
     configureServer(server) {
       const stories = new Map(Object.entries(STORY_FILES).map(([name, rel]) => [at(rel), name]));
+      for (const file of stories.keys()) known.set(file, readText(file));
       server.watcher.on("all", (kind, raw) => {
         const file = normalizePath(raw);
         if ((kind !== "add" && kind !== "change" && kind !== "unlink") || own.has(file)) return;
         const story = stories.get(file);
-        if (story) emit({ kind: "files", file: story });
+        if (story) {
+          const was = known.get(file);
+          const now = readText(file);
+          if (was && now !== was) snapshot(historyDir(story), was);
+          known.set(file, now);
+          emit({ kind: "files", file: story });
+        }
         else if (file.startsWith(`${at(DATA, "proposals")}/`)) emit({ kind: "proposals" });
         else if (file === at(DATA, "notes.json")) emit({ kind: "notes" });
       });
