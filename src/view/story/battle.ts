@@ -44,6 +44,11 @@ export class StoryStage extends HydraScene {
     if (!on) this.duel.stopped = false;
   }
 
+  /** Ends the running battle's beats at once, showing its final counter. */
+  skip(): void {
+    this.duel.skip();
+  }
+
   /** Stops the battle when a beat reaches mark, or runs to completion for null. */
   stopAt(mark: BattleMark | null): void {
     this.duel.stopped = false;
