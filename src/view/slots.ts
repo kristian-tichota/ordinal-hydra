@@ -100,6 +100,8 @@ export class Slots {
   private readonly candParent = new Int16Array(VIEW.maxNodes);
   private readonly candFresh = new Uint8Array(VIEW.maxNodes);
   private readonly targetAt = new Uint32Array(SLOTS);
+  private readonly firstKid = new Int16Array(SLOTS);
+  private readonly nextKid = new Int16Array(SLOTS);
   private readonly twins = new Twins();
   private readonly free = new Int16Array(SLOTS);
   private freeTop = SLOTS;
@@ -180,9 +182,9 @@ export class Slots {
       this.restRadius[s] = 0;
     }
     this.twins.queue(this, buf, stamp);
+    this.index();
     if (fuse) this.fuse(buf, stamp);
     this.twins.record(this, buf);
-    this.index();
   }
 
   /** Sends each removed subtree into the tip of the nearest new or grown node. */
@@ -271,23 +273,44 @@ export class Slots {
     }
   }
 
-  /** Lets removed nodes without an aim follow their nearest aimed removed ancestor. */
+  /** Maps each dying child of a fusing node to the nearest live front child of its parent's target. */
   private inheritAims(stamp: number): void {
-    const { parent, died, into, fusing } = this;
-    for (let s = 0; s < SLOTS; s++) {
+    const { state, parent, died, into, intoKey, fusing, key, recede, x, y, restX, restY, firstKid, nextKid } = this;
+    firstKid.fill(-1, 0, this.extent);
+    for (let n = this.orderCount - 1; n >= 0; n--) {
+      const s = this.order[n];
+      const p = parent[s];
+      if (state[s] !== LIVE || recede[s] > 0 || p < 0) continue;
+      nextKid[s] = firstKid[p];
+      firstKid[p] = s;
+    }
+    for (let n = 0; n < this.orderCount; n++) {
+      const s = this.order[n];
       if (died[s] !== stamp || into[s] >= 0) continue;
-      let a = parent[s];
-      while (a >= 0 && died[a] === stamp && into[a] < 0) a = parent[a];
-      if (a < 0 || died[a] !== stamp || fusing[a] >= MERGE) continue;
-      into[s] = into[a];
-      this.intoKey[s] = this.intoKey[a];
-      fusing[s] = fusing[a];
+      const p = parent[s];
+      if (p < 0 || died[p] !== stamp || into[p] < 0 || fusing[p] >= MERGE) continue;
+      const tp = into[p];
+      let best = -1;
+      let bestD2 = Infinity;
+      for (let c = firstKid[tp]; c >= 0; c = nextKid[c]) {
+        const dx = restX[c] - x[s];
+        const dy = restY[c] - y[s];
+        const d2 = dx * dx + dy * dy;
+        if (d2 < bestD2) {
+          bestD2 = d2;
+          best = c;
+        }
+      }
+      const t = best >= 0 ? best : tp;
+      into[s] = t;
+      intoKey[s] = key[t];
+      fusing[s] = fusing[p];
     }
   }
 
   /** Starts each new node where the removed nodes fusing into it gather. */
   private startFresh(buf: TreeBuf, stamp: number): void {
-    const { parent, depth, born, died, into, x, y, restLen } = this;
+    const { parent, depth, born, died, into, recede, x, y, restLen } = this;
     for (let i = 1; i < buf.count; i++) {
       const t = this.slotOf[i];
       const pt = t < 0 ? -1 : parent[t];
@@ -295,21 +318,30 @@ export class Slots {
       let n = 0;
       let cx = 0;
       let cy = 0;
+      let rn = 0;
+      let rcx = 0;
+      let rcy = 0;
       const dt = depth[t];
       for (let s = 0; s < SLOTS; s++) {
-        if (died[s] !== stamp || into[s] < 0) continue;
+        if (died[s] !== stamp || into[s] < 0 || depth[s] !== dt) continue;
         let u = into[s];
         while (u !== t && depth[u] > dt && parent[u] >= 0) u = parent[u];
         if (u !== t) continue;
-        n++;
-        cx += x[s];
-        cy += y[s];
+        if (recede[s] === 0) {
+          n++;
+          cx += x[s];
+          cy += y[s];
+        } else {
+          rn++;
+          rcx += x[s];
+          rcy += y[s];
+        }
       }
-      if (n === 0) continue;
-      const dx = cx / n - x[pt];
-      const dy = cy / n - y[pt];
+      if (n === 0 && rn === 0) continue;
+      const dx = (n > 0 ? cx / n : rcx / rn) - x[pt];
+      const dy = (n > 0 ? cy / n : rcy / rn) - y[pt];
       const rawLen = Math.sqrt(dx * dx + dy * dy);
-      const startLen = Math.max(restLen[t] * 0.35, Math.min(restLen[t] * 1.25, rawLen));
+      const startLen = Math.max(restLen[t] * 0.75, Math.min(restLen[t] * 1.15, rawLen));
       this.fresh[t] = 0;
       this.bend[t] = Math.atan2(dx, -dy) - this.turn[pt];
       this.vbend[t] = 0;

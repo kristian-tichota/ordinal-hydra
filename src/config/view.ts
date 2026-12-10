@@ -36,13 +36,13 @@ export const VIEW = {
   /** Most drawn ends all receding copies of one run carry, past a single copy. */
   queueEnds: 8,
   /** Scale of each receding copy relative to the one before it. */
-  queueScale: 0.6,
+  queueScale: 0.7,
   /** Turn in radians toward the fan's outside at the queue's vanishing point. */
   queueTurn: 0.9,
   /** Neck length fraction at the queue's vanishing point. */
-  queueReach: 0.4,
+  queueReach: 0.55,
   /** Extra fan angle a queued front reserves, as a fraction of its own span. */
-  queueRoom: 0.6,
+  queueRoom: 0.25,
   simHz: 60,
   hudHz: 12,
   /** Seconds between hydra rebuilds from the Incrementyverse ordinal. */

@@ -5,7 +5,7 @@ import type { TreeBuf } from "./tree";
 const DIED = 0;
 const KEPT = 1;
 const BORN = 2;
-const SWELL = 9;
+const SWELL = 2.2;
 
 /** Pairs the copies of a run across rebuilds: folds slide onto the copy that stays, splits start on it. */
 export class Twins {
@@ -134,7 +134,9 @@ export class Twins {
       this.swelled[fs] = stamp;
       for (let j = f; j === f || (j < buf.count && buf.depth[j] > buf.depth[f]); j++) {
         const k = slotOf[j];
-        if (k >= 0 && born[k] !== stamp) growth[k] += SWELL * restRadius[k];
+        if (k < 0 || born[k] === stamp || slots.radius[k] > restRadius[k] * 1.04) continue;
+        const pulse = SWELL * restRadius[k];
+        if (growth[k] < pulse) growth[k] = pulse;
       }
     }
   }

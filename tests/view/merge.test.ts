@@ -285,7 +285,8 @@ describe("fold merges", () => {
     expect(Math.abs(slots.growth[copy])).toBeLessThan(1);
     let peak = 0;
     step(30, () => (peak = Math.max(peak, slots.radius[tip] / slots.restRadius[tip])));
-    expect(peak).toBeGreaterThan(1.15);
+    expect(peak).toBeGreaterThan(1.05);
+    expect(peak).toBeLessThan(1.15);
     expect(slots.radius[tip] / slots.restRadius[tip]).toBeLessThan(1.05);
   });
 
@@ -513,5 +514,48 @@ describe("fold merges", () => {
     });
     expect(maxJump).toBeLessThan(15);
     expect(slots.state[child]).toBe(FREE);
+  });
+
+  it("merges dying child heads upward into target heads instead of retracting them into knots", () => {
+    const BEFORE: Node[] = [
+      [0, 10, -80, -100],
+      [1, 11, -110, -190],
+      [1, 12, -50, -190],
+      [0, 20, 80, -100],
+      [4, 21, 50, -190],
+      [4, 22, 110, -190],
+    ];
+    const AFTER: Node[] = [
+      [0, 30, 0, -100],
+      [1, 31, -40, -190],
+      [1, 32, 0, -190],
+      [1, 33, 40, -190],
+    ];
+    const { buf, slots, step, slot } = setup(BEFORE);
+    fill(buf, AFTER);
+    slots.match(buf, true);
+    const dyingHeads = [11, 12, 21, 22].map((k) => slot(k, DYING));
+    const targetHeads = new Set([31, 32, 33].map((k) => slot(k)));
+    for (const h of dyingHeads) expect(targetHeads.has(slots.into[h])).toBe(true);
+    let minLen = Infinity;
+    step(25, () => {
+      for (const h of dyingHeads) if (slots.state[h] === DYING) minLen = Math.min(minLen, slots.len[h]);
+    });
+    expect(minLen).toBeGreaterThan(45);
+  });
+
+  it("keeps front copies at normal size regardless of copy count on a spread hydra", () => {
+    const one = Object.assign(new TreeBuf(), { spread: true });
+    const many = Object.assign(new TreeBuf(), { spread: true });
+    buildNumber(one, 10, 0, 10);
+    buildNumber(many, 90, 0, 10, 1);
+    const frontHead = (b: TreeBuf) => {
+      for (let i = 1; i < b.count; i++) if (b.mirror[i] < 0 && b.kids[i] === 0) return [b.radius[i], b.thick[i]];
+      return [0, 0];
+    };
+    const [r1, t1] = frontHead(one);
+    const [rMany, tMany] = frontHead(many);
+    expect(rMany).toBeCloseTo(r1, 4);
+    expect(tMany).toBeCloseTo(t1, 4);
   });
 });
