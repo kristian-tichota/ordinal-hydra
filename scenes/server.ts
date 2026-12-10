@@ -129,7 +129,7 @@ export function archiveProposal(data: string, entry: string, scene: string, name
   return to;
 }
 
-/** Moves every proposal of a scene to another scene id, keeping files whose names are taken. */
+/** Moves a scene's proposals to another scene id, skipping names already taken. */
 export function moveProposals(data: string, entry: string, from: string, to: string): void {
   if (![entry, from, to].every(isSegment)) throw new HttpError(400, "bad proposal path");
   const src = path.join(data, "proposals", entry, from);

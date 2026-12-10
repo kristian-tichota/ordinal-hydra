@@ -8,14 +8,15 @@ const ANCHOR = 48;
 export const anchorOf = (s: StepInfo): string => s.items.find((i) => i.kind === "text")?.source.replace(/\s+/g, " ").trim().slice(0, ANCHOR) ?? `step ${s.index + 1}`;
 
 /** Returns a note box that stores its text under key as it is typed. */
-export function noteField(app: App, key: string, placeholder: string, step?: string): HTMLElement {
-  const t = Object.assign(h("textarea", "note"), { value: app.note(key), placeholder, rows: 1 });
-  t.dataset["key"] = key;
+export function noteField(app: App, key: string | { key: string }, placeholder: string, step?: string): HTMLElement {
+  const ref = typeof key === "string" ? { key } : key;
+  const t = Object.assign(h("textarea", "note"), { value: app.note(ref.key), placeholder, rows: 1 });
+  t.dataset["key"] = ref.key;
   const state = h("span", "note-state");
   t.addEventListener("input", () => {
     fit(t);
     state.textContent = "";
-    app.setNote(key, t.value, step, () => {
+    app.setNote(ref.key, t.value, step, () => {
       state.textContent = "Saved";
       app.render(false);
     });
