@@ -1,8 +1,10 @@
-import type { EntryInfo, Item, Lines, SceneInfo, StepInfo } from "./bridge";
-import { ICON, ago, button, fit, h, put, toast } from "./dom";
+import type { EntryInfo, Item, SceneInfo, StepInfo } from "./bridge";
+import { ICON, button, fit, h, put, toast } from "./dom";
 import type { App } from "./main";
-import { comparable, diffHtml, rename, settle, slice, splice, wordDiff } from "./text";
-import { GROUPS, type Knob, type KnobGroup, MODULE_NAMES } from "./tunables";
+import { renderParams, renderProposals } from "./params";
+import { readable } from "./state";
+import { diffHtml, rename, settle, splice, wordDiff } from "./text";
+import { MODULE_NAMES } from "./tunables";
 
 type Tab = "text" | "params" | "proposals";
 const TABS: readonly [Tab, string][] = [
@@ -10,17 +12,25 @@ const TABS: readonly [Tab, string][] = [
   ["params", "Parameters"],
   ["proposals", "Proposals"],
 ];
+const STRUCTURE = /^\s*$|^\s*\[.*\]\s*$|^\s*#/;
+const ANCHOR = 48;
+
+/** Returns the first words of a step's text, which key its note. */
+export const anchorOf = (s: StepInfo): string => s.items.find((i) => i.kind === "text")?.source.replace(/\s+/g, " ").trim().slice(0, ANCHOR) ?? `step ${s.index + 1}`;
 
 /** Side panel: the scene's text and notes, programmatic parameters, and proposals. */
 export class Inspector {
   readonly root = h("aside", "side");
   private readonly tabBar = h("div", "tabs");
-  private readonly pane = h("div", "pane");
+  readonly pane = h("div", "pane");
   tab: Tab;
-  private source = false;
-  /** Whether a rebuild waits until the reader leaves a field. */
-  private pending = false;
+  private source: { scene: string; text: string } | null = null;
   private shown = "";
+  private scrolled = "";
+  /** Whether the next render comes from typing in a field of this panel. */
+  private typed = false;
+  /** Field whose text left its file unparsable, and that field's line range. */
+  private breaker: { key: string; range: [number, number] } | null = null;
   private readonly cards = new Map<number, HTMLElement>();
   private readonly openNotes = new Set<string>();
 
@@ -30,45 +40,39 @@ export class Inspector {
   ) {
     this.tab = TABS.some(([t]) => t === tab) ? (tab as Tab) : "text";
     this.root.append(this.tabBar, this.pane);
-    this.pane.addEventListener("focusout", () =>
-      setTimeout(() => {
-        if (this.pending && !this.typing()) this.render(true);
-      }),
-    );
-  }
-
-  private typing(): boolean {
-    const a = document.activeElement;
-    return !!a && this.pane.contains(a) && (a.tagName === "TEXTAREA" || a.tagName === "INPUT");
   }
 
   render(full: boolean): void {
     const p = this.app.place();
     const key = p ? `${p.entry.id}/${p.scene.id}/${this.tab}` : "";
     if (key !== this.shown) {
-      this.source = false;
+      this.source = null;
+      this.scrolled = "";
       full = true;
     }
-    if (full && this.typing() && key === this.shown) {
-      this.pending = true;
-      return this.highlight();
+    if (this.typed) {
+      this.typed = false;
+      full = false;
+      this.renderTabs();
     }
     if (!full) return this.highlight();
-    this.pending = false;
+    const focus = this.focusState();
+    const scroll = key === this.shown ? this.pane.scrollTop : 0;
     this.shown = key;
-    const scroll = this.pane.scrollTop;
     this.renderTabs();
     this.pane.replaceChildren();
     this.cards.clear();
     if (!p) return void this.pane.append(h("div", "hint", "No story entries found."));
     if (this.tab === "text") this.renderText(p.entry, p.scene);
-    else if (this.tab === "params") this.renderParams(p.scene);
-    else this.renderProposals(p.entry, p.scene);
+    else if (this.tab === "params") renderParams(this.app, this.pane, p.scene);
+    else renderProposals(this.app, this.pane, p.entry, p.scene);
     this.pane.scrollTop = scroll;
-    requestAnimationFrame(() => this.highlight(true));
+    this.restoreFocus(focus);
+    requestAnimationFrame(() => this.highlight());
   }
 
-  private renderTabs(): void {
+  /** Re-renders the tab bar only. */
+  renderTabs(): void {
     const p = this.app.place();
     const props = p ? this.app.proposals.filter((x) => x.entry === p.entry.id && x.scene === p.scene.id).length : 0;
     const changes = this.app.tuneChanges().length;
@@ -88,15 +92,32 @@ export class Inspector {
     );
   }
 
-  /** Marks the current step and keeps it in view. */
-  private highlight(force = false): void {
+  private focusState(): { key: string; from: number; to: number } | null {
+    const a = document.activeElement;
+    if (!(a instanceof HTMLTextAreaElement || a instanceof HTMLInputElement) || !this.pane.contains(a) || !a.dataset["key"]) return null;
+    return { key: a.dataset["key"], from: a.selectionStart ?? 0, to: a.selectionEnd ?? 0 };
+  }
+
+  private restoreFocus(f: { key: string; from: number; to: number } | null): void {
+    if (!f) return;
+    const el = this.pane.querySelector<HTMLTextAreaElement | HTMLInputElement>(`[data-key="${CSS.escape(f.key)}"]`);
+    if (!el) return;
+    el.focus({ preventScroll: true });
+    el.setSelectionRange(Math.min(f.from, el.value.length), Math.min(f.to, el.value.length));
+  }
+
+  /** Marks the current step, and scrolls to it when the place changed. */
+  private highlight(): void {
     const step = this.app.pos.step;
     let cur: HTMLElement | null = null;
     for (const [i, card] of this.cards) {
       card.classList.toggle("cur", i === step);
       if (i === step) cur = card;
     }
-    if (cur && (force || !this.typing())) cur.scrollIntoView({ block: "nearest", behavior: force ? "auto" : "smooth" });
+    const at = `${this.shown}/${step}`;
+    if (!cur || at === this.scrolled) return;
+    this.scrolled = at;
+    cur.scrollIntoView({ block: "nearest" });
   }
 
   async settle(e: EntryInfo, c: SceneInfo, on: boolean): Promise<void> {
@@ -104,64 +125,79 @@ export class Inspector {
       const scene = a.entries.find((x) => x.id === e.id)?.scenes.find((x) => x.id === c.id);
       return scene ? settle(text, scene.lines[0], scene.title, on, scene.implicit) : null;
     });
-    toast(ok ? (on ? `“${c.title}” settled` : `“${c.title}” reopened`) : "Marked in the editor; Save keeps it");
+    toast(ok ? (on ? `“${c.title}” settled` : `“${c.title}” reopened`) : "Not saved; the mark waits for Save");
   }
 
   private renderText(e: EntryInfo, c: SceneInfo): void {
     const app = this.app;
-    for (const err of app.analysis.errors) this.pane.append(h("div", "error", err));
-    const name = Object.assign(h("input", "scene-name"), { type: "text", value: c.title, title: "Scene name" });
-    name.addEventListener("change", () => this.rename(e, c, name.value.trim()));
+    const preview = app.preview;
+    if (app.broken.length > 0) this.pane.append(h("div", "error", `The story text has an error, so the preview keeps the last valid version:\n${app.analysis.errors.map(readable).join("\n")}`));
+    else for (const err of app.analysis.errors) this.pane.append(h("div", "error", readable(err)));
+    const name = Object.assign(h("input", "scene-name"), { type: "text", value: c.title, title: "Scene name; a change saves at once", readOnly: !!preview });
+    name.dataset["key"] = "name";
+    name.addEventListener("change", () => void this.rename(e, c, name.value.trim(), name));
     name.addEventListener("keydown", (ev) => ev.key === "Enter" && name.blur());
-    const sw = put(h("label", "switch"), put(h("span", `settle${c.settled ? " yes" : ""}`), "✓"), c.settled ? "Settled" : "Open");
-    sw.title = c.settled ? "Click to reopen the scene" : "Click to mark the scene settled";
+    const sw = put(h("label", "switch"), put(h("span", `settle${c.settled ? " yes" : ""}`), "✓"), "Settled");
+    sw.title = c.settled ? "The scene is final; click to reopen it" : "Click to mark the scene as final";
     sw.addEventListener("click", () => void this.settle(e, c, !c.settled));
     const kind = h("div", `kind${c.modules.length ? "" : " std"}`);
-    if (c.modules.length > 0) kind.innerHTML = `Programmatic: <b>${c.modules.map((m) => MODULE_NAMES[m]).join(", ")}</b>. Its parameters are in the Parameters tab.`;
-    else kind.innerHTML = "<b>Standard</b>: only standard story-file instructions over the game's hydra.";
+    if (c.modules.length > 0) kind.innerHTML = `<b>Programmatic scene</b>: runs custom animation code (${c.modules.map((m) => MODULE_NAMES[m]).join(", ")}). Its settings are in the Parameters tab.`;
+    else kind.innerHTML = "<b>Standard scene</b>: built only from the regular story instructions (hydra, cuts, highlights, text).";
     this.pane.append(put(h("div", "scene-head"), name, sw), kind);
+    if (preview) this.pane.append(h("div", "notice", `Playing the proposal “${preview.proposal.name}”. Its text shows here and cannot be edited; “Back to current” returns to the story file.`));
 
-    if (app.changed(e, c)) {
+    if (!preview && app.changed(e, c)) {
       const box = h("div", "changes");
       const diff = h("div", "diff");
-      diff.innerHTML = diffHtml(wordDiff(app.seen[app.sceneKey(e, c)] ?? "", comparable(app.sceneText(e, c))));
+      diff.innerHTML = diffHtml(wordDiff(app.seen[app.sceneKey(e, c)] ?? "", app.savedText(e.id, c.id) ?? ""));
       put(box, put(h("div", "changes-head"), h("span", "", "Changed since last viewed"), button("Mark seen", () => (app.markSeen(e, c), app.render()))), diff);
       this.pane.append(box);
     }
 
     const key = app.sceneKey(e, c);
-    const note = this.noteField(app.notes[key]?.text ?? "", "Note on this scene", (v) => {
-      (app.notes[key] ??= {}).text = v;
-      app.saveNotes();
-    });
-    this.pane.append(note);
+    this.pane.append(
+      this.noteField("note", key, app.notes[key]?.text ?? "", "Note on this scene", (v) => {
+        (app.notes[key] ??= {}).text = v;
+      }),
+    );
 
-    if (this.source) return this.renderSource(e, c);
-    c.steps.forEach((s, k) => this.pane.append(this.stepCard(e, c, s, k)));
-    this.pane.append(put(h("div", "row"), h("span", "grow"), button("Edit story-file text", () => ((this.source = true), this.render(true)), "", "Edit this scene as written in the story file")));
+    if (this.source && !preview) return this.renderSource(e);
+    if (c.steps.length === 0) this.pane.append(h("div", "hint", "This scene has no step of its own; its heading does not follow a pause. Use “Edit story-file text”."));
+    c.steps.forEach((s, k) => this.pane.append(this.stepCard(e, c, s, k, !!preview)));
+    this.orphanNotes(e, c);
+    if (!preview) this.pane.append(put(h("div", "row"), h("span", "grow"), button("Edit story-file text", () => this.openSource(c), "", "Edit this scene as written in the story file, with its instructions")));
   }
 
-  private noteField(value: string, placeholder: string, save: (v: string) => void): HTMLTextAreaElement {
+  private noteField(id: string, scene: string, value: string, placeholder: string, apply: (v: string) => void): HTMLElement {
     const t = Object.assign(h("textarea", "note"), { value, placeholder, rows: 1 });
+    t.dataset["key"] = id;
+    const state = h("span", "note-state");
     t.addEventListener("input", () => {
       fit(t);
-      save(t.value);
+      apply(t.value);
+      state.textContent = "";
+      this.app.saveNotes(scene, () => {
+        state.textContent = "Saved";
+        this.app.render(false);
+      });
     });
     requestAnimationFrame(() => fit(t));
-    return t;
+    return put(h("div", "note-box"), t, state);
   }
 
-  private stepCard(e: EntryInfo, c: SceneInfo, s: StepInfo, k: number): HTMLElement {
+  private stepCard(e: EntryInfo, c: SceneInfo, s: StepInfo, k: number, locked: boolean): HTMLElement {
     const app = this.app;
     const card = h("section", "step");
     this.cards.set(s.index, card);
-    const ref = `${e.title} ${e.scenes.indexOf(c) + 1}.${k + 1}`;
+    const no = `${e.scenes.indexOf(c) + 1}.${k + 1}`;
+    const ref = `${e.title} ${no}`;
     const key = app.sceneKey(e, c);
-    const stepNote = app.notes[key]?.steps?.[String(k + 1)];
-    const noteKey = `${key}/${k + 1}`;
+    const anchor = anchorOf(s);
+    const stepNote = app.notes[key]?.steps?.[anchor];
+    const noteKey = `${key}/${anchor}`;
     const head = put(
       h("div", "step-head"),
-      button(`${e.scenes.indexOf(c) + 1}.${k + 1}`, () => app.go(e.id, s.index), "step-ref", `Play from ${ref}`),
+      button(no, () => app.go(e.id, s.index), "step-ref", `Play from ${ref}`),
       ...s.modules.map((m) => h("span", "tag prog", `◆ ${MODULE_NAMES[m]}`)),
       h("span", "grow"),
       button(ICON.note, () => (this.openNotes.has(noteKey) ? this.openNotes.delete(noteKey) : this.openNotes.add(noteKey), this.render(true)), stepNote?.text ? "quiet on" : "quiet", "Note on this step"),
@@ -169,224 +205,200 @@ export class Inspector {
     );
     card.append(head);
     let chips: HTMLElement | null = null;
-    for (const item of s.items) {
+    s.items.forEach((item, i) => {
+      const id = `${s.index}/${i}`;
       if (item.kind === "directive") {
         chips ??= h("div", "chips");
-        chips.append(this.chip(e, item));
-        continue;
+        chips.append(this.chip(e, id, item, locked));
+        return;
       }
       if (chips) card.append(chips);
       chips = null;
-      card.append(this.textField(e, item));
-    }
+      card.append(this.textField(e, id, item, locked));
+    });
     if (chips) card.append(chips);
     if (stepNote?.text || this.openNotes.has(noteKey)) {
-      const anchor = s.items.find((i) => i.kind === "text")?.source.slice(0, 48) ?? "";
       card.append(
-        this.noteField(stepNote?.text ?? "", `Note on step ${ref}`, (v) => {
+        this.noteField(`note/${anchor}`, key, stepNote?.text ?? "", `Note on step ${ref}`, (v) => {
           const n = (app.notes[key] ??= {});
           n.steps ??= {};
-          if (v) n.steps[String(k + 1)] = { text: v, anchor };
-          else delete n.steps[String(k + 1)];
-          app.saveNotes();
+          if (v) n.steps[anchor] = { text: v, step: no };
+          else delete n.steps[anchor];
         }),
       );
     }
     return card;
   }
 
-  private textField(e: EntryInfo, item: Item): HTMLTextAreaElement {
-    const t = Object.assign(h("textarea", "text-field"), { value: item.source.split("\n").map((l) => l.trim()).join("\n"), rows: 1, spellcheck: true });
-    let range: [number, number] = [item.lines[0], item.lines[1]];
-    t.addEventListener("input", () => {
-      fit(t);
-      const put = t.value.replace(/\n\s*\n+/g, "\n").split("\n");
-      const text = splice(this.app.work[e.file] ?? "", range, put);
-      range = [range[0], range[0] + put.length];
-      this.app.edit(e.file, text);
-    });
-    requestAnimationFrame(() => fit(t));
-    return t;
+  /** Shows step notes whose step text changed, so no note is lost. */
+  private orphanNotes(e: EntryInfo, c: SceneInfo): void {
+    const key = this.app.sceneKey(e, c);
+    const steps = this.app.notes[key]?.steps ?? {};
+    const live = new Set(c.steps.map(anchorOf));
+    for (const [anchor, note] of Object.entries(steps)) {
+      if (live.has(anchor) || !note.text) continue;
+      const box = put(
+        h("div", "orphan"),
+        h("div", "hint", `Note on a step that changed (was ${note.step}, “${anchor}…”)`),
+        h("div", "", note.text),
+        put(
+          h("div", "row"),
+          h("span", "grow"),
+          button("Delete note", () => {
+            delete steps[anchor];
+            this.app.saveNotes(key);
+            this.render(true);
+          }),
+        ),
+      );
+      this.pane.append(box);
+    }
   }
 
-  private chip(e: EntryInfo, item: Item): HTMLElement {
-    const chip = h("span", `chip${item.module ? " prog" : ""}`, item.source.slice(1, -1));
-    chip.title = item.module ? `Programmatic: ${MODULE_NAMES[item.module]} · click to edit` : "Click to edit";
+  /** Returns an item's current line range, or null while its file does not parse. */
+  private range(e: EntryInfo, id: string): [number, number] | null {
+    if (this.app.broken.includes(e.file)) return this.breaker?.key === id ? this.breaker.range : null;
+    const [step, i] = id.split("/").map(Number);
+    const item = this.app.analysis.entries.find((x) => x.id === e.id)?.scenes.flatMap((c) => c.steps).find((s) => s.index === step)?.items[i!];
+    return item ? [item.lines[0], item.lines[1]] : null;
+  }
+
+  private textField(e: EntryInfo, id: string, item: Item, locked: boolean): HTMLElement {
+    const t = Object.assign(h("textarea", "text-field"), { value: item.source.split("\n").map((l) => l.trim()).join("\n"), rows: 1, spellcheck: true, readOnly: locked });
+    t.dataset["key"] = id;
+    const note = h("div", "error");
+    note.hidden = true;
+    t.addEventListener("input", () => {
+      fit(t);
+      const lines = t.value.split("\n").map((l) => l.trimEnd());
+      const range = this.range(e, id);
+      const show = (text: string): void => {
+        note.textContent = text;
+        note.hidden = text === "";
+      };
+      if (lines.some((l) => STRUCTURE.test(l))) return show("Blank lines, [instructions], and # headings change the steps; use “Edit story-file text” for them.");
+      if (!range) return show("Another field has an error; fix it first.");
+      const text = splice(this.app.work[e.file] ?? "", range, lines);
+      this.typed = true;
+      this.app.edit(e.file, text, id);
+      this.typed = false;
+      const broken = this.app.broken.includes(e.file);
+      this.breaker = broken ? { key: id, range: [range[0], range[0] + lines.length] } : null;
+      show(broken ? `Not shown in the preview yet: ${this.app.analysis.errors.map(readable).join("; ")}` : "");
+    });
+    requestAnimationFrame(() => fit(t));
+    return put(h("div", "field"), t, note);
+  }
+
+  private chip(e: EntryInfo, id: string, item: Item, locked: boolean): HTMLElement {
+    const plain = item.source.slice(1, -1);
+    const chip = h("span", `chip${item.module ? " prog" : ""}`, plain);
+    chip.title = item.module ? `Programmatic: ${MODULE_NAMES[item.module]}${locked ? "" : " · click to edit"}` : locked ? "" : "Click to edit";
+    if (locked) return chip;
     chip.addEventListener("click", () => {
       if (chip.querySelector("input")) return;
-      const input = Object.assign(h("input"), { value: item.source.slice(1, -1) });
-      input.style.width = `${Math.max(8, input.value.length + 2)}ch`;
+      const input = Object.assign(h("input"), { value: plain });
+      input.style.width = `${Math.max(8, plain.length + 2)}ch`;
       chip.replaceChildren(input);
       input.focus();
-      const commit = (): void => {
+      const close = (): void => {
+        chip.classList.remove("bad");
+        chip.replaceChildren(plain);
+      };
+      /** Applies the instruction; false, with the error shown, when it would break the story text. */
+      const commit = (): boolean => {
         const v = input.value.trim();
-        if (v === item.source.slice(1, -1)) return void this.render(true);
-        this.app.edit(e.file, splice(this.app.work[e.file] ?? "", item.lines as Lines, v ? [`[${v}]`] : []));
-        this.render(true);
+        const range = this.range(e, id);
+        if (v === plain || !range) return true;
+        const text = splice(this.app.work[e.file] ?? "", range, v ? [`[${v}]`] : []);
+        const errors = this.app.errorsOf(e.file, text);
+        if (errors.length > 0) {
+          chip.classList.add("bad");
+          toast(readable(errors[0]!));
+          return false;
+        }
+        this.app.edit(e.file, text);
+        return true;
       };
       input.addEventListener("keydown", (ev) => {
-        if (ev.key === "Enter") input.blur();
+        ev.stopPropagation();
+        if (ev.key === "Enter" && commit()) input.blur();
         if (ev.key === "Escape") {
-          input.value = item.source.slice(1, -1);
+          input.value = plain;
           input.blur();
         }
-        ev.stopPropagation();
       });
-      input.addEventListener("blur", commit, { once: true });
+      input.addEventListener("blur", () => {
+        if (!commit()) toast("The instruction was not changed");
+        close();
+      });
     });
     return chip;
   }
 
-  private renderSource(e: EntryInfo, c: SceneInfo): void {
+  private openSource(c: SceneInfo): void {
+    const p = this.app.place();
+    if (!p) return;
+    this.source = { scene: c.id, text: this.app.sceneText(p.entry, c) };
+    this.render(true);
+  }
+
+  private renderSource(e: EntryInfo): void {
     const app = this.app;
-    const t = Object.assign(h("textarea", "source"), { value: app.sceneText(e, c), spellcheck: false });
-    const lines = c.lines;
+    const opened = this.source!;
+    const t = Object.assign(h("textarea", "source"), { value: opened.text, spellcheck: false });
+    t.dataset["key"] = "source";
+    const note = h("div", "error");
+    note.hidden = true;
     const apply = (): void => {
-      const body = t.value.replace(/\s+$/, "").split("\n");
-      this.source = false;
-      app.edit(e.file, splice(app.work[e.file] ?? "", lines, [...body, ""]));
+      const scene = app.analysis.entries.find((x) => x.id === e.id)?.scenes.find((x) => x.id === opened.scene);
+      if (!scene || app.broken.includes(e.file)) return void ((note.hidden = false), (note.textContent = "The scene cannot be found in the current text; fix other errors first."));
+      const now = app.sceneText(e, scene);
+      if (now !== opened.text && !confirm("The scene changed in the story file while it was open here. Replace it with this text anyway?")) return;
+      const text = splice(app.work[e.file] ?? "", scene.lines, [...t.value.replace(/\s+$/, "").split("\n"), ""]);
+      const errors = app.errorsOf(e.file, text);
+      if (errors.length > 0) return void ((note.hidden = false), (note.textContent = errors.map(readable).join("\n")));
+      this.source = null;
+      app.edit(e.file, text);
       app.seek();
     };
     this.pane.append(
       h("div", "hint", "The scene as written in the story file. The format is described in docs/game/story.md."),
       t,
-      put(h("div", "row"), h("span", "grow"), button("Cancel", () => ((this.source = false), this.render(true))), button("Apply", apply, "primary", "Apply to the preview; Save writes it to the file")),
+      note,
+      put(h("div", "row"), h("span", "grow"), button("Cancel", () => ((this.source = null), this.render(true))), button("Apply", apply, "primary", "Apply to the preview; Save writes it to the file")),
     );
     requestAnimationFrame(() => fit(t));
   }
 
-  private rename(e: EntryInfo, c: SceneInfo, title: string): void {
-    if (!title || title === c.title) return;
+  private async rename(e: EntryInfo, c: SceneInfo, title: string, input: HTMLInputElement): Promise<void> {
     const app = this.app;
+    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "scene";
+    if (!title || title === c.title) return void (input.value = c.title);
+    if (e.scenes.some((x) => x !== c && (x.id === slug || x.title === title))) {
+      input.value = c.title;
+      return toast(`Another scene of ${e.title} already has that name`);
+    }
     const old = app.sceneKey(e, c);
-    app.edit(e.file, rename(app.work[e.file] ?? "", c.lines[0], title, c.implicit));
-    const now = app.place();
-    if (!now) return;
-    const fresh = app.sceneKey(now.entry, now.scene);
-    if (fresh === old) return;
+    const ok = await app.applyBoth(e.file, (text, a) => {
+      const scene = a.entries.find((x) => x.id === e.id)?.scenes.find((x) => x.id === c.id);
+      return scene ? rename(text, scene.lines[0], title, scene.implicit) : null;
+    });
+    if (!ok) return toast("Renamed in the editor; Save keeps it");
+    const fresh = `${e.id}/${slug}`;
     if (app.notes[old]) {
       app.notes[fresh] = app.notes[old]!;
       delete app.notes[old];
-      app.saveNotes();
+      app.saveNotes(old);
+      app.saveNotes(fresh);
     }
-    if (app.seen[old] !== undefined) delete app.seen[old];
-    app.markSeen(now.entry, now.scene);
-  }
-
-  private renderParams(c: SceneInfo): void {
-    const app = this.app;
-    const here = GROUPS.filter((g) => g.modules.some((m) => c.modules.includes(m)));
-    const other = GROUPS.filter((g) => g.modules.length > 0 && !here.includes(g));
-    const all = GROUPS.filter((g) => g.modules.length === 0);
-    this.pane.append(h("div", "hint", here.length > 0 ? "Changes apply live; releasing a slider replays the step. Save writes them into the game." : "This scene is standard: it has no parameters of its own."));
-    for (const g of here) this.pane.append(this.group(g, true));
-    if (other.length > 0) {
-      const box = put(h("details", "group"), h("summary", "", "Other programmatic parts"));
-      for (const g of other) box.append(this.group(g, false));
-      this.pane.append(box);
+    if (app.seen[old] !== undefined) {
+      app.seen[fresh] = app.seen[old]!;
+      delete app.seen[old];
+      app.saveSeen(old);
+      app.saveSeen(fresh);
     }
-    for (const g of all) {
-      const box = put(h("details", "group"), h("summary", "", g.title), h("div", "warn", "These change every scene, settled ones included."));
-      for (const knob of g.knobs) box.append(this.knob(knob));
-      this.pane.append(box);
-    }
-    if (app.tuneChanges().length > 0) this.pane.append(put(h("div", "row"), h("span", "grow"), button("Reset all to saved", () => this.resetAll()), button("Save", () => void app.save(), "primary")));
-  }
-
-  private group(g: KnobGroup, open: boolean): HTMLElement {
-    const users: string[] = [];
-    const settled: string[] = [];
-    for (const e of this.app.analysis.entries) {
-      e.scenes.forEach((c, j) => {
-        if (!g.modules.some((m) => c.modules.includes(m))) return;
-        users.push(`${e.title} ${j + 1}`);
-        if (c.settled) settled.push(`${e.title} ${j + 1}`);
-      });
-    }
-    const box = put(h("section", "group"), put(h("h3"), g.title, h("span", "hint", users.length > 0 ? `used in ${users.join(", ")}` : "unused")));
-    if (settled.length > 0) box.append(h("div", "warn", `Also changes settled scenes: ${settled.join(", ")}.`));
-    if (open) for (const knob of g.knobs) box.append(this.knob(knob));
-    else {
-      const more = put(h("details"), h("summary", "", "Show parameters"));
-      for (const knob of g.knobs) more.append(this.knob(knob));
-      box.append(more);
-    }
-    return box;
-  }
-
-  private knob(k: Knob): HTMLElement {
-    const app = this.app;
-    const saved = app.savedTune[k.object]?.[k.key];
-    const value = app.workTune[k.object]?.[k.key] ?? saved ?? k.min;
-    const row = h("div", "knob");
-    const label = h("label", "", k.unit ? `${k.label} (${k.unit})` : k.label);
-    label.title = `${k.object}.${k.key} · saved ${saved}`;
-    const range = Object.assign(h("input"), { type: "range", min: String(Math.min(k.min, value)), max: String(Math.max(k.max, value)), step: String(k.step), value: String(value) });
-    const num = Object.assign(h("input"), { type: "number", step: String(k.step), value: String(value) });
-    const reset = button("↺", () => set(saved ?? value, true), "reset", `Back to the saved ${saved}`);
-    const mark = (v: number): void => {
-      const changed = v !== saved;
-      row.classList.toggle("changed", changed);
-      reset.style.visibility = changed ? "visible" : "hidden";
-    };
-    const set = (v: number, replay: boolean): void => {
-      if (!Number.isFinite(v)) return;
-      range.value = num.value = String(v);
-      app.tune(k.object, k.key, v);
-      mark(v);
-      if (replay) app.replay();
-      this.renderTabs();
-    };
-    range.addEventListener("input", () => set(Number(range.value), false));
-    range.addEventListener("change", () => set(Number(range.value), true));
-    num.addEventListener("change", () => set(Number(num.value), true));
-    mark(value);
-    put(row, label, range, num, reset);
-    return row;
-  }
-
-  private resetAll(): void {
-    for (const c of this.app.tuneChanges()) this.app.tune(c.object, c.key, this.app.savedTune[c.object]![c.key]!);
-    this.app.replay();
-    this.render(true);
-  }
-
-  private renderProposals(e: EntryInfo, c: SceneInfo): void {
-    const app = this.app;
-    const list = app.proposals.filter((x) => x.entry === e.id && x.scene === c.id);
-    if (list.length === 0) {
-      this.pane.append(h("div", "hint", "No proposals for this scene. Alternative versions prepared on request appear here at once."));
-    }
-    const current = comparable(app.sceneText(e, c));
-    for (const p of list) {
-      const playing = app.preview?.proposal === p;
-      const diff = h("div", "diff");
-      const body = p.text.startsWith("### ") ? p.text : `${slice(app.sceneText(e, c), [0, 1])}\n${p.text}`;
-      diff.innerHTML = diffHtml(wordDiff(current, comparable(body)));
-      this.pane.append(
-        put(
-          h("section", "proposal"),
-          put(h("div", "row"), h("b", "grow", p.name), h("span", "hint", ago(p.time))),
-          diff,
-          put(
-            h("div", "row"),
-            playing ? button("Back to current", () => app.endPreview()) : button(`${ICON.play} Play`, () => app.startPreview(p), "", "Play this version in the preview"),
-            h("span", "grow"),
-            button("Dismiss", () => void app.dismiss(p), "quiet", "Archive this proposal"),
-            button("Adopt", () => void app.adopt(p), "primary", "Write this version into the story file"),
-          ),
-        ),
-      );
-    }
-    const others = app.proposals.filter((x) => !(x.entry === e.id && x.scene === c.id));
-    if (others.length > 0) {
-      this.pane.append(h("div", "hint", "Proposals for other scenes:"));
-      for (const p of others) {
-        const entry = app.analysis.entries.find((x) => x.id === p.entry);
-        const scene = entry?.scenes.find((x) => x.id === p.scene);
-        const j = entry && scene ? entry.scenes.indexOf(scene) + 1 : 0;
-        this.pane.append(put(h("div", "row"), h("span", "grow", `${entry?.title ?? p.entry} ${j || "?"} · ${scene?.title ?? p.scene} · ${p.name}`), button("Open", () => scene?.steps[0] && app.go(p.entry, scene.steps[0].index))));
-      }
-    }
+    app.render();
   }
 }
+

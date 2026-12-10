@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { analyze } from "../../scenes/analyze";
+import { comparable, diffHtml, rename, settle, wordDiff } from "../../scenes/text";
+import { parseStory } from "../../src/config/story";
 import { OwnWrites, archiveProposal, isSegment, listProposals, patchTunables, snapshot, version, versions, writeAtomic } from "../../scenes/server";
 
 const SOURCE = [
@@ -127,5 +129,23 @@ describe("scene analysis", () => {
     expect(intro.scenes.filter((c) => c.modules.length > 0).map((c) => c.modules)).toEqual([["battle"]]);
     const lines = text.split("\n");
     for (const s of steps) for (const i of s.items) expect(i.source).toBe(lines.slice(i.lines[0], i.lines[1]).join("\n"));
+  });
+});
+
+describe("manuscript edits", () => {
+  const text = "## A\nwhen: start\n\nOne.\n\n### Two\n[hydra 0]\nTwo.\n";
+  it("settles and renames named and implicit scenes into manuscripts that still parse", () => {
+    const named = settle(text, 5, "Two", true, false);
+    expect(named).toContain("### Two\nsettled: yes\n[hydra 0]");
+    expect(settle(named, 5, "Two", false, false)).toBe(text);
+    const implicit = settle(text, 3, "Opening", true, true);
+    expect(parseStory(implicit)[0]!.scenes.map((c) => [c.title, c.settled])).toEqual([["Opening", true], ["Two", false]]);
+    expect(parseStory(rename(text, 5, "Second", false))[0]!.scenes[0]!.id).toBe("second");
+    expect(parseStory(rename(text, 3, "First", true))[0]!.scenes.map((c) => c.id)).toEqual(["first", "two"]);
+  });
+
+  it("diffs by words, keeping a space between a removed and an added word", () => {
+    expect(diffHtml(wordDiff("cut the head", "Cut the head"))).toBe("<del>cut</del> <ins>Cut</ins> the head");
+    expect(comparable("### A\nsettled: yes\nText.\n")).toBe("### A\nText.");
   });
 });

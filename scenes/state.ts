@@ -1,9 +1,10 @@
-import type { Analysis, EntryInfo, FileName, Files, FrameApi, SceneInfo, StepInfo, Tunables } from "./bridge";
+import { type Analysis, type EntryInfo, FILE_NAMES, type FileName, type Files, type FrameApi, type Proposal, type SceneInfo, type StepInfo, type Tunables } from "./bridge";
 import { toast } from "./dom";
-import { type Notes, type Proposal, type Seen, server } from "./store";
+import { type Notes, type Seen, server } from "./store";
 import { comparable, slice, splice } from "./text";
 
-export const FILE_NAMES: readonly FileName[] = ["story.md", "story.local.md"];
+/** Rewrites a parser error as "Line 12 of story.md: …". */
+export const readable = (error: string): string => error.replace(/^(\S+): Story line (\d+): /, "Line $2 of $1: ");
 
 export interface Place {
   readonly entry: EntryInfo;
@@ -19,11 +20,15 @@ interface Preview {
   readonly analysis: Analysis;
 }
 
-/** The story files as saved and as edited, their analysis, notes, seen marks, proposals, and tunables. */
+/** Saved and edited story files, their analysis, notes, seen marks, proposals, and tunables. */
 export abstract class Workspace {
   base: Record<FileName, string | null> = { "story.md": "", "story.local.md": null };
   work: Record<FileName, string | null> = { "story.md": "", "story.local.md": null };
   analysis: Analysis = { entries: [], errors: [] };
+  /** Analysis of the saved files, against which seen marks compare. */
+  saved: Analysis = { entries: [], errors: [] };
+  /** Files whose working text does not parse; their entries keep the last valid analysis. */
+  broken: FileName[] = [];
   api: FrameApi | null = null;
   pos = { entry: "", step: 0 };
   savedTune: Tunables = {};
@@ -36,12 +41,16 @@ export abstract class Workspace {
   conflict = new Set<FileName>();
   private notesTimer = 0;
   private seenTimer = 0;
+  private readonly notesDue = new Set<string>();
+  private readonly seenDue = new Set<string>();
+  private readonly undos: { file: FileName; text: string; label: string; at: number }[] = [];
 
   abstract render(full?: boolean): void;
   abstract renderTop(): void;
   abstract seek(): void;
   abstract reseekSoon(): void;
   abstract go(entry: string, step: number): void;
+  abstract reloadFrame(): void;
 
   files(): Files {
     return this.preview?.files ?? this.work;
@@ -53,8 +62,16 @@ export abstract class Workspace {
 
   reanalyze(): void {
     if (!this.api) return;
-    this.analysis = this.api.analyze(this.work);
+    const next = this.api.analyze(this.work);
+    this.broken = FILE_NAMES.filter((f) => next.errors.some((e) => e.startsWith(`${f}:`)) && !next.entries.some((e) => e.file === f));
+    const keep = (f: FileName): readonly EntryInfo[] => (this.broken.includes(f) ? this.analysis : next).entries.filter((e) => e.file === f);
+    this.analysis = { entries: FILE_NAMES.flatMap(keep), errors: next.errors };
     if (this.preview) this.preview = this.previewOf(this.preview.proposal);
+  }
+
+  /** Re-reads the analysis of the saved files. */
+  protected reanalyzeSaved(): void {
+    if (this.api) this.saved = this.api.analyze(this.base);
   }
 
   entry(id = this.pos.entry): EntryInfo | undefined {
@@ -86,38 +103,95 @@ export abstract class Workspace {
     return slice(this.work[e.file] ?? "", c.lines);
   }
 
-  /** Whether a scene differs from the version last marked as seen. */
+  /** Returns a scene's saved text as compared for changes, or null when unsaved. */
+  savedText(entry: string, scene: string): string | null {
+    const e = this.saved.entries.find((x) => x.id === entry);
+    const c = e?.scenes.find((x) => x.id === scene);
+    return e && c ? comparable(slice(this.base[e.file] ?? "", c.lines)) : null;
+  }
+
+  /** Whether a scene's saved text differs from the version last marked as seen. */
   changed(e: EntryInfo, c: SceneInfo): boolean {
     const was = this.seen[this.sceneKey(e, c)];
-    return was !== undefined && was !== comparable(this.sceneText(e, c));
+    const now = this.savedText(e.id, c.id);
+    return was !== undefined && now !== null && was !== now;
   }
 
   markSeen(e: EntryInfo, c: SceneInfo): void {
-    this.seen[this.sceneKey(e, c)] = comparable(this.sceneText(e, c));
-    this.saveSeen();
+    const now = this.savedText(e.id, c.id);
+    if (now === null) return;
+    this.seen[this.sceneKey(e, c)] = now;
+    this.saveSeen(this.sceneKey(e, c));
+  }
+
+  /** Returns the keys of saved scenes whose seen mark is current. */
+  private current(): Set<string> {
+    const out = new Set<string>();
+    for (const e of this.saved.entries) for (const c of e.scenes) if (this.seen[this.sceneKey(e, c)] === this.savedText(e.id, c.id)) out.add(this.sceneKey(e, c));
+    return out;
+  }
+
+  /** Re-reads the saved analysis after an own save; scenes seen before stay seen. */
+  private savedOwn(seen: Set<string>): void {
+    this.reanalyzeSaved();
+    for (const e of this.saved.entries) {
+      for (const c of e.scenes) {
+        const k = this.sceneKey(e, c);
+        if (!seen.has(k) || this.seen[k] === this.savedText(e.id, c.id)) continue;
+        this.seen[k] = this.savedText(e.id, c.id)!;
+        this.saveSeen(k);
+      }
+    }
+    this.initSeen();
   }
 
   protected initSeen(): void {
-    let fresh = false;
-    for (const e of this.analysis.entries) {
+    for (const e of this.saved.entries) {
       for (const c of e.scenes) {
         const k = this.sceneKey(e, c);
         if (this.seen[k] !== undefined) continue;
-        this.seen[k] = comparable(this.sceneText(e, c));
-        fresh = true;
+        this.seen[k] = this.savedText(e.id, c.id)!;
+        this.saveSeen(k);
       }
     }
-    if (fresh) this.saveSeen();
   }
 
-  saveSeen(): void {
+  saveSeen(key: string): void {
+    this.seenDue.add(key);
     clearTimeout(this.seenTimer);
-    this.seenTimer = window.setTimeout(() => void server.putSeen(this.seen).catch(() => toast("Seen marks were not saved")), 400);
+    this.seenTimer = window.setTimeout(() => void this.flush("seen"), 400);
   }
 
-  saveNotes(): void {
+  /** Stores a scene's note soon; done runs once it is stored. */
+  saveNotes(key: string, done: () => void = () => undefined): void {
+    this.notesDue.add(key);
     clearTimeout(this.notesTimer);
-    this.notesTimer = window.setTimeout(() => void server.putNotes(this.notes).catch(() => toast("Notes were not saved")), 500);
+    this.notesTimer = window.setTimeout(() => void this.flush("notes").then((ok) => ok && done()), 500);
+  }
+
+  /** Sends pending notes or seen marks; keepalive lets the request outlive the page. */
+  flush(map: "notes" | "seen", keepalive = false): Promise<boolean> {
+    const due = map === "notes" ? this.notesDue : this.seenDue;
+    if (due.size === 0) return Promise.resolve(true);
+    const values: Record<string, unknown> = {};
+    for (const k of due) {
+      const v = map === "notes" ? this.notes[k] : this.seen[k];
+      const empty = v === undefined || (typeof v === "object" && !v.text && Object.keys(v.steps ?? {}).length === 0);
+      values[k] = empty ? null : v;
+    }
+    due.clear();
+    return server.patch(map, values, keepalive).then(
+      () => true,
+      () => {
+        toast(map === "notes" ? "Notes were not saved" : "Seen marks were not saved");
+        return false;
+      },
+    );
+  }
+
+  /** Whether notes or seen marks still wait to be stored. */
+  pending(): boolean {
+    return this.notesDue.size > 0 || this.seenDue.size > 0;
   }
 
   dirty(): boolean {
@@ -130,42 +204,71 @@ export abstract class Workspace {
     return out;
   }
 
-  /** Replaces the working text of a file, keeping the place by scene, and replays the step soon. */
-  edit(file: FileName, text: string, own = true): void {
+  /** Replaces a file's working text and replays the step soon; label groups typing for undo. */
+  edit(file: FileName, text: string, label = ""): void {
+    const was = this.work[file] ?? "";
+    if (text === was) return;
+    const last = this.undos[this.undos.length - 1];
+    const now = performance.now();
+    if (!last || !label || last.label !== label || last.file !== file || now - last.at > 1500) this.undos.push({ file, text: was, label, at: now });
+    else last.at = now;
+    if (this.undos.length > 200) this.undos.shift();
+    this.replace(file, text);
+  }
+
+  /** Takes back the last edit made here; false when none is left. */
+  undo(): boolean {
+    const u = this.undos.pop();
+    if (!u) return false;
+    this.replace(u.file, u.text);
+    return true;
+  }
+
+  private replace(file: FileName, text: string): void {
     const p = this.place();
-    const fresh = own && p !== null && !this.changed(p.entry, p.scene);
     this.work[file] = text;
     this.reanalyze();
     if (p) this.keepPlace(p);
-    const now = this.place();
-    if (fresh && now) this.markSeen(now.entry, now.scene);
-    this.initSeen();
     this.render();
     this.reseekSoon();
   }
 
   /** Moves the place to the same scene and step number after the analysis changed. */
   protected keepPlace(p: Place): void {
-    const e = this.entry(p.entry.id) ?? this.view().entries[0];
+    const e = this.entry(p.entry.id);
     if (!e) return;
     const c = e.scenes.find((x) => x.id === p.scene.id) ?? e.scenes[Math.min(p.sceneNo, e.scenes.length) - 1];
     const s = c?.steps[Math.min(p.stepNo, c.steps.length) - 1];
     this.pos = { entry: e.id, step: s?.index ?? Math.min(this.pos.step, e.steps - 1) };
   }
 
-  /** Applies a change to the saved text and saves it, and to the working text, so unsaved edits stay unsaved. */
+  /** Returns the errors a file text adds over the working files. */
+  errorsOf(file: FileName, text: string): string[] {
+    if (!this.api) return [];
+    const was = new Set(this.analysis.errors);
+    return this.api.analyze({ ...this.work, [file]: text }).errors.filter((e) => e.startsWith(`${file}:`) && !was.has(e));
+  }
+
+  /** Applies a change to the saved and working texts alike, saving only it; false when unsaved. */
   async applyBoth(file: FileName, change: (text: string, a: Analysis) => string | null): Promise<boolean> {
-    const api = this.api;
     const base = this.base[file];
-    if (!api || base === null) return false;
-    const saved = change(base, api.analyze({ ...this.base, [file]: base }));
+    if (!this.api || base === null) return false;
+    const saved = change(base, this.saved);
     const work = change(this.work[file] ?? "", this.analysis);
+    const errors = work === null ? [] : this.errorsOf(file, work);
+    if (errors.length > 0) {
+      alert(`Not applied; the story text would have errors:\n${errors.map(readable).join("\n")}`);
+      return false;
+    }
     if (work !== null) this.edit(file, work);
     if (saved === null) return false;
+    const seen = this.current();
     try {
       await server.save(file, saved, base);
       this.base[file] = saved;
-      this.renderTop();
+      if (this.work[file] === saved) this.conflict.delete(file);
+      this.savedOwn(seen);
+      this.render();
       return true;
     } catch {
       toast("Not saved: the file changed on disk");
@@ -174,21 +277,25 @@ export abstract class Workspace {
   }
 
   async save(): Promise<void> {
-    if (this.analysis.errors.length > 0 && !confirm(`The story has errors:\n${this.analysis.errors.join("\n")}\n\nSave anyway?`)) return;
+    if (this.analysis.errors.length > 0 && !confirm(`The story text has errors:\n${this.analysis.errors.map(readable).join("\n")}\n\nSave anyway?`)) return;
+    const seen = this.current();
     try {
       for (const f of FILE_NAMES) {
         const text = this.work[f];
         if (text === null || text === this.base[f]) continue;
+        const ask = `${f} changed on disk while it had unsaved edits here. Overwrite the disk version with this one? It stays in Versions.`;
+        if (this.conflict.has(f) && !confirm(ask)) return;
         try {
-          await server.save(f, text, this.conflict.has(f) ? null : this.base[f]);
+          await server.save(f, text, this.base[f]);
         } catch (e) {
           if ((e as { status?: number }).status !== 409) throw e;
-          if (!confirm(`${f} changed on disk since it was loaded here. Overwrite it with this version?`)) return;
+          if (!confirm(ask)) return;
           await server.save(f, text, null);
         }
         this.base[f] = text;
         this.conflict.delete(f);
       }
+      this.savedOwn(seen);
       const changes = this.tuneChanges();
       if (changes.length > 0) {
         await server.tune(changes);
@@ -206,10 +313,16 @@ export abstract class Workspace {
       this.proposals = await server.proposals();
       return this.render();
     }
-    if (kind === "notes") {
-      this.notes = await server.notes();
+    if (kind === "notes" || kind === "seen") {
+      const fresh = await (kind === "notes" ? server.notes() : server.seen());
+      const due = kind === "notes" ? this.notesDue : this.seenDue;
+      const mine = kind === "notes" ? this.notes : this.seen;
+      for (const k of due) (fresh as Record<string, unknown>)[k] = mine[k];
+      if (kind === "notes") this.notes = fresh as Notes;
+      else this.seen = fresh as Seen;
       return this.render();
     }
+    if (kind === "tune") return this.reloadFrame();
     if (kind !== "files") return;
     const disk = await server.files();
     let reload = false;
@@ -222,25 +335,27 @@ export abstract class Workspace {
       } else this.conflict.add(f);
       this.base[f] = disk[f]!;
     }
+    this.reanalyzeSaved();
+    this.initSeen();
     if (reload) {
       const p = this.place();
       this.reanalyze();
       if (p) this.keepPlace(p);
-      this.initSeen();
       this.render();
       this.seek();
       toast("The story file changed on disk; the preview reloaded");
     } else this.render();
   }
 
-  /** Drops the working edits of a file that changed on disk and takes the disk version. */
+  /** Drops a file's working edits and takes the disk version. */
   takeDisk(file: FileName): void {
+    if (this.work[file] !== this.base[file] && !confirm(`Drop the unsaved edits in ${file} and load the disk version? Ctrl+Z takes it back.`)) return;
     this.conflict.delete(file);
-    this.edit(file, this.base[file] ?? "", false);
+    this.edit(file, this.base[file] ?? "");
     this.seek();
   }
 
-  /** Returns a file text with a scene replaced by a proposal, keeping the heading when the proposal has none. */
+  /** Returns a file text with a scene replaced by a proposal, keeping a missing heading. */
   private substitute(text: string, c: SceneInfo, proposal: Proposal): string {
     const own = proposal.text.replace(/\s+$/, "").split(/\r?\n/);
     const head = c.implicit || own[0]?.startsWith("### ") ? [] : slice(text, c.lines).split("\n").filter((l, i) => i === 0 || /^settled:/.test(l.trim()));

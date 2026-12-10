@@ -1,17 +1,15 @@
 import { type StoryEntry, parseStory } from "../src/config/story";
 import { storyModules, storySteps } from "../src/game/story";
-import type { Analysis, EntryInfo, FileName, Files, Item, Lines, Module, SceneInfo, StepInfo } from "./bridge";
+import { HEADER } from "./text";
+import { type Analysis, type EntryInfo, FILE_NAMES, type FileName, type Files, type Item, type Lines, type Module, type SceneInfo, type StepInfo } from "./bridge";
 
-export const FILES: readonly FileName[] = ["story.md", "story.local.md"];
-
-const HEADER = /^[a-z]+:\s*\S/;
 const DIRECTIVE = /^\[.*\]$/;
 
 /** Parses every story file; entries keep the file they come from. */
 export function parseFiles(files: Files): { entries: Map<string, { entry: StoryEntry; file: FileName; text: string[] }>; errors: string[] } {
   const entries = new Map<string, { entry: StoryEntry; file: FileName; text: string[] }>();
   const errors: string[] = [];
-  for (const file of FILES) {
+  for (const file of FILE_NAMES) {
     const text = files[file];
     if (text === null) continue;
     try {
@@ -26,10 +24,10 @@ export function parseFiles(files: Files): { entries: Map<string, { entry: StoryE
   return { entries, errors };
 }
 
-/** Returns the line after a heading and its `key: value` lines. */
-function afterHeader(text: readonly string[], line: number): number {
+/** Returns the line after a heading and its `key: value` lines; a scene has only `settled:`. */
+function afterHeader(text: readonly string[], line: number, scene = false): number {
   let i = line + 1;
-  while (i < text.length && HEADER.test(text[i]!.trim()) && !DIRECTIVE.test(text[i]!.trim())) i++;
+  while (i < text.length && (scene ? /^settled:\s*\S/ : HEADER).test(text[i]!.trim())) i++;
   return i;
 }
 
@@ -42,7 +40,7 @@ function items(text: readonly string[], [a, b]: Lines, beatAt: ReadonlyMap<numbe
   };
   for (let i = a; i < b; i++) {
     const line = text[i]!.trim();
-    if (line === "" || line.startsWith("#")) close(i);
+    if (line === "" || line.startsWith("#") || (/^settled:\s*\S/.test(line) && text[i - 1]?.startsWith("### "))) close(i);
     else if (DIRECTIVE.test(line)) {
       close(i);
       const beat = beatAt.get(i);
@@ -62,14 +60,13 @@ export function analyzeEntry(e: StoryEntry, file: FileName, text: readonly strin
   const [entryFrom, entryTo] = e.lines;
   let bodyFrom = afterHeader(text, entryFrom);
   while (bodyFrom < entryTo && text[bodyFrom]!.trim() === "") bodyFrom++;
-  const heads = e.scenes.map((c) => ({ ...c, body: afterHeader(text, c.line) }));
+  const heads = e.scenes.map((c) => ({ ...c, body: afterHeader(text, c.line, true) }));
   const starts = steps.map((s, k) => (k === 0 ? bodyFrom : e.spans[s - 1]![1] + 1));
   const stepLines: [number, number][] = starts.map((a, k) => [a, starts[k + 1] ?? entryTo]);
   stepLines.forEach((range, k) => {
     for (const c of heads) {
       if (c.line < range[0] || c.line >= range[1]) continue;
       if (steps[k]! >= c.from) range[0] = Math.max(range[0], c.body);
-      else range[1] = c.line;
     }
   });
   const stepInfo = (k: number): StepInfo => {

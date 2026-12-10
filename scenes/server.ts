@@ -2,36 +2,17 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, s
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { normalizePath, type Plugin } from "vite";
+import { type Change, FILE_NAMES, type Proposal, type Version } from "./bridge";
 
-export const STORY_FILES = { "story.md": "src/config/story.md", "story.local.md": "src/config/story.local.md" } as const;
+export const STORY_FILES: Readonly<Record<string, string>> = Object.fromEntries(FILE_NAMES.map((f) => [f, `src/config/${f}`]));
 const TUNABLES = "src/config/story.ts";
-const HISTORY_FILES = ["story.md", "story.local.md", "story.ts"];
+const HISTORY_FILES = [...FILE_NAMES, "story.ts"];
 const DATA = ".scenes";
 const KEEP = 300;
 const PING_MS = 20_000;
 const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
 const NUMBER = /^-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?(?=,)/i;
 const SNAPSHOT = /^(\d+)\.txt$/;
-
-export interface Tune {
-  readonly object: string;
-  readonly key: string;
-  readonly value: number;
-}
-
-export interface Version {
-  readonly id: string;
-  readonly time: number;
-  readonly size: number;
-}
-
-export interface Proposal {
-  readonly entry: string;
-  readonly scene: string;
-  readonly name: string;
-  readonly text: string;
-  readonly time: number;
-}
 
 export class HttpError extends Error {
   constructor(
@@ -57,8 +38,8 @@ function tunableLine(lines: readonly string[], object: string, key: string): [nu
   throw new Error(`unknown tunable ${object}.${key}`);
 }
 
-/** Replaces `  key: <number>,` lines inside `export const OBJECT = { … } as const;` blocks. */
-export function patchTunables(source: string, changes: readonly Tune[]): string {
+/** Replaces `key: <number>,` lines inside named `as const` blocks. */
+export function patchTunables(source: string, changes: readonly Change[]): string {
   const lines = source.split("\n");
   for (const { object, key, value } of changes) {
     if (typeof value !== "number" || !Number.isFinite(value)) throw new Error(`${object}.${key}: ${String(value)} is not a finite number`);
@@ -199,7 +180,7 @@ export default function scenes(): Plugin {
 
   const storyPath = (file: unknown): string => {
     if (typeof file !== "string" || !Object.hasOwn(STORY_FILES, file)) throw new HttpError(400, `unknown file ${String(file)}`);
-    return at(STORY_FILES[file as keyof typeof STORY_FILES]);
+    return at(STORY_FILES[file]!);
   };
 
   const historyDir = (file: string): string => {
@@ -209,7 +190,7 @@ export default function scenes(): Plugin {
 
   const readJson = (file: string): unknown => JSON.parse(readText(file) ?? "{}");
 
-  const emit = (event: { kind: string; file?: string }): void => {
+  const emit = (event: { kind: string; file?: string; client?: string }): void => {
     const text = JSON.stringify(event);
     if (pending.has(text)) return;
     pending.add(text);
@@ -230,6 +211,8 @@ export default function scenes(): Plugin {
     });
   };
 
+  const client = (req: IncomingMessage): string => String(req.headers["x-scenes-client"] ?? "");
+
   async function save(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const { file, text, base } = await body(req);
     const target = storyPath(file);
@@ -240,6 +223,7 @@ export default function scenes(): Plugin {
     if (disk !== text) {
       if (disk !== null) snapshot(historyDir(file as string), disk);
       write(target, text);
+      emit({ kind: "files", file: file as string, client: client(req) });
     }
     json(res, 200, { ok: true });
   }
@@ -252,25 +236,43 @@ export default function scenes(): Plugin {
     if (source === null) throw new HttpError(500, `${TUNABLES} is missing`);
     let next: string;
     try {
-      next = patchTunables(source, changes as Tune[]);
+      next = patchTunables(source, changes as Change[]);
     } catch (e) {
       throw new HttpError(400, (e as Error).message);
     }
     if (next !== source) {
       snapshot(historyDir("story.ts"), source);
       write(file, next);
+      emit({ kind: "tune", client: client(req) });
     }
     json(res, 200, { ok: true });
   }
 
-  async function putJson(req: IncomingMessage, res: ServerResponse, name: string): Promise<void> {
-    write(at(DATA, name), `${JSON.stringify(await body(req), null, 2)}\n`);
+  /** Merges `set` keys into a JSON map file and deletes `unset` keys. */
+  async function patchJson(req: IncomingMessage, res: ServerResponse, name: string, kind: string): Promise<void> {
+    const { set = {}, unset = [] } = (await body(req)) as { set?: unknown; unset?: unknown };
+    if (typeof set !== "object" || set === null || Array.isArray(set) || !Array.isArray(unset)) throw new HttpError(400, "expected { set, unset }");
+    const file = at(DATA, name);
+    const map = readJson(file) as Record<string, unknown>;
+    Object.assign(map, set);
+    for (const k of unset) delete map[String(k)];
+    write(file, `${JSON.stringify(map, null, 2)}\n`);
+    emit({ kind, client: client(req) });
     json(res, 200, { ok: true });
   }
+
+  /** Refuses writes from other sites and bodies that are not JSON. */
+  const guard = (req: IncomingMessage): void => {
+    if (req.method === "GET") return;
+    const origin = req.headers.origin;
+    if (origin && new URL(origin).host !== req.headers.host) throw new HttpError(403, "cross-site request");
+    if (req.method !== "DELETE" && !String(req.headers["content-type"] ?? "").startsWith("application/json")) throw new HttpError(415, "expected JSON");
+  };
 
   async function api(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = new URL(req.url ?? "/", "http://localhost");
     const q = (k: string): string => url.searchParams.get(k) ?? "";
+    guard(req);
     switch (`${req.method} ${url.pathname}`) {
       case "GET /files":
         return json(res, 200, { files: Object.fromEntries(Object.keys(STORY_FILES).map((k) => [k, readText(storyPath(k))])) });
@@ -290,15 +292,16 @@ export default function scenes(): Plugin {
       case "DELETE /proposals":
         own.note(proposalFile(data(), q("entry"), q("scene"), q("name")), null);
         archiveProposal(data(), q("entry"), q("scene"), q("name"));
+        emit({ kind: "proposals", client: client(req) });
         return json(res, 200, { ok: true });
       case "GET /notes":
         return json(res, 200, readJson(at(DATA, "notes.json")));
       case "GET /seen":
         return json(res, 200, readJson(at(DATA, "seen.json")));
-      case "PUT /notes":
-        return putJson(req, res, "notes.json");
-      case "PUT /seen":
-        return putJson(req, res, "seen.json");
+      case "PATCH /notes":
+        return patchJson(req, res, "notes.json", "notes");
+      case "PATCH /seen":
+        return patchJson(req, res, "seen.json", "seen");
       case "GET /events":
         return stream(req, res);
       default:

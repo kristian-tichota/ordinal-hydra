@@ -9,14 +9,14 @@ import "../src/ui/style.css";
 import { StoryStage } from "../src/view/story";
 import { createTextures } from "../src/view/textures";
 import { analyze } from "./analyze";
-import type { FrameApi, Status, Tunables } from "./bridge";
+import { type FrameApi, type Status, TOOL_KEYS, type Tunables } from "./bridge";
 
 const DT = 1 / 60;
 const BUDGET_MS = 24;
-const SETTLE_S = 3;
+const READ_S = 0.5;
+const SETTLE_S = 1.5;
 const AUTO_S = 2;
 const SOUND_LEVEL = 2;
-const TOOL_KEYS = new Set(["ArrowLeft", "ArrowRight", "KeyP", "KeyR", "KeyA", "KeyF", "KeyL", "BracketLeft", "BracketRight"]);
 const LOOKS: Record<string, object> = { STORY_LOOK, NEST_LOOK, SOLO_LOOK, TOWER_LOOK };
 
 const nextFrame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => r()));
@@ -24,13 +24,16 @@ const nextFrame = (): Promise<void> => new Promise((r) => requestAnimationFrame(
 async function boot(): Promise<void> {
   let onStatus: (s: Status) => void = () => undefined;
   let onKey: (code: string, shift: boolean) => void = () => undefined;
+  let full = false;
   window.addEventListener(
     "keydown",
     (e) => {
       const save = (e.ctrlKey || e.metaKey) && e.code === "KeyS";
-      if (!save && (e.ctrlKey || e.metaKey || e.altKey || !TOOL_KEYS.has(e.code))) return;
+      const tool = save ? "Save" : e.key === "?" ? "Help" : full && e.key === "Escape" ? "ExitFull" : e.code;
+      if (!save && (e.ctrlKey || e.metaKey || e.altKey || !(TOOL_KEYS.includes(tool) || tool !== e.code))) return;
       e.preventDefault();
-      onKey(save ? "Save" : e.code, e.shiftKey);
+      e.stopImmediatePropagation();
+      onKey(tool, e.shiftKey);
     },
     { capture: true },
   );
@@ -64,6 +67,7 @@ async function boot(): Promise<void> {
   let playing = true;
   let seeking = false;
   let landing = false;
+  let landTo = 0;
   let speed = 1;
   let auto = false;
   let autoT = 0;
@@ -77,7 +81,7 @@ async function boot(): Promise<void> {
     while (k + 1 < steps.length && steps[k + 1]! <= at) k++;
     return k;
   };
-  const status = (): Status => ({ entry: entry?.id ?? "", step: step(), playing, seeking, ended, waits: seeking ? null : player.pause, sound: soundOn });
+  const status = (): Status => ({ entry: entry?.id ?? "", step: landing ? landTo : step(), playing, seeking, ended, waits: seeking ? null : player.pause, sound: soundOn });
   const animate = (): void => {
     const want = playing && !seeking ? speed : 0;
     if (want === 1 && rate === 1) return;
@@ -111,9 +115,9 @@ async function boot(): Promise<void> {
       ended = false;
       sound.setLevel(0);
       player.halt();
-      player.instant = target > 0;
       player.play(found);
       let answered = 0;
+      let waited = 0;
       let t0 = performance.now();
       const pace = async (): Promise<boolean> => {
         if (performance.now() - t0 > BUDGET_MS) {
@@ -123,32 +127,44 @@ async function boot(): Promise<void> {
         return mine === token;
       };
       while (target > 0 && player.active) {
-        if (player.pause !== null) {
-          if (answered === target - 1) break;
-          player.answer();
+        if (player.pause !== null && waited >= READ_S) {
+          if (answered === target - 1 || !player.answer()) break;
           answered++;
-        } else player.update(DT, Number.NaN, Number.NaN);
+          waited = 0;
+        } else {
+          player.update(DT, Number.NaN, Number.NaN);
+          waited = player.pause !== null ? waited + DT : 0;
+        }
         if (!(await pace())) return;
       }
       for (let t = 0; target > 0 && t < SETTLE_S; t += DT) {
         player.update(DT, Number.NaN, Number.NaN);
         if (!(await pace())) return;
       }
-      player.instant = false;
+      for (const a of document.getAnimations()) {
+        try {
+          a.finish();
+        } catch {
+          a.cancel();
+        }
+      }
       seeking = false;
       sound.setLevel(soundOn ? SOUND_LEVEL : 0);
       landing = target > 0 && player.pause !== null;
+      landTo = target;
       settleLanding();
     },
     setPlaying: (on) => {
       playing = on;
       settleLanding();
     },
+    skip: () => player.finish(),
     next: () => {
       if (!seeking && player.pause === "click") player.answer();
     },
     setSpeed: (r) => void (speed = r),
     setAuto: (on) => void (auto = on),
+    setFull: (on) => void (full = on),
     setTheme: (dark) => {
       document.documentElement.dataset["theme"] = dark ? "dark" : "light";
       stage.setTheme(dark);
@@ -192,7 +208,7 @@ async function boot(): Promise<void> {
       last = key;
       onStatus(s);
     }
-    app.render();
+    if (!seeking) app.render();
   });
   sound.setLevel(0);
   parent.postMessage({ scenes: "ready" }, location.origin);

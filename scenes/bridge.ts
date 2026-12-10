@@ -1,9 +1,35 @@
-export type FileName = "story.md" | "story.local.md";
+export const FILE_NAMES = ["story.md", "story.local.md"] as const;
+
+export type FileName = (typeof FILE_NAMES)[number];
 
 export type Files = Readonly<Record<FileName, string | null>>;
 
-/** Bespoke animation code a step runs; anything else is standard. */
-export type Module = "battle" | "fall" | "nest" | "zoom";
+import type { StoryModule as Module } from "../src/game/story";
+
+export type { Module };
+
+/** Keys the preview passes to the tool page. */
+export const TOOL_KEYS: readonly string[] = ["ArrowLeft", "ArrowRight", "KeyP", "KeyR", "KeyA", "KeyF", "KeyL", "BracketLeft", "BracketRight"];
+
+export interface Proposal {
+  readonly entry: string;
+  readonly scene: string;
+  readonly name: string;
+  readonly text: string;
+  readonly time: number;
+}
+
+export interface Version {
+  readonly id: string;
+  readonly time: number;
+  readonly size: number;
+}
+
+export interface Change {
+  readonly object: string;
+  readonly key: string;
+  readonly value: number;
+}
 
 /** A source line range, start inclusive and end exclusive, from 0. */
 export type Lines = readonly [number, number];
@@ -72,9 +98,13 @@ export interface FrameApi {
   setPlaying(on: boolean): void;
   /** Answers an awaited click, as Enter does in the game. */
   next(): void;
+  /** Ends the entry, as Escape does in the game. */
+  skip(): void;
   setSpeed(rate: number): void;
   /** Takes each awaited click or cut by itself after a reading delay. */
   setAuto(on: boolean): void;
+  /** Sends Escape to the tool instead of skipping the entry. */
+  setFull(on: boolean): void;
   setTheme(dark: boolean): void;
   setSound(on: boolean): void;
   tunables(): Tunables;

@@ -61,7 +61,7 @@ export interface StoryEntry {
   /** Beat ranges, from inclusive to exclusive, of the tutorial segments. */
   readonly lessons: readonly (readonly [number, number])[];
   readonly scenes: readonly StoryScene[];
-  /** First and last line of each beat in the parsed text, from 0; empty for derived entries. */
+  /** First and last line of each beat, from 0; empty for derived entries. */
   readonly spans: readonly (readonly [number, number])[];
   /** Lines of the entry in the parsed text, from its heading to the next, exclusive. */
   readonly lines: readonly [number, number];
@@ -108,11 +108,11 @@ export const STORY_LOOK = {
 export const NEST_LOOK = {
   /** Largest size of a copy against the one it grows on. */
   maxRatio: 0.9,
-  /** Seconds before the second copy grows, the share each later wait keeps, and seconds a copy takes to grow. */
+  /** Wait before the second copy, share each later wait keeps, and growth seconds. */
   growS: 0.7,
   growQuicken: 0.86,
   growInS: 0.6,
-  /** Seconds the cut head takes to retract, and the nest to fold back into the body. */
+  /** Seconds for the cut head to retract and for the nest to fold back. */
   cutS: 0.25,
   leaveS: 0.9,
   /** Seconds after the cut over which idle motion fades in. */
@@ -143,18 +143,18 @@ export const SOLO_LOOK = {
   growth: 1.45,
   /** Beats at the base rate before the whole-run stretch. */
   slowRows: 4,
-  /** Battle seconds of the root-copy stretch, its rate growth per beat, and beats at the base rate before it. */
+  /** Root-copy stretch: battle seconds, rate growth per beat, and base-rate beats before it. */
   fallS: 5,
   fallGrowth: 1.8,
   slowFall: 2,
   /** Rate of the beats after the whole-run stretch until the root-copy stretch. */
   closeRate: 1,
-  /** Window height share the battle may use from the top, and pixels between the counter and the battle. */
+  /** Window height share the battle may use, and pixels below the counter. */
   cap: 0.62,
   gap: 24,
 } as const;
 
-/** Counter pictures: each receding step of a tower, chain, arrow run, or layer stack is smaller and fainter. */
+/** Counter pictures: each receding step of a tower, chain, arrows, or layers shrinks and fades. */
 export const TOWER_LOOK = {
   /** Scale per step of a tower, a chain, an arrow run, and a layer stack. */
   level: 0.72,
@@ -262,7 +262,7 @@ function header(lines: readonly string[], i: number, keys: readonly string[] | n
   return [i, out];
 }
 
-/** Parses the manuscript: `## Title`, `key: value` lines, then blocks of text, `[directives]`, and `### Scene` headings. */
+/** Parses the manuscript: `## Title`, `key: value` lines, then text, `[directives]`, and `### Scene` headings. */
 export function parseStory(text: string): StoryEntry[] {
   const out: StoryEntry[] = [];
   const lines = text.split(/\r?\n/);
@@ -297,8 +297,7 @@ export function parseStory(text: string): StoryEntry[] {
         flush();
         breakAt(i);
       } else if (lines[i]!.startsWith("### ")) {
-        flush();
-        breakAt(i);
+        if (para.length > 0 || (beats.length > 0 && beats[beats.length - 1]!.kind !== "break")) fail(i + 1, "a scene heading needs a blank line above it");
         const name = lines[i]!.slice(4).trim();
         const [next, flags] = header(lines, i + 1, ["settled"]);
         let id = slug(name) || "scene";
