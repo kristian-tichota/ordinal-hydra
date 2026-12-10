@@ -5,6 +5,8 @@ export const UPDATES: readonly { readonly version: string; readonly date: string
     date: "10 Dec 2026",
     notes: [
       "Hold the highest hydra and ordinal in fast Factor Boost and Collapse loops",
+      "Hold each run's peak in the panel and header while fast loops cycle",
+      "Show Collapses or Factor Boosts per second beside the ordinal",
       "Keep Max All and Markup rows in place in the Automation menu",
       "Show only effects and prices on Tree leaves",
       "Move Pieces to a header chip",
