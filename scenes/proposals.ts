@@ -1,13 +1,13 @@
-import type { Proposal, SceneInfo } from "./bridge";
+import type { EntryInfo, Proposal, SceneInfo } from "./bridge";
 import { toast } from "./dom";
 import { type Preview, Workspace, readable } from "./state";
 import { server } from "./store";
-import { comparable, slice, splice } from "./text";
+import { comparable, rename, settle, slice, splice } from "./text";
 
 /** Identifies a proposal by its entry, scene, and name. */
 export const proposalKey = (p: Proposal): string => `${p.entry}/${p.scene}/${p.name}`;
 
-/** The workspace with proposals: preview, adopt, dismiss, and moving them with a renamed scene. */
+/** The workspace with proposals, and renames and settled marks that carry notes along. */
 export abstract class Proposing extends Workspace {
   /** Returns a file text with a scene replaced by a proposal, keeping a missing heading. */
   private substitute(text: string, c: SceneInfo, proposal: Proposal): string {
@@ -104,5 +104,46 @@ export abstract class Proposing extends Workspace {
     if (from === to || !this.proposals.some((p) => p.entry === entry && p.scene === from)) return;
     await server.moveProposals(entry, from, to).catch(() => toast("The scene's proposals were not moved"));
     this.proposals = await server.proposals();
+  }
+
+  /** Moves notes and proposals of a scene whose id changed; marks it seen when asked. */
+  private async follow(e: EntryInfo, c: SceneInfo, j: number, seen: boolean): Promise<void> {
+    const now = this.analysis.entries.find((x) => x.id === e.id)?.scenes[j];
+    if (!now) return;
+    if (now.id !== c.id) {
+      this.moveScene(this.sceneKey(e, c), this.sceneKey(e, now));
+      await this.moveProposals(e.id, c.id, now.id);
+    }
+    if (seen) this.markSeen(e, now);
+    this.render();
+  }
+
+  async settleScene(e: EntryInfo, c: SceneInfo, on: boolean): Promise<void> {
+    const result = await this.applyBoth(e.file, (text, a) => {
+      const scene = a.entries.find((x) => x.id === e.id)?.scenes.find((x) => x.id === c.id);
+      return scene ? settle(text, scene.lines[0], scene.title, on, scene.implicit) : null;
+    });
+    if (result === "saved") toast(on ? `“${c.title}” settled` : `“${c.title}” reopened`);
+    else if (result === "unsaved") toast("Marked in the editor; Save keeps the mark");
+    if (result !== "refused") await this.follow(e, c, e.scenes.indexOf(c), false);
+  }
+
+  /** Renames a scene and saves the heading; false when refused. */
+  async renameScene(e: EntryInfo, c: SceneInfo, title: string): Promise<boolean> {
+    const j = e.scenes.indexOf(c);
+    if (!title || title === c.title || !this.api || this.broken.includes(e.file)) return false;
+    const candidate = this.api.analyze({ ...this.work, [e.file]: rename(this.work[e.file] ?? "", c.lines[0], title, c.implicit) }).entries.find((x) => x.id === e.id);
+    if (!candidate?.scenes[j] || candidate.scenes.some((x, i) => i !== j && x.id !== e.scenes[i]?.id)) {
+      toast(`Another scene of ${e.title} already has that name`);
+      return false;
+    }
+    const result = await this.applyBoth(e.file, (text, a) => {
+      const scene = a.entries.find((x) => x.id === e.id)?.scenes.find((x) => x.id === c.id);
+      return scene ? rename(text, scene.lines[0], title, scene.implicit) : null;
+    });
+    if (result === "refused") return false;
+    if (result === "unsaved") toast("Renamed in the editor; Save keeps the name");
+    await this.follow(e, c, j, true);
+    return true;
   }
 }

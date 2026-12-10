@@ -72,6 +72,7 @@ function knob(app: App, k: Knob): HTMLElement {
   };
   range.addEventListener("input", () => set(Number(range.value), false));
   range.addEventListener("change", () => set(Number(range.value), true));
+  range.addEventListener("pointerup", () => range.blur());
   num.addEventListener("change", () => (num.value.trim() === "" ? (num.value = range.value) : set(Number(num.value), true)));
   mark(value);
   return put(row, label, range, put(h("span", "knob-value"), num, h("span", "unit", k.unit)), reset);
