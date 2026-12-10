@@ -30,14 +30,14 @@ function tierHtml(ladder: readonly TierSpec[], tier: number): string {
 }
 
 /** Shows an extra opponent with its rule sign and name. */
-const foeTag = (a: OpponentSpec): string => `<span class="ally-tag">${foeTokens(a, "tok ally")}${a.name}</span>`;
+const foeTag = (a: OpponentSpec, comma: boolean): string => `<span class="ally-tag">${foeTokens(a, "tok ally")}${a.name}${comma ? "," : ""}</span>`;
 
 /** Builds the rule line of an opponent at tier: its own rule and any extra tier rules. */
 function descHtml(spec: OpponentSpec, tier: number): string {
   const parts: string[] = [];
   if (spec.text) parts.push(escapeHtml(spec.text));
   const allies = spec.tiers[tier]?.allies;
-  if (allies && allies.length > 0) parts.push(`<span class="allies">Extra: ${allies.map((id) => foeTag(opponent(id))).join(", ")}</span>`);
+  if (allies && allies.length > 0) parts.push(`<span class="allies">Extra: ${allies.map((id, i) => foeTag(opponent(id), i < allies.length - 1)).join(" ")}</span>`);
   return parts.join(" · ");
 }
 
@@ -103,8 +103,9 @@ function foes(game: Game, root: HTMLElement, demos: DemoDeck): (s: State, open: 
       setClass(el, "gated", !done && !ready);
       setTextOf(record, tier, recordText);
       setHtmlOf(next, tier, nextHtml);
-      setShown(acts, !done);
-      if (play) setShown(play, !done);
+      setShown(duel, !done);
+      setShown(acts, !done || play !== null);
+      setTitle(el, done && spec.text ? spec.text : "");
       const at = Math.min(tier, spec.tiers.length);
       const trimmed = !done && weighIn(s, spec.tiers[at].cls).trimmed;
       setShown(desc, !done && descs[at] !== "");
