@@ -2,7 +2,7 @@
 
 ![The hydra of ω^(ω^(ω^(ω^ω+1)+ω²)·2+ω^(ω²+ω))+ω^(ω^(ω+1))+ω^ω·2+3](docs/ui/hydra.svg)
 
-Ordinal Hydra is an incremental game about ordinals, drawn as a Kirby–Paris hydra. Its main game follows Ordinal Markup.
+Ordinal Hydra is an incremental game about ordinals, drawn as a Buchholz hydra. Its main game follows Ordinal Markup.
 
 Play it at <https://kristian-tichota.github.io/ordinal-hydra/>. Progress saves in the browser.
 
