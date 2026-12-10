@@ -1,9 +1,9 @@
-import { CLASSES, type ClassId, DUEL_RULE, DUEL_RULE_DROPS, OPPONENTS, type OpponentSpec, PERKS, TRIM_RULE, type TierSpec } from "../../config";
+import { CLASSES, type ClassId, OPPONENTS, type OpponentSpec, PERKS, type TierSpec } from "../../config";
 import { arenaOpen, gateMet, laurelsEarned, laurelsSpent, opponent, restLeft, tierOpen, weighIn } from "../../game/arena";
 import type { State } from "../../game/state";
 import { omegaPow, toHtml } from "../../math/ordinal";
 import type { Game } from "../contract";
-import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText, setTextOf, setTitle } from "../dom";
+import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setTextOf, setTitle } from "../dom";
 import { ICON, appleCost, escapeHtml, foeTokens, goalHtml, laurelCost } from "../format";
 import { hint } from "../keys";
 import { type View, glyphed, line, section } from "../kit";
@@ -48,24 +48,6 @@ function descHtml(spec: OpponentSpec, tier: number): string {
   const allies = spec.tiers[tier]?.allies;
   if (allies && allies.length > 0) parts.push(`<span class="allies">Extra: ${allies.map((id, i) => foeTag(opponent(id), i < allies.length - 1)).join(" ")}</span>`);
   return parts.join(" · ");
-}
-
-function baseRuleBar(root: HTMLElement, demos: DemoDeck): (s: State) => void {
-  const plain = OPPONENTS[0];
-  const main = h("div", "rule-main", DUEL_RULE);
-  const trim = h("div", "rule-trim");
-  trim.innerHTML = `${ICON.limit}${escapeHtml(TRIM_RULE)}`;
-  const play = demos.button("Base rule", plain.lesson!, plain, () => main.textContent ?? DUEL_RULE);
-  root.append(put(h("div", "arena-rule"), put(h("div", "grow"), main, trim), play));
-  return (s) => {
-    const drops = OPPONENTS.some((o) => (o.rules.lull || o.rules.blood) && gateMet(s, o.gate));
-    setText(main, drops ? DUEL_RULE_DROPS : DUEL_RULE);
-    const trimmed = OPPONENTS.some((o) => {
-      const tier = o.tiers[s.arena.tiers[o.id]];
-      return tier !== undefined && gateMet(s, o.gate) && weighIn(s, tier.cls).trimmed;
-    });
-    setShown(trim, trimmed);
-  };
 }
 
 function foes(game: Game, root: HTMLElement, demos: DemoDeck): (s: State, open: boolean) => void {
@@ -154,7 +136,6 @@ export function duelsView(game: Game): View {
     setTextOf(refund, spent, refundAllText);
     setOff(refund, spent === 0 || !open);
   };
-  const updateBase = baseRuleBar(root, demos);
   const updateAbilities = abilities(game, root, demos);
   const updateFoes = foes(game, root, demos);
   return {
@@ -162,7 +143,6 @@ export function duelsView(game: Game): View {
     update: (s) => {
       const open = arenaOpen(s);
       updateHead(s, open);
-      updateBase(s);
       updateAbilities(s, open);
       updateFoes(s, open);
       demos.sync();
