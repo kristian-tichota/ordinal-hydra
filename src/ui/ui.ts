@@ -123,7 +123,7 @@ export function buildUi(game: Game): Ui {
       }
       confirm.update();
       warning.update(s);
-      hud.update(s, game.shownOrd());
+      hud.update(s, game.shown());
       controls.update(s);
       tabs.update(s);
       const autoCount = automation.count(s);

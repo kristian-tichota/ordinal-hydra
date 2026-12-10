@@ -1,14 +1,14 @@
 import { CLOCK_BASE, CORE, ROOT, ROUTES } from "../config";
 import { canComplete } from "../game/actions";
 import { applesEarned, hasPerk, laurels, laurelsEarned } from "../game/arena";
-import { base, canMarkup, clockLifted, clockSpeed, inVerse, markupGain, markupMult, ordCap, psiMode, psiStepRate, rootClock, routeClocks, tier2Owned } from "../game/rules";
+import { base, canMarkup, clockLifted, clockSpeed, inVerse, markupGain, markupMult, ordCap, psiStepRate, rootClock, routeClocks, tier2Owned } from "../game/rules";
 import type { State } from "../game/state";
 import { apples } from "../game/tree";
 import type { OmegaNum } from "../math/hyper";
 import { numText } from "../math/magnitude";
 import { h, put, replay, setClass, setHtml, setHtmlOf, setShown, setText, setTitle } from "./dom";
 import { ICON, appleCost, challengeName, challengeSvg, checkHtml, duration, fmt, laurelCost, omegaChallengeSvg, speedHtml, times } from "./format";
-import { MET_HINT, begun, counterHtml, eta, nextGoal, progress, slowCounter, targetHtml } from "./status";
+import { MET_HINT, type Shown, begun, counterHtml, eta, nextGoal, progress, slowCounter, targetHtml } from "./status";
 import { TAB } from "./tabs";
 
 const MIN_FIT = 0.4;
@@ -25,7 +25,7 @@ export interface Hud {
   /** Bounces the OP box as collected OP arrives. */
   pulse(): void;
   /** Refreshes from the state; shown is the ordinal the hydra shows, steadied through fast resets. */
-  update(s: State, shown: number): void;
+  update(s: State, shown: Shown): void;
 }
 
 const CAP_HINT = "Ordinal at its cap: BHO × Singularity level";
@@ -114,7 +114,7 @@ function linkChip(chip: HTMLElement, tab: number, open: (tab: number) => void): 
 }
 
 /** Creates the count expression line and its writer for the shown ordinal. */
-function hardyText(): { root: HTMLElement; update(s: State, shown: number): void } {
+function hardyText(): { root: HTMLElement; update(s: State, shown: Shown): void } {
   const hardy = hardyLine();
   let ord = NaN;
   let over = NaN;
@@ -122,14 +122,13 @@ function hardyText(): { root: HTMLElement; update(s: State, shown: number): void
   let slow = false;
 
   /** Writes the count expression of the shown ordinal, steady through fast changes. */
-  const updateHardy = (s: State, shown: number): void => {
+  const updateHardy = (s: State, shown: Shown): void => {
     const verse = inVerse(s);
-    const b = base(s);
     const g = slowCounter(s);
-    if (!verse && shown === ord && s.over === over && b === hardyBase && g === slow) return;
-    ord = verse ? NaN : shown;
-    over = s.over;
-    hardyBase = b;
+    if (!verse && shown.ord === ord && shown.over === over && shown.base === hardyBase && g === slow) return;
+    ord = verse ? NaN : shown.ord;
+    over = shown.over;
+    hardyBase = shown.base;
     slow = g;
     setTitle(hardy.root, COUNT_HINTS[g ? 1 : 0]!);
     const [full, short] = counterHtml(s, shown);
@@ -138,9 +137,9 @@ function hardyText(): { root: HTMLElement; update(s: State, shown: number): void
 
   let shownRate = "";
   /** Shows Markups per real second or the cap, refitting the line when the tag changes. */
-  const updateRate = (s: State): void => {
-    const psi = psiMode(s) && !inVerse(s);
-    const capped = psi && s.ord >= ordCap(s);
+  const updateRate = (s: State, shown: Shown): void => {
+    const psi = shown.psi && !inVerse(s);
+    const capped = psi && shown.ord >= ordCap(s);
     const steps = psi && !capped ? psiStepRate(s) * clockSpeed(s) : 0;
     setShown(hardy.rate, capped || steps > 0);
     let html = "";
@@ -162,7 +161,7 @@ function hardyText(): { root: HTMLElement; update(s: State, shown: number): void
     root: hardy.root,
     update: (s, shown) => {
       updateHardy(s, shown);
-      updateRate(s);
+      updateRate(s, shown);
     },
   };
 }
@@ -321,10 +320,9 @@ export function buildHud(open: (tab: number) => void): Hud {
     pulse: () => replay(opChip, "pulse"),
     update: (s, shown) => {
       const now = performance.now();
-      const psi = psiMode(s);
       const frozen = inVerse(s);
       setShown(opChip, !frozen && (begun(s) || canMarkup(s)));
-      if (now - textAt >= (psi ? PSI_TEXT_MS : TEXT_MS) || slowCounter(s) !== slow) {
+      if (now - textAt >= (shown.psi ? PSI_TEXT_MS : TEXT_MS) || slowCounter(s) !== slow) {
         textAt = now;
         slow = slowCounter(s);
         hardy.update(s, shown);

@@ -5,6 +5,7 @@ import { Body, Heartbeat } from "./body";
 import { Camera } from "./camera";
 import { ChallengeFx } from "./challenge";
 import { Charms } from "./charms";
+import { CollapseBeat } from "./collapse";
 import { TAU, clamp01 } from "./num";
 import { Heads } from "./heads";
 import { HAPPY, type Interest, Moods, WINCE } from "./mood";
@@ -42,6 +43,7 @@ export class HydraView {
   private readonly palette: Palette;
   private readonly camera = new Camera();
   private readonly necks = new Necks();
+  private readonly collapseBeat = new CollapseBeat();
   private dark = false;
   private readonly wash = new Spring();
   private washGoal = 0;
@@ -368,6 +370,11 @@ export class HydraView {
     this.motion.sprouting = on;
   }
 
+  /** Plays one automatic Collapse beat over span seconds. */
+  collapse(span: number): void {
+    this.collapseBeat.start(span);
+  }
+
   /** Scales how fast necks grow, shrink, and bend; 1 is the game's. */
   set pace(v: number) {
     this.motion.pace = v;
@@ -386,9 +393,11 @@ export class HydraView {
     this.beatTime += step * ch.beatRate * ch.timeScale;
     this.moods.setChallengeMood(ch.extraStrain, ch.wearyBias, ch.readyWeight, ch.timeScale);
     this.moods.stepPose(slots, step, time, camera.x, camera.y, camera.scale, pointerX, pointerY);
+    this.motion.gather = this.collapseBeat.step(step, slots.maxDepth);
     this.motion.step(slots, step, this.waveTime, this.moods.lean, this.moods.reach, this.moods.brisk, ch.motion);
     this.drop();
     this.beat.update(this.beatTime, DEPTHS - 1, ch.singleBeat, ch.beatAmpScale);
+    this.beat.add(this.collapseBeat.pulse, DEPTHS - 1, ch.beatAmpScale);
     this.necks.draw(slots, this.waveTime, camera.scale, ch.neckWidthScale, ch.waveAmpScale, ch.sag, step);
     this.moods.stepFace(slots, step);
     this.heads.draw(slots, this.beat, this.moods, step, ch.hollow, ch.headScale, ch.headWidthScale);

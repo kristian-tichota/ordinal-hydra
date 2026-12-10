@@ -18,7 +18,7 @@ import * as verse from "../game/verse";
 import { type GiftMode, type Rules, strengthText } from "../math/battle";
 import { bigText, setNotation } from "../math/magnitude";
 import { rewardText } from "../ui/format";
-import { awayText, holdings } from "../ui/status";
+import { type Shown, awayText, holdings, liveShown } from "../ui/status";
 import { type AutoLimit, type Autoprestiger, type Game, type SettingKey, type Switch, TAB, type Ui } from "../ui/ui";
 import type { DuelShow } from "../view/duel";
 import type { DummyShow } from "../view/dummy";
@@ -47,6 +47,8 @@ export class Controller implements Game {
   story!: StoryPlayer;
   director: { update(s: State, now: number): void } | null = null;
   pace: Pace | null = null;
+  /** Collapses made by the player since the last frame. */
+  collapses = 0;
   private dummyWatcher: (() => void) | null = null;
   /** Sound level that toggleSound turns back on. */
   private heard: number = SOUND.on;
@@ -100,6 +102,7 @@ export class Controller implements Game {
     if (!this.duelShow.active) this.popHydra();
     if (!run()) return false;
     this.dirty = true;
+    this.collapses++;
     const gain = this.s.collapse.cardinals.sub(before);
     this.ui.toast(`Collapse: +${bigText(gain)} Cardinal${gain.eq(1) ? "" : "s"}`, "collapse");
     return true;
@@ -426,7 +429,7 @@ export class Controller implements Game {
     sound.unlock();
   };
 
-  shownOrd = (): number => (this.pace ? this.pace.ord : this.s.ord);
+  shown = (): Shown => this.pace ?? liveShown(this.s);
 
   toggleTheme = (): void => {
     this.s.settings.dark = !this.s.settings.dark;

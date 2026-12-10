@@ -4,6 +4,7 @@ import type { Ability, Lesson, PerkId, Seat, Style } from "../config";
 import type { GiftMode, Rules } from "../math/battle";
 import type { Run, Weapon } from "../game/puzzles";
 import type { DummyAction, DummyInfo, DummyMenu } from "../game/dummy";
+import type { Shown } from "./status";
 
 export type Switch = "autoMax" | "autoMarkup" | "autoShift" | "autoBoost" | "autoBuy" | "autoComplete" | "autoCollapse" | "collapseFirst" | "advancedShift" | "darkMax";
 export type AutoLimit = "completeAt" | "eightAt" | "collapseAfter";
@@ -177,7 +178,7 @@ interface OptionCommands {
   /** Turns sound off, or back on at the last level used. */
   toggleSound(): void;
   /** The ordinal the hydra shows: the live one, steadied through fast resets. */
-  shownOrd(): number;
+  shown(): Shown;
   toggleTheme(): void;
   exportSave(): string;
   importSave(text: string): boolean;

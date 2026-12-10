@@ -13,6 +13,9 @@ const FOLD_ON = 5;
 const FOLD_OFF = 2.5;
 const COUNT_ON = Math.log10(1.8);
 const COUNT_OFF = Math.log10(2.4);
+const PSI_RANK = 1e6;
+const LEVEL = 1000;
+const NEAR = 0.5;
 
 export const STEADY = 0;
 export const TOUCHED = 1;
@@ -34,6 +37,15 @@ function distanceLog(a: number, b: number, psi: boolean): number {
   if (!psi || hi <= BHO) return Math.log10(hi - lo);
   const top = realLog(hi);
   return top + Math.log10(1 - Math.pow(10, (lo > 0 ? realLog(lo) : -Infinity) - top));
+}
+
+/** Orders shown ordinals across bases and the ψ scale: ψ first, then by nested logarithms. */
+export function rank(ord: number, base: number, psi: boolean): number {
+  if (psi) return PSI_RANK + realLog(Math.max(ord, 1));
+  let v = ord;
+  let k = 0;
+  for (; v >= base; k++) v = Math.log(v) / Math.log(base);
+  return k * LEVEL + v;
 }
 
 /** Returns the largest power of base that is at most ord. */
@@ -59,17 +71,20 @@ export class Pace {
   private eOver = 0;
   private eBase = 10;
   private ePsi = false;
-  private eHeight = 0;
+  private eRank = 0;
   private bOrd = 0;
   private bOver = 0;
   private bBase = 10;
   private bPsi = false;
-  private bHeight = 0;
+  private bRank = 0;
   private waiting = false;
   private left = 0;
-  private rawOrd = 0;
-  private sinceReset = Infinity;
+  private top = -Infinity;
+  private away = false;
+  private sincePeak = 0;
   private period = Infinity;
+  private last = 0;
+  private cycling = false;
   private rebased = false;
   private folding = false;
   private counting = false;
@@ -82,49 +97,66 @@ export class Pace {
 
   /** Advances by dt seconds with the live ordinal; returns true when the shown ordinal changed. */
   step(ord: number, over: number, base: number, psi: boolean, dt: number, manual: Manual): boolean {
-    const height = Math.log(ord + 1) / Math.log(base);
-    this.sinceReset += dt;
-    if (ord < this.rawOrd * 0.5) {
-      this.period = this.sinceReset;
-      this.sinceReset = 0;
-    }
-    this.rawOrd = ord;
+    const r = rank(ord, base, psi);
+    const continued = this.last >= this.eRank;
+    this.last = r;
+    this.visit(r, dt);
     this.rotate(dt);
     if (manual === RESET) {
       this.period = Infinity;
+      this.top = r;
       this.waiting = false;
-      this.adopt(ord, over, base, psi, height, false);
-    } else if (height >= this.eHeight) {
+      this.adopt(ord, over, base, psi, r, false);
+    } else if (r >= this.eRank) {
       this.waiting = false;
-      this.adopt(ord, over, base, psi, height, manual === STEADY);
+      this.adopt(ord, over, base, psi, r, manual === STEADY && continued);
     } else {
-      this.wait(ord, over, base, psi, height, dt);
+      this.wait(ord, over, base, psi, r, dt);
     }
     this.retier(dt);
     return this.show(dt, manual !== STEADY);
   }
 
+  /** Times the returns of the live rank to its last peak, or to the ψ scale, which measure a reset cycle. */
+  private visit(r: number, dt: number): void {
+    this.sincePeak += dt;
+    if (r >= this.top - NEAR || (r >= PSI_RANK && this.top >= PSI_RANK)) {
+      if (this.away) {
+        this.period = this.sincePeak;
+        this.sincePeak = 0;
+      }
+      this.top = r;
+      this.away = false;
+    } else if (this.sincePeak > CYCLE * STRETCH) {
+      this.top = r;
+      this.sincePeak = 0;
+      this.away = false;
+    } else {
+      this.away = true;
+    }
+  }
+
   /** Holds the shown ordinal above a lower live one, then drops to the highest since. */
-  private wait(ord: number, over: number, base: number, psi: boolean, height: number, dt: number): void {
-    if (!this.waiting || height >= this.bHeight) {
+  private wait(ord: number, over: number, base: number, psi: boolean, r: number, dt: number): void {
+    if (!this.waiting || r >= this.bRank) {
       this.bOrd = ord;
       this.bOver = over;
       this.bBase = base;
       this.bPsi = psi;
-      this.bHeight = height;
+      this.bRank = r;
     }
     if (!this.waiting) {
       this.waiting = true;
-      const cycling = this.period <= CYCLE && this.sinceReset <= CYCLE * STRETCH;
-      this.left = cycling ? Math.max(HOLD, STRETCH * this.period) : HOLD;
+      this.cycling = this.period <= CYCLE && this.sincePeak <= CYCLE * STRETCH;
+      this.left = this.cycling ? CYCLE * STRETCH : HOLD;
     }
     this.left -= dt;
     if (this.left > 0) return;
     this.waiting = false;
-    this.adopt(this.bOrd, this.bOver, this.bBase, this.bPsi, this.bHeight, this.bOrd >= this.eOrd * 0.5);
+    this.adopt(this.bOrd, this.bOver, this.bBase, this.bPsi, this.bRank, !this.cycling && this.bOrd >= this.eOrd * 0.5);
   }
 
-  private adopt(ord: number, over: number, base: number, psi: boolean, height: number, measure: boolean): void {
+  private adopt(ord: number, over: number, base: number, psi: boolean, r: number, measure: boolean): void {
     if (psi !== this.ePsi) {
       this.grown.fill(-Infinity);
       this.loose.fill(0);
@@ -140,7 +172,7 @@ export class Pace {
     this.eOver = over;
     this.eBase = base;
     this.ePsi = psi;
-    this.eHeight = height;
+    this.eRank = r;
   }
 
   private rotate(dt: number): void {
@@ -207,5 +239,30 @@ export class Pace {
     this.lump = lump;
     this.sinceShown = 0;
     return true;
+  }
+}
+
+const BEAT_RATE = 5;
+const BEAT_MAX = 0.6;
+
+/** Chooses which automatic Collapses play a beat: at most five a second, each as long as the last gap. */
+export class Beats {
+  private pending = 0;
+  private since = Infinity;
+
+  /** Whether Collapses are waiting for a beat or one played recently. */
+  get busy(): boolean {
+    return this.pending > 0 || this.since < 2 * BEAT_MAX;
+  }
+
+  /** Takes one frame's Collapses; returns the length in seconds of a beat to start now, or 0. */
+  step(collapses: number, dt: number): number {
+    this.since += dt;
+    this.pending += collapses;
+    if (this.pending === 0 || this.since < 1 / BEAT_RATE - 1e-6) return 0;
+    const span = Math.min(BEAT_MAX, this.since);
+    this.pending = 0;
+    this.since = 0;
+    return span;
   }
 }

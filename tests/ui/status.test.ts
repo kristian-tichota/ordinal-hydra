@@ -10,7 +10,7 @@ import { BHO, MARKS, PSI_START, PSI_UNIT, markValue, psiTerm } from "../../src/m
 import { slowTerm } from "../../src/math/slow";
 import { diagHtml } from "../../src/ui/controls";
 import { duration } from "../../src/ui/format";
-import { awayText, begun, boostStages, counterHtml, eta, holdings, incrementyReady, nextGoal, progress, slowCounter, targetHtml } from "../../src/ui/status";
+import { awayText, begun, boostStages, counterHtml, eta, holdings, incrementyReady, liveShown, nextGoal, progress, slowCounter, targetHtml } from "../../src/ui/status";
 
 function state(patch: Partial<State>): State {
   return Object.assign(fresh(), patch);
@@ -109,7 +109,7 @@ describe("header counter", () => {
     s.verse.ord = new OmegaNum(ord);
     return s;
   };
-  const full = (s: State, shown = s.ord): string => counterHtml(s, shown)[0];
+  const full = (s: State, shown = liveShown(s)): string => counterHtml(s, shown)[0];
   const eq = (count: string): string => ` <span class="eq">= ${count}</span>`;
 
   it("opens once the hydra passes ψ(Ω) and stays open after resets", () => {
@@ -166,7 +166,7 @@ describe("header counter", () => {
     for (const s of states) {
       for (const on of [true, false]) {
         s.settings.slowCounter = on;
-        const [a, b] = counterHtml(s, s.ord);
+        const [a, b] = counterHtml(s, liveShown(s));
         for (const html of [a, b]) {
           expect(html.startsWith(on ? "G<sub>" : "H<sub>")).toBe(true);
           expect(html).not.toMatch(/NaN|undefined|null|Infinity|∞|\[object/);

@@ -13,7 +13,7 @@ import { challengeIntensity } from "../view/challenge";
 import type { Fx } from "../view/fx";
 import type { HydraView } from "../view/hydra";
 import { smooth } from "../view/num";
-import { type Manual, Pace, RESET, STEADY, TOUCHED } from "../view/pace";
+import { Beats, type Manual, Pace, RESET, STEADY, TOUCHED, rank } from "../view/pace";
 import type { PerfGraph } from "../view/perf";
 import { TreeBuf, buildNumber, buildPsi } from "../view/tree";
 import type { Controller } from "./controller";
@@ -78,6 +78,10 @@ export function startLoop(app: Application, game: Controller, scene: Scene): Pac
 class Loop {
   readonly pace = new Pace();
   private readonly buf = Object.assign(new TreeBuf(), { spread: true });
+  private readonly beats = new Beats();
+  private collapses = 0;
+  /** Seconds until the deepest point of the playing Collapse beat, or below 0 for none. */
+  private trough = -1;
   private readonly view: HydraView;
   private readonly fx: Fx;
   private readonly perf: PerfGraph;
@@ -92,6 +96,11 @@ class Loop {
   private simState: State;
   private simOrd = -1;
   private simOver = -1;
+  private peakOrd = 0;
+  private peakOver = 0;
+  private peakBase = 10;
+  private peakPsi = false;
+  private peakRank = -Infinity;
   private failed = false;
   private verseNext: B | null = null;
   private verseShown: B | null = null;
@@ -120,6 +129,7 @@ class Loop {
     const started = performance.now();
     const now = Date.now();
     const acted = this.manual();
+    this.peakRank = -Infinity;
     try {
       this.simulate(now);
     } catch (e) {
@@ -173,10 +183,28 @@ class Loop {
     }
     this.simCarry += elapsed;
     for (let steps = 0; this.simCarry >= SIM_MS && steps < MAX_SIM_STEPS; steps++) {
+      const seconds = s.collapse.seconds;
       play(s, SIM_MS * this.game.speed);
+      const c = s.collapse;
+      if (c.unlocked && !inVerse(s) && (c.seconds < seconds || c.seconds === 0)) this.collapses++;
+      this.sample();
       this.simCarry -= SIM_MS;
     }
     if (this.simCarry >= SIM_MS) this.simCarry = 0;
+  }
+
+  /** Keeps the highest ranked live ordinal of this frame's simulation steps. */
+  private sample(): void {
+    const s = this.game.s;
+    const psi = psiMode(s);
+    const b = psi ? 3 : base(s);
+    const r = rank(s.ord, b, psi);
+    if (r < this.peakRank) return;
+    this.peakRank = r;
+    this.peakOrd = s.ord;
+    this.peakOver = s.over;
+    this.peakBase = b;
+    this.peakPsi = psi;
   }
 
   /** Classifies a change of the ordinal made outside the simulation. */
@@ -196,15 +224,25 @@ class Loop {
   private stage(dt: number, acted: Manual): void {
     const { game, pace, view, pointer } = this;
     const s = game.s;
-    const psi = psiMode(s);
-    const changed = inVerse(s) ? this.verseDue() : pace.step(s.ord, s.over, psi ? 3 : base(s), psi, dt, acted);
+    if (this.peakRank === -Infinity) this.sample();
+    const beat = this.beats.step(this.collapses + game.collapses, dt);
+    this.collapses = 0;
+    game.collapses = 0;
+    let swap = !this.beats.busy;
+    if (beat > 0) this.trough = beat / 2;
+    else if (this.trough >= 0) {
+      this.trough -= dt;
+      swap ||= this.trough < 0;
+    }
+    const changed = inVerse(s) ? this.verseDue() : pace.step(this.peakOrd, this.peakOver, this.peakBase, this.peakPsi, dt, acted);
     this.stale ||= changed;
     const scene = this.scene();
     game.gardenShow.setShown(scene === GARDEN);
     game.dummyShow.setShown(scene === DUMMY);
     view.world.visible = scene === MAIN || scene === DUEL;
     this.fadeIn(scene, dt);
-    if (scene === MAIN && (game.dirty || this.stale)) {
+    if (beat > 0 && scene === MAIN) view.collapse(beat);
+    if (scene === MAIN && (game.dirty || (this.stale && swap))) {
       this.rebuild();
       game.dirty = false;
       this.stale = false;

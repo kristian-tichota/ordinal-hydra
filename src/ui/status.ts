@@ -63,8 +63,21 @@ export function slowCounter(s: State): boolean {
 const eqHtml = (count: string): string => ` <span class="eq">= ${count}</span>`;
 const slowEq = (g: Decimal | null): string => (g && g.isFinite() ? eqHtml(bigText(g, true)) : "");
 
+/** The picture the hydra shows: an ordinal with its overflow, base, and scale. */
+export interface Shown {
+  readonly ord: number;
+  readonly over: number;
+  readonly base: number;
+  readonly psi: boolean;
+}
+
+/** Returns the live ordinal as a shown picture. */
+export function liveShown(s: State): Shown {
+  return { ord: s.ord, over: s.over, base: base(s), psi: psiMode(s) };
+}
+
 /** Returns the header count expression, full and abbreviated: H_α(b) or G_α(b) with its value. */
-export function counterHtml(s: State, shown: number): [string, string] {
+export function counterHtml(s: State, shown: Shown): [string, string] {
   const g = slowCounter(s);
   const f = g ? "G" : "H";
   if (inVerse(s)) {
@@ -72,12 +85,12 @@ export function counterHtml(s: State, shown: number): [string, string] {
     const eq = g ? slowEq(slowTerm(t, 3)) : "";
     return [`${f}<sub>${termHtml(t)}</sub>(3)${eq}`, `${f}<sub>${termHtml(t, 3)}</sub>(3)${eq}`];
   }
-  const b = base(s);
-  if (psiMode(s)) {
-    const eq = g ? slowEq(slowTerm(psiTerm(shown), b)) : "";
-    return [`${f}<sub>${psiHtml(shown, 1)}</sub>(${b})${eq}`, `${f}<sub>${psiHtml(shown, 0)}</sub>(${b})${eq}`];
+  const b = shown.base;
+  if (shown.psi) {
+    const eq = g ? slowEq(slowTerm(psiTerm(shown.ord), b)) : "";
+    return [`${f}<sub>${psiHtml(shown.ord, 1)}</sub>(${b})${eq}`, `${f}<sub>${psiHtml(shown.ord, 0)}</sub>(${b})${eq}`];
   }
-  const ordinal = add(fromInt(shown, b), nat(s.over));
+  const ordinal = add(fromInt(shown.ord, b), nat(shown.over));
   let eq = "";
   if (g) eq = slowEq(slow(ordinal, b));
   else {

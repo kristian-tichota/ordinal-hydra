@@ -26,7 +26,8 @@
 
 - `src/view/pace.ts` chooses the shown ordinal from the live one every frame, so that the hydra changes at most about five times per second. Player commands show at once and do not count as growth.
 - Growth: the growth of the last second sets a tier `k` at which at most five heads appear per second. Terms below `base^k` are hidden; below one such head only the leading power shows. On the `ψ` scale, remainders below `3^k` are hidden. The tier rises at once and falls by half every 0.3 s, so hidden terms return when growth slows.
-- Drops: a lower live ordinal shows after 0.25 s. Resets less than 1.5 s apart show as the peak of their cycle. Loose root heads that grow faster fold into one `×n` head.
+- Drops: a lower live ordinal shows after 0.25 s. While resets recur within 1.5 s, the hydra holds the highest ordinal of the last 2 s, across bases and the `ψ` scale (the `ψ` scale ranks above every base, bases compare by nested logarithms); the pace reads the highest simulation step of each frame, and the header count expression shows the same ordinal in its own base. Loose root heads that grow faster fold into one `×n` head.
+- Collapses: each Collapse plays one beat, at most five a second (`Beats` in `src/view/pace.ts`, `src/view/collapse.ts`): the necks draw in by 12 % while a swell travels from the heads to the body, over the gap since the last beat (at most 0.6 s). While beats play, a changed hydra is rebuilt only at the deepest point of a beat.
 
 ## Head Moods
 
