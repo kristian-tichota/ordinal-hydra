@@ -2641,8 +2641,8 @@ body.staged > .badge {
 }
 
 .puzzle-card .tag .g {
-  width: 12px;
-  height: 12px;
+  width: 16px;
+  height: 16px;
   margin: 0 2px 0 0;
   vertical-align: 0;
   color: var(--strong);
