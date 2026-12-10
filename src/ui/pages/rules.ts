@@ -3,7 +3,7 @@ import { gateMet, weighIn } from "../../game/arena";
 import type { State } from "../../game/state";
 import type { Game } from "../contract";
 import { button, h, put, setOff, setShown, setText } from "../dom";
-import { ICON, emblemSvg } from "../format";
+import { ICON, emblemSvg, foeTokens } from "../format";
 import { type View, section } from "../kit";
 
 /** Returns the header line of a lesson: its name and its setup. */
@@ -59,6 +59,9 @@ export function rulesView(game: Game): View & { count: (s: State) => number } {
       return tier !== undefined && gateMet(s, o.gate) && weighIn(s, tier.cls).trimmed;
     });
   const plain = OPPONENTS[0];
+  /** Opponents with a rule of their own; a modifier with the same sign shares its row. */
+  const taught = OPPONENTS.filter((o) => o.lesson && o.text);
+  const aspectShown = (s: State, i: number): boolean => s.arena.aspects[i] || gateMet(s, ASPECTS[i].gate);
   const base = section(root, "Duel").box;
   const regrowth = section(root, "Regrowth").box;
   const start = section(root, "Start counter").box;
@@ -66,11 +69,15 @@ export function rulesView(game: Game): View & { count: (s: State) => number } {
   const foes = section(root, "Opponents").box;
   const rows = [
     add(base, "", "Base rule", DUEL_RULE, plain.lesson!, plain, () => true),
-    add(base, ICON.bolt, "Size limit", TRIM_RULE, null, plain, trims),
+    add(base, ICON.limit, "Size limit", TRIM_RULE, null, plain, trims),
     ...LAWS.map((l, i) => add(regrowth, "", `Regrowth ${l.label}`, "", l.lesson!, plain, (s) => s.arena.laws[i] || gateMet(s, l.gate))),
     add(start, "", BROOD.name, BROOD.text, BROOD.lesson, plain, (s) => s.arena.brood || gateMet(s, BROOD.gate)),
-    ...ASPECTS.map((a, i) => add(modifier, emblemSvg(a.glyph, "g charm"), a.name, a.text, a.lesson, plain, (s) => s.arena.aspects[i] || gateMet(s, a.gate))),
-    ...OPPONENTS.filter((o) => o.lesson && o.text).map((o) => add(foes, `<i class="tok">${emblemSvg(o.glyph, "")}</i>`, o.name, o.text!, o.lesson!, o, (s) => gateMet(s, o.gate))),
+    ...ASPECTS.flatMap((a, i) => (taught.some((o) => o.glyph === a.glyph) ? [] : [add(modifier, emblemSvg(a.glyph, "g charm"), a.name, a.text, a.lesson, plain, (s) => aspectShown(s, i))])),
+    ...taught.map((o) => {
+      const i = ASPECTS.findIndex((a) => a.glyph === o.glyph);
+      const icon = i < 0 ? foeTokens(o) : `${foeTokens(o)}<span class="kind">Opponent and modifier</span>`;
+      return add(foes, icon, o.name, o.text!, o.lesson!, o, (s) => gateMet(s, o.gate) || (i >= 0 && aspectShown(s, i)));
+    }),
   ];
   const boxes = [base, regrowth, start, modifier, foes].map((box) => ({ box, rows: rows.filter((r) => box.contains(r.el)) }));
   return {

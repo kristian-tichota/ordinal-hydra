@@ -13,10 +13,6 @@ import { RING_RADIUS, type Textures } from "../textures";
 import { FOLD, FOLD2, NONE } from "./board";
 import { PuzzleMarks, TOKEN } from "./marks";
 
-const NOTE_EMBLEM = 1;
-const FLAME_EMBLEM = 2;
-const DROP_EMBLEM = 3;
-const ARROW_EMBLEM = 4;
 const MAX_DRAWN = 220;
 const STAGE_SECONDS = 0.16;
 const CUT_SECONDS = 1.1;
@@ -156,7 +152,7 @@ export class PuzzleShow extends PuzzleMarks {
     const blow = sing(run);
     if (!blow) return;
     this.fx.ring(this.counterX(), this.counterY(), 92, ROLE.foe);
-    this.fx.glyph(this.tex.emblems[NOTE_EMBLEM]!, this.counterX(), this.counterY(), this.view.screenX(0), this.view.screenY(0) - 36, 36, 0.45, ROLE.foe, 0.15);
+    this.fx.glyph(this.tex.emblems.drop, this.counterX(), this.counterY(), this.view.screenX(0), this.view.screenY(0) - 36, 36, 0.45, ROLE.foe, 0.15);
     this.view.feel(SLEEPY, 1.5, NaN, NaN, 1.8);
     if (run.pos.hydra2) this.view2.feel(SLEEPY, 1.5, NaN, NaN, 1.8);
     sound.play("note", this.counterX());
@@ -172,7 +168,7 @@ export class PuzzleShow extends PuzzleMarks {
     const cx = this.counterX();
     const cy = this.counterY();
     this.fx.ring(cx, cy, 96, SOLARIZED.blue);
-    this.fx.glyph(this.tex.emblems[ARROW_EMBLEM]!, cx - 72, cy + 48, cx, cy, 34, 0.4, SOLARIZED.blue, 0.12, 0, Math.PI / 4, true);
+    this.fx.glyph(this.tex.emblems.freeze, cx - 72, cy + 48, cx, cy, 34, 0.4, SOLARIZED.blue, 0.12);
     sound.play("arrow", cx);
     this.settle();
   }
@@ -218,12 +214,12 @@ export class PuzzleShow extends PuzzleMarks {
       const tint = side === 0 ? ROLE.foe : SOLARIZED.base00;
       if (blow.move.weapon === "drain") {
         this.fx.ring(x, y, 28, ROLE.superFoe);
-        this.fx.glyph(this.tex.emblems[DROP_EMBLEM]!, x, y - 52, x, y, 32, 0.36, ROLE.superFoe, -0.1);
+        this.fx.glyph(this.tex.emblems.label, x, y - 52, x, y, 32, 0.36, ROLE.superFoe, -0.1);
       } else if (blow.move.weapon === "brand") {
         const angle = view.rootAngle(at);
         const r = VIEW.bodyRadius * 0.82;
         view.sear(angle);
-        this.fx.glyph(this.tex.emblems[FLAME_EMBLEM]!, x, y, view.polarX(angle, r), view.polarY(angle, r), 34, 0.36, tint, 0.12);
+        this.fx.glyph(this.tex.emblems.rootNeck, x, y, view.polarX(angle, r), view.polarY(angle, r), 34, 0.36, tint, 0.12);
         this.fx.pop(x, y, 24, tint, this.counterX(), this.counterY(), 3);
       } else if (blow.cut) {
         if (blow.cut.rule === MARK) {

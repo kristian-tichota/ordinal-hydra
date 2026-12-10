@@ -4,7 +4,7 @@ import type { State } from "../../game/state";
 import { omegaPow, toHtml } from "../../math/ordinal";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setTextOf, setTitle } from "../dom";
-import { ICON, appleCost, emblemSvg, goalHtml, laurelCost } from "../format";
+import { ICON, appleCost, foeTokens, goalHtml, laurelCost } from "../format";
 import { hint } from "../keys";
 import { type View, glyphed, line, section } from "../kit";
 import { REFUND_SEC, abilities, gateFull, gateShort } from "./abilities";
@@ -18,7 +18,7 @@ const wonTotalText = (won: number): string => `${won} / ${TOTAL_TIERS}`;
 
 function trimHtml(id: ClassId): string {
   const cls = CLASSES[id];
-  return `<span class="cls" title="Size limit">${ICON.bolt}&lt; ${toHtml(omegaPow(cls.bound))}, base ${cls.base}</span>`;
+  return `<span class="cls" title="Size limit">${ICON.limit}below ${toHtml(omegaPow(cls.bound))}, base ${cls.base}</span>`;
 }
 
 function tierHtml(ladder: readonly TierSpec[], tier: number): string {
@@ -29,15 +29,14 @@ function tierHtml(ladder: readonly TierSpec[], tier: number): string {
   return `Score ≥ <span class="label strong">${goalHtml(goal.goal)}</span>${prize ? ` <span class="prize">→ ${prize}</span>` : ""}`;
 }
 
-function foeTag(a: OpponentSpec): string {
-  return `<span class="ally-tag"><i class="tok ally">${emblemSvg(a.glyph, "")}</i>${a.name}</span>`;
-}
+/** Shows an extra opponent as its rule signs, named in the hover title. */
+const foeTag = (a: OpponentSpec): string => `<span class="ally-tag" title="${a.name}">${foeTokens(a, "tok ally")}</span>`;
 
-/** Names the extra rules that join a goal, or returns "". */
+/** Shows the extra rules that join a goal as signs, or returns "". */
 function extrasHtml(spec: OpponentSpec, tier: number): string {
   const allies = spec.tiers[tier]?.allies;
   if (!allies || allies.length === 0) return "";
-  return `<span class="allies">Extra rules: ${allies.map((id) => foeTag(opponent(id))).join(", ")}</span>`;
+  return `Extra rules ${allies.map((id) => foeTag(opponent(id))).join("")}`;
 }
 
 function foes(game: Game, root: HTMLElement): (s: State, open: boolean) => void {
@@ -46,22 +45,21 @@ function foes(game: Game, root: HTMLElement): (s: State, open: boolean) => void 
   const cards = OPPONENTS.map((spec) => {
     const el = list.appendChild(h("div", "foe-row"));
     const name = h("span", "name");
-    name.innerHTML = `<i class="tok">${emblemSvg(spec.glyph, "")}</i>${spec.name}`;
+    name.innerHTML = `${foeTokens(spec)}${spec.name}`;
     const record = h("span", "record");
+    const allies = h("span", "allies");
     const next = h("span", "next");
     const duel = button("Duel", () => game.duel(spec.id), "primary");
     duel.dataset["mood"] = "fight";
-    const rule = h("div", "rule");
-    put(el, name, record, next, duel, rule);
+    const rule = h("span", "rule");
+    put(el, name, record, allies, duel, put(h("div", "info"), next, rule));
     const hints = [...spec.tiers.map((_, t) => extrasHtml(spec, t)), ""];
-    const trims = spec.tiers.map((t) => trimHtml(t.cls));
+    const trims = [...spec.tiers.map((t) => trimHtml(t.cls)), ""];
     const recordText = (key: number): string => `${Math.min(key, spec.tiers.length)} / ${spec.tiers.length}`;
     const nextHtml = (key: number): string => tierHtml(spec.tiers, key);
-    const ruleText = (key: number): string => {
-      const hint = hints[key >> 1];
-      return key & 1 ? (hint ? `${trims[key >> 1]} · ${hint}` : trims[key >> 1]) : hint;
-    };
-    return { spec, el, record, rule, hints, next, duel, recordText, nextHtml, ruleText };
+    const hintHtml = (key: number): string => hints[key] ?? "";
+    const trimHtmlOf = (key: number): string => trims[key] ?? "";
+    return { spec, el, record, allies, rule, hints, next, duel, recordText, nextHtml, hintHtml, trimHtmlOf };
   });
 
   return (s, open) => {
@@ -69,7 +67,7 @@ function foes(game: Game, root: HTMLElement): (s: State, open: boolean) => void 
     const last = game.lastStyle;
     let won = 0;
     for (const card of cards) {
-      const { spec, el, record, rule, hints, next, duel, recordText, nextHtml, ruleText } = card;
+      const { spec, el, record, allies, rule, hints, next, duel, recordText, nextHtml, hintHtml, trimHtmlOf } = card;
       const tier = s.arena.tiers[spec.id];
       won += Math.min(tier, spec.tiers.length);
       const shown = gateMet(s, spec.gate);
@@ -84,8 +82,10 @@ function foes(game: Game, root: HTMLElement): (s: State, open: boolean) => void 
       setShown(duel, !done);
       const at = Math.min(tier, spec.tiers.length);
       const trimmed = !done && weighIn(s, spec.tiers[at].cls).trimmed;
-      setShown(rule, trimmed || hints[at] !== "");
-      setHtmlOf(rule, at * 2 + (trimmed ? 1 : 0), ruleText);
+      setShown(allies, hints[at] !== "");
+      setHtmlOf(allies, at, hintHtml);
+      setShown(rule, trimmed);
+      setHtmlOf(rule, at, trimHtmlOf);
       if (done) continue;
       const rest = Math.ceil(restLeft(s, spec.id) / 1000);
       setClass(next, "locked", !ready);

@@ -20,6 +20,17 @@ function oval(cx: number, cy: number, rx: number, ry: number, deg: number): stri
   return `M${r2(cx + dx)} ${r2(cy + dy)} a${rx} ${ry} ${deg} 1 0 ${r2(-2 * dx)} ${r2(-2 * dy)} a${rx} ${ry} ${deg} 1 0 ${r2(2 * dx)} ${r2(2 * dy)}Z`;
 }
 
+/** Returns path data for an axis-aligned ellipse. */
+function ellipse(cx: number, cy: number, rx: number, ry: number): string {
+  return `M${r2(cx + rx)} ${cy} a${rx} ${ry} 0 1 0 ${r2(-2 * rx)} 0 a${rx} ${ry} 0 1 0 ${r2(2 * rx)} 0Z`;
+}
+
+/** Returns the numeral 1 with its stem at x from top to bottom. */
+const one = (x: number, top: number, bottom: number, flag = 16): string => `M${x - flag} ${r2(top + flag * 0.85)}L${x} ${top}V${bottom}`;
+
+/** Returns a plus sign centred on (x, y) with arm half-length h. */
+const plus = (x: number, y: number, h: number): string => `M${x - h} ${y}H${x + h}M${x} ${y - h}V${y + h}`;
+
 const small = (...parts: GlyphPart[]): Glyph => ({ size: 24, parts });
 const large = (...parts: GlyphPart[]): Glyph => ({ size: 128, parts });
 
@@ -132,35 +143,38 @@ export const OMEGA_CHALLENGE_GLYPHS: readonly Glyph[] = [
   small([2.0, "M8.2 5.5H5.5V18.5H8.2M15.8 5.5H18.5V18.5H15.8"], [0, circle(12, 12, 2.3)]),
 ];
 
+/** One sign per rule, keyed by rule: the change the rule makes to the counter or to regrowth. */
 export const EMBLEM_GLYPHS = {
-  club: large([12, "M34 104L70 60"], [0, oval(84, 42, 30, 22, -45.8)]),
-  note: large([0, oval(46, 96, 20, 15, -22.9)], [12, "M63 92L63 26L100 40"]),
-  flame: large([0, "M64 10C112 56 104 118 64 118C24 118 20 74 46 54C50 72 62 66 64 10Z"]),
-  drop: large([0, "M64 12C100 62 104 114 64 114C24 114 28 62 64 12Z"]),
-  arrow: large([12, "M22 106L98 30"], [0, "M108 20L104 62L66 24Z"]),
-  scales: large(
-    [10, "M64 16V110M36 110H92M24 38H104"],
-    [6, "M28 38L16 74M28 38L40 74M100 38L88 74M100 38L112 74"],
-    [0, "M10 74H46A18 14 0 0 1 10 74ZM82 74H118A18 14 0 0 1 82 74Z"],
-  ),
-  caduceus: large(
-    [12, "M64 44L64 118"],
-    [0, circle(64, 26, 12)],
-    [0, "M58 50C46 36 30 30 10 32C20 48 38 58 58 60ZM70 50C82 36 98 30 118 32C108 48 90 58 70 60Z"],
-  ),
-  bow: large([12, "M44 12C98 36 98 92 44 116"], [5, "M44 12L44 116"]),
+  /** Empty ring: no rule beyond the base rule. */
+  standard: large([16, circle(64, 64, 30)]),
+  /** ↓1: the counter drops to 1 (opponent; puzzle tool Bank). */
+  drop: large([16, "M38 20V100M20 82L38 100L56 82"], [16, one(96, 24, 104)]),
+  /** ×0: the neck is copied zero times (opponent; puzzle tool No regrowth). */
+  rootNeck: large([16, "M10 44L44 84M44 44L10 84"], [16, ellipse(90, 64, 17, 30)]),
+  /** −: regrowth lowers the counter. */
+  costly: large([18, "M22 64H106"]),
+  /** Descending bars: largest first (opponent and modifier). */
+  largest: large([18, "M30 22V106M64 46V106M98 70V106"]),
+  /** ÷: regrowth divided by the start counter. */
+  divided: large([16, "M20 64H108"], [0, circle(64, 29, 11)], [0, circle(64, 99, 11)]),
+  /** +1: every cut adds 1. */
+  perCut: large([16, plus(32, 64, 22)], [16, one(96, 24, 104)]),
+  /** (1): the whole hydra in one group, counter 1. */
+  oneNeck: large([15, "M34 14Q8 64 34 114M94 14Q120 64 94 114"], [15, one(70, 34, 94, 14)]),
+  /** ≤: cut down to the size limit. */
+  limit: large([16, "M96 20L32 46L96 72M32 102H96"]),
+  /** −1: the label drops by one (puzzle tool). */
+  label: large([16, "M10 64H54"], [16, one(96, 24, 104)]),
+  /** =: the counter stays (puzzle tool). */
+  freeze: large([16, "M24 42H104M24 86H104"]),
+  /** ⇄: turns alternate (puzzle kind). */
+  contest: large([14, "M20 40H98M80 22L98 40L80 58M108 88H30M48 70L30 88L48 106"]),
   harpe: large([12, "M26 116L50 92"], [0, "M44 98C26 62 40 22 76 12C100 6 118 16 122 30C106 20 88 22 74 32C58 44 56 70 62 92Z"]),
   venom: large([12, "M22 106L90 38"], [0, "M108 20L104 62L66 24Z"], [0, "M100 72C112 88 113 104 100 104C87 104 88 88 100 72Z"]),
-  pincer: large([16, "M40 92L18 116"], [0, "M98 12A46 46 0 1 0 116 62C104 62 90 60 74 54C82 40 90 24 98 12Z"]),
-  hydria: large(
-    [0, circle(64, 80, 36)],
-    [0, "M48 28H80V58H48ZM46 14H82A8 8 0 0 1 90 22V24A8 8 0 0 1 82 32H46A8 8 0 0 1 38 24V22A8 8 0 0 1 46 14Z"],
-    [8, "M30 66C16 66 14 84 28 86M98 66C112 66 114 84 100 86"],
-  ),
-  spire: large([0, "M64 10L82 106H46ZM34 106H94V118H34Z"], [8, "M44 48L64 32L84 48"]),
-  shield: large([0, "M64 10L112 26C112 78 94 106 64 120C34 106 16 78 16 26Z"]),
-  bolt: large([0, "M76 6L28 72H58L46 122L100 50H70L86 6Z"]),
 } as const satisfies Record<string, Glyph>;
+
+/** A falling droplet (Challenge 6). */
+export const DROPLET = large([0, "M64 12C100 62 104 114 64 114C24 114 28 62 64 12Z"]);
 
 export const TOY_GLYPHS = {
   ball: large([0, circle(64, 64, 46)]),

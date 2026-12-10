@@ -77,7 +77,7 @@ export class PuzzleMarks extends PuzzleBoard {
     this.crabDisc = centered(tex.disc, this.crab);
     this.crabDisc.tint = ROLE.foe;
     this.crabDisc.scale.set(TOKEN / DISC_RADIUS);
-    this.crabGlyph = centered(tex.pincer, this.crab);
+    this.crabGlyph = centered(tex.emblems.contest, this.crab);
     this.crabGlyph.scale.set((TOKEN * 1.4) / EMBLEM_SIZE);
     this.layer.addChild(this.crab);
     this.hideDecor();

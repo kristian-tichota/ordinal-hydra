@@ -21,13 +21,13 @@ const midY = (spec: PuzzleSpec): number => (spec.at[1] + 0.5) * UNIT;
 
 function badgesHtml(spec: PuzzleSpec): string {
   const parts: string[] = [];
-  if (spec.kind === "contest") parts.push(`<i class="badge-dot">${emblemSvg("pincer", "g")}</i>`);
+  if (spec.kind === "contest") parts.push(`<i class="badge-dot">${emblemSvg("contest", "g")}</i>`);
   if (hasPortal(spec)) parts.push(`<i class="badge-dot act">${ICON.portal}</i>`);
   if (isDual(spec)) parts.push(`<i class="badge-dot ink">${ICON.dual}</i>`);
-  if (spec.drain) parts.push(`<i class="badge-dot rose">${emblemSvg("drop", "g")}</i>`);
-  if (spec.freeze) parts.push(`<i class="badge-dot act">${emblemSvg("arrow", "g")}</i>`);
-  if (spec.brand) parts.push(`<i class="badge-dot">${emblemSvg("flame", "g")}</i>`);
-  if (spec.note) parts.push(`<i class="badge-dot">${emblemSvg("note", "g")}</i>`);
+  if (spec.drain) parts.push(`<i class="badge-dot rose">${emblemSvg("label", "g")}</i>`);
+  if (spec.freeze) parts.push(`<i class="badge-dot act">${emblemSvg("freeze", "g")}</i>`);
+  if (spec.brand) parts.push(`<i class="badge-dot">${emblemSvg("rootNeck", "g")}</i>`);
+  if (spec.note) parts.push(`<i class="badge-dot">${emblemSvg("drop", "g")}</i>`);
   const cls = parts.length >= 3 ? "badges compact" : "badges";
   return parts.length > 0 ? `<span class="${cls}" aria-hidden="true">${parts.join("")}</span>` : "";
 }
@@ -45,11 +45,11 @@ function detailTagsHtml(spec: PuzzleSpec): string {
   tags.push(`<span class="tag${spec.n0 === 0 ? " zero-tag" : ""}">Start counter ${spec.n0}</span>`);
   if (hasPortal(spec)) tags.push(`<span class="tag act-tag">${ICON.portal}Portal</span>`);
   if (isDual(spec)) tags.push(`<span class="tag">${ICON.dual}Two hydras</span>`);
-  if (spec.kind === "contest") tags.push(`<span class="tag foe-tag">${emblemSvg("pincer", "g")}Contest</span>`);
-  if (spec.brand) tags.push(`<span class="tag foe-tag">${emblemSvg("flame", "g")}No regrowth ×${spec.brand}</span>`);
-  if (spec.drain) tags.push(`<span class="tag rose-tag">${emblemSvg("drop", "g")}Label −1 ×${spec.drain}</span>`);
-  if (spec.note) tags.push(`<span class="tag foe-tag">${emblemSvg("note", "g")}Bank ×${spec.note}</span>`);
-  if (spec.freeze) tags.push(`<span class="tag act-tag">${emblemSvg("arrow", "g")}Freeze ×${spec.freeze}</span>`);
+  if (spec.kind === "contest") tags.push(`<span class="tag foe-tag">${emblemSvg("contest", "g")}Contest</span>`);
+  if (spec.brand) tags.push(`<span class="tag foe-tag">${emblemSvg("rootNeck", "g")}No regrowth ×${spec.brand}</span>`);
+  if (spec.drain) tags.push(`<span class="tag rose-tag">${emblemSvg("label", "g")}Label −1 ×${spec.drain}</span>`);
+  if (spec.note) tags.push(`<span class="tag foe-tag">${emblemSvg("drop", "g")}Bank ×${spec.note}</span>`);
+  if (spec.freeze) tags.push(`<span class="tag act-tag">${emblemSvg("freeze", "g")}Freeze ×${spec.freeze}</span>`);
   tags.push(`<span class="tag">${ICON.lemmas}+${prizeText("lemmas", lemmasOf(spec))}</span>`);
   return tags.join("");
 }
@@ -69,11 +69,11 @@ interface MapEdge {
 
 /** Legend entries in the order of legendFlags: an icon and a label each. */
 const LEGEND: readonly [string, string][] = [
-  [`<i class="badge-dot">${emblemSvg("pincer", "g")}</i>`, "Contest"],
-  [`<i class="badge-dot">${emblemSvg("flame", "g")}</i>`, "No regrowth"],
-  [`<i class="badge-dot">${emblemSvg("note", "g")}</i>`, "Bank"],
-  [`<i class="badge-dot rose">${emblemSvg("drop", "g")}</i>`, "Label −1"],
-  [`<i class="badge-dot act">${emblemSvg("arrow", "g")}</i>`, "Freeze"],
+  [`<i class="badge-dot">${emblemSvg("contest", "g")}</i>`, "Contest"],
+  [`<i class="badge-dot">${emblemSvg("rootNeck", "g")}</i>`, "No regrowth"],
+  [`<i class="badge-dot">${emblemSvg("drop", "g")}</i>`, "Bank"],
+  [`<i class="badge-dot rose">${emblemSvg("label", "g")}</i>`, "Label −1"],
+  [`<i class="badge-dot act">${emblemSvg("freeze", "g")}</i>`, "Freeze"],
   [`<i class="badge-dot act">${ICON.portal}</i>`, "Portal"],
   [`<i class="badge-dot ink">${ICON.dual}</i>`, "Two hydras"],
   [`<i class="shape-dot">${ICON.shape}</i>`, "Target"],

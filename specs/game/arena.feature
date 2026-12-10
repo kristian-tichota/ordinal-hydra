@@ -19,7 +19,7 @@ Feature: Arena
 
   Scenario: Extra rules and progression order
     Given multiple open goals that may bring extra rules
-    Then the rules of every extra opponent join the duel and the row names each one with its token
+    Then the rules of every extra opponent join the duel and the row shows each one's signs, named in their hover title
     And the Arena pays fewer Arena points than all abilities cost, so reasoning about build costs reveals which open goals to clear first
     And each goal is solvable on maximized hydras around the Factor Shift where it opens
 

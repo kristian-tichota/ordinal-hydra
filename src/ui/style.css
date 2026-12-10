@@ -314,6 +314,10 @@ button.arm .cur,
   height: 13px;
 }
 
+.tok + .tok {
+  margin-left: -6px;
+}
+
 .metric {
   margin-top: 8px;
   max-width: 460px;
@@ -957,6 +961,11 @@ button.menu[aria-expanded="true"] {
   color: var(--strong);
 }
 
+.stack-head .kind {
+  font-size: var(--small);
+  color: var(--faint);
+}
+
 .row.stack .note {
   margin: 1px 0 0;
   font-size: var(--small);
@@ -1505,16 +1514,21 @@ button.menu[aria-expanded="true"] {
   white-space: nowrap;
 }
 
-.foe-row .next {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: right;
+.foe-row .info {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 12px;
   font-size: 12.5px;
 }
 
+.foe-row .next .prize {
+  white-space: nowrap;
+}
+
 .foe-row button {
+  grid-column: -2;
   min-width: 58px;
   padding: 4px 10px;
 }
@@ -1525,7 +1539,6 @@ button.menu[aria-expanded="true"] {
 }
 
 .foe-row .rule {
-  grid-column: 1 / -1;
   font-size: 11.5px;
   line-height: 1.3;
   color: var(--faint);
@@ -1547,7 +1560,10 @@ button.menu[aria-expanded="true"] {
 }
 
 .foe-row .allies {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
   color: var(--faint);
   white-space: nowrap;
 }
@@ -1555,9 +1571,6 @@ button.menu[aria-expanded="true"] {
 .foe-row .ally-tag {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  font-weight: 600;
-  color: var(--text);
 }
 
 .foe-row.done > :not(.rule),
@@ -1573,6 +1586,10 @@ button.menu[aria-expanded="true"] {
   order: 2;
   padding: 4px 0;
   grid-template-columns: auto auto minmax(0, 1fr);
+}
+
+.foe-row.done .info {
+  grid-column: auto;
 }
 
 .foe-row.done .tok {
@@ -3313,6 +3330,10 @@ kbd {
   vertical-align: 0;
 }
 
+.foe-row .ally-tag .ally + .ally {
+  margin-left: 2px;
+}
+
 .foe-row .ally-tag .ally svg {
   width: 9px;
   height: 9px;
@@ -3322,7 +3343,7 @@ kbd {
   opacity: 0.45;
 }
 
-.bolt {
+.limit {
   display: inline-flex;
   width: 1.1em;
   height: 1.1em;
@@ -3331,7 +3352,7 @@ kbd {
   color: var(--strong);
 }
 
-.bolt svg {
+.limit svg {
   width: 100%;
   height: 100%;
 }

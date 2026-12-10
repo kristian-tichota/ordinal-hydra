@@ -1,5 +1,5 @@
 import { Container, Rectangle, Sprite, Texture } from "pixi.js";
-import { ASPECTS, CURRENCY_GLYPHS, EMBLEM_GLYPHS, type Glyph, KITE, OPPONENTS, TOYS, TOY_GLYPHS } from "../config";
+import { CURRENCY_GLYPHS, DROPLET, EMBLEM_GLYPHS, type EmblemId, type Glyph, KITE, TOYS, TOY_GLYPHS } from "../config";
 import { ANGRY, BLINK, EXCITED, FEELS, HAPPY, SAD, SCARED, SLEEPY, WINCE } from "./mood";
 import { TAU } from "./num";
 
@@ -50,14 +50,11 @@ export interface Textures {
   pill: Texture;
   bar: Texture;
   glow: Texture;
-  emblems: Texture[];
-  /** Glyphs of the aspects, in the order of ASPECTS. */
-  charms: Texture[];
-  harpe: Texture;
-  venom: Texture;
-  pincer: Texture;
+  /** Rule signs, by sign id. */
+  emblems: Readonly<Record<EmblemId, Texture>>;
   plus: Texture;
   minus: Texture;
+  /** A falling droplet (Challenge 6). */
   drop: Texture;
   /** Glyphs of the toys, in the order of TOYS; the kite is its sail. */
   toys: Texture[];
@@ -308,14 +305,10 @@ export function createTextures(): Textures {
       g.fillStyle = grad;
       g.fillRect(0, 0, GLOW_SIZE, GLOW_SIZE);
     }),
-    emblems: OPPONENTS.map((o) => emblem(EMBLEM_GLYPHS[o.glyph])),
-    charms: ASPECTS.map((c) => emblem(EMBLEM_GLYPHS[c.glyph])),
-    harpe: emblem(EMBLEM_GLYPHS.harpe),
-    venom: emblem(EMBLEM_GLYPHS.venom),
-    pincer: emblem(EMBLEM_GLYPHS.pincer),
+    emblems: Object.fromEntries(Object.entries(EMBLEM_GLYPHS).map(([id, glyph]) => [id, emblem(glyph)])) as Record<EmblemId, Texture>,
     plus: emblem(CURRENCY_GLYPHS.incrementy),
     minus: emblem(CURRENCY_GLYPHS.decrementy),
-    drop: emblem(EMBLEM_GLYPHS.drop),
+    drop: emblem(DROPLET),
     toys: TOYS.map((t) => emblem(t.id === "kite" ? KITE.sail : TOY_GLYPHS[t.id])),
     kiteFace: emblem(KITE.face),
   };

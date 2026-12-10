@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { CHALLENGE_GLYPHS, CORE, CURRENCY_GLYPHS, type CurrencyId, EMBLEM_GLYPHS, type EmblemId, type Glyph, MARK_GLYPHS, OMEGA_CHALLENGE_GLYPHS, PRIZE_NAMES, type Prize, TAB_GLYPHS, type TabGlyphId, type TierGoal } from "../config";
+import { CHALLENGE_GLYPHS, CORE, CURRENCY_GLYPHS, type CurrencyId, EMBLEM_GLYPHS, type EmblemId, type Glyph, MARK_GLYPHS, OMEGA_CHALLENGE_GLYPHS, type OpponentSpec, PRIZE_NAMES, type Prize, TAB_GLYPHS, type TabGlyphId, type TierGoal, opponentSigns } from "../config";
 import { OmegaNum, hugeText, hugeToDecimal, topArrow } from "../math/hyper";
 import { bigText, log10Of, mantissaText, numText, shownExponent } from "../math/magnitude";
 import { fromInt, parseOrd, toHtml } from "../math/ordinal";
@@ -34,12 +34,18 @@ export const ICON = {
   dual: glyphSvg(MARK_GLYPHS.dual, "g"),
   auto: glyphSvg(MARK_GLYPHS.auto, "g tab-g"),
   journal: glyphSvg(MARK_GLYPHS.journal, "g tab-g"),
-  bolt: `<i class="bolt">${glyphSvg(EMBLEM_GLYPHS.bolt, "")}</i>`,
+  limit: `<i class="limit">${glyphSvg(EMBLEM_GLYPHS.limit, "")}</i>`,
   gear: '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="3.6" stroke-dasharray="3.22 3.22"/><circle cx="12" cy="12" r="5.6" fill="none" stroke="currentColor" stroke-width="2.6"/></svg>',
 } as const;
 
-/** Renders the glyph of an opponent or a charm. */
+/** Renders the sign of a rule. */
 export const emblemSvg = (id: EmblemId, cls: string): string => glyphSvg(EMBLEM_GLYPHS[id], cls);
+
+/** Renders an opponent's rule signs as tokens of class cls: one, or side by side for a combined opponent. */
+export const foeTokens = (spec: OpponentSpec, cls = "tok"): string =>
+  opponentSigns(spec)
+    .map((id) => `<i class="${cls}">${emblemSvg(id, "")}</i>`)
+    .join("");
 
 /** Renders the abstract ink icon of Challenge c, counting from one. */
 export const challengeSvg = (c: number): string => CHALLENGE_ICONS[c - 1] ?? "";

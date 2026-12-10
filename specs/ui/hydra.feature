@@ -29,7 +29,7 @@ Feature: Hydra view
     And nothing gory is shown
 
   Scenario: Opponents
-    Then each opponent is a flat token in the shared opponent colour that carries its tool as a glyph and pulses softly on impact
+    Then each opponent is a flat token in the shared opponent colour that carries its rule sign, a combined opponent one token per part side by side, and pulses softly on impact
     And each beat shows one attack and never repeats it: an eased crescent arc across the cut point, or one glide across the groups that drain in turn
     And no mark rests between beats, and the arc stays in the cut for the whole of a long step-down
     And at high speed the arc holds at the cutting edge and glides between targets, so one full-strength arc shows at every speed
@@ -124,7 +124,7 @@ Feature: Hydra view
     And outside the split view an open tab joins its page without a step at any corner
     And tab names show only while every name fits in full; otherwise the open tab keeps its name, and every other tab shows its glyph and names its page on hover
     And a divider separates the main-game tabs from the side games
-    And every autobuyer and automatic reset sits in one Automation menu, which also switches the Auto Markup and Auto Factor Shift perks, and the Collapse Milestones open as a menu
+    And every autobuyer and automatic reset sits in one Automation menu, which also switches the Early Auto Markup and Auto Factor Shift perks, and the Collapse Milestones open as a menu
     And bought upgrades recede while affordable ones carry the action ring
     And the Playground and a played puzzle use the full stage beside the panel
     And the stage beside the panel holds still while header lines appear, hide, or wrap, and while the Markup button text changes
