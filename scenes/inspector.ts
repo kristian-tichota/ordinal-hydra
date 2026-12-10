@@ -5,7 +5,7 @@ import type { App } from "./main";
 import { anchorOf, noteField, orphanNotes } from "./notes";
 import { renderParams, renderProposals } from "./params";
 import { readable } from "./state";
-import { diffHtml, rename, settle, splice, wordDiff } from "./text";
+import { diffHtml, splice, wordDiff } from "./text";
 import { MODULE_NAMES } from "./tunables";
 
 type Tab = "text" | "params" | "proposals";
@@ -130,7 +130,7 @@ export class Inspector {
 
   private typing(): boolean {
     const a = document.activeElement;
-    return !!a && this.pane.contains(a) && (a.tagName === "TEXTAREA" || a.tagName === "INPUT");
+    return !!a && this.pane.contains(a) && (a.tagName === "TEXTAREA" || (a instanceof HTMLInputElement && a.type !== "range"));
   }
 
   private focusState(): { key: string; from: number; to: number } | null {
@@ -163,18 +163,9 @@ export class Inspector {
 
   async settle(e: EntryInfo, c: SceneInfo, on: boolean): Promise<void> {
     if (this.drafts.sources.has(this.app.sceneKey(e, c))) return toast("Apply or cancel the scene's story-file text first");
-    const result = await this.app.applyBoth(e.file, (text, a) => {
-      const scene = a.entries.find((x) => x.id === e.id)?.scenes.find((x) => x.id === c.id);
-      return scene ? settle(text, scene.lines[0], scene.title, on, scene.implicit) : null;
-    });
-    if (result === "saved") toast(on ? `“${c.title}” settled` : `“${c.title}” reopened`);
-    else if (result === "unsaved") toast("Marked in the editor; Save keeps the mark");
-    const now = this.app.analysis.entries.find((x) => x.id === e.id)?.scenes[e.scenes.indexOf(c)];
-    if (result === "refused" || !now || now.id === c.id) return;
-    this.app.moveScene(this.app.sceneKey(e, c), this.app.sceneKey(e, now));
-    await this.app.moveProposals(e.id, c.id, now.id);
-    this.app.render();
+    await this.app.settleScene(e, c, on);
   }
+
 
   private renderText(e: EntryInfo, c: SceneInfo): void {
     const app = this.app;
@@ -299,8 +290,17 @@ export class Inspector {
     const show = (reason: "structure" | "blocked" | null, error = ""): void => {
       note.replaceChildren(reason === "structure" ? REFUSED : reason === "blocked" ? BLOCKED : error);
       note.hidden = !reason && !error;
+      if (reason) note.append(" ", button("Discard", () => discard(), "", "Drop the unsaved text and show the paragraph as saved here"));
       if (reason === "structure") note.append(" ", button("Edit as story-file text", () => this.moveToSource(e, c, id, t.value, draftId), "", "Open the scene's story-file text with this paragraph as typed"));
       if (reason === "blocked") note.append(" ", button("Apply", () => t.dispatchEvent(new Event("input")), "", "Apply the text once the other error is fixed"));
+    };
+    const discard = (): void => {
+      if (draftId) this.drafts.fields.delete(draftId);
+      draftId = null;
+      t.value = held;
+      fit(t);
+      show(null);
+      app.renderTop();
     };
     show(draft?.reason ?? null);
     const hold = (reason: "structure" | "blocked"): void => {
@@ -451,7 +451,8 @@ export class Inspector {
       const errors = app.errorsOf(e.file, text);
       if (errors.length > 0) return say(errors.map(readable).join("\n"));
       close();
-      app.edit(e.file, text);
+      if (text === app.work[e.file]) this.render(true);
+      else app.edit(e.file, text);
       app.seek();
     };
     const cancel = (): void => {
@@ -469,27 +470,7 @@ export class Inspector {
   }
 
   private async rename(e: EntryInfo, c: SceneInfo, title: string, input: HTMLInputElement): Promise<void> {
-    const app = this.app;
-    const j = e.scenes.indexOf(c);
-    const restore = (): void => void (input.value = c.title);
-    if (!title || title === c.title || !app.api || app.broken.includes(e.file)) return restore();
-    const candidate = app.api.analyze({ ...app.work, [e.file]: rename(app.work[e.file] ?? "", c.lines[0], title, c.implicit) }).entries.find((x) => x.id === e.id);
-    const renamed = candidate?.scenes[j];
-    if (!candidate || !renamed || candidate.scenes.some((x, i) => i !== j && x.id !== e.scenes[i]?.id)) {
-      restore();
-      return toast(`Another scene of ${e.title} already has that name`);
-    }
-    const old = app.sceneKey(e, c);
-    const result = await app.applyBoth(e.file, (text, a) => {
-      const scene = a.entries.find((x) => x.id === e.id)?.scenes.find((x) => x.id === c.id);
-      return scene ? rename(text, scene.lines[0], title, scene.implicit) : null;
-    });
-    if (result === "refused") return restore();
-    if (result === "unsaved") toast("Renamed in the editor; Save keeps the name");
-    app.moveScene(old, app.sceneKey(e, renamed));
-    await app.moveProposals(e.id, c.id, renamed.id);
-    const now = app.analysis.entries.find((x) => x.id === e.id)?.scenes[j];
-    if (now) app.markSeen(e, now);
-    app.render();
+    if (!(await this.app.renameScene(e, c, title))) input.value = c.title;
   }
+
 }

@@ -42,6 +42,8 @@ export abstract class Workspace {
   private notesTimer = 0;
   private seenTimer = 0;
   private readonly notesDue = new Set<string>();
+  /** Saved text each unparsable file had when the disk changed, to merge once it parses. */
+  private readonly later = new Map<FileName, string>();
   /** Whether the stored seen marks were read; without them no mark is shown or written. */
   seenOk = true;
   private retries = 0;
@@ -78,6 +80,18 @@ export abstract class Workspace {
     const keep = (f: FileName): readonly EntryInfo[] => (this.broken.includes(f) ? this.analysis : next).entries.filter((e) => e.file === f);
     this.analysis = { entries: FILE_NAMES.flatMap(keep), errors: next.errors };
     for (const f of FILE_NAMES) if (!this.broken.includes(f)) this.good[f] = this.work[f];
+    for (const [f, old] of this.later) {
+      if (this.broken.includes(f)) continue;
+      this.later.delete(f);
+      const m = this.merge(f, old, this.base[f] ?? "", this.work[f] ?? "");
+      const both = m ? m.both : ["the whole file"];
+      if (both.length > 0) this.conflict.set(f, new Set([...(this.conflict.get(f) ?? []), ...both]));
+      if (!m) continue;
+      this.work[f] = m.text;
+      this.dropUndo(f);
+      if (m.outside.length > 0) toast(`Merged the outside change to ${m.outside.join(", ")} with the unsaved edits here`);
+      return this.reanalyze();
+    }
     if (this.preview) this.preview = this.previewOf(this.preview.proposal);
   }
 
@@ -165,7 +179,7 @@ export abstract class Workspace {
         const k = this.sceneKey(e, c);
         if (this.seen[k] !== undefined) continue;
         this.seen[k] = quiet ? this.savedText(e.id, c.id)! : "";
-        this.saveSeen(k);
+        if (quiet) this.saveSeen(k);
       }
     }
   }
@@ -402,6 +416,11 @@ export abstract class Workspace {
     for (const f of FILE_NAMES) {
       if (file && file !== f) continue;
       if (disk[f] === this.base[f]) continue;
+      if (this.work[f] !== this.base[f] && this.broken.includes(f)) {
+        if (!this.later.has(f)) this.later.set(f, this.base[f] ?? "");
+        this.base[f] = disk[f]!;
+        continue;
+      }
       const merged = this.work[f] === this.base[f] ? { text: disk[f]!, outside: [], both: [] } : this.merge(f, this.base[f] ?? "", disk[f] ?? "", this.work[f] ?? "");
       if (merged) {
         if (merged.outside.length > 0 && this.work[f] !== this.base[f]) notice = `Merged the outside change to ${merged.outside.join(", ")} with the unsaved edits here`;
