@@ -59,6 +59,7 @@ Feature: Ordinal loop
     Then Incrementy grows and multiplies Tier 2
     And a Factor Boost resets it
     And Manifolds trade it for a permanent Dynamic Factor boost
+    And a breathing dot on the closed Incrementy sub-tab marks an affordable upgrade or Manifold until Baseless automation buys them
 
   Scenario: Collapse
     Given the Bachmann–Howard ordinal or 25 Factor Boosts

@@ -82,6 +82,7 @@ describe("reveals", () => {
   it("flags Incrementy only once it can buy something", () => {
     expect(incrementyReady(fresh())).toBe(false);
     expect(incrementyReady(state({ upgrades: [8] }))).toBe(false);
+    expect(incrementyReady(state({ upgrades: [8], incrementy: new Decimal(1e3) }))).toBe(true);
   });
 });
 

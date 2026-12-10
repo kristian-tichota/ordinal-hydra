@@ -187,7 +187,7 @@ export function boostersPage(game: Game, confirm: Confirm, tabs: Tabs): Boosters
     TAB.boosters,
     [
       { name: "Upgrades", view: upgradesView(game, confirm) },
-      { name: "Incrementy", view: incrementyView(game), visible: incrementyUnlocked },
+      { name: "Incrementy", view: incrementyView(game), visible: incrementyUnlocked, cue: incrementyReady },
     ],
     (root) => {
       const count = glyphed(line(root, "Boosters", refund.el), ICON.boosters);

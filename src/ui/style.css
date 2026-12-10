@@ -849,6 +849,26 @@ button.menu[aria-expanded="true"] {
   right: 3px;
 }
 
+.subtabs button.cue::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 3px;
+  width: 5px;
+  height: 5px;
+  margin-top: -2.5px;
+  border-radius: 50%;
+  background: var(--act);
+  animation: breathe 2.4s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.3;
+    transform: scale(0.7);
+  }
+}
+
 .pages {
   flex: 1;
   display: flex;
@@ -3403,7 +3423,8 @@ kbd {
   .toast,
   .badge.pop,
   button.arm::after,
-  .tabs button.holding::before {
+  .tabs button.holding::before,
+  .subtabs button.cue::before {
     animation: none;
   }
   .badge.pop {
