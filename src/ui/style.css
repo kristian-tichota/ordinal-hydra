@@ -3968,6 +3968,7 @@ kbd {
   justify-content: center;
   padding: 24px 16px;
   background: rgba(0, 43, 54, 0.42);
+  backdrop-filter: blur(8px);
 }
 
 .warn-backdrop[hidden] {
@@ -4016,6 +4017,26 @@ kbd {
   gap: 12px;
   padding: 3px 0;
   border-bottom: 1px solid var(--line);
+}
+
+.warn-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+
+.warn-ask[hidden] {
+  display: none;
+}
+
+.warn-phrase {
+  padding: 6px var(--gap);
+  border: 1px solid var(--line);
+  border-radius: var(--round-s);
+  background: var(--panel);
+  color: var(--strong);
+  font: inherit;
 }
 
 .warn-actions {

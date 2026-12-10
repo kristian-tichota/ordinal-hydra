@@ -1,5 +1,5 @@
 import type { State } from "../game/state";
-import { button, h, put, setHtml, setText } from "./dom";
+import { button, h, put, setHtml, setOff, setShown, setText } from "./dom";
 
 const REFRESH_MS = 1000;
 
@@ -11,6 +11,8 @@ export interface WarnSpec {
   act: () => void;
   /** Whether the action still applies; the overlay closes once it does not. */
   valid: (s: State) => boolean;
+  /** Text the player must type before the confirm button acts. */
+  phrase?: string;
 }
 
 export interface Warning {
@@ -28,25 +30,36 @@ export function warningOverlay(state: () => State): Warning {
   dialog.setAttribute("aria-modal", "true");
   const title = h("h2", "warn-title");
   const body = h("div", "warn-body");
+  const typed = h("input", "warn-phrase");
+  typed.type = "text";
+  typed.autocomplete = "off";
+  typed.spellcheck = false;
+  const prompt = h("span");
+  const ask = put(h("label", "warn-ask"), prompt, typed);
   const cancel = button("Cancel", () => close());
   const go = button("", () => confirm(), "danger");
-  put(root, put(dialog, title, body, put(h("div", "warn-actions"), cancel, go)));
+  put(root, put(dialog, title, body, ask, put(h("div", "warn-actions"), cancel, go)));
   title.id = "warn-title";
   dialog.setAttribute("aria-labelledby", title.id);
 
   let spec: WarnSpec | null = null;
   let shownAt = 0;
 
+  const matches = (): boolean => !spec?.phrase || typed.value.trim().toLowerCase() === spec.phrase.toLowerCase();
   const close = (): void => {
     spec = null;
+    typed.value = "";
+    typed.blur();
     root.hidden = true;
   };
   const confirm = (): void => {
+    if (!matches()) return;
     const act = spec?.act;
     close();
     act?.();
   };
 
+  typed.addEventListener("input", () => setOff(go, !matches()));
   root.addEventListener("pointerdown", (e) => {
     if (e.target === root) close();
   });
@@ -55,6 +68,7 @@ export function warningOverlay(state: () => State): Warning {
     (e) => {
       if (!spec || e.ctrlKey || e.metaKey || e.altKey) return;
       e.stopPropagation();
+      if (e.key === "Enter" && e.target === typed) return confirm();
       if (e.key !== "Escape") return;
       e.preventDefault();
       close();
@@ -70,8 +84,12 @@ export function warningOverlay(state: () => State): Warning {
       setText(title, next.title);
       setText(go, next.confirm);
       setHtml(body, next.body(state()));
+      setShown(ask, !!next.phrase);
+      typed.value = "";
+      setText(prompt, `Type “${next.phrase ?? ""}” to confirm`);
+      setOff(go, !matches());
       root.hidden = false;
-      cancel.focus();
+      (next.phrase ? typed : cancel).focus();
     },
     update: (s) => {
       if (!spec) return;

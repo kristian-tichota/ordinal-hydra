@@ -10,6 +10,7 @@ import { HOTKEYS, PIN_KEY, TAB_KEYS, hint } from "../keys";
 import { type View, line, section, setToggle, toggle } from "../kit";
 import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
+import type { WarnSpec, Warning } from "../warning";
 import { achievementsView } from "./achievements";
 import { debugShown, debugView } from "./debug";
 import { statisticsView } from "./statistics";
@@ -38,10 +39,18 @@ const KEYS_HTML = [...Object.values(HOTKEYS), TAB_KEYS, PIN_KEY].map(({ key, nam
 const earned = (s: State): boolean => s.records.achievements.length > 0;
 const NOTATION_NAMES = ["Standard", "Scientific", "Engineering"];
 const HIERARCHY_NAMES = ["Hardy H", "Slow-growing G"];
+const HARD_RESET = (game: Game): WarnSpec => ({
+  title: "Hard reset?",
+  body: () => "<p>Erases all progress on this device and starts a new save. Only an exported save can restore it.</p>",
+  confirm: "Hard reset",
+  act: () => game.hardReset(),
+  valid: () => true,
+  phrase: "Erase all progress",
+});
 const HIERARCHY_HINTS = ["Each cut regrows as many copies as the counter", "Each cut regrows as many copies as the base"];
 
 /** Creates the Settings view: theme, notation, header count, sound, switches, saves, and keys. */
-function settingsView(game: Game, confirm: Confirm): View {
+function settingsView(game: Game, confirm: Confirm, warn: Warning): View {
   const root = h("div");
   const theme = button("", () => game.toggleTheme(), "toggle", hint("theme"));
   line(root, "Theme", theme);
@@ -65,7 +74,7 @@ function settingsView(game: Game, confirm: Confirm): View {
     area.select();
   };
   const importSave = (): void => game.toast(game.importSave(area.value) ? "✓" : "✗", "import");
-  const reset = confirm.button("Hard reset", { name: "Hard reset", act: () => game.hardReset(), cls: "danger" });
+  const reset = confirm.button("Hard reset", { name: "Hard reset", act: () => warn.show(HARD_RESET(game)), cls: "danger" });
   put(save.box, area, put(h("div", "row"), button("Export", exportSave), button("Import", importSave), h("span", "grow"), reset.el));
 
   const keys = h("p", "keys");
@@ -90,9 +99,9 @@ function settingsView(game: Game, confirm: Confirm): View {
 }
 
 /** Creates the Options tab: Settings, Achievements and Statistics once one is earned, Updates, and the hidden Debug tools. */
-export function optionsPage(game: Game, confirm: Confirm, tabs: Tabs, recent: () => readonly { at: number; text: string }[]): Page {
+export function optionsPage(game: Game, confirm: Confirm, warn: Warning, tabs: Tabs, recent: () => readonly { at: number; text: string }[]): Page {
   return tabbedPage(tabs, TAB.options, [
-    { name: "Settings", view: settingsView(game, confirm) },
+    { name: "Settings", view: settingsView(game, confirm, warn) },
     { name: "Achievements", view: achievementsView(), visible: earned },
     { name: "Statistics", view: statisticsView(recent), visible: earned },
     { name: "Updates", view: updatesView() },

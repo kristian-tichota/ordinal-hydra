@@ -111,7 +111,7 @@ Feature: Hydra view
     And upgrades, Challenge rules and rewards, perks, and regrowth steps state their effect in one line
     And a purchase made in view flashes once, and header chips open their tabs
     And every action that resets the run acts only on a second press and names what it resets
-    And a "Don't ask again" button or the Confirm resets switch lets those actions act at once, while hard reset always asks
+    And a "Don't ask again" button or the Confirm resets switch lets those actions act at once, while hard reset always asks and then acts only after its phrase is typed into an overlay that blurs the game
     And numbers follow the chosen notation, recent messages stay listed in Statistics, and a return after time away lists what was gained
 
   Scenario: Calm header
