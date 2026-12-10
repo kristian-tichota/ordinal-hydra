@@ -11,15 +11,19 @@ import { createTextures } from "../src/view/textures";
 import { analyze } from "./analyze";
 import { type FrameApi, type Status, TOOL_KEYS, type Tunables } from "./bridge";
 
-const DT = 1 / 60;
-const BUDGET_MS = 24;
+const DT = 1 / 30;
+const BUDGET_MS = 40;
 const READ_S = 0.5;
 const SETTLE_S = 1.5;
 const AUTO_S = 2;
 const SOUND_LEVEL = 2;
 const LOOKS: Record<string, object> = { STORY_LOOK, NEST_LOOK, SOLO_LOOK, TOWER_LOOK };
 
-const nextFrame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => r()));
+const yieldNow = (): Promise<void> => new Promise((r) => {
+  const c = new MessageChannel();
+  c.port1.onmessage = (): void => r();
+  c.port2.postMessage(0);
+});
 
 async function boot(): Promise<void> {
   let onStatus: (s: Status) => void = () => undefined;
@@ -116,14 +120,16 @@ async function boot(): Promise<void> {
       ended = false;
       sound.setLevel(0);
       player.halt();
-      player.play(found);
+      player.root.style.visibility = app.canvas.style.visibility = "hidden";
       const stop = playing ? target - 1 : target;
+      player.instant = stop >= 0;
+      player.play(found);
       let answered = 0;
       let waited = 0;
       let t0 = performance.now();
       const pace = async (): Promise<boolean> => {
         if (performance.now() - t0 > BUDGET_MS) {
-          await nextFrame();
+          await yieldNow();
           t0 = performance.now();
         }
         return mine === token;
@@ -134,7 +140,9 @@ async function boot(): Promise<void> {
           answered++;
           waited = 0;
         } else {
-          player.update(DT, Number.NaN, Number.NaN);
+          const end = stage.striking ? found.beats.findIndex((b, i) => i >= player.beat - 1 && b.kind === "wait" && b.until === "battle" && b.mark === null) : -1;
+          if (end >= 0 && end < (steps[target] ?? 0)) stage.skip();
+          player.update(stage.striking ? DT * 4 : DT, Number.NaN, Number.NaN);
           waited = player.pause !== null ? waited + DT : 0;
         }
         if (!(await pace())) return;
@@ -143,6 +151,8 @@ async function boot(): Promise<void> {
         player.update(DT, Number.NaN, Number.NaN);
         if (!(await pace())) return;
       }
+      player.instant = false;
+      player.root.style.visibility = app.canvas.style.visibility = "";
       for (const a of document.getAnimations()) {
         try {
           a.finish();

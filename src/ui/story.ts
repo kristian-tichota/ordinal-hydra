@@ -112,6 +112,8 @@ export class StoryPlayer {
   private entering = 0;
   /** Whether a battle ran at the last refresh. */
   private fought = false;
+  /** Shows paragraphs at once, without typing. */
+  instant = false;
   private readonly battleCount: HTMLElement | null;
 
   private readonly sound: HTMLButtonElement;
@@ -337,7 +339,7 @@ export class StoryPlayer {
           this.typeMarks.length = 0;
           this.typeElapsed = 0;
           this.typeAt = 0;
-          this.typing = reducedMotion() ? 0 : typeOut(this.text, this.typeMarks);
+          this.typing = reducedMotion() || this.instant ? 0 : typeOut(this.text, this.typeMarks);
           setClass(this.text, "shown", true);
           this.answered = false;
           break;

@@ -34,7 +34,7 @@ export class App extends Proposing {
   readonly frame = h("iframe");
   private readonly screen = put(h("div", "screen"), this.frame);
   private readonly stage = put(h("div", "stage"), this.screen);
-  private readonly busy = h("div", "busy", "Seeking…");
+  private readonly busy = h("div", "busy", "Loading…");
   private readonly banner = h("div", "banner");
   private readonly endBanner = h("div", "banner end");
   private readonly fullHint = h("div", "full-hint", "Full view · F returns");
