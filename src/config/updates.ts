@@ -1,6 +1,11 @@
 /** Released versions, newest first, each with its date and short notes. */
 export const UPDATES: readonly { readonly version: string; readonly date: string; readonly notes: readonly string[] }[] = [
   {
+    version: "0.7",
+    date: "10 Dec 2026",
+    notes: ["Settings: past ψ(Ω) the header can count with the slow-growing G instead of the Hardy H"],
+  },
+  {
     version: "0.6",
     date: "8 Dec 2026",
     notes: [

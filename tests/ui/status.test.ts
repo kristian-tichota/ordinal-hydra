@@ -1,10 +1,15 @@
+import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
 import { CORE } from "../../src/config";
+import { slowCounterOpen } from "../../src/game/playground";
 import { boostCost, challengeGoal } from "../../src/game/rules";
-import { type State, fresh } from "../../src/game/state";
-import { PSI_START, PSI_UNIT } from "../../src/math/psi";
+import { type State, deserialize, fresh, serialize } from "../../src/game/state";
+import { OmegaNum } from "../../src/math/hyper";
+import { bigText, setNotation } from "../../src/math/magnitude";
+import { BHO, MARKS, PSI_START, PSI_UNIT, psiTerm } from "../../src/math/psi";
+import { slowTerm } from "../../src/math/slow";
 import { diagHtml } from "../../src/ui/controls";
-import { begun, eta, incrementyReady, nextGoal, progress, targetHtml } from "../../src/ui/status";
+import { begun, counterHtml, eta, incrementyReady, nextGoal, progress, slowCounter, targetHtml } from "../../src/ui/status";
 
 function state(patch: Partial<State>): State {
   return Object.assign(fresh(), patch);
@@ -68,5 +73,109 @@ describe("Diagonalize text", () => {
     expect(diagHtml(hand, Infinity)).toMatch(/^→ /);
     expect(diagHtml({ ...hand, autoMarkup: true }, Infinity)).toBe("");
     for (const units of [36, 72, 1e4, 1e9]) expect(diagHtml({ ...hand, ord: units * PSI_UNIT, op: units * PSI_UNIT }, Infinity)).toBe("");
+  });
+});
+
+describe("header counter", () => {
+  const passed = (patch: Partial<State> = {}, on = true): State => {
+    const s = state(patch);
+    s.playground.milestones.push("kirby-paris");
+    s.settings.slowCounter = on;
+    return s;
+  };
+  const psi = (ord: number, on = true): State => passed({ shifts: 7, ord }, on);
+  const verse = (ord: number, on = true): State => {
+    const s = passed({ shifts: 7 }, on);
+    s.verse.active = true;
+    s.verse.ord = new OmegaNum(ord);
+    return s;
+  };
+  const full = (s: State, shown = s.ord): string => counterHtml(s, shown)[0];
+  const eq = (count: string): string => ` <span class="eq">= ${count}</span>`;
+
+  it("opens once the hydra passes ψ(Ω) and stays open after resets", () => {
+    expect(slowCounterOpen(fresh())).toBe(false);
+    const s = passed({}, true);
+    expect([slowCounterOpen(s), slowCounter(s)]).toEqual([true, true]);
+    const locked = state({});
+    locked.settings.slowCounter = true;
+    expect(slowCounter(locked)).toBe(false);
+    expect(full(locked)).toBe(full(fresh()));
+  });
+
+  it("keeps the Hardy expression while the switch is off", () => {
+    expect(full(fresh())).toBe(`H<sub>0</sub>(10)${eq("10")}`);
+    expect(full(state({ ord: 100 }))).toBe(`H<sub>ω<sup>2</sup></sub>(10)${eq("10,240")}`);
+    expect(full(passed({ ord: 100 }, false))).toBe(full(state({ ord: 100 })));
+    expect(full(psi(PSI_START, false))).toBe("H<sub>ψ(Ω)</sub>(3)");
+    expect(full(verse(0, false))).toBe("H<sub>1</sub>(3)");
+  });
+
+  it("reads G of a plain hydra as its value in base b", () => {
+    expect(full(passed())).toBe(`G<sub>0</sub>(10)${eq("0")}`);
+    expect(full(passed({ ord: 100 }))).toBe(`G<sub>ω<sup>2</sup></sub>(10)${eq("100")}`);
+    expect(full(passed({ ord: 27, shifts: 7 }))).toBe(`G<sub>ω<sup>ω</sup></sub>(3)${eq("27")}`);
+    expect(full(passed({ ord: 27, over: 5, shifts: 7 }))).toBe(`G<sub>ω<sup>ω</sup>+5</sub>(3)${eq("32")}`);
+    for (const [ord, shifts] of [[123456, 0], [987654321, 3], [3 ** 26 + 7, 7], [2 ** 40 + 1, 8 - 3]] as const) {
+      expect(full(passed({ ord, shifts }))).toContain(eq(ord.toLocaleString("en-US")));
+    }
+    expect(full(passed({ ord: 1e200 }))).toContain(eq(bigText(new Decimal(1e200), true)));
+  });
+
+  it("reads G on the ψ scale while it is in reach and drops the number past it", () => {
+    expect(full(psi(PSI_START))).toBe(`G<sub>ψ(Ω)</sub>(3)${eq("10<sup>10<sup>12.6</sup></sup>")}`);
+    expect(full(psi(1e262))).toBe(full(psi(PSI_START)));
+    expect(full(psi(PSI_START * 1.26))).toBe(`G<sub>ψ(Ω·ω)</sub>(3)${eq(bigText(slowTerm(psiTerm(PSI_START * 1.26), 3)!, true))}`);
+    expect(full(psi(BHO))).toBe("G<sub>BHO</sub>(3)");
+    expect(full(psi(PSI_START * 3 ** 3))).toBe("G<sub>ψ(Ω<sup>Ω</sup>)</sub>(3)");
+  });
+
+  it("reads G of the Incrementyverse ordinal, without a number once it is Ω", () => {
+    expect(full(verse(0))).toBe(`G<sub>1</sub>(3)${eq("1")}`);
+    expect(full(verse(4))).toBe(`G<sub>ω</sub>(3)${eq("3")}`);
+    expect(full(verse(8))).toBe(`G<sub>ω<sup>2</sup></sub>(3)${eq("9")}`);
+    expect(full(verse(12))).toBe(`G<sub>ψ(Ω)</sub>(3)${eq("10<sup>10<sup>12.6</sup></sup>")}`);
+    expect(full(verse(Infinity))).toBe("G<sub>Ω</sub>(3)");
+  });
+
+  it("writes well-formed text in every stage, the number equal in both forms", () => {
+    const states: State[] = [];
+    for (const shifts of [0, 3, 5, 7]) for (let e = 0; e < 300; e += 7) states.push(passed({ shifts, ord: 10 ** e * 1.7, over: e % 3 }));
+    for (let k = 0; k < MARKS.length; k++) for (const f of [1, 1.3, 2.1]) states.push(psi(PSI_START * 3 ** k * f));
+    for (let k = 0; k < 80; k++) states.push(psi(BHO * (1 + k / 4)));
+    for (let e = 0; e < 60; e += 0.5) states.push(verse(10 ** e));
+    for (const s of states) {
+      for (const on of [true, false]) {
+        s.settings.slowCounter = on;
+        const [a, b] = counterHtml(s, s.ord);
+        for (const html of [a, b]) {
+          expect(html.startsWith(on ? "G<sub>" : "H<sub>")).toBe(true);
+          expect(html).not.toMatch(/NaN|undefined|null|Infinity|∞|\[object/);
+          for (const tag of ["sub", "sup", "span"]) expect(html.split(`<${tag}`).length).toBe(html.split(`</${tag}>`).length);
+          if (on) expect(html).not.toContain("≈");
+        }
+        expect(b.length).toBeLessThanOrEqual(a.length);
+        expect(a.slice(a.indexOf(" <span"))).toBe(b.slice(b.indexOf(" <span")));
+      }
+    }
+  });
+
+  it("follows the number notation", () => {
+    const s = passed({ ord: 1e18 });
+    setNotation(1);
+    const sci = full(s);
+    setNotation(0);
+    expect(sci).toContain(eq("1.00×10<sup>18</sup>"));
+    expect(full(passed({ ord: 1e12 }))).toContain(eq("1,000,000,000,000"));
+  });
+
+  it("starts off in older saves, opens from their milestones or achievements, and round-trips", () => {
+    const old = deserialize(JSON.stringify({ ord: 5, settings: { confirmResets: false }, playground: { milestones: ["exponential"] } }));
+    expect([old.settings.slowCounter, slowCounterOpen(old), old.settings.confirmResets]).toEqual([false, false, false]);
+    expect(slowCounterOpen(deserialize(JSON.stringify({ playground: { milestones: ["kirby-paris"] } })))).toBe(true);
+    expect(slowCounterOpen(deserialize(JSON.stringify({ records: { achievements: [1, 2, 3, 4, 5] } })))).toBe(true);
+    const s = passed({ ord: 100 });
+    const t = deserialize(serialize(s));
+    expect([t.settings.slowCounter, slowCounterOpen(t), full(t)]).toEqual([true, true, full(s)]);
   });
 });

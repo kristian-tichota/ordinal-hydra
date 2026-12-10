@@ -56,7 +56,7 @@ export interface State {
   playground: { milestones: string[]; toys: string[] };
   best: { shifts: number; markups: number };
   run: { ms: number; bestRate: number };
-  settings: { dark: boolean; duelAnimation: boolean; perks: Record<PerkId, boolean>; bulkBoost: boolean; boostOnRefund: boolean; boostOnChallenge: boolean; tidyOffInChallenges: boolean; offline: boolean; confirmResets: boolean; warnTree: boolean; notation: number; sound: number };
+  settings: { dark: boolean; duelAnimation: boolean; perks: Record<PerkId, boolean>; bulkBoost: boolean; boostOnRefund: boolean; boostOnChallenge: boolean; tidyOffInChallenges: boolean; offline: boolean; confirmResets: boolean; warnTree: boolean; slowCounter: boolean; notation: number; sound: number };
   collapse: Collapse;
   dark: { ups: number[]; manifolds: number; max: boolean };
   sing: { dm: number; m: number; nw: number; most: number; spent: number; bought: number[]; ever: number[] };
@@ -237,7 +237,7 @@ export function fresh(): State {
     playground: { milestones: [], toys: [] },
     best: { shifts: 0, markups: 0 },
     run: { ms: 0, bestRate: 0 },
-    settings: { dark: false, duelAnimation: true, perks: perksOn(), bulkBoost: true, boostOnRefund: false, boostOnChallenge: false, tidyOffInChallenges: false, offline: true, confirmResets: true, warnTree: true, notation: 0, sound: SOUND.on },
+    settings: { dark: false, duelAnimation: true, perks: perksOn(), bulkBoost: true, boostOnRefund: false, boostOnChallenge: false, tidyOffInChallenges: false, offline: true, confirmResets: true, warnTree: true, slowCounter: false, notation: 0, sound: SOUND.on },
     collapse: freshCollapse(),
     dark: { ups: [0, 0, 0], manifolds: 0, max: false },
     sing: { dm: 0, m: 0, nw: 0, most: 0, spent: 0, bought: [], ever: [] },

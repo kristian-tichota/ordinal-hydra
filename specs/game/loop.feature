@@ -13,6 +13,12 @@ Feature: Ordinal loop
     Then the hydra resets
     And the player gains its value in base 10 as Ordinal Points
 
+  Scenario: Slow-growing counter
+    Given the hydra has passed psi of Omega once
+    When the player switches the hierarchy to slow-growing
+    Then the header shows G of the ordinal at the base instead of H
+    And its exact value while it is in reach, else only the expression
+
   Scenario: Factor Shift
     Given the player holds the shift cost
     When the player performs a Factor Shift

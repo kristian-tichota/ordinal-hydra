@@ -1,19 +1,14 @@
-import Decimal from "break_eternity.js";
 import { CLOCK_BASE, CORE, ROOT, ROUTES } from "../config";
 import { canComplete } from "../game/actions";
 import { applesEarned, hasPerk, laurels, laurelsEarned } from "../game/arena";
 import { base, canMarkup, clockLifted, clockSpeed, inVerse, markupGain, markupMult, ordCap, psiMode, psiStepRate, rootClock, routeClocks, tier2Owned } from "../game/rules";
 import type { State } from "../game/state";
 import { apples } from "../game/tree";
-import { hardy as hardyCount, strengthHtml } from "../math/battle";
 import type { OmegaNum } from "../math/hyper";
-import { add, fromInt, nat, toHtml } from "../math/ordinal";
-import { termHtml } from "../math/buchholz";
-import { psiHtml, verseTerm } from "../math/psi";
 import { numText } from "../math/magnitude";
 import { h, put, replay, setClass, setHtml, setHtmlOf, setShown, setText, setTitle } from "./dom";
 import { ICON, appleCost, challengeName, challengeSvg, duration, fmt, laurelCost, omegaChallengeSvg, speedHtml, times } from "./format";
-import { begun, eta, nextGoal, progress, targetHtml } from "./status";
+import { begun, counterHtml, eta, nextGoal, progress, slowCounter, targetHtml } from "./status";
 import { TAB } from "./tabs";
 
 const MIN_FIT = 0.4;
@@ -51,7 +46,7 @@ function clockHint(s: State): string {
   return parts.join(" · ");
 }
 
-/** Creates the Hardy expression line, scaled to fit and abbreviated when very long. */
+/** Creates the count expression line, scaled to fit and abbreviated when very long. */
 function hardyLine(): { root: HTMLElement; rate: HTMLElement; refit(): void; show(full: string, short: string): void } {
   const root = h("div", "hardy");
   const box = root.appendChild(h("span", "hardy-fit"));
@@ -114,30 +109,26 @@ function linkChip(chip: HTMLElement, tab: number, open: (tab: number) => void): 
   });
 }
 
-/** Creates the Hardy expression line and its writer for the shown ordinal. */
+/** Creates the count expression line and its writer for the shown ordinal. */
 function hardyText(): { root: HTMLElement; update(s: State, shown: number): void } {
   const hardy = hardyLine();
   let ord = NaN;
   let over = NaN;
   let hardyBase = NaN;
+  let slow = false;
 
-  /** Writes the Hardy expression of the shown ordinal, steady through fast changes. */
+  /** Writes the count expression of the shown ordinal, steady through fast changes. */
   const updateHardy = (s: State, shown: number): void => {
-    if (inVerse(s)) {
-      ord = NaN;
-      const t = verseTerm(s.verse.ord);
-      return hardy.show(`H<sub>${termHtml(t)}</sub>(3)`, `H<sub>${termHtml(t, 3)}</sub>(3)`);
-    }
+    const verse = inVerse(s);
     const b = base(s);
-    if (shown === ord && s.over === over && b === hardyBase) return;
-    ord = shown;
+    const g = slowCounter(s);
+    if (!verse && shown === ord && s.over === over && b === hardyBase && g === slow) return;
+    ord = verse ? NaN : shown;
     over = s.over;
     hardyBase = b;
-    if (psiMode(s)) return hardy.show(`H<sub>${psiHtml(shown, 1)}</sub>(${b})`, `H<sub>${psiHtml(shown, 0)}</sub>(${b})`);
-    const ordinal = add(fromInt(shown, b), nat(s.over));
-    const count = strengthHtml(hardyCount(ordinal, new Decimal(b)));
-    const number = count === `H<sub>${toHtml(ordinal, 2)}</sub>(${b})` ? "" : ` <span class="eq">= ${count}</span>`;
-    hardy.show(`H<sub>${toHtml(ordinal, 4)}</sub>(${b})${number}`, `H<sub>${toHtml(ordinal, 2, 2)}</sub>(${b})${number}`);
+    slow = g;
+    const [full, short] = counterHtml(s, shown);
+    hardy.show(full, short);
   };
 
   let shownRate = "";
@@ -288,13 +279,14 @@ function goalMetric(): { root: HTMLElement; update(s: State): void } {
   };
 }
 
-/** Creates the header: Hardy expression, chips that open their tabs, and goal metrics. */
+/** Creates the header: count expression, chips that open their tabs, and goal metrics. */
 export function buildHud(open: (tab: number) => void): Hud {
   const root = h("header", "hud");
   const hardy = hardyText();
   const chips = h("div", "chips");
   const opChip = h("span", "chip");
   let textAt = -Infinity;
+  let slow = false;
   const clock = clockChip();
   const verseChip = h("span", "chip");
   const laurelChip = h("span", "chip");
@@ -320,8 +312,9 @@ export function buildHud(open: (tab: number) => void): Hud {
       const psi = psiMode(s);
       const frozen = inVerse(s);
       setShown(opChip, !frozen && (begun(s) || canMarkup(s)));
-      if (now - textAt >= (psi ? PSI_TEXT_MS : TEXT_MS)) {
+      if (now - textAt >= (psi ? PSI_TEXT_MS : TEXT_MS) || slowCounter(s) !== slow) {
         textAt = now;
+        slow = slowCounter(s);
         hardy.update(s, shown);
         setHtmlOf(opChip, s.op, opChipHtml);
       }

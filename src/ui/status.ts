@@ -1,10 +1,15 @@
 import { BASELESS, CORE, INCREMENTY_UPGRADES } from "../config";
 import { canManifold, incrementyAvailable } from "../game/actions";
+import { slowCounterOpen } from "../game/playground";
 import { base, boostCost, canMarkup, challengeGoal, clockSpeed, hadFunction, inChal, inVerse, incrementyUnlocked, markupGain, markupMult, passiveOp, psiMode, psiStepRate, shiftAllowed, shiftCost } from "../game/rules";
 import Decimal from "break_eternity.js";
 import type { State } from "../game/state";
-import { ceilOrd, toHtml } from "../math/ordinal";
-import { PSI_START, PSI_UNIT, psiHtml } from "../math/psi";
+import { hardy, slow, strengthHtml } from "../math/battle";
+import { termHtml } from "../math/buchholz";
+import { bigText } from "../math/magnitude";
+import { add, ceilOrd, fromInt, nat, toHtml } from "../math/ordinal";
+import { PSI_START, PSI_UNIT, psiHtml, psiTerm, verseTerm } from "../math/psi";
+import { slowTerm } from "../math/slow";
 import { challengeName, duration, fmt } from "./format";
 
 export interface Goal {
@@ -35,6 +40,38 @@ export function targetHtml(s: State, cost: number): string {
   if (cost >= CORE.overflowOp) return psiHtml(cost);
   const needed = Math.max(1, (cost - s.op) / markupMult(s));
   return toHtml(ceilOrd(needed, base(s)), 1, 3);
+}
+
+/** Whether the header counts with the slow-growing G instead of the Hardy H. */
+export function slowCounter(s: State): boolean {
+  return s.settings.slowCounter && slowCounterOpen(s);
+}
+
+const eqHtml = (count: string): string => ` <span class="eq">= ${count}</span>`;
+const slowEq = (g: Decimal | null): string => (g && g.isFinite() ? eqHtml(bigText(g, true)) : "");
+
+/** Returns the header count expression, full and abbreviated: H_α(b) or G_α(b) with its value. */
+export function counterHtml(s: State, shown: number): [string, string] {
+  const g = slowCounter(s);
+  const f = g ? "G" : "H";
+  if (inVerse(s)) {
+    const t = verseTerm(s.verse.ord);
+    const eq = g ? slowEq(slowTerm(t, 3)) : "";
+    return [`${f}<sub>${termHtml(t)}</sub>(3)${eq}`, `${f}<sub>${termHtml(t, 3)}</sub>(3)${eq}`];
+  }
+  const b = base(s);
+  if (psiMode(s)) {
+    const eq = g ? slowEq(slowTerm(psiTerm(shown), b)) : "";
+    return [`${f}<sub>${psiHtml(shown, 1)}</sub>(${b})${eq}`, `${f}<sub>${psiHtml(shown, 0)}</sub>(${b})${eq}`];
+  }
+  const ordinal = add(fromInt(shown, b), nat(s.over));
+  let eq = "";
+  if (g) eq = slowEq(slow(ordinal, b));
+  else {
+    const count = strengthHtml(hardy(ordinal, new Decimal(b)));
+    if (count !== `H<sub>${toHtml(ordinal, 2)}</sub>(${b})`) eq = eqHtml(count);
+  }
+  return [`${f}<sub>${toHtml(ordinal, 4)}</sub>(${b})${eq}`, `${f}<sub>${toHtml(ordinal, 2, 2)}</sub>(${b})${eq}`];
 }
 
 /** Returns progress toward cost in [0, 1] on a logarithmic scale, counting pending Markup OP. */
