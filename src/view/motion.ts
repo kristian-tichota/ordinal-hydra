@@ -48,8 +48,6 @@ export class Motion {
   pace = 1;
   /** Whether a changed label shrinks away and grows back instead of switching at once. */
   sprouting = false;
-  /** Scales every drawn neck length about the body; 1 draws the rest. */
-  gather = 1;
   private readonly activeKids = new Int16Array(SLOTS);
 
   /** Advances every used slot; lean and reach offset each rest, and brisk stiffens joints. */
@@ -131,8 +129,8 @@ export class Motion {
       settle(len, vlen, s, reachGoal, wLen, step);
       const a = turn[p] + bend[s] + waveTurn(wave - QUEUE_LAG * lag[s], depth[s], restSeg[s], swayGain);
       turn[s] = a;
-      x[s] = x[p] + len[s] * this.gather * Math.sin(a);
-      y[s] = y[p] - len[s] * this.gather * Math.cos(a);
+      x[s] = x[p] + len[s] * Math.sin(a);
+      y[s] = y[p] - len[s] * Math.cos(a);
     }
   }
 

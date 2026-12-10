@@ -1,0 +1,47 @@
+import { base, psiMode } from "./rules";
+import type { State } from "./state";
+
+const SIZE = 64;
+
+/** Ring of the ordinals that resets cleared, newest last: ordinal, overflow, base, and ψ scale. */
+export class Cleared {
+  readonly ord = new Float64Array(SIZE);
+  readonly over = new Float64Array(SIZE);
+  readonly base = new Float64Array(SIZE);
+  readonly psi = new Uint8Array(SIZE);
+  /** Entries written so far; entry n sits at n % SIZE. */
+  count = 0;
+  /** Entries read so far. */
+  read = 0;
+
+  push(s: State): void {
+    const i = this.count++ % SIZE;
+    this.ord[i] = s.ord;
+    this.over[i] = s.over;
+    this.base[i] = base(s);
+    this.psi[i] = psiMode(s) ? 1 : 0;
+    if (this.count - this.read > SIZE) this.read = this.count - SIZE;
+  }
+
+  /** Marks every entry as read. */
+  skip(): void {
+    this.read = this.count;
+  }
+}
+
+const watched = new WeakMap<State, Cleared>();
+
+/** Starts recording the ordinals that resets clear in a state. */
+export function watchCleared(s: State): Cleared {
+  let w = watched.get(s);
+  if (!w) {
+    w = new Cleared();
+    watched.set(s, w);
+  }
+  return w;
+}
+
+/** Records the ordinal a reset is about to clear, when the state is watched. */
+export function noteCleared(s: State): void {
+  if (s.ord > 0) watched.get(s)?.push(s);
+}

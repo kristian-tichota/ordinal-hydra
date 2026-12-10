@@ -10,6 +10,7 @@ import { type View, faint, line, section, setToggle, toggle } from "../kit";
 import { autoprestigersView } from "./autoprestigers";
 
 const TIER_3 = 12;
+const AUTOBUYERS = 1.5;
 const TIER_2 = [
   { key: "autoMax", name: "Max All", upgrade: 2 },
   { key: "autoMarkup", name: "Markup", upgrade: 3 },
@@ -54,8 +55,9 @@ function tier2Rows(game: Game, root: HTMLElement): (s: State) => number {
   return (s) => {
     let shown = 0;
     const speed = tier2Speed(s);
+    const rebought = milestone(s, AUTOBUYERS) && s.collapse.qol.autoBuy;
     for (const { key, upgrade, sw, row } of rows) {
-      const on = !inVerse(s) && has(s, upgrade);
+      const on = !inVerse(s) && (has(s, upgrade) || rebought);
       setShown(row.el, on);
       if (!on) continue;
       shown++;

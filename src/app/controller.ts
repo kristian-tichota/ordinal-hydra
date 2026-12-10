@@ -49,6 +49,8 @@ export class Controller implements Game {
   pace: Pace | null = null;
   /** Collapses made by the player since the last frame. */
   collapses = 0;
+  /** Whether the player changed what the run can reach since the last frame. */
+  restaged = false;
   private dummyWatcher: (() => void) | null = null;
   /** Sound level that toggleSound turns back on. */
   private heard: number = SOUND.on;
@@ -119,6 +121,13 @@ export class Controller implements Game {
 
   private redraw(changed: boolean): void {
     if (changed) this.dirty = true;
+  }
+
+  /** Redraws after a change of what the run can reach, showing its new peak at once. */
+  private restage(changed: boolean): void {
+    if (!changed) return;
+    this.dirty = true;
+    this.restaged = true;
   }
 
   successor = (): void => void act.successor(this.s, true);
@@ -194,8 +203,8 @@ export class Controller implements Game {
     this.ui.toast(`Challenge ${c} · ${done > CORE.completions ? `✓ ${done}` : `${done} / ${CORE.completions}`}`);
   };
 
-  enterOmega = (n: number, pair: readonly number[]): void => this.redraw(omega.enterOmega(this.s, n, pair));
-  exitOmega = (): void => this.redraw(omega.exitOmega(this.s));
+  enterOmega = (n: number, pair: readonly number[]): void => this.restage(omega.enterOmega(this.s, n, pair));
+  exitOmega = (): void => this.restage(omega.exitOmega(this.s));
 
   duel = (style: Style): void => {
     if (this.puzzleShow.active || (this.duelShow.active && !this.duelShow.teaching)) return;
@@ -360,12 +369,12 @@ export class Controller implements Game {
     if (sing.lowerSingularity(this.s)) this.ui.toast(`Singularity ${singLevel(this.s)}`, "singularity");
   };
 
-  maximizeSingularity = (): void => void omega.maximizeSingularity(this.s);
-  singularityToOne = (): void => void omega.singularityToOne(this.s);
-  setManifoldLevel = (m: number): void => void omega.setManifoldLevel(this.s, m);
-  buyFunction = (id: number): void => void sing.buyFunction(this.s, id);
-  buyMaxFunctions = (): void => void omega.buyMaxFunctions(this.s);
-  respecFunctions = (): void => void omega.respecFunctions(this.s);
+  maximizeSingularity = (): void => this.restage(omega.maximizeSingularity(this.s));
+  singularityToOne = (): void => this.restage(omega.singularityToOne(this.s));
+  setManifoldLevel = (m: number): void => this.restage(omega.setManifoldLevel(this.s, m));
+  buyFunction = (id: number): void => this.restage(sing.buyFunction(this.s, id));
+  buyMaxFunctions = (): void => this.restage(omega.buyMaxFunctions(this.s));
+  respecFunctions = (): void => this.restage(omega.respecFunctions(this.s));
 
   enterVerse = (): void => {
     if (!verse.enterVerse(this.s)) return;

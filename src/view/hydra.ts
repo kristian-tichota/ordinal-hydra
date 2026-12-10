@@ -370,7 +370,7 @@ export class HydraView {
     this.motion.sprouting = on;
   }
 
-  /** Plays one automatic Collapse beat over span seconds. */
+  /** Plays one reset cycle beat over span seconds. */
   collapse(span: number): void {
     this.collapseBeat.start(span);
   }
@@ -393,7 +393,7 @@ export class HydraView {
     this.beatTime += step * ch.beatRate * ch.timeScale;
     this.moods.setChallengeMood(ch.extraStrain, ch.wearyBias, ch.readyWeight, ch.timeScale);
     this.moods.stepPose(slots, step, time, camera.x, camera.y, camera.scale, pointerX, pointerY);
-    this.motion.gather = this.collapseBeat.step(step, slots.maxDepth);
+    this.collapseBeat.step(step, slots.maxDepth);
     this.motion.step(slots, step, this.waveTime, this.moods.lean, this.moods.reach, this.moods.brisk, ch.motion);
     this.drop();
     this.beat.update(this.beatTime, DEPTHS - 1, ch.singleBeat, ch.beatAmpScale);

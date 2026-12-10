@@ -16,6 +16,7 @@ const COUNT_OFF = Math.log10(2.4);
 const PSI_RANK = 1e6;
 const LEVEL = 1000;
 const NEAR = 0.5;
+const FLUSH = 0.3;
 
 export const STEADY = 0;
 export const TOUCHED = 1;
@@ -66,6 +67,10 @@ export class Pace {
   /** Exponent of the root run shown as one counted head, or -1 for none. */
   lump = -1;
   tier = 0;
+  /** Whether the last change came from a player command, which shows without waiting for a beat. */
+  urgent = false;
+  /** Returns of the live ordinal to its peak after a reset: completed reset cycles. */
+  cycles = 0;
 
   private eOrd = 0;
   private eOver = 0;
@@ -85,6 +90,7 @@ export class Pace {
   private period = Infinity;
   private last = 0;
   private cycling = false;
+  private lapsed = false;
   private rebased = false;
   private folding = false;
   private counting = false;
@@ -94,6 +100,19 @@ export class Pace {
   private bucketAge = 0;
   private sinceTier = 0;
   private sinceShown = Infinity;
+  private flushLeft = 0;
+  private fOrd = 0;
+  private fOver = 0;
+  private fBase = 10;
+  private fPsi = false;
+  private fRank = -Infinity;
+
+  /** Drops the hold and shows the highest ordinal of the next 0.3 s, for a player change of the stage. */
+  flush(): void {
+    this.flushLeft = FLUSH;
+    this.fRank = -Infinity;
+    this.waiting = false;
+  }
 
   /** Advances by dt seconds with the live ordinal; returns true when the shown ordinal changed. */
   step(ord: number, over: number, base: number, psi: boolean, dt: number, manual: Manual): boolean {
@@ -102,7 +121,10 @@ export class Pace {
     this.last = r;
     this.visit(r, dt);
     this.rotate(dt);
+    this.urgent = manual !== STEADY;
+    if (this.flushLeft > 0 && manual !== RESET) return this.collect(ord, over, base, psi, r, dt);
     if (manual === RESET) {
+      this.flushLeft = 0;
       this.period = Infinity;
       this.top = r;
       this.waiting = false;
@@ -117,13 +139,34 @@ export class Pace {
     return this.show(dt, manual !== STEADY);
   }
 
+  /** Gathers the highest ordinal of a flush, then shows it at once. */
+  private collect(ord: number, over: number, base: number, psi: boolean, r: number, dt: number): boolean {
+    if (r >= this.fRank) {
+      this.fOrd = ord;
+      this.fOver = over;
+      this.fBase = base;
+      this.fPsi = psi;
+      this.fRank = r;
+    }
+    this.flushLeft -= dt;
+    this.retier(dt);
+    if (this.flushLeft > 0) return false;
+    this.flushLeft = 0;
+    this.top = this.fRank;
+    this.adopt(this.fOrd, this.fOver, this.fBase, this.fPsi, this.fRank, false);
+    this.urgent = true;
+    return this.show(dt, true);
+  }
+
   /** Times the returns of the live rank to its last peak, or to the ψ scale, which measure a reset cycle. */
   private visit(r: number, dt: number): void {
     this.sincePeak += dt;
+    this.lapsed = false;
     if (r >= this.top - NEAR || (r >= PSI_RANK && this.top >= PSI_RANK)) {
       if (this.away) {
         this.period = this.sincePeak;
         this.sincePeak = 0;
+        this.cycles++;
       }
       this.top = r;
       this.away = false;
@@ -131,12 +174,13 @@ export class Pace {
       this.top = r;
       this.sincePeak = 0;
       this.away = false;
+      this.lapsed = true;
     } else {
       this.away = true;
     }
   }
 
-  /** Holds the shown ordinal above a lower live one, then drops to the highest since. */
+  /** Holds the shown ordinal above a lower live one, then drops to the highest since; a reset cycle holds until it lapses. */
   private wait(ord: number, over: number, base: number, psi: boolean, r: number, dt: number): void {
     if (!this.waiting || r >= this.bRank) {
       this.bOrd = ord;
@@ -148,8 +192,9 @@ export class Pace {
     if (!this.waiting) {
       this.waiting = true;
       this.cycling = this.period <= CYCLE && this.sincePeak <= CYCLE * STRETCH;
-      this.left = this.cycling ? CYCLE * STRETCH : HOLD;
+      this.left = this.cycling ? Infinity : HOLD;
     }
+    if (this.lapsed && this.cycling) this.left = 0;
     this.left -= dt;
     if (this.left > 0) return;
     this.waiting = false;
@@ -245,20 +290,20 @@ export class Pace {
 const BEAT_RATE = 5;
 const BEAT_MAX = 0.6;
 
-/** Chooses which automatic Collapses play a beat: at most five a second, each as long as the last gap. */
+/** Chooses which reset cycles play a beat: at most five a second, each as long as the last gap. */
 export class Beats {
   private pending = 0;
   private since = Infinity;
 
-  /** Whether Collapses are waiting for a beat or one played recently. */
+  /** Whether cycles are waiting for a beat or one played recently. */
   get busy(): boolean {
     return this.pending > 0 || this.since < 2 * BEAT_MAX;
   }
 
-  /** Takes one frame's Collapses; returns the length in seconds of a beat to start now, or 0. */
-  step(collapses: number, dt: number): number {
+  /** Takes one frame's completed cycles; returns the length in seconds of a beat to start now, or 0. */
+  step(cycles: number, dt: number): number {
     this.since += dt;
-    this.pending += collapses;
+    this.pending += cycles;
     if (this.pending === 0 || this.since < 1 / BEAT_RATE - 1e-6) return 0;
     const span = Math.min(BEAT_MAX, this.since);
     this.pending = 0;

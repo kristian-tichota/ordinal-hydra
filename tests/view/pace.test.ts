@@ -70,6 +70,21 @@ describe("pace", () => {
     expect(held).toBe(true);
   });
 
+  it("holds a loop's peak until the loop lapses, and shows a flushed stage at once", () => {
+    const pace = new Pace();
+    const loop = (seconds: number, peak: number): void => {
+      for (let f = 0; f < seconds * 60; f++) pace.step(f % 12 === 11 ? peak : 0, 0, 3, f % 12 === 11, DT, STEADY);
+    };
+    loop(4, 6e291);
+    loop(6, 5e291);
+    expect(pace.ord).toBe(6e291);
+    pace.flush();
+    loop(0.4, 5e291);
+    expect(pace.ord).toBe(5e291);
+    for (let f = 0; f < 240; f++) pace.step(0, 0, 10, false, DT, STEADY);
+    expect(pace.ord).toBe(0);
+  });
+
   it("ranks the ψ scale above every base and nested powers across bases", () => {
     expect(rank(4e270, 3, true)).toBeGreaterThan(rank(1e300, 3, false));
     expect(rank(27, 3, false)).toBeGreaterThan(rank(99999, 10, false));
