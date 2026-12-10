@@ -37,13 +37,16 @@ export function orphanNotes(app: App, pane: HTMLElement, e: EntryInfo, c: SceneI
   const live = new Set(c.steps.map(anchorOf));
   for (const [anchor, note] of app.stepNotes(key)) {
     if (live.has(anchor) || !here) continue;
-    const at = `${e.scenes.indexOf(c) + 1}.${c.steps.indexOf(here) + 1}`;
+    const moved = e.scenes.find((x) => x.steps.some((s) => anchorOf(s) === anchor));
+    const target = moved ? `${app.sceneKey(e, moved)}@${anchor}` : `${key}@${anchorOf(here)}`;
+    const at = moved ? `${e.scenes.indexOf(moved) + 1}.${moved.steps.findIndex((s) => anchorOf(s) === anchor) + 1}` : `${e.scenes.indexOf(c) + 1}.${c.steps.indexOf(here) + 1}`;
     const attach = (): void => {
-      if (app.note(`${key}@${anchorOf(here)}`)) return toast(`Step ${at} already has a note`);
-      app.moveNote(`${key}@${anchor}`, `${key}@${anchorOf(here)}`);
+      if (app.note(target)) return toast(`Step ${at} already has a note`);
+      app.moveNote(`${key}@${anchor}`, target);
       done();
     };
-    pane.append(box(`Note on a step whose opening changed (was ${note.step ?? "?"}, “${anchor}…”)`, note.text, [`Attach to ${at}`, attach], () => (app.setNote(`${key}@${anchor}`, ""), done())));
+    const title = moved ? `Note on a step now in scene “${moved.title}” (was ${note.step ?? "?"})` : `Note on a step whose opening changed (was ${note.step ?? "?"}, “${anchor}…”)`;
+    pane.append(box(title, note.text, [`${moved ? "Move" : "Attach"} to ${at}`, attach], () => (app.setNote(`${key}@${anchor}`, ""), done())));
   }
   const entries = new Set(app.analysis.entries.map((x) => x.id));
   const ids = new Set(e.scenes.map((x) => x.id));

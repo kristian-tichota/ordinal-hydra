@@ -1,4 +1,5 @@
 import katex from "katex";
+import { parse } from "../math/cut";
 import manuscript from "./story.md?raw";
 
 /** Regrowth law of a scene: the counter, the root heads, or a constant. */
@@ -204,6 +205,11 @@ function directive(body: string, line: number): Beat {
   const [a, b] = args;
   switch (word) {
     case "hydra":
+      try {
+        parse(a ?? "");
+      } catch (e) {
+        fail(line, `bad hydra "${a}": ${(e as Error).message}`);
+      }
       return { kind: "hydra", spec: a ?? "" };
     case "law":
       if (a === "n" || a === "root") return { kind: "law", law: a };
