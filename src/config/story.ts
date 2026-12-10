@@ -343,4 +343,9 @@ export function parseStory(text: string): StoryEntry[] {
 
 const local = Object.values(import.meta.glob<string>("./story.local.md", { query: "?raw", import: "default", eager: true }));
 
-export const STORY: readonly StoryEntry[] = parseStory([manuscript, ...local].join("\n"));
+let parsed: readonly StoryEntry[] | null = null;
+
+/** Returns the manuscript's entries, parsed on first use. */
+export function story(): readonly StoryEntry[] {
+  return (parsed ??= parseStory([manuscript, ...local].join("\n")));
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { VIEW } from "../../src/config";
-import { STORY, STORY_LOOK, type StoryEntry, parseStory } from "../../src/config/story";
+import { story, STORY_LOOK, type StoryEntry, parseStory } from "../../src/config/story";
 import { soloDuel } from "../../src/game/arena";
 import { deserialize, fresh, serialize } from "../../src/game/state";
 import { StoryWatch, endStory, gateTest, headIds, lessons, opening, readerHead, standardHead, storyModules, storySteps } from "../../src/game/story";
@@ -17,8 +17,8 @@ const entry = (id: string, when: string, extra: Partial<StoryEntry> = {}): Story
 
 describe("story manuscript", () => {
   it("parses with unique ids, known gates, and readable hydras", () => {
-    expect(new Set(STORY.map((e) => e.id)).size).toBe(STORY.length);
-    for (const e of STORY) {
+    expect(new Set(story().map((e) => e.id)).size).toBe(story().length);
+    for (const e of story()) {
       expect(gateTest(e.when), e.id).not.toBeNull();
       for (const b of e.beats) if (b.kind === "hydra") expect(() => parse(b.spec)).not.toThrow();
     }
@@ -47,7 +47,7 @@ describe("story manuscript", () => {
   });
 
   it("plays each tutorial segment alone from the scene where it begins", () => {
-    const intro = STORY.find((e) => e.id === "intro")!;
+    const intro = story().find((e) => e.id === "intro")!;
     const parts = lessons(intro);
     expect(parts.length).toBe(intro.lessons.length);
     parts.forEach((p, k) => {
@@ -155,7 +155,7 @@ describe("story stage", () => {
   });
 
   it("hits every intro battle mark in order and drops post-layer-2 copies singly without decelerating", () => {
-    const intro = STORY.find((e) => e.id === "intro")!;
+    const intro = story().find((e) => e.id === "intro")!;
     const marks = intro.beats.filter((b): b is Extract<typeof b, { kind: "wait"; until: "battle" }> => b.kind === "wait" && b.until === "battle" && b.mark !== null).map((b) => b.mark!);
     expect(marks.length).toBeGreaterThan(10);
     const res = soloDuel(ordOf(parse("0(0(0)0)")), 64, { kind: "lin" });

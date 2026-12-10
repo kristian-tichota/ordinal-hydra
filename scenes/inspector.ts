@@ -121,6 +121,7 @@ export class Inspector {
             this.tab = t;
             this.render(true);
             this.app.render(false);
+            if (t === "proposals") void this.app.loadProposals();
           },
           t === this.tab ? "cur" : "",
         );

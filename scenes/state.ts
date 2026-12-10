@@ -59,7 +59,7 @@ export abstract class Workspace {
   abstract go(entry: string, step: number): void;
   abstract reloadFrame(): void;
   abstract previewOf(p: Proposal): Preview | null;
-  protected abstract loadProposals(): Promise<void>;
+  abstract loadProposals(): Promise<void>;
 
   /** Returns the files the preview plays, unparsable ones at their last valid text. */
   files(): Files {
@@ -267,11 +267,6 @@ export abstract class Workspace {
         return false;
       },
     );
-  }
-
-  /** Whether notes or seen marks still wait to be stored. */
-  pending(): boolean {
-    return this.notesDue.size > 0 || this.seenDue.size > 0;
   }
 
   dirty(): boolean {

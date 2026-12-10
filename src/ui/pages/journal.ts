@@ -1,4 +1,4 @@
-import { STORY, type StoryEntry } from "../../config/story";
+import { story, type StoryEntry } from "../../config/story";
 import type { State } from "../../game/state";
 import { lessons, storyShown } from "../../game/story";
 import type { Game } from "../contract";
@@ -74,7 +74,7 @@ export function journalDialog(trigger: HTMLButtonElement, game: Game, state: () 
   const shown = (s: State): readonly StoryEntry[] => {
     const debug = debugShown();
     entries.length = 0;
-    for (const e of STORY) if (storyShown(s, e, debug)) entries.push(e);
+    for (const e of story()) if (storyShown(s, e, debug)) entries.push(e);
     return entries;
   };
 

@@ -51,7 +51,7 @@ export abstract class Proposing extends Workspace {
   }
 
   /** Re-reads the proposals; a playing one follows its file, or ends when removed or broken. */
-  protected async loadProposals(): Promise<void> {
+  async loadProposals(): Promise<void> {
     this.proposals = await server.proposals();
     const pv = this.preview;
     if (!pv) return this.render();
