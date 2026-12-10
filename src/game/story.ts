@@ -94,7 +94,7 @@ export function standardHead(root: Hy): number {
   return at === root ? -1 : at.id;
 }
 
-/** Returns the counter a hydra dies at from counter n under a law, or null when it cannot be evaluated. */
+/** Returns the counter a hydra dies at from counter n, or null when unknown. */
 export function deathCount(root: Hy, n: number, law: Regrowth): Strength | null {
   const plain = maxLabel(root) === 0;
   const f = { ord: plain ? ordOf(root) : [], term: plain ? null : termOf(root), label: "", n0: n, rawN0: n, regrowth: law, aspects: [], brood: 0, divisor: 1, canopy: false, pulse: false };
@@ -105,7 +105,7 @@ export function deathCount(root: Hy, n: number, law: Regrowth): Strength | null 
   }
 }
 
-/** Returns the hydra left when its unmarked branches fall, and the counter they die at; null when none can. */
+/** Returns the hydra left when its unmarked branches fall, and their death counter. */
 export function fallen(root: Hy, n: number, law: Regrowth): { root: Hy; strength: Strength; n: number } | null {
   const plain = root.kids.filter((k) => maxLabel(k) === 0);
   const s = plain.length > 0 ? deathCount(node(root.label, plain), n, law) : null;
@@ -114,7 +114,7 @@ export function fallen(root: Hy, n: number, law: Regrowth): { root: Hy; strength
   return { root: node(root.label, root.kids.filter((k) => maxLabel(k) > 0), root.id), strength: s, n: big ? Infinity : s.mag.toNumber() };
 }
 
-/** Whether cutting head id starts the endless nest: a lone one-head index cut past the drawn copies. */
+/** Whether cutting head id starts the endless nest of a lone one-head index. */
 export function nestsAt(root: Hy, n: number, id: number): boolean {
   if (n <= STORY_LOOK.cutCap || root.kids.length !== 1) return false;
   const chain = chainTo(root, id);
@@ -130,7 +130,7 @@ export function headIds(root: Hy, out: number[] = []): number[] {
   return out;
 }
 
-/** Returns the head a reader takes on an awaited cut: the highlighted one if allowed, else the standard or last indexed head. */
+/** Returns the head a reader cuts: the highlighted one if allowed, else a default head. */
 export function readerHead(root: Hy, aim: Aim, leaf: number | null): number {
   const heads = headIds(root);
   const ok = (id: number | undefined): boolean => id !== undefined && (aim === "any" || (chainTo(root, id)?.at(-1)?.label ?? 0) > 0);
@@ -141,15 +141,18 @@ export function readerHead(root: Hy, aim: Aim, leaf: number | null): number {
   return -1;
 }
 
-/** Returns the first beat of each step; a step runs from one reader pause to the next. */
+/** Returns the first beat of each step, the beats between two reader pauses. */
 export function storySteps(e: StoryEntry): number[] {
   const out = [0];
+  const sim = new SceneSim();
   let answered = true;
   e.beats.forEach((b, i) => {
     let pause = false;
     if (b.kind === "say") answered = false;
     else if (b.kind === "break") pause = !answered;
-    else if (b.kind === "wait" && b.until !== "battle") pause = true;
+    else if (b.kind === "wait" && b.until === "click") pause = true;
+    else if (b.kind === "wait" && b.until === "cut") answered ||= !(pause = (sim.root?.kids.length ?? 0) > 0);
+    sim.apply(b);
     if (!pause) return;
     answered = true;
     let next = i + 1;

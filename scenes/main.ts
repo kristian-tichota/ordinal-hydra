@@ -1,8 +1,8 @@
-import type { FrameApi, Status } from "./bridge";
+import { FILE_NAMES, type FrameApi, type Status, TOOL_KEYS } from "./bridge";
 import { helpPop, renderBanners, renderList, renderStrip, renderTop, versionsPop } from "./chrome";
-import { ICON, button, h, put } from "./dom";
+import { ICON, button, h, put, toast } from "./dom";
 import { Inspector } from "./inspector";
-import { FILE_NAMES, type Place, Workspace } from "./state";
+import { type Place, Workspace } from "./state";
 import { server } from "./store";
 
 const SPEEDS = [0.25, 0.5, 1, 2, 4];
@@ -102,8 +102,19 @@ export class App extends Workspace {
       if (e.source === this.frame.contentWindow && (e.data as { scenes?: string } | null)?.scenes === "ready") this.attach();
     });
     window.addEventListener("keydown", (e) => this.keydown(e));
+    window.addEventListener("hashchange", () => {
+      const at = this.pos;
+      this.fromHash();
+      const to = this.pos;
+      this.pos = at;
+      if (to.entry !== at.entry || to.step !== at.step) this.go(to.entry, to.step);
+    });
     window.addEventListener("beforeunload", (e) => {
       if (this.dirty()) e.preventDefault();
+    });
+    window.addEventListener("pagehide", () => {
+      void this.flush("notes", true);
+      void this.flush("seen", true);
     });
     this.applyTheme();
     this.showControls();
@@ -137,6 +148,7 @@ export class App extends Workspace {
     api.setAuto(this.auto);
     api.setSound(this.soundOn);
     api.setPlaying(this.playing);
+    api.setFull(this.full);
     const disk = api.tunables();
     for (const [obj, vals] of Object.entries(disk)) {
       for (const [key, v] of Object.entries(vals)) {
@@ -154,6 +166,7 @@ export class App extends Workspace {
   private sync(): void {
     if (!this.ready || !this.api) return;
     this.reanalyze();
+    this.reanalyzeSaved();
     if (!this.pos.entry) this.fromHash();
     this.initSeen();
     this.render();
@@ -170,6 +183,8 @@ export class App extends Workspace {
     else if (code === "KeyL") this.setFolded(!this.folded);
     else if (code === "BracketLeft" || code === "BracketRight") this.setSpeed(SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, SPEEDS.indexOf(this.speed) + (code === "BracketLeft" ? -1 : 1)))]!);
     else if (code === "Save") void this.save();
+    else if (code === "Help") this.help();
+    else if (code === "ExitFull") this.setFull(false);
   }
 
   private keydown(e: KeyboardEvent): void {
@@ -179,10 +194,16 @@ export class App extends Workspace {
       e.preventDefault();
       return void this.save();
     }
+    if ((e.ctrlKey || e.metaKey) && e.code === "KeyZ" && !typing) {
+      e.preventDefault();
+      if (!this.undo()) toast("Nothing to undo");
+      return;
+    }
     if (e.key === "Escape") {
       if (this.pop) this.closePop();
       else if (typing) t.blur();
       else if (this.full) this.setFull(false);
+      else this.api?.skip();
       return;
     }
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -191,7 +212,7 @@ export class App extends Workspace {
       return this.api?.next();
     }
     if (e.key === "?") return this.help();
-    if (!["ArrowLeft", "ArrowRight", "KeyP", "KeyR", "KeyA", "KeyF", "KeyL", "BracketLeft", "BracketRight"].includes(e.code)) return;
+    if (!TOOL_KEYS.includes(e.code)) return;
     e.preventDefault();
     this.key(e.code, e.shiftKey);
   }
@@ -213,6 +234,7 @@ export class App extends Workspace {
   setSpeed(rate: number): void {
     this.speed = rate;
     this.speedSel.value = String(rate);
+    this.speedSel.blur();
     this.api?.setSpeed(rate);
     this.savePrefs();
   }
@@ -247,6 +269,7 @@ export class App extends Workspace {
 
   setFull(on: boolean): void {
     this.full = on;
+    this.api?.setFull(on);
     document.body.classList.toggle("full", on);
     this.fullHint.hidden = !on;
     this.fullHint.classList.remove("gone");
@@ -371,6 +394,10 @@ export class App extends Workspace {
 
   renderTop(): void {
     renderTop(this, this.where, this.saveState);
+  }
+
+  reloadFrame(): void {
+    this.frame.contentWindow?.location.reload();
   }
 
   private closePop(): void {

@@ -1,8 +1,8 @@
-import type { FileName } from "./bridge";
+import type { FileName, Version } from "./bridge";
 import { ago, button, h, put, toast } from "./dom";
 import type { App } from "./main";
-import type { Version } from "./store";
 import { server } from "./store";
+import { comparable, slice } from "./text";
 import { GROUPS, MODULE_NAMES } from "./tunables";
 
 /** Shows the step reference, the scene, and the save state in the top bar. */
@@ -45,14 +45,15 @@ export function renderList(app: App, list: HTMLElement): void {
       if (app.changed(e, c)) put(marks, Object.assign(h("span", "dot"), { title: "Changed since last viewed" }));
       if (app.notes[app.sceneKey(e, c)]?.text || Object.keys(app.notes[app.sceneKey(e, c)]?.steps ?? {}).length > 0) put(marks, Object.assign(h("span", "", "✎"), { title: "Has notes" }));
       const props = app.proposals.filter((x) => x.entry === e.id && x.scene === c.id).length;
-      if (props > 0) put(marks, Object.assign(h("span", "tag", `${props} proposal${props > 1 ? "s" : ""}`), { title: "Proposals for this scene" }));
+      if (props > 0) put(marks, Object.assign(h("span", "count-badge", String(props)), { title: `${props} proposal${props > 1 ? "s" : ""} for this scene` }));
       if (c.modules.length > 0) put(marks, Object.assign(h("span", "mark-prog", "◆"), { title: `Programmatic: ${c.modules.map((m) => MODULE_NAMES[m]).join(", ")}` }));
       put(row, tick, h("span", "scene-no", String(j + 1)), h("span", "scene-title", c.title), marks);
-      row.title = `${c.title} · ${c.steps.length} steps`;
+      row.title = `${c.title} · ${c.steps.length} step${c.steps.length === 1 ? "" : "s"}`;
       row.addEventListener("click", () => c.steps[0] && app.go(e.id, c.steps[0].index));
       list.append(row);
     });
   }
+  requestAnimationFrame(() => list.querySelector(".cur")?.scrollIntoView({ block: "nearest" }));
   const legend = put(
     h("div", "legend"),
     put(h("div"), h("b", "", "◆ Programmatic"), " scenes run bespoke animation code with parameters to tune."),
@@ -103,31 +104,52 @@ export function renderBanners(app: App, banner: HTMLElement, endBanner: HTMLElem
   );
 }
 
-/** Lists earlier saved versions of each story file; Load puts one into the editor. */
+/** Returns the titles of saved scenes that a version of a file words differently. */
+function differs(app: App, f: FileName, text: string): string[] {
+  if (!app.api) return [];
+  const old = app.api.analyze({ ...app.base, [f]: text });
+  const out = new Set<string>();
+  for (const e of app.saved.entries.filter((x) => x.file === f)) {
+    for (const c of e.scenes) {
+      const was = old.entries.find((x) => x.id === e.id)?.scenes.find((x) => x.id === c.id);
+      if (!was || comparable(slice(text, was.lines)) !== app.savedText(e.id, c.id)) out.add(c.title);
+    }
+  }
+  return [...out];
+}
+
+/** Lists saved versions with the scenes they word differently; Load puts one into the editor. */
 export function versionsPop(app: App, pop: HTMLElement, lists: readonly (readonly [FileName, Version[]])[], close: () => void): void {
+  pop.append(h("div", "hint", "Each save keeps the version it replaces. Load plays a version in the preview as unsaved edits; Save keeps it, Ctrl+Z takes it back."));
   for (const [f, list] of lists) {
     if (app.base[f] === null) continue;
     pop.append(h("h3", "", f === "story.md" ? "Story (public)" : "Local drafts"));
-    if (list.length === 0) pop.append(h("div", "hint", "No earlier versions yet. Each save keeps the version it replaces."));
-    for (const v of list.slice(0, 60)) {
-      const when = new Date(v.time);
-      const row = put(h("div", "version"), h("span", "", `${when.toLocaleString()} · ${ago(v.time)}`));
+    if (list.length === 0) pop.append(h("div", "hint", "No earlier versions yet."));
+    list.forEach((v, i) => {
+      const what = h("span", "hint", i < 30 ? "…" : "");
+      const row = put(h("div", "version"), put(h("span", ""), new Date(v.time).toLocaleString(), " · ", ago(v.time), h("br"), what));
+      if (i < 30)
+        void server.version(f, v.id).then((text) => {
+          const d = differs(app, f, text);
+          what.textContent = d.length === 0 ? "Same wording as the saved file" : `Differs in ${d.join(", ")}`;
+        });
       row.append(
         button(
           "Load",
           async () => {
+            if (app.work[f] !== app.base[f] && !confirm(`Loading replaces the unsaved edits in ${f}. Continue? Ctrl+Z takes it back.`)) return;
             const text = await server.version(f, v.id);
             close();
-            app.edit(f, text, false);
+            app.edit(f, text);
             app.seek();
-            toast("Loaded the earlier version; Save keeps it");
+            toast("Loaded the earlier version as unsaved edits");
           },
           "",
-          "Load this version into the editor; Save writes it to the file",
+          "Play this version in the preview as unsaved edits",
         ),
       );
       pop.append(row);
-    }
+    });
   }
 }
 

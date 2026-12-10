@@ -112,8 +112,6 @@ export class StoryPlayer {
   private entering = 0;
   /** Whether a battle ran at the last refresh. */
   private fought = false;
-  /** Shows paragraphs and the entry at once, without typing or fades. */
-  instant = false;
   private readonly battleCount: HTMLElement | null;
 
   private readonly sound: HTMLButtonElement;
@@ -173,7 +171,7 @@ export class StoryPlayer {
     return this.typing > 0 ? null : this.wait === CLICK ? "click" : this.wait === CUT ? "cut" : null;
   }
 
-  /** Takes the awaited action as a reader would: a click, or the cut `readerHead` picks; false when none is awaited. */
+  /** Takes the awaited click or `readerHead` cut; false when none is awaited. */
   answer(): boolean {
     const p = this.pause;
     if (p === null || (p === "cut" && !this.stage.cutReader(this.aim))) return false;
@@ -207,9 +205,9 @@ export class StoryPlayer {
     this.stage.layer.visible = true;
     this.text.innerHTML = "";
     setClass(this.text, "shown", false);
-    this.entering = reducedMotion() || this.instant ? 0 : ENTER_S;
+    this.entering = reducedMotion() ? 0 : ENTER_S;
     this.stage.fade.set(this.entering > 0 ? 0 : 1);
-    setClass(this.root, "closing", this.entering > 0);
+    setClass(this.root, "closing", true);
     this.refresh();
     this.showSound();
     this.root.hidden = false;
@@ -339,7 +337,7 @@ export class StoryPlayer {
           this.typeMarks.length = 0;
           this.typeElapsed = 0;
           this.typeAt = 0;
-          this.typing = reducedMotion() || this.instant ? 0 : typeOut(this.text, this.typeMarks);
+          this.typing = reducedMotion() ? 0 : typeOut(this.text, this.typeMarks);
           setClass(this.text, "shown", true);
           this.answered = false;
           break;

@@ -1,6 +1,8 @@
 import type { Lines } from "./bridge";
 
 const SETTLED = /^settled:\s*/;
+/** A `key: value` header line, as under an entry heading. */
+export const HEADER = /^[a-z]+:\s*\S/;
 
 export const lines = (text: string): string[] => text.split(/\r?\n/);
 
@@ -23,7 +25,7 @@ export function comparable(text: string): string {
     .trim();
 }
 
-/** Sets the settled line under the heading at line h, or adds a heading named title at line h. */
+/** Sets the settled line under the heading at line h, adding a heading if implicit. */
 export function settle(text: string, h: number, title: string, on: boolean, implicit: boolean): string {
   const all = lines(text);
   if (implicit) {
@@ -31,7 +33,7 @@ export function settle(text: string, h: number, title: string, on: boolean, impl
     return all.join("\n");
   }
   let i = h + 1;
-  while (i < all.length && /^[a-z]+:\s*\S/.test(all[i]!.trim()) && !SETTLED.test(all[i]!.trim())) i++;
+  while (i < all.length && HEADER.test(all[i]!.trim()) && !SETTLED.test(all[i]!.trim())) i++;
   const has = i < all.length && SETTLED.test(all[i]!.trim());
   if (has && !on) all.splice(i, 1);
   else if (!has && on) all.splice(h + 1, 0, "settled: yes");
@@ -84,7 +86,7 @@ export function diffHtml(ops: readonly Op[], context = 12): string {
   return ops
     .map((op, k) => {
       if (op.kind === "ins") return `<ins>${esc(op.text)}</ins>`;
-      if (op.kind === "del") return `<del>${esc(op.text)}</del>`;
+      if (op.kind === "del") return `<del>${esc(op.text)}</del>${ops[k + 1]?.kind === "ins" ? " " : ""}`;
       const words = op.text.split(/(\s+)/);
       if (words.length <= context * 4) return esc(op.text);
       const head = k > 0 ? words.slice(0, context * 2).join("") : "";

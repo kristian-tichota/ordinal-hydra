@@ -13,7 +13,7 @@ An entry starts with `## Title`. Header lines follow directly, then a blank line
 | `quiet: yes` | The entry goes to the Journal with a notice and does not play. |
 | `draft: yes` | The entry is hidden from players. With debug tools on, the Journal lists it and plays it. |
 
-A line `### Name` inside an entry starts a named scene for the scene maker (`docs/ui/scenes.md`); a line `settled: yes` directly below it marks the scene settled. A scene MUST start where the previous one waits for the reader. Scenes do not change play.
+A line `### Name` after a blank line inside an entry starts a named scene for the scene maker (`docs/ui/scenes.md`); a line `settled: yes` directly below it marks the scene settled. A scene MUST start where the previous one waits for the reader. Scenes do not change play.
 
 The git-ignored file `src/config/story.local.md`, when present, holds local entries in the same format; they follow the manuscript entries.
 

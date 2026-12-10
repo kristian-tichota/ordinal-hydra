@@ -61,17 +61,20 @@ describe("story manuscript", () => {
   });
 
   it("keeps named scenes and source lines without changing the beats", () => {
-    const plain = "## A\nwhen: start\n\nOne.\n[wait cut]\n\n[hydra 0(0)]\nTwo.\n";
-    const named = "## A\nwhen: start\n\n### First\nOne.\n[wait cut]\n\n### Second\nsettled: yes\n[hydra 0(0)]\nTwo.\n";
+    const plain = "## A\nwhen: start\n\n[hydra 00]\nOne.\n[wait cut]\n\n[hydra 0(0)]\nTwo.\n";
+    const named = "## A\nwhen: start\n\n### First\n[hydra 00]\nOne.\n[wait cut]\n\n### Second\nsettled: yes\n[hydra 0(0)]\nTwo.\n";
     const [a] = parseStory(plain);
     const [b] = parseStory(named);
     expect(b!.beats).toEqual(a!.beats);
     expect(b!.scenes).toEqual([
       { id: "first", title: "First", from: 0, settled: false, line: 3 },
-      { id: "second", title: "Second", from: 3, settled: true, line: 7 },
+      { id: "second", title: "Second", from: 4, settled: true, line: 8 },
     ]);
-    expect(b!.spans).toEqual([[4, 4], [5, 5], [6, 6], [9, 9], [10, 10]]);
-    expect(storySteps(b!)).toEqual([0, 3]);
+    expect(b!.spans).toEqual([[4, 4], [5, 5], [6, 6], [7, 7], [10, 10], [11, 11]]);
+    expect(storySteps(b!)).toEqual([0, 4]);
+    expect(storySteps(a!)).toEqual([0, 4]);
+    expect(storySteps(parseStory("## A\nwhen: start\n\nOne.\n[wait cut]\nTwo.\n")[0]!)).toEqual([0]);
+    expect(() => parseStory("## A\nwhen: start\n\nOne.\n### Glued\nTwo.\n")).toThrow(/line 5/);
     expect(storySteps(parseStory("## A\nwhen: start\n\nOne.\n\nTwo.\n[wait]\n[hydra 0]\n")[0]!)).toEqual([0, 2, 4]);
   });
 

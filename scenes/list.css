@@ -1,0 +1,172 @@
+.shell.folded {
+  grid-template-columns: 40px minmax(0, 1fr) 380px;
+}
+
+.folded .scene-row {
+  grid-template-columns: 1fr;
+  margin: 0 4px;
+  padding: 3px 0;
+  text-align: center;
+}
+
+.folded .scene-row .settle,
+.folded .scene-row .scene-title,
+.folded .scene-row .scene-marks,
+.folded .legend,
+.folded .entry-head > * {
+  display: none;
+}
+
+.folded .scene-no {
+  padding: 0;
+  text-align: center;
+}
+
+.folded .scene-row.prog .scene-no {
+  color: var(--prog);
+}
+
+.folded .scene-row.settled .scene-no {
+  color: var(--done);
+  font-weight: 800;
+}
+
+.folded .entry-head {
+  font-size: 0;
+  padding: 6px 8px;
+  border-top: 1px solid var(--line);
+}
+
+.list {
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+  background: var(--panel);
+  padding: 6px 0 12px;
+  display: flex;
+  flex-direction: column;
+}
+
+.entry-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 10px 14px 4px;
+  font-weight: 800;
+  color: var(--strong);
+}
+
+.entry-head .tag {
+  font-weight: 600;
+}
+
+.tag {
+  font-size: 11px;
+  padding: 0 6px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+.tag.prog {
+  color: var(--prog);
+  border-color: color-mix(in srgb, var(--prog) 40%, transparent);
+}
+
+.scene-row {
+  display: grid;
+  grid-template-columns: 18px 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px;
+  margin: 0 6px;
+  padding: 4px 8px 4px 4px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.scene-row:hover {
+  background: var(--hover);
+}
+
+.scene-row.cur {
+  background: color-mix(in srgb, var(--act) 13%, transparent);
+}
+
+.scene-no {
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  padding-right: 6px;
+}
+
+.scene-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--strong);
+}
+
+.scene-marks {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  color: var(--faint);
+}
+
+.settle {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1.5px solid var(--faint);
+  background: none;
+  color: transparent;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.settle.yes {
+  border-color: var(--done);
+  background: var(--done);
+  color: #fff;
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--act);
+}
+
+.mark-prog {
+  color: var(--prog);
+  font-size: 11px;
+}
+
+.legend {
+  margin-top: auto;
+  padding: 14px 14px 0;
+  color: var(--faint);
+  font-size: 12px;
+  display: grid;
+  gap: 4px;
+}
+
+.legend b {
+  color: var(--text);
+}
+
+.count-badge {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--act);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 16px;
+  text-align: center;
+}
