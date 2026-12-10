@@ -7,9 +7,11 @@ import { lemmasEarned } from "../game/lemmas";
 import { apples, lemmas } from "../game/tree";
 import type { OmegaNum } from "../math/hyper";
 import { numText } from "../math/magnitude";
-import { h, put, replay, setClass, setHtml, setHtmlOf, setShown, setText, setTitle } from "./dom";
-import { ICON, appleCost, challengeName, challengeSvg, checkHtml, duration, fmt, laurelCost, lemmaCost, omegaChallengeSvg, speedHtml, times } from "./format";
+import { reducedMotion } from "../view/anim";
+import { h, holdWidth, put, replay, setClass, setHtml, setHtmlOf, setShown, setText, setTitle } from "./dom";
+import { ICON, appleCost, challengeName, challengeSvg, checkHtml, duration, fmt, laurelCost, lemmaCost, omegaChallengeSvg, shortHtml, speedHtml, times } from "./format";
 import { MET_HINT, type Shown, begun, counterHtml, eta, nextGoal, progress, slowCounter, targetHtml } from "./status";
+import { LOOP_TAGS, type Steady } from "./steady";
 import { TAB } from "./tabs";
 
 const MIN_FIT = 0.4;
@@ -18,6 +20,8 @@ const SHORT_FIT = 0.7;
 const LONG_ROOM = 0.9;
 const TEXT_MS = 250;
 const PSI_TEXT_MS = 1000;
+/** Milliseconds the rate tag fades before it hides. */
+const TAG_FADE_MS = 400;
 
 export interface Hud {
   readonly root: HTMLElement;
@@ -25,8 +29,8 @@ export interface Hud {
   opRect(): DOMRect;
   /** Bounces the OP box as collected OP arrives. */
   pulse(): void;
-  /** Refreshes from the state; shown is the ordinal the hydra shows, steadied through fast resets. */
-  update(s: State, shown: Shown): void;
+  /** Refreshes from the state; shown is the ordinal the hydra shows, steadied through fast resets, and loop the fast reset loop. */
+  update(s: State, shown: Shown, loop: Steady): void;
 }
 
 const CAP_HINT = "Ordinal at its cap: BHO × Singularity level";
@@ -40,6 +44,8 @@ const verseChipHtml = (x: OmegaNum): string => ICON.incrementy + fmt(x);
 const etaText = (sec: number): string => `≈ ${duration(sec)}`;
 const meterHtml = (rate: number): string => `${fmt(rate)} OP/s`;
 const bestHtml = (best: number): string => `best ${fmt(best)}`;
+/** Formats a loop rate with two figures below ten, so its width holds steady. */
+const loopRateHtml = (x: number): string => `${x < 10 ? x.toFixed(1) : shortHtml(Math.round(x))}/s`;
 
 /** Lists the game speed's factors other than 1, for the game speed chip's hint. */
 function clockHint(s: State): string {
@@ -115,7 +121,7 @@ function linkChip(chip: HTMLElement, tab: number, open: (tab: number) => void): 
 }
 
 /** Creates the count expression line and its writer for the shown ordinal. */
-function hardyText(): { root: HTMLElement; update(s: State, shown: Shown): void } {
+function hardyText(): { root: HTMLElement; update(s: State, shown: Shown): void; updateRate(s: State, shown: Shown, loop: Steady, now: number): void } {
   const hardy = hardyLine();
   let ord = NaN;
   let over = NaN;
@@ -137,33 +143,58 @@ function hardyText(): { root: HTMLElement; update(s: State, shown: Shown): void 
   };
 
   let shownRate = "";
-  /** Shows Markups per real second or the cap, refitting the line when the tag changes. */
-  const updateRate = (s: State, shown: Shown): void => {
+  let kind = "";
+  let fadeAt = -1;
+  /** Shows a fast loop's rate, else Markups per real second or the cap; fades out when none applies. */
+  const updateRate = (s: State, shown: Shown, loop: Steady, now: number): void => {
     const psi = shown.psi && !inVerse(s);
     const capped = psi && shown.ord >= ordCap(s);
     const steps = psi && !capped ? psiStepRate(s) * clockSpeed(s) : 0;
-    setShown(hardy.rate, capped || steps > 0);
     let html = "";
-    if (capped) {
+    let next = "";
+    if (loop.tag) {
+      const tag = LOOP_TAGS[loop.tag];
+      next = loop.tag;
+      setTitle(hardy.rate, tag.hint);
+      html = `${tag.name} · ${loopRateHtml(loop.rate)}`;
+    } else if (capped) {
+      next = "cap";
       setTitle(hardy.rate, CAP_HINT);
       html = "cap";
     } else if (steps > 0) {
+      next = "psi";
       const tier = tier2Owned(s) ? "Tier 2" : "Tier 1";
       html = `${tier} · ${speedHtml(steps)}`;
       setTitle(hardy.rate, `Markups per second: ${tier} ×${numText(psiStepRate(s))} × game speed ×${numText(clockSpeed(s))}`);
     }
-    if (html) setHtml(hardy.rate, html);
+    if (!html) {
+      if (hardy.rate.hidden) return;
+      if (fadeAt < 0) {
+        fadeAt = now;
+        setClass(hardy.rate, "out", true);
+      }
+      if (now - fadeAt < TAG_FADE_MS && !reducedMotion()) return;
+      setShown(hardy.rate, false);
+    } else {
+      setShown(hardy.rate, true);
+      setHtml(hardy.rate, html);
+    }
+    fadeAt = -1;
+    setClass(hardy.rate, "out", false);
+    if (next !== kind) {
+      kind = next;
+      holdWidth(hardy.rate, false);
+    }
     if (html === shownRate) return;
     shownRate = html;
+    if (html) holdWidth(hardy.rate, true);
     hardy.refit();
   };
 
   return {
     root: hardy.root,
-    update: (s, shown) => {
-      updateHardy(s, shown);
-      updateRate(s, shown);
-    },
+    update: updateHardy,
+    updateRate,
   };
 }
 
@@ -322,7 +353,7 @@ export function buildHud(open: (tab: number) => void): Hud {
     root,
     opRect: () => (opChip.hidden ? hardy.root : opChip).getBoundingClientRect(),
     pulse: () => replay(opChip, "pulse"),
-    update: (s, shown) => {
+    update: (s, shown, loop) => {
       const now = performance.now();
       const frozen = inVerse(s);
       setShown(opChip, !frozen && (begun(s) || canMarkup(s)));
@@ -331,7 +362,9 @@ export function buildHud(open: (tab: number) => void): Hud {
         slow = slowCounter(s);
         hardy.update(s, shown);
         setHtmlOf(opChip, s.op, opChipHtml);
+        holdWidth(opChip, loop.looping && !opChip.hidden);
       }
+      hardy.updateRate(s, shown, loop, now);
       setShown(verseChip, frozen);
       if (frozen) setHtmlOf(verseChip, s.verse.incrementy, verseChipHtml);
       setShown(laurelChip, laurelsEarned(s) > 0);

@@ -232,6 +232,11 @@ body:has(> .duel:not(.puzzle):not([hidden])) .hud {
   font-weight: 600;
   color: var(--faint);
   vertical-align: middle;
+  transition: opacity 0.4s;
+}
+
+.psi-rate.out {
+  opacity: 0;
 }
 
 .chip.clock.boost {
@@ -418,6 +423,7 @@ button.big small {
   overflow: hidden;
   text-overflow: ellipsis;
   line-height: 1.5;
+  min-height: 1.5em;
 }
 
 button.big small sub,
@@ -3438,7 +3444,8 @@ kbd {
   .badge.pop {
     opacity: 1;
   }
-  button {
+  button,
+  .psi-rate {
     transition: none;
   }
 }

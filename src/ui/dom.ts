@@ -120,6 +120,23 @@ export function setShown(node: HTMLElement, on: boolean): void {
   if (node.hidden === on) node.hidden = !on;
 }
 
+const heldWidths = new WeakMap<HTMLElement, number>();
+
+/** While on, keeps a node at least as wide as it has been, so changing text never moves its neighbours; off releases it. */
+export function holdWidth(node: HTMLElement, on: boolean): void {
+  const held = heldWidths.get(node) ?? 0;
+  if (!on) {
+    if (held === 0) return;
+    heldWidths.delete(node);
+    node.style.minWidth = "";
+    return;
+  }
+  const w = node.offsetWidth;
+  if (w <= held) return;
+  heldWidths.set(node, w);
+  node.style.minWidth = `${w}px`;
+}
+
 export function setTitle(node: HTMLElement, text: string): void {
   if (node.title !== text) node.title = text;
 }
