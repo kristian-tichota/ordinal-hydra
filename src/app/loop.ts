@@ -1,6 +1,7 @@
 import { Application, type Ticker } from "pixi.js";
 import { ORACLE, VIEW } from "../config";
 import { canComplete } from "../game/actions";
+import { watchCleared } from "../game/cleared";
 import { arenaOpen, wornMask } from "../game/arena";
 import { oracleTerm } from "../game/oracle";
 import { base, inOracle, inVerse, psiMode } from "../game/rules";
@@ -88,7 +89,6 @@ class Loop {
   readonly pace = new Pace();
   private readonly buf = Object.assign(new TreeBuf(), { spread: true });
   private readonly beats = new Beats();
-  private collapses = 0;
   /** Seconds until the deepest point of the playing Collapse beat, or below 0 for none. */
   private trough = -1;
   private readonly view: HydraView;
@@ -147,6 +147,7 @@ class Loop {
     const now = Date.now();
     const acted = this.manual();
     this.peakRank = -Infinity;
+    watchCleared(this.game.s).skip();
     try {
       this.simulate(now);
       if (this.game.s.oracle.active) warmTapes(ORACLE.maxTape, TAPE_MS);
@@ -188,6 +189,7 @@ class Loop {
 
   private simulate(now: number): void {
     const s = this.game.s;
+    const cleared = watchCleared(s);
     const elapsed = now - this.wall;
     this.wall = now;
     if (this.game.duelShow.active || this.game.speed === 0) return;
@@ -201,26 +203,25 @@ class Loop {
     }
     this.simCarry += elapsed;
     for (let steps = 0; this.simCarry >= SIM_MS && steps < MAX_SIM_STEPS; steps++) {
-      const seconds = s.collapse.seconds;
       play(s, SIM_MS * this.game.speed);
-      const c = s.collapse;
-      if (c.unlocked && !inVerse(s) && (c.seconds < seconds || c.seconds === 0)) this.collapses++;
-      this.sample();
+      this.sample(s.ord, s.over, base(s), psiMode(s));
+      for (; cleared.read < cleared.count; cleared.read++) {
+        const i = cleared.read % cleared.ord.length;
+        this.sample(cleared.ord[i], cleared.over[i], cleared.base[i], cleared.psi[i] === 1);
+      }
       this.simCarry -= SIM_MS;
     }
     if (this.simCarry >= SIM_MS) this.simCarry = 0;
   }
 
-  /** Keeps the highest ranked live ordinal of this frame's simulation steps. */
-  private sample(): void {
-    const s = this.game.s;
-    const psi = psiMode(s);
-    const b = psi ? 3 : base(s);
-    const r = rank(s.ord, b, psi);
+  /** Keeps the highest ranked ordinal that this frame's simulation steps reached. */
+  private sample(ord: number, over: number, b: number, psi: boolean): void {
+    if (psi) b = 3;
+    const r = rank(ord, b, psi);
     if (r < this.peakRank) return;
     this.peakRank = r;
-    this.peakOrd = s.ord;
-    this.peakOver = s.over;
+    this.peakOrd = ord;
+    this.peakOver = over;
     this.peakBase = b;
     this.peakPsi = psi;
   }
@@ -247,17 +248,19 @@ class Loop {
       this.oracleBase = inOr;
       view.setLabelBase(inOr ? ORACLE_LABEL_BASE : 10);
     }
-    if (this.peakRank === -Infinity) this.sample();
-    const beat = this.beats.step(this.collapses + game.collapses, dt);
-    this.collapses = 0;
+    if (this.peakRank === -Infinity) this.sample(s.ord, s.over, base(s), psiMode(s));
+    if (game.restaged) pace.flush();
+    game.restaged = false;
+    const cycles = pace.cycles;
+    const changed = inOr ? this.oracleDue(s) : inVerse(s) ? this.verseDue() : pace.step(this.peakOrd, this.peakOver, this.peakBase, this.peakPsi, dt, acted);
+    const beat = this.beats.step((s.collapse.unlocked ? pace.cycles - cycles : 0) + game.collapses, dt);
     game.collapses = 0;
-    let swap = !this.beats.busy;
+    let swap = !this.beats.busy || (changed && pace.urgent);
     if (beat > 0) this.trough = beat / 2;
     else if (this.trough >= 0) {
       this.trough -= dt;
       swap ||= this.trough < 0;
     }
-    const changed = inOr ? this.oracleDue(s) : inVerse(s) ? this.verseDue() : pace.step(this.peakOrd, this.peakOver, this.peakBase, this.peakPsi, dt, acted);
     this.stale ||= changed;
     const scene = this.scene();
     const showOracle = scene === MAIN && inOr;
