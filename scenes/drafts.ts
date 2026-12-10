@@ -36,7 +36,7 @@ export class Drafts {
   readonly fields = new Map<string, FieldDraft>();
   private ids = 0;
 
-  /** Stores a field draft under a fresh id, or updates the one given; returns its id. */
+  /** Stores a field draft under a fresh or given id; returns the id. */
   keep(d: FieldDraft, id: string | null): string {
     const key = id ?? `d${++this.ids}`;
     this.fields.set(key, d);
@@ -56,21 +56,19 @@ export class Drafts {
     return [...new Set([...fields, ...sources])];
   }
 
-  /** Returns the id and draft typed in a field, while the field still holds the text it began from. */
-  field(key: string, item: Item): [string, FieldDraft] | undefined {
-    return [...this.fields].find(([, d]) => d.field === key && d.original === shown(item));
+  /** Returns the draft typed over a paragraph, in this field or matched by text. */
+  field(key: string, item: Item, entry: string, unique: boolean): [string, FieldDraft] | undefined {
+    const all = [...this.fields].filter(([, d]) => d.entry === entry && d.original === shown(item));
+    return all.find(([, d]) => d.field === key) ?? (unique && all.length === 1 ? all[0] : undefined);
   }
 
   /** Returns the drafts of an entry, or of a vanished entry, that lost their place. */
-  detached(a: Analysis, entry: string, itemAt: (key: string) => Item | undefined): [string, FieldDraft | SourceDraft][] {
+  detached(a: Analysis, entry: string, has: (entry: string, text: string) => boolean): [string, FieldDraft | SourceDraft][] {
     const entries = new Set(a.entries.map((e) => e.id));
     const scenes = new Set(a.entries.flatMap((e) => e.scenes.map((c) => `${e.id}/${c.id}`)));
     const out: [string, FieldDraft | SourceDraft][] = [];
     const ours = (d: { entry: string }): boolean => d.entry === entry || !entries.has(d.entry);
-    for (const [k, d] of this.fields) {
-      const item = itemAt(d.field);
-      if (ours(d) && (!item || shown(item) !== d.original)) out.push([k, d]);
-    }
+    for (const [k, d] of this.fields) if (ours(d) && !has(d.entry, d.original)) out.push([k, d]);
     for (const [k, d] of this.sources) if (ours(d) && !scenes.has(k) && d.text !== d.opened) out.push([k, d]);
     return out;
   }

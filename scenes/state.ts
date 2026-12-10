@@ -363,6 +363,7 @@ export abstract class Workspace {
           await server.save(f, text, this.base[f]);
         } catch (e) {
           if ((e as { status?: number }).status !== 409) throw e;
+          this.savedOwn(seen);
           await this.external("files", f);
           return toast(`${f} had changed on disk and was merged here; check it, then save again`);
         }
@@ -435,7 +436,8 @@ export abstract class Workspace {
     }
     const merged = mergeScenes(base, disk, work, ranges);
     if (!merged) return null;
-    const titles = new Map<string, string>(this.saved.entries.flatMap((e) => e.scenes.map((c) => [`${e.id}/${c.id}`, `${e.title} ${e.scenes.indexOf(c) + 1}`] as const)));
+    const after = this.api.analyze({ ...this.work, [f]: merged.text }).entries;
+    const titles = new Map<string, string>(after.flatMap((e) => e.scenes.map((c) => [`${e.id}/${c.id}`, `${e.title} ${e.scenes.indexOf(c) + 1}`] as const)));
     return { text: merged.text, outside: merged.outside.map((k) => titles.get(k) ?? k), both: merged.both.map((k) => titles.get(k) ?? k) };
   }
 

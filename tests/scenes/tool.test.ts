@@ -168,6 +168,7 @@ describe("scene merge", () => {
     const out = merge(disk, base.replace("First.", "First, here."));
     expect(out?.text).toBe(disk.replace("First.", "First, here."));
     expect(merge(base.replace("### Two\nSecond.\n", ""), base.replace("Second.", "Second, here."))).toBeNull();
+    expect(merge(base.replace("\n### Two\n", "\n"), base.replace("First.", "First, here."))).toBeNull();
   });
 
   it("keeps the version here of a scene both sides changed, and lists it", () => {

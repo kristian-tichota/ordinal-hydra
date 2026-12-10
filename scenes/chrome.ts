@@ -137,7 +137,11 @@ export function versionsPop(app: App, pop: HTMLElement, lists: readonly (readonl
         button(
           "Load",
           async () => {
-            if (app.work[f] !== app.base[f] && !confirm(`Loading replaces the unsaved edits in ${f}. Continue? Ctrl+Z takes it back.`)) return;
+            if (app.work[f] !== app.base[f]) {
+              if (!confirm(`${f} has unsaved edits. Save them first, so they stay in Versions, and then load?`)) return;
+              await app.save();
+              if (app.work[f] !== app.base[f]) return;
+            }
             const text = await server.version(f, v.id);
             close();
             app.edit(f, text);
