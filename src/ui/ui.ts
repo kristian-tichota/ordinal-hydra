@@ -33,6 +33,7 @@ import { versePage } from "./pages/verse";
 import { formatEpoch } from "../math/magnitude";
 import { Popover } from "./popover";
 import { begun } from "./status";
+import { Steady } from "./steady";
 import { Tabs } from "./tabs";
 import { toastStack } from "./toasts";
 import { portalTransition } from "./transition";
@@ -50,6 +51,9 @@ const ORACLE_BOTH_ICON =
 export function buildUi(game: Game): Ui {
   const app = document.getElementById("app")!;
   const state = () => game.s;
+  const steady = new Steady();
+  /** The state the panel shows: run values hold their peaks while automation loops fast. */
+  const shownState = () => steady.shown(game.s);
   const toasts = toastStack((t) => {
     const r = t.getBoundingClientRect();
     game.cheer(r.left + r.width / 2, r.top + r.height / 2);
@@ -99,7 +103,7 @@ export function buildUi(game: Game): Ui {
       }
     }
   };
-  const tabs = new Tabs(app, state, () => {
+  const tabs = new Tabs(app, shownState, () => {
     game.fit();
     syncOracleViews();
   });
@@ -146,7 +150,7 @@ export function buildUi(game: Game): Ui {
   autoButton.setAttribute("aria-label", "Automation");
   tabs.addTool(autoButton);
   const automation = automationView(game);
-  const autoMenu = new Popover(autoButton, tabs.panel, automation, state);
+  const autoMenu = new Popover(autoButton, tabs.panel, automation, shownState);
   const journalButton = button("", () => undefined, "", "Journal");
   journalButton.innerHTML = ICON.journal;
   journalButton.setAttribute("aria-label", "Journal");
@@ -162,14 +166,15 @@ export function buildUi(game: Game): Ui {
 
   return {
     update: () => {
-      const s = game.s;
+      const live = game.s;
+      const s = steady.update(live, performance.now());
       if (formatEpoch() !== epoch) {
         epoch = formatEpoch();
         refreshBound();
       }
       confirm.update();
-      warning.update(s);
-      hud.update(s, game.shown());
+      warning.update(live);
+      hud.update(s, game.shown(), steady);
       controls.update(s);
       tabs.update(s);
       const autoCount = inOracle(s) ? 0 : automation.count(s);
@@ -177,14 +182,14 @@ export function buildUi(game: Game): Ui {
       if (autoSeen >= 0 && autoCount > autoSeen && !autoMenu.shown) setClass(autoButton, "new", true);
       autoSeen = autoCount;
       autoMenu.update(s);
-      setShown(journalButton, journal.shown(s).length > 0);
-      setClass(journalButton, "new", !journal.open && journal.unread(s) > 0);
-      journal.update(s);
+      setShown(journalButton, journal.shown(live).length > 0);
+      setClass(journalButton, "new", !journal.open && journal.unread(live) > 0);
+      journal.update(live);
       const run = game.puzzleRun();
-      puzzle.update(run, run !== null && nextPuzzle(s, run.spec.id) !== null);
+      puzzle.update(run, run !== null && nextPuzzle(live, run.spec.id) !== null);
       syncOracleViews();
-      announcer.update(s);
-      transition.update(s);
+      announcer.update(live);
+      transition.update(live);
     },
     toast: toasts.show,
     viewport,
