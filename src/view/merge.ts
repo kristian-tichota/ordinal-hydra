@@ -11,6 +11,7 @@ const SWELL = 9;
 export class Twins {
   /** Stamps at which each slot took a merging copy, or started as a split copy. */
   readonly absorbed = new Uint32Array(SLOTS);
+  readonly absorbedCopies = new Float64Array(SLOTS);
   readonly cloned = new Uint32Array(SLOTS);
   private readonly swelled = new Uint32Array(SLOTS);
   /** Per slot, the copy it folds into and that copy's key, as of the last match. */
@@ -81,7 +82,11 @@ export class Twins {
       slots.fuseY[a] = len[a] - len[b];
       slots.slide[a] = 1;
       slots.vslide[a] = 0;
-      this.absorbed[b] = stamp;
+      if (this.absorbed[b] !== stamp) {
+        this.absorbed[b] = stamp;
+        this.absorbedCopies[b] = 0;
+      }
+      this.absorbedCopies[b] += slots.copies[a];
       const na = this.kidsBy(slots, a, DIED, stamp, kidsA);
       const nb = this.kidsBy(slots, b, KEPT, stamp, kidsB);
       for (let k = 0; k < na && k < nb; k++) {

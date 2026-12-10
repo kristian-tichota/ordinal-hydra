@@ -79,9 +79,13 @@ export class Motion {
       const s = slots.order[n];
       if (state[s] !== LIVE) continue;
       const p = parent[s];
-      const radBoost = recede[s] > 0 && restRadius[s] > 0.5 && radius[s] > restRadius[s] * 1.5 ? 1 + Math.min(2.5, (radius[s] / restRadius[s] - 1.5) * 0.5) : 1;
-      settle(radius, growth, s, restRadius[s], GROW_W * radBoost, step);
-      settle(width, vwidth, s, thickness[s], GROW_W * radBoost, step);
+      const rGoal = Math.max(0.25, restRadius[s]);
+      const radBoost = recede[s] > 0 && radius[s] > rGoal * 1.5 ? 1 + Math.min(2.5, (radius[s] / rGoal - 1.5) * 0.5) : 1;
+      const wRad = GROW_W * radBoost;
+      if (recede[s] > 0 && radius[s] > restRadius[s] && growth[s] < -wRad * (radius[s] - restRadius[s])) growth[s] = -wRad * (radius[s] - restRadius[s]);
+      settle(radius, growth, s, restRadius[s], wRad, step);
+      if (recede[s] > 0 && width[s] > thickness[s] && vwidth[s] < -wRad * (width[s] - thickness[s])) vwidth[s] = -wRad * (width[s] - thickness[s]);
+      settle(width, vwidth, s, thickness[s], wRad, step);
       settle(lag, vlag, s, recede[s], LAG_W, step);
       this.stepSprout(slots, s, step);
       if (p < 0) {
@@ -107,8 +111,11 @@ export class Motion {
       const stiff = 1 + BRISK_GAIN * brisk[s];
       settle(bend, vbend, s, goal, BEND_W * stiff, step);
       const reachGoal = restLen[s] * mod.lenScale * (isHead ? 1 + reach[s] : 1);
-      const lenBoost = recede[s] > 0 && reachGoal > 1 && len[s] > reachGoal * 1.5 ? 1 + Math.min(2.5, (len[s] / reachGoal - 1.5) * 0.5) : 1;
-      settle(len, vlen, s, reachGoal, LEN_W * stiff * lenBoost, step);
+      const lGoal = Math.max(0.5, reachGoal);
+      const lenBoost = recede[s] > 0 && len[s] > lGoal * 1.5 ? 1 + Math.min(2.5, (len[s] / lGoal - 1.5) * 0.5) : 1;
+      const wLen = LEN_W * stiff * lenBoost;
+      if (recede[s] > 0 && len[s] > reachGoal && vlen[s] < -wLen * (len[s] - reachGoal)) vlen[s] = -wLen * (len[s] - reachGoal);
+      settle(len, vlen, s, reachGoal, wLen, step);
       const a = turn[p] + bend[s] + waveTurn(wave - QUEUE_LAG * lag[s], depth[s], restSeg[s], swayGain);
       turn[s] = a;
       x[s] = x[p] + len[s] * Math.sin(a);
@@ -159,7 +166,7 @@ export class Motion {
         continue;
       }
       const fuseRoot = fuse && state[p] === LIVE;
-      settle(radius, growth, s, 0, fuseRoot ? FUSE_W : SHRINK_W, step);
+      settle(radius, growth, s, 0, fuse ? FUSE_W : SHRINK_W, step);
       if (fuseRoot) {
         let t = into[s];
         let tk = intoKey[s];
@@ -191,7 +198,7 @@ export class Motion {
       }
       bend[s] = goal + wrap(bend[s] - goal);
       settle(bend, vbend, s, goal, BEND_W, step);
-      settle(len, vlen, s, reachGoal, fuseRoot ? LEN_W : RETRACT_W, step);
+      settle(len, vlen, s, reachGoal, fuse ? LEN_W : RETRACT_W, step);
       const fade = Math.min(1, Math.max(0, radius[s]) / Math.max(1e-3, deathRadius[s]));
       const a = turn[p] + bend[s] + waveTurn(wave, depth[s], restSeg[s], this.calm * fade);
       turn[s] = a;
@@ -225,7 +232,7 @@ export class Motion {
     into[s] = t;
     intoKey[s] = tk;
     const pMerge = state[p] === DYING && fusing[p] >= MERGE;
-    if (pMerge) {
+    if (pMerge && slide[s] <= slide[p] + 1e-3) {
       slide[s] = slide[p];
       vslide[s] = vslide[p];
     } else {
@@ -244,7 +251,7 @@ export class Motion {
     const dy = y[s] - y[t];
     const near = Math.max(CONVERGE, LAND * radius[t]);
     if (pMerge) {
-      if (fusing[p] === LANDED) fusing[s] = LANDED;
+      if (fusing[p] === LANDED && slide[s] <= 0.04) fusing[s] = LANDED;
     } else if (slide[s] <= 0.04 && dx * dx + dy * dy <= near * near) {
       fusing[s] = LANDED;
     }

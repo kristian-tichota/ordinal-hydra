@@ -389,4 +389,129 @@ describe("fold merges", () => {
     expect(maxChildLen).toBeLessThan(150);
     for (const s of leaving) expect(slots.state[s]).toBe(FREE);
   });
+
+  it("fuses carried receding copies into a new or grown head instead of retracting them", () => {
+    const buf = Object.assign(new TreeBuf(), { spread: true });
+    const slots = new Slots();
+    const motion = new Motion();
+    const lean = new Float64Array(SLOTS);
+    const reach = new Float32Array(SLOTS);
+    const step = (frames: number) => {
+      for (let f = 0; f < frames; f++) motion.step(slots, 1 / 60, f / 60, lean, reach);
+    };
+    buildNumber(buf, 90, 0, 10, 1);
+    slots.match(buf, true);
+    step(30);
+    let recedingBefore = 0;
+    for (let s = 0; s < SLOTS; s++) if (slots.state[s] === LIVE && slots.recede[s] > 0) recedingBefore++;
+    expect(recedingBefore).toBeGreaterThan(0);
+    buildNumber(buf, 100, 0, 10, 1);
+    slots.match(buf, true);
+    let fusedRec = 0;
+    for (let s = 0; s < SLOTS; s++) {
+      if (slots.state[s] === DYING && slots.recede[s] > 0) {
+        expect(slots.fusing[s]).toBe(1);
+        expect(slots.into[s]).toBeGreaterThanOrEqual(0);
+        fusedRec++;
+      }
+    }
+    expect(fusedRec).toBe(recedingBefore);
+    buildNumber(buf, 190, 0, 10, 1);
+    slots.match(buf, true);
+    step(30);
+    buildNumber(buf, 210, 0, 10, 1);
+    slots.match(buf, true);
+    let remainderFused = 0;
+    for (let s = 0; s < SLOTS; s++) {
+      if (slots.state[s] === DYING && slots.recede[s] > 0 && slots.parent[s] >= 0 && slots.state[slots.parent[s]] === LIVE) {
+        expect(slots.fusing[s]).toBe(1);
+        expect(slots.into[s]).toBeGreaterThanOrEqual(0);
+        remainderFused++;
+      }
+    }
+    expect(remainderFused).toBeGreaterThan(0);
+  });
+
+  it("keeps a run that both folds and gains copies as a fuse target for carried heads", () => {
+    const FOLDED_GROWN: Node[] = [
+      [0, 11, 0, -100],
+      [1, 21, 0, -200, 3],
+      [2, 31, -30, -290],
+      [2, 32, 30, -290],
+    ];
+    const { buf, slots, slot } = setup(SPLIT);
+    fill(buf, FOLDED_GROWN);
+    slots.match(buf, true);
+    expect(slots.into[slot(22, DYING)]).toBe(slot(21));
+    expect(slots.fusing[slot(50, DYING)]).toBe(1);
+    expect(slots.into[slot(50, DYING)]).toBeGreaterThanOrEqual(0);
+  });
+
+  it("walks a deep new candidate up to the dying node's depth cap instead of aiming at a deep leaf", () => {
+    const BEFORE: Node[] = [
+      [0, 10, -80, -100],
+      [1, 11, -80, -200],
+      [2, 12, -80, -300],
+      [3, 13, -80, -400],
+      [0, 20, 80, -100],
+      [5, 21, 80, -190],
+    ];
+    const AFTER: Node[] = [
+      [0, 10, -80, -100],
+      [1, 11, -80, -200],
+      [2, 12, -80, -300],
+      [3, 13, -80, -400],
+      [4, 14, -80, -500],
+    ];
+    const { buf, slots, step, slot } = setup(BEFORE);
+    fill(buf, AFTER);
+    slots.match(buf, true);
+    const dyingKnot = slot(20, DYING);
+    expect(slots.into[dyingKnot]).toBe(slot(10));
+    expect(slots.depth[slots.into[dyingKnot]]).toBeLessThanOrEqual(slots.depth[dyingKnot]);
+    let maxLen = 0;
+    step(40, () => {
+      if (slots.state[dyingKnot] === DYING) maxLen = Math.max(maxLen, slots.len[dyingKnot]);
+    });
+    expect(maxLen).toBeLessThan(200);
+  });
+
+  it("does not teleport a merging child when its partner hops mid-merge", () => {
+    const START: Node[] = [
+      [0, 10, -80, -100],
+      [1, 11, -110, -200],
+      [1, 12, -50, -200, 1, 1],
+      [0, 20, 80, -100, 1, 1],
+      [4, 21, 50, -200],
+      [4, 22, 110, -200],
+    ];
+    const MERGE_OUTER: Node[] = [
+      [0, 10, -40, -100, 2],
+      [1, 11, -70, -200],
+      [1, 12, -10, -200, 1, 2],
+    ];
+    const MERGE_INNER: Node[] = [
+      [0, 10, -40, -100, 2],
+      [1, 11, -40, -200, 2],
+    ];
+    const { buf, slots, step, slot } = setup(START);
+    fill(buf, MERGE_OUTER);
+    slots.match(buf, true);
+    step(12);
+    const child = slot(22, DYING);
+    expect(slots.into[child]).toBe(slot(12));
+    let px = slots.x[child];
+    let py = slots.y[child];
+    fill(buf, MERGE_INNER);
+    slots.match(buf, true);
+    let maxJump = 0;
+    step(60, () => {
+      if (slots.state[child] !== DYING) return;
+      maxJump = Math.max(maxJump, Math.hypot(slots.x[child] - px, slots.y[child] - py));
+      px = slots.x[child];
+      py = slots.y[child];
+    });
+    expect(maxJump).toBeLessThan(15);
+    expect(slots.state[child]).toBe(FREE);
+  });
 });
