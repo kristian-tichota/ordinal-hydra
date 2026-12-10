@@ -1,4 +1,4 @@
-import { ASPECTS, CLASSES, type ClassId, DUEL_RULE, DUEL_RULE_DROPS, OPPONENTS, type OpponentSpec, PERKS, TRIM_RULE, type TierSpec } from "../../config";
+import { CLASSES, type ClassId, DUEL_RULE, DUEL_RULE_DROPS, OPPONENTS, type OpponentSpec, PERKS, TRIM_RULE, type TierSpec } from "../../config";
 import { arenaOpen, gateMet, laurelsEarned, laurelsSpent, opponent, restLeft, tierOpen, weighIn } from "../../game/arena";
 import type { State } from "../../game/state";
 import { omegaPow, toHtml } from "../../math/ordinal";
@@ -18,7 +18,7 @@ const wonTotalText = (won: number): string => `${won} / ${TOTAL_TIERS}`;
 
 function trimHtml(id: ClassId): string {
   const cls = CLASSES[id];
-  return `<span class="cls" title="Size limit">${ICON.limit}below ${toHtml(omegaPow(cls.bound))}, base ${cls.base}</span>`;
+  return `<span class="cls" title="Size limit: hydras above this are trimmed to the largest below it in this base">${ICON.limit}below ${toHtml(omegaPow(cls.bound))}, base ${cls.base}</span>`;
 }
 
 function tierHtml(ladder: readonly TierSpec[], tier: number): string {
@@ -29,8 +29,17 @@ function tierHtml(ladder: readonly TierSpec[], tier: number): string {
   return `Score ≥ <span class="label strong">${goalHtml(goal.goal)}</span>${prize ? ` <span class="prize">→ ${prize}</span>` : ""}`;
 }
 
-/** Shows an extra opponent with its rule sign and name. */
-const foeTag = (a: OpponentSpec, comma: boolean): string => `<span class="ally-tag">${foeTokens(a, "tok ally")}${a.name}${comma ? "," : ""}</span>`;
+/** Shows an extra opponent with its rule sign, name, and hover rule text. */
+const foeTag = (a: OpponentSpec, comma: boolean): string => `<span class="ally-tag" title="${escapeHtml(a.text ?? "")}">${foeTokens(a, "tok ally")}${a.name}${comma ? "," : ""}</span>`;
+
+/** Returns the combined rule summary for an opponent without its own text. */
+function combinedTip(spec: OpponentSpec): string {
+  if (spec.text) return "";
+  const keys = Object.keys(spec.rules) as (keyof OpponentSpec["rules"])[];
+  return OPPONENTS.filter((p) => p.text && keys.some((k) => p.rules[k]))
+    .map((p) => `${p.name}: ${p.text}`)
+    .join("\n");
+}
 
 /** Builds the rule line of an opponent at tier: its own rule and any extra tier rules. */
 function descHtml(spec: OpponentSpec, tier: number): string {
@@ -43,16 +52,14 @@ function descHtml(spec: OpponentSpec, tier: number): string {
 
 function baseRuleBar(root: HTMLElement, demos: DemoDeck): (s: State) => void {
   const plain = OPPONENTS[0];
-  const main = h("div", "rule-main", `${DUEL_RULE}.`);
+  const main = h("div", "rule-main", DUEL_RULE);
   const trim = h("div", "rule-trim");
   trim.innerHTML = `${ICON.limit}${escapeHtml(TRIM_RULE)}`;
-  const play = demos.button("Base rule", plain.lesson!, plain, () => main.textContent ?? `${DUEL_RULE}.`);
+  const play = demos.button("Base rule", plain.lesson!, plain, () => main.textContent ?? DUEL_RULE);
   root.append(put(h("div", "arena-rule"), put(h("div", "grow"), main, trim), play));
   return (s) => {
-    const drops =
-      ASPECTS.some((a, i) => a.id === "spire" && (s.arena.aspects[i] || gateMet(s, a.gate))) ||
-      OPPONENTS.some((o) => (o.rules.lull || o.rules.blood) && gateMet(s, o.gate));
-    setText(main, `${drops ? DUEL_RULE + DUEL_RULE_DROPS : DUEL_RULE}.`);
+    const drops = OPPONENTS.some((o) => (o.rules.lull || o.rules.blood) && gateMet(s, o.gate));
+    setText(main, drops ? DUEL_RULE_DROPS : DUEL_RULE);
     const trimmed = OPPONENTS.some((o) => {
       const tier = o.tiers[s.arena.tiers[o.id]];
       return tier !== undefined && gateMet(s, o.gate) && weighIn(s, tier.cls).trimmed;
@@ -79,11 +86,12 @@ function foes(game: Game, root: HTMLElement, demos: DemoDeck): (s: State, open: 
     put(el, name, record, acts, desc, put(h("div", "info"), next, rule));
     const descs = [...spec.tiers.map((_, t) => descHtml(spec, t)), ""];
     const trims = [...spec.tiers.map((t) => trimHtml(t.cls)), ""];
+    const partTip = combinedTip(spec);
     const recordText = (key: number): string => `${Math.min(key, spec.tiers.length)} / ${spec.tiers.length}`;
     const nextHtml = (key: number): string => tierHtml(spec.tiers, key);
     const descHtmlOf = (key: number): string => descs[key] ?? "";
     const trimHtmlOf = (key: number): string => trims[key] ?? "";
-    return { spec, el, record, play, acts, desc, descs, rule, next, duel, recordText, nextHtml, descHtmlOf, trimHtmlOf };
+    return { spec, el, record, play, acts, desc, descs, partTip, rule, next, duel, recordText, nextHtml, descHtmlOf, trimHtmlOf };
   });
 
   return (s, open) => {
@@ -91,7 +99,7 @@ function foes(game: Game, root: HTMLElement, demos: DemoDeck): (s: State, open: 
     const last = game.lastStyle;
     let won = 0;
     for (const card of cards) {
-      const { spec, el, record, play, acts, desc, descs, rule, next, duel, recordText, nextHtml, descHtmlOf, trimHtmlOf } = card;
+      const { spec, el, record, play, acts, desc, descs, partTip, rule, next, duel, recordText, nextHtml, descHtmlOf, trimHtmlOf } = card;
       const tier = s.arena.tiers[spec.id];
       won += Math.min(tier, spec.tiers.length);
       const shown = gateMet(s, spec.gate);
@@ -105,7 +113,7 @@ function foes(game: Game, root: HTMLElement, demos: DemoDeck): (s: State, open: 
       setHtmlOf(next, tier, nextHtml);
       setShown(duel, !done);
       setShown(acts, !done || play !== null);
-      setTitle(el, done && spec.text ? spec.text : "");
+      setTitle(el, partTip || (done && spec.text ? spec.text : ""));
       const at = Math.min(tier, spec.tiers.length);
       const trimmed = !done && weighIn(s, spec.tiers[at].cls).trimmed;
       setShown(desc, !done && descs[at] !== "");
