@@ -99,26 +99,35 @@ export function diffHtml(ops: readonly Op[], context = 12): string {
 /** Merges an outside change into edits here by scene; both lists scenes kept from here. */
 export function mergeScenes(base: string, disk: string, work: string, ranges: readonly ReadonlyMap<string, Lines>[]): { text: string; outside: string[]; both: string[] } | null {
   const [rb, rd, rw] = ranges as [ReadonlyMap<string, Lines>, ReadonlyMap<string, Lines>, ReadonlyMap<string, Lines>];
-  const keys = [...rb.keys()];
-  if (keys.length !== rd.size || keys.length !== rw.size || keys.some((k) => !rd.has(k) || !rw.has(k))) return null;
   const rest = (text: string, r: ReadonlyMap<string, Lines>): string => lines(text).filter((_, i) => ![...r.values()].some(([a, b]) => i >= a && i < b)).join("\n");
-  const [xb, xd, xw] = [rest(base, rb), rest(disk, rd), rest(work, rw)];
-  if (xw !== xb && xd !== xb && xw !== xd) return null;
-  const pick = new Map<string, string>();
+  const shape = (r: ReadonlyMap<string, Lines>, text: string): string => `${[...r.keys()].join("\n")}\n${rest(text, r)}`;
+  const [sb, sd, sw] = [shape(rb, base), shape(rd, disk), shape(rw, work)];
+  if (sd !== sb && sw !== sb && sd !== sw) return null;
+  const scene = (text: string, r: ReadonlyMap<string, Lines>, k: string): string | null => (r.has(k) ? slice(text, r.get(k)!) : null);
+  for (const k of rb.keys()) {
+    const [b, d, w] = [scene(base, rb, k), scene(disk, rd, k), scene(work, rw, k)];
+    if ((d === null && w !== null && w !== b) || (w === null && d !== null && d !== b)) return null;
+  }
+  const [from, r] = sw !== sb ? [work, rw] : [disk, rd];
   const outside: string[] = [];
   const both: string[] = [];
-  for (const k of keys) {
-    const [b, d, w] = [slice(base, rb.get(k)!), slice(disk, rd.get(k)!), slice(work, rw.get(k)!)];
-    if (w === b || w === d) pick.set(k, d);
-    else if (d === b) pick.set(k, w);
-    else {
-      pick.set(k, w);
-      both.push(k);
-    }
-    if (d !== b && w === b) outside.push(k);
-  }
-  const [from, r] = xw === xb ? [disk, rd] : [work, rw];
   let text = from;
-  for (const [k, range] of [...r].sort((a, b) => b[1][0] - a[1][0])) text = splice(text, range, lines(pick.get(k)!));
-  return { text, outside, both };
+  for (const [k, range] of [...r].sort((x, y) => y[1][0] - x[1][0])) {
+    const [b, d, w] = [scene(base, rb, k), scene(disk, rd, k), scene(work, rw, k)];
+    let pick = d ?? w!;
+    if (b !== null && d !== null && w !== null) {
+      if (w === b || w === d) pick = d;
+      else if (d === b) pick = w;
+      else {
+        pick = w;
+        both.push(k);
+      }
+    } else if (w !== null && (d === null || (b === null && d !== w))) {
+      pick = w;
+      if (d !== null) both.push(k);
+    }
+    if (d !== null && d !== b && pick === d && w !== d) outside.push(k);
+    text = splice(text, range, lines(pick));
+  }
+  return { text, outside: outside.reverse(), both: both.reverse() };
 }

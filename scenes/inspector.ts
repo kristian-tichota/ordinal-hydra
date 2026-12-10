@@ -38,6 +38,7 @@ export class Inspector {
   private tokens = 0;
   /** Whether a rebuild waits for the reader to leave a field. */
   private waiting = false;
+  private pressed = false;
   private readonly cards = new Map<number, HTMLElement>();
   private readonly openNotes = new Set<string>();
 
@@ -47,6 +48,8 @@ export class Inspector {
   ) {
     this.tab = TABS.some(([t]) => t === tab) ? (tab as Tab) : "text";
     this.root.append(this.tabBar, this.pane);
+    window.addEventListener("pointerdown", () => (this.pressed = true), { capture: true });
+    window.addEventListener("pointerup", () => (this.pressed = false), { capture: true });
     let width = 0;
     new ResizeObserver(() => {
       if (this.pane.clientWidth === width) return;
@@ -59,7 +62,7 @@ export class Inspector {
     const p = this.app.place();
     const key = p ? `${p.entry.id}/${p.scene.id}/${this.tab}` : "";
     if ((full || key !== this.shown) && this.shown.endsWith(`/${this.tab}`) && !this.typed && this.typing()) {
-      if (!this.waiting) this.pane.addEventListener("focusout", () => setTimeout(() => ((this.waiting = false), this.render(true))), { once: true });
+      if (!this.waiting) this.pane.addEventListener("focusout", () => this.afterClick(() => ((this.waiting = false), this.render(true))), { once: true });
       this.waiting = true;
       return this.highlight();
     }
@@ -87,6 +90,12 @@ export class Inspector {
     this.pane.scrollTop = scroll;
     this.restoreFocus(focus);
     requestAnimationFrame(() => this.highlight());
+  }
+
+  /** Runs fn after a pointer press in progress ends, so a rebuild never swallows the click. */
+  private afterClick(fn: () => void): void {
+    if (!this.pressed) return void setTimeout(fn);
+    window.addEventListener("pointerup", () => setTimeout(fn), { once: true, capture: true });
   }
 
   /** Re-renders the tab bar only. */
@@ -266,7 +275,9 @@ export class Inspector {
 
   private textField(e: EntryInfo, c: SceneInfo, key: string, item: Item, locked: boolean, noteRef: { key: string }): HTMLElement {
     const app = this.app;
-    const draft = this.drafts.field(key, item);
+    const mine = this.drafts.field(key, item);
+    let draftId = mine?.[0] ?? null;
+    const draft = mine?.[1];
     const t = Object.assign(h("textarea", "text-field"), { value: draft?.typed ?? shown(item), rows: 1, spellcheck: true, readOnly: locked });
     const token = ++this.tokens;
     let id = key;
@@ -276,14 +287,14 @@ export class Inspector {
     const show = (reason: "structure" | "blocked" | null, error = ""): void => {
       note.replaceChildren(reason === "structure" ? REFUSED : reason === "blocked" ? BLOCKED : error);
       note.hidden = !reason && !error;
-      if (reason === "structure") note.append(" ", button("Edit as story-file text", () => this.moveToSource(e, c, id, t.value), "", "Open the scene's story-file text with this paragraph as typed"));
+      if (reason === "structure") note.append(" ", button("Edit as story-file text", () => this.moveToSource(e, c, id, t.value, draftId), "", "Open the scene's story-file text with this paragraph as typed"));
       if (reason === "blocked") note.append(" ", button("Apply", () => t.dispatchEvent(new Event("input")), "", "Apply the text once the other error is fixed"));
     };
     show(draft?.reason ?? null);
     const hold = (reason: "structure" | "blocked"): void => {
-      const was = this.drafts.fields.get(id);
-      const kept = was && was.original === held ? was : { entry: e.id, scene: app.sceneKey(e, c), title: `${e.title} ${e.scenes.indexOf(c) + 1}`, original: held, typed: "", reason };
-      this.drafts.fields.set(id, { ...kept, typed: t.value, reason });
+      const was = draftId ? this.drafts.fields.get(draftId) : undefined;
+      const kept = was && was.original === held ? was : { field: id, entry: e.id, scene: app.sceneKey(e, c), title: `${e.title} ${e.scenes.indexOf(c) + 1}`, original: held, typed: "", reason };
+      draftId = this.drafts.keep({ ...kept, typed: t.value, reason }, was && was.original === held ? draftId : null);
       app.renderTop();
       show(reason);
     };
@@ -295,7 +306,8 @@ export class Inspector {
       const found = mine ? id : this.locate(e, id, held);
       const range = mine ? this.breaker!.range : found && this.range(e, found);
       if (!found || !range) return hold("blocked");
-      this.drafts.fields.delete(id);
+      if (draftId) this.drafts.fields.delete(draftId);
+      draftId = null;
       id = t.dataset["key"] = found;
       const before = this.anchorAt(e, id);
       this.typed = true;
@@ -325,7 +337,7 @@ export class Inspector {
   }
 
   /** Opens the scene's story-file text with a field's paragraph replaced by text the field refused. */
-  private moveToSource(e: EntryInfo, c: SceneInfo, id: string, typed: string): void {
+  private moveToSource(e: EntryInfo, c: SceneInfo, id: string, typed: string, draftId: string | null): void {
     const range = this.range(e, id);
     if (!range) return toast("Fix the error in the story text first");
     const text = this.app.sceneText(e, c);
@@ -334,7 +346,7 @@ export class Inspector {
     const key = this.app.sceneKey(e, c);
     if (this.drafts.sources.has(key)) return toast("Apply or cancel the open story-file text first");
     this.drafts.sources.set(key, { entry: e.id, scene: key, title: `${e.title} ${e.scenes.indexOf(c) + 1}`, opened: text, text: lines.join("\n") });
-    this.drafts.fields.delete(id);
+    if (draftId) this.drafts.fields.delete(draftId);
     this.source = key;
     this.render(true);
   }
@@ -354,11 +366,18 @@ export class Inspector {
         chip.classList.remove("bad");
         chip.replaceChildren(plain);
       };
-      /** Applies the instruction; false, with the error shown, when it would break the story text. */
+      let done = false;
+      /** Applies the instruction once; false, with the error shown, when it would break the story text. */
       const commit = (): boolean => {
         const v = input.value.trim();
-        const range = this.range(e, id);
-        if (v === plain || !range) return true;
+        if (done || v === plain) return true;
+        const at = this.itemAt(id);
+        const range = at?.source === item.source ? this.range(e, id) : null;
+        if (!range) {
+          done = true;
+          toast("The instruction moved in the story text; open it again");
+          return true;
+        }
         const text = splice(this.app.work[e.file] ?? "", range, v ? [`[${v}]`] : []);
         const errors = this.app.errorsOf(e.file, text);
         if (errors.length > 0) {
@@ -366,6 +385,7 @@ export class Inspector {
           toast(readable(errors[0]!));
           return false;
         }
+        done = true;
         this.app.edit(e.file, text);
         return true;
       };

@@ -163,6 +163,13 @@ describe("scene merge", () => {
     expect(out?.outside).toEqual(["two"]);
   });
 
+  it("takes a scene added outside while edits here touch another scene", () => {
+    const disk = base.replace("### Two", "### Three\n[hydra 0]\nThird.\n\n### Two");
+    const out = merge(disk, base.replace("First.", "First, here."));
+    expect(out?.text).toBe(disk.replace("First.", "First, here."));
+    expect(merge(base.replace("### Two\nSecond.\n", ""), base.replace("Second.", "Second, here."))).toBeNull();
+  });
+
   it("keeps the version here of a scene both sides changed, and lists it", () => {
     const out = merge(base.replace("First.", "First, outside.").replace("Second.", "Second, outside."), base.replace("First.", "First, here."));
     expect(out?.text).toBe(base.replace("First.", "First, here.").replace("Second.", "Second, outside."));
