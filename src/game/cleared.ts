@@ -15,14 +15,24 @@ export class Cleared {
   read = 0;
   /** Collapses made so far. */
   collapses = 0;
+  /** Highest OP that a reset met since the last take. */
+  private op = 0;
 
   push(s: State): void {
+    if (s.op > this.op) this.op = s.op;
     const i = this.count++ % SIZE;
     this.ord[i] = s.ord;
     this.over[i] = s.over;
     this.base[i] = base(s);
     this.psi[i] = psiMode(s) ? 1 : 0;
     if (this.count - this.read > SIZE) this.read = this.count - SIZE;
+  }
+
+  /** Returns the highest OP that a reset met since the last call, and starts over. */
+  takeOp(): number {
+    const op = this.op;
+    this.op = 0;
+    return op;
   }
 
   /** Marks every entry as read. */

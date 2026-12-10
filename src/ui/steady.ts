@@ -187,13 +187,13 @@ class RunPeaks {
     this.dark = { ...live.dark };
   }
 
-  /** Writes the live state into out with cycled values at their held peaks; outside a loop the peaks follow the live values. */
-  see(live: State, now: number, loop: boolean, ordLoop: boolean): void {
+  /** Writes the live state into out with cycled values at their held peaks, OP at least the OP that resets met; outside a loop the peaks follow the live values. */
+  see(live: State, now: number, loop: boolean, ordLoop: boolean, resetOp: number): void {
     const out = this.out;
     const ord = loop || ordLoop;
     Object.assign(out, live);
     for (const key of ORD_KEYS) out[key] = this.ordPeaks[key].see(live[key], now, ord);
-    for (const key of RUN_KEYS) out[key] = this.runPeaks[key].see(live[key], now, loop);
+    for (const key of RUN_KEYS) out[key] = this.runPeaks[key].see(key === "op" && loop ? Math.max(live.op, resetOp) : live[key], now, loop);
     this.run.ms = this.runMs.see(live.run.ms, now, ord);
     this.run.bestRate = this.bestRate.see(live.run.bestRate, now, ord);
     out.run = this.run;
@@ -318,7 +318,7 @@ export class Steady {
     const ord = this.ordLoop.see(cleared.count, now, main && live.autoMarkup && (has(live, MARKUP_AUTOBUYER) || live.collapse.unlocked));
     this.looping = run;
     const restaged = this.stage.changed(live);
-    this.peaks.see(live, now, run && !restaged, ord && !restaged);
+    this.peaks.see(live, now, run && !restaged, ord && !restaged, cleared.takeOp());
     this.pickTag(main ? this.collapses.see(cleared.collapses, now) : 0, main ? boostRate(live) * clockSpeed(live) : 0, now);
     return run || ord ? this.held : live;
   }
