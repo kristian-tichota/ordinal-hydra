@@ -5,11 +5,12 @@ import { base, canMarkup, clockLifted, clockSpeed, inOracle, inVerse, markupGain
 import { oracleTerm as oracleTermOf } from "../game/oracle";
 import { html as xhtml } from "../math/extended";
 import type { State } from "../game/state";
-import { apples } from "../game/tree";
+import { lemmasEarned } from "../game/lemmas";
+import { apples, lemmas } from "../game/tree";
 import type { OmegaNum } from "../math/hyper";
 import { numText } from "../math/magnitude";
 import { h, put, replay, setClass, setHtml, setHtmlOf, setShown, setText, setTitle } from "./dom";
-import { ICON, appleCost, challengeName, challengeSvg, checkHtml, duration, fmt, laurelCost, omegaChallengeSvg, speedHtml, times } from "./format";
+import { ICON, appleCost, challengeName, challengeSvg, checkHtml, duration, fmt, laurelCost, lemmaCost, omegaChallengeSvg, speedHtml, times } from "./format";
 import { MET_HINT, type Shown, begun, counterHtml, eta, nextGoal, progress, slowCounter, targetHtml } from "./status";
 import { TAB } from "./tabs";
 
@@ -312,16 +313,19 @@ export function buildHud(open: (tab: number) => void): Hud {
   laurelChip.title = "Shields";
   const appleChip = h("span", "chip");
   appleChip.title = "Trophies";
+  const pieceChip = h("span", "chip");
+  pieceChip.title = "Pieces";
   const challengeChip = h("span", "chip");
   const omega = omegaChip();
   const metric = goalMetric();
-  put(chips, opChip, clock.el, verseChip, cyclesChip, laurelChip, appleChip, challengeChip, omega.el);
+  put(chips, opChip, clock.el, verseChip, cyclesChip, laurelChip, appleChip, pieceChip, challengeChip, omega.el);
   put(root, hardy.root, chips, metric.root);
   linkChip(opChip, TAB.markup, open);
   linkChip(verseChip, TAB.verse, open);
   linkChip(cyclesChip, TAB.oracle, open);
   linkChip(laurelChip, TAB.arena, open);
   linkChip(appleChip, TAB.tree, open);
+  linkChip(pieceChip, TAB.tree, open);
   linkChip(challengeChip, TAB.challenges, open);
   linkChip(omega.el, TAB.challenges, open);
 
@@ -350,6 +354,8 @@ export function buildHud(open: (tab: number) => void): Hud {
       setHtmlOf(laurelChip, laurels(s), laurelCost);
       setShown(appleChip, !oracle && applesEarned(s) > 0);
       if (!oracle) setHtmlOf(appleChip, apples(s), appleCost);
+      setShown(pieceChip, !oracle && lemmasEarned(s) > 0);
+      if (!oracle) setHtmlOf(pieceChip, Math.max(0, lemmas(s)), lemmaCost);
       setShown(challengeChip, !oracle && s.challenge > 0);
       if (!oracle) {
         setHtmlOf(challengeChip, s.challenge, challengeChipHtml);
