@@ -11,7 +11,7 @@
 
 ## Play
 
-The preview plays a step as the game does: clicks, cuts, typing, and battles. A seek replays the entry from its start at high speed, taking the reader's clicks and cuts as `readerHead` picks them after each paragraph appears, then plays the target step live. P pauses all motion, `[` and `]` change the speed, and Auto answers each pause after 2 s.
+The preview plays a step as the game does: clicks, cuts, typing, and battles. A seek replays the entry from its start at high speed, taking the reader's clicks and cuts as `readerHead` picks them after each paragraph appears, then plays the target step live. P pauses all motion; while paused, a step shows its end state, and play continues from there. `[` and `]` change the speed, and Auto answers each pause after 2 s. Ctrl+Z, outside text fields, takes back the last edit made in the tool.
 
 ## Standard and Programmatic Code
 
@@ -20,7 +20,7 @@ Standard steps use only the directives over the game's hydra renderer. Programma
 ## Editing
 
 - Text fields change wording only; blank lines, directives, and headings go through "Edit story-file text". A chip or an edit that breaks the manuscript is refused or shown as an error, and the preview keeps the last valid version.
-- Renaming a scene and toggling its settled mark save at once. Ctrl+Z takes back edits made in the tool.
+- Renaming a scene and toggling its settled mark save at once.
 - Save writes `src/config/story.md` and `src/config/story.local.md`. When a file changed on disk while it had unsaved edits, Save asks before it overwrites the disk version.
 
 ## Local Data
