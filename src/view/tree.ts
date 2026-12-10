@@ -27,6 +27,8 @@ export class TreeBuf {
   focus = -1;
   /** Whether the last fold showed extra copies of a focus run. */
   lifted = false;
+  /** Whether a folded run shows receding copies behind its front copy. */
+  spread = false;
   readonly parent = new Int16Array(MAX);
   readonly depth = new Uint8Array(MAX);
   readonly kind = new Uint8Array(MAX);
@@ -35,6 +37,12 @@ export class TreeBuf {
   readonly times = new Float64Array(MAX);
   /** Whether a drawn end stands for a hidden subtree. */
   readonly stub = new Uint8Array(MAX);
+  /** For the root of each extra copy of a split run, the root of the copy that stays when the run folds; else -1. */
+  readonly twin = new Int16Array(MAX);
+  /** On the root of the u-th receding copy of a run, u; else 0. */
+  readonly queue = new Uint8Array(MAX);
+  /** For every node of a receding copy, the front-copy node it repeats; else -1. */
+  readonly mirror = new Int16Array(MAX);
   readonly mult = new Float64Array(MAX);
   readonly angle = new Float32Array(MAX);
   readonly x = new Float32Array(MAX);
@@ -71,6 +79,9 @@ export class TreeBuf {
     this.key[i] = key;
     this.kids[i] = 0;
     this.stub[i] = 0;
+    this.twin[i] = -1;
+    this.queue[i] = 0;
+    this.mirror[i] = -1;
     this.times[i] = 1;
     this.mult[i] = 1;
     return i;

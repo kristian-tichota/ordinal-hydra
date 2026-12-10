@@ -1,6 +1,6 @@
 import type { MotionMod } from "./challenge";
 import { TAU, wrap } from "./num";
-import { DYING, FREE, LIVE, SLOTS, Slots } from "./slots";
+import { DYING, FREE, LANDED, LIVE, MERGE, SLOTS, Slots } from "./slots";
 import { BRISK_GAIN } from "./mood";
 import { settle } from "./spring";
 import { PLAIN } from "./tree";
@@ -13,6 +13,10 @@ const BEND_W = 7;
 const LEN_W = 9;
 const RETRACT_W = 14;
 const FUSE_W = 6;
+const SLIDE_W = 8;
+const LAND = 0.3;
+const QUEUE_LAG = 0.45;
+const LAG_W = 4;
 const SPROUT_GONE = 0.02;
 const WAVE_W = TAU * 0.28;
 const WAVE_K = 0.7;
@@ -69,12 +73,14 @@ export class Motion {
 
   /** Springs every live joint toward its rest and places it on its parent. */
   private stepLive(slots: Slots, step: number, wave: number, swayGain: number, lean: Float64Array, reach: Float32Array, brisk: Float32Array, mod: MotionMod): void {
-    const { state, parent, x, y, radius, growth, restRadius, bend, vbend, len, vlen, turn, restSeg, restLen, fresh, depth, leaf } = slots;
+    const { state, parent, x, y, radius, growth, restRadius, width, vwidth, thickness, lag, vlag, bend, vbend, len, vlen, turn, restSeg, restLen, fresh, depth, leaf, recede } = slots;
     for (let n = 0; n < slots.orderCount; n++) {
       const s = slots.order[n];
       if (state[s] !== LIVE) continue;
       const p = parent[s];
       settle(radius, growth, s, restRadius[s], GROW_W, step);
+      settle(width, vwidth, s, thickness[s], GROW_W, step);
+      settle(lag, vlag, s, recede[s], LAG_W, step);
       this.stepSprout(slots, s, step);
       if (p < 0) {
         x[s] = 0;
@@ -100,7 +106,7 @@ export class Motion {
       settle(bend, vbend, s, goal, BEND_W * stiff, step);
       const reachGoal = restLen[s] * mod.lenScale * (isHead ? 1 + reach[s] : 1);
       settle(len, vlen, s, reachGoal, LEN_W * stiff, step);
-      const a = turn[p] + bend[s] + waveTurn(wave, depth[s], restSeg[s], swayGain);
+      const a = turn[p] + bend[s] + waveTurn(wave - QUEUE_LAG * lag[s], depth[s], restSeg[s], swayGain);
       turn[s] = a;
       x[s] = x[p] + len[s] * Math.sin(a);
       y[s] = y[p] - len[s] * Math.cos(a);
@@ -135,6 +141,11 @@ export class Motion {
       if (p >= 0 && state[p] === FREE) {
         slots.release(s);
         continue;
+      }
+      if (fusing[s] >= MERGE) {
+        if (p >= 0 && this.stepMerge(slots, s, p, step)) continue;
+        into[s] = -1;
+        fusing[s] = 0;
       }
       const fuse = fusing[s] === 1;
       settle(radius, growth, s, 0, fuse ? FUSE_W : SHRINK_W, step);
@@ -179,6 +190,44 @@ export class Motion {
       x[s] = x[p] + len[s] * Math.sin(a);
       y[s] = y[p] - len[s] * Math.cos(a);
     }
+  }
+
+  /** Slides a merging joint onto its partner, then shrinks it; false once the partner is freed. */
+  private stepMerge(slots: Slots, s: number, p: number, step: number): boolean {
+    const { state, key, into, intoKey, fusing, fuseX, fuseY, slide, vslide, x, y, radius, growth, bend, vbend, len, vlen, turn } = slots;
+    let t = into[s];
+    let tk = intoKey[s];
+    if (t < 0 || state[t] === FREE || key[t] !== tk) return false;
+    for (let hops = 0; hops < 8 && state[t] === DYING && fusing[t] >= MERGE; hops++) {
+      const u = into[t];
+      if (u < 0 || state[u] === FREE || key[u] !== intoKey[t]) break;
+      tk = intoKey[t];
+      t = u;
+    }
+    if (state[t] === DYING && fusing[t] === 1) return false;
+    if (t !== into[s]) {
+      fuseX[s] = x[s] - x[t];
+      fuseY[s] = y[s] - y[t];
+      slide[s] = 1;
+      vslide[s] = 0;
+    }
+    into[s] = t;
+    intoKey[s] = tk;
+    settle(slide, vslide, s, 0, SLIDE_W, step);
+    x[s] = x[t] + slide[s] * fuseX[s];
+    y[s] = y[t] + slide[s] * fuseY[s];
+    const dx = x[s] - x[p];
+    const dy = y[s] - y[p];
+    len[s] = Math.sqrt(dx * dx + dy * dy);
+    if (len[s] > 1e-3) turn[s] = Math.atan2(dx, -dy);
+    bend[s] = turn[s] - turn[p];
+    vlen[s] = 0;
+    vbend[s] = 0;
+    const near = Math.max(CONVERGE, LAND * radius[t]);
+    if (slide[s] * slide[s] * (fuseX[s] * fuseX[s] + fuseY[s] * fuseY[s]) <= near * near) fusing[s] = LANDED;
+    if (fusing[s] === LANDED) settle(radius, growth, s, 0, SHRINK_W, step);
+    else growth[s] = 0;
+    return true;
   }
 
   /** Frees dying slots that have shrunk away and carry no children. */

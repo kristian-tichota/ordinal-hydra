@@ -51,14 +51,22 @@ for (let i = 0; i <= SEG; i++) {
   TRAIL[i] = t * WAVE_SPAN;
 }
 
+/** Writes the triangles of ribbon block s at draw place k. */
+function writeBlock(indices: Uint32Array, k: number, s: number): void {
+  for (let i = 0, at = k * INDICES; i < SEG; i++, at += 6) {
+    const v = s * VERTS + i * 2;
+    indices[at] = v;
+    indices[at + 1] = v + 1;
+    indices[at + 2] = v + 2;
+    indices[at + 3] = v + 1;
+    indices[at + 4] = v + 3;
+    indices[at + 5] = v + 2;
+  }
+}
+
 function ribbonIndices(blocks: number): Uint32Array {
   const indices = new Uint32Array(blocks * INDICES);
-  for (let s = 0; s < blocks; s++) {
-    for (let i = 0; i < SEG; i++) {
-      const v = s * VERTS + i * 2;
-      indices.set([v, v + 1, v + 2, v + 1, v + 3, v + 2], (s * SEG + i) * 6);
-    }
-  }
+  for (let s = 0; s < blocks; s++) writeBlock(indices, s, s);
   return indices;
 }
 
@@ -81,6 +89,9 @@ export class Necks {
   private readonly tone = new Uint8Array(SLOTS);
   private readonly alpha = new Float32Array(SLOTS).fill(1);
   private readonly strands = new Uint8Array(SLOTS);
+  /** The slot whose neck is drawn at each place, deeper queue places first. */
+  private readonly drawn = new Int16Array(SLOTS);
+  private readonly indices = ribbonIndices(SLOTS);
   /** Per strand: how far it opened, seconds since it dropped off, and its alpha. */
   private readonly lensOpen = new Float32Array(SLOTS * 2);
   private readonly lensDrop = new Float32Array(SLOTS * 2).fill(-1);
@@ -97,7 +108,8 @@ export class Necks {
     this.strip.height = ROWS;
     this.texture = Texture.from(this.strip);
     this.texture.source.scaleMode = "linear";
-    this.geometry = new MeshGeometry({ positions: this.positions, uvs: this.uvs, indices: ribbonIndices(SLOTS) });
+    for (let s = 0; s < SLOTS; s++) this.drawn[s] = s;
+    this.geometry = new MeshGeometry({ positions: this.positions, uvs: this.uvs, indices: this.indices });
     this.mesh = new Mesh({ geometry: this.geometry, texture: this.texture });
     this.lensGeometry = new MeshGeometry({ positions: this.lensPositions, uvs: this.lensUvs, indices: ribbonIndices(SLOTS * 2) });
     this.lens = new Mesh({ geometry: this.lensGeometry, texture: this.texture });
@@ -142,6 +154,25 @@ export class Necks {
     this.alpha[s] = 1;
     this.strands[s] = 0;
     for (let b = s * 2; b < s * 2 + 2; b++) this.dropStrand(b);
+  }
+
+  /** Draws the necks of receding copies beneath the others, deeper queue places lowest. */
+  order(slots: Slots): void {
+    const { state, recede } = slots;
+    let k = 0;
+    let moved = false;
+    for (let u = slots.maxRecede; u >= 0; u--) {
+      for (let s = 0; s < SLOTS; s++) {
+        if ((state[s] === FREE ? 0 : recede[s]) !== u) continue;
+        if (this.drawn[k] !== s) {
+          this.drawn[k] = s;
+          writeBlock(this.indices, k, s);
+          moved = true;
+        }
+        k++;
+      }
+    }
+    if (moved) this.geometry.indexBuffer.update();
   }
 
   /** Removes strand block b at once. */
@@ -214,7 +245,7 @@ export class Necks {
       const r = Math.max(0, radius[s]);
       const dying = state[s] === DYING;
       const grown = Math.min(1, r / (restRadius[s] > 0 ? restRadius[s] : dying ? slots.deathRadius[s] : VIEW.knotRadius));
-      const wRaw = slots.thickness[s] * grown * widthScale;
+      const wRaw = slots.width[s] * (dying || !slots.smooth ? grown : 1) * widthScale;
       const w0 = Math.max(wRaw, pixel);
       const thin = w0 > 0 ? wRaw / w0 : 0;
       const nextAlpha = dying ? grown * thin : thin;

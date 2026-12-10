@@ -23,12 +23,20 @@ export class FanLayout {
   private readonly own = new Float32Array(MAX);
   private readonly pad = new Float32Array(MAX);
   private readonly row = new Uint8Array(MAX);
+  private readonly extra = new Float32Array(MAX);
+  private readonly queued = new Uint8Array(MAX);
+  private readonly top = new Int16Array(MAX);
+  private readonly shrink = new Float32Array(MAX);
+  private readonly turn = new Float32Array(MAX);
+  private readonly fanKids = new Uint16Array(MAX);
+  private readonly side = new Int8Array(MAX);
 
   place(buf: TreeBuf): void {
     const n = buf.count;
     this.link(buf, n);
     const scale = this.size(buf, n);
     this.spread(buf, n, scale);
+    this.recede(buf, n);
   }
 
   private staggers(p: number): boolean {
@@ -47,12 +55,21 @@ export class FanLayout {
       this.maxLeafR[i] = 0;
       this.pad[i] = 0;
       this.row[i] = 0;
+      this.extra[i] = 0;
+      this.queued[i] = 0;
+      this.fanKids[i] = 0;
     }
-    for (let i = 1; i < n; i++) if (buf.kids[i] === 0) this.leafKids[buf.parent[i]]++;
+    for (let i = 1; i < n; i++) {
+      if (buf.queue[i] > 0) this.queued[buf.twin[i]] = 1;
+      if (buf.mirror[i] >= 0) continue;
+      this.fanKids[buf.parent[i]]++;
+      if (buf.kids[i] === 0) this.leafKids[buf.parent[i]]++;
+    }
     for (let i = n - 1; i > 0; i--) {
       const p = buf.parent[i];
       if (buf.kids[i] > 0) this.load[i] *= buf.times[i];
       this.load[p] += this.load[i];
+      if (buf.mirror[i] >= 0) continue;
       this.next[i] = this.first[p];
       this.first[p] = i;
     }
@@ -63,10 +80,12 @@ export class FanLayout {
     buf.radius[0] = VIEW.bodyRadius;
     buf.thick[0] = 0;
     for (let i = n - 1; i > 0; i--) {
+      if (buf.mirror[i] >= 0) continue;
       const p = buf.parent[i];
       const w = Math.log2(this.load[i]);
       const leaf = buf.kids[i] === 0;
-      buf.radius[i] = leaf ? VIEW.headRadius * (buf.times[i] > 1 ? 1.1 + MEGA * Math.min(MEGA_LOG, Math.log10(buf.times[i])) : 1) : VIEW.knotRadius * Math.min(1.6, 1 + 0.12 * w);
+      const times = this.queued[i] ? 1 : buf.times[i];
+      buf.radius[i] = leaf ? VIEW.headRadius * (times > 1 ? 1.1 + MEGA * Math.min(MEGA_LOG, Math.log10(times)) : 1) : VIEW.knotRadius * Math.min(1.6, 1 + 0.12 * w);
       buf.thick[i] = VIEW.neckWidth * Math.min(2.6, 1 + 0.32 * w);
       if (leaf) this.maxLeafR[p] = Math.max(this.maxLeafR[p], buf.radius[i]);
       const rows = leaf && this.staggers(p) ? VIEW.staggerRows : 1;
@@ -79,6 +98,8 @@ export class FanLayout {
       this.share[i] += this.reserve[i];
       if (label > 0 && !leaf) this.share[i] += KNOT_ROOM / RINGS[buf.depth[i]];
       this.span[i] = Math.max(own / rows, this.share[i]);
+      if (this.queued[i]) this.extra[i] = VIEW.queueRoom * this.span[i];
+      this.span[i] += this.extra[i];
       this.share[p] += this.span[i];
     }
     this.padStagger(buf, 0);
@@ -91,6 +112,7 @@ export class FanLayout {
       this.share[i] *= shrink;
       this.reserve[i] *= shrink;
       this.pad[i] *= shrink;
+      this.extra[i] *= shrink;
       this.maxLeafR[i] *= shrink;
       if (i === 0) continue;
       buf.radius[i] *= shrink;
@@ -129,7 +151,9 @@ export class FanLayout {
     buf.angle[0] = 0;
     buf.x[0] = 0;
     buf.y[0] = 0;
+    this.side[0] = 1;
     for (let i = 0; i < n; i++) {
+      if (buf.mirror[i] >= 0) continue;
       if (i > 0) {
         const r = RINGS[buf.depth[i]] * scale + this.offset[i];
         buf.x[i] = Math.sin(buf.angle[i]) * r;
@@ -140,14 +164,47 @@ export class FanLayout {
       const spread = Math.min(this.span[i], total * (i === 0 ? VIEW.looseRoot : VIEW.loose));
       let at = buf.angle[i] - spread / (2 * scale) + (this.reserve[i] * spread) / total / scale / 2;
       const staggered = this.staggers(i);
-      for (let c = this.first[i]; c >= 0; c = this.next[c]) {
+      for (let c = this.first[i], k = 0; c >= 0; c = this.next[c], k++) {
+        const place = 2 * k + 1 - this.fanKids[i];
+        this.side[c] = place < 0 ? -1 : place > 0 ? 1 : this.side[i];
         at += (this.pad[c] * spread) / total / scale;
         const a = (this.span[c] * spread) / total / scale;
-        buf.angle[c] = at + a / 2;
+        const e = (this.extra[c] * spread) / total / scale;
+        buf.angle[c] = at + (a - this.side[c] * e) / 2;
         at += a;
-        this.span[c] = a * scale;
+        this.span[c] = (a - e) * scale;
         this.offset[c] = staggered && buf.kids[c] === 0 ? this.row[c] * VIEW.staggerStep * this.maxLeafR[i] : 0;
       }
+    }
+  }
+
+  /** Places receding copies as their front turned outward, shortened toward the joint, and scaled. */
+  private recede(buf: TreeBuf, n: number): void {
+    this.top[0] = -1;
+    for (let i = 1; i < n; i++) {
+      const m = buf.mirror[i];
+      const up = this.top[buf.parent[i]];
+      this.top[i] = m < 0 ? -1 : up >= 0 ? up : i;
+      if (m < 0) continue;
+      if (up < 0) {
+        const q = VIEW.queueScale ** buf.queue[i];
+        this.shrink[i] = q;
+        this.turn[i] = this.side[m] * VIEW.queueTurn * (1 - q);
+      }
+      const t = this.top[i];
+      const q = this.shrink[t];
+      const pivot = up < 0 ? buf.parent[i] : t;
+      const origin = up < 0 ? buf.parent[i] : buf.mirror[t];
+      const f = up < 0 ? VIEW.queueReach + (1 - VIEW.queueReach) * q : q;
+      const cos = Math.cos(this.turn[t]) * f;
+      const sin = Math.sin(this.turn[t]) * f;
+      const dx = buf.x[m] - buf.x[origin];
+      const dy = buf.y[m] - buf.y[origin];
+      buf.x[i] = buf.x[pivot] + dx * cos - dy * sin;
+      buf.y[i] = buf.y[pivot] + dx * sin + dy * cos;
+      buf.radius[i] = buf.radius[m] * q;
+      buf.thick[i] = buf.thick[m] * q;
+      buf.angle[i] = buf.angle[m] + this.turn[t];
     }
   }
 }

@@ -1,4 +1,5 @@
 import { VIEW } from "../config";
+import { Twins } from "./merge";
 import { TAU } from "./num";
 import type { TreeBuf } from "./tree";
 
@@ -8,6 +9,9 @@ export const LIVE = 1;
 export const DYING = 2;
 export const UNPAINTED = 255;
 export const DEPTHS = 64;
+/** Fusing values of a copy sliding onto its partner, and of one lying on it. */
+export const MERGE = 2;
+export const LANDED = 3;
 const TABLE = 4096;
 
 /** Pooled hydra nodes in typed arrays, matched across rebuilds by path key. */
@@ -24,6 +28,19 @@ export class Slots {
   readonly angle = new Float32Array(SLOTS);
   readonly restRadius = new Float32Array(SLOTS);
   readonly thickness = new Float32Array(SLOTS);
+  /** Drawn neck thickness, which eases toward thickness on a smooth hydra. */
+  readonly width = new Float32Array(SLOTS);
+  readonly vwidth = new Float32Array(SLOTS);
+  /** Queue place of each node of a receding copy, else 0; whether a node fronts a queue. */
+  readonly recede = new Uint8Array(SLOTS);
+  readonly fronted = new Uint8Array(SLOTS);
+  /** For a queue front, the root of its deepest receding copy; else -1. */
+  readonly vanish = new Int16Array(SLOTS).fill(-1);
+  /** Queue place eased toward recede, which delays sway and heartbeat. */
+  readonly lag = new Float32Array(SLOTS);
+  readonly vlag = new Float32Array(SLOTS);
+  /** For each node of a receding copy, the front node it repeats; else -1. */
+  readonly mirrorOf = new Int16Array(SLOTS).fill(-1);
   readonly copies = new Float64Array(SLOTS);
   /** Whether a drawn end stands for a hidden subtree. */
   readonly stub = new Uint8Array(SLOTS);
@@ -51,8 +68,12 @@ export class Slots {
   readonly into = new Int16Array(SLOTS).fill(-1);
   readonly intoKey = new Int32Array(SLOTS);
   readonly fusing = new Uint8Array(SLOTS);
+  /** Where a fusing slot heads, or a merging slot's start offset from its partner. */
   readonly fuseX = new Float32Array(SLOTS);
   readonly fuseY = new Float32Array(SLOTS);
+  /** How much of its start offset a merging slot keeps, and its rate. */
+  readonly slide = new Float32Array(SLOTS);
+  readonly vslide = new Float32Array(SLOTS);
   /** A dying slot's radius when it began to die. */
   readonly deathRadius = new Float32Array(SLOTS);
 
@@ -63,17 +84,23 @@ export class Slots {
   readonly slotOf = new Int16Array(VIEW.maxNodes);
   extent = 0;
   maxDepth = 0;
+  maxRecede = 0;
+  /** Whether the last match fused, so necks ease their width rather than scale it with growth. */
+  smooth = false;
+  /** Stamps at which each slot was born, died, and its count rose or fell. */
+  readonly born = new Uint32Array(SLOTS);
+  readonly died = new Uint32Array(SLOTS);
+  readonly grew = new Uint32Array(SLOTS);
+  readonly fell = new Uint32Array(SLOTS);
 
   private readonly seen = new Uint32Array(SLOTS);
-  private readonly born = new Uint32Array(SLOTS);
-  private readonly died = new Uint32Array(SLOTS);
-  private readonly grew = new Uint32Array(SLOTS);
   private readonly targetNew = new Uint8Array(SLOTS);
   private readonly tip = new Int16Array(VIEW.maxNodes);
   private readonly candTip = new Int16Array(VIEW.maxNodes);
   private readonly candParent = new Int16Array(VIEW.maxNodes);
   private readonly candFresh = new Uint8Array(VIEW.maxNodes);
   private readonly targetAt = new Uint32Array(SLOTS);
+  private readonly twins = new Twins();
   private readonly free = new Int16Array(SLOTS);
   private freeTop = SLOTS;
   private readonly bucket = new Int16Array(DEPTHS + 1);
@@ -87,6 +114,7 @@ export class Slots {
   /** Matches tree nodes to slots by key; unmatched slots die, or fuse when asked. */
   match(buf: TreeBuf, fuse = false): void {
     const stamp = ++this.stamp;
+    this.smooth = fuse;
     for (let i = 0; i < buf.count; i++) {
       const p = i === 0 ? -1 : this.slotOf[buf.parent[i]];
       if (i > 0 && p < 0) {
@@ -118,7 +146,12 @@ export class Slots {
       this.angle[s] = buf.angle[i];
       this.restRadius[s] = buf.radius[i];
       this.thickness[s] = buf.thick[i];
+      if (!fuse || this.born[s] === stamp) {
+        this.width[s] = fuse ? 0 : buf.thick[i];
+        this.vwidth[s] = 0;
+      }
       if (this.born[s] !== stamp && buf.times[i] > this.copies[s]) this.grew[s] = stamp;
+      if (this.born[s] !== stamp && buf.times[i] < this.copies[s]) this.fell[s] = stamp;
       this.copies[s] = buf.times[i];
       this.stub[s] = buf.stub[i];
       if (i > 0) {
@@ -143,12 +176,16 @@ export class Slots {
       this.state[s] = DYING;
       this.restRadius[s] = 0;
     }
+    this.twins.queue(this, buf, stamp);
     if (fuse) this.fuse(buf, stamp);
+    this.twins.record(this, buf);
     this.index();
   }
 
   /** Sends each removed subtree into the tip of the nearest new or grown node. */
   private fuse(buf: TreeBuf, stamp: number): void {
+    this.twins.merge(this, stamp);
+    this.twins.split(this, buf, stamp);
     const cands = this.collectTargets(buf, stamp);
     this.aimDying(stamp, cands);
     this.inheritAims(stamp);
@@ -166,8 +203,8 @@ export class Slots {
       const t = this.slotOf[i];
       if (t < 0) continue;
       const fresh = born[t] === stamp;
-      if ((!fresh && this.grew[t] !== stamp) || born[parent[t]] === stamp) continue;
-      const end = this.slotOf[tip[i]] < 0 ? t : this.slotOf[tip[i]];
+      if ((fresh ? this.twins.cloned[t] === stamp : this.grew[t] !== stamp || this.twins.absorbed[t] === stamp || this.stub[t] === 1) || born[parent[t]] === stamp) continue;
+      const end = this.vanish[t] >= 0 ? this.vanish[t] : this.slotOf[tip[i]] < 0 ? t : this.slotOf[tip[i]];
       candParent[cands] = parent[t];
       candTip[cands] = end;
       candFresh[cands] = fresh ? 1 : 0;
@@ -184,15 +221,15 @@ export class Slots {
     return cands;
   }
 
-  /** Aims each removed node at the nearest target tip below its target ancestor. */
+  /** Aims each removed node at the nearest target tip; a live stub's children retract. */
   private aimDying(stamp: number, cands: number): void {
     const { parent, died, targetAt, into, fusing, x, y, restX, restY, candTip, candParent, candFresh } = this;
     for (let s = 0; s < SLOTS; s++) {
-      if (died[s] !== stamp) continue;
+      if (died[s] !== stamp || fusing[s] >= MERGE) continue;
       into[s] = -1;
       fusing[s] = 0;
       const p = parent[s];
-      if (p < 0 || this.state[p] !== LIVE) continue;
+      if (p < 0 || this.state[p] !== LIVE || this.stub[p] === 1) continue;
       let a = p;
       while (a >= 0 && targetAt[a] !== stamp) a = parent[a];
       if (a < 0) continue;
@@ -227,7 +264,7 @@ export class Slots {
       if (died[s] !== stamp || into[s] >= 0) continue;
       let a = parent[s];
       while (a >= 0 && died[a] === stamp && into[a] < 0) a = parent[a];
-      if (a < 0 || died[a] !== stamp) continue;
+      if (a < 0 || died[a] !== stamp || fusing[a] >= MERGE) continue;
       into[s] = into[a];
       this.intoKey[s] = this.intoKey[a];
       fusing[s] = fusing[a];
@@ -240,7 +277,7 @@ export class Slots {
     for (let i = 1; i < buf.count; i++) {
       const t = this.slotOf[i];
       const pt = t < 0 ? -1 : parent[t];
-      if (pt < 0 || born[t] !== stamp || born[pt] === stamp) continue;
+      if (pt < 0 || born[t] !== stamp || born[pt] === stamp || this.twins.cloned[t] === stamp) continue;
       let n = 0;
       let cx = 0;
       let cy = 0;
@@ -268,7 +305,7 @@ export class Slots {
     }
     for (let i = 1; i < buf.count; i++) {
       const t = this.slotOf[i];
-      if (t < 0 || born[t] !== stamp) continue;
+      if (t < 0 || born[t] !== stamp || this.twins.cloned[t] === stamp) continue;
       const pt = parent[t];
       if (pt >= 0 && born[pt] === stamp) {
         x[t] = x[pt];
@@ -282,7 +319,7 @@ export class Slots {
   private pinFuse(stamp: number): void {
     const { died, into, fuseX, fuseY, x, y } = this;
     for (let s = 0; s < SLOTS; s++) {
-      if (died[s] !== stamp || into[s] < 0) continue;
+      if (died[s] !== stamp || into[s] < 0 || this.fusing[s] >= MERGE) continue;
       const t = into[s];
       fuseX[s] = x[t];
       fuseY[s] = y[t];
@@ -335,10 +372,12 @@ export class Slots {
     this.orderCount = this.bucket[DEPTHS];
     this.table.fill(0);
     this.extent = 0;
+    this.maxRecede = 0;
     for (let s = 0; s < SLOTS; s++) {
       if (this.state[s] === FREE) continue;
       this.order[this.bucket[this.depth[s]]++] = s;
       this.extent = s + 1;
+      this.maxRecede = Math.max(this.maxRecede, this.recede[s]);
       if (this.state[s] !== LIVE) continue;
       let h = this.key[s] & (TABLE - 1);
       while (this.table[h] !== 0) h = (h + 1) & (TABLE - 1);
