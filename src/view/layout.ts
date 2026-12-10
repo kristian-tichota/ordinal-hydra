@@ -172,6 +172,7 @@ export class FanLayout {
         const a = (this.span[c] * spread) / total / scale;
         const e = (this.extra[c] * spread) / total / scale;
         buf.angle[c] = at + (a - this.side[c] * e) / 2;
+        buf.arc[c] = a;
         at += a;
         this.span[c] = (a - e) * scale;
         this.offset[c] = staggered && buf.kids[c] === 0 ? this.row[c] * VIEW.staggerStep * this.maxLeafR[i] : 0;

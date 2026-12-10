@@ -10,6 +10,7 @@ const GONE = 0.4;
 const GROW_W = 11;
 const SHRINK_W = 16;
 const BEND_W = 7;
+const RELAX_W = 2.6;
 const LEN_W = 9;
 const RETRACT_W = 14;
 const FUSE_W = 6;
@@ -75,6 +76,15 @@ export class Motion {
   /** Springs every live joint toward its rest and places it on its parent. */
   private stepLive(slots: Slots, step: number, wave: number, swayGain: number, lean: Float64Array, reach: Float32Array, brisk: Float32Array, mod: MotionMod): void {
     const { state, parent, x, y, radius, growth, restRadius, width, vwidth, thickness, lag, vlag, bend, vbend, len, vlen, turn, restSeg, restLen, fresh, depth, leaf, recede } = slots;
+    if (slots.rightReserve > 0) {
+      if (slots.rightHold > 0) slots.rightHold = Math.max(0, slots.rightHold - step);
+      else {
+        slots.rightReserve *= Math.exp(-RELAX_W * step);
+        if (slots.rightReserve < 1e-3) slots.rightReserve = 0;
+      }
+    }
+    const res = slots.smooth ? slots.rightReserve : 0;
+    const fan = slots.rootFan;
     for (let n = 0; n < slots.orderCount; n++) {
       const s = slots.order[n];
       if (state[s] !== LIVE) continue;
@@ -98,6 +108,7 @@ export class Motion {
       const rootKid = parent[p] < 0;
       const base = rootKid ? 0 : restSeg[p];
       let goal = wrap(restSeg[s] - base);
+      if (rootKid && res > 0) goal -= res * ((goal + fan) / (2 * fan));
       if (rootKid && mod.fanScale !== 1) goal = Math.max(-MAX_FAN, Math.min(MAX_FAN, goal * mod.fanScale));
       if (mod.droopBias !== 0) goal += mod.droopBias * Math.tanh(restSeg[s] * 2.5);
       if (fresh[s]) {

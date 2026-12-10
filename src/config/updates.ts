@@ -1,6 +1,15 @@
 /** Released versions, newest first, each with its date and short notes. */
 export const UPDATES: readonly { readonly version: string; readonly date: string; readonly notes: readonly string[] }[] = [
   {
+    version: "0.8.1",
+    date: "10 Dec 2026",
+    notes: [
+      "Hydra: fixed a regression where carried heads retracted downward instead of merging upward into the grown branch",
+      "Hydra: fixed oversized front copies, exploding mid-game segments, and left-right seesaw shifts on fast carries",
+      "Arena: merged rules inline into Duels with demos, clearer wording, and bolder point icons",
+    ],
+  },
+  {
     version: "0.8",
     date: "10 Dec 2026",
     notes: [

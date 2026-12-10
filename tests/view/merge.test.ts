@@ -558,4 +558,44 @@ describe("fold merges", () => {
     expect(rMany).toBeCloseTo(r1, 4);
     expect(tMany).toBeCloseTo(t1, 4);
   });
+
+  it("holds vacated right-side root space across quick carries so left branches do not seesaw", () => {
+    const buf = Object.assign(new TreeBuf(), { spread: true });
+    const slots = new Slots();
+    const motion = new Motion();
+    const lean = new Float64Array(SLOTS);
+    const reach = new Float32Array(SLOTS);
+    let time = 0;
+    const step = (frames: number) => {
+      for (let f = 0; f < frames; f++, time += 1 / 60) motion.step(slots, 1 / 60, time, lean, reach);
+    };
+    buildNumber(buf, 370, 0, 10, 1);
+    slots.match(buf, true);
+    step(90);
+    const rightmost = (() => {
+      let pick = -1;
+      for (let i = 1; i < buf.count; i++) {
+        if (buf.parent[i] === 0 && buf.mirror[i] < 0 && buf.kids[i] === 2) {
+          const s = slots.slotOf[i];
+          if (pick < 0 || slots.restSeg[s] > slots.restSeg[pick]) pick = s;
+        }
+      }
+      return pick;
+    })();
+    expect(rightmost).toBeGreaterThanOrEqual(0);
+    buildNumber(buf, 400, 0, 10, 1);
+    slots.match(buf, true);
+    expect(slots.rightReserve).toBeGreaterThan(0.2);
+    let peakRight = slots.bend[rightmost];
+    step(12);
+    peakRight = Math.max(peakRight, slots.bend[rightmost]);
+    buildNumber(buf, 430, 0, 10, 1);
+    slots.match(buf, true);
+    step(60);
+    expect(peakRight - slots.bend[rightmost]).toBeLessThan(0.15);
+    buildNumber(buf, 400, 0, 10, 1);
+    slots.match(buf, true);
+    step(180);
+    expect(slots.rightReserve).toBe(0);
+  });
 });
