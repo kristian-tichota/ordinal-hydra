@@ -7,13 +7,12 @@ import { log10Of } from "../../math/magnitude";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
 import { button, h, setClass, setHtmlOf, setOff, setShown, setText } from "../dom";
-import { ICON, challengeSvg, fmt, incrementyCost, omegaChallengeSvg, shortHtml } from "../format";
+import { ICON, challengeSvg, checkHtml, incrementyCost, omegaChallengeSvg, shortHtml } from "../format";
 import { type View, challengeRow, line, setPicked, setToggle, toggle } from "../kit";
 
 
 const totalHtml = (sum: number): string => `<b>${sum.toFixed(2)}</b>${sum > 1 ? '<span class="faint"> × OP and milestone Boosters</span>' : ""}`;
 const omegaName = (n: number): string => `Omega Challenge ${n}`;
-const doneHtml = (x: number): string => `${ICON.check}${fmt(x)}`;
 const omegaIdHtml = (n: number): string => `${omegaChallengeSvg(n)}${n}`;
 
 interface Picker {
@@ -90,7 +89,7 @@ export function omegaView(game: Game, confirm: Confirm): View {
         setShown(c.el, open);
         if (!open) continue;
         setClass(c.el, "active", o.active === n);
-        setHtmlOf(c.done, omegaComp(s, n), doneHtml);
+        setHtmlOf(c.done, omegaComp(s, n), checkHtml);
         setHtmlOf(c.goal, o.best[n - 1], goalHtml);
         setText(go.el, o.active === n ? "Exit" : "Enter");
         go.update(s);

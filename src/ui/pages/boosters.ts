@@ -5,10 +5,10 @@ import type { State } from "../../game/state";
 import { type Confirm, RUN_RESET } from "../confirm";
 import type { Game } from "../contract";
 import { h, setClass, setHtml, setHtmlOf, setShown } from "../dom";
-import { ICON, boosterCost, fmt, liveTimesHtml, psiOpHtml, shortHtml } from "../format";
+import { ICON, boosterCost, checkHtml, fmt, liveTimesHtml, psiOpHtml, shortHtml } from "../format";
 import { hint } from "../keys";
 import { type Upgrade, type View, effectLine, glyphed, grid, line, lock, setUpgrade, upgrade } from "../kit";
-import { boostStages, incrementyReady } from "../status";
+import { MET_HINT, boostStages, incrementyReady } from "../status";
 import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
 import { incrementyView } from "./incrementy";
@@ -19,11 +19,11 @@ const refundHtml = (spent: number): string => (spent > 0 ? `Refund · ${shortHtm
 const triangle = (n: number): number => (n * (n + 1)) / 2;
 const rateHtml = (x: number): string => `${shortHtml(x)}<wbr>/s`;
 
-/** Returns the Factor Boost count, the bulk stages met, and the OP the next stage needs. */
+/** Returns the Factor Boost row: count, bulk stages met, next stage OP. */
 function boostRowHtml(s: State): string {
   const met = boostStages(s);
   const next = boostStageCost(s, met);
-  const done = met > 0 ? ` <span class="met">${ICON.check}${fmt(met)}</span>` : "";
+  const done = met > 0 ? ` <span class="boost-met" title="${MET_HINT}">${checkHtml(met)}</span>` : "";
   const cost = Number.isFinite(next) ? ` <span class="faint">≥ ${psiOpHtml(next)}</span>` : "";
   return `<b>${fmt(s.boosts)}</b>${done}${cost}`;
 }

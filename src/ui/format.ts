@@ -53,6 +53,9 @@ export function fmt(x: Amount): string {
   return x instanceof OmegaNum ? hugeText(x, true) : bigText(x, true);
 }
 
+/** Formats a count met behind the check glyph. */
+export const checkHtml = (n: number): string => `${ICON.check}${fmt(n)}`;
+
 const SHORT_FROM = 1e6;
 const SHORT_UNTIL = 1e300;
 const SHORT_POWER_UNTIL = 1e6;
