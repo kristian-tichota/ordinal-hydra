@@ -1,6 +1,7 @@
 import Decimal from "break_eternity.js";
 import { sound } from "../../audio/sound";
 import { ABILITY_CUES, type Cue } from "../../config";
+import { SOLO_LOOK } from "../../config/story";
 import { BLOW, HEADS, type Strength, strengthHtml } from "../../math/battle";
 import { numText } from "../../math/magnitude";
 import { type Term, cmp, nat, natSum } from "../../math/ordinal";
@@ -42,13 +43,6 @@ const QUIET_S = 0.07;
 const LOUD_RATE = 4;
 const CLIMB = 4;
 const LESSON_REST_S = 0.5;
-const SOLO_MID_S = 8;
-const SOLO_GROWTH = 1.45;
-const SOLO_FALL_GROWTH = 1.8;
-const SOLO_CLOSE_RATE = 1;
-const SOLO_FALL_S = 5;
-const SOLO_SLOW_ROWS = 4;
-const SOLO_SLOW_FALL = 2;
 
 /** Paces a solo duel across whole-run sweeps and single root-copy drops. */
 export class SoloPace {
@@ -79,22 +73,22 @@ export class SoloPace {
     if (this.fallActive) {
       plan.level = FULL;
       plan.most = 1;
-      if (this.fallBeats++ < SOLO_SLOW_FALL) return 1;
+      if (this.fallBeats++ < SOLO_LOOK.slowFall) return 1;
       if (this.fallFrom < 0) this.fallFrom = now;
       const left = runs === 1 ? plan.battle.ord[0].coef : 0;
-      const fallEnd = Math.min(endAt, this.fallFrom + SOLO_FALL_S);
-      this.fallPeak = Math.max(this.fallPeak, Math.min(this.fallPeak * SOLO_FALL_GROWTH, paceRate(left * SWEEP_BASE, Math.max(MIN_LEFT_S, fallEnd - now), Math.max(1, fallEnd - this.fallFrom))));
+      const fallEnd = Math.min(endAt, this.fallFrom + SOLO_LOOK.fallS);
+      this.fallPeak = Math.max(this.fallPeak, Math.min(this.fallPeak * SOLO_LOOK.fallGrowth, paceRate(left * SWEEP_BASE, Math.max(MIN_LEFT_S, fallEnd - now), Math.max(1, fallEnd - this.fallFrom))));
       return this.fallPeak;
     }
     if (!this.midActive || this.midDone) {
       plan.level = FULL;
-      return this.midDone ? SOLO_CLOSE_RATE : 1;
+      return this.midDone ? SOLO_LOOK.closeRate : 1;
     }
     plan.level = WHOLE;
-    if (this.midBeats++ < SOLO_SLOW_ROWS) return 1;
+    if (this.midBeats++ < SOLO_LOOK.slowRows) return 1;
     if (this.midFrom < 0) this.midFrom = now;
-    const end = Math.min(endAt, this.midFrom + SOLO_MID_S);
-    this.midPeak = Math.max(this.midPeak, Math.min(this.midPeak * SOLO_GROWTH, paceRate((runs - 1) * SWEEP_BASE, Math.max(MIN_LEFT_S, end - now), Math.max(1, end - this.midFrom))));
+    const end = Math.min(endAt, this.midFrom + SOLO_LOOK.midS);
+    this.midPeak = Math.max(this.midPeak, Math.min(this.midPeak * SOLO_LOOK.growth, paceRate((runs - 1) * SWEEP_BASE, Math.max(MIN_LEFT_S, end - now), Math.max(1, end - this.midFrom))));
     return this.midPeak;
   }
 }

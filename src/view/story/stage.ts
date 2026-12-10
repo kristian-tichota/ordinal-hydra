@@ -3,9 +3,9 @@ import { sound } from "../../audio/sound";
 import { ROLE, SOLARIZED, VIEW } from "../../config";
 import { type Aim, type HighlightStage, STORY_LOOK } from "../../config/story";
 import { copiesOf, dummyTerm, strike } from "../../game/dummy";
-import { standardHead } from "../../game/story";
-import { type Regrowth, type Strength, evaluate, prepare, strengthHtml } from "../../math/battle";
-import { type Hy, chainTo, maxLabel, ordOf, parse, termOf } from "../../math/cut";
+import { deathCount, nestsAt, readerHead, standardHead } from "../../game/story";
+import { type Regrowth, type Strength, strengthHtml } from "../../math/battle";
+import { type Hy, chainTo, parse } from "../../math/cut";
 import type { PNode } from "../../math/psi";
 import type { Box } from "../../ui/contract";
 import { WholeFade, reducedMotion } from "../anim";
@@ -337,6 +337,11 @@ export class HydraScene {
     return this.hydra !== null && this.cut(standardHead(this.hydra));
   }
 
+  /** Cuts the head a reader takes on an awaited cut, as `readerHead` picks it; false when none is allowed. */
+  cutReader(aim: Aim): boolean {
+    return this.hydra !== null && this.cut(readerHead(this.hydra, aim, this.markLeaf));
+  }
+
   /** Returns the hydra's ordinal as HTML. */
   ordinalHtml(): string {
     return this.hydra ? dummyTerm(this.hydra)[0] : "";
@@ -365,13 +370,7 @@ export class HydraScene {
 
   /** Returns the counter a hydra dies at from the current counter under the scene's law, or null when it cannot be evaluated. */
   protected deathCount(root: Hy): Strength | null {
-    const plain = maxLabel(root) === 0;
-    const f = { ord: plain ? ordOf(root) : [], term: plain ? null : termOf(root), label: "", n0: this.n, rawN0: this.n, regrowth: this.law, aspects: [], brood: 0, divisor: 1, canopy: false, pulse: false };
-    try {
-      return evaluate({}, prepare({}, f));
-    } catch {
-      return null;
-    }
+    return deathCount(root, this.n, this.law);
   }
 
   update(dt: number, pointerX: number, pointerY: number): void {
@@ -395,6 +394,7 @@ export class HydraScene {
     if (this.held && this.nest.left) this.handBack();
     const lx = this.cx + (pointerX - this.px) / this.zoom;
     const ly = this.cy + (pointerY - this.py) / this.zoom;
+    this.view.pace = STORY_LOOK.pace;
     this.view.update(dt, this.time, lx, ly);
     this.drawHighlight(dt);
   }
@@ -603,11 +603,8 @@ export class HydraScene {
 
   /** Hands the hydra to the endless nest when a lone one-head mark is cut past the drawn copies; false otherwise. */
   private nests(root: Hy, id: number): boolean {
-    if (this.n <= STORY_LOOK.cutCap || root.kids.length !== 1 || !this.mapped) return false;
-    const chain = chainTo(root, id);
-    const knot = chain?.[1];
-    const head = chain?.[2];
-    if (!chain || chain.length !== 3 || !knot || !head || head.label !== 1 || knot.label !== 0) return false;
+    if (!this.mapped || !nestsAt(root, this.n, id)) return false;
+    const [, knot, head] = chainTo(root, id) as [Hy, Hy, Hy];
     const fig = this.nest.figure;
     this.view.pose(fig);
     const at = (h: Hy): number => {

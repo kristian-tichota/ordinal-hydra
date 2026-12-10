@@ -1,7 +1,7 @@
 import { MILESTONES } from "../config";
-import { type Beat, STORY_LOOK, type StoryEntry, type StoryLaw } from "../config/story";
-import type { Regrowth } from "../math/battle";
-import { type Hy, parse, spec } from "../math/cut";
+import { type Aim, type Beat, STORY_LOOK, type StoryEntry, type StoryLaw } from "../config/story";
+import { type Regrowth, type Strength, evaluate, prepare } from "../math/battle";
+import { type Hy, chainTo, maxLabel, node, ordOf, parse, spec, termOf } from "../math/cut";
 import { strike } from "./dummy";
 import type { State } from "./state";
 
@@ -94,6 +94,147 @@ export function standardHead(root: Hy): number {
   return at === root ? -1 : at.id;
 }
 
+/** Returns the counter a hydra dies at from counter n under a law, or null when it cannot be evaluated. */
+export function deathCount(root: Hy, n: number, law: Regrowth): Strength | null {
+  const plain = maxLabel(root) === 0;
+  const f = { ord: plain ? ordOf(root) : [], term: plain ? null : termOf(root), label: "", n0: n, rawN0: n, regrowth: law, aspects: [], brood: 0, divisor: 1, canopy: false, pulse: false };
+  try {
+    return evaluate({}, prepare({}, f));
+  } catch {
+    return null;
+  }
+}
+
+/** Returns the hydra left when its unmarked branches fall, and the counter they die at; null when none can. */
+export function fallen(root: Hy, n: number, law: Regrowth): { root: Hy; strength: Strength; n: number } | null {
+  const plain = root.kids.filter((k) => maxLabel(k) === 0);
+  const s = plain.length > 0 ? deathCount(node(root.label, plain), n, law) : null;
+  if (!s) return null;
+  const big = s.kind !== "num" || !s.mag.lt(Number.MAX_SAFE_INTEGER);
+  return { root: node(root.label, root.kids.filter((k) => maxLabel(k) > 0), root.id), strength: s, n: big ? Infinity : s.mag.toNumber() };
+}
+
+/** Whether cutting head id starts the endless nest: a lone one-head index cut past the drawn copies. */
+export function nestsAt(root: Hy, n: number, id: number): boolean {
+  if (n <= STORY_LOOK.cutCap || root.kids.length !== 1) return false;
+  const chain = chainTo(root, id);
+  return chain !== null && chain.length === 3 && chain[2]!.label === 1 && chain[1]!.label === 0;
+}
+
+/** Returns the ids of a hydra's heads in drawing order. */
+export function headIds(root: Hy, out: number[] = []): number[] {
+  for (const k of root.kids) {
+    if (k.kids.length === 0) out.push(k.id);
+    else headIds(k, out);
+  }
+  return out;
+}
+
+/** Returns the head a reader takes on an awaited cut: the highlighted one if allowed, else the standard or last indexed head. */
+export function readerHead(root: Hy, aim: Aim, leaf: number | null): number {
+  const heads = headIds(root);
+  const ok = (id: number | undefined): boolean => id !== undefined && (aim === "any" || (chainTo(root, id)?.at(-1)?.label ?? 0) > 0);
+  const lit = leaf === null ? undefined : leaf === 0 ? heads.at(-1) : heads[leaf - 1];
+  if (ok(lit)) return lit!;
+  if (aim === "any") return standardHead(root);
+  for (let k = heads.length - 1; k >= 0; k--) if (ok(heads[k])) return heads[k]!;
+  return -1;
+}
+
+/** Returns the first beat of each step; a step runs from one reader pause to the next. */
+export function storySteps(e: StoryEntry): number[] {
+  const out = [0];
+  let answered = true;
+  e.beats.forEach((b, i) => {
+    let pause = false;
+    if (b.kind === "say") answered = false;
+    else if (b.kind === "break") pause = !answered;
+    else if (b.kind === "wait" && b.until !== "battle") pause = true;
+    if (!pause) return;
+    answered = true;
+    if (i + 1 < e.beats.length) out.push(i + 1);
+  });
+  return out;
+}
+
+/** Bespoke animation code a beat runs, beyond the standard directives over the game's renderer. */
+export type StoryModule = "battle" | "fall" | "nest" | "zoom";
+
+/** The scene as beats leave it, with reader cuts taken by `readerHead`. */
+export class SceneSim {
+  root: Hy | null = null;
+  n = 0;
+  counter = false;
+  law: StoryLaw = "n";
+  ordinal = false;
+  count = false;
+  battle: Beat | null = null;
+  private leaf: number | null = null;
+
+  /** Applies a beat; returns the bespoke module it runs, or null. */
+  apply(b: Beat): StoryModule | null {
+    switch (b.kind) {
+      case "hydra":
+        [this.root, this.battle, this.leaf] = [parse(b.spec), null, null];
+        return null;
+      case "law":
+        this.law = b.law;
+        return null;
+      case "counter":
+        [this.counter, this.n] = [b.n !== null, b.n ?? this.n];
+        return null;
+      case "ordinal":
+        this.ordinal = b.on;
+        return null;
+      case "count":
+        this.count = b.on;
+        return null;
+      case "highlight":
+        this.leaf = b.leaf;
+        return null;
+      case "battle":
+        this.battle = b;
+        return "battle";
+      case "cut": {
+        let out: StoryModule | null = null;
+        for (let k = 0; k < b.times; k++) out = this.cut(this.root ? standardHead(this.root) : -1) ?? out;
+        return out;
+      }
+      case "fall": {
+        const f = this.root && fallen(this.root, this.n, regrowthOf(this.law));
+        if (f) [this.root, this.n] = [f.root, f.n];
+        return "fall";
+      }
+      case "zoom":
+        return "zoom";
+      case "wait":
+        if (b.until === "battle") {
+          if (b.mark === null) [this.root, this.battle] = [parse(""), null];
+          return "battle";
+        }
+        return b.until === "cut" && this.root ? this.cut(readerHead(this.root, b.aim, this.leaf)) : null;
+      default:
+        return null;
+    }
+  }
+
+  private cut(id: number): StoryModule | null {
+    const root = this.root;
+    if (!root || id < 0) return null;
+    this.leaf = null;
+    if (nestsAt(root, this.n, id)) return "nest";
+    const hit = strike(root, Math.min(this.n, STORY_LOOK.cutCap), id, regrowthOf(this.law));
+    if (hit) [this.root, this.n] = [hit.hydra, hit.cut ? this.n : this.n + 1];
+    return null;
+  }
+}
+
+/** Returns the bespoke module each beat of an entry runs, or null. */
+export function storyModules(e: StoryEntry): (StoryModule | null)[] {
+  const sim = new SceneSim();
+  return e.beats.map((b) => sim.apply(b));
+}
+
 /** A tutorial segment that plays alone, and the hydra its first paragraph shows. */
 export interface Lesson {
   readonly entry: StoryEntry;
@@ -106,27 +247,12 @@ export function lessons(e: StoryEntry): Lesson[] {
 }
 
 function lesson(e: StoryEntry, from: number, to: number): Lesson {
-  const at: { root: Hy | null; n: number; counter: boolean; law: StoryLaw; ordinal: boolean; count: boolean; battle: Beat | null } = { root: null, n: 0, counter: false, law: "n", ordinal: false, count: false, battle: null };
-  const cutOnce = (): void => {
-    const hit = at.root && strike(at.root, Math.min(at.n, STORY_LOOK.cutCap), standardHead(at.root), regrowthOf(at.law));
-    if (hit) [at.root, at.n] = [hit.hydra, hit.cut ? at.n : at.n + 1];
-  };
-  const scene = (b: Beat): void => {
-    if (b.kind === "hydra") [at.root, at.battle] = [parse(b.spec), null];
-    else if (b.kind === "law") at.law = b.law;
-    else if (b.kind === "counter") [at.counter, at.n] = [b.n !== null, b.n ?? at.n];
-    else if (b.kind === "ordinal") at.ordinal = b.on;
-    else if (b.kind === "count") at.count = b.on;
-    else if (b.kind === "battle") at.battle = b;
-    else if (b.kind === "cut") for (let k = 0; k < b.times; k++) cutOnce();
-    else if (b.kind === "wait" && b.until === "battle" && b.mark === null) [at.root, at.battle] = [parse(""), null];
-    else if (b.kind === "wait" && b.until === "cut" && b.aim === "any") cutOnce();
-  };
-  for (let i = 0; i < from; i++) scene(e.beats[i]!);
+  const at = new SceneSim();
+  for (let i = 0; i < from; i++) at.apply(e.beats[i]!);
   const setup: Beat[] = [{ kind: "law", law: at.law }, { kind: "counter", n: at.n }, { kind: "ordinal", on: at.ordinal }, { kind: "count", on: at.count }];
   if (at.root) setup.unshift({ kind: "hydra", spec: spec(at.root) });
   if (!at.counter) setup.push({ kind: "counter", n: null });
   if (at.battle) setup.push(at.battle);
-  for (let i = from; i < to && e.beats[i]!.kind !== "say"; i++) scene(e.beats[i]!);
-  return { entry: { ...e, beats: [...setup, ...e.beats.slice(from, to)], lessons: [] }, spec: at.root ? spec(at.root) : "" };
+  for (let i = from; i < to && e.beats[i]!.kind !== "say"; i++) at.apply(e.beats[i]!);
+  return { entry: { ...e, beats: [...setup, ...e.beats.slice(from, to)], lessons: [], scenes: [], spans: [] }, spec: at.root ? spec(at.root) : "" };
 }

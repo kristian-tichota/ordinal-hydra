@@ -1,5 +1,6 @@
 import { Container } from "pixi.js";
 import { VIEW } from "../../config";
+import { NEST_LOOK } from "../../config/story";
 import type { Box } from "../../ui/contract";
 import { SpritePen } from "../duel/pen";
 import { SPROUT } from "../heads";
@@ -10,34 +11,10 @@ import { Palette } from "../palette";
 import type { HydraAtlas, Textures } from "../textures";
 
 const TAU = Math.PI * 2;
-const MAX_RATIO = 0.9;
 const AHEAD = 200;
 const TINY = 0.3;
-const FAR = 0.72;
-const FAR_LEVELS = 14;
 const PARTS = 96;
-/** Seconds before the second copy starts to grow, the share by which each later wait shrinks, and the seconds a copy takes to grow. */
-const GROW_S = 0.7;
-const GROW_QUICKEN = 0.86;
-const GROW_IN_S = 0.6;
-const CUT_S = 0.25;
-/** Seconds the nest takes to fold back into the body. */
-const LEAVE_S = 0.9;
-/** Seconds after the cut over which idle motion fades in. */
-const LIVE_S = 1.4;
-/** Levels measured for the fit, the box share kept free around the nest, and the seconds the camera takes to fit it. */
 const FIT_LEVELS = 60;
-const FIT_PAD = 0.06;
-const FIT_S = 2.5;
-/** Idle motion: breathing of the copy ratio, side branch sway, head turns, and blinks. */
-const BREATHE_R = 0.012;
-const BREATHE_A = 0.035;
-const BREATHE_F = 0.09;
-const TWIG_A = 0.06;
-const TWIG_F = 0.21;
-const LOOK_A = 0.12;
-const LOOK_F = 0.11;
-const BLINK_S = 0.13;
 const PHASE = 1.7;
 
 /** The copy that repeats, as the real hydra drew it at the cut: neck segments, knots, and heads in screen pixels, each tagged with its side branch (0 for the trunk). */
@@ -152,7 +129,7 @@ export class Nest {
     if (d < 1) return false;
     const zr = (mx * tx + my * ty) / d;
     const zi = (my * tx - mx * ty) / d;
-    const m = Math.max(1, Math.hypot(zr, zi) / MAX_RATIO);
+    const m = Math.max(1, Math.hypot(zr, zi) / NEST_LOOK.maxRatio);
     this.zr = zr / m;
     this.zi = zi / m;
     this.bodyX = f.x[0]!;
@@ -194,7 +171,7 @@ export class Nest {
 
   /** Whether the nest has folded back into the body. */
   get left(): boolean {
-    return this.leaving >= LEAVE_S;
+    return this.leaving >= NEST_LOOK.leaveS;
   }
 
   setTheme(dark: boolean): void {
@@ -204,7 +181,7 @@ export class Nest {
   update(dt: number): void {
     if (!this.shown) return;
     this.born += dt;
-    if (this.leaving >= 0) this.leaving = Math.min(LEAVE_S, this.leaving + dt);
+    if (this.leaving >= 0) this.leaving = Math.min(NEST_LOOK.leaveS, this.leaving + dt);
     this.draw();
   }
 
@@ -256,12 +233,12 @@ export class Nest {
       ai = ar * this.zi + ai * this.zr;
       ar = r;
     }
-    const w = b.w * (1 - 2 * FIT_PAD);
-    const h = b.h * (1 - 2 * FIT_PAD);
+    const w = b.w * (1 - 2 * NEST_LOOK.fitPad);
+    const h = b.h * (1 - 2 * NEST_LOOK.fitPad);
     const k = Math.min(1, w / (maxX - minX), h / (maxY - minY));
     this.fitK = k;
     this.fitX = b.x + b.w / 2 - k * (minX + maxX) / 2;
-    this.fitY = b.y + b.h * (1 - FIT_PAD) - k * maxY;
+    this.fitY = b.y + b.h * (1 - NEST_LOOK.fitPad) - k * maxY;
   }
 
   /** Records the trunk into the knot and every branch of the knot but the cut head. */
@@ -344,9 +321,9 @@ export class Nest {
   private draw(): void {
     const { pen, stamp: s } = this;
     const time = this.born;
-    const live = smooth(clamp01((time - CUT_S) / LIVE_S));
-    const br = 1 + live * BREATHE_R * Math.sin(TAU * BREATHE_F * time);
-    const ba = live * BREATHE_A * Math.sin(TAU * BREATHE_F * 0.7 * time + 1);
+    const live = smooth(clamp01((time - NEST_LOOK.cutS) / NEST_LOOK.liveS));
+    const br = 1 + live * NEST_LOOK.breatheR * Math.sin(TAU * NEST_LOOK.breatheF * time);
+    const ba = live * NEST_LOOK.breatheA * Math.sin(TAU * NEST_LOOK.breatheF * 0.7 * time + 1);
     const zr = br * (this.zr * Math.cos(ba) - this.zi * Math.sin(ba));
     const zi = br * (this.zr * Math.sin(ba) + this.zi * Math.cos(ba));
     const mod = Math.hypot(zr, zi);
@@ -359,8 +336,8 @@ export class Nest {
     this.fx = (nr * dr + ni * di) / dd;
     this.fy = (ni * dr - nr * di) / dd;
     const reach = Math.hypot(this.bodyX - this.fx, this.bodyY - this.fy) + this.bodyR;
-    const stay = this.leaving < 0 ? 1 : 1 - smoother(this.leaving / LEAVE_S);
-    this.fitting = smoother(clamp01(time / FIT_S)) * stay;
+    const stay = this.leaving < 0 ? 1 : 1 - smoother(this.leaving / NEST_LOOK.leaveS);
+    this.fitting = smoother(clamp01(time / NEST_LOOK.fitS)) * stay;
     const fk = 1 + (this.fitK - 1) * this.fitting;
     const last = this.levels(mod, arg, reach, stay, time);
     const bg = this.palette.bg;
@@ -374,7 +351,7 @@ export class Nest {
       this.hs = this.lvS[l]!;
       const g = this.lvG[l]!;
       const sz = scale * this.hs * fk;
-      const fade = FAR * clamp01(l / FAR_LEVELS);
+      const fade = NEST_LOOK.far * clamp01(l / NEST_LOOK.farLevels);
       for (let j = 0; j < s.cutFrom; j++) {
         this.sway(s.ss[j]!, l, live, time);
         this.put(s.sx0[j]!, s.sy0[j]!);
@@ -393,8 +370,8 @@ export class Nest {
         const a = this.sway(side, l, live, time);
         this.put(s.hx[j]!, s.hy[j]!);
         const key = l * 7 + j;
-        const face = s.hturn[j]! - arg * l - a + live * (LOOK_A * Math.sin(TAU * LOOK_F * time + key * 2.1) + SWAY_A[NEUTRAL]! * Math.sin(TAU * SWAY_F[NEUTRAL]! * time + key));
-        const shut = (time / VIEW.blinkEvery + ((key * 0.618) % 1)) % 1 < BLINK_S / VIEW.blinkEvery;
+        const face = s.hturn[j]! - arg * l - a + live * (NEST_LOOK.lookA * Math.sin(TAU * NEST_LOOK.lookF * time + key * 2.1) + SWAY_A[NEUTRAL]! * Math.sin(TAU * SWAY_F[NEUTRAL]! * time + key));
+        const shut = (time / VIEW.blinkEvery + ((key * 0.618) % 1)) % 1 < NEST_LOOK.blinkS / VIEW.blinkEvery;
         this.head(this.ox, this.oy, face, s.hsize[j]! * sz, s.hlx[j]! * sz, s.hly[j]! * sz, mix(s.htint[j]!, bg, fade), mix(s.heye[j]!, bg, fade), g, live > 0 && shut ? BLINK : s.hlook[j]!);
       }
       if (l === 0) this.cutHead(time, fk);
@@ -419,7 +396,7 @@ export class Nest {
     let hs = 1;
     for (let l = 0; l <= AHEAD; l++) {
       const scale = mod ** l;
-      const g = l === 0 ? 1 : smooth(clamp01((time - (GROW_S * (1 - GROW_QUICKEN ** (l - 1))) / (1 - GROW_QUICKEN)) / GROW_IN_S));
+      const g = l === 0 ? 1 : smooth(clamp01((time - (NEST_LOOK.growS * (1 - NEST_LOOK.growQuicken ** (l - 1))) / (1 - NEST_LOOK.growQuicken)) / NEST_LOOK.growInS));
       const own = g * stay;
       const c = scale * Math.cos(arg * l);
       const sn = scale * Math.sin(arg * l);
@@ -439,7 +416,7 @@ export class Nest {
 
   /** Draws the cut head, with its neck and index, retracting into the knot where the first copy grows. */
   private cutHead(time: number, fk: number): void {
-    const t = clamp01(time / CUT_S);
+    const t = clamp01(time / NEST_LOOK.cutS);
     if (t >= 1) return;
     const { pen, stamp: s } = this;
     const k = 1 - smooth(t);
@@ -481,7 +458,7 @@ export class Nest {
 
   /** Sets the sway of a side branch at a level as a rotation about the knot; returns its angle. */
   private sway(side: number, l: number, live: number, time: number): number {
-    const a = side === 0 ? 0 : live * TWIG_A * Math.sin(TAU * TWIG_F * time + l * PHASE + side * 2.3);
+    const a = side === 0 ? 0 : live * NEST_LOOK.twigA * Math.sin(TAU * NEST_LOOK.twigF * time + l * PHASE + side * 2.3);
     this.rc = Math.cos(a);
     this.rs = Math.sin(a);
     return a;

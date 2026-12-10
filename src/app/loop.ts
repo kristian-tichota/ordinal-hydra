@@ -1,4 +1,4 @@
-import type { Application, Ticker } from "pixi.js";
+import { Application, type Ticker } from "pixi.js";
 import { VIEW } from "../config";
 import { canComplete } from "../game/actions";
 import { arenaOpen, wornMask } from "../game/arena";
@@ -38,6 +38,31 @@ interface Scene {
   fx: Fx;
   perf: PerfGraph;
   pointer: Pointer;
+}
+
+/** Creates the Pixi application on the stage element; null, with a note shown, when WebGL is missing. */
+export async function createApp(): Promise<Application | null> {
+  const app = new Application();
+  const host = document.getElementById("stage")!;
+  try {
+    await app.init({
+      resizeTo: window,
+      antialias: true,
+      autoDensity: true,
+      resolution: Math.min(window.devicePixelRatio || 1, 2),
+      backgroundAlpha: 0,
+      powerPreference: "high-performance",
+      preference: ["webgl"],
+    });
+  } catch {
+    const note = document.createElement("p");
+    note.className = "no-webgl";
+    note.textContent = "Ordinal Hydra needs WebGL. Turn on hardware acceleration or WebGL in the browser settings, then reload.";
+    host.append(note);
+    return null;
+  }
+  host.appendChild(app.canvas);
+  return app;
 }
 
 /** Runs the fixed-rate simulation, hydra rebuilds, interface updates, and autosave every frame; returns the pace. */

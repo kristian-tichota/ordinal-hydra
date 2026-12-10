@@ -1,7 +1,6 @@
-import { Application } from "pixi.js";
 import { Controller } from "./app/controller";
 import { bindInput } from "./app/input";
-import { startLoop } from "./app/loop";
+import { createApp, startLoop } from "./app/loop";
 import { settleLaurels } from "./game/arena";
 import { STORY } from "./config/story";
 import { endStory, opening } from "./game/story";
@@ -31,25 +30,8 @@ async function boot(): Promise<void> {
   settleLaurels(s);
   const before = holdings(s);
   const away = offline(s, Date.now());
-  const app = new Application();
-  try {
-    await app.init({
-      resizeTo: window,
-      antialias: true,
-      autoDensity: true,
-      resolution: Math.min(window.devicePixelRatio || 1, 2),
-      backgroundAlpha: 0,
-      powerPreference: "high-performance",
-      preference: ["webgl"],
-    });
-  } catch {
-    const note = document.createElement("p");
-    note.className = "no-webgl";
-    note.textContent = "Ordinal Hydra needs WebGL. Turn on hardware acceleration or WebGL in the browser settings, then reload.";
-    document.getElementById("stage")!.append(note);
-    return;
-  }
-  document.getElementById("stage")!.appendChild(app.canvas);
+  const app = await createApp();
+  if (!app) return;
 
   const tex = createTextures();
   const view = new HydraView(tex);
