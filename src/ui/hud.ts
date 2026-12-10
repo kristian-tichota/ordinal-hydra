@@ -7,8 +7,8 @@ import { apples } from "../game/tree";
 import type { OmegaNum } from "../math/hyper";
 import { numText } from "../math/magnitude";
 import { h, put, replay, setClass, setHtml, setHtmlOf, setShown, setText, setTitle } from "./dom";
-import { ICON, appleCost, challengeName, challengeSvg, duration, fmt, laurelCost, omegaChallengeSvg, speedHtml, times } from "./format";
-import { begun, counterHtml, eta, nextGoal, progress, slowCounter, targetHtml } from "./status";
+import { ICON, appleCost, challengeName, challengeSvg, checkHtml, duration, fmt, laurelCost, omegaChallengeSvg, speedHtml, times } from "./format";
+import { MET_HINT, begun, counterHtml, eta, nextGoal, progress, slowCounter, targetHtml } from "./status";
 import { TAB } from "./tabs";
 
 const MIN_FIT = 0.4;
@@ -35,7 +35,6 @@ const verseChipHtml = (x: OmegaNum): string => ICON.incrementy + fmt(x);
 const etaText = (sec: number): string => `≈ ${duration(sec)}`;
 const meterHtml = (rate: number): string => `${fmt(rate)} OP/s`;
 const bestHtml = (best: number): string => `best ${fmt(best)}`;
-const metHtml = (met: number): string => `${ICON.check}${fmt(met)}`;
 
 /** Lists the clock's factors other than 1, for the clock chip's hint. */
 function clockHint(s: State): string {
@@ -214,7 +213,8 @@ function goalMetric(): { root: HTMLElement; update(s: State): void } {
   const root = h("div", "metric");
   const goalLine = h("div", "line");
   const goalName = h("span");
-  const met = h("span", "met");
+  const met = h("span", "boost-met");
+  met.title = MET_HINT;
   const target = h("span", "label strong");
   const until = h("span");
   const bar = h("div", "bar");
@@ -267,7 +267,7 @@ function goalMetric(): { root: HTMLElement; update(s: State): void } {
       setShown(met, !!goal?.met);
       if (goal) {
         setText(goalName, goal.name);
-        if (goal.met) setHtmlOf(met, goal.met, metHtml);
+        if (goal.met) setHtmlOf(met, goal.met, checkHtml);
         if (showTarget) updateTarget(s, goal.cost);
         if (timed || reached) setHtml(until, timed ? etaText(Math.ceil(time)) : "✓");
         if (showBar) setFill(progress(s, goal.cost, goal.start));

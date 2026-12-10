@@ -1,6 +1,6 @@
 import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
-import { CORE } from "../../src/config";
+import { CORE, OMEGA } from "../../src/config";
 import { slowCounterOpen } from "../../src/game/playground";
 import { boostCost, challengeGoal } from "../../src/game/rules";
 import { type State, deserialize, fresh, serialize } from "../../src/game/state";
@@ -9,7 +9,7 @@ import { bigText, setNotation } from "../../src/math/magnitude";
 import { BHO, MARKS, PSI_START, PSI_UNIT, markValue, psiTerm } from "../../src/math/psi";
 import { slowTerm } from "../../src/math/slow";
 import { diagHtml } from "../../src/ui/controls";
-import { begun, counterHtml, eta, incrementyReady, nextGoal, progress, slowCounter, targetHtml } from "../../src/ui/status";
+import { begun, boostStages, counterHtml, eta, incrementyReady, nextGoal, progress, slowCounter, targetHtml } from "../../src/ui/status";
 
 function state(patch: Partial<State>): State {
   return Object.assign(fresh(), patch);
@@ -34,7 +34,9 @@ describe("next goal", () => {
     expect(nextGoal(two)).toEqual({ name: "Factor Boost", cost: markValue(9), start: markValue(8), met: 2 });
     expect(progress(two, markValue(9), markValue(8))).toBeCloseTo(Math.log(1.5) / Math.log(markValue(9) / markValue(8)), 9);
     expect(nextGoal(b(4, markValue(8) * 1.5, false))).toEqual({ name: "Factor Boost", cost: boostCost(two) });
-    expect(nextGoal({ ...two, challenge: 2 })?.met).toBeUndefined();
+    expect(boostStages({ ...two, challenge: 2 })).toBe(0);
+    expect(nextGoal({ ...two, omega: { ...two.omega, active: OMEGA.pairChallenge } })).toEqual({ name: "Factor Boost", cost: boostCost(two) });
+    expect(nextGoal(b(23, markValue(26)))).toEqual({ name: "Factor Boost", cost: BHO, start: markValue(26), met: 1 });
     expect(nextGoal(b(22, BHO))).toEqual({ name: "Factor Boost", cost: BHO, met: 3 });
     expect(nextGoal(b(30, Infinity))).toEqual({ name: "Factor Boost", cost: boostCost(b(30, 0)) });
   });

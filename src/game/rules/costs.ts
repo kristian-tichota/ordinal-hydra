@@ -69,7 +69,7 @@ export function boostCost(s: State): number {
   return s.boosts >= LIFTED_BOOSTS ? ordCap(s) : BHO;
 }
 
-/** Returns the OP a bulk Factor Boost needs for the given 0-based stage, Infinity past the last. */
+/** Returns the OP for a 0-based bulk Factor Boost stage, Infinity past the last. */
 export function boostStageCost(s: State, stage: number): number {
   if (stage === 0) return boostCost(s);
   const mark = s.boosts + 3 + stage;

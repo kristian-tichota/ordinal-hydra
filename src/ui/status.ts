@@ -12,6 +12,8 @@ import { PSI_START, PSI_UNIT, psiHtml, psiTerm, verseTerm } from "../math/psi";
 import { slowTerm } from "../math/slow";
 import { challengeName, duration, fmt } from "./format";
 
+export const MET_HINT = "Factor Boost marks met";
+
 export interface Goal {
   name: string;
   cost: number;
@@ -40,7 +42,7 @@ export function nextGoal(s: State): Goal | null {
   return Number.isFinite(next) ? { name: "Factor Boost", cost: next, start, met } : { name: "Factor Boost", cost: start, met };
 }
 
-/** Returns the bulk Factor Boost stages a press meets, 0 unless a boost is ready and can bulk. */
+/** Returns the bulk stages a Factor Boost press meets, 0 when it cannot bulk. */
 export function boostStages(s: State): number {
   return canBoost(s) && Number.isFinite(boostStageCost(s, 1)) ? boostBulk(s) : 0;
 }
@@ -85,7 +87,7 @@ export function counterHtml(s: State, shown: number): [string, string] {
   return [`${f}<sub>${toHtml(ordinal, 4)}</sub>(${b})${eq}`, `${f}<sub>${toHtml(ordinal, 2, 2)}</sub>(${b})${eq}`];
 }
 
-/** Returns log-scale progress toward cost in [0, 1], from start when given, counting pending Markup OP. */
+/** Returns log-scale progress toward cost in [0, 1] from start, counting pending Markup OP. */
 export function progress(s: State, cost: number, start = 0): number {
   const have = s.op + (canMarkup(s) && s.op < CORE.overflowOp ? markupGain(s) : 0);
   if (have >= cost) return 1;
