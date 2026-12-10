@@ -36,6 +36,12 @@ Feature: Ordinal loop
     Then a Factor Boost grants Boosters for upgrades and Challenges
     And an unlock upgrade opens once the Boosters earned, spent or not, reach its mark
 
+  Scenario: Challenge 8 keeps Tier 2 autobuyers
+    Given bought Max All and Markup autobuyers
+    When the player enters Challenge 8
+    Then other paid Booster upgrades are refunded while the bought autobuyers stay active
+    And idle Markup does not reset decrementy in Challenge 8
+
   Scenario: Bulk Factor Boost stages
     Given bulk boosting is on and a Factor Boost is ready
     Then the goal line and the Boosters tab show the Factor Boost marks already met
