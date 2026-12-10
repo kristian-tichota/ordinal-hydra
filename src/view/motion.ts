@@ -13,8 +13,9 @@ const BEND_W = 7;
 const LEN_W = 9;
 const RETRACT_W = 14;
 const FUSE_W = 6;
-const SLIDE_W = 8;
+const SLIDE_W = 9;
 const LAND = 0.3;
+const FUSE_MAX = 2.1;
 const QUEUE_LAG = 0.45;
 const LAG_W = 4;
 const SPROUT_GONE = 0.02;
@@ -78,8 +79,9 @@ export class Motion {
       const s = slots.order[n];
       if (state[s] !== LIVE) continue;
       const p = parent[s];
-      settle(radius, growth, s, restRadius[s], GROW_W, step);
-      settle(width, vwidth, s, thickness[s], GROW_W, step);
+      const radBoost = recede[s] > 0 && restRadius[s] > 0.5 && radius[s] > restRadius[s] * 1.5 ? 1 + Math.min(2.5, (radius[s] / restRadius[s] - 1.5) * 0.5) : 1;
+      settle(radius, growth, s, restRadius[s], GROW_W * radBoost, step);
+      settle(width, vwidth, s, thickness[s], GROW_W * radBoost, step);
       settle(lag, vlag, s, recede[s], LAG_W, step);
       this.stepSprout(slots, s, step);
       if (p < 0) {
@@ -105,7 +107,8 @@ export class Motion {
       const stiff = 1 + BRISK_GAIN * brisk[s];
       settle(bend, vbend, s, goal, BEND_W * stiff, step);
       const reachGoal = restLen[s] * mod.lenScale * (isHead ? 1 + reach[s] : 1);
-      settle(len, vlen, s, reachGoal, LEN_W * stiff, step);
+      const lenBoost = recede[s] > 0 && reachGoal > 1 && len[s] > reachGoal * 1.5 ? 1 + Math.min(2.5, (len[s] / reachGoal - 1.5) * 0.5) : 1;
+      settle(len, vlen, s, reachGoal, LEN_W * stiff * lenBoost, step);
       const a = turn[p] + bend[s] + waveTurn(wave - QUEUE_LAG * lag[s], depth[s], restSeg[s], swayGain);
       turn[s] = a;
       x[s] = x[p] + len[s] * Math.sin(a);
@@ -148,22 +151,26 @@ export class Motion {
         fusing[s] = 0;
       }
       const fuse = fusing[s] === 1;
-      settle(radius, growth, s, 0, fuse ? FUSE_W : SHRINK_W, step);
       if (p < 0) {
+        settle(radius, growth, s, 0, fuse ? FUSE_W : SHRINK_W, step);
         x[s] = 0;
         y[s] = 0;
         turn[s] = 0;
         continue;
       }
       const fuseRoot = fuse && state[p] === LIVE;
+      settle(radius, growth, s, 0, fuseRoot ? FUSE_W : SHRINK_W, step);
       if (fuseRoot) {
         let t = into[s];
         let tk = intoKey[s];
+        const maxD = depth[s] + (slots.leaf[s] ? 1 : 0);
         for (let hops = 0; hops < 8 && t >= 0 && state[t] === DYING && key[t] === tk && into[t] >= 0; hops++) {
+          const u = into[t];
+          if (u < 0 || state[u] === FREE || key[u] !== intoKey[t] || depth[u] > maxD) break;
           tk = intoKey[t];
-          t = into[t];
+          t = u;
         }
-        if (t >= 0 && state[t] !== FREE && key[t] === tk) {
+        if (t >= 0 && state[t] !== FREE && key[t] === tk && depth[t] <= maxD) {
           into[s] = t;
           intoKey[s] = tk;
           fuseX[s] = x[t];
@@ -176,14 +183,15 @@ export class Motion {
       if (fuseRoot) {
         const fx = fuseX[s] - x[p];
         const fy = fuseY[s] - y[p];
-        reachGoal = Math.sqrt(fx * fx + fy * fy);
-        if (reachGoal > CONVERGE) goal = Math.atan2(fx, -fy) - turn[p];
+        const raw = Math.sqrt(fx * fx + fy * fy);
+        reachGoal = Math.min(raw, Math.max(len[s], slots.restLen[s] * FUSE_MAX));
+        if (raw > CONVERGE) goal = Math.atan2(fx, -fy) - turn[p];
       } else if (fuse) {
         goal = bend[s];
       }
       bend[s] = goal + wrap(bend[s] - goal);
       settle(bend, vbend, s, goal, BEND_W, step);
-      settle(len, vlen, s, reachGoal, fuse ? LEN_W : RETRACT_W, step);
+      settle(len, vlen, s, reachGoal, fuseRoot ? LEN_W : RETRACT_W, step);
       const fade = Math.min(1, Math.max(0, radius[s]) / Math.max(1e-3, deathRadius[s]));
       const a = turn[p] + bend[s] + waveTurn(wave, depth[s], restSeg[s], this.calm * fade);
       turn[s] = a;
@@ -192,9 +200,9 @@ export class Motion {
     }
   }
 
-  /** Slides a merging joint onto its partner, then shrinks it; false once the partner is freed. */
+  /** Slides a merging joint onto its partner in joint space, then shrinks it; false once the partner is freed. */
   private stepMerge(slots: Slots, s: number, p: number, step: number): boolean {
-    const { state, key, into, intoKey, fusing, fuseX, fuseY, slide, vslide, x, y, radius, growth, bend, vbend, len, vlen, turn } = slots;
+    const { state, parent, key, into, intoKey, fusing, fuseX, fuseY, slide, vslide, x, y, radius, growth, width, vwidth, bend, vbend, len, vlen, turn } = slots;
     let t = into[s];
     let tk = intoKey[s];
     if (t < 0 || state[t] === FREE || key[t] !== tk) return false;
@@ -205,28 +213,43 @@ export class Motion {
       t = u;
     }
     if (state[t] === DYING && fusing[t] === 1) return false;
+    const pt = parent[t];
+    if (pt >= 0 && state[pt] === FREE) return false;
+    const tAng = turn[t] - (pt >= 0 ? turn[pt] : 0);
     if (t !== into[s]) {
-      fuseX[s] = x[s] - x[t];
-      fuseY[s] = y[s] - y[t];
+      fuseX[s] = wrap(turn[s] - turn[p] - tAng);
+      fuseY[s] = len[s] - len[t];
       slide[s] = 1;
       vslide[s] = 0;
     }
     into[s] = t;
     intoKey[s] = tk;
-    settle(slide, vslide, s, 0, SLIDE_W, step);
-    x[s] = x[t] + slide[s] * fuseX[s];
-    y[s] = y[t] + slide[s] * fuseY[s];
-    const dx = x[s] - x[p];
-    const dy = y[s] - y[p];
-    len[s] = Math.sqrt(dx * dx + dy * dy);
-    if (len[s] > 1e-3) turn[s] = Math.atan2(dx, -dy);
-    bend[s] = turn[s] - turn[p];
+    const pMerge = state[p] === DYING && fusing[p] >= MERGE;
+    if (pMerge) {
+      slide[s] = slide[p];
+      vslide[s] = vslide[p];
+    } else {
+      settle(slide, vslide, s, 0, SLIDE_W, step);
+    }
+    const locAng = tAng + slide[s] * fuseX[s];
+    turn[s] = turn[p] + locAng;
+    bend[s] = locAng;
+    len[s] = Math.max(0, len[t] + slide[s] * fuseY[s]);
+    x[s] = x[p] + len[s] * Math.sin(turn[s]);
+    y[s] = y[p] - len[s] * Math.cos(turn[s]);
     vlen[s] = 0;
     vbend[s] = 0;
+    settle(width, vwidth, s, width[t], GROW_W, step);
+    const dx = x[s] - x[t];
+    const dy = y[s] - y[t];
     const near = Math.max(CONVERGE, LAND * radius[t]);
-    if (slide[s] * slide[s] * (fuseX[s] * fuseX[s] + fuseY[s] * fuseY[s]) <= near * near) fusing[s] = LANDED;
+    if (pMerge) {
+      if (fusing[p] === LANDED) fusing[s] = LANDED;
+    } else if (slide[s] <= 0.04 && dx * dx + dy * dy <= near * near) {
+      fusing[s] = LANDED;
+    }
     if (fusing[s] === LANDED) settle(radius, growth, s, 0, SHRINK_W, step);
-    else growth[s] = 0;
+    else settle(radius, growth, s, radius[t], GROW_W, step);
     return true;
   }
 

@@ -329,4 +329,64 @@ describe("fold merges", () => {
     expect(totals.length).toBeGreaterThan(0);
     for (const n of totals) expect([6, 7, 8, 9]).toContain(n);
   });
+
+  it("caps fusing depth so dying branches do not shoot out to deep tips", () => {
+    const DEEP_BEFORE: Node[] = [
+      [0, 10, -80, -100, 2],
+      [1, 11, -80, -200],
+      [2, 12, -80, -300],
+      [3, 13, -80, -400],
+      [0, 20, 80, -100],
+      [5, 21, 80, -190],
+    ];
+    const DEEP_AFTER: Node[] = [
+      [0, 10, -80, -100, 3],
+      [1, 11, -80, -200],
+      [2, 12, -80, -300],
+      [3, 13, -80, -400],
+    ];
+    const { buf, slots, step, slot } = setup(DEEP_BEFORE);
+    fill(buf, DEEP_AFTER);
+    slots.match(buf, true);
+    const dyingKnot = slot(20, DYING);
+    expect(slots.into[dyingKnot]).toBe(slot(10));
+    let maxLen = 0;
+    step(40, () => {
+      if (slots.state[dyingKnot] === DYING) maxLen = Math.max(maxLen, slots.len[dyingKnot]);
+    });
+    expect(maxLen).toBeLessThan(200);
+  });
+
+  it("keeps merging children attached in joint space when a front swings and shrinks", () => {
+    const WIDE: Node[] = [
+      [0, 10, 150, -80],
+      [1, 11, 270, -140],
+      [1, 12, 230, -190],
+      [0, 20, -150, -80, 1, 1],
+      [4, 21, -270, -140],
+      [4, 22, -230, -190],
+    ];
+    const CENTERED: Node[] = [
+      [0, 10, 0, -90, 2],
+      [1, 11, -30, -170],
+      [1, 12, 30, -170],
+    ];
+    const { buf, slots, step, slot } = setup(WIDE);
+    fill(buf, CENTERED);
+    slots.match(buf, true);
+    const leaving = [20, 21, 22].map((k) => slot(k, DYING));
+    let maxChildLen = 0;
+    let parentVanishedEarly = false;
+    step(66, () => {
+      if (slots.state[leaving[0]] === DYING && slots.radius[leaving[0]] < 0.5 && slots.state[leaving[1]] === DYING && slots.radius[leaving[1]] > 4) {
+        parentVanishedEarly = true;
+      }
+      for (const c of [leaving[1], leaving[2]]) {
+        if (slots.state[c] === DYING) maxChildLen = Math.max(maxChildLen, Math.hypot(slots.x[c] - slots.x[leaving[0]], slots.y[c] - slots.y[leaving[0]]));
+      }
+    });
+    expect(parentVanishedEarly).toBe(false);
+    expect(maxChildLen).toBeLessThan(150);
+    for (const s of leaving) expect(slots.state[s]).toBe(FREE);
+  });
 });

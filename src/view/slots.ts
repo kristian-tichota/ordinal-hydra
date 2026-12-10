@@ -66,7 +66,7 @@ export class Slots {
   readonly into = new Int16Array(SLOTS).fill(-1);
   readonly intoKey = new Int32Array(SLOTS);
   readonly fusing = new Uint8Array(SLOTS);
-  /** Where a fusing slot heads, or a merging slot's start offset from its partner. */
+  /** Where a fusing slot heads, or a merging slot's start angle and length offset from its partner. */
   readonly fuseX = new Float32Array(SLOTS);
   readonly fuseY = new Float32Array(SLOTS);
   /** How much of its start offset a merging slot keeps, and its rate. */
@@ -95,6 +95,7 @@ export class Slots {
   private readonly targetNew = new Uint8Array(SLOTS);
   private readonly tip = new Int16Array(VIEW.maxNodes);
   private readonly candTip = new Int16Array(VIEW.maxNodes);
+  private readonly candRoot = new Int16Array(VIEW.maxNodes);
   private readonly candParent = new Int16Array(VIEW.maxNodes);
   private readonly candFresh = new Uint8Array(VIEW.maxNodes);
   private readonly targetAt = new Uint32Array(SLOTS);
@@ -194,7 +195,7 @@ export class Slots {
 
   /** Marks new or grown nodes and fronts of new queued copies as targets; returns their count. */
   private collectTargets(buf: TreeBuf, stamp: number): number {
-    const { parent, born, targetAt, tip, candTip, candParent, candFresh } = this;
+    const { parent, born, targetAt, tip, candTip, candRoot, candParent, candFresh } = this;
     for (let i = 0; i < buf.count; i++) tip[i] = i;
     for (let i = buf.count - 1; i > 0; i--) tip[buf.parent[i]] = tip[i];
     let cands = 0;
@@ -207,6 +208,7 @@ export class Slots {
       if (t < 0 || (at !== i ? born[t] === stamp : fresh ? this.twins.cloned[t] === stamp : this.grew[t] !== stamp || this.twins.absorbed[t] === stamp || this.stub[t] === 1) || born[parent[t]] === stamp) continue;
       const end = this.slotOf[tip[at]] < 0 ? t : this.slotOf[tip[at]];
       candParent[cands] = parent[t];
+      candRoot[cands] = t;
       candTip[cands] = end;
       candFresh[cands] = fresh ? 1 : 0;
       cands++;
@@ -222,9 +224,9 @@ export class Slots {
     return cands;
   }
 
-  /** Aims each removed node at the nearest target tip; queued copies and a stub's children retract. */
+  /** Aims each removed node at the nearest target within one ring; queued copies and a stub's children retract. */
   private aimDying(stamp: number, cands: number): void {
-    const { parent, died, targetAt, into, fusing, x, y, restX, restY, candTip, candParent, candFresh } = this;
+    const { parent, depth, leaf, died, targetAt, into, fusing, x, y, restX, restY, candTip, candRoot, candParent, candFresh } = this;
     for (let s = 0; s < SLOTS; s++) {
       if (died[s] !== stamp || fusing[s] >= MERGE) continue;
       into[s] = -1;
@@ -235,6 +237,7 @@ export class Slots {
       while (a >= 0 && targetAt[a] !== stamp) a = parent[a];
       if (a < 0) continue;
       const wantFresh = this.targetNew[a] === 1;
+      const maxD = depth[s] + (leaf[s] ? 1 : 0);
       let best = -1;
       let bestD2 = Infinity;
       for (let k = 0; k < cands; k++) {
@@ -242,7 +245,9 @@ export class Slots {
         let u = candParent[k];
         while (u >= 0 && u !== a) u = parent[u];
         if (u !== a) continue;
-        const end = candTip[k];
+        let end = candTip[k];
+        const root = candRoot[k];
+        while (end !== root && depth[end] > maxD && parent[end] >= 0) end = parent[end];
         const dx = restX[end] - x[s];
         const dy = restY[end] - y[s];
         const d2 = dx * dx + dy * dy;
@@ -274,7 +279,7 @@ export class Slots {
 
   /** Starts each new node where the removed nodes fusing into it gather. */
   private startFresh(buf: TreeBuf, stamp: number): void {
-    const { parent, born, died, into, x, y, restLen, tip } = this;
+    const { parent, depth, born, died, into, x, y, restLen } = this;
     for (let i = 1; i < buf.count; i++) {
       const t = this.slotOf[i];
       const pt = t < 0 ? -1 : parent[t];
@@ -282,9 +287,12 @@ export class Slots {
       let n = 0;
       let cx = 0;
       let cy = 0;
-      const end = this.slotOf[tip[i]];
+      const dt = depth[t];
       for (let s = 0; s < SLOTS; s++) {
-        if (died[s] !== stamp || (into[s] !== t && into[s] !== end)) continue;
+        if (died[s] !== stamp || into[s] < 0) continue;
+        let u = into[s];
+        while (u !== t && depth[u] > dt && parent[u] >= 0) u = parent[u];
+        if (u !== t) continue;
         n++;
         cx += x[s];
         cy += y[s];
