@@ -2,48 +2,25 @@
 
 ![The hydra of ω^(ω^(ω^(ω^ω+1)+ω²)·2+ω^(ω²+ω))+ω^(ω^(ω+1))+ω^ω·2+3](docs/ui/hydra.svg)
 
-Ordinal Hydra is an incremental game about ordinals. The ordinal grows as a Kirby–Paris hydra, and the main game follows Ordinal Markup from the first Markup through Collapse, the Singularity, and Omega Challenges to the Incrementyverse. Side tabs add an Arena with duels against opponents from Greek myth, hand-cut hydra puzzles, an upgrade tree, a Playground, and a training Dummy.
+Ordinal Hydra is an incremental game about ordinals, drawn as a Kirby–Paris hydra. Its main game follows Ordinal Markup.
 
 Play it at <https://kristian-tichota.github.io/ordinal-hydra/>. Progress saves in the browser.
 
-## Commands
+## Development
 
 | Command | Effect |
 | --- | --- |
-| `./run.sh` | Builds the game and opens it in the browser. |
 | `npm install` | Installs the dependencies. |
 | `npm run dev` | Starts the development server. |
+| `./run.sh` | Builds the game and opens it in the browser. |
 | `npm run build` | Type-checks and builds the game into `dist`. |
 | `npm run check` | Type-checks and runs the unit tests. |
 | `npm run gate` | Replays the pinned bot runs and compares their results. |
 | `npm run sim` | Runs the headless pacing bot and prints its timeline. |
 | `npm run perf` | Measures frame times of the built game in headless Chromium. |
+| `npm run scenes` | Opens the scene maker for story scenes. |
 
-Every push to `main` runs the tests and publishes the build to GitHub Pages.
-
-## Controls
-
-Every action has an on-screen button. A click on the hydra performs a Successor.
-
-| Key | Action |
-| --- | --- |
-| `Space` | Successor |
-| `F` | Maximize |
-| `Enter` | Markup |
-| `M` | Max All |
-| `S` | Factor Shift |
-| `B` | Factor Boost |
-| `C` | Collapse |
-| `R` | Refund Booster upgrades |
-| `I` | Incrementy |
-| `D` | Repeat the last duel |
-| `Esc` | Skip a duel or leave a puzzle |
-| `Z` | Undo a cut |
-| `T` | Switch between the light and dark theme |
-| `1`–`9` | Open the visible tab at that position |
-| `F3` | Toggle the frame-time graph |
-
-Holding a tab pins it.
+`main` is the released game; every push to it runs the tests and publishes the build to GitHub Pages. `dev` holds the stage after the Incrementyverse, which is in development. `hydra.debug()` in the browser console opens the debug tools.
 
 ## Credits
 
