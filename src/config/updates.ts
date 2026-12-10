@@ -1,6 +1,16 @@
 /** Released versions, newest first, each with its date and short notes. */
 export const UPDATES: readonly { readonly version: string; readonly date: string; readonly notes: readonly string[] }[] = [
   {
+    version: "0.9",
+    date: "10 Dec 2026",
+    notes: [
+      "Hydra: merging copies slide onto each other instead of flying upward",
+      "Hydra: crowded copies recede behind the front copy, which shows their exact count",
+      "Hydra: heads merge into the larger branch, which swells as its count rises",
+      "Hydra: smoother, more natural growth overall",
+    ],
+  },
+  {
     version: "0.7",
     date: "10 Dec 2026",
     notes: ["Settings: past ψ(Ω) the header can count with the slow-growing G instead of the Hardy H"],
