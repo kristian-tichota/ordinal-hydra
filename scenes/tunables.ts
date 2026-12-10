@@ -57,7 +57,7 @@ export const GROUPS: readonly KnobGroup[] = [
     knobs: [
       k("NEST_LOOK", "maxRatio", "Largest copy size ratio", "×", 0.5, 0.98, 0.01),
       k("NEST_LOOK", "growS", "Wait before the second copy", "s", 0.1, 3, 0.05),
-      k("NEST_LOOK", "growQuicken", "Each later wait", "×", 0.5, 1, 0.01),
+      k("NEST_LOOK", "growQuicken", "Each later wait", "×", 0.5, 0.98, 0.01),
       k("NEST_LOOK", "growInS", "Copy growth time", "s", 0.1, 3, 0.05),
       k("NEST_LOOK", "cutS", "Cut head retract time", "s", 0.05, 2, 0.05),
       k("NEST_LOOK", "leaveS", "Fold-back time", "s", 0.2, 4, 0.05),

@@ -397,6 +397,15 @@ export class App extends Workspace {
     renderTop(this, this.where, this.saveState);
   }
 
+  override dirty(): boolean {
+    return super.dirty() || this.inspector.drafting();
+  }
+
+  override async save(): Promise<void> {
+    if (this.inspector.drafting()) return void alert("Not saved: text typed in this panel is not applied yet. Apply or cancel the story-file text, or fix the field marked in red, first.");
+    return super.save();
+  }
+
   reloadFrame(): void {
     this.frame.contentWindow?.location.reload();
   }

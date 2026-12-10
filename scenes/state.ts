@@ -180,15 +180,27 @@ export abstract class Workspace {
     return Object.entries(this.notes).flatMap(([k, n]) => (k.startsWith(`${scene}@`) ? [[k.slice(scene.length + 1), n] as [string, Note]] : []));
   }
 
+  /** Moves one note to another key unless a note is already there. */
+  moveNote(from: string, to: string): void {
+    const n = this.notes[from];
+    if (!n || from === to || this.notes[to]) return;
+    this.notes[to] = n;
+    delete this.notes[from];
+    this.saveNotes(from);
+    this.saveNotes(to);
+  }
+
   /** Moves a scene's notes and seen mark to a new scene key. */
   moveScene(from: string, to: string): void {
     if (from === to) return;
     for (const k of Object.keys(this.notes)) {
       if (k !== from && !k.startsWith(`${from}@`)) continue;
-      this.notes[to + k.slice(from.length)] = this.notes[k]!;
+      const target = to + k.slice(from.length);
+      const was = this.notes[target];
+      this.notes[target] = was ? { ...was, text: `${was.text}\n${this.notes[k]!.text}` } : this.notes[k]!;
       delete this.notes[k];
       this.saveNotes(k);
-      this.saveNotes(to + k.slice(from.length));
+      this.saveNotes(target);
     }
     delete this.seen[from];
     this.saveSeen(from);
@@ -217,7 +229,9 @@ export abstract class Workspace {
     return server.patch(map, values, keepalive).then(
       () => true,
       () => {
-        toast(map === "notes" ? "Notes were not saved" : "Seen marks were not saved");
+        for (const k of Object.keys(values)) due.add(k);
+        toast(map === "notes" ? "Notes were not saved; retrying" : "Seen marks were not saved; retrying");
+        if (!keepalive) setTimeout(() => void this.flush(map), 3000);
         return false;
       },
     );
