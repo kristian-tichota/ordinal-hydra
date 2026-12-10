@@ -1,5 +1,5 @@
 import { Container, type Sprite } from "pixi.js";
-import { ROLE, SOLARIZED } from "../../config";
+import { OPPONENTS, ROLE, SOLARIZED, opponentSigns } from "../../config";
 import { SOLO_LOOK } from "../../config/story";
 import type { Ui } from "../../ui/contract";
 import { clamp01, mix, smooth } from "../num";
@@ -23,7 +23,10 @@ const FIT_W = 620;
 const FIT_PAD = 20;
 const TOKEN = 22;
 const TOKEN_INSET = 46;
+/** Pixels between the discs of a combined opponent's signs. */
+const TOKEN_GAP = 4;
 const GLYPH = 1.45;
+const MOST_SIGNS = Math.max(...OPPONENTS.map((o) => opponentSigns(o).length));
 export const TONES = 5;
 const LESSON_FLOOR = 110;
 const LESSON_PAD = 12;
@@ -65,8 +68,11 @@ export class DuelStage {
   private readonly neckTones = new Uint32Array(TONES);
   private readonly headTones = new Uint32Array(TONES);
   protected readonly token = new Container();
-  protected readonly disc: Sprite;
-  protected readonly glyph: Sprite;
+  /** A disc and a sign per rule of the opponent, side by side. */
+  protected readonly discs: Sprite[] = [];
+  protected readonly glyphs: Sprite[] = [];
+  /** Rule signs the token shows. */
+  protected signs = 1;
   protected readonly muster = new Muster();
   private readonly tracer: Tracer;
   /** Figures that a change runs between, and a spare for the change in flight. */
@@ -119,8 +125,10 @@ export class DuelStage {
   ) {
     this.pen = new SpritePen(tex, view.headShapes);
     this.tracer = new Tracer((role, fade, depth) => this.pen.ink(role, fade, depth));
-    this.disc = centered(tex.disc, this.token);
-    this.glyph = centered(tex.emblems[0], this.token);
+    for (let i = 0; i < MOST_SIGNS; i++) {
+      this.discs.push(centered(tex.disc, this.token));
+      this.glyphs.push(centered(tex.emblems.standard, this.token));
+    }
     this.layer.addChild(this.pen.layer, this.token);
     this.layer.visible = false;
     parent.addChild(this.layer);
@@ -128,7 +136,7 @@ export class DuelStage {
 
   setTheme(dark: boolean): void {
     this.dark = dark;
-    this.glyph.tint = dark ? SOLARIZED.base03 : SOLARIZED.base3;
+    for (const g of this.glyphs) g.tint = dark ? SOLARIZED.base03 : SOLARIZED.base3;
     this.paint();
   }
 
@@ -197,9 +205,15 @@ export class DuelStage {
     this.goalS = scale;
     this.goalX = v.x + v.w / 2 - (this.solo ? 0 : ((minX + maxX) / 2) * scale);
     this.goalY = top + h - pad - maxY * scale;
-    this.token.position.set(v.x + v.w - TOKEN_INSET, top + TOKEN_INSET);
-    this.disc.scale.set(TOKEN / DISC_RADIUS);
-    this.glyph.scale.set((TOKEN * GLYPH) / EMBLEM_SIZE);
+    const step = 2 * TOKEN + TOKEN_GAP;
+    this.token.position.set(v.x + v.w - TOKEN_INSET - ((this.signs - 1) * step) / 2, top + TOKEN_INSET);
+    for (let i = 0; i < MOST_SIGNS; i++) {
+      const x = (i - (this.signs - 1) / 2) * step;
+      this.discs[i].position.set(x, 0);
+      this.discs[i].scale.set(TOKEN / DISC_RADIUS);
+      this.glyphs[i].position.set(x, 0);
+      this.glyphs[i].scale.set((TOKEN * GLYPH) / EMBLEM_SIZE);
+    }
     if (this.shift === IN && (this.goalX !== this.aimX || this.goalY !== this.aimY || this.goalS !== this.aimS)) this.aim();
   }
 

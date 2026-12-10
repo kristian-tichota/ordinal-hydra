@@ -53,9 +53,9 @@ export interface AspectSpec {
 }
 
 export const ASPECTS: readonly AspectSpec[] = [
-  { id: "hydria", name: "+1 per cut", text: "Any head: counter\u00a0+1; regrowth ÷ 2, rounded\u00a0down", glyph: "hydria", cost: 3, gate: { shifts: 3 }, lesson: lesson("w^2+1", 2, 3, { aspect: "hydria" }) },
-  { id: "spire", name: "One root neck", text: "Whole hydra on one root neck; counter drops to\u00a01 at start", glyph: "spire", cost: 5, gate: { shifts: 2 }, lesson: lesson("2", 2, 3, { aspect: "spire" }) },
-  { id: "aegis", name: "Largest first", text: "Largest root neck first, root heads last", glyph: "shield", cost: 5, gate: { shifts: 4 }, lesson: lesson("w^2+w+1", 2, 3, { aspect: "aegis" }) },
+  { id: "hydria", name: "+1 per cut", text: "Any head: counter\u00a0+1; regrowth ÷ 2, rounded\u00a0down", glyph: "perCut", cost: 3, gate: { shifts: 3 }, lesson: lesson("w^2+1", 2, 3, { aspect: "hydria" }) },
+  { id: "spire", name: "One root neck", text: "Whole hydra on one root neck; counter drops to\u00a01 at start", glyph: "oneNeck", cost: 5, gate: { shifts: 2 }, lesson: lesson("2", 2, 3, { aspect: "spire" }) },
+  { id: "aegis", name: "Largest first", text: "Largest root neck first, root heads last", glyph: "largest", cost: 5, gate: { shifts: 4 }, lesson: lesson("w^2+w+1", 2, 3, { aspect: "aegis" }) },
 ];
 
 export const REST_MS = 15000;
@@ -97,7 +97,7 @@ export const PERKS: Record<PerkId, { name: string; text: string }> = {
   eta: { name: "Time to goal", text: "Time to the next Factor Shift or Factor Boost" },
   headStart: { name: "Keep autoclickers", text: "Factor Shift keeps 1 Successor and 1 Maximize autoclicker" },
   markupMeter: { name: "OP/s meter", text: "OP/s of the run and its best" },
-  autoMarkup: { name: "Auto Markup", text: "Below 1e265 OP: Markup every 5 s if it doubles OP" },
+  autoMarkup: { name: "Early Auto Markup", text: "Below 1e265 OP: Markup every 5 s if it doubles OP" },
   autoShift: { name: "Auto Factor Shift", text: "Factor Shift when affordable" },
   challengeTarget: { name: "Challenge goal ordinals", text: "Challenge goals as ordinals" },
 };
@@ -148,7 +148,8 @@ export interface TierSpec {
 export interface OpponentSpec {
   id: Style;
   name: string;
-  glyph: EmblemId;
+  /** Sign of its rule; absent for an opponent that combines rules, which shows the signs of its parts. */
+  glyph?: EmblemId;
   /** Rule text; an opponent with rules and no text combines the rules of others. */
   text?: string;
   rules: Rules;
@@ -165,7 +166,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
   {
     id: "heracles",
     name: "Standard",
-    glyph: "club",
+    glyph: "standard",
     rules: {},
     gate: {},
     lesson: lesson("w^2+w+1", 2, 3),
@@ -180,7 +181,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
   {
     id: "orpheus",
     name: "Drop to 1",
-    glyph: "note",
+    glyph: "drop",
     text: "Counter drops to\u00a01 at start and after each original root head or root neck",
     rules: { lull: true },
     gate: { markups: 1 },
@@ -194,7 +195,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
   {
     id: "iolaus",
     name: "Root neck +1",
-    glyph: "flame",
+    glyph: "rootNeck",
     text: "Head directly on a root neck: counter\u00a0+1, neck\u00a0×\u00a01",
     rules: { torch: true },
     gate: { shifts: 2 },
@@ -208,7 +209,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
   {
     id: "medea",
     name: "Costly regrowth",
-    glyph: "drop",
+    glyph: "costly",
     text: "Counter −⅓ regrowth, rounded\u00a0up; 0\u00a0ends\u00a0duel",
     rules: { blood: true },
     gate: { shifts: 4 },
@@ -221,7 +222,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
   {
     id: "apollo",
     name: "Largest first",
-    glyph: "arrow",
+    glyph: "largest",
     text: "Largest root neck first, root heads last",
     rules: { volley: true },
     gate: { shifts: 2 },
@@ -234,7 +235,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
   {
     id: "nemesis",
     name: "Divided regrowth",
-    glyph: "scales",
+    glyph: "divided",
     text: "Regrowth ÷ start counter (before\u00a0drops), rounded\u00a0down",
     rules: { hubris: true },
     gate: { shifts: 3 },
@@ -244,7 +245,6 @@ export const OPPONENTS: readonly OpponentSpec[] = [
   {
     id: "hermes",
     name: "Drop to 1 + Divided regrowth",
-    glyph: "caduceus",
     rules: { lull: true, hubris: true },
     gate: { shifts: 5 },
     tiers: [
@@ -255,7 +255,6 @@ export const OPPONENTS: readonly OpponentSpec[] = [
   {
     id: "philoctetes",
     name: "Costly regrowth + Largest first",
-    glyph: "bow",
     rules: { blood: true, volley: true },
     gate: { shifts: 5 },
     tiers: [
@@ -264,3 +263,13 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     ],
   },
 ];
+
+const ruleIds = (rules: Rules): RuleId[] => (Object.keys(rules) as RuleId[]).filter((r) => rules[r]);
+
+/** Rule signs of each opponent, in the order of OPPONENTS: its own, or those of the opponents whose rules it combines. */
+const SIGNS: readonly (readonly EmblemId[])[] = OPPONENTS.map((o) =>
+  o.glyph ? [o.glyph] : OPPONENTS.flatMap((p) => (p.glyph && ruleIds(p.rules).length > 0 && ruleIds(p.rules).every((r) => o.rules[r]) ? [p.glyph] : [])),
+);
+
+/** Returns the rule signs an opponent shows: one, or one per part of a combined opponent. */
+export const opponentSigns = (spec: OpponentSpec): readonly EmblemId[] => SIGNS[OPPONENTS.indexOf(spec)] ?? [];

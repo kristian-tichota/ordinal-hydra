@@ -13,9 +13,9 @@ const AEGIS = 2;
 const SHOW_W = 9;
 const BLOBS = VIEW.headCap;
 const HELD = 21;
-const HELD_AT = 1.02;
+/** Gap between the body and the worn sign, in sign sizes. */
+const HELD_GAP = 0.55;
 const HELD_DROP = 0.42;
-const LEAN = 0.42;
 const SWAY = 0.07;
 const BAND = 5;
 const BAND_GAP = 7;
@@ -29,7 +29,7 @@ const WRAP_SPAN = 0.3;
 const WRAP_TAPER = 0.6;
 const GLIDE_W = 14;
 
-/** Draws the worn charms: Hydria water, the held Spire, and the Aegis over bare heads. */
+/** Draws the worn modifiers: water for +1 per cut, the One root neck sign, and the Largest first band over bare heads. */
 export class Charms {
   readonly layer = new Container();
   private readonly blobs: Sprite[] = [];
@@ -69,7 +69,7 @@ export class Charms {
     this.wrap.visible = false;
     this.layer.addChild(this.wrap);
     for (let i = 0; i < BLOBS; i++) this.blobs.push(centered(tex.disc, this.layer));
-    this.spire = centered(tex.charms[SPIRE], this.layer);
+    this.spire = centered(tex.emblems[ASPECTS[SPIRE].glyph], this.layer);
     this.spire.tint = ROLE.hydra;
   }
 
@@ -113,12 +113,12 @@ export class Charms {
     for (; k < BLOBS; k++) this.blobs[k].visible = false;
   }
 
-  /** Places a held charm at one side of the body, leaning outward. */
+  /** Places a worn sign upright beside one side of the body, swaying gently. */
   private hold(sprite: Sprite, i: number, side: number, r: number, time: number): void {
     const grown = this.shown[i];
     sprite.visible = grown > 0.02;
-    sprite.position.set(side * r * HELD_AT, r * HELD_DROP);
-    sprite.rotation = side * LEAN + SWAY * Math.sin(time * 1.3);
+    sprite.position.set(side * (r + HELD * HELD_GAP), r * HELD_DROP);
+    sprite.rotation = SWAY * Math.sin(time * 1.3);
     sprite.scale.set((HELD * grown) / EMBLEM_SIZE);
   }
 

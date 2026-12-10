@@ -2,7 +2,7 @@
 
 The Arena runs duels on a copy of the current hydra without modifying main-game state, and its rewards raise the main game speed. During Challenges and Omega Challenges the Arena tab stays; duels, purchases, dialing, and refunds MUST remain blocked, earned perks remain active, and each perk can be switched on or off. The Arena points line states that the Arena is closed. Each duel fights for the opponent's lowest unreached goal, paying Arena points or Trophies once when the duel animation ends. The game MUST NOT display a pre-duel count preview or mathematical formulas in Arena text. Every name states what its rule does (counter, regrowth, root head, root neck), without imagery.
 
-The Duels sub-tab lists the abilities and the opponents. An opponent's name is its rule; a combined opponent joins the names of its parts ("Drop to 1 + Divided regrowth"). A row shows the name, record, next goal ("Score ≥ …") with its prize, and, when they apply, the size limit (a bolt with bound and base) and the "Extra rules" that join the goal. It shows no rule text, no tooltip that repeats a name, no effective regrowth, and no starting counter. Rows list open goals first, then gated goals, then finished opponents. Regrowth steps and laws form one pick group in which exactly one option is marked; the next step or start counter rank shows its price, or its gate while that is unmet. A lost duel ends on a dimmed score. A refund is announced with its Arena points and the cooldown it causes. The main display fades while a duel or lesson runs.
+The Duels sub-tab lists the abilities and the opponents. An opponent's name is its rule; a combined opponent joins the names of its parts ("Drop to 1 + Divided regrowth"). A row shows its rule signs, name, record, and the "Extra rules" that join the goal (signs titled with their names) beside the Duel button, and below them the next goal ("Score ≥ …") with its prize and, when it applies, the size limit (its sign with bound and base). A row is at most two lines and truncates no text. It shows no rule text, no tooltip that repeats a name, no effective regrowth, and no starting counter. Rows list open goals first, then gated goals, then finished opponents. Regrowth steps and laws form one pick group in which exactly one option is marked; the next step or start counter rank shows its price, or its gate while that is unmet. A lost duel ends on a dimmed score. A refund is announced with its Arena points and the cooldown it causes. The main display fades while a duel or lesson runs.
 
 ## Rules and Lessons
 
@@ -29,11 +29,11 @@ A battle starts from state `(α, n)`. Cutting a bare root head adds 1 to `n`; cu
 | Drop to 1 + Divided regrowth | `lull`, `hubris` | Both rules |
 | Costly regrowth + Largest first | `blood`, `volley` | Both rules |
 
-A regrowth of zero copies removes the cut neck with its subtree; a duel that ends at 0 keeps the score reached before the fatal cut. Opponent emblems keep their glyphs.
+A regrowth of zero copies removes the cut neck with its subtree; a duel that ends at 0 keeps the score reached before the fatal cut. Each rule has one math sign (`EMBLEM_GLYPHS`): Standard ○, Drop to 1 ↓1, Root neck +1 ×0, Costly regrowth −, Largest first descending bars, Divided regrowth ÷, +1 per cut +1, One root neck (1), size limit ≤. A combined opponent has no sign of its own and shows the signs of its parts side by side. "Largest first" is one rule for the opponent and the modifier, so the Rules sub-tab shows it once, marked "Opponent and modifier".
 
 ## Size Limits
 
-Every goal belongs to one of four shared weight classes (internal ids). The limit is the largest hydra written in the class base below the bound; a duel against a hydra above the limit, and every duel on the `ψ` scale, uses the limit with the class base as its counter. The row then shows a bolt with the bound and base ("< ω^ω, base 6"), titled "Size limit".
+Every goal belongs to one of four shared weight classes (internal ids). The limit is the largest hydra written in the class base below the bound; a duel against a hydra above the limit, and every duel on the `ψ` scale, uses the limit with the class base as its counter. The row then shows the size limit sign with the bound and base ("below ω^ω, base 6"), titled "Size limit".
 
 | Class | Base | Bound | Limit |
 | --- | --- | --- | --- |
@@ -44,11 +44,11 @@ Every goal belongs to one of four shared weight classes (internal ids). The limi
 
 ## Goals and Extra Rules
 
-All 20 goals open before the first Factor Boost. Each ladder first teaches its opponent's rules, then goals bring extra rules: the rules of other opponents join the duel, and the row names them with their tokens. A goal MAY require main progress beyond its opponent's gate. Standard's ladder follows the hydra's growth and pays no Arena points after its first goal. Goals within a class and rule set increase, remain clean powers or hierarchy milestones, and stay winnable on maximized hydras around the shift where they open.
+All 20 goals open before the first Factor Boost. Each ladder first teaches its opponent's rules, then goals bring extra rules: the rules of other opponents join the duel, and the row shows their signs. A goal MAY require main progress beyond its opponent's gate. Standard's ladder follows the hydra's growth and pays no Arena points after its first goal. Goals within a class and rule set increase, remain clean powers or hierarchy milestones, and stay winnable on maximized hydras around the shift where they open.
 
 ## Currencies
 
 - **Arena points** (19 in total) buy Arena abilities, each gated by main-game progress. The abilities cost 35 Arena points, so abilities are swapped between goals and the order of open goals follows from build costs.
-- **Trophies** (162 in total) buy Tree leaves, which raise game speed from `0.2×` real time (`tree.md`). Perks unlock at specific goals and toggle independently in the Perks sub-tab; Auto Markup and Auto Factor Shift also toggle in the Automation menu. Perks: Hold to repeat, Successor maximizes, Goal ordinal, Progress bar, Time to goal, Keep autoclickers, OP/s meter, Auto Markup, Auto Factor Shift, Challenge goal ordinals.
+- **Trophies** (162 in total) buy Tree leaves, which raise game speed from `0.2×` real time (`tree.md`). Perks unlock at specific goals and toggle independently in the Perks sub-tab; Early Auto Markup (below 1e265 OP only, unlike Ordinal Markup's Markup autobuyer) and Auto Factor Shift also toggle in the Automation menu. Perks: Hold to repeat, Successor maximizes, Goal ordinal, Progress bar, Time to goal, Keep autoclickers, OP/s meter, Early Auto Markup, Auto Factor Shift, Challenge goal ordinals.
 - A losing duel starts a 15 s cooldown on that opponent, doubling to at most 30 s on consecutive losses; a win clears it. Refunding any ability returns Arena points immediately and puts all opponents on a 15 s cooldown. Saves from before version 8 restart the Arena and free the tree.
 - Save keys keep the old ids (`laurels`, `apples`, `lemmas`, opponent and Aspect ids).

@@ -198,10 +198,10 @@ export function puzzleOverlay(game: Game): PuzzleOverlay {
       setShown(note, (spec.note ?? 0) > 0);
       setShown(freeze, (spec.freeze ?? 0) > 0);
       setShown(next, won && hasNext);
-      setHtml(brand, toolHtml("flame", "No regrowth", pos.brand));
-      setHtml(drain, toolHtml("drop", "Label −1", pos.drain));
-      setHtml(note, toolHtml("note", "Bank", pos.note));
-      setHtml(freeze, toolHtml("arrow", "Freeze", pos.freeze));
+      setHtml(brand, toolHtml("rootNeck", "No regrowth", pos.brand));
+      setHtml(drain, toolHtml("label", "Label −1", pos.drain));
+      setHtml(note, toolHtml("drop", "Bank", pos.note));
+      setHtml(freeze, toolHtml("freeze", "Freeze", pos.freeze));
       setPicked(brand, run.weapon === "brand");
       setPicked(drain, run.weapon === "drain");
       setOff(brand, pos.brand === 0 || !playing);

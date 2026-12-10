@@ -1,6 +1,6 @@
 import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
-import { ASPECTS, BROOD, CLASSES, type ClassId, GIFT, LAWS, OPPONENTS, REFUND_REST_MS, REGROWTH, REST_CAP_MS, REST_MS, SAVE_VERSION, STEADY, type Style } from "../../src/config";
+import { ASPECTS, BROOD, CLASSES, type ClassId, GIFT, LAWS, OPPONENTS, REFUND_REST_MS, REGROWTH, REST_CAP_MS, REST_MS, SAVE_VERSION, STEADY, type Style, opponentSigns } from "../../src/config";
 import {
   activeGiftMode,
   applesEarned,
@@ -119,13 +119,18 @@ describe("arena", () => {
     expect([totalLaurels, totalApples, abilityCost]).toEqual([19, 162, 35]);
   });
 
-  it("gives every opponent a hint, or hinted single-rule opponents that cover its rules", () => {
-    const owners = new Map(OPPONENTS.filter((o) => o.text && Object.keys(o.rules).length === 1).map((o) => [Object.keys(o.rules)[0], o.id]));
+  it("gives every opponent a hint, or hinted single-rule opponents that cover its rules and lend their signs", () => {
+    const owners = new Map(OPPONENTS.filter((o) => o.text && Object.keys(o.rules).length === 1).map((o) => [Object.keys(o.rules)[0], o]));
     for (const o of OPPONENTS) {
       const rules = Object.keys(o.rules);
-      if (o.text || rules.length === 0) continue;
+      if (o.text || rules.length === 0) {
+        expect(opponentSigns(o)).toEqual([o.glyph]);
+        continue;
+      }
       expect(rules.length).toBeGreaterThan(1);
       for (const r of rules) expect(owners.has(r)).toBe(true);
+      expect(o.glyph).toBeUndefined();
+      expect([...opponentSigns(o)].sort()).toEqual(rules.map((r) => owners.get(r)!.glyph).sort());
     }
   });
 

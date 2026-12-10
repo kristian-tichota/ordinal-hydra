@@ -1,6 +1,6 @@
 import Decimal from "break_eternity.js";
 import type { Container } from "pixi.js";
-import { ABILITY_CUES, OPPONENTS, type OpponentSpec, PERKS, ROLE, type RuleId, VIEW } from "../../config";
+import { ABILITY_CUES, type OpponentSpec, PERKS, ROLE, type RuleId, VIEW, opponentSigns } from "../../config";
 import { type DuelResult, goalStrength, opponent } from "../../game/arena";
 import { type Battle, cmpStrength, seek } from "../../math/battle";
 import { numText } from "../../math/magnitude";
@@ -159,8 +159,14 @@ export class DuelShow extends DuelBeats {
       fronds.rest(this.intro);
     }
     fronds.poise();
-    this.disc.tint = this.tint;
-    this.glyph.texture = this.tex.emblems[OPPONENTS.indexOf(spec)];
+    const signs = opponentSigns(spec);
+    this.signs = signs.length;
+    for (let i = 0; i < this.discs.length; i++) {
+      const sign = signs[i];
+      this.discs[i].visible = this.glyphs[i].visible = sign !== undefined;
+      this.discs[i].tint = this.tint;
+      if (sign) this.glyphs[i].texture = this.tex.emblems[sign];
+    }
     this.token.visible = !this.solo && (!lesson || spec.text !== undefined);
     this.tokenPulse = 0;
     this.token.scale.set(1);
