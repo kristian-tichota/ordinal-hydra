@@ -79,7 +79,7 @@ export abstract class Proposing extends Workspace {
     const result = await this.applyBoth(entry.file, (text, a) => {
       const c = a.entries.find((x) => x.id === p.entry)?.scenes.find((x) => x.id === p.scene);
       return c ? this.substitute(text, c, p) : null;
-    });
+    }, true, "the adopted proposal");
     if (result === "refused") return;
     this.preview = null;
     if (result === "saved") {
@@ -125,7 +125,7 @@ export abstract class Proposing extends Workspace {
     const result = await this.applyBoth(e.file, (text, a) => {
       const scene = a.entries.find((x) => x.id === e.id)?.scenes.find((x) => x.id === c.id);
       return scene ? settle(text, scene.lines[0], scene.title, on, scene.implicit) : null;
-    }, false);
+    }, false, "the settled mark");
     if (result === "saved") toast(on ? `“${c.title}” settled` : `“${c.title}” reopened`);
     else if (result === "unsaved") toast("Marked in the editor; Save keeps the mark");
     if (result !== "refused") await this.follow(e, c, e.scenes.indexOf(c));
@@ -144,7 +144,7 @@ export abstract class Proposing extends Workspace {
     const result = await this.applyBoth(e.file, (text, a) => {
       const scene = a.entries.find((x) => x.id === e.id)?.scenes.find((x) => x.id === c.id);
       return scene ? rename(text, scene.lines[0], title, scene.implicit) : null;
-    }, false);
+    }, false, "the rename");
     if (result === "refused") return false;
     if (result === "unsaved") toast("Renamed in the editor; Save keeps the name");
     await this.follow(e, c, j);

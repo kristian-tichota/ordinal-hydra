@@ -51,7 +51,7 @@ export function orphanNotes(app: App, pane: HTMLElement, e: EntryInfo, c: SceneI
   for (const k of Object.keys(app.notes)) {
     const scene = k.split("@")[0]!;
     const [entry = "", id = ""] = scene.split("/");
-    if ((entry === e.id && !ids.has(id)) || !entries.has(entry)) scenes.add(scene);
+    if ((entry === e.id && !ids.has(id)) || (!entries.has(entry) && app.broken.length === 0)) scenes.add(scene);
   }
   for (const old of scenes) {
     const text = [app.note(old), ...app.stepNotes(old).map(([, n]) => `${n.step ?? "?"}: ${n.text}`)].filter(Boolean).join("\n");

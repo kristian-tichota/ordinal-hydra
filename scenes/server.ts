@@ -371,7 +371,7 @@ export default function scenes(): Plugin {
     hotUpdate: {
       order: "post",
       handler(options) {
-        if (!options.file.startsWith(`${data()}/`) && !own.has(options.file)) return;
+        if (!options.file.startsWith(`${data()}/`) && !own.has(options.file) && !Object.values(STORY_FILES).some((rel) => at(rel) === normalizePath(options.file))) return;
         for (const mod of options.modules) this.environment.moduleGraph.invalidateModule(mod);
         return [];
       },

@@ -22,6 +22,8 @@ Standard steps use only the directives over the game's hydra renderer. Programma
 - Text fields change wording only; text with blank lines, directives, or headings stays unsaved in the field until moved into "Edit story-file text". Save refuses while such text waits and names its scenes. Unsaved text whose place in the story changed shows with Copy and Discard. A chip or an edit that breaks the manuscript is refused or shown as an error, and the preview keeps the last valid version.
 - Renaming a scene, toggling its settled mark, and adopting a proposal save at once and clear Ctrl+Z for that file, as does a change made on disk. Adopting over unsaved edits in the scene asks first and replaces them.
 - While a field of the panel has focus, the panel stays on its scene, even when the preview moves on.
+- Ctrl+Z names each edit it takes back and stops once at an action it cannot take back: a saved mark, a rename, an adoption, or parameter changes.
+- A change of a story file on disk updates open tool pages without a reload and replays the preview only when the playing entry changed; a game page from `npm run dev` needs a reload to show it.
 - Save writes `src/config/story.md` and `src/config/story.local.md`. A change made on disk merges into the unsaved edits scene by scene; for a scene changed on both sides the version here stays, and Save names those scenes and asks before it overwrites the disk version. A save that meets a newer disk version merges it first and asks to save again.
 
 ## Local Data

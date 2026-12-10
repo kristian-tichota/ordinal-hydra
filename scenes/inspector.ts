@@ -331,7 +331,7 @@ export class Inspector {
       draftId = null;
       id = t.dataset["key"] = found;
       this.typed = true;
-      app.edit(e.file, splice(app.work[e.file] ?? "", range, lines), id);
+      app.edit(e.file, splice(app.work[e.file] ?? "", range, lines), id, `${e.title} ${e.scenes.indexOf(c) + 1}`);
       this.typed = false;
       held = lines.map((l) => l.trim()).join("\n");
       const after = this.anchorAt(e, id);
@@ -413,7 +413,7 @@ export class Inspector {
           return false;
         }
         done = true;
-        this.app.edit(e.file, text);
+        this.app.edit(e.file, text, "", `${e.title}, the instruction “${v || plain}”`);
         return true;
       };
       input.addEventListener("keydown", (ev) => {
@@ -467,7 +467,7 @@ export class Inspector {
       if (errors.length > 0) return say(errors.map(readable).join("\n"));
       close();
       if (text === app.work[e.file]) this.render(true);
-      else app.edit(e.file, text);
+      else app.edit(e.file, text, "", `${e.title} ${e.scenes.indexOf(c) + 1}, its story-file text`);
       app.seek();
     };
     const cancel = (): void => {
