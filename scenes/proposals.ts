@@ -86,6 +86,11 @@ export abstract class Proposing extends Workspace {
       this.proposals = this.proposals.filter((x) => proposalKey(x) !== proposalKey(p));
       const c = this.analysis.entries.find((x) => x.id === p.entry)?.scenes.find((x) => x.id === p.scene);
       if (c) this.markSeen(entry, c);
+      else {
+        await this.follow(entry, scene, entry.scenes.indexOf(scene));
+        const now = this.analysis.entries.find((x) => x.id === p.entry)?.scenes[entry.scenes.indexOf(scene)];
+        if (now) this.markSeen(entry, now);
+      }
       toast(`Adopted “${p.name}”`);
     } else toast("Adopted in the editor; Save keeps it");
     this.render();
@@ -106,15 +111,12 @@ export abstract class Proposing extends Workspace {
     this.proposals = await server.proposals();
   }
 
-  /** Moves notes and proposals of a scene whose id changed; marks it seen when asked. */
-  private async follow(e: EntryInfo, c: SceneInfo, j: number, seen: boolean): Promise<void> {
+  /** Moves notes, seen mark, and proposals of a scene whose heading changed. */
+  private async follow(e: EntryInfo, c: SceneInfo, j: number): Promise<void> {
     const now = this.analysis.entries.find((x) => x.id === e.id)?.scenes[j];
     if (!now) return;
-    if (now.id !== c.id) {
-      this.moveScene(this.sceneKey(e, c), this.sceneKey(e, now));
-      await this.moveProposals(e.id, c.id, now.id);
-    }
-    if (seen) this.markSeen(e, now);
+    this.moveScene(this.sceneKey(e, c), this.sceneKey(e, now), `### ${now.title}`);
+    if (now.id !== c.id) await this.moveProposals(e.id, c.id, now.id);
     this.render();
   }
 
@@ -122,10 +124,10 @@ export abstract class Proposing extends Workspace {
     const result = await this.applyBoth(e.file, (text, a) => {
       const scene = a.entries.find((x) => x.id === e.id)?.scenes.find((x) => x.id === c.id);
       return scene ? settle(text, scene.lines[0], scene.title, on, scene.implicit) : null;
-    });
+    }, false);
     if (result === "saved") toast(on ? `“${c.title}” settled` : `“${c.title}” reopened`);
     else if (result === "unsaved") toast("Marked in the editor; Save keeps the mark");
-    if (result !== "refused") await this.follow(e, c, e.scenes.indexOf(c), false);
+    if (result !== "refused") await this.follow(e, c, e.scenes.indexOf(c));
   }
 
   /** Renames a scene and saves the heading; false when refused. */
@@ -140,10 +142,10 @@ export abstract class Proposing extends Workspace {
     const result = await this.applyBoth(e.file, (text, a) => {
       const scene = a.entries.find((x) => x.id === e.id)?.scenes.find((x) => x.id === c.id);
       return scene ? rename(text, scene.lines[0], title, scene.implicit) : null;
-    });
+    }, false);
     if (result === "refused") return false;
     if (result === "unsaved") toast("Renamed in the editor; Save keeps the name");
-    await this.follow(e, c, j, true);
+    await this.follow(e, c, j);
     return true;
   }
 }

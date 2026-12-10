@@ -4,7 +4,7 @@
 
 ## Layout
 
-- The list on the left shows each story entry and its named scenes (`### Name` lines, `docs/game/story.md`). A green tick marks a settled scene; a click on the circle toggles it and saves only that mark. A diamond marks programmatic scenes, a blue dot a scene whose saved text changed since it was last marked seen, a blue number its proposals. L folds the list into scene numbers.
+- The list on the left shows each story entry and its named scenes (`### Name` lines, `docs/game/story.md`). A green tick marks a settled scene; a click on the circle toggles it and saves only that mark. A diamond marks programmatic scenes, a blue dot a scene whose saved text changed since it was last marked seen, a pencil its notes, a blue number its proposals. L folds the list into scene numbers.
 - The preview in the middle is the game's own story player in a frame, sized like the tool window and scaled to fit. F shows it at full size.
 - The bar below the preview steps through the entry. A step runs from one reader pause to the next; "Intro 8.3" is step 3 of scene 8, and the address bar keeps it.
 - The panel on the right has three tabs. Text holds the scene's paragraphs as fields, its directives as chips, notes per scene and step, and the raw story-file text for structural edits. Parameters holds the tunables of the scene's programmatic code. Proposals lists alternative versions of the scene.

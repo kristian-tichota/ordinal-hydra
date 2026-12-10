@@ -153,14 +153,18 @@ export class App extends Proposing {
     api.setPlaying(this.playing);
     api.setEscape(this.full || this.pop !== null);
     const disk = api.tunables();
+    const clash: string[] = [];
     for (const [obj, vals] of Object.entries(disk)) {
       for (const [key, v] of Object.entries(vals)) {
         const was = this.savedTune[obj]?.[key];
         const mine = this.workTune[obj]?.[key];
-        if (!first && mine !== undefined && was !== undefined && mine !== was) api.tune(obj, key, mine);
-        else (this.workTune[obj] ??= {})[key] = v;
+        if (!first && mine !== undefined && was !== undefined && mine !== was) {
+          api.tune(obj, key, mine);
+          if (v !== was) clash.push(`${obj}.${key}`);
+        } else (this.workTune[obj] ??= {})[key] = v;
       }
     }
+    if (clash.length > 0) toast(`The saved value of ${clash.join(", ")} changed on disk; the unsaved value here stays, and Save overwrites it`);
     this.savedTune = disk;
     this.sync();
   }

@@ -22,7 +22,14 @@ export function renderParams(app: App, pane: HTMLElement, c: SceneInfo): void {
     for (const k of g.knobs) box.append(knob(app, k));
     pane.append(box);
   }
-  if (app.tuneChanges().length > 0) pane.append(put(h("div", "row"), h("span", "grow"), button("Reset all to saved", () => resetAll(app)), button("Save", () => void app.save(), "primary")));
+  syncActions(app, pane);
+}
+
+/** Shows the reset and save row while tunables differ from the saved ones. */
+function syncActions(app: App, pane: HTMLElement): void {
+  const row = pane.querySelector(".tune-actions");
+  if (app.tuneChanges().length === 0) return void row?.remove();
+  if (!row) pane.append(put(h("div", "row tune-actions"), h("span", "grow"), button("Reset all to saved", () => resetAll(app)), button("Save", () => void app.save(), "primary")));
 }
 
 function group(app: App, g: KnobGroup, open: boolean): HTMLElement {
@@ -64,6 +71,7 @@ function knob(app: App, k: Knob): HTMLElement {
     mark(v);
     if (replay) app.replay();
     app.inspector.renderTabs();
+    syncActions(app, app.inspector.pane);
   };
   const reset = button("↺", () => set(saved ?? value, true), "reset", `Back to the saved ${saved}`);
   const mark = (v: number): void => {

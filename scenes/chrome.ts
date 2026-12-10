@@ -59,7 +59,7 @@ export function renderList(app: App, list: HTMLElement): void {
     put(h("div"), h("b", "", "◆ Programmatic"), " scenes run bespoke animation code with parameters to tune."),
     put(h("div"), h("b", "", "Standard"), " scenes use only the story file's standard instructions over the game's hydra."),
     put(h("div"), h("b", "", "✓ Settled"), " scenes are final; open scenes may change."),
-    put(h("div"), h("b", "", "● Blue dot"), ": changed since last viewed."),
+    put(h("div"), h("b", "", "● Blue dot"), ": changed since last viewed; ", h("b", "", "✎"), ": has notes; a blue number counts proposals."),
   );
   list.append(legend);
 }
