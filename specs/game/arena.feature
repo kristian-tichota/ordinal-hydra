@@ -14,7 +14,7 @@ Feature: Arena
     Then the player combines one regrowth, one start counter rank added to the counter or as root heads, and one modifier at a time
     And owned regrowth constants and start counter ranks dial freely without cooldown
     And abilities require main-game progress and cost more Shields in total than the Arena pays
-    And refunding an ability returns Shields immediately and puts all opponents on a 15 s cooldown
+    And refunding an ability returns Shields immediately without a cooldown
     And a refunded ability shows its price again instead of a switch
 
   Scenario: Extra rules and progression order
@@ -38,7 +38,7 @@ Feature: Arena
     And rows list open goals first, then gated goals, then finished opponents
     And regrowth steps and laws form one pick group with exactly one marked option
     And a lost duel ends on a dimmed score
-    And a refund announces its Shields and the cooldown it causes
+    And a refund announces its Shields
 
   Scenario: Lessons
     Given the inline demo buttons in the Duels view

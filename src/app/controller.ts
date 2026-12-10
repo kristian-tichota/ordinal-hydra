@@ -1,7 +1,7 @@
 import Decimal from "break_eternity.js";
 import { sound } from "../audio/sound";
 import { story } from "../config/story";
-import { type Ability, CORE, KEY_UPGRADES, type Lesson, PERKS, PUZZLES, type PerkId, REFUND_REST_MS, SOUND, type Seat, type Style } from "../config";
+import { type Ability, CORE, KEY_UPGRADES, type Lesson, PERKS, PUZZLES, type PerkId, SOUND, type Seat, type Style } from "../config";
 import * as act from "../game/actions";
 import * as arena from "../game/arena";
 import * as col from "../game/collapse";
@@ -250,7 +250,7 @@ export class Controller implements Game {
 
   private refunded(act: () => boolean): void {
     const before = arena.laurels(this.s);
-    if (act()) this.ui.toast(`Refund +${arena.laurels(this.s) - before} · cooldown ${Math.round(REFUND_REST_MS / 1000)} s`, "refund");
+    if (act()) this.ui.toast(`Refund +${arena.laurels(this.s) - before}`, "refund");
   }
 
   teaching = (): boolean => this.duelShow.teaching;

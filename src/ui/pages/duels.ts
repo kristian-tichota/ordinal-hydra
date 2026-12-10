@@ -7,7 +7,7 @@ import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText
 import { ICON, appleCost, escapeHtml, foeTokens, goalHtml, laurelCost } from "../format";
 import { hint } from "../keys";
 import { type View, glyphed, line, section } from "../kit";
-import { type DemoDeck, REFUND_SEC, abilities, createDemos, gateFull, gateShort } from "./abilities";
+import { type DemoDeck, abilities, createDemos, gateFull, gateShort } from "./abilities";
 
 const TOTAL_TIERS = OPPONENTS.reduce((sum, o) => sum + o.tiers.length, 0);
 const CLOSED = ' <span class="faint">(closed in Challenges)</span>';
@@ -124,7 +124,7 @@ export function duelsView(game: Game): View {
   const root = h("div", "arena-build");
   const demos = createDemos(game);
   const refund = button("", () => game.refundAllArena(), "small");
-  refund.title = `Refund all abilities (${REFUND_SEC} s cooldown)`;
+  refund.title = "Refund all abilities";
   const balance = glyphed(line(root, "Shields", refund), ICON.laurels);
   balance.el.classList.add("arena-head");
   const updateHead = (s: State, open: boolean): void => {

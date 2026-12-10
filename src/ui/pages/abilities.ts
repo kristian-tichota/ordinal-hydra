@@ -1,4 +1,4 @@
-import { ASPECTS, BROOD, GIFT, type Gate, LAWS, type Lesson, OPPONENTS, type OpponentSpec, REFUND_REST_MS, STEADY } from "../../config";
+import { ASPECTS, BROOD, GIFT, type Gate, LAWS, type Lesson, OPPONENTS, type OpponentSpec, STEADY } from "../../config";
 import { activeGiftMode, gateMet, laurels, ownsRung, pickedGift, pickedRung, wornMask } from "../../game/arena";
 import type { State } from "../../game/state";
 import type { Game } from "../contract";
@@ -6,9 +6,8 @@ import { button, h, put, setClass, setHtml, setOff, setShown, setTextOf, setTitl
 import { ICON, emblemSvg, laurelCost, prizeText } from "../format";
 import { section, setPicked, setToggle, toggle } from "../kit";
 
-export const REFUND_SEC = Math.round(REFUND_REST_MS / 1000);
 
-const refundTitle = (name: string, cost: number): string => `Refund ${name} (+${prizeText("laurels", cost)}, ${REFUND_SEC} s cooldown)`;
+const refundTitle = (name: string, cost: number): string => `Refund ${name} (+${prizeText("laurels", cost)})`;
 
 function setupText(name: string, l: Lesson): string {
   const parts: string[] = [];
