@@ -90,6 +90,7 @@ export class Slots {
   readonly died = new Uint32Array(SLOTS);
   readonly grew = new Uint32Array(SLOTS);
   readonly fell = new Uint32Array(SLOTS);
+  private readonly gain = new Float64Array(SLOTS);
 
   private readonly seen = new Uint32Array(SLOTS);
   private readonly targetNew = new Uint8Array(SLOTS);
@@ -149,7 +150,10 @@ export class Slots {
         this.width[s] = fuse ? 0 : buf.thick[i];
         this.vwidth[s] = 0;
       }
-      if (this.born[s] !== stamp && buf.times[i] > this.copies[s]) this.grew[s] = stamp;
+      if (this.born[s] !== stamp && buf.times[i] > this.copies[s]) {
+        this.grew[s] = stamp;
+        this.gain[s] = buf.times[i] - this.copies[s];
+      }
       if (this.born[s] !== stamp && buf.times[i] < this.copies[s]) this.fell[s] = stamp;
       this.copies[s] = buf.times[i];
       this.stub[s] = buf.stub[i];
@@ -205,7 +209,8 @@ export class Slots {
       const fresh = born[s] === stamp;
       const at = fresh && buf.queue[i] > 0 ? buf.twin[i] : i;
       const t = at >= 0 ? this.slotOf[at] : -1;
-      if (t < 0 || (at !== i ? born[t] === stamp : fresh ? this.twins.cloned[t] === stamp : this.grew[t] !== stamp || this.twins.absorbed[t] === stamp || this.stub[t] === 1) || born[parent[t]] === stamp) continue;
+      const pureFold = t >= 0 && this.twins.absorbed[t] === stamp && this.twins.absorbedCopies[t] >= this.gain[t];
+      if (t < 0 || (at !== i ? born[t] === stamp : fresh ? this.twins.cloned[t] === stamp : this.grew[t] !== stamp || pureFold || this.stub[t] === 1) || born[parent[t]] === stamp) continue;
       const end = this.slotOf[tip[at]] < 0 ? t : this.slotOf[tip[at]];
       candParent[cands] = parent[t];
       candRoot[cands] = t;
@@ -224,7 +229,7 @@ export class Slots {
     return cands;
   }
 
-  /** Aims each removed node at the nearest target within one ring; queued copies and a stub's children retract. */
+  /** Aims each removed node at the nearest target within one ring; copies leaving a live queue and a stub's children retract. */
   private aimDying(stamp: number, cands: number): void {
     const { parent, depth, leaf, died, targetAt, into, fusing, x, y, restX, restY, candTip, candRoot, candParent, candFresh } = this;
     for (let s = 0; s < SLOTS; s++) {
@@ -232,7 +237,9 @@ export class Slots {
       into[s] = -1;
       fusing[s] = 0;
       const p = parent[s];
-      if (p < 0 || this.state[p] !== LIVE || this.stub[p] === 1 || this.recede[s] > 0) continue;
+      const m = this.mirrorOf[s];
+      const leftLiveQueue = this.recede[s] > 0 && m >= 0 && this.state[m] === LIVE && this.grew[m] === stamp;
+      if (p < 0 || this.state[p] !== LIVE || this.stub[p] === 1 || leftLiveQueue) continue;
       let a = p;
       while (a >= 0 && targetAt[a] !== stamp) a = parent[a];
       if (a < 0) continue;
@@ -242,12 +249,13 @@ export class Slots {
       let bestD2 = Infinity;
       for (let k = 0; k < cands; k++) {
         if (wantFresh && !candFresh[k]) continue;
+        if (this.recede[s] > 0 && candRoot[k] === m) continue;
         let u = candParent[k];
         while (u >= 0 && u !== a) u = parent[u];
         if (u !== a) continue;
         let end = candTip[k];
-        const root = candRoot[k];
-        while (end !== root && depth[end] > maxD && parent[end] >= 0) end = parent[end];
+        while (end !== a && depth[end] > maxD && parent[end] >= 0) end = parent[end];
+        if (end === a || depth[end] > maxD) continue;
         const dx = restX[end] - x[s];
         const dy = restY[end] - y[s];
         const d2 = dx * dx + dy * dy;
