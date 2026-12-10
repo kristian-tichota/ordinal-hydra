@@ -145,10 +145,53 @@ textarea {
 }
 
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   font-weight: 800;
   color: var(--strong);
   letter-spacing: 0.01em;
   width: 240px;
+  margin-left: -6px;
+}
+
+.shell.folded {
+  grid-template-columns: 40px minmax(0, 1fr) 396px;
+}
+
+.folded .scene-row {
+  grid-template-columns: 1fr;
+  margin: 0 4px;
+  padding: 3px 0;
+  text-align: center;
+}
+
+.folded .scene-row .settle,
+.folded .scene-row .scene-title,
+.folded .scene-row .scene-marks,
+.folded .legend,
+.folded .entry-head > * {
+  display: none;
+}
+
+.folded .scene-no {
+  padding: 0;
+  text-align: center;
+}
+
+.folded .scene-row.prog .scene-no {
+  color: var(--prog);
+}
+
+.folded .scene-row.settled .scene-no {
+  color: var(--done);
+  font-weight: 800;
+}
+
+.folded .entry-head {
+  font-size: 0;
+  padding: 6px 8px;
+  border-top: 1px solid var(--line);
 }
 
 .where {
