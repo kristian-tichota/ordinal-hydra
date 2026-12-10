@@ -125,7 +125,7 @@ function tierTwo(s: State, ms: number, b: number): void {
       if (s.op + s.ord >= CORE.overflowOp && !inChal(s, 1)) {
         markup(s, runMax);
         psiJump(s, b);
-      } else if (s.op + s.ord <= CORE.overflowOp && milestone(s, 1.5) && tier1Mult(s) <= COLLAPSE.idleTier1) markup(s, true);
+      } else if (s.op + s.ord <= CORE.overflowOp && milestone(s, 1.5) && tier1Mult(s) <= COLLAPSE.idleTier1 && !inChal(s, 8)) markup(s, true);
     }
   }
   if (runMax && s.acc.max >= period && (free || (runMarkup && s.acc.markup >= period))) {

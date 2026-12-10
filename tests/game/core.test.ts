@@ -207,6 +207,42 @@ describe("boosts and challenges", () => {
     expect(s.challenge).toBe(4);
   });
 
+  it("keeps bought Max All and Markup autobuyers in Challenge 8 without idle Markup resets", () => {
+    const s = boosted(10, [1, 2, 3, 4, 5, 6, 7]);
+    expect(enterChallenge(s, 8)).toBe(true);
+    expect(s.upgrades).toEqual([2, 3, 4]);
+    expect(buyUpgrade(s, 1)).toBe(false);
+    expect(buyUpgrade(s, 6)).toBe(false);
+
+    s.op = 150;
+    for (let i = 0; i < 20; i++) tick(s, 50);
+    expect(s.succAuto).toBeGreaterThanOrEqual(1);
+    s.op = 200;
+    const succBefore = s.succAuto;
+    for (let i = 0; i < 20; i++) tick(s, 50);
+    expect([s.op, s.succAuto]).toEqual([200, succBefore]);
+
+    s.collapse.least = 1;
+    s.ord = 1000;
+    s.decrementy = 100;
+    for (let i = 0; i < 20; i++) tick(s, 50);
+    expect(s.ord).toBeGreaterThanOrEqual(1000);
+    expect(s.decrementy).toBeGreaterThan(100);
+
+    const bare = boosted(10, [1, 4, 5]);
+    expect(enterChallenge(bare, 8)).toBe(true);
+    expect(bare.upgrades).toEqual([4]);
+
+    const c6 = boosted(10, [3, 4]);
+    c6.collapse.least = 1;
+    c6.collapse.qol.autoBuy = false;
+    expect(enterChallenge(c6, 6)).toBe(true);
+    c6.ord = 1000;
+    c6.dynamic = 1e-4;
+    tick(c6, 1000);
+    expect(c6.ord).toBe(0);
+  });
+
   it("round-trips a save and applies offline time", () => {
     const s = boosted(2, [2, 3]);
     s.succAuto = 5;

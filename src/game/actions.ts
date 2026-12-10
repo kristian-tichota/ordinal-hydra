@@ -5,6 +5,7 @@ import { NINE, austere, challengesUnlocked, incrementyExtended, incrementyUnlock
 import type { State } from "./state";
 
 const MAX_ROUNDS = 1000;
+const EIGHT_KEPT = [2, 3];
 
 export function successor(s: State, manual = false): boolean {
   if (inVerse(s) || psiMode(s)) return false;
@@ -247,8 +248,8 @@ export function factorBoost(s: State): boolean {
   return true;
 }
 
-function stripUpgrades(s: State): void {
-  s.upgrades = s.upgrades.filter((u) => UPGRADES[u - 1].free);
+function stripUpgrades(s: State, keep: readonly number[] = []): void {
+  s.upgrades = s.upgrades.filter((u) => UPGRADES[u - 1].free || keep.includes(u));
 }
 
 export function refund(s: State): void {
@@ -300,7 +301,8 @@ function autoRefund(s: State): void {
 export function enterChallenge(s: State, c: number): boolean {
   if (!canEnter(s, c)) return false;
   if (s.settings.boostOnChallenge) factorBoost(s);
-  if (c === 8 || c === NINE) stripUpgrades(s);
+  if (c === 8) stripUpgrades(s, EIGHT_KEPT);
+  else if (c === NINE) stripUpgrades(s);
   else autoRefund(s);
   resetBoost(s);
   s.challenge = c;

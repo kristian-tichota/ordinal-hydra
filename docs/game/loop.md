@@ -28,7 +28,7 @@ The header shows `H_α(b)`, the length of the Kirby–Paris battle that starts a
 
 | Area | Ordinal Markup | Port |
 | --- | --- | --- |
-| Challenge 8 | Buying a Booster upgrade fails the Challenge | Booster upgrades cannot be bought |
+| Challenge 8 | Refunds all Booster upgrades; buying one fails the Challenge | Keeps bought Max All and Markup autobuyers; upgrades cannot be bought; idle Markup skips Challenge 8 |
 | Max All autobuyer in Challenge 8 | Stops only at the Factor Shift cost | Also stops at the Challenge goal |
 | Tier 2 without the Markup autobuyer | Max All progress accumulates without bound | The accumulator holds at one period |
 | Post-`ε₀` Markup | Alternates Markup (resetting `ord` to `0`) and Max All | The Markup button keeps `ord` and syncs Tier 1; Tier 1 passively runs `max(0.25, log₁₀(Tier 1)/6)` Markups per second until both Tier 2 autobuyers are owned |
