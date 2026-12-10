@@ -34,7 +34,7 @@ export class Inspector {
   /** Whether the next render comes from typing in a field of this panel. */
   private typed = false;
   /** Field whose text left its file unparsable, and that field's line range. */
-  private breaker: { token: number; range: [number, number] } | null = null;
+  private breaker: { key: string; token: number; range: [number, number] } | null = null;
   private tokens = 0;
   /** Whether a rebuild waits for the reader to leave a field. */
   private waiting = false;
@@ -61,6 +61,10 @@ export class Inspector {
   render(full: boolean): void {
     const p = this.app.place();
     const key = p ? `${p.entry.id}/${p.scene.id}/${this.tab}` : "";
+    if (full && this.pressed && !this.typed) {
+      this.afterClick(() => this.render(true));
+      return this.highlight();
+    }
     if ((full || key !== this.shown) && this.shown.endsWith(`/${this.tab}`) && !this.typed && this.typing()) {
       if (!this.waiting) {
         const go = (): void => this.afterClick(() => this.waiting && ((this.waiting = false), this.render(true)));
@@ -71,6 +75,7 @@ export class Inspector {
       return this.highlight();
     }
     if (key !== this.shown) {
+      for (const [k, d] of this.drafts.sources) if (d.text === d.opened && (!p || k !== this.app.sceneKey(p.entry, p.scene))) this.drafts.sources.delete(k);
       this.source = p && this.drafts.sources.has(this.app.sceneKey(p.entry, p.scene)) ? this.app.sceneKey(p.entry, p.scene) : null;
       this.scrolled = "";
       full = true;
@@ -280,10 +285,13 @@ export class Inspector {
     const mine = this.drafts.field(key, item, e.id, this.textCount(e.id, shown(item)) === 1);
     let draftId = mine?.[0] ?? null;
     const draft = mine?.[1];
-    const t = Object.assign(h("textarea", "text-field"), { value: draft?.typed ?? shown(item), rows: 1, spellcheck: true, readOnly: locked });
     const token = ++this.tokens;
+    const broke = app.broken.includes(e.file) && this.breaker?.key === key ? this.breaker : null;
+    if (broke) broke.token = token;
+    const typedText = broke ? (app.work[e.file] ?? "").split("\n").slice(...broke.range).map((l) => l.trim()).join("\n") : null;
+    const t = Object.assign(h("textarea", "text-field"), { value: typedText ?? draft?.typed ?? shown(item), rows: 1, spellcheck: true, readOnly: locked });
     let id = key;
-    let held = shown(item);
+    let held = typedText ?? shown(item);
     let anchor = noteRef.key.slice(app.sceneKey(e, c).length + 1);
     t.dataset["key"] = id;
     const note = h("div", "error");
@@ -302,7 +310,7 @@ export class Inspector {
       show(null);
       app.renderTop();
     };
-    show(draft?.reason ?? null);
+    show(draft?.reason ?? null, broke ? `Not shown in the preview yet: ${app.analysis.errors.map(readable).join("; ")}` : "");
     const hold = (reason: "structure" | "blocked"): void => {
       const was = draftId ? this.drafts.fields.get(draftId) : undefined;
       const kept = was && was.original === held ? was : { field: id, entry: e.id, scene: app.sceneKey(e, c), title: `${e.title} ${e.scenes.indexOf(c) + 1}`, original: held, typed: "", reason };
@@ -332,7 +340,7 @@ export class Inspector {
         anchor = after;
       }
       const broken = app.broken.includes(e.file);
-      this.breaker = broken ? { token, range: [range[0], range[0] + lines.length] } : null;
+      this.breaker = broken ? { key: id, token, range: [range[0], range[0] + lines.length] } : null;
       show(null, broken ? `Not shown in the preview yet: ${app.analysis.errors.map(readable).join("; ")}` : "");
       app.renderTop();
     });
@@ -348,12 +356,12 @@ export class Inspector {
     return s ? anchorOf(s) : null;
   }
 
-  /** Opens the scene's story-file text with a field's paragraph replaced by text the field refused. */
   /** Returns a scene as the current analysis has it, found by id. */
   private current(e: EntryInfo, c: SceneInfo): SceneInfo | undefined {
     return this.app.broken.includes(e.file) ? undefined : this.app.analysis.entries.find((x) => x.id === e.id)?.scenes.find((x) => x.id === c.id);
   }
 
+  /** Opens the scene's story-file text with a field's paragraph replaced by text the field refused. */
   private moveToSource(e: EntryInfo, c: SceneInfo, id: string, typed: string, draftId: string | null): void {
     const range = this.range(e, id);
     const now = this.current(e, c);

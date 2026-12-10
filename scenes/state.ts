@@ -313,6 +313,7 @@ export abstract class Workspace {
   private replace(file: FileName, text: string, replay = true): void {
     const p = this.place();
     this.work[file] = text;
+    if (text === this.base[file]) this.conflict.delete(file);
     this.reanalyze();
     if (p) this.keepPlace(p);
     this.render();
@@ -321,7 +322,8 @@ export abstract class Workspace {
 
   /** Moves the place to the same scene and step number after the analysis changed. */
   protected keepPlace(p: Place): void {
-    const e = this.entry(p.entry.id);
+    const list = this.view().entries;
+    const e = this.entry(p.entry.id) ?? list.filter((x) => x.file === p.entry.file)[0] ?? list[0];
     if (!e) return;
     const c = e.scenes.find((x) => x.id === p.scene.id) ?? e.scenes[Math.min(p.sceneNo, e.scenes.length) - 1];
     const s = c?.steps[Math.min(p.stepNo, c.steps.length) - 1];

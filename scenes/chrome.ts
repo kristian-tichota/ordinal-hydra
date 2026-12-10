@@ -53,7 +53,9 @@ export function renderList(app: App, list: HTMLElement): void {
       list.append(row);
     });
   }
-  requestAnimationFrame(() => list.querySelector(".cur")?.scrollIntoView({ block: "nearest" }));
+  const at = p ? `${p.entry.id}/${p.scene.id}` : "";
+  if (list.dataset["at"] !== at) requestAnimationFrame(() => list.querySelector(".cur")?.scrollIntoView({ block: "nearest" }));
+  list.dataset["at"] = at;
   const legend = put(
     h("div", "legend"),
     put(h("div"), h("b", "", "◆ Programmatic"), " scenes run bespoke animation code with parameters to tune."),
@@ -130,11 +132,12 @@ function tunesPop(app: App, pop: HTMLElement, list: readonly Version[], close: (
     pop.append(put(h("div", "version"), put(h("span", ""), `In use until ${new Date(v.time).toLocaleString()} · ${ago(v.time)}`, h("br"), what), use));
     void server.version("story.ts", v.id).then((source) => {
       const old = readTunables(source);
-      const diff = GROUPS.flatMap((g) => g.knobs).filter((k) => old[k.object]?.[k.key] !== undefined && old[k.object]![k.key] !== app.savedTune[k.object]?.[k.key]);
+      const knobs = GROUPS.flatMap((g) => g.knobs).filter((k) => old[k.object]?.[k.key] !== undefined);
+      const diff = knobs.filter((k) => old[k.object]![k.key] !== app.savedTune[k.object]?.[k.key]);
       what.textContent = diff.length === 0 ? "Same values as saved" : `Differs in ${diff.map((k) => `${k.label} (${app.savedTune[k.object]?.[k.key]} → ${old[k.object]![k.key]})`).join(", ")}`;
-      use.disabled = diff.length === 0;
+      use.disabled = knobs.every((k) => old[k.object]![k.key] === app.workTune[k.object]?.[k.key]);
       use.onclick = (): void => {
-        for (const k of diff) app.tune(k.object, k.key, old[k.object]![k.key]!);
+        for (const k of knobs) app.tune(k.object, k.key, old[k.object]![k.key]!);
         close();
         app.replay();
         app.render();
@@ -164,7 +167,7 @@ export function versionsPop(app: App, pop: HTMLElement, lists: readonly (readonl
           "Load",
           async () => {
             if (app.work[f] !== app.base[f]) {
-              if (!confirm(`${f} has unsaved edits. Save them first, so they stay in Versions, and then load?`)) return;
+              if (!confirm("There are unsaved edits. Save all of them first (story files and parameters), so they stay in Versions, and then load?")) return;
               await app.save();
               if (app.work[f] !== app.base[f]) return;
             }
