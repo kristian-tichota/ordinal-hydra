@@ -1,6 +1,15 @@
 /** Released versions, newest first, each with its date and short notes. */
 export const UPDATES: readonly { readonly version: string; readonly date: string; readonly notes: readonly string[] }[] = [
   {
+    version: "0.8.3",
+    date: "10 Dec 2026",
+    notes: [
+      "Hydra: smoother contortions toward the BHO; side branches stay close to their parent instead of stretching into long arcs",
+      "Hydra: label mini-hydras turn smoothly with their host instead of snapping when the hydra changes",
+      "Hard reset: also asks for a typed phrase in an overlay that blurs the game",
+    ],
+  },
+  {
     version: "0.8.2",
     date: "10 Dec 2026",
     notes: [
