@@ -53,9 +53,9 @@ export interface AspectSpec {
 }
 
 export const ASPECTS: readonly AspectSpec[] = [
-  { id: "hydria", name: "+1 per cut", text: "Any head: counter\u00a0+1; regrowth ÷ 2, rounded\u00a0down", glyph: "perCut", cost: 3, gate: { shifts: 3 }, lesson: lesson("w^2+1", 2, 3, { aspect: "hydria" }) },
-  { id: "spire", name: "One root neck", text: "Whole hydra on one root neck; counter drops to\u00a01 at start", glyph: "oneNeck", cost: 5, gate: { shifts: 2 }, lesson: lesson("2", 2, 3, { aspect: "spire" }) },
-  { id: "aegis", name: "Largest first", text: "Largest root neck first, root heads last", glyph: "largest", cost: 5, gate: { shifts: 4 }, lesson: lesson("w^2+w+1", 2, 3, { aspect: "aegis" }) },
+  { id: "hydria", name: "+1 per cut", text: "Every cut adds +1 to counter; regrowth ÷ 2, rounded\u00a0down", glyph: "perCut", cost: 3, gate: { shifts: 3 }, lesson: lesson("w^2+1", 2, 3, { aspect: "hydria" }) },
+  { id: "spire", name: "One root neck", text: "Puts whole hydra on one root neck; counter starts at\u00a01", glyph: "oneNeck", cost: 5, gate: { shifts: 2 }, lesson: lesson("2", 2, 3, { aspect: "spire" }) },
+  { id: "aegis", name: "Largest first", text: "Cuts largest root neck first, root heads last", glyph: "largest", cost: 5, gate: { shifts: 4 }, lesson: lesson("w^2+w+1", 2, 3, { aspect: "aegis" }) },
 ];
 
 export const REST_MS = 15000;
@@ -73,7 +73,7 @@ export const GIFT: readonly AbilityStep<number>[] = [
   { value: 16, label: "+16", cost: 2, gate: { shifts: 5 } },
 ];
 
-export const BROOD = { name: "As root heads", text: "Start counter bonus as root heads", cost: 2, gate: { shifts: 2 } as Gate, lesson: lesson("w", 2, 3, { brood: 2 }) } as const;
+export const BROOD = { name: "As root heads", text: "Adds start counter bonus as root heads instead", cost: 2, gate: { shifts: 2 } as Gate, lesson: lesson("w", 2, 3, { brood: 2 }) } as const;
 
 export const CLOCK_BASE = 0.2;
 
@@ -119,11 +119,11 @@ export const CLASSES: Readonly<Record<ClassId, WeightClass>> = {
   doubleExponential: { name: "Double exponential", base: 3, bound: omegaPow(OMEGA) },
 };
 
-export const DUEL_RULE = "Smallest first · Root head: counter\u00a0+1 · Other head: its neck\u00a0×\u00a0regrowth · Score\u00a0=\u00a0counter";
+export const DUEL_RULE = "Cuts smallest head first. Root head: counter\u00a0+1. Deeper head: copies neck\u00a0×\u00a0regrowth. Score\u00a0=\u00a0counter";
 
 /** Ending of the base rule once a rule that lowers the counter is revealed. */
-export const DUEL_RULE_DROPS = " ignoring later drops";
-export const TRIM_RULE = "Hydra above the size limit: cut to the largest below it, in the limit's base";
+export const DUEL_RULE_DROPS = " (ignores later drops)";
+export const TRIM_RULE = "Hydras above the limit are trimmed to the largest below it, in that base.";
 
 export type Prize = "laurels" | "apples" | "lemmas";
 
@@ -167,6 +167,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "heracles",
     name: "Standard",
     glyph: "standard",
+    text: "Uses base rule",
     rules: {},
     gate: {},
     lesson: lesson("w^2+w+1", 2, 3),
@@ -182,7 +183,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "orpheus",
     name: "Drop to 1",
     glyph: "drop",
-    text: "Counter drops to\u00a01 at start and after each original root head or root neck",
+    text: "Counter resets to\u00a01 at start and after each original root head or neck",
     rules: { lull: true },
     gate: { markups: 1 },
     lesson: lesson("w^2+w+1", 2, 5),
@@ -196,7 +197,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "iolaus",
     name: "Root neck +1",
     glyph: "rootNeck",
-    text: "Head directly on a root neck: counter\u00a0+1, neck\u00a0×\u00a01",
+    text: "Heads directly on a root neck add\u00a0+1 to counter with no regrowth",
     rules: { torch: true },
     gate: { shifts: 2 },
     lesson: lesson("w^w+w^2", 2, 3),
@@ -210,7 +211,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "medea",
     name: "Costly regrowth",
     glyph: "costly",
-    text: "Counter −⅓ regrowth, rounded\u00a0up; 0\u00a0ends\u00a0duel",
+    text: "Regrowth lowers counter by\u00a0⅓ of regrowth (rounded\u00a0up); 0\u00a0ends\u00a0duel",
     rules: { blood: true },
     gate: { shifts: 4 },
     lesson: lesson("w^w+1", 2, 2),
@@ -223,7 +224,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "apollo",
     name: "Largest first",
     glyph: "largest",
-    text: "Largest root neck first, root heads last",
+    text: "Cuts largest root neck first, root heads last",
     rules: { volley: true },
     gate: { shifts: 2 },
     lesson: lesson("w^2+w+1", 2, 3),
@@ -236,7 +237,7 @@ export const OPPONENTS: readonly OpponentSpec[] = [
     id: "nemesis",
     name: "Divided regrowth",
     glyph: "divided",
-    text: "Regrowth ÷ start counter (before\u00a0drops), rounded\u00a0down",
+    text: "Divides regrowth by starting counter (before\u00a0drops), rounded\u00a0down",
     rules: { hubris: true },
     gate: { shifts: 3 },
     lesson: lesson("w^2+w+2", 2, 3),

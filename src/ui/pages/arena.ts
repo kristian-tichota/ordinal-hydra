@@ -1,5 +1,5 @@
 import { PERKS } from "../../config";
-import { PERK_IDS, earnedPerk, laurelsEarned } from "../../game/arena";
+import { PERK_IDS, earnedPerk } from "../../game/arena";
 import type { Game } from "../contract";
 import { bindHtml, h, put, setShown } from "../dom";
 import { prose } from "../format";
@@ -7,7 +7,6 @@ import { type View, setToggle, toggle } from "../kit";
 import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
 import { duelsView } from "./duels";
-import { rulesView } from "./rules";
 
 function perksView(game: Game): View {
   const root = h("div", "arena-perks");
@@ -33,13 +32,11 @@ function perksView(game: Game): View {
   };
 }
 
-/** Creates the Arena tab: Duels with the Arena point balance, Perks, and Rules. */
+/** Creates the Arena tab: Duels with inline rules and demos, and Perks. */
 export function arenaPage(game: Game, tabs: Tabs): Page {
-  const rules = rulesView(game);
   const page = tabbedPage(tabs, TAB.arena, [
     { name: "Duels", view: duelsView(game) },
     { name: "Perks", view: perksView(game), visible: (s) => PERK_IDS.some((id) => earnedPerk(s, id)) },
-    { name: "Rules", view: rules, news: rules.count, greet: (s) => laurelsEarned(s) === 0 },
   ]);
   page.root.classList.add("arena-page");
   return page;

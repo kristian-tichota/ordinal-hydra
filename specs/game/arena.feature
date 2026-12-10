@@ -19,7 +19,7 @@ Feature: Arena
 
   Scenario: Extra rules and progression order
     Given multiple open goals that may bring extra rules
-    Then the rules of every extra opponent join the duel and the row shows each one's signs, named in their hover title
+    Then the rules of every extra opponent join the duel and the row shows each one's sign and name inline
     And the Arena pays fewer Arena points than all abilities cost, so reasoning about build costs reveals which open goals to clear first
     And each goal is solvable on maximized hydras around the Factor Shift where it opens
 
@@ -28,25 +28,26 @@ Feature: Arena
     And regrowth constants, regrowth = counter, regrowth = root necks + root heads, start counter bonuses, root heads, and each modifier each unlock wins other builds miss
     And Divided regrowth measures the entering counter before Drop to 1 or One root neck lowers it to 1
 
-  Scenario: Names and rows
+  Scenario: Names, inline rules, and rows
     Then every name states what its rule does, without imagery
     And an opponent's name is its rule, and a combined opponent joins the names of its parts
+    And the Duels view states the base duel rule once at the top, plus the size limit rule while any open goal is trimmed
+    And each revealed ability with a rule and each open opponent displays its plain-language rule inline with a demo button
     And each opponent row shows its record, next score goal with its prize, and the Size limit tag and extra rules when they apply
-    And rows show no rule text, no tooltip that repeats a name, no effective regrowth, and no starting counter
+    And finished opponents collapse to one line
     And rows list open goals first, then gated goals, then finished opponents
     And regrowth steps and laws form one pick group with exactly one marked option
     And a lost duel ends on a dimmed score
     And a refund announces its Arena points and the cooldown it causes
 
   Scenario: Lessons
-    Given the Rules sub-tab, which holds the full rule text once, grouped by kind
+    Given the inline demo buttons in the Duels view
     When a lesson is started
     Then a duel on a small fixed hydra plays every cut at the base rate with that one rule and the free regrowth
     And each cut is labelled with its effect on the counter and on the neck
     And the header names the setup, a start drop and a changed hydra show before the first cut, and the result reads as the score
     And the lesson pays nothing and starts no cooldown
     And no lesson combines rules or shows a rule before its subject is revealed
-    And the Rules sub-tab is marked as new when a rule is revealed, and until the first win
     And starting a duel ends a running lesson
     And As root heads shows each unit of the start counter bonus leaving the counter and growing out of the body as a root head
     And One root neck shows every root neck rising on one new neck
@@ -57,7 +58,7 @@ Feature: Arena
     When the hydra exceeds the size limit or reaches the ψ scale
     Then the duel hydra is cut to the size limit with the limit's base as its counter
     And the row shows the Size limit tag
-    And the Rules sub-tab states the size limit rule while an open goal is trimmed
+    And the base rule bar states the size limit rule while an open goal is trimmed
     And no single build sweeps the size limits
 
   Scenario: Challenge lockout

@@ -1,14 +1,64 @@
-import { ASPECTS, BROOD, GIFT, type Gate, LAWS, REFUND_REST_MS, STEADY } from "../../config";
+import { ASPECTS, BROOD, GIFT, type Gate, LAWS, type Lesson, OPPONENTS, type OpponentSpec, REFUND_REST_MS, STEADY } from "../../config";
 import { activeGiftMode, gateMet, laurels, ownsRung, pickedGift, pickedRung, wornMask } from "../../game/arena";
 import type { State } from "../../game/state";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtml, setOff, setShown, setTextOf, setTitle } from "../dom";
-import { emblemSvg, laurelCost, prizeText } from "../format";
-import { line, section, setPicked, setToggle, toggle } from "../kit";
+import { ICON, emblemSvg, laurelCost, prizeText } from "../format";
+import { section, setPicked, setToggle, toggle } from "../kit";
 
 export const REFUND_SEC = Math.round(REFUND_REST_MS / 1000);
 
 const refundTitle = (name: string, cost: number): string => `Refund ${name} (+${prizeText("laurels", cost)}, ${REFUND_SEC} s cooldown)`;
+
+function setupText(name: string, l: Lesson): string {
+  const parts: string[] = [];
+  if (l.brood) parts.push(`+${l.brood} root heads`);
+  if (l.regrowth.kind === "const") parts.push(`regrowth ${l.regrowth.c}`);
+  parts.push(`start counter ${l.start}`);
+  return `${name}: ${parts.join(", ")}`;
+}
+
+export interface DemoDeck {
+  button(name: string, lesson: Lesson, foe: OpponentSpec, note: string | (() => string)): HTMLButtonElement;
+  sync(): void;
+}
+
+/** Tracks lesson playback buttons across the Arena tab so only the running one stays lit. */
+export function createDemos(game: Game): DemoDeck {
+  let on: HTMLButtonElement | null = null;
+  const all: HTMLButtonElement[] = [];
+  return {
+    button(name, lesson, foe, note) {
+      const who = setupText(name, lesson);
+      const play = button(
+        "",
+        () => {
+          const text = typeof note === "function" ? note() : note;
+          game.lesson(foe.id, foe.rules, lesson, who, text);
+          if (!game.teaching()) return;
+          on?.classList.remove("on");
+          on = play;
+          play.classList.add("on");
+        },
+        "small demo",
+      );
+      play.innerHTML = ICON.play;
+      play.title = `Watch demo: ${name}`;
+      play.setAttribute("aria-label", `Watch demo: ${name}`);
+      play.dataset["lesson"] = name;
+      all.push(play);
+      return play;
+    },
+    sync() {
+      const busy = game.dueling() && !game.teaching();
+      if (on && !game.teaching()) {
+        on.classList.remove("on");
+        on = null;
+      }
+      for (const b of all) setOff(b, busy);
+    },
+  };
+}
 
 export function gateShort(g?: Gate): string {
   if (g?.psi) return "ψ";
@@ -86,7 +136,8 @@ function refundButton(act: () => void): HTMLButtonElement {
 }
 
 /** Builds the Regrowth, Start counter, and Modifier sections; returns their update. */
-export function abilities(game: Game, root: HTMLElement): (s: State, open: boolean) => void {
+export function abilities(game: Game, root: HTMLElement, demos: DemoDeck): (s: State, open: boolean) => void {
+  const plain = OPPONENTS[0];
   const regrowth = section(root, "Regrowth");
   const steadyRow = regrowth.box.appendChild(h("div", "picks"));
   const steady = pills(steadyRow, STEADY, (i) => (ownsRung(game.s, i) ? game.pickRegrowth(i) : game.buySteady()));
@@ -97,8 +148,9 @@ export function abilities(game: Game, root: HTMLElement): (s: State, open: boole
     b.setAttribute("aria-pressed", "false");
     const back = refundButton(() => game.refundAbility("law", i));
     back.title = refundTitle(`Regrowth ${spec.label}`, spec.cost);
-    put(steadyRow, b, back);
-    return { spec, i, idx, b, back, priced: `${spec.label}<small>${laurelCost(spec.cost)}</small>` };
+    const play = demos.button(`Regrowth ${spec.label}`, spec.lesson!, plain, "");
+    put(steadyRow, b, play, back);
+    return { spec, i, idx, b, play, back, priced: `${spec.label}<small>${laurelCost(spec.cost)}</small>` };
   });
 
   const gift = section(root, "Start counter");
@@ -111,7 +163,9 @@ export function abilities(game: Game, root: HTMLElement): (s: State, open: boole
   });
   const broodBack = refundButton(() => game.refundAbility("brood"));
   broodBack.title = refundTitle(BROOD.name, BROOD.cost);
-  const broodRow = line(gift.box, BROOD.name, broodBack, broodSw);
+  const broodPlay = demos.button(BROOD.name, BROOD.lesson, plain, BROOD.text);
+  const broodRow = put(h("div", "row stack"), put(h("div", "grow"), put(h("div", "stack-head"), h("span", "name", BROOD.name)), h("div", "note", BROOD.text)), broodPlay, broodBack, broodSw);
+  gift.box.append(broodRow);
   const broodPriced = laurelCost(BROOD.cost);
 
   const aspectBox = section(root, "Modifier");
@@ -119,9 +173,12 @@ export function abilities(game: Game, root: HTMLElement): (s: State, open: boole
     const sw = toggle(() => game.useAspect(i));
     const back = refundButton(() => game.refundAbility("aspect", i));
     back.title = refundTitle(spec.name, spec.cost);
-    const row = line(aspectBox.box, spec.name, back, sw);
-    row.label.insertAdjacentHTML("afterbegin", emblemSvg(spec.glyph, "g charm"));
-    return { spec, i, sw, back, row, priced: laurelCost(spec.cost) };
+    const play = demos.button(spec.name, spec.lesson, plain, spec.text);
+    const title = h("span", "name", spec.name);
+    title.insertAdjacentHTML("afterbegin", emblemSvg(spec.glyph, "g charm"));
+    const el = put(h("div", "row stack"), put(h("div", "grow"), put(h("div", "stack-head"), title), h("div", "note", spec.text)), play, back, sw);
+    aspectBox.box.append(el);
+    return { spec, i, sw, back, el, priced: laurelCost(spec.cost) };
   });
 
   const updateSteady = (s: State, have: number, pick: number, open: boolean): void => {
@@ -135,10 +192,11 @@ export function abilities(game: Game, root: HTMLElement): (s: State, open: boole
   };
 
   const updateLaws = (s: State, have: number, pick: number, open: boolean): void => {
-    for (const { spec, i, idx, b, back, priced } of laws) {
+    for (const { spec, i, idx, b, play, back, priced } of laws) {
       const owned = s.arena.laws[i];
       const shown = owned || gateMet(s, spec.gate);
       setShown(b, shown);
+      setShown(play, shown);
       setShown(back, owned);
       if (!shown) continue;
       setOff(back, !open);
@@ -164,7 +222,7 @@ export function abilities(game: Game, root: HTMLElement): (s: State, open: boole
       setTitle(giftBack, refundTitle(`Start counter ${GIFT[ownedRank].label}`, GIFT[ownedRank].cost));
       setOff(giftBack, !open);
     }
-    setShown(broodRow.el, broodOpen);
+    setShown(broodRow, broodOpen);
     if (broodOpen) {
       setShown(broodBack, s.arena.brood);
       setOff(broodBack, !open);
@@ -175,11 +233,11 @@ export function abilities(game: Game, root: HTMLElement): (s: State, open: boole
   const updateAspects = (s: State, have: number, open: boolean): void => {
     let any = false;
     const worn = wornMask(s);
-    for (const { spec, i, sw, back, row, priced } of aspects) {
+    for (const { spec, i, sw, back, el, priced } of aspects) {
       const owned = s.arena.aspects[i];
       const shown = owned || gateMet(s, spec.gate);
       any ||= shown;
-      setShown(row.el, shown);
+      setShown(el, shown);
       if (!shown) continue;
       setShown(back, owned);
       setOff(back, !open);
