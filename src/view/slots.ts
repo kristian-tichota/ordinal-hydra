@@ -13,6 +13,7 @@ export const DEPTHS = 64;
 export const MERGE = 2;
 export const LANDED = 3;
 const TABLE = 4096;
+const RESERVE_HOLD = 1.0;
 
 /** Pooled hydra nodes in typed arrays, matched across rebuilds by path key. */
 export class Slots {
@@ -54,6 +55,11 @@ export class Slots {
   readonly phase = new Float32Array(SLOTS);
   readonly bend = new Float64Array(SLOTS);
   readonly vbend = new Float64Array(SLOTS);
+  readonly arc = new Float32Array(SLOTS);
+  /** Radians temporarily reserved on the right side of the root fan after a carry, and remaining hold seconds. */
+  rightReserve = 0;
+  rightHold = 0;
+  rootFan: number = VIEW.fan;
   readonly len = new Float32Array(SLOTS);
   readonly vlen = new Float32Array(SLOTS);
   readonly turn = new Float64Array(SLOTS);
@@ -117,6 +123,7 @@ export class Slots {
   match(buf: TreeBuf, fuse = false): void {
     const stamp = ++this.stamp;
     this.smooth = fuse;
+    let prevMaxKept = -Infinity;
     for (let i = 0; i < buf.count; i++) {
       const p = i === 0 ? -1 : this.slotOf[buf.parent[i]];
       if (i > 0 && p < 0) {
@@ -131,6 +138,8 @@ export class Slots {
         }
         s = this.free[--this.freeTop];
         this.spawn(s, buf.key[i], p, i === 0 ? buf.radius[0] : 0);
+      } else if (i > 0 && buf.parent[i] === 0 && buf.mirror[i] < 0 && this.restSeg[s] > prevMaxKept) {
+        prevMaxKept = this.restSeg[s];
       }
       this.seen[s] = stamp;
       this.slotOf[i] = s;
@@ -146,6 +155,7 @@ export class Slots {
       this.restX[s] = buf.x[i];
       this.restY[s] = buf.y[i];
       this.angle[s] = buf.angle[i];
+      this.arc[s] = buf.arc[i];
       this.restRadius[s] = buf.radius[i];
       this.thickness[s] = buf.thick[i];
       if (!fuse || this.born[s] === stamp) {
@@ -184,7 +194,62 @@ export class Slots {
     this.twins.queue(this, buf, stamp);
     this.index();
     if (fuse) this.fuse(buf, stamp);
+    this.updateRightReserve(stamp, fuse, prevMaxKept);
     this.twins.record(this, buf);
+  }
+
+  /** Reserves vacated right-side root fan width after carries so left branches do not seesaw right and left. */
+  private updateRightReserve(stamp: number, fuse: boolean, prevMaxKept: number): void {
+    const { state, parent, born, died, fusing, recede, restSeg, arc } = this;
+    if (!fuse) {
+      this.rightReserve = 0;
+      this.rightHold = 0;
+      this.rootFan = VIEW.fan;
+      return;
+    }
+    let liveCount = 0;
+    let maxKept = -Infinity;
+    let maxAbs: number = VIEW.fan;
+    let addedRight = 0;
+    let diedRight = 0;
+    let droppedReset = false;
+    for (let n = 0; n < this.orderCount; n++) {
+      const s = this.order[n];
+      const p = parent[s];
+      if (p < 0 || parent[p] >= 0 || recede[s] > 0) continue;
+      if (state[s] === LIVE) {
+        liveCount++;
+        const a = Math.abs(restSeg[s]);
+        if (a > maxAbs) maxAbs = a;
+        if (born[s] !== stamp && restSeg[s] > maxKept) maxKept = restSeg[s];
+      } else if (died[s] === stamp && fusing[s] === 0) {
+        droppedReset = true;
+      }
+    }
+    this.rootFan = maxAbs;
+    if (droppedReset || liveCount <= 1) {
+      this.rightReserve = 0;
+      this.rightHold = 0;
+      return;
+    }
+    for (let n = 0; n < this.orderCount; n++) {
+      const s = this.order[n];
+      const p = parent[s];
+      if (p < 0 || parent[p] >= 0 || recede[s] > 0) continue;
+      if (died[s] === stamp && fusing[s] === 1 && restSeg[s] > prevMaxKept) {
+        diedRight += arc[s];
+      } else if (state[s] === LIVE && born[s] === stamp && restSeg[s] > maxKept) {
+        addedRight += arc[s];
+      }
+    }
+    if (addedRight > 0) {
+      this.rightReserve = Math.max(0, this.rightReserve - addedRight);
+      this.rightHold = 0;
+    }
+    if (diedRight > 0) {
+      this.rightReserve = Math.min(this.rootFan * 0.75, this.rightReserve + diedRight);
+      this.rightHold = RESERVE_HOLD;
+    }
   }
 
   /** Sends each removed subtree into the tip of the nearest new or grown node. */

@@ -45,6 +45,8 @@ export class TreeBuf {
   readonly mirror = new Int16Array(MAX);
   readonly mult = new Float64Array(MAX);
   readonly angle = new Float32Array(MAX);
+  /** Angular width in radians assigned to each front node by the fan layout. */
+  readonly arc = new Float32Array(MAX);
   readonly x = new Float32Array(MAX);
   readonly y = new Float32Array(MAX);
   readonly radius = new Float32Array(MAX);
