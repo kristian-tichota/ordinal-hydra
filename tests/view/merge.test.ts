@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Motion } from "../../src/view/motion";
 import { DYING, FREE, LIVE, SLOTS, Slots } from "../../src/view/slots";
-import { TreeBuf } from "../../src/view/tree";
+import { TreeBuf, buildNumber } from "../../src/view/tree";
 
 describe("fold merges", () => {
   type Node = [parent: number, key: number, x: number, y: number, times?: number, twin?: number, stub?: number, queue?: number, mirror?: number];
@@ -228,7 +228,7 @@ describe("fold merges", () => {
     expect(apart).toBeGreaterThan(0.002);
   });
 
-  it("retracts a copy leaving the queue, and peels a new one off its front", () => {
+  it("retracts a copy leaving the queue, and grows a new one from the joint", () => {
     const { buf, slots, step, slot } = setup(PAIR);
     fill(buf, QUEUED);
     slots.match(buf, true);
@@ -239,8 +239,8 @@ describe("fold merges", () => {
     step(90);
     fill(buf, QUEUED);
     slots.match(buf, true);
-    const [c, t] = [slot(22), slot(21)];
-    for (const f of ["x", "y", "turn", "radius", "width"] as const) expect(slots[f][c]).toBeCloseTo(slots[f][t], 6);
+    const [c, joint] = [slot(22), slot(11)];
+    expect([slots.x[c], slots.y[c], slots.len[c]]).toEqual([slots.x[joint], slots.y[joint], 0]);
   });
 
   it("adds a nested queue place to the place of the copy it sits in", () => {
@@ -256,23 +256,16 @@ describe("fold merges", () => {
     expect([21, 31, 32, 22, 41, 42].map((k) => slots.recede[slot(k)])).toEqual([0, 0, 1, 1, 1, 2]);
   });
 
-  const BEFORE: Node[] = [
-    [0, 11, 0, -100],
-    [1, 21, -40, -200],
-    [2, 31, -40, -290],
-    [1, 22, -10, -185, 1, 2, 0, 1, 2],
-    [4, 41, -5, -255, 1, -1, 0, 0, 3],
-  ];
-  const after = (times: number, back = true): Node[] => [
+  const queue = (times: number, back: boolean): Node[] => [
     [0, 11, 0, -100],
     [1, 21, -40, -200, times],
     [2, 31, -40, -290],
-    [1, 23, -10, -185, 1, 2, 0, 1, 2],
-    [4, 43, -5, -255, 1, -1, 0, 0, 3],
+    [1, 22, -10, -185, 1, 2, 0, 1, 2],
+    [4, 41, -5, -255, 1, -1, 0, 0, 3],
     ...(back
       ? ([
-          [1, 22, 10, -175, 1, 2, 0, 2, 2],
-          [6, 41, 15, -235, 1, -1, 0, 0, 3],
+          [1, 23, 10, -175, 1, 2, 0, 2, 2],
+          [6, 43, 15, -235, 1, -1, 0, 0, 3],
         ] as Node[])
       : []),
   ];
@@ -281,33 +274,36 @@ describe("fold merges", () => {
     [1, 51, 110, -160],
   ];
 
-  it("fuses heads a carry removes into the new nearest queued copy", () => {
-    const { buf, slots, slot } = setup([...BEFORE, ...HEADS]);
-    fill(buf, after(1));
+  it("fuses heads a carry removes into a grown queue front, which swells once", () => {
+    const { buf, slots, step, slot } = setup([...queue(1, false), ...HEADS]);
+    fill(buf, queue(2, false));
     slots.match(buf, true);
-    for (const k of [50, 51]) expect([slot(23), slot(43)]).toContain(slots.into[slot(k, DYING)]);
-    expect(slots.state[slot(22)]).toBe(LIVE);
+    const [front, tip, copy] = [slot(21), slot(31), slot(22)];
+    for (const k of [50, 51]) expect(slots.into[slot(k, DYING)]).toBe(tip);
+    expect(slots.growth[front]).toBeGreaterThan(1);
+    expect(slots.growth[tip]).toBeGreaterThan(1);
+    expect(Math.abs(slots.growth[copy])).toBeLessThan(1);
+    let peak = 0;
+    step(30, () => (peak = Math.max(peak, slots.radius[tip] / slots.restRadius[tip])));
+    expect(peak).toBeGreaterThan(1.15);
+    expect(slots.radius[tip] / slots.restRadius[tip]).toBeLessThan(1.05);
   });
 
-  it("peels a new nearest queued copy off its front when no heads gather into it", () => {
-    const { buf, slots, slot } = setup(BEFORE);
-    const kept = slot(22);
-    fill(buf, after(1));
+  it("lets the front stand for a copy the queue gains, which grows out from the joint", () => {
+    const { buf, slots, slot } = setup([...queue(1, false), ...HEADS]);
+    fill(buf, queue(1, true));
     slots.match(buf, true);
-    expect(slot(22)).toBe(kept);
-    for (const [c, t] of [
-      [23, 21],
-      [43, 31],
-    ]) {
-      for (const f of ["x", "y", "turn", "len", "radius"] as const) expect(slots[f][slot(c)]).toBeCloseTo(slots[f][slot(t)], 6);
-    }
+    const [added, joint] = [slot(23), slot(11)];
+    for (const k of [50, 51]) expect(slots.into[slot(k, DYING)]).toBe(slot(31));
+    expect(slots.growth[slot(21)]).toBeGreaterThan(1);
+    expect([slots.x[added], slots.y[added], slots.len[added]]).toEqual([slots.x[joint], slots.y[joint], 0]);
   });
 
   it("retracts a receding copy that leaves the queue toward its joint instead of the front", () => {
-    const { buf, slots, step, slot } = setup(after(1));
-    fill(buf, after(2, false));
+    const { buf, slots, step, slot } = setup(queue(1, true));
+    fill(buf, queue(2, false));
     slots.match(buf, true);
-    const copy = slot(22, DYING);
+    const copy = slot(23, DYING);
     const [joint, front] = [slot(11), slot(21)];
     expect([slots.into[copy], slots.fusing[copy]]).toEqual([-1, 0]);
     const gap = (a: number, b: number) => Math.hypot(slots.x[a] - slots.x[b], slots.y[a] - slots.y[b]);
@@ -321,5 +317,16 @@ describe("fold merges", () => {
     });
     expect(least).toBeGreaterThan(apart * 0.5);
     expect(slots.state[copy]).toBe(FREE);
+  });
+
+  it("counts the receding copies each front stands before, so its label gives the whole run", () => {
+    const buf = Object.assign(new TreeBuf(), { spread: true });
+    const slots = new Slots();
+    buildNumber(buf, 98769, 0, 10);
+    slots.match(buf, true);
+    const totals: number[] = [];
+    for (let s = 0; s < SLOTS; s++) if (slots.state[s] === LIVE && slots.fronted[s] > 0 && slots.depth[s] === 1) totals.push(slots.copies[s] + slots.fronted[s]);
+    expect(totals.length).toBeGreaterThan(0);
+    for (const n of totals) expect([6, 7, 8, 9]).toContain(n);
   });
 });

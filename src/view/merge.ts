@@ -5,12 +5,14 @@ import type { TreeBuf } from "./tree";
 const DIED = 0;
 const KEPT = 1;
 const BORN = 2;
+const SWELL = 9;
 
 /** Pairs the copies of a run across rebuilds: folds slide onto the copy that stays, splits start on it. */
 export class Twins {
   /** Stamps at which each slot took a merging copy, or started as a split copy. */
   readonly absorbed = new Uint32Array(SLOTS);
   readonly cloned = new Uint32Array(SLOTS);
+  private readonly swelled = new Uint32Array(SLOTS);
   /** Per slot, the copy it folds into and that copy's key, as of the last match. */
   private readonly of = new Int16Array(SLOTS).fill(-1);
   private readonly ofKey = new Int32Array(SLOTS);
@@ -21,7 +23,7 @@ export class Twins {
   private readonly pairA = new Int16Array(SLOTS);
   private readonly pairB = new Int16Array(SLOTS);
 
-  /** Sets each matched slot's queue place and front, and flags the fronts of queues. */
+  /** Sets each matched slot's queue place and front, and counts each front's receding copies. */
   queue(slots: Slots, buf: TreeBuf, stamp: number): void {
     const { slotOf, recede, fronted, mirrorOf, born, lag, vlag } = slots;
     for (let i = 0; i < buf.count; i++) if (slotOf[i] >= 0) fronted[slotOf[i]] = 0;
@@ -36,7 +38,7 @@ export class Twins {
         lag[s] = recede[s];
         vlag[s] = 0;
       }
-      if (buf.queue[i] > 0 && m >= 0) fronted[m] = 1;
+      if (buf.queue[i] > 0 && m >= 0) fronted[m] = Math.min(255, fronted[m] + 1);
     }
   }
 
@@ -87,24 +89,13 @@ export class Twins {
 
   /** Starts each new split copy on the twin whose count it took, pairing descendants by angle. */
   split(slots: Slots, buf: TreeBuf, stamp: number): void {
-    this.start(slots, buf, stamp, false);
-  }
-
-  /** Peels each new nearest queued copy off its front unless removed heads gather into it. */
-  peel(slots: Slots, buf: TreeBuf, stamp: number): void {
-    this.start(slots, buf, stamp, true);
-  }
-
-  /** Starts new split or nearest queued copies on their twins' poses, pairing descendants by angle. */
-  private start(slots: Slots, buf: TreeBuf, stamp: number, queued: boolean): void {
-    const { state, parent, born, fell, fresh, slotOf } = slots;
+    const { state, parent, born, fell, slotOf } = slots;
     const { pairA, pairB, kidsA, kidsB } = this;
     let top = 0;
     for (let i = 1; i < buf.count; i++) {
       const c = slotOf[i];
       const t = buf.twin[i] >= 0 ? slotOf[buf.twin[i]] : -1;
-      if (c < 0 || t < 0 || born[c] !== stamp || born[t] === stamp || state[t] !== LIVE || parent[t] !== parent[c]) continue;
-      if (queued ? buf.queue[i] !== 1 || fresh[c] !== 1 : buf.queue[i] !== 0 || fell[t] !== stamp) continue;
+      if (c < 0 || t < 0 || buf.queue[i] > 0 || born[c] !== stamp || fell[t] !== stamp || state[t] !== LIVE || parent[t] !== parent[c]) continue;
       pairA[top] = c;
       pairB[top++] = t;
     }
@@ -118,6 +109,23 @@ export class Twins {
       for (let k = 0; k < na && k < nb && top < SLOTS; k++) {
         pairA[top] = kidsA[k];
         pairB[top++] = kidsB[k];
+      }
+    }
+  }
+
+  /** Swells the subtree of each queue front whose run gained a copy this stamp, once. */
+  swell(slots: Slots, buf: TreeBuf, stamp: number): void {
+    const { slotOf, fronted, grew, born, growth, restRadius } = slots;
+    for (let i = 1; i < buf.count; i++) {
+      const s = slotOf[i];
+      if (s < 0) continue;
+      const f = fronted[s] && grew[s] === stamp && this.absorbed[s] !== stamp ? i : born[s] === stamp && buf.queue[i] > 0 ? buf.twin[i] : -1;
+      const fs = f >= 0 ? slotOf[f] : -1;
+      if (fs < 0 || born[fs] === stamp || this.swelled[fs] === stamp) continue;
+      this.swelled[fs] = stamp;
+      for (let j = f; j === f || (j < buf.count && buf.depth[j] > buf.depth[f]); j++) {
+        const k = slotOf[j];
+        if (k >= 0 && born[k] !== stamp) growth[k] += SWELL * restRadius[k];
       }
     }
   }

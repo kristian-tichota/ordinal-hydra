@@ -207,7 +207,7 @@ describe("receding queues", () => {
       const queued = new Map<number, number>();
       let receding = 0;
       for (let i = 1; i < buf.count; i++) {
-        queued.set(buf.key[i], buf.parent[i] === 0 ? buf.rank[i] : -1);
+        queued.set(buf.key[i], buf.queue[i]);
         if (buf.queue[i] > 0 && buf.parent[i] === 0) receding++;
       }
       expect(receding).toBe(Math.min(VIEW.queueMax, Math.floor(VIEW.queueEnds / 2), copies * mult - 1));
@@ -219,33 +219,10 @@ describe("receding queues", () => {
         expect(buf.queue[i]).toBe(0);
         split.set(buf.key[i], buf.parent[i] === 0 ? buf.rank[i] : -1);
       }
-      for (const [key, rank] of queued) expect(split.get(key)).toBe(rank);
-    }
-  });
-
-  it("moves every queued copy back one place when the run grows by one", () => {
-    const places = (buf: TreeBuf): number[] => {
-      const keys: number[] = [];
-      for (let i = 1; i < buf.count; i++) if (buf.parent[i] === 0 && buf.queue[i] > 0) keys[buf.queue[i]] = buf.key[i];
-      return keys;
-    };
-    const runs: [string, (buf: TreeBuf, n: number) => void][] = [
-      ["exact", (buf, n) => grow(buf, n, 1, false, 1)],
-      ["salted", (buf, n) => grow(buf, 1, n, true, 1)],
-      ["lump", (buf, n) => buildNumber(buf, n * 100, 0, 10, 2)],
-    ];
-    for (const [label, build] of runs) {
-      const buf = Object.assign(new TreeBuf(), { spread: true });
-      build(buf, 6);
-      const before = places(buf);
-      const all = new Set(Array.from(buf.key.subarray(0, buf.count)));
-      build(buf, 7);
-      const after = places(buf);
-      expect(before.length, label).toBeGreaterThan(2);
-      expect(after.length, label).toBe(before.length);
-      for (let u = 1; u + 1 < after.length; u++) expect(after[u + 1], `${label} place ${u + 1}`).toBe(before[u]);
-      expect(all.has(after[1]), label).toBe(false);
-      expect(before.filter((k) => k !== undefined && !after.includes(k)).length, label).toBeLessThanOrEqual(1);
+      for (const [key, u] of queued) {
+        expect(split.has(key)).toBe(true);
+        if (u > 0 && split.get(key)! >= 0) expect(split.get(key)).toBe(u);
+      }
     }
   });
 
@@ -284,22 +261,21 @@ describe("receding queues", () => {
     expect(roots).toBeGreaterThan(100);
   });
 
-  it("keeps every queue place and every front node in place when another copy joins the run", () => {
+  it("keeps queued copies in place when another copy joins the run", () => {
     const buf = Object.assign(new TreeBuf(), { spread: true });
-    const spot = (i: number): string => (buf.mirror[i] < 0 ? `key ${buf.key[i]}` : buf.parent[i] === 0 ? `place ${buf.queue[i]}` : "");
     for (const copies of [4, VIEW.queueMax + 1]) {
       grow(buf, copies, 1, false, 1);
-      const at = new Map<string, [number, number]>();
-      for (let i = 1; i < buf.count; i++) if (spot(i)) at.set(spot(i), [buf.x[i], buf.y[i]]);
+      const at = new Map<number, [number, number]>();
+      for (let i = 1; i < buf.count; i++) at.set(buf.key[i], [buf.x[i], buf.y[i]]);
       grow(buf, copies + 1, 1, false, 1);
       let kept = 0;
       for (let i = 1; i < buf.count; i++) {
-        const was = at.get(spot(i));
-        if (!spot(i) || !was) continue;
+        const was = at.get(buf.key[i]);
+        if (!was) continue;
         kept++;
-        expect(Math.hypot(buf.x[i] - was[0], buf.y[i] - was[1]), spot(i)).toBeLessThan(1);
+        expect(Math.hypot(buf.x[i] - was[0], buf.y[i] - was[1])).toBeLessThan(1);
       }
-      expect(kept).toBeGreaterThan(at.size - 2);
+      expect(kept).toBe(at.size);
     }
   });
 

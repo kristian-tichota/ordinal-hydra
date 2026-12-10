@@ -31,7 +31,7 @@ export class Slots {
   /** Drawn neck thickness, which eases toward thickness on a smooth hydra. */
   readonly width = new Float32Array(SLOTS);
   readonly vwidth = new Float32Array(SLOTS);
-  /** Queue place of each node of a receding copy, else 0; whether a node fronts a queue. */
+  /** Queue place of each node of a receding copy, else 0; the receding copies a node fronts. */
   readonly recede = new Uint8Array(SLOTS);
   readonly fronted = new Uint8Array(SLOTS);
   /** Queue place eased toward recede, which delays sway and heartbeat. */
@@ -184,26 +184,28 @@ export class Slots {
   private fuse(buf: TreeBuf, stamp: number): void {
     this.twins.merge(this, stamp);
     this.twins.split(this, buf, stamp);
+    this.twins.swell(this, buf, stamp);
     const cands = this.collectTargets(buf, stamp);
     this.aimDying(stamp, cands);
     this.inheritAims(stamp);
     this.startFresh(buf, stamp);
-    this.twins.peel(this, buf, stamp);
     this.pinFuse(stamp);
   }
 
-  /** Marks new or grown nodes and their ancestors as fuse targets; returns their count. */
+  /** Marks new or grown nodes and fronts of new queued copies as targets; returns their count. */
   private collectTargets(buf: TreeBuf, stamp: number): number {
     const { parent, born, targetAt, tip, candTip, candParent, candFresh } = this;
     for (let i = 0; i < buf.count; i++) tip[i] = i;
     for (let i = buf.count - 1; i > 0; i--) tip[buf.parent[i]] = tip[i];
     let cands = 0;
     for (let i = 1; i < buf.count; i++) {
-      const t = this.slotOf[i];
-      if (t < 0) continue;
-      const fresh = born[t] === stamp;
-      if ((fresh ? this.twins.cloned[t] === stamp || buf.queue[i] > 1 : this.grew[t] !== stamp || this.twins.absorbed[t] === stamp || this.stub[t] === 1) || born[parent[t]] === stamp) continue;
-      const end = this.slotOf[tip[i]] < 0 ? t : this.slotOf[tip[i]];
+      const s = this.slotOf[i];
+      if (s < 0) continue;
+      const fresh = born[s] === stamp;
+      const at = fresh && buf.queue[i] > 0 ? buf.twin[i] : i;
+      const t = at >= 0 ? this.slotOf[at] : -1;
+      if (t < 0 || (at !== i ? born[t] === stamp : fresh ? this.twins.cloned[t] === stamp : this.grew[t] !== stamp || this.twins.absorbed[t] === stamp || this.stub[t] === 1) || born[parent[t]] === stamp) continue;
+      const end = this.slotOf[tip[at]] < 0 ? t : this.slotOf[tip[at]];
       candParent[cands] = parent[t];
       candTip[cands] = end;
       candFresh[cands] = fresh ? 1 : 0;

@@ -91,9 +91,10 @@ Feature: Hydra view
     When the tree has more ends than the head cap
     Then the visible ends stay within the cap, and the shape of one copy shows before its repeats
     And repeated copies of a term split into separate necks while the cap allows
-    And copies that do not fit recede behind the front copy, smaller toward a vanishing point, alive and without a ×n badge
+    And copies that do not fit recede behind the front copy, smaller toward a vanishing point, alive
+    And a queue that cannot draw every copy labels its front with the exact count of the whole run
     And a copy that folds away slides onto the copy that stays instead of flying elsewhere
-    And a new copy of a queued run appears right behind the front while the receding copies step back one place
+    And heads that merge into a queued run fly into its front copy, which swells once
     And an end that stands for a hidden branch shows no ×n badge and keeps two lens strands beside its neck
     And when a copy leaves a folded head, its ×n badge swells once
     And crowded heads shrink and stagger instead of lengthening the necks

@@ -27,7 +27,7 @@ export class Badges {
   private readonly slot = new Int16Array(TAGS);
   private readonly nudge = new Float64Array(TAGS);
   private readonly shown = new Float64Array(TAGS);
-  /** Per slot: the last labeled count and key, and the pulse after a fall. */
+  /** Per slot: the last labeled count and key, and the pulse after a change. */
   private readonly last = new Float64Array(SLOTS);
   private readonly lastKey = new Int32Array(SLOTS);
   private readonly bump = new Float32Array(SLOTS);
@@ -52,20 +52,21 @@ export class Badges {
     for (const t of this.texts) t.tint = bg;
   }
 
-  /** Labels live slots that stand for more copies than strands show, save stubs and queues. */
+  /** Labels live slots that stand for more copies than are drawn with their whole run's count, save stubs. */
   assign(slots: Slots, neck: ArrayLike<number>): void {
     this.count = 0;
     for (let s = 0; s < SLOTS && this.count < TAGS; s++) {
-      if (slots.state[s] !== LIVE || slots.copies[s] <= VIEW.lensCopies || slots.stub[s] || slots.fronted[s] || slots.recede[s]) continue;
-      if (this.lastKey[s] === slots.key[s] && slots.copies[s] < this.last[s]) this.bump[s] = 1;
-      this.last[s] = slots.copies[s];
+      if (slots.state[s] !== LIVE || slots.copies[s] <= VIEW.lensCopies || slots.stub[s] || slots.recede[s]) continue;
+      const n = slots.copies[s] + slots.fronted[s];
+      if (this.lastKey[s] === slots.key[s] && n !== this.last[s]) this.bump[s] = 1;
+      this.last[s] = n;
       this.lastKey[s] = slots.key[s];
       const i = this.count++;
       const text = this.texts[i];
       const pill = this.pills[i];
-      if (this.shown[i] !== slots.copies[s]) {
-        this.shown[i] = slots.copies[s];
-        const next = label(slots.copies[s]);
+      if (this.shown[i] !== n) {
+        this.shown[i] = n;
+        const next = label(n);
         if (text.text !== next) {
           text.text = next;
           pill.width = Math.max(MIN_WIDTH, 2 * text.width + 18);
@@ -82,7 +83,7 @@ export class Badges {
     }
   }
 
-  /** Places labels at the upper right of their heads; a falling count swells once. */
+  /** Places labels at the upper right of their heads; a changed count swells once. */
   place(slots: Slots, camera: Camera, step = 0): void {
     for (let i = 0; i < this.count; i++) {
       const s = this.slot[i];
