@@ -35,6 +35,11 @@ export class Folder {
   private readonly outRank = new Int16Array(MAX);
   private readonly outTimes = new Float64Array(MAX);
   private readonly outStub = new Uint8Array(MAX);
+  private readonly outTwin = new Int16Array(MAX);
+  private readonly outSrc = new Int16Array(MAX);
+  private readonly outQueue = new Uint8Array(MAX);
+  private readonly outMirror = new Int16Array(MAX);
+  private readonly back = new Uint8Array(MAX);
   private outCount = 0;
   private levels = 0;
   private forced = 0;
@@ -52,8 +57,8 @@ export class Folder {
     this.summarize(buf, n);
     this.groupRuns(buf, n);
     this.markPath(buf, expand);
-    const opened = this.openLevels(cap);
-    this.splitRuns(buf, cap, opened, expand, lift, split);
+    this.splitRuns(buf, cap, this.openLevels(cap), expand, lift, split);
+    if (buf.spread && !expand) this.queueRuns(buf);
     this.rewrite(buf, n);
     return this.lifted;
   }
@@ -70,6 +75,7 @@ export class Folder {
       this.members[i] = 1;
       this.open[i] = 0;
       this.show[i] = 1;
+      this.back[i] = 0;
       this.map[i] = -1;
       this.path[i] = 0;
       this.focusLead[i] = 0;
@@ -86,11 +92,11 @@ export class Folder {
 
   /** Marks each run of identical siblings with its lead and its eldest member. */
   private groupRuns(buf: TreeBuf, n: number): void {
-    const { shape, rank } = buf;
+    const { shape, rank, kind, spread } = buf;
     for (let p = 0; p < n; p++) {
       for (let c = this.first[p]; c >= 0; ) {
         let d = this.next[c];
-        while (d >= 0 && shape[d] === shape[c]) {
+        while (d >= 0 && shape[d] === shape[c] && (!spread || (kind[d] === kind[c] && this.sameKids(buf, c, d)))) {
           this.lead[d] = c;
           if (rank[d] < rank[this.eldest[c]]) this.eldest[c] = d;
           this.run[c] += buf.mult[d];
@@ -100,6 +106,16 @@ export class Folder {
         c = d;
       }
     }
+  }
+
+  /** Returns whether the children of c and d match node for node. */
+  private sameKids(buf: TreeBuf, c: number, d: number): boolean {
+    let a = this.first[c];
+    let b = this.first[d];
+    for (; a >= 0 && b >= 0; a = this.next[a], b = this.next[b]) {
+      if (buf.kind[a] !== buf.kind[b] || buf.mult[a] !== buf.mult[b] || !this.sameKids(buf, a, b)) return false;
+    }
+    return a === b;
   }
 
   /** Opens focus-path units, marks focused run leads, and reserves one drawn focus leaf. */
@@ -145,11 +161,19 @@ export class Folder {
     return e;
   }
 
-  /** Counts emitted tree nodes below run lead c under the current open and show choices. */
+  /** Counts drawn ends below run lead c, receding copies included. */
+  private drawnEnds(c: number): number {
+    if (!this.open[c]) return 1;
+    let e = 0;
+    for (let k = this.first[c]; k >= 0; k = this.next[k]) if (this.lead[k] < 0) e += (this.show[k] + this.back[k]) * this.drawnEnds(k);
+    return e;
+  }
+
+  /** Counts emitted tree nodes below run lead c under the current open, show, and queue choices. */
   private subNodes(c: number): number {
     if (!this.open[c]) return 1;
     let s = 1;
-    for (let k = this.first[c]; k >= 0; k = this.next[k]) if (this.lead[k] < 0) s += this.show[k] * this.subNodes(k);
+    for (let k = this.first[c]; k >= 0; k = this.next[k]) if (this.lead[k] < 0) s += (this.show[k] + this.back[k]) * this.subNodes(k);
     return s;
   }
 
@@ -178,6 +202,27 @@ export class Folder {
     this.level[levels] = end;
     this.levels = levels;
     return total;
+  }
+
+  /** Queues one receding copy per folded run, then more, deepest level first, within the queue budget. */
+  private queueRuns(buf: TreeBuf): void {
+    let left = Math.min(VIEW.queueNodes, MAX - this.subNodes(0));
+    for (let pass = 0; pass < 2; pass++) {
+      for (let l = this.levels - 1; l >= 0; l--) {
+        for (let u = this.level[l]; u < this.level[l + 1]; u++) {
+          const c = this.unit[u];
+          if (this.show[c] > 1 || this.run[c] < 2) continue;
+          let copies = 1;
+          for (let a = buf.parent[c]; a > 0; a = buf.parent[a]) copies *= this.show[a] + this.back[a];
+          const cost = copies * this.subNodes(c);
+          const want = pass === 0 ? 1 : Math.min(VIEW.queueMax, Math.max(1, Math.floor(VIEW.queueEnds / this.drawnEnds(c))), Math.floor(this.run[c]) - 1);
+          const add = Math.min(want - this.back[c], Math.floor(left / cost));
+          if (add < 1) continue;
+          this.back[c] += add;
+          left -= add * cost;
+        }
+      }
+    }
   }
 
   /** Expands runs deepest level first within the cap, partly opening large runs when asked. */
@@ -235,6 +280,9 @@ export class Folder {
       buf.rank[i] = this.outRank[i];
       buf.times[i] = this.outTimes[i];
       buf.stub[i] = this.outStub[i];
+      buf.twin[i] = this.outTwin[i];
+      buf.queue[i] = this.outQueue[i];
+      buf.mirror[i] = this.outMirror[i];
     }
     for (let i = 1; i < n; i++) {
       if (this.map[i] >= 0) continue;
@@ -259,6 +307,10 @@ export class Folder {
     this.outParent[m] = out;
     this.outTimes[m] = copies * (opened || this.first[i] < 0 ? 1 : this.leaves[i]);
     this.outStub[m] = !opened && this.first[i] >= 0 ? 1 : 0;
+    this.outTwin[m] = -1;
+    this.outSrc[m] = i;
+    this.outQueue[m] = 0;
+    this.outMirror[m] = -1;
     if (!opened) {
       if (onFocus) this.focusOut = m;
       return;
@@ -266,12 +318,18 @@ export class Folder {
     for (let a = this.first[i], b = this.first[u]; a >= 0 && b >= 0; ) {
       const hit = onFocus && this.focusLead[b] === 1;
       const shown = this.show[b];
+      const from = this.outCount;
       if (shown > 1 && this.members[a] === this.run[b] && shown === this.members[a]) {
         let newest = a;
         if (hit) {
           for (let d = a, k = this.members[a]; k > 0 && d >= 0; k--, d = this.next[d]) if (buf.rank[d] > buf.rank[newest]) newest = d;
         }
-        for (let d = a, k = this.members[a]; k > 0 && d >= 0; k--, d = this.next[d]) this.emit(buf, d, b, m, buf.mult[d], hit && d === newest, salt, -1);
+        let anchor = -1;
+        for (let d = a, k = this.members[a]; k > 0 && d >= 0; k--, d = this.next[d]) {
+          if (d === this.eldest[a] && this.outCount < MAX) anchor = this.outCount;
+          this.emit(buf, d, b, m, buf.mult[d], hit && d === newest, salt, -1);
+        }
+        this.pair(buf, from, m, anchor);
       } else if (shown > 1) {
         const rep = this.eldest[a];
         const baseKey = buf.key[rep] ^ salt;
@@ -285,11 +343,48 @@ export class Folder {
           const tipTag = this.expand ? (Math.floor(this.run[b]) % 0x7fffffff) | 0 : shown - 1;
           this.emit(buf, rep, b, m, 1, hit, childKey(baseKey, tipTag), shown - 1);
         }
+        this.pair(buf, from, m, from < MAX ? from : -1);
       } else {
-        this.emit(buf, this.eldest[a], b, m, this.run[b], hit, salt, -1);
+        this.emit(buf, this.eldest[a], b, m, this.run[b] - this.back[b], hit, salt, -1);
+        if (this.back[b] > 0) this.recede(buf, a, b, m, salt, from);
       }
       for (let k = this.members[a]; k > 0 && a >= 0; k--) a = this.next[a];
       for (let k = this.members[b]; k > 0 && b >= 0; k--) b = this.next[b];
+    }
+  }
+
+  /** Emits the receding copies of folded run a behind its front, keyed as when the run splits. */
+  private recede(buf: TreeBuf, a: number, b: number, out: number, salt: number, front: number): void {
+    const rep = this.eldest[a];
+    const exact = this.members[a] === this.run[b];
+    const baseKey = buf.key[rep] ^ salt;
+    let last = buf.rank[rep];
+    for (let u = 1; u <= this.back[b] && this.outCount < MAX; u++) {
+      const r = this.outCount;
+      if (exact) {
+        let d = -1;
+        for (let e = a, k = this.members[a]; k > 0 && e >= 0; k--, e = this.next[e]) if (buf.rank[e] > last && (d < 0 || buf.rank[e] < buf.rank[d])) d = e;
+        if (d < 0) return;
+        last = buf.rank[d];
+        this.emit(buf, d, b, out, buf.mult[d], false, salt, -1);
+      } else {
+        const tag = this.show[b] - 1 + u;
+        this.emit(buf, rep, b, out, 1, false, childKey(baseKey, tag), tag);
+      }
+      this.outQueue[r] = u;
+      this.outTwin[r] = front;
+      for (let x = r; x < this.outCount; x++) this.outMirror[x] = front + x - r;
+    }
+  }
+
+  /** Points every matching copy root emitted under out since from at the anchor copy root. */
+  private pair(buf: TreeBuf, from: number, out: number, anchor: number): void {
+    if (anchor < 0) return;
+    const j = this.outSrc[anchor];
+    for (let x = from; x < this.outCount; x++) {
+      if (this.outParent[x] !== out || x === anchor) continue;
+      const i = this.outSrc[x];
+      if (i === j || buf.spread || (buf.kind[i] === buf.kind[j] && this.sameKids(buf, i, j))) this.outTwin[x] = anchor;
     }
   }
 }

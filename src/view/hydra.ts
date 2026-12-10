@@ -12,7 +12,7 @@ import { Motion } from "./motion";
 import type { Figure } from "./muster";
 import { Necks } from "./necks";
 import { Palette, WASH_W, toneOf } from "./palette";
-import { FREE, LIVE, SLOTS, Slots, UNPAINTED } from "./slots";
+import { DEPTHS, FREE, LIVE, SLOTS, Slots, UNPAINTED } from "./slots";
 import { Spring } from "./spring";
 import type { HydraAtlas, Textures } from "./textures";
 import type { TreeBuf } from "./tree";
@@ -109,7 +109,7 @@ export class HydraView {
     return this.heads.shapes;
   }
 
-  /** Writes the hydra as it was last drawn into a figure in screen pixels. */
+  /** Writes the hydra as it was last drawn, save receding copies, into a figure in screen pixels. */
   pose(fig: Figure): void {
     const { slots, camera, nodeOf } = this;
     const { state, parent, order, x, y } = slots;
@@ -125,7 +125,7 @@ export class HydraView {
         nodeOf[s] = 0;
         continue;
       }
-      if (nodeOf[p] < 0 || !this.heads.shown(s)) continue;
+      if (nodeOf[p] < 0 || !this.heads.shown(s) || slots.recede[s] > 0) continue;
       const i = fig.add(nodeOf[p], camera.x + x[s] * camera.scale, camera.y + y[s] * camera.scale, 0, 0, 1);
       if (i < 0) break;
       nodeOf[s] = i;
@@ -182,6 +182,8 @@ export class HydraView {
   apply(buf: TreeBuf, fuse = false): void {
     const slots = this.slots;
     slots.match(buf, fuse);
+    this.heads.order(slots);
+    this.necks.order(slots);
     for (let i = 0; i < buf.count; i++) if (slots.slotOf[i] >= 0) this.paint(slots.slotOf[i]);
     this.moods.dress(slots);
     this.necks.commitTones();
@@ -386,7 +388,7 @@ export class HydraView {
     this.moods.stepPose(slots, step, time, camera.x, camera.y, camera.scale, pointerX, pointerY);
     this.motion.step(slots, step, this.waveTime, this.moods.lean, this.moods.reach, this.moods.brisk, ch.motion);
     this.drop();
-    this.beat.update(this.beatTime, slots.maxDepth, ch.singleBeat, ch.beatAmpScale);
+    this.beat.update(this.beatTime, DEPTHS - 1, ch.singleBeat, ch.beatAmpScale);
     this.necks.draw(slots, this.waveTime, camera.scale, ch.neckWidthScale, ch.waveAmpScale, ch.sag, step);
     this.moods.stepFace(slots, step);
     this.heads.draw(slots, this.beat, this.moods, ch.hollow, ch.headScale, ch.headWidthScale);

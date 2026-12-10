@@ -52,11 +52,11 @@ export class Badges {
     for (const t of this.texts) t.tint = bg;
   }
 
-  /** Labels live slots, stubs excepted, that stand for more copies than strands show. */
+  /** Labels live slots that stand for more copies than strands show, save stubs and queues. */
   assign(slots: Slots, neck: ArrayLike<number>): void {
     this.count = 0;
     for (let s = 0; s < SLOTS && this.count < TAGS; s++) {
-      if (slots.state[s] !== LIVE || slots.copies[s] <= VIEW.lensCopies || slots.stub[s]) continue;
+      if (slots.state[s] !== LIVE || slots.copies[s] <= VIEW.lensCopies || slots.stub[s] || slots.fronted[s] || slots.recede[s]) continue;
       if (this.lastKey[s] === slots.key[s] && slots.copies[s] < this.last[s]) this.bump[s] = 1;
       this.last[s] = slots.copies[s];
       this.lastKey[s] = slots.key[s];

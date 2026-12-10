@@ -77,7 +77,7 @@ export function startLoop(app: Application, game: Controller, scene: Scene): Pac
 /** One frame of the game: simulation, the stage shown, the interface, autosave, and render. */
 class Loop {
   readonly pace = new Pace();
-  private readonly buf = new TreeBuf();
+  private readonly buf = Object.assign(new TreeBuf(), { spread: true });
   private readonly view: HydraView;
   private readonly fx: Fx;
   private readonly perf: PerfGraph;

@@ -29,6 +29,20 @@ export const VIEW = {
   headCap: 28,
   /** Largest copy count drawn as lens strands instead of a ×n badge; 1 draws none. */
   lensCopies: 1,
+  /** Most receding copies drawn behind the front copy of a folded run. */
+  queueMax: 6,
+  /** Most tree nodes all receding copies of a hydra add. */
+  queueNodes: 80,
+  /** Most drawn ends all receding copies of one run carry, past a single copy. */
+  queueEnds: 8,
+  /** Scale of each receding copy relative to the one before it. */
+  queueScale: 0.76,
+  /** Turn in radians toward the fan's outside at the queue's vanishing point. */
+  queueTurn: 0.47,
+  /** Neck length fraction at the queue's vanishing point. */
+  queueReach: 0.6,
+  /** Extra fan angle a queued front reserves, as a fraction of its own span. */
+  queueRoom: 0.3,
   simHz: 60,
   hudHz: 12,
   /** Seconds between hydra rebuilds from the Incrementyverse ordinal. */

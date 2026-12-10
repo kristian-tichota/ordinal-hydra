@@ -3,7 +3,7 @@ import type { Heartbeat } from "./body";
 import type { Moods } from "./mood";
 import { BUST, type Figure } from "./muster";
 import type { Palette } from "./palette";
-import { FREE, LIVE, SLOTS, Slots } from "./slots";
+import { DEPTHS, FREE, LIVE, SLOTS, Slots } from "./slots";
 import { DISC_RADIUS, HEAD, HydraAtlas, type Textures, centered, placeBar } from "./textures";
 import { PLAIN } from "./tree";
 
@@ -50,6 +50,16 @@ export class Heads {
   private knots = 0;
   private shownHeads = 0;
   private shownKnots = 0;
+  /** The sprite block each slot draws with; receding copies take blocks beneath their front's. */
+  private readonly at = new Int16Array(SLOTS);
+  private readonly tone = new Uint8Array(SLOTS);
+  private readonly bare = new Uint8Array(SLOTS);
+  private palette: Palette | null = null;
+  private readonly mark = new Uint32Array(SLOTS);
+  private readonly used = new Uint8Array(SLOTS);
+  private readonly group = new Int16Array(SLOTS);
+  private readonly blocks = new Int16Array(SLOTS);
+  private marked = 0;
   private readonly proxy = new Int16Array(SLOTS);
   private readonly proxyAt = new Uint32Array(SLOTS);
   private frame = 0;
@@ -67,6 +77,7 @@ export class Heads {
       this.core.push(core);
       this.mask.push(mask);
       this.eyes.push(eyes);
+      this.at[i] = i;
     }
     this.layer.addChild(this.minis);
     for (let i = 0; i < MINI_KNOTS; i++) this.miniKnot.push(centered(tex.disc, this.minis));
@@ -91,18 +102,19 @@ export class Heads {
 
   /** Whether slot s was drawn. */
   shown(s: number): boolean {
-    return this.core[s].visible;
+    return this.core[this.at[s]].visible;
   }
 
   /** Writes the drawn head or knot of slot s into figure node i. */
   pose(s: number, fig: Figure, i: number, scale: number, leaf: boolean): void {
-    const core = this.core[s];
+    const k = this.at[s];
+    const core = this.core[k];
     if (!leaf) return fig.knot(i, core.scale.x * DISC_RADIUS * scale, core.tint, core.alpha);
     const unit = HEAD.unit * BUST * scale;
     const fx = Math.sin(core.rotation);
     const fy = -Math.cos(core.rotation);
-    const ghost = this.ghost[s];
-    const eyes = this.eyes[s];
+    const ghost = this.ghost[k];
+    const eyes = this.eyes[k];
     fig.head(i, core.scale.y * unit, Math.PI / 2 - core.rotation, core.tint, core.alpha);
     if (ghost.visible) fig.shade(i, Math.hypot(ghost.x - core.x, ghost.y - core.y) * scale, ghost.scale.y * unit, ghost.tint, ghost.alpha);
     if (!eyes.visible) return;
@@ -121,24 +133,65 @@ export class Heads {
 
   /** Dresses slot s as an arrowhead or a knot of the given tone. */
   paint(s: number, tone: number, leaf: boolean, palette: Palette): void {
-    const core = this.core[s];
-    const mask = this.mask[s];
+    this.tone[s] = tone;
+    this.bare[s] = leaf ? 1 : 0;
+    this.palette = palette;
+    const k = this.at[s];
+    const core = this.core[k];
+    const mask = this.mask[k];
     core.texture = leaf ? this.atlas.body : this.tex.disc;
     core.anchor.set(0.5, leaf ? HEAD_ANCHOR : 0.5);
     core.tint = leaf ? palette.head[tone] : palette.neck[tone];
     mask.texture = leaf ? this.atlas.cutout : this.tex.disc;
     mask.anchor.set(0.5, leaf ? HEAD_ANCHOR : 0.5);
     mask.tint = palette.bg;
-    this.ghost[s].tint = palette.ghost[tone];
+    this.ghost[k].tint = palette.ghost[tone];
     this.headTint[s] = palette.head[tone];
     this.neckTint[s] = palette.neck[tone];
   }
 
   hide(s: number): void {
-    this.core[s].visible = false;
-    this.mask[s].visible = false;
-    this.eyes[s].visible = false;
-    this.ghost[s].visible = false;
+    const k = this.at[s];
+    this.core[k].visible = false;
+    this.mask[k].visible = false;
+    this.eyes[k].visible = false;
+    this.ghost[k].visible = false;
+  }
+
+  /** Gives queued copies and their fronts sprite blocks by queue place, deeper places lowest. */
+  order(slots: Slots): void {
+    const { state, recede, mirrorOf } = slots;
+    const { mark, used, group, blocks, at } = this;
+    const stamp = ++this.marked;
+    for (let s = 0; s < SLOTS; s++) {
+      const f = mirrorOf[s];
+      if (state[s] !== LIVE || recede[s] === 0 || f < 0 || state[f] !== LIVE) continue;
+      mark[s] = stamp;
+      mark[f] = stamp;
+    }
+    used.fill(0);
+    let n = 0;
+    for (let u = slots.maxRecede; u >= 0; u--) {
+      for (let s = 0; s < SLOTS; s++) {
+        if (mark[s] !== stamp || recede[s] !== u) continue;
+        group[n++] = s;
+        used[at[s]] = 1;
+      }
+    }
+    for (let b = 0, j = 0; b < SLOTS; b++) if (used[b]) blocks[j++] = b;
+    for (let j = 0; j < n; j++) {
+      const s = group[j];
+      if (at[s] === blocks[j]) continue;
+      at[s] = blocks[j];
+      if (this.palette) this.paint(s, this.tone[s], this.bare[s] === 1, this.palette);
+    }
+  }
+
+  /** Returns the heartbeat swell at a fractional depth. */
+  private swell(beat: Heartbeat, at: number): number {
+    const d = Math.min(DEPTHS - 1, Math.floor(at));
+    const f = at - d;
+    return f > 0 && d < DEPTHS - 1 ? beat.swell[d] + (beat.swell[d + 1] - beat.swell[d]) * f : beat.swell[d];
   }
 
   /** Places every node sprite; heads take their facing, posture and eyes from the moods. */
@@ -154,11 +207,12 @@ export class Heads {
       const s = slots.order[n];
       if (state[s] === FREE || parent[s] < 0) continue;
       const r = Math.max(0, radius[s]);
-      const swell = beat.swell[slots.depth[s]];
-      const core = this.core[s];
-      const mask = this.mask[s];
-      const ghost = this.ghost[s];
-      const eyes = this.eyes[s];
+      const swell = this.swell(beat, slots.depth[s] + slots.lag[s]);
+      const k = this.at[s];
+      const core = this.core[k];
+      const mask = this.mask[k];
+      const ghost = this.ghost[k];
+      const eyes = this.eyes[k];
       const fade = r <= SHOWN ? 0 : Math.min(1, (r - SHOWN) / FADE_SPAN);
       core.visible = fade > 0;
       core.alpha = fade;
@@ -218,7 +272,7 @@ export class Heads {
         eyes.scale.set(wide, sc);
         eyes.alpha = fade;
       }
-      ghost.visible = slots.copies[s] > 1 && core.visible;
+      ghost.visible = slots.copies[s] > 1 && core.visible && slots.fronted[s] === 0 && slots.recede[s] === 0;
       if (ghost.visible) {
         ghost.texture = ghostTex;
         ghost.position.set(hx - fx * r * GHOST_BACK, hy - fy * r * GHOST_BACK);
