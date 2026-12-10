@@ -940,6 +940,10 @@ button.menu[aria-expanded="true"] {
   overflow-x: clip;
 }
 
+.row > .grow:has(> .picks) {
+  overflow-x: visible;
+}
+
 .row > .grow:has(.rate) {
   display: flex;
   flex-wrap: wrap;
