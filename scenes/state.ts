@@ -212,9 +212,8 @@ export abstract class Workspace {
   }
 
   /** Moves a scene's notes and seen mark to a new scene key. */
-  moveScene(from: string, to: string): void {
-    if (from === to) return;
-    for (const k of Object.keys(this.notes)) {
+  moveScene(from: string, to: string, heading = ""): void {
+    for (const k of from === to ? [] : Object.keys(this.notes)) {
       if (k !== from && !k.startsWith(`${from}@`)) continue;
       const target = to + k.slice(from.length);
       const was = this.notes[target];
@@ -223,6 +222,13 @@ export abstract class Workspace {
       this.saveNotes(k);
       this.saveNotes(target);
     }
+    const was = this.seen[from];
+    if (was !== undefined && heading) {
+      const rest = !was.startsWith("### ") ? was : was.includes("\n") ? was.slice(was.indexOf("\n") + 1) : "";
+      this.seen[to] = was === "" ? "" : [heading, rest].filter(Boolean).join("\n");
+      this.saveSeen(to);
+    }
+    if (from === to) return;
     delete this.seen[from];
     this.saveSeen(from);
   }
@@ -304,13 +310,13 @@ export abstract class Workspace {
     return true;
   }
 
-  private replace(file: FileName, text: string): void {
+  private replace(file: FileName, text: string, replay = true): void {
     const p = this.place();
     this.work[file] = text;
     this.reanalyze();
     if (p) this.keepPlace(p);
     this.render();
-    this.reseekSoon();
+    if (replay) this.reseekSoon();
   }
 
   /** Moves the place to the same scene and step number after the analysis changed. */
@@ -330,7 +336,7 @@ export abstract class Workspace {
   }
 
   /** Applies a change to the saved and working texts, saving only it; false when unsaved. */
-  async applyBoth(file: FileName, change: (text: string, a: Analysis) => string | null): Promise<"saved" | "unsaved" | "refused"> {
+  async applyBoth(file: FileName, change: (text: string, a: Analysis) => string | null, replay = true): Promise<"saved" | "unsaved" | "refused"> {
     const base = this.base[file];
     if (!this.api || base === null) return "refused";
     if (this.broken.includes(file)) {
@@ -346,7 +352,7 @@ export abstract class Workspace {
     }
     if (work !== null) {
       this.dropUndo(file);
-      this.replace(file, work);
+      this.replace(file, work, replay);
     }
     if (saved === null) return work === null ? "refused" : "unsaved";
     const seen = this.current();
@@ -364,15 +370,19 @@ export abstract class Workspace {
   }
 
   async save(): Promise<void> {
-    if (this.broken.length > 0) return void alert(`Not saved: the game could not load the story text with this error.\n${this.analysis.errors.map(readable).join("\n")}`);
     const seen = this.current();
+    const skipped = FILE_NAMES.filter((f) => this.broken.includes(f) && this.work[f] !== this.base[f]);
+    if (skipped.length > 0) alert(`Not saved: ${skipped.join(", ")}; the game could not load it with this error.\n${this.analysis.errors.map(readable).join("\n")}`);
     try {
       for (const f of FILE_NAMES) {
         const text = this.work[f];
-        if (text === null || text === this.base[f]) continue;
+        if (text === null || text === this.base[f] || this.broken.includes(f)) continue;
         const both = [...(this.conflict.get(f) ?? [])].join(", ") || "some scenes";
         const ask = `${f} changed on disk while it had unsaved edits here, and both changed ${both}. Save keeps the version here of those; the disk version stays in Versions. Continue?`;
-        if (this.conflict.has(f) && !confirm(ask)) return;
+        if (this.conflict.has(f) && !confirm(ask)) {
+          this.savedOwn(seen);
+          return this.render();
+        }
         try {
           await server.save(f, text, this.base[f]);
         } catch (e) {
@@ -390,7 +400,7 @@ export abstract class Workspace {
         await server.tune(changes);
         for (const c of changes) (this.savedTune[c.object] ??= {})[c.key] = c.value;
       }
-      toast("Saved");
+      if (skipped.length === 0) toast("Saved");
     } catch (e) {
       toast(`Save failed: ${(e as Error).message}`);
     }
