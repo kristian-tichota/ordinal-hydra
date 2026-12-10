@@ -370,7 +370,7 @@ export class HydraView {
     this.motion.sprouting = on;
   }
 
-  /** Plays one reset cycle beat over span seconds. */
+  /** Notes one reset cycle that came span seconds after the last, which keeps the soft swell running. */
   collapse(span: number): void {
     this.collapseBeat.start(span);
   }
