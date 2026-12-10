@@ -31,3 +31,9 @@ Feature: Story
   Scenario: Journal
     Then the Journal lists unlocked entries with their text and replays any of them
     And each tutorial segment shows as a small picture of its hydra that plays that segment alone
+
+  Scenario: Scene maker
+    Given the scene maker open in the browser
+    Then each scene plays as in the game and can be paused, replayed, and entered at any step
+    And text edits replay at once and Save writes them to the story file, keeping the previous version
+    And each scene shows whether it is settled and whether it runs programmatic animation, whose parameters can be tuned

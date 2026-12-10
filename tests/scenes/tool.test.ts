@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { analyze } from "../../scenes/analyze";
 import { OwnWrites, archiveProposal, isSegment, listProposals, patchTunables, snapshot, version, versions, writeAtomic } from "../../scenes/server";
 
 const SOURCE = [
@@ -111,5 +112,20 @@ describe("own writes", () => {
     expect(own.has(file)).toBe(false);
     writeFileSync(file, "mine");
     expect(own.has(file)).toBe(false);
+  });
+});
+
+describe("scene analysis", () => {
+  it("splits the manuscript into scenes that start at reader pauses, marking bespoke code", () => {
+    const text = readFileSync("src/config/story.md", "utf8");
+    const { analysis } = analyze({ "story.md": text, "story.local.md": null });
+    expect(analysis.errors).toEqual([]);
+    const intro = analysis.entries.find((e) => e.id === "intro")!;
+    const steps = intro.scenes.flatMap((c) => c.steps);
+    expect(steps.map((s) => s.index)).toEqual([...Array(intro.steps).keys()]);
+    for (const c of intro.scenes) for (const s of c.steps) expect(s.lines[0] >= c.lines[0] && s.lines[1] <= c.lines[1]).toBe(true);
+    expect(intro.scenes.filter((c) => c.modules.length > 0).map((c) => c.modules)).toEqual([["battle"]]);
+    const lines = text.split("\n");
+    for (const s of steps) for (const i of s.items) expect(i.source).toBe(lines.slice(i.lines[0], i.lines[1]).join("\n"));
   });
 });

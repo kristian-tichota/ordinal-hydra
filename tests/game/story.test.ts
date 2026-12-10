@@ -3,9 +3,9 @@ import { VIEW } from "../../src/config";
 import { STORY, STORY_LOOK, type StoryEntry, parseStory } from "../../src/config/story";
 import { soloDuel } from "../../src/game/arena";
 import { deserialize, fresh, serialize } from "../../src/game/state";
-import { StoryWatch, endStory, gateTest, lessons, opening, standardHead } from "../../src/game/story";
+import { StoryWatch, endStory, gateTest, headIds, lessons, opening, readerHead, standardHead, storyModules, storySteps } from "../../src/game/story";
 import { type Strength, tally } from "../../src/math/battle";
-import { type Hy, ordOf, parse } from "../../src/math/cut";
+import { type Hy, chainTo, ordOf, parse } from "../../src/math/cut";
 import { reaches } from "../../src/math/tower";
 import { SoloPace } from "../../src/view/duel/beats";
 import { Plan } from "../../src/view/duel/plan";
@@ -58,6 +58,33 @@ describe("story manuscript", () => {
     expect(parts[0]!.entry.beats[0]).toEqual({ kind: "hydra", spec: "000" });
     const battle = parts.find((p) => p.entry.beats.some((b) => b.kind === "battle"))!;
     expect(battle.spec).toBe("0(0(0)0)");
+  });
+
+  it("keeps named scenes and source lines without changing the beats", () => {
+    const plain = "## A\nwhen: start\n\nOne.\n[wait cut]\n\n[hydra 0(0)]\nTwo.\n";
+    const named = "## A\nwhen: start\n\n### First\nOne.\n[wait cut]\n\n### Second\nsettled: yes\n[hydra 0(0)]\nTwo.\n";
+    const [a] = parseStory(plain);
+    const [b] = parseStory(named);
+    expect(b!.beats).toEqual(a!.beats);
+    expect(b!.scenes).toEqual([
+      { id: "first", title: "First", from: 0, settled: false, line: 3 },
+      { id: "second", title: "Second", from: 3, settled: true, line: 7 },
+    ]);
+    expect(b!.spans).toEqual([[4, 4], [5, 5], [6, 6], [9, 9], [10, 10]]);
+    expect(storySteps(b!)).toEqual([0, 3]);
+    expect(storySteps(parseStory("## A\nwhen: start\n\nOne.\n\nTwo.\n[wait]\n[hydra 0]\n")[0]!)).toEqual([0, 2, 4]);
+  });
+
+  it("names the bespoke code each beat runs and the head a reader takes", () => {
+    const [e] = parseStory("## A\nwhen: start\n\n[hydra 0(0(0)0)]\n[counter 64]\n[battle]\n[wait battle]\n[zoom 0.5]\n[hydra 0(0(0)0)0(0(0)1)]\n[fall]\n[wait cut mark]\n[hydra 0(00)]\n[counter 3]\n[cut 2]\n");
+    expect(storyModules(e!)).toEqual([null, null, "battle", "battle", "zoom", null, "fall", "nest", null, null, null]);
+    const root = parse("0(0)0(1)0");
+    const heads = headIds(root);
+    const marked = heads.findIndex((id) => chainTo(root, id)!.at(-1)!.label > 0);
+    const plain = heads.findIndex((id) => chainTo(root, id)!.at(-1)!.label === 0);
+    expect(readerHead(root, "any", 2)).toBe(heads[1]);
+    expect(readerHead(root, "mark", plain + 1)).toBe(heads[marked]);
+    expect(readerHead(root, "any", null)).toBe(standardHead(root));
   });
 
   it("rejects unknown directives and entries without a gate", () => {
