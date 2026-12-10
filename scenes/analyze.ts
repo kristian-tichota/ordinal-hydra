@@ -24,7 +24,7 @@ export function parseFiles(files: Files): { entries: Map<string, { entry: StoryE
   return { entries, errors };
 }
 
-/** Returns the line after a heading and its `key: value` lines; a scene has only `settled:`. */
+/** Returns the line after a heading and its `key: value` lines. */
 function afterHeader(text: readonly string[], line: number, scene = false): number {
   let i = line + 1;
   while (i < text.length && (scene ? /^settled:\s*\S/ : HEADER).test(text[i]!.trim())) i++;

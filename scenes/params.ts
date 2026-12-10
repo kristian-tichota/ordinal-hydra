@@ -73,7 +73,7 @@ function knob(app: App, k: Knob): HTMLElement {
     set(Number(range.value), true);
     range.blur();
   });
-  num.addEventListener("change", () => set(Number(num.value), true));
+  num.addEventListener("change", () => (num.value.trim() === "" ? (num.value = range.value) : set(Number(num.value), true)));
   mark(value);
   return put(row, label, range, put(h("span", "knob-value"), num, h("span", "unit", k.unit)), reset);
 }

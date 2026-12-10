@@ -83,7 +83,7 @@ function far(k: number, scale: number): string {
   return `font-size:${(scale ** k).toFixed(4)}em;opacity:${(TOWER_LOOK.fade ** k).toFixed(3)}`;
 }
 
-/** Returns a tower of tens, each exponent smaller and fainter, topped by top within the drawn depth. */
+/** Returns a tower of tens, each exponent smaller and fainter, topped by top. */
 function stair(count: number, top: string): string {
   const shown = Math.min(count, TOWER_LOOK.depth);
   let html = count > TOWER_LOOK.depth ? "" : top;
