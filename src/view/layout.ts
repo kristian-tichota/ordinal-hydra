@@ -6,6 +6,7 @@ const MEGA = 0.045;
 const MEGA_LOG = 11;
 const LEAF_ROOM = 1;
 const KNOT_ROOM = 3 * VIEW.headRadius;
+const HORIZON = Math.PI / 2 - 0.12;
 const RINGS = new Float32Array(64);
 for (let d = 1; d < RINGS.length; d++) RINGS[d] = RINGS[d - 1] + VIEW.ring * Math.max(VIEW.ringMin, VIEW.ringShrink ** (d - 1));
 
@@ -189,7 +190,11 @@ export class FanLayout {
       if (up < 0) {
         const q = VIEW.queueScale ** buf.queue[i];
         this.shrink[i] = q;
-        this.turn[i] = this.side[m] * VIEW.queueTurn * (1 - q);
+        const p = buf.parent[i];
+        const dir = Math.atan2(buf.x[m] - buf.x[p], buf.y[p] - buf.y[m]);
+        const side = this.side[m];
+        const turn = Math.min(Math.max(dir + side * VIEW.queueTurn * (1 - q), -HORIZON), HORIZON) - dir;
+        this.turn[i] = side * Math.max(0, side * turn);
       }
       const t = this.top[i];
       const q = this.shrink[t];
