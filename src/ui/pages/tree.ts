@@ -132,7 +132,7 @@ function lossHtml(s: State, r: number, k: number): string {
   const run = duration((s.playedMs - s.tree.resets[RESET.collapse - 1]) / 1000);
   return (
     `<p class="warn-lead">Collapse reset without Cardinals</p>` +
-    `<p>Removes ${leaves.join(", ")} and returns ${back}. Ends the current Collapse run of ${run}. Before the Collapse unlock, the same removal caused only a Factor Boost reset.</p>` +
+    `<p>Removes ${leaves.join(", ")} and returns ${back}. Ends the current Collapse run of ${run}.</p>` +
     `<ul class="warn-loss">${rows.join("")}</ul>` +
     `<p class="faint">To turn off this warning, use Options.</p>`
   );
