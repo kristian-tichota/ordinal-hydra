@@ -1,7 +1,7 @@
 import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
 import { CORE } from "../../src/config";
-import { buyIncrementy, buyUpgrade, canBoost, canManifold, completeChallenge, enterChallenge, factorBoost, factorShift, manifold, markup, maxAll, maximize, refund, successor } from "../../src/game/actions";
+import { applyPreset, buyIncrementy, buyUpgrade, canApplyPreset, canBoost, canManifold, completeChallenge, enterChallenge, factorBoost, factorShift, manifold, markup, maxAll, maximize, presetCost, refund, successor, togglePresetUpgrade } from "../../src/game/actions";
 import { base, boostCost, boosters, canMarkup, challengeMult, dynamicValue, factorCost, has, incrementyMult, markupMult, ordPoints, psiDriftRate, psiStepRate, smallNumber, tier2Speed } from "../../src/game/rules";
 import { type State, deserialize, fresh, serialize } from "../../src/game/state";
 import { offline, tick } from "../../src/game/tick";
@@ -187,6 +187,19 @@ describe("boosts and challenges", () => {
     refund(s);
     expect([boosters(s), has(s, 4)]).toEqual([15, true]);
     expect(buyUpgrade(s, 8)).toBe(false);
+  });
+
+  it("orders presets with column prerequisites and buys them until Boosters run out", () => {
+    const order = [6, 1, 9].reduce(togglePresetUpgrade, []);
+    expect(order).toEqual([2, 6, 1, 5, 9]);
+    expect(togglePresetUpgrade(order, 5)).toEqual([2, 6, 1]);
+    const s = boosted(3);
+    expect(presetCost(s, order)).toBe(83);
+    expect(applyPreset(s, order)).toBe(3);
+    expect([s.upgrades, boosters(s), canApplyPreset(s, order)]).toEqual([[2, 6, 1], 0, false]);
+    const cheapLast = boosted(2, [2]);
+    expect(applyPreset(cheapLast, [1, 5, 3])).toBe(1);
+    expect(cheapLast.upgrades).toEqual([2, 1]);
   });
 
   it("applies challenge rules and rewards", () => {

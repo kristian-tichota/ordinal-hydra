@@ -1,13 +1,13 @@
-import { KEY_UPGRADES, UPGRADES, type UpgradeSpec } from "../../config";
-import { canBoost, upgradeAvailable, upgradeVisible } from "../../game/actions";
+import { KEY_UPGRADES, PRESETS, PRESET_UPGRADES, UPGRADES, type UpgradeSpec } from "../../config";
+import { canApplyPreset, canBoost, presetCost, presetNext, upgradeAvailable, upgradeVisible } from "../../game/actions";
 import { boostBulk, boostMult, boostStageCost, boosterFactor, boosters, has, incrementyUnlocked, singLevel, spentBoosters, tier2Speed, upgradeCost } from "../../game/rules";
 import type { State } from "../../game/state";
 import { type Confirm, RUN_RESET } from "../confirm";
 import type { Game } from "../contract";
-import { h, setClass, setHtml, setHtmlOf, setShown } from "../dom";
+import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText, setTextOf } from "../dom";
 import { ICON, boosterCost, checkHtml, fmt, liveTimesHtml, psiOpHtml, shortHtml } from "../format";
 import { hint } from "../keys";
-import { type Upgrade, type View, effectLine, glyphed, grid, line, lock, setUpgrade, upgrade } from "../kit";
+import { type Upgrade, type View, effectLine, glyphed, grid, line, lock, setPicked, setUpgrade, upgrade } from "../kit";
 import { MET_HINT, boostStages, incrementyReady } from "../status";
 import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
@@ -56,32 +56,124 @@ export interface BoostersPage extends Page {
   readonly press: { boost(): void; refund(): void };
 }
 
+const PRESET_NAMES = Array.from({ length: PRESETS.limit }, (_, i) => `Preset ${i + 1}`);
+
+interface Presets {
+  /** Returns the index of the preset under edit, or -1. */
+  editing(): number;
+  update(s: State): void;
+}
+
+/** Appends the preset row, whose buttons buy upgrades in order, and its name editor. */
+function presetsView(game: Game, root: HTMLElement): Presets {
+  let editing = -1;
+  let count = 0;
+  const addPreset = (): void => {
+    const i = game.addPreset();
+    if (i >= 0) editing = i;
+  };
+  const toggleEdit = (): void => {
+    if (editing >= 0) editing = -1;
+    else if (count > 0) editing = 0;
+    else addPreset();
+  };
+  const deletePreset = (): void => {
+    game.deletePreset(editing);
+    editing = Math.min(editing, count - 2);
+  };
+  const edit = button("", toggleEdit, "small", "Edit preset names and buy orders");
+  const chips = PRESET_NAMES.map((_, i) => {
+    const el = button("", () => (editing >= 0 ? (editing = i) : game.applyPreset(i)), "", "Buys these upgrades in order while Boosters last");
+    return { el, name: el.appendChild(h("span")), cost: el.appendChild(h("small")) };
+  });
+  const add = button("+", addPreset, "", "New preset");
+  put(line(root, "Presets", edit).value, put(h("div", "picks"), ...chips.map((c) => c.el), add));
+  const input = h("input");
+  input.type = "text";
+  input.maxLength = PRESETS.nameLength;
+  input.setAttribute("aria-label", "Preset name");
+  input.addEventListener("input", () => game.renamePreset(editing, input.value));
+  const nameRow = line(root, "Name", button("Delete", deletePreset, "small danger"));
+  nameRow.value.append(input);
+  const tip = root.appendChild(h("p", "note faint", "Click upgrades to set the buy order."));
+
+  return {
+    editing: () => editing,
+    update: (s) => {
+      count = s.presets.length;
+      editing = Math.min(editing, count - 1);
+      const on = editing >= 0;
+      setText(edit, on ? "Done" : count > 0 ? "Edit" : "New");
+      setShown(add, on && count < PRESETS.limit);
+      setShown(nameRow.el, on);
+      setShown(tip, on);
+      for (let i = 0; i < chips.length; i++) {
+        const c = chips[i];
+        const p = s.presets[i];
+        setShown(c.el, i < count);
+        if (!p) continue;
+        setText(c.name, p.name || PRESET_NAMES[i]);
+        setHtmlOf(c.cost, presetCost(s, p.ups), boosterCost);
+        setPicked(c.el, on ? i === editing : p.ups.length > 0 && presetNext(s, p.ups) === 0);
+        setOff(c.el, !on && !canApplyPreset(s, p.ups));
+      }
+      if (!on) return;
+      const name = s.presets[editing].name;
+      if (document.activeElement !== input && input.value !== name) input.value = name;
+      if (input.placeholder !== PRESET_NAMES[editing]) input.placeholder = PRESET_NAMES[editing];
+    },
+  };
+}
+
 function upgradesView(game: Game, confirm: Confirm): View {
   const root = h("div");
+  const presets = presetsView(game, root);
   const cells = grid(root, 4);
   const guard = confirm.button("", { name: UPGRADES[KEY_UPGRADES.collapse - 1].text, act: () => game.buyUpgrade(KEY_UPGRADES.collapse), enabled: (s) => upgradeAvailable(s, KEY_UPGRADES.collapse) });
   const ups = UPGRADES.map((spec, i): Upgrade & { discounted: boolean; effect: (Effect & { el: HTMLElement }) | undefined } => {
     const u = i + 1;
-    const cell = upgrade(cells, spec.text, u === KEY_UPGRADES.collapse ? guard.el : () => game.buyUpgrade(u), () => priceHtml(spec));
+    const buy = (): void => {
+      const i = presets.editing();
+      if (i >= 0) game.pickPresetUpgrade(i, u);
+      else game.buyUpgrade(u);
+    };
+    const cell = upgrade(cells, spec.text, u === KEY_UPGRADES.collapse ? guard.el : buy, () => priceHtml(spec));
     if (spec.locked) lock(cell);
     if (spec.free) cell.cost.classList.add("wrap");
     const effect = EFFECTS[u];
     return { ...cell, discounted: u % 4 === 1 && !spec.locked && !spec.free, effect: effect && { ...effect, el: effectLine(cell) } };
   });
 
+  let picking = false;
   return {
     root,
     update: (s) => {
+      presets.update(s);
+      const editing = presets.editing();
+      const order = editing >= 0 ? s.presets[editing].ups : null;
       for (let i = 0; i < ups.length; i++) {
         const cell = ups[i];
         const u = i + 1;
+        if (picking && !order) {
+          setClass(cell.el, "bought", has(s, u));
+          setShown(cell.level, false);
+        }
         const shown = upgradeVisible(s, u);
         setShown(cell.el, shown);
         if (!shown) continue;
         if (cell.discounted) setHtmlOf(cell.cost, upgradeCost(s, u), boosterCost);
         if (cell.effect) setHtmlOf(cell.effect.el, cell.effect.value(s), cell.effect.html);
+        if (order) {
+          const at = order.indexOf(u) + 1;
+          setClass(cell.el, "bought", at > 0);
+          setOff(cell.el, !PRESET_UPGRADES.has(u));
+          setShown(cell.level, at > 0);
+          if (at > 0) setTextOf(cell.level, at, String);
+          continue;
+        }
         setUpgrade(cell, upgradeAvailable(s, u), has(s, u));
       }
+      picking = order !== null;
     },
   };
 }

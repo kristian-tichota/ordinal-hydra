@@ -36,6 +36,12 @@ Feature: Ordinal loop
     Then a Factor Boost grants Boosters for upgrades and Challenges
     And an unlock upgrade opens once the Boosters earned, spent or not, reach its mark
 
+  Scenario: Booster upgrade presets
+    Given a named preset that lists Booster upgrades in a buy order
+    When the player selects the preset
+    Then the upgrades are bought in that order until the next one is not affordable
+    And the preset shows its total cost in Boosters
+
   Scenario: Challenge 8 keeps Tier 2 autobuyers
     Given bought Max All and Markup autobuyers
     When the player enters Challenge 8

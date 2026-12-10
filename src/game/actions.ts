@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { BASELESS, COLLAPSE, CORE, INCREMENTY_UPGRADES, KEY_ALEPHS, KEY_UPGRADES, OMEGA, UPGRADES } from "../config";
+import { BASELESS, COLLAPSE, CORE, INCREMENTY_UPGRADES, KEY_ALEPHS, KEY_UPGRADES, OMEGA, PRESETS, PRESET_UPGRADES, UPGRADES } from "../config";
 import { hasPerk } from "./arena";
 import { NINE, austere, challengesUnlocked, incrementyExtended, incrementyUnlocked, autoCost, base, boostBulk, boosters, canMarkup, cardinalGain, challengeGoal, completionSum, factorCost, baselessLevel, boostMult, hadFunction, has, hasAleph, inAnyChal, inChal, inVerse, omegaComp, ordCap, psiMode, upgradeCost, incrementyCost, incrementyMult, manifoldGoal, markupGain, milestone, ordPoints, shiftAllowed, shiftCost, totalBoosters } from "./rules";
 import type { State } from "./state";
@@ -284,6 +284,63 @@ export function buyUpgrade(s: State, u: number): boolean {
     s.over = 0;
   }
   return true;
+}
+
+/** Returns the Booster cost of every upgrade in a preset. */
+export function presetCost(s: State, ups: readonly number[]): number {
+  let sum = 0;
+  for (const u of ups) sum += upgradeCost(s, u);
+  return sum;
+}
+
+/** Returns the first preset upgrade not owned, or 0 when all are owned. */
+export function presetNext(s: State, ups: readonly number[]): number {
+  for (const u of ups) if (!has(s, u)) return u;
+  return 0;
+}
+
+export function canApplyPreset(s: State, ups: readonly number[]): boolean {
+  const next = presetNext(s, ups);
+  return next > 0 && upgradeAvailable(s, next);
+}
+
+/** Buys a preset's upgrades in order until one is unavailable, and returns the count bought. */
+export function applyPreset(s: State, ups: readonly number[]): number {
+  let bought = 0;
+  for (const u of ups) {
+    if (has(s, u)) continue;
+    if (!buyUpgrade(s, u)) break;
+    bought++;
+  }
+  return bought;
+}
+
+/** Toggles an upgrade in a buy order with its column prerequisites or dependants. */
+export function togglePresetUpgrade(ups: readonly number[], u: number): number[] {
+  if (ups.includes(u)) return ups.filter((x) => x % 4 !== u % 4 || x < u);
+  const added: number[] = [];
+  for (let p = u; p >= 1; p -= 4) if (!ups.includes(p)) added.unshift(p);
+  return [...ups, ...added];
+}
+
+/** Appends an empty preset and returns its index, or -1 at the limit. */
+export function addPreset(s: State): number {
+  if (s.presets.length >= PRESETS.limit) return -1;
+  return s.presets.push({ name: "", ups: [] }) - 1;
+}
+
+export function renamePreset(s: State, i: number, name: string): void {
+  const p = s.presets[i];
+  if (p) p.name = name.slice(0, PRESETS.nameLength);
+}
+
+export function pickPresetUpgrade(s: State, i: number, u: number): void {
+  const p = s.presets[i];
+  if (p && PRESET_UPGRADES.has(u)) p.ups = togglePresetUpgrade(p.ups, u);
+}
+
+export function deletePreset(s: State, i: number): void {
+  s.presets.splice(i, 1);
 }
 
 export function canEnter(s: State, c: number): boolean {

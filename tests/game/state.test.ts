@@ -35,6 +35,12 @@ describe("saves", () => {
     expect([t.settings.warnTree, t.settings.confirmResets, t.settings.offline, t.boosts]).toEqual([true, false, false, 9]);
   });
 
+  it("keeps upgrade presets and drops malformed ones", () => {
+    const t = deserialize(JSON.stringify({ presets: [{ name: "Early", ups: [2, 4, 6, 99, "1"] }, { name: 3, ups: [] }, null] }));
+    expect(t.presets).toEqual([{ name: "Early", ups: [2, 6] }]);
+    expect(deserialize(JSON.stringify({ boosts: 2 })).presets).toEqual([]);
+  });
+
   it("pads short tuples and replaces entries of the wrong type", () => {
     const t = deserialize(JSON.stringify({ completions: [3, 3, 3, 3, 3, 3, 3], dark: { ups: [1, "x"] }, verse: { orbs: [true, 1] }, records: { rows: [1, 3, 5] } }));
     expect([t.completions, t.dark.ups, t.verse.orbs, t.records.rows]).toEqual([[3, 3, 3, 3, 3, 3, 3, 0], [1, 0, 0], [true, false, false], [1, 3, 5]]);

@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { ASPECTS, COLLAPSE, CORE, LAWS, OPPONENTS, ORACLE, ORACLE_CHALLENGES, PERKS, type PerkId, ROUTES, SAVE_KEY, SAVE_VERSION, SOUND, type Style } from "../config";
+import { ASPECTS, COLLAPSE, CORE, LAWS, OPPONENTS, ORACLE, ORACLE_CHALLENGES, PERKS, PRESETS, PRESET_UPGRADES, type PerkId, ROUTES, SAVE_KEY, SAVE_VERSION, SOUND, type Style } from "../config";
 import type { GiftMode } from "../math/battle";
 import type { X } from "../math/extended";
 import { OmegaNum } from "../math/hyper";
@@ -21,6 +21,8 @@ export interface State {
   boostUnlocked: boolean;
   boosts: number;
   upgrades: number[];
+  /** Named Booster upgrade orders that buy in one click. */
+  presets: { name: string; ups: number[] }[];
   challenge: number;
   completions: number[];
   nineCompletions: number;
@@ -286,6 +288,7 @@ export function fresh(): State {
     boostUnlocked: false,
     boosts: 0,
     upgrades: [],
+    presets: [],
     challenge: 0,
     completions: [0, 0, 0, 0, 0, 0, 0, 0],
     nineCompletions: 0,
@@ -375,6 +378,16 @@ function merge<T>(base: T, saved: unknown): T {
   return out as T;
 }
 
+/** Keeps well-formed saved presets and their valid upgrades. */
+function cleanPresets(saved: readonly unknown[]): State["presets"] {
+  const out: State["presets"] = [];
+  for (const p of saved.slice(0, PRESETS.limit)) {
+    const { name, ups } = (p ?? {}) as { name?: unknown; ups?: unknown };
+    if (typeof name === "string" && Array.isArray(ups)) out.push({ name: name.slice(0, PRESETS.nameLength), ups: ups.filter((u): u is number => PRESET_UPGRADES.has(u as number)) });
+  }
+  return out;
+}
+
 const revive = (_: string, v: unknown) => (v === "Infinity" ? Infinity : v);
 const replace = (_: string, v: unknown) => (v === Infinity ? "Infinity" : v);
 
@@ -389,6 +402,7 @@ export function deserialize(text: string): State {
   const s = merge(fresh(), raw);
   restartMigrated(s, restart);
   s.version = SAVE_VERSION;
+  s.presets = cleanPresets(s.presets);
   stepPlayground(s);
   return s;
 }

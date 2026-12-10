@@ -48,6 +48,12 @@ export const UPGRADES: readonly UpgradeSpec[] = [
   { cost: 1e21, text: "Omega Challenges", free: true, completions: 37 },
 ];
 
+/** Booster upgrade presets: slot count and name length. */
+export const PRESETS = { limit: 6, nameLength: 16 } as const;
+
+/** Booster upgrades a preset can hold: paid and not locked. */
+export const PRESET_UPGRADES: ReadonlySet<number> = new Set(UPGRADES.flatMap((spec, i) => (spec.free || spec.locked ? [] : [i + 1])));
+
 export const CHALLENGES: readonly { rule: string; reward: string }[] = [
   { rule: "1 autoclicker each at 1e6 OP · passive OP ×125 with OP ×5", reward: "Factor 1" },
   { rule: "No Factors · no Challenge 1 reward", reward: "Factor 2" },
