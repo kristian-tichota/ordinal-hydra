@@ -29,6 +29,11 @@ const FEATS: Readonly<Record<ToyId, (s: State) => boolean>> = {
 
 const REACHABLE = MILESTONES.filter((m) => m.at !== null).length;
 
+/** Whether the hydra has passed ψ(Ω), the Kirby–Paris limit, which opens the slow-growing counter. */
+export function slowCounterOpen(s: State): boolean {
+  return s.playground.milestones.includes("kirby-paris");
+}
+
 export function playgroundOpen(s: State): boolean {
   return s.best.shifts >= OPEN_SHIFTS;
 }
