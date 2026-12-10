@@ -1,10 +1,10 @@
 import { LEAVES, ROOT, ROUTE, ROUTES, TAB_GLYPHS, TOP, TREE, TREE_GLYPHS } from "../../config";
-import { belowPeak, clockSpeed, holds, inductionCount, leafCount, peakOf, riseShare, routeClocks } from "../../game/rules";
+import { belowPeak, holds, inductionCount, peakOf, riseShare, routeClocks } from "../../game/rules";
 import type { State } from "../../game/state";
 import { RESET, type Reset, apples, canPlace, canRaiseRoot, leafPrice, leafTax, lemmas, needs, pickPreview, pickReset, rootPrice, supported } from "../../game/tree";
 import { type Confirm, type Guarded, RUN_RESET } from "../confirm";
 import type { Box, Game } from "../contract";
-import { bindHtml, button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText, setTextOf } from "../dom";
+import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText, setTextOf } from "../dom";
 import { type Amount, ICON, appleCost, challengeName, duration, fmt, glyphSvg, prose, shortHtml, times } from "../format";
 import { type View, faint, glyphed, line, section } from "../kit";
 import type { Page } from "../tabs";
@@ -16,7 +16,7 @@ const PRICE_KEY = 1000;
 const LABEL_ROOM = 58;
 const TIP_GAP = 14;
 const TIP_W = 250;
-const LAYER_NAMES = ["Layer 1", "Layer 2", "Layer 3", "Top"];
+const OPENS = ["Opens with a leaf in the layer below", "Opens with the leaf beside it", "Opens with both leaves below"];
 const RESET_TEXT: Record<Reset, string> = { [RESET.shift]: "the ordinal, OP, and autoclickers", [RESET.boost]: RUN_RESET, [RESET.collapse]: "everything a Collapse resets", [RESET.verse]: "the Incrementyverse ordinal" };
 const RESET_NAME: Record<Reset, string> = { [RESET.shift]: "Factor Shift", [RESET.boost]: "Factor Boost", [RESET.collapse]: "Collapse", [RESET.verse]: "Incrementyverse ordinal" };
 const SHAPE = ["tapple", "tlemma"];
@@ -46,19 +46,13 @@ interface Edge {
   d: () => string;
 }
 
-/** Creates the root row in the panel: Trophies held in a game speed factor. */
+/** Creates the root row in the panel: its level and the button that raises it. */
 function rootRow(game: Game, parent: HTMLElement): View {
   const more = button("", () => game.raiseRoot());
-  const el = h("div", "row stack");
-  const body = h("div", "grow");
-  const level = h("b");
-  const text = h("div", "note");
-  bindHtml(text, () => prose(ROOT.text));
-  put(body, put(h("div", "stack-head"), h("span", "name", ROOT.name), level), text);
-  put(el, body, more);
-  parent.append(el);
+  const row = line(parent, ROOT.name, more);
+  const level = row.value;
   return {
-    root: el,
+    root: row.el,
     update: (s) => {
       const next = rootPrice(s);
       setTextOf(level, s.tree.root, rootText);
@@ -69,9 +63,9 @@ function rootRow(game: Game, parent: HTMLElement): View {
   };
 }
 
-/** Returns a route's live state, or its description while it holds no leaf. */
+/** Returns a route's live state, or nothing while it holds no leaf or has no state beyond its leaves. */
 function routeState(s: State, r: number): string {
-  if (s.tree.held[r] === 0) return prose(ROUTES[r].text);
+  if (s.tree.held[r] === 0) return "";
   if (r === ROUTE.recurrence) {
     if (!belowPeak(s)) return "At the peak";
     const shifts = s.boostUnlocked && s.shifts < peakOf(s, 0);
@@ -82,7 +76,7 @@ function routeState(s: State, r: number): string {
     return `Rise ${Math.floor(riseShare(s) * ramp)} / ${ramp} min`;
   }
   if (r === ROUTE.induction) return `${fmt(inductionCount(s))} achievements`;
-  return `${leafCount(s.tree.held[r])} / ${LEAVES} leaves`;
+  return "";
 }
 
 /** Lists the tax on a price: each currency whose routes multiply its leaves. */
@@ -94,22 +88,17 @@ function taxHtml(s: State, r: number, k: number): string {
   return parts.length ? ` · ${parts.join(" · ")}` : "";
 }
 
-/** Fills the hover card of leaf k of route r: name, place, effect, and price. */
+/** Fills the hover card of leaf k of route r: effect, and price or the reset its removal causes. */
 function tipHtml(s: State, r: number, k: number): string {
-  const spec = ROUTES[r].leaves[k];
   let status: string;
-  if (holds(s, r, k)) {
-    const kind = pickReset(s, r, k);
-    status = `Removing: ${RESET_NAME[kind]} reset · last one ${duration((s.playedMs - s.tree.resets[kind - 1]) / 1000)} ago`;
-  } else {
+  if (holds(s, r, k)) status = `Removing: ${RESET_NAME[pickReset(s, r, k)]} reset`;
+  else {
     const price = leafPrice(s, r, k);
     status = priceHtml(price.apples * PRICE_KEY + price.lemmas) + taxHtml(s, r, k);
-    if (!supported(r, s.tree.held[r], k)) {
-      const list = needs(r, k).map((j) => ROUTES[r].leaves[j].name);
-      status += `<br>Opens with ${list.length ? list.join(" and ") : `a leaf in ${LAYER_NAMES[(k >> 1) - 1]}`}`;
-    } else if (!canPlace(s, r, k)) status += " · not enough";
+    if (!supported(r, s.tree.held[r], k)) status += `<br>${OPENS[needs(r, k).length]}`;
+    else if (!canPlace(s, r, k)) status += " · not enough";
   }
-  return `<div class="title"><span>${glyphSvg(TREE_GLYPHS[spec.glyph], "g")}${spec.name}</span></div><div class="faint">${ROUTES[r].name} · ${LAYER_NAMES[k >> 1]}</div><div class="tip-effect">${prose(spec.text)}</div><div class="tip-status">${status}</div>`;
+  return `<div class="tip-effect">${prose(ROUTES[r].leaves[k].text)}</div><div class="tip-status">${status}</div>`;
 }
 
 const sum = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0);
@@ -265,15 +254,13 @@ function updateNode(s: State, n: Node): void {
   setHtmlOf(price, p.apples * PRICE_KEY + p.lemmas, priceHtml);
 }
 
-/** Creates the Tree tab: currencies, game speed, root, and routes beside the staged tree. */
+/** Creates the Tree tab: Pieces, the root, and live route states beside the staged tree. */
 export function treePage(game: Game, confirm: Confirm, warn: Warning, viewport: () => Box): Page {
   const root = h("section", "page");
   const head = section(root, "Tree");
-  const trophies = glyphed(line(head.box, "Trophies"), ICON.apples).value;
   const points = glyphed(line(head.box, "Pieces"), ICON.lemmas).value;
-  const clock = faint(line(head.box, "Game speed"));
   const rootView = rootRow(game, head.box);
-  const routeLines = ROUTES.map((spec) => faint(line(head.box, spec.name)).value);
+  const routeLines = ROUTES.map((spec) => faint(line(head.box, spec.name)));
   const { stage, svg, labels, tip } = treeShell();
   let hovered: Node | null = null;
   const { rootNode, rootLevel } = rootButton(game, stage);
@@ -365,11 +352,13 @@ export function treePage(game: Game, confirm: Confirm, warn: Warning, viewport: 
       tip.hidden = true;
     },
     update: (s) => {
-      setTextOf(trophies, Math.max(0, apples(s)), String);
       setTextOf(points, Math.max(0, lemmas(s)), String);
-      setTextOf(clock.value, Math.round(clockSpeed(s) * 100), clockText);
       rootView.update(s);
-      routeLines.forEach((el, r) => setHtml(el, routeState(s, r)));
+      routeLines.forEach((row, r) => {
+        const state = routeState(s, r);
+        setShown(row.el, state !== "");
+        if (state) setHtml(row.value, state);
+      });
       if (stage.hidden) return;
       layout();
       const clocks = routeClocks(s);
