@@ -165,10 +165,10 @@ export class Motion {
         turn[s] = 0;
         continue;
       }
-      const fuseRoot = fuse && state[p] === LIVE;
+      const track = fuse && (state[p] === LIVE || into[s] !== into[p]);
       settle(radius, growth, s, 0, fuse ? FUSE_W : SHRINK_W, step);
-      if (fuseRoot) {
-        let t = into[s];
+      let t = into[s];
+      if (track) {
         let tk = intoKey[s];
         const maxD = depth[s] + (slots.leaf[s] ? 1 : 0);
         for (let hops = 0; hops < 8 && t >= 0 && state[t] === DYING && key[t] === tk && into[t] >= 0; hops++) {
@@ -180,18 +180,26 @@ export class Motion {
         if (t >= 0 && state[t] !== FREE && key[t] === tk && depth[t] <= maxD) {
           into[s] = t;
           intoKey[s] = tk;
-          fuseX[s] = x[t];
-          fuseY[s] = y[t];
+          const pt = parent[t];
+          if (state[t] === LIVE && pt >= 0 && len[t] < slots.restLen[t] * 0.85) {
+            const rt = slots.restLen[t] * 0.85;
+            fuseX[s] = x[pt] + rt * Math.sin(turn[t]);
+            fuseY[s] = y[pt] - rt * Math.cos(turn[t]);
+          } else {
+            fuseX[s] = x[t];
+            fuseY[s] = y[t];
+          }
         }
       }
       const base = parent[p] < 0 ? 0 : restSeg[p];
-      let goal = fuseRoot ? bend[s] : wrap(restSeg[s] - base);
+      let goal = track ? bend[s] : wrap(restSeg[s] - base);
       let reachGoal = 0;
-      if (fuseRoot) {
+      if (track) {
         const fx = fuseX[s] - x[p];
         const fy = fuseY[s] - y[p];
         const raw = Math.sqrt(fx * fx + fy * fy);
-        reachGoal = Math.min(raw, Math.max(len[s], slots.restLen[s] * FUSE_MAX));
+        const cap = Math.max(len[s], slots.restLen[s] * FUSE_MAX, t >= 0 && state[t] === LIVE ? slots.restLen[t] * 1.25 : 0);
+        reachGoal = Math.min(raw, cap);
         if (raw > CONVERGE) goal = Math.atan2(fx, -fy) - turn[p];
       } else if (fuse) {
         goal = bend[s];

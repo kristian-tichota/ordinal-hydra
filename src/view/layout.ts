@@ -49,7 +49,7 @@ export class FanLayout {
     for (let i = 0; i < n; i++) {
       this.first[i] = -1;
       this.next[i] = -1;
-      this.load[i] = i > 0 && buf.kids[i] === 0 ? buf.times[i] : 0;
+      this.load[i] = i > 0 && buf.kids[i] === 0 ? (buf.spread ? 1 : buf.times[i]) : 0;
       this.share[i] = 0;
       this.leafKids[i] = 0;
       this.reserve[i] = 0;
@@ -68,7 +68,7 @@ export class FanLayout {
     }
     for (let i = n - 1; i > 0; i--) {
       const p = buf.parent[i];
-      if (buf.kids[i] > 0) this.load[i] *= buf.times[i];
+      if (!buf.spread && buf.kids[i] > 0) this.load[i] *= buf.times[i];
       this.load[p] += this.load[i];
       if (buf.mirror[i] >= 0) continue;
       this.next[i] = this.first[p];
@@ -85,7 +85,7 @@ export class FanLayout {
       const p = buf.parent[i];
       const w = Math.log2(this.load[i]);
       const leaf = buf.kids[i] === 0;
-      const times = this.queued[i] ? 1 : buf.times[i];
+      const times = buf.spread || this.queued[i] ? 1 : buf.times[i];
       buf.radius[i] = leaf ? VIEW.headRadius * (times > 1 ? 1.1 + MEGA * Math.min(MEGA_LOG, Math.log10(times)) : 1) : VIEW.knotRadius * Math.min(1.6, 1 + 0.12 * w);
       buf.thick[i] = VIEW.neckWidth * Math.min(2.6, 1 + 0.32 * w);
       if (leaf) this.maxLeafR[p] = Math.max(this.maxLeafR[p], buf.radius[i]);
