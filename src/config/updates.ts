@@ -7,6 +7,7 @@ export const UPDATES: readonly { readonly version: string; readonly date: string
       "Hydra: smoother contortions toward the BHO; side branches stay close to their parent instead of stretching into long arcs",
       "Hydra: label mini-hydras turn smoothly with their host instead of snapping when the hydra changes",
       "Hard reset: also asks for a typed phrase in an overlay that blurs the game",
+      "Boosters: named upgrade presets buy their upgrades in a set order until Boosters run out and show their total cost",
     ],
   },
   {
