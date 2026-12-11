@@ -8,6 +8,7 @@ import { fmt, liveTimesHtml, opCost, speedHtml, times, timesHtml } from "../form
 import { hint } from "../keys";
 import { type View, amountRate, faint, line, section, tags } from "../kit";
 import { tabbedPage } from "../subtabs";
+import { LOOP_DEPTH, resetBy } from "../steady";
 import { type Page, TAB, type Tabs } from "../tabs";
 import { darkView } from "./dark";
 
@@ -48,6 +49,9 @@ function factorsView(game: Game): View {
   root.append(shiftBox);
   const shiftButton = button("", () => game.shift(), "gold", hint("shift"));
   const shift = line(shiftBox, "Factor Shift", shiftButton);
+  resetBy(tier1.box, LOOP_DEPTH.shift);
+  resetBy(factors.box, LOOP_DEPTH.shift);
+  resetBy(shiftBox, LOOP_DEPTH.boost);
 
   const updateTier1 = (s: State): void => {
     const mult = tier1Mult(s);

@@ -32,7 +32,7 @@ import { versePage } from "./pages/verse";
 import { formatEpoch } from "../math/magnitude";
 import { Popover } from "./popover";
 import { begun } from "./status";
-import { Steady } from "./steady";
+import { Steady, markResets } from "./steady";
 import { Tabs } from "./tabs";
 import { toastStack } from "./toasts";
 import { portalTransition } from "./transition";
@@ -122,6 +122,7 @@ export function buildUi(game: Game): Ui {
     update: () => {
       const live = game.s;
       const s = steady.update(live, performance.now());
+      markResets(steady.depth, s);
       if (formatEpoch() !== epoch) {
         epoch = formatEpoch();
         refreshBound();
