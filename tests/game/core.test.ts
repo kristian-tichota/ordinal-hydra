@@ -1,7 +1,7 @@
 import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
 import { CORE, KEY_UPGRADES } from "../../src/config";
-import { applyPreset, buyIncrementy, buyUpgrade, canApplyPreset, canBoost, canEnter, canManifold, completeChallenge, enterChallenge, factorBoost, factorShift, manifold, markup, maxAll, maximize, presetCost, refund, successor, togglePresetUpgrade } from "../../src/game/actions";
+import { applyPreset, buyIncrementy, buyUpgrade, canApplyPreset, canBoost, canEnter, canManifold, completeChallenge, enterChallenge, factorBoost, factorShift, manifold, markup, maxAll, maxAutos, maxFactors, maximize, presetCost, refund, successor, togglePresetUpgrade } from "../../src/game/actions";
 import { base, boostCost, boosters, canMarkup, challengeGoal, challengeMult, dynamicValue, factorCost, has, incrementyMult, markupMult, ordPoints, psiDriftRate, psiStepRate, smallNumber, tier2Speed } from "../../src/game/rules";
 import { type State, deserialize, fresh, serialize } from "../../src/game/state";
 import { offline, tick } from "../../src/game/tick";
@@ -57,6 +57,17 @@ describe("ordinal loop", () => {
     maxAll(s);
     expect([s.succAuto, s.limAuto, s.op]).toEqual([2, 2, 100]);
     expect([factorCost(0, 0), factorCost(0, 3), factorCost(3, 1), Math.round(Math.log10(factorCost(6, 1)))]).toEqual([10, 1e8, 1e12, 210]);
+  });
+
+  it("maxes autoclickers and Factors separately", () => {
+    const s = fresh();
+    s.shifts = 1;
+    s.factors = [0];
+    s.op = 700;
+    maxFactors(s);
+    expect([s.factors, s.succAuto, s.limAuto, s.op]).toEqual([[2], 0, 0, 590]);
+    maxAutos(s);
+    expect([s.factors, s.succAuto, s.limAuto, s.op]).toEqual([[2], 2, 1, 190]);
   });
 
   it("runs autoclickers in bulk", () => {
@@ -197,6 +208,9 @@ describe("boosts and challenges", () => {
     refund(s);
     expect([boosters(s), has(s, 4)]).toEqual([15, true]);
     expect(buyUpgrade(s, 8)).toBe(false);
+    s.op = 1e10;
+    expect(refund(s)).toBe(true);
+    expect([s.op, boosters(s)]).toEqual([0, 15]);
   });
 
   it("orders presets with column prerequisites and buys them until Boosters run out", () => {
@@ -236,6 +250,7 @@ describe("boosts and challenges", () => {
     expect(s.upgrades).toEqual([2, 3, 4]);
     expect(buyUpgrade(s, 1)).toBe(false);
     expect(buyUpgrade(s, 6)).toBe(false);
+    expect(buyUpgrade(s, 8)).toBe(true);
 
     s.op = 150;
     for (let i = 0; i < 20; i++) tick(s, 50);

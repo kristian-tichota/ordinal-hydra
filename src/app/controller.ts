@@ -11,7 +11,7 @@ import * as tree from "../game/tree";
 import * as omega from "../game/omega";
 import * as oracle from "../game/oracle";
 import { startOracleDebug } from "../game/debug";
-import { canMarkup, inOracle, inReplay, singLevel, spentBoosters } from "../game/rules";
+import { canMarkup, inOracle, inReplay, singLevel } from "../game/rules";
 import * as sing from "../game/singularity";
 import { type State, deserialize, exportSave, fresh, importSave, save } from "../game/state";
 import { lessons } from "../game/story";
@@ -164,6 +164,8 @@ export class Controller implements Game {
   };
 
   maxAll = (): void => act.maxAll(this.s);
+  maxAutos = (): void => act.maxAutos(this.s);
+  maxFactors = (): void => act.maxFactors(this.s);
   buySucc = (): void => void act.buySucc(this.s);
   buyLim = (): void => void act.buyLim(this.s);
   buyFactor = (i: number): void => void act.buyFactor(this.s, i);
@@ -184,9 +186,7 @@ export class Controller implements Game {
   };
 
   refund = (): void => {
-    if (spentBoosters(this.s) === 0) return;
-    act.refund(this.s);
-    this.restage(true);
+    if (act.refund(this.s)) this.restage(true);
   };
 
   buyUpgrade = (u: number): void => {
