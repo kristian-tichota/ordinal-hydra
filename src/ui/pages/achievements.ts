@@ -1,10 +1,12 @@
-import { ACHIEVEMENT_ROWS } from "../../config";
+import { ACHIEVEMENT_ROWS, VERSE } from "../../config";
 import { achievementId, nextLevelOrd, ordinalLevel } from "../../game/records";
 import { base } from "../../game/rules";
 import type { State } from "../../game/state";
+import { termHtml } from "../../math/buchholz";
+import { VERSE_LEVEL_TERMS } from "../../math/psi";
 import { button, h, put, setClass, setHtml, setHtmlOf, setShown, setText } from "../dom";
 import { boldHtml, ordinalHtml, prose } from "../format";
-import { type View, line, section } from "../kit";
+import { type View, faint, line, section } from "../kit";
 
 const ACHIEVEMENT_TOTAL = ACHIEVEMENT_ROWS.reduce((n, row) => n + row.items.length, 0);
 const EXPONENT = /^(\([^()]*\)|[^\s()^·<]+(?:<sup>.*?<\/sup>)?)/;
@@ -19,6 +21,12 @@ function tipHtml(tip: string): string {
     html = `${html.slice(0, at)}<sup>${exp}</sup>${html.slice(at + 1 + m[1].length)}`;
   }
   return html;
+}
+
+/** Names the mark past the main Ordinal Level table, or a dash at the last level. */
+function beyondHtml(level: number): string {
+  const t = VERSE_LEVEL_TERMS[level - VERSE.levels[0]];
+  return t ? termHtml(t) : "—";
 }
 
 export const achievementCountText = (n: number): string => `${n} / ${ACHIEVEMENT_TOTAL}`;
@@ -70,20 +78,24 @@ export function achievementsView(): View {
     list.box.append(el);
     return { el, count, cells };
   });
+  const nextRow = faint(line(list.box, "Next row"));
 
   let records: State["records"] | null = null;
   let owned = -1;
   let unlocked = -1;
   let nextOrd = NaN;
   let nextBase = NaN;
+  let nextLevel = NaN;
 
   const updateNext = (s: State): void => {
     const x = nextLevelOrd(s);
     const b = base(s);
-    if (x === nextOrd && b === nextBase) return;
+    const level = Number.isFinite(x) ? 0 : ordinalLevel(s);
+    if (x === nextOrd && b === nextBase && level === nextLevel) return;
     nextOrd = x;
     nextBase = b;
-    setHtml(next.value, `<b>${ordinalHtml(x, b)}</b>`);
+    nextLevel = level;
+    setHtml(next.value, `<b>${level ? beyondHtml(level) : ordinalHtml(x, b)}</b>`);
   };
 
   const updateRows = (s: State): void => {
@@ -94,11 +106,15 @@ export function achievementsView(): View {
     unlocked = r.rows.length;
     setText(list.value, achievementCountText(owned));
     let target = "";
+    let need = "";
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
       const open = r.rows.includes(i + 1);
       setShown(row.el, open);
-      if (!open) continue;
+      if (!open) {
+        need ||= ACHIEVEMENT_ROWS[i].need;
+        continue;
+      }
       let n = 0;
       for (let col = 0; col < row.cells.length; col++) {
         const { id, b } = row.cells[col];
@@ -112,6 +128,8 @@ export function achievementsView(): View {
       }
       setText(row.count, `${n} / ${row.cells.length}`);
     }
+    setShown(nextRow.el, need !== "");
+    setText(nextRow.value, need);
   };
 
   return {

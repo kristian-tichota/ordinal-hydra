@@ -25,7 +25,7 @@ The completion sum multiplies Markup OP, passive OP, and the Boosters from miles
 
 ## Records
 
-Ninety achievements in nine rows track milestones of every layer and gate the Incrementyverse portal. The Ordinal Level reads the ordinal against Ordinal Markup's table.
+Ninety achievements in nine rows track milestones of every layer and gate the Incrementyverse portal; the next closed row names what opens it. The Ordinal Level reads the ordinal against Ordinal Markup's table; from level 154 the next mark is ψ(Ω₂Ω2), then Ω.
 
 ## Deviations from Ordinal Markup
 
