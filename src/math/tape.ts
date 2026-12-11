@@ -1,79 +1,192 @@
-import { type X, type XP, ZERO, cmp, cmpP, normal, psi } from "./extended";
+import { type X, type XP, ONE, ZERO, big, cmp, normal, omega, psi } from "./extended";
 
-const PRINCIPALS = new Map<number, XP[]>();
-const SUMS = new Map<number, X[]>();
-const COUNTABLE = new Map<number, X[]>();
-const TAPES = new Map<number, readonly X[]>();
-const SLICE = 512;
+const E = 0;
+const P = 1;
+const TOP = 0;
+const LABEL = 1;
+const ARG = 2;
 
-/** Runs a generator to its end. */
-function finish<T>(g: Generator<unknown, T>): T {
-  for (;;) {
-    const r = g.next();
-    if (r.done) return r.value;
+class Scan {
+  s = 0;
+  n = 0;
+  cells = 0;
+  depth = 0;
+  ties = 0;
+  closed = false;
+  tok = new Uint8Array(0);
+  role = new Uint8Array(0);
+  countable = new Uint8Array(0);
+  forced = new Uint8Array(0);
+  start = new Int32Array(0);
+  prev = new Int32Array(0);
+  filled = new Uint8Array(0);
+  prin = new Int32Array(0);
+  labS = new Int32Array(0);
+  labE = new Int32Array(0);
+  early = new Int32Array(0);
+  late = new Int32Array(0);
+  sib = new Uint8Array(0);
+
+  reset(s: number): void {
+    if (this.tok.length < 3 * s + 8) this.grow(3 * s + 8);
+    this.s = s;
+    this.n = 0;
+    this.cells = 0;
+    this.ties = 0;
+    this.closed = false;
+    this.depth = 0;
+    this.frame(TOP, 0, 1, 0, -1, 0, 0);
   }
-}
 
-/** Principal terms ψ_l(a) with exactly z cells, labels counted; labels are countable sums. */
-function* principals(z: number): Generator<unknown, XP[]> {
-  const hit = PRINCIPALS.get(z);
-  if (hit) return hit;
-  const out: XP[] = [];
-  for (let ls = 0; ls < z; ls++) {
-    const labels = yield* countable(ls);
-    const args = yield* sums(z - 1 - ls);
-    for (const l of labels) for (const a of args) out.push(psi(l, a));
-    yield;
+  grow(cap: number): void {
+    this.tok = new Uint8Array(cap);
+    for (const k of ["role", "countable", "forced", "filled", "sib"] as const) this[k] = new Uint8Array(cap);
+    for (const k of ["start", "prev", "prin", "labS", "labE", "early", "late"] as const) this[k] = new Int32Array(cap);
   }
-  PRINCIPALS.set(z, out);
-  return out;
-}
 
-/** Non-increasing sums with exactly z cells whose summands satisfy keep. */
-function* sumsOf(z: number, keep: (p: XP) => boolean): Generator<unknown, X[]> {
-  const pool: { p: XP; size: number }[] = [];
-  for (let k = 1; k <= z; k++) for (const p of yield* principals(k)) if (keep(p)) pool.push({ p, size: k });
-  pool.sort((x, y) => cmpP(y.p, x.p));
-  yield;
-  const out: X[] = [];
-  const stack: { left: number; from: number }[] = [{ left: z, from: 0 }];
-  const acc: XP[] = [];
-  let work = 0;
-  while (stack.length > 0) {
-    const top = stack[stack.length - 1];
-    if (top.left === 0) {
-      out.push(acc.slice());
-      stack.pop();
-      acc.pop();
-      continue;
+  frame(role: number, start: number, countable: number, forced: number, prin: number, labS: number, labE: number): void {
+    const d = this.depth++;
+    this.role[d] = role;
+    this.start[d] = start;
+    this.countable[d] = countable;
+    this.forced[d] = forced;
+    this.prev[d] = -1;
+    this.filled[d] = 0;
+    this.prin[d] = prin;
+    this.labS[d] = labS;
+    this.labE[d] = labE;
+  }
+
+  tie(early: number, late: number, sib: number): void {
+    const k = this.ties++;
+    this.early[k] = early;
+    this.late[k] = late;
+    this.sib[k] = sib;
+  }
+
+  drop(k: number): void {
+    const last = --this.ties;
+    this.early[k] = this.early[last];
+    this.late[k] = this.late[last];
+    this.sib[k] = this.sib[last];
+  }
+
+  canP(): boolean {
+    if (this.closed || this.cells >= this.s || this.forced[this.depth - 1]) return false;
+    const { tok, early, late, n } = this;
+    for (let k = 0; k < this.ties; k++) if (tok[early[k] + n - late[k]] === E) return false;
+    return true;
+  }
+
+  canE(): boolean {
+    return !this.closed && (this.depth > 1 || this.filled[0] === 1);
+  }
+
+  push(c: number): boolean {
+    return c === P ? this.pushP() : this.pushE();
+  }
+
+  pushP(): boolean {
+    if (!this.canP()) return false;
+    const at = this.n++;
+    this.tok[at] = P;
+    this.cells++;
+    const d = this.depth - 1;
+    if (this.prev[d] >= 0) this.tie(this.prev[d], at, 1);
+    this.frame(LABEL, at + 1, 1, this.countable[d], at, 0, 0);
+    return true;
+  }
+
+  pushE(): boolean {
+    if (!this.canE()) return false;
+    const at = this.n++;
+    const { tok, early, late, sib } = this;
+    tok[at] = E;
+    for (let k = this.ties - 1; k >= 0; k--) if (tok[early[k] + at - late[k]] === P) this.drop(k);
+    const d = --this.depth;
+    const role = this.role[d];
+    if (role === TOP) {
+      this.closed = true;
+      return true;
     }
-    let j = top.from;
-    while (j < pool.length && pool[j].size > top.left) j++;
-    if (j >= pool.length) {
-      stack.pop();
-      acc.pop();
-      continue;
+    if (role === LABEL) {
+      this.frame(ARG, at + 1, 0, 0, this.prin[d], this.start[d], at + 1);
+      this.gather();
+      return true;
     }
-    top.from = j + 1;
-    acc.push(pool[j].p);
-    stack.push({ left: top.left - pool[j].size, from: j });
-    if (++work % SLICE === 0) yield;
+    const start = this.start[d];
+    const prin = this.prin[d];
+    for (let k = this.ties - 1; k >= 0; k--) {
+      if (sib[k] === 0 && late[k] === start) return false;
+      if (sib[k] === 1 && late[k] === prin) this.drop(k);
+    }
+    this.prev[d - 1] = prin;
+    this.filled[d - 1] = 1;
+    return true;
   }
-  return out;
+
+  gather(): void {
+    const h = this.depth - 1;
+    for (let k = h - 1; k > 0; k--) {
+      if (this.role[k] === ARG && this.binds(k, h)) {
+        this.tie(this.start[k], this.start[h], 0);
+        return;
+      }
+    }
+  }
+
+  binds(k: number, h: number): boolean {
+    const vs = this.labS[k];
+    const ve = this.labE[k];
+    if (ve - vs === 1) return true;
+    for (let j = k + 1; j <= h; j++) if (this.role[j] !== ARG || this.below(this.labS[j], this.labE[j], vs, ve)) return false;
+    return true;
+  }
+
+  below(a: number, ae: number, b: number, be: number): boolean {
+    const { tok } = this;
+    while (a < ae && b < be) {
+      const d = tok[a++] - tok[b++];
+      if (d !== 0) return d < 0;
+    }
+    return ae - a < be - b;
+  }
 }
 
-function* sums(z: number): Generator<unknown, X[]> {
-  if (z === 0) return [ZERO];
-  let hit = SUMS.get(z);
-  if (!hit) SUMS.set(z, (hit = yield* sumsOf(z, () => true)));
-  return hit;
+const scan = new Scan();
+let src = new Uint8Array(0);
+let srcLen = 0;
+
+function encode(t: X, cap: number): void {
+  if (src.length < cap) src = new Uint8Array(cap);
+  srcLen = 0;
+  write(t, cap);
 }
 
-function* countable(z: number): Generator<unknown, X[]> {
-  if (z === 0) return [ZERO];
-  let hit = COUNTABLE.get(z);
-  if (!hit) COUNTABLE.set(z, (hit = yield* sumsOf(z, (p) => p.l.length === 0)));
-  return hit;
+function write(t: X, cap: number): boolean {
+  for (const p of t) {
+    if (srcLen >= cap) return false;
+    src[srcLen++] = P;
+    if (!write(p.l, cap) || !write(p.a, cap)) return false;
+  }
+  if (srcLen >= cap) return false;
+  src[srcLen++] = E;
+  return true;
+}
+
+function decode(tok: Uint8Array, len: number): X {
+  let at = 0;
+  const read = (): X => {
+    const out: XP[] = [];
+    while (at < len && tok[at] === P) {
+      at++;
+      const l = read();
+      out.push(psi(l, read()));
+    }
+    at++;
+    return out;
+  };
+  return read();
 }
 
 /** Counts every node of a term, label nodes included. */
@@ -89,106 +202,47 @@ export function onTape(s: number, t: X): boolean {
   return t.length > 0 && countableTerm(t) && cells(t) <= s && normal(t);
 }
 
-/** Builds L(s), yielding between slices of work. */
-function* build(s: number): Generator<unknown, readonly X[]> {
-  const hit = TAPES.get(s);
-  if (hit) return hit;
-  const out: X[] = [];
-  for (let z = 1; z <= s; z++) {
-    let n = 0;
-    for (const t of yield* countable(z)) {
-      if (normal(t)) out.push(t);
-      if (++n % SLICE === 0) yield;
-    }
+/** Returns the smallest entry of L(s) strictly above t, or null above the ceiling. */
+export function nextEntry(s: number, t: X): X | null {
+  if (s < 1) return null;
+  encode(t, 3 * s + 8);
+  scan.reset(s);
+  let flip = -1;
+  for (let i = 0; i < srcLen; i++) {
+    const c = src[i];
+    if (c === E && scan.canP()) flip = i;
+    if (!scan.push(c)) break;
   }
-  const sorted = yield* mergeSort(out);
-  TAPES.set(s, sorted);
-  return sorted;
+  if (flip < 0) return null;
+  src[flip] = P;
+  return decode(src, flip + 1);
 }
 
-/** Sorts terms ascending by bottom-up merges, yielding between slices. */
-function* mergeSort(a: X[]): Generator<unknown, X[]> {
-  let src = a;
-  let dst: X[] = new Array<X>(a.length);
-  let work = 0;
-  for (let width = 1; width < src.length; width *= 2) {
-    for (let lo = 0; lo < src.length; lo += 2 * width) {
-      const mid = Math.min(lo + width, src.length);
-      const hi = Math.min(lo + 2 * width, src.length);
-      let i = lo;
-      let j = mid;
-      for (let k = lo; k < hi; k++) {
-        dst[k] = i < mid && (j >= hi || cmp(src[i], src[j]) <= 0) ? src[i++] : src[j++];
-        if (++work % SLICE === 0) yield;
-      }
-    }
-    [src, dst] = [dst, src];
+/** Returns the largest entry of L(s) strictly below t, or null if none. */
+export function prevEntry(s: number, t: X): X | null {
+  if (s < 1) return null;
+  encode(t, 3 * s + 8);
+  scan.reset(s);
+  let flip = -1;
+  for (let i = 0; i < srcLen; i++) {
+    const c = src[i];
+    if (c === P && scan.canE()) flip = i;
+    if (!scan.push(c)) break;
   }
-  return src;
+  if (flip < 0) return null;
+  scan.reset(s);
+  for (let i = 0; i < flip; i++) scan.push(src[i]);
+  scan.pushE();
+  while (!scan.closed) if (!scan.pushP() && !scan.pushE()) return null;
+  return decode(scan.tok, scan.n);
 }
 
-/** Returns the label tape L(s): normal countable terms of at most s cells, ascending. */
-export function tape(s: number): readonly X[] {
-  return TAPES.get(s) ?? finish(build(s));
-}
-
-export function tapeReady(s: number): boolean {
-  return TAPES.has(s);
-}
-
-let warming: { s: number; job: Generator<unknown, readonly X[]> } | null = null;
-
-/** Builds the tapes up to max in slices within a time budget; returns true once all are ready. */
-export function warmTapes(max: number, ms: number): boolean {
-  const end = performance.now() + ms;
-  for (;;) {
-    if (!warming) {
-      let s = 1;
-      while (s <= max && TAPES.has(s)) s++;
-      if (s > max) return true;
-      warming = { s, job: build(s) };
-    }
-    while (!warming.job.next().done) if (performance.now() >= end) return false;
-    warming = null;
-    if (performance.now() >= end) return false;
-  }
-}
-
-/** Returns the index of the largest entry of L(s) at most t, or −1. */
-export function tapeFloor(s: number, t: X): number {
-  const list = tape(s);
-  let lo = 0;
-  let hi = list.length - 1;
-  let best = -1;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    if (cmp(list[mid], t) <= 0) {
-      best = mid;
-      lo = mid + 1;
-    } else hi = mid - 1;
-  }
-  return best;
-}
-
-/** Returns the largest entry of L(s): ω, ψ(Ω), then ψ(Ω_c(s−2)). */
+/** Returns the largest entry of L(s) by its closed form: 1, ω, then ψ(Ω_ceiling(s−2)). */
 export function ceiling(s: number): X {
-  return s <= 2 ? [psi(ZERO, [psi(ZERO, ZERO)])] : [psi(ZERO, [psi(s === 3 ? [psi(ZERO, ZERO)] : ceiling(s - 2), ZERO)])];
+  return s < 1 ? ZERO : s === 1 ? ONE : s === 2 ? omega : [psi(ZERO, big(ceiling(s - 2)))];
 }
 
 /** Replaces every label equal to from, through labels and arguments, by to. */
 export function relabel(t: X, from: X, to: X): X {
   return t.map((p) => psi(cmp(p.l, from) === 0 ? to : relabel(p.l, from, to), relabel(p.a, from, to)));
-}
-
-/** Returns the smallest entry of L(s) above t, or null. */
-export function nextEntry(s: number, t: X): X | null {
-  return tape(s)[tapeFloor(s, t) + 1] ?? null;
-}
-
-/** Returns the largest entry of L(s) below t, or null. */
-export function prevEntry(s: number, t: X): X | null {
-  const list = tape(s);
-  let i = tapeFloor(s, t);
-  if (i >= 0 && cmp(list[i], t) === 0) i--;
-  return i >= 0 ? list[i] : null;
 }
