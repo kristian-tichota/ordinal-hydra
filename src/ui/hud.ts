@@ -12,7 +12,7 @@ import { numText } from "../math/magnitude";
 import { toHtml } from "../math/ordinal";
 import { reducedMotion } from "../view/anim";
 import { h, holdWidth, put, replay, setClass, setHtml, setHtmlOf, setShown, setText, setTitle } from "./dom";
-import { ICON, appleCost, challengeName, challengeSvg, checkHtml, decrementyText, duration, fmt, laurelCost, lemmaCost, omegaChallengeSvg, shortHtml, speedHtml, times } from "./format";
+import { DECREMENTY_HINT, ICON, appleCost, challengeName, challengeSvg, checkHtml, decrementyText, duration, fmt, laurelCost, lemmaCost, omegaChallengeSvg, shortHtml, speedHtml, times } from "./format";
 import { MET_HINT, type Shown, begun, counterHtml, eta, nextGoal, progress, slowCounter, targetHtml } from "./status";
 import { LOOP_TAGS, type Steady } from "./steady";
 import { TAB } from "./tabs";
@@ -359,7 +359,7 @@ export function buildHud(open: (tab: number) => void, replayCard: () => void): H
   pieceChip.title = "Pieces";
   const challengeChip = h("span", "chip");
   const decrementyChip = h("span", "chip");
-  decrementyChip.title = "Divides Tier 1";
+  decrementyChip.title = DECREMENTY_HINT;
   const replayChip = h("span", "chip replay-chip");
   const omega = omegaChip();
   const metric = goalMetric();

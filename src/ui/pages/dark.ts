@@ -3,7 +3,7 @@ import { darkManifoldEffect } from "../../game/rules";
 import { canBuyDark, canGetDarkManifolds, darkCost, darkManifoldNeed } from "../../game/singularity";
 import type { Game } from "../contract";
 import { button, h, setHtmlOf, setOff } from "../dom";
-import { ICON, boldHtml, decrementyText, powerHtml, times } from "../format";
+import { DECREMENTY_HINT, ICON, boldHtml, decrementyText, powerHtml, times } from "../format";
 import { type View, glyphed, grid, line, setLevel, setToggle, tags, toggle, upgrade } from "../kit";
 
 const decrementyHtml = (exponent: number): string => `<b>${decrementyText(exponent)}</b>`;
@@ -15,6 +15,7 @@ const effectText = (x: number): string => `Dynamic Factor cap ${times(x, 3)}`;
 export function darkView(game: Game): View {
   const root = h("div", "wide-names");
   const decrementy = glyphed(line(root, "Decrementy"), ICON.decrementy);
+  decrementy.el.title = DECREMENTY_HINT;
   const cells = grid(root, 3);
   const ups = DARK_UPGRADES.map((spec, i) => upgrade(cells, spec.text, () => game.buyDark(i)));
   const box = h("div", "sec");
