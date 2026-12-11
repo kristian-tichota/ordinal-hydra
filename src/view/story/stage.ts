@@ -13,7 +13,7 @@ import { SPROUT } from "../heads";
 import { HydraView } from "../hydra";
 import { BENDS, Figure } from "../muster/figure";
 import { clamp01, mix, smooth, smoother } from "../num";
-import { PILL_RADIUS, type Textures } from "../textures";
+import { PILL_RADIUS, type Textures, inHead } from "../textures";
 import { TreeBuf, buildPsi } from "../tree";
 import { Nest } from "./nest";
 
@@ -32,8 +32,8 @@ const WALK_POINTS = 1024;
 const WALK_KNOTS = 64;
 const WALK_EASE_PX = 24;
 const WALK_MERGE_S = 0.3;
-/** Distance from the head's centre to its underside, where the walk starts, in head radii. */
-const WALK_UNDER = 1.15;
+/** Bisection steps that find where the walk leaves the drawn head. */
+const WALK_BISECT = 24;
 const keyOf = (id: number): number => (Math.imul(id + 7, 0x9e3779b1) ^ 0x5bd1e995) | 0;
 
 const toNode = (h: Hy): PNode => ({ label: h.label, kids: h.kids.map(toNode) });
@@ -130,6 +130,8 @@ export class HydraScene {
   private walkN = 0;
   private walkPX = 0;
   private walkPY = 0;
+  /** The cut head as drawn: x, y, rotation, and x and y scale per head unit. */
+  private readonly headBox = new Float64Array(5);
   private readonly walkKnot = new Int32Array(WALK_KNOTS);
   private readonly walkKnotAt = new Float64Array(WALK_KNOTS);
   private walkKnots = 0;
@@ -580,8 +582,9 @@ export class HydraScene {
         const y = view.slotScreenY(s);
         const r = Math.max(6, view.slotRadius(s));
         const ring = buf.kids[k] === 0 ? r * HEAD_RING + 3 : r + 4.5;
+        const sparse = marked && stage === "all";
         if (marked && k === base) {
-          over.circle(x, y, ring + 2).stroke({ color: blue, alpha: 0.9, width: 2.6 });
+          if (!sparse) over.circle(x, y, ring + 2).stroke({ color: blue, alpha: 0.9, width: 2.6 });
           continue;
         }
         const ps = view.slotOf(buf.parent[k]);
@@ -589,6 +592,7 @@ export class HydraScene {
           const alpha = k === base ? (dark ? 0.34 : 0.26) : dark ? 0.44 : 0.36;
           this.strokeNeck(fig, view.slotScreenX(ps), view.slotScreenY(ps), x, y, k === base ? 10 : 12, blue, alpha);
         }
+        if (sparse) continue;
         under.circle(x, y, ring + 5).fill({ color: blue, alpha: dark ? 0.28 : 0.18 });
         under.circle(x, y, ring).fill({ color: blue, alpha: dark ? 0.46 : 0.34 });
         over.circle(x, y, ring).stroke({ color: blue, alpha: 0.9, width: 2.2 });
@@ -622,14 +626,16 @@ export class HydraScene {
       over.circle(ix, iy, iRing).stroke({ color: ROLE.foe, alpha: 0.95, width: 3 });
       return;
     }
-    hull(under, this.hullGlow, hx, hy, hRing + 5, ix, iy, pad(iRing)).fill({ color: ROLE.foe, alpha: dark ? 0.28 : 0.2 });
-    hull(over, this.hullRing, hx, hy, hRing, ix, iy, iRing).stroke({ color: ROLE.foe, alpha: 0.95, width: 3 });
+    if (!marked || (stage !== "copy" && stage !== "all")) {
+      hull(under, this.hullGlow, hx, hy, hRing + 5, ix, iy, pad(iRing)).fill({ color: ROLE.foe, alpha: dark ? 0.28 : 0.2 });
+      hull(over, this.hullRing, hx, hy, hRing, ix, iy, iRing).stroke({ color: ROLE.foe, alpha: 0.95, width: 3 });
+    }
 
     if (stage !== "all") return;
     const r = copiesOf(this.law, this.n, root);
     const copies = r > STORY_LOOK.cutCap ? "×n" : `×${r}`;
     if (bare || u >= 0) {
-      if (!bare) hull(over, this.hullGold, hx, hy, hRing + 6, ix, iy, iRing > 0 ? iRing + 6 : 0).stroke({ color: SOLARIZED.yellow, alpha: 0.95, width: 3.2 });
+      if (!bare) hull(over, this.hullGold, hx, hy, hRing, ix, iy, iRing).stroke({ color: SOLARIZED.yellow, alpha: 0.95, width: 3.2 });
       const w = bare ? this.setTag("+1", ROLE.hydra, SOLARIZED.base03) : this.setTag(copies, SOLARIZED.yellow, SOLARIZED.base03);
       const cx = (hx + ix) / 2;
       const half = Math.max(Math.abs(hx - cx) + hBase, Math.abs(ix - cx) + iBase);
@@ -679,8 +685,7 @@ export class HydraScene {
     const go = smoother(clamp01(t / L.walkS));
     const shown = 1 - smooth(clamp01((t - L.walkS - L.walkRest) / L.walkFade));
     if (shown <= 0.01 || go <= 0) return;
-    const hs = view.slotOf(idx);
-    const from = Math.min(total / 2, hs >= 0 ? view.slotRadius(hs) * WALK_UNDER : 0);
+    const from = this.underside(view.slotOf(idx), total);
     const at = from + go * (total - from);
     let i = this.walkPoint(from);
     under.moveTo(this.walkPX, this.walkPY);
@@ -691,7 +696,7 @@ export class HydraScene {
     under.lineTo(ex, ey);
     under.stroke({ color: blue, alpha: (dark ? 0.5 : 0.42) * shown, width: 11, cap: "round", join: "round" });
     const dot = shown * (1 - smooth(clamp01((t - L.walkS) / WALK_MERGE_S)));
-    if (dot > 0.01) over.circle(ex, ey, 5.5).fill({ color: blue, alpha: 0.95 * dot });
+    if (dot > 0.01) under.circle(ex, ey, 5.5).fill({ color: blue, alpha: 0.95 * dot });
     for (let j = 0; j < this.walkKnots; j++) {
       const lit = shown * smooth(clamp01((at - this.walkKnotAt[j]!) / WALK_EASE_PX));
       const ks = view.slotOf(this.walkKnot[j]!);
@@ -730,6 +735,31 @@ export class HydraScene {
     }
     this.walkTo(x, y);
     this.walkTo(px, py);
+  }
+
+  /** Returns the distance along the walk path at which it leaves the drawn head of a slot. */
+  private underside(slot: number, total: number): number {
+    if (!this.view.headFrame(slot, this.headBox) || !this.onHead(0)) return 0;
+    if (this.onHead(total)) return total;
+    let lo = 0;
+    let hi = total;
+    for (let k = 0; k < WALK_BISECT; k++) {
+      const mid = (lo + hi) / 2;
+      if (this.onHead(mid)) lo = mid;
+      else hi = mid;
+    }
+    return lo;
+  }
+
+  /** Whether the walk path point at distance s lies on the head written into headBox. */
+  private onHead(s: number): boolean {
+    this.walkPoint(s);
+    const h = this.headBox;
+    const dx = this.walkPX - h[0]!;
+    const dy = this.walkPY - h[1]!;
+    const c = Math.cos(h[2]!);
+    const sn = Math.sin(h[2]!);
+    return inHead((dx * c + dy * sn) / h[3]!, (dy * c - dx * sn) / h[4]!);
   }
 
   /** Writes the walk path point at distance s into walkPX, walkPY; returns the index of the next path point. */

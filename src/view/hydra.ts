@@ -140,6 +140,17 @@ export class HydraView {
     fig.link();
   }
 
+  /** Writes the drawn head of a slot in screen pixels as x, y, rotation, and x and y scale per head unit; false without one. */
+  headFrame(slot: number, out: Float64Array): boolean {
+    if (slot < 0 || !this.heads.drawnHead(slot, out)) return false;
+    const c = this.camera;
+    out[0] = c.x + out[0] * c.scale;
+    out[1] = c.y + out[1] * c.scale;
+    out[3] *= c.scale;
+    out[4] *= c.scale;
+    return true;
+  }
+
   /** Returns the polar angle of the root neck that holds a tree node. */
   rootAngle(index: number): number {
     const { slotOf, parent, restX, restY } = this.slots;

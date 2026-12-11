@@ -125,6 +125,42 @@ function star(g: CanvasRenderingContext2D, cx: number, cy: number, outer: number
   g.closePath();
 }
 
+/** Head outline points in head units: tip, wing, the notch curve, other wing. */
+const HEAD_OUTLINE = ((): Float64Array => {
+  const { tipY, wingX, wingY, notchY } = HEAD_SHAPE;
+  const steps = 24;
+  const out = new Float64Array(2 * (steps + 2));
+  out[1] = tipY;
+  for (let k = 0; k <= steps; k++) {
+    const s = k / steps;
+    out[2 + 2 * k] = (1 - s) * (1 - s) * wingX - s * s * wingX;
+    out[3 + 2 * k] = (1 - s) * (1 - s) * wingY + 2 * s * (1 - s) * notchY + s * s * wingY;
+  }
+  return out;
+})();
+/** Half the head outline stroke, in head units. */
+const HEAD_STROKE = 0.175;
+
+/** Whether a point in head units lies on the drawn head, its outline stroke included. */
+export function inHead(x: number, y: number): boolean {
+  const p = HEAD_OUTLINE;
+  const n = p.length / 2;
+  let inside = false;
+  let near = Infinity;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const ax = p[2 * j]!;
+    const ay = p[2 * j + 1]!;
+    const bx = p[2 * i]!;
+    const by = p[2 * i + 1]!;
+    if (by > y !== ay > y && x < ((ax - bx) * (y - by)) / (ay - by) + bx) inside = !inside;
+    const ex = ax - bx;
+    const ey = ay - by;
+    const f = Math.max(0, Math.min(1, ((x - bx) * ex + (y - by) * ey) / (ex * ex + ey * ey || 1)));
+    near = Math.min(near, Math.hypot(x - bx - ex * f, y - by - ey * f));
+  }
+  return inside || near <= HEAD_STROKE;
+}
+
 /** Traces the head outline centred at (x, y) in head units u. */
 export function headPath(g: CanvasRenderingContext2D, x: number, y: number, u: number): void {
   g.beginPath();

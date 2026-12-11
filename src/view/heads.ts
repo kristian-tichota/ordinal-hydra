@@ -141,6 +141,18 @@ export class Heads {
     this.bgTint = palette.bg;
   }
 
+  /** Writes the drawn head of slot s as x, y, rotation, and x and y scale per head unit; false without one. */
+  drawnHead(s: number, out: Float64Array): boolean {
+    const core = this.core[this.at[s]];
+    if (!core?.visible || this.bare[s] !== 1) return false;
+    out[0] = core.x;
+    out[1] = core.y;
+    out[2] = core.rotation;
+    out[3] = core.scale.x * HEAD.unit;
+    out[4] = core.scale.y * HEAD.unit;
+    return true;
+  }
+
   /** Dresses slot s as an arrowhead or a knot of the given tone. */
   paint(s: number, tone: number, leaf: boolean, palette: Palette): void {
     this.tone[s] = tone;
