@@ -76,8 +76,9 @@ export const REPLAYS: readonly Replay[] = [
   },
 ];
 
-/** Replay rule numbers: start base and Factor Shift costs. */
-export const REPLAY_RULES = {
+/** Replay rule numbers: start base, Factor Shift costs, and the Markup reading step per Factor Shift with the second upgrade. */
+export const REPLAY_RULES: { startBase: number; readStep: number; shiftCosts: number[] } = {
   startBase: 3,
+  readStep: 1,
   shiftCosts: [10, 100, 1e4, 1e7, 1e11, 1e16, 1e22],
-} as const;
+};

@@ -1,5 +1,5 @@
 import checkpoints from "../src/config/checkpoints.json";
-import { LEAVES, REPLAYS, ROUTE, ROUTES } from "../src/config";
+import { LEAVES, REPLAYS, REPLAY_RULES, ROUTE, ROUTES } from "../src/config";
 import { factorShift, markup, maxAll, maximize, successor } from "../src/game/actions";
 import { startOracleDebug } from "../src/game/debug";
 import { enterReplay, restartRun } from "../src/game/oracle";
@@ -20,6 +20,9 @@ const SETS = arg("sets", "00,11").split(",").map((t) => [...t].map((c) => c === 
 const TREES = arg("trees", "none").split(",");
 const PEAKS = arg("peaks", "0").split(",").map(Number);
 const END = checkpoints.find((c) => c.name === "End")!;
+REPLAY_RULES.readStep = Number(arg("step", String(REPLAY_RULES.readStep)));
+REPLAY_RULES.startBase = Number(arg("start", String(REPLAY_RULES.startBase)));
+REPLAY_RULES.shiftCosts = arg("costs", REPLAY_RULES.shiftCosts.join(",")).split(",").map(Number);
 
 /** Rebuilds the tree from empty: the root as high as it goes, then every leaf of the named routes ("none" keeps it empty). */
 function build(s: State, plan: string): void {

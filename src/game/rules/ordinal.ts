@@ -23,7 +23,7 @@ export function subBase(s: State, b = base(s)): number {
 
 /** Returns what Markup reads ω as: 10, plus the Factor Shifts in a replay with the second replay upgrade. */
 export function readBase(s: State): number {
-  return inReplay(s) && s.oracle.owned[1] ? 10 + s.shifts : 10;
+  return inReplay(s) && s.oracle.owned[1] ? 10 + REPLAY_RULES.readStep * s.shifts : 10;
 }
 
 const SCALE_SIZE = 1100;
