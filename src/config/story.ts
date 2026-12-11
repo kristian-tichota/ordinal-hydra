@@ -94,8 +94,7 @@ export const STORY_LOOK = {
   tipShare: 0.5,
   /** Counter cap for regrowth on the interlude stage, so copies past it are not drawn. */
   cutCap: 64,
-  /** Index cut timing: seconds to the first copy, first gap, later gap factor, and floor. */
-  hatS: 0.6,
+  /** Index cut timing: seconds between the first copies, later gap factor, and floor. */
   copyS: 1.1,
   copyRatio: 0.82,
   copyMin: 0.3,
@@ -127,8 +126,7 @@ export const NEST_LOOK = {
   growS: 0.7,
   growQuicken: 0.86,
   growInS: 0.6,
-  /** Seconds for the hat to shrink, the cut head to retract, and the nest to fold. */
-  hatS: 0.5,
+  /** Seconds for the cut head to retract and for the nest to fold back. */
   cutS: 0.25,
   leaveS: 0.9,
   /** Seconds after the cut over which idle motion fades in. */
