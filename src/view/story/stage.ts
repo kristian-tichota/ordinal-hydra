@@ -310,6 +310,11 @@ export class HydraScene {
     this.tickCut(0);
   }
 
+  /** Whether the endless nest still grows a visible copy. */
+  get settling(): boolean {
+    return this.nest.growing;
+  }
+
   /** Whether an index cut still has copies to grow. */
   get cutting(): boolean {
     return this.stageAt < this.stages.length - 1;

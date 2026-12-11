@@ -13,6 +13,8 @@ import type { HydraAtlas, Textures } from "../textures";
 const TAU = Math.PI * 2;
 const AHEAD = 200;
 const TINY = 0.3;
+/** Growth share from which a copy counts as grown. */
+const SETTLED = 0.99;
 const PARTS = 96;
 const FIT_LEVELS = 60;
 const PHASE = 1.7;
@@ -105,6 +107,8 @@ export class Nest {
   private readonly lvG = new Float64Array(AHEAD + 1);
   /** Seconds since the nest began to fold back, or −1. */
   private leaving = -1;
+  /** Whether a copy of at least NEST_LOOK.settlePx is still growing. */
+  private unsettled = true;
 
   constructor(tex: Textures, atlas: HydraAtlas) {
     this.pen = new SpritePen(tex, atlas, 8000);
@@ -156,6 +160,7 @@ export class Nest {
     this.layer.visible = true;
     this.born = 0;
     this.leaving = -1;
+    this.unsettled = true;
     return true;
   }
 
@@ -167,6 +172,11 @@ export class Nest {
   /** Starts folding every copy back into the body, with the camera back at rest. */
   leave(): void {
     if (this.shown && this.leaving < 0) this.leaving = 0;
+  }
+
+  /** Whether the nest is drawn and still grows a visible copy. */
+  get growing(): boolean {
+    return this.shown && this.leaving < 0 && this.unsettled;
   }
 
   /** Whether the nest has folded back into the body. */
@@ -339,7 +349,7 @@ export class Nest {
     const stay = this.leaving < 0 ? 1 : 1 - smoother(this.leaving / NEST_LOOK.leaveS);
     this.fitting = smoother(clamp01(time / NEST_LOOK.fitS)) * stay;
     const fk = 1 + (this.fitK - 1) * this.fitting;
-    const last = this.levels(mod, arg, reach, stay, time);
+    const last = this.levels(mod, arg, reach, stay, time, fk);
     const bg = this.palette.bg;
     pen.begin();
     for (let l = last; l >= 0; l--) {
@@ -387,8 +397,9 @@ export class Nest {
     pen.end();
   }
 
-  /** Composes each level's growth about its base with every enclosing level's; returns the deepest level drawn. */
-  private levels(mod: number, arg: number, reach: number, stay: number, time: number): number {
+  /** Composes each level's growth, noting visible copies still growing; returns the deepest level drawn. */
+  private levels(mod: number, arg: number, reach: number, stay: number, time: number, fk: number): number {
+    this.unsettled = false;
     const bx0 = this.bodyX - this.fx;
     const by0 = this.bodyY - this.fy;
     let hx = 0;
@@ -398,6 +409,7 @@ export class Nest {
       const scale = mod ** l;
       const g = l === 0 ? 1 : smooth(clamp01((time - (NEST_LOOK.growS * (1 - NEST_LOOK.growQuicken ** (l - 1))) / (1 - NEST_LOOK.growQuicken)) / NEST_LOOK.growInS));
       const own = g * stay;
+      if (g < SETTLED && scale * reach * fk >= NEST_LOOK.settlePx) this.unsettled = true;
       const c = scale * Math.cos(arg * l);
       const sn = scale * Math.sin(arg * l);
       const bx = this.fx + c * bx0 - sn * by0;
