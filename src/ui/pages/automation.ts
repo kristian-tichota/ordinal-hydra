@@ -4,7 +4,7 @@ import { has, hasFunction, inVerse, milestone, tier2Speed } from "../../game/rul
 import type { State } from "../../game/state";
 import { autoSpeed } from "../../game/verse";
 import type { Game } from "../contract";
-import { bindHtml, h, setHtmlOf, setShown } from "../dom";
+import { bindHtml, h, setHtmlOf, setShown, setTitle } from "../dom";
 import { prose, speedHtml } from "../format";
 import { type View, faint, line, section, setToggle, toggle } from "../kit";
 import { autoprestigersView } from "./autoprestigers";
@@ -12,8 +12,8 @@ import { autoprestigersView } from "./autoprestigers";
 const TIER_3 = 12;
 const AUTOBUYERS = 1.5;
 const TIER_2 = [
-  { key: "autoMax", name: "Max All", upgrade: 2 },
-  { key: "autoMarkup", name: "Markup", upgrade: 3 },
+  { key: "autoMax", name: "Max All", upgrade: 2, milestone: AUTOBUYERS, hint: "Acts only if you cannot Factor Shift or complete the Challenge, or past ψ(Ω)", idle: "" },
+  { key: "autoMarkup", name: "Markup", upgrade: 3, milestone: -Infinity, hint: "Acts past ψ(Ω), outside Challenge 1", idle: "Acts past ψ(Ω), outside Challenge 1. Below it, acts when Tier 1 is ×0.01 or less, outside Challenge 8." },
 ] as const;
 const VERSE_AUTOS = ["Power", "Doubler", "Multiplier"];
 const AUTO_PERKS = ["autoMarkup", "autoShift"] as const;
@@ -48,21 +48,22 @@ function perkRows(game: Game, root: HTMLElement): (s: State) => number {
 
 function tier2Rows(game: Game, root: HTMLElement): (s: State) => number {
   const tier2 = section(root, "Tier 2");
-  const rows = TIER_2.map(({ key, name, upgrade }) => {
-    const sw = toggle(() => game.toggle(key));
-    return { key, upgrade, sw, row: faint(line(tier2.box, name, sw)) };
+  const rows = TIER_2.map((spec) => {
+    const sw = toggle(() => game.toggle(spec.key));
+    return { spec, sw, row: faint(line(tier2.box, spec.name, sw)) };
   });
   return (s) => {
     let shown = 0;
     const speed = tier2Speed(s);
-    const rebought = milestone(s, AUTOBUYERS) && s.collapse.qol.autoBuy;
-    for (const { key, upgrade, sw, row } of rows) {
-      const on = !inVerse(s) && (has(s, upgrade) || rebought);
+    const idle = milestone(s, AUTOBUYERS);
+    for (const { spec, sw, row } of rows) {
+      const on = !inVerse(s) && (has(s, spec.upgrade) || milestone(s, spec.milestone));
       setShown(row.el, on);
       if (!on) continue;
       shown++;
       setHtmlOf(row.value, speed, speedHtml);
-      setToggle(sw, s[key]);
+      setToggle(sw, s[spec.key]);
+      setTitle(row.el, idle && spec.idle ? spec.idle : spec.hint);
     }
     setShown(tier2.box, shown > 0);
     return shown;

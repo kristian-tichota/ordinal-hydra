@@ -26,7 +26,7 @@ export function spentBoosters(s: State): number {
   return sum;
 }
 
-/** Returns the Boosters that Sluggish and Baseless Milestones grant. */
+/** Returns the Boosters that reached Sluggish and Baseless Milestones give. */
 export function milestoneBoosters(s: State): number {
   return Math.round(Math.max(omegaSum(s), 1) * (sluggish(s) + baselessLevel(s)));
 }
@@ -126,4 +126,10 @@ export function cardExponent(seconds: number): number {
 /** Returns the Cardinals the current boosts and Collapse time are worth now. */
 export function cardinalGain(s: State): number {
   return Math.floor(Math.pow(Math.max(s.boosts - COLLAPSE.cardOffset, 1), cardExponent(s.collapse.seconds)) * treeCardinalMult(s));
+}
+
+/** Returns the Factor Boosts that raise the best Cardinal value of this Collapse by one now, at least 1. */
+export function nextCardinalBoosts(s: State): number {
+  const need = Math.pow((s.collapse.maxCard.toNumber() + 1) / treeCardinalMult(s), 1 / cardExponent(s.collapse.seconds));
+  return Math.max(Math.ceil(need + COLLAPSE.cardOffset - s.boosts), 1);
 }

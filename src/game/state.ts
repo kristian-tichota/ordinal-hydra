@@ -130,7 +130,9 @@ export interface Collapse {
   autoBoost: boolean;
   acc: { window: number; shift: number; boost: number; bulk: number; cards: number };
   bestFbps: number;
-  qol: { autoBuy: boolean; autoComplete: boolean; completeAt: number; eightAt: number; autoCollapse: boolean; collapseAfter: number };
+  /** Whether this save ever assigned a Cardinal by hand. */
+  assigned: boolean;
+  qol: { autoBuy: boolean; ignoreTen: boolean; ignoreEight: boolean; autoComplete: boolean; completeAt: number; eightAt: number; autoCollapse: boolean; collapseAfter: number };
 }
 
 function freshCollapse(): Collapse {
@@ -154,7 +156,8 @@ function freshCollapse(): Collapse {
     autoBoost: true,
     acc: { window: 0, shift: 0, boost: 0, bulk: 0, cards: 0 },
     bestFbps: 0,
-    qol: { autoBuy: true, autoComplete: true, completeAt: 0, eightAt: 0, autoCollapse: false, collapseAfter: COLLAPSE.autoCollapseAfter },
+    assigned: false,
+    qol: { autoBuy: true, ignoreTen: true, ignoreEight: true, autoComplete: true, completeAt: 0, eightAt: 0, autoCollapse: false, collapseAfter: COLLAPSE.autoCollapseAfter },
   };
 }
 

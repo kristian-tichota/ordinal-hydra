@@ -1,9 +1,9 @@
 import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
-import { buyUpgrade, canComplete, canEnter, collapse, enterChallenge, restartCollapse } from "../../src/game/actions";
+import { buyUpgrade, canComplete, canEnter, canRestartCollapse, collapse, enterChallenge, restartCollapse } from "../../src/game/actions";
 import { tick } from "../../src/game/tick";
-import { alephVisible, assign, buyAleph, buyOmega, distribute, maxAutoprestigers, stepCollapse } from "../../src/game/collapse";
-import { boosters, canMarkup, cardExponent, cardinalGain, markupNumber, sluggish, tier1Mult } from "../../src/game/rules";
+import { alephPowerLog, alephVisible, assign, buyAleph, buyOmega, canAssign, distribute, maxAutoprestigers, stepCollapse } from "../../src/game/collapse";
+import { boosters, canMarkup, cardExponent, cardinalGain, has, markupNumber, milestoneBoosters, nextCardinalBoosts, sluggish, tier1Mult } from "../../src/game/rules";
 import { type State, deserialize, fresh, serialize } from "../../src/game/state";
 import { BHO } from "../../src/math/psi";
 
@@ -63,12 +63,13 @@ describe("collapse", () => {
   it("assigns Cardinals, grows ℵ power, and buys ℵω and Aleph upgrades", () => {
     const s = collapsed(30);
     s.collapse.cardinals = new Decimal(10);
-    expect(assign(s, 0, true) && !assign(s, 1, true)).toBe(true);
+    expect([assign(s, 1, false), assign(s, 0, true), assign(s, 1, true)]).toEqual([true, true, false]);
     s.collapse.cardinals = new Decimal(9);
     expect(distribute(s)).toBe(false);
     s.collapse.least = 10;
     expect(distribute(s)).toBe(true);
-    expect(s.collapse.points.map((p) => p.toNumber())).toEqual([13, 3, 3]);
+    expect(s.collapse.points.map((p) => p.toNumber())).toEqual([12, 4, 3]);
+    expect([alephPowerLog(0), alephPowerLog(4), alephPowerLog(9)]).toEqual([0, 8, 27]);
     const before = tier1Mult(s);
     stepCollapse(s, 1000, false);
     expect(s.collapse.mult[0]).toBeGreaterThan(1);
@@ -79,7 +80,7 @@ describe("collapse", () => {
 
   it("grants Sluggish Milestones by the fewest boosts at a Collapse", () => {
     const s = collapsed(12);
-    expect([sluggish(s), boosters(s), markupNumber(s)]).toEqual([4, 4, 100]);
+    expect([sluggish(s), boosters(s), milestoneBoosters(s), markupNumber(s)]).toEqual([4, 4, 4, 100]);
     s.collapse.least = 1;
     s.over = 1;
     expect([sluggish(s), markupNumber(s), canMarkup(s)]).toEqual([6, 10, true]);
@@ -161,6 +162,61 @@ describe("collapse", () => {
     s.collapse.omega = new Decimal(5000);
     expect(maxAutoprestigers(s)).toBe(true);
     expect([s.collapse.shiftAuto, s.collapse.boostAuto, s.collapse.omega.toNumber()]).toEqual([3, 3, 3000]);
+  });
+
+  it("sends the first Cardinal ever assigned to ℵ₁", () => {
+    const s = collapsed(30);
+    s.collapse.cardinals = new Decimal(5);
+    expect([canAssign(s, 0), canAssign(s, 2), assign(s, 0, false), assign(s, 2, true)]).toEqual([false, false, false, false]);
+    expect([assign(s, 1, false), s.collapse.assigned, assign(s, 2, false), assign(s, 0, true)]).toEqual([true, true, true, true]);
+    expect(s.collapse.points.map((p) => p.toNumber())).toEqual([3, 1, 1]);
+  });
+
+  it("restarts a Collapse without Cardinals only before its peak", () => {
+    const s = collapsed(30);
+    s.collapse.peak = true;
+    expect([canRestartCollapse(s), restartCollapse(s)]).toEqual([false, false]);
+    s.collapse.peak = false;
+    expect(restartCollapse(s)).toBe(true);
+  });
+
+  it("counts the Factor Boosts until the next Cardinal at the peak", () => {
+    const s = collapsed(30);
+    s.collapse.peak = true;
+    s.collapse.seconds = 1e6;
+    s.collapse.maxCard = new Decimal(6);
+    s.boosts = 26;
+    expect(nextCardinalBoosts(s)).toBe(47);
+    s.boosts += 47;
+    expect(cardinalGain(s)).toBe(7);
+    s.boosts = 1000;
+    expect(nextCardinalBoosts(s)).toBe(1);
+  });
+
+  it("lets the Booster autobuyer buy the Base 5 upgrade and buy in Challenge 8 when told", () => {
+    const s = collapsed(1);
+    s.boosts = 40;
+    stepCollapse(s, 50, false);
+    expect([has(s, 6), has(s, 10)]).toEqual([true, false]);
+    s.collapse.qol.ignoreTen = false;
+    stepCollapse(s, 50, false);
+    expect(has(s, 10)).toBe(true);
+    const t = collapsed(1);
+    t.boosts = 20;
+    t.omega.active = 1;
+    t.omega.pair = [8, 2];
+    stepCollapse(t, 50, false);
+    expect(t.upgrades).toEqual([4, 8, 12, 16]);
+    t.collapse.qol.ignoreEight = false;
+    stepCollapse(t, 50, false);
+    expect(has(t, 1)).toBe(true);
+  });
+
+  it("loads older saves with the new Collapse switches on and the first assignment kept", () => {
+    const old = deserialize('{"collapse": {"unlocked": true, "qol": {"autoBuy": false}}}').collapse;
+    expect([old.qol.autoBuy, old.qol.ignoreTen, old.qol.ignoreEight, old.assigned]).toEqual([false, true, true, false]);
+    expect(deserialize('{"collapse": {"points": ["0", "5", "0"]}}').collapse.assigned).toBe(true);
+    expect(deserialize('{"collapse": {"aups": [1]}}').collapse.assigned).toBe(true);
   });
 
   it("slows time 1e15 times in Challenge 9, which has no goal", () => {
