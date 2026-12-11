@@ -204,6 +204,8 @@ export const boldHtml = (x: Amount): string => `<b>${fmt(x)}</b>`;
 export const powerHtml = (exponent: number): string => `10<sup>${fmt(exponent)}</sup>`;
 
 const EXACT_DECREMENTY = 6;
+
+export const DECREMENTY_HINT = "Gained in Challenge 8. Divides Tier 1 there.";
 /** Formats decrementy from its base-10 exponent: exact below a million, else a power of ten. */
 export const decrementyText = (exponent: number): string => (exponent < EXACT_DECREMENTY ? fmt(10 ** exponent) : powerHtml(exponent));
 export const speedHtml = (x: Amount): string => `${shortHtml(x)}/s`;
