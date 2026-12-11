@@ -15,6 +15,7 @@ export const UPDATES: readonly { readonly version: string; readonly date: string
       "Say on hover where decrementy is gained",
       "Show the Dynamic Factor cap, and its rise per second on hover, as in Ordinal Markup",
       "Say that Manifolds raise the Dynamic Factor cap too",
+      "State the exact effects of the OP and ℵω Aleph upgrades, with their live values as in Ordinal Markup",
     ],
   },
   {
