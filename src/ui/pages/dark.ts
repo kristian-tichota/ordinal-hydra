@@ -3,11 +3,10 @@ import { darkManifoldEffect } from "../../game/rules";
 import { canBuyDark, canGetDarkManifolds, darkCost, darkManifoldNeed } from "../../game/singularity";
 import type { Game } from "../contract";
 import { button, h, setHtmlOf, setOff } from "../dom";
-import { ICON, boldHtml, fmt, powerHtml, times } from "../format";
+import { ICON, boldHtml, decrementyText, powerHtml, times } from "../format";
 import { type View, glyphed, grid, line, setLevel, setToggle, tags, toggle, upgrade } from "../kit";
 
-const EXACT_EXPONENT = 6;
-const decrementyHtml = (exponent: number): string => `<b>${exponent < EXACT_EXPONENT ? fmt(10 ** exponent) : powerHtml(exponent)}</b>`;
+const decrementyHtml = (exponent: number): string => `<b>${decrementyText(exponent)}</b>`;
 const thresholdHtml = (exponent: number): string => `≥ ${ICON.decrementy}${powerHtml(exponent)}`;
 const needHtml = (exponent: number): string => `&gt; ${ICON.decrementy}${powerHtml(exponent)}`;
 const effectText = (x: number): string => `Dynamic Factor cap ${times(x, 3)}`;
