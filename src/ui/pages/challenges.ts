@@ -1,7 +1,7 @@
 import { CHALLENGES, CHALLENGE_NINE, CHALLENGE_REWARDS, CORE, KEY_ALEPHS } from "../../config";
 import { canComplete, canEnter } from "../../game/actions";
 import { omegaUnlocked } from "../../game/omega";
-import { NINE, challengeGoal, challengeReward, entered, hasAleph } from "../../game/rules";
+import { EIGHT, NINE, challengeGoal, challengeReward, entered, hasAleph } from "../../game/rules";
 import { type Confirm, type Guarded, RUN_RESET } from "../confirm";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtmlOf, setOff, setShown, setTextOf } from "../dom";
@@ -63,7 +63,7 @@ function challengeRows(game: Game, confirm: Confirm): View {
         setHtmlOf(r.value, challengeReward(s, i), rewardHtml);
         setHtmlOf(r.goal, target, goalHtml);
         setShown(r.goal, open);
-        setShown(r.enter.el, open);
+        setShown(r.enter.el, open || i + 1 === EIGHT);
         r.enter.update(s);
       }
       setShown(nine.el, hasAleph(s, KEY_ALEPHS.nine));

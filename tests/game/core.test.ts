@@ -1,8 +1,8 @@
 import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
-import { CORE } from "../../src/config";
-import { applyPreset, buyIncrementy, buyUpgrade, canApplyPreset, canBoost, canManifold, completeChallenge, enterChallenge, factorBoost, factorShift, manifold, markup, maxAll, maximize, presetCost, refund, successor, togglePresetUpgrade } from "../../src/game/actions";
-import { base, boostCost, boosters, canMarkup, challengeMult, dynamicValue, factorCost, has, incrementyMult, markupMult, ordPoints, psiDriftRate, psiStepRate, smallNumber, tier2Speed } from "../../src/game/rules";
+import { CORE, KEY_UPGRADES } from "../../src/config";
+import { applyPreset, buyIncrementy, buyUpgrade, canApplyPreset, canBoost, canEnter, canManifold, completeChallenge, enterChallenge, factorBoost, factorShift, manifold, markup, maxAll, maximize, presetCost, refund, successor, togglePresetUpgrade } from "../../src/game/actions";
+import { base, boostCost, boosters, canMarkup, challengeGoal, challengeMult, dynamicValue, factorCost, has, incrementyMult, markupMult, ordPoints, psiDriftRate, psiStepRate, smallNumber, tier2Speed } from "../../src/game/rules";
 import { type State, deserialize, fresh, serialize } from "../../src/game/state";
 import { offline, tick } from "../../src/game/tick";
 import { ceilOrd, evalAt, fromInt, toText } from "../../src/math/ordinal";
@@ -175,6 +175,16 @@ describe("boosts and challenges", () => {
     expect(canBoost(s)).toBe(true);
     factorBoost(s);
     expect([s.boosts, boosters(s)]).toEqual([3, 6]);
+  });
+
+  it("keeps Challenge 8 open after its completions, with no goal before the Sluggish milestone", () => {
+    const s = fresh();
+    s.boostUnlocked = true;
+    s.upgrades = [KEY_UPGRADES.challenges];
+    s.completions = s.completions.map(() => CORE.completions);
+    expect([canEnter(s, 1), canEnter(s, 8)]).toEqual([false, true]);
+    expect(enterChallenge(s, 8)).toBe(true);
+    expect(challengeGoal(s)).toBe(Infinity);
   });
 
   it("spends and refunds boosters", () => {

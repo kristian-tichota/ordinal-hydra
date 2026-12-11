@@ -65,7 +65,7 @@ export class Challenges {
 
   /** Enters the most promising Challenge: untried first, then the one that got closest. */
   next(s: State): void {
-    const order = [1, 2, 3, 4, 5, 6, 7, 8].filter((c) => canEnter(s, c) && this.retry(s, c)).sort((a, b) => this.progress(b) - this.progress(a) || a - b);
+    const order = [1, 2, 3, 4, 5, 6, 7, 8].filter((c) => canEnter(s, c) && Number.isFinite(challengeGoal(s, c)) && this.retry(s, c)).sort((a, b) => this.progress(b) - this.progress(a) || a - b);
     for (const c of order) {
       this.loadout.equip(s, c);
       if (!this.loadout.ready(s)) continue;
