@@ -408,7 +408,7 @@ export function buildHud(open: (tab: number) => void, replayCard: () => void): H
         setClass(challengeChip, "ready", canComplete(s));
       }
       setShown(replayChip, replaying);
-      if (replaying) setHtmlOf(replayChip, s.oracle.replay, (r) => replayChipHtml(r, s));
+      if (replaying) setHtmlOf(replayChip, s.oracle.replay * 16 + s.oracle.replays[s.oracle.replay - 1], () => replayChipHtml(s.oracle.replay, s));
       clock.update(s);
       omega.update(s);
       metric.update(s);
