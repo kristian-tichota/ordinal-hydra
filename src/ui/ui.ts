@@ -155,6 +155,7 @@ export function buildUi(game: Game): Ui {
     showTab: (i) => tabs.show(i),
     tabKey: (n) => tabs.key(n),
     press: { ...boosters.press, ...collapse.press },
+    loopDepth: () => steady.depth,
     holdTargets: { successor: controls.successor, maximize: controls.maximize, markup: controls.markup },
     duel,
     puzzle,

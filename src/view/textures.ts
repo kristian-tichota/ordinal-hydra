@@ -81,7 +81,8 @@ export function centered(texture: Texture, parent?: Container): Sprite {
   return s;
 }
 
-function make(w: number, h: number, draw: Draw): Texture {
+/** Paints a mipmapped canvas texture of w by h pixels. */
+export function make(w: number, h: number, draw: Draw): Texture {
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;

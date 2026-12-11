@@ -2,6 +2,7 @@ import { Container } from "pixi.js";
 import { ROLE, VIEW } from "../config";
 import { Badges } from "./badges";
 import { Body, Heartbeat } from "./body";
+import { LoopFlow } from "./flow";
 import { Camera } from "./camera";
 import { ChallengeFx } from "./challenge";
 import { Charms } from "./charms";
@@ -39,6 +40,8 @@ export class HydraView {
   private readonly motion = new Motion();
   private readonly moods = new Moods();
   private readonly beat = new Heartbeat();
+  /** Steady flow that shows a fast reset loop. */
+  readonly flow = new LoopFlow();
   private readonly palette: Palette;
   private readonly camera = new Camera();
   private readonly necks = new Necks();
@@ -77,6 +80,7 @@ export class HydraView {
       this.necks.lens,
       this.body.disc,
       this.body.hollow,
+      this.flow.layer,
       this.body.heart,
       this.body.scars,
       this.charms.layer,
@@ -167,6 +171,7 @@ export class HydraView {
     this.necks.setColors(palette.neck);
     this.heads.setTheme(palette);
     this.body.setTheme(palette);
+    this.flow.setTint(palette.heart);
     this.challenge.setTheme(this.dark, palette);
     this.charms.setTheme(palette.bg);
     this.badges.setTheme(palette.bg);
@@ -390,11 +395,13 @@ export class HydraView {
     this.drop();
     this.beat.update(this.beatTime, DEPTHS - 1, ch.singleBeat, ch.beatAmpScale);
     this.necks.draw(slots, this.waveTime, camera.scale, ch.neckWidthScale, ch.waveAmpScale, ch.sag, step);
+    this.flow.step(step);
     this.moods.stepFace(slots, step);
     this.heads.draw(slots, this.beat, this.moods, step, ch.hollow, ch.headScale, ch.headWidthScale);
     const root = this.motion.root;
     const bodyRadius = (root >= 0 ? Math.max(0, slots.radius[root]) : VIEW.bodyRadius) * ch.bodyScale;
-    if (root >= 0) this.body.draw(bodyRadius, this.beat.pulse[0], ch.hollow, ch.beatAmpScale, ch.hideHeart, ch.showCoreBare);
+    if (root >= 0) this.body.draw(bodyRadius, this.beat.pulse[0], ch.hollow, ch.beatAmpScale, Math.max(ch.hideHeart, this.flow.boost), ch.showCoreBare);
+    this.flow.draw(bodyRadius);
     ch.draw(slots, bodyRadius, this.beat.pulse[0], camera.scale, step, time);
     this.charms.draw(slots, bodyRadius, camera.scale, step, time);
     this.necks.upload(slots.extent);

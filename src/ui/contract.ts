@@ -241,6 +241,8 @@ export interface Ui {
   showTab(index: number): void;
   tabKey(n: number): void;
   press: { boost(): void; refund(): void; collapse(): void };
+  /** Deepest automatic reset that loops fast, from RESET, or 0. */
+  loopDepth(): number;
   holdTargets: { successor: HTMLButtonElement; maximize: HTMLButtonElement; markup: HTMLButtonElement };
   duel: FightOverlay;
   puzzle: PuzzleOverlay;

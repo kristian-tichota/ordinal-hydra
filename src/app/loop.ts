@@ -314,6 +314,7 @@ class Loop {
       if (!this.verseShown || cmp(t, this.verseNext ?? this.verseShown) !== 0) this.verseNext = t;
     }
     game.ui.update();
+    view.flow.set(game.ui.loopDepth());
     game.director?.update(s, now);
     if (game.gardenShow.open) game.gardenShow.sync(s);
     if (game.dummyShow.open) game.dummyShow.sync(s);
