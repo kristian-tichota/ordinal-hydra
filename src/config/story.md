@@ -181,16 +181,16 @@ settled: yes
 [hydra 0(0(0)0)]
 [counter 64]
 [ordinal]
-Your friend morphs into a familiar shape. You recall that this shape easily withstands beyond Graham's number $G = g_{64}$ of cuts.
+Your friend morphs into a familiar shape. You recall that this shape easily pushed the counter beyond Graham's number $G = g_{64}$.
 
 For that reason, it will serve as a good introduction for the upcoming Hardy hierarchy notation $H_\alpha(n)$.
 
-You actually already know the Hardy hierarchy! It is exactly the number of cuts it takes to slay the hydra under the standard regrowth rules.
+You actually already know the Hardy hierarchy! It is exactly the counter at which the hydra dies under the standard regrowth rules.
 
-A hydra with the ordinal $\alpha$ dies at $H_\alpha(n)$. Heads on the body are cut first, with each cut lowering $\alpha$ by 1 and raising $n$ by 1. Other cuts trade a limit $\lambda$ for the smaller $\lambda[n]$:
+A hydra with the ordinal $\alpha$ dies at $H_\alpha(n)$. Heads on the body are cut first, with each cut lowering $\alpha$ by 1 and raising $n$ by 1. Otherwise, cutting the rightmost head trades a limit $\lambda$ for the smaller $\lambda[n]$:
 $$H_0(n) = n \qquad H_{\alpha+1}(n) = H_\alpha(n+1) \qquad H_\lambda(n) = H_{\lambda[n]}(n)$$
 
-For instance, $H_{\omega+1}(3) = H_{\omega}(4) = H_4(4)$. You always replace the limit ordinal with the the $n$-th element of the sequence leading up to it.
+For instance, $H_{\omega+1}(3) = H_{\omega}(4) = H_4(4)$. You always replace the limit ordinal with the $n$-th element of the sequence leading up to it.
 
 Here, $H_{\omega^{\omega+1}}(64) > G$. You might wonder how the hydra fares against simple tricks, like stacking $G$ layers instead of 64, then as many layers as that result, and then repeating:
 $$g_{G} \;\to\; g_{g_{G}} \;\to\; g_{g_{g_{G}}} \;\to\; \cdots \qquad (G \text{ steps})$$
@@ -198,7 +198,7 @@ $$g_{G} \;\to\; g_{g_{G}} \;\to\; g_{g_{g_{G}}} \;\to\; \cdots \qquad (G \text{ 
 ### Below epsilon zero
 settled: yes
 [hydra 0(0(0)000)]
-Mere 2 additional heads head raise the ordinal only to $\omega^{\omega+3}$, yet $H_{\omega^{\omega+3}}(64)$ passes that entire chain.
+Mere 2 additional heads raise the ordinal only to $\omega^{\omega+3}$, yet $H_{\omega^{\omega+3}}(64)$ passes that entire chain.
 
 No matter how tall and wide the hydra is, it will die in a finite number of cuts. Its ordinal always lies below some tower of $\omega$s, and every tower lies below $\varepsilon_0$:
 $$\omega,\;\; \omega^{\omega},\;\; \omega^{\omega^{\omega}},\;\; \ldots \;\longrightarrow\; \varepsilon_0$$
@@ -208,9 +208,9 @@ settled: yes
 [tutorial]
 [hydra 0(1)]
 [counter 3]
-Now you are ready to see the ability. 
+Now you are ready to see the ability.
 
-You notice that the hydra head has a small hydra head growing out of it. The ordinal corresponding to that tiny head is $\Omega$, and the whole hydra becomes $\psi(\Omega) = \varepsilon_0$.
+You notice that the hydra head has a small hydra head growing out of it. The ordinal corresponding to the head with that tiny head is $\Omega$, and the whole hydra becomes $\psi(\Omega) = \varepsilon_0$.
 
 You do not need to understand yet why we use the symbols $\Omega$ and $\psi$. However, they will become important later on.
 
@@ -227,7 +227,7 @@ Next, go one step downwards from that larger head to its parent knot.
 Lastly, append the large head above the parent knot on top of the large head once.
 [wait cut mark 1]
 
-But this is not the end, since the counter equals 3. We still have 2 more repetitions to do. Look once again at the spot where the hat would have been if it had stayed, and repeat the process. And then once again.
+But this is not the end, since the counter equals 3. We still have 2 more repetitions to do. Look once again at the spot where the hat would have been, now on the newest copy of the head, and repeat the process. And then once again.
 [wait grow]
 [wait grow]
 
@@ -275,7 +275,7 @@ The hat on a knot changes how far down you need to go. Go down past every knot w
 Copy everything above that knot. This time, the copy also holds the knot with the hat.
 
 [highlight 1 all]
-Remove the hat, and append the copy on top of the large head. The counter is 2, so do it 2 times.
+The head's hat comes off first, so its copy has no hat. Append the copy on top of the large head. The counter is 2, so do it 2 times.
 [wait cut mark 1]
 [wait grow]
 
@@ -283,7 +283,7 @@ Knots with and without hats now take turns up one tall neck. At the very top sit
 
 Once a knot with a hat loses all its branches, it becomes a head with a hat.
 
-Let's summarize the procedure. First, remove the hat. Then, go down to the first knot without a hat. Copy everything above that knot, and append the copy on top of the head, exactly where the hat was. Repeat this $n$ times, each time on the newest copy of the head.
+Let's summarize the procedure. First, remove the hat. Then, go down to the first knot without a hat. Copy everything above that knot, and append the copy on top of the head, exactly where the hat was. Do this $n$ times, each time putting the same copy on top of the newest copy of the head.
 
 ### Endless nest
 settled: yes
@@ -327,7 +327,7 @@ settled: yes
 [count]
 Nonetheless, hydras can also be tamed. A tamed hydra always copies as if $n = c$, where $c$ is a nonzero natural number, no matter what the counter shows. The counter starts at 0, and it only goes up when you cut a head off the body.
 
-With the tamed rule, the Graham shape hydra dies after mere 81 cuts. You get that number by replacing each $\omega$ in its ordinal with 3:
+With the tamed rule, the Graham shape hydra dies with the counter at mere 81. You get that number by replacing each $\omega$ in its ordinal with 3:
 $$\omega^{\omega+1} \;\to\; 3^{3+1} = 81$$
 
 [tutorial off]
@@ -438,7 +438,7 @@ Hats with 2 heads and hats with 1 head now take turns up the neck.
 
 A knot without a hat counts as a hat with 0 heads, so it is always smaller. That is why a 1-head hat always took you down to the first knot without a hat.
 
-Let's update the summary. First, remove 1 head from the hat. Then, go down to the first knot whose hat is smaller than the hat you started with. Copy everything above that knot, and append the copy on top of the head, exactly where the hat was. Repeat this $n$ times, each time on the newest copy of the head.
+Let's update the summary. First, remove 1 head from the hat. Then, go down to the first knot whose hat is smaller than the hat you started with. Copy everything above that knot, and append the copy on top of the head. Do this $n$ times, each time putting the same copy on top of the newest copy of the head.
 
 ### Beyond ID2
 settled: yes
@@ -448,12 +448,12 @@ Proving that every hydra with hats of up to 2 heads dies needs more than the the
 
 [hydra 0(2)]
 [ordinal]
-Something surprising happens at this point. A single head with a 2-head hat stands for the Bachmann-Howard ordinal $\psi(\Omega_2)$ itself. Even when tamed and following the slow-growing hierarchy $G$, the number of required cuts still grows faster (as the regrowth constant increases) than for any untamed hydra without a hat.
+Something surprising happens at this point. A single head with a 2-head hat stands for the Bachmann–Howard ordinal $\psi(\Omega_2)$ itself. Even when tamed and following the slow-growing hierarchy $G$, the final counter still grows faster (as the regrowth constant $c$ increases) than for any untamed hydra without a hat.
 
 You recall that even simple untamed hydras without hats vastly surpassed Graham's number. And this one, even tamed, far surpasses all of them.
 
-In fact, the growth rate of this hydra with the tamed regrowth constant is exactly the same as the growth rate of this hydra if it its hat had just 1 head instead of 2!
+In fact, the growth rate of this hydra with the tamed regrowth constant is the same as the growth rate of the untamed hydra whose hat has just 1 head instead of 2!
 
-This makes you wonder whether there exists a hydra with a corresponding ordinal so vast, so unimaginably immense, that the slow growing hierarchy $G$ would grow at the exact same speed as the Hardy hierarchy $H$ at the same ordinal.
+This makes you wonder whether there exists a hydra with a corresponding ordinal so vast, so unimaginably immense, that the slow-growing hierarchy $G$ would grow at the same speed as the Hardy hierarchy $H$ at the same ordinal.
 
 Just how far can that be?
