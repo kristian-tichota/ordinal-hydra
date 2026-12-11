@@ -204,7 +204,7 @@ describe("replays", () => {
     expect(exitReplay(s)).toBe(true);
     const back = JSON.parse(serialize(s));
     const was = JSON.parse(serialize(deserialize(before)));
-    const live = { oracle: null, records: null, playedMs: 0, gameMs: 0 };
+    const live = { oracle: null, records: null, playground: null, tree: null, playedMs: 0, gameMs: 0 };
     expect({ ...back, ...live }).toEqual({ ...was, ...live });
     expect([s.oracle.replay, s.oracle.stash]).toEqual([0, ""]);
   });

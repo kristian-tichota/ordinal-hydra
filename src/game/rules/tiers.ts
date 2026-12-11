@@ -1,5 +1,6 @@
 import { COLLAPSE, CORE, DARK, INCREMENTY } from "../../config";
 import type { State } from "../state";
+import { inReplay, replayBoost } from "./status";
 import { boosters } from "./costs";
 import { dynamicCap, dynamicValue, incrementyMult, manifoldEffect } from "./incrementy";
 import { base, psiMode } from "./ordinal";
@@ -87,7 +88,8 @@ function potency(s: State): number {
 /** Returns the Tier 1 multiplier without Factors. */
 export function tier1Base(s: State): number {
   const drain = inChal(s, 8) ? Math.pow(10, s.decrementy * potency(s)) : 1;
-  return (boosterBoost(s) * challengeMult(s) * dynamicValue(s) * quadrupler(s) * treeTierMult(s) * s.collapse.mult[0] * opBoost(s) * darkTier(s)) / drain;
+  const replay = inReplay(s) ? replayBoost(s) : 1;
+  return (boosterBoost(s) * challengeMult(s) * dynamicValue(s) * quadrupler(s) * treeTierMult(s) * s.collapse.mult[0] * opBoost(s) * darkTier(s) * replay) / drain;
 }
 
 export function tier1Mult(s: State): number {

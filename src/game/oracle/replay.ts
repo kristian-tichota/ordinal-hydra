@@ -2,7 +2,7 @@ import { REPLAYS } from "../../config";
 import { type State, deserialize, fresh, serialize } from "../state";
 
 /** State keys that stay live through a replay; every other key belongs to the main game. */
-const LIVE = new Set<string>(["version", "oracle", "settings", "story", "records", "playedMs", "gameMs", "lastTick"]);
+const LIVE = new Set<string>(["version", "oracle", "settings", "story", "records", "tree", "arena", "puzzles", "playground", "presets", "playedMs", "gameMs", "lastTick"]);
 
 let mainKeys: (keyof State)[] | null = null;
 

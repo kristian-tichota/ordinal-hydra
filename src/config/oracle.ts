@@ -36,6 +36,8 @@ export const ORACLE = {
   endTape: 20,
   /** Tape whose ceiling the first Halt needs; each two Halts add a cell. */
   haltTape: 3,
+  /** Replay Tier 1 factor once the subscript has reached every ceiling up to the end tape. */
+  replayBoost: 1000,
   baseSpeed: 5,
   limitSpeed: 0.6,
   freqMult: 1.5,

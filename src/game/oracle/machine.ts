@@ -228,6 +228,7 @@ function advance(o: Oracle, ds: readonly Dial[], n: number): number {
 function write(o: Oracle): boolean {
   if (!growRing(o)) return false;
   TICK.built = o.labels.length;
+  if (o.limit) o.peak = Math.max(o.peak, reach(o));
   return true;
 }
 

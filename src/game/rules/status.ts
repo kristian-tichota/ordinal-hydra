@@ -1,4 +1,4 @@
-import { BASELESS, COLLAPSE, KEY_UPGRADES, OMEGA, SINGULARITY } from "../../config";
+import { BASELESS, COLLAPSE, KEY_UPGRADES, OMEGA, ORACLE, SINGULARITY } from "../../config";
 import { log10Of } from "../../math/magnitude";
 import { BHO } from "../../math/psi";
 import type { State } from "../state";
@@ -37,6 +37,12 @@ export function inOracle(s: State): boolean {
 /** True while a replay runs the main game in place of the Oracle stage. */
 export function inReplay(s: State): boolean {
   return s.oracle.active && s.oracle.replay > 0;
+}
+
+/** Returns the replay Tier 1 factor: up to ORACLE.replayBoost as the subscript's best ceiling nears the end tape. */
+export function replayBoost(s: State): number {
+  const o = s.oracle;
+  return o.closed ? ORACLE.replayBoost : ORACLE.replayBoost ** (o.peak / (ORACLE.endTape - ORACLE.haltTape + 1));
 }
 
 export function hasAleph(s: State, upgrade: number): boolean {

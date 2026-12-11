@@ -1,33 +1,56 @@
-import { REPLAYS } from "../src/config";
+import checkpoints from "../src/config/checkpoints.json";
+import { LEAVES, REPLAYS, ROUTE, ROUTES } from "../src/config";
 import { factorShift, markup, maxAll, maximize, successor } from "../src/game/actions";
 import { startOracleDebug } from "../src/game/debug";
 import { enterReplay, restartRun } from "../src/game/oracle";
 import { canMarkup, markupGain, shiftAllowed, shiftCost } from "../src/game/rules";
-import { type State, fresh } from "../src/game/state";
+import { type State, deserialize } from "../src/game/state";
 import { play } from "../src/game/tick";
+import { placeLeaf, raiseRoot } from "../src/game/tree";
 
 const STEP_MS = 50;
 const CLICKS_PER_S = 6;
-const CAP_H = Number(process.argv[2] ?? 12);
-const GOALS = (process.argv[3] ?? "1e20,1e30,1e40,1e55,1e70,1e100,1e150,1e200").split(",").map(Number);
+const arg = (name: string, fallback: string): string => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i > 0 ? process.argv[i + 1] : fallback;
+};
+const CAP_H = Number(arg("hours", "6"));
+const GOALS = arg("goals", "1e110,1e130,1e160,1e200,1e250").split(",").map(Number);
+const SETS = arg("sets", "00,11").split(",").map((t) => [...t].map((c) => c === "1"));
+const TREES = arg("trees", "none").split(",");
+const PEAKS = arg("peaks", "0").split(",").map(Number);
+const END = checkpoints.find((c) => c.name === "End")!;
 
-/** Returns a state inside replay 1 with the given replay upgrades owned. */
-function replay(owned: boolean[]): State {
-  const s = fresh();
-  s.verse.active = true;
+/** Rebuilds the tree from empty: the root as high as it goes, then every leaf of the named routes ("none" keeps it empty). */
+function build(s: State, plan: string): void {
+  s.tree.held = s.tree.held.map(() => 0);
+  s.tree.root = 0;
+  if (plan === "none") return;
+  while (raiseRoot(s));
+  const routes = plan === "root" ? [] : plan.split("+").map((n) => ROUTE[n as keyof typeof ROUTE]);
+  for (const r of routes) for (let k = 0; k < LEAVES; k++) placeLeaf(s, r, k);
+  while (raiseRoot(s));
+}
+
+/** Returns the end-of-game state inside replay 1 with the given upgrades, tree, and ITTM ceilings reached. */
+function replay(owned: boolean[], tree: string, peak: number): State {
+  const s = deserialize(JSON.stringify(END.save));
   startOracleDebug(s);
   s.oracle.limit = true;
   s.oracle.owned = owned.slice();
+  s.oracle.peak = peak;
   s.oracle.replays = REPLAYS.map(() => 0);
   restartRun(s.oracle);
+  build(s, tree);
   enterReplay(s, 1);
   s.oracle.replays[0] = REPLAYS[0].goals.length;
+  for (const id of Object.keys(s.settings.perks) as (keyof typeof s.settings.perks)[]) s.settings.perks[id] = id === "autoMarkup" || id === "smartMax";
   return s;
 }
 
 /** Plays the replay with at most k Factor Shifts; returns hours to each goal or Infinity. */
-function run(k: number, owned: boolean[]): number[] {
-  const s = replay(owned);
+function run(k: number, owned: boolean[], tree: string, peak: number): number[] {
+  const s = replay(owned, tree, peak);
   const at = GOALS.map(() => Infinity);
   const clickEvery = Math.round(1000 / CLICKS_PER_S / STEP_MS);
   for (let i = 0; i * STEP_MS < CAP_H * 3600e3; i++) {
@@ -47,8 +70,14 @@ function run(k: number, owned: boolean[]): number[] {
 }
 
 const cell = (h: number): string => (h === Infinity ? "—" : h < 1 ? `${Math.round(h * 60)}m` : `${h.toFixed(1)}h`).padStart(7);
-console.log(`hours to OP, cap ${CAP_H} h; rows: Factor Shifts k, owned upgrades`);
-console.log(`${"".padEnd(10)}${GOALS.map((g) => g.toExponential(0).padStart(7)).join("")}`);
-const SETS = (process.argv[4] ?? "00,10,01,11").split(",").map((t) => [...t].map((c) => c === "1"));
-for (const owned of SETS) for (let k = 0; k <= 7; k++) console.log(`${`k${k} ${owned.map((o, i) => (o ? `U${i + 1}` : "  ")).join("")}`.padEnd(10)}${run(k, owned).map(cell).join("")}`);
+console.log(`hours to OP from the end-of-game save, cap ${CAP_H} h; rows: tree, ITTM ceilings, upgrades, Factor Shifts`);
+console.log(`${"".padEnd(26)}${GOALS.map((g) => g.toExponential(0).padStart(7)).join("")}`);
+for (const tree of TREES)
+  for (const peak of PEAKS)
+    for (const owned of SETS)
+      for (let k = 0; k <= 7; k++) {
+        const label = `${tree} p${peak} ${owned.map((o, i) => (o ? `U${i + 1}` : "  ")).join("")} k${k}`;
+        console.log(`${label.padEnd(26)}${run(k, owned, tree, peak).map(cell).join("")}`);
+      }
+void ROUTES;
 process.exit(0);

@@ -201,7 +201,8 @@ export function play(s: State, real: number, away = false): void {
   if (s.oracle.active) {
     stepOracle(s, real);
     if (inReplay(s)) {
-      tick(s, real, away);
+      stepTree(s, real);
+      tick(s, real * clockSpeed(s), away);
       checkReplay(s);
     } else s.gameMs += real;
     return;

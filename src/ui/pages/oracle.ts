@@ -1,5 +1,6 @@
 import { ORACLE, ORACLE_UPGRADES, REPLAYS } from "../../config";
 import * as oracle from "../../game/oracle";
+import { replayBoost } from "../../game/rules";
 import type { Oracle, State } from "../../game/state";
 import { type X, labelHtml, omega as omegaLabel } from "../../math/extended";
 import type { Confirm } from "../confirm";
@@ -153,6 +154,7 @@ export function upgradesPage(game: Game, confirm: Confirm): Page {
 export function replaysPage(game: Game, confirm: Confirm): Page {
   const root = h("div", "page oracle-page");
   const sec = section(root, "Replays");
+  const boostRow = line(sec.box, "Tier 1 in replays");
   const list = sec.box.appendChild(h("div", "chal-list"));
   const rows = REPLAYS.map((spec, i) => {
     const r = i + 1;
@@ -174,6 +176,7 @@ export function replaysPage(game: Game, confirm: Confirm): Page {
       const o = s.oracle;
       const live = o.replay > 0 ? oracle.replayGoal(s, o.replay) : null;
       setHtml(sec.value, live === null ? "" : `${opCost(s.op)} / ${opCost(live)}`);
+      setHtml(boostRow.value, `×${fmt(replayBoost(s))} · ${o.peak}/${ORACLE.endTape - ORACLE.haltTape + 1} ceilings`);
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i];
         const r = i + 1;

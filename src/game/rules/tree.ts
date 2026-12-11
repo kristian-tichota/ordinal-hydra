@@ -132,7 +132,6 @@ function treeClock(s: State): number {
 
 /** Returns game seconds per real second: the base clock raised by the tree. */
 export function clockSpeed(s: State): number {
-  if (s.oracle.replay > 0) return 1;
   return CLOCK_BASE * treeClock(s);
 }
 
