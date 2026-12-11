@@ -2,14 +2,15 @@ import { BASELESS, BASELESS_TEXT, COLLAPSE, SLUGGISH_TEXT } from "../../config";
 import { baselessLevel, milestoneBoosters, sluggish } from "../../game/rules";
 import { fromInt, toHtml } from "../../math/ordinal";
 import { bindHtml, h, put, setClass, setHtmlOf, setShown } from "../dom";
-import { fmt, prose } from "../format";
+import { challengeProse, fmt, prose } from "../format";
 import { type View, section } from "../kit";
 import { baselessUnlocked } from "../status";
 
 const BEST_EXPONENT_TERMS = 3;
 
 const baseOrdHtml = (x: number): string => toHtml(fromInt(x, BASELESS.base));
-const bestHtml = (x: number): string => (x > 0 ? toHtml(fromInt(x, BASELESS.base), 1, BEST_EXPONENT_TERMS) : "");
+const BASELESS_HINT = `Best ordinal in Challenge 4 at base ${BASELESS.base}. Each milestone also gives Boosters, as Sluggish Milestones do.`;
+const bestHtml = (x: number): string => `${challengeProse("Challenge 4")}${x > 0 ? ` best ${toHtml(fromInt(x, BASELESS.base), 1, BEST_EXPONENT_TERMS)}` : ""}`;
 const boostersHtml = (n: number): string => `+${fmt(n)} Booster${n === 1 ? "" : "s"}`;
 
 function boostsName(n: number): string {
@@ -38,6 +39,7 @@ export function milestonesView(): View {
   slow.value.title = "Boosters from reached milestones. Each gives 1, or your Omega Challenge completions if higher.";
   const slowRows = milestoneRows(slow.box, SLUGGISH_TEXT.map((_, k) => boostsName(COLLAPSE.sluggish[k])), SLUGGISH_TEXT);
   const base = section(root, "Baseless Milestones");
+  if (base.value.parentElement) base.value.parentElement.title = BASELESS_HINT;
   const baseRows = milestoneRows(base.box, BASELESS.thresholds.map(baseOrdHtml), BASELESS_TEXT);
 
   return {
