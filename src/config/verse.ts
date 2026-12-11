@@ -35,11 +35,13 @@ export const VERSE = {
 
 export const VERSE_UPGRADES: readonly { id: number; cost: string; text: string }[] = [
   { id: 1, cost: "1e1136", text: "Incrementy ×1e120 per Incrementyverse upgrade" },
+  { id: 2, cost: "1e23500", text: "Upgrade 1 gives ×1e120 more" },
   { id: 3, cost: "e5e7", text: "Incrementy boosts Incrementy automation" },
   { id: 4, cost: "eee10", text: "Fractal Engine" },
   { id: 5, cost: "10^^10000", text: "Fractal Shifts" },
   { id: 6, cost: "10^^^1000", text: "Fractal Upgrades" },
   { id: 7, cost: "10^^^^^100", text: "Fractal Engine ×4" },
+  { id: 8, cost: "10^^^^^^^^^^10", text: "Upgrade 1 gives ×1e120 more" },
 ];
 
 export const FRACTAL_UPGRADES: readonly { base: number; step: number; text: string }[] = [
