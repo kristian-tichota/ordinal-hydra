@@ -2,7 +2,7 @@ import Decimal from "break_eternity.js";
 import { BASELESS, COLLAPSE, CORE, INCREMENTY_UPGRADES, KEY_ALEPHS, KEY_UPGRADES, OMEGA, PRESETS, PRESET_UPGRADES, UPGRADES } from "../config";
 import { hasPerk } from "./arena";
 import { noteBoost, noteCleared, noteCollapse, noteRun } from "./cleared";
-import { NINE, austere, challengesUnlocked, incrementyExtended, incrementyUnlocked, autoCost, base, boostBulk, boosters, canMarkup, cardinalGain, challengeGoal, completionSum, factorCost, baselessLevel, boostMult, hadFunction, has, hasAleph, inAnyChal, inChal, inVerse, omegaComp, ordCap, psiMode, upgradeCost, incrementyCost, incrementyMult, manifoldGoal, markupGain, milestone, ordPoints, shiftAllowed, shiftCost, totalBoosters } from "./rules";
+import { EIGHT, NINE, austere, challengesUnlocked, incrementyExtended, incrementyUnlocked, autoCost, base, boostBulk, boosters, canMarkup, cardinalGain, challengeGoal, completionSum, factorCost, baselessLevel, boostMult, hadFunction, has, hasAleph, inAnyChal, inChal, inVerse, omegaComp, ordCap, psiMode, upgradeCost, incrementyCost, incrementyMult, manifoldGoal, markupGain, milestone, ordPoints, shiftAllowed, shiftCost, totalBoosters } from "./rules";
 import type { State } from "./state";
 
 const MAX_ROUNDS = 1000;
@@ -355,7 +355,7 @@ export function canEnter(s: State, c: number): boolean {
   const o = s.omega.active;
   if (s.challenge !== 0 || o === OMEGA.pairChallenge || o === 6 || (o === 2 && c % 2 === 0) || inVerse(s)) return false;
   if (c === NINE) return hasAleph(s, KEY_ALEPHS.nine) && o === 0;
-  const open = s.completions[c - 1] < CORE.completions || (c === 8 && milestone(s, 1.5)) || hadFunction(s, BASELESS.unlockFunction);
+  const open = c === EIGHT || s.completions[c - 1] < CORE.completions || hadFunction(s, BASELESS.unlockFunction);
   return challengesUnlocked(s) && open;
 }
 

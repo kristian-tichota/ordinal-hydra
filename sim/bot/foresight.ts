@@ -1,6 +1,6 @@
 import { COLLAPSE, KEY_UPGRADES, UPGRADES } from "../../src/config";
 import { canEnter, ratchetCardinals } from "../../src/game/actions";
-import { completionSum, has, milestone, sluggish, totalBoosters } from "../../src/game/rules";
+import { challengeGoal, completionSum, has, milestone, sluggish, totalBoosters } from "../../src/game/rules";
 import { type Copy, Fleet, type Goal } from "./fleet";
 import { CHALLENGE_BUILDS, nearBuilds } from "./loadouts";
 import type { Player, Seed } from "./player";
@@ -214,7 +214,7 @@ export class Foresight {
     const main = fleet.add(seed);
     const forked: Trial[] = [];
     for (const c of CHALLENGE_IDS) {
-      if (!canEnter(s, c) || !this.owner.challenges.retry(s, c)) continue;
+      if (!canEnter(s, c) || !Number.isFinite(challengeGoal(s, c)) || !this.owner.challenges.retry(s, c)) continue;
       for (const list of CHALLENGE_BUILDS[c] ?? []) forked.push({ c, list, p: fleet.add(seed, c, list), at: Infinity });
     }
     if (forked.length === 0) return false;

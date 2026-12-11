@@ -48,6 +48,11 @@ Feature: Ordinal loop
     Then other paid Booster upgrades are refunded while the bought autobuyers stay active
     And idle Markup does not reset decrementy in Challenge 8
 
+  Scenario: Challenge 8 stays open
+    Given Challenge 8 has three completions before Sluggish Milestone 1.5
+    When the player enters Challenge 8
+    Then decrementy grows for Dark Upgrades while no goal shows
+
   Scenario: Bulk Factor Boost stages
     Given bulk boosting is on and a Factor Boost is ready
     Then the goal line and the Boosters tab show the Factor Boost marks already met
