@@ -10,7 +10,6 @@ import type { LoopDepth } from "./steady";
 export type Switch = "autoMax" | "autoMarkup" | "autoShift" | "autoBoost" | "autoBuy" | "autoComplete" | "autoCollapse" | "collapseFirst" | "advancedShift" | "darkMax";
 export type AutoLimit = "completeAt" | "eightAt" | "collapseAfter";
 export type Autoprestiger = "shiftAuto" | "boostAuto";
-export type OracleStation = 0 | 1 | 2;
 /** Screen rectangle of the stage beside the panel. */
 export type Box = { x: number; y: number; w: number; h: number };
 export type SettingKey = Exclude<keyof State["settings"], "dark" | "perks" | "notation" | "sound">;
@@ -181,17 +180,14 @@ interface OracleCommands {
   oracleHalt(): void;
   oracleClose(): void;
   /** Steps the label tape length by ±1 cell; restarts the run. */
-  setOracleTape(step: number): void;
+  /** Sets the label tape to the given cells and restarts the run. */
+  setOracleTape(cells: number): void;
   buyOracleUpgrade(i: number): void;
   /** Returns every upgrade's States and restarts the run. */
   refundOracle(): void;
   /** Sets the main game aside and plays replay r in its place. */
   enterReplay(r: number): void;
   exitReplay(): void;
-  oracleStation(): OracleStation;
-  setOracleStation(station: OracleStation): void;
-  toggleOracleStation(): void;
-  oracleOnStage(): boolean;
 }
 
 /** Switches, settings, theme, and saves. */
@@ -263,7 +259,8 @@ export interface PuzzleOverlay extends DuelOverlay {
 export interface Ui {
   update(): void;
   toast(text: string, key?: string): void;
-  viewport(): Box;
+  /** Returns the stage beside the panel; held keeps the open panel's edge while the panel is folded. */
+  viewport(held?: boolean): Box;
   opTarget(): { x: number; y: number };
   /** Bounces the OP box as collected OP arrives. */
   pulseOp(): void;

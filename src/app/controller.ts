@@ -29,7 +29,7 @@ import type { GardenShow } from "../view/garden";
 import type { Pace } from "../view/pace";
 import type { HydraView } from "../view/hydra";
 import { EXCITED } from "../view/mood";
-import type { OracleShow, OracleStation } from "../view/oracle";
+import type { OracleShow } from "../view/oracle";
 import type { PuzzleShow } from "../view/puzzle";
 import type { StoryStage } from "../view/story";
 import type { StoryPlayer } from "../ui/story";
@@ -94,13 +94,14 @@ export class Controller implements Game {
       this.puzzleShow.setViewport(v.x, top, v.w, v.y + v.h - top);
     }
     const oracleStage = inOracle(this.s) && !this.gardenShow.open && !this.dummyShow.open && !this.puzzleShow.active && !this.duelShow.active;
-    if (inOracle(this.s)) this.oracleShow.setViewport(v);
+    const held = inOracle(this.s) ? this.ui.viewport(true) : v;
+    if (inOracle(this.s)) this.oracleShow.setViewport(held);
     const stage = document.getElementById("stage");
     if (stage) {
-      const rightClip = oracleStage ? Math.max(0, Math.floor(window.innerWidth - (v.x + v.w + 16))) : 0;
+      const rightClip = oracleStage ? Math.max(0, Math.floor(window.innerWidth - (held.x + held.w + 16))) : 0;
       stage.style.clipPath = rightClip > 0 ? `inset(0 ${rightClip}px 0 0)` : "";
     }
-    this.view.setViewport(v.x, v.y, v.w, v.h);
+    this.view.setViewport(held.x, held.y, held.w, held.h);
     this.duelShow.fit();
   };
 
@@ -455,8 +456,8 @@ export class Controller implements Game {
     this.ui.toast("Close · ΩΩ", "oracle-fold");
   };
 
-  setOracleTape = (step: number): void => {
-    if (!oracle.retape(this.s.oracle, this.s.oracle.tape + step)) return;
+  setOracleTape = (cells: number): void => {
+    if (!oracle.retape(this.s.oracle, cells)) return;
     this.dirty = true;
     this.ui.toast(`Label tape · ${this.s.oracle.tape} cells`, "oracle-tape");
   };
@@ -493,20 +494,6 @@ export class Controller implements Game {
     if (o.replays[was - 1] > this.replayDone) this.ui.toast(`${REPLAYS[was - 1].name} replay complete · Ω₁ speed ×${REPLAYS[was - 1].speed[this.replayDone]}`, "oracle-halt");
     this.ui.showTab(TAB.machine);
   }
-
-  oracleStation = (): OracleStation => this.oracleShow?.targetStation ?? 0;
-
-  setOracleStation = (station: OracleStation): void => {
-    this.oracleShow?.setStation(station);
-    this.ui?.update();
-  };
-
-  toggleOracleStation = (): void => {
-    this.oracleShow?.toggleStation();
-    this.ui?.update();
-  };
-
-  oracleOnStage = (): boolean => this.oracleShow?.shown ?? false;
 
   toggle = (key: Switch): void => {
     const s = this.s;

@@ -6,12 +6,12 @@ The ITTM is the stage after the Incrementyverse (code name `oracle`). Its rings 
 
 - Ring k carries a dial: every sum of label-k collapses ψ_k(a) within its tape (cells = nodes), ascending (`src/math/dial.ts`). Inner rings hold 2 cells; the top ring 2 before the Limit and 3 after. An inner ring also stands on an empty entry.
 - The hydra is ψ₀ of every ring's entry, outermost first. Only Ω₁ turns by itself, at a speed set by Frequency (bought with Cycles, no level cap) and replay completions; a ring passing its last entry wraps and moves the ring above.
-- Events run in order (`stepMachine`), so a run gives the same result for any step size, offline included. The machine keeps running during replays.
+- Events run in order (`stepMachine`), so a run gives the same result for any step size, offline included. The machine keeps running during replays. The stage shows the machine beside the hydra in one fixed layout; folding the panel moves neither.
 
 ## Label Tape
 
-- L(s) holds every normal countable term of at most s cells in true order. The machine computes the entry after α on demand (`nextEntry`); no list is stored. Exact counts of long tapes are infeasible, so the interface shows no rank.
-- Each completed top dial writes α's next entry. The tape length is a run setting from 4 cells to the end tape (`ORACLE.endTape`); a change restarts the run at ω.
+- L(s) holds every normal countable term of at most s cells in true order. The machine computes the entry after α on demand (`nextEntry`); no list is stored. Exact counts of long tapes are infeasible, so the interface shows no rank. Each completed top dial writes α's next entry.
+- The tape length is a run setting from 4 cells to the end tape (`ORACLE.endTape`); a change restarts the run at ω. The ITTM tab draws the tape as cells: the run's length inked, its climb filling cell k once α passes the ceiling of a k-cell tape; picking a cell sets that length.
 - Milestones are the named ordinals (`NAMED`) and every tape ceiling (`milestones`), shown as a strip: passed ones filled, the next one outlined.
 
 ## Tabs

@@ -10,6 +10,15 @@ Feature: ITTM stage
     When the rings count to Omega_6 and the player takes the Limit
     Then the top ring's subscript walks the label tape in true order, one entry per completed top dial
 
+  Scenario: Setting the tape
+    When the player picks a cell of the drawn tape
+    Then the tape takes that many cells and the run restarts at omega
+    And the cells fill as the run passes each tape's ceiling
+
+  Scenario: Fixed stage
+    When the player folds or opens the panel
+    Then the machine and the hydra keep their places
+
   Scenario: Milestones on the tape
     When the subscript passes a named ordinal or a tape ceiling
     Then the tape marks that milestone as passed and the next one as next

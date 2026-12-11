@@ -3,14 +3,13 @@ import { SOLARIZED } from "../config";
 import { atEnd, dialTurn, dialsOf, effects, ringLabel, ringSize, ringSpeed, stalled, topLabel } from "../game/oracle";
 import type { Oracle } from "../game/state";
 import { type X, bigText } from "../math/extended";
-import type { Box, OracleStation } from "../ui/contract";
+import type { Box } from "../ui/contract";
 import { reducedMotion } from "./anim";
 import { TAU, clamp, clamp01 } from "./num";
 import { EyeBrain, EyeDraw, type EyeInput, REACH } from "./eye";
 import { Spring } from "./spring";
 import { LabelDial, blankTape, tapeModel } from "./tape";
 
-export type { OracleStation };
 
 interface Pulse {
   t: number;
@@ -27,7 +26,6 @@ const MAX_PULSES = 8;
 const CARRY_SPEED = 2.8;
 const MAX_CARRIES = 12;
 const ALIGN_FADE = 1.9;
-const CAMERA_OMEGA = 6.5;
 const VIEW_SPRING = 4;
 const FLOW_LO = 0.85;
 const FLOW_HI = 3.0;
@@ -102,8 +100,6 @@ export class OracleShow {
   private readonly cableMid = { midFrac: 0, midIdx: 0, midX: 0, midY: 0 };
   private readonly sw = new Spring();
   private readonly sh = new Spring();
-  private readonly panSpring = new Spring();
-  private readonly overSpring = new Spring();
   private dark = false;
   private onStage = false;
   private sized = false;
@@ -113,14 +109,8 @@ export class OracleShow {
   private vh = 0;
   private targetW = 0;
   private targetH = 0;
-  private psiMargin = 60;
-  private stationSpan = 600;
-  private station: OracleStation = 0;
-  private pan = 0;
-  private over = 0;
   private cx = 0;
   private cy = 0;
-  private overCx = 0;
   private hScale = 1;
   private hOffsetX = 0;
   private hOffsetY = 0;
@@ -169,26 +159,6 @@ export class OracleShow {
     return this.onStage;
   }
 
-  /** Target station: 0 Hydra, 1 Oracle Machine, 2 Both overview. */
-  get targetStation(): OracleStation {
-    return this.station;
-  }
-
-  /** Current horizontal camera pan progress in [0, 1]. */
-  get cameraPan(): number {
-    return this.pan;
-  }
-
-  /** Current overview zoom progress in [0, 1]. */
-  get cameraOver(): number {
-    return this.over;
-  }
-
-  /** Current horizontal camera shift applied to the Oracle station. */
-  get shiftX(): number {
-    return this.pan * this.stationSpan;
-  }
-
   /** Current scale factor applied to the Hydra stage container. */
   get hydraScale(): number {
     return this.hScale;
@@ -202,11 +172,6 @@ export class OracleShow {
   /** Current vertical screen offset applied to the Hydra stage container. */
   get hydraOffsetY(): number {
     return this.hOffsetY;
-  }
-
-  /** Whether the Hydra world is within the visible stage span. */
-  get hydraVisible(): boolean {
-    return this.over > 0.02 || this.pan < 0.98;
   }
 
   /** Screen x of the Oracle core center. */
@@ -255,15 +220,6 @@ export class OracleShow {
     return this.hOffsetY + localY * this.hScale;
   }
 
-  setStation(next: OracleStation): void {
-    this.station = next;
-    this.reduced = reducedMotion();
-  }
-
-  toggleStation(): void {
-    this.setStation(this.station === 0 ? 2 : this.station === 2 ? 1 : 0);
-  }
-
   setTheme(dark: boolean): void {
     this.dark = dark;
     this.psiLabel.tint = dark ? SOLARIZED.base1 : SOLARIZED.base01;
@@ -306,14 +262,6 @@ export class OracleShow {
     this.lastAlignments = "";
     this.alignFlash = 0;
     this.pulseCooldown = 0;
-    this.station = 0;
-    this.pan = 0;
-    this.over = 0;
-    this.panSpring.set(0);
-    this.overSpring.set(0);
-    this.hScale = 1;
-    this.hOffsetX = 0;
-    this.hOffsetY = 0;
     this.reduced = reducedMotion();
     this.written = -1;
     this.arrived = false;
@@ -339,85 +287,43 @@ export class OracleShow {
     const topReserve = 46;
     const bottomReserve = 28;
     const usableH = Math.max(120, h - topReserve - bottomReserve);
-    const closeCy = this.vy + topReserve + usableH * 0.53;
-    const overCy = this.vy + topReserve + usableH * 0.54;
-    const vertCapFull = Math.max(36, Math.min(usableH * 0.53 - 72, usableH * 0.47 - 48));
-    const fullMaxR = Math.max(36, Math.min(w * 0.25, h * 0.33, vertCapFull));
-    const vertCapOver = Math.max(34, Math.min(usableH * 0.54 - 72, usableH * 0.46 - 48));
-    const widthCapOver = Math.max(34, w * 0.23 - 41);
-    const overMaxR = Math.max(34, Math.min(widthCapOver, vertCapOver, w * 0.165, h * 0.24));
-    const fullMinR = Math.max(20, Math.min(fullMaxR * 0.25, fullMaxR - 18));
-    const overMinR = Math.max(16, Math.min(overMaxR * 0.25, overMaxR - 18));
-    this.maxR = lerp(fullMaxR, overMaxR, this.over);
-    this.minR = lerp(fullMinR, overMinR, this.over);
-    const closeCx = this.vx + w * 0.41 - this.stationSpan * (1 - this.pan);
-    const minOverCx = overMaxR + 52;
-    const maxOverCx = Math.max(minOverCx, w * 0.46 - overMaxR - 30);
-    const overCx = this.vx + clamp(w * 0.24, minOverCx, maxOverCx);
-    this.overCx = overCx;
-    this.cx = lerp(closeCx, overCx, this.over);
-    this.cy = lerp(closeCy, overCy, this.over);
+    const vertCap = Math.max(34, Math.min(usableH * 0.54 - 72, usableH * 0.46 - 48));
+    const widthCap = Math.max(34, w * 0.23 - 41);
+    this.maxR = Math.max(34, Math.min(widthCap, vertCap, w * 0.165, h * 0.24));
+    this.minR = Math.max(16, Math.min(this.maxR * 0.25, this.maxR - 18));
+    const minCx = this.maxR + 52;
+    this.cx = this.vx + clamp(w * 0.24, minCx, Math.max(minCx, w * 0.46 - this.maxR - 30));
+    this.cy = this.vy + topReserve + usableH * 0.54;
 
     const widthScale = clamp(0.42 + 0.2 * clamp01((w - 420) / 500), 0.42, 0.62);
     const aspectScale = clamp(0.5 + 0.14 * clamp01((w / Math.max(1, h) - 0.9) / 0.9), 0.48, 0.64);
-    const overScale = Math.min(widthScale, aspectScale);
-    this.hScale = lerp(1, overScale, this.over);
-    const closeHx = this.pan * Math.max(this.stationSpan, w * 1.15);
-    const overHydraCenterX = this.vx + w * 0.765;
-    const overHydraBottomY = this.vy + h * 0.92;
-    const overHx = overHydraCenterX - (this.vx + w * 0.5) * overScale;
-    const overHy = overHydraBottomY - (this.vy + h) * overScale;
-    this.hOffsetX = lerp(closeHx, overHx, this.over);
-    this.hOffsetY = lerp(0, overHy, this.over);
+    this.hScale = Math.min(widthScale, aspectScale);
+    this.hOffsetX = this.vx + w * 0.765 - (this.vx + w * 0.5) * this.hScale;
+    this.hOffsetY = this.vy + h * 0.92 - (this.vy + h) * this.hScale;
   }
 
   private applyBounds(w: number, h: number): void {
     this.vw = w;
     this.vh = h;
-    this.psiMargin = Math.min(56, Math.max(36, w * 0.12));
-    this.stationSpan = Math.max(200, w - this.psiMargin * 2);
     this.updateCameraGeometry();
   }
 
-  /** Advances the three-view camera springs and viewport bounds toward their targets. */
-  stepPan(dt: number): void {
+  /** Advances the viewport bounds toward their targets. */
+  stepBounds(dt: number): void {
     const step = Math.max(0, dt);
     this.recheck -= step;
     if (this.recheck <= 0) {
       this.recheck = 1;
       this.reduced = reducedMotion();
     }
-    if (this.sized) {
-      const w = this.reduced ? this.targetW : this.sw.step(this.targetW, VIEW_SPRING, step);
-      const h = this.reduced ? this.targetH : this.sh.step(this.targetH, VIEW_SPRING, step);
-      if (this.reduced) {
-        this.sw.set(w);
-        this.sh.set(h);
-      }
-      this.applyBounds(w, h);
-    }
-    const panGoal = this.station === 0 ? 0 : this.station === 1 ? 1 : 0.5;
-    const overGoal = this.station === 2 ? 1 : 0;
+    if (!this.sized) return;
+    const w = this.reduced ? this.targetW : this.sw.step(this.targetW, VIEW_SPRING, step);
+    const h = this.reduced ? this.targetH : this.sh.step(this.targetH, VIEW_SPRING, step);
     if (this.reduced) {
-      this.pan = panGoal;
-      this.over = overGoal;
-      this.panSpring.set(panGoal);
-      this.overSpring.set(overGoal);
-    } else {
-      this.panSpring.clamp(panGoal, CAMERA_OMEGA);
-      this.overSpring.clamp(overGoal, CAMERA_OMEGA);
-      this.pan = clamp01(this.panSpring.step(panGoal, CAMERA_OMEGA, step));
-      this.over = clamp01(this.overSpring.step(overGoal, CAMERA_OMEGA, step));
-      if (Math.abs(this.pan - panGoal) < 0.0005 && Math.abs(this.panSpring.velocity) < 0.001) {
-        this.pan = panGoal;
-        this.panSpring.set(panGoal);
-      }
-      if (Math.abs(this.over - overGoal) < 0.0005 && Math.abs(this.overSpring.velocity) < 0.001) {
-        this.over = overGoal;
-        this.overSpring.set(overGoal);
-      }
+      this.sw.set(w);
+      this.sh.set(h);
     }
-    this.updateCameraGeometry();
+    this.applyBounds(w, h);
   }
 
   /** Stores the target stage bounds for all camera views. */
@@ -442,7 +348,7 @@ export class OracleShow {
 
   /** Returns the 1-indexed ring under screen point (px, py), or 0 when outside. */
   ringAt(px: number, py: number): number {
-    if (!this.onStage || this.ringCount < 1 || (this.pan < 0.2 && this.over < 0.2)) return 0;
+    if (!this.onStage || this.ringCount < 1) return 0;
     const d = Math.hypot(px - this.cx, py - this.cy);
     if (d < this.minR || d > this.maxR + this.bandW) return 0;
     let best = 0;
@@ -459,7 +365,7 @@ export class OracleShow {
 
   /** Returns whether screen point (px, py) hits the Oracle lens core. */
   coreAt(px: number, py: number): boolean {
-    return this.onStage && (this.pan >= 0.2 || this.over >= 0.2) && Math.hypot(px - this.cx, py - this.cy) <= this.minR * 0.72 + 8;
+    return this.onStage && Math.hypot(px - this.cx, py - this.cy) <= this.minR * 0.72 + 8;
   }
 
   /** Pokes the Oracle lens eye. */
@@ -473,8 +379,7 @@ export class OracleShow {
     const endX = hydraX - 8;
     const endY = hydraY + 2;
     const span = Math.max(12, endX - outX);
-    const overCouplerX = outX + Math.max(24, span * 0.46);
-    const rawCouplerX = lerp(this.vx + this.psiMargin + this.shiftX, overCouplerX, this.over);
+    const rawCouplerX = outX + Math.max(24, span * 0.46);
     const minCouplerX = outX + Math.min(32, span * 0.34);
     const maxCouplerX = endX - Math.min(24, span * 0.28);
     const couplerX = clamp(rawCouplerX, minCouplerX, Math.max(minCouplerX, maxCouplerX));
@@ -793,9 +698,8 @@ export class OracleShow {
 
     const coreR = this.minR * 0.72;
     const ringsVisible = this.cx + this.maxR + 48 > this.vx - 20;
-    const dialRefX = lerp(this.vx + this.vw * 0.41, this.overCx, this.over);
-    const dialLeft = this.vx - dialRefX;
-    const dialRight = this.vx + this.vw * (1 - 0.44 * this.over) - dialRefX;
+    const dialLeft = this.vx - this.cx;
+    const dialRight = this.vx + this.vw * 0.56 - this.cx;
     const tapeFade = this.dial.update(tapeModel(o, this.tapeView), dt, this.cx, this.cy, bezelR + 2, dialLeft, dialRight, this.vy - this.cy, ringsVisible);
     const vernier = 1 - tapeFade;
     const marks = ringsVisible && vernier > 0.001;
@@ -1058,8 +962,8 @@ export class OracleShow {
       e.count = n + 1;
       e.topX = e.points[2 * n - 2];
       e.topY = e.points[2 * n - 1];
-      e.eastX = lerp(outX + 60, screenHydraX, this.over);
-      e.eastY = lerp(outY, screenHydraY - this.vh * 0.14 * this.hScale, this.over);
+      e.eastX = screenHydraX;
+      e.eastY = screenHydraY - this.vh * 0.14 * this.hScale;
       let sign = Math.imul(Math.imul(o.tape | 0, 31) + (o.states | 0), 31) + (o.halts | 0);
       for (let i = 0; i < o.owned.length; i++) sign = Math.imul(sign, 31) + (o.owned[i] ? 1 : 0);
       if (!o.auto) sign = Math.imul(sign, 31) + (o.freq[0] | 0);
@@ -1076,12 +980,9 @@ export class OracleShow {
       this.buySign = sign;
       this.buyAuto = o.auto;
       this.written = written;
-      const here = (this.station === 1 && this.pan > 0.96) || (this.station === 2 && this.over > 0.94);
-      if (here && !this.arrived) {
+      if (!this.arrived) {
         brain.event("arrive");
         this.arrived = true;
-      } else if (this.station === 0 && this.pan < 0.04 && this.over < 0.04) {
-        this.arrived = false;
       }
       this.eyeGfx.clear();
       this.eyeDraw.draw(this.eyeGfx, brain.update(e, dt), e.cx, e.cy, e.L, this.dark, coreR, this.radiusOf(1, n) - innerHalf);

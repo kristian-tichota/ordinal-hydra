@@ -263,10 +263,8 @@ class Loop {
     game.gardenShow.setShown(scene === GARDEN);
     game.dummyShow.setShown(scene === DUMMY);
     game.oracleShow.setShown(showOracle);
-    if (showOracle) game.oracleShow.stepPan(dt);
-    const hydraVisible = !showOracle || game.oracleShow.hydraVisible;
-    view.world.visible = (scene === MAIN && hydraVisible) || scene === DUEL;
-    this.fx.layer.visible = hydraVisible;
+    if (showOracle) game.oracleShow.stepBounds(dt);
+    view.world.visible = scene === MAIN || scene === DUEL;
     if (showOracle) {
       const hx = game.oracleShow.hydraOffsetX;
       const hy = game.oracleShow.hydraOffsetY;

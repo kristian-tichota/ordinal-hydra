@@ -9,9 +9,9 @@ import { challengesUnlocked, inOracle, inReplay, inVerse } from "../game/rules";
 import type { State } from "../game/state";
 import { recordAnnouncer } from "./announcer";
 import { Confirm } from "./confirm";
-import type { Box, Game, OracleStation, Ui } from "./contract";
+import type { Box, Game, Ui } from "./contract";
 import { buildControls } from "./controls";
-import { button, h, put, refreshBound, setClass, setShown } from "./dom";
+import { button, put, refreshBound, setClass, setShown } from "./dom";
 import { duelOverlay } from "./duel";
 import { puzzleOverlay } from "./puzzle";
 import { ICON, TAB_ICON } from "./format";
@@ -40,13 +40,11 @@ import { toastStack } from "./toasts";
 import { portalTransition } from "./transition";
 import { warningOverlay } from "./warning";
 
-export type { AutoLimit, Autoprestiger, Game, OracleStation, SettingKey, Switch, Ui } from "./contract";
+export type { AutoLimit, Autoprestiger, Game, SettingKey, Switch, Ui } from "./contract";
 export { HOTKEYS, type Hotkey, keyCode } from "./keys";
 export { TAB } from "./tabs";
 
 const SIDE_PANEL_MIN_PX = 860;
-const ORACLE_BOTH_ICON =
-  '<svg class="g tab-g" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.5" cy="12" r="4.2"/><path d="M10.7 12H14.5"/><circle cx="18" cy="12" r="3.4" fill="currentColor" stroke="none"/><path d="M16.2 8.8L15 6.4M19.8 8.8L21 6.4" stroke-width="1.8"/></svg>';
 
 /** Builds the DOM interface into #app and returns its handles. */
 export function buildUi(game: Game): Ui {
@@ -69,54 +67,22 @@ export function buildUi(game: Game): Ui {
   const card = replayInfo(game);
   const hud = buildHud((i) => tabs.show(i), card.open);
   const controls = buildControls(game);
-  let lastStation: -1 | OracleStation = -1;
-  const oracleViews = h("div", "oracle-views");
-  oracleViews.setAttribute("role", "group");
-  oracleViews.setAttribute("aria-label", "ITTM stage camera");
-  oracleViews.hidden = true;
-  const viewSpecs: readonly { station: OracleStation; cls: string; icon: string; label: string; hint: string }[] = [
-    { station: 1, cls: "oracle", icon: TAB_ICON.oracle, label: "ITTM", hint: "ITTM (←)" },
-    { station: 2, cls: "both", icon: ORACLE_BOTH_ICON, label: "Both", hint: "ITTM + Hydra" },
-    { station: 0, cls: "hydra", icon: TAB_ICON.markup, label: "Hydra", hint: "Hydra (→)" },
-  ];
-  const viewButtons = viewSpecs.map((spec) => {
-    const el = button("", () => game.setOracleStation(spec.station), `oracle-view ${spec.cls}`, spec.hint);
-    el.innerHTML = `${spec.icon}<span>${spec.label}</span>`;
-    el.setAttribute("aria-pressed", "false");
-    oracleViews.append(el);
-    return { station: spec.station, el };
-  });
-  const syncOracleViews = (): void => {
-    const s = game.s;
-    const show = inOracle(s) && game.oracleOnStage() && !document.body.classList.contains("staged");
-    setShown(oracleViews, show);
-    if (!show) return;
-    const v = viewport();
-    oracleViews.style.left = `${Math.round(v.x + 12)}px`;
-    oracleViews.style.top = `${Math.round(v.y + 10)}px`;
-    setClass(oracleViews, "compact", v.w < 540 || v.h < 360);
-    const station = game.oracleStation();
-    if (station !== lastStation) {
-      lastStation = station;
-      for (const item of viewButtons) {
-        const active = item.station === station;
-        item.el.setAttribute("aria-pressed", active ? "true" : "false");
-        setClass(item.el, "on", active);
-      }
-    }
-  };
-  const tabs = new Tabs(app, shownState, () => {
-    game.fit();
-    syncOracleViews();
-  });
+  const tabs = new Tabs(app, shownState, () => game.fit());
   let frame = "";
   let top = 0;
   let bottom = 0;
   /** Returns the stage beside the panel; it grows back only on a resize or layout change. */
-  const viewport = (): Box => {
+  let openRight = NaN;
+  let openSize = "";
+  const viewport = (held = false): Box => {
     const narrow = window.innerWidth <= SIDE_PANEL_MIN_PX;
     const side = !narrow && !tabs.folded;
+    const size = `${window.innerWidth}|${window.innerHeight}`;
     const right = side ? tabs.panel.getBoundingClientRect().left : window.innerWidth;
+    if (side) {
+      openRight = right;
+      openSize = size;
+    }
     const hudBottom = hud.root.getBoundingClientRect().bottom;
     const panelTop = narrow ? tabs.panel.getBoundingClientRect().top : window.innerHeight;
     const controlsTop = controls.root.hidden ? panelTop : Math.min(panelTop, controls.root.getBoundingClientRect().top);
@@ -129,7 +95,7 @@ export function buildUi(game: Game): Ui {
       top = Math.max(top, hudBottom);
       bottom = Math.min(bottom, controlsTop);
     }
-    return { x: 0, y: top, w: right, h: Math.max(120, bottom - top) };
+    return { x: 0, y: top, w: held && !narrow && !side && openSize === size ? openRight : right, h: Math.max(120, bottom - top) };
   };
   const boosters = boostersPage(game, confirm, tabs);
   const collapse = collapsePage(game, confirm, tabs);
@@ -163,7 +129,7 @@ export function buildUi(game: Game): Ui {
   let epoch = formatEpoch();
   const duel = duelOverlay();
   const puzzle = puzzleOverlay(game);
-  put(app, hud.root, controls.root, tabs.panel, toasts.root, oracleViews);
+  put(app, hud.root, controls.root, tabs.panel, toasts.root);
   document.body.append(duel.root, puzzle.root, journal.root, warning.root, card.root);
   tabs.close();
 
@@ -192,7 +158,6 @@ export function buildUi(game: Game): Ui {
       journal.update(live);
       const run = game.puzzleRun();
       puzzle.update(run, run !== null && nextPuzzle(live, run.spec.id) !== null);
-      syncOracleViews();
       announcer.update(live);
       transition.update(live);
     },

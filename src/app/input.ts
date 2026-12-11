@@ -88,10 +88,8 @@ export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: Per
         sound.play("poke", e.clientX);
         return;
       }
-      if (game.oracleShow.hydraVisible) {
-        view.poke(game.oracleShow.toHydraX(e.clientX), game.oracleShow.toHydraY(e.clientY));
-        sound.play("poke", e.clientX);
-      }
+      view.poke(game.oracleShow.toHydraX(e.clientX), game.oracleShow.toHydraY(e.clientY));
+      sound.play("poke", e.clientX);
       return;
     }
     view.poke(e.clientX, e.clientY);
@@ -145,13 +143,6 @@ export function bindInput(canvas: HTMLCanvasElement, game: Controller, perf: Per
     if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
     const focused = document.activeElement instanceof HTMLButtonElement;
     if (focused && (e.code === "Space" || e.code === "Enter")) return;
-    if (game.oracleShow.shown && (e.code === "ArrowLeft" || e.code === "ArrowRight")) {
-      if (e.target instanceof HTMLButtonElement && e.target.getAttribute("role") === "tab") return;
-      e.preventDefault();
-      const cur = game.oracleStation();
-      game.setOracleStation(e.code === "ArrowLeft" ? (cur === 0 ? 2 : 1) : cur === 1 ? 2 : 0);
-      return;
-    }
     if (e.code.startsWith("Digit")) return ui.tabKey(Number(e.code.slice(5)));
     const id = byCode.get(e.code);
     if (!id || ((inVerse(game.s) || inOracle(game.s)) && FROZEN.has(id))) return;

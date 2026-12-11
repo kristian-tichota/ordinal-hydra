@@ -4,7 +4,7 @@ import { replayBoost } from "../../game/rules";
 import { toHtml } from "../../math/ordinal";
 import type { Oracle, State } from "../../game/state";
 import { type X, labelHtml, omega as omegaLabel } from "../../math/extended";
-import type { Confirm } from "../confirm";
+import type { Confirm, Guarded } from "../confirm";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText } from "../dom";
 import { ICON, fmt, gainHtml } from "../format";
@@ -62,6 +62,39 @@ class MilestoneStrip {
   }
 }
 
+/** The label tape drawn cell by cell: the run's tape inked, its climb filling the cells; a cell sets the tape to that length. */
+class TapeCells {
+  readonly el = h("div", "tape-cells");
+  private readonly cells: Guarded[];
+  private readonly fills: number[];
+
+  constructor(game: Game, confirm: Confirm) {
+    this.cells = Array.from({ length: ORACLE.endTape }, (_, i) => {
+      const n = i + 1;
+      const cell = confirm.button("", { name: `A tape of ${n} cells`, act: () => game.setOracleTape(n), enabled: (s) => oracle.canRetape(s.oracle, n), resets: RUN, cls: "tape-cell", hint: `${n} cells` });
+      cell.el.setAttribute("aria-label", `${n} cells`);
+      this.el.append(cell.el);
+      return cell;
+    });
+    this.fills = this.cells.map(() => -1);
+  }
+
+  update(s: State): void {
+    const o = s.oracle;
+    const climb = oracle.climbOf(o);
+    for (let i = 0; i < this.cells.length; i++) {
+      const n = i + 1;
+      const cell = this.cells[i];
+      cell.update(s);
+      setClass(cell.el, "on", n <= o.tape);
+      const fill = o.closed || n <= 2 ? 1 : Math.round(Math.min(1, Math.max(0, climb - (n - 3))) * 100) / 100;
+      if (fill === this.fills[i]) continue;
+      this.fills[i] = fill;
+      cell.el.style.setProperty("--fill", String(fill));
+    }
+  }
+}
+
 /** Creates the ITTM tab: Cycles, Frequency, the reset buttons, and the label tape. */
 export function oraclePage(game: Game, confirm: Confirm): Page {
   const root = h("div", "page oracle-page");
@@ -82,9 +115,9 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
   const alphaRow = line(tapeSec.box, "Subscript");
   const strip = new MilestoneStrip();
   tapeSec.box.append(strip.el);
-  const shorter = confirm.button("−", { name: "Shorter tape", act: () => game.setOracleTape(-1), enabled: (s) => oracle.canRetape(s.oracle, s.oracle.tape - 1), resets: RUN });
-  const longer = confirm.button("+", { name: "Longer tape", act: () => game.setOracleTape(1), enabled: (s) => oracle.canRetape(s.oracle, s.oracle.tape + 1), resets: RUN });
-  const tapeRow = line(tapeSec.box, "Tape", shorter.el, longer.el);
+  const tapeRow = line(tapeSec.box, "Tape");
+  const cells = new TapeCells(game, confirm);
+  tapeSec.box.append(cells.el);
 
   return {
     root,
@@ -127,8 +160,7 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
       setHtml(alphaRow.value, o.closed ? omega(ORACLE.closedLabel) : `${labelHtml(o.alpha)}${next ? ` → ${labelHtml(next)}` : ""}`);
       strip.update(o);
       setText(tapeRow.value, `${o.tape} cells`);
-      shorter.update(s);
-      longer.update(s);
+      cells.update(s);
     },
   };
 }
