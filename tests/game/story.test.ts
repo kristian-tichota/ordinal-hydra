@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { VIEW } from "../../src/config";
+import { CORE, VIEW } from "../../src/config";
 import { story, STORY_LOOK, type StoryEntry, parseStory } from "../../src/config/story";
 import { soloDuel } from "../../src/game/arena";
-import { deserialize, fresh, serialize } from "../../src/game/state";
+import { stepRecords } from "../../src/game/records";
+import { psiMode } from "../../src/game/rules";
+import { type State, deserialize, fresh, serialize } from "../../src/game/state";
 import { SceneSim, StoryWatch, endStory, gateTest, headIds, lessons, opening, readerHead, standardHead, storyModules, storySteps, storyStrike } from "../../src/game/story";
 import { strike } from "../../src/game/dummy";
 import { type Strength, tally } from "../../src/math/battle";
 import { type Hy, chainTo, ordOf, parse } from "../../src/math/cut";
+import { BHO, PSI_START, type PNode, psiTree } from "../../src/math/psi";
 import { reaches } from "../../src/math/tower";
 import { SoloPace } from "../../src/view/duel/beats";
 import { Plan } from "../../src/view/duel/plan";
@@ -151,6 +154,30 @@ describe("story unlocks", () => {
     expect(quiet).toEqual(["note"]);
     endStory(old, "collapse");
     expect(old.story).toEqual({ read: ["collapse"], due: [] });
+  });
+
+  it("opens Indices at the main hydra's first index and Bachmann–Howard at its first 2-head index", () => {
+    const peak = (p: PNode): number => p.kids.reduce((m, k) => Math.max(m, peak(k)), p.label);
+    const at = (s: State, ord: number): number[] => {
+      s.ord = ord;
+      stepRecords(s, 250);
+      return [psiMode(s) ? peak(psiTree(ord)) : 0, Number(gateTest("kirby-paris")!(s)), Number(gateTest("bho")!(s))];
+    };
+    expect(story().filter((e) => !e.draft && (e.when === "kirby-paris" || e.when === "bho")).map((e) => e.id)).toEqual(["marks", "bachmann-howard"]);
+    const s = fresh();
+    s.shifts = 7;
+    expect(at(s, CORE.epsilonOrd - 1)).toEqual([0, 0, 0]);
+    expect(at(s, PSI_START)).toEqual([1, 1, 0]);
+    expect(at(s, BHO * (1 - 1e-6))).toEqual([1, 1, 0]);
+    const raw = JSON.parse(serialize(s)) as { playground: { milestones: string[] } };
+    raw.playground.milestones = [];
+    const loaded = deserialize(JSON.stringify(raw));
+    const watch = new StoryWatch(story());
+    watch.step(loaded, false);
+    expect(loaded.story.due).toEqual([]);
+    expect(at(loaded, BHO)).toEqual([2, 1, 1]);
+    watch.step(loaded, false);
+    expect(loaded.story.due).toEqual(["bachmann-howard"]);
   });
 
   it("gives an older save an empty story record and keeps it through a save", () => {
