@@ -1,15 +1,15 @@
-import type { EmblemId, PuzzleSpec } from "../config";
+import type { PuzzleSpec } from "../config";
 import type { Run } from "../game/puzzles";
 import { type Hy, parse } from "../math/cut";
 import { HEAD_SHAPE } from "../view/textures";
 import { TreeBuf } from "../view/tree";
 import type { Game, PuzzleOverlay } from "./contract";
 import { button, h, put, setClass, setHtml, setOff, setShown } from "./dom";
-import { emblemSvg } from "./format";
 import { hint } from "./keys";
 import { setPicked } from "./kit";
 
-const toolHtml = (glyph: EmblemId, name: string, n: number): string => `${emblemSvg(glyph, "g")}${name} <b>×${n}</b>`;
+/** Names a tool, with the uses left when the puzzle gives more than one. */
+const toolHtml = (name: string, left: number, uses = 0): string => (uses > 1 ? `${name} <b>${left} left</b>` : name);
 const TOOL_HINT = {
   brand: "No regrowth: a head on a root neck falls without regrowing; counter ±1",
   drain: "Label −1: lowers a label by one without regrowing",
@@ -77,11 +77,6 @@ export function hydraSvg(specStr: string, cooling: boolean): string {
   }
   const br = b.radius[0]!;
   bodies.push(`<circle class="sil-body" cx="0" cy="0" r="${R1(br)}"/>`);
-  if (b.count === 1) {
-    bodies.push(
-      `<path class="sil-sleep" d="M${R1(-br * 0.42)} ${R1(-br * 0.08)}Q${R1(-br * 0.25)} ${R1(br * 0.14)} ${R1(-br * 0.08)} ${R1(-br * 0.08)}M${R1(br * 0.08)} ${R1(-br * 0.08)}Q${R1(br * 0.25)} ${R1(br * 0.14)} ${R1(br * 0.42)} ${R1(-br * 0.08)}"/>`,
-    );
-  }
   const sprout = (bx: number, by: number, dir: number, unit: number, label: number, rose: string): void => {
     const len = 1.65 * unit;
     const mr = 0.82 * unit;
@@ -198,10 +193,10 @@ export function puzzleOverlay(game: Game): PuzzleOverlay {
       setShown(note, (spec.note ?? 0) > 0);
       setShown(freeze, (spec.freeze ?? 0) > 0);
       setShown(next, won && hasNext);
-      setHtml(brand, toolHtml("rootNeck", "No regrowth", pos.brand));
-      setHtml(drain, toolHtml("label", "Label −1", pos.drain));
-      setHtml(note, toolHtml("drop", "Bank", pos.note));
-      setHtml(freeze, toolHtml("freeze", "Freeze", pos.freeze));
+      setHtml(brand, toolHtml("No regrowth", pos.brand, spec.brand));
+      setHtml(drain, toolHtml("Label −1", pos.drain, spec.drain));
+      setHtml(note, toolHtml("Bank", pos.note, spec.note));
+      setHtml(freeze, toolHtml("Freeze", pos.freeze, spec.freeze));
       setPicked(brand, run.weapon === "brand");
       setPicked(drain, run.weapon === "drain");
       setOff(brand, pos.brand === 0 || !playing);

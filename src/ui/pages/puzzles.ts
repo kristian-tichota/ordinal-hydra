@@ -1,4 +1,4 @@
-import { GOAL_SIGN, PUZZLES, type PuzzleSpec, lemmasOf } from "../../config";
+import { type EmblemId, GOAL_SIGN, PUZZLES, type PuzzleSpec, lemmasOf } from "../../config";
 import { nextPuzzle, puzzleOpen, puzzleShown } from "../../game/puzzles";
 import type { State } from "../../game/state";
 import type { Game } from "../contract";
@@ -18,6 +18,8 @@ const isDual = (spec: PuzzleSpec): boolean => spec.hydra2 !== undefined;
 const signOf = (spec: PuzzleSpec): string => (spec.goal === "shape" ? ICON.shape : spec.byCuts ? "≤" : GOAL_SIGN[spec.goal]);
 const midX = (spec: PuzzleSpec): number => (spec.at[0] + 0.5) * UNIT;
 const midY = (spec: PuzzleSpec): number => (spec.at[1] + 0.5) * UNIT;
+/** Draws a tool glyph once per use. */
+const usesHtml = (glyph: EmblemId, n: number): string => emblemSvg(glyph, "g").repeat(n);
 
 function badgesHtml(spec: PuzzleSpec): string {
   const parts: string[] = [];
@@ -47,10 +49,10 @@ function cardTagsHtml(spec: PuzzleSpec): string {
   else if (spec.goal !== "shape") tag("strong-tag", "Goal", `${GOAL_SIGN[spec.goal]} <b>${spec.count}</b>`);
   if (hasPortal(spec)) tag("act-tag", "Portal", ICON.portal);
   if (spec.kind === "contest") tag("foe-tag", "Contest", emblemSvg("contest", "g"));
-  if (spec.brand) tag("foe-tag", "No regrowth", `${emblemSvg("rootNeck", "g")}×${spec.brand}`);
-  if (spec.drain) tag("rose-tag", "Label −1", `${emblemSvg("label", "g")}×${spec.drain}`);
-  if (spec.note) tag("foe-tag", "Bank", `${emblemSvg("drop", "g")}×${spec.note}`);
-  if (spec.freeze) tag("act-tag", "Freeze", `${emblemSvg("freeze", "g")}×${spec.freeze}`);
+  if (spec.brand) tag("foe-tag", "No regrowth", usesHtml("rootNeck", spec.brand));
+  if (spec.drain) tag("rose-tag", "Label −1", usesHtml("label", spec.drain));
+  if (spec.note) tag("foe-tag", "Bank", usesHtml("drop", spec.note));
+  if (spec.freeze) tag("act-tag", "Freeze", usesHtml("freeze", spec.freeze));
   tag("", "Pieces", `${ICON.lemmas}+${lemmasOf(spec)}`);
   return tags.join("");
 }

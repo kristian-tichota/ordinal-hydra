@@ -17,7 +17,8 @@ Feature: Puzzles
   Scenario: Pieces
     When a puzzle is solved for the first time
     Then it pays Pieces by its difficulty, and Pieces buy leaves of the tree
-    And each puzzle card shows its payout
+    And each puzzle card shows its payout and one tool sign per tool charge
+    And tool buttons show the tool name only, with the charges left when a puzzle gives more than one
 
   Scenario: Portals and tools
     Then regrowth aimed at a live portal entry attaches to its exit instead, in the same or the paired hydra

@@ -2558,13 +2558,6 @@ body.staged > .badge {
   fill: var(--text);
 }
 
-.sil-svg .sil-sleep {
-  fill: none;
-  stroke: var(--bg);
-  stroke-width: 3.4;
-  stroke-linecap: round;
-}
-
 .sil-svg .rose.sil-neck {
   stroke: var(--super);
 }
