@@ -13,12 +13,18 @@ export class Cleared {
   count = 0;
   /** Entries read so far. */
   read = 0;
-  /** Collapses made so far. */
+  /** Ordinal clears made outside player commands. */
+  clears = 0;
+  /** Collapses made outside player commands. */
   collapses = 0;
-  /** Factor Boost resets made so far, Collapses included. */
+  /** Factor Boost resets made outside player commands, Collapses included. */
   boosts = 0;
-  /** Factor Shift resets made so far, deeper resets included. */
+  /** Factor Shift resets made outside player commands, deeper resets included. */
   runs = 0;
+  /** Resets and ordinal clears made inside player commands. */
+  manual = 0;
+  /** Player commands in progress. */
+  hand = 0;
   /** Highest OP that a reset met since the last take. */
   private op = 0;
 
@@ -57,25 +63,44 @@ export function watchCleared(s: State): Cleared {
   return w;
 }
 
+/** Runs a player command; the resets it makes count as manual. */
+export function byHand<T>(s: State, act: () => T): T {
+  const w = watched.get(s);
+  if (!w) return act();
+  w.hand++;
+  try {
+    return act();
+  } finally {
+    w.hand--;
+  }
+}
+
 /** Counts a Collapse, when the state is watched. */
 export function noteCollapse(s: State): void {
   const w = watched.get(s);
-  if (w) w.collapses++;
+  if (w && w.hand > 0) w.manual++;
+  else if (w) w.collapses++;
 }
 
 /** Counts a Factor Shift reset, when the state is watched. */
 export function noteRun(s: State): void {
   const w = watched.get(s);
-  if (w) w.runs++;
+  if (w && w.hand > 0) w.manual++;
+  else if (w) w.runs++;
 }
 
 /** Counts a Factor Boost reset, when the state is watched. */
 export function noteBoost(s: State): void {
   const w = watched.get(s);
-  if (w) w.boosts++;
+  if (w && w.hand > 0) w.manual++;
+  else if (w) w.boosts++;
 }
 
 /** Records the ordinal a reset is about to clear, when the state is watched. */
 export function noteCleared(s: State): void {
-  if (s.ord > 0) watched.get(s)?.push(s);
+  const w = watched.get(s);
+  if (!w || s.ord <= 0) return;
+  w.push(s);
+  if (w.hand > 0) w.manual++;
+  else w.clears++;
 }
