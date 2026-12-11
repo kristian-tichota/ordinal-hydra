@@ -177,7 +177,7 @@ export function replaysPage(game: Game, confirm: Confirm): Page {
       const o = s.oracle;
       const live = o.replay > 0 ? oracle.replayGoal(s, o.replay) : null;
       setText(sec.value, live === null ? "" : `base ${base(s)} ${Number.isFinite(oracle.targetCount(s, live)) ? "can" : "cannot"} write it`);
-      setHtml(boostRow.value, `×${fmt(replayBoost(s))} · ${o.peak} ceilings reached`);
+      setHtml(boostRow.value, `×${fmt(replayBoost(s))} · ${o.peak.toFixed(2)} ceilings reached`);
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i];
         const r = i + 1;

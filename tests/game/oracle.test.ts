@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { NAMED, ORACLE, REPLAYS, REPLAY_RULES } from "../../src/config";
 import { factorShift, markup } from "../../src/game/actions";
 import { startOracleDebug } from "../../src/game/debug";
-import { atCeiling, buyFreqMax, buyUpgrade, canClose, canEnterReplay, canHalt, close, effects, enterReplay, exitReplay, halt, haltNeed, limit, milestoneAt, milestones, oracleTerm, restartRun, retape, runOracle, stalled, stepMachine, targetCount, topLabel } from "../../src/game/oracle";
+import { atCeiling, buyFreqMax, buyUpgrade, canClose, canEnterReplay, canHalt, close, effects, enterReplay, exitReplay, halt, haltNeed, limit, milestoneAt, milestones, oracleTerm, progressOf, restartRun, retape, runOracle, stalled, stepMachine, targetCount, topLabel } from "../../src/game/oracle";
 import { base, inOracle, inReplay, inVerse, markupGain, ordPoints, subBase } from "../../src/game/rules";
 import { type Oracle, type State, deserialize, fresh, freshOracle, serialize } from "../../src/game/state";
 import { play } from "../../src/game/tick";
@@ -159,6 +159,17 @@ describe("label tape", () => {
     expect(list[list.length - 1].term).toEqual(ceiling(9));
     expect(milestoneAt(9, omega)).toBe(-1);
     expect(milestoneAt(9, ceiling(9))).toBe(list.length - 1);
+  });
+
+  it("measures the climb continuously: whole at each ceiling, rising with every entry between", () => {
+    let prev = -1;
+    for (let t: ReturnType<typeof nextEntry> = omega; t; t = nextEntry(7, t)) {
+      const p = progressOf(t);
+      expect(p).toBeGreaterThanOrEqual(prev);
+      prev = p;
+    }
+    expect([progressOf(ceiling(ORACLE.haltTape)), progressOf(ceiling(7)), progressOf(omega)]).toEqual([1, 5, 0]);
+    expect(prev).toBe(5);
   });
 
   it("halts once the needed ceiling stands, each two Halts needing the next ceiling", () => {

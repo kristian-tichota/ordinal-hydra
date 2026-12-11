@@ -1,6 +1,6 @@
 import { NAMED, ORACLE } from "../../config";
-import { type X, cmp, html } from "../../math/extended";
-import { ceiling, onTape } from "../../math/tape";
+import { type X, cmp, html, omega } from "../../math/extended";
+import { ceiling, nextEntry, onTape } from "../../math/tape";
 
 /** A milestone on a label tape: a named ordinal or a tape ceiling, with its label html. */
 export interface Milestone {
@@ -30,4 +30,34 @@ export function milestoneAt(s: number, t: X): number {
   let k = 0;
   while (k < list.length && cmp(list[k].term, t) <= 0) k++;
   return k - 1;
+}
+
+const SEGMENTS = new Map<number, readonly X[]>();
+const FINE = 2;
+
+/** Returns the entries from ceiling j − 1 (ω for j = 0) up to ceiling j on the tape FINE cells longer. */
+function segment(j: number): readonly X[] {
+  let hit = SEGMENTS.get(j);
+  if (hit) return hit;
+  const tape = ORACLE.haltTape + j + FINE;
+  const hi = ceiling(ORACLE.haltTape + j);
+  const out: X[] = [];
+  for (let t: X | null = j === 0 ? omega : ceiling(ORACLE.haltTape + j - 1); t && cmp(t, hi) < 0; t = nextEntry(tape, t)) out.push(t);
+  SEGMENTS.set(j, (hit = out));
+  return hit;
+}
+
+/** Returns how far t has climbed: the ceilings it reached plus its share of the way to the next one. */
+export function progressOf(t: X): number {
+  let j = 0;
+  while (cmp(ceiling(ORACLE.haltTape + j), t) <= 0) j++;
+  const seg = segment(j);
+  let lo = 0;
+  let hi = seg.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (cmp(seg[mid], t) <= 0) lo = mid;
+    else hi = mid - 1;
+  }
+  return j + (cmp(seg[0], t) <= 0 ? lo / seg.length : 0);
 }

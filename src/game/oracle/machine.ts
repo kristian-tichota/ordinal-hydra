@@ -3,6 +3,7 @@ import { type Dial, dial, floorIndex, usable } from "../../math/dial";
 import { type X, ZERO, add, cmp, psi } from "../../math/extended";
 import { ceiling, nextEntry, relabel } from "../../math/tape";
 import type { Oracle } from "../state";
+import { progressOf } from "./landmarks";
 import { type Effects, effects } from "./upgrades";
 
 /** Events of one step; rest is the time left when the run stopped early. */
@@ -228,7 +229,7 @@ function advance(o: Oracle, ds: readonly Dial[], n: number): number {
 function write(o: Oracle): boolean {
   if (!growRing(o)) return false;
   TICK.built = o.labels.length;
-  if (o.limit) o.peak = Math.max(o.peak, reach(o));
+  if (o.limit) o.peak = Math.max(o.peak, progressOf(o.alpha));
   return true;
 }
 

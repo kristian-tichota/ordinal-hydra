@@ -39,7 +39,7 @@ export function inReplay(s: State): boolean {
   return s.oracle.active && s.oracle.replay > 0;
 }
 
-/** Returns the replay Tier 1 factor: ×2 per tape ceiling the subscript has reached, up to ×1000. */
+/** Returns the replay Tier 1 factor: ×2 per tape ceiling of the subscript's furthest climb, up to ×1000. */
 export function replayBoost(s: State): number {
   return Math.min(ORACLE.replayBoost, ORACLE.replayStep ** s.oracle.peak);
 }

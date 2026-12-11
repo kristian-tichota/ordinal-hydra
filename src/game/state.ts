@@ -130,7 +130,7 @@ export interface Oracle {
   freq: number[];
   cycles: number;
   states: number;
-  /** Most tape ceilings, from the first Halt's, the subscript has reached. */
+  /** Furthest climb of the subscript: tape ceilings reached, from the first Halt's, plus the share toward the next. */
   peak: number;
   /** Owned upgrades, one per ORACLE_UPGRADES entry. */
   owned: boolean[];
