@@ -3,7 +3,7 @@ import { CORE, DARK, INCREMENTY, INCREMENTY_UPGRADES, OMEGA } from "../../config
 import { log10Of, powBig } from "../../math/magnitude";
 import { BHO, realLog } from "../../math/psi";
 import type { State } from "../state";
-import { treeIncrementyLog } from "./tree";
+import { treeDynamicSpeed, treeIncrementyLog } from "./tree";
 import { double, has, hasAleph, hasFunction, inChal, incrementyUnlocked, milestone, oddChallenge, omegaComp } from "./status";
 
 /** Returns the Dark Manifolds that earlier Dark Manifold levels consumed. */
@@ -34,6 +34,16 @@ function dynamicPower(s: State): number {
 export function manifoldEffect(s: State): number {
   const power = hasFunction(s, 62) ? 2 : INCREMENTY.manifoldPower;
   return Math.pow(Math.max(1, s.manifolds + 1 - s.sing.m), power) * (s.iups[3] ? 3 : 1) * (s.iups[4] ? 1.26 : 1);
+}
+
+/** Returns the Dynamic Factor's growth speed factor from the tree, Incrementy upgrade 7, and Function 32. */
+export function dynamicSpeed(s: State): number {
+  return treeDynamicSpeed(s) * (s.iups[6] ? INCREMENTY.dynamicSpeedup * (hasFunction(s, 32) ? INCREMENTY.dynamicSpeedup : 1) : 1);
+}
+
+/** Returns the shown Dynamic Factor's rise per game second, or NaN while it is squared. */
+export function dynamicRise(s: State): number {
+  return dynamicPower(s) === 1 ? 1000 * CORE.dynamicPerMs * dynamicSpeed(s) * manifoldEffect(s) : NaN;
 }
 
 export function rawDynamicCap(s: State): number {

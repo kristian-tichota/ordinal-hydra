@@ -11,7 +11,7 @@ import { type View, amountRate, glyphed, grid, line, setLevel, setUpgrade, tags,
 const BASIC_UPGRADES = 3;
 
 const multText = (x: number): string => `Tier 2 ${liveTimesHtml(x)}`;
-const effectText = (x: number): string => `Dynamic Factor ${liveTimesHtml(x)}`;
+const effectText = (x: number): string => `Dynamic Factor and cap ${liveTimesHtml(x)}`;
 const goalHtml = (x: number): string => `≥ Tier 2 ${timesHtml(x)}`;
 
 /** Creates the Incrementy view: amount, its upgrades, and Manifolds. */
