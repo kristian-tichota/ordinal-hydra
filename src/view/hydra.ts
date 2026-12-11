@@ -390,6 +390,11 @@ export class HydraView {
     this.motion.pace = v;
   }
 
+  /** Scales, on top of the pace, how fast joints grow in after they appear. */
+  set grow(v: number) {
+    this.motion.grow = v;
+  }
+
   update(dt: number, time: number, pointerX: number, pointerY: number): void {
     const slots = this.slots;
     const camera = this.camera;

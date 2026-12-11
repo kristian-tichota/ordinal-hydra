@@ -8,6 +8,8 @@ import { PLAIN } from "./tree";
 const PHI = (1 + Math.sqrt(5)) / 2;
 const GONE = 0.4;
 const GROW_W = 11;
+/** Share of its rest radius and length at which a joint stops growing in. */
+const YOUNG_DONE = 0.98;
 const SHRINK_W = 16;
 const BEND_W = 7;
 const RELAX_W = 2.6;
@@ -48,7 +50,11 @@ export class Motion {
   pace = 1;
   /** Whether a changed label shrinks away and grows back instead of switching at once. */
   sprouting = false;
+  /** Scales the growth of joints that are still growing in after they appeared; 1 keeps the pace. */
+  grow = 1;
   private readonly activeKids = new Int16Array(SLOTS);
+  /** Joints still growing in since they appeared. */
+  private readonly young = new Uint8Array(SLOTS);
 
   /** Advances every used slot; lean and reach offset each rest, and brisk stiffens joints. */
   step(slots: Slots, step: number, time: number, lean: Float64Array, reach: Float32Array, brisk: Float32Array = CALM, mod: MotionMod = NEUTRAL): void {
@@ -89,13 +95,15 @@ export class Motion {
       const s = slots.order[n];
       if (state[s] !== LIVE) continue;
       const p = parent[s];
+      if (fresh[s]) this.young[s] = 1;
+      const grown = this.young[s] ? step * this.grow : step;
       const rGoal = Math.max(0.25, restRadius[s]);
       const radBoost = recede[s] > 0 && radius[s] > rGoal * 1.5 ? 1 + Math.min(2.5, (radius[s] / rGoal - 1.5) * 0.5) : 1;
       const wRad = GROW_W * radBoost;
       if (recede[s] > 0 && radius[s] > restRadius[s] && growth[s] < -wRad * (radius[s] - restRadius[s])) growth[s] = -wRad * (radius[s] - restRadius[s]);
-      settle(radius, growth, s, restRadius[s], wRad, step);
+      settle(radius, growth, s, restRadius[s], wRad, grown);
       if (recede[s] > 0 && width[s] > thickness[s] && vwidth[s] < -wRad * (width[s] - thickness[s])) vwidth[s] = -wRad * (width[s] - thickness[s]);
-      settle(width, vwidth, s, thickness[s], wRad, step);
+      settle(width, vwidth, s, thickness[s], wRad, grown);
       settle(lag, vlag, s, recede[s], LAG_W, step);
       this.stepSprout(slots, s, step);
       if (p < 0) {
@@ -126,7 +134,8 @@ export class Motion {
       const lenBoost = recede[s] > 0 && len[s] > lGoal * 1.5 ? 1 + Math.min(2.5, (len[s] / lGoal - 1.5) * 0.5) : 1;
       const wLen = LEN_W * stiff * lenBoost;
       if (recede[s] > 0 && len[s] > reachGoal && vlen[s] < -wLen * (len[s] - reachGoal)) vlen[s] = -wLen * (len[s] - reachGoal);
-      settle(len, vlen, s, reachGoal, wLen, step);
+      settle(len, vlen, s, reachGoal, wLen, grown);
+      if (this.young[s] && radius[s] >= rGoal * YOUNG_DONE && len[s] >= lGoal * YOUNG_DONE) this.young[s] = 0;
       const a = turn[p] + bend[s] + waveTurn(wave - QUEUE_LAG * lag[s], depth[s], restSeg[s], swayGain);
       turn[s] = a;
       x[s] = x[p] + len[s] * Math.sin(a);
