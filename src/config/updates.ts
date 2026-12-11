@@ -27,6 +27,8 @@ export const UPDATES: readonly { readonly version: string; readonly date: string
       "Add Incrementyverse upgrades 2 and 8, which raise upgrade 1",
       "Show Omega Challenge rewards, Function and Fractal Engine values, and what opens locked parts",
       "Lock the Singularity controls inside the Incrementyverse",
+      "Add the story chapters Indices at ψ(Ω) and Bachmann–Howard at the BHO, each with tutorial parts in the Journal",
+      "Mark the Journal button when a chapter unlocks without playing, until the Journal opens",
     ],
   },
   {
