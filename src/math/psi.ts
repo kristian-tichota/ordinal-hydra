@@ -383,6 +383,15 @@ function verseSlot(x: OmegaNum, layer: number): Bu.B {
   return layer === 0 ? Bu.add(W2W, lift(nest)) : nest;
 }
 
+/** Terms the Ordinal Levels past 154 need: ψ(Ω₂Ω2), then Ω. */
+export const VERSE_LEVEL_TERMS: readonly Bu.B[] = [VERSE_TOP_TERM, W1];
+
+function verseTermOf(ord: OmegaNum): Bu.B {
+  if (!ord.isFinite()) return W1;
+  const slot = ord.div(4).floor();
+  return slot.gte(VERSE_TOP) ? VERSE_TOP_TERM : Bu.psi(0, verseSlot(slot, 0));
+}
+
 let verseOrd: OmegaNum | null = null;
 let verseB: Bu.B = Bu.ZERO;
 
@@ -390,8 +399,10 @@ let verseB: Bu.B = Bu.ZERO;
 export function verseTerm(ord: OmegaNum): Bu.B {
   if (ord === verseOrd) return verseB;
   verseOrd = ord;
-  if (!ord.isFinite()) return (verseB = W1);
-  const slot = ord.div(4).floor();
-  verseB = slot.gte(VERSE_TOP) ? VERSE_TOP_TERM : Bu.psi(0, verseSlot(slot, 0));
-  return verseB;
+  return (verseB = verseTermOf(ord));
+}
+
+/** Returns the ordinal cap Ordinal Markup shows inside at Singularity level L: 3^L times BHO / 3e270. */
+export function verseCapTerm(level: OmegaNum): Bu.B {
+  return verseTermOf(OmegaNum.pow(3, level).mul(BHO / (3 * PSI_UNIT)));
 }

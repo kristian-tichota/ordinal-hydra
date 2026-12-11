@@ -1,10 +1,15 @@
 import type Decimal from "break_eternity.js";
-import { baselessLevel, boostMult, singLevel } from "../../game/rules";
+import { VERSE } from "../../config";
+import { baselessLevel, boostMult, inVerse, singLevel } from "../../game/rules";
 import { type Lever, canRaise, darkHeld, singularityCost } from "../../game/singularity";
 import type { State } from "../../game/state";
+import { verseLevel } from "../../game/verse";
+import { termHtml } from "../../math/buchholz";
+import type { OmegaNum } from "../../math/hyper";
+import { verseCapTerm } from "../../math/psi";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
-import { button, h, setHtmlOf, setOff, setShown, setTextOf, setValue } from "../dom";
+import { button, h, setHtmlOf, setOff, setShown, setTextOf, setTitle, setValue } from "../dom";
 import { ICON, boldHtml, omegaCost, shortHtml } from "../format";
 import { type View, glyphed, line, tags } from "../kit";
 
@@ -17,11 +22,15 @@ const threshold =
     x.lte(0) ? "Free" : `≥ ${icon}${shortHtml(x)}`;
 const boostsText = (n: number): string => `Factor Boosts ×${n.toLocaleString("en-US")}`;
 const capText = (level: number): string => `Cap BHO ×${level}`;
+const verseCapHtml = (level: OmegaNum): string => `Cap ${termHtml(verseCapTerm(level))}`;
 const lowered = (s: State): boolean => singLevel(s) >= 2;
+const VERSE_LEVEL_HINT = `Incrementyverse Manifolds plus ${VERSE.startLevels + 1}`;
+const FREE_HINT = "Manifolds outside the level. They still count as Functions.";
+const oneManifold = (): string => `${ICON.manifolds}1`;
 
 const LEVERS: readonly { lever: Lever; name: string; icon: string; held: (s: State) => number | Decimal; cost: (x: Decimal) => string }[] = [
   { lever: "dm", name: "Dark Manifolds", icon: ICON.darkManifolds, held: (s) => Math.max(0, darkHeld(s)), cost: threshold(ICON.darkManifolds) },
-  { lever: "m", name: "Manifolds", icon: ICON.manifolds, held: (s) => s.manifolds, cost: threshold(ICON.manifolds) },
+  { lever: "m", name: "Manifolds", icon: ICON.manifolds, held: (s) => s.manifolds - s.sing.m, cost: oneManifold },
   { lever: "nw", name: "ℵω", icon: ICON.alephOmega, held: (s) => s.collapse.omega, cost: omegaCost },
 ];
 
@@ -73,18 +82,30 @@ export function singularityView(game: Game, confirm: Confirm): View {
   const levers = LEVERS.map((spec) => {
     const raise = button("", () => game.raiseSingularity(spec.lever), "gold");
     const actions = spec.lever === MANIFOLD_LEVER ? [lower.el, raise] : [raise];
-    return { spec, raise, row: glyphed(line(root, spec.name, ...actions), spec.icon) };
+    const row = glyphed(line(root, spec.name, ...actions), spec.icon);
+    if (spec.lever === MANIFOLD_LEVER) row.label.title = FREE_HINT;
+    return { spec, raise, row };
   });
 
   return {
     root,
     update: (s) => {
-      const l = singLevel(s);
-      const tools = baselessLevel(s) >= SLIDER_LEVEL;
-      setHtmlOf(level.value, l, boldHtml);
+      const verse = inVerse(s);
+      const tools = !verse && baselessLevel(s) >= SLIDER_LEVEL;
+      setTitle(level.el, verse ? VERSE_LEVEL_HINT : "");
       setShown(toOne.el, tools);
       setShown(maximize, tools);
       setShown(slider.row, tools);
+      setShown(boostsTag, !verse);
+      for (const { row } of levers) setShown(row.el, !verse);
+      if (verse) {
+        const vl = verseLevel(s);
+        setHtmlOf(level.value, vl, boldHtml);
+        setHtmlOf(capTag, vl, verseCapHtml);
+        return;
+      }
+      const l = singLevel(s);
+      setHtmlOf(level.value, l, boldHtml);
       if (tools) slider.update(s);
       toOne.update(s);
       lower.update(s);

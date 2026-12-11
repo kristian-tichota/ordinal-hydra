@@ -61,7 +61,7 @@ export function buyMaxFunctions(s: State): boolean {
 
 /** Raises Dark Manifold and ℵω levels fully and moves every Manifold into the level. */
 export function maximizeSingularity(s: State): boolean {
-  if (baselessLevel(s) < 2) return false;
+  if (baselessLevel(s) < 2 || inVerse(s)) return false;
   while (raiseSingularity(s, "dm"));
   while (raiseSingularity(s, "nw"));
   s.sing.m = s.manifolds;
@@ -70,7 +70,7 @@ export function maximizeSingularity(s: State): boolean {
 
 /** Sets the Manifold share of the Singularity, between −(dm + nw) and the Manifold count. */
 export function setManifoldLevel(s: State, m: number): boolean {
-  if (baselessLevel(s) < 2) return false;
+  if (baselessLevel(s) < 2 || inVerse(s)) return false;
   s.sing.m = Math.max(-(s.sing.dm + s.sing.nw), Math.min(s.manifolds, Math.round(m)));
   return true;
 }
@@ -80,7 +80,7 @@ function pinLevelOne(s: State): void {
 }
 
 export function singularityToOne(s: State): boolean {
-  if (baselessLevel(s) < 2) return false;
+  if (baselessLevel(s) < 2 || inVerse(s)) return false;
   pinLevelOne(s);
   return true;
 }

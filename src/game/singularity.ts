@@ -71,7 +71,7 @@ export function darkHeld(s: State): number {
 }
 
 export function canRaise(s: State, lever: Lever): boolean {
-  if (!singularityUnlocked(s) || (lever === "m" && inVerse(s))) return false;
+  if (!singularityUnlocked(s) || inVerse(s)) return false;
   const cost = singularityCost(s, lever);
   if (lever === "dm") return cost.lte(darkHeld(s));
   if (lever === "m") return cost.lte(s.manifolds);
