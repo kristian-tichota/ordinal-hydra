@@ -16,9 +16,9 @@ import {
   orbMult,
   orbSpeed,
 } from "../../game/verse";
+import { hugeText } from "../../math/hyper";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
-import { hugeText } from "../../math/hyper";
 import { button, h, setHtmlOf, setOff, setShown, setText, setTextOf, setTitle } from "../dom";
 import { ICON, boldHtml, fmt, gainHtml, incrementyCost, times } from "../format";
 import { type View, amountRate, faint, grid, line, section, setLevel, setToggle, tags, toggle, upgrade } from "../kit";
