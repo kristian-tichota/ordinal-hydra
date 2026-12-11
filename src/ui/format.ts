@@ -208,9 +208,11 @@ export const powerHtml = (exponent: number): string => `10<sup>${fmt(exponent)}<
 
 const EXACT_DECREMENTY = 6;
 
-export const DECREMENTY_HINT = "Gained in Challenge 8. Divides Tier 1 there.";
+export const DECREMENTY_HINT = "Gained in Challenge 8. Divides Tier 1 there. Its growth scales with pending OP^0.2, before OP multipliers.";
 /** Formats decrementy from its base-10 exponent: exact below a million, else a power of ten. */
 export const decrementyText = (exponent: number): string => (exponent < EXACT_DECREMENTY ? fmt(10 ** exponent) : powerHtml(exponent));
+/** Formats decrementy's growth from its exponent's rise per second, as a factor per second. */
+export const decrementyRateHtml = (perSecond: number): string => `×${decrementyText(perSecond)}/s`;
 export const speedHtml = (x: Amount): string => `${shortHtml(x)}/s`;
 export const gainHtml = (x: Amount): string => `+${shortHtml(x)}/s`;
 export const timesHtml = (x: number): string => times(x);

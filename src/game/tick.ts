@@ -8,7 +8,7 @@ import { stepCollapse } from "./collapse";
 import { stepOmega } from "./omega";
 import { checkReplay, stepOracle } from "./oracle";
 import { stepRecords } from "./records";
-import { NINE, base, eightCapOrd, canMarkup, clockSpeed, double, dynamicSpeed, inAnyChal, challengeGoal, has, functionCount, hasFunction, inChal, inOracle, inReplay, inVerse, incrementyRateLog, manifoldEffect, markupGain, milestone, mutualBoost, ordCap, psiDriftRate, singLevel, dynamicCap, ordPoints, passiveOp, rawDynamicCap, shiftAllowed, shiftCost, tier1Mult, tier2Speed } from "./rules";
+import { NINE, base, eightCapOrd, canMarkup, clockSpeed, dynamicSpeed, inAnyChal, challengeGoal, has, functionCount, hasFunction, inChal, inOracle, inReplay, inVerse, incrementyRateLog, manifoldEffect, markupGain, milestone, mutualBoost, ordCap, psiDriftRate, singLevel, ordPoints, passiveOp, rawDynamicCap, shiftAllowed, shiftCost, tier1Mult, tier2Speed, decrementyRate } from "./rules";
 import type { State } from "./state";
 import { stepTree } from "./tree";
 import { stepVerse } from "./verse";
@@ -153,26 +153,6 @@ function perks(s: State, ms: number): void {
   if (s.acc.perk < 5000) return;
   s.acc.perk = 0;
   if (canMarkup(s) && markupGain(s) >= Math.max(s.op, 1)) markup(s);
-}
-
-const growthKey = { double: NaN, power: NaN, value: 1 };
-
-/** Returns Dark Upgrade 2's factor on decrementy, keyed by the doubling and the signed level. */
-function decrementyGrowth(twice: number, power: number): number {
-  const k = growthKey;
-  if (twice !== k.double || power !== k.power) {
-    k.double = twice;
-    k.power = power;
-    k.value = Math.pow(twice, power);
-  }
-  return k.value;
-}
-
-function decrementyRate(s: State, b: number): number {
-  const pending = ordPoints(s.ord, b, s.over);
-  const growth = decrementyGrowth(double(s), pending < CORE.challengeEightCapOp ? -s.dark.ups[1] : s.dark.ups[1]);
-  const boosts = (hasFunction(s, 22) ? manifoldEffect(s) : 1) * (hasFunction(s, 32) ? dynamicCap(s) : 1) * (hasFunction(s, 42) ? 4 : 1);
-  return CORE.decrementyPerMs * Math.pow(pending, 0.2) * growth * boosts;
 }
 
 function inflow(s: State, ms: number): void {

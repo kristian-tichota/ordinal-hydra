@@ -32,19 +32,25 @@ function darkBase(s: State): number {
   return hasFunction(s, 31) ? DARK.manifoldBaseReduced : DARK.manifoldBase;
 }
 
-/** Returns the decrementy exponent that the next Dark Manifold must exceed. */
+/** Returns the decrementy exponent the next Dark Manifold needs: to exceed it, or to reach it in Max Mode. */
 export function darkManifoldNeed(s: State): number {
-  return s.dark.manifolds * Math.log10(darkBase(s));
+  return (s.dark.manifolds + (s.dark.max ? 1 : 0)) * Math.log10(darkBase(s));
 }
 
+/** Returns the Dark Manifolds Max Mode sets from the current decrementy. */
+function mostDarkManifolds(s: State): number {
+  return Math.floor(s.decrementy / Math.log10(darkBase(s)));
+}
+
+/** Whether the Dark Manifold button gains one, or in Max Mode raises the count. */
 export function canGetDarkManifolds(s: State): boolean {
-  return darkUnlocked(s) && !inVerse(s) && s.decrementy > darkManifoldNeed(s);
+  if (!darkUnlocked(s) || inVerse(s)) return false;
+  return s.dark.max ? mostDarkManifolds(s) > s.dark.manifolds : s.decrementy > darkManifoldNeed(s);
 }
 
 export function getDarkManifolds(s: State): boolean {
   if (!canGetDarkManifolds(s)) return false;
-  const most = Math.floor(s.decrementy / Math.log10(darkBase(s)));
-  s.dark.manifolds = s.dark.max ? Math.max(s.dark.manifolds, most) : s.dark.manifolds + 1;
+  s.dark.manifolds = s.dark.max ? Math.max(s.dark.manifolds, mostDarkManifolds(s)) : s.dark.manifolds + 1;
   return true;
 }
 

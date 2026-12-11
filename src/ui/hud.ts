@@ -1,7 +1,7 @@
 import { CLOCK_BASE, CORE, REPLAYS, ROOT, ROUTES } from "../config";
 import { canComplete } from "../game/actions";
 import { applesEarned, hasPerk, laurels, laurelsEarned } from "../game/arena";
-import { base, canMarkup, clockLifted, clockSpeed, inChal, inOracle, inVerse, markupGain, markupMult, ordCap, psiStepRate, rootClock, routeClocks, tier2Owned, opCapped } from "../game/rules";
+import { base, canMarkup, clockLifted, clockSpeed, inChal, inOracle, inVerse, markupGain, markupMult, ordCap, psiStepRate, rootClock, routeClocks, tier2Owned, opCapped, decrementyRate } from "../game/rules";
 import { oracleTerm as oracleTermOf, replayGoal } from "../game/oracle";
 import { html as xhtml } from "../math/extended";
 import type { State } from "../game/state";
@@ -12,7 +12,7 @@ import { numText } from "../math/magnitude";
 import { toHtml } from "../math/ordinal";
 import { reducedMotion } from "../view/anim";
 import { h, holdWidth, put, replay, setClass, setHtml, setHtmlOf, setShown, setText, setTitle } from "./dom";
-import { DECREMENTY_HINT, ICON, appleCost, challengeName, challengeSvg, checkHtml, decrementyText, duration, fmt, laurelCost, lemmaCost, omegaChallengeSvg, opCapText, shortHtml, speedHtml, times } from "./format";
+import { DECREMENTY_HINT, ICON, appleCost, challengeName, challengeSvg, checkHtml, decrementyRateHtml, decrementyText, duration, fmt, laurelCost, lemmaCost, omegaChallengeSvg, opCapText, shortHtml, speedHtml, times } from "./format";
 import { MET_HINT, type Shown, begun, counterHtml, eta, nextGoal, progress, slowCounter, targetHtml } from "./status";
 import { LOOP_TAGS, type Steady } from "./steady";
 import { TAB } from "./tabs";
@@ -360,6 +360,8 @@ export function buildHud(open: (tab: number) => void, replayCard: () => void): H
   const challengeChip = h("span", "chip");
   const decrementyChip = h("span", "chip");
   decrementyChip.title = DECREMENTY_HINT;
+  const decrementyAmount = decrementyChip.appendChild(h("span"));
+  const decrementyRise = decrementyChip.appendChild(h("span", "rate"));
   const replayChip = h("span", "chip replay-chip");
   const omega = omegaChip();
   const metric = goalMetric();
@@ -414,7 +416,10 @@ export function buildHud(open: (tab: number) => void, replayCard: () => void): H
       }
       const eight = !oracle && inChal(s, 8);
       setShown(decrementyChip, eight);
-      if (eight) setHtmlOf(decrementyChip, s.decrementy, decrementyChipHtml);
+      if (eight) {
+        setHtmlOf(decrementyAmount, s.decrementy, decrementyChipHtml);
+        setHtmlOf(decrementyRise, decrementyRate(s, base(s)) * 1000, decrementyRateHtml);
+      }
       setShown(replayChip, replaying);
       if (replaying) setHtmlOf(replayChip, s.oracle.replay * 16 + s.oracle.replays[s.oracle.replay - 1], () => replayChipHtml(s.oracle.replay, s));
       clock.update(s);
