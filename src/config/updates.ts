@@ -13,6 +13,8 @@ export const UPDATES: readonly { readonly version: string; readonly date: string
       "Keep the Automation menu full width over a folded panel",
       "Keep Challenge 8 open after three completions to farm decrementy, as in Ordinal Markup",
       "Say on hover where decrementy is gained",
+      "Show the Dynamic Factor cap, and its rise per second on hover, as in Ordinal Markup",
+      "Say that Manifolds raise the Dynamic Factor cap too",
     ],
   },
   {
