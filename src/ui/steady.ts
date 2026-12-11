@@ -340,11 +340,11 @@ export class Steady {
   private readonly ordLoop = new Loop();
   private readonly collapses = new Rate(COLLAPSE_SPAN_MS);
   private readonly stage = new Stage();
-  /** Run resets seen: one per update that changed the Factor Shifts or Factor Boosts, plus each Collapse. */
+  /** Automatic run resets seen: one per update with a Factor Shift reset, plus each Collapse. */
   private runResets = 0;
-  private shifts = NaN;
-  private boosts = NaN;
+  private runs = 0;
   private collapsed = 0;
+  private manual = 0;
   private last = NaN;
   private logRate = 0;
 
@@ -361,11 +361,12 @@ export class Steady {
       this.collapseLoop.clear();
       this.ordLoop.clear();
       this.tag = null;
+      this.runs = cleared.runs;
       this.collapsed = cleared.collapses;
+      this.manual = cleared.manual;
     }
-    if (live.shifts !== this.shifts || live.boosts !== this.boosts) this.runResets++;
-    this.shifts = live.shifts;
-    this.boosts = live.boosts;
+    if (cleared.runs !== this.runs) this.runResets++;
+    this.runs = cleared.runs;
     this.runResets += Math.max(0, cleared.collapses - this.collapsed);
     this.collapsed = cleared.collapses;
     const main = !inVerse(live);
@@ -378,9 +379,10 @@ export class Steady {
     const boost = this.boostLoop.see(cleared.boosts, now, main && tier3 && (c.autoShift || c.autoBoost));
     const collapse = this.collapseLoop.see(cleared.collapses, now, main && c.qol.autoCollapse && milestone(live, AUTO_COLLAPSE_MILESTONE));
     this.depth = collapse ? RESET.collapse : boost ? RESET.boost : shift ? RESET.shift : 0;
-    const ord = this.ordLoop.see(cleared.count, now, main && live.autoMarkup && (has(live, MARKUP_AUTOBUYER) || live.collapse.unlocked));
+    const ord = this.ordLoop.see(cleared.clears, now, main && live.autoMarkup && (has(live, MARKUP_AUTOBUYER) || live.collapse.unlocked));
     this.looping = run;
-    const restaged = this.stage.changed(live);
+    const restaged = this.stage.changed(live) || cleared.manual !== this.manual;
+    this.manual = cleared.manual;
     this.peaks.see(live, now, run && !restaged, ord && !restaged, cleared.takeOp());
     this.pickTag(main ? this.collapses.see(cleared.collapses, now) : 0, main ? boostRate(live) * clockSpeed(live) : 0, now);
     return run || ord ? this.held : live;

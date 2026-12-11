@@ -4,6 +4,7 @@ import { story } from "../config/story";
 import { type Ability, CORE, KEY_UPGRADES, type Lesson, PERKS, PUZZLES, type PerkId, SOUND, type Seat, type Style } from "../config";
 import * as act from "../game/actions";
 import * as arena from "../game/arena";
+import { byHand } from "../game/cleared";
 import * as col from "../game/collapse";
 import type { DummyAction, DummyInfo, DummyMenu } from "../game/dummy";
 import { type Run, type Weapon, nextPuzzle, puzzleOpen } from "../game/puzzles";
@@ -100,7 +101,7 @@ export class Controller implements Game {
   private collapsed(run: () => boolean): boolean {
     const before = new Decimal(this.s.collapse.cardinals);
     if (!this.duelShow.active) this.popHydra();
-    if (!run()) return false;
+    if (!byHand(this.s, run)) return false;
     this.restage(true);
     const gain = this.s.collapse.cardinals.sub(before);
     this.ui.toast(`Collapse: +${bigText(gain)} Cardinal${gain.eq(1) ? "" : "s"}`, "collapse");
@@ -129,7 +130,7 @@ export class Controller implements Game {
   markup = (): void => {
     if (!canMarkup(this.s)) return;
     const first = !this.s.markupUnlocked;
-    act.markup(this.s);
+    byHand(this.s, () => act.markup(this.s));
     this.ui.update();
     if (!this.duelShow.active) {
       if (this.s.ord === 0) this.popHydra();
@@ -149,7 +150,7 @@ export class Controller implements Game {
 
   shift = (): void => {
     const boosted = this.s.boostUnlocked;
-    if (!act.factorShift(this.s)) return;
+    if (!byHand(this.s, () => act.factorShift(this.s))) return;
     this.dirty = true;
     const first = !boosted && this.s.boostUnlocked;
     this.ui.toast(first ? "Factor Boost 1" : `Factor Shift ${this.s.shifts}`, "shift");
@@ -157,13 +158,13 @@ export class Controller implements Game {
   };
 
   boost = (): void => {
-    if (!act.factorBoost(this.s)) return;
+    if (!byHand(this.s, () => act.factorBoost(this.s))) return;
     this.dirty = true;
     this.ui.toast(`Factor Boost ${this.s.boosts}`, "boost");
   };
 
   refund = (): void => {
-    if (act.refund(this.s)) this.restage(true);
+    if (byHand(this.s, () => act.refund(this.s))) this.restage(true);
   };
 
   buyUpgrade = (u: number): void => {
@@ -188,19 +189,19 @@ export class Controller implements Game {
     if (act.manifold(this.s)) this.ui.toast(`Manifold ${this.s.manifolds}`, "manifold");
   };
 
-  enterChallenge = (c: number): void => this.restage(act.enterChallenge(this.s, c));
-  exitChallenge = (): void => this.restage(act.exitChallenge(this.s));
+  enterChallenge = (c: number): void => this.restage(byHand(this.s, () => act.enterChallenge(this.s, c)));
+  exitChallenge = (): void => this.restage(byHand(this.s, () => act.exitChallenge(this.s)));
 
   completeChallenge = (): void => {
     const c = this.s.challenge;
-    if (!act.completeChallenge(this.s)) return;
+    if (!byHand(this.s, () => act.completeChallenge(this.s))) return;
     this.restage(true);
     const done = this.s.completions[c - 1];
     this.ui.toast(`Challenge ${c} · ${done > CORE.completions ? `✓ ${done}` : `${done} / ${CORE.completions}`}`);
   };
 
-  enterOmega = (n: number, pair: readonly number[]): void => this.restage(omega.enterOmega(this.s, n, pair));
-  exitOmega = (): void => this.restage(omega.exitOmega(this.s));
+  enterOmega = (n: number, pair: readonly number[]): void => this.restage(byHand(this.s, () => omega.enterOmega(this.s, n, pair)));
+  exitOmega = (): void => this.restage(byHand(this.s, () => omega.exitOmega(this.s)));
 
   duel = (style: Style): void => {
     if (this.puzzleShow.active || (this.duelShow.active && !this.duelShow.teaching)) return;
@@ -268,9 +269,9 @@ export class Controller implements Game {
   refundAbility = (kind: Ability, i?: number): void => this.refunded(() => arena.refundAbility(this.s, kind, i));
   refundAllArena = (): void => this.refunded(() => arena.refundAll(this.s));
   togglePerk = (id: PerkId): void => void arena.togglePerk(this.s, id);
-  placeLeaf = (r: number, k: number): void => void tree.placeLeaf(this.s, r, k);
-  pickLeaf = (r: number, k: number): void => void tree.pickLeaf(this.s, r, k);
-  raiseRoot = (): void => void tree.raiseRoot(this.s);
+  placeLeaf = (r: number, k: number): void => void byHand(this.s, () => tree.placeLeaf(this.s, r, k));
+  pickLeaf = (r: number, k: number): void => void byHand(this.s, () => tree.pickLeaf(this.s, r, k));
+  raiseRoot = (): void => void byHand(this.s, () => tree.raiseRoot(this.s));
 
   puzzleRun = (): Run | null => this.puzzleShow.run;
 
@@ -341,7 +342,7 @@ export class Controller implements Game {
     if (act.canCollapse(this.s)) this.collapsed(() => act.collapse(this.s));
   };
 
-  restartCollapse = (): void => this.restage(act.restartCollapse(this.s));
+  restartCollapse = (): void => this.restage(byHand(this.s, () => act.restartCollapse(this.s)));
   assign = (i: number, all: boolean): void => void col.assign(this.s, i, all);
   distribute = (): void => void col.distribute(this.s);
   buyOmega = (half: boolean): void => void col.buyOmega(this.s, half);

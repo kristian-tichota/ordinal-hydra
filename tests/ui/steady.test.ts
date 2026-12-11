@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { watchCleared } from "../../src/game/cleared";
+import { byHand, watchCleared } from "../../src/game/cleared";
 import { fresh } from "../../src/game/state";
+import { factorShift, refund } from "../../src/game/actions";
 import { RESET } from "../../src/game/tree";
 import { FALL_MS, Peak, Rate, Steady } from "../../src/ui/steady";
 
@@ -100,6 +101,30 @@ describe("steady state", () => {
     s.collapse.qol.autoCollapse = false;
     steady.update(s, 9083);
     expect(steady.depth).toBe(RESET.boost);
+  });
+
+  it("never counts player resets as a loop and shows a player reset at once", () => {
+    const s = fresh();
+    s.collapse.unlocked = true;
+    s.collapse.least = 1;
+    s.collapse.autoShift = true;
+    const cleared = watchCleared(s);
+    const steady = new Steady();
+    for (let t = 0; t < 2000; t += 83) {
+      s.op = 1e10;
+      byHand(s, () => factorShift(s));
+      expect(steady.update(s, t)).toBe(s);
+    }
+    expect([steady.looping, steady.depth]).toEqual([false, 0]);
+    for (let t = 2000, k = 0; t < 4000; t += 83, k++) {
+      cleared.runs++;
+      s.shifts = k % 4;
+      steady.update(s, t);
+    }
+    s.shifts = 3;
+    expect(steady.update(s, 4000).shifts).toBe(3);
+    byHand(s, () => refund(s));
+    expect([steady.update(s, 4083).shifts, steady.looping]).toEqual([0, true]);
   });
 
   it("never holds values while automatic resets are locked", () => {
