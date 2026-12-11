@@ -11,13 +11,13 @@ const CLICKS_PER_S = 6;
 const CAP_H = Number(process.argv[2] ?? 12);
 const GOALS = (process.argv[3] ?? "1e20,1e30,1e40,1e55,1e70,1e100,1e150,1e200").split(",").map(Number);
 
-/** Returns a state inside replay 1 with R1 written or not. */
-function replay(r1: boolean): State {
+/** Returns a state inside replay 1 with the given replay upgrades owned. */
+function replay(owned: boolean[]): State {
   const s = fresh();
   s.verse.active = true;
   startOracleDebug(s);
   s.oracle.limit = true;
-  s.oracle.program = [0, 0, 0, r1 ? 1 : 0];
+  s.oracle.owned = owned.slice();
   s.oracle.replays = REPLAYS.map(() => 0);
   restartRun(s.oracle);
   enterReplay(s, 1);
@@ -26,8 +26,8 @@ function replay(r1: boolean): State {
 }
 
 /** Plays the replay with at most k Factor Shifts; returns hours to each goal or Infinity. */
-function run(k: number, r1: boolean): number[] {
-  const s = replay(r1);
+function run(k: number, owned: boolean[]): number[] {
+  const s = replay(owned);
   const at = GOALS.map(() => Infinity);
   const clickEvery = Math.round(1000 / CLICKS_PER_S / STEP_MS);
   for (let i = 0; i * STEP_MS < CAP_H * 3600e3; i++) {
@@ -47,7 +47,8 @@ function run(k: number, r1: boolean): number[] {
 }
 
 const cell = (h: number): string => (h === Infinity ? "—" : h < 1 ? `${Math.round(h * 60)}m` : `${h.toFixed(1)}h`).padStart(7);
-console.log(`hours to OP, cap ${CAP_H} h; rows: shifts k, R1`);
-console.log(`${"".padEnd(8)}${GOALS.map((g) => g.toExponential(0).padStart(7)).join("")}`);
-for (const r1 of [false, true]) for (let k = 0; k <= 7; k++) console.log(`${`k${k} ${r1 ? "R1" : "  "}`.padEnd(8)}${run(k, r1).map(cell).join("")}`);
+console.log(`hours to OP, cap ${CAP_H} h; rows: Factor Shifts k, owned upgrades`);
+console.log(`${"".padEnd(10)}${GOALS.map((g) => g.toExponential(0).padStart(7)).join("")}`);
+const SETS = (process.argv[4] ?? "00,10,01,11").split(",").map((t) => [...t].map((c) => c === "1"));
+for (const owned of SETS) for (let k = 0; k <= 7; k++) console.log(`${`k${k} ${owned.map((o, i) => (o ? `U${i + 1}` : "  ")).join("")}`.padEnd(10)}${run(k, owned).map(cell).join("")}`);
 process.exit(0);

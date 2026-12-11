@@ -1,19 +1,18 @@
-import { COLUMNS, INSTRUCTIONS, INSTRUCTION_COSTS, ORACLE, REPLAYS } from "../../config";
+import { ORACLE, ORACLE_UPGRADES, REPLAYS } from "../../config";
 import * as oracle from "../../game/oracle";
 import type { Oracle, State } from "../../game/state";
-import { type X, html, labelHtml, omega as omegaLabel } from "../../math/extended";
-import { ceiling } from "../../math/tape";
+import { type X, labelHtml, omega as omegaLabel } from "../../math/extended";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText } from "../dom";
 import { ICON, fmt, gainHtml, opCost } from "../format";
-import { type Upgrade, amountRate, faint, glyphed, grid, line, section, setToggle, setUpgrade, toggle, upgrade } from "../kit";
+import { type Upgrade, amountRate, glyphed, grid, line, section, setToggle, setUpgrade, toggle, upgrade } from "../kit";
 import type { Page } from "../tabs";
 
 const RATE_KEEP = 0.85;
 const omega = (v: X): string => (labelHtml(v) === "1" ? "Ω" : `Ω<sub>${labelHtml(v)}</sub>`);
 const cyclesCost = (x: number): string => `${ICON.cycles}${fmt(x)}`;
-const RUN = "Cycles, Frequency, and the rings past Ωω";
+const RUN = "Cycles, Frequency, and the subscript";
 
 /** Measures a growing amount's rate between interface updates. */
 class Meter {
@@ -28,12 +27,6 @@ class Meter {
     this.last = x;
     this.at = now;
   }
-}
-
-interface RingRow {
-  el: HTMLElement;
-  label: HTMLElement;
-  value: HTMLElement;
 }
 
 /** The milestone strip: every milestone of the tape, passed ones inked, the next one marked. */
@@ -66,73 +59,29 @@ class MilestoneStrip {
   }
 }
 
-/** Creates the Oracle tab: the clock, the rings, the label tape, and the Program. */
+/** Creates the ITTM tab: Cycles, Frequency, the reset buttons, and the label tape. */
 export function oraclePage(game: Game, confirm: Confirm): Page {
   const root = h("div", "page oracle-page");
-
-  const machine = section(root, "Oracle Machine");
+  const machine = section(root, "ITTM");
   const [cyclesAmt, cyclesRate] = amountRate(glyphed(line(machine.box, "Cycles"), ICON.cycles));
   const cycleMeter = new Meter();
   const freqBtn = button("", () => game.buyOracleFreq(0));
   const autoBtn = toggle(() => game.toggleOracleAuto());
-  const clockRow = line(machine.box, "Ω₁ Frequency", freqBtn, autoBtn);
-
-  const ringsSec = section(root, "Rings");
-  const rings: RingRow[] = [];
-  const ringBox = ringsSec.box.appendChild(h("div"));
-  const nextRow = faint(line(ringsSec.box, "Next ring"));
+  const clockRow = line(machine.box, "Frequency", freqBtn, autoBtn);
+  const limitBtn = confirm.button("Limit", { name: "Limit", act: () => game.oracleLimit(), enabled: (s) => oracle.canLimit(s.oracle), cls: "gold", resets: "Cycles, Frequency, and Ω₄ to Ω₆" });
+  const limitRow = line(machine.box, "", limitBtn.el);
+  const haltBtn = confirm.button("Halt", { name: "Halt", act: () => game.oracleHalt(), enabled: (s) => oracle.canHalt(s.oracle), cls: "gold", resets: RUN });
+  const haltRow = line(machine.box, "Halt", haltBtn.el);
+  const closeBtn = confirm.button("Close", { name: "Close", act: () => game.oracleClose(), enabled: (s) => oracle.canClose(s.oracle), cls: "gold", resets: "the stage: the tape closes into Ω_Ω" });
+  const closeRow = line(machine.box, "", closeBtn.el);
 
   const tapeSec = section(root, "Label Tape");
   const alphaRow = line(tapeSec.box, "Subscript");
-  const tapeNext = faint(line(tapeSec.box, "Next"));
   const strip = new MilestoneStrip();
   tapeSec.box.append(strip.el);
   const shorter = confirm.button("−", { name: "Shorter tape", act: () => game.setOracleTape(-1), enabled: (s) => oracle.canRetape(s.oracle, s.oracle.tape - 1), resets: RUN });
   const longer = confirm.button("+", { name: "Longer tape", act: () => game.setOracleTape(1), enabled: (s) => oracle.canRetape(s.oracle, s.oracle.tape + 1), resets: RUN });
   const tapeRow = line(tapeSec.box, "Tape", shorter.el, longer.el);
-  const ceilRow = faint(line(tapeSec.box, "Ceiling"));
-
-  const structure = section(root, "Structure");
-  const limitBtn = confirm.button("Limit", { name: "Limit", act: () => game.oracleLimit(), enabled: (s) => oracle.canLimit(s.oracle), cls: "gold", resets: "Cycles, Frequency, and Ω₄ to Ω₆" });
-  const limitRow = line(structure.box, "", limitBtn.el);
-  const haltBtn = confirm.button("Halt", { name: "Halt", act: () => game.oracleHalt(), enabled: (s) => oracle.canHalt(s.oracle), cls: "gold", resets: RUN });
-  const haltRow = line(structure.box, "Halt", haltBtn.el);
-  const closeBtn = confirm.button("Close", { name: "Close", act: () => game.oracleClose(), enabled: (s) => oracle.canClose(s.oracle), cls: "gold", resets: "the stage: the tape closes into Ω_Ω" });
-  const closeRow = line(structure.box, "", closeBtn.el);
-
-  const rewriteBtn = confirm.button("Rewrite", { name: "Rewrite", act: () => game.rewrite(), enabled: (s) => oracle.canRewrite(s.oracle), resets: `the Program, ${RUN}` });
-  const program = section(root, "Program", rewriteBtn.el);
-  const statesRow = glyphed(line(program.box, "States"), ICON.states);
-  const cells = grid(program.box, COLUMNS.length);
-  for (const name of COLUMNS) cells.appendChild(h("div", "col-head", name));
-  const instr: Upgrade[][] = COLUMNS.map(() => []);
-  for (let r = 0; r < INSTRUCTION_COSTS.length; r++) {
-    for (let c = 0; c < COLUMNS.length; c++) {
-      const spec = INSTRUCTIONS[c][r];
-      if (spec) instr[c][r] = upgrade(cells, `${spec.name} · ${spec.text}`, () => game.buyInstruction(c), () => `${ICON.states}${INSTRUCTION_COSTS[r]}`);
-      else cells.appendChild(h("div"));
-    }
-  }
-
-  const syncRings = (o: Oracle): void => {
-    while (rings.length < o.labels.length) {
-      const l = line(ringBox, "");
-      rings.push({ el: l.el, label: l.label, value: l.value });
-    }
-    const ds = oracle.dialsOf(o);
-    const fx = oracle.effects(o);
-    for (let i = 0; i < rings.length; i++) {
-      const r = rings[i];
-      const shown = i < o.labels.length;
-      setShown(r.el, shown);
-      if (!shown) continue;
-      setHtml(r.label, omega(oracle.ringLabel(o, i)));
-      const u = oracle.usableOf(o, ds, i);
-      const at = o.pos[i] < 0 ? 0 : u.rank[o.pos[i]];
-      const speed = oracle.ringSpeed(o, i, fx);
-      setHtml(r.value, `entry ${at}/${u.size}${speed > 0 ? ` · ${fmt(speed)}/s` : ""}`);
-    }
-  };
 
   return {
     root,
@@ -142,57 +91,60 @@ export function oraclePage(game: Game, confirm: Confirm): Page {
       setHtml(machine.value, `${omega(oracle.topLabel(o))}${o.closed ? " · closed" : ""}`);
       setHtmlOf(cyclesAmt, o.cycles, fmt);
       setHtmlOf(cyclesRate, cycleMeter.rate, gainHtml);
-      setHtml(clockRow.value, `${fmt(oracle.ringSpeed(o, 0))} entries/s · level ${o.freq[0]}`);
+      setHtml(clockRow.value, `${fmt(oracle.ringSpeed(o, 0))} steps/s`);
       setHtmlOf(freqBtn, oracle.freqCost(o, 0), cyclesCost);
       setOff(freqBtn, !oracle.canBuyFreq(o, 0));
       setShown(autoBtn, o.limit);
       setToggle(autoBtn, o.auto);
-      syncRings(o);
 
       const next = oracle.nextLabel(o);
-      setShown(nextRow.el, !o.limit && next !== null);
-      if (!o.limit && next !== null) setHtml(nextRow.value, `${omega(next)} when ${omega(oracle.topLabel(o))} completes its dial`);
-      setShown(tapeSec.box, o.limit);
-      if (o.limit) {
-        setText(tapeSec.value, o.closed ? "closed" : o.fromStart ? "run from ω" : "");
-        setHtml(alphaRow.value, labelHtml(o.alpha));
-        setShown(tapeNext.el, !o.closed);
-        setHtml(tapeNext.value, next === null ? "—" : labelHtml(next));
-        strip.update(o);
-        setText(tapeRow.value, `${o.tape} cells${o.tape === ORACLE.endTape ? " · end tape" : ""}`);
-        setHtml(ceilRow.value, o.closed ? omega(ORACLE.closedLabel) : html(ceiling(o.tape)));
-        shorter.update(s);
-        longer.update(s);
-      }
       const limitOpen = !o.limit && next === null;
-      setShown(limitRow.el, limitOpen);
-      if (limitOpen) {
-        setHtml(limitRow.label, `Limit → ${omega(omegaLabel)}`);
-        setText(limitRow.value, oracle.atEnd(o) ? "" : "when Ω₆ completes its dial");
+      setShown(limitRow.el, !o.limit);
+      if (!o.limit) {
+        setHtml(limitRow.label, limitOpen ? `Limit → ${omega(omegaLabel)}` : `Next ring ${next ? omega(next) : ""}`);
+        setShown(limitBtn.el, limitOpen);
+        setText(limitRow.value, limitOpen && !oracle.atEnd(o) ? "when Ω₆ completes its dial" : "");
         limitBtn.update(s);
       }
-      const closeOpen = o.limit && !o.closed && o.tape === ORACLE.endTape;
-      setShown(closeRow.el, closeOpen);
-      if (closeOpen) {
-        setHtml(closeRow.label, `Close → ${omega(ORACLE.closedLabel)}`);
-        setText(closeRow.value, oracle.canClose(o) ? "" : "when a run from ω reaches the ceiling");
-        closeBtn.update(s);
-      }
-      setShown(structure.box, limitOpen || (o.limit && !o.closed));
       setShown(haltRow.el, o.limit && !o.closed);
       if (o.limit) {
         setHtml(haltRow.value, `needs ${omega(oracle.haltNeed(o))} · +${oracle.haltGain(o)}${ICON.states}`);
         haltBtn.update(s);
       }
-
-      setShown(program.box, o.limit && !o.closed);
-      if (!o.limit || o.closed) return;
-      rewriteBtn.update(s);
-      setHtml(program.value, `${fmt(oracle.spentStates(o))} written`);
-      setHtmlOf(statesRow.value, o.states, fmt);
-      for (let c = 0; c < COLUMNS.length; c++) {
-        for (let r = 0; r < instr[c].length; r++) setUpgrade(instr[c][r], r === o.program[c] && oracle.canBuyInstruction(o, c), r < o.program[c]);
+      const closeOpen = o.limit && !o.closed && o.tape === ORACLE.endTape;
+      setShown(closeRow.el, closeOpen);
+      if (closeOpen) {
+        setHtml(closeRow.label, `Close → ${omega(ORACLE.closedLabel)}`);
+        setText(closeRow.value, oracle.canClose(o) ? "" : "at the ceiling");
+        closeBtn.update(s);
       }
+
+      setShown(tapeSec.box, o.limit);
+      if (!o.limit) return;
+      setHtml(alphaRow.value, o.closed ? omega(ORACLE.closedLabel) : `${labelHtml(o.alpha)}${next ? ` → ${labelHtml(next)}` : ""}`);
+      strip.update(o);
+      setText(tapeRow.value, `${o.tape} cells`);
+      shorter.update(s);
+      longer.update(s);
+    },
+  };
+}
+
+/** Creates the Upgrades tab: States, the replay upgrades, and the refund. */
+export function upgradesPage(game: Game, confirm: Confirm): Page {
+  const root = h("div", "page oracle-page");
+  const refund = confirm.button("Refund", { name: "Refund", act: () => game.refundOracle(), enabled: (s) => oracle.canRefund(s.oracle), resets: RUN });
+  const sec = section(root, "Upgrades", refund.el);
+  const statesRow = glyphed(line(sec.box, "States"), ICON.states);
+  const list = grid(sec.box, 2);
+  const ups: Upgrade[] = ORACLE_UPGRADES.map((u, i) => upgrade(list, u.text, () => game.buyOracleUpgrade(i), () => `${ICON.states}${u.cost}`));
+  return {
+    root,
+    update: (s: State) => {
+      const o = s.oracle;
+      refund.update(s);
+      setHtmlOf(statesRow.value, o.states, fmt);
+      for (let i = 0; i < ups.length; i++) setUpgrade(ups[i], oracle.canBuyUpgrade(o, i), o.owned[i]);
     },
   };
 }

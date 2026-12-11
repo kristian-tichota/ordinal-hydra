@@ -428,7 +428,7 @@ export class Controller implements Game {
     this.dirty = true;
     this.ui.showTab(TAB.oracle);
     this.fit();
-    this.ui.toast(reset ? "Oracle reset · Ω₃" : "Oracle · Ω₃", "oracle");
+    this.ui.toast(reset ? "ITTM reset · Ω₃" : "ITTM · Ω₃", "oracle");
   };
 
   buyOracleFreq = (ring: number): void => void oracle.buyFreq(this.s.oracle, ring);
@@ -461,12 +461,12 @@ export class Controller implements Game {
     this.ui.toast(`Label tape · ${this.s.oracle.tape} cells`, "oracle-tape");
   };
 
-  buyInstruction = (col: number): void => {
-    if (oracle.buyInstruction(this.s.oracle, col)) this.dirty = true;
+  buyOracleUpgrade = (i: number): void => {
+    if (oracle.buyUpgrade(this.s.oracle, i)) this.dirty = true;
   };
 
-  rewrite = (): void => {
-    if (oracle.rewrite(this.s.oracle)) this.dirty = true;
+  refundOracle = (): void => {
+    if (oracle.refund(this.s.oracle)) this.dirty = true;
   };
 
   enterReplay = (r: number): void => {

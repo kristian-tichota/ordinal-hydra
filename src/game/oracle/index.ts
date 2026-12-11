@@ -7,9 +7,9 @@ import { buyFreqMax, untilFreq } from "./run";
 
 export type { OracleTick } from "./machine";
 export { atCeiling, atEnd, cyclesPerEntry, dialTurn, dialsOf, entryOf, growRing, nextLabel, oracleTerm, reach, ringLabel, ringRanks, ringSize, ringSpeed, stalled, stepMachine, topIndex, topLabel, usableOf } from "./machine";
-export type { Effects } from "./program";
-export { buyInstruction, canBuyInstruction, canHalt, canRewrite, effects, halt, haltGain, haltNeed, instructionCost, owns, replaySpeed, rewrite, spentStates } from "./program";
-export { baseLabels, buyFreq, buyFreqMax, canBuyFreq, canClose, canLimit, canRetape, close, freqCost, haltTape, limit, restartRun, retape, startLabel, untilFreq } from "./run";
+export type { Effects } from "./upgrades";
+export { buyUpgrade, canBuyUpgrade, canHalt, canRefund, effects, halt, haltGain, haltNeed, refund, replaySpeed, spentStates } from "./upgrades";
+export { baseLabels, buyFreq, buyFreqMax, canBuyFreq, canClose, canLimit, canRetape, close, freqCost, haltTape, limit, restartRun, retape, untilFreq } from "./run";
 export { canEnterReplay, checkReplay, enterReplay, exitReplay, replayGoal } from "./replay";
 export { type Milestone, milestoneAt, milestones } from "./landmarks";
 

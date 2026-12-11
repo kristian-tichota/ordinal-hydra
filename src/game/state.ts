@@ -1,9 +1,9 @@
 import Decimal from "break_eternity.js";
-import { ASPECTS, COLLAPSE, CORE, INSTRUCTIONS, LAWS, OPPONENTS, ORACLE, PERKS, PRESETS, PRESET_UPGRADES, REPLAYS, type PerkId, ROUTES, SAVE_KEY, SAVE_VERSION, SOUND, type Style } from "../config";
+import { ASPECTS, COLLAPSE, CORE, LAWS, OPPONENTS, ORACLE, ORACLE_UPGRADES, PERKS, PRESETS, PRESET_UPGRADES, REPLAYS, type PerkId, ROUTES, SAVE_KEY, SAVE_VERSION, SOUND, type Style } from "../config";
 import type { GiftMode } from "../math/battle";
 import type { X } from "../math/extended";
 import { OmegaNum } from "../math/hyper";
-import { migrate, restartMigrated } from "./migrate";
+import { migrate } from "./migrate";
 import { stepPlayground } from "./playground";
 
 export interface State {
@@ -122,8 +122,6 @@ export interface Oracle {
   alpha: X;
   /** True once a run from ω closed the end tape into Ω_Ω: the stage is over. */
   closed: boolean;
-  /** True while the run started at ω, so it wrote every entry up to α. */
-  fromStart: boolean;
   /** Rule version the save belongs to. */
   rules: number;
   labels: X[];
@@ -132,7 +130,8 @@ export interface Oracle {
   freq: number[];
   cycles: number;
   states: number;
-  program: number[];
+  /** Owned upgrades, one per ORACLE_UPGRADES entry. */
+  owned: boolean[];
   halts: number;
   auto: boolean;
   writes: number;
@@ -225,7 +224,6 @@ export function freshOracle(active = false): Oracle {
     tape: ORACLE.tapeStart,
     alpha: ORACLE.topPlaceholder,
     closed: false,
-    fromStart: false,
     rules: ORACLE.rules,
     labels,
     pos: labels.map((_, i) => (i === labels.length - 1 ? 0 : -1)),
@@ -233,7 +231,7 @@ export function freshOracle(active = false): Oracle {
     freq: labels.map(() => 0),
     cycles: 0,
     states: 0,
-    program: INSTRUCTIONS.map(() => 0),
+    owned: ORACLE_UPGRADES.map(() => false),
     halts: 0,
     auto: false,
     writes: 0,
@@ -381,9 +379,8 @@ export function serialize(s: State): string {
 /** Parses and migrates a save, recording playground progress it already proves. */
 export function deserialize(text: string): State {
   const raw: unknown = JSON.parse(text, revive);
-  const restart = migrate(raw);
+  migrate(raw);
   const s = merge(fresh(), raw);
-  restartMigrated(s, restart);
   s.version = SAVE_VERSION;
   s.presets = cleanPresets(s.presets);
   stepPlayground(s);

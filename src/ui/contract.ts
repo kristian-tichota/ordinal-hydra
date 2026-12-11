@@ -182,8 +182,9 @@ interface OracleCommands {
   oracleClose(): void;
   /** Steps the label tape length by ±1 cell; restarts the run. */
   setOracleTape(step: number): void;
-  buyInstruction(col: number): void;
-  rewrite(): void;
+  buyOracleUpgrade(i: number): void;
+  /** Returns every upgrade's States and restarts the run. */
+  refundOracle(): void;
   /** Sets the main game aside and plays replay r in its place. */
   enterReplay(r: number): void;
   exitReplay(): void;

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { NAMED, ORACLE, REPLAYS, REPLAY_RULES } from "../../src/config";
 import { factorShift, markup } from "../../src/game/actions";
 import { startOracleDebug } from "../../src/game/debug";
-import { atCeiling, buyFreqMax, buyInstruction, canClose, canEnterReplay, canHalt, close, effects, enterReplay, exitReplay, halt, haltNeed, limit, milestoneAt, milestones, oracleTerm, restartRun, retape, runOracle, stalled, stepMachine, topLabel } from "../../src/game/oracle";
+import { atCeiling, buyFreqMax, buyUpgrade, canClose, canEnterReplay, canHalt, close, effects, enterReplay, exitReplay, halt, haltNeed, limit, milestoneAt, milestones, oracleTerm, restartRun, retape, runOracle, stalled, stepMachine, topLabel } from "../../src/game/oracle";
 import { base, inOracle, inReplay, inVerse, markupGain, ordPoints, subBase } from "../../src/game/rules";
 import { type Oracle, type State, deserialize, fresh, freshOracle, serialize } from "../../src/game/state";
 import { play } from "../../src/game/tick";
@@ -11,11 +11,11 @@ import { dial, usable } from "../../src/math/dial";
 import { fromInt, toHtml } from "../../src/math/ordinal";
 import { ceiling, nextEntry, onTape, relabel } from "../../src/math/tape";
 
-/** Returns a post-Limit machine with a Program and Frequency autobuy, restarted. */
-function machine(program: number[], auto = true): Oracle {
+/** Returns a post-Limit machine with replay completions and Frequency autobuy, restarted. */
+function machine(replays = 0, auto = true): Oracle {
   const o = freshOracle(true);
   o.limit = true;
-  o.program = program.slice();
+  o.replays = [replays];
   o.auto = auto;
   restartRun(o);
   return o;
@@ -69,12 +69,12 @@ describe("oracle machine", () => {
     expect(o.states).toBe(ORACLE.limitStates);
   });
 
-  it("gives the same run for steps of 1/60 s, 2 s, and an offline step", () => {
-    for (const program of [[0, 2, 2, 0], [2, 1, 4, 0], [4, 4, 1, 1]]) {
-      const runs = [1 / 60, 2, 302.4].map((dt) => {
-        const o = machine(program);
-        retape(o, 5);
-        for (let t = 0; t < 1800; t += dt) runOracle(o, dt);
+  it("gives the same run for steps of 1/60 s, 2.4 s, and an offline step", () => {
+    for (const replays of [0, 1, 3]) {
+      const runs = [1 / 60, 2.4, 302.4].map((dt) => {
+        const o = machine(replays);
+        retape(o, 6);
+        for (let i = 0, n = Math.round(604.8 / dt); i < n; i++) runOracle(o, dt);
         return { state: [o.writes, o.runWrites, o.freq[0], o.pos.join()], alpha: o.alpha, cycles: o.cycles };
       });
       for (const r of runs.slice(1)) {
@@ -84,11 +84,10 @@ describe("oracle machine", () => {
     }
   });
 
-  it("buys Frequency without a level cap and lets W4 slow its cost growth", () => {
-    const o = machine([4, 0, 0, 0], false);
+  it("buys Frequency without a level cap", () => {
+    const o = machine(0, false);
     o.cycles = 1e40;
     expect(buyFreqMax(o)).toBeGreaterThan(100);
-    expect(effects(o).freqGrowth).toBe(ORACLE.limitGrowthW4);
   });
 });
 
@@ -133,7 +132,7 @@ describe("label tape", () => {
   });
 
   it("climbs α through the tape, stalls at the ceiling, and retapes with a restart", () => {
-    const o = machine([2, 2, 2, 0]);
+    const o = machine(3);
     expect(topLabel(o)).toEqual(omega);
     let prev = oracleTerm(o);
     for (let t = 0; t < 3600 && !atCeiling(o); t++) {
@@ -150,7 +149,7 @@ describe("label tape", () => {
     expect(retape(o, ORACLE.tapeStart - 1)).toBe(false);
     expect(retape(o, ORACLE.endTape + 1)).toBe(false);
     expect(retape(o, ORACLE.tapeStart + 1)).toBe(true);
-    expect([o.tape, topLabel(o), o.cycles, o.fromStart]).toEqual([ORACLE.tapeStart + 1, omega, 0, true]);
+    expect([o.tape, topLabel(o), o.cycles]).toEqual([ORACLE.tapeStart + 1, omega, 0]);
   });
 
   it("marks named ordinals and every ceiling as milestones, ascending", () => {
@@ -163,7 +162,7 @@ describe("label tape", () => {
   });
 
   it("halts once the needed ceiling stands, each two Halts needing the next ceiling", () => {
-    const o = machine([2, 2, 2, 0]);
+    const o = machine(3);
     expect(canHalt(o)).toBe(false);
     for (let t = 0; t < 7200 && !canHalt(o); t++) runOracle(o, 1);
     expect(topLabel(o)).toEqual(ceiling(ORACLE.haltTape));
@@ -173,13 +172,13 @@ describe("label tape", () => {
     expect(haltNeed(o)).toEqual(ceiling(ORACLE.haltTape + 1));
   });
 
-  it("closes the end tape into Ω_Ω only after a run from ω reaches its ceiling, and freezes the stage", () => {
-    const o = machine([4, 4, 4, 0]);
+  it("closes the end tape into Ω_Ω at its ceiling, and freezes the stage", () => {
+    const o = machine(3);
     o.tape = ORACLE.endTape;
+    expect(canClose(o)).toBe(false);
     o.alpha = ceiling(ORACLE.endTape);
     runOracle(o, 600);
-    expect([atCeiling(o), canClose(o)]).toEqual([true, false]);
-    o.fromStart = true;
+    expect([atCeiling(o), canClose(o)]).toEqual([true, true]);
     expect(close(o)).toBe(true);
     expect([o.closed, topLabel(o)]).toEqual([true, big(nat(1))]);
     const hydra = oracleTerm(o);
@@ -220,7 +219,7 @@ describe("replays", () => {
     expect([loaded.ord, loaded.boosts, loaded.shifts, loaded.verse.active]).toEqual([4242, 9, 7, true]);
   });
 
-  it("raises the base with each Factor Shift; R1 keeps exponents in base 3", () => {
+  it("raises the base with each Factor Shift; the upgrades keep exponents in base 3 and read ω as 10 + Factor Shifts", () => {
     const s = staged();
     enterReplay(s, 1);
     s.op = REPLAY_RULES.shiftCosts[0];
@@ -229,7 +228,7 @@ describe("replays", () => {
     const n = 4 ** 3;
     expect(toHtml(fromInt(n, base(s), 64, subBase(s)))).toBe(toHtml(fromInt(n, 4)));
     exitReplay(s);
-    expect(buyInstruction(s.oracle, 3)).toBe(true);
+    expect(buyUpgrade(s.oracle, 0)).toBe(true);
     enterReplay(s, 1);
     s.op = REPLAY_RULES.shiftCosts[0];
     factorShift(s);
@@ -237,8 +236,15 @@ describe("replays", () => {
     expect(toHtml(fromInt(n, base(s), 64, subBase(s)))).toBe(toHtml(fromInt(27, 3)));
     expect(ordPoints(n, 4, 0, 3)).toBe(ordPoints(27, 3, 0));
     s.ord = n;
-    expect(markupGain(s)).toBe(1e13);
+    expect(markupGain(s)).toBe(1e10);
     expect(markup(s)).toBe(true);
+    exitReplay(s);
+    expect(buyUpgrade(s.oracle, 1)).toBe(true);
+    enterReplay(s, 1);
+    s.op = REPLAY_RULES.shiftCosts[0];
+    factorShift(s);
+    s.ord = n;
+    expect(markupGain(s)).toBe(11 ** 11);
   });
 
   it("completes at the OP goal, returns to the stage, and speeds Ω₁", () => {
@@ -289,22 +295,11 @@ describe("oracle saves", () => {
     expect(loaded.oracle).toEqual(freshOracle());
   });
 
-  it("moves saves from the Challenge rules: Halts, States, the Program, and the tape stay; a run inside a Challenge restarts", () => {
+  it("restarts the ITTM stage of a save under other rules", () => {
     const s = staged();
-    const o = s.oracle;
-    o.tape = 6;
-    restartRun(o);
-    for (let i = 0; i < 100; i++) o.alpha = nextEntry(6, o.alpha) ?? o.alpha;
     const old = JSON.parse(serialize(s));
-    for (const key of ["replay", "replays", "stash", "fromStart"]) delete old.oracle[key];
-    Object.assign(old.oracle, { rules: 7, states: 17, program: [2, 3, 1], halts: 5, challenge: 0, completions: [3, 2, 1, 0, 2, 1], halted: 0, ownTape: 6, longest: 8, seen: [1, 2, 3] });
-    const kept = deserialize(JSON.stringify(old)).oracle;
-    expect([kept.states, kept.program, kept.halts, kept.tape, kept.rules, kept.replays, kept.alpha]).toEqual([17, [2, 3, 1, 0], 5, 6, ORACLE.rules, [0], o.alpha]);
-    Object.assign(old.oracle, { challenge: 5, tape: 9, ownTape: 7, halted: 2 });
-    const left = deserialize(JSON.stringify(old)).oracle;
-    expect([left.tape, topLabel(left), left.runWrites, left.states, left.halts]).toEqual([7, omega, 0, 17, 5]);
-    const corrupt = JSON.parse(serialize(s));
-    Object.assign(corrupt.oracle, { tape: 2 });
-    expect(topLabel(deserialize(JSON.stringify(corrupt)).oracle)).toEqual(omega);
+    Object.assign(old.oracle, { rules: 7, states: 17, halts: 5, program: [2, 3, 1] });
+    const loaded = deserialize(JSON.stringify(old));
+    expect([loaded.oracle.active, loaded.oracle.limit, loaded.oracle.states, loaded.oracle.labels, loaded.ord]).toEqual([true, false, 0, ORACLE.startLabels, 4242]);
   });
 });

@@ -1,4 +1,4 @@
-Feature: Oracle machine
+Feature: ITTM stage
   The machine's rings write the hydra; the subscript walks a computed label tape toward psi(Omega_Omega).
 
   Scenario: Same run at any step size
@@ -23,15 +23,15 @@ Feature: Oracle machine
   Scenario: Base 3 replay
     Given the replay starts at base 3
     When the player makes a Factor Shift
-    Then the base rises by 1 and Markup OP is multiplied by 1,000
-    And with R1 written the exponents stay in base 3
+    Then the base rises by 1
+    And with the upgrades the exponents stay in base 3 and Markup reads omega as 10 plus the Factor Shifts
 
   Scenario: Closing the tape
-    Given a run from omega on the end tape stands at its ceiling
+    Given the run on the end tape stands at its ceiling
     When the player closes the tape
     Then the hydra reads psi(Omega_Omega) and the stage ends
 
-  Scenario: Saves survive rule changes
-    Given an Oracle save from the removed machine Challenges
+  Scenario: Saves under other rules
+    Given an ITTM save under other rules
     When it loads
-    Then a run inside a Challenge restarts, and Halts, States, the Program, and the tape stay
+    Then the ITTM stage restarts at psi(Omega_3) and the main game stays whole

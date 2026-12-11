@@ -710,7 +710,7 @@ export class OracleShow {
     for (let i = 0; i < n; i++) {
       const size = Math.max(1, ringSize(o, ds, i));
       this.turns[i] = dialTurn(o, ds, i);
-      this.rates[i] = (ringSpeed(o, i, fx) + carried * fx.carryMove) / size;
+      this.rates[i] = (ringSpeed(o, i, fx) + carried) / size;
       this.sizes[i] = size;
       this.entries[i] = o.pos[i] + 1;
       carried = this.rates[i];
@@ -1061,7 +1061,7 @@ export class OracleShow {
       e.eastX = lerp(outX + 60, screenHydraX, this.over);
       e.eastY = lerp(outY, screenHydraY - this.vh * 0.14 * this.hScale, this.over);
       let sign = Math.imul(Math.imul(o.tape | 0, 31) + (o.states | 0), 31) + (o.halts | 0);
-      for (let i = 0; i < o.program.length; i++) sign = Math.imul(sign, 31) + (o.program[i] | 0);
+      for (let i = 0; i < o.owned.length; i++) sign = Math.imul(sign, 31) + (o.owned[i] ? 1 : 0);
       if (!o.auto) sign = Math.imul(sign, 31) + (o.freq[0] | 0);
       sign |= 0;
       const written = o.runWrites + o.labels.length;

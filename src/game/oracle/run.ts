@@ -1,10 +1,8 @@
 import { ORACLE } from "../../config";
-import { type X, ONE, ZERO, omega, psi, big } from "../../math/extended";
+import { type X, omega } from "../../math/extended";
 import type { Oracle } from "../state";
 import { atCeiling, atEnd, nextLabel, ringSpeed } from "./machine";
-import { type Effects, effects } from "./program";
-
-const EPSILON: X = [psi(ZERO, big(ONE))];
+import { type Effects, effects } from "./upgrades";
 
 export function canLimit(o: Oracle): boolean {
   return o.active && !o.limit && nextLabel(o) === null && atEnd(o);
@@ -18,11 +16,6 @@ export function baseLabels(): X[] {
 /** Returns the tape whose ceiling the Halt after h Halts needs. */
 export function haltTape(h: number): number {
   return ORACLE.haltTape + Math.floor(h / 2);
-}
-
-/** Returns a run's start: ψ(Ω) with Q4 below the end tape, else ω. */
-export function startLabel(o: Oracle): X {
-  return effects(o).keepStart && o.tape < ORACLE.endTape ? EPSILON : omega;
 }
 
 /** Clears a run's dials, Frequency, and Cycles. */
@@ -39,8 +32,7 @@ function clearRun(o: Oracle): void {
 /** Restarts the run at the tape start. */
 export function restartRun(o: Oracle): void {
   clearRun(o);
-  o.alpha = o.limit ? startLabel(o) : ORACLE.topPlaceholder;
-  o.fromStart = o.limit && o.alpha === omega;
+  o.alpha = o.limit ? omega : ORACLE.topPlaceholder;
 }
 
 export function canRetape(o: Oracle, s: number): boolean {
@@ -64,9 +56,9 @@ export function limit(o: Oracle): boolean {
   return true;
 }
 
-/** True when a run from ω on the end tape stands on its ceiling. */
+/** True when the run on the end tape stands on its ceiling: every run starts at ω, so it wrote every entry. */
 export function canClose(o: Oracle): boolean {
-  return o.active && o.limit && !o.closed && o.replay === 0 && o.tape === ORACLE.endTape && o.fromStart && atCeiling(o);
+  return o.active && o.limit && !o.closed && o.replay === 0 && o.tape === ORACLE.endTape && atCeiling(o);
 }
 
 /** Closes the end tape: the top ring becomes Ω_Ω and the stage ends. */
@@ -116,6 +108,6 @@ export function untilFreq(o: Oracle): number {
   const fx = effects(o);
   const short = freqCost(o, 0, fx) - o.cycles;
   if (short <= 0) return 0;
-  const rate = ringSpeed(o, 0, fx) * fx.cycles;
+  const rate = ringSpeed(o, 0, fx);
   return rate > 0 ? short / rate : Infinity;
 }

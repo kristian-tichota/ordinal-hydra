@@ -25,7 +25,7 @@ import { journalDialog } from "./pages/journal";
 import { collapsePage } from "./pages/collapse";
 import { markupPage } from "./pages/markup";
 import { optionsPage } from "./pages/options";
-import { oraclePage, replaysPage } from "./pages/oracle";
+import { oraclePage, replaysPage, upgradesPage } from "./pages/oracle";
 import { playgroundPage } from "./pages/playground";
 import { puzzlesPage } from "./pages/puzzles";
 import { treePage } from "./pages/tree";
@@ -70,11 +70,11 @@ export function buildUi(game: Game): Ui {
   let lastStation: -1 | OracleStation = -1;
   const oracleViews = h("div", "oracle-views");
   oracleViews.setAttribute("role", "group");
-  oracleViews.setAttribute("aria-label", "Oracle stage camera");
+  oracleViews.setAttribute("aria-label", "ITTM stage camera");
   oracleViews.hidden = true;
   const viewSpecs: readonly { station: OracleStation; cls: string; icon: string; label: string; hint: string }[] = [
-    { station: 1, cls: "oracle", icon: TAB_ICON.oracle, label: "Oracle", hint: "Oracle Machine (←)" },
-    { station: 2, cls: "both", icon: ORACLE_BOTH_ICON, label: "Both", hint: "Oracle + Hydra" },
+    { station: 1, cls: "oracle", icon: TAB_ICON.oracle, label: "ITTM", hint: "ITTM (←)" },
+    { station: 2, cls: "both", icon: ORACLE_BOTH_ICON, label: "Both", hint: "ITTM + Hydra" },
     { station: 0, cls: "hydra", icon: TAB_ICON.markup, label: "Hydra", hint: "Hydra (→)" },
   ];
   const viewButtons = viewSpecs.map((spec) => {
@@ -137,7 +137,8 @@ export function buildUi(game: Game): Ui {
   tabs.add("challenges", { name: "Challenges", visible: (s) => challengesUnlocked(s) && !inVerse(s) && !inOracle(s), page: challengesPage(game, confirm, tabs), icon: TAB_ICON.challenges });
   tabs.add("collapse", { name: "Collapse", visible: (s) => s.collapse.unlocked && !inOracle(s), page: collapse, icon: TAB_ICON.collapse });
   tabs.add("verse", { name: "Incrementyverse", visible: inVerse, page: versePage(game, confirm, tabs), icon: TAB_ICON.verse });
-  tabs.add("oracle", { name: "Oracle", visible: (s) => s.oracle.active, page: oraclePage(game, confirm), icon: TAB_ICON.oracle });
+  tabs.add("oracle", { name: "ITTM", visible: (s) => s.oracle.active, page: oraclePage(game, confirm), icon: TAB_ICON.oracle });
+  tabs.add("upgrades", { name: "Upgrades", visible: (s) => s.oracle.active && s.oracle.limit, page: upgradesPage(game, confirm), icon: TAB_ICON.boosters });
   tabs.add("machine", { name: "Replays", visible: (s) => s.oracle.active && s.oracle.limit, page: replaysPage(game, confirm), icon: TAB_ICON.challenges });
   tabs.add("arena", { name: "Arena", visible: opened, page: arenaPage(game, tabs), icon: TAB_ICON.arena, divide: true });
   tabs.add("puzzles", { name: "Puzzles", visible: opened, page: puzzlesPage(game, tabs), icon: TAB_ICON.puzzles });

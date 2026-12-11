@@ -2,7 +2,7 @@ import Decimal from "break_eternity.js";
 import { BASELESS, COLLAPSE, CORE, INCREMENTY_UPGRADES, KEY_ALEPHS, KEY_UPGRADES, OMEGA, PRESETS, PRESET_UPGRADES, UPGRADES } from "../config";
 import { hasPerk } from "./arena";
 import { noteBoost, noteCleared, noteCollapse, noteRun } from "./cleared";
-import { NINE, austere, challengesUnlocked, incrementyExtended, incrementyUnlocked, autoCost, base, boostBulk, boosters, canMarkup, cardinalGain, challengeGoal, completionSum, factorCost, baselessLevel, boostMult, hadFunction, has, hasAleph, inAnyChal, inChal, inVerse, omegaComp, ordCap, psiMode, upgradeCost, incrementyCost, incrementyMult, manifoldGoal, markupGain, milestone, ordPoints, shiftAllowed, shiftCost, subBase, totalBoosters } from "./rules";
+import { NINE, austere, challengesUnlocked, incrementyExtended, incrementyUnlocked, autoCost, base, boostBulk, boosters, canMarkup, cardinalGain, challengeGoal, completionSum, factorCost, baselessLevel, boostMult, hadFunction, has, hasAleph, inAnyChal, inChal, inVerse, omegaComp, ordCap, psiMode, upgradeCost, incrementyCost, incrementyMult, manifoldGoal, markupGain, milestone, ordPoints, readBase, shiftAllowed, shiftCost, subBase, totalBoosters } from "./rules";
 import type { State } from "./state";
 
 const MAX_ROUNDS = 1000;
@@ -143,7 +143,7 @@ export function restartCollapse(s: State): boolean {
 
 export function markup(s: State, reset = false): boolean {
   if (!canMarkup(s)) return false;
-  const pending = ordPoints(s.ord, base(s), s.over, subBase(s));
+  const pending = ordPoints(s.ord, base(s), s.over, subBase(s), readBase(s));
   const psi = pending >= CORE.overflowOp && !inChal(s, 1);
   if (pending >= CORE.overflowOp) {
     s.op = Math.max(s.op, pending);

@@ -1,8 +1,4 @@
-import { INSTRUCTIONS, ORACLE, type PerkId, type Style } from "../config";
-import { type X, cmp } from "../math/extended";
-import { onTape } from "../math/tape";
-import { baseLabels, restartRun } from "./oracle/run";
-import type { State } from "./state";
+import { ORACLE, type PerkId, type Style } from "../config";
 
 const ARENA_REWORK = 8;
 const PERK_SWITCHES: Readonly<Record<string, PerkId>> = { perkAutoMarkup: "autoMarkup", perkAutoShift: "autoShift", perkSmartMax: "smartMax" };
@@ -57,69 +53,19 @@ function restartArena(raw: unknown): void {
   }
 }
 
-/** Restarts an Oracle machine saved before ring dials at Ω₃. */
+/** Restarts the ITTM stage of a save under other rules at Ω₃. */
 function restartOracle(raw: unknown): void {
   const obj = raw as { oracle?: Record<string, unknown> } | null;
   const o = obj?.oracle;
-  if (!o || typeof o !== "object" || (Array.isArray(o["labels"]) && (o["labels"] as unknown[]).every(Array.isArray))) return;
-  obj.oracle = { active: o["active"] === true };
+  if (o && typeof o === "object" && o["rules"] !== ORACLE.rules) obj.oracle = { active: o["active"] === true };
 }
 
-function isTerm(t: unknown): t is X {
-  return Array.isArray(t) && t.every((p) => p !== null && typeof p === "object" && isTerm((p as { l?: unknown }).l) && isTerm((p as { a?: unknown }).a));
-}
-
-const count = (v: unknown, max: number): number => Math.min(max, Math.max(0, Math.floor(Number(v)) || 0));
-
-/** Moves an older save to the current rules; true when its run sat in a removed Challenge or halted. */
-function settleRules(o: Record<string, unknown>): boolean {
-  if (Array.isArray(o["program"])) o["program"] = INSTRUCTIONS.map((col, i) => count((o["program"] as unknown[])[i], col.length));
-  const left = count(o["challenge"], Infinity) > 0 || count(o["halted"], Infinity) > 0;
-  if (Number.isInteger(o["ownTape"])) o["tape"] = o["ownTape"];
-  o["rules"] = ORACLE.rules;
-  return left;
-}
-
-/** True when a post-Limit run cannot go on: rings, α, or tape off shape. */
-function runBroken(o: Record<string, unknown>): boolean {
-  const s = Number(o["tape"]);
-  const alpha = o["alpha"];
-  const labels = o["labels"];
-  const run = baseLabels();
-  const ringsOk = Array.isArray(labels) && labels.length === run.length && labels.every((l: unknown, i) => isTerm(l) && cmp(l, run[i]) === 0);
-  const tapeOk = Number.isInteger(s) && s >= ORACLE.tapeStart && s <= ORACLE.endTape;
-  return !("closed" in o) || !tapeOk || !ringsOk || !isTerm(alpha) || !onTape(s, alpha);
-}
-
-/** Settles an older Oracle save; true when its post-Limit run must restart. */
-function settleOracle(raw: unknown): boolean {
-  const o = (raw as { oracle?: Record<string, unknown> } | null)?.oracle;
-  if (!o || typeof o !== "object") return false;
-  const left = settleRules(o);
-  if (o["limit"] !== true) return false;
-  if (o["closed"] === true) {
-    o["alpha"] = ORACLE.closedLabel;
-    o["tape"] = ORACLE.endTape;
-    return false;
-  }
-  return left || runBroken(o);
-}
-
-/** Restarts the merged post-Limit run through the game's own restart when migration asked for it. */
-export function restartMigrated(s: State, restart: boolean): void {
-  const o = s.oracle;
-  if (!restart || !o.limit || o.closed) return;
-  restartRun(o);
-}
-
-/** Rewrites an older save before merging; true when the Oracle run must restart. */
-export function migrate(raw: unknown): boolean {
+/** Rewrites an older save before merging. */
+export function migrate(raw: unknown): void {
   restartOracle(raw);
-  const restart = settleOracle(raw);
   moveSandals(raw);
   restartArena(raw);
   movePerkSwitches(raw);
   renameOpponents(raw);
   movePuzzles(raw);
-  return restart;
 }

@@ -40,46 +40,19 @@ export const ORACLE = {
   limitSpeed: 0.6,
   freqMult: 1.5,
   limitMult: 1.35,
-  limitMultW2: 1.55,
   freqCost: 5,
   tutorialGrowth: 2.5,
   limitGrowth: 2,
-  limitGrowthW4: 1.6,
   limitStates: 4,
   cycleRing: 3,
-  rules: 8,
+  rules: 9,
   cap: 1e300,
 } as const;
 
-export const COLUMNS = ["Write", "Move", "Query", "Replay"] as const;
-
-export interface Instruction {
-  readonly name: string;
-  readonly text: string;
-}
-
-export const INSTRUCTION_COSTS: readonly number[] = [1, 2, 4, 8];
-
-export const INSTRUCTIONS: readonly (readonly Instruction[])[] = [
-  [
-    { name: "W1", text: "Cycles ×5" },
-    { name: "W2", text: "Frequency ×1.35 → ×1.55" },
-    { name: "W3", text: "Cycles × rings²" },
-    { name: "W4", text: "Frequency costs ×2 → ×1.6" },
-  ],
-  [
-    { name: "M1", text: "Ω₁ carries move 2 entries" },
-    { name: "M2", text: "Ω₁ tape 1 cell" },
-    { name: "M3", text: "Inner tapes +1 cell" },
-    { name: "M4", text: "Every carry moves ×2" },
-  ],
-  [
-    { name: "Q1", text: "Halts +1 State" },
-    { name: "Q2", text: "Top tape 2 cells" },
-    { name: "Q3", text: "Halts +2 States" },
-    { name: "Q4", text: "Runs start at Ω_ψ(Ω)" },
-  ],
-  [{ name: "R1", text: "Replay exponents stay in base 3" }],
+/** Upgrades bought with States; each changes one rule of the replays. */
+export const ORACLE_UPGRADES: readonly { readonly text: string; readonly cost: number }[] = [
+  { text: "Replay exponents stay in base 3", cost: 1 },
+  { text: "Replay Markup reads ω as 10 + Factor Shifts", cost: 2 },
 ];
 
 /** A replay: a segment of the main game with one rule changed; completions speed up Ω₁. */
@@ -95,15 +68,14 @@ export interface Replay {
 export const REPLAYS: readonly Replay[] = [
   {
     name: "Base 3",
-    rule: "Start at base 3. Each Factor Shift raises the base by 1 and multiplies Markup OP by 1,000.",
-    goals: [1e111, 1e116, 1e120],
+    rule: "Start at base 3. Each Factor Shift raises the base by 1.",
+    goals: [1e130, 1e200, 1e250],
     speed: [2, 3, 5],
   },
 ];
 
-/** Replay rule numbers: start base, Factor Shift costs, and the Markup OP factor per Factor Shift. */
+/** Replay rule numbers: start base and Factor Shift costs. */
 export const REPLAY_RULES = {
   startBase: 3,
-  shiftOp: 1000,
   shiftCosts: [10, 100, 1e4, 1e7, 1e11, 1e16, 1e22],
 } as const;
