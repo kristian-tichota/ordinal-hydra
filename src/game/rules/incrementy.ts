@@ -46,6 +46,11 @@ export function dynamicRise(s: State): number {
   return dynamicPower(s) === 1 ? 1000 * CORE.dynamicPerMs * dynamicSpeed(s) * manifoldEffect(s) : NaN;
 }
 
+/** Returns the unsquared Dynamic Factor's drop per game second in Challenges 6 and 7, else 0. */
+export function dynamicDrain(s: State): number {
+  return inChal(s, 6) ? (1000 * CORE.dynamicDrainPerMs) / (has(s, 14) ? CORE.dynamicDrainSlow : 1) : 0;
+}
+
 export function rawDynamicCap(s: State): number {
   return CORE.dynamicCap * darkManifoldEffect(s) * (hasAleph(s, 6) ? s.collapse.mult[1] : 1);
 }
@@ -84,6 +89,11 @@ function eightIncrementyCurve(s: State): number {
   const n = s.completions[7];
   if (n <= 3 || inChal(s, 8)) return 0;
   return Math.min(0.5 * n, 0.25 + 0.25 * n, 0.625 + 0.125 * n, 1.0625 + 0.0625 * n, 1.53125 + 0.03125 * n) - 1;
+}
+
+/** Returns Challenge 8's factor on Incrementy, which applies from Sluggish Milestone 1.5. */
+export function eightIncrementyMult(s: State): number {
+  return Math.pow(dynamicCap(s), eightIncrementyCurve(s));
 }
 
 /** Returns log10 of Incrementy gained per second, or -Infinity. */

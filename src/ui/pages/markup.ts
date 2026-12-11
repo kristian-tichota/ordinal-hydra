@@ -1,5 +1,5 @@
 import { CORE, ROUTE, ROUTES } from "../../config";
-import { autoCost, dynamicCap, dynamicRise, dynamicValue, factorCost, factorLevelMult, factorMult, inChal, mutualBoost, psiDriftRate, quadrupler, shiftAllowed, shiftCost, tier1Mult, treeTierMult } from "../../game/rules";
+import { autoCost, dynamicCap, dynamicDrain, dynamicRise, dynamicValue, factorCost, factorLevelMult, factorMult, inChal, mutualBoost, psiDriftRate, quadrupler, shiftAllowed, shiftCost, tier1Mult, treeTierMult } from "../../game/rules";
 import { darkUnlocked } from "../../game/singularity";
 import type { State } from "../../game/state";
 import { numText } from "../../math/magnitude";
@@ -22,15 +22,18 @@ const shiftPriceHtml = (cost: number): string => (Number.isFinite(cost) ? opCost
 const levelHtml = (x: number): string => `<b>${times(x)}</b>`;
 const quadText = (x: number): string => `Quadrupler ${times(x)}`;
 const dynamicText = (s: State): string => `Dynamic Factor ${times(dynamicValue(s), 3)}, cap ${times(dynamicCap(s), 3)}`;
-const riseText = (x: number): string => `${Number.isNaN(x) ? "Rises" : `Rises ${x < 1e3 ? x.toFixed(3) : numText(x)} per second`} to its cap. Resets on Markup.`;
+const perSecond = (x: number): string => `${x < 1e3 ? x.toFixed(3) : numText(x)} per second`;
+const riseText = (rise: number, drain: number): string =>
+  `${Number.isNaN(rise) ? "Rises" : `Rises ${perSecond(rise)}`} to its cap.${drain > 0 ? ` Drops ${perSecond(drain)}.` : ""} Resets on Markup.`;
 const tierText = (x: number): string => `${ROUTES[ROUTE.dilation].leaves[2].name} ${times(x, 2)}`;
 const driftHtml = (x: number): string => `${x.toFixed(2)}/s until Tier 2`;
+const SHIFT_RULE = "Each Factor Shift adds a Factor and lowers the base by 1.";
 
 /** Creates the Factors view: Tier 1 autoclickers, Factors, and Factor Shift. */
 function factorsView(game: Game): View {
   const root = h("div");
-  const maxAll = button("Max All", () => game.maxAll(), "small primary", hint("maxAll"));
-  const tier1 = section(root, "Tier 1", maxAll);
+  const maxAutos = button("Max All", () => game.maxAutos(), "small primary", hint("maxAll"));
+  const tier1 = section(root, "Tier 1", maxAutos);
   const autoSpecs = [
     { key: "succAuto", other: "limAuto", name: "Successor", act: () => game.buySucc() },
     { key: "limAuto", other: "succAuto", name: "Maximize", act: () => game.buyLim() },
@@ -41,17 +44,19 @@ function factorsView(game: Game): View {
     return { key, other, buy, owned, speed };
   });
   const psiRow = faint(line(tier1.box, "Markup"));
-  const factors = section(root, "Factors");
+  const maxFactors = button("Max All", () => game.maxFactors(), "small primary", hint("maxAll"));
+  const factors = section(root, "Factors", maxFactors);
   const rows = CORE.factorMax.map((_, i) => {
     const buy = button("", () => game.buyFactor(i));
     return { buy, row: line(factors.box, `Factor ${i + 1}`, buy) };
   });
-  const [quadTag, dynamicTag, tierTag] = tags(factors.box, 3);
+  const [quadTag, dynamicTag, tierTag] = tags(root, 3);
   const extras = quadTag.parentElement!;
   const shiftBox = h("div", "sec");
   root.append(shiftBox);
   const shiftButton = button("", () => game.shift(), "gold", hint("shift"));
   const shift = line(shiftBox, "Factor Shift", shiftButton);
+  shift.el.title = SHIFT_RULE;
   resetBy(tier1.box, RESET.shift);
   resetBy(factors.box, RESET.shift);
   resetBy(shiftBox, RESET.boost);
@@ -87,18 +92,22 @@ function factorsView(game: Game): View {
       setClass(buy, "maxed", !Number.isFinite(cost));
       setOff(buy, s.op < cost || inChal(s, 2));
     }
-    const quad = quadrupler(s);
-    setShown(quadTag, quad > 1);
-    setHtmlOf(quadTag, quad, quadText);
+    setOff(maxFactors, rows.every((r) => r.row.el.hidden || r.buy.disabled));
+  };
+
+  const updateTags = (s: State): void => {
+    const quad = s.boostUnlocked || s.shifts === 7;
+    setShown(quadTag, quad);
+    setHtmlOf(quadTag, quadrupler(s), quadText);
     setShown(dynamicTag, s.dynamicUnlocked);
     if (s.dynamicUnlocked) {
       setHtml(dynamicTag, dynamicText(s));
-      setTitle(dynamicTag, riseText(dynamicRise(s)));
+      setTitle(dynamicTag, riseText(dynamicRise(s), dynamicDrain(s)));
     }
     const tiers = treeTierMult(s) > 1;
     setShown(tierTag, tiers);
     setHtmlOf(tierTag, treeTierMult(s), tierText);
-    setShown(extras, quad > 1 || s.dynamicUnlocked || tiers);
+    setShown(extras, quad || s.dynamicUnlocked || tiers);
   };
 
   const updateShift = (s: State): void => {
@@ -115,8 +124,9 @@ function factorsView(game: Game): View {
     update: (s) => {
       updateTier1(s);
       updateFactors(s);
+      updateTags(s);
       updateShift(s);
-      setOff(maxAll, autos.every((a) => a.buy.disabled) && rows.every((r) => r.row.el.hidden || r.buy.disabled));
+      setOff(maxAutos, autos.every((a) => a.buy.disabled));
     },
   };
 }

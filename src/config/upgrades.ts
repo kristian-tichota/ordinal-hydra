@@ -35,7 +35,7 @@ export const UPGRADES: readonly UpgradeSpec[] = [
   { cost: 16, text: "Factors +3 free levels" },
   { cost: 108, text: "Extend Incrementy", free: true, completions: 7 },
   { cost: 53, text: "Dynamic Factor² in odd Challenges" },
-  { cost: 74, text: "Dynamic Factor drain ÷1e299" },
+  { cost: 74, text: "Dynamic Factor drop 1e300/s → 10/s" },
   { cost: 66, text: "Markup OP ×666,666 below base 6" },
   { cost: 324, text: "Collapse", free: true, completions: 22 },
   { cost: Infinity, text: "Challenges past 3 completions", locked: true },
@@ -56,17 +56,17 @@ export const PRESET_UPGRADES: ReadonlySet<number> = new Set(UPGRADES.flatMap((sp
 
 export const CHALLENGES: readonly { rule: string; reward: string }[] = [
   { rule: "1 autoclicker each at 1e6 OP · passive OP ×125 with OP ×5", reward: "Factor 1" },
-  { rule: "No Factors · no Challenge 1 reward", reward: "Factor 2" },
+  { rule: "Factors cannot be bought · no Challenge 1 reward", reward: "Factor 2" },
   { rule: "Base +5 · free Factor levels ×2", reward: "Factor 3" },
   { rule: "Factor Shifts keep the base", reward: "Factor 4" },
   { rule: "At most 2 Factor Shifts", reward: "Factor 5" },
   {
-    rule: "Dynamic Factor drains fast · Markup keeps no OP · no Booster upgrades · 1,000 Successor clicks per Markup · no Quadrupler",
+    rule: "Dynamic Factor drops 1e300/s · Markup keeps no OP · no Booster upgrades · 1,000 Successor clicks per Markup · no Quadrupler",
     reward: "Factor 6",
   },
   { rule: "Challenges 1–6 at once · Challenge 6 completions multiply Markup OP", reward: "Factor 7" },
   {
-    rule: "Challenge 6 without its drain · Booster upgrades refunded except autobuyers · rising decrementy divides Tier 1 · no Challenge rewards · Challenge 7 completions multiply OP · ordinal ≤ ω^(ω3)",
+    rule: "Challenge 6 without its drop · Booster upgrades refunded except autobuyers · unlock upgrades can be bought · rising decrementy divides Tier 1 · no Challenge rewards · Challenge 7 completions multiply OP · ordinal ≤ ω^(ω3)",
     reward: "Dynamic Factor cap",
   },
 ];

@@ -99,6 +99,11 @@ export function markupMult(s: State): number {
   );
 }
 
+/** True for OP at the cap of the base, from 1e257 below the ψ overflow. */
+export function opCapped(op: number): boolean {
+  return op >= CORE.opCapFrom && op < CORE.overflowOp;
+}
+
 export function markupGain(s: State): number {
   const b = base(s);
   const pending = ordPoints(s.ord, b, s.over, subBase(s, b), readBase(s));

@@ -1,7 +1,7 @@
 import { CLOCK_BASE, CORE, REPLAYS, ROOT, ROUTES } from "../config";
 import { canComplete } from "../game/actions";
 import { applesEarned, hasPerk, laurels, laurelsEarned } from "../game/arena";
-import { base, canMarkup, clockLifted, clockSpeed, inChal, inOracle, inVerse, markupGain, markupMult, ordCap, psiStepRate, rootClock, routeClocks, tier2Owned } from "../game/rules";
+import { base, canMarkup, clockLifted, clockSpeed, inChal, inOracle, inVerse, markupGain, markupMult, ordCap, psiStepRate, rootClock, routeClocks, tier2Owned, opCapped } from "../game/rules";
 import { oracleTerm as oracleTermOf, replayGoal } from "../game/oracle";
 import { html as xhtml } from "../math/extended";
 import type { State } from "../game/state";
@@ -12,7 +12,7 @@ import { numText } from "../math/magnitude";
 import { toHtml } from "../math/ordinal";
 import { reducedMotion } from "../view/anim";
 import { h, holdWidth, put, replay, setClass, setHtml, setHtmlOf, setShown, setText, setTitle } from "./dom";
-import { DECREMENTY_HINT, ICON, appleCost, challengeName, challengeSvg, checkHtml, decrementyText, duration, fmt, laurelCost, lemmaCost, omegaChallengeSvg, shortHtml, speedHtml, times } from "./format";
+import { DECREMENTY_HINT, ICON, appleCost, challengeName, challengeSvg, checkHtml, decrementyText, duration, fmt, laurelCost, lemmaCost, omegaChallengeSvg, opCapText, shortHtml, speedHtml, times } from "./format";
 import { MET_HINT, type Shown, begun, counterHtml, eta, nextGoal, progress, slowCounter, targetHtml } from "./status";
 import { LOOP_TAGS, type Steady } from "./steady";
 import { TAB } from "./tabs";
@@ -42,7 +42,7 @@ const CAP_HINT = "Ordinal at its cap: BHO × Singularity level";
 const COUNT_HINTS = ["Counter at which this hydra dies, starting from the base", "Root heads cut when every cut regrows as many copies as the base"];
 
 const challengeChipHtml = (c: number): string => `${challengeSvg(c)}${challengeName(c)}`;
-const opChipHtml = (op: number): string => `${ICON.op}${fmt(op)} OP`;
+const opChipHtml = (op: number): string => `${ICON.op}${fmt(op)} OP${opCapped(op) ? " cap" : ""}`;
 const decrementyChipHtml = (exponent: number): string => `${ICON.decrementy}${decrementyText(exponent)} decrementy`;
 const BOUNCE = 1.05;
 const verseChipHtml = (x: OmegaNum): string => ICON.incrementy + fmt(x);
@@ -390,6 +390,7 @@ export function buildHud(open: (tab: number) => void, replayCard: () => void): H
         slow = slowCounter(s);
         hardy.update(s, shown);
         setHtmlOf(opChip, s.op, opChipHtml);
+        setTitle(opChip, opCapped(s.op) ? opCapText(base(s)) : "");
         holdWidth(opChip, loop.looping && !opChip.hidden);
       }
       hardy.updateRate(s, shown, loop, now);

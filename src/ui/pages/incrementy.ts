@@ -1,10 +1,12 @@
+import type Decimal from "break_eternity.js";
 import { INCREMENTY_UPGRADES } from "../../config";
 import { canManifold, incrementyAvailable } from "../../game/actions";
 import { incrementyCost, incrementyExtended, incrementyMult, incrementyRate, manifoldEffect, manifoldGoal } from "../../game/rules";
 import type { State } from "../../game/state";
+import { PSI_START, psiHtml } from "../../math/psi";
 import type { Game } from "../contract";
 import { button, h, setHtmlOf, setOff, setShown } from "../dom";
-import { ICON, boldHtml, fmt, gainHtml, incrementyCost as priceHtml, liveTimesHtml, timesHtml } from "../format";
+import { ICON, fmt, gainHtml, incrementyCost as priceHtml, liveTimesHtml, timesHtml } from "../format";
 import { hint } from "../keys";
 import { type View, amountRate, glyphed, grid, line, setLevel, setUpgrade, tags, upgrade } from "../kit";
 
@@ -13,6 +15,8 @@ const BASIC_UPGRADES = 3;
 const multText = (x: number): string => `Tier 2 ${liveTimesHtml(x)}`;
 const effectText = (x: number): string => `Dynamic Factor and cap ${liveTimesHtml(x)}`;
 const goalHtml = (x: number): string => `≥ Tier 2 ${timesHtml(x)}`;
+const rateHtml = (x: Decimal): string => (x.sign > 0 ? gainHtml(x) : `${gainHtml(x)} below ${psiHtml(PSI_START)}`);
+const singHtml = (m: number): string => (m > 0 ? `−${fmt(m)} in the Singularity` : `+${fmt(-m)} from the Singularity`);
 
 /** Creates the Incrementy view: amount, its upgrades, and Manifolds. */
 export function incrementyView(game: Game): View {
@@ -25,7 +29,7 @@ export function incrementyView(game: Game): View {
   const manifoldBox = h("div", "sec");
   root.append(manifoldBox);
   const manifoldButton = button("", () => game.manifold(), "gold");
-  const manifolds = glyphed(line(manifoldBox, "Manifolds", manifoldButton), ICON.manifolds);
+  const [manifolds, inSingularity] = amountRate(glyphed(line(manifoldBox, "Manifolds", manifoldButton), ICON.manifolds));
   const [effectTag] = tags(manifoldBox, 1);
 
   const updateCells = (s: State): boolean => {
@@ -48,11 +52,13 @@ export function incrementyView(game: Game): View {
     root,
     update: (s) => {
       setHtmlOf(amount, s.incrementy, fmt);
-      setHtmlOf(rate, incrementyRate(s), gainHtml);
+      setHtmlOf(rate, incrementyRate(s), rateHtml);
       setHtmlOf(multTag, incrementyMult(s), multText);
       setOff(maxAll, !updateCells(s));
       setShown(manifoldBox, incrementyExtended(s));
-      setHtmlOf(manifolds.value, s.manifolds, boldHtml);
+      setHtmlOf(manifolds, s.manifolds, fmt);
+      setShown(inSingularity, s.sing.m !== 0);
+      if (s.sing.m !== 0) setHtmlOf(inSingularity, s.sing.m, singHtml);
       setHtmlOf(effectTag, manifoldEffect(s), effectText);
       setHtmlOf(manifoldButton, manifoldGoal(s), goalHtml);
       setOff(manifoldButton, !canManifold(s));
