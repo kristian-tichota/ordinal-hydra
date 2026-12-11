@@ -119,6 +119,8 @@ export class StoryPlayer {
   private cuts = 0;
   /** Whether the awaited click grows the next held copy. */
   private growing = false;
+  /** Whether regrowth keeps up with the running automatic cuts. */
+  private grown = false;
   private readonly battleCount: HTMLElement | null;
 
   private readonly sound: HTMLButtonElement;
@@ -291,6 +293,7 @@ export class StoryPlayer {
         this.gap = Math.max(STORY_LOOK.cutMin, this.gap * STORY_LOOK.cutRatio);
         this.timer += this.gap;
       }
+      this.stage.keepUp(this.grown && this.cutsLeft > 0 ? this.gap : 0);
       this.refresh();
       if (this.cutsLeft > 0) return;
       this.wait = IDLE;
@@ -398,6 +401,7 @@ export class StoryPlayer {
         case "cut":
           this.cutsLeft = b.times;
           this.gap = this.timer = STORY_LOOK.cutFirst;
+          this.grown = b.grown === true;
           this.wait = CUTS;
           break;
         case "wait":

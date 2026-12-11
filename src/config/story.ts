@@ -31,7 +31,7 @@ export type Beat =
   | { readonly kind: "ordinal"; readonly on: boolean }
   | { readonly kind: "count"; readonly on: boolean }
   | { readonly kind: "highlight"; readonly leaf: number | null; readonly stage: HighlightStage }
-  | { readonly kind: "cut"; readonly times: number }
+  | { readonly kind: "cut"; readonly times: number; readonly grown?: boolean }
   | { readonly kind: "grow"; readonly copies: number | null }
   | { readonly kind: "fall" }
   | { readonly kind: "wait"; readonly until: "click" | "cut"; readonly aim: Aim; readonly hold?: number }
@@ -81,6 +81,9 @@ export const STORY_LOOK = {
   cutMin: 0.14,
   /** Speed of the hydra's growth and of a battle against the game's. */
   pace: 0.5,
+  /** Growth speed of new heads times seconds per cut during `[cut n grown]`, and the rate per second at which that speed eases. */
+  grownPace: 0.65,
+  paceEase: 6,
   /** Reveal rate in characters per second, fade seconds, and stops after sentences and clauses. */
   typeRate: 60,
   typeFade: 0.2,
@@ -246,7 +249,8 @@ function directive(body: string, line: number): Beat {
     case "fall":
       return { kind: "fall" };
     case "cut":
-      return { kind: "cut", times: a === undefined ? 1 : Math.floor(number(a, line, 1)) };
+      if (b !== undefined && b !== "grown") fail(line, `unknown cut option "${b}"`);
+      return { kind: "cut", times: a === undefined ? 1 : Math.floor(number(a, line, 1)), ...(b === "grown" ? { grown: true } : {}) };
     case "grow":
       return { kind: "grow", copies: a === undefined ? null : Math.floor(number(a, line, 1)) };
     case "wait":
