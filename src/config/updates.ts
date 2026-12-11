@@ -1,6 +1,15 @@
 /** Released versions, newest first, each with its date and short notes. */
 export const UPDATES: readonly { readonly version: string; readonly date: string; readonly notes: readonly string[] }[] = [
   {
+    version: "0.9",
+    date: "11 Dec 2026",
+    notes: [
+      "Show fast Factor Boost loops as the Boosters glyph rising in the body",
+      "Show fast Collapse loops as a spiral turning inward in the body",
+      "Dim controls that each fast loop reset clears, and name that reset on hover",
+    ],
+  },
+  {
     version: "0.8",
     date: "10 Dec 2026",
     notes: [
@@ -8,8 +17,6 @@ export const UPDATES: readonly { readonly version: string; readonly date: string
       "Hold each run's peak in the panel and header while fast loops cycle",
       "Show Collapses or Factor Boosts per second beside the ordinal",
       "Show the new loop peak at once after player changes",
-      "Dim the controls that each fast loop reset clears",
-      "Show fast Factor Boost and Collapse loops in the hydra's body",
       "Settle the hydra on one picture after automation switches",
       "Drop a held loop peak once the loop peaks clearly lower",
       "Keep Max All and Markup rows in place in the Automation menu",
