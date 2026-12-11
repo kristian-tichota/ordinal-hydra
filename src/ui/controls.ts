@@ -1,11 +1,11 @@
 import { CORE } from "../config";
 import { canMaximize } from "../game/actions";
-import { austere, canMarkup, inChal, inVerse, markupGain, markupNumber, ordCap, ordPoints, psiMode, psiStepRate } from "../game/rules";
+import { austere, base, canMarkup, inChal, inVerse, markupGain, markupNumber, opCapped, ordCap, ordPoints, psiMode, psiStepRate } from "../game/rules";
 import type { State } from "../game/state";
 import { PSI_START, PSI_UNIT, psiHtml } from "../math/psi";
 import type { Game } from "./contract";
-import { button, h, put, setHtml, setHtmlOf, setOff, setShown } from "./dom";
-import { fmt, psiOpHtml } from "./format";
+import { button, h, put, setHtml, setHtmlOf, setOff, setShown, setTitle } from "./dom";
+import { fmt, opCapText, psiOpHtml } from "./format";
 import { hint } from "./keys";
 import { resetBy } from "./steady";
 import { RESET } from "../game/tree";
@@ -18,7 +18,7 @@ export interface Controls {
   update(s: State): void;
 }
 
-const gainHtml = (key: number): string => (key < 0 ? fmt(-key) : `+${fmt(key)}<span class="unit"> OP</span>`);
+const gainHtml = (key: number): string => (key < 0 ? fmt(-key) : `+${fmt(key)}<span class="unit"> OP</span>${opCapped(key) ? " cap" : ""}`);
 
 function pendingGain(s: State): number {
   const gain = Math.min(markupGain(s), ordCap(s));
@@ -85,6 +85,7 @@ export function buildControls(game: Game): Controls {
       markup.dataset["mood"] = diag ? "grow" : "dread";
       if (can && diag) {
         lastKey = NaN;
+        setTitle(gain, "");
         const auto = psiStepRate(s) >= MANUAL_STEPS;
         if (s.ord !== diagOrd || cap !== diagCap || s.op !== diagOp || auto !== diagAuto) {
           diagOrd = s.ord;
@@ -100,6 +101,7 @@ export function buildControls(game: Game): Controls {
           lastKey = key;
           setHtml(gain, gainHtml(key));
         }
+        setTitle(gain, opCapped(key) ? opCapText(base(s)) : "");
       }
     },
   };

@@ -10,6 +10,7 @@ export const CORE = {
   challengeAutoCost: 1e6,
   overflowOp: 1e265,
   opCap: 1e258,
+  opCapFrom: 1e257,
   epsilonOrd: 3 ** 27,
   psiModeOrd: 1e260,
   psiDriftDivisor: 6,

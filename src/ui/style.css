@@ -1172,6 +1172,10 @@ button.menu[aria-expanded="true"] {
   box-shadow: none;
 }
 
+.up.vacant {
+  visibility: hidden;
+}
+
 .card {
   background: var(--panel);
   border: 1px solid var(--line);

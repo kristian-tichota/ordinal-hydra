@@ -60,6 +60,8 @@ export function slowCounter(s: State): boolean {
   return s.settings.slowCounter && slowCounterOpen(s);
 }
 
+/** Terms of the header ordinal below the ψ scale, Ordinal Markup's default. */
+const HEADER_TERMS = 5;
 const eqHtml = (count: string): string => ` <span class="eq">= ${count}</span>`;
 const slowEq = (g: Decimal | null): string => (g && g.isFinite() ? eqHtml(bigText(g, true)) : "");
 
@@ -97,7 +99,7 @@ export function counterHtml(s: State, shown: Shown): [string, string] {
     const count = strengthHtml(hardy(ordinal, new Decimal(b)));
     if (count !== `H<sub>${toHtml(ordinal, 2)}</sub>(${b})`) eq = eqHtml(count);
   }
-  return [`${f}<sub>${toHtml(ordinal, 4)}</sub>(${b})${eq}`, `${f}<sub>${toHtml(ordinal, 2, 2)}</sub>(${b})${eq}`];
+  return [`${f}<sub>${toHtml(ordinal, HEADER_TERMS)}</sub>(${b})${eq}`, `${f}<sub>${toHtml(ordinal, 2, 2)}</sub>(${b})${eq}`];
 }
 
 /** Returns log-scale progress toward cost in [0, 1] from start, counting pending Markup OP. */

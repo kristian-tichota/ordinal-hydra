@@ -200,6 +200,9 @@ export function rewardHtml(laurels: number, apples: number): string {
 }
 
 export const challengeName = (c: number): string => `Challenge ${c}`;
+
+/** Names the base whose OP cap is reached, for hovers. */
+export const opCapText = (b: number): string => `OP cap in base ${b}`;
 export const boldHtml = (x: Amount): string => `<b>${fmt(x)}</b>`;
 export const powerHtml = (exponent: number): string => `10<sup>${fmt(exponent)}</sup>`;
 
