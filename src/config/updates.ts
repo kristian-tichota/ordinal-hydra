@@ -7,6 +7,10 @@ export const UPDATES: readonly { readonly version: string; readonly date: string
       "Show fast Factor Boost loops as the Boosters glyph rising in the body",
       "Show fast Collapse loops as a spiral turning inward in the body",
       "Dim controls that each fast loop reset clears, and name that reset on hover",
+      "Show the exact decrementy in the header during Challenge 8",
+      "State the exact effect of the Aleph upgrade for Tier 1 autoclickers",
+      "Count that upgrade in the Successor and Maximize speeds",
+      "Keep the Automation menu full width over a folded panel",
     ],
   },
   {
