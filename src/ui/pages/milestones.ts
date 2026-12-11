@@ -10,7 +10,7 @@ const BEST_EXPONENT_TERMS = 3;
 
 const baseOrdHtml = (x: number): string => toHtml(fromInt(x, BASELESS.base));
 const BASELESS_HINT = `Best ordinal in Challenge 4 at base ${BASELESS.base}. Each milestone also gives Boosters, as Sluggish Milestones do.`;
-const bestHtml = (x: number): string => `${challengeProse("Challenge 4")}${x > 0 ? ` best ${toHtml(fromInt(x, BASELESS.base), 1, BEST_EXPONENT_TERMS)}` : ""}`;
+const bestHtml = (x: number): string => (x > 0 ? `best in ${challengeProse("Challenge 4")} ${toHtml(fromInt(x, BASELESS.base), 1, BEST_EXPONENT_TERMS)}` : `in ${challengeProse("Challenge 4")}`);
 const boostersHtml = (n: number): string => `+${fmt(n)} Booster${n === 1 ? "" : "s"}`;
 
 function boostsName(n: number): string {

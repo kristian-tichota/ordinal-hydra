@@ -13,8 +13,8 @@ import { type View, challengeRow, faint, line, setPicked, setToggle, toggle } fr
 const SECOND_SET = 4;
 const EXACT = 6;
 const compHtml = (n: number): string => `${ICON.check}${n > 0 ? n.toFixed(EXACT) : "0"}`;
-const powerHtml = (x: number): string => `^${x.toFixed(EXACT)}`;
-const REWARD_HTML: readonly ((x: number) => string)[] = [(x) => `${ICON.check}${x}`, (x) => times(x, 2), powerHtml, powerHtml, powerHtml, powerHtml];
+const powerHtml = (x: number): string => `<wbr>=&nbsp;^${x.toFixed(EXACT)}`;
+const REWARD_HTML: readonly ((x: number) => string)[] = [(x) => `<wbr>=&nbsp;${ICON.check}${x}`, (x) => `<wbr>=&nbsp;${times(x, 2)}`, powerHtml, powerHtml, powerHtml, powerHtml];
 
 const totalHtml = (sum: number): string => `<b>${sum.toFixed(2)}</b>${sum > 1 ? '<span class="faint"> × OP and milestone Boosters</span>' : ""}`;
 const omegaName = (n: number): string => `Omega Challenge ${n}`;
