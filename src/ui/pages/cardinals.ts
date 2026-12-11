@@ -13,7 +13,7 @@ const ALEPHS = [
   { name: "ℵ₂", target: "OP", aleph: 5, boosted: "OP · Incrementy" },
 ];
 
-const POWER_HINT = "Power per second from the assigned ℵ. Power also rises by 1 every 3 s, up to 1,200.";
+const POWER_HINT = "The rate comes from the assigned ℵ. Power also rises by 1 every 3 s, up to 1,200.";
 const FIRST_HINT = "The first Cardinal goes to ℵ₁";
 const LONG_RATE = 300;
 
