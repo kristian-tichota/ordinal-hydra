@@ -15,7 +15,7 @@
     "gate": "tsx sim/gate.ts",
     "routes": "tsx sim/routes.ts",
     "checkpoints": "tsx sim/checkpoints.ts",
-    "oracle": "tsx sim/oracle.ts",
+    "replay": "tsx sim/replay.ts",
     "perf": "node scripts/perf.mjs"
   },
   "dependencies": {

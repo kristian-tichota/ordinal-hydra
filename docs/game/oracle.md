@@ -1,38 +1,32 @@
 # Oracle Machine
 
-The Oracle is the post-endgame stage after the Incrementyverse. Its first stage runs from ψ(Ω₃) to ψ(Ω_Ω): the top ring's subscript walks every countable term up to the 10-cell ceiling, then the tape closes into Ω.
+The Oracle is the stage after the Incrementyverse. Its rings write the hydra; after the Limit the top ring's subscript walks a label tape toward ψ(Ω_Ω).
 
 ## Counting
 
-- Ring k carries a dial: every sum of label-k collapses ψ_k(a) within its tape (cells = nodes), ascending (`src/math/dial.ts`). An inner ring also stands on an empty entry (place 0). Inner tapes hold 2 cells, the top tape 3.
-- The hydra is ψ₀ of every ring's entry, outermost first; an inner entry is usable only while ψ₀(top entry + entry) is normal. Only Ω₁ turns by itself (Frequency, bought with Cycles); a ring passing its last entry wraps and moves the ring above.
-- Events run in order (`stepMachine`), so a run gives the same result for any step size, offline included. After the Limit, Ω₁ turns at 0.6 of its tutorial speed, Cycles come from Ω₁ alone, and Frequency gives ×1.35 per level (×1.55 with W2) up to level 3 (5 with W4).
+- Ring k carries a dial: every sum of label-k collapses ψ_k(a) within its tape (cells = nodes), ascending (`src/math/dial.ts`). An inner ring also stands on an empty entry. Inner tapes hold 2 cells, the top tape 3.
+- The hydra is ψ₀ of every ring's entry, outermost first. Only Ω₁ turns by itself (Frequency, bought with Cycles, no level cap); a ring passing its last entry wraps and moves the ring above.
+- Events run in order (`stepMachine`), so a run gives the same result for any step size, offline included. The machine keeps running during replays.
 
 ## Label Tape
 
-- After the Limit the rings are Ω₁, Ω₂, Ω₃ and the top Ω_α. L(s) lists every countable term of at most s cells, ascending (`src/math/tape.ts`): 22 entries at 4 cells, 198 at 6, 2,135 at 8, 25,700 at 10.
-- Each completed top dial writes α's next entry and restarts every dial. The tape length is a run setting up to 4 cells plus one per three completions, never below the last Halt's tape or the longest tape used (`maxTape`); a change restarts the run at ω.
-- Landmarks (`LANDMARKS`): ε₀, ζ₀, Γ₀, Ackermann, SVO, LVO, BHO, TFBO = ψ(Ω_ω), then the ceilings ψ(Ω_ε₀) … to 10 cells.
+- L(s) holds every normal countable term of at most s cells in true order. The machine computes the entry after α on demand (`nextEntry` in `src/math/tape.ts`); no list is stored.
+- Each completed top dial writes α's next entry and restarts every dial. The tape length is a run setting from 4 cells to the end tape (`ORACLE.endTape`); a change restarts the run at ω.
+- Milestones are the named ordinals (`NAMED`) and every tape ceiling ψ(Ω), ψ(Ω_ω), ψ(Ω_ψ(Ω)), … (`milestones`). The Label Tape section shows them as a strip: passed ones filled, the next one outlined.
 
 ## Stages
 
 - Tutorial: Ω₁ to Ω₆ by counting; the Limit folds Ω₄–Ω₆ into Ω_ω, opens the Program, and grants 4 States.
-- A Halt needs a tape ceiling rising with the Halt count and grants States. The Program (Write, Move, Query; four instructions each, bought in column order) costs States; Rewrite returns them and restarts the run.
-- Close: a run that wrote every entry of the 10-cell tape from ω stands on its ceiling; the tape closes, the hydra reads ψ(Ω_Ω), and the stage ends. Only 18 completions open the 10-cell tape.
+- A Halt needs a tape ceiling one cell higher every two Halts and grants States. The Program (Write, Move, Query, Replay) costs States; Rewrite returns them and restarts the run.
+- Close: a run from ω on the end tape that stands on its ceiling closes it; the hydra reads ψ(Ω_Ω) and the stage ends.
 
-## Challenges
+## Replays
 
-Three completions each (`ORACLE_CHALLENGES`); goals are subscripts, Chaitin's Ω's a number of Programs. Rewards add by kind; those marked "outside Challenges" act in plain runs only (Halts, setups, the closing run), and those marked "in Challenges" act inside Challenges only. Late rewards speed the closing run or raise the Challenge Frequency cap instead of granting unused States. A halted run stays halted, its reason shown; a completed Challenge can be entered again and completes nothing. Each rule is a plain machine rule with one live readout.
+- A replay sets the main game aside (a save inside the Oracle state), starts a new main game under one changed rule, and restores the main game on exit or completion. Tree, Arena, and puzzle effects stay out; the clock runs at real time; the screen turns greyscale.
+- Reaching the OP goal completes the replay; each completion multiplies Ω₁'s speed (`REPLAYS`).
 
-| Challenge | Rule (1 · 2 · 3) | Readout | Rewards |
-| --- | --- | --- | --- |
-| Halting Problem | Before each subscript buy an instruction or Frequency level · an instruction · a Frequency level; otherwise the subscript halts the run. Autobuy counts once per batch. Goals TFBO, ε₀, ω^ω+1 | next subscript: allowed / halts | Ω₁ carries +1 outside Challenges · Frequency cap +1 in Challenges · Ω₁ carries +2 outside Challenges |
-| Recursion Theorem | Each subscript adds 1 · 2 · 3 instructions per column, counts wrap past 4 to 0; the machine runs the new build at once; the Program is fixed. Goals ω², ω^ω+1, ω^ω+1 within 34,000 · 53,000 · 53,000 Ω₁ steps (goal label); a run out of steps halts | next subscript: the build it makes · Ω₁ steps left | Halts +1, +2 · Ω₁ carries +1 outside Challenges |
-| Busy Beaver | Run lasts 1,200 · 600 · 900 s, +500 · 120 · 150 s per subscript, at most 2 · 4 · 6 instructions; completes when the clock runs out at or past the goal (goal label "end at or past"). At the ceiling machine and clock freeze | run ends in N s · past the goal: completes when the run ends in N s · tape full: clock stopped | Ω₁ tape 0 cells, inner tapes stay 2 cells (both outside Challenges); Frequency cap +1 |
-| Turing Jump | Ω₂ and Ω₃ · Ω₂ · Ω₂ and Ω₃ halt the run on the place where they ended the last run · last Turing Jump run · last halted run (Halts count). Runs that never moved are skipped; a completing Turing Jump run counts as the last run and the last Turing Jump run, not as a halted run; a place past the dial never comes up | banned place on each ring row | Halts +1 · Frequency cap +1 in Challenges · Ω₁ carries +1 outside Challenges |
-| Kolmogorov Complexity | Tape = 1 cell per instruction (4–10); a purchase lengthens it in place, α kept. At most 2^cells subscripts · Ω₁ gets 2^(20−cells) · 2^(22−cells) steps in all | subscripts or Ω₁ steps left | Halts +1, +2, +2 |
-| Chaitin's Ω | Runs end at their first subscript and collect their Program unless it is inside a collected one or holds one (inside: the other owns all its instructions); buying an instruction restarts the run. 6 · 10 · 12 Programs, the third each within 4,096 Ω₁ steps (goal label; a run out of steps halts); entering starts a new collection | n/goal Programs · this one: new / already collected / inside X / holds X · Ω₁ steps left | Halts +1, +1 · Ω₁ carries +1 outside Challenges |
+| Replay | Rule | Goals | Ω₁ speed | Counter |
+| --- | --- | --- | --- | --- |
+| Base 3 | Start at base 3; each Factor Shift raises the base by 1 and multiplies Markup OP by 1,000 | 10¹¹¹, 10¹¹⁶, 10¹²⁰ | ×2, ×3, ×5 | R1: exponents stay in base 3 |
 
-## Verification
-
-`npm run oracle` plays the tutorial and the campaign headless on worker threads (`sim/oracle/`): each step takes the fastest completion that finishes, else the Halt with the most States per hour. Per completion it tries every affordable Program with Frequency on and off, plus each rule's moves: Halting Problem purchase plans (dynamic programming over build and Frequency per subscript, replayed exactly), Recursion Theorem starting builds, Busy Beaver Frequency holds and raises and a purchase past the goal, Turing Jump setup runs (ended, exited, halted, or Halted at sampled moments), Kolmogorov lengthening on a stall, and Chaitin's Ω sets (branch and bound over single-Program times, replayed). `--matrix` (env `STATES`, `DONE`, `HALTS`, `CH`, `TOP`) probes single completions; `--out <file>` saves the report.
+`npm run replay -- <hours> [goals]` plays the replay with every Factor Shift count, with and without R1 (`sim/replay.ts`). Without R1 every Factor Shift loses; with R1 one to three shifts lose to none, and at least four (first goal), five or six (second), and seven (third) win; seven reach every goal in about 10 minutes.

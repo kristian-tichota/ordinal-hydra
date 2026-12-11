@@ -109,8 +109,8 @@ export function fund(a: Ord, n: number): Ord {
 
 const EXACT_INT = 2 ** 53;
 
-/** Converts a hereditary base-b integer to its ordinal with base replaced by omega. */
-export function fromInt(n: number, base: number, maxTerms = 64): Ord {
+/** Converts a hereditary integer to its ordinal: digits in base, exponents in sub, both read as omega. */
+export function fromInt(n: number, base: number, maxTerms = 64, sub = base): Ord {
   const terms: Term[] = [];
   let rest = Math.floor(n + 1e-9);
   const noise = n >= EXACT_INT ? n * 2 ** -50 : 0;
@@ -132,7 +132,7 @@ export function fromInt(n: number, base: number, maxTerms = 64): Ord {
       if (p > rest) p = Math.pow(base, --e);
     }
     const c = Math.max(1, Math.min(base - 1, Math.floor(rest / p + 1e-9)));
-    terms.push({ exp: fromInt(e, base), coef: c });
+    terms.push({ exp: fromInt(e, sub, 64, sub), coef: c });
     rest -= c * p;
   }
   return terms;

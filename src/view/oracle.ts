@@ -3,7 +3,6 @@ import { SOLARIZED } from "../config";
 import { atEnd, dialTurn, dialsOf, effects, ringLabel, ringSize, ringSpeed, stalled, topLabel } from "../game/oracle";
 import type { Oracle } from "../game/state";
 import { type X, bigText } from "../math/extended";
-import { tapeReady } from "../math/tape";
 import type { Box, OracleStation } from "../ui/contract";
 import { reducedMotion } from "./anim";
 import { TAU, clamp, clamp01 } from "./num";
@@ -41,7 +40,6 @@ const CABLE_RIBS = 40;
 const TRICKLE_COUNT = 8;
 const MAX_RINGS = 9;
 const MAX_TICKS = 48;
-const BEAVER = 3;
 /** Inset from the core's edge that clears its state dots, in pixels. */
 const DOT_RIM = 7.2;
 const RING_TEXT = new WeakMap<X, string>();
@@ -144,9 +142,7 @@ export class OracleShow {
   private buyAuto = false;
   private written = -1;
   private arrived = false;
-  private prevChal = -1;
   private prevCompSum = -1;
-  private prevChalFailed = false;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.psiLabel = new Text({ text: "ψ₀", resolution: 2, style: { fontFamily: "sans-serif", fontSize: 13, fontWeight: "700", fill: 0xffffff } });
@@ -295,9 +291,7 @@ export class OracleShow {
       this.hoverRing = 0;
       this.written = -1;
       this.arrived = false;
-      this.prevChal = -1;
       this.prevCompSum = -1;
-      this.prevChalFailed = false;
       this.eyeGfx.clear();
       if (this.cursor) this.canvas.style.cursor = this.cursor = "";
     }
@@ -323,9 +317,7 @@ export class OracleShow {
     this.reduced = reducedMotion();
     this.written = -1;
     this.arrived = false;
-    this.prevChal = -1;
     this.prevCompSum = -1;
-    this.prevChalFailed = false;
     this.eye.reset();
     this.eyeGfx.clear();
     if (this.sized) {
@@ -577,10 +569,8 @@ export class OracleShow {
 
     const stepRate = 1.6 + Math.min(3.0, Math.log10(1 + rate));
     const atLimit = this.alignFlash > 0.25 || this.carries.length > 0;
-    const oneState = o.challenge === BEAVER;
-    const activeState = oneState ? 1 : atLimit ? 0 : (Math.floor(this.visualTime * stepRate) + o.writes) % CORE_STATES;
+    const activeState = atLimit ? 0 : (Math.floor(this.visualTime * stepRate) + o.writes) % CORE_STATES;
     for (let s = 0; s < CORE_STATES; s++) {
-      if (oneState && s !== activeState && s !== 0) continue;
       const a = (s / CORE_STATES) * TAU;
       const sx = this.cx + Math.cos(a) * stateR;
       const sy = this.cy + Math.sin(a) * stateR;
@@ -711,7 +701,7 @@ export class OracleShow {
     const n = Math.min(MAX_RINGS, o.labels.length);
     this.ringCount = n;
     this.visualTime += dt;
-    const fixed = o.halted !== 0 || o.closed;
+    const fixed = o.closed;
     if (!fixed) this.spin += dt;
     const ds = dialsOf(o);
     const fx = effects(o);
@@ -1026,24 +1016,19 @@ export class OracleShow {
     }
 
     let compSum = 0;
-    for (let i = 0; i < o.completions.length; i++) compSum += o.completions[i];
-    const chalFailed = o.challenge > 0 && (o.halted !== 0 || (ended && (!o.limit || tapeReady(o.tape)) && stalled(o)));
-    const prevChal = this.prevChal;
+    for (let i = 0; i < o.replays.length; i++) compSum += o.replays[i];
     const prevCompSum = this.prevCompSum;
-    const prevChalFailed = this.prevChalFailed;
-    this.prevChal = o.challenge;
     this.prevCompSum = compSum;
-    this.prevChalFailed = chalFailed;
 
     if (ringsVisible) {
       const e = this.eyeIn;
       const prog = this.turns[n - 1];
-      const stuck = fixed || (ended && (!o.limit || tapeReady(o.tape)) && stalled(o));
+      const stuck = fixed || (ended && stalled(o));
       e.cx = this.cx;
       e.cy = this.cy;
       e.L = Math.min(coreR * 0.62, (coreR - DOT_RIM) / REACH);
-      e.failed = chalFailed;
-      e.asleep = stuck && !chalFailed;
+      e.failed = false;
+      e.asleep = stuck;
       e.anticipation = this.rates[n - 1] > 0 ? smoothstep(0.8, 0.99, prog) * (1 - smoothstep(0.15, 0.4, this.rates[n - 1])) : 0;
       e.spin = this.flowOf(1, fixed);
       e.pointerX = pointerX;
@@ -1081,12 +1066,7 @@ export class OracleShow {
       sign |= 0;
       const written = o.runWrites + o.labels.length;
       const brain = this.eye;
-      if (prevChal >= 0) {
-        if (compSum > prevCompSum) brain.event("celebrate");
-        else if ((chalFailed && !prevChalFailed) || (prevChal > 0 && o.challenge === 0 && compSum === prevCompSum && !prevChalFailed)) {
-          brain.event("fail");
-        }
-      }
+      if (prevCompSum >= 0 && compSum > prevCompSum) brain.event("celebrate");
       if (this.written >= 0) {
         if (written > this.written) brain.event("write");
         else if (wrote) brain.event("step");

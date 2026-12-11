@@ -1,8 +1,8 @@
-import { CLOCK_BASE, CORE, ROOT, ROUTES } from "../config";
+import { CLOCK_BASE, CORE, REPLAYS, ROOT, ROUTES } from "../config";
 import { canComplete } from "../game/actions";
 import { applesEarned, hasPerk, laurels, laurelsEarned } from "../game/arena";
 import { base, canMarkup, clockLifted, clockSpeed, inOracle, inVerse, markupGain, markupMult, ordCap, psiStepRate, rootClock, routeClocks, tier2Owned } from "../game/rules";
-import { oracleTerm as oracleTermOf } from "../game/oracle";
+import { oracleTerm as oracleTermOf, replayGoal } from "../game/oracle";
 import { html as xhtml } from "../math/extended";
 import type { State } from "../game/state";
 import { lemmasEarned } from "../game/lemmas";
@@ -11,7 +11,7 @@ import type { OmegaNum } from "../math/hyper";
 import { numText } from "../math/magnitude";
 import { reducedMotion } from "../view/anim";
 import { h, holdWidth, put, replay, setClass, setHtml, setHtmlOf, setShown, setText, setTitle } from "./dom";
-import { ICON, appleCost, challengeName, challengeSvg, checkHtml, duration, fmt, laurelCost, lemmaCost, omegaChallengeSvg, shortHtml, speedHtml, times } from "./format";
+import { ICON, appleCost, challengeName, challengeSvg, checkHtml, duration, fmt, laurelCost, lemmaCost, omegaChallengeSvg, opCost, shortHtml, speedHtml, times } from "./format";
 import { MET_HINT, type Shown, begun, counterHtml, eta, nextGoal, progress, slowCounter, targetHtml } from "./status";
 import { LOOP_TAGS, type Steady } from "./steady";
 import { TAB } from "./tabs";
@@ -45,6 +45,7 @@ const opChipHtml = (op: number): string => `${ICON.op}${fmt(op)} OP`;
 const BOUNCE = 1.05;
 const verseChipHtml = (x: OmegaNum): string => ICON.incrementy + fmt(x);
 const cyclesChipHtml = (x: number): string => `${ICON.cycles}${fmt(x)}`;
+const replayChipHtml = (r: number, s: State): string => `${REPLAYS[r - 1].name} replay → ${opCost(replayGoal(s, r) ?? 0)}`;
 const etaText = (sec: number): string => `≈ ${duration(sec)}`;
 const meterHtml = (rate: number): string => `${fmt(rate)} OP/s`;
 const bestHtml = (best: number): string => `best ${fmt(best)}`;
@@ -347,9 +348,10 @@ export function buildHud(open: (tab: number) => void): Hud {
   const pieceChip = h("span", "chip");
   pieceChip.title = "Pieces";
   const challengeChip = h("span", "chip");
+  const replayChip = h("span", "chip replay-chip");
   const omega = omegaChip();
   const metric = goalMetric();
-  put(chips, opChip, clock.el, verseChip, cyclesChip, laurelChip, appleChip, pieceChip, challengeChip, omega.el);
+  put(chips, opChip, clock.el, verseChip, cyclesChip, laurelChip, appleChip, pieceChip, challengeChip, replayChip, omega.el);
   put(root, hardy.root, chips, metric.root);
   linkChip(opChip, TAB.markup, open);
   linkChip(verseChip, TAB.verse, open);
@@ -358,6 +360,7 @@ export function buildHud(open: (tab: number) => void): Hud {
   linkChip(appleChip, TAB.tree, open);
   linkChip(pieceChip, TAB.tree, open);
   linkChip(challengeChip, TAB.challenges, open);
+  linkChip(replayChip, TAB.machine, open);
   linkChip(omega.el, TAB.challenges, open);
 
   return {
@@ -394,6 +397,9 @@ export function buildHud(open: (tab: number) => void): Hud {
         setHtmlOf(challengeChip, s.challenge, challengeChipHtml);
         setClass(challengeChip, "ready", canComplete(s));
       }
+      const replaying = s.oracle.replay > 0;
+      setShown(replayChip, replaying);
+      if (replaying) setHtmlOf(replayChip, s.oracle.replay, (r) => replayChipHtml(r, s));
       clock.update(s);
       omega.update(s);
       metric.update(s);

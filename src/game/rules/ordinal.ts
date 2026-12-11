@@ -1,9 +1,10 @@
-import { COLLAPSE, CORE } from "../../config";
+import { COLLAPSE, CORE, REPLAY_RULES } from "../../config";
 import { BHO, PSI_UNIT } from "../../math/psi";
 import type { State } from "../state";
-import { double, has, hasFunction, inChal, inVerse, milestone, omegaSum } from "./status";
+import { double, has, hasFunction, inChal, inReplay, inVerse, milestone, omegaSum } from "./status";
 
 export function baseAt(s: State, shifts: number): number {
+  if (inReplay(s)) return REPLAY_RULES.startBase + shifts;
   let b = CORE.startBase - shifts + (inChal(s, 3) ? 5 : 0) + (inChal(s, 4) ? shifts : 0);
   if (b >= 8 && has(s, 9)) b -= 4;
   if (has(s, 10) && s.op <= PSI_UNIT) b = 5;
@@ -13,6 +14,11 @@ export function baseAt(s: State, shifts: number): number {
 
 export function base(s: State): number {
   return baseAt(s, s.shifts);
+}
+
+/** Returns the base of exponent levels: the replay start base while R1 is written, else the base. */
+export function subBase(s: State, b = base(s)): number {
+  return inReplay(s) && s.oracle.program[3] >= 1 ? REPLAY_RULES.startBase : b;
 }
 
 const SCALE_SIZE = 1100;
@@ -31,29 +37,31 @@ function powers(b: number): Float64Array {
   return table;
 }
 
+/** Returns 10 to the exponent e read in base b, the scale of a digit at place e. */
 function digitScale(e: number, b: number): number {
-  if (e >= SCALE_SIZE) return Math.pow(10, readPoints(e, b, 0));
+  if (e >= SCALE_SIZE) return Math.pow(10, readPoints(e, b, 0, b));
   let table = scales[b];
   if (!table) table = scales[b] = new Float64Array(SCALE_SIZE).fill(NaN);
-  if (Number.isNaN(table[e])) table[e] = Math.pow(10, readPoints(e, b, 0));
+  if (Number.isNaN(table[e])) table[e] = Math.pow(10, readPoints(e, b, 0, b));
   return table[e];
 }
 
-const pointsKey = { ord: NaN, b: NaN, over: NaN, value: 0 };
+const pointsKey = { ord: NaN, b: NaN, over: NaN, sub: NaN, value: 0 };
 
-/** Returns the ordinal read in base 10, the Ordinal Points value of a hydra. */
-export function ordPoints(ord: number, b: number, over: number): number {
+/** Returns the ordinal read in base 10, the Ordinal Points value of a hydra; exponents use base sub. */
+export function ordPoints(ord: number, b: number, over: number, sub = b): number {
   const k = pointsKey;
-  if (ord !== k.ord || b !== k.b || over !== k.over) {
-    k.value = readPoints(ord, b, over);
+  if (ord !== k.ord || b !== k.b || over !== k.over || sub !== k.sub) {
+    k.value = readPoints(ord, b, over, sub);
     k.ord = ord;
     k.b = b;
     k.over = over;
+    k.sub = sub;
   }
   return k.value;
 }
 
-function readPoints(ord: number, b: number, over: number): number {
+function readPoints(ord: number, b: number, over: number, sub: number): number {
   if (ord > CORE.epsilonOrd && b <= 3) return Math.round(ord / PSI_UNIT + 1) * PSI_UNIT;
   const start = top;
   if (ord >= b) {
@@ -62,7 +70,7 @@ function readPoints(ord: number, b: number, over: number): number {
       const p = e < SCALE_SIZE ? pows[e] : Math.pow(b, e);
       const c = Math.floor((ord + 0.1) / p);
       if (c < 1) continue;
-      heads[top++] = digitScale(e, b) * c;
+      heads[top++] = digitScale(e, sub) * c;
       ord -= p * c;
     }
   }
@@ -80,12 +88,14 @@ export function markupMult(s: State): number {
     (s.iups[8] ? Math.pow(double(s), hasFunction(s, 32) ? 2 : 1) : 1) *
     Math.max(omegaSum(s), 1) *
     (hasFunction(s, 42) ? 4 : 1) *
-    s.collapse.mult[2]
+    s.collapse.mult[2] *
+    (inReplay(s) ? REPLAY_RULES.shiftOp ** s.shifts : 1)
   );
 }
 
 export function markupGain(s: State): number {
-  const pending = ordPoints(s.ord, base(s), s.over);
+  const b = base(s);
+  const pending = ordPoints(s.ord, b, s.over, subBase(s, b));
   if (pending >= 9e257 && pending <= 1.1e258) return CORE.opCap;
   return pending * (pending >= CORE.overflowOp ? 1 : markupMult(s));
 }

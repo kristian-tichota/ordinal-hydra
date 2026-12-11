@@ -3627,6 +3627,49 @@ kbd {
   visibility: hidden;
 }
 
+html[data-replay] {
+  filter: grayscale(1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    transition: filter 0.9s ease;
+  }
+}
+
+.mile-strip {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 4px 0 6px;
+  padding: 2px 0;
+}
+
+.mile {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 9px;
+  border: 1px dashed var(--line);
+  color: var(--faint);
+  font-size: var(--small);
+  white-space: nowrap;
+  transition: background-color 0.4s ease, color 0.4s ease, border-color 0.4s ease;
+}
+
+.mile.passed {
+  border-style: solid;
+  background: color-mix(in srgb, var(--hydra) 16%, transparent);
+  color: var(--strong);
+}
+
+.mile.next {
+  border-style: solid;
+  border-color: var(--hydra);
+  color: var(--hydra);
+  font-weight: 600;
+}
+
 .oracle-page .bar {
   margin-top: 4px;
 }

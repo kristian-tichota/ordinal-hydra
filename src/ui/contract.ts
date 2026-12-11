@@ -184,8 +184,9 @@ interface OracleCommands {
   setOracleTape(step: number): void;
   buyInstruction(col: number): void;
   rewrite(): void;
-  enterOracleChallenge(c: number): void;
-  exitOracleChallenge(): void;
+  /** Sets the main game aside and plays replay r in its place. */
+  enterReplay(r: number): void;
+  exitReplay(): void;
   oracleStation(): OracleStation;
   setOracleStation(station: OracleStation): void;
   toggleOracleStation(): void;

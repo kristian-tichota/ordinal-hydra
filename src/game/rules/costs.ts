@@ -1,8 +1,8 @@
-import { COLLAPSE, CORE, OMEGA, SINGULARITY, UPGRADES } from "../../config";
+import { COLLAPSE, CORE, OMEGA, REPLAY_RULES, SINGULARITY, UPGRADES } from "../../config";
 import { BHO, BHO_MARK, markValue } from "../../math/psi";
 import type { State } from "../state";
 import { treeCardinalMult } from "./tree";
-import { NINE, baselessLevel, hasFunction, inChal, milestone, omegaComp, omegaSum, ordCap, sluggish } from "./status";
+import { NINE, baselessLevel, hasFunction, inChal, inReplay, milestone, omegaComp, omegaSum, ordCap, sluggish } from "./status";
 
 const leftCosts = { done: NaN, costs: new Float64Array(UPGRADES.length + 1) };
 
@@ -47,6 +47,7 @@ export function factorCost(i: number, level: number): number {
 }
 
 export function shiftCostAt(s: State, shifts: number): number {
+  if (inReplay(s)) return REPLAY_RULES.shiftCosts[shifts] ?? Infinity;
   let cost = (s.omega.active === 4 ? OMEGA.fourthShiftCosts : CORE.shiftCosts)[shifts];
   cost = Math.pow(cost, 1 / (1 + omegaComp(s, 4)));
   if (shifts === 3 && hasFunction(s, 73)) cost = Math.pow(cost, SINGULARITY.fourthShiftRoot);
@@ -58,6 +59,7 @@ export function shiftCost(s: State): number {
 }
 
 export function shiftAllowed(s: State): boolean {
+  if (inReplay(s)) return s.shifts < REPLAY_RULES.shiftCosts.length;
   if (inChal(s, 5) && s.shifts >= 2) return false;
   return s.shifts < 7 || !s.boostUnlocked;
 }

@@ -29,8 +29,14 @@ export function inVerse(s: State): boolean {
 }
 
 /** True inside the post-endgame Oracle stage, where earlier layers are hidden. */
+/** True on the Oracle stage outside a replay. */
 export function inOracle(s: State): boolean {
-  return s.oracle.active;
+  return s.oracle.active && s.oracle.replay === 0;
+}
+
+/** True while a replay runs the main game in place of the Oracle stage. */
+export function inReplay(s: State): boolean {
+  return s.oracle.active && s.oracle.replay > 0;
 }
 
 export function hasAleph(s: State, upgrade: number): boolean {

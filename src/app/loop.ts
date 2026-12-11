@@ -1,16 +1,15 @@
 import { Application, type Ticker } from "pixi.js";
-import { ORACLE, VIEW } from "../config";
+import { VIEW } from "../config";
 import { canComplete } from "../game/actions";
 import { watchCleared } from "../game/cleared";
 import { arenaOpen, wornMask } from "../game/arena";
 import { oracleTerm } from "../game/oracle";
-import { base, inOracle, inVerse, psiMode } from "../game/rules";
+import { base, inOracle, inVerse, psiMode, subBase } from "../game/rules";
 import { type State, save } from "../game/state";
 import { offline, play } from "../game/tick";
 import { type B, cmp } from "../math/buchholz";
 import { type X, cmp as xcmp } from "../math/extended";
 import { psiTree, termTree, verseTerm } from "../math/psi";
-import { warmTapes } from "../math/tape";
 import { awayText, holdings } from "../ui/status";
 import { WholeFade } from "../view/anim";
 import { challengeIntensity } from "../view/challenge";
@@ -32,9 +31,7 @@ const SAVE_MS = 10000;
 const OFFLINE_MS = 1000;
 const MAX_SIM_STEPS = 6;
 const ORACLE_GAP = 0.25;
-const TAPE_MS = 4;
 const ORACLE_LABEL_BASE = 64;
-const ORACLE_LOOKS: readonly number[] = [0, 9, 2, 5, 7, 1, 6];
 const RISE_S = 0.35;
 
 const MAIN = 0;
@@ -152,7 +149,7 @@ class Loop {
     watchCleared(this.game.s).skip();
     try {
       this.simulate(now);
-      if (this.game.s.oracle.active) warmTapes(ORACLE.maxTape, TAPE_MS);
+      this.game.syncReplay();
     } catch (e) {
       this.fail(e);
     }
@@ -367,7 +364,7 @@ class Loop {
     if (inOracle(s)) buildPsi(buf, xTree(this.oracleShown ?? oracleTerm(s.oracle)));
     else if (inVerse(s)) buildPsi(buf, termTree(this.verseShown ?? verseTerm(s.verse.ord)));
     else if (pace.psi) buildPsi(buf, psiTree(pace.ord, pace.floor));
-    else buildNumber(buf, pace.ord, pace.over, pace.base, pace.lump);
+    else buildNumber(buf, pace.ord, pace.over, pace.base, pace.lump, subBase(s, pace.base));
     this.view.apply(buf, true);
   }
 
@@ -384,7 +381,7 @@ class Loop {
     if (game.gardenShow.open) game.gardenShow.sync(s);
     if (game.dummyShow.open) game.dummyShow.sync(s);
     game.fit();
-    const c = inOracle(s) ? ORACLE_LOOKS[s.oracle.challenge] : s.challenge;
+    const c = inOracle(s) ? 0 : s.challenge;
     view.setChallenge(c, !inOracle(s) && canComplete(s), inOracle(s) ? 0 : challengeIntensity(s));
     view.setStrain(c > 0 || (!inOracle(s) && s.omega.active > 0));
     view.setCharms(!inOracle(s) && arenaOpen(s) ? wornMask(s) : 0);

@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { ASPECTS, COLLAPSE, CORE, LAWS, OPPONENTS, ORACLE, ORACLE_CHALLENGES, PERKS, PRESETS, PRESET_UPGRADES, type PerkId, ROUTES, SAVE_KEY, SAVE_VERSION, SOUND, type Style } from "../config";
+import { ASPECTS, COLLAPSE, CORE, INSTRUCTIONS, LAWS, OPPONENTS, ORACLE, PERKS, PRESETS, PRESET_UPGRADES, REPLAYS, type PerkId, ROUTES, SAVE_KEY, SAVE_VERSION, SOUND, type Style } from "../config";
 import type { GiftMode } from "../math/battle";
 import type { X } from "../math/extended";
 import { OmegaNum } from "../math/hyper";
@@ -118,27 +118,13 @@ export interface Oracle {
   limit: boolean;
   /** Label tape length s: the subscript walks L(s). */
   tape: number;
-  /** The player's tape length, kept while Kolmogorov Complexity sets the run's. */
-  ownTape: number;
-  /** Longest tape the player has used; the tape cap never falls below it. */
-  longest: number;
   /** The top ring's subscript after the Limit, else the placeholder label; the machine runs it as the placeholder. */
   alpha: X;
-  /** True once the longest tape closed into Ω_Ω: the stage is over. */
+  /** True once a run from ω closed the end tape into Ω_Ω: the stage is over. */
   closed: boolean;
-  /** Inner ring places where the last run, Turing Jump run, and halted run ended. */
-  seen: number[];
-  jumpSeen: number[];
-  haltSeen: number[];
-  /** Why the run halted: 0 running, 1 banned place, 2 time or steps, 3 unpaid. */
-  halted: number;
-  /** Halting Problem: accepted purchases since the last subscript. */
-  moves: number;
-  /** Chaitin's Ω: the codes of the collected Programs. */
-  counted: number[];
-  /** Busy Beaver: seconds left in the run. */
-  clock: number;
-  /** Challenge rule version the completions belong to. */
+  /** True while the run started at ω, so it wrote every entry up to α. */
+  fromStart: boolean;
+  /** Rule version the save belongs to. */
   rules: number;
   labels: X[];
   pos: number[];
@@ -147,14 +133,18 @@ export interface Oracle {
   cycles: number;
   states: number;
   program: number[];
-  challenge: number;
-  completions: number[];
   halts: number;
   auto: boolean;
   writes: number;
   runCount: number;
   /** Subscripts the run wrote. */
   runWrites: number;
+  /** The replay being played, 0 for none. */
+  replay: number;
+  /** Completions per replay. */
+  replays: number[];
+  /** The main game saved while a replay runs in its place. */
+  stash: string;
 }
 
 export interface Collapse {
@@ -233,17 +223,9 @@ export function freshOracle(active = false): Oracle {
     active,
     limit: false,
     tape: ORACLE.tapeStart,
-    ownTape: ORACLE.tapeStart,
-    longest: ORACLE.tapeStart,
     alpha: ORACLE.topPlaceholder,
     closed: false,
-    seen: [0, 0, 0],
-    jumpSeen: [0, 0, 0],
-    haltSeen: [0, 0, 0],
-    halted: 0,
-    moves: 0,
-    counted: [],
-    clock: 0,
+    fromStart: false,
     rules: ORACLE.rules,
     labels,
     pos: labels.map((_, i) => (i === labels.length - 1 ? 0 : -1)),
@@ -251,14 +233,15 @@ export function freshOracle(active = false): Oracle {
     freq: labels.map(() => 0),
     cycles: 0,
     states: 0,
-    program: [0, 0, 0],
-    challenge: 0,
-    completions: ORACLE_CHALLENGES.map(() => 0),
+    program: INSTRUCTIONS.map(() => 0),
     halts: 0,
     auto: false,
     writes: 0,
     runCount: 0,
     runWrites: 0,
+    replay: 0,
+    replays: REPLAYS.map(() => 0),
+    stash: "",
   };
 }
 

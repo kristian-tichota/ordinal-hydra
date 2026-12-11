@@ -192,7 +192,7 @@ function finish(buf: TreeBuf, largestFirst?: boolean, byPlace = false, lift = 0)
   buf.layout();
 }
 
-function addDigits(buf: TreeBuf, parent: number, n: number, base: number, extra: number, lump: number): void {
+function addDigits(buf: TreeBuf, parent: number, n: number, base: number, extra: number, lump: number, sub: number): void {
   let rest = Math.floor(n + 1e-9);
   const noise = n >= EXACT ? n * NOISE : 0;
   let heads = extra;
@@ -217,7 +217,7 @@ function addDigits(buf: TreeBuf, parent: number, n: number, base: number, extra:
     for (let i = 0, copies = e === lump ? 1 : c; i < copies; i++) {
       const k = buf.child(parent, PLAIN, e === lump ? c : 1);
       if (k < 0) return;
-      addDigits(buf, k, e, base, 0, -1);
+      addDigits(buf, k, e, sub, 0, -1, sub);
     }
     rest -= c * p;
   }
@@ -234,8 +234,8 @@ function addPsi(buf: TreeBuf, parent: number, node: PNode): void {
 }
 
 /** Builds the hydra of ord in base, over extra root heads, and counted run lump. */
-export function buildNumber(buf: TreeBuf, ord: number, over: number, base: number, lump = -1): void {
-  addDigits(buf, buf.reset(), ord, base, over, lump);
+export function buildNumber(buf: TreeBuf, ord: number, over: number, base: number, lump = -1, sub = base): void {
+  addDigits(buf, buf.reset(), ord, base, over, lump, sub);
   finish(buf);
 }
 

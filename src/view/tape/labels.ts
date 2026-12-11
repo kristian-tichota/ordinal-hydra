@@ -2,7 +2,6 @@ import { Container, Graphics } from "pixi.js";
 import { SOLARIZED } from "../../config";
 import { approach, clamp01, mix, smooth } from "../num";
 import { DialMap, TapeMarks } from "./layout";
-import { landmarkHtml } from "../../game/oracle";
 import { MARKS } from "./model";
 import { RichText } from "./rich";
 
@@ -42,7 +41,7 @@ export class DialLabels {
     this.texts = [0, 1].map(() => new RichText(ALPHA_SIZE, "600", 340));
     this.marks = MARKS.map((l) => {
       const t = new RichText(MARK_SIZE, "600", 150);
-      t.set(landmarkHtml(l));
+      t.set(l.name);
       t.sprite.visible = false;
       return t;
     });

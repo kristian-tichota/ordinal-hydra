@@ -170,13 +170,25 @@ export function tapeFloor(s: number, t: X): number {
   return best;
 }
 
-/** Returns the largest entry of L(s). */
+/** Returns the largest entry of L(s): ω, ψ(Ω), then ψ(Ω_c(s−2)). */
 export function ceiling(s: number): X {
-  const list = tape(s);
-  return list[list.length - 1];
+  return s <= 2 ? [psi(ZERO, [psi(ZERO, ZERO)])] : [psi(ZERO, [psi(s === 3 ? [psi(ZERO, ZERO)] : ceiling(s - 2), ZERO)])];
 }
 
 /** Replaces every label equal to from, through labels and arguments, by to. */
 export function relabel(t: X, from: X, to: X): X {
   return t.map((p) => psi(cmp(p.l, from) === 0 ? to : relabel(p.l, from, to), relabel(p.a, from, to)));
+}
+
+/** Returns the smallest entry of L(s) above t, or null. */
+export function nextEntry(s: number, t: X): X | null {
+  return tape(s)[tapeFloor(s, t) + 1] ?? null;
+}
+
+/** Returns the largest entry of L(s) below t, or null. */
+export function prevEntry(s: number, t: X): X | null {
+  const list = tape(s);
+  let i = tapeFloor(s, t);
+  if (i >= 0 && cmp(list[i], t) === 0) i--;
+  return i >= 0 ? list[i] : null;
 }

@@ -1,7 +1,7 @@
 import Decimal from "break_eternity.js";
 import { sound } from "../audio/sound";
 import { story } from "../config/story";
-import { type Ability, CORE, KEY_UPGRADES, type Lesson, PERKS, PUZZLES, type PerkId, SOUND, type Seat, type Style } from "../config";
+import { type Ability, CORE, KEY_UPGRADES, type Lesson, PERKS, PUZZLES, type PerkId, REPLAYS, SOUND, type Seat, type Style } from "../config";
 import * as act from "../game/actions";
 import * as arena from "../game/arena";
 import * as col from "../game/collapse";
@@ -11,7 +11,7 @@ import * as tree from "../game/tree";
 import * as omega from "../game/omega";
 import * as oracle from "../game/oracle";
 import { startOracleDebug } from "../game/debug";
-import { canMarkup, inOracle, singLevel, spentBoosters } from "../game/rules";
+import { canMarkup, inOracle, inReplay, singLevel, spentBoosters } from "../game/rules";
 import * as sing from "../game/singularity";
 import { type State, deserialize, exportSave, fresh, importSave, save } from "../game/state";
 import { lessons } from "../game/story";
@@ -53,6 +53,8 @@ export class Controller implements Game {
   pace: Pace | null = null;
   /** Whether the player changed what the run can reach since the last frame. */
   restaged = false;
+  private replayWas = 0;
+  private replayDone = 0;
   private dummyWatcher: (() => void) | null = null;
   /** Sound level that toggleSound turns back on. */
   private heard: number = SOUND.on;
@@ -65,6 +67,7 @@ export class Controller implements Game {
 
   applyTheme = (): void => {
     document.documentElement.dataset["theme"] = this.s.settings.dark ? "dark" : "light";
+    document.documentElement.toggleAttribute("data-replay", inReplay(this.s));
     setNotation(this.s.settings.notation);
     sound.setLevel(this.s.settings.sound);
     this.view.setTheme(this.s.settings.dark);
@@ -125,6 +128,7 @@ export class Controller implements Game {
     this.gardenShow.reset();
     this.oracleShow.reset();
     this.s = next;
+    this.replayWas = next.oracle.replay;
     if (this.gardenShow.open) this.gardenShow.sync(next);
     this.applyTheme();
     this.dirty = true;
@@ -465,13 +469,30 @@ export class Controller implements Game {
     if (oracle.rewrite(this.s.oracle)) this.dirty = true;
   };
 
-  enterOracleChallenge = (c: number): void => {
-    if (oracle.enterChallenge(this.s.oracle, c)) this.dirty = true;
+  enterReplay = (r: number): void => {
+    if (oracle.enterReplay(this.s, r)) this.syncReplay();
   };
 
-  exitOracleChallenge = (): void => {
-    if (oracle.exitChallenge(this.s.oracle)) this.dirty = true;
+  exitReplay = (): void => {
+    if (oracle.exitReplay(this.s)) this.syncReplay();
   };
+
+  /** Redraws, retints, and changes tab once a replay swaps the main game in or out. */
+  syncReplay(): void {
+    const o = this.s.oracle;
+    if (o.replay === this.replayWas) return;
+    const was = this.replayWas;
+    this.replayWas = o.replay;
+    this.applyTheme();
+    this.restage(true);
+    if (o.replay > 0) {
+      this.replayDone = o.replays[o.replay - 1];
+      this.ui.showTab(TAB.markup);
+      return;
+    }
+    if (o.replays[was - 1] > this.replayDone) this.ui.toast(`${REPLAYS[was - 1].name} replay complete · Ω₁ speed ×${REPLAYS[was - 1].speed[this.replayDone]}`, "oracle-halt");
+    this.ui.showTab(TAB.machine);
+  }
 
   oracleStation = (): OracleStation => this.oracleShow?.targetStation ?? 0;
 

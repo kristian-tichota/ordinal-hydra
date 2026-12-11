@@ -1,37 +1,26 @@
-import { type X, ONE, ZERO, add, big, nat, omega, psi } from "../math/extended";
+import { type X, ONE, ZERO, big, nat, omega, psi } from "../math/extended";
 
-/** Returns the largest entry of the label tape L(s): ω, ψ(Ω), then ψ(Ω_c(s−2)). */
-const ceil = (s: number): X => (s <= 2 ? omega : [psi(ZERO, big(s === 3 ? ONE : ceil(s - 2)))]);
-const MARK_TAPES = [3, 4, 5, 6, 7, 8, 9, 10];
-const MARKS: readonly X[] = MARK_TAPES.map(ceil);
 const p0 = (a: X): X => [psi(ZERO, a)];
 const p1 = (a: X): X => [psi(ONE, a)];
 const W = big(ONE);
 
-/** A named ordinal on the label tape: its term and the fewest cells that write it. */
+/** A named ordinal the subscript passes; tape ceilings join these as computed milestones. */
 export interface Landmark {
   readonly name: string;
   readonly term: X;
-  readonly cells: number;
 }
 
-/** Landmarks the subscript passes on the way to Ω_Ω, ascending; every one lies on the longest tape. */
-export const LANDMARKS: readonly Landmark[] = [
-  { name: "ω^ω", term: p0(omega), cells: 3 },
-  { name: "ε₀", term: MARKS[0], cells: 3 },
-  { name: "ζ₀", term: p0(p1(W)), cells: 5 },
-  { name: "Γ₀", term: p0(p1(p1(W))), cells: 7 },
-  { name: "Ackermann", term: p0(p1(p1([W[0], W[0]]))), cells: 9 },
-  { name: "SVO", term: p0(p1(p1(p1(nat(1))))), cells: 8 },
-  { name: "LVO", term: p0(p1(p1(p1(W)))), cells: 9 },
-  { name: "BHO", term: p0(big(nat(2))), cells: 4 },
-  { name: "TFBO", term: MARKS[1], cells: 4 },
-  { name: "ψ(Ω_ε₀)", term: MARKS[2], cells: 5 },
-  { name: "ψ(Ω_TFBO)", term: MARKS[3], cells: 6 },
-  { name: "ψ(Ω_ψ(Ω_ε₀))", term: MARKS[4], cells: 7 },
-  { name: "ψ(Ω_ψ(Ω_TFBO))", term: MARKS[5], cells: 8 },
-  { name: "ψ(Ω_ψ(Ω_ψ(Ω_ε₀)))", term: MARKS[6], cells: 9 },
-  { name: "ψ(Ω_ψ(Ω_ψ(Ω_TFBO)))", term: MARKS[7], cells: 10 },
+/** Named ordinals below the tape ceilings, ascending except where a ceiling falls between. */
+export const NAMED: readonly Landmark[] = [
+  { name: "ω^ω", term: p0(omega) },
+  { name: "ε₀", term: p0(W) },
+  { name: "ζ₀", term: p0(p1(W)) },
+  { name: "Γ₀", term: p0(p1(p1(W))) },
+  { name: "Ackermann", term: p0(p1(p1([W[0], W[0]]))) },
+  { name: "SVO", term: p0(p1(p1(p1(nat(1))))) },
+  { name: "LVO", term: p0(p1(p1(p1(W)))) },
+  { name: "BHO", term: p0(big(nat(2))) },
+  { name: "TFBO", term: p0(big(omega)) },
 ];
 
 export const ORACLE = {
@@ -43,11 +32,10 @@ export const ORACLE = {
   topPlaceholder: nat(4) as X,
   closedLabel: W,
   tapeStart: 4,
-  maxTape: 10,
-  tapeEvery: 3,
-  marks: MARKS,
-  /** Tape length whose ceiling is the first mark. */
-  firstMark: MARK_TAPES[0],
+  /** Tape whose ceiling a run from ω must reach to close the stage. */
+  endTape: 20,
+  /** Tape whose ceiling the first Halt needs; each two Halts add a cell. */
+  haltTape: 3,
   baseSpeed: 5,
   limitSpeed: 0.6,
   freqMult: 1.5,
@@ -56,41 +44,14 @@ export const ORACLE = {
   freqCost: 5,
   tutorialGrowth: 2.5,
   limitGrowth: 2,
-  freqCap: 3,
-  capStep: 2,
+  limitGrowthW4: 1.6,
   limitStates: 4,
   cycleRing: 3,
-  haltNeeds: [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6] as readonly number[],
-  rules: 7,
+  rules: 8,
   cap: 1e300,
 } as const;
 
-/** Turing Jump reference runs: the last run, Turing Jump run, or halted run. */
-export const LAST_RUN = 0;
-export const LAST_JUMP = 1;
-export const LAST_HALTED = 2;
-
-/** Halting Problem purchase kinds. */
-export const PAY_INSTRUCTION = 0;
-export const PAY_FREQUENCY = 1;
-
-/** Challenge parameters by completion. */
-export const ORACLE_RULES = {
-  haltingPays: [[PAY_INSTRUCTION, PAY_FREQUENCY], [PAY_INSTRUCTION], [PAY_FREQUENCY]] as readonly (readonly number[])[],
-  recursionAdd: [1, 2, 3] as readonly number[],
-  recursionSteps: [34000, 53000, 53000] as readonly number[],
-  beaverStart: [1200, 600, 900] as readonly number[],
-  beaverAdd: [500, 120, 150] as readonly number[],
-  beaverInstructions: [2, 4, 6] as readonly number[],
-  jumpRings: [[1, 2], [1], [1, 2]] as readonly (readonly number[])[],
-  jumpFrom: [LAST_RUN, LAST_JUMP, LAST_HALTED] as readonly number[],
-  kolmogorovWrites: [true, false, false] as readonly boolean[],
-  kolmogorovSteps: [Infinity, 20, 22] as readonly number[],
-  chaitinGoal: [6, 10, 12] as readonly number[],
-  chaitinSteps: [Infinity, Infinity, 4096] as readonly number[],
-};
-
-export const COLUMNS = ["Write", "Move", "Query"] as const;
+export const COLUMNS = ["Write", "Move", "Query", "Replay"] as const;
 
 export interface Instruction {
   readonly name: string;
@@ -104,7 +65,7 @@ export const INSTRUCTIONS: readonly (readonly Instruction[])[] = [
     { name: "W1", text: "Cycles ×5" },
     { name: "W2", text: "Frequency ×1.35 → ×1.55" },
     { name: "W3", text: "Cycles × rings²" },
-    { name: "W4", text: "Frequency cap +2" },
+    { name: "W4", text: "Frequency costs ×2 → ×1.6" },
   ],
   [
     { name: "M1", text: "Ω₁ carries move 2 entries" },
@@ -116,74 +77,33 @@ export const INSTRUCTIONS: readonly (readonly Instruction[])[] = [
     { name: "Q1", text: "Halts +1 State" },
     { name: "Q2", text: "Top tape 2 cells" },
     { name: "Q3", text: "Halts +2 States" },
-    { name: "Q4", text: "Runs below 10 cells start at Ω_ψ(Ω), outside Challenges and in Kolmogorov Complexity" },
+    { name: "Q4", text: "Runs start at Ω_ψ(Ω)" },
   ],
+  [{ name: "R1", text: "Replay exponents stay in base 3" }],
 ];
 
-/** What a Challenge reward changes; every reward kind adds. */
-export type RewardKind = "states" | "carries" | "tape0" | "inner" | "freqCap";
-
-export interface OracleReward {
-  readonly text: string;
-  readonly kind: RewardKind;
-  readonly n: number;
-  /** When set, acts only outside Challenges or only in Challenges. */
-  readonly scope?: "plain" | "challenge";
-}
-
-export interface OracleChallenge {
+/** A replay: a segment of the main game with one rule changed; completions speed up Ω₁. */
+export interface Replay {
   readonly name: string;
-  /** Rule text by completion. */
-  readonly rules: readonly string[];
-  readonly rewards: readonly OracleReward[];
-  readonly goals: readonly X[];
+  readonly rule: string;
+  /** OP goal by completion. */
+  readonly goals: readonly number[];
+  /** Ω₁ speed factor each completion grants. */
+  readonly speed: readonly number[];
 }
 
-const R = ORACLE_RULES;
-const states = (n: number): OracleReward => ({ text: `Halts +${n} State${n === 1 ? "" : "s"}`, kind: "states", n });
-const carries = (n: number): OracleReward => ({ text: `Ω₁ carries +${n} outside Challenges`, kind: "carries", n, scope: "plain" });
-const CHALLENGE_CAP: OracleReward = { text: "Frequency cap +1 in Challenges", kind: "freqCap", n: 1, scope: "challenge" };
-const num = (n: number): string => n.toLocaleString("en-US");
-const BEAVER_RULE = (k: number): string => `Run lasts ${num(R.beaverStart[k])} s, +${num(R.beaverAdd[k])} s per subscript · at most ${R.beaverInstructions[k]} instructions`;
-const RECURSION_RULE = (k: number): string => `Each subscript adds ${R.recursionAdd[k]} instructions per column; past 4 starts over`;
-const KOLMOGOROV_RULE = (k: number): string => `Tape = 1 cell per instruction (${ORACLE.tapeStart}–${ORACLE.maxTape}) · ${R.kolmogorovWrites[k] ? "at most 2^cells subscripts" : `Ω₁ gets 2^(${R.kolmogorovSteps[k]}−cells) steps`}`;
-const CHAITIN_RULE = "Runs end at 1 subscript · collect Programs, none inside another";
-
-export const ORACLE_CHALLENGES: readonly OracleChallenge[] = [
+export const REPLAYS: readonly Replay[] = [
   {
-    name: "Halting Problem",
-    rules: ["Buy an instruction or Frequency level before each subscript", "Buy an instruction before each subscript", "Buy a Frequency level before each subscript"],
-    rewards: [carries(1), CHALLENGE_CAP, carries(2)],
-    goals: [MARKS[1], MARKS[0], add(p0(omega), ONE)],
-  },
-  {
-    name: "Recursion Theorem",
-    rules: ["Each subscript adds 1 instruction per column; full ones reset", RECURSION_RULE(1), RECURSION_RULE(2)],
-    rewards: [states(1), states(2), carries(1)],
-    goals: [p0(nat(2)), add(p0(omega), ONE), add(p0(omega), ONE)],
-  },
-  {
-    name: "Busy Beaver",
-    rules: [0, 1, 2].map(BEAVER_RULE),
-    rewards: [{ text: "Ω₁ tape 0 cells outside Challenges", kind: "tape0", n: 1, scope: "plain" }, { text: "Inner tapes stay 2 cells outside Challenges", kind: "inner", n: 1, scope: "plain" }, { text: "Frequency cap +1", kind: "freqCap", n: 1 }],
-    goals: [p0(nat(2)), p0(omega), MARKS[0]],
-  },
-  {
-    name: "Turing Jump",
-    rules: ["Ω₂ and Ω₃ must avoid where they ended last run", "Ω₂ must avoid where it ended the last Turing Jump run", "Ω₂ and Ω₃ must avoid where they ended the last halted run"],
-    rewards: [states(1), CHALLENGE_CAP, carries(1)],
-    goals: [MARKS[2], MARKS[3], MARKS[3]],
-  },
-  {
-    name: "Kolmogorov Complexity",
-    rules: [0, 1, 2].map(KOLMOGOROV_RULE),
-    rewards: [states(1), states(2), states(2)],
-    goals: [MARKS[2], MARKS[3], MARKS[4]],
-  },
-  {
-    name: "Chaitin's Ω",
-    rules: [CHAITIN_RULE, CHAITIN_RULE, CHAITIN_RULE],
-    rewards: [states(1), states(1), carries(1)],
-    goals: [omega, omega, omega],
+    name: "Base 3",
+    rule: "Start at base 3. Each Factor Shift raises the base by 1 and multiplies Markup OP by 1,000.",
+    goals: [1e111, 1e116, 1e120],
+    speed: [2, 3, 5],
   },
 ];
+
+/** Replay rule numbers: start base, Factor Shift costs, and the Markup OP factor per Factor Shift. */
+export const REPLAY_RULES = {
+  startBase: 3,
+  shiftOp: 1000,
+  shiftCosts: [10, 100, 1e4, 1e7, 1e11, 1e16, 1e22],
+} as const;

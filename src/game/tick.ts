@@ -6,11 +6,10 @@ import { factorShift, markup, maxAll, maximize, successor } from "./actions";
 import { hasPerk } from "./arena";
 import { stepCollapse } from "./collapse";
 import { stepOmega } from "./omega";
-import { stepOracle } from "./oracle";
+import { checkReplay, stepOracle } from "./oracle";
 import { stepRecords } from "./records";
-import { NINE, base, eightCapOrd, canMarkup, clockSpeed, double, inAnyChal, challengeGoal, has, hasAleph, functionCount, hasFunction, inChal, inOracle, inVerse, incrementyRateLog, manifoldEffect, markupGain, milestone, ordCap, psiDriftRate, singLevel, dynamicCap, ordPoints, passiveOp, rawDynamicCap, shiftAllowed, shiftCost, tier1Mult, tier2Speed, treeDynamicSpeed } from "./rules";
+import { NINE, base, eightCapOrd, canMarkup, clockSpeed, double, inAnyChal, challengeGoal, has, hasAleph, functionCount, hasFunction, inChal, inOracle, inReplay, inVerse, incrementyRateLog, manifoldEffect, markupGain, milestone, ordCap, psiDriftRate, singLevel, dynamicCap, ordPoints, passiveOp, rawDynamicCap, shiftAllowed, shiftCost, tier1Mult, tier2Speed, treeDynamicSpeed } from "./rules";
 import type { State } from "./state";
-import { tape } from "../math/tape";
 import { stepTree } from "./tree";
 import { stepVerse } from "./verse";
 
@@ -199,8 +198,12 @@ function growIncrementy(s: State, ms: number): void {
 export function play(s: State, real: number, away = false): void {
   if (!(real > 0)) return;
   s.playedMs += real;
-  if (inOracle(s)) {
-    tick(s, real, away);
+  if (s.oracle.active) {
+    stepOracle(s, real);
+    if (inReplay(s)) {
+      tick(s, real, away);
+      checkReplay(s);
+    } else s.gameMs += real;
     return;
   }
   stepTree(s, real);
@@ -216,10 +219,7 @@ export function play(s: State, real: number, away = false): void {
 export function tick(s: State, ms: number, away = false): void {
   if (!(ms > 0)) return;
   s.gameMs += ms;
-  if (inOracle(s)) {
-    stepOracle(s, ms);
-    return;
-  }
+  if (inOracle(s)) return;
   if (inVerse(s)) {
     stepVerse(s, ms);
     stepRecords(s, ms);
@@ -269,10 +269,6 @@ export function offline(s: State, now: number): number {
   const elapsed = Math.min(CORE.offlineCapMs, Math.max(0, now - s.lastTick));
   s.lastTick = now;
   if (elapsed < 1000 || !s.settings.offline) return 0;
-  if (inOracle(s) && s.oracle.limit) {
-    tape(s.oracle.tape);
-    if (s.oracle.ownTape !== s.oracle.tape) tape(s.oracle.ownTape);
-  }
   away(s, elapsed);
   return elapsed;
 }

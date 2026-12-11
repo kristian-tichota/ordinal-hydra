@@ -1,43 +1,37 @@
 import { describe, expect, it } from "vitest";
-import { LANDMARKS, ORACLE, ORACLE_RULES } from "../../src/config";
+import { NAMED, ORACLE, REPLAYS, REPLAY_RULES } from "../../src/config";
+import { factorShift, markup } from "../../src/game/actions";
 import { startOracleDebug } from "../../src/game/debug";
-import { BANNED, BEAVER, CHAITIN, HALTING, JUMP, KOLMOGOROV, RECURSION, RUNNING, TIMED, UNPAID, atCeiling, banned, buyFreq, buyFreqMax, buyInstruction, canBuyFreq, canClose, canEnterChallenge, canHalt, canRewrite, checkChallenge, clash, close, closeWrites, effects, enterChallenge, exitChallenge, halt, haltNeed, limit, liveProgram, maxTape, oracleTerm, programCode, restartRun, retape, rewrite, ringRanks, runOracle, stalled, stepBudget, stepMachine, tapeRank, topLabel, unpaid, writeBudget } from "../../src/game/oracle";
-import { inOracle, inVerse } from "../../src/game/rules";
-import { type Oracle, deserialize, fresh, freshOracle, serialize } from "../../src/game/state";
+import { atCeiling, buyFreqMax, buyInstruction, canClose, canEnterReplay, canHalt, close, effects, enterReplay, exitReplay, halt, haltNeed, limit, milestoneAt, milestones, oracleTerm, restartRun, retape, runOracle, stalled, stepMachine, topLabel } from "../../src/game/oracle";
+import { base, inOracle, inReplay, inVerse, markupGain, ordPoints, subBase } from "../../src/game/rules";
+import { type Oracle, type State, deserialize, fresh, freshOracle, serialize } from "../../src/game/state";
+import { play } from "../../src/game/tick";
 import { add, big, cmp, nat, normal, omega, psi } from "../../src/math/extended";
 import { dial, usable } from "../../src/math/dial";
-import { ceiling, cells, onTape, relabel, tape, tapeFloor } from "../../src/math/tape";
+import { fromInt, toHtml } from "../../src/math/ordinal";
+import { ceiling, nextEntry, onTape, relabel } from "../../src/math/tape";
 
-const NONE = [0, 0, 0, 0, 0, 0];
-for (let s = 1; s <= ORACLE.maxTape; s++) tape(s);
-const ALL = [3, 3, 3, 3, 3, 3];
-const DAY = 24 * 3600;
-
-/** Returns a post-Limit machine with a Program, completions, and Frequency autobuy, restarted. */
-function machine(program: number[], completions: readonly number[] = NONE, auto = true, states = 0): Oracle {
+/** Returns a post-Limit machine with a Program and Frequency autobuy, restarted. */
+function machine(program: number[], auto = true): Oracle {
   const o = freshOracle(true);
   o.limit = true;
   o.program = program.slice();
-  o.completions = completions.slice();
-  o.states = states;
   o.auto = auto;
   restartRun(o);
   return o;
 }
 
-/** Runs a machine in dt slices until its Challenge completes; returns seconds or Infinity. */
-function play(o: Oracle, dt: number, cap = 7 * DAY, level = -1): number {
-  const c = o.challenge;
-  const before = c > 0 ? o.completions[c - 1] : 0;
-  let t = 0;
-  while (t < cap) {
-    while (o.freq[0] < level && buyFreq(o, 0));
-    const r = runOracle(o, Math.min(dt, cap - t));
-    if (c > 0 && o.completions[c - 1] > before) return t + r.at;
-    t += r.used;
-    if (r.used < 0.999 * Math.min(dt, cap - t + r.used)) return c > 0 ? Infinity : t;
-  }
-  return Infinity;
+/** Returns a state on the Oracle stage past the Limit, with main-game progress set aside behind it. */
+function staged(): State {
+  const s = fresh();
+  Object.assign(s, { ord: 4242, op: 1e30, boosts: 9, shifts: 7, upgrades: [1, 2, 3], completions: [3, 2, 1, 0, 0, 0, 0, 0] });
+  s.verse.active = true;
+  s.collapse.unlocked = true;
+  startOracleDebug(s);
+  s.oracle.limit = true;
+  s.oracle.states = 4;
+  restartRun(s.oracle);
+  return s;
 }
 
 describe("oracle machine", () => {
@@ -45,8 +39,7 @@ describe("oracle machine", () => {
     const s = fresh();
     s.verse.active = true;
     startOracleDebug(s);
-    expect(inOracle(s)).toBe(true);
-    expect(inVerse(s)).toBe(false);
+    expect([inOracle(s), inVerse(s), inReplay(s)]).toEqual([true, false, false]);
     expect(s.oracle.labels).toEqual(ORACLE.startLabels);
     expect(oracleTerm(s.oracle)).toEqual([psi([], [psi(nat(3), [])])]);
   });
@@ -77,204 +70,25 @@ describe("oracle machine", () => {
   });
 
   it("gives the same run for steps of 1/60 s, 2 s, and an offline step", () => {
-    const cases: [number[], number, number[], number, number[]][] = [
-      [[0, 2, 2], HALTING, NONE, 4, [0, 0, 0]],
-      [[2, 1, 4], RECURSION, [1, 0, 3, 0, 0, 2], 4, [0, 0, 0]],
-      [[0, 0, 2], BEAVER, NONE, 4, [0, 0, 0]],
-      [[0, 1, 0], BEAVER, NONE, 4, [0, 0, 0]],
-      [[0, 2, 2], JUMP, NONE, 5, [0, 3, 5]],
-      [[0, 2, 2], KOLMOGOROV, [0, 0, 0, 0, 1, 0], 4, [0, 0, 0]],
-      [[0, 2, 2], CHAITIN, [0, 0, 0, 0, 0, 2], 4, [0, 0, 0]],
-    ];
-    for (const [program, c, completions, s, seen] of cases) {
+    for (const program of [[0, 2, 2, 0], [2, 1, 4, 0], [4, 4, 1, 1]]) {
       const runs = [1 / 60, 2, 302.4].map((dt) => {
-        const o = machine(program, completions);
-        o.seen = seen.slice();
-        enterChallenge(o, c);
-        retape(o, s);
-        const sec = play(o, dt, 3 * 3600, c === BEAVER ? 2 : -1);
-        return { sec, state: [tapeRank(o), o.writes, o.runCount, o.freq[0], o.halted, o.completions[c - 1], o.pos.join()], cycles: o.cycles };
+        const o = machine(program);
+        retape(o, 5);
+        for (let t = 0; t < 1800; t += dt) runOracle(o, dt);
+        return { state: [o.writes, o.runWrites, o.freq[0], o.pos.join()], alpha: o.alpha, cycles: o.cycles };
       });
       for (const r of runs.slice(1)) {
-        if (runs[0].sec < Infinity) expect([Math.abs(r.sec - runs[0].sec) < 0.01 * runs[0].sec, r.state[5]]).toEqual([true, runs[0].state[5]]);
-        else {
-          expect([r.sec, r.state]).toEqual([Infinity, runs[0].state]);
-          expect(r.cycles).toBeCloseTo(runs[0].cycles, 2);
-        }
+        expect([r.state, r.alpha]).toEqual([runs[0].state, runs[0].alpha]);
+        expect(r.cycles / runs[0].cycles).toBeCloseTo(1, 6);
       }
     }
   });
 
-  it("raises the longest tape by a cell per three completions, so Close needs all eighteen", () => {
-    expect(maxTape(machine([0, 0, 0], NONE))).toBe(ORACLE.tapeStart);
-    expect(maxTape(machine([0, 0, 0], [3, 3, 3, 3, 3, 2]))).toBe(ORACLE.maxTape - 1);
-    expect(maxTape(machine([0, 0, 0], ALL))).toBe(ORACLE.maxTape);
-    const short = machine([4, 4, 4], [3, 3, 3, 3, 3, 2]);
-    expect(retape(short, ORACLE.maxTape)).toBe(false);
-  });
-});
-
-describe("challenges", () => {
-  it("halts the Halting Problem on a subscript with no accepted purchase since the last one", () => {
-    const o = machine([0, 0, 0], NONE, false, 30);
-    enterChallenge(o, HALTING);
-    expect([unpaid(o), buyInstruction(o, 1), unpaid(o)]).toEqual([true, true, false]);
-    runOracle(o, DAY, true);
-    expect([o.runWrites, o.halted, unpaid(o)]).toEqual([1, RUNNING, true]);
-    runOracle(o, DAY, true);
-    expect([o.runWrites, o.halted]).toEqual([1, UNPAID]);
-    o.cycles = 1e6;
-    expect([canBuyFreq(o, 0), buyFreqMax(o), o.moves]).toEqual([false, 0, 0]);
-    const only = machine([0, 2, 2], [1, 0, 0, 0, 0, 0], false, 30);
-    enterChallenge(only, HALTING);
-    only.cycles = 1e6;
-    expect([buyFreq(only, 0), unpaid(only), buyInstruction(only, 0), unpaid(only)]).toEqual([true, true, true, false]);
-    const freq = machine([0, 2, 2], [2, 0, 0, 0, 0, 0], false, 30);
-    enterChallenge(freq, HALTING);
-    expect([buyInstruction(freq, 0), unpaid(freq)]).toEqual([true, true]);
-    freq.cycles = 1e6;
-    expect([buyFreqMax(freq) > 1, freq.moves]).toEqual([true, 1]);
-  });
-
-  it("adds instructions per column at each Recursion Theorem subscript, past 4 starting over, and runs the changed build", () => {
-    const o = machine([2, 1, 4], NONE, true, 9);
-    enterChallenge(o, RECURSION);
-    expect([buyInstruction(o, 0), canRewrite(o), liveProgram(o)]).toEqual([false, false, [2, 1, 4]]);
-    runOracle(o, DAY, true);
-    expect([o.runWrites, liveProgram(o), effects(o).freqCap, o.program]).toEqual([1, [3, 2, 0], ORACLE.freqCap, [2, 1, 4]]);
-    const two = machine([4, 0, 3], [0, 1, 0, 0, 0, 0]);
-    enterChallenge(two, RECURSION);
-    runOracle(two, DAY, true);
-    expect(liveProgram(two)).toEqual([1, 2, 0]);
-  });
-
-  it("halts a Recursion Theorem run out of Ω₁ steps: only the right starting build reaches the goal in budget", () => {
-    const fast = machine([0, 2, 1]);
-    enterChallenge(fast, RECURSION);
-    expect(stepBudget(fast)).toBe(ORACLE_RULES.recursionSteps[0]);
-    expect([play(fast, 600) < DAY, fast.completions[RECURSION - 1]]).toEqual([true, 1]);
-    const farm = machine([0, 1, 2]);
-    enterChallenge(farm, RECURSION);
-    expect([play(farm, 600), farm.halted, farm.runCount]).toEqual([Infinity, TIMED, ORACLE_RULES.recursionSteps[0]]);
-  });
-
-  it("ends a Busy Beaver run when its clock runs out: past the goal completes, short of it halts, a fast build never ends", () => {
-    const [start, add] = [ORACLE_RULES.beaverStart[0], ORACLE_RULES.beaverAdd[0]];
-    const held = machine([0, 0, 2], NONE, false);
-    enterChallenge(held, BEAVER);
-    expect(held.clock).toBe(start);
-    const sec = play(held, 60, 4 * 3600, 2);
-    expect([sec > start, sec, held.completions[BEAVER - 1]]).toEqual([true, start + Math.round((sec - start) / add) * add, 1]);
-    const fast = machine([0, 0, 2], NONE, true);
-    enterChallenge(fast, BEAVER);
-    expect([play(fast, 600, DAY), stalled(fast), fast.halted]).toEqual([Infinity, true, RUNNING]);
-    const slow = machine([0, 1, 0], NONE, true);
-    enterChallenge(slow, BEAVER);
-    expect([play(slow, 600, DAY), slow.halted, slow.runWrites]).toEqual([Infinity, TIMED, 0]);
-    expect(canEnterChallenge(machine([0, 1, 2]), BEAVER)).toBe(false);
-    const capped = machine([0, 1, 0], NONE, true, 9);
-    enterChallenge(capped, BEAVER);
-    expect([buyInstruction(capped, 1), buyInstruction(capped, 2)]).toEqual([true, false]);
-  });
-
-  it("bans each Turing Jump ring from where it ended the reference run; a completing run is no halted run", () => {
-    const setup = machine([0, 3, 2], [0, 1, 0, 0, 1, 1]);
-    runOracle(setup, 1200);
-    const places = ringRanks(setup);
-    expect(places[1]).toBeGreaterThan(8);
-    rewrite(setup);
-    setup.states = 9;
-    for (const col of [1, 1, 2, 2]) buyInstruction(setup, col);
-    enterChallenge(setup, JUMP);
-    expect([setup.seen, [0, 1, 2].map((i) => banned(setup, i)), retape(setup, 5), setup.seen]).toEqual([places, [-1, places[1], places[2]], true, places]);
-    setup.haltSeen = [0, 7, 7];
-    expect(play(setup, 600)).toBeLessThan(DAY);
-    expect([setup.haltSeen, setup.jumpSeen]).toEqual([[0, 7, 7], setup.seen]);
-    const blank = machine([0, 2, 2]);
-    enterChallenge(blank, JUMP);
-    play(blank, 600);
-    expect([blank.halted, blank.runWrites, blank.seen]).toEqual([BANNED, 0, [0, 0, 0]]);
-    const tj = machine([0, 2, 2], [0, 0, 0, 1, 0, 0]);
-    tj.seen = [0, 5, 5];
-    tj.jumpSeen = [0, 3, 3];
-    enterChallenge(tj, JUMP);
-    expect([banned(tj, 1), banned(tj, 2)]).toEqual([3, -1]);
-    runOracle(tj, 1);
-    const end = ringRanks(tj);
-    exitChallenge(tj);
-    expect([tj.jumpSeen, tj.seen]).toEqual([end, end]);
-    const third = machine([2, 2, 2], [0, 0, 0, 2, 0, 0]);
-    third.haltSeen = [0, 9, 9];
-    for (let t = 0; t < 7200 && !canHalt(third); t++) runOracle(third, 1);
-    const at = ringRanks(third);
-    halt(third);
-    enterChallenge(third, JUMP);
-    expect([banned(third, 1), banned(third, 2), third.haltSeen]).toEqual([at[1], at[2], at]);
-  });
-
-  it("sets a Kolmogorov Complexity tape by instructions, lengthens it in place, and caps subscripts or Ω₁ steps", () => {
-    const o = machine([0, 2, 2], NONE, true, 9);
-    enterChallenge(o, KOLMOGOROV);
-    expect([o.tape, writeBudget(o)]).toEqual([4, 16]);
-    play(o, 600);
-    expect([stalled(o), o.runWrites, tapeRank(o)]).toEqual([true, 16, tapeFloor(4, omega) + 16]);
-    const alpha = topLabel(o);
-    expect(buyInstruction(o, 0)).toBe(true);
-    expect([o.tape, topLabel(o), writeBudget(o), stalled(o)]).toEqual([5, alpha, 32, false]);
-    const steps = machine([0, 2, 2], [0, 0, 0, 0, 1, 0], true, 30);
-    enterChallenge(steps, KOLMOGOROV);
-    expect([writeBudget(steps), stepBudget(steps)]).toEqual([Infinity, 2 ** (ORACLE_RULES.kolmogorovSteps[1] - 4)]);
-    steps.runCount = stepBudget(steps) / 2 + 1;
-    expect([buyInstruction(steps, 0), steps.halted]).toEqual([true, TIMED]);
-  });
-
-  it("collects Chaitin's Ω Programs at their first subscript only when none is inside another, restarts on buys, and halts at the step cap", () => {
-    const o = machine([0, 2, 2], NONE, true, 20);
-    enterChallenge(o, CHAITIN);
-    runOracle(o, 10);
-    expect(o.runCount).toBeGreaterThan(0);
-    const beforeBuy = ringRanks(o);
-    expect(buyInstruction(o, 1)).toBe(true);
-    expect([o.runCount, o.cycles, o.counted, o.seen]).toEqual([0, 0, [], beforeBuy]);
-    rewrite(o);
-    for (const col of [1, 1, 2, 2]) buyInstruction(o, col);
-    runOracle(o, DAY, true);
-    expect([o.counted, o.runWrites, clash(o)]).toEqual([[programCode([0, 2, 2])], 0, programCode([0, 2, 2])]);
-    buyInstruction(o, 0);
-    expect(clash(o)).toBe(programCode([0, 2, 2]));
-    runOracle(o, DAY, true);
-    expect(o.counted.length).toBe(1);
-    rewrite(o);
-    for (const col of [0, 0, 1, 1]) buyInstruction(o, col);
-    runOracle(o, DAY, true);
-    expect(o.counted.length).toBe(2);
-    exitChallenge(o);
-    enterChallenge(o, CHAITIN);
-    expect(o.counted).toEqual([]);
-    const capped = machine([0, 0, 0], [0, 0, 0, 0, 0, 2], true, 10);
-    enterChallenge(capped, CHAITIN);
-    runOracle(capped, 3600);
-    expect([capped.counted.length, capped.halted, capped.runCount]).toEqual([0, TIMED, stepBudget(capped)]);
-    expect([buyInstruction(capped, 1), capped.halted, capped.runCount]).toEqual([true, RUNNING, 0]);
-  });
-
-  it("applies plain-only rewards outside Challenges and Challenge-only Frequency caps inside Challenges", () => {
-    const plain = machine([4, 4, 4], ALL);
-    expect(effects(plain).freqCap).toBe(ORACLE.freqCap + ORACLE.capStep + 1);
-    expect(effects(plain).firstMove).toBe(8);
-    enterChallenge(plain, HALTING);
-    expect(effects(plain).freqCap).toBe(ORACLE.freqCap + ORACLE.capStep + 3);
-    expect(effects(plain).firstMove).toBe(2);
-  });
-
-  it("completes a Challenge once and records it; a completed one runs again and completes nothing", () => {
-    const o = machine([0, 0, 2], NONE, false);
-    enterChallenge(o, BEAVER);
-    play(o, 60, 4 * 3600, 2);
-    expect([o.completions[BEAVER - 1], o.challenge, canEnterChallenge(o, BEAVER)]).toEqual([1, 0, true]);
-    expect(checkChallenge(o)).toBe(0);
-    const done = machine([0, 1, 0], [0, 0, 3, 0, 0, 0], true);
-    expect([canEnterChallenge(done, BEAVER), enterChallenge(done, BEAVER), play(done, 600, DAY), done.halted, done.completions[BEAVER - 1]]).toEqual([true, true, Infinity, TIMED, 3]);
+  it("buys Frequency without a level cap and lets W4 slow its cost growth", () => {
+    const o = machine([4, 0, 0, 0], false);
+    o.cycles = 1e40;
+    expect(buyFreqMax(o)).toBeGreaterThan(100);
+    expect(effects(o).freqGrowth).toBe(ORACLE.limitGrowthW4);
   });
 });
 
@@ -282,42 +96,31 @@ describe("label tape", () => {
   const four = ORACLE.topPlaceholder;
   const rings = [1, 2, 3].map(nat);
 
-  it("lists L(s) in ascending normal form with the closed-form ceilings", () => {
-    expect([4, 5, 6, 7].map((s) => tape(s).length)).toEqual([22, 64, 198, 639]);
-    for (let s = 3; s <= 8; s++) {
-      const list = tape(s);
-      for (let i = 1; i < list.length; i++) expect(cmp(list[i - 1], list[i])).toBeLessThan(0);
-      for (const t of list) expect(normal(t) && cells(t) <= s && onTape(s, t)).toBe(true);
-      expect(ceiling(s)).toEqual(ORACLE.marks[s - 3]);
+  it("walks entries in ascending normal form up to the ceiling", () => {
+    let t: ReturnType<typeof nextEntry> = omega;
+    let n = 0;
+    while (t) {
+      expect([normal(t), onTape(6, t)]).toEqual([true, true]);
+      const next = nextEntry(6, t);
+      if (next) expect(cmp(t, next)).toBeLessThan(0);
+      else expect(t).toEqual(ceiling(6));
+      t = next;
+      n++;
     }
-    expect(onTape(5, ceiling(6))).toBe(false);
-    expect(onTape(9, [psi([], big(big(nat(1))))])).toBe(false);
-  });
-
-  it("puts every landmark on the longest tape at its cell count, ascending, ending at the ceiling", () => {
-    let prev = -1;
-    for (const l of LANDMARKS) {
-      const at = tapeFloor(ORACLE.maxTape, l.term);
-      expect(cmp(tape(ORACLE.maxTape)[at], l.term)).toBe(0);
-      expect(cells(l.term)).toBe(l.cells);
-      expect(onTape(l.cells - 1, l.term)).toBe(false);
-      expect(at).toBeGreaterThan(prev);
-      prev = at;
-    }
-    expect(LANDMARKS[LANDMARKS.length - 1].term).toEqual(ceiling(ORACLE.maxTape));
+    expect(n).toBeGreaterThan(150);
   });
 
   it("runs the top ring on the placeholder label: dials and usable entries match for any α above 3", () => {
-    const list = tape(7);
-    const alphas = list.filter((t, i) => cmp(t, nat(3)) > 0 && i % 80 === 0).concat([ceiling(7)]);
+    const alphas = [];
+    for (let t = nextEntry(7, nat(3)), i = 0; t; t = nextEntry(7, t), i++) if (i % 80 === 0) alphas.push(t);
+    alphas.push(ceiling(7));
     const labels = [...rings, four];
     for (const alpha of alphas) {
       const real = [...rings, alpha];
       for (const [i, l] of labels.entries())
         for (const size of [1, 2, 3]) {
           const d = dial(l, labels, size);
-          const mapped = d.entries.map((e) => relabel(e, four, alpha));
-          expect(mapped).toEqual(dial(i === 3 ? alpha : l, real, size).entries);
+          expect(d.entries.map((e) => relabel(e, four, alpha))).toEqual(dial(i === 3 ? alpha : l, real, size).entries);
         }
       const top = dial(four, labels, 3);
       for (const inner of [1, 2, 3].map((k) => dial(nat(k), labels, 2)))
@@ -330,89 +133,137 @@ describe("label tape", () => {
   });
 
   it("climbs α through the tape, stalls at the ceiling, and retapes with a restart", () => {
-    const o = machine([2, 2, 2], [1, 1, 1, 0, 0, 0]);
+    const o = machine([2, 2, 2, 0]);
     expect(topLabel(o)).toEqual(omega);
     let prev = oracleTerm(o);
-    let alpha = topLabel(o);
     for (let t = 0; t < 3600 && !atCeiling(o); t++) {
       runOracle(o, 1);
       const next = oracleTerm(o);
       expect(normal(next)).toBe(true);
       expect(cmp(prev, next)).toBeLessThanOrEqual(0);
-      expect(cmp(alpha, topLabel(o))).toBeLessThanOrEqual(0);
       prev = next;
-      alpha = topLabel(o);
     }
-    expect(topLabel(o)).toEqual(ceiling(ORACLE.tapeStart));
-    expect(tapeRank(o)).toBe(tape(ORACLE.tapeStart).length - 1);
+    expect([topLabel(o), stalled(o)]).toEqual([ceiling(ORACLE.tapeStart), true]);
     const writes = o.writes;
     runOracle(o, 60);
     expect(o.writes).toBe(writes);
     expect(retape(o, ORACLE.tapeStart - 1)).toBe(false);
+    expect(retape(o, ORACLE.endTape + 1)).toBe(false);
     expect(retape(o, ORACLE.tapeStart + 1)).toBe(true);
-    expect([o.tape, topLabel(o), o.cycles]).toEqual([ORACLE.tapeStart + 1, omega, 0]);
+    expect([o.tape, topLabel(o), o.cycles, o.fromStart]).toEqual([ORACLE.tapeStart + 1, omega, 0, true]);
   });
 
-  it("restores the player's tape length after a Kolmogorov Complexity run", () => {
-    const o = machine([0, 0, 0], [1, 1, 1, 0, 0, 0]);
-    expect(retape(o, ORACLE.tapeStart + 1)).toBe(true);
-    enterChallenge(o, KOLMOGOROV);
-    expect(o.tape).toBe(ORACLE.tapeStart);
-    exitChallenge(o);
-    expect([o.tape, o.ownTape]).toEqual([ORACLE.tapeStart + 1, ORACLE.tapeStart + 1]);
+  it("marks named ordinals and every ceiling as milestones, ascending", () => {
+    const list = milestones(9);
+    for (let i = 1; i < list.length; i++) expect(cmp(list[i - 1].term, list[i].term)).toBeLessThan(0);
+    for (const n of NAMED.filter((x) => onTape(9, x.term))) expect(list.some((m) => cmp(m.term, n.term) === 0)).toBe(true);
+    expect(list[list.length - 1].term).toEqual(ceiling(9));
+    expect(milestoneAt(9, omega)).toBe(-1);
+    expect(milestoneAt(9, ceiling(9))).toBe(list.length - 1);
   });
 
-  it("halts once the needed ceiling stands and restarts at Ω_ω", () => {
-    const o = machine([2, 2, 2]);
+  it("halts once the needed ceiling stands, each two Halts needing the next ceiling", () => {
+    const o = machine([2, 2, 2, 0]);
     expect(canHalt(o)).toBe(false);
     for (let t = 0; t < 7200 && !canHalt(o); t++) runOracle(o, 1);
-    expect(topLabel(o)).toEqual(ORACLE.marks[0]);
+    expect(topLabel(o)).toEqual(ceiling(ORACLE.haltTape));
     expect(halt(o)).toBe(true);
-    expect([o.labels, topLabel(o), o.tape]).toEqual([[...rings, four], omega, ORACLE.tapeStart]);
+    expect([topLabel(o), o.halts]).toEqual([omega, 1]);
+    o.halts = 2;
+    expect(haltNeed(o)).toEqual(ceiling(ORACLE.haltTape + 1));
   });
 
-  it("closes the longest tape into Ω_Ω only after a run wrote every entry from ω with every completion, and freezes the stage", () => {
-    const o = machine([4, 4, 4], ALL);
-    o.tape = ORACLE.maxTape;
-    o.alpha = ceiling(ORACLE.maxTape);
+  it("closes the end tape into Ω_Ω only after a run from ω reaches its ceiling, and freezes the stage", () => {
+    const o = machine([4, 4, 4, 0]);
+    o.tape = ORACLE.endTape;
+    o.alpha = ceiling(ORACLE.endTape);
     runOracle(o, 600);
-    expect(atCeiling(o)).toBe(true);
-    expect(canClose(o)).toBe(false);
-    o.runWrites = closeWrites();
-    expect(closeWrites()).toBe(tape(ORACLE.maxTape).length - 1 - tapeFloor(ORACLE.maxTape, omega));
-    expect(canClose(o)).toBe(true);
-    o.completions[CHAITIN - 1] = 2;
-    expect(canClose(o)).toBe(false);
-    o.completions[CHAITIN - 1] = 3;
+    expect([atCeiling(o), canClose(o)]).toEqual([true, false]);
+    o.fromStart = true;
     expect(close(o)).toBe(true);
     expect([o.closed, topLabel(o)]).toEqual([true, big(nat(1))]);
     const hydra = oracleTerm(o);
     expect(hydra).toEqual([psi([], big(big(nat(1))))]);
-    expect(normal(hydra)).toBe(true);
-    for (const l of LANDMARKS) expect(cmp(l.term, hydra)).toBeLessThan(0);
+    for (const n of NAMED) expect(cmp(n.term, hydra)).toBeLessThan(0);
     const writes = o.writes;
     runOracle(o, 60);
-    expect([o.writes, canHalt(o), canEnterChallenge(o, 1), retape(o, 4), close(o)]).toEqual([writes, false, false, false, false]);
+    expect([o.writes, canHalt(o), retape(o, 4), close(o)]).toEqual([writes, false, false, false]);
+  });
+});
+
+describe("replays", () => {
+  it("sets the main game aside, plays a new one from base 3, and restores it on exit", () => {
+    const s = staged();
+    const before = serialize(s);
+    expect(canEnterReplay(s, 1)).toBe(true);
+    expect(enterReplay(s, 1)).toBe(true);
+    expect([inReplay(s), inOracle(s), s.ord, s.op, s.shifts, s.upgrades, base(s)]).toEqual([true, false, 0, 0, 0, [], REPLAY_RULES.startBase]);
+    expect(canEnterReplay(s, 1)).toBe(false);
+    const steps = s.oracle.runCount;
+    for (let i = 0; i < 600; i++) play(s, 50);
+    expect(s.oracle.runCount).toBeGreaterThan(steps);
+    expect(exitReplay(s)).toBe(true);
+    const back = JSON.parse(serialize(s));
+    const was = JSON.parse(serialize(deserialize(before)));
+    const live = { oracle: null, records: null, playedMs: 0, gameMs: 0 };
+    expect({ ...back, ...live }).toEqual({ ...was, ...live });
+    expect([s.oracle.replay, s.oracle.stash]).toEqual([0, ""]);
+  });
+
+  it("keeps a replay and the main game behind it through saves", () => {
+    const s = staged();
+    enterReplay(s, 1);
+    s.op = 5e6;
+    const loaded = deserialize(serialize(s));
+    expect([loaded.oracle.replay, loaded.op, base(loaded)]).toEqual([1, 5e6, REPLAY_RULES.startBase]);
+    exitReplay(loaded);
+    expect([loaded.ord, loaded.boosts, loaded.shifts, loaded.verse.active]).toEqual([4242, 9, 7, true]);
+  });
+
+  it("raises the base with each Factor Shift; R1 keeps exponents in base 3", () => {
+    const s = staged();
+    enterReplay(s, 1);
+    s.op = REPLAY_RULES.shiftCosts[0];
+    expect(factorShift(s)).toBe(true);
+    expect([s.shifts, base(s), subBase(s), s.factors.length]).toEqual([1, 4, 4, 1]);
+    const n = 4 ** 3;
+    expect(toHtml(fromInt(n, base(s), 64, subBase(s)))).toBe(toHtml(fromInt(n, 4)));
+    exitReplay(s);
+    expect(buyInstruction(s.oracle, 3)).toBe(true);
+    enterReplay(s, 1);
+    s.op = REPLAY_RULES.shiftCosts[0];
+    factorShift(s);
+    expect([base(s), subBase(s)]).toEqual([4, 3]);
+    expect(toHtml(fromInt(n, base(s), 64, subBase(s)))).toBe(toHtml(fromInt(27, 3)));
+    expect(ordPoints(n, 4, 0, 3)).toBe(ordPoints(27, 3, 0));
+    s.ord = n;
+    expect(markupGain(s)).toBe(1e13);
+    expect(markup(s)).toBe(true);
+  });
+
+  it("completes at the OP goal, returns to the stage, and speeds Ω₁", () => {
+    const s = staged();
+    const speed = effects(s.oracle).speed;
+    enterReplay(s, 1);
+    s.op = REPLAYS[0].goals[0];
+    play(s, 50);
+    expect([s.oracle.replay, s.oracle.replays[0], inOracle(s), s.ord]).toEqual([0, 1, true, 4242]);
+    expect(effects(s.oracle).speed).toBeCloseTo(speed * REPLAYS[0].speed[0]);
   });
 });
 
 describe("oracle saves", () => {
-  it("keeps α, the oracle, and the closed tape through saves", () => {
-    const s = fresh();
-    startOracleDebug(s);
+  it("keeps α and the closed tape through saves", () => {
+    const s = staged();
     const o = s.oracle;
-    o.limit = true;
-    o.completions = [3, 2, 1, 0, 1, 2];
-    o.ownTape = 7;
+    o.tape = 7;
     restartRun(o);
-    o.alpha = tape(7)[300];
-    o.seen = [1, 2, 3];
-    o.jumpSeen = [0, 4, 5];
-    o.haltSeen = [2, 0, 7];
+    for (let i = 0; i < 300; i++) o.alpha = nextEntry(7, o.alpha) ?? o.alpha;
+    o.replays = [2];
     expect(deserialize(serialize(s)).oracle).toEqual(o);
     o.closed = true;
     o.alpha = ORACLE.closedLabel;
-    o.tape = ORACLE.maxTape;
+    o.tape = ORACLE.endTape;
     expect(deserialize(serialize(s)).oracle).toEqual(o);
   });
 
@@ -424,15 +275,13 @@ describe("oracle saves", () => {
     const old = JSON.parse(serialize(s));
     old.oracle = { active: true, rings: 6, phases: [0, 0, 0], folded: false };
     const migrated = deserialize(JSON.stringify(old));
-    expect(migrated.oracle.labels).toEqual(ORACLE.startLabels);
-    expect(migrated.oracle.active).toBe(true);
+    expect([migrated.oracle.labels, migrated.oracle.active]).toEqual([ORACLE.startLabels, true]);
   });
 
   it("keeps a main-game save without Oracle state whole", () => {
     const s = fresh();
     Object.assign(s, { ord: 12345, op: 77, boosts: 9, shifts: 4, completions: [3, 2, 1, 0, 0, 0, 0, 0], upgrades: [1, 1, 0, 1] });
     s.verse.active = true;
-    s.collapse.unlocked = true;
     const old = JSON.parse(serialize(s));
     delete old.oracle;
     const loaded = deserialize(JSON.stringify(old));
@@ -440,74 +289,22 @@ describe("oracle saves", () => {
     expect(loaded.oracle).toEqual(freshOracle());
   });
 
-  it("migrates saves under any other rules without losing progress: completions, Halts, States, the Program, and reached tapes stay", () => {
-    const s = fresh();
-    s.ord = 999;
-    s.verse.active = true;
-    startOracleDebug(s);
+  it("moves saves from the Challenge rules: Halts, States, the Program, and the tape stay; a run inside a Challenge restarts", () => {
+    const s = staged();
     const o = s.oracle;
-    o.limit = true;
     o.tape = 6;
     restartRun(o);
-    o.alpha = tape(6)[100];
-    const dev = JSON.parse(serialize(s));
-    for (const key of ["rules", "ownTape", "longest", "seen", "trail", "jumps", "moves", "passes", "omega", "counted", "fuel", "halted"]) delete dev.oracle[key];
-    Object.assign(dev.oracle, { ink: 3, states: 17, program: [2, 3, 1], halts: 5, challenge: 2, completions: [3, 2, 1, 0, 2, 1], tape: 6 });
-    const fromDev = deserialize(JSON.stringify(dev));
-    expect([fromDev.ord, fromDev.verse.active, fromDev.oracle.active, fromDev.oracle.limit, fromDev.oracle.states, fromDev.oracle.program, fromDev.oracle.halts]).toEqual([999, true, true, true, 17, [2, 3, 1], 5]);
-    expect([fromDev.oracle.completions, fromDev.oracle.challenge, fromDev.oracle.rules, fromDev.oracle.tape, topLabel(fromDev.oracle)]).toEqual([[3, 2, 1, 0, 2, 1], 0, ORACLE.rules, 6, omega]);
-    for (const rules of [3, 99, "x"]) {
-      const other = JSON.parse(serialize(s));
-      delete other.oracle.ownTape;
-      delete other.oracle.longest;
-      Object.assign(other.oracle, { rules, states: 9, program: [4, 1, 2], halts: 3, completions: [3, 3, 3, 3, 3, 2], tape: 8 });
-      const loaded = deserialize(JSON.stringify(other)).oracle;
-      expect([loaded.completions, loaded.states, loaded.program, loaded.halts, loaded.limit, loaded.tape, loaded.ownTape, loaded.rules]).toEqual([[3, 3, 3, 3, 3, 2], 9, [4, 1, 2], 3, true, 8, 8, ORACLE.rules]);
-    }
-    const halted = JSON.parse(serialize(s));
-    for (const key of ["rules", "ownTape", "longest"]) delete halted.oracle[key];
-    Object.assign(halted.oracle, { halts: 10, completions: NONE, tape: 10 });
-    const far = deserialize(JSON.stringify(halted)).oracle;
-    expect([far.halts, far.tape, maxTape(far), cmp(haltNeed(far), ceiling(far.tape)) <= 0]).toEqual([10, 10, 10, true]);
-    restartRun(far);
-    expect(far.tape).toBe(10);
-    const inside = JSON.parse(serialize(s));
-    for (const key of ["ownTape", "longest"]) delete inside.oracle[key];
-    Object.assign(inside.oracle, { rules: 3, challenge: 5, tape: 9, program: [3, 3, 3], completions: [1, 1, 1, 0, 0, 0] });
-    const kc = deserialize(JSON.stringify(inside)).oracle;
-    expect([kc.challenge, kc.tape, maxTape(kc), kc.runCount, kc.halted]).toEqual([0, 5, 5, 0, 0]);
-    const inJump = JSON.parse(serialize(s));
-    for (const key of ["rules", "ownTape", "longest"]) delete inJump.oracle[key];
-    Object.assign(inJump.oracle, { challenge: JUMP, tape: 8, program: [2, 2, 2], completions: NONE });
-    const tj = deserialize(JSON.stringify(inJump)).oracle;
-    expect([tj.challenge, tj.tape, tj.ownTape, tj.longest, maxTape(tj)]).toEqual([0, 8, 8, 8, 8]);
-    const closed = JSON.parse(serialize(s));
-    Object.assign(closed.oracle, { rules: 3, closed: true, completions: ALL });
-    expect(deserialize(JSON.stringify(closed)).oracle.completions).toEqual(ALL);
-    const current = JSON.parse(serialize(s));
-    current.oracle.alpha = ORACLE.marks[5];
-    expect(deserialize(JSON.stringify(current)).oracle.alpha).toEqual(omega);
+    for (let i = 0; i < 100; i++) o.alpha = nextEntry(6, o.alpha) ?? o.alpha;
+    const old = JSON.parse(serialize(s));
+    for (const key of ["replay", "replays", "stash", "fromStart"]) delete old.oracle[key];
+    Object.assign(old.oracle, { rules: 7, states: 17, program: [2, 3, 1], halts: 5, challenge: 0, completions: [3, 2, 1, 0, 2, 1], halted: 0, ownTape: 6, longest: 8, seen: [1, 2, 3] });
+    const kept = deserialize(JSON.stringify(old)).oracle;
+    expect([kept.states, kept.program, kept.halts, kept.tape, kept.rules, kept.replays, kept.alpha]).toEqual([17, [2, 3, 1, 0], 5, 6, ORACLE.rules, [0], o.alpha]);
+    Object.assign(old.oracle, { challenge: 5, tape: 9, ownTape: 7, halted: 2 });
+    const left = deserialize(JSON.stringify(old)).oracle;
+    expect([left.tape, topLabel(left), left.runWrites, left.states, left.halts]).toEqual([7, omega, 0, 17, 5]);
     const corrupt = JSON.parse(serialize(s));
-    Object.assign(corrupt.oracle, { rules: ORACLE.rules, challenge: 99, tape: 2, ownTape: 2 });
-    const clamped = deserialize(JSON.stringify(corrupt)).oracle;
-    expect([clamped.challenge, clamped.tape, clamped.ownTape, topLabel(clamped)]).toEqual([0, ORACLE.tapeStart, ORACLE.tapeStart, omega]);
-  });
-
-  it("leaves a Challenge entered under rules 5 with its run restarted and every other field kept", () => {
-    const s = fresh();
-    startOracleDebug(s);
-    const o = s.oracle;
-    o.limit = true;
-    o.ownTape = 6;
-    restartRun(o);
-    for (let c = 1; c <= 6; c++) {
-      const old = JSON.parse(serialize(s));
-      for (const key of ["jumpSeen", "haltSeen", "clock", "longest"]) delete old.oracle[key];
-      Object.assign(old.oracle, { rules: 5, carries: 120, challenge: c, halted: 4, moves: 2, passes: 1, omega: 0.75, counted: [7, 31], fuel: 900, jumps: 2, haltedJump: true, trail: [3, 4, 5], seen: [1, 2, 3], states: 11, program: [2, 4, 1], halts: 6, completions: [2, 1, 3, 0, 2, 1], tape: c === 5 ? 7 : 6, ownTape: 6, runWrites: 40, runCount: 9000 });
-      const loaded = deserialize(JSON.stringify(old)).oracle;
-      expect([loaded.challenge, loaded.halted, loaded.runWrites, loaded.runCount, loaded.moves, loaded.clock]).toEqual([0, RUNNING, 0, 0, 0, 0]);
-      expect([loaded.completions, loaded.states, loaded.program, loaded.halts, loaded.tape, loaded.ownTape, loaded.rules, loaded.seen, loaded.counted]).toEqual([[2, 1, 3, 0, 2, 1], 11, [2, 4, 1], 6, 6, 6, ORACLE.rules, [1, 2, 3], [7, 31]]);
-      expect([topLabel(loaded), maxTape(loaded) >= 6, loaded.jumpSeen, loaded.haltSeen]).toEqual([omega, true, [0, 0, 0], [0, 0, 0]]);
-    }
+    Object.assign(corrupt.oracle, { tape: 2 });
+    expect(topLabel(deserialize(JSON.stringify(corrupt)).oracle)).toEqual(omega);
   });
 });
