@@ -46,6 +46,7 @@ Feature: Ordinal loop
     Given bought Max All and Markup autobuyers
     When the player enters Challenge 8
     Then other paid Booster upgrades are refunded while the bought autobuyers stay active
+    And only unlock upgrades can be bought there
     And idle Markup does not reset decrementy in Challenge 8
 
   Scenario: Challenge 8 stays open

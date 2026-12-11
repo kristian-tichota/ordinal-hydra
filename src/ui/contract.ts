@@ -20,6 +20,8 @@ interface MarkupCommands {
   maximize(): void;
   markup(): void;
   maxAll(): void;
+  maxAutos(): void;
+  maxFactors(): void;
   buySucc(): void;
   buyLim(): void;
   buyFactor(i: number): void;

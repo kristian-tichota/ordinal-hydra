@@ -26,9 +26,14 @@ export function spentBoosters(s: State): number {
   return sum;
 }
 
+/** Returns the Boosters that Sluggish and Baseless Milestones grant. */
+export function milestoneBoosters(s: State): number {
+  return Math.round(Math.max(omegaSum(s), 1) * (sluggish(s) + baselessLevel(s)));
+}
+
 /** Returns every Booster earned, spent or not. */
 export function totalBoosters(s: State): number {
-  return (s.boosts * (s.boosts + 1)) / 2 + Math.round(Math.max(omegaSum(s), 1) * (sluggish(s) + baselessLevel(s)));
+  return (s.boosts * (s.boosts + 1)) / 2 + milestoneBoosters(s);
 }
 
 export function boosters(s: State): number {

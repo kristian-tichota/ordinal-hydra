@@ -202,8 +202,9 @@ export function buyFactor(s: State, i: number): boolean {
   return true;
 }
 
-function maxFactors(s: State): void {
-  if (inChal(s, 2)) return;
+/** Buys every affordable Factor level. */
+export function maxFactors(s: State): void {
+  if (inChal(s, 2) || inVerse(s)) return;
   if (s.factors.length >= 7 && s.op >= CORE.maxFactorsOp) {
     s.factors = [...CORE.factorMax];
     return;
@@ -211,16 +212,23 @@ function maxFactors(s: State): void {
   for (let i = 0; i < s.factors.length; i++) while (buyFactor(s, i));
 }
 
-export function maxAll(s: State): void {
+/** Buys every affordable Tier 1 autoclicker. */
+export function maxAutos(s: State): void {
   if (inVerse(s)) return;
-  if (s.succAuto === 0) buySucc(s);
-  if (s.limAuto === 0) buyLim(s);
-  maxFactors(s);
   buySucc(s);
   buyLim(s);
   if (inChal(s, 1) || s.op >= CORE.overflowOp) return;
   bulkAuto(s, "succAuto");
   bulkAuto(s, "limAuto");
+}
+
+/** Buys one autoclicker of each kind first, then every Factor level and autoclicker. */
+export function maxAll(s: State): void {
+  if (inVerse(s)) return;
+  if (s.succAuto === 0) buySucc(s);
+  if (s.limAuto === 0) buyLim(s);
+  maxFactors(s);
+  maxAutos(s);
 }
 
 function headStart(s: State): void {
@@ -260,11 +268,13 @@ function stripUpgrades(s: State, keep: readonly number[] = []): void {
   s.upgrades = s.upgrades.filter((u) => UPGRADES[u - 1].free || keep.includes(u));
 }
 
-export function refund(s: State): void {
-  if (inVerse(s)) return;
+/** Returns paid Booster upgrades and resets what a Factor Boost resets, boosting first if set. */
+export function refund(s: State): boolean {
+  if (inVerse(s)) return false;
   if (s.settings.boostOnRefund) factorBoost(s);
   stripUpgrades(s);
   resetBoost(s);
+  return true;
 }
 
 export function upgradeVisible(s: State, u: number): boolean {
@@ -274,7 +284,7 @@ export function upgradeVisible(s: State, u: number): boolean {
 export function upgradeAvailable(s: State, u: number): boolean {
   const spec = UPGRADES[u - 1];
   if (has(s, u) || spec.locked || !upgradeVisible(s, u) || s.omega.active === 3 || inVerse(s)) return false;
-  if (s.challenge === 8 || (inChal(s, 6) && !milestone(s, 1.5))) return false;
+  if ((s.challenge === 8 && !spec.free) || (inChal(s, 6) && !milestone(s, 1.5))) return false;
   if (spec.completions && completionSum(s) < spec.completions) return false;
   if (u > 4 && !has(s, u - 4)) return false;
   return !((spec.free ? totalBoosters(s) : boosters(s)) < upgradeCost(s, u));
