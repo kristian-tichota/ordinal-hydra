@@ -11,6 +11,8 @@ export const UPDATES: readonly { readonly version: string; readonly date: string
       "State the exact effect of the Aleph upgrade for Tier 1 autoclickers",
       "Count that upgrade in the Successor and Maximize speeds",
       "Keep the Automation menu full width over a folded panel",
+      "Keep Challenge 8 open after three completions to farm decrementy, as in Ordinal Markup",
+      "Say on hover where decrementy is gained",
     ],
   },
   {
