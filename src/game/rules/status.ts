@@ -39,10 +39,9 @@ export function inReplay(s: State): boolean {
   return s.oracle.active && s.oracle.replay > 0;
 }
 
-/** Returns the replay Tier 1 factor: up to ORACLE.replayBoost as the subscript's best ceiling nears the end tape. */
+/** Returns the replay Tier 1 factor: ×2 per tape ceiling the subscript has reached, up to ×1000. */
 export function replayBoost(s: State): number {
-  const o = s.oracle;
-  return o.closed ? ORACLE.replayBoost : ORACLE.replayBoost ** (o.peak / (ORACLE.endTape - ORACLE.haltTape + 1));
+  return Math.min(ORACLE.replayBoost, ORACLE.replayStep ** s.oracle.peak);
 }
 
 export function hasAleph(s: State, upgrade: number): boolean {

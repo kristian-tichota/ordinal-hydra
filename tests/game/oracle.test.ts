@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import { NAMED, ORACLE, REPLAYS, REPLAY_RULES } from "../../src/config";
 import { factorShift, markup } from "../../src/game/actions";
 import { startOracleDebug } from "../../src/game/debug";
-import { atCeiling, buyFreqMax, buyUpgrade, canClose, canEnterReplay, canHalt, close, effects, enterReplay, exitReplay, halt, haltNeed, limit, milestoneAt, milestones, oracleTerm, restartRun, retape, runOracle, stalled, stepMachine, topLabel } from "../../src/game/oracle";
+import { atCeiling, buyFreqMax, buyUpgrade, canClose, canEnterReplay, canHalt, close, effects, enterReplay, exitReplay, halt, haltNeed, limit, milestoneAt, milestones, oracleTerm, restartRun, retape, runOracle, stalled, stepMachine, targetCount, topLabel } from "../../src/game/oracle";
 import { base, inOracle, inReplay, inVerse, markupGain, ordPoints, subBase } from "../../src/game/rules";
 import { type Oracle, type State, deserialize, fresh, freshOracle, serialize } from "../../src/game/state";
 import { play } from "../../src/game/tick";
 import { add, big, cmp, nat, normal, omega, psi } from "../../src/math/extended";
 import { dial, usable } from "../../src/math/dial";
-import { fromInt, toHtml } from "../../src/math/ordinal";
+import { countIn, fromInt, parseOrd, toHtml } from "../../src/math/ordinal";
 import { ceiling, nextEntry, onTape, relabel } from "../../src/math/tape";
 
 /** Returns a post-Limit machine with replay completions and Frequency autobuy, restarted. */
@@ -209,6 +209,11 @@ describe("replays", () => {
     expect([s.oracle.replay, s.oracle.stash]).toEqual([0, ""]);
   });
 
+  it("counts a target only in bases that write it", () => {
+    const t = parseOrd("w^5*7");
+    expect([countIn(t, 7), countIn(t, 8), countIn(t, 8, 3), countIn(parseOrd("w^(w+2)*2"), 4, 3)]).toEqual([Infinity, 7 * 8 ** 5, Infinity, 2 * 4 ** 5]);
+  });
+
   it("keeps a replay and the main game behind it through saves", () => {
     const s = staged();
     enterReplay(s, 1);
@@ -247,12 +252,26 @@ describe("replays", () => {
     expect(markupGain(s)).toBe(11 ** 11);
   });
 
-  it("completes at the OP goal, returns to the stage, and speeds Ω₁", () => {
+  it("completes once the hydra reaches the target in a base that writes it, returns to the stage, and speeds Ω₁", () => {
     const s = staged();
     const speed = effects(s.oracle).speed;
+    buyUpgrade(s.oracle, 0);
     enterReplay(s, 1);
-    s.op = REPLAYS[0].goals[0];
+    const target = parseOrd(REPLAYS[0].goals[0]);
+    const count = countIn(target, 8, REPLAY_RULES.startBase);
+    s.ord = 10 ** 9;
     play(s, 50);
+    expect([s.oracle.replay, targetCount(s, target)]).toEqual([1, Infinity]);
+    for (let i = 0; i < 5; i++) {
+      s.op = 1e30;
+      factorShift(s);
+    }
+    expect(targetCount(s, target)).toBe(count);
+    s.ord = count - 1;
+    play(s, 1);
+    expect(s.oracle.replay).toBe(1);
+    s.ord = count;
+    play(s, 1);
     expect([s.oracle.replay, s.oracle.replays[0], inOracle(s), s.ord]).toEqual([0, 1, true, 4242]);
     expect(effects(s.oracle).speed).toBeCloseTo(speed * REPLAYS[0].speed[0]);
   });

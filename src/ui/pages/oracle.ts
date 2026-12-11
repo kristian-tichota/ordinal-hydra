@@ -1,12 +1,13 @@
 import { ORACLE, ORACLE_UPGRADES, REPLAYS } from "../../config";
 import * as oracle from "../../game/oracle";
-import { replayBoost } from "../../game/rules";
+import { base, replayBoost } from "../../game/rules";
+import { toHtml } from "../../math/ordinal";
 import type { Oracle, State } from "../../game/state";
 import { type X, labelHtml, omega as omegaLabel } from "../../math/extended";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText } from "../dom";
-import { ICON, fmt, gainHtml, opCost } from "../format";
+import { ICON, fmt, gainHtml } from "../format";
 import { type Upgrade, amountRate, glyphed, grid, line, section, setToggle, setUpgrade, toggle, upgrade } from "../kit";
 import type { Page } from "../tabs";
 
@@ -175,8 +176,8 @@ export function replaysPage(game: Game, confirm: Confirm): Page {
     update: (s: State) => {
       const o = s.oracle;
       const live = o.replay > 0 ? oracle.replayGoal(s, o.replay) : null;
-      setHtml(sec.value, live === null ? "" : `${opCost(s.op)} / ${opCost(live)}`);
-      setHtml(boostRow.value, `×${fmt(replayBoost(s))} · ${o.peak}/${ORACLE.endTape - ORACLE.haltTape + 1} ceilings`);
+      setText(sec.value, live === null ? "" : `base ${base(s)} ${Number.isFinite(oracle.targetCount(s, live)) ? "can" : "cannot"} write it`);
+      setHtml(boostRow.value, `×${fmt(replayBoost(s))} · ${o.peak} ceilings reached`);
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i];
         const r = i + 1;
@@ -185,7 +186,7 @@ export function replaysPage(game: Game, confirm: Confirm): Page {
         const n = o.replays[i] ?? 0;
         setClass(row.el, "active", o.replay === r);
         for (let j = 0; j < row.dots.length; j++) setClass(row.dots[j], "won", j < n);
-        setHtml(row.goal, goal === null ? "" : `→ ${opCost(goal)}`);
+        setHtml(row.goal, goal === null ? "" : `→ ${toHtml(goal)}`);
         setText(row.gain, goal === null ? "" : `Ω₁ speed ×${spec.speed[n]}`);
         setShown(row.enter.el, o.replay !== r && goal !== null);
         row.enter.update(s);

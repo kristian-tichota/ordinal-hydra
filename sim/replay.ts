@@ -3,7 +3,8 @@ import { LEAVES, REPLAYS, REPLAY_RULES, ROUTE, ROUTES } from "../src/config";
 import { factorShift, markup, maxAll, maximize, successor } from "../src/game/actions";
 import { startOracleDebug } from "../src/game/debug";
 import { enterReplay, restartRun } from "../src/game/oracle";
-import { canMarkup, markupGain, shiftAllowed, shiftCost } from "../src/game/rules";
+import { base, canMarkup, markupGain, shiftAllowed, shiftCost, subBase } from "../src/game/rules";
+import { countIn, parseOrd, toText } from "../src/math/ordinal";
 import { type State, deserialize } from "../src/game/state";
 import { play } from "../src/game/tick";
 import { placeLeaf, raiseRoot } from "../src/game/tree";
@@ -15,7 +16,7 @@ const arg = (name: string, fallback: string): string => {
   return i > 0 ? process.argv[i + 1] : fallback;
 };
 const CAP_H = Number(arg("hours", "6"));
-const GOALS = arg("goals", "1e110,1e130,1e160,1e200,1e250").split(",").map(Number);
+const GOALS = arg("goals", REPLAYS[0].goals.join(";")).split(";").map(parseOrd);
 const SETS = arg("sets", "00,11").split(",").map((t) => [...t].map((c) => c === "1"));
 const TREES = arg("trees", "none").split(",");
 const PEAKS = arg("peaks", "0").split(",").map(Number);
@@ -66,15 +67,18 @@ function run(k: number, owned: boolean[], tree: string, peak: number): number[] 
     maxAll(s);
     play(s, STEP_MS);
     const h = (i * STEP_MS) / 3600e3;
-    for (let g = 0; g < GOALS.length; g++) if (at[g] === Infinity && s.op >= GOALS[g]) at[g] = h;
-    if (at[at.length - 1] < Infinity) break;
+    const b = base(s);
+    const sub = subBase(s, b);
+    for (let g = 0; g < GOALS.length; g++) if (at[g] === Infinity && s.ord >= countIn(GOALS[g], b, sub)) at[g] = h;
+    if (s.ord > 3 ** 27 && b <= 3) for (let g = 0; g < GOALS.length; g++) if (at[g] === Infinity) at[g] = h;
+    if (at.every((x) => x < Infinity)) break;
   }
   return at;
 }
 
-const cell = (h: number): string => (h === Infinity ? "—" : h < 1 ? `${Math.round(h * 60)}m` : `${h.toFixed(1)}h`).padStart(7);
-console.log(`hours to OP from the end-of-game save, cap ${CAP_H} h; rows: tree, ITTM ceilings, upgrades, Factor Shifts`);
-console.log(`${"".padEnd(26)}${GOALS.map((g) => g.toExponential(0).padStart(7)).join("")}`);
+const cell = (h: number): string => (h === Infinity ? "—" : h < 1 ? `${Math.round(h * 60)}m` : `${h.toFixed(1)}h`).padStart(12);
+console.log(`hours to each target hydra from the end-of-game save, cap ${CAP_H} h; rows: tree, ITTM ceilings, upgrades, Factor Shifts`);
+console.log(`${"".padEnd(26)}${GOALS.map((g) => toText(g).padStart(12)).join("")}`);
 for (const tree of TREES)
   for (const peak of PEAKS)
     for (const owned of SETS)

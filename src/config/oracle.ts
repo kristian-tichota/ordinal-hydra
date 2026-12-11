@@ -36,7 +36,8 @@ export const ORACLE = {
   endTape: 20,
   /** Tape whose ceiling the first Halt needs; each two Halts add a cell. */
   haltTape: 3,
-  /** Replay Tier 1 factor once the subscript has reached every ceiling up to the end tape. */
+  /** Replay Tier 1 factor per tape ceiling the subscript has reached, up to replayBoost. */
+  replayStep: 2,
   replayBoost: 1000,
   baseSpeed: 5,
   limitSpeed: 0.6,
@@ -61,8 +62,8 @@ export const ORACLE_UPGRADES: readonly { readonly text: string; readonly cost: n
 export interface Replay {
   readonly name: string;
   readonly rule: string;
-  /** OP goal by completion. */
-  readonly goals: readonly number[];
+  /** Target hydra by completion, in Cantor normal form with w for ω. */
+  readonly goals: readonly string[];
   /** Ω₁ speed factor each completion grants. */
   readonly speed: readonly number[];
 }
@@ -71,7 +72,7 @@ export const REPLAYS: readonly Replay[] = [
   {
     name: "Base 3",
     rule: "Start at base 3. Each Factor Shift raises the base by 1.",
-    goals: [1e130, 1e200, 1e250],
+    goals: ["w^(w^2)*7", "w^9*9", "w^(w^2*2)"],
     speed: [2, 3, 5],
   },
 ];

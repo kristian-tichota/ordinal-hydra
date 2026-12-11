@@ -27,11 +27,18 @@ The ITTM is the stage after the Incrementyverse (code name `oracle`). Its rings 
 
 ## Replays
 
-- A replay sets the main game aside (a save inside the ITTM state), starts a new main game under one changed rule, and restores it on exit or completion. The tree, Arena, puzzles, and achievements stay live, so the clock and Tier speeds follow the tree build; the screen turns greyscale. Reaching the OP goal completes the replay and multiplies Ω₁'s speed.
-- ITTM progress multiplies Tier 1 in replays by 1000^(p/18), where p counts the tape ceilings from ψ(Ω) the subscript has ever reached (`replayBoost`); ×1000 at the end tape.
+- A replay sets the main game aside (a save inside the ITTM state), starts a new main game under one changed rule, and restores it on exit or completion. The tree, Arena, puzzles, and achievements stay live, so the clock and Tier speeds follow the tree build; the screen turns greyscale.
+- The goal is a target hydra: the replay completes once the hydra reaches it in a base that can write it (every digit below the base, exponents in the exponent base; `countIn`). Each completion multiplies Ω₁'s speed.
+- ITTM progress multiplies Tier 1 in replays by 2 per tape ceiling the subscript has ever reached, up to ×1000 (`replayBoost`).
 
-| Replay | Rule | Goals | Ω₁ speed |
+| Replay | Rule | Targets | Ω₁ speed |
 | --- | --- | --- | --- |
-| Base 3 | Start at base 3; each Factor Shift raises the base by 1 | 10¹³⁰, 10²⁰⁰, 10²⁵⁰ | ×2, ×3, ×5 |
+| Base 3 | Start at base 3; each Factor Shift raises the base by 1 | ω^(ω²)·7, ω^9·9, ω^(ω²·2) | ×2, ×3, ×5 |
 
-Upgrades: exponents stay in base 3 (`subBase`); Markup reads ω as 10 + Factor Shifts (`readBase`). `npm run replay -- --hours h --goals g --sets 00,11 --trees none,dilation --peaks 0,18` plays every Factor Shift count from the bot's end-of-game save (`sim/replay.ts`). Either upgrade alone leaves zero Factor Shifts best; with both, higher goals need more shifts and seven are always fastest. With a full tree route, both upgrades, and seven shifts, 10²⁵⁰ takes 4–11 minutes at no ITTM progress and about 1 minute at ×1000.
+Upgrades: exponents stay in base 3 (`subBase`); Markup reads ω as 10 + Factor Shifts (`readBase`). `npm run replay -- --hours h --sets 00,11 --trees none,dilation --peaks 0,7` times every Factor Shift count from the bot's end-of-game save (`sim/replay.ts`). With the strongest tree route, each target has one working plan:
+
+| Target | Plan | Time |
+| --- | --- | --- |
+| ω^(ω²)·7 | exponent upgrade, at least 5 shifts | 4–24 min with no ceilings |
+| ω^9·9 | reading upgrade without the exponent upgrade, 7 shifts | 54 min at 7 ceilings, 10 min at 10 |
+| ω^(ω²·2) | no shifts | 1.1 h at 7 ceilings, 13 min at 10 |

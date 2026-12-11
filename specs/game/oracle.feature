@@ -18,7 +18,7 @@ Feature: ITTM stage
     Given the main game is set aside
     When the player enters a replay
     Then a new main game runs under the replay's rule in greyscale while the machine keeps running
-    And reaching the OP goal completes the replay, speeds up the first ring, and restores the main game
+    And reaching the target hydra in a base that can write it completes the replay, speeds up the first ring, and restores the main game
 
   Scenario: Base 3 replay
     Given the replay starts at base 3

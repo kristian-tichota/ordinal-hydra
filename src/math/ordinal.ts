@@ -187,6 +187,18 @@ export function evalAt(a: Ord, k: number): number {
   return sum;
 }
 
+/** Returns the count whose hereditary form, digits in base b and exponents in base sub, is a; Infinity when a needs a larger digit. */
+export function countIn(a: Ord, b: number, sub = b): number {
+  let sum = 0;
+  for (const t of a) {
+    if (t.coef >= b) return Infinity;
+    const e = countIn(t.exp, sub, sub);
+    if (!Number.isFinite(e)) return Infinity;
+    sum += t.coef * Math.pow(b, e);
+  }
+  return sum;
+}
+
 /** Returns the smallest ordinal valid in the base whose OP value reaches x. */
 export function ceilOrd(x: number, b: number): Ord {
   if (x <= 0) return [];
