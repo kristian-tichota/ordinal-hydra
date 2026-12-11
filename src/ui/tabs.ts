@@ -97,7 +97,7 @@ export function arrowKeys(nav: HTMLElement): void {
   nav.addEventListener("keydown", (e) => {
     const step = STEP[e.key];
     if (step === undefined || !(e.target instanceof HTMLButtonElement)) return;
-    const shown = [...nav.querySelectorAll<HTMLButtonElement>("button[role=tab]:not([hidden])")];
+    const shown = [...nav.querySelectorAll<HTMLButtonElement>("button[role=tab]:not([hidden]):not([aria-disabled])")];
     const at = shown.indexOf(e.target);
     const next = Number.isFinite(step) ? shown[(at + step + shown.length) % shown.length] : shown[step > 0 ? shown.length - 1 : 0];
     e.preventDefault();

@@ -852,6 +852,11 @@ button.menu[aria-expanded="true"] {
   font-size: 12.5px;
 }
 
+.subtabs button[aria-disabled] {
+  opacity: 0.56;
+  cursor: default;
+}
+
 .subtabs.rows {
   display: grid;
   grid-template-columns: repeat(var(--cols), 1fr);

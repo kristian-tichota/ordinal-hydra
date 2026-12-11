@@ -1,5 +1,5 @@
 import type { State } from "../game/state";
-import { button, h, setClass, setShown } from "./dom";
+import { button, h, setClass, setShown, setTitle } from "./dom";
 import type { View } from "./kit";
 import { type Page, type Tabs, arrowKeys, select } from "./tabs";
 
@@ -7,6 +7,8 @@ export interface Subtab {
   name: string;
   view: View;
   visible?: (s: State) => boolean;
+  /** Returns why the shown sub-tab cannot open yet, or "" once it can. */
+  locked?: (s: State) => string;
   /** Shows a breathing dot on the closed sub-tab while it holds. */
   cue?: (s: State) => boolean;
 }
@@ -17,6 +19,7 @@ const ROWS_FROM = 6;
 class Subtabs {
   private readonly nav = h("nav", "subtabs");
   private readonly buttons: HTMLButtonElement[];
+  private readonly shut: boolean[];
   private current = 0;
   private shown = 0;
 
@@ -35,6 +38,7 @@ class Subtabs {
       e.view.root.setAttribute("role", "tabpanel");
       return b;
     });
+    this.shut = entries.map(() => false);
     parent.append(this.nav);
     for (const e of entries) parent.append(e.view.root);
     this.select(0);
@@ -48,16 +52,18 @@ class Subtabs {
     for (let i = 0; i < this.entries.length; i++) {
       const b = this.buttons[i];
       const on = this.entries[i].visible?.(s) ?? true;
-      if (on && b.hidden && this.tabs.primed) {
+      const why = on ? (this.entries[i].locked?.(s) ?? "") : "";
+      const open = on && !why;
+      if (open && (b.hidden || this.shut[i]) && this.tabs.primed) {
         setClass(b, "new", true);
         this.tabs.flag(this.tab);
       }
       setShown(b, on);
-      setClass(b, "cue", on && i !== this.current && (this.entries[i].cue?.(s) ?? false));
-      if (on) {
-        shown++;
-        if (first < 0) first = i;
-      } else if (i === this.current) lost = true;
+      this.lock(i, why);
+      setClass(b, "cue", open && i !== this.current && (this.entries[i].cue?.(s) ?? false));
+      if (on) shown++;
+      if (open && first < 0) first = i;
+      else if (!open && i === this.current) lost = true;
     }
     if (lost && first >= 0) this.select(first);
     setShown(this.nav, shown > 1);
@@ -72,7 +78,18 @@ class Subtabs {
     this.entries[this.current].view.update(s);
   }
 
+  /** Shuts or opens sub-tab i, naming its requirement in the title. */
+  private lock(i: number, why: string): void {
+    const b = this.buttons[i];
+    setTitle(b, why);
+    if (this.shut[i] === !!why) return;
+    this.shut[i] = !!why;
+    if (why) b.setAttribute("aria-disabled", "true");
+    else b.removeAttribute("aria-disabled");
+  }
+
   private open(i: number): void {
+    if (this.shut[i]) return;
     this.entries[i].view.update(this.tabs.state());
     this.select(i);
   }

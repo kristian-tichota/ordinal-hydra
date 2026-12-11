@@ -1,6 +1,6 @@
-import { BASELESS, FUNCTIONS, type FunctionSpec, VERSE_UPGRADES } from "../../config";
+import { BASELESS, FUNCTIONS, type FunctionSpec, SINGULARITY, VERSE_UPGRADES } from "../../config";
 import { functionCount, hasFunction, inVerse } from "../../game/rules";
-import { canBuyFunction, functionVisible } from "../../game/singularity";
+import { canBuyFunction, functionVisible, functionsUnlocked } from "../../game/singularity";
 import type { State } from "../../game/state";
 import { doublerFactor, multiplierFactor, shiftBoost, verseFunctions } from "../../game/verse";
 import { OmegaNum } from "../../math/hyper";
@@ -12,6 +12,10 @@ import { type Upgrade, type View, effectLine, glyphed, line, lock, setUpgrade, u
 import { refundUnlocked } from "../status";
 
 const wholeTimesHtml = (x: OmegaNum): string => `×${shortHtml(x)}`;
+const FUNCTIONS_NEED = `Reach Singularity level ${SINGULARITY.functionsAt}`;
+
+/** Returns why the Functions sub-tab is shut, or "" once it opens. */
+export const functionsLock = (s: State): string => (functionsUnlocked(s) ? "" : FUNCTIONS_NEED);
 
 /** Live effects shown on Functions, by id. */
 const EFFECTS: Partial<Record<number, (s: State, el: HTMLElement) => void>> = {
