@@ -5,9 +5,11 @@ export interface AchievementText {
   tip: string;
 }
 
-export const ACHIEVEMENT_ROWS: readonly { name: string; items: readonly AchievementText[] }[] = [
+/** Achievement rows: name, what opens the row, and its items. */
+export const ACHIEVEMENT_ROWS: readonly { name: string; need: string; items: readonly AchievementText[] }[] = [
   {
     name: "Ordinal",
+    need: "",
     items: [
       { name: "You gotta start somewhere", tip: "Click Successor" },
       { name: "Maximizable", tip: "Reach the ordinal 10" },
@@ -23,6 +25,7 @@ export const ACHIEVEMENT_ROWS: readonly { name: string; items: readonly Achievem
   },
   {
     name: "Factors",
+    need: "Perform a Markup",
     items: [
       { name: "I've been Multiplied!", tip: "Buy Factor 1" },
       { name: "100 Ordinal Points is a lot", tip: "Buy Factor 2" },
@@ -38,6 +41,7 @@ export const ACHIEVEMENT_ROWS: readonly { name: string; items: readonly Achievem
   },
   {
     name: "Factor Boosts",
+    need: "Perform a Factor Boost",
     items: [
       { name: "Boost!", tip: "1 Factor Boost" },
       { name: "Booster Pack", tip: "5 Factor Boosts" },
@@ -53,6 +57,7 @@ export const ACHIEVEMENT_ROWS: readonly { name: string; items: readonly Achievem
   },
   {
     name: "Challenges",
+    need: "Unlock Challenges",
     items: [
       { name: "Easy", tip: "Challenge 1 once" },
       { name: "Medium", tip: "Challenge 2 once" },
@@ -68,6 +73,7 @@ export const ACHIEVEMENT_ROWS: readonly { name: string; items: readonly Achievem
   },
   {
     name: "Manifolds",
+    need: "Extend Incrementy",
     items: [
       { name: "The first of mani", tip: "1 Manifold" },
       { name: "Two Colors", tip: "2 Manifolds" },
@@ -83,6 +89,7 @@ export const ACHIEVEMENT_ROWS: readonly { name: string; items: readonly Achievem
   },
   {
     name: "Aleph Upgrades",
+    need: "Perform a Collapse",
     items: [
       { name: "The Singular Cardinal", tip: "Aleph upgrade 1" },
       { name: "The Benefits of Codependence", tip: "Aleph upgrade 2" },
@@ -98,6 +105,7 @@ export const ACHIEVEMENT_ROWS: readonly { name: string; items: readonly Achievem
   },
   {
     name: "Milestones",
+    need: "Perform a Collapse",
     items: [
       { name: "As easy as falling over", tip: "Collapse" },
       { name: "Not as easy as falling over", tip: "2 Sluggish Milestones" },
@@ -113,6 +121,7 @@ export const ACHIEVEMENT_ROWS: readonly { name: string; items: readonly Achievem
   },
   {
     name: "Singularity",
+    need: "Reach every Sluggish Milestone",
     items: [
       { name: "A Soulless Singularity", tip: "Singularity 2" },
       { name: "Sweet 16", tip: "Singularity 16" },
@@ -128,6 +137,7 @@ export const ACHIEVEMENT_ROWS: readonly { name: string; items: readonly Achievem
   },
   {
     name: "Omega Challenges",
+    need: "Unlock Omega Challenges",
     items: [
       { name: "Infinitely Challenging", tip: "Omega Challenge 1 once" },
       { name: "Double Trouble", tip: "Omega Challenge 2 twice" },
@@ -143,6 +153,7 @@ export const ACHIEVEMENT_ROWS: readonly { name: string; items: readonly Achievem
   },
   {
     name: "Incrementyverse",
+    need: "Enter the Incrementyverse",
     items: [
       { name: "Welcome to the E", tip: "Enter the Incrementyverse" },
       { name: "E for exponential", tip: "e100000 Incrementy" },

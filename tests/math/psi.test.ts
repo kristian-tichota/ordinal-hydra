@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as Bu from "../../src/math/buchholz";
 import { slowKey } from "../../src/math/battle";
 import { OmegaNum } from "../../src/math/hyper";
-import { BHO, MARKS, type PNode, PSI_START, VERSE_TOP, markValue, psiHtml, psiTerm, psiTree, verseTerm } from "../../src/math/psi";
+import { BHO, MARKS, type PNode, PSI_START, VERSE_LEVEL_TERMS, VERSE_TOP, markValue, psiHtml, psiTerm, psiTree, verseCapTerm, verseTerm } from "../../src/math/psi";
 
 const strip = (s: string) => s.replace(/<sup>/g, "^(").replace(/<\/sup>/g, ")").replace(/<[^>]+>/g, "");
 const shape = (n: PNode): string => `${["0", "Ω", "Ω₂"][n.label]}${(n.copies ?? 1) > 1 ? `×${n.copies}` : ""}[${n.kids.map(shape).join("")}]`;
@@ -110,5 +110,11 @@ describe("post-epsilon ordinals", () => {
     const xs = [0, 4, 40, 4 * 3 ** 26, "1e1000", "1e24520", "ee1001493", "ee10008634235", "eee12", VERSE_TOP.mul(4)];
     const terms = xs.map((x) => verseTerm(x instanceof OmegaNum ? x : new OmegaNum(x)));
     for (let i = 1; i < terms.length; i++) expect(Bu.cmp(terms[i], terms[i - 1])).toBeGreaterThan(0);
+  });
+
+  it("names the Incrementyverse cap and the marks past Ordinal Level 154", () => {
+    const cap = (l: number | string) => strip(Bu.termHtml(verseCapTerm(new OmegaNum(l))));
+    expect([cap(251), cap(500), cap("10^^100")]).toEqual(["ψ(Ω2Ω+ψ1(Ω2Ω+ψ1(Ω2Ω+Ω)))", "ψ(Ω2Ω+ψ1(Ω2Ω+ψ1(Ω2Ω+Ω2)))", "ψ(Ω2Ω2)"]);
+    expect(VERSE_LEVEL_TERMS.map((t) => strip(Bu.termHtml(t)))).toEqual(["ψ(Ω2Ω2)", "Ω"]);
   });
 });
