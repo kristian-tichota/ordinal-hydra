@@ -213,7 +213,7 @@ describe("boosts and challenges", () => {
     expect([s.op, boosters(s)]).toEqual([0, 15]);
   });
 
-  it("orders presets with column prerequisites and buys them until Boosters run out", () => {
+  it("orders presets with column prerequisites and skips upgrades it cannot buy", () => {
     const order = [6, 1, 9].reduce(togglePresetUpgrade, []);
     expect(order).toEqual([2, 6, 1, 5, 9]);
     expect(togglePresetUpgrade(order, 5)).toEqual([2, 6, 1]);
@@ -222,8 +222,8 @@ describe("boosts and challenges", () => {
     expect(applyPreset(s, order)).toBe(3);
     expect([s.upgrades, boosters(s), canApplyPreset(s, order)]).toEqual([[2, 6, 1], 0, false]);
     const cheapLast = boosted(2, [2]);
-    expect(applyPreset(cheapLast, [1, 5, 3])).toBe(1);
-    expect(cheapLast.upgrades).toEqual([2, 1]);
+    expect(applyPreset(cheapLast, [1, 5, 3])).toBe(2);
+    expect(cheapLast.upgrades).toEqual([2, 1, 3]);
   });
 
   it("applies challenge rules and rewards", () => {
