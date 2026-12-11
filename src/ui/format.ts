@@ -113,7 +113,7 @@ const OMEGA_POWER = /ω\^\(([^()]*)\)/g;
 
 /** Escapes text for html and formats its e-notation numbers and ω exponents. */
 export function prose(text: string): string {
-  return escapeHtml(text)
+  return escapeHtml(keepFormulas(text))
     .replace(E_NUMBER, (m) => shortHtml(Number(m)))
     .replace(OMEGA_POWER, "ω<sup>$1</sup>")
     .replace(/ · /g, "\u00a0· ")

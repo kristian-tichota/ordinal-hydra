@@ -51,13 +51,17 @@ export function challengeMult(s: State): number {
 const opKey = { op: NaN, value: 1 };
 
 /** Returns Aleph upgrade 4's factor on Tier 1 and Tier 2. */
-function opBoost(s: State): number {
-  if (!hasAleph(s, 4)) return 1;
+/** Returns log₁₀(log₁₀(OP + 10¹⁰)), Aleph upgrade 4's factor once owned. */
+export function opFactor(s: State): number {
   if (s.op !== opKey.op) {
     opKey.op = s.op;
     opKey.value = Math.log10(Math.log10(1e10 + s.op));
   }
   return opKey.value;
+}
+
+function opBoost(s: State): number {
+  return hasAleph(s, 4) ? opFactor(s) : 1;
 }
 
 const tierKey = { level: NaN, value: 1 };

@@ -218,7 +218,8 @@ function tierThree(s: State, ms: number): void {
 const rootKey = { sign: NaN, layer: NaN, mag: NaN, value: 1 };
 
 /** Returns Aleph upgrade 7's factor on ℵ₁, the 32nd root of ℵω + 1. */
-function omegaRoot(omega: Decimal): number {
+/** Returns the 32nd root of ℵω + 1, Aleph upgrade 7's factor on the ℵ₁ multiplier once owned. */
+export function omegaRoot(omega: Decimal): number {
   const k = rootKey;
   if (omega.mag !== k.mag || omega.layer !== k.layer || omega.sign !== k.sign) {
     k.sign = omega.sign;
