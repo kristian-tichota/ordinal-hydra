@@ -796,7 +796,7 @@ button.arm::after {
 .pop {
   position: absolute;
   z-index: 20;
-  width: min(460px, calc(100% - 16px));
+  width: min(460px, calc(100vw - 16px));
   overflow-y: auto;
   padding: 0 14px 12px;
   background: var(--bg);
