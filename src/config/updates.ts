@@ -9,6 +9,7 @@ export const UPDATES: readonly { readonly version: string; readonly date: string
       "Show Collapses or Factor Boosts per second beside the ordinal",
       "Show the new loop peak at once after player changes",
       "Dim the controls that each fast loop reset clears",
+      "Show fast Factor Boost and Collapse loops in the hydra's body",
       "Settle the hydra on one picture after automation switches",
       "Drop a held loop peak once the loop peaks clearly lower",
       "Keep Max All and Markup rows in place in the Automation menu",

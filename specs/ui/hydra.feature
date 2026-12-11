@@ -13,6 +13,7 @@ Feature: Hydra view
     And fast automatic resets hold the peak of their loop, also across bases and the ψ scale
     And a player change of what the loop reaches shows the new loop's peak at once and holds it
     And while automatic resets loop at least twice a second, controls whose effect the deepest looping reset clears dim and name that reset on hover
+    And the body shows the Boosters glyph rising during a Factor Boost loop and a spiral turning inward during a Collapse loop
     And heads that a rebuild removes fuse into the new head instead of retracting
 
   Scenario: Moods
