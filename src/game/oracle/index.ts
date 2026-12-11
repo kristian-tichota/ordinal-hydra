@@ -11,7 +11,7 @@ export type { Effects } from "./upgrades";
 export { buyUpgrade, canBuyUpgrade, canHalt, canRefund, effects, halt, haltGain, haltNeed, refund, replaySpeed, spentStates } from "./upgrades";
 export { baseLabels, buyFreq, buyFreqMax, canBuyFreq, canClose, canLimit, canRetape, close, freqCost, haltTape, limit, restartRun, retape, untilFreq } from "./run";
 export { canEnterReplay, checkReplay, enterReplay, exitReplay, replayGoal, targetCount } from "./replay";
-export { type Milestone, milestoneAt, milestones, progressOf } from "./landmarks";
+export { type Milestone, climbOf, milestoneAt, milestones, progressOf } from "./landmarks";
 
 export function canEnterOracle(s: State): boolean {
   return !s.oracle.active && s.verse.active && s.verse.ord.div(4).floor().gte(VERSE_TOP);

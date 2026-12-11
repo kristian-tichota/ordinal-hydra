@@ -29,16 +29,23 @@ The ITTM is the stage after the Incrementyverse (code name `oracle`). Its rings 
 
 - A replay sets the main game aside (a save inside the ITTM state), starts a new main game under one changed rule, and restores it on exit or completion. The tree, Arena, puzzles, and achievements stay live, so the clock and Tier speeds follow the tree build, but only the tabs of the original game and Options show; the colours wash out. The header chip opens a card with the rule, the target, the owned ITTM upgrades, and exit; nothing tells whether the current base can reach the target.
 - The goal is a target hydra: the replay completes once the hydra reaches it in a base that can write it (every digit below the base, exponents in the exponent base; `countIn`). Each completion multiplies Ω₁'s speed.
-- ITTM progress multiplies Tier 1 in replays by 2 per tape ceiling of the subscript's furthest climb, up to ×1000 (`replayBoost`). The climb counts the ceilings reached plus the share of the way to the next: the position among the entries between the two ceilings on the tape two cells longer (`progressOf`), so the factor rises with each subscript written.
+- The current run multiplies Tier 1 in replays by 2 per tape ceiling its subscript reached, up to ×1000 (`replayBoost`); a Halt, a Refund, or a tape change starts it over. The climb counts the ceilings reached plus the share of the way to the next: the position among the entries between the two ceilings on the tape two cells longer (`progressOf`), so the factor rises with each subscript written.
 
 | Replay | Rule | Targets | Ω₁ speed |
 | --- | --- | --- | --- |
 | Base 3 | Start at base 3; each Factor Shift raises the base by 1 | ω^(ω²)·7, ω^9·9, ω^(ω²·2) | ×2, ×3, ×5 |
 
-Upgrades: exponents stay in base 3 (`subBase`); Markup reads ω as 10 + Factor Shifts (`readBase`). `npm run replay -- --hours h --sets 00,11 --trees none,dilation --peaks 0,7` times every Factor Shift count from the bot's end-of-game save (`sim/replay.ts`). With the strongest tree route, each target has one working plan:
+Upgrades: exponents stay in base 3 (`subBase`); Markup reads ω as 10 + Factor Shifts (`readBase`). `npm run replay -- --hours h --sets 00,11 --trees none,dilation --ceilings 0,7` times every Factor Shift count from the bot's end-of-game save with the run standing on that many ceilings; `--tapes 5,7,9 --speed 6` instead climbs each tape from ω during the replay at that Ω₁ speed factor (`sim/replay.ts`). With the strongest tree route, each target has one working plan:
 
 | Target | Plan | Time |
 | --- | --- | --- |
 | ω^(ω²)·7 | exponent upgrade, at least 5 shifts | 4–24 min with no ceilings |
 | ω^9·9 | reading upgrade without the exponent upgrade, 7 shifts | 54 min at 7 ceilings, 10 min at 10 |
 | ω^(ω²·2) | no shifts | 1.1 h at 7 ceilings, 13 min at 10 |
+
+A tape of n cells holds n − 2 ceilings, nearly all of its entries below the first. Climbing a tape from ω during the replay (strongest tree route, Ω₁ speed from the earlier completions):
+
+| Target | Tape 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| ω^9·9 (Ω₁ ×2) | 8.3 h | 6.6 h | 4.9 h | 4.5 h | 5.7 h | 9.6 h | > 10 h |
+| ω^(ω²·2) (Ω₁ ×6) | > 10 h | 6.8 h | 4.6 h | 3.5 h | 3.2 h | 4.1 h | 6.8 h |

@@ -1,6 +1,7 @@
 import { BASELESS, COLLAPSE, KEY_UPGRADES, OMEGA, ORACLE, SINGULARITY } from "../../config";
 import { log10Of } from "../../math/magnitude";
 import { BHO } from "../../math/psi";
+import { climbOf } from "../oracle/landmarks";
 import type { State } from "../state";
 
 export function has(s: State, upgrade: number): boolean {
@@ -39,9 +40,9 @@ export function inReplay(s: State): boolean {
   return s.oracle.active && s.oracle.replay > 0;
 }
 
-/** Returns the replay Tier 1 factor: ×2 per tape ceiling of the subscript's furthest climb, up to ×1000. */
+/** Returns the replay Tier 1 factor: ×2 per tape ceiling the current run reached, up to ×1000. */
 export function replayBoost(s: State): number {
-  return Math.min(ORACLE.replayBoost, ORACLE.replayStep ** s.oracle.peak);
+  return Math.min(ORACLE.replayBoost, ORACLE.replayStep ** climbOf(s.oracle));
 }
 
 export function hasAleph(s: State, upgrade: number): boolean {

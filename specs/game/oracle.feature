@@ -20,6 +20,11 @@ Feature: ITTM stage
     Then a new main game runs under the replay's rule in greyscale while the machine keeps running
     And reaching the target hydra in a base that can write it completes the replay, speeds up the first ring, and restores the main game
 
+  Scenario: Replay boost from the current run
+    Given the current run's subscript reached some tape ceilings
+    Then Tier 1 in replays doubles per ceiling reached
+    And a Halt, a Refund, or a tape change starts the factor over
+
   Scenario: Base 3 replay
     Given the replay starts at base 3
     When the player makes a Factor Shift

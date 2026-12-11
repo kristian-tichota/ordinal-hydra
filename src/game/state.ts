@@ -130,8 +130,6 @@ export interface Oracle {
   freq: number[];
   cycles: number;
   states: number;
-  /** Furthest climb of the subscript: tape ceilings reached, from the first Halt's, plus the share toward the next. */
-  peak: number;
   /** Owned upgrades, one per ORACLE_UPGRADES entry. */
   owned: boolean[];
   halts: number;
@@ -233,7 +231,6 @@ export function freshOracle(active = false): Oracle {
     freq: labels.map(() => 0),
     cycles: 0,
     states: 0,
-    peak: 0,
     owned: ORACLE_UPGRADES.map(() => false),
     halts: 0,
     auto: false,

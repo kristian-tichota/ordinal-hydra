@@ -3,7 +3,7 @@ import { NAMED, ORACLE, REPLAYS, REPLAY_RULES } from "../../src/config";
 import { factorShift, markup } from "../../src/game/actions";
 import { startOracleDebug } from "../../src/game/debug";
 import { atCeiling, buyFreqMax, buyUpgrade, canClose, canEnterReplay, canHalt, close, effects, enterReplay, exitReplay, halt, haltNeed, limit, milestoneAt, milestones, oracleTerm, progressOf, restartRun, retape, runOracle, stalled, stepMachine, targetCount, topLabel } from "../../src/game/oracle";
-import { base, inOracle, inReplay, inVerse, markupGain, ordPoints, subBase } from "../../src/game/rules";
+import { base, inOracle, inReplay, inVerse, markupGain, ordPoints, replayBoost, subBase } from "../../src/game/rules";
 import { type Oracle, type State, deserialize, fresh, freshOracle, serialize } from "../../src/game/state";
 import { play } from "../../src/game/tick";
 import { add, big, cmp, nat, normal, omega, psi } from "../../src/math/extended";
@@ -218,6 +218,17 @@ describe("replays", () => {
     const live = { oracle: null, records: null, playground: null, tree: null, playedMs: 0, gameMs: 0 };
     expect({ ...back, ...live }).toEqual({ ...was, ...live });
     expect([s.oracle.replay, s.oracle.stash]).toEqual([0, ""]);
+  });
+
+  it("doubles Tier 1 per ceiling the current run reached, and a new run starts it over", () => {
+    const s = staged();
+    const o = s.oracle;
+    retape(o, 5);
+    expect(replayBoost(s)).toBe(1);
+    o.alpha = ceiling(5);
+    expect(replayBoost(s)).toBe(8);
+    retape(o, 6);
+    expect(replayBoost(s)).toBe(1);
   });
 
   it("counts a target only in bases that write it", () => {

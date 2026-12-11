@@ -1,6 +1,7 @@
 import { NAMED, ORACLE } from "../../config";
 import { type X, cmp, html, omega } from "../../math/extended";
 import { ceiling, nextEntry, onTape } from "../../math/tape";
+import type { Oracle } from "../state";
 
 /** A milestone on a label tape: a named ordinal or a tape ceiling, with its label html. */
 export interface Milestone {
@@ -60,4 +61,16 @@ export function progressOf(t: X): number {
     else hi = mid - 1;
   }
   return j + (cmp(seg[0], t) <= 0 ? lo / seg.length : 0);
+}
+
+const CLIMB: { alpha: X | null; value: number } = { alpha: null, value: 0 };
+
+/** Returns the current run's climb after the Limit, 0 before it or once closed. */
+export function climbOf(o: Oracle): number {
+  if (!o.limit || o.closed) return 0;
+  if (CLIMB.alpha !== o.alpha) {
+    CLIMB.alpha = o.alpha;
+    CLIMB.value = progressOf(o.alpha);
+  }
+  return CLIMB.value;
 }

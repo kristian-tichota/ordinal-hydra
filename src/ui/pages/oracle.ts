@@ -175,7 +175,7 @@ export function replaysPage(game: Game, confirm: Confirm): Page {
     root,
     update: (s: State) => {
       const o = s.oracle;
-      setHtml(boostRow.value, `×${fmt(replayBoost(s))} · ${o.peak.toFixed(2)} ceilings reached`);
+      setHtml(boostRow.value, `×${fmt(replayBoost(s))} · ${oracle.climbOf(o).toFixed(2)} of ${o.tape - ORACLE.haltTape + 1} ceilings`);
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i];
         const r = i + 1;
