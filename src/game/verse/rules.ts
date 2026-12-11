@@ -73,12 +73,12 @@ export function doublerFactor(s: State): OmegaNum {
 }
 
 /** Returns Function 102's factor on the Multiplier upgrade base. */
-function multiplierFactor(s: State): OmegaNum {
+export function multiplierFactor(s: State): OmegaNum {
   return s.verse.incrementy.max(10).log10().pow(0.1);
 }
 
 /** Returns Incrementyverse upgrade 3's factor on Incrementy automation. */
-function automationFactor(s: State): OmegaNum {
+export function automationFactor(s: State): OmegaNum {
   return s.verse.incrementy.max(1e10).log10().log10().sqrt();
 }
 

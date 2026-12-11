@@ -1,24 +1,27 @@
 import { INCREMENTY_UPGRADES, VERSE_UPGRADES } from "../../config";
-import { canBuyVerseIncrementy, canBuyVerseUpgrade, hasVerseUpgrade, verseIupCost, verseRate } from "../../game/verse";
+import { automationFactor, canBuyVerseIncrementy, canBuyVerseUpgrade, hasVerseUpgrade, verseIupCost, verseMult, verseRate } from "../../game/verse";
 import { OmegaNum } from "../../math/hyper";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
 import { h, setHtmlOf, setOff } from "../dom";
-import { ICON, fmt, gainHtml, incrementyCost } from "../format";
-import { type View, amountRate, glyphed, grid, line, setLevel, setUpgrade, tags, upgrade } from "../kit";
+import { ICON, fmt, gainHtml, hugeTimesHtml, incrementyCost, shortHtml } from "../format";
+import { type View, amountRate, effectLine, glyphed, grid, line, setLevel, setUpgrade, tags, upgrade } from "../kit";
 import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
 import { engineView, orbsView } from "./fractal";
 
 const ENGINE_UPGRADE = 4;
+const AUTOMATION_UPGRADE = 3;
 const BASIC_UPGRADES = 3;
+const MANIFOLD_BASE = 3;
 
-const multifoldsHtml = (x: OmegaNum): string => `Manifolds ${fmt(x)}`;
+const multHtml = (x: OmegaNum): string => `Tier 2 ${hugeTimesHtml(x)}`;
+const multifoldsHtml = (x: OmegaNum): string => `Manifolds ${fmt(x)} · next ×${shortHtml(OmegaNum.pow(MANIFOLD_BASE, x.add(1)))}`;
 
-/** Creates the Incrementy view: Manifolds and the three upgrades. */
+/** Creates the Incrementy view: the multiplier, Manifolds, and the three upgrades. */
 function incrementyView(game: Game): View {
   const root = h("div");
-  const [multifolds] = tags(root, 1);
+  const [mult, multifolds] = tags(root, 2);
   const cells = grid(root, 3);
   const ups = INCREMENTY_UPGRADES.slice(0, BASIC_UPGRADES).map((spec, i) => upgrade(cells, spec.text, () => game.buyVerseIncrementy(i)));
 
@@ -26,6 +29,7 @@ function incrementyView(game: Game): View {
     root,
     update: (s) => {
       const v = s.verse;
+      setHtmlOf(mult, verseMult(s), multHtml);
       setHtmlOf(multifolds, v.multifolds, multifoldsHtml);
       for (let i = 0; i < ups.length; i++) {
         setHtmlOf(ups[i].cost, verseIupCost(s, i), incrementyCost);
@@ -41,10 +45,12 @@ function upgradesView(game: Game): View {
   const root = h("div");
   const cells = grid(root, 2);
   const ups = VERSE_UPGRADES.map((spec) => ({ id: spec.id, u: upgrade(cells, spec.text, () => game.buyVerseUpgrade(spec.id), () => incrementyCost(new OmegaNum(spec.cost))) }));
+  const automation = effectLine(ups.find((x) => x.id === AUTOMATION_UPGRADE)!.u);
   return {
     root,
     update: (s) => {
       for (const { id, u } of ups) setUpgrade(u, canBuyVerseUpgrade(s, id), hasVerseUpgrade(s, id));
+      setHtmlOf(automation, automationFactor(s), hugeTimesHtml);
     },
   };
 }
