@@ -1,15 +1,24 @@
 import { BASELESS, FUNCTIONS, type FunctionSpec, VERSE_UPGRADES } from "../../config";
 import { functionCount, hasFunction, inVerse } from "../../game/rules";
 import { canBuyFunction, functionVisible } from "../../game/singularity";
-import { verseFunctions } from "../../game/verse";
+import type { State } from "../../game/state";
+import { doublerFactor, multiplierFactor, shiftBoost, verseFunctions } from "../../game/verse";
 import { OmegaNum } from "../../math/hyper";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
 import { button, h, put, setHtmlOf, setOff, setShown } from "../dom";
-import { ICON, boldHtml, fnCost, shortHtml } from "../format";
-import { type Upgrade, type View, glyphed, line, lock, setUpgrade, upgrade } from "../kit";
+import { ICON, boldHtml, fnCost, hugeTimesHtml, liveTimesHtml, shortHtml } from "../format";
+import { type Upgrade, type View, effectLine, glyphed, line, lock, setUpgrade, upgrade } from "../kit";
 import { refundUnlocked } from "../status";
 
+const wholeTimesHtml = (x: OmegaNum): string => `×${shortHtml(x)}`;
+
+/** Live effects shown on Functions, by id. */
+const EFFECTS: Partial<Record<number, (s: State, el: HTMLElement) => void>> = {
+  101: (s, el) => setHtmlOf(el, doublerFactor(s), wholeTimesHtml),
+  102: (s, el) => setHtmlOf(el, multiplierFactor(s), hugeTimesHtml),
+  141: (s, el) => setHtmlOf(el, shiftBoost(s), liveTimesHtml),
+};
 
 function priceHtml(f: FunctionSpec): string {
   if (f.achievements !== undefined) return `≥ ${f.achievements} achievements`;
@@ -27,7 +36,7 @@ const wraps = (f: FunctionSpec): boolean => f.achievements !== undefined || f.fr
 
 interface Branch {
   el: HTMLElement;
-  cells: { id: number; u: Upgrade }[];
+  cells: { id: number; u: Upgrade; live: ((s: State) => void) | null }[];
 }
 
 /** Creates the Singularity Functions view: count, Refund Points, and the function tree. */
@@ -53,7 +62,9 @@ export function functionsView(game: Game, confirm: Confirm): View {
     const u = upgrade(branch.el, f.text, () => game.buyFunction(f.id), () => priceHtml(f));
     if (wraps(f)) u.cost.classList.add("wrap");
     if (f.locked) lock(u);
-    branch.cells.push({ id: f.id, u });
+    const effect = EFFECTS[f.id];
+    const now = effect ? effectLine(u) : null;
+    branch.cells.push({ id: f.id, u, live: effect && now ? (s) => effect(s, now) : null });
   }
   root.append(tree);
 
@@ -69,11 +80,13 @@ export function functionsView(game: Game, confirm: Confirm): View {
       setOff(buyMax, s.baseless.points < BASELESS.buyMaxCost);
       for (const branch of branches) {
         let any = false;
-        for (const { id, u } of branch.cells) {
+        for (const { id, u, live } of branch.cells) {
           const shown = functionVisible(s, id);
           any ||= shown;
           setShown(u.el, shown);
-          if (shown) setUpgrade(u, canBuyFunction(s, id), hasFunction(s, id));
+          if (!shown) continue;
+          setUpgrade(u, canBuyFunction(s, id), hasFunction(s, id));
+          live?.(s);
         }
         setShown(branch.el, any);
       }

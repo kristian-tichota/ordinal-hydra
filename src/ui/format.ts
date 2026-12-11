@@ -220,6 +220,9 @@ export const timesHtml = (x: number): string => times(x);
 /** Formats a live multiplier with fixed decimals below 1,000, so its width holds steady. */
 export const liveTimesHtml = (x: number): string => times(x, x < 1e3 ? 2 : 0);
 
+/** Formats a live huge multiplier with two decimals up to 1,000. */
+export const hugeTimesHtml = (x: OmegaNum): string => (x.lte(1e3) ? times(x.toNumber(), 2) : `×${shortHtml(x)}`);
+
 const ROMAN: readonly [number, string][] = [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
 
 /** Writes n, up to a few dozen, as a Roman numeral. */
