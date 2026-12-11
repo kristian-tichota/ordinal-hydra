@@ -17,7 +17,7 @@ A line `### Name` after a blank line inside an entry starts a named scene for th
 
 The git-ignored file `src/config/story.local.md`, when present, holds local entries in the same format; they follow the manuscript entries.
 
-Gates: `start` (the opening), `markup`, `boost`, `challenge`, `manifold`, `aleph`, `collapse`, `singularity`, `omega`, `verse` (the first of each layer), `puzzle`, `duel` (the first solved puzzle or reached Arena goal), any Playground milestone id (`graham`, `kirby-paris`, `tree`, `bho`, …), and `achievement <id>` (row × 10 + column − 10).
+Gates: `start` (the opening), `markup`, `boost`, `challenge`, `manifold`, `aleph`, `collapse`, `singularity`, `omega`, `verse` (the first of each layer), `puzzle`, `duel` (the first solved puzzle or reached Arena goal), any Playground milestone id (`graham`, `kirby-paris`, `tree`, `bho`, …), and `achievement <id>` (row × 10 + column − 10). A milestone gate opens when the main ordinal first reaches the milestone, with or without the Playground: `kirby-paris` at the main hydra's first index, ψ(Ω), and `bho` at its first 2-head index, the BHO.
 
 ## Body
 
@@ -49,4 +49,4 @@ Gates: `start` (the opening), `markup`, `boost`, `challenge`, `manifold`, `aleph
 
 - The opening (`when: start`) plays on a save that has not begun. A save that has already begun only lists it.
 - An entry whose gate is met during play becomes due and plays after a short delay, never during a duel or puzzle. When several gates open in one step, only the latest entry plays. The others appear in the Journal.
-- Gates already met when a save loads unlock silently. Escape or Skip ends an entry; an ended entry counts as read. A switch beside Skip turns sound off, or on at the last level used (Medium at first).
+- Gates already met when a save loads, offline time at boot included, unlock silently. Escape or Skip ends an entry; an ended entry counts as read. A switch beside Skip turns sound off, or on at the last level used (Medium at first).
