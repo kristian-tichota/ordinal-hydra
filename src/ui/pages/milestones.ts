@@ -1,8 +1,8 @@
 import { BASELESS, BASELESS_TEXT, COLLAPSE, SLUGGISH_TEXT } from "../../config";
-import { baselessLevel, sluggish } from "../../game/rules";
+import { baselessLevel, milestoneBoosters, sluggish } from "../../game/rules";
 import { fromInt, toHtml } from "../../math/ordinal";
 import { bindHtml, h, put, setClass, setHtmlOf, setShown } from "../dom";
-import { prose } from "../format";
+import { fmt, prose } from "../format";
 import { type View, section } from "../kit";
 import { baselessUnlocked } from "../status";
 
@@ -10,6 +10,7 @@ const BEST_EXPONENT_TERMS = 3;
 
 const baseOrdHtml = (x: number): string => toHtml(fromInt(x, BASELESS.base));
 const bestHtml = (x: number): string => (x > 0 ? toHtml(fromInt(x, BASELESS.base), 1, BEST_EXPONENT_TERMS) : "");
+const boostersHtml = (n: number): string => `+${fmt(n)} Booster${n === 1 ? "" : "s"}`;
 
 function boostsName(n: number): string {
   if (n >= COLLAPSE.sluggish[0]) return "Any Collapse";
@@ -34,6 +35,7 @@ function milestoneRows(parent: HTMLElement, names: readonly string[], texts: rea
 export function milestonesView(): View {
   const root = h("div");
   const slow = section(root, "Sluggish Milestones");
+  slow.value.title = "Boosters from reached milestones. Each gives 1, or your Omega Challenge completions if higher.";
   const slowRows = milestoneRows(slow.box, SLUGGISH_TEXT.map((_, k) => boostsName(COLLAPSE.sluggish[k])), SLUGGISH_TEXT);
   const base = section(root, "Baseless Milestones");
   const baseRows = milestoneRows(base.box, BASELESS.thresholds.map(baseOrdHtml), BASELESS_TEXT);
@@ -42,6 +44,7 @@ export function milestonesView(): View {
     root,
     update: (s) => {
       const reached = sluggish(s);
+      setHtmlOf(slow.value, milestoneBoosters(s), boostersHtml);
       for (let k = 0; k < slowRows.length; k++) setClass(slowRows[k], "won", k < reached);
       const open = baselessUnlocked(s);
       setShown(base.box, open);

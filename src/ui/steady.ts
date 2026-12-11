@@ -253,7 +253,7 @@ function stageOf(s: State, k: Float64Array): void {
   k[4] = s.omega.pair[0] ?? 0;
   k[5] = s.omega.pair[1] ?? 0;
   k[6] = c.aups.length;
-  k[7] = Number(s.autoMax) + 2 * Number(s.autoMarkup) + 4 * Number(c.autoShift) + 8 * Number(c.autoBoost) + 16 * Number(q.autoBuy) + 32 * Number(q.autoComplete) + 64 * Number(q.autoCollapse);
+  k[7] = Number(s.autoMax) + 2 * Number(s.autoMarkup) + 4 * Number(c.autoShift) + 8 * Number(c.autoBoost) + 16 * Number(q.autoBuy) + 32 * Number(q.autoComplete) + 64 * Number(q.autoCollapse) + 128 * Number(q.ignoreTen) + 256 * Number(q.ignoreEight);
   k[8] = c.shiftAuto;
   k[9] = c.boostAuto;
   k[10] = q.collapseAfter;

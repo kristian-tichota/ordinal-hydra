@@ -1,4 +1,5 @@
 import { ORACLE, type PerkId, type Style } from "../config";
+import Decimal from "break_eternity.js";
 
 const ARENA_REWORK = 8;
 const PERK_SWITCHES: Readonly<Record<string, PerkId>> = { perkAutoMarkup: "autoMarkup", perkAutoShift: "autoShift", perkSmartMax: "smartMax" };
@@ -60,7 +61,17 @@ function restartOracle(raw: unknown): void {
   if (o && typeof o === "object" && o["rules"] !== ORACLE.rules) obj.oracle = { active: o["active"] === true };
 }
 
-/** Rewrites an older save before merging. */
+const held = (x: unknown): boolean => (typeof x === "string" || typeof x === "number") && new Decimal(x).gt(0);
+
+/** Marks older saves that hold ℵ, ℵω, or Aleph upgrades as past their first assignment. */
+function markAssigned(raw: unknown): void {
+  const c = (raw as { collapse?: Record<string, unknown> } | null)?.collapse;
+  if (!c || typeof c !== "object" || typeof c["assigned"] === "boolean") return;
+  const points = Array.isArray(c["points"]) ? (c["points"] as unknown[]) : [];
+  c["assigned"] = points.some(held) || held(c["omega"]) || (Array.isArray(c["aups"]) && c["aups"].length > 0);
+}
+
+/** Rewrites a parsed older save into the current shape before merging. */
 export function migrate(raw: unknown): void {
   restartOracle(raw);
   moveSandals(raw);
@@ -68,4 +79,5 @@ export function migrate(raw: unknown): void {
   movePerkSwitches(raw);
   renameOpponents(raw);
   movePuzzles(raw);
+  markAssigned(raw);
 }

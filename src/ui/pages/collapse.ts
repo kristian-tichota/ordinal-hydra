@@ -1,13 +1,13 @@
 import type Decimal from "break_eternity.js";
-import { VERSE } from "../../config";
-import { canCollapse } from "../../game/actions";
+import { COLLAPSE, VERSE } from "../../config";
+import { canCollapse, canRestartCollapse } from "../../game/actions";
 import { canDistribute } from "../../game/collapse";
-import { hadFunction, inVerse, milestone } from "../../game/rules";
+import { hadFunction, inVerse, milestone, nextCardinalBoosts } from "../../game/rules";
 import { functionsUnlocked, singularityUnlocked } from "../../game/singularity";
 import type { State } from "../../game/state";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
-import { button, h, setHtmlOf, setOff, setShown } from "../dom";
+import { button, h, put, setHtmlOf, setOff, setShown } from "../dom";
 import { ICON, boldHtml, duration, fmt } from "../format";
 import { hint } from "../keys";
 import { faint, glyphed, line } from "../kit";
@@ -22,9 +22,12 @@ import { portalView } from "./portal";
 import { singularityView } from "./singularity";
 
 const DISTRIBUTE = 10;
+const LONG = Math.pow(10, COLLAPSE.cardTimeLog).toLocaleString("en-US");
+const TIME_HINT = `Time in this Collapse. Faster Collapses give more Cardinals. Time is capped between ${COLLAPSE.cardTimeMin.toLocaleString("en-US")} s and ${LONG} s. At ${LONG} s, Cardinals are √(Factor Boosts − ${COLLAPSE.cardOffset}).`;
 
 const outside = (s: State): boolean => !inVerse(s);
 const gainHtml = (x: Decimal): string => `+${fmt(x)}`;
+const nextHtml = (n: number): string => ` · next Cardinal in ${fmt(n)} Factor Boost${n === 1 ? "" : "s"}`;
 
 export interface CollapsePage extends Page {
   readonly press: { collapse(): void };
@@ -32,7 +35,7 @@ export interface CollapsePage extends Page {
 
 /** Creates the Collapse tab: Cardinals, Collapse and restart, and its sub-tabs. */
 export function collapsePage(game: Game, confirm: Confirm, tabs: Tabs): CollapsePage {
-  const restart = confirm.button("Reset, no Cardinals", { name: "Reset without Cardinals", act: () => game.restartCollapse(), enabled: (s) => s.collapse.unlocked });
+  const restart = confirm.button("Reset, no Cardinals", { name: "Reset without Cardinals", act: () => game.restartCollapse(), enabled: canRestartCollapse });
   const collapse = confirm.button("", { name: "Collapse", act: () => game.collapse(), enabled: canCollapse, cls: "gold", hint: hint("collapse"), resets: "Factor Boosts, most upgrades, Challenge completions, and the run" });
   const milestonesButton = button("Milestones", () => undefined, "small menu");
   const milestones = new Popover(milestonesButton, tabs.panel, milestonesView(), tabs.state);
@@ -50,6 +53,12 @@ export function collapsePage(game: Game, confirm: Confirm, tabs: Tabs): Collapse
       const distribute = button("Distribute", () => game.distribute());
       const cardinals = glyphed(line(root, "Cardinals", milestonesButton, distribute), ICON.cardinals);
       const run = faint(line(root, "Collapse", restart.el, collapse.el));
+      run.value.title = TIME_HINT;
+      const time = run.value.appendChild(h("span"));
+      const next = run.value.appendChild(h("span"));
+      const need = h("span", "", `Reach BHO or ${COLLAPSE.bhoBoosts} Factor Boosts`);
+      const gain = h("span");
+      put(collapse.el, need, gain);
       const menus = root.appendChild(h("div", "row menus"));
       return (s) => {
         milestones.update(s);
@@ -64,8 +73,15 @@ export function collapsePage(game: Game, confirm: Confirm, tabs: Tabs): Collapse
         setHtmlOf(cardinals.value, c.cardinals, boldHtml);
         setShown(distribute, milestone(s, DISTRIBUTE));
         setOff(distribute, !canDistribute(s));
-        setHtmlOf(run.value, Math.ceil(c.seconds), duration);
-        setHtmlOf(collapse.el, c.maxCard, gainHtml);
+        setHtmlOf(time, Math.ceil(c.seconds), duration);
+        setShown(restart.el, !c.peak);
+        setShown(next, c.peak);
+        setShown(need, !c.peak);
+        setShown(gain, c.peak);
+        if (c.peak) {
+          setHtmlOf(next, nextCardinalBoosts(s), nextHtml);
+          setHtmlOf(gain, c.maxCard, gainHtml);
+        }
         restart.update(s);
         collapse.update(s);
       };

@@ -6,13 +6,19 @@ import { buyUpgrade, collapse, completeChallenge, factorBoost, factorShift, ratc
 import { NINE, type PassiveParts, atPeak, baseAt, double, eightGoal, boostMult, dynamicCap, functionCount, has, hasAleph, hasFunction, inAnyChal, inChal, inVerse, incrementyMultAt, omegaComp, omegaSum, milestone, opToOrd, passiveFrom, passiveParts, shiftCostAt, singLevel, tier1Base, tier2Base } from "./rules";
 import type { State } from "./state";
 
-export function assign(s: State, i: number, all: boolean): boolean {
-  if (inVerse(s)) return false;
+/** Whether ℵ i takes Cardinals: the first assignment ever goes to ℵ₁. */
+export function canAssign(s: State, i: number): boolean {
   const c = s.collapse;
-  if (c.cardinals.lt(1)) return false;
+  return !inVerse(s) && c.cardinals.gte(1) && (c.assigned || i === 1);
+}
+
+export function assign(s: State, i: number, all: boolean): boolean {
+  if (!canAssign(s, i)) return false;
+  const c = s.collapse;
   const bulk = all ? c.cardinals.floor() : new Decimal(1);
   c.cardinals = c.cardinals.sub(bulk);
   c.points[i] = c.points[i].add(bulk);
+  c.assigned = true;
   return true;
 }
 
@@ -230,6 +236,11 @@ export function omegaRoot(omega: Decimal): number {
   return k.value;
 }
 
+/** Returns log10 of the ℵ Power per second from an assigned count of 10^p. */
+export function alephPowerLog(p: number): number {
+  return p * Math.max(2, Math.sqrt(p));
+}
+
 function growAleph(s: State, ms: number): void {
   const c = s.collapse;
   const stuck = s.omega.active === 5;
@@ -243,7 +254,7 @@ function growAleph(s: State, ms: number): void {
     if (now.layer === 0 && now.mag < COLLAPSE.passivePowerCap) now.fromNumber(Math.min(now.mag + ms * COLLAPSE.passivePowerPerMs, COLLAPSE.passivePowerCap));
     const p = log10Of(c.points[i]);
     if (p >= 0) {
-      const lg = p * Math.max(2, Math.sqrt(p)) + step;
+      const lg = alephPowerLog(p) + step;
       c.power[i] = lg < 300 ? addInPlace(c.power[i], Math.pow(10, lg)) : c.power[i].add(Decimal.pow10(lg));
     }
     if (stuck) {
@@ -281,8 +292,8 @@ function autoGoal(s: State): number {
 function quality(s: State, offline: boolean): void {
   const c = s.collapse;
   if (!milestone(s, 1.5)) return;
-  if (c.qol.autoBuy && !inChal(s, 8)) {
-    const skipTen = !(inChal(s, 4) || inChal(s, 6) || s.challenge === 7);
+  if (c.qol.autoBuy && !(c.qol.ignoreEight && inChal(s, 8))) {
+    const skipTen = c.qol.ignoreTen && !(inChal(s, 4) || inChal(s, 6) || s.challenge === 7);
     for (let u = 1; u <= UPGRADES.length; u++) if (u !== 10 || !skipTen) buyUpgrade(s, u);
   }
   if (c.qol.autoComplete && s.challenge > 0 && s.op >= autoGoal(s)) completeChallenge(s);

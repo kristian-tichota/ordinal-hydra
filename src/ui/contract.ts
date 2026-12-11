@@ -7,7 +7,7 @@ import type { DummyAction, DummyInfo, DummyMenu } from "../game/dummy";
 import type { Shown } from "./status";
 import type { LoopDepth } from "./steady";
 
-export type Switch = "autoMax" | "autoMarkup" | "autoShift" | "autoBoost" | "autoBuy" | "autoComplete" | "autoCollapse" | "collapseFirst" | "advancedShift" | "darkMax";
+export type Switch = "autoMax" | "autoMarkup" | "autoShift" | "autoBoost" | "autoBuy" | "ignoreTen" | "ignoreEight" | "autoComplete" | "autoCollapse" | "collapseFirst" | "advancedShift" | "darkMax";
 export type AutoLimit = "completeAt" | "eightAt" | "collapseAfter";
 export type Autoprestiger = "shiftAuto" | "boostAuto";
 /** Screen rectangle of the stage beside the panel. */

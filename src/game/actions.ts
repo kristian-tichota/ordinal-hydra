@@ -134,9 +134,14 @@ export function collapse(s: State): boolean {
   return true;
 }
 
+/** Whether the current Collapse can restart without Cardinals: only before its peak. */
+export function canRestartCollapse(s: State): boolean {
+  return s.collapse.unlocked && !s.collapse.peak && !inVerse(s);
+}
+
 /** Restarts the current Collapse without Cardinals. */
 export function restartCollapse(s: State): boolean {
-  if (!s.collapse.unlocked || inVerse(s)) return false;
+  if (!canRestartCollapse(s)) return false;
   resetCollapse(s);
   return true;
 }
