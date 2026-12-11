@@ -11,7 +11,7 @@ Both layers are ports of Ordinal Markup. Omega Challenges, Baseless Milestones, 
 ## Singularity
 
 - Booster upgrade 20 (10¹¹ Boosters, 33 Challenge completions) unlocks it. The level is `1 + dm + m + nw`.
-- `dm` needs `10⁶ · 5^dm` held Dark Manifolds; earlier levels count as spent. `m` needs Manifolds and lowers their effect. `nw` spends `10²⁰ · 100^nw` ℵω.
+- `dm` needs `10⁶ · 5^dm` held Dark Manifolds; earlier levels count as spent. `m` moves one free Manifold into the level and lowers their effect; the Manifold row shows the free ones. `nw` spends `10²⁰ · 100^nw` ℵω.
 - At level `L` the OP and ordinal cap is the Bachmann–Howard ordinal times `L`, each Factor Boost grants `2L − 1` Factor Boosts, and the boost requirement from 24 boosts on is the raised cap.
 - Above the Bachmann–Howard ordinal, a stored ordinal `s` stands for `BHO · 3^(s/BHO − 1)`, as in Ordinal Markup.
 - At a best level of 20, Singularity Functions unlock. One function exists per level, Dark Manifold level, ℵω level, and Manifold, minus those spent. Prerequisites are alternatives.

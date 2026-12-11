@@ -5,7 +5,7 @@ The Incrementyverse is Ordinal Markup's final layer. Singularity Function 41 ope
 ## Rules
 
 - Entering leaves every Challenge and Omega Challenge and freezes the main game for good. Main-game actions do nothing inside, and their buttons are hidden.
-- Every entry starts from the same state: 10⁵⁴⁰ Incrementy, the Incrementy upgrade levels that 10⁵⁴⁰ buys, no Functions, and a Singularity level of Incrementyverse Manifolds (`multifolds`) plus 251, as if from 250 Dark Manifold and ℵω levels.
+- Every entry starts from the same state: 10⁵⁴⁰ Incrementy, the Incrementy upgrade levels that 10⁵⁴⁰ buys, no Functions, and a Singularity level of Incrementyverse Manifolds (`multifolds`) plus 251, as if from 250 Dark Manifold and ℵω levels. The Singularity sub-tab shows this level and the ordinal cap Ordinal Markup names for it, ψ of 3^L · BHO / (3·10²⁷⁰), without its controls.
 - Incrementy upgrades become autobuyable through Functions 91 to 93, and Functions 81 and up are bought only inside.
 - Incrementyverse upgrades, the Fractal Engine with its machines, Fractal Shifts and Fractal Upgrades, and Energy Orbs extend the loop. Upgrade 1 multiplies Incrementy by 10¹²⁰ per upgrade owned; upgrades 2 (10²³⁵⁰⁰) and 8 (10{10}10) do nothing else.
 - Inside, the header and the hydra show the Incrementyverse ordinal as Ordinal Markup writes it: ψ of base-3 powers of Ω, then ψ(Ω₂Ω+ψ₁(Ω₂Ω+ψ₁(Ω₂Ω+…))), up to ψ(Ω₂Ω2) at Ordinal Level 155, and Ω once it is infinite. Incrementy drives it, and a Fractal Shift restarts it. The hydra changes at most five times per second.
