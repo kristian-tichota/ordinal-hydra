@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { termHtml } from "../../src/math/buchholz";
-import { ordOf, parse, termOf } from "../../src/math/cut";
+import { headIds } from "../../src/game/story";
+import { chainTo, cut, ordOf, parse, stack, termOf } from "../../src/math/cut";
 import { toHtml } from "../../src/math/ordinal";
 
 const cnf = (spec: string): string => toHtml(ordOf(parse(spec)), 99);
@@ -29,5 +30,23 @@ describe("hydra terms", () => {
   it("abbreviates slots nested past a depth", () => {
     expect(psi("0(1(1))", 2)).toBe("ψ(Ω<sup>…</sup>)");
     expect(psi("0(1(1))")).toBe("ψ(Ω<sup>2</sup>)");
+  });
+});
+
+describe("stacked index cuts", () => {
+  it("keep the cut head in place and grow copies on it, ending as the standard cut", () => {
+    for (const spec of ["0(1)", "0(0(0)1)", "0(1(1))", "0(0(0)2)", "0(2(1))", "0(0(1(0)1))"]) {
+      const root = parse(spec);
+      for (const id of headIds(root)) {
+        const chain = chainTo(root, id)!;
+        if (chain.at(-1)!.label === 0 || chain.length < 3) continue;
+        for (const r of [0, 1, 3]) {
+          const s = stack(chain, r);
+          expect(s.stages.at(-1)!.key, `${spec} ×${r}`).toBe(cut(chain, r).stages.at(-1)!.key);
+          expect([s.stages.length, s.spots!.length]).toEqual([r + 1, r + 1]);
+          for (const st of s.stages) expect(chainTo(st, id)!.length).toBe(chain.length);
+        }
+      }
+    }
   });
 });

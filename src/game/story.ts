@@ -1,8 +1,8 @@
 import { MILESTONES } from "../config";
 import { type Aim, type Beat, STORY_LOOK, type StoryEntry, type StoryLaw } from "../config/story";
 import { type Regrowth, type Strength, evaluate, prepare } from "../math/battle";
-import { type Hy, chainTo, maxLabel, node, ordOf, parse, spec, termOf } from "../math/cut";
-import { strike } from "./dummy";
+import { type Hy, MARK, PORTAL_IN, PORTAL_OUT, chainTo, hasPortal, maxLabel, node, ordOf, parse, spec, stack, termOf } from "../math/cut";
+import { type Hit, copiesOf, strike } from "./dummy";
 import type { State } from "./state";
 
 type Test = (s: State) => boolean;
@@ -121,6 +121,15 @@ export function nestsAt(root: Hy, n: number, id: number): boolean {
   return chain !== null && chain.length === 3 && chain[2]!.label === 1 && chain[1]!.label === 0;
 }
 
+/** Cuts head id as the story shows it, stacking index-cut copies on the head. */
+export function storyStrike(root: Hy, n: number, id: number, law: Regrowth): Hit | null {
+  const chain = chainTo(root, id);
+  const head = chain?.at(-1);
+  if (!chain || !head || chain.length < 3 || head.label === 0 || head.kids.length > 0 || hasPortal(root, PORTAL_IN) || hasPortal(root, PORTAL_OUT)) return strike(root, n, id, law);
+  const c = stack(chain, copiesOf(law, n, root));
+  return { hydra: c.stages.at(-1)!, n, cut: c };
+}
+
 /** Returns the ids of a hydra's heads in drawing order. */
 export function headIds(root: Hy, out: number[] = []): number[] {
   for (const k of root.kids) {
@@ -177,12 +186,19 @@ export class SceneSim {
   /** Bespoke picture still shown after its beat: a battle's or fall's counter, or the nest. */
   lingers: StoryModule | null = null;
   private leaf: number | null = null;
+  /** Stages of a held index cut and the one shown. */
+  private stages: readonly Hy[] = [];
+  private shown = 0;
 
   /** Applies a beat; returns the bespoke module it runs, or null. */
   apply(b: Beat): StoryModule | null {
     switch (b.kind) {
       case "hydra":
+        this.stages = [];
         [this.root, this.battle, this.leaf, this.lingers] = [parse(b.spec), null, null, null];
+        return null;
+      case "grow":
+        this.grow(b.copies ?? Infinity);
         return null;
       case "law":
         this.law = b.law;
@@ -220,20 +236,35 @@ export class SceneSim {
           if (b.mark === null) [this.root, this.battle, this.lingers] = [parse(""), null, "battle"];
           return "battle";
         }
-        return b.until === "cut" && this.root ? this.cut(readerHead(this.root, b.aim, this.leaf)) : null;
+        return b.until === "cut" && this.root ? this.cut(readerHead(this.root, b.aim, this.leaf), b.hold ?? Infinity) : null;
       default:
         return null;
     }
   }
 
-  private cut(id: number): StoryModule | null {
+  private cut(id: number, hold = Infinity): StoryModule | null {
+    this.grow(Infinity);
     const root = this.root;
     if (!root || id < 0) return null;
     this.leaf = null;
     if (nestsAt(root, this.n, id)) return (this.lingers = "nest");
-    const hit = strike(root, Math.min(this.n, STORY_LOOK.cutCap), id, regrowthOf(this.law));
-    if (hit) [this.root, this.n] = [hit.hydra, hit.cut ? this.n : this.n + 1];
+    const hit = storyStrike(root, Math.min(this.n, STORY_LOOK.cutCap), id, regrowthOf(this.law));
+    if (!hit) return null;
+    [this.root, this.n] = [hit.hydra, hit.cut ? this.n : this.n + 1];
+    if (hit.cut?.rule === MARK && hold < hit.cut.stages.length - 1) {
+      this.stages = hit.cut.stages;
+      this.shown = 0;
+      this.grow(hold);
+    }
     return null;
+  }
+
+  /** Shows more copies of a held index cut, all of them for Infinity. */
+  private grow(copies: number): void {
+    if (this.stages.length === 0) return;
+    this.shown = Math.min(this.stages.length - 1, this.shown + copies);
+    this.root = this.stages[this.shown]!;
+    if (this.shown === this.stages.length - 1) this.stages = [];
   }
 }
 

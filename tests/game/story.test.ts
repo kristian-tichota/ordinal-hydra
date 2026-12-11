@@ -3,7 +3,8 @@ import { VIEW } from "../../src/config";
 import { story, STORY_LOOK, type StoryEntry, parseStory } from "../../src/config/story";
 import { soloDuel } from "../../src/game/arena";
 import { deserialize, fresh, serialize } from "../../src/game/state";
-import { StoryWatch, endStory, gateTest, headIds, lessons, opening, readerHead, standardHead, storyModules, storySteps } from "../../src/game/story";
+import { SceneSim, StoryWatch, endStory, gateTest, headIds, lessons, opening, readerHead, standardHead, storyModules, storySteps, storyStrike } from "../../src/game/story";
+import { strike } from "../../src/game/dummy";
 import { type Strength, tally } from "../../src/math/battle";
 import { type Hy, chainTo, ordOf, parse } from "../../src/math/cut";
 import { reaches } from "../../src/math/tower";
@@ -25,7 +26,7 @@ describe("story manuscript", () => {
   });
 
   it("reads headers, paragraphs, and directives", () => {
-    const [e] = parseStory("# Story\nignored\n\n## The First Cut\nwhen: collapse\nquiet: yes\n\nOne line\nand its rest.\n[hydra 0(0)]\n\n\n[zoom 0.1]\n[tutorial]\nNext.\n[tutorial off]\n[highlight 2 copy]\n[highlight off]\n[wait cut mark]\n[fall]\n[zoom tip 4]\n[battle]\n[wait battle beat 4]\n[wait battle arrows 10]\n[count off]\n\n");
+    const [e] = parseStory("# Story\nignored\n\n## The First Cut\nwhen: collapse\nquiet: yes\n\nOne line\nand its rest.\n[hydra 0(0)]\n\n\n[zoom 0.1]\n[tutorial]\nNext.\n[tutorial off]\n[highlight 2 copy]\n[highlight 1 knot]\n[highlight off]\n[wait cut mark]\n[wait cut mark 1]\n[grow]\n[grow 2]\n[fall]\n[zoom tip 4]\n[battle]\n[wait battle beat 4]\n[wait battle arrows 10]\n[count off]\n\n");
     expect(e).toMatchObject({ id: "the-first-cut", when: "collapse", quiet: true, draft: false });
     expect(e!.beats).toEqual([
       { kind: "say", html: "One line and its rest." },
@@ -34,8 +35,12 @@ describe("story manuscript", () => {
       { kind: "zoom", factor: 0.1, seconds: 3 },
       { kind: "say", html: "Next." },
       { kind: "highlight", leaf: 2, stage: "copy" },
+      { kind: "highlight", leaf: 1, stage: "knot" },
       { kind: "highlight", leaf: null, stage: "all" },
       { kind: "wait", until: "cut", aim: "mark" },
+      { kind: "wait", until: "cut", aim: "mark", hold: 1 },
+      { kind: "grow", copies: null },
+      { kind: "grow", copies: 2 },
       { kind: "fall" },
       { kind: "zoom", tip: true, seconds: 4 },
       { kind: "battle", seconds: STORY_LOOK.battleSeconds },
@@ -88,6 +93,22 @@ describe("story manuscript", () => {
     expect(readerHead(root, "any", 2)).toBe(heads[1]);
     expect(readerHead(root, "mark", plain + 1)).toBe(heads[marked]);
     expect(readerHead(root, "any", null)).toBe(standardHead(root));
+  });
+
+  it("holds an index cut's copies until grow and keeps the cut head in place", () => {
+    const [e] = parseStory("## A\nwhen: start\n\n[hydra 0(0(0)1)]\n[counter 3]\n[wait cut mark 1]\n[grow 1]\n[grow]\n");
+    const sim = new SceneSim();
+    const keys: string[] = [];
+    for (const b of e!.beats) {
+      sim.apply(b);
+      keys.push(sim.root!.key);
+    }
+    const root = parse("0(0(0)1)");
+    const head = headIds(root).find((id) => chainTo(root, id)!.at(-1)!.label > 0)!;
+    const full = storyStrike(root, 3, head, { kind: "lin" })!;
+    expect(keys.slice(2)).toEqual(full.cut!.stages.slice(1).map((s) => s.key));
+    expect(full.hydra.key).toBe(strike(root, 3, head, { kind: "lin" })!.hydra.key);
+    expect(chainTo(full.hydra, head)!.length).toBe(chainTo(root, head)!.length);
   });
 
   it("rejects unknown directives and entries without a gate", () => {

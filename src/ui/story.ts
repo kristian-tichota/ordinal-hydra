@@ -21,7 +21,7 @@ const CLOSE_S = 0.6;
 const ENTER_S = 0.6;
 const ON = "story-on";
 const GO_ON = "Click or press Enter to continue";
-const CUT_HINT: Record<Aim, string> = { any: "Click a head to cut it", mark: "Click the indexed head to cut it" };
+const CUT_HINT: Record<Aim, string> = { any: "Click a head to cut it", mark: "Click the head with the hat to cut it" };
 const STOP = /[.!?…]/;
 const PAUSE = /[,;:—]/;
 const TYPE_STEP_S = 0.055;
@@ -112,8 +112,9 @@ export class StoryPlayer {
   private entering = 0;
   /** Whether a battle ran at the last refresh. */
   private fought = false;
-  /** Shows paragraphs at once, without typing. */
-  instant = false;
+  private fast = false;
+  /** Index cuts seen on the stage. */
+  private cuts = 0;
   private readonly battleCount: HTMLElement | null;
 
   private readonly sound: HTMLButtonElement;
@@ -161,6 +162,16 @@ export class StoryPlayer {
 
   get active(): boolean {
     return this.entry !== null;
+  }
+
+  /** Whether paragraphs and index cuts appear at once, without typing or growth. */
+  get instant(): boolean {
+    return this.fast;
+  }
+
+  set instant(on: boolean) {
+    this.fast = on;
+    this.stage.instant = on;
   }
 
   /** Index of the next beat to run. */
@@ -238,7 +249,7 @@ export class StoryPlayer {
     if (this.wait === CUT) this.stage.hover(pointerX, pointerY, this.aim);
     else this.stage.hover(Number.NaN, Number.NaN, "any");
     this.stage.update(dt, pointerX, pointerY);
-    if (this.stage.battling !== this.fought) this.refresh();
+    if (this.stage.battling !== this.fought || this.stage.revision !== this.cuts) this.refresh();
     const aiming = this.wait === CUT && this.typing <= 0 && this.stage.aimAt(pointerX, pointerY, this.aim) >= 0;
     if (aiming !== this.aiming) setClass(this.root, "aim", (this.aiming = aiming));
     if (this.typing > 0) {
@@ -365,6 +376,9 @@ export class StoryPlayer {
         case "fall":
           this.stage.fall();
           break;
+        case "grow":
+          this.stage.grow(b.copies ?? Infinity);
+          break;
         case "cut":
           this.cutsLeft = b.times;
           this.gap = this.timer = STORY_LOOK.cutFirst;
@@ -377,6 +391,7 @@ export class StoryPlayer {
             break;
           }
           this.aim = b.aim;
+          if (b.until === "cut") this.stage.holdAfter(b.hold ?? Infinity);
           this.wait = b.until === "cut" ? (this.stage.alive ? CUT : IDLE) : CLICK;
           if (this.wait === IDLE) this.answered = true;
           break;
@@ -397,6 +412,7 @@ export class StoryPlayer {
   }
 
   private refresh(): void {
+    this.cuts = this.stage.revision;
     if (this.fought && !this.stage.battling && this.battleCount) this.pictureCount.style.fontSize = getComputedStyle(this.battleCount).fontSize;
     this.fought = this.stage.battling;
     const shown = this.stage.shown && !this.stage.battling;

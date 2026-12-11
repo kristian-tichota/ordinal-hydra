@@ -321,7 +321,7 @@ export class Nest {
   private draw(): void {
     const { pen, stamp: s } = this;
     const time = this.born;
-    const live = smooth(clamp01((time - NEST_LOOK.cutS) / NEST_LOOK.liveS));
+    const live = smooth(clamp01((time - NEST_LOOK.hatS - NEST_LOOK.cutS) / NEST_LOOK.liveS));
     const br = 1 + live * NEST_LOOK.breatheR * Math.sin(TAU * NEST_LOOK.breatheF * time);
     const ba = live * NEST_LOOK.breatheA * Math.sin(TAU * NEST_LOOK.breatheF * 0.7 * time + 1);
     const zr = br * (this.zr * Math.cos(ba) - this.zi * Math.sin(ba));
@@ -396,7 +396,7 @@ export class Nest {
     let hs = 1;
     for (let l = 0; l <= AHEAD; l++) {
       const scale = mod ** l;
-      const g = l === 0 ? 1 : smooth(clamp01((time - (NEST_LOOK.growS * (1 - NEST_LOOK.growQuicken ** (l - 1))) / (1 - NEST_LOOK.growQuicken)) / NEST_LOOK.growInS));
+      const g = l === 0 ? 1 : smooth(clamp01((time - NEST_LOOK.hatS - (NEST_LOOK.growS * (1 - NEST_LOOK.growQuicken ** (l - 1))) / (1 - NEST_LOOK.growQuicken)) / NEST_LOOK.growInS));
       const own = g * stay;
       const c = scale * Math.cos(arg * l);
       const sn = scale * Math.sin(arg * l);
@@ -414,12 +414,13 @@ export class Nest {
     return AHEAD;
   }
 
-  /** Draws the cut head, with its neck and index, retracting into the knot where the first copy grows. */
+  /** Draws the cut head losing its index, then retracting into the knot. */
   private cutHead(time: number, fk: number): void {
-    const t = clamp01(time / NEST_LOOK.cutS);
+    const t = clamp01((time - NEST_LOOK.hatS) / NEST_LOOK.cutS);
     if (t >= 1) return;
     const { pen, stamp: s } = this;
     const k = 1 - smooth(t);
+    const hat = k * (1 - smooth(clamp01(time / NEST_LOOK.hatS)));
     const kx = this.knotX;
     const ky = this.knotY;
     this.sway(0, 0, 0, time);
@@ -442,9 +443,13 @@ export class Nest {
     const by = y + uy * SPROUT.tip * unit;
     const mx = bx + ux * SPROUT.stem * unit;
     const my = by + uy * SPROUT.stem * unit;
-    pen.seg(bx, by, mx, my, Math.max(0.6, SPROUT.width * unit), this.cutNeck, k);
-    pen.dot(bx, by, SPROUT.knot * unit, this.cutNeck, k);
-    this.head(mx, my, turn, SPROUT.mini * size, 0, 0, this.cutTint, this.cutEye, k, this.cutLook);
+    if (hat > 0.01) {
+      const hx = bx + (mx - bx) * hat;
+      const hy = by + (my - by) * hat;
+      pen.seg(bx, by, hx, hy, Math.max(0.6, SPROUT.width * unit * hat), this.cutNeck, hat);
+      pen.dot(bx, by, SPROUT.knot * unit * hat, this.cutNeck, hat);
+      this.head(hx, hy, turn, SPROUT.mini * size * hat, 0, 0, this.cutTint, this.cutEye, hat, this.cutLook);
+    }
     this.head(x, y, turn, size, this.cutLx * fk * k, this.cutLy * fk * k, this.cutTint, this.cutEye, k, this.cutLook);
   }
 
