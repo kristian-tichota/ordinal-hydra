@@ -18,6 +18,17 @@ const BAR_THICK = 12;
 export const HEAD_SHAPE = { tipY: -1.3, wingX: 1.05, wingY: 0.75, notchY: 0.25 } as const;
 
 const WHITE = "#ffffff";
+const SPIRAL_SIZE = 256;
+const SPIRAL_ARMS = 3;
+const SPIRAL_TURNS = 1.25;
+const SPIRAL_STEPS = 240;
+const SPIRAL_FADE_STOPS = 12;
+const CHEVRON_W = 256;
+const CHEVRON_PAD = 28;
+/** Stroke as a share of the chevron width, as in the Boosters glyph. */
+const CHEVRON_STROKE = 0.236;
+/** Height of the drawn chevron as a share of its texture width. */
+export const CHEVRON_HEIGHT = (CHEVRON_W / 2 - CHEVRON_PAD) / CHEVRON_W;
 
 /** Arrowhead frame in texture pixels; node at (w / 2, midY), tip at tipY. */
 export const HEAD = {
@@ -59,6 +70,10 @@ export interface Textures {
   /** Glyphs of the toys, in the order of TOYS; the kite is its sail. */
   toys: Texture[];
   kiteFace: Texture;
+  /** Three spiral arms that fade at the centre and the rim (Collapse loop). */
+  spiral: Texture;
+  /** One chevron of the Boosters glyph, centred (Factor Boost loop). */
+  chevron: Texture;
 }
 
 /** Formats a 0xRRGGBB color as a CSS hex string. */
@@ -81,8 +96,7 @@ export function centered(texture: Texture, parent?: Container): Sprite {
   return s;
 }
 
-/** Paints a mipmapped canvas texture of w by h pixels. */
-export function make(w: number, h: number, draw: Draw): Texture {
+function make(w: number, h: number, draw: Draw): Texture {
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
@@ -312,7 +326,53 @@ export function createTextures(): Textures {
     drop: emblem(DROPLET),
     toys: TOYS.map((t) => emblem(t.id === "kite" ? KITE.sail : TOY_GLYPHS[t.id])),
     kiteFace: emblem(KITE.face),
+    spiral: make(SPIRAL_SIZE, SPIRAL_SIZE, spiral),
+    chevron: make(CHEVRON_W, CHEVRON_W / 2 + CHEVRON_PAD, chevron),
   };
+}
+
+/** Strokes opaque spiral arms, then fades them toward the centre and the rim. */
+function spiral(g: CanvasRenderingContext2D): void {
+  const c = SPIRAL_SIZE / 2;
+  const reach = c * 0.96;
+  g.strokeStyle = WHITE;
+  g.lineCap = "round";
+  for (let arm = 0; arm < SPIRAL_ARMS; arm++) {
+    for (let i = 0; i < SPIRAL_STEPS; i++) {
+      const t0 = i / SPIRAL_STEPS;
+      const t1 = (i + 1) / SPIRAL_STEPS;
+      const a0 = (arm / SPIRAL_ARMS + t0 * SPIRAL_TURNS) * TAU;
+      const a1 = (arm / SPIRAL_ARMS + t1 * SPIRAL_TURNS) * TAU;
+      g.lineWidth = 4 + 16 * t0;
+      g.beginPath();
+      g.moveTo(c + Math.cos(a0) * reach * t0, c + Math.sin(a0) * reach * t0);
+      g.lineTo(c + Math.cos(a1) * reach * t1, c + Math.sin(a1) * reach * t1);
+      g.stroke();
+    }
+  }
+  const fade = g.createRadialGradient(c, c, 0, c, c, reach);
+  for (let k = 0; k <= SPIRAL_FADE_STOPS; k++) {
+    const s = Math.sin((Math.PI * k) / SPIRAL_FADE_STOPS);
+    fade.addColorStop(k / SPIRAL_FADE_STOPS, `rgba(255,255,255,${(s * s).toFixed(3)})`);
+  }
+  g.globalCompositeOperation = "destination-in";
+  g.fillStyle = fade;
+  g.fillRect(0, 0, SPIRAL_SIZE, SPIRAL_SIZE);
+  g.globalCompositeOperation = "source-over";
+}
+
+/** Strokes a right-angled chevron with the stroke share of the Boosters glyph. */
+function chevron(g: CanvasRenderingContext2D): void {
+  const w = CHEVRON_W - 2 * CHEVRON_PAD;
+  const top = CHEVRON_PAD;
+  g.strokeStyle = WHITE;
+  g.lineCap = g.lineJoin = "round";
+  g.lineWidth = w * CHEVRON_STROKE;
+  g.beginPath();
+  g.moveTo(CHEVRON_PAD, top + w / 2);
+  g.lineTo(CHEVRON_W / 2, top);
+  g.lineTo(CHEVRON_W - CHEVRON_PAD, top + w / 2);
+  g.stroke();
 }
 
 /** Paints a glyph in white, filling or stroking each part. */

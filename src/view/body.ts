@@ -84,7 +84,7 @@ export class Body {
   pose(fig: Figure, scale: number): void {
     const core = this.hollow.visible ? this.hollow : this.heart;
     fig.knot(0, this.disc.scale.x * DISC_RADIUS * scale, this.disc.tint, 1);
-    if (core.visible) fig.core(0, core.scale.x * DISC_RADIUS * scale, core.tint);
+    if (core.visible && core.alpha > 0.5) fig.core(0, core.scale.x * DISC_RADIUS * scale, core.tint);
   }
 
   /** Sets whether the hydra has no heads, which hides the inner heart. */
@@ -97,7 +97,8 @@ export class Body {
     for (let i = 0; i < EMBERS; i++) this.emberAge[i] += dt;
   }
 
-  draw(r: number, beat: number, hollow = 0, ampScale = 1, hideHeart = 0, showBare = 0): void {
+  /** Draws the body at radius r; heartAlpha fades the heart without changing its size. */
+  draw(r: number, beat: number, hollow = 0, ampScale = 1, hideHeart = 0, showBare = 0, heartAlpha = 1): void {
     const shown = this.shown;
     const swell = 1 + VIEW.beatAmp * ampScale * beat;
     this.disc.scale.set((r * swell) / DISC_RADIUS);
@@ -105,7 +106,8 @@ export class Body {
     if (this.hollow.visible) this.hollow.scale.set((r * swell * 0.64 * hollow) / DISC_RADIUS);
     const heartFade = Math.max(1 - shown, showBare) * (1 - hollow) * (1 - hideHeart);
     this.heart.scale.set((r * (0.34 + 0.1 * ampScale * beat) * heartFade) / DISC_RADIUS);
-    this.heart.visible = heartFade > 0.03;
+    this.heart.alpha = heartAlpha;
+    this.heart.visible = heartFade > 0.03 && heartAlpha > 0.01;
     this.shadow.position.set(0, r * 0.95);
     this.shadow.scale.set((r * 3.4) / GLOW_SIZE, (r * 0.55) / GLOW_SIZE);
     for (let i = 0; i < EMBERS; i++) {

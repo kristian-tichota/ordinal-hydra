@@ -40,8 +40,8 @@ export class HydraView {
   private readonly motion = new Motion();
   private readonly moods = new Moods();
   private readonly beat = new Heartbeat();
-  /** Steady flow that shows a fast reset loop. */
-  readonly flow = new LoopFlow();
+  /** Body motif that shows a fast reset loop. */
+  readonly flow: LoopFlow;
   private readonly palette: Palette;
   private readonly camera = new Camera();
   private readonly necks = new Necks();
@@ -69,6 +69,7 @@ export class HydraView {
     this.moods.menace = foe;
     if (foe) this.motion.calm = FOE_CALM;
     this.body = new Body(tex);
+    this.flow = new LoopFlow(tex);
     this.challenge = new ChallengeFx(tex);
     this.charms = new Charms(tex);
     this.heads = new Heads(tex);
@@ -171,7 +172,7 @@ export class HydraView {
     this.necks.setColors(palette.neck);
     this.heads.setTheme(palette);
     this.body.setTheme(palette);
-    this.flow.setTint(palette.heart);
+    this.flow.setTint(palette.bg);
     this.challenge.setTheme(this.dark, palette);
     this.charms.setTheme(palette.bg);
     this.badges.setTheme(palette.bg);
@@ -400,8 +401,10 @@ export class HydraView {
     this.heads.draw(slots, this.beat, this.moods, step, ch.hollow, ch.headScale, ch.headWidthScale);
     const root = this.motion.root;
     const bodyRadius = (root >= 0 ? Math.max(0, slots.radius[root]) : VIEW.bodyRadius) * ch.bodyScale;
-    if (root >= 0) this.body.draw(bodyRadius, this.beat.pulse[0], ch.hollow, ch.beatAmpScale, Math.max(ch.hideHeart, this.flow.boost), ch.showCoreBare);
-    this.flow.draw(bodyRadius);
+    if (root >= 0) {
+      this.body.draw(bodyRadius, this.beat.pulse[0], ch.hollow, ch.beatAmpScale, ch.hideHeart, ch.showCoreBare, 1 - this.flow.boost);
+      this.flow.draw(bodyRadius, ch.hollow);
+    }
     ch.draw(slots, bodyRadius, this.beat.pulse[0], camera.scale, step, time);
     this.charms.draw(slots, bodyRadius, camera.scale, step, time);
     this.necks.upload(slots.extent);

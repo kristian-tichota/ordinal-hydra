@@ -5,6 +5,7 @@ import type { GiftMode, Rules } from "../math/battle";
 import type { Run, Weapon } from "../game/puzzles";
 import type { DummyAction, DummyInfo, DummyMenu } from "../game/dummy";
 import type { Shown } from "./status";
+import type { LoopDepth } from "./steady";
 
 export type Switch = "autoMax" | "autoMarkup" | "autoShift" | "autoBoost" | "autoBuy" | "autoComplete" | "autoCollapse" | "collapseFirst" | "advancedShift" | "darkMax";
 export type AutoLimit = "completeAt" | "eightAt" | "collapseAfter";
@@ -242,7 +243,7 @@ export interface Ui {
   tabKey(n: number): void;
   press: { boost(): void; refund(): void; collapse(): void };
   /** Deepest automatic reset that loops fast, from RESET, or 0. */
-  loopDepth(): number;
+  loopDepth(): LoopDepth;
   holdTargets: { successor: HTMLButtonElement; maximize: HTMLButtonElement; markup: HTMLButtonElement };
   duel: FightOverlay;
   puzzle: PuzzleOverlay;
