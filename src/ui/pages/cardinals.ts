@@ -4,7 +4,7 @@ import { hasAleph } from "../../game/rules";
 import { log10Of } from "../../math/magnitude";
 import type { Game } from "../contract";
 import { button, h, put, setHtmlOf, setOff, setText, setTitle } from "../dom";
-import { fmt, gainHtml, liveTimesHtml } from "../format";
+import { fmt, gainHtml, liveTimesHtml, shortHtml } from "../format";
 import { type View, line } from "../kit";
 
 const ALEPHS = [
@@ -17,7 +17,7 @@ const POWER_HINT = "The rate comes from the assigned ℵ. Power also rises by 1 
 const FIRST_HINT = "The first Cardinal goes to ℵ₁";
 const LONG_RATE = 300;
 
-const powerHtml = (x: Decimal): string => `Power ${fmt(x)}`;
+const powerHtml = (x: Decimal): string => `Power ${shortHtml(x)}`;
 const rateHtml = (lg: number): string => (lg === -Infinity ? "+0/s" : gainHtml(lg < LONG_RATE ? Math.pow(10, lg) : Decimal.pow10(lg)));
 
 /** Creates the Aleph Power view: one row per ℵ with its Cardinals, multiplier, and power. */

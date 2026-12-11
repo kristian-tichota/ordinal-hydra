@@ -8,7 +8,7 @@ import type { State } from "../../game/state";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
 import { button, h, put, setHtmlOf, setOff, setShown } from "../dom";
-import { ICON, boldHtml, duration, fmt } from "../format";
+import { ICON, boldHtml, duration, fmt, shortHtml } from "../format";
 import { hint } from "../keys";
 import { faint, glyphed, line } from "../kit";
 import { Popover } from "../popover";
@@ -27,7 +27,7 @@ const TIME_HINT = `Time in this Collapse. Faster Collapses give more Cardinals. 
 
 const outside = (s: State): boolean => !inVerse(s);
 const gainHtml = (x: Decimal): string => `+${fmt(x)}`;
-const nextHtml = (n: number): string => ` · next Cardinal in ${fmt(n)} Factor Boost${n === 1 ? "" : "s"}`;
+const nextHtml = (n: number): string => ` · next Cardinal in ${shortHtml(n)} Factor Boost${n === 1 ? "" : "s"}`;
 
 export interface CollapsePage extends Page {
   readonly press: { collapse(): void };
@@ -56,7 +56,7 @@ export function collapsePage(game: Game, confirm: Confirm, tabs: Tabs): Collapse
       run.value.title = TIME_HINT;
       const time = run.value.appendChild(h("span"));
       const next = run.value.appendChild(h("span"));
-      const need = h("span", "", `Reach BHO or ${COLLAPSE.bhoBoosts} Factor Boosts`);
+      const need = h("span", "", `Reach the BHO or ${COLLAPSE.bhoBoosts} Factor Boosts`);
       const gain = h("span");
       put(collapse.el, need, gain);
       const menus = root.appendChild(h("div", "row menus"));

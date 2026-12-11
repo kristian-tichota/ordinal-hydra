@@ -46,5 +46,8 @@ export const SLUGGISH_TEXT: readonly string[] = [
   "+15 OP/s · Markup at 100 · bulk Challenge completion",
   "Tier 3 automation · Booster boost ≥ 10 + 9√B",
   "Distribute All · Tier 3 upgrades",
-  "Keep Incrementy upgrades, Dark Upgrades, Manifolds, and Dark Manifolds on Collapse · Max All, Booster, and Collapse autobuyers · auto-complete · Markup at 10 · Markup autobuyer fires if Tier 1 ≤ 0.01 (not in Challenge 8) · endless Challenge 8, its reward also boosts Incrementy · Booster upgrades in Challenge 6 · 4 Booster and 2 Aleph upgrades",
+  "Keep Incrementy upgrades, Dark Upgrades, Manifolds, and Dark Manifolds on Collapse · Max All, Booster, and Collapse autobuyers · auto-complete · Markup at 10 · endless Challenge 8 · Booster upgrades in Challenge 6 · 4 more Booster and 2 more Aleph upgrades",
 ];
+
+/** Hover details for Sluggish Milestones, by index. */
+export const SLUGGISH_HINT: readonly string[] = ["", "", "", "", "", "The Markup autobuyer also fires when Tier 1 is ×0.01 or less, outside Challenge 8. Challenge 8's reward also boosts Incrementy."];

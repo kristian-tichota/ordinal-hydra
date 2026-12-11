@@ -26,8 +26,7 @@ const MAX_HINT = `Spends half your ℵω on both, ${COLLAPSE.autoCost} ℵω per
 export function autoprestigersView(game: Game): View {
   const root = h("div");
   const max = button("Max", () => game.maxAutoprestigers(), "small primary", MAX_HINT);
-  const tier3 = section(root, "Tier 3", max);
-  tier3.box.firstElementChild?.setAttribute("title", "Works offline");
+  const tier3 = section(root, "Tier 3", max, "Works offline");
   const prestigers = PRESTIGERS.map((spec) => {
     const buy = button("", () => game.buyAutoprestiger(spec.kind));
     buy.innerHTML = `+1 · ${omegaCost(COLLAPSE.autoCost)}`;
@@ -56,7 +55,7 @@ export function autoprestigersView(game: Game): View {
     return el;
   };
   line(auto.box, "Booster Upgrades", buySwitch);
-  line(auto.box, "Skip Base 5", tenSwitch).el.title = "The Booster autobuyer skips Base 5 below 1e270 OP, unless in Challenge 4, 6, or 7";
+  line(auto.box, "Skip Base 5", tenSwitch).el.title = "The Booster autobuyer skips the Base 5 upgrade outside Challenges 4, 6, and 7";
   line(auto.box, "Skip in Challenge 8", eightSwitch).el.title = "The Booster autobuyer buys nothing in Challenge 8";
   put(line(auto.box, "Challenges", completeSwitch).value, target("1–7"), completeAt, target("8"), eightAt);
   const collapseRow = line(auto.box, "Collapse", collapseSwitch);

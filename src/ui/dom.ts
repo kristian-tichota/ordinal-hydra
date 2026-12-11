@@ -10,6 +10,7 @@ const bigKeys = new WeakMap<Element, { sign: number; layer: number; mag: number 
 const hugeKeys = new WeakMap<Element, { sign: number; array: number[] }>();
 const epochs = new WeakMap<Element, number>();
 const bound = new Map<Element, () => string>();
+const boundTitles = new Map<HTMLElement, () => string>();
 
 function stale(node: Element): boolean {
   const now = formatEpoch();
@@ -101,13 +102,20 @@ export function bindHtml(node: Element, render: () => string): void {
   setHtml(node, render());
 }
 
-/** Renders every bound html again. */
+/** Sets a hover title that holds formatted numbers and renders it again on a notation change. */
+export function bindTitle(node: HTMLElement, render: () => string): void {
+  boundTitles.set(node, render);
+  node.title = render();
+}
+
+/** Renders every bound html and hover title again. */
 export function refreshBound(): void {
   for (const [node, render] of bound) {
     const html = render();
     written.set(node, html);
     node.innerHTML = html;
   }
+  for (const [node, render] of boundTitles) node.title = render();
 }
 
 /** Sets an input's value unless the player is editing it. */

@@ -4,8 +4,8 @@ import { boostBulk, boostMult, boostStageCost, boosterFactor, boosters, has, inV
 import type { State } from "../../game/state";
 import { type Confirm, RUN_RESET } from "../confirm";
 import type { Game } from "../contract";
-import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText, setTextOf, setTitle } from "../dom";
-import { ICON, boosterCost, checkHtml, fmt, liveTimesHtml, psiOpHtml, shortHtml } from "../format";
+import { bindTitle, button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText, setTextOf, setTitle } from "../dom";
+import { ICON, boosterCost, checkHtml, fmt, liveTimesHtml, psiOpHtml, shortHtml, shortText } from "../format";
 import { hint } from "../keys";
 import { type Upgrade, type View, effectLine, glyphed, grid, line, setPicked, setUpgrade, upgrade } from "../kit";
 import { MET_HINT, boostStages, incrementyReady } from "../status";
@@ -13,7 +13,7 @@ import { tabbedPage } from "../subtabs";
 import { resetBy } from "../steady";
 import { type Page, TAB, type Tabs } from "../tabs";
 import { incrementyView } from "./incrementy";
-import { numText } from "../../math/magnitude";
+import { formatEpoch } from "../../math/magnitude";
 import { RESET } from "../../game/tree";
 
 const countHtml = (n: number): string => `<b>${shortHtml(n)}</b>`;
@@ -51,10 +51,10 @@ function boostGain(s: State): number {
 }
 
 /** Names what an unlock upgrade needs, for its price's hover. */
-const needText = (spec: UpgradeSpec): string => `Needs ${numText(spec.cost)} Boosters earned, spent or not${spec.completions ? `, and ${spec.completions} Challenge completions` : ""}`;
+const needText = (spec: UpgradeSpec): string => `Needs ${shortText(spec.cost)} Boosters earned, spent or not${spec.completions ? `, and ${spec.completions} Challenge completions` : ""}`;
 
 /** Names the Boosters earned, and those from milestones, for the Boosters count's hover. */
-const earnedText = (total: number, milestones: number): string => `${numText(total)} earned${milestones > 0 ? `, ${numText(milestones)} of them from milestones` : ""}`;
+const earnedText = (total: number, milestones: number): string => `${shortText(total)} earned${milestones > 0 ? `, ${shortText(milestones)} of them from milestones` : ""}`;
 
 function priceHtml(spec: UpgradeSpec): string {
   if (!spec.free) return boosterCost(spec.cost);
@@ -153,7 +153,7 @@ function upgradesView(game: Game, confirm: Confirm): View {
     if (!collapseKeeps(u) && !spec.locked) resetBy(cell.el, RESET.collapse, () => presets.editing() < 0);
     if (spec.free) {
       cell.cost.classList.add("wrap");
-      cell.cost.title = needText(spec);
+      bindTitle(cell.cost, () => needText(spec));
     }
     const effect = EFFECTS[u];
     return { ...cell, discounted: u % 4 === 1 && !spec.locked && !spec.free, effect: effect && { ...effect, el: effectLine(cell) } };
@@ -211,13 +211,15 @@ export function boostersPage(game: Game, confirm: Confirm, tabs: Tabs): Boosters
       resetBy(boostRow.el, RESET.collapse);
       let earned = NaN;
       let fromMilestones = NaN;
+      let epoch = -1;
       return (s) => {
         setHtmlOf(count.value, boosters(s), countHtml);
         const total = totalBoosters(s);
         const m = milestoneBoosters(s);
-        if (total !== earned || m !== fromMilestones) {
+        if (total !== earned || m !== fromMilestones || formatEpoch() !== epoch) {
           earned = total;
           fromMilestones = m;
+          epoch = formatEpoch();
           setTitle(count.value, earnedText(total, m));
         }
         setHtmlOf(refund.el, spentBoosters(s), refundHtml);
