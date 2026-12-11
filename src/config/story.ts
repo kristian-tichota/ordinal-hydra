@@ -126,6 +126,8 @@ export const NEST_LOOK = {
   growS: 0.45,
   growQuicken: 0.86,
   growInS: 0.65,
+  /** Pixels from which a copy still growing holds back the next paragraph. */
+  settlePx: 8,
   /** Seconds for the cut head to retract and for the nest to fold back. */
   cutS: 0.25,
   leaveS: 0.9,

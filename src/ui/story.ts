@@ -17,6 +17,7 @@ const HOLD = 3;
 const CUTS = 4;
 const CLOSING = 5;
 const BATTLE = 6;
+const SETTLE = 7;
 const CLOSE_S = 0.6;
 const ENTER_S = 0.6;
 const ON = "story-on";
@@ -277,6 +278,10 @@ export class StoryPlayer {
       if (!this.stage.stopped) return;
       this.wait = IDLE;
       this.advance();
+    } else if (this.wait === SETTLE) {
+      if (this.stage.settling && !this.fast) return;
+      this.wait = IDLE;
+      this.advance();
     } else if (this.wait === CUTS) {
       if (this.stage.battling) return;
       this.timer -= dt;
@@ -349,6 +354,11 @@ export class StoryPlayer {
           if (!this.answered) this.wait = CLICK;
           break;
         case "say":
+          if (this.stage.settling && !this.fast && !reducedMotion()) {
+            this.at--;
+            this.wait = SETTLE;
+            break;
+          }
           setClass(this.text, "shown", false);
           // Workaround: a forced reflow restarts the fade for the new paragraph.
           void this.text.offsetWidth;
