@@ -395,6 +395,11 @@ export class HydraView {
     this.motion.grow = v;
   }
 
+  /** Scales, on top of the pace, how fast removed joints shrink away. */
+  set shrink(v: number) {
+    this.motion.shrink = v;
+  }
+
   update(dt: number, time: number, pointerX: number, pointerY: number): void {
     const slots = this.slots;
     const camera = this.camera;

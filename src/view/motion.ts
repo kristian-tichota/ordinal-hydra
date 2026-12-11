@@ -52,6 +52,8 @@ export class Motion {
   sprouting = false;
   /** Scales the growth of joints that are still growing in after they appeared; 1 keeps the pace. */
   grow = 1;
+  /** Scales how fast removed joints shrink away; 1 keeps the pace. */
+  shrink = 1;
   private readonly activeKids = new Int16Array(SLOTS);
   /** Joints still growing in since they appeared. */
   private readonly young = new Uint8Array(SLOTS);
@@ -62,7 +64,7 @@ export class Motion {
     const wave = time * WAVE_W;
     this.countKids(slots);
     this.stepLive(slots, step * this.pace, wave, this.calm * mod.swayScale, lean, reach, brisk, mod);
-    this.stepDying(slots, step * this.pace, wave);
+    this.stepDying(slots, step * this.pace * this.shrink, wave);
     this.releaseGone(slots);
   }
 
