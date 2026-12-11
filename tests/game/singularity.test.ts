@@ -2,7 +2,7 @@ import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
 import { factorBoost, markup } from "../../src/game/actions";
 import { boostCost, boostMult, darkManifoldEffect, functionCount, manifoldEffect, ordCap, rawDynamicCap, singLevel } from "../../src/game/rules";
-import { buyDark, buyFunction, canBuyFunction, darkHeld, functionVisible, getDarkManifolds, lowerSingularity, raiseSingularity, singularityCost } from "../../src/game/singularity";
+import { buyDark, buyFunction, canBuyFunction, canGetDarkManifolds, darkHeld, darkManifoldNeed, functionVisible, getDarkManifolds, lowerSingularity, raiseSingularity, singularityCost } from "../../src/game/singularity";
 import { type State, fresh } from "../../src/game/state";
 import { tick } from "../../src/game/tick";
 import { BHO, addStored, realLog, storedOf } from "../../src/math/psi";
@@ -39,6 +39,9 @@ describe("dark layer", () => {
     t.decrementy = 3;
     t.dark.max = true;
     expect(getDarkManifolds(t) && t.dark.manifolds).toBe(6);
+    expect([canGetDarkManifolds(t), getDarkManifolds(t), darkManifoldNeed(t)]).toEqual([false, false, 7 * Math.log10(3)]);
+    t.dark.max = false;
+    expect([canGetDarkManifolds(t), darkManifoldNeed(t)]).toEqual([true, 6 * Math.log10(3)]);
   });
 });
 

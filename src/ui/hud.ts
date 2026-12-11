@@ -1,7 +1,7 @@
 import { CLOCK_BASE, CORE, ROOT, ROUTES } from "../config";
 import { canComplete } from "../game/actions";
 import { applesEarned, hasPerk, laurels, laurelsEarned } from "../game/arena";
-import { base, canMarkup, clockLifted, clockSpeed, inChal, inVerse, markupGain, markupMult, opCapped, ordCap, psiStepRate, rootClock, routeClocks, tier2Owned } from "../game/rules";
+import { base, canMarkup, clockLifted, clockSpeed, decrementyRate, inChal, inVerse, markupGain, markupMult, opCapped, ordCap, psiStepRate, rootClock, routeClocks, tier2Owned } from "../game/rules";
 import type { State } from "../game/state";
 import { lemmasEarned } from "../game/lemmas";
 import { apples, lemmas } from "../game/tree";
@@ -9,7 +9,7 @@ import type { OmegaNum } from "../math/hyper";
 import { numText } from "../math/magnitude";
 import { reducedMotion } from "../view/anim";
 import { h, holdWidth, put, replay, setClass, setHtml, setHtmlOf, setShown, setText, setTitle } from "./dom";
-import { DECREMENTY_HINT, ICON, appleCost, challengeName, challengeSvg, checkHtml, decrementyText, duration, fmt, laurelCost, lemmaCost, omegaChallengeSvg, opCapText, shortHtml, speedHtml, times } from "./format";
+import { DECREMENTY_HINT, ICON, appleCost, challengeName, challengeSvg, checkHtml, decrementyRateHtml, decrementyText, duration, fmt, laurelCost, lemmaCost, omegaChallengeSvg, opCapText, shortHtml, speedHtml, times } from "./format";
 import { MET_HINT, type Shown, begun, counterHtml, eta, nextGoal, progress, slowCounter, targetHtml } from "./status";
 import { LOOP_TAGS, type Steady } from "./steady";
 import { TAB } from "./tabs";
@@ -340,6 +340,8 @@ export function buildHud(open: (tab: number) => void): Hud {
   const challengeChip = h("span", "chip");
   const decrementyChip = h("span", "chip");
   decrementyChip.title = DECREMENTY_HINT;
+  const decrementyAmount = decrementyChip.appendChild(h("span"));
+  const decrementyRise = decrementyChip.appendChild(h("span", "rate"));
   const omega = omegaChip();
   const metric = goalMetric();
   put(chips, opChip, clock.el, verseChip, laurelChip, appleChip, pieceChip, challengeChip, decrementyChip, omega.el);
@@ -383,7 +385,10 @@ export function buildHud(open: (tab: number) => void): Hud {
       setClass(challengeChip, "ready", canComplete(s));
       const eight = inChal(s, 8);
       setShown(decrementyChip, eight);
-      if (eight) setHtmlOf(decrementyChip, s.decrementy, decrementyChipHtml);
+      if (eight) {
+        setHtmlOf(decrementyAmount, s.decrementy, decrementyChipHtml);
+        setHtmlOf(decrementyRise, decrementyRate(s, base(s)) * 1000, decrementyRateHtml);
+      }
       clock.update(s);
       omega.update(s);
       metric.update(s);

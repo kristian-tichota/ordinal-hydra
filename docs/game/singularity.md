@@ -6,7 +6,7 @@ Both layers are ports of Ordinal Markup. Omega Challenges, Baseless Milestones, 
 
 - Aleph upgrade 3 unlocks three Dark Upgrades. Decrementy, which grows only in Challenge 8, is a threshold (Challenge 8 stays open after its three completions, with no goal before Sluggish Milestone 1.5, as in Ordinal Markup): an upgrade level needs `10^(b^(k+1))` decrementy with `b` = 5, 1000, or 9 and is not spent.
 - The upgrades reduce the decrementy potency by 5% per level, halve or double decrementy growth, and multiply Tier 1 and Tier 2 by 1.2 per level.
-- Dark Manifolds follow decrementy: the next one needs more than `DM · log₁₀ 3` decrementy. Each multiplies the Dynamic Factor cap by `(DM + 1)^0.1`.
+- Dark Manifolds follow decrementy: the next one needs more than `3^DM` decrementy. Max Mode raises `DM` to `⌊log₃ decrementy⌋`, so its button needs at least `3^(DM + 1)`. Each multiplies the Dynamic Factor cap by `(DM + 1)^0.1`.
 
 ## Singularity
 
@@ -23,3 +23,4 @@ Both layers are ports of Ordinal Markup. Omega Challenges, Baseless Milestones, 
 | Dark Upgrades 4–9 | Hidden, cost ∞ | Absent |
 | Challenge 9 | Unlocked by Aleph upgrade 10; time ×10⁻¹⁵, no goal | Same |
 | Function and Dark unlocks | Visibility only | Enforced by the engine |
+| Dark Manifold button | Shows `3^(DM + 1)` in both modes; in Max Mode it lights below that and gives nothing | Shows what the mode needs and lights only when it gives |

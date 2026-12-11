@@ -3,6 +3,7 @@ import { CORE, DARK, INCREMENTY, INCREMENTY_UPGRADES, OMEGA } from "../../config
 import { log10Of, powBig } from "../../math/magnitude";
 import { BHO, realLog } from "../../math/psi";
 import type { State } from "../state";
+import { ordPoints } from "./ordinal";
 import { treeDynamicSpeed, treeIncrementyLog } from "./tree";
 import { double, has, hasAleph, hasFunction, inChal, incrementyUnlocked, milestone, oddChallenge, omegaComp } from "./status";
 
@@ -61,6 +62,27 @@ export function dynamicCap(s: State): number {
 
 export function dynamicValue(s: State): number {
   return Math.pow(s.dynamic * manifoldEffect(s), dynamicPower(s));
+}
+
+const growthKey = { double: NaN, power: NaN, value: 1 };
+
+/** Returns Dark Upgrade 2's factor on decrementy, keyed by the doubling and the signed level. */
+function decrementyGrowth(twice: number, power: number): number {
+  const k = growthKey;
+  if (twice !== k.double || power !== k.power) {
+    k.double = twice;
+    k.power = power;
+    k.value = Math.pow(twice, power);
+  }
+  return k.value;
+}
+
+/** Returns the rise of decrementy's base-10 exponent per game millisecond in Challenge 8 at base b. */
+export function decrementyRate(s: State, b: number): number {
+  const pending = ordPoints(s.ord, b, s.over);
+  const growth = decrementyGrowth(double(s), pending < CORE.challengeEightCapOp ? -s.dark.ups[1] : s.dark.ups[1]);
+  const boosts = (hasFunction(s, 22) ? manifoldEffect(s) : 1) * (hasFunction(s, 32) ? dynamicCap(s) : 1) * (hasFunction(s, 42) ? 4 : 1);
+  return CORE.decrementyPerMs * Math.pow(pending, 0.2) * growth * boosts;
 }
 
 const multKey = { power: NaN, scale: NaN, exponent: 1, factor: 1 };
