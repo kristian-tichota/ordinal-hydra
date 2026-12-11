@@ -123,9 +123,9 @@ export const NEST_LOOK = {
   /** Largest size of a copy against the one it grows on. */
   maxRatio: 0.9,
   /** Wait before the second copy, share each later wait keeps, and growth seconds. */
-  growS: 0.7,
+  growS: 0.45,
   growQuicken: 0.86,
-  growInS: 0.6,
+  growInS: 0.65,
   /** Seconds for the cut head to retract and for the nest to fold back. */
   cutS: 0.25,
   leaveS: 0.9,
