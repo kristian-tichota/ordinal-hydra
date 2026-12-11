@@ -27,10 +27,11 @@ The ITTM is the stage after the Incrementyverse (code name `oracle`). Its rings 
 
 ## Replays
 
-- A replay sets the main game aside (a save inside the ITTM state), starts a new main game under one changed rule, and restores the main game on exit or completion. Tree, Arena, and puzzle effects stay out; the clock runs at real time; the screen turns greyscale. Reaching the OP goal completes it and multiplies Ω₁'s speed.
+- A replay sets the main game aside (a save inside the ITTM state), starts a new main game under one changed rule, and restores it on exit or completion. The tree, Arena, puzzles, and achievements stay live, so the clock and Tier speeds follow the tree build; the screen turns greyscale. Reaching the OP goal completes the replay and multiplies Ω₁'s speed.
+- ITTM progress multiplies Tier 1 in replays by 1000^(p/18), where p counts the tape ceilings from ψ(Ω) the subscript has ever reached (`replayBoost`); ×1000 at the end tape.
 
 | Replay | Rule | Goals | Ω₁ speed |
 | --- | --- | --- | --- |
 | Base 3 | Start at base 3; each Factor Shift raises the base by 1 | 10¹³⁰, 10²⁰⁰, 10²⁵⁰ | ×2, ×3, ×5 |
 
-Upgrades: exponents stay in base 3 (`subBase`); Markup reads ω as 10 + Factor Shifts (`readBase`). `npm run replay -- <hours> [goals] [sets]` plays every Factor Shift count with each upgrade set (`sim/replay.ts`). Either upgrade alone leaves zero Factor Shifts best (10¹¹⁰ OP in 4 h at most); both together make every goal need shifts: 10¹³⁰ from 2 shifts (1.3 h) to 7 (20 min), 10²⁰⁰ from 4, 10²⁵⁰ from 5. Seven shifts are always fastest.
+Upgrades: exponents stay in base 3 (`subBase`); Markup reads ω as 10 + Factor Shifts (`readBase`). `npm run replay -- --hours h --goals g --sets 00,11 --trees none,dilation --peaks 0,18` plays every Factor Shift count from the bot's end-of-game save (`sim/replay.ts`). Either upgrade alone leaves zero Factor Shifts best; with both, higher goals need more shifts and seven are always fastest. With a full tree route, both upgrades, and seven shifts, 10²⁵⁰ takes 4–11 minutes at no ITTM progress and about 1 minute at ×1000.
