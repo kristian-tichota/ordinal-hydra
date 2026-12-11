@@ -2,7 +2,7 @@ import Decimal from "break_eternity.js";
 import { BASELESS, DARK, DARK_UPGRADES, FUNCTIONS, type FunctionSpec, KEY_ALEPHS, KEY_UPGRADES, SINGULARITY, VERSE } from "../config";
 import { baselessLevel, completionSum, darkSacrifice, functionCount, hadFunction, has, hasAleph, hasFunction, inVerse, singLevel } from "./rules";
 import type { State } from "./state";
-import { canBuyVerseFunction, isVerseFunction } from "./verse/rules";
+import { canBuyVerseFunction, hasVerseUpgrade, isVerseFunction } from "./verse/rules";
 
 export type Lever = "dm" | "m" | "nw";
 
@@ -100,10 +100,11 @@ function functionSpec(id: number): FunctionSpec {
   return FUNCTIONS.find((f) => f.id === id)!;
 }
 
-/** Whether Function id is shown: main Functions outside the Incrementyverse, Functions 81 and up inside. */
+/** Whether Function id is shown: once a prerequisite was owned, and inside only Functions 81 and up. */
 export function functionVisible(s: State, id: number): boolean {
-  if (isVerseFunction(id) !== inVerse(s)) return false;
-  return id === FIRST_FUNCTION || id === VERSE.firstFunction || functionSpec(id).after.some((p) => hadFunction(s, p));
+  const verse = inVerse(s);
+  if (verse && !isVerseFunction(id)) return false;
+  return id === FIRST_FUNCTION || (verse && id === VERSE.firstFunction) || functionSpec(id).after.some((p) => hadFunction(s, p));
 }
 
 function freeFunction(s: State, id: number): boolean {
@@ -112,11 +113,14 @@ function freeFunction(s: State, id: number): boolean {
 
 export function canBuyFunction(s: State, id: number): boolean {
   const f = functionSpec(id);
-  if (!functionsUnlocked(s) || f.locked || hasFunction(s, id) || isVerseFunction(id) !== inVerse(s)) return false;
-  if (inVerse(s)) return canBuyVerseFunction(s, f);
+  if (!functionsUnlocked(s) || f.locked || hasFunction(s, id)) return false;
+  if (inVerse(s)) return isVerseFunction(id) && canBuyVerseFunction(s, f);
   if (freeFunction(s, id)) return true;
   if (s.omega.active === 6 || functionCount(s) < f.cost) return false;
-  if (id !== FIRST_FUNCTION && !f.after.some((p) => hasFunction(s, p))) return false;
+  if (id !== FIRST_FUNCTION && id !== VERSE.firstFunction && !f.after.some((p) => hasFunction(s, p))) return false;
+  if (f.functions !== undefined && singLevel(s) < f.functions) return false;
+  if (f.verseUpgrade !== undefined && !hasVerseUpgrade(s, f.verseUpgrade)) return false;
+  if (f.fractalShifts !== undefined && s.verse.shifts < f.fractalShifts) return false;
   if (f.completions !== undefined && completionSum(s) < f.completions) return false;
   if (f.achievements !== undefined && s.records.achievements.length < f.achievements) return false;
   return f.fbps === undefined || s.collapse.bestFbps >= f.fbps;

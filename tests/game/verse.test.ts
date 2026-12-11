@@ -151,10 +151,21 @@ describe("incrementyverse currencies", () => {
 });
 
 describe("incrementyverse functions", () => {
-  it("sells Functions 81 and up only inside, from Multifolds", () => {
+  it("shows Function 81 outside once 71, 72, or 73 was owned and sells it for 1000 Functions", () => {
+    const s = portal();
+    s.sing.dm = 1000;
+    expect([canBuyFunction(s, 81), functionVisible(s, 81), functionVisible(s, 91)]).toEqual([true, false, false]);
+    s.sing.ever.push(72);
+    expect(functionVisible(s, 81) && buyFunction(s, 81) && s.sing.spent).toBe(1000);
+    expect([functionVisible(s, 91), canBuyFunction(s, 91), functionVisible(s, 101)]).toEqual([true, false, false]);
+    s.sing.dm = 2500;
+    expect(buyFunction(s, 91) && [canBuyFunction(s, 101), canBuyFunction(s, 92)]).toEqual([true, false]);
+    expect(V.enterVerse(s) && s.sing.bought).toEqual([]);
+  });
+
+  it("sells Functions 81 and up inside, from Multifolds", () => {
     const s = portal();
     s.sing.dm = 3000;
-    expect([canBuyFunction(s, 81), functionVisible(s, 81)]).toEqual([false, false]);
     V.enterVerse(s);
     s.verse.multifolds = big(3000);
     expect([canBuyFunction(s, 81), functionVisible(s, 11), functionVisible(s, 81), functionVisible(s, 91)]).toEqual([true, false, true, false]);
