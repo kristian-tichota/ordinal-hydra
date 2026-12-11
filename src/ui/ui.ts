@@ -138,7 +138,7 @@ export function buildUi(game: Game): Ui {
       autoSeen = autoCount;
       autoMenu.update(s);
       setShown(journalButton, journal.shown(live).length > 0);
-      setClass(journalButton, "new", !journal.open && journal.unread(live) > 0);
+      setClass(journalButton, "new", !journal.open && journal.unseen(live) > 0);
       journal.update(live);
       const run = game.puzzleRun();
       puzzle.update(run, run !== null && nextPuzzle(live, run.spec.id) !== null);

@@ -14,7 +14,8 @@ export interface JournalDialog {
   readonly open: boolean;
   /** Entries the save shows; drafts only while debug tools are on. */
   shown(s: State): readonly StoryEntry[];
-  unread(s: State): number;
+  /** Counts entries that unlocked without playing, unread and unlisted since the Journal last opened. */
+  unseen(s: State): number;
   toggle(): void;
   close(): void;
   update(s: State): void;
@@ -64,6 +65,8 @@ export function journalDialog(trigger: HTMLButtonElement, game: Game, state: () 
 
   const entries: StoryEntry[] = [];
   const items = new Map<string, HTMLButtonElement>();
+  const seen = new Set<string>();
+  let seenSave: State | null = null;
   let listKey = "";
   let selectedId = "";
   let renderedId = "";
@@ -78,7 +81,17 @@ export function journalDialog(trigger: HTMLButtonElement, game: Game, state: () 
     return entries;
   };
 
-  const unread = (s: State): number => shown(s).reduce((n, e) => n + (s.story.read.includes(e.id) ? 0 : 1), 0);
+  /** Returns the ids listed in an open Journal for this save. */
+  const seenIn = (s: State): Set<string> => {
+    if (s !== seenSave) seen.clear();
+    seenSave = s;
+    return seen;
+  };
+
+  const unseen = (s: State): number => {
+    const ids = seenIn(s);
+    return shown(s).reduce((n, e) => n + (ids.has(e.id) || s.story.read.includes(e.id) || s.story.due.includes(e.id) ? 0 : 1), 0);
+  };
 
   const setPicking = (on: boolean): void => {
     picking = on;
@@ -189,6 +202,7 @@ export function journalDialog(trigger: HTMLButtonElement, game: Game, state: () 
     root.hidden = false;
     trigger.setAttribute("aria-expanded", "true");
     setClass(trigger, "new", false);
+    for (const e of list) seenIn(s).add(e.id);
     const firstUnread = list.find((e) => !s.story.read.includes(e.id));
     const pick = firstUnread?.id ?? (list.some((e) => e.id === selectedId) ? selectedId : list[0]!.id);
     const narrow = window.innerWidth < 720 && list.length > 1;
@@ -240,7 +254,7 @@ export function journalDialog(trigger: HTMLButtonElement, game: Game, state: () 
       return isOpen;
     },
     shown,
-    unread,
+    unseen,
     toggle: () => (isOpen ? close() : openDialog()),
     close,
     update: (s) => {
