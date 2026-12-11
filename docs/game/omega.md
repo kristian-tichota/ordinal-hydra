@@ -8,7 +8,7 @@
 
 | # | Rule | Reward |
 | --- | --- | --- |
-| 1 | Two Challenges at once; Factors do not multiply Tier 1; no Factor Boosts | Challenges 1–7 count as complete; Challenge 8 completions `⌊3n^1.4⌋` |
+| 1 | Two Challenges at once; Factors do not multiply Tier 1; no Factor Boosts | Challenges 1–7 count as complete; Challenge 8 completions `⌊3n^1.4⌋`, up to `max(16, most ever)` |
 | 2 | Every doubling is ×1; no even Challenges | Doublings become ×(2 + n) |
 | 3 | No Booster upgrades | Left-column costs `c^(0.5^n)` |
 | 4 | Factor Shifts and Incrementy production cost far more | Factor Shift costs `c^(1/(1+n))` |

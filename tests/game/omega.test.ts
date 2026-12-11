@@ -2,7 +2,7 @@ import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
 import { buyIncrementy, buyUpgrade, canBoost, canEnter, collapse, upgradeAvailable } from "../../src/game/actions";
 import { boostTime } from "../../src/game/collapse";
-import { buyMaxFunctions, enterOmega, exitOmega, maximizeSingularity, omegaUnlocked, respecFunctions, setManifoldLevel, singularityToOne, stepOmega } from "../../src/game/omega";
+import { buyMaxFunctions, enterOmega, exitOmega, maximizeSingularity, omegaReward, omegaUnlocked, respecFunctions, setManifoldLevel, singularityToOne, stepOmega } from "../../src/game/omega";
 import { stepRecords } from "../../src/game/records";
 import { baselessLevel, boosters, double, hasFunction, inChal, incrementyCost, omegaComp, shiftCost, singLevel, upgradeCost } from "../../src/game/rules";
 import { type State, fresh } from "../../src/game/state";
@@ -55,6 +55,16 @@ describe("omega challenges", () => {
     expect(shiftCost(s)).toBe(Math.round(Math.sqrt(3.5e5)));
     tick(s, 50);
     expect(s.completions).toEqual([3, 3, 3, 3, 3, 3, 3, 7]);
+    s.omega.best[4] = new Decimal(1e100);
+    s.omega.best[5] = new Decimal(1e170);
+    expect([1, 2, 3, 4, 5, 6].map((n) => +omegaReward(s, n).toFixed(6))).toEqual([7, 3, 0.5, 0.5, 1.393469, 1.048809]);
+    s.omega.best[0] = new Decimal(1e112);
+    tick(s, 50);
+    expect([omegaReward(s, 1), s.completions[7]]).toEqual([16, 16]);
+    s.baseless.mostEight = 40;
+    expect(omegaReward(s, 1)).toBe(40);
+    s.baseless.mostEight = 50;
+    expect(omegaReward(s, 1)).toBe(Math.floor(3 * 7 ** 1.4));
   });
 
   it("applies the doubling to Tier 3 Factor Boost timing", () => {
