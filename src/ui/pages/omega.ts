@@ -1,15 +1,20 @@
 import type Decimal from "break_eternity.js";
 import { OMEGA, OMEGA_CHALLENGES } from "../../config";
-import { canEnterOmega, omegaOpen } from "../../game/omega";
+import { canEnterOmega, omegaOpen, omegaReward, omegaUnlocked } from "../../game/omega";
 import { omegaComp, omegaSum } from "../../game/rules";
 import type { State } from "../../game/state";
 import { log10Of } from "../../math/magnitude";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
-import { button, h, setClass, setHtmlOf, setOff, setShown, setText } from "../dom";
-import { ICON, challengeSvg, checkHtml, incrementyCost, omegaChallengeSvg, shortHtml } from "../format";
-import { type View, challengeRow, line, setPicked, setToggle, toggle } from "../kit";
+import { bindHtml, button, h, setClass, setHtmlOf, setOff, setShown, setText } from "../dom";
+import { ICON, challengeSvg, incrementyCost, omegaChallengeSvg, shortHtml, times } from "../format";
+import { type View, challengeRow, faint, line, setPicked, setToggle, toggle } from "../kit";
 
+const SECOND_SET = 4;
+const EXACT = 6;
+const compHtml = (n: number): string => `${ICON.check}${n > 0 ? n.toFixed(EXACT) : "0"}`;
+const powerHtml = (x: number): string => `^${x.toFixed(EXACT)}`;
+const REWARD_HTML: readonly ((x: number) => string)[] = [(x) => `${ICON.check}${x}`, (x) => times(x, 2), powerHtml, powerHtml, powerHtml, powerHtml];
 
 const totalHtml = (sum: number): string => `<b>${sum.toFixed(2)}</b>${sum > 1 ? '<span class="faint"> × OP and milestone Boosters</span>' : ""}`;
 const omegaName = (n: number): string => `Omega Challenge ${n}`;
@@ -59,6 +64,8 @@ export function omegaView(game: Game, confirm: Confirm): View {
   const collapseFirst = toggle(() => game.toggle("collapseFirst"));
   line(root, "Collapse first", collapseFirst);
   const list = root.appendChild(h("div", "chal-list"));
+  const secondSet = faint(line(root, "Omega Challenges 4–6"));
+  bindHtml(secondSet.value, () => `≥ ${shortHtml(OMEGA.secondSetFbps)} Factor Boosts/s`);
 
   const rows = OMEGA_CHALLENGES.map((spec, i) => {
     const n = i + 1;
@@ -74,7 +81,7 @@ export function omegaView(game: Game, confirm: Confirm): View {
     if (picker) c.el.append(picker.root);
     const target = incrementyCost(OMEGA.goals[i]);
     const goalHtml = (best: Decimal): string => (log10Of(best) >= 0 ? `<span class="faint">best ${ICON.incrementy}${shortHtml(best)}</span>≥ ${target}` : `≥ ${target}`);
-    return { n, c, picker, go, goalHtml };
+    return { n, c, picker, go, goalHtml, rewardHtml: REWARD_HTML[i] };
   });
 
   return {
@@ -84,12 +91,14 @@ export function omegaView(game: Game, confirm: Confirm): View {
       const sum = omegaSum(s);
       setHtmlOf(total.value, sum, totalHtml);
       setToggle(collapseFirst, o.collapseFirst);
-      for (const { n, c, picker, go, goalHtml } of rows) {
+      setShown(secondSet.el, omegaUnlocked(s) && !omegaOpen(s, SECOND_SET));
+      for (const { n, c, picker, go, goalHtml, rewardHtml } of rows) {
         const open = omegaOpen(s, n);
         setShown(c.el, open);
         if (!open) continue;
         setClass(c.el, "active", o.active === n);
-        setHtmlOf(c.done, omegaComp(s, n), checkHtml);
+        setHtmlOf(c.done, omegaComp(s, n), compHtml);
+        setHtmlOf(c.value, omegaReward(s, n), rewardHtml);
         setHtmlOf(c.goal, o.best[n - 1], goalHtml);
         setText(go.el, o.active === n ? "Exit" : "Enter");
         go.update(s);

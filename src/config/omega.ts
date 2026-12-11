@@ -12,7 +12,7 @@ export const OMEGA = {
 } as const;
 
 export const OMEGA_CHALLENGES: readonly { rule: string; reward: string }[] = [
-  { rule: "Two Challenges at once · Factors are useless · no Factor Boosts", reward: "Challenges 1–7 stay complete; Challenge 8 completions" },
+  { rule: "Two Challenges at once · Factors are useless · no Factor Boosts", reward: "Challenges 1–7 complete · Challenge 8 completions ⌊3n^1.4⌋, up to max(16, most ever)" },
   { rule: "Doublings ×1 · no even Challenges", reward: "Doublings ×(2 + completions)" },
   { rule: "No Booster upgrades", reward: "Left-column upgrade costs ^0.5ⁿ" },
   { rule: "Factor Shifts and Incrementy production cost far more", reward: "Factor Shift costs ^1/(1 + n)" },
