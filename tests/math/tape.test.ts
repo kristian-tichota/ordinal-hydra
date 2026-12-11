@@ -127,6 +127,12 @@ describe("label tape", () => {
     expect([4, 5, 6, 7, 8, 9, 10].map((s) => reference(s).length)).toEqual([22, 64, 198, 639, 2135, 7329, 25700]);
     const own = new Set(reference(9).map((t) => JSON.stringify(t)));
     for (const t of reference(10)) expect(onTape(9, t)).toBe(own.has(JSON.stringify(t)));
+    const walked = [11, 12].map((s) => {
+      let n = 0;
+      for (let t = nextEntry(s, ZERO); t; t = nextEntry(s, t)) n++;
+      return n;
+    });
+    expect(walked).toEqual([91680, 331819]);
   });
 
   it("gives the ceiling by its closed form", () => {
