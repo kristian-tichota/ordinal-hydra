@@ -290,7 +290,7 @@ export class StoryPlayer {
       if (this.timer > 0) return;
       for (; this.timer <= 0 && this.cutsLeft > 0; this.cutsLeft--) {
         if (!this.stage.cutNext()) this.cutsLeft = 1;
-        this.gap = Math.max(STORY_LOOK.cutMin, this.gap * STORY_LOOK.cutRatio);
+        this.gap = Math.max(this.grown ? STORY_LOOK.grownMin : STORY_LOOK.cutMin, this.gap * STORY_LOOK.cutRatio);
         this.timer += this.gap;
       }
       this.stage.keepUp(this.grown && this.cutsLeft > 0 ? this.gap : 0);
@@ -402,6 +402,7 @@ export class StoryPlayer {
           this.cutsLeft = b.times;
           this.gap = this.timer = STORY_LOOK.cutFirst;
           this.grown = b.grown === true;
+          this.stage.keepUp(this.grown ? this.gap : 0);
           this.wait = CUTS;
           break;
         case "wait":

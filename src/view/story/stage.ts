@@ -1001,7 +1001,7 @@ export class HydraScene {
     const stacked = c?.rule === MARK && c.spots !== undefined && c.stages.length > 1;
     const i = this.nodes.findIndex((h) => h.id === id);
     if (i >= 0 && this.mapped) {
-      if (!stacked) this.view.hit(i);
+      if (!stacked && this.keepGap <= 0) this.view.hit(i);
       const slot = this.view.slotOf(i);
       sound.play("cut", slot >= 0 ? this.px + (this.view.slotScreenX(slot) - this.cx) * this.zoom : Number.NaN);
     }
