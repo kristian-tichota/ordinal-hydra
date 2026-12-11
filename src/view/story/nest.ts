@@ -348,7 +348,7 @@ export class Nest {
     const reach = Math.hypot(this.bodyX - this.fx, this.bodyY - this.fy) + this.bodyR;
     const stay = this.leaving < 0 ? 1 : 1 - smoother(this.leaving / NEST_LOOK.leaveS);
     this.fitting = smoother(clamp01(time / NEST_LOOK.fitS)) * stay;
-    const fk = 1 + (this.fitK - 1) * this.fitting;
+    const fk = (1 + (this.fitK - 1) * this.fitting) * this.camK;
     const last = this.levels(mod, arg, reach, stay, time, fk);
     const bg = this.palette.bg;
     pen.begin();
@@ -490,10 +490,32 @@ export class Nest {
     const gx = this.hx + this.hs * (this.fx + this.ar * sx - this.ai * sy);
     const gy = this.hy + this.hs * (this.fy + this.ar * sy + this.ai * sx);
     const f = this.fitting;
-    this.ox = gx + (this.fitX + this.fitK * gx - gx) * f;
-    this.oy = gy + (this.fitY + this.fitK * gy - gy) * f;
+    this.ox = this.camX + (gx + (this.fitX + this.fitK * gx - gx) * f - this.cam0X) * this.camK;
+    this.oy = this.camY + (gy + (this.fitY + this.fitK * gy - gy) * f - this.cam0Y) * this.camK;
   }
 
+  /** Records the hydra camera at the cut: the body's screen point and the scale. */
+  anchor(x: number, y: number, scale: number): void {
+    this.cam0X = this.camX = x;
+    this.cam0Y = this.camY = y;
+    this.cam0S = Math.max(1e-6, scale);
+    this.camK = 1;
+  }
+
+  /** Follows the hydra camera as it moves, so the nest folds back exactly onto the hydra. */
+  follow(x: number, y: number, scale: number): void {
+    this.camX = x;
+    this.camY = y;
+    this.camK = scale / this.cam0S;
+  }
+
+  /** The hydra camera at the cut and now: the body's screen point, the scale at the cut, and the scale now against it. */
+  private cam0X = 0;
+  private cam0Y = 0;
+  private cam0S = 1;
+  private camX = 0;
+  private camY = 0;
+  private camK = 1;
   /** Share of the camera fit in effect, eased in after the cut. */
   private fitting = 0;
 }

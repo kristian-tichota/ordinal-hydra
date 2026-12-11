@@ -25,6 +25,9 @@ const HEAD_RING = 1.48;
 const HULL_STEPS = 24;
 /** Seconds over which a highlight fades after its cut. */
 const GLOW_S = 0.35;
+/** Seconds after a new hydra appears before its highlight fades in, and seconds of the fade. */
+const HIGHLIGHT_DELAY_S = 0.35;
+const HIGHLIGHT_FADE_S = 0.45;
 /** Ring radius around a passed knot with an index, in knot radii. */
 const WALK_HAT = 3.2;
 /** Walk path capacity in points and passed knots, pixels over which a passed ring fades in, and seconds of the dot's fade at the knot. */
@@ -127,6 +130,8 @@ export class HydraScene {
   private before: Hy | null = null;
   /** Seconds since the highlight changed, for the walk down to the copied knot. */
   private markT = 0;
+  /** Seconds since a new hydra began to grow, for the fade-in of its highlight. */
+  private bornT = Infinity;
   /** Walk path points with their distance along the path, and passed indexed knots with theirs. */
   private readonly walkX = new Float64Array(WALK_POINTS);
   private readonly walkY = new Float64Array(WALK_POINTS);
@@ -261,6 +266,7 @@ export class HydraScene {
   /** Shows the hydra of a spec in cut notation, after any nest folds back. */
   show(spec: string): void {
     this.endCut();
+    this.bornT = 0;
     this.stable = false;
     this.spotA = 0;
     this.hydra = parse(spec);
@@ -383,6 +389,7 @@ export class HydraScene {
 
   /** Returns the stage to the view once the nest has folded back into the body. */
   private handBack(): void {
+    this.bornT = 0;
     this.unnest();
     this.view.prune();
     if (this.hydra) this.rebuild();
@@ -529,6 +536,7 @@ export class HydraScene {
     this.view.world.visible = this.hydra !== null;
     if (this.nest.active) {
       this.view.world.alpha = 0;
+      this.nest.follow(this.view.toScreenX(0), this.view.toScreenY(0), this.view.scale);
       this.nest.update(dt);
     }
     if (this.held && this.nest.left) this.handBack();
@@ -543,6 +551,7 @@ export class HydraScene {
     this.view.shrink = this.shrinkNow;
     this.tickCut(dt);
     this.markT += dt;
+    this.bornT += dt;
     this.view.update(dt, this.time, lx, ly);
     this.drawHighlight(dt);
   }
@@ -582,7 +591,7 @@ export class HydraScene {
       under.alpha = this.over.alpha = smooth(this.glow);
       if (this.glow > 0) return;
     }
-    under.alpha = this.over.alpha = 1;
+    under.alpha = this.over.alpha = smooth(clamp01((this.bornT - HIGHLIGHT_DELAY_S) / HIGHLIGHT_FADE_S));
     under.clear();
     over.clear();
     this.tag.visible = false;
@@ -954,6 +963,7 @@ export class HydraScene {
       return -1;
     };
     if (!this.nest.show(at(knot), at(head), this.box)) return false;
+    this.nest.anchor(this.view.toScreenX(0), this.view.toScreenY(0), this.view.scale);
     this.view.world.alpha = 0;
     sound.play("cut", this.px);
     return true;
