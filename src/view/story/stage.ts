@@ -12,7 +12,7 @@ import { WholeFade, reducedMotion } from "../anim";
 import { SPROUT } from "../heads";
 import { HydraView } from "../hydra";
 import { BENDS, Figure } from "../muster/figure";
-import { clamp01, mix, smooth, smoother } from "../num";
+import { approach, clamp01, mix, smooth, smoother } from "../num";
 import { PILL_RADIUS, type Textures, inHead } from "../textures";
 import { TreeBuf, buildPsi } from "../tree";
 import { Nest } from "./nest";
@@ -32,6 +32,10 @@ const WALK_POINTS = 1024;
 const WALK_KNOTS = 64;
 const WALK_EASE_PX = 24;
 const WALK_MERGE_S = 0.3;
+/** Seconds of the gold spot's fade, and its glide and shrink rates per second. */
+const SPOT_FADE_S = 0.35;
+const SPOT_GLIDE = 14;
+const SPOT_SHRINK = 2;
 /** Bisection steps that find where the walk leaves the drawn head. */
 const WALK_BISECT = 24;
 const keyOf = (id: number): number => (Math.imul(id + 7, 0x9e3779b1) ^ 0x5bd1e995) | 0;
@@ -130,6 +134,16 @@ export class HydraScene {
   private walkN = 0;
   private walkPX = 0;
   private walkPY = 0;
+  /** Gold spot of a running index cut: position, ring radius, opacity, copies left, and its tag's position. */
+  private spotX = 0;
+  private spotY = 0;
+  private spotR = 0;
+  private spotA = 0;
+  private spotLeft = 0;
+  private spotSeen = false;
+  private tagX = 0;
+  private tagY = 0;
+  private tagSeen = false;
   /** The cut head as drawn: x, y, rotation, and x and y scale per head unit. */
   private readonly headBox = new Float64Array(5);
   private readonly walkKnot = new Int32Array(WALK_KNOTS);
@@ -244,6 +258,7 @@ export class HydraScene {
   show(spec: string): void {
     this.endCut();
     this.stable = false;
+    this.spotA = 0;
     this.hydra = parse(spec);
     this.markLeaf = null;
     this.hoverHead = -1;
@@ -259,6 +274,7 @@ export class HydraScene {
   clear(): void {
     this.endCut();
     this.stable = false;
+    this.spotA = 0;
     this.holdNext = Infinity;
     this.hydra = null;
     this.markLeaf = null;
@@ -549,7 +565,8 @@ export class HydraScene {
     this.tag.alpha = 1;
     const root = this.hydra;
     if (!root || !this.mapped || this.nest.active || this.view.world.alpha < 0.05) return;
-    if (this.cutting) return this.drawSpot();
+    if (this.cutting || this.spotA > 0) this.drawSpot(dt);
+    if (this.cutting) return;
     const idx = this.hoverHead >= 0 ? this.hoverHead : this.markLeaf !== null ? this.leafIndex(this.markLeaf) : -1;
     const stage: HighlightStage = this.hoverHead >= 0 ? "all" : this.markStage;
     if (idx <= 0) return;
@@ -784,28 +801,47 @@ export class HydraScene {
     this.walkN = n + 1;
   }
 
-  /** Rings in gold the head the next copy grows on, tagged with the copies left. */
-  private drawSpot(): void {
+  /** Rings the head the next copy grows on in gold, with the copies left. */
+  private drawSpot(dt: number): void {
     const { view, buf, under, dark } = this;
     const over = this.overGfx;
-    const id = this.spots[this.stageAt];
-    let idx = -1;
-    for (let i = 1; i < this.nodes.length; i++) if (this.nodes[i]!.id === id) idx = i;
-    const s = idx > 0 ? view.slotOf(idx) : -1;
-    if (s < 0) return;
-    const growing = this.stageAt < this.stageCap;
-    const lit = growing ? smooth(clamp01(1 - this.stageTimer / Math.max(1e-3, this.stageGap))) : 1;
-    if (lit <= 0.01) return;
-    const pulse = reducedMotion() ? 1 : 1 + 0.05 * Math.sin(this.time * 4.2);
-    const x = view.slotScreenX(s);
-    const y = view.slotScreenY(s);
-    const r = Math.max(8, view.slotRadius(s));
-    const ring = (r * HEAD_RING + 4) * pulse;
-    under.circle(x, y, ring + 6).fill({ color: SOLARIZED.yellow, alpha: (dark ? 0.32 : 0.24) * lit });
-    over.circle(x, y, ring).stroke({ color: SOLARIZED.yellow, alpha: 0.95 * lit, width: 3.2 });
-    const w = this.setTag(`×${this.stages.length - 1 - this.stageAt}`, SOLARIZED.yellow, SOLARIZED.base03);
-    this.tag.alpha = lit;
-    this.tag.position.set(this.pickTagX(idx, x, ring + 12, w, buf.x[idx]! >= 0), y - r * 0.35);
+    this.spotA = Math.max(0, Math.min(1, this.spotA + (this.cutting ? dt : -dt) / SPOT_FADE_S));
+    if (this.cutting) {
+      const id = this.spots[this.stageAt];
+      let idx = -1;
+      for (let i = 1; i < this.nodes.length; i++) if (this.nodes[i]!.id === id) idx = i;
+      const s = idx > 0 ? view.slotOf(idx) : -1;
+      if (s >= 0) {
+        const x = view.slotScreenX(s);
+        const y = view.slotScreenY(s);
+        const r = Math.max(8, view.slotRadius(s)) * HEAD_RING + 4;
+        this.spotLeft = this.stages.length - 1 - this.stageAt;
+        if (!this.spotSeen) {
+          this.spotSeen = true;
+          this.spotX = x;
+          this.spotY = y;
+          this.spotR = r;
+        }
+        this.spotX = approach(this.spotX, x, SPOT_GLIDE, dt);
+        this.spotY = approach(this.spotY, y, SPOT_GLIDE, dt);
+        this.spotR = r > this.spotR ? approach(this.spotR, r, SPOT_GLIDE, dt) : approach(this.spotR, r, SPOT_SHRINK, dt);
+        const w = this.setTag(`×${this.spotLeft}`, SOLARIZED.yellow, SOLARIZED.base03);
+        const tx = this.pickTagX(idx, this.spotX, this.spotR + 8, w, buf.x[idx]! >= 0);
+        const ty = this.spotY - this.spotR * 0.3;
+        this.tagX = this.tagSeen ? approach(this.tagX, tx, SPOT_GLIDE, dt) : tx;
+        this.tagY = this.tagSeen ? approach(this.tagY, ty, SPOT_GLIDE, dt) : ty;
+        this.tagSeen = true;
+      }
+    }
+    if (this.spotA <= 0.01 || !this.spotSeen) return;
+    const a = smooth(this.spotA);
+    const ring = this.spotR * (reducedMotion() ? 1 : 1 + 0.05 * Math.sin(this.time * 4.2));
+    under.circle(this.spotX, this.spotY, ring + 6).fill({ color: SOLARIZED.yellow, alpha: (dark ? 0.32 : 0.24) * a });
+    over.circle(this.spotX, this.spotY, ring).stroke({ color: SOLARIZED.yellow, alpha: 0.95 * a, width: 3.2 });
+    if (!this.tagSeen) return;
+    this.setTag(`×${this.spotLeft}`, SOLARIZED.yellow, SOLARIZED.base03);
+    this.tag.alpha = a;
+    this.tag.position.set(this.tagX, this.tagY);
   }
 
   /** Returns the figure node drawn at a screen point, or −1. */
@@ -950,6 +986,8 @@ export class HydraScene {
     const c = hit.cut;
     if (c?.rule === MARK && c.spots && c.stages.length > 1) {
       this.stable = true;
+      this.spotSeen = this.tagSeen = false;
+      this.spotA = 0;
       this.before = root;
       this.stages = c.stages;
       this.spots = c.spots;
