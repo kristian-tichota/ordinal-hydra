@@ -119,8 +119,9 @@ export class StoryPlayer {
   private cuts = 0;
   /** Whether the awaited click grows the next held copy. */
   private growing = false;
-  /** Whether regrowth keeps up with the running automatic cuts. */
+  /** Whether regrowth keeps up with the running automatic cuts, and the cuts they made so far. */
   private grown = false;
+  private cutsDone = 0;
   private readonly battleCount: HTMLElement | null;
 
   private readonly sound: HTMLButtonElement;
@@ -288,12 +289,16 @@ export class StoryPlayer {
       if (this.stage.battling) return;
       this.timer -= dt;
       if (this.timer > 0) return;
+      const L = STORY_LOOK;
       for (; this.timer <= 0 && this.cutsLeft > 0; this.cutsLeft--) {
         if (!this.stage.cutNext()) this.cutsLeft = 1;
-        this.gap = Math.max(this.grown ? STORY_LOOK.grownMin : STORY_LOOK.cutMin, this.gap * STORY_LOOK.cutRatio);
+        const fast = this.grown && ++this.cutsDone >= L.grownExact;
+        this.gap = fast ? Math.max(L.grownMin, this.gap * L.grownRatio) : Math.max(L.cutMin, this.gap * L.cutRatio);
         this.timer += this.gap;
       }
-      this.stage.keepUp(this.grown && this.cutsLeft > 0 ? this.gap : 0);
+      const fast = this.grown && this.cutsDone >= L.grownExact && this.cutsLeft > 0;
+      this.stage.drawEvery(fast ? L.grownShow : 0);
+      this.stage.keepUp(this.grown && this.cutsLeft > 0 ? (fast ? L.grownShow : this.gap) : 0);
       this.refresh();
       if (this.cutsLeft > 0) return;
       this.wait = IDLE;
@@ -402,6 +407,7 @@ export class StoryPlayer {
           this.cutsLeft = b.times;
           this.gap = this.timer = STORY_LOOK.cutFirst;
           this.grown = b.grown === true;
+          this.cutsDone = 0;
           this.stage.keepUp(this.grown ? this.gap : 0);
           this.wait = CUTS;
           break;

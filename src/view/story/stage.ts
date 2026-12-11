@@ -153,6 +153,10 @@ export class HydraScene {
   revision = 0;
   /** Applies index cuts at once, as during a jump. */
   instant = false;
+  /** Seconds between redraws while automatic cuts outrun the drawing, or 0, seconds to the next, and whether one is due. */
+  private redrawS = 0;
+  private redrawIn = 0;
+  private redrawDue = false;
   /** Seconds between automatic cuts whose regrowth keeps up, or 0, and the growth and shrink factors now. */
   private keepGap = 0;
   private growNow = 1;
@@ -261,6 +265,8 @@ export class HydraScene {
   /** Shows the hydra of a spec in cut notation, after any nest folds back. */
   show(spec: string): void {
     this.endCut();
+    this.redrawS = 0;
+    this.redrawDue = false;
     this.stable = false;
     this.spotA = 0;
     this.hydra = parse(spec);
@@ -279,6 +285,8 @@ export class HydraScene {
     this.endCut();
     this.keepGap = 0;
     this.growNow = this.shrinkNow = 1;
+    this.redrawS = 0;
+    this.redrawDue = false;
     this.stable = false;
     this.spotA = 0;
     this.holdNext = Infinity;
@@ -305,6 +313,15 @@ export class HydraScene {
   /** Speeds up the growth of new heads and the shrinking of cut ones to suit gap seconds between automatic cuts; 0 returns to the story pace. */
   keepUp(gap: number): void {
     this.keepGap = gap;
+  }
+
+  /** Redraws the hydra at most every so many seconds as cuts change it, so the drawing eases from state to state; 0 draws every cut. */
+  drawEvery(seconds: number): void {
+    this.redrawS = seconds;
+    if (seconds <= 0 && this.redrawDue) {
+      this.redrawDue = false;
+      this.rebuild();
+    }
   }
 
   /** Lets the next index cut show this many copies, then hold the rest until grow. */
@@ -542,6 +559,12 @@ export class HydraScene {
     this.view.grow = this.growNow;
     this.view.shrink = this.shrinkNow;
     this.tickCut(dt);
+    if (this.redrawDue && (this.redrawIn -= dt) <= 0) {
+      this.redrawDue = false;
+      this.redrawIn = this.redrawS;
+      this.rebuild();
+      sound.play("cut", this.px);
+    }
     this.markT += dt;
     this.view.update(dt, this.time, lx, ly);
     this.drawHighlight(dt);
@@ -999,7 +1022,7 @@ export class HydraScene {
     if (!hit) return false;
     const c = hit.cut;
     const stacked = c?.rule === MARK && c.spots !== undefined && c.stages.length > 1;
-    const i = this.nodes.findIndex((h) => h.id === id);
+    const i = this.redrawS > 0 ? -1 : this.nodes.findIndex((h) => h.id === id);
     if (i >= 0 && this.mapped) {
       if (!stacked && this.keepGap <= 0) this.view.hit(i);
       const slot = this.view.slotOf(i);
@@ -1023,7 +1046,8 @@ export class HydraScene {
       return true;
     }
     this.hydra = hit.hydra;
-    this.rebuild();
+    if (this.redrawS > 0) this.redrawDue = true;
+    else this.rebuild();
     return true;
   }
 }
