@@ -161,6 +161,10 @@ export function storySteps(e: StoryEntry): number[] {
     else if (b.kind === "break") pause = !answered;
     else if (b.kind === "wait" && b.until === "click") pause = true;
     else if (b.kind === "wait" && b.until === "cut") answered ||= !(pause = (sim.root?.kids.length ?? 0) > 0);
+    else if (b.kind === "wait" && b.until === "grow") {
+      pause = sim.holding;
+      if (!pause) answered = true;
+    }
     sim.apply(b);
     if (!pause) return;
     answered = true;
@@ -236,6 +240,10 @@ export class SceneSim {
           if (b.mark === null) [this.root, this.battle, this.lingers] = [parse(""), null, "battle"];
           return "battle";
         }
+        if (b.until === "grow") {
+          this.grow(1);
+          return null;
+        }
         return b.until === "cut" && this.root ? this.cut(readerHead(this.root, b.aim, this.leaf), b.hold ?? Infinity) : null;
       default:
         return null;
@@ -257,6 +265,11 @@ export class SceneSim {
       this.grow(hold);
     }
     return null;
+  }
+
+  /** Whether an index cut holds copies yet to grow. */
+  get holding(): boolean {
+    return this.stages.length > 0;
   }
 
   /** Shows more copies of a held index cut, all of them for Infinity. */

@@ -35,6 +35,7 @@ export type Beat =
   | { readonly kind: "grow"; readonly copies: number | null }
   | { readonly kind: "fall" }
   | { readonly kind: "wait"; readonly until: "click" | "cut"; readonly aim: Aim; readonly hold?: number }
+  | { readonly kind: "wait"; readonly until: "grow" }
   | { readonly kind: "wait"; readonly until: "battle"; readonly mark: BattleMark | null }
   | { readonly kind: "hold"; readonly seconds: number }
   | { readonly kind: "zoom"; readonly factor: number; readonly seconds: number }
@@ -98,9 +99,11 @@ export const STORY_LOOK = {
   copyS: 1.1,
   copyRatio: 0.82,
   copyMin: 0.3,
-  /** Seconds of a walk down to the copied knot, and of the rest before it repeats. */
+  /** Seconds of a walk down to the copied knot, its rest, its fade, and the gap before it repeats. */
   walkS: 1.3,
   walkRest: 1.8,
+  walkFade: 0.6,
+  walkGap: 0.35,
   /** Battle seconds, at the battle's pace, within which its beats end. */
   battleSeconds: 68,
   /** Window height shares where the hydra's frame starts and ends, and the least it keeps below a reserved top. */
@@ -248,6 +251,7 @@ function directive(body: string, line: number): Beat {
       return { kind: "grow", copies: a === undefined ? null : Math.floor(number(a, line, 1)) };
     case "wait":
       if (a === "battle") return { kind: "wait", until: a, mark: b === undefined ? null : battleMark(b, args[2], line) };
+      if (a === "grow") return { kind: "wait", until: "grow" };
       if (a !== undefined && a !== "cut") fail(line, `unknown wait "${a}"`);
       if (b !== undefined && b !== "mark") fail(line, `unknown cut "${b}"`);
       if (args[2] !== undefined) return { kind: "wait", until: "cut", aim: b === "mark" ? "mark" : "any", hold: Math.floor(number(args[2], line)) };

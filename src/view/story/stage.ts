@@ -27,6 +27,13 @@ const HULL_STEPS = 24;
 const GLOW_S = 0.35;
 /** Ring radius around a passed knot with an index, in knot radii. */
 const WALK_HAT = 3.2;
+/** Walk path capacity in points and passed knots, pixels over which a passed ring fades in, and seconds of the dot's fade at the knot. */
+const WALK_POINTS = 1024;
+const WALK_KNOTS = 64;
+const WALK_EASE_PX = 24;
+const WALK_MERGE_S = 0.3;
+/** Distance from the head's centre to its underside, where the walk starts, in head radii. */
+const WALK_UNDER = 1.15;
 const keyOf = (id: number): number => (Math.imul(id + 7, 0x9e3779b1) ^ 0x5bd1e995) | 0;
 
 const toNode = (h: Hy): PNode => ({ label: h.label, kids: h.kids.map(toNode) });
@@ -116,6 +123,16 @@ export class HydraScene {
   private before: Hy | null = null;
   /** Seconds since the highlight changed, for the walk down to the copied knot. */
   private markT = 0;
+  /** Walk path points with their distance along the path, and passed indexed knots with theirs. */
+  private readonly walkX = new Float64Array(WALK_POINTS);
+  private readonly walkY = new Float64Array(WALK_POINTS);
+  private readonly walkLen = new Float64Array(WALK_POINTS);
+  private walkN = 0;
+  private walkPX = 0;
+  private walkPY = 0;
+  private readonly walkKnot = new Int32Array(WALK_KNOTS);
+  private readonly walkKnotAt = new Float64Array(WALK_KNOTS);
+  private walkKnots = 0;
   /** Counts finished index cuts, so the reader's view refreshes. */
   revision = 0;
   /** Applies index cuts at once, as during a jump. */
@@ -269,13 +286,18 @@ export class HydraScene {
   /** Grows more copies of a held index cut, all of them for Infinity. */
   grow(copies: number): void {
     if (!this.cutting) return;
-    this.stageCap = Math.min(this.stages.length - 1, this.stageAt + copies);
+    this.stageCap = Math.min(this.stages.length - 1, this.stageCap + copies);
     if (this.instant || reducedMotion()) this.stepCut(this.stageCap);
   }
 
   /** Whether an index cut still has copies to grow. */
   get cutting(): boolean {
     return this.stageAt < this.stages.length - 1;
+  }
+
+  /** Whether an index cut holds copies until grow. */
+  get holding(): boolean {
+    return this.cutting && this.stageCap < this.stages.length - 1;
   }
 
   /** Shows stage k of the running index cut; the last one ends it. */
@@ -629,50 +651,107 @@ export class HydraScene {
     this.tag.position.set(this.pickTagX(anchor, ax, ar + 17, w, preferRight), ty);
   }
 
-  /** Walks a dot from the cut head down to the copied knot, ringing passed indexed knots. */
+  /** Walks a dot down the drawn necks to the copied knot, then fades before repeating. */
   private drawWalk(idx: number, base: number, blue: number): void {
     const { view, buf, under, dark } = this;
     const over = this.overGfx;
     const L = STORY_LOOK;
     const fig = this.highlightFig;
     view.pose(fig);
-    let steps = 0;
-    for (let k = idx; k !== base; k = buf.parent[k]) steps++;
-    const t = reducedMotion() ? L.walkS : this.markT % (L.walkS + L.walkRest);
-    const reached = smoother(clamp01(t / L.walkS)) * steps;
-    let k = idx;
-    for (let i = 0; i < steps; i++) {
+    this.walkN = 0;
+    this.walkKnots = 0;
+    for (let k = idx; k !== base && k > 0; k = buf.parent[k]) {
       const p = buf.parent[k];
       const s = view.slotOf(k);
       const ps = view.slotOf(p);
-      if (s < 0 || ps < 0) break;
-      const x = view.slotScreenX(s);
-      const y = view.slotScreenY(s);
-      const px = view.slotScreenX(ps);
-      const py = view.slotScreenY(ps);
-      const part = clamp01(reached - i);
-      if (part <= 0) break;
-      if (part >= 1) this.strokeNeck(fig, px, py, x, y, 12, blue, dark ? 0.5 : 0.42);
-      else {
-        const dx = x + (px - x) * part;
-        const dy = y + (py - y) * part;
-        under.moveTo(x, y).lineTo(dx, dy).stroke({ color: blue, alpha: dark ? 0.5 : 0.42, width: 12, cap: "round" });
-        over.circle(dx, dy, 6).fill({ color: blue, alpha: 0.95 });
+      if (s < 0 || ps < 0) return;
+      this.walkNeck(fig, view.slotScreenX(ps), view.slotScreenY(ps), view.slotScreenX(s), view.slotScreenY(s));
+      if (p !== base && buf.kind[p]! > 0 && this.walkKnots < WALK_KNOTS) {
+        this.walkKnot[this.walkKnots] = p;
+        this.walkKnotAt[this.walkKnots++] = this.walkLen[this.walkN - 1]!;
       }
-      if (part >= 1 && p !== base && buf.kind[p]! > 0) {
-        const r = Math.max(6, view.slotRadius(ps));
-        over.circle(px, py, r * WALK_HAT).stroke({ color: ROLE.foe, alpha: 0.85, width: 2.4 });
-      }
-      k = p;
     }
-    if (reached < steps) return;
+    const n = this.walkN;
+    if (n < 2) return;
+    const { walkX: px, walkY: py, walkLen: len } = this;
+    const total = len[n - 1]!;
+    const t = reducedMotion() ? L.walkS + L.walkRest / 2 : this.markT % (L.walkS + L.walkRest + L.walkFade + L.walkGap);
+    const go = smoother(clamp01(t / L.walkS));
+    const shown = 1 - smooth(clamp01((t - L.walkS - L.walkRest) / L.walkFade));
+    if (shown <= 0.01 || go <= 0) return;
+    const hs = view.slotOf(idx);
+    const from = Math.min(total / 2, hs >= 0 ? view.slotRadius(hs) * WALK_UNDER : 0);
+    const at = from + go * (total - from);
+    let i = this.walkPoint(from);
+    under.moveTo(this.walkPX, this.walkPY);
+    for (; i < n && len[i]! <= at; i++) under.lineTo(px[i]!, py[i]!);
+    this.walkPoint(at);
+    const ex = this.walkPX;
+    const ey = this.walkPY;
+    under.lineTo(ex, ey);
+    under.stroke({ color: blue, alpha: (dark ? 0.5 : 0.42) * shown, width: 11, cap: "round", join: "round" });
+    const dot = shown * (1 - smooth(clamp01((t - L.walkS) / WALK_MERGE_S)));
+    if (dot > 0.01) over.circle(ex, ey, 5.5).fill({ color: blue, alpha: 0.95 * dot });
+    for (let j = 0; j < this.walkKnots; j++) {
+      const lit = shown * smooth(clamp01((at - this.walkKnotAt[j]!) / WALK_EASE_PX));
+      const ks = view.slotOf(this.walkKnot[j]!);
+      if (lit <= 0.01 || ks < 0) continue;
+      const r = Math.max(6, view.slotRadius(ks));
+      over.circle(view.slotScreenX(ks), view.slotScreenY(ks), r * WALK_HAT).stroke({ color: ROLE.foe, alpha: 0.85 * lit, width: 2.4 });
+    }
+    const ring = shown * smooth(clamp01((at - total + WALK_EASE_PX) / WALK_EASE_PX));
     const bs = view.slotOf(base);
-    if (bs < 0) return;
+    if (ring <= 0.01 || bs < 0) return;
     const x = view.slotScreenX(bs);
     const y = view.slotScreenY(bs);
-    const ring = Math.max(6, view.slotRadius(bs)) + 6.5;
-    under.circle(x, y, ring + 5).fill({ color: blue, alpha: dark ? 0.32 : 0.22 });
-    over.circle(x, y, ring).stroke({ color: blue, alpha: 0.95, width: 2.8 });
+    const r = Math.max(6, view.slotRadius(bs)) + 6.5;
+    under.circle(x, y, r + 5).fill({ color: blue, alpha: (dark ? 0.32 : 0.22) * ring });
+    over.circle(x, y, r).stroke({ color: blue, alpha: 0.95 * ring, width: 2.8 });
+  }
+
+  /** Appends the drawn neck from a node at x, y to its parent at px, py to the walk path. */
+  private walkNeck(fig: Figure, px: number, py: number, x: number, y: number): void {
+    const fi = this.neckAt(fig, px, py, x, y);
+    if (fi > 0 && fig.bent[fi]! > 0) {
+      const p = fig.parent[fi]!;
+      const x0 = fig.x[p]!;
+      const y0 = fig.y[p]!;
+      const dx = fig.x[fi]! - x0;
+      const dy = fig.y[fi]! - y0;
+      const d = Math.hypot(dx, dy);
+      if (d >= 1e-3) {
+        const b = fig.bends;
+        for (let k = BENDS - 1; k >= 0; k--) {
+          const c = fi * BENDS * 3 + k * 3;
+          this.walkTo(x0 + dx * b[c]! + (dy / d) * b[c + 1]!, y0 + dy * b[c]! - (dx / d) * b[c + 1]!);
+        }
+        return;
+      }
+    }
+    this.walkTo(x, y);
+    this.walkTo(px, py);
+  }
+
+  /** Writes the walk path point at distance s into walkPX, walkPY; returns the index of the next path point. */
+  private walkPoint(s: number): number {
+    const { walkX: px, walkY: py, walkLen: len, walkN: n } = this;
+    let i = 1;
+    while (i < n - 1 && len[i]! <= s) i++;
+    const f = clamp01((s - len[i - 1]!) / Math.max(1e-6, len[i]! - len[i - 1]!));
+    this.walkPX = px[i - 1]! + (px[i]! - px[i - 1]!) * f;
+    this.walkPY = py[i - 1]! + (py[i]! - py[i - 1]!) * f;
+    return i;
+  }
+
+  private walkTo(x: number, y: number): void {
+    const n = this.walkN;
+    if (n >= WALK_POINTS) return;
+    const step = n > 0 ? Math.hypot(x - this.walkX[n - 1]!, y - this.walkY[n - 1]!) : 0;
+    if (n > 0 && step < 0.01) return;
+    this.walkX[n] = x;
+    this.walkY[n] = y;
+    this.walkLen[n] = n > 0 ? this.walkLen[n - 1]! + step : 0;
+    this.walkN = n + 1;
   }
 
   /** Rings in gold the head the next copy grows on, tagged with the copies left. */
@@ -705,16 +784,18 @@ export class HydraScene {
     return -1;
   }
 
-  private strokeNeck(fig: Figure, px: number, py: number, x: number, y: number, width: number, color: number, alpha: number): void {
-    const under = this.under;
-    let fi = -1;
+  /** Returns the figure node whose neck runs from px, py to x, y, or −1. */
+  private neckAt(fig: Figure, px: number, py: number, x: number, y: number): number {
     for (let i = 1; i < fig.count; i++) {
       const p = fig.parent[i]!;
-      if (p >= 0 && Math.abs(fig.x[i]! - x) < 1 && Math.abs(fig.y[i]! - y) < 1 && Math.abs(fig.x[p]! - px) < 1 && Math.abs(fig.y[p]! - py) < 1) {
-        fi = i;
-        break;
-      }
+      if (p >= 0 && Math.abs(fig.x[i]! - x) < 1 && Math.abs(fig.y[i]! - y) < 1 && Math.abs(fig.x[p]! - px) < 1 && Math.abs(fig.y[p]! - py) < 1) return i;
     }
+    return -1;
+  }
+
+  private strokeNeck(fig: Figure, px: number, py: number, x: number, y: number, width: number, color: number, alpha: number): void {
+    const under = this.under;
+    const fi = this.neckAt(fig, px, py, x, y);
     if (fi > 0 && fig.bent[fi]! > 0) {
       const p = fig.parent[fi]!;
       const x0 = fig.x[p]!;
