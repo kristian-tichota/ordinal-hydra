@@ -11,8 +11,10 @@ export type Aim = "any" | "mark";
 /** Battle stop stages in order: beat index, counter value, tower, chain, arrows, layers. */
 export const MARKS = ["beat", "counter", "tower", "chain", "arrows", "layers"] as const;
 
-/** Rule highlight extent: cut head only, with copied branch, or with anchor. */
-export type HighlightStage = "head" | "copy" | "all";
+/** Rule highlight extent: head, index, walk to the copied knot, copied branch, or all. */
+export type HighlightStage = "head" | "hat" | "knot" | "copy" | "all";
+
+const HIGHLIGHTS: readonly HighlightStage[] = ["head", "hat", "knot", "copy", "all"];
 
 /** Battle stop condition by beat index, counter value, or counter picture stage. */
 export interface BattleMark {
@@ -30,8 +32,9 @@ export type Beat =
   | { readonly kind: "count"; readonly on: boolean }
   | { readonly kind: "highlight"; readonly leaf: number | null; readonly stage: HighlightStage }
   | { readonly kind: "cut"; readonly times: number }
+  | { readonly kind: "grow"; readonly copies: number | null }
   | { readonly kind: "fall" }
-  | { readonly kind: "wait"; readonly until: "click" | "cut"; readonly aim: Aim }
+  | { readonly kind: "wait"; readonly until: "click" | "cut"; readonly aim: Aim; readonly hold?: number }
   | { readonly kind: "wait"; readonly until: "battle"; readonly mark: BattleMark | null }
   | { readonly kind: "hold"; readonly seconds: number }
   | { readonly kind: "zoom"; readonly factor: number; readonly seconds: number }
@@ -90,6 +93,14 @@ export const STORY_LOOK = {
   tipShare: 0.5,
   /** Counter cap for regrowth on the interlude stage, so copies past it are not drawn. */
   cutCap: 64,
+  /** Index cut timing: seconds to the first copy, first gap, later gap factor, and floor. */
+  hatS: 0.6,
+  copyS: 1.1,
+  copyRatio: 0.82,
+  copyMin: 0.3,
+  /** Seconds of a walk down to the copied knot, and of the rest before it repeats. */
+  walkS: 1.3,
+  walkRest: 1.8,
   /** Battle seconds, at the battle's pace, within which its beats end. */
   battleSeconds: 68,
   /** Window height shares where the hydra's frame starts and ends, and the least it keeps below a reserved top. */
@@ -113,7 +124,8 @@ export const NEST_LOOK = {
   growS: 0.7,
   growQuicken: 0.86,
   growInS: 0.6,
-  /** Seconds for the cut head to retract and for the nest to fold back. */
+  /** Seconds for the hat to shrink, the cut head to retract, and the nest to fold. */
+  hatS: 0.5,
   cutS: 0.25,
   leaveS: 0.9,
   /** Seconds after the cut over which idle motion fades in. */
@@ -224,17 +236,21 @@ function directive(body: string, line: number): Beat {
       if (a === "off") return { kind: "highlight", leaf: null, stage: "all" };
       const leaf = a === undefined ? 0 : Math.floor(number(a, line, 1));
       const stage = b ?? "all";
-      if (stage !== "head" && stage !== "copy" && stage !== "all") fail(line, `unknown highlight "${stage}"`);
-      return { kind: "highlight", leaf, stage };
+      const known = HIGHLIGHTS.find((x) => x === stage);
+      if (!known) fail(line, `unknown highlight "${stage}"`);
+      return { kind: "highlight", leaf, stage: known };
     }
     case "fall":
       return { kind: "fall" };
     case "cut":
       return { kind: "cut", times: a === undefined ? 1 : Math.floor(number(a, line, 1)) };
+    case "grow":
+      return { kind: "grow", copies: a === undefined ? null : Math.floor(number(a, line, 1)) };
     case "wait":
       if (a === "battle") return { kind: "wait", until: a, mark: b === undefined ? null : battleMark(b, args[2], line) };
       if (a !== undefined && a !== "cut") fail(line, `unknown wait "${a}"`);
       if (b !== undefined && b !== "mark") fail(line, `unknown cut "${b}"`);
+      if (args[2] !== undefined) return { kind: "wait", until: "cut", aim: b === "mark" ? "mark" : "any", hold: Math.floor(number(args[2], line)) };
       return { kind: "wait", until: a ?? "click", aim: b === "mark" ? "mark" : "any" };
     case "hold":
       return { kind: "hold", seconds: number(a, line) };

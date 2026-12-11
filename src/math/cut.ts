@@ -30,6 +30,8 @@ export interface Cut {
   readonly sources: readonly number[];
   readonly fresh: ReadonlyMap<number, number>;
   readonly warped: boolean;
+  /** Per stage, the id of the head the next stacked copy grows on. */
+  readonly spots?: readonly number[];
 }
 
 const EMPTY_FRESH: ReadonlyMap<number, number> = new Map();
@@ -377,4 +379,40 @@ function cutMarked(chain: readonly Hy[], r: number, other: Hy | null): Cut {
     stages.push(swap(chain, d, [graft]));
   }
   return { rule: MARK, stages, anchor: chain[j]!.id, sources: ids(chain[j]!, []).filter((x) => x !== head.id), fresh, warped: false };
+}
+
+/** Cuts a labelled head into copies stacked on it, the head keeping its place. */
+export function stack(chain: readonly Hy[], r: number): Cut {
+  const d = chain.length - 1;
+  const head = chain[d]!;
+  const fresh = new Map<number, number>();
+  const u = head.label - 1;
+  let j = d - 1;
+  while (j > 1 && chain[j]!.label > u) j--;
+  const copy = (top: Hy): Hy[] => {
+    let sub = top;
+    for (let e = d - 1; e > j; e--) {
+      const o = chain[e]!;
+      const kids = o.kids.filter((k) => k !== chain[e + 1]).map((k) => clone(k, fresh));
+      kids.push(sub);
+      sub = node(o.label, kids);
+      fresh.set(sub.id, o.id);
+    }
+    const kids = chain[j]!.kids.filter((k) => k !== chain[j + 1]).map((k) => clone(k, fresh));
+    kids.push(sub);
+    return kids;
+  };
+  let graft = node(u, [], head.id);
+  const stages = [swap(chain, d, [graft])];
+  const spots = [head.id];
+  for (let k = 0; k < r; k++) {
+    const spot = spots[spots.length - 1]!;
+    const top = node(u, []);
+    fresh.set(top.id, head.id);
+    const path = chainTo(graft, spot)!;
+    graft = swap(path, path.length - 1, [node(u, copy(top), spot)]);
+    stages.push(swap(chain, d, [graft]));
+    spots.push(top.id);
+  }
+  return { rule: MARK, stages, anchor: head.id, sources: ids(chain[j]!, []).filter((x) => x !== chain[j]!.id), fresh, warped: false, spots };
 }

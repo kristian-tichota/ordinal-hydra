@@ -2,10 +2,10 @@ import { BitmapText, Container, Graphics, NineSliceSprite } from "pixi.js";
 import { sound } from "../../audio/sound";
 import { ROLE, SOLARIZED, VIEW } from "../../config";
 import { type Aim, type HighlightStage, STORY_LOOK } from "../../config/story";
-import { copiesOf, dummyTerm, strike } from "../../game/dummy";
-import { deathCount, nestsAt, readerHead, standardHead } from "../../game/story";
+import { copiesOf, dummyTerm } from "../../game/dummy";
+import { deathCount, nestsAt, readerHead, standardHead, storyStrike } from "../../game/story";
 import { type Regrowth, type Strength, strengthHtml } from "../../math/battle";
-import { type Hy, chainTo, parse } from "../../math/cut";
+import { type Hy, MARK, chainTo, parse } from "../../math/cut";
 import type { PNode } from "../../math/psi";
 import type { Box } from "../../ui/contract";
 import { WholeFade, reducedMotion } from "../anim";
@@ -25,6 +25,8 @@ const HEAD_RING = 1.48;
 const HULL_STEPS = 24;
 /** Seconds over which a highlight fades after its cut. */
 const GLOW_S = 0.35;
+/** Ring radius around a passed knot with an index, in knot radii. */
+const WALK_HAT = 3.2;
 const keyOf = (id: number): number => (Math.imul(id + 7, 0x9e3779b1) ^ 0x5bd1e995) | 0;
 
 const toNode = (h: Hy): PNode => ({ label: h.label, kids: h.kids.map(toNode) });
@@ -101,6 +103,26 @@ export class HydraScene {
   private glow = 0;
   /** Whether the hydra waits for the nest to fold back before it shows. */
   private held = false;
+  /** Running index cut: stages, spots, shown stage, last allowed stage, timer, and gap. */
+  private stages: readonly Hy[] = [];
+  private spots: readonly number[] = [];
+  private stageAt = 0;
+  private stageCap = Infinity;
+  private stageTimer = 0;
+  private stageGap = 0;
+  /** Copies the next index cut shows before it holds the rest. */
+  private holdNext = Infinity;
+  /** The hydra before the running index cut, whose ordinal shows until the cut ends. */
+  private before: Hy | null = null;
+  /** Seconds since the highlight changed, for the walk down to the copied knot. */
+  private markT = 0;
+  /** Counts finished index cuts, so the reader's view refreshes. */
+  revision = 0;
+  /** Applies index cuts at once, as during a jump. */
+  instant = false;
+  /** Kid ids per node in drawn order, kept after an index cut. */
+  private readonly drawn = new Map<number, number[]>();
+  private stable = false;
   /** Endless nesting that a mark cut past the drawn copies leaves. */
   private readonly nest: Nest;
   protected readonly view: HydraView;
@@ -201,6 +223,8 @@ export class HydraScene {
 
   /** Shows the hydra of a spec in cut notation, after any nest folds back. */
   show(spec: string): void {
+    this.endCut();
+    this.stable = false;
     this.hydra = parse(spec);
     this.markLeaf = null;
     this.hoverHead = -1;
@@ -214,6 +238,9 @@ export class HydraScene {
 
   /** Clears the stage and its zoom. */
   clear(): void {
+    this.endCut();
+    this.stable = false;
+    this.holdNext = Infinity;
     this.hydra = null;
     this.markLeaf = null;
     this.hoverHead = -1;
@@ -229,8 +256,59 @@ export class HydraScene {
   /** Highlights the regrowth rule on a 1-based leaf (0 for rightmost), or clears with null. */
   highlight(leaf: number | null, stage: HighlightStage = "all"): void {
     if (leaf !== null) this.preview = true;
+    if (leaf !== this.markLeaf || stage !== this.markStage) this.markT = 0;
     this.markLeaf = leaf;
     this.markStage = stage;
+  }
+
+  /** Lets the next index cut show this many copies, then hold the rest until grow. */
+  holdAfter(copies: number): void {
+    this.holdNext = copies;
+  }
+
+  /** Grows more copies of a held index cut, all of them for Infinity. */
+  grow(copies: number): void {
+    if (!this.cutting) return;
+    this.stageCap = Math.min(this.stages.length - 1, this.stageAt + copies);
+    if (this.instant || reducedMotion()) this.stepCut(this.stageCap);
+  }
+
+  /** Whether an index cut still has copies to grow. */
+  get cutting(): boolean {
+    return this.stageAt < this.stages.length - 1;
+  }
+
+  /** Shows stage k of the running index cut; the last one ends it. */
+  private stepCut(k: number): void {
+    if (k === this.stageAt) return;
+    this.stageAt = k;
+    this.hydra = this.stages[k]!;
+    this.rebuild();
+    if (!this.cutting) this.endCut();
+  }
+
+  /** Ends the running index cut, showing all its copies. */
+  private endCut(): void {
+    const done = this.stages.length > 0;
+    if (done && this.cutting) {
+      this.hydra = this.stages[this.stages.length - 1]!;
+      this.rebuild();
+    }
+    this.stages = this.spots = [];
+    this.stageAt = 0;
+    this.stageCap = Infinity;
+    this.before = null;
+    if (done) this.revision++;
+  }
+
+  private tickCut(dt: number): void {
+    if (!this.cutting || this.stageAt >= this.stageCap) return;
+    this.stageTimer -= dt;
+    if (this.stageTimer > 0) return;
+    this.stepCut(this.stageAt + 1);
+    const L = STORY_LOOK;
+    this.stageGap = Math.max(L.copyMin, this.stageGap * L.copyRatio);
+    this.stageTimer = this.stageGap;
   }
 
   /** Tracks the hovered head an awaited cut may take; pass NaN to clear. */
@@ -339,12 +417,16 @@ export class HydraScene {
 
   /** Cuts the head `readerHead` picks for an awaited cut; false when none is allowed. */
   cutReader(aim: Aim): boolean {
-    return this.hydra !== null && this.cut(readerHead(this.hydra, aim, this.markLeaf));
+    if (!this.hydra) return false;
+    const i = this.stable && this.markLeaf !== null ? this.leafIndex(this.markLeaf) : -1;
+    const lit = i > 0 && (aim === "any" || this.nodes[i]!.label > 0) ? this.nodes[i]!.id : -1;
+    return this.cut(lit >= 0 ? lit : readerHead(this.hydra, aim, this.markLeaf));
   }
 
-  /** Returns the hydra's ordinal as HTML. */
+  /** Returns the hydra's ordinal as HTML, the pre-cut one while an index cut runs. */
   ordinalHtml(): string {
-    return this.hydra ? dummyTerm(this.hydra)[0] : "";
+    const root = this.before ?? this.hydra;
+    return root ? dummyTerm(root)[0] : "";
   }
 
   setCounter(n: number): void {
@@ -358,7 +440,7 @@ export class HydraScene {
 
   /** Returns the counter the hydra dies at under the scene's law as HTML; empty without heads. */
   countHtml(): string {
-    const root = this.hydra;
+    const root = this.before ?? this.hydra;
     if (!root || root.kids.length === 0) return "";
     const key = `${root.key}|${this.n}|${JSON.stringify(this.law)}`;
     if (key === this.countKey) return this.countText;
@@ -395,6 +477,8 @@ export class HydraScene {
     const lx = this.cx + (pointerX - this.px) / this.zoom;
     const ly = this.cy + (pointerY - this.py) / this.zoom;
     this.view.pace = STORY_LOOK.pace;
+    this.tickCut(dt);
+    this.markT += dt;
     this.view.update(dt, this.time, lx, ly);
     this.drawHighlight(dt);
   }
@@ -438,8 +522,10 @@ export class HydraScene {
     under.clear();
     over.clear();
     this.tag.visible = false;
+    this.tag.alpha = 1;
     const root = this.hydra;
     if (!root || !this.mapped || this.nest.active || this.view.world.alpha < 0.05) return;
+    if (this.cutting) return this.drawSpot();
     const idx = this.hoverHead >= 0 ? this.hoverHead : this.markLeaf !== null ? this.leafIndex(this.markLeaf) : -1;
     const stage: HighlightStage = this.hoverHead >= 0 ? "all" : this.markStage;
     if (idx <= 0) return;
@@ -454,12 +540,14 @@ export class HydraScene {
     const anchor = bare || u >= 0 ? -1 : buf.parent[parent];
     const pulse = reducedMotion() ? 1 : 1 + 0.05 * Math.sin(this.time * 4.2);
 
-    if (!bare && (stage === "copy" || stage === "all")) {
-      const blue = dark ? mix(SOLARIZED.blue, 0xffffff, 0.25) : SOLARIZED.blue;
+    const blue = dark ? mix(SOLARIZED.blue, 0xffffff, 0.25) : SOLARIZED.blue;
+    const marked = u >= 0;
+    if (marked && stage === "knot") this.drawWalk(idx, base, blue);
+    else if (!bare && (stage === "copy" || stage === "all" || stage === "knot")) {
       const mark = this.inBranch;
       mark.fill(0, 0, buf.count);
       mark[base] = 1;
-      for (let k = base + 1; k < buf.count; k++) if (k !== idx && mark[buf.parent[k]]) mark[k] = 1;
+      for (let k = base + 1; k < buf.count; k++) if ((marked || k !== idx) && mark[buf.parent[k]]) mark[k] = 1;
       const fig = this.highlightFig;
       view.pose(fig);
       for (let k = base; k < buf.count; k++) {
@@ -470,6 +558,10 @@ export class HydraScene {
         const y = view.slotScreenY(s);
         const r = Math.max(6, view.slotRadius(s));
         const ring = buf.kids[k] === 0 ? r * HEAD_RING + 3 : r + 4.5;
+        if (marked && k === base) {
+          over.circle(x, y, ring + 2).stroke({ color: blue, alpha: 0.9, width: 2.6 });
+          continue;
+        }
         const ps = view.slotOf(buf.parent[k]);
         if (ps >= 0) {
           const alpha = k === base ? (dark ? 0.34 : 0.26) : dark ? 0.44 : 0.36;
@@ -503,6 +595,11 @@ export class HydraScene {
     }
     const iRing = iBase * pulse;
     const pad = (r: number): number => (r > 0 ? r + 5 : 0);
+    if (marked && stage === "hat") {
+      under.circle(ix, iy, iRing + 5).fill({ color: ROLE.foe, alpha: dark ? 0.28 : 0.2 });
+      over.circle(ix, iy, iRing).stroke({ color: ROLE.foe, alpha: 0.95, width: 3 });
+      return;
+    }
     hull(under, this.hullGlow, hx, hy, hRing + 5, ix, iy, pad(iRing)).fill({ color: ROLE.foe, alpha: dark ? 0.28 : 0.2 });
     hull(over, this.hullRing, hx, hy, hRing, ix, iy, iRing).stroke({ color: ROLE.foe, alpha: 0.95, width: 3 });
 
@@ -530,6 +627,76 @@ export class HydraScene {
     const preferRight = anchor === 0 || buf.x[parent]! <= buf.x[anchor]! + 1;
     const ty = anchor === 0 ? ay + 2 : ay;
     this.tag.position.set(this.pickTagX(anchor, ax, ar + 17, w, preferRight), ty);
+  }
+
+  /** Walks a dot from the cut head down to the copied knot, ringing passed indexed knots. */
+  private drawWalk(idx: number, base: number, blue: number): void {
+    const { view, buf, under, dark } = this;
+    const over = this.overGfx;
+    const L = STORY_LOOK;
+    const fig = this.highlightFig;
+    view.pose(fig);
+    let steps = 0;
+    for (let k = idx; k !== base; k = buf.parent[k]) steps++;
+    const t = reducedMotion() ? L.walkS : this.markT % (L.walkS + L.walkRest);
+    const reached = smoother(clamp01(t / L.walkS)) * steps;
+    let k = idx;
+    for (let i = 0; i < steps; i++) {
+      const p = buf.parent[k];
+      const s = view.slotOf(k);
+      const ps = view.slotOf(p);
+      if (s < 0 || ps < 0) break;
+      const x = view.slotScreenX(s);
+      const y = view.slotScreenY(s);
+      const px = view.slotScreenX(ps);
+      const py = view.slotScreenY(ps);
+      const part = clamp01(reached - i);
+      if (part <= 0) break;
+      if (part >= 1) this.strokeNeck(fig, px, py, x, y, 12, blue, dark ? 0.5 : 0.42);
+      else {
+        const dx = x + (px - x) * part;
+        const dy = y + (py - y) * part;
+        under.moveTo(x, y).lineTo(dx, dy).stroke({ color: blue, alpha: dark ? 0.5 : 0.42, width: 12, cap: "round" });
+        over.circle(dx, dy, 6).fill({ color: blue, alpha: 0.95 });
+      }
+      if (part >= 1 && p !== base && buf.kind[p]! > 0) {
+        const r = Math.max(6, view.slotRadius(ps));
+        over.circle(px, py, r * WALK_HAT).stroke({ color: ROLE.foe, alpha: 0.85, width: 2.4 });
+      }
+      k = p;
+    }
+    if (reached < steps) return;
+    const bs = view.slotOf(base);
+    if (bs < 0) return;
+    const x = view.slotScreenX(bs);
+    const y = view.slotScreenY(bs);
+    const ring = Math.max(6, view.slotRadius(bs)) + 6.5;
+    under.circle(x, y, ring + 5).fill({ color: blue, alpha: dark ? 0.32 : 0.22 });
+    over.circle(x, y, ring).stroke({ color: blue, alpha: 0.95, width: 2.8 });
+  }
+
+  /** Rings in gold the head the next copy grows on, tagged with the copies left. */
+  private drawSpot(): void {
+    const { view, buf, under, dark } = this;
+    const over = this.overGfx;
+    const id = this.spots[this.stageAt];
+    let idx = -1;
+    for (let i = 1; i < this.nodes.length; i++) if (this.nodes[i]!.id === id) idx = i;
+    const s = idx > 0 ? view.slotOf(idx) : -1;
+    if (s < 0) return;
+    const growing = this.stageAt < this.stageCap;
+    const lit = growing ? smooth(clamp01(1 - this.stageTimer / Math.max(1e-3, this.stageGap))) : 1;
+    if (lit <= 0.01) return;
+    const pulse = reducedMotion() ? 1 : 1 + 0.05 * Math.sin(this.time * 4.2);
+    const x = view.slotScreenX(s);
+    const y = view.slotScreenY(s);
+    const r = Math.max(8, view.slotRadius(s));
+    const ring = (r * HEAD_RING + 4) * pulse;
+    under.circle(x, y, ring + 6).fill({ color: SOLARIZED.yellow, alpha: (dark ? 0.32 : 0.24) * lit });
+    over.circle(x, y, ring).stroke({ color: SOLARIZED.yellow, alpha: 0.95 * lit, width: 3.2 });
+    const w = this.setTag(`×${this.stages.length - 1 - this.stageAt}`, SOLARIZED.yellow, SOLARIZED.base03);
+    this.tag.alpha = lit;
+    this.tag.position.set(this.pickTagX(idx, x, ring + 12, w, buf.x[idx]! >= 0), y - r * 0.35);
   }
 
   /** Returns the figure node drawn at a screen point, or −1. */
@@ -608,7 +775,7 @@ export class HydraScene {
     const fig = this.nest.figure;
     this.view.pose(fig);
     const at = (h: Hy): number => {
-      const slot = this.view.slotOf(this.nodes.indexOf(h));
+      const slot = this.view.slotOf(this.nodes.findIndex((x) => x.id === h.id));
       if (slot < 0) return -1;
       const x = this.view.slotScreenX(slot);
       const y = this.view.slotScreenY(slot);
@@ -621,8 +788,23 @@ export class HydraScene {
     return true;
   }
 
+  /** Returns a node in drawing order: drawn kids keep their order, new kids follow. */
+  private ordered(h: Hy): Hy {
+    if (h.kids.length === 0) return h;
+    const was = this.drawn.get(h.id);
+    const rank = (k: Hy): number => {
+      const at = was ? was.indexOf(k.id) : -1;
+      return at < 0 ? Infinity : at;
+    };
+    const kids = h.kids.map((k) => this.ordered(k)).sort((a, b) => rank(a) - rank(b) || 0);
+    this.drawn.set(h.id, kids.map((k) => k.id));
+    return kids.every((k, i) => k === h.kids[i]) ? h : { ...h, kids };
+  }
+
   protected rebuild(): void {
-    const root = this.hydra!;
+    if (!this.stable) this.drawn.clear();
+    const root = this.stable ? this.ordered(this.hydra!) : this.hydra!;
+    if (!this.stable) this.ordered(root);
     buildHydra(this.buf, root);
     this.mapped = pairNodes(this.buf, root, this.nodes, this.taken);
     if (this.mapped) {
@@ -632,14 +814,17 @@ export class HydraScene {
   }
 
   private cut(id: number): boolean {
+    if (this.cutting) this.endCut();
     const root = this.hydra;
+    const hold = this.holdNext;
+    this.holdNext = Infinity;
     if (!root || id < 0) return false;
     const lit = (this.markLeaf !== null || this.hoverHead >= 0) && (this.nodes.find((h) => h.id === id)?.label ?? 0) > 0;
     if (this.nests(root, id)) {
       if (lit) this.glow = 1;
       return true;
     }
-    const hit = strike(root, Math.min(this.n, STORY_LOOK.cutCap), id, this.law);
+    const hit = storyStrike(root, Math.min(this.n, STORY_LOOK.cutCap), id, this.law);
     if (!hit) return false;
     const i = this.nodes.findIndex((h) => h.id === id);
     if (i >= 0 && this.mapped) {
@@ -650,8 +835,22 @@ export class HydraScene {
     if (lit) this.glow = 1;
     this.markLeaf = null;
     this.hoverHead = -1;
-    this.hydra = hit.hydra;
     if (!hit.cut) this.n++;
+    const c = hit.cut;
+    if (c?.rule === MARK && c.spots && c.stages.length > 1) {
+      this.stable = true;
+      this.before = root;
+      this.stages = c.stages;
+      this.spots = c.spots;
+      this.stageAt = -1;
+      this.stageCap = Math.min(c.stages.length - 1, hold);
+      this.stageGap = STORY_LOOK.copyS;
+      this.stageTimer = STORY_LOOK.hatS;
+      this.stepCut(0);
+      if (this.instant || reducedMotion()) this.stepCut(this.stageCap);
+      return true;
+    }
+    this.hydra = hit.hydra;
     this.rebuild();
     return true;
   }
