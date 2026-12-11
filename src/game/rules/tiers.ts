@@ -84,6 +84,11 @@ function potency(s: State): number {
   return potencyKey.value;
 }
 
+/** Returns Aleph upgrade 2's factor on one kind of Tier 1 autoclicker: √ of the other kind's count, at least 1. */
+export function mutualBoost(s: State, other: number): number {
+  return hasAleph(s, 2) ? Math.max(Math.sqrt(other), 1) : 1;
+}
+
 /** Returns the Tier 1 multiplier without Factors. */
 export function tier1Base(s: State): number {
   const drain = inChal(s, 8) ? Math.pow(10, s.decrementy * potency(s)) : 1;

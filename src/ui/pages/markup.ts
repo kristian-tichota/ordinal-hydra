@@ -1,5 +1,5 @@
 import { CORE, ROUTE, ROUTES } from "../../config";
-import { autoCost, dynamicValue, factorCost, factorLevelMult, factorMult, inChal, psiDriftRate, quadrupler, shiftAllowed, shiftCost, tier1Mult, treeTierMult } from "../../game/rules";
+import { autoCost, dynamicValue, factorCost, factorLevelMult, factorMult, inChal, mutualBoost, psiDriftRate, quadrupler, shiftAllowed, shiftCost, tier1Mult, treeTierMult } from "../../game/rules";
 import { darkUnlocked } from "../../game/singularity";
 import type { State } from "../../game/state";
 import type { Game } from "../contract";
@@ -30,13 +30,13 @@ function factorsView(game: Game): View {
   const maxAll = button("Max All", () => game.maxAll(), "small primary", hint("maxAll"));
   const tier1 = section(root, "Tier 1", maxAll);
   const autoSpecs = [
-    { key: "succAuto", name: "Successor", act: () => game.buySucc() },
-    { key: "limAuto", name: "Maximize", act: () => game.buyLim() },
+    { key: "succAuto", other: "limAuto", name: "Successor", act: () => game.buySucc() },
+    { key: "limAuto", other: "succAuto", name: "Maximize", act: () => game.buyLim() },
   ] as const;
-  const autos = autoSpecs.map(({ key, name, act }) => {
+  const autos = autoSpecs.map(({ key, other, name, act }) => {
     const buy = button("", act);
     const [owned, speed] = amountRate(line(tier1.box, name, buy));
-    return { key, buy, owned, speed };
+    return { key, other, buy, owned, speed };
   });
   const psiRow = faint(line(tier1.box, "Markup"));
   const factors = section(root, "Factors");
@@ -62,7 +62,7 @@ function factorsView(game: Game): View {
       const owned = s[auto.key];
       const cost = autoCost(s, owned);
       setHtmlOf(auto.owned, owned, fmt);
-      setHtmlOf(auto.speed, owned >= CORE.overflowOp ? Infinity : owned * mult, speedHtml);
+      setHtmlOf(auto.speed, owned >= CORE.overflowOp ? Infinity : owned * mult * mutualBoost(s, s[auto.other]), speedHtml);
       setHtmlOf(auto.buy, overflow ? MAXED : cost, autoPriceHtml);
       setOff(auto.buy, overflow ? owned >= s.op : s.op < cost);
     }
