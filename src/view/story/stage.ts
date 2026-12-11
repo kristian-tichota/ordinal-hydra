@@ -305,7 +305,9 @@ export class HydraScene {
   grow(copies: number): void {
     if (!this.cutting) return;
     this.stageCap = Math.min(this.stages.length - 1, this.stageCap + copies);
-    if (this.instant || reducedMotion()) this.stepCut(this.stageCap);
+    if (this.instant || reducedMotion()) return this.stepCut(this.stageCap);
+    this.stageTimer = 0;
+    this.tickCut(0);
   }
 
   /** Whether an index cut still has copies to grow. */
@@ -973,9 +975,11 @@ export class HydraScene {
     }
     const hit = storyStrike(root, Math.min(this.n, STORY_LOOK.cutCap), id, this.law);
     if (!hit) return false;
+    const c = hit.cut;
+    const stacked = c?.rule === MARK && c.spots !== undefined && c.stages.length > 1;
     const i = this.nodes.findIndex((h) => h.id === id);
     if (i >= 0 && this.mapped) {
-      this.view.hit(i);
+      if (!stacked) this.view.hit(i);
       const slot = this.view.slotOf(i);
       sound.play("cut", slot >= 0 ? this.px + (this.view.slotScreenX(slot) - this.cx) * this.zoom : Number.NaN);
     }
@@ -983,8 +987,7 @@ export class HydraScene {
     this.markLeaf = null;
     this.hoverHead = -1;
     if (!hit.cut) this.n++;
-    const c = hit.cut;
-    if (c?.rule === MARK && c.spots && c.stages.length > 1) {
+    if (stacked && c?.spots) {
       this.stable = true;
       this.spotSeen = this.tagSeen = false;
       this.spotA = 0;
@@ -993,10 +996,8 @@ export class HydraScene {
       this.spots = c.spots;
       this.stageAt = -1;
       this.stageCap = Math.min(c.stages.length - 1, hold);
-      this.stageGap = STORY_LOOK.copyS;
-      this.stageTimer = STORY_LOOK.hatS;
-      this.stepCut(0);
-      if (this.instant || reducedMotion()) this.stepCut(this.stageCap);
+      this.stageGap = this.stageTimer = STORY_LOOK.copyS;
+      this.stepCut(this.instant || reducedMotion() ? this.stageCap : Math.min(1, this.stageCap));
       return true;
     }
     this.hydra = hit.hydra;

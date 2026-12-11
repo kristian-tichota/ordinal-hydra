@@ -256,7 +256,10 @@ export class Heads {
         }
         ghost.visible = false;
         eyes.visible = false;
-        if (labelled) {
+        if (labelled && slots.kind[s] === PLAIN) {
+          const a = this.ease(slots, s, Math.atan2(ex, -ey), moods.bob[s], step);
+          this.sprout(s, slots.shownKind[s], x[s] + ex * kr, y[s] + ey * kr, a, kr * moods.size[s] * bud, fade, moods.eye(s), moods.eyeX[s], moods.eyeY[s], this.nod[s], hollow);
+        } else if (labelled) {
           const h = this.proxyAt[s] === frame ? this.proxy[s] : s;
           const turn = moods.face[h] - Math.atan2(tangentX[h], -tangentY[h]);
           const dir = Math.atan2(ex, -ey) + Math.PI / 2 + TURN * Math.atan2(Math.sin(turn), Math.cos(turn));
