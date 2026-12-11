@@ -21,6 +21,7 @@ const CLOSE_S = 0.6;
 const ENTER_S = 0.6;
 const ON = "story-on";
 const GO_ON = "Click or press Enter to continue";
+const REPEAT = "Click or press Enter to repeat";
 const CUT_HINT: Record<Aim, string> = { any: "Click a head to cut it", mark: "Click the head with the hat to cut it" };
 const STOP = /[.!?…]/;
 const PAUSE = /[,;:—]/;
@@ -115,6 +116,8 @@ export class StoryPlayer {
   private fast = false;
   /** Index cuts seen on the stage. */
   private cuts = 0;
+  /** Whether the awaited click grows the next held copy. */
+  private growing = false;
   private readonly battleCount: HTMLElement | null;
 
   private readonly sound: HTMLButtonElement;
@@ -202,6 +205,7 @@ export class StoryPlayer {
     this.entry = entry;
     this.at = 0;
     this.wait = IDLE;
+    this.growing = false;
     this.answered = true;
     this.typing = 0;
     this.typeMarks.length = 0;
@@ -321,6 +325,8 @@ export class StoryPlayer {
   }
 
   private resume(): void {
+    if (this.growing) this.stage.grow(1);
+    this.growing = false;
     this.answered = true;
     this.wait = IDLE;
     this.refresh();
@@ -390,6 +396,12 @@ export class StoryPlayer {
             if (this.stage.striking) this.wait = BATTLE;
             break;
           }
+          if (b.until === "grow") {
+            this.growing = this.stage.holding;
+            if (this.growing) this.wait = CLICK;
+            else this.answered = true;
+            break;
+          }
           this.aim = b.aim;
           if (b.until === "cut") this.stage.holdAfter(b.hold ?? Infinity);
           this.wait = b.until === "cut" ? (this.stage.alive ? CUT : IDLE) : CLICK;
@@ -448,7 +460,7 @@ export class StoryPlayer {
     setHtml(this.pictureCount, picture);
     setShown(this.picture, picture !== "");
     this.stage.reserve(picture ? this.picture.getBoundingClientRect().bottom + STORY_LOOK.reserveGap : 0);
-    const hint = this.typing > 0 ? "" : this.wait === CLICK ? GO_ON : this.wait === CUT ? CUT_HINT[this.aim] : "";
+    const hint = this.typing > 0 ? "" : this.wait === CLICK ? (this.growing ? REPEAT : GO_ON) : this.wait === CUT ? CUT_HINT[this.aim] : "";
     if (hint) setText(this.more, hint);
     setClass(this.more, "shown", hint !== "");
     this.stage.paused = this.wait === CLICK;
