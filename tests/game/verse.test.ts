@@ -132,6 +132,12 @@ describe("incrementyverse currencies", () => {
     const rate = V.verseRate(s);
     expect([V.canBuyVerseUpgrade(s, 2), V.buyVerseUpgrade(s, 1), V.buyVerseUpgrade(s, 1)]).toEqual([false, true, false]);
     expect(V.verseRate(s).div(rate).eq(1e120)).toBe(true);
+    v.incrementy = big("1e23500");
+    expect(V.buyVerseUpgrade(s, 2) && V.verseRate(s).div(rate).eq(1e240)).toBe(true);
+    v.incrementy = big("10^^^^^^^^^9");
+    expect([V.canBuyVerseUpgrade(s, 8), V.canBuyVerseUpgrade(s, 9)]).toEqual([false, false]);
+    v.incrementy = big("10^^^^^^^^^^10");
+    expect(V.buyVerseUpgrade(s, 8) && V.verseRate(s).div(rate).eq("1e360")).toBe(true);
   });
 });
 
