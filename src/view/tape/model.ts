@@ -59,7 +59,7 @@ export function tapeModel(o: Oracle, out: TapeModel): TapeModel {
   out.on = o.active && o.limit;
   if (!out.on) return out;
   let rank = o.tape === shownTape ? placeOn(shown, o.alpha) : -1;
-  const nearEnd = rank > shown.length - LEAD && cmp(shown[shown.length - 1], ceiling(o.tape)) < 0;
+  const nearEnd = shown.length > 0 && rank > shown.length - LEAD && cmp(shown[shown.length - 1], ceiling(o.tape)) < 0;
   if (!Number.isInteger(rank) || rank < 0 || nearEnd) {
     shown = frame(o.tape, o.alpha);
     shownTape = o.tape;
