@@ -5,7 +5,7 @@ import { RESET, type Reset, apples, canPlace, canRaiseRoot, leafPrice, leafTax, 
 import { type Confirm, type Guarded, RUN_RESET } from "../confirm";
 import type { Box, Game } from "../contract";
 import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText, setTextOf } from "../dom";
-import { type Amount, ICON, appleCost, challengeName, duration, fmt, glyphSvg, prose, shortHtml, times } from "../format";
+import { type Amount, ICON, RESET_NAME, appleCost, challengeName, duration, fmt, glyphSvg, prose, shortHtml, times } from "../format";
 import { type View, faint, line, section } from "../kit";
 import type { Page } from "../tabs";
 import type { Warning } from "../warning";
@@ -18,7 +18,6 @@ const TIP_GAP = 14;
 const TIP_W = 250;
 const OPENS = ["Opens with a leaf in the layer below", "Opens with the leaf beside it", "Opens with both leaves below"];
 const RESET_TEXT: Record<Reset, string> = { [RESET.shift]: "the ordinal, OP, and autoclickers", [RESET.boost]: RUN_RESET, [RESET.collapse]: "everything a Collapse resets", [RESET.verse]: "the Incrementyverse ordinal" };
-const RESET_NAME: Record<Reset, string> = { [RESET.shift]: "Factor Shift", [RESET.boost]: "Factor Boost", [RESET.collapse]: "Collapse", [RESET.verse]: "Incrementyverse ordinal" };
 const SHAPE = ["tapple", "tlemma"];
 
 const clockText = (centi: number): string => times(centi / 100, 2);

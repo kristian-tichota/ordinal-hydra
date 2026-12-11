@@ -8,10 +8,11 @@ import { button, h, put, setClass, setHtmlOf, setOff, setShown, setTextOf } from
 import { challengeName, challengeSvg, opCost, times } from "../format";
 import { type View, challengeRow } from "../kit";
 import { baselessUnlocked } from "../status";
-import { LOOP_DEPTH, resetBy } from "../steady";
+import { resetBy } from "../steady";
 import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
 import { omegaView } from "./omega";
+import { RESET } from "../../game/tree";
 
 const rewardHtml = (x: number): string => times(x, 2);
 const goalHtml = (x: number): string => (Number.isFinite(x) ? opCost(x) : "");
@@ -41,7 +42,7 @@ function challengeRows(game: Game, confirm: Confirm): View {
   const nineEnter = entry(NINE);
   const nine = challengeRow(list, idHtml(NINE), CHALLENGE_NINE.rule, CHALLENGE_NINE.reward, nineEnter);
   setShown(nine.goal, false);
-  resetBy(list, LOOP_DEPTH.collapse);
+  resetBy(list, RESET.collapse);
 
   return {
     root,
@@ -87,7 +88,7 @@ export function challengesPage(game: Game, confirm: Confirm, tabs: Tabs): Page {
       const exit = confirm.button("Exit", { name: "Leaving the Challenge", act: () => game.exitChallenge(), enabled: (s) => s.challenge > 0, resets: RUN_RESET });
       const control = put(h("div", "row"), exit.el, complete);
       root.append(control);
-      resetBy(control, LOOP_DEPTH.collapse);
+      resetBy(control, RESET.collapse);
       return (s) => {
         setShown(control, s.challenge > 0);
         exit.update(s);

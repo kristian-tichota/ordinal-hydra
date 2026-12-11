@@ -12,7 +12,7 @@ Feature: Hydra view
     Then at most about five heads appear per second, and the terms that change faster stay hidden until growth slows
     And fast automatic resets hold the peak of their loop, also across bases and the ψ scale
     And a player change of what the loop reaches shows the new loop's peak at once and holds it
-    And controls whose effect each loop reset clears dim and name that reset on hover
+    And while automatic resets loop at least twice a second, controls whose effect the deepest looping reset clears dim and name that reset on hover
     And heads that a rebuild removes fuse into the new head instead of retracting
 
   Scenario: Moods

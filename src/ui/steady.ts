@@ -2,10 +2,12 @@ import Decimal from "break_eternity.js";
 import { hasPerk } from "../game/arena";
 import { watchCleared } from "../game/cleared";
 import { boostRate } from "../game/collapse";
-import { clockSpeed, has, inVerse, singLevel } from "../game/rules";
+import { clockSpeed, has, inVerse, milestone, singLevel } from "../game/rules";
 import type { State } from "../game/state";
+import { RESET } from "../game/tree";
 import { log10Of } from "../math/magnitude";
 import { setClass, setTitle } from "./dom";
+import { RESET_NAME } from "./format";
 
 /** Resets per real second from which automation counts as a fast loop. */
 const LOOP_RESETS = 2;
@@ -13,6 +15,9 @@ const LOOP_RESETS = 2;
 const RESET_SPAN_MS = 1000;
 /** The Booster upgrade that buys the Markup autobuyer. */
 const MARKUP_AUTOBUYER = 3;
+/** Sluggish Milestones that unlock Tier 3 autoprestigers and automatic Collapse. */
+const TIER3_MILESTONE = 12;
+const AUTO_COLLAPSE_MILESTONE = 1.5;
 /** Resets per real second that keep a reset depth on once it is on. */
 const DEPTH_STAY = 1;
 /** Real milliseconds a loop lasts past its last fast second. */
@@ -278,17 +283,15 @@ export const LOOP_TAGS = {
 } as const;
 export type LoopTag = keyof typeof LOOP_TAGS;
 
-/** Depths of the reset a fast loop repeats, from the shallowest. */
-export const LOOP_DEPTH = { shift: 1, boost: 2, collapse: 3 } as const;
-export type LoopDepth = 0 | (typeof LOOP_DEPTH)[keyof typeof LOOP_DEPTH];
-const DEPTH_NAMES = ["", "Factor Shift", LOOP_TAGS.boost.name, LOOP_TAGS.collapse.name] as const;
+/** Deepest reset that a fast loop repeats, from RESET, or 0. */
+export type LoopDepth = 0 | typeof RESET.shift | typeof RESET.boost | typeof RESET.collapse;
 
 interface ResetMark {
   depth: LoopDepth;
   when: ((s: State) => boolean) | undefined;
   nodes: HTMLElement[];
   titles: string[];
-  shown: number;
+  shown: LoopDepth;
 }
 
 const resetMarks: ResetMark[] = [];
@@ -307,7 +310,7 @@ export function markResets(depth: LoopDepth, s: State): void {
     if (shown === m.shown) continue;
     m.shown = shown;
     setClass(m.nodes[0], "loop-reset", shown > 0);
-    const reason = shown > 0 ? `Each ${DEPTH_NAMES[shown]} resets this` : "";
+    const reason = shown === 0 ? "" : `Each ${RESET_NAME[shown]} resets this`;
     for (let i = 0; i < m.nodes.length; i++) {
       const base = m.titles[i];
       const title = base && reason ? `${base} · ${reason}` : base || reason;
@@ -368,10 +371,13 @@ export class Steady {
     const main = !inVerse(live);
     const automatic = main && (live.collapse.unlocked || hasPerk(live, "autoShift"));
     const run = this.runLoop.see(this.runResets, now, automatic);
-    const shift = this.shiftLoop.see(cleared.runs, now, automatic);
-    const boost = this.boostLoop.see(cleared.boosts, now, automatic);
-    const collapse = this.collapseLoop.see(cleared.collapses, now, automatic);
-    this.depth = collapse ? LOOP_DEPTH.collapse : boost ? LOOP_DEPTH.boost : shift ? LOOP_DEPTH.shift : 0;
+    const c = live.collapse;
+    const tier3 = milestone(live, TIER3_MILESTONE);
+    const autoShift = main && (hasPerk(live, "autoShift") || (tier3 && c.autoShift));
+    const shift = this.shiftLoop.see(cleared.runs, now, autoShift);
+    const boost = this.boostLoop.see(cleared.boosts, now, main && tier3 && (c.autoShift || c.autoBoost));
+    const collapse = this.collapseLoop.see(cleared.collapses, now, main && c.qol.autoCollapse && milestone(live, AUTO_COLLAPSE_MILESTONE));
+    this.depth = collapse ? RESET.collapse : boost ? RESET.boost : shift ? RESET.shift : 0;
     const ord = this.ordLoop.see(cleared.count, now, main && live.autoMarkup && (has(live, MARKUP_AUTOBUYER) || live.collapse.unlocked));
     this.looping = run;
     const restaged = this.stage.changed(live);

@@ -4,6 +4,10 @@ import { OmegaNum, hugeText, hugeToDecimal, topArrow } from "../math/hyper";
 import { bigText, log10Of, mantissaText, numText, shownExponent } from "../math/magnitude";
 import { fromInt, parseOrd, toHtml } from "../math/ordinal";
 import { BHO, psiHtml } from "../math/psi";
+import { RESET, type Reset } from "../game/tree";
+
+/** Names of the resets, by depth. */
+export const RESET_NAME: Record<Reset, string> = { [RESET.shift]: "Factor Shift", [RESET.boost]: "Factor Boost", [RESET.collapse]: "Collapse", [RESET.verse]: "Incrementyverse ordinal" };
 
 export type Amount = number | Decimal | OmegaNum;
 
