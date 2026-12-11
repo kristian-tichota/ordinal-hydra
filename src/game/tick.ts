@@ -8,7 +8,7 @@ import { stepCollapse } from "./collapse";
 import { stepOmega } from "./omega";
 import { checkReplay, stepOracle } from "./oracle";
 import { stepRecords } from "./records";
-import { NINE, base, eightCapOrd, canMarkup, clockSpeed, double, inAnyChal, challengeGoal, has, hasAleph, functionCount, hasFunction, inChal, inOracle, inReplay, inVerse, incrementyRateLog, manifoldEffect, markupGain, milestone, ordCap, psiDriftRate, singLevel, dynamicCap, ordPoints, passiveOp, rawDynamicCap, shiftAllowed, shiftCost, tier1Mult, tier2Speed, treeDynamicSpeed } from "./rules";
+import { NINE, base, eightCapOrd, canMarkup, clockSpeed, double, inAnyChal, challengeGoal, has, functionCount, hasFunction, inChal, inOracle, inReplay, inVerse, incrementyRateLog, manifoldEffect, markupGain, milestone, mutualBoost, ordCap, psiDriftRate, singLevel, dynamicCap, ordPoints, passiveOp, rawDynamicCap, shiftAllowed, shiftCost, tier1Mult, tier2Speed, treeDynamicSpeed } from "./rules";
 import type { State } from "./state";
 import { stepTree } from "./tree";
 import { stepVerse } from "./verse";
@@ -62,9 +62,8 @@ function tierOne(s: State, ms: number, b: number): void {
 
 function autoclick(s: State, ms: number, b: number): void {
   const mult = tier1Mult(s);
-  const mutual = hasAleph(s, 2);
-  const rs = Math.min(MAX_RATE, s.succAuto * mult * (mutual ? Math.max(Math.sqrt(s.limAuto), 1) : 1));
-  const rl = Math.min(MAX_RATE, s.limAuto * mult * (mutual ? Math.max(Math.sqrt(s.succAuto), 1) : 1));
+  const rs = Math.min(MAX_RATE, s.succAuto * mult * mutualBoost(s, s.limAuto));
+  const rl = Math.min(MAX_RATE, s.limAuto * mult * mutualBoost(s, s.succAuto));
   const ps = 1000 / rs;
   const pl = 1000 / rl;
   if (rs > 0) {

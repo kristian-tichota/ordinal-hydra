@@ -111,7 +111,8 @@ Feature: Hydra view
   Scenario: Terse interface
     Then labels are names, numbers, and icons, and no text explains a mechanic
     And every name outside Ordinal Markup states what its element does
-    And upgrades, Challenge rules and rewards, perks, and regrowth steps state their effect in one line
+    And upgrades, Challenge rules and rewards, perks, and regrowth steps state their effect in one line, exact enough to compute it
+    And Challenge 8 shows its exact decrementy in the header while it runs
     And a purchase made in view flashes once, and header chips open their tabs
     And every action that resets the run acts only on a second press and names what it resets
     And a "Don't ask again" button or the Confirm resets switch lets those actions act at once, while hard reset always asks and then acts only after its phrase is typed into an overlay that blurs the game

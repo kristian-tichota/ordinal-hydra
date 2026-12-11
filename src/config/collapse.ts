@@ -29,7 +29,7 @@ export const KEY_ALEPHS = { dark: 3, nine: 10 } as const;
 
 export const ALEPH_UPGRADES: readonly { cost: number; text: string; locked?: boolean; sluggish?: number }[] = [
   { cost: 1, text: "Manifolds boost Tier 2" },
-  { cost: 2, text: "Tier 1 autoclickers boost each other" },
+  { cost: 2, text: "Successor ×√Maximize, Maximize ×√Successor" },
   { cost: 4, text: "Dark Upgrades" },
   { cost: 8, text: "OP boosts Tier 1 and 2" },
   { cost: 16, text: "ℵ₂ boosts Incrementy" },
