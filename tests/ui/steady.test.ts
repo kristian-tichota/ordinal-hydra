@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { watchCleared } from "../../src/game/cleared";
 import { fresh } from "../../src/game/state";
-import { FALL_MS, Peak, Rate, Steady } from "../../src/ui/steady";
+import { FALL_MS, LOOP_DEPTH, Peak, Rate, Steady } from "../../src/ui/steady";
 
 describe("loop peak", () => {
   it("follows the live value outside a loop", () => {
@@ -34,23 +35,59 @@ describe("steady state", () => {
   it("shows live values in normal play and run peaks while Factor Shifts loop fast", () => {
     const s = fresh();
     s.collapse.unlocked = true;
+    const cleared = watchCleared(s);
     const steady = new Steady();
     expect(steady.update(s, 0)).toBe(s);
     let shown = s;
     for (let t = 83, k = 0; t < 2000; t += 83, k++) {
+      cleared.runs++;
       s.shifts = k % 4;
       s.factors = Array.from({ length: s.shifts }, () => 1);
       s.op = 10 ** s.shifts;
       shown = steady.update(s, t);
     }
     expect(steady.looping).toBe(true);
+    expect(steady.depth).toBe(LOOP_DEPTH.shift);
     expect(shown).not.toBe(s);
     expect(shown.op).toBe(1000);
     expect(shown.factors.length).toBe(3);
     expect(shown.settings).toBe(s.settings);
     for (let t = 2000; t < 6000; t += 83) shown = steady.update(s, t);
     expect(steady.looping).toBe(false);
+    expect(steady.depth).toBe(0);
     expect(shown).toBe(s);
+  });
+
+  it("reads the deepest reset that loops fast, not bulk Factor Boosts, and keeps it down to one reset a second", () => {
+    const s = fresh();
+    s.collapse.unlocked = true;
+    const cleared = watchCleared(s);
+    const steady = new Steady();
+    for (let t = 0; t < 2000; t += 83) {
+      s.boosts += 1000;
+      steady.update(s, t);
+    }
+    expect(steady.depth).toBe(0);
+    for (let t = 2000; t < 4000; t += 83) {
+      cleared.runs += 2;
+      cleared.boosts++;
+      steady.update(s, t);
+    }
+    expect(steady.depth).toBe(LOOP_DEPTH.boost);
+    for (let t = 4000; t < 6000; t += 83) {
+      cleared.collapses++;
+      cleared.boosts++;
+      cleared.runs++;
+      steady.update(s, t);
+    }
+    expect(steady.depth).toBe(LOOP_DEPTH.collapse);
+    for (let t = 6000; t < 9000; t += 700) {
+      cleared.collapses++;
+      cleared.boosts++;
+      cleared.runs++;
+      steady.update(s, t);
+    }
+    expect(steady.depth).toBe(LOOP_DEPTH.collapse);
   });
 
   it("never holds values while automatic resets are locked", () => {

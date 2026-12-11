@@ -1,7 +1,7 @@
 import Decimal from "break_eternity.js";
 import { BASELESS, COLLAPSE, CORE, INCREMENTY_UPGRADES, KEY_ALEPHS, KEY_UPGRADES, OMEGA, PRESETS, PRESET_UPGRADES, UPGRADES } from "../config";
 import { hasPerk } from "./arena";
-import { noteCleared, noteCollapse } from "./cleared";
+import { noteBoost, noteCleared, noteCollapse, noteRun } from "./cleared";
 import { NINE, austere, challengesUnlocked, incrementyExtended, incrementyUnlocked, autoCost, base, boostBulk, boosters, canMarkup, cardinalGain, challengeGoal, completionSum, factorCost, baselessLevel, boostMult, hadFunction, has, hasAleph, inAnyChal, inChal, inVerse, omegaComp, ordCap, psiMode, upgradeCost, incrementyCost, incrementyMult, manifoldGoal, markupGain, milestone, ordPoints, shiftAllowed, shiftCost, totalBoosters } from "./rules";
 import type { State } from "./state";
 
@@ -59,6 +59,7 @@ function clearOrdinal(s: State): void {
 
 /** Resets what a Factor Shift resets, without the shift. */
 export function resetRun(s: State): void {
+  noteRun(s);
   clearOrdinal(s);
   s.op = 0;
   s.succAuto = 0;
@@ -70,6 +71,7 @@ export function resetRun(s: State): void {
 
 /** Resets what a Factor Boost resets, without the boost. */
 export function resetBoost(s: State): void {
+  noteBoost(s);
   resetRun(s);
   s.shifts = 0;
   s.factors = [];
@@ -77,11 +79,14 @@ export function resetBoost(s: State): void {
   s.incrementy = new Decimal(0);
 }
 
+/** Whether a Collapse keeps Booster upgrade u. */
+export const collapseKeeps = (u: number): boolean => u % 4 === 0;
+
 /** Resets everything a Collapse resets. */
 export function resetCollapse(s: State): void {
   const c = s.collapse;
   resetBoost(s);
-  s.upgrades = s.upgrades.filter((u) => u % 4 === 0);
+  s.upgrades = s.upgrades.filter(collapseKeeps);
   s.boosts = hasAleph(s, 9) ? Math.floor(s.boosts * COLLAPSE.keepBoosts) : 0;
   s.completions = [0, 0, 0, 0, 0, 0, 0, 0];
   c.seconds = 0;

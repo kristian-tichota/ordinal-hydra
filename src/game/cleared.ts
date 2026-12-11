@@ -15,6 +15,10 @@ export class Cleared {
   read = 0;
   /** Collapses made so far. */
   collapses = 0;
+  /** Factor Boost resets made so far, Collapses included. */
+  boosts = 0;
+  /** Factor Shift resets made so far, deeper resets included. */
+  runs = 0;
   /** Highest OP that a reset met since the last take. */
   private op = 0;
 
@@ -57,6 +61,18 @@ export function watchCleared(s: State): Cleared {
 export function noteCollapse(s: State): void {
   const w = watched.get(s);
   if (w) w.collapses++;
+}
+
+/** Counts a Factor Shift reset, when the state is watched. */
+export function noteRun(s: State): void {
+  const w = watched.get(s);
+  if (w) w.runs++;
+}
+
+/** Counts a Factor Boost reset, when the state is watched. */
+export function noteBoost(s: State): void {
+  const w = watched.get(s);
+  if (w) w.boosts++;
 }
 
 /** Records the ordinal a reset is about to clear, when the state is watched. */

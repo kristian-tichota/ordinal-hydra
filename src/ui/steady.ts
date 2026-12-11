@@ -5,6 +5,7 @@ import { boostRate } from "../game/collapse";
 import { clockSpeed, has, inVerse, singLevel } from "../game/rules";
 import type { State } from "../game/state";
 import { log10Of } from "../math/magnitude";
+import { setClass, setTitle } from "./dom";
 
 /** Resets per real second from which automation counts as a fast loop. */
 const LOOP_RESETS = 2;
@@ -12,6 +13,8 @@ const LOOP_RESETS = 2;
 const RESET_SPAN_MS = 1000;
 /** The Booster upgrade that buys the Markup autobuyer. */
 const MARKUP_AUTOBUYER = 3;
+/** Resets per real second that keep a reset depth on once it is on. */
+const DEPTH_STAY = 1;
 /** Real milliseconds a loop lasts past its last fast second. */
 const LOOP_LINGER_MS = 1500;
 /** Real milliseconds a held peak waits unmet before it falls to the best value since. */
@@ -214,14 +217,16 @@ class RunPeaks {
   }
 }
 
-/** A loop of events: on while a running total rises at least LOOP_RESETS a second, and for LOOP_LINGER_MS after. */
+/** A loop of events: on once a running total rises at least LOOP_RESETS a second, while it rises at least stay a second, and for LOOP_LINGER_MS after. */
 class Loop {
   on = false;
   private readonly rate = new Rate(RESET_SPAN_MS);
   private until = -Infinity;
 
+  constructor(private readonly stay = LOOP_RESETS) {}
+
   see(total: number, now: number, allowed: boolean): boolean {
-    if (this.rate.see(total, now) >= LOOP_RESETS) this.until = now + LOOP_LINGER_MS;
+    if (this.rate.see(total, now) >= (this.on ? this.stay : LOOP_RESETS)) this.until = now + LOOP_LINGER_MS;
     this.on = allowed && now < this.until;
     return this.on;
   }
@@ -273,10 +278,51 @@ export const LOOP_TAGS = {
 } as const;
 export type LoopTag = keyof typeof LOOP_TAGS;
 
+/** Depths of the reset a fast loop repeats, from the shallowest. */
+export const LOOP_DEPTH = { shift: 1, boost: 2, collapse: 3 } as const;
+export type LoopDepth = 0 | (typeof LOOP_DEPTH)[keyof typeof LOOP_DEPTH];
+const DEPTH_NAMES = ["", "Factor Shift", LOOP_TAGS.boost.name, LOOP_TAGS.collapse.name] as const;
+
+interface ResetMark {
+  depth: LoopDepth;
+  when: ((s: State) => boolean) | undefined;
+  nodes: HTMLElement[];
+  titles: string[];
+  shown: number;
+}
+
+const resetMarks: ResetMark[] = [];
+
+/** Marks a built element as reset by every fast loop of at least depth, while when holds. */
+export function resetBy(el: HTMLElement, depth: LoopDepth, when?: (s: State) => boolean): void {
+  el.classList.add("resettable");
+  const nodes = [el, ...el.querySelectorAll<HTMLElement>("[title]")];
+  resetMarks.push({ depth, when, nodes, titles: nodes.map((n) => n.title), shown: 0 });
+}
+
+/** Dims the marked elements that a fast loop of the given depth resets and adds that reset to their titles. */
+export function markResets(depth: LoopDepth, s: State): void {
+  for (const m of resetMarks) {
+    const shown = depth >= m.depth && (!m.when || m.when(s)) ? depth : 0;
+    if (shown === m.shown) continue;
+    m.shown = shown;
+    setClass(m.nodes[0], "loop-reset", shown > 0);
+    const reason = shown > 0 ? `Each ${DEPTH_NAMES[shown]} resets this` : "";
+    for (let i = 0; i < m.nodes.length; i++) {
+      const base = m.titles[i];
+      const title = base && reason ? `${base} · ${reason}` : base || reason;
+      if (title) setTitle(m.nodes[i], title);
+      else m.nodes[i].removeAttribute("title");
+    }
+  }
+}
+
 /** Watches automatic reset loops: while one cycles fast, the interface reads each value it cycles at its held peak, and the header names the loop's rate. */
 export class Steady {
   /** Whether Factor Shifts, Factor Boosts, or Collapses repeat faster than a reader can follow. */
   looping = false;
+  /** Deepest reset that repeats at least LOOP_RESETS a second, and stays until it falls below DEPTH_STAY. */
+  depth: LoopDepth = 0;
   /** The loop whose rate the header shows, or null. */
   tag: LoopTag | null = null;
   /** The shown rate of that loop per real second, eased in log space. */
@@ -285,6 +331,9 @@ export class Steady {
   private held: State | null = null;
   private peaks: RunPeaks | null = null;
   private readonly runLoop = new Loop();
+  private readonly shiftLoop = new Loop(DEPTH_STAY);
+  private readonly boostLoop = new Loop(DEPTH_STAY);
+  private readonly collapseLoop = new Loop(DEPTH_STAY);
   private readonly ordLoop = new Loop();
   private readonly collapses = new Rate(COLLAPSE_SPAN_MS);
   private readonly stage = new Stage();
@@ -304,6 +353,9 @@ export class Steady {
       this.held = { ...live };
       this.peaks = new RunPeaks(this.held, live);
       this.runLoop.clear();
+      this.shiftLoop.clear();
+      this.boostLoop.clear();
+      this.collapseLoop.clear();
       this.ordLoop.clear();
       this.tag = null;
       this.collapsed = cleared.collapses;
@@ -314,7 +366,12 @@ export class Steady {
     this.runResets += Math.max(0, cleared.collapses - this.collapsed);
     this.collapsed = cleared.collapses;
     const main = !inVerse(live);
-    const run = this.runLoop.see(this.runResets, now, main && (live.collapse.unlocked || hasPerk(live, "autoShift")));
+    const automatic = main && (live.collapse.unlocked || hasPerk(live, "autoShift"));
+    const run = this.runLoop.see(this.runResets, now, automatic);
+    const shift = this.shiftLoop.see(cleared.runs, now, automatic);
+    const boost = this.boostLoop.see(cleared.boosts, now, automatic);
+    const collapse = this.collapseLoop.see(cleared.collapses, now, automatic);
+    this.depth = collapse ? LOOP_DEPTH.collapse : boost ? LOOP_DEPTH.boost : shift ? LOOP_DEPTH.shift : 0;
     const ord = this.ordLoop.see(cleared.count, now, main && live.autoMarkup && (has(live, MARKUP_AUTOBUYER) || live.collapse.unlocked));
     this.looping = run;
     const restaged = this.stage.changed(live);
