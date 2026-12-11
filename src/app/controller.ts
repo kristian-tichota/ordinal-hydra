@@ -487,7 +487,7 @@ export class Controller implements Game {
     this.restage(true);
     if (o.replay > 0) {
       this.replayDone = o.replays[o.replay - 1];
-      this.ui.showTab(TAB.markup);
+      this.ui.closeTabs();
       return;
     }
     if (o.replays[was - 1] > this.replayDone) this.ui.toast(`${REPLAYS[was - 1].name} replay complete · Ω₁ speed ×${REPLAYS[was - 1].speed[this.replayDone]}`, "oracle-halt");

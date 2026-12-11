@@ -118,14 +118,19 @@ function hardyLine(): { root: HTMLElement; rate: HTMLElement; refit(): void; sho
 
 /** Makes a chip open a tab on a click or on Enter and Space. */
 function linkChip(chip: HTMLElement, tab: number, open: (tab: number) => void): void {
+  pressChip(chip, () => open(tab));
+}
+
+/** Makes a chip act as a button. */
+function pressChip(chip: HTMLElement, act: () => void): void {
   chip.classList.add("link");
   chip.setAttribute("role", "button");
   chip.tabIndex = 0;
-  chip.addEventListener("click", () => open(tab));
+  chip.addEventListener("click", act);
   chip.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" && e.key !== " ") return;
     e.preventDefault();
-    open(tab);
+    act();
   });
 }
 
@@ -334,7 +339,7 @@ function goalMetric(): { root: HTMLElement; update(s: State): void } {
 }
 
 /** Creates the header: count expression, chips that open their tabs, and goal metrics. */
-export function buildHud(open: (tab: number) => void): Hud {
+export function buildHud(open: (tab: number) => void, replayCard: () => void): Hud {
   const root = h("header", "hud");
   const hardy = hardyText();
   const chips = h("div", "chips");
@@ -364,7 +369,7 @@ export function buildHud(open: (tab: number) => void): Hud {
   linkChip(appleChip, TAB.tree, open);
   linkChip(pieceChip, TAB.tree, open);
   linkChip(challengeChip, TAB.challenges, open);
-  linkChip(replayChip, TAB.machine, open);
+  pressChip(replayChip, replayCard);
   linkChip(omega.el, TAB.challenges, open);
 
   return {
@@ -390,18 +395,18 @@ export function buildHud(open: (tab: number) => void): Hud {
       if (oracle) {
         setHtmlOf(cyclesChip, s.oracle.cycles, cyclesChipHtml);
       }
-      setShown(laurelChip, laurelsEarned(s) > 0);
+      const replaying = s.oracle.replay > 0;
+      setShown(laurelChip, !replaying && laurelsEarned(s) > 0);
       setHtmlOf(laurelChip, laurels(s), laurelCost);
-      setShown(appleChip, !oracle && applesEarned(s) > 0);
+      setShown(appleChip, !oracle && !replaying && applesEarned(s) > 0);
       if (!oracle) setHtmlOf(appleChip, apples(s), appleCost);
-      setShown(pieceChip, !oracle && lemmasEarned(s) > 0);
+      setShown(pieceChip, !oracle && !replaying && lemmasEarned(s) > 0);
       if (!oracle) setHtmlOf(pieceChip, Math.max(0, lemmas(s)), lemmaCost);
       setShown(challengeChip, !oracle && s.challenge > 0);
       if (!oracle) {
         setHtmlOf(challengeChip, s.challenge, challengeChipHtml);
         setClass(challengeChip, "ready", canComplete(s));
       }
-      const replaying = s.oracle.replay > 0;
       setShown(replayChip, replaying);
       if (replaying) setHtmlOf(replayChip, s.oracle.replay, (r) => replayChipHtml(r, s));
       clock.update(s);

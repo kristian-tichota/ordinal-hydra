@@ -268,6 +268,8 @@ export interface Ui {
   /** Bounces the OP box as collected OP arrives. */
   pulseOp(): void;
   showTab(index: number): void;
+  /** Folds the side panel. */
+  closeTabs(): void;
   tabKey(n: number): void;
   press: { boost(): void; refund(): void; collapse(): void };
   /** Deepest automatic reset that loops fast, from RESET, or 0. */

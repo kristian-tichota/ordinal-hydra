@@ -3628,7 +3628,27 @@ kbd {
 }
 
 html[data-replay] {
-  filter: grayscale(1);
+  filter: saturate(0.35) contrast(0.92);
+}
+
+.warn-backdrop.replay-backdrop {
+  backdrop-filter: none;
+}
+
+.replay-rule,
+.replay-goal {
+  margin: 0 0 8px;
+}
+
+.replay-head {
+  margin: 10px 0 2px;
+  color: var(--faint);
+  font-size: var(--small);
+}
+
+.replay-ups {
+  margin: 0 0 6px;
+  padding-left: 18px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
