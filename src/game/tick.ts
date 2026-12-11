@@ -1,5 +1,5 @@
 import Decimal from "break_eternity.js";
-import { COLLAPSE, CORE, INCREMENTY, SINGULARITY } from "../config";
+import { COLLAPSE, CORE, SINGULARITY } from "../config";
 import { addInPlace, log10Of } from "../math/magnitude";
 import { BHO, PSI_START, PSI_UNIT, addStored, storedOf } from "../math/psi";
 import { factorShift, markup, maxAll, maximize, successor } from "./actions";
@@ -7,7 +7,7 @@ import { hasPerk } from "./arena";
 import { stepCollapse } from "./collapse";
 import { stepOmega } from "./omega";
 import { stepRecords } from "./records";
-import { NINE, base, eightCapOrd, canMarkup, clockSpeed, double, inAnyChal, challengeGoal, has, functionCount, hasFunction, inChal, inVerse, incrementyRateLog, manifoldEffect, markupGain, milestone, mutualBoost, ordCap, psiDriftRate, singLevel, dynamicCap, ordPoints, passiveOp, rawDynamicCap, shiftAllowed, shiftCost, tier1Mult, tier2Speed, treeDynamicSpeed } from "./rules";
+import { NINE, base, eightCapOrd, canMarkup, clockSpeed, double, dynamicSpeed, inAnyChal, challengeGoal, has, functionCount, hasFunction, inChal, inVerse, incrementyRateLog, manifoldEffect, markupGain, milestone, mutualBoost, ordCap, psiDriftRate, singLevel, dynamicCap, ordPoints, passiveOp, rawDynamicCap, shiftAllowed, shiftCost, tier1Mult, tier2Speed } from "./rules";
 import type { State } from "./state";
 import { stepTree } from "./tree";
 import { stepVerse } from "./verse";
@@ -16,8 +16,7 @@ const MAX_RATE = 1e300;
 const RATE_MS = 100;
 
 function stepDynamic(s: State, ms: number): void {
-  const speed = treeDynamicSpeed(s) * (s.iups[6] ? INCREMENTY.dynamicSpeedup * (hasFunction(s, 32) ? INCREMENTY.dynamicSpeedup : 1) : 1);
-  if (s.dynamicUnlocked) s.dynamic += ms * CORE.dynamicPerMs * speed;
+  if (s.dynamicUnlocked) s.dynamic += ms * CORE.dynamicPerMs * dynamicSpeed(s);
   if (inChal(s, 6)) s.dynamic -= (CORE.dynamicDrainPerMs / (has(s, 14) ? CORE.dynamicDrainSlow : 1) / manifoldEffect(s)) * ms;
   s.dynamic = Math.max(0, Math.min(rawDynamicCap(s), s.dynamic));
 }

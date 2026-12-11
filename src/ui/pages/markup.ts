@@ -1,9 +1,10 @@
 import { CORE, ROUTE, ROUTES } from "../../config";
-import { autoCost, dynamicValue, factorCost, factorLevelMult, factorMult, inChal, mutualBoost, psiDriftRate, quadrupler, shiftAllowed, shiftCost, tier1Mult, treeTierMult } from "../../game/rules";
+import { autoCost, dynamicCap, dynamicRise, dynamicValue, factorCost, factorLevelMult, factorMult, inChal, mutualBoost, psiDriftRate, quadrupler, shiftAllowed, shiftCost, tier1Mult, treeTierMult } from "../../game/rules";
 import { darkUnlocked } from "../../game/singularity";
 import type { State } from "../../game/state";
+import { numText } from "../../math/magnitude";
 import type { Game } from "../contract";
-import { button, h, setClass, setHtmlOf, setOff, setShown, setTextOf } from "../dom";
+import { button, h, setClass, setHtml, setHtmlOf, setOff, setShown, setTextOf, setTitle } from "../dom";
 import { fmt, liveTimesHtml, opCost, speedHtml, times, timesHtml } from "../format";
 import { hint } from "../keys";
 import { type View, amountRate, faint, line, section, tags } from "../kit";
@@ -20,7 +21,8 @@ const factorPriceHtml = (cost: number): string => (Number.isFinite(cost) ? opCos
 const shiftPriceHtml = (cost: number): string => (Number.isFinite(cost) ? opCost(cost) : "∞");
 const levelHtml = (x: number): string => `<b>${times(x)}</b>`;
 const quadText = (x: number): string => `Quadrupler ${times(x)}`;
-const dynamicText = (x: number): string => `Dynamic Factor ${times(x, 3)}`;
+const dynamicText = (s: State): string => `Dynamic Factor ${times(dynamicValue(s), 3)}, cap ${times(dynamicCap(s), 3)}`;
+const riseText = (x: number): string => `${Number.isNaN(x) ? "Rises" : `Rises ${x < 1e3 ? x.toFixed(3) : numText(x)} per second`} to its cap. Resets on Markup.`;
 const tierText = (x: number): string => `${ROUTES[ROUTE.dilation].leaves[2].name} ${times(x, 2)}`;
 const driftHtml = (x: number): string => `${x.toFixed(2)}/s until Tier 2`;
 
@@ -89,7 +91,10 @@ function factorsView(game: Game): View {
     setShown(quadTag, quad > 1);
     setHtmlOf(quadTag, quad, quadText);
     setShown(dynamicTag, s.dynamicUnlocked);
-    setHtmlOf(dynamicTag, dynamicValue(s), dynamicText);
+    if (s.dynamicUnlocked) {
+      setHtml(dynamicTag, dynamicText(s));
+      setTitle(dynamicTag, riseText(dynamicRise(s)));
+    }
     const tiers = treeTierMult(s) > 1;
     setShown(tierTag, tiers);
     setHtmlOf(tierTag, treeTierMult(s), tierText);
