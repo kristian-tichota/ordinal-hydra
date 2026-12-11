@@ -27,7 +27,7 @@ The ITTM is the stage after the Incrementyverse (code name `oracle`). Its rings 
 
 ## Replays
 
-- A replay sets the main game aside (a save inside the ITTM state), starts a new main game under one changed rule, and restores it on exit or completion. The tree, Arena, puzzles, and achievements stay live, so the clock and Tier speeds follow the tree build, but only the tabs of the original game and Options show; the colours wash out. The header chip opens a card with the rule, the target, the owned ITTM upgrades, and exit.
+- A replay sets the main game aside (a save inside the ITTM state), starts a new main game under one changed rule, and restores it on exit or completion. The tree, Arena, puzzles, and achievements stay live, so the clock and Tier speeds follow the tree build, but only the tabs of the original game and Options show; the colours wash out. The header chip opens a card with the rule, the target, the owned ITTM upgrades, and exit; nothing tells whether the current base can reach the target.
 - The goal is a target hydra: the replay completes once the hydra reaches it in a base that can write it (every digit below the base, exponents in the exponent base; `countIn`). Each completion multiplies Ω₁'s speed.
 - ITTM progress multiplies Tier 1 in replays by 2 per tape ceiling of the subscript's furthest climb, up to ×1000 (`replayBoost`). The climb counts the ceilings reached plus the share of the way to the next: the position among the entries between the two ceilings on the tape two cells longer (`progressOf`), so the factor rises with each subscript written.
 

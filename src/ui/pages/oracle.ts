@@ -1,6 +1,6 @@
 import { ORACLE, ORACLE_UPGRADES, REPLAYS } from "../../config";
 import * as oracle from "../../game/oracle";
-import { base, replayBoost } from "../../game/rules";
+import { replayBoost } from "../../game/rules";
 import { toHtml } from "../../math/ordinal";
 import type { Oracle, State } from "../../game/state";
 import { type X, labelHtml, omega as omegaLabel } from "../../math/extended";
@@ -175,8 +175,6 @@ export function replaysPage(game: Game, confirm: Confirm): Page {
     root,
     update: (s: State) => {
       const o = s.oracle;
-      const live = o.replay > 0 ? oracle.replayGoal(s, o.replay) : null;
-      setText(sec.value, live === null ? "" : `base ${base(s)} ${Number.isFinite(oracle.targetCount(s, live)) ? "can" : "cannot"} write it`);
       setHtml(boostRow.value, `×${fmt(replayBoost(s))} · ${o.peak.toFixed(2)} ceilings reached`);
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i];

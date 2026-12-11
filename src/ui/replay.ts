@@ -1,6 +1,5 @@
 import { ORACLE_UPGRADES, REPLAYS } from "../config";
-import { replayGoal, targetCount } from "../game/oracle";
-import { base } from "../game/rules";
+import { replayGoal } from "../game/oracle";
 import type { State } from "../game/state";
 import { toHtml } from "../math/ordinal";
 import type { Game } from "./contract";
@@ -50,7 +49,7 @@ export function replayInfo(game: Game): ReplayInfo {
       const target = replayGoal(s, r);
       setText(title, `${spec.name} replay`);
       setText(rule, spec.rule);
-      setHtml(goal, target ? `Goal: ${toHtml(target)} · base ${base(s)} ${Number.isFinite(targetCount(s, target)) ? "can" : "cannot"} write it` : "");
+      setHtml(goal, target ? `Goal: ${toHtml(target)}` : "");
       const list = ORACLE_UPGRADES.filter((_, i) => s.oracle.owned[i]).map((u) => u.text);
       const key = list.join("|");
       if (key === owned) return;
