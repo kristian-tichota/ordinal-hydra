@@ -21,8 +21,8 @@ Feature: ITTM stage
     And reaching the target hydra in a base that can write it completes the replay, speeds up the first ring, and restores the main game
 
   Scenario: Replay boost from the current run
-    Given the current run's subscript reached some tape ceilings
-    Then Tier 1 in replays doubles per ceiling reached
+    Given the current run's subscript climbs toward the tape's ceilings
+    Then Tier 1 in replays doubles per ceiling climbed and rises smoothly in between
     And a Halt, a Refund, or a tape change starts the factor over
 
   Scenario: Base 3 replay

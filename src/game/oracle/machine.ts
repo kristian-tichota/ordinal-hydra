@@ -3,6 +3,7 @@ import { type Dial, dial, floorIndex, usable } from "../../math/dial";
 import { type X, ZERO, add, cmp, psi } from "../../math/extended";
 import { ceiling, nextEntry, relabel } from "../../math/tape";
 import type { Oracle } from "../state";
+import { progressOf } from "./landmarks";
 import { type Effects, effects } from "./upgrades";
 
 /** Events of one step; rest is the time left when the run stopped early. */
@@ -249,6 +250,37 @@ function topMoves(o: Oracle, c: number): void {
     left -= moved + 1;
     if (!write(o) || !o.limit) return;
   }
+}
+
+/** Returns the share of the way to the next write: 0 just after a write, rising toward 1 before the next. */
+export function writeShare(o: Oracle): number {
+  const ds = dialsOf(o);
+  const top = o.labels.length - 1;
+  const topEntry = entryOf(o, ds, top);
+  let inner = o.frac[0];
+  let span = 1;
+  for (let i = 0; i < top; i++) {
+    inner += rankOf(o, ds, i, topEntry) * span;
+    span *= usable(ds[i], topEntry).order.length + 1;
+  }
+  const u = usable(ds[top], ZERO);
+  const rank = Math.max(1, u.rank[o.pos[top]]);
+  return Math.min(1, (rank - 1 + inner / span) / u.order.length);
+}
+
+const CLIMB: { alpha: X | null; tape: number; at: number; next: number } = { alpha: null, tape: 0, at: 0, next: 0 };
+
+/** Returns the current run's climb, rising smoothly through each write; 0 before the Limit or once closed. */
+export function climbOf(o: Oracle): number {
+  if (!o.limit || o.closed) return 0;
+  if (CLIMB.alpha !== o.alpha || CLIMB.tape !== o.tape) {
+    const next = nextEntry(o.tape, o.alpha);
+    CLIMB.alpha = o.alpha;
+    CLIMB.tape = o.tape;
+    CLIMB.at = progressOf(o.alpha, o.tape);
+    CLIMB.next = next ? progressOf(next, o.tape) : CLIMB.at;
+  }
+  return CLIMB.at + (CLIMB.next - CLIMB.at) * writeShare(o);
 }
 
 /** Advances the machine sec seconds in event order; stops at a stall or, with toWrite, a write. */

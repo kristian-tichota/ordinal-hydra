@@ -29,7 +29,7 @@ The ITTM is the stage after the Incrementyverse (code name `oracle`). Its rings 
 
 - A replay sets the main game aside (a save inside the ITTM state), starts a new main game under one changed rule, and restores it on exit or completion. The tree, Arena, puzzles, and achievements stay live, so the clock and Tier speeds follow the tree build, but only the tabs of the original game and Options show; the colours wash out. The header chip opens a card with the rule, the target, the owned ITTM upgrades, and exit; nothing tells whether the current base can reach the target.
 - The goal is a target hydra: the replay completes once the hydra reaches it in a base that can write it (every digit below the base, exponents in the exponent base; `countIn`). Each completion multiplies Ω₁'s speed.
-- The current run multiplies Tier 1 in replays by 2 per tape ceiling its subscript reached, up to ×1000 (`replayBoost`); a Halt, a Refund, or a tape change starts it over. The climb counts the ceilings reached plus the share of the way to the next: the position among the entries between the two ceilings on the tape two cells longer (`progressOf`), so the factor rises with each subscript written.
+- The current run multiplies Tier 1 in replays by 2 per tape ceiling its subscript climbs, up to ×1000 (`replayBoost`); a Halt, a Refund, or a tape change starts it over. The climb is continuous (`climbOf`): the ceilings reached, plus the place among the entries up to the next ceiling on the tape two cells longer, refined on each longer tape up to the run's own (`progressOf`), plus the share of the current write done (`writeShare`).
 
 | Replay | Rule | Targets | Ω₁ speed |
 | --- | --- | --- | --- |
@@ -47,5 +47,5 @@ A tape of n cells holds n − 2 ceilings, nearly all of its entries below the fi
 
 | Target | Tape 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| ω^9·9 (Ω₁ ×2) | 8.3 h | 6.6 h | 4.9 h | 4.5 h | 5.7 h | 9.6 h | > 10 h |
-| ω^(ω²·2) (Ω₁ ×6) | > 10 h | 6.8 h | 4.6 h | 3.5 h | 3.2 h | 4.1 h | 6.8 h |
+| ω^9·9 (Ω₁ ×2) | 9.9 h | 6.0 h | 4.9 h | 4.5 h | 5.7 h | 9.6 h | > 12 h |
+| ω^(ω²·2) (Ω₁ ×6) | 11.7 h | 7.1 h | 4.6 h | 3.5 h | 3.3 h | 4.1 h | 6.8 h |

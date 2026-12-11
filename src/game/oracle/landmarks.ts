@@ -1,7 +1,6 @@
 import { NAMED, ORACLE } from "../../config";
 import { type X, cmp, html, omega } from "../../math/extended";
 import { ceiling, nextEntry, onTape } from "../../math/tape";
-import type { Oracle } from "../state";
 
 /** A milestone on a label tape: a named ordinal or a tape ceiling, with its label html. */
 export interface Milestone {
@@ -48,11 +47,12 @@ function segment(j: number): readonly X[] {
   return hit;
 }
 
-/** Returns how far t has climbed: the ceilings it reached plus its share of the way to the next one. */
-export function progressOf(t: X): number {
+/** Returns how far t has climbed: the ceilings it reached plus its share of the way to the next, refined on every tape up to the given one. */
+export function progressOf(t: X, tape = 0): number {
   let j = 0;
   while (cmp(ceiling(ORACLE.haltTape + j), t) <= 0) j++;
   const seg = segment(j);
+  if (cmp(seg[0], t) > 0) return j;
   let lo = 0;
   let hi = seg.length - 1;
   while (lo < hi) {
@@ -60,17 +60,25 @@ export function progressOf(t: X): number {
     if (cmp(seg[mid], t) <= 0) lo = mid;
     else hi = mid - 1;
   }
-  return j + (cmp(seg[0], t) <= 0 ? lo / seg.length : 0);
-}
-
-const CLIMB: { alpha: X | null; value: number } = { alpha: null, value: 0 };
-
-/** Returns the current run's climb after the Limit, 0 before it or once closed. */
-export function climbOf(o: Oracle): number {
-  if (!o.limit || o.closed) return 0;
-  if (CLIMB.alpha !== o.alpha) {
-    CLIMB.alpha = o.alpha;
-    CLIMB.value = progressOf(o.alpha);
+  let at = j + lo / seg.length;
+  let width = 1 / seg.length;
+  let from = seg[lo];
+  let to = lo + 1 < seg.length ? seg[lo + 1] : ceiling(ORACLE.haltTape + j);
+  for (let s = ORACLE.haltTape + j + FINE + 1; s <= tape && cmp(from, t) < 0; s++) {
+    let n = 1;
+    let k = 0;
+    let pick = from;
+    let after = to;
+    for (let e = nextEntry(s, from); e && cmp(e, to) < 0; e = nextEntry(s, e), n++) {
+      if (cmp(e, t) <= 0) {
+        k = n;
+        pick = e;
+      } else if (after === to) after = e;
+    }
+    at += (width * k) / n;
+    width /= n;
+    from = pick;
+    to = after;
   }
-  return CLIMB.value;
+  return at;
 }

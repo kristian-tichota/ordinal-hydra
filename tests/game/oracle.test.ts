@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { NAMED, ORACLE, REPLAYS, REPLAY_RULES } from "../../src/config";
 import { factorShift, markup } from "../../src/game/actions";
 import { startOracleDebug } from "../../src/game/debug";
-import { atCeiling, buyFreqMax, buyUpgrade, canClose, canEnterReplay, canHalt, close, effects, enterReplay, exitReplay, halt, haltNeed, limit, milestoneAt, milestones, oracleTerm, progressOf, restartRun, retape, runOracle, stalled, stepMachine, targetCount, topLabel } from "../../src/game/oracle";
+import { atCeiling, buyFreqMax, climbOf, buyUpgrade, canClose, canEnterReplay, canHalt, close, effects, enterReplay, exitReplay, halt, haltNeed, limit, milestoneAt, milestones, oracleTerm, progressOf, restartRun, retape, runOracle, stalled, stepMachine, targetCount, topLabel } from "../../src/game/oracle";
 import { base, inOracle, inReplay, inVerse, markupGain, ordPoints, replayBoost, subBase } from "../../src/game/rules";
 import { type Oracle, type State, deserialize, fresh, freshOracle, serialize } from "../../src/game/state";
 import { play } from "../../src/game/tick";
@@ -229,6 +229,22 @@ describe("replays", () => {
     expect(replayBoost(s)).toBe(8);
     retape(o, 6);
     expect(replayBoost(s)).toBe(1);
+  });
+
+  it("raises the climb smoothly: never down, also between writes, whole at the tape's ceiling", () => {
+    const o = machine(3);
+    retape(o, 6);
+    let prev = climbOf(o);
+    let between = 0;
+    for (let t = 0; t < 3600 && !stalled(o); t++) {
+      const alpha = o.alpha;
+      runOracle(o, 0.5);
+      const c = climbOf(o);
+      expect(c).toBeGreaterThanOrEqual(prev);
+      if (o.alpha === alpha && c > prev) between++;
+      prev = c;
+    }
+    expect([prev, between > 0]).toEqual([4, true]);
   });
 
   it("counts a target only in bases that write it", () => {

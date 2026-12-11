@@ -15,6 +15,7 @@ const RATE_KEEP = 0.85;
 const omega = (v: X): string => (labelHtml(v) === "1" ? "Ω" : `Ω<sub>${labelHtml(v)}</sub>`);
 const cyclesCost = (x: number): string => `${ICON.cycles}${fmt(x)}`;
 const RUN = "Cycles, Frequency, and the subscript";
+const BOOST_RULE = "×2 per tape ceiling this run climbs, rising smoothly.";
 
 /** Measures a growing amount's rate between interface updates. */
 class Meter {
@@ -155,7 +156,8 @@ export function upgradesPage(game: Game, confirm: Confirm): Page {
 export function replaysPage(game: Game, confirm: Confirm): Page {
   const root = h("div", "page oracle-page");
   const sec = section(root, "Replays");
-  const boostRow = line(sec.box, "Tier 1 in replays");
+  const boost = h("span", "grow");
+  sec.box.append(put(h("div", "row stack"), put(h("div", "grow"), put(h("div", "stack-head"), h("span", "name", "Tier 1 in replays"), boost), h("div", "note", BOOST_RULE))));
   const list = sec.box.appendChild(h("div", "chal-list"));
   const rows = REPLAYS.map((spec, i) => {
     const r = i + 1;
@@ -175,7 +177,7 @@ export function replaysPage(game: Game, confirm: Confirm): Page {
     root,
     update: (s: State) => {
       const o = s.oracle;
-      setHtml(boostRow.value, `×${fmt(replayBoost(s))} · ${oracle.climbOf(o).toFixed(2)} of ${o.tape - ORACLE.haltTape + 1} ceilings`);
+      setHtml(boost, `×${fmt(replayBoost(s))}`);
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i];
         const r = i + 1;

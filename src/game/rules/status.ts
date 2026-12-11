@@ -1,7 +1,7 @@
 import { BASELESS, COLLAPSE, KEY_UPGRADES, OMEGA, ORACLE, SINGULARITY } from "../../config";
 import { log10Of } from "../../math/magnitude";
 import { BHO } from "../../math/psi";
-import { climbOf } from "../oracle/landmarks";
+import { climbOf } from "../oracle/machine";
 import type { State } from "../state";
 
 export function has(s: State, upgrade: number): boolean {
