@@ -86,6 +86,12 @@ export function shortHtml(x: Amount): string {
   return mantissa === 1 ? `10<sup>${e}</sup>` : mantissaText(mantissa, e, true, true);
 }
 
+const SUPER = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+const superscript = (digits: string): string => [...digits].map((c) => (c >= "0" && c <= "9" ? SUPER[Number(c)] : c === "-" ? "⁻" : c)).join("");
+
+/** Formats a number like shortHtml as plain text for hover titles, with superscript exponents. */
+export const shortText = (x: Amount): string => shortHtml(x).replace(/<sup>([^<]*)<\/sup>/g, (_, e: string) => superscript(e)).replace(/<[^>]+>/g, "");
+
 const PSI_BASE = 3;
 const ORDINAL_TERMS = 3;
 

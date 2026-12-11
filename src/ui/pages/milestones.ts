@@ -1,4 +1,4 @@
-import { BASELESS, BASELESS_TEXT, COLLAPSE, SLUGGISH_TEXT } from "../../config";
+import { BASELESS, BASELESS_TEXT, COLLAPSE, SLUGGISH_HINT, SLUGGISH_TEXT } from "../../config";
 import { baselessLevel, milestoneBoosters, sluggish } from "../../game/rules";
 import { fromInt, toHtml } from "../../math/ordinal";
 import { bindHtml, h, put, setClass, setHtmlOf, setShown } from "../dom";
@@ -18,10 +18,11 @@ function boostsName(n: number): string {
   return n === 1 ? "≤ 1 Factor Boost" : `≤ ${n} Factor Boosts`;
 }
 
-/** Appends milestone rows: a bold requirement and its effect. */
-function milestoneRows(parent: HTMLElement, names: readonly string[], texts: readonly string[]): HTMLElement[] {
+/** Appends milestone rows: a bold requirement, its effect, and an optional hover. */
+function milestoneRows(parent: HTMLElement, names: readonly string[], texts: readonly string[], hints: readonly string[] = []): HTMLElement[] {
   return texts.map((text, k) => {
     const row = h("div", "slug");
+    if (hints[k]) row.title = hints[k];
     const name = h("b");
     name.innerHTML = names[k];
     const effect = h("span");
@@ -37,9 +38,8 @@ export function milestonesView(): View {
   const root = h("div");
   const slow = section(root, "Sluggish Milestones");
   slow.value.title = "Boosters from reached milestones. Each gives 1, or your Omega Challenge completions if higher.";
-  const slowRows = milestoneRows(slow.box, SLUGGISH_TEXT.map((_, k) => boostsName(COLLAPSE.sluggish[k])), SLUGGISH_TEXT);
-  const base = section(root, "Baseless Milestones");
-  if (base.value.parentElement) base.value.parentElement.title = BASELESS_HINT;
+  const slowRows = milestoneRows(slow.box, SLUGGISH_TEXT.map((_, k) => boostsName(COLLAPSE.sluggish[k])), SLUGGISH_TEXT, SLUGGISH_HINT);
+  const base = section(root, "Baseless Milestones", undefined, BASELESS_HINT);
   const baseRows = milestoneRows(base.box, BASELESS.thresholds.map(baseOrdHtml), BASELESS_TEXT);
 
   return {

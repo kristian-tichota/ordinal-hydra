@@ -66,7 +66,7 @@ export const CHALLENGES: readonly { rule: string; reward: string }[] = [
   },
   { rule: "Challenges 1–6 at once · Challenge 6 completions multiply Markup OP", reward: "Factor 7" },
   {
-    rule: "Challenge 6 without its drop · Booster upgrades refunded except autobuyers · unlock upgrades can be bought · rising decrementy divides Tier 1 · no Challenge rewards · Challenge 7 completions multiply OP · ordinal ≤ ω^(ω3)",
+    rule: "Challenge 6 without its drop · Booster upgrades refunded except autobuyers · right-column upgrades can be bought · rising decrementy divides Tier 1 · no Challenge rewards · Challenge 7 completions multiply OP · ordinal ≤ ω^(ω3)",
     reward: "Dynamic Factor cap",
   },
 ];

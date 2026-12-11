@@ -2,7 +2,7 @@ import { COLLAPSE, CORE, OMEGA, SINGULARITY, UPGRADES } from "../../config";
 import { BHO, BHO_MARK, markValue } from "../../math/psi";
 import type { State } from "../state";
 import { treeCardinalMult } from "./tree";
-import { NINE, baselessLevel, hasFunction, inChal, milestone, omegaComp, omegaSum, ordCap, sluggish } from "./status";
+import { NINE, baselessLevel, hasFunction, inChal, milestone, omegaComp, omegaReward, omegaSum, ordCap, sluggish } from "./status";
 
 const leftCosts = { done: NaN, costs: new Float64Array(UPGRADES.length + 1) };
 
@@ -16,7 +16,7 @@ export function upgradeCost(s: State, u: number): number {
     leftCosts.costs.fill(NaN);
   }
   const c = leftCosts.costs;
-  if (Number.isNaN(c[u])) c[u] = Math.round(Math.pow(cost, Math.pow(0.5, done)));
+  if (Number.isNaN(c[u])) c[u] = Math.round(Math.pow(cost, omegaReward(s, 3)));
   return c[u];
 }
 
@@ -53,7 +53,7 @@ export function factorCost(i: number, level: number): number {
 
 export function shiftCostAt(s: State, shifts: number): number {
   let cost = (s.omega.active === 4 ? OMEGA.fourthShiftCosts : CORE.shiftCosts)[shifts];
-  cost = Math.pow(cost, 1 / (1 + omegaComp(s, 4)));
+  cost = Math.pow(cost, omegaReward(s, 4));
   if (shifts === 3 && hasFunction(s, 73)) cost = Math.pow(cost, SINGULARITY.fourthShiftRoot);
   return Math.round(cost);
 }

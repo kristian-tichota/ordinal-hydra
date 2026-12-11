@@ -31,10 +31,11 @@ export interface Upgrade {
   level: HTMLElement;
 }
 
-/** Appends a section whose heading holds a title, a value, and an optional control. */
-export function section(parent: HTMLElement, title: string, extra?: HTMLElement): Section {
+/** Appends a section whose heading holds a title, a value, an optional control, and an optional hover. */
+export function section(parent: HTMLElement, title: string, extra?: HTMLElement, hint = ""): Section {
   const box = h("div", "sec");
   const head = h("h3");
+  if (hint) head.title = hint;
   const value = h("span", "val");
   put(head, h("span", "", title), value);
   if (extra) head.append(extra);
@@ -93,12 +94,13 @@ export interface ChallengeRow {
 const rulesHtml = (rule: string): string => rule.split(" · ").map((r) => `<span>${challengeProse(r)}</span>`).join(" ");
 
 /** Appends a Challenge row: glyph, completions, reward, goal, and entry over the rules. */
-export function challengeRow(parent: HTMLElement, idHtml: string, rule: string, reward: string, entry: Guarded): ChallengeRow {
+export function challengeRow(parent: HTMLElement, idHtml: string, rule: string, reward: string, entry: Guarded, hint = ""): ChallengeRow {
   const el = h("div", "chal");
   const id = h("span", "chal-id");
   id.innerHTML = idHtml;
   const done = h("span", "chal-done");
   const gain = h("span", reward ? "chal-gain" : "chal-gain chal-plain");
+  if (hint) gain.title = hint;
   bindHtml(gain.appendChild(h("span")), () => (reward ? `${challengeProse(reward)}&nbsp;` : rulesHtml(rule)));
   const value = gain.appendChild(h("b"));
   const goal = h("span", "chal-goal");

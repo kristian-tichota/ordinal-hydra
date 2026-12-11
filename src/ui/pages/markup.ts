@@ -24,7 +24,7 @@ const quadText = (x: number): string => `Quadrupler ${times(x)}`;
 const dynamicText = (s: State): string => `Dynamic Factor ${times(dynamicValue(s), 3)}, cap ${times(dynamicCap(s), 3)}`;
 const perSecond = (x: number): string => `${x < 1e3 ? x.toFixed(3) : numText(x)} per second`;
 const riseText = (rise: number, drain: number): string =>
-  `${Number.isNaN(rise) ? "Rises" : `Rises ${perSecond(rise)}`} to its cap.${drain > 0 ? ` Drops ${perSecond(drain)}.` : ""} Resets on Markup.`;
+  `${Number.isNaN(rise) ? "Rises" : `Rises ${perSecond(rise)}`} to its cap.${Number.isNaN(drain) ? " Drops." : drain > 0 ? ` Drops ${perSecond(drain)}.` : ""} Resets on Markup.`;
 const tierText = (x: number): string => `${ROUTES[ROUTE.dilation].leaves[2].name} ${times(x, 2)}`;
 const driftHtml = (x: number): string => `${x.toFixed(2)}/s until Tier 2`;
 const SHIFT_RULE = "Each Factor Shift adds a Factor and lowers the base by 1.";

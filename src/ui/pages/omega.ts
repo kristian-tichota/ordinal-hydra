@@ -1,7 +1,7 @@
 import type Decimal from "break_eternity.js";
 import { OMEGA, OMEGA_CHALLENGES } from "../../config";
-import { canEnterOmega, omegaOpen, omegaReward, omegaUnlocked } from "../../game/omega";
-import { omegaComp, omegaSum } from "../../game/rules";
+import { canEnterOmega, omegaOpen, omegaUnlocked } from "../../game/omega";
+import { omegaComp, omegaReward, omegaSum } from "../../game/rules";
 import type { State } from "../../game/state";
 import { log10Of } from "../../math/magnitude";
 import type { Confirm } from "../confirm";
@@ -11,10 +11,10 @@ import { ICON, challengeSvg, incrementyCost, omegaChallengeSvg, shortHtml, times
 import { type View, challengeRow, faint, line, setPicked, setToggle, toggle } from "../kit";
 
 const SECOND_SET = 4;
-const EXACT = 6;
-const compHtml = (n: number): string => `${ICON.check}${n > 0 ? n.toFixed(EXACT) : "0"}`;
-const powerHtml = (x: number): string => `<wbr>=&nbsp;^${x.toFixed(EXACT)}`;
-const REWARD_HTML: readonly ((x: number) => string)[] = [(x) => `<wbr>=&nbsp;${ICON.check}${x}`, (x) => `<wbr>=&nbsp;${times(x, 2)}`, powerHtml, powerHtml, powerHtml, powerHtml];
+const DECIMALS = 6;
+const compHtml = (n: number): string => `${ICON.check}${n > 0 ? n.toFixed(DECIMALS) : "0"}`;
+const exponentHtml = (x: number): string => `^${x.toFixed(DECIMALS)}`;
+const REWARD_HTML: readonly ((x: number) => string)[] = [(x) => `${ICON.check}${x}`, (x) => times(x, 2), exponentHtml, exponentHtml, exponentHtml, exponentHtml];
 
 const totalHtml = (sum: number): string => `<b>${sum.toFixed(2)}</b>${sum > 1 ? '<span class="faint"> × OP and milestone Boosters</span>' : ""}`;
 const omegaName = (n: number): string => `Omega Challenge ${n}`;
@@ -77,7 +77,7 @@ export function omegaView(game: Game, confirm: Confirm): View {
       enabled: (s) => s.omega.active === n || canEnterOmega(s, n, chosen),
       resets: "everything a Collapse resets, and all Factor Boosts",
     });
-    const c = challengeRow(list, omegaIdHtml(n), spec.rule, spec.reward, go);
+    const c = challengeRow(list, omegaIdHtml(n), spec.rule, spec.reward, go, `${spec.formula}. n is its completions.`);
     if (picker) c.el.append(picker.root);
     const target = incrementyCost(OMEGA.goals[i]);
     const goalHtml = (best: Decimal): string => (log10Of(best) >= 0 ? `<span class="faint">best ${ICON.incrementy}${shortHtml(best)}</span>≥ ${target}` : `≥ ${target}`);

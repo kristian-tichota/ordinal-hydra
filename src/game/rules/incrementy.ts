@@ -5,7 +5,7 @@ import { BHO, realLog } from "../../math/psi";
 import type { State } from "../state";
 import { ordPoints } from "./ordinal";
 import { treeDynamicSpeed, treeIncrementyLog } from "./tree";
-import { double, has, hasAleph, hasFunction, inChal, incrementyUnlocked, milestone, oddChallenge, omegaComp } from "./status";
+import { double, has, hasAleph, hasFunction, inChal, incrementyUnlocked, milestone, oddChallenge, omegaReward } from "./status";
 
 /** Returns the Dark Manifolds that earlier Dark Manifold levels consumed. */
 export function darkSacrifice(s: State): number {
@@ -47,8 +47,9 @@ export function dynamicRise(s: State): number {
   return dynamicPower(s) === 1 ? 1000 * CORE.dynamicPerMs * dynamicSpeed(s) * manifoldEffect(s) : NaN;
 }
 
-/** Returns the unsquared Dynamic Factor's drop per game second in Challenges 6 and 7, else 0. */
+/** Returns the Dynamic Factor's drop per game second in Challenges 6 and 7, NaN while squared, else 0. */
 export function dynamicDrain(s: State): number {
+  if (dynamicPower(s) !== 1) return inChal(s, 6) ? NaN : 0;
   return inChal(s, 6) ? (1000 * CORE.dynamicDrainPerMs) / (has(s, 14) ? CORE.dynamicDrainSlow : 1) : 0;
 }
 
@@ -122,7 +123,7 @@ export function eightIncrementyMult(s: State): number {
 export function incrementyRateLog(s: State): number {
   if (!incrementyUnlocked(s) || s.ord < INCREMENTY.startOrd) return -Infinity;
   const ordLog = s.ord <= BHO ? Math.log10(s.ord / INCREMENTY.startOrd) : realLog(s.ord) - Math.log10(INCREMENTY.startOrd);
-  const e = Math.max(1, Math.sqrt(Math.min(omegaComp(s, 6), OMEGA.incrementyCap)));
+  const e = omegaReward(s, 6);
   const half = Math.log10(OMEGA.halfTickMs / 1000);
   let lg = e === 1 ? ordLog : Math.log10(2) - Math.log10(2 * OMEGA.halfTickMs / 1000) + e * (half + ordLog);
   lg += s.iups[1] * Math.LOG10E * Math.log(double(s));

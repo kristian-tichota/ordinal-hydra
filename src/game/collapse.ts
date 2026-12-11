@@ -3,7 +3,7 @@ import { ALEPH_UPGRADES, BASELESS, COLLAPSE, CORE, OMEGA, SINGULARITY, UPGRADES 
 import { addInPlace, log10Of } from "../math/magnitude";
 import { BHO, PSI_UNIT } from "../math/psi";
 import { buyUpgrade, collapse, completeChallenge, factorBoost, factorShift, ratchetCardinals } from "./actions";
-import { NINE, type PassiveParts, atPeak, baseAt, double, eightGoal, boostMult, dynamicCap, functionCount, has, hasAleph, hasFunction, inAnyChal, inChal, inVerse, incrementyMultAt, omegaComp, omegaSum, milestone, opToOrd, passiveFrom, passiveParts, shiftCostAt, singLevel, tier1Base, tier2Base } from "./rules";
+import { NINE, type PassiveParts, atPeak, baseAt, double, eightGoal, boostMult, dynamicCap, functionCount, has, hasAleph, hasFunction, inAnyChal, inChal, inVerse, incrementyMultAt, omegaComp, omegaReward, omegaSum, milestone, opToOrd, passiveFrom, passiveParts, shiftCostAt, singLevel, tier1Base, tier2Base } from "./rules";
 import type { State } from "./state";
 
 /** Whether ℵ i takes Cardinals: the first assignment ever goes to ℵ₁. */
@@ -245,7 +245,7 @@ function growAleph(s: State, ms: number): void {
   const c = s.collapse;
   const stuck = s.omega.active === 5;
   const root = hasAleph(s, 7) ? omegaRoot(c.omega) : 1;
-  const alephPower = Math.max(1, 2 - Math.exp(0.5 - 0.5 * omegaComp(s, 5)));
+  const alephPower = omegaReward(s, 5);
   const step = Math.log10(COLLAPSE.powerPerMs * ms);
   const unspent = hasFunction(s, 71) ? 1 + functionCount(s) * SINGULARITY.unspentBoost : 1;
   const boost = hasFunction(s, 52) ? SINGULARITY.alephBoost : 1;

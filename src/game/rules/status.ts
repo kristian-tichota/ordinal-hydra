@@ -104,6 +104,17 @@ export function omegaComp(s: State, n: number): number {
   return comps[n - 1];
 }
 
+/** Returns Omega Challenge n's live reward: Challenge 8 completions, the doubling, or an exponent. */
+export function omegaReward(s: State, n: number): number {
+  const c = omegaComp(s, n);
+  if (n === 1) return c < 1 ? 0 : Math.min(Math.max(s.baseless.mostEight, s.completions[7], OMEGA.eightFloor), Math.floor(Math.pow(c, OMEGA.firstReward) * 3));
+  if (n === 2) return 2 + c;
+  if (n === 3) return Math.pow(0.5, c);
+  if (n === 4) return 1 / (1 + c);
+  if (n === 5) return Math.max(1, 2 - Math.exp(0.5 - 0.5 * c));
+  return Math.max(1, Math.sqrt(Math.min(c, OMEGA.incrementyCap)));
+}
+
 export function omegaSum(s: State): number {
   let sum = 0;
   for (let n = 1; n <= OMEGA.goals.length; n++) sum += omegaComp(s, n);
@@ -112,7 +123,7 @@ export function omegaSum(s: State): number {
 
 /** Returns the doubling factor: 1 in Omega Challenge 2, otherwise 2 plus its completions. */
 export function double(s: State): number {
-  return s.omega.active === 2 ? 1 : 2 + omegaComp(s, 2);
+  return s.omega.active === 2 ? 1 : omegaReward(s, 2);
 }
 
 export function baselessLevel(s: State): number {

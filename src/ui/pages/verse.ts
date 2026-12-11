@@ -16,7 +16,7 @@ const BASIC_UPGRADES = 3;
 const MANIFOLD_BASE = 3;
 
 const multHtml = (x: OmegaNum): string => `Tier 2 ${hugeTimesHtml(x)}`;
-const multifoldsHtml = (x: OmegaNum): string => `Manifolds ${fmt(x)} · next ×${shortHtml(OmegaNum.pow(MANIFOLD_BASE, x.add(1)))}`;
+const multifoldsHtml = (x: OmegaNum): string => `Manifolds ${fmt(x)} · next at Tier 2 ×${shortHtml(OmegaNum.pow(MANIFOLD_BASE, x.add(1)))}`;
 
 /** Creates the Incrementy view: the multiplier, Manifolds, and the three upgrades. */
 function incrementyView(game: Game): View {

@@ -217,6 +217,8 @@ describe("collapse", () => {
     expect([old.qol.autoBuy, old.qol.ignoreTen, old.qol.ignoreEight, old.assigned]).toEqual([false, true, true, false]);
     expect(deserialize('{"collapse": {"points": ["0", "5", "0"]}}').collapse.assigned).toBe(true);
     expect(deserialize('{"collapse": {"aups": [1]}}').collapse.assigned).toBe(true);
+    expect([deserialize('{"collapse": {"boostAuto": 3}}').collapse.assigned, deserialize('{"collapse": {"shiftAuto": 1}}').collapse.assigned]).toEqual([true, false]);
+    expect(deserialize('{"collapse": {}, "sing": {"nw": 2}}').collapse.assigned).toBe(true);
   });
 
   it("slows time 1e15 times in Challenge 9, which has no goal", () => {

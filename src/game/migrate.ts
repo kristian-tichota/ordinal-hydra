@@ -56,12 +56,14 @@ function restartArena(raw: unknown): void {
 
 const held = (x: unknown): boolean => (typeof x === "string" || typeof x === "number") && new Decimal(x).gt(0);
 
-/** Marks older saves that hold ℵ, ℵω, or Aleph upgrades as past their first assignment. */
+/** Marks older saves that hold or spent ℵ, ℵω, or Aleph upgrades as past their first assignment. */
 function markAssigned(raw: unknown): void {
-  const c = (raw as { collapse?: Record<string, unknown> } | null)?.collapse;
+  const obj = raw as { collapse?: Record<string, unknown>; sing?: Record<string, unknown> } | null;
+  const c = obj?.collapse;
   if (!c || typeof c !== "object" || typeof c["assigned"] === "boolean") return;
   const points = Array.isArray(c["points"]) ? (c["points"] as unknown[]) : [];
-  c["assigned"] = points.some(held) || held(c["omega"]) || (Array.isArray(c["aups"]) && c["aups"].length > 0);
+  const spent = Number(c["shiftAuto"]) > 1 || Number(c["boostAuto"]) > 1 || held(obj?.sing?.["nw"]);
+  c["assigned"] = points.some(held) || held(c["omega"]) || (Array.isArray(c["aups"]) && c["aups"].length > 0) || spent;
 }
 
 /** Rewrites a parsed older save into the current shape before merging. */
