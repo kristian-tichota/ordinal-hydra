@@ -92,7 +92,7 @@ function presetsView(game: Game, root: HTMLElement): Presets {
   };
   const edit = button("", toggleEdit, "small", "Edit preset names and buy orders");
   const chips = PRESET_NAMES.map((_, i) => {
-    const el = button("", () => (editing >= 0 ? (editing = i) : game.applyPreset(i)), "", "Buys these upgrades in order while Boosters last");
+    const el = button("", () => (editing >= 0 ? (editing = i) : game.applyPreset(i)), "", "Buys these upgrades in order, skips the ones it cannot buy");
     return { el, name: el.appendChild(h("span")), cost: el.appendChild(h("small")) };
   });
   const add = button("+", addPreset, "", "New preset");

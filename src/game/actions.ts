@@ -323,18 +323,13 @@ export function presetNext(s: State, ups: readonly number[]): number {
 }
 
 export function canApplyPreset(s: State, ups: readonly number[]): boolean {
-  const next = presetNext(s, ups);
-  return next > 0 && upgradeAvailable(s, next);
+  return ups.some((u) => upgradeAvailable(s, u));
 }
 
-/** Buys a preset's upgrades in order until one is unavailable, and returns the count bought. */
+/** Buys a preset's upgrades in order, skips unavailable ones, and returns the count bought. */
 export function applyPreset(s: State, ups: readonly number[]): number {
   let bought = 0;
-  for (const u of ups) {
-    if (has(s, u)) continue;
-    if (!buyUpgrade(s, u)) break;
-    bought++;
-  }
+  for (const u of ups) if (buyUpgrade(s, u)) bought++;
   return bought;
 }
 

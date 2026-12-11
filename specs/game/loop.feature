@@ -39,7 +39,7 @@ Feature: Ordinal loop
   Scenario: Booster upgrade presets
     Given a named preset that lists Booster upgrades in a buy order
     When the player selects the preset
-    Then the upgrades are bought in that order until the next one is not affordable
+    Then the upgrades are bought in that order, and each one that is not affordable is skipped
     And the preset shows its total cost in Boosters
 
   Scenario: Challenge 8 keeps Tier 2 autobuyers
