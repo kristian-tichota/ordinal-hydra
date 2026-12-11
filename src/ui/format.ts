@@ -202,6 +202,10 @@ export function rewardHtml(laurels: number, apples: number): string {
 export const challengeName = (c: number): string => `Challenge ${c}`;
 export const boldHtml = (x: Amount): string => `<b>${fmt(x)}</b>`;
 export const powerHtml = (exponent: number): string => `10<sup>${fmt(exponent)}</sup>`;
+
+const EXACT_DECREMENTY = 6;
+/** Formats decrementy from its base-10 exponent: exact below a million, else a power of ten. */
+export const decrementyText = (exponent: number): string => (exponent < EXACT_DECREMENTY ? fmt(10 ** exponent) : powerHtml(exponent));
 export const speedHtml = (x: Amount): string => `${shortHtml(x)}/s`;
 export const gainHtml = (x: Amount): string => `+${shortHtml(x)}/s`;
 export const timesHtml = (x: number): string => times(x);
