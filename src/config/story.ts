@@ -81,8 +81,9 @@ export const STORY_LOOK = {
   cutMin: 0.14,
   /** Speed of the hydra's growth and of a battle against the game's. */
   pace: 0.5,
-  /** Growth speed of new heads times seconds per cut during `[cut n grown]`, and the rate per second at which that speed eases. */
-  grownPace: 0.65,
+  /** During `[cut n grown]`: growth speed of new heads and shrink speed of cut heads, each times seconds per cut, and the rate per second at which both ease. */
+  grownPace: 0.25,
+  dropPace: 0.16,
   paceEase: 6,
   /** Reveal rate in characters per second, fade seconds, and stops after sentences and clauses. */
   typeRate: 60,

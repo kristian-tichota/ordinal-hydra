@@ -153,9 +153,10 @@ export class HydraScene {
   revision = 0;
   /** Applies index cuts at once, as during a jump. */
   instant = false;
-  /** Seconds between automatic cuts whose regrowth keeps up, or 0, and the growth factor now. */
+  /** Seconds between automatic cuts whose regrowth keeps up, or 0, and the growth and shrink factors now. */
   private keepGap = 0;
   private growNow = 1;
+  private shrinkNow = 1;
   /** Kid ids per node in drawn order, kept after an index cut. */
   private readonly drawn = new Map<number, number[]>();
   private stable = false;
@@ -277,7 +278,7 @@ export class HydraScene {
   clear(): void {
     this.endCut();
     this.keepGap = 0;
-    this.growNow = 1;
+    this.growNow = this.shrinkNow = 1;
     this.stable = false;
     this.spotA = 0;
     this.holdNext = Infinity;
@@ -301,7 +302,7 @@ export class HydraScene {
     this.markStage = stage;
   }
 
-  /** Speeds up the growth of new heads so that it ends within gap seconds between automatic cuts; 0 returns to the story pace. */
+  /** Speeds up the growth of new heads and the shrinking of cut ones to suit gap seconds between automatic cuts; 0 returns to the story pace. */
   keepUp(gap: number): void {
     this.keepGap = gap;
   }
@@ -533,10 +534,13 @@ export class HydraScene {
     if (this.held && this.nest.left) this.handBack();
     const lx = this.cx + (pointerX - this.px) / this.zoom;
     const ly = this.cy + (pointerY - this.py) / this.zoom;
-    const grow = this.keepGap > 0 ? Math.max(1, STORY_LOOK.grownPace / (STORY_LOOK.pace * this.keepGap)) : 1;
-    this.growNow = approach(this.growNow, grow, STORY_LOOK.paceEase, dt);
-    this.view.pace = STORY_LOOK.pace;
+    const L = STORY_LOOK;
+    const keep = this.keepGap > 0 ? L.pace * this.keepGap : Infinity;
+    this.growNow = approach(this.growNow, Math.max(1, L.grownPace / keep), L.paceEase, dt);
+    this.shrinkNow = approach(this.shrinkNow, Math.max(1, L.dropPace / keep), L.paceEase, dt);
+    this.view.pace = L.pace;
     this.view.grow = this.growNow;
+    this.view.shrink = this.shrinkNow;
     this.tickCut(dt);
     this.markT += dt;
     this.view.update(dt, this.time, lx, ly);
