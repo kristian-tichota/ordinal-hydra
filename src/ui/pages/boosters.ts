@@ -10,9 +10,10 @@ import { hint } from "../keys";
 import { type Upgrade, type View, effectLine, glyphed, grid, line, lock, setPicked, setUpgrade, upgrade } from "../kit";
 import { MET_HINT, boostStages, incrementyReady } from "../status";
 import { tabbedPage } from "../subtabs";
-import { LOOP_DEPTH, resetBy } from "../steady";
+import { resetBy } from "../steady";
 import { type Page, TAB, type Tabs } from "../tabs";
 import { incrementyView } from "./incrementy";
+import { RESET } from "../../game/tree";
 
 const countHtml = (n: number): string => `<b>${shortHtml(n)}</b>`;
 const refundHtml = (spent: number): string => (spent > 0 ? `Refund · ${shortHtml(spent)}` : "Refund");
@@ -90,7 +91,7 @@ function presetsView(game: Game, root: HTMLElement): Presets {
   const add = button("+", addPreset, "", "New preset");
   const picks = put(h("div", "picks"), ...chips.map((c) => c.el), add);
   put(line(root, "Presets", edit).value, picks);
-  resetBy(picks, LOOP_DEPTH.collapse, () => editing < 0);
+  resetBy(picks, RESET.collapse, () => editing < 0);
   const input = h("input");
   input.type = "text";
   input.maxLength = PRESETS.nameLength;
@@ -142,7 +143,7 @@ function upgradesView(game: Game, confirm: Confirm): View {
     };
     const cell = upgrade(cells, spec.text, u === KEY_UPGRADES.collapse ? guard.el : buy, () => priceHtml(spec));
     if (spec.locked) lock(cell);
-    if (!collapseKeeps(u)) resetBy(cell.el, LOOP_DEPTH.collapse, () => presets.editing() < 0);
+    if (!collapseKeeps(u) && !spec.locked) resetBy(cell.el, RESET.collapse, () => presets.editing() < 0);
     if (spec.free) cell.cost.classList.add("wrap");
     const effect = EFFECTS[u];
     return { ...cell, discounted: u % 4 === 1 && !spec.locked && !spec.free, effect: effect && { ...effect, el: effectLine(cell) } };
@@ -196,8 +197,8 @@ export function boostersPage(game: Game, confirm: Confirm, tabs: Tabs): Boosters
     (root) => {
       const count = glyphed(line(root, "Boosters", refund.el), ICON.boosters);
       const boostRow = line(root, "Factor Boost", boost.el);
-      resetBy(count.el, LOOP_DEPTH.collapse);
-      resetBy(boostRow.el, LOOP_DEPTH.collapse);
+      resetBy(count.el, RESET.collapse);
+      resetBy(boostRow.el, RESET.collapse);
       return (s) => {
         setHtmlOf(count.value, boosters(s), countHtml);
         setHtmlOf(refund.el, spentBoosters(s), refundHtml);

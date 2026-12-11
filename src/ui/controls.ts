@@ -7,7 +7,8 @@ import type { Game } from "./contract";
 import { button, h, put, setHtml, setHtmlOf, setOff, setShown } from "./dom";
 import { fmt, psiOpHtml } from "./format";
 import { hint } from "./keys";
-import { LOOP_DEPTH, resetBy } from "./steady";
+import { resetBy } from "./steady";
+import { RESET } from "../game/tree";
 
 export interface Controls {
   readonly root: HTMLElement;
@@ -56,7 +57,7 @@ export function buildControls(game: Game): Controls {
   successor.append(clicks);
   put(markup, markupLabel, gain);
   put(root, successor, maximize, markup);
-  resetBy(root, LOOP_DEPTH.shift);
+  resetBy(root, RESET.shift);
 
   let diagOrd = NaN;
   let diagCap = NaN;

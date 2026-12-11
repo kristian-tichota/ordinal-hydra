@@ -416,7 +416,8 @@ button:disabled {
 
 .loop-reset button,
 button.loop-reset,
-.up.loop-reset:not(:disabled):not(.bought) {
+.up.loop-reset:not(:disabled):not(.bought),
+.loop-reset .chal > button:not(.arm) {
   box-shadow: none;
 }
 
