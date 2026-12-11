@@ -332,6 +332,7 @@ $$\omega^{\omega+1} \;\to\; 3^{3+1} = 81$$
 
 [tutorial off]
 Without taming, every head cut off the body raises $n$, and thus every later cut produces more copies. That results in the Hardy hierarchy. With taming, the copies stay at 3, and the counter only counts. That is the slow-growing hierarchy. Its letter is also $G$, but it has nothing to do with Graham's number.
+
 $$H_{\alpha+1}(n) = H_\alpha(n+1) \qquad G_{\alpha+1}(3) = G_\alpha(3) + 1$$
 $$H_{\omega^{\omega+1}}(64) > G \qquad G_{\omega^{\omega+1}}(3) = 81$$
 
