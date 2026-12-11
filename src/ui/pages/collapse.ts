@@ -16,7 +16,7 @@ import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
 import { alephView } from "./aleph";
 import { cardinalsView } from "./cardinals";
-import { functionsView } from "./functions";
+import { functionsLock, functionsView } from "./functions";
 import { milestonesView } from "./milestones";
 import { portalView } from "./portal";
 import { singularityView } from "./singularity";
@@ -46,7 +46,7 @@ export function collapsePage(game: Game, confirm: Confirm, tabs: Tabs): Collapse
       { name: "Aleph Power", view: cardinalsView(game), visible: outside },
       { name: "Aleph Upgrades", view: alephView(game), visible: outside },
       { name: "Singularity", view: singularityView(game, confirm), visible: singularityUnlocked },
-      { name: "Functions", view: functionsView(game, confirm), visible: functionsUnlocked },
+      { name: "Functions", view: functionsView(game, confirm), visible: (s) => singularityUnlocked(s) || functionsUnlocked(s), locked: functionsLock },
       { name: "Portal", view: portalView(game, confirm), visible: (s) => hadFunction(s, VERSE.portalFunction) && outside(s) },
     ],
     (root) => {
