@@ -4126,11 +4126,6 @@ html[data-replay] {
   color: var(--strong);
 }
 
-.story-stat sup {
-  font-size: 0.68em;
-  vertical-align: 0.35em;
-}
-
 .story-stat-k {
   font-style: italic;
   font-weight: 600;
