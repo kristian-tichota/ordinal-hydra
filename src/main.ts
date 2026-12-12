@@ -3,7 +3,7 @@ import { bindInput } from "./app/input";
 import { createApp, startLoop } from "./app/loop";
 import { settleLaurels } from "./game/arena";
 import { story } from "./config/story";
-import { endStory, opening } from "./game/story";
+import { StoryWatch, endStory, opening } from "./game/story";
 import { inOracle, inVerse } from "./game/rules";
 import { setNotation } from "./math/magnitude";
 import { load, save } from "./game/state";
@@ -30,7 +30,10 @@ async function boot(): Promise<void> {
   const s = load();
   settleLaurels(s);
   const before = holdings(s);
+  const watch = new StoryWatch(story());
+  watch.step(s, debugShown());
   const away = offline(s, Date.now());
+  watch.step(s, debugShown());
   const app = await createApp();
   if (!app) return;
 
