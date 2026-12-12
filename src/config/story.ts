@@ -189,7 +189,7 @@ export const TOWER_LOOK = {
 } as const;
 
 const FLAG = /^yes$/i;
-const MATH = /\$\$([\s\S]+?)\$\$|\$([^$]+)\$([,.;:!?]*)|(\d+-\p{L}+)/gu;
+const MATH = /\$\$([\s\S]+?)\$\$|\$([^$]+)\$((?:-?\p{L}+)?[,.;:!?]*)|(\d+-\p{L}+)/gu;
 const glue = (html: string): string => `<span class="tx-g">${html}</span>`;
 
 /** Typesets TeX in a paragraph and keeps formula punctuation and `2-head` words unbroken. */

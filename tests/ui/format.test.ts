@@ -26,6 +26,9 @@ describe("prose", () => {
     expect(tex(prose("Tier 2 +5e8/s · ×1.26"))).toEqual(["+5.00\\times 10^{\\scriptstyle 8}/\\mathrm{s}", "\\times 1.26"]);
     expect(tex(prose("Growth ×0.5 below ω^(ω3), −5%"))).toEqual(["\\times 0.5", "\\omega ^{\\scriptstyle \\omega 3}", "-5\\%"]);
     expect(tex(prose("Multiplier ^1.05 · Factor² · $\\sqrt{B}$"))).toEqual(["{}^{1.05}", "{}^{2}", "\\sqrt{B}"]);
+    expect(tex(prose("drop 1e300/s → 10/s, 3% faster"))).toEqual(["10^{\\scriptstyle 300}/\\mathrm{s}", "10/\\mathrm{s}", "3\\%"]);
+    expect(tex(prose("regrowth ÷2 by ⅓ · ℵ₁ and ℵω"))).toEqual(["\\div 2", "\\tfrac{1}{3}", "\\aleph_{1}", "\\aleph_{\\omega}"]);
+    expect(prose("1e4 Factor Boosts at Tier 2")).toBe("10,000 Factor Boosts at Tier 2");
     expect(prose("Base 5 below 1e270 OP")).toMatch(/^Base 5 below <span class="tx-g">.*<\/span> OP$/);
   });
 

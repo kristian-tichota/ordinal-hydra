@@ -54,7 +54,7 @@ export interface AspectSpec {
 }
 
 export const ASPECTS: readonly AspectSpec[] = [
-  { id: "hydria", name: "+1 per cut", text: "Every cut adds +1 to counter; regrowth ÷ 2, rounded\u00a0down", glyph: "perCut", cost: 3, gate: { shifts: 3 }, lesson: lesson("w^2+1", 2, 3, { aspect: "hydria" }) },
+  { id: "hydria", name: "+1 per cut", text: "Every cut adds +1 to counter; regrowth ÷2, rounded\u00a0down", glyph: "perCut", cost: 3, gate: { shifts: 3 }, lesson: lesson("w^2+1", 2, 3, { aspect: "hydria" }) },
   { id: "spire", name: "One root neck", text: "Puts whole hydra on one root neck; counter starts at\u00a01", glyph: "oneNeck", cost: 5, gate: { shifts: 2 }, lesson: lesson("2", 2, 3, { aspect: "spire" }) },
   { id: "aegis", name: "Largest first", text: "Cuts largest root neck first, root heads last", glyph: "largest", cost: 5, gate: { shifts: 4 }, lesson: lesson("w^2+w+1", 2, 3, { aspect: "aegis" }) },
 ];

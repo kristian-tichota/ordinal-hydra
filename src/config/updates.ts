@@ -64,7 +64,7 @@ export const UPDATES: readonly { readonly version: string; readonly date: string
       "Merge heads into the larger branch",
       "Smooth hydra growth",
       "Name opponents, abilities, perks, currencies, and leaves by what they do",
-      "Count with the slow growing G in the header past ψ(Ω)",
+      "Count with the slow-growing $G$ in the header past ψ(Ω)",
     ],
   },
   {

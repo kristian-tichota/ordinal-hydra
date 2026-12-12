@@ -4,6 +4,7 @@ import type { State } from "../../game/state";
 import type { Game } from "../contract";
 import { button, h, put, replay, setClass, setHtml, setOff, setShown, setText } from "../dom";
 import { ICON, emblemSvg, roman } from "../format";
+import { texHtml } from "../tex";
 import { section, setPicked } from "../kit";
 import { hydraSvg, silhouetteHtml } from "../puzzle";
 import { type Page, TAB, type Tabs } from "../tabs";
@@ -80,7 +81,7 @@ const LEGEND: readonly [string, string][] = [
   [`<i class="badge-dot act">${ICON.portal}</i>`, "Portal"],
   [`<i class="badge-dot ink">${ICON.dual}</i>`, "Two hydras"],
   [`<i class="shape-dot">${ICON.shape}</i>`, "Target"],
-  [`<i class="psi-dot"></i>`, "ψ"],
+  [`<i class="psi-dot"></i>`, texHtml("ψ")],
 ];
 
 /** Returns, in LEGEND order, whether any shown puzzle has each mechanic. */

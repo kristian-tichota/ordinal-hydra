@@ -9,12 +9,11 @@ import type { Game } from "../contract";
 import { bindHtml, button, h, setClass, setHtmlOf, setOff, setShown, setText } from "../dom";
 import { ICON, challengeSvg, incrementyCost, omegaChallengeSvg, shortHtml, times } from "../format";
 import { type View, challengeRow, faint, line, setPicked, setToggle, toggle } from "../kit";
-import { tex } from "../tex";
 
 const SECOND_SET = 4;
 const DECIMALS = 6;
 const compHtml = (n: number): string => `${ICON.check}${n > 0 ? n.toFixed(DECIMALS) : "0"}`;
-const exponentHtml = (x: number): string => tex(`{}^{${x.toFixed(DECIMALS)}}`);
+const exponentHtml = (x: number): string => `<sup>${x.toFixed(DECIMALS)}</sup>`;
 const REWARD_HTML: readonly ((x: number) => string)[] = [(x) => `${ICON.check}${x}`, (x) => times(x, 2), exponentHtml, exponentHtml, exponentHtml, exponentHtml];
 
 const totalHtml = (sum: number): string => `<b>${sum.toFixed(2)}</b>${sum > 1 ? '<span class="faint"> × OP and milestone Boosters</span>' : ""}`;

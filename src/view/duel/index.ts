@@ -5,7 +5,7 @@ import { type DuelResult, goalStrength, opponent } from "../../game/arena";
 import { type Battle, cmpStrength, seek } from "../../math/battle";
 import { numText } from "../../math/magnitude";
 import { cmp, isZero } from "../../math/ordinal";
-import { ICON, goalHtml, rewardHtml } from "../../ui/format";
+import { ICON, goalHtml, prose, rewardHtml } from "../../ui/format";
 import { formulaHtml } from "../../ui/tex";
 import { replayAnim } from "../anim";
 import { SOW, WILT } from "../frond";
@@ -120,7 +120,7 @@ export class DuelShow extends DuelBeats {
     duel.root.classList.toggle("lesson", this.lesson);
     const allies = (aimed?.allies ?? []).map((id) => `, ${opponent(id).name}`).join("");
     duel.who.textContent = lesson ? lesson.who : this.solo ? "" : `${spec.name}${allies}`;
-    if (lesson) duel.goal.textContent = lesson.text;
+    if (lesson) duel.goal.innerHTML = prose(lesson.text);
     else duel.goal.innerHTML = targetText && !this.solo ? `Score ≥ <b>${formulaHtml(targetText)}</b>` : "";
     duel.goal.classList.remove("won");
     duel.end.hidden = over || this.solo;

@@ -3,8 +3,16 @@ import { activeGiftMode, gateMet, laurels, ownsRung, pickedGift, pickedRung, wor
 import type { State } from "../../game/state";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtml, setOff, setShown, setTextOf, setTitle } from "../dom";
-import { ICON, emblemSvg, laurelCost, prizeText } from "../format";
+import { ICON, emblemSvg, laurelCost, prizeText, prose } from "../format";
+import { texHtml } from "../tex";
 import { section, setPicked, setToggle, toggle } from "../kit";
+
+/** Creates a rule note with its math typeset. */
+const noteOf = (text: string): HTMLElement => {
+  const el = h("div", "note");
+  el.innerHTML = prose(text);
+  return el;
+};
 
 
 const refundTitle = (name: string, cost: number): string => `Refund ${name} (+${prizeText("laurels", cost)})`;
@@ -60,7 +68,7 @@ export function createDemos(game: Game): DemoDeck {
 }
 
 export function gateShort(g?: Gate): string {
-  if (g?.psi) return "ψ";
+  if (g?.psi) return texHtml("ψ");
   if (g?.boosts) return `Factor Boost ${g.boosts}`;
   if (g?.shifts) return `Shift ${g.shifts}`;
   if (g?.markups) return "Markup";
@@ -164,7 +172,7 @@ export function abilities(game: Game, root: HTMLElement, demos: DemoDeck): (s: S
   const broodBack = refundButton(() => game.refundAbility("brood"));
   broodBack.title = refundTitle(BROOD.name, BROOD.cost);
   const broodPlay = demos.button(BROOD.name, BROOD.lesson, plain, BROOD.text);
-  const broodRow = put(h("div", "row stack"), put(h("div", "grow"), put(h("div", "stack-head"), h("span", "name", BROOD.name)), h("div", "note", BROOD.text)), broodPlay, broodBack, broodSw);
+  const broodRow = put(h("div", "row stack"), put(h("div", "grow"), put(h("div", "stack-head"), h("span", "name", BROOD.name)), noteOf(BROOD.text)), broodPlay, broodBack, broodSw);
   gift.box.append(broodRow);
   const broodPriced = laurelCost(BROOD.cost);
 
@@ -176,7 +184,7 @@ export function abilities(game: Game, root: HTMLElement, demos: DemoDeck): (s: S
     const play = demos.button(spec.name, spec.lesson, plain, spec.text);
     const title = h("span", "name", spec.name);
     title.insertAdjacentHTML("afterbegin", emblemSvg(spec.glyph, "g charm"));
-    const el = put(h("div", "row stack"), put(h("div", "grow"), put(h("div", "stack-head"), title), h("div", "note", spec.text)), play, back, sw);
+    const el = put(h("div", "row stack"), put(h("div", "grow"), put(h("div", "stack-head"), title), noteOf(spec.text)), play, back, sw);
     aspectBox.box.append(el);
     return { spec, i, sw, back, el, priced: laurelCost(spec.cost) };
   });
