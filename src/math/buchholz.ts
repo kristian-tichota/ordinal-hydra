@@ -176,6 +176,8 @@ export function lower(b: B): B {
   return out;
 }
 
+let budget = Infinity;
+
 function bigHtml(v: number): string {
   return v === 1 ? "Ω" : `Ω<sub>${v}</sub>`;
 }
@@ -201,14 +203,14 @@ function summandHtml(v: number, a: B, depth: number): string {
 /** Formats a term in Buchholz notation with powers of Ω and ω; slots nested past depth read "…". */
 export function termHtml(b: B, depth = Infinity): string {
   if (b.length === 0) return "0";
-  if (depth <= 0) return "…";
+  if (depth <= 0 || (budget -= b.length) < 0) return "…";
   return b.map((t) => (t.v === 0 && t.a.length === 0 ? String(t.n) : summandHtml(t.v, t.a, depth) + (t.n > 1 ? String(t.n) : ""))).join("+");
 }
 
 /** Formats a term as written: a collapse outside normal form stays ψ of its written argument. */
 export function writtenHtml(b: B, depth = Infinity): string {
   if (b.length === 0) return "0";
-  if (depth <= 0) return "…";
+  if (depth <= 0 || (budget -= b.length) < 0) return "…";
   return b
     .map((t) => {
       if (t.v === 0 && t.a.length === 0) return String(t.n);
@@ -216,4 +218,15 @@ export function writtenHtml(b: B, depth = Infinity): string {
       return one + (t.n > 1 ? String(t.n) : "");
     })
     .join("+");
+}
+
+/** Formats a term as written, or returns null past the given count of summands. */
+export function writtenWithin(b: B, summands: number, depth = Infinity): string | null {
+  budget = summands;
+  try {
+    const out = writtenHtml(b, depth);
+    return budget < 0 ? null : out;
+  } finally {
+    budget = Infinity;
+  }
 }
