@@ -455,7 +455,7 @@ settled: yes
 [counter off]
 [hydra 0(2)]
 [ordinal]
-A single head with a 2-head hat stands for the Bachmann–Howard ordinal $\psi(\Omega_2)$. It plays the same role as $\psi(\Omega)$, one level up.
+A single head with a 2-head hat stands for the Bachmann–Howard ordinal $\psi(\Omega_2)$. It plays the same role as $\psi(\Omega)$. It diagonalizes over all possible hydras with at most 1-head hats.
 
 Every hydra without a hat lies below one head with a 1-head hat, and Peano Arithmetic cannot prove that they all die. Every hydra with only 1-head hats lies below this hydra, and a much stronger theory, $\mathsf{ID}_1$, cannot prove that they all die.
 
@@ -465,6 +465,34 @@ Something surprising happens at this point. Even tamed, following the slow-growi
 
 You recall that even simple untamed hydras without hats vastly surpassed Graham's number. And this one, even tamed, far surpasses all of them.
 
+### Tamed two-head hat
+[tutorial]
+[law 3]
+[highlight 1 all]
+But you wonder how it is possible that even when tamed it grows so fast. Here, we set $c = 3$. Let's see what happens
+[wait cut mark]
+
+The hat lost 1 head and 3 copies stacked on top. Now we have 4 hats with 1 head each.
+
+Each cut removes at most 1 head from a hat, and the number of hats themselves can grow. However, every time, the corresponding ordinal type of the hydra strictly decreases.
+
+### Hats keep returning
+[tutorial off]
+[ordinal off]
+Let's see where this process would lead.
+[wait]
+[cut 6 grown]
+
+Every cut removed at most 1 hat, yet the hats went from 4 to 61. And this would continue still, for a very, very long time.
+
+A cut on a head with a hat copies everything above the first knot with a smaller hat, and the copies bring their own hats. Taming fixes how many copies grow, but not how large they are.
+
+After 100 cuts, this hydra would be 328 levels high, with 41,447 hats on 41,611 knots, and the hats would still be multiplying. It does turn plain in the end, and only then does taming slow it down.
+
+### Same growth
+settled: yes
+[hydra 0(2)]
+[ordinal]
 In fact, the growth rate of this hydra with the tamed regrowth constant is the same as the growth rate of the untamed hydra whose hat has just 1 head instead of 2!
 
 This makes you wonder whether there exists a hydra with a corresponding ordinal so vast, so unimaginably immense, that the slow-growing hierarchy $G$ would grow at the same speed as the Hardy hierarchy $H$ at the same ordinal.
