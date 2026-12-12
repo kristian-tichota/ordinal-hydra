@@ -179,26 +179,21 @@ body:has(> .duel:not(.puzzle):not([hidden])) .hud {
   color: var(--hydra);
 }
 
+body .katex {
+  font-size: 1.08em;
+  white-space: nowrap;
+  -webkit-text-stroke: 0.35px currentColor;
+}
+
 .hardy .katex {
   font-size: 1em;
 }
 
-.hardy .katex,
-.label .katex,
-.story-stat .katex {
-  white-space: nowrap;
-}
-
-.hardy .katex,
-.label .katex,
-.story-stat .katex,
-button .katex,
-b .katex {
-  -webkit-text-stroke: 0.35px currentColor;
-}
-
-button .katex {
-  font-size: 1.08em;
+.story-text .katex,
+.journal-text .katex {
+  font-size: 1.21em;
+  white-space: normal;
+  -webkit-text-stroke: 0;
 }
 
 .chips {

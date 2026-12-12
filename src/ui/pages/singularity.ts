@@ -22,7 +22,7 @@ const threshold =
   (x: Decimal): string =>
     x.lte(0) ? "Free" : `≥ ${icon}${shortHtml(x)}`;
 const boostsText = (n: number): string => `Factor Boosts ×${n.toLocaleString("en-US")}`;
-const capText = (level: number): string => `Cap BHO ×${level}`;
+const capHtml = (level: number): string => `Cap ${texHtml(`BHO ×${level}`)}`;
 const verseCapHtml = (level: OmegaNum): string => `Cap ${texHtml(termHtml(verseCapTerm(level)))}`;
 const lowered = (s: State): boolean => singLevel(s) >= 2;
 const VERSE_LEVEL_HINT = `Incrementyverse Manifolds plus ${VERSE.startLevels + 1}`;
@@ -111,7 +111,7 @@ export function singularityView(game: Game, confirm: Confirm): View {
       toOne.update(s);
       lower.update(s);
       setTextOf(boostsTag, boostMult(s), boostsText);
-      setTextOf(capTag, l, capText);
+      setHtmlOf(capTag, l, capHtml);
       for (const { spec, raise, row } of levers) {
         setHtmlOf(row.value, spec.held(s), boldHtml);
         setHtmlOf(raise, singularityCost(s, spec.lever), spec.cost);

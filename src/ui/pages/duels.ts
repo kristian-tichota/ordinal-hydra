@@ -5,7 +5,7 @@ import { omegaPow, toHtml } from "../../math/ordinal";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setTextOf, setTitle } from "../dom";
 import { ICON, appleCost, escapeHtml, foeTokens, goalHtml, laurelCost } from "../format";
-import { texHtml } from "../tex";
+import { formulaHtml, texHtml } from "../tex";
 import { hint } from "../keys";
 import { type View, glyphed, line, section } from "../kit";
 import { type DemoDeck, abilities, createDemos, gateFull, gateShort } from "./abilities";
@@ -27,7 +27,7 @@ function tierHtml(ladder: readonly TierSpec[], tier: number): string {
   if (!goal) return ICON.check;
   const perk = goal.perk ? `${ICON.perk}<span class="perk-name">${PERKS[goal.perk].name}</span>` : "";
   const prize = [goal.laurels > 0 ? laurelCost(goal.laurels) : "", goal.apples > 0 ? appleCost(goal.apples) : "", perk].filter(Boolean).join(" ");
-  return `Score ≥ <span class="label strong">${texHtml(goalHtml(goal.goal))}</span>${prize ? ` <span class="prize">→ ${prize}</span>` : ""}`;
+  return `Score ≥ <span class="label strong">${formulaHtml(goalHtml(goal.goal))}</span>${prize ? ` <span class="prize">→ ${prize}</span>` : ""}`;
 }
 
 /** Shows an extra opponent with its rule sign, name, and hover rule text. */

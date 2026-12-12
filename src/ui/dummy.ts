@@ -3,6 +3,7 @@ import type { DummyAction, DummyMenu } from "../game/dummy";
 import type { Game } from "./contract";
 import { h, setClass, setShown } from "./dom";
 import { glyphSvg } from "./format";
+import { texHtml } from "./tex";
 
 const SHORT_FIT = 0.7;
 const TALL = 3;
@@ -37,8 +38,8 @@ function moveTo(el: HTMLElement, x: number, y: number): void {
 }
 
 function fit(el: HTMLElement, term: readonly [string, string], prefix: string, space: number): number {
-  el.innerHTML = prefix + term[0];
-  if (term[1] !== term[0] && (el.offsetWidth * SHORT_FIT > space || tower(term[0]) > TALL)) el.innerHTML = prefix + term[1];
+  el.innerHTML = prefix + texHtml(term[0]);
+  if (term[1] !== term[0] && (el.offsetWidth * SHORT_FIT > space || tower(term[0]) > TALL)) el.innerHTML = prefix + texHtml(term[1]);
   const w = el.offsetWidth;
   return w > space ? Math.max(MIN_FIT, (0.98 * space) / w) : 1;
 }
