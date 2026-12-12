@@ -5,6 +5,7 @@ import { omegaPow, toHtml } from "../../math/ordinal";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setTextOf, setTitle } from "../dom";
 import { ICON, appleCost, escapeHtml, foeTokens, goalHtml, laurelCost } from "../format";
+import { texHtml } from "../tex";
 import { hint } from "../keys";
 import { type View, glyphed, line, section } from "../kit";
 import { type DemoDeck, abilities, createDemos, gateFull, gateShort } from "./abilities";
@@ -18,7 +19,7 @@ const wonTotalText = (won: number): string => `${won} / ${TOTAL_TIERS}`;
 
 function trimHtml(id: ClassId): string {
   const cls = CLASSES[id];
-  return `<span class="cls" title="Size limit: hydras above this are trimmed to the largest below it in this base">${ICON.limit}below ${toHtml(omegaPow(cls.bound))}, base ${cls.base}</span>`;
+  return `<span class="cls" title="Size limit: hydras above this are trimmed to the largest below it in this base">${ICON.limit}below ${texHtml(toHtml(omegaPow(cls.bound)))}, base ${cls.base}</span>`;
 }
 
 function tierHtml(ladder: readonly TierSpec[], tier: number): string {
@@ -26,7 +27,7 @@ function tierHtml(ladder: readonly TierSpec[], tier: number): string {
   if (!goal) return ICON.check;
   const perk = goal.perk ? `${ICON.perk}<span class="perk-name">${PERKS[goal.perk].name}</span>` : "";
   const prize = [goal.laurels > 0 ? laurelCost(goal.laurels) : "", goal.apples > 0 ? appleCost(goal.apples) : "", perk].filter(Boolean).join(" ");
-  return `Score ≥ <span class="label strong">${goalHtml(goal.goal)}</span>${prize ? ` <span class="prize">→ ${prize}</span>` : ""}`;
+  return `Score ≥ <span class="label strong">${texHtml(goalHtml(goal.goal))}</span>${prize ? ` <span class="prize">→ ${prize}</span>` : ""}`;
 }
 
 /** Shows an extra opponent with its rule sign, name, and hover rule text. */

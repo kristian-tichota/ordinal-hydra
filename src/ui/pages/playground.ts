@@ -3,6 +3,7 @@ import type { State } from "../../game/state";
 import type { Box, Game } from "../contract";
 import { button, h, put, setClass, setHtml, setShown, setText } from "../dom";
 import { glyphSvg } from "../format";
+import { texHtml } from "../tex";
 import { line, section } from "../kit";
 import { type Page, TAB, type Tabs } from "../tabs";
 
@@ -117,12 +118,12 @@ export function playgroundPage(game: Game, tabs: Tabs, viewport: () => Box): Pag
     if (!spot) return setShown(card, false);
     setShown(card, true);
     setHtml(name, `<span class="num">${NUMERALS[i]}</span>${m.name}`);
-    setHtml(ord, `<span>${m.ord}</span>`);
-    setHtml(alias, m.alias);
+    setHtml(ord, `<span>${texHtml(m.ord)}</span>`);
+    setHtml(alias, texHtml(m.alias));
     setShown(alias, m.alias !== "");
     setHtml(fast, m.fast);
     setHtml(steady, m.steady);
-    setHtml(same, m.same ? `catches up ${m.same}` : "");
+    setHtml(same, m.same ? `catches up ${m.same.replace(/ (.*)$/, (_, x: string) => ` ${texHtml(x)}`)}` : "");
     setShown(same, m.same !== "");
     const tall = card.getBoundingClientRect().height;
     const v = viewport();

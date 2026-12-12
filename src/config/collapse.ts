@@ -29,12 +29,12 @@ export const KEY_ALEPHS = { dark: 3, nine: 10 } as const;
 
 export const ALEPH_UPGRADES: readonly { cost: number; text: string; locked?: boolean; sluggish?: number }[] = [
   { cost: 1, text: "Manifolds boost Tier 2" },
-  { cost: 2, text: "Successor ×√Maximize, Maximize ×√Successor" },
+  { cost: 2, text: "Successor $\\times\\sqrt{\\text{Maximize}}$, Maximize $\\times\\sqrt{\\text{Successor}}$" },
   { cost: 4, text: "Dark Upgrades" },
-  { cost: 8, text: "Tier 1 and 2 ×log₁₀ log₁₀(OP + 1e10)" },
+  { cost: 8, text: "Tier 1 and 2 $\\times\\log_{10}\\log_{10}(\\text{OP} + 10^{10})$" },
   { cost: 16, text: "ℵ₂ boosts Incrementy" },
   { cost: 256, text: "ℵ₁ boosts the Dynamic Factor cap" },
-  { cost: 65536, text: "ℵ₁ multiplier ×³²√(ℵω + 1)" },
+  { cost: 65536, text: "ℵ₁ multiplier $\\times\\sqrt[\\scriptstyle 32]{\\aleph_\\omega + 1}$" },
   { cost: 2 ** 32, text: "3% of the best Collapse per second" },
   { cost: 2 ** 64, text: "Keep 10% of Factor Boosts on Collapse", sluggish: 1.5 },
   { cost: 2 ** 128, text: "Challenge 9", sluggish: 1.5 },
@@ -42,9 +42,9 @@ export const ALEPH_UPGRADES: readonly { cost: number; text: string; locked?: boo
 
 export const SLUGGISH_TEXT: readonly string[] = [
   "Pending OP flows in at 1% per second",
-  "Uncompleted Challenges give ^0.25 rewards",
+  "Uncompleted Challenge rewards ^0.25",
   "+15 OP/s · Markup at 100 · bulk Challenge completion",
-  "Tier 3 automation · Booster boost ≥ 10 + 9√B",
+  "Tier 3 automation · Booster boost $\\geq 10 + 9\\sqrt{B}$",
   "Distribute All · Tier 3 upgrades",
   "Keep Incrementy upgrades, Dark Upgrades, Manifolds, and Dark Manifolds on Collapse · Max All, Booster, and Collapse autobuyers · auto-complete · Markup at 10 · endless Challenge 8 · Booster upgrades in Challenge 6 · 4 more Booster and 2 more Aleph upgrades",
 ];

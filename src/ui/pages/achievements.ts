@@ -6,27 +6,14 @@ import { termHtml } from "../../math/buchholz";
 import { VERSE_LEVEL_TERMS } from "../../math/psi";
 import { button, h, put, setClass, setHtml, setHtmlOf, setShown, setText } from "../dom";
 import { boldHtml, ordinalHtml, prose } from "../format";
+import { texHtml } from "../tex";
 import { type View, faint, line, section } from "../kit";
 
 const ACHIEVEMENT_TOTAL = ACHIEVEMENT_ROWS.reduce((n, row) => n + row.items.length, 0);
-const EXPONENT = /^(\([^()]*\)|[^\s()^·<]+(?:<sup>.*?<\/sup>)?)/;
-
-/** Renders an achievement tip with short numbers and right-nested exponents raised. */
-function tipHtml(tip: string): string {
-  let html = prose(tip);
-  for (let at = html.lastIndexOf("^"); at >= 0; at = html.lastIndexOf("^")) {
-    const m = EXPONENT.exec(html.slice(at + 1));
-    if (!m) break;
-    const exp = m[1].startsWith("(") ? m[1].slice(1, -1) : m[1];
-    html = `${html.slice(0, at)}<sup>${exp}</sup>${html.slice(at + 1 + m[1].length)}`;
-  }
-  return html;
-}
-
 /** Names the mark past the main Ordinal Level table, or a dash at the last level. */
 function beyondHtml(level: number): string {
   const t = VERSE_LEVEL_TERMS[level - VERSE.levels[0]];
-  return t ? termHtml(t) : "—";
+  return t ? texHtml(termHtml(t)) : "—";
 }
 
 export const achievementCountText = (n: number): string => `${n} / ${ACHIEVEMENT_TOTAL}`;
@@ -53,7 +40,7 @@ export function achievementsView(): View {
   let hovered = false;
   const show = (name: string, tip: string): void => {
     detailName.textContent = name;
-    setHtml(detailTip, ` · ${tipHtml(tip)}`);
+    setHtml(detailTip, ` · ${prose(tip)}`);
   };
   const pick = (name: string, tip: string): void => {
     hovered = true;
@@ -95,7 +82,7 @@ export function achievementsView(): View {
     nextOrd = x;
     nextBase = b;
     nextLevel = level;
-    setHtml(next.value, `<b>${level ? beyondHtml(level) : ordinalHtml(x, b)}</b>`);
+    setHtml(next.value, `<b>${level ? beyondHtml(level) : texHtml(ordinalHtml(x, b))}</b>`);
   };
 
   const updateRows = (s: State): void => {

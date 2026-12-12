@@ -5,6 +5,7 @@ import { bigText, log10Of, mantissaText, numText, shownExponent } from "../math/
 import { fromInt, parseOrd, toHtml } from "../math/ordinal";
 import { BHO, psiHtml } from "../math/psi";
 import { RESET, type Reset } from "../game/tree";
+import { mathText } from "./tex";
 
 /** Names of the resets, by depth. */
 export const RESET_NAME: Record<Reset, string> = { [RESET.shift]: "Factor Shift", [RESET.boost]: "Factor Boost", [RESET.collapse]: "Collapse", [RESET.verse]: "Incrementyverse ordinal" };
@@ -112,19 +113,15 @@ export const escapeHtml = (text: string): string => text.replace(/&/g, "&amp;").
 
 /** Escapes plain message text and raises its caret exponents. */
 export const messageHtml = (text: string): string => escapeHtml(text).replace(/×10\^(-?\d+)/g, "×10<sup>$1</sup>");
-const E_NUMBER = /\b\d+(?:\.\d+)?e\d+\b/g;
 const challengeRef = (c: string): string => `<span class="chal-ref">${challengeSvg(Number(c))}${c}</span>`;
+const plainProse = (text: string): string => escapeHtml(keepFormulas(text)).replace(/ · /g, "\u00a0· ").replace(/ → /g, "\u00a0→\u00a0");
+const plainChallenge = (text: string): string =>
+  escapeHtml(keepFormulas(text))
+    .replace(/Challenges (\d)–(\d)/g, (_, a: string, b: string) => `${challengeRef(a)}–${challengeRef(b)}`)
+    .replace(/Challenge (\d)/g, (_, c: string) => challengeRef(c));
 
-const OMEGA_POWER = /ω\^\(([^()]*)\)/g;
-
-/** Escapes text for html and formats its e-notation numbers and ω exponents. */
-export function prose(text: string): string {
-  return escapeHtml(keepFormulas(text))
-    .replace(E_NUMBER, (m) => shortHtml(Number(m)))
-    .replace(OMEGA_POWER, "ω<sup>$1</sup>")
-    .replace(/ · /g, "\u00a0· ")
-    .replace(/ → /g, "\u00a0→\u00a0");
-}
+/** Escapes text for html and typesets its math in TeX. */
+export const prose = (text: string): string => mathText(text, plainProse, shortHtml);
 
 /** Joins the words inside parentheses with no-break spaces. */
 function keepFormulas(text: string): string {
@@ -138,14 +135,8 @@ function keepFormulas(text: string): string {
   return out;
 }
 
-/** Renders Challenge text with short numbers, ω exponents, and Challenges as glyphs. */
-export function challengeProse(text: string): string {
-  return escapeHtml(keepFormulas(text))
-    .replace(E_NUMBER, (m) => shortHtml(Number(m)))
-    .replace(OMEGA_POWER, "ω<sup>$1</sup>")
-    .replace(/Challenges (\d)–(\d)/g, (_, a: string, b: string) => `${challengeRef(a)}–${challengeRef(b)}`)
-    .replace(/Challenge (\d)/g, (_, c: string) => challengeRef(c));
-}
+/** Renders Challenge text with its math in TeX and Challenges as glyphs. */
+export const challengeProse = (text: string): string => mathText(text, plainChallenge, shortHtml);
 
 /** Formats seconds as a short duration with one unit. */
 export function duration(sec: number): string {

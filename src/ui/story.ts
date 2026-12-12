@@ -1,6 +1,6 @@
-import "katex/dist/katex.min.css";
 import { sound } from "../audio/sound";
-import { type Aim, story, STORY_LOOK, type StoryEntry, texHtml } from "../config/story";
+import { type Aim, story, STORY_LOOK, type StoryEntry } from "../config/story";
+import { texHtml } from "./tex";
 import type { State } from "../game/state";
 import { StoryWatch, opening, regrowthOf } from "../game/story";
 import { reducedMotion } from "../view/anim";

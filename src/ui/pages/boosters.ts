@@ -6,6 +6,7 @@ import { type Confirm, RUN_RESET } from "../confirm";
 import type { Game } from "../contract";
 import { bindTitle, button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText, setTextOf, setTitle } from "../dom";
 import { ICON, boosterCost, checkHtml, fmt, liveTimesHtml, psiOpHtml, shortHtml, shortText } from "../format";
+import { texHtml } from "../tex";
 import { hint } from "../keys";
 import { type Upgrade, type View, effectLine, glyphed, grid, line, setPicked, setUpgrade, upgrade } from "../kit";
 import { MET_HINT, boostStages, incrementyReady } from "../status";
@@ -27,7 +28,7 @@ function boostRowHtml(s: State): string {
   const met = boostStages(s);
   const next = boostStageCost(s, met);
   const done = met > 0 ? ` <span class="boost-met" title="${MET_HINT}">${checkHtml(met)}</span>` : "";
-  const cost = Number.isFinite(next) ? ` <span class="faint">≥ ${psiOpHtml(next)}</span>` : "";
+  const cost = Number.isFinite(next) ? ` <span class="faint">≥ ${texHtml(psiOpHtml(next))}</span>` : "";
   return `<b>${fmt(s.boosts)}</b>${done}${cost}`;
 }
 

@@ -1,0 +1,184 @@
+import katex from "katex";
+import "katex/dist/katex.min.css";
+
+const SYMBOL: Readonly<Record<string, string>> = {
+  ω: "\\omega ",
+  Ω: "\\Omega ",
+  ψ: "\\psi ",
+  ε: "\\varepsilon ",
+  Γ: "\\Gamma ",
+  φ: "\\varphi ",
+  ℵ: "\\aleph ",
+  "×": "\\times ",
+  "·": "\\cdot ",
+  "↑": "{\\uparrow}",
+  "≈": "\\approx ",
+  "≥": "\\geq ",
+  "≤": "\\leq ",
+  "…": "\\dots ",
+  "→": "\\to ",
+  "∞": "\\infty ",
+  "−": "-",
+  "%": "\\%",
+  ",": "{,}\\,",
+  ⁿ: "^{n}",
+};
+const WORDS: ReadonlySet<string> = new Set(["BHO", "max", "min", "log"]);
+const READABLE = /^(?:<\/?su[bp]>|[A-Za-z0-9 +\-=().,ωΩψεΓφℵ×·↑≈≥≤…∞−→])*$/u;
+const PART = /<(\/?)(sup|sub)>|[A-Za-z]{2,}|\d,(?=\d)|[ωΩψεΓφℵ×·↑≈≥≤…∞−→,]/gu;
+const memo = new Map<string, string>();
+
+function remember(key: string, out: string): string {
+  if (memo.size > 1024) memo.clear();
+  memo.set(key, out);
+  return out;
+}
+
+/** Renders TeX source inline, or returns null when KaTeX rejects it. */
+function render(src: string): string | null {
+  try {
+    return katex.renderToString(src, { throwOnError: true });
+  } catch {
+    return null;
+  }
+}
+
+/** Converts ordinal or number HTML to TeX source, or null when it holds other markup or words. */
+function sourceOf(html: string, floor: boolean): string | null {
+  if (!READABLE.test(html)) return null;
+  const script = floor ? "{\\scriptstyle " : "{";
+  let ok = true;
+  const src = html.replace(PART, (m, close: string | undefined, tag: string | undefined) => {
+    if (tag) return close ? "}" : (tag === "sup" ? "^" : "_") + script;
+    if (m.length === 2 && m[1] === ",") return `${m[0]}{,}`;
+    if (m.length > 1) {
+      if (!WORDS.has(m)) ok = false;
+      return `\\mathrm{${m}}`;
+    }
+    return SYMBOL[m]!;
+  });
+  return ok ? src : null;
+}
+
+/** Typesets ordinal or number HTML as TeX; unreadable HTML passes through unchanged. */
+export function texHtml(html: string, floor = true): string {
+  const key = `${floor ? 1 : 0}${html}`;
+  const known = memo.get(key);
+  if (known !== undefined) return known;
+  const src = sourceOf(html, floor);
+  return remember(key, (src !== null && render(src)) || html);
+}
+
+/** Typesets TeX source inline; KaTeX's error text replaces source it rejects. */
+export function tex(src: string): string {
+  const key = `$${src}`;
+  return memo.get(key) ?? remember(key, katex.renderToString(src, { throwOnError: false }));
+}
+
+const NUM = String.raw`\d+(?:,\d{3})*(?:\.\d+)?(?:e\d+)?`;
+const TOKEN = new RegExp(String.raw`${NUM}|[A-Za-z]+(?: [A-Za-z]+)*|\S`, "gu");
+const SCI = /e\d+$/;
+
+/** Converts caret notation such as `ω^(ω^2·2)` or `0.5ⁿ` to TeX source, writing e-notation through num. */
+function caretTex(text: string, num: (x: number) => string): string {
+  const toks = text.match(TOKEN) ?? [];
+  let i = 0;
+  const word = (t: string): string => {
+    if (/^\d/.test(t)) return SCI.test(t) ? (sourceOf(num(Number(t.replace(/,/g, ""))), true) ?? t) : t.replace(/,/g, "{,}");
+    if (/^[A-Za-z]$/.test(t)) return t;
+    if (/^[A-Za-z]/.test(t)) return WORDS.has(t) && t !== "BHO" ? `\\${t}` : `\\text{${t}}`;
+    return SYMBOL[t] ?? t;
+  };
+  const group = (): string => {
+    i++;
+    const inner = seq(")");
+    i++;
+    return inner;
+  };
+  const power = (): string => {
+    if (toks[i] === "(") return `^{\\scriptstyle ${group()}}`;
+    let base = toks[i] === undefined ? "" : word(toks[i++]!);
+    if (toks[i] === "^") {
+      i++;
+      base += power();
+    }
+    return `^{\\scriptstyle ${base}}`;
+  };
+  const seq = (end?: string): string => {
+    let out = "";
+    while (i < toks.length && toks[i] !== end) {
+      const t = toks[i]!;
+      if (t === "^") {
+        i++;
+        out += power();
+      } else if (t === "(") out += `(${group()})`;
+      else {
+        i++;
+        out += word(t);
+      }
+    }
+    return out;
+  };
+  return seq();
+}
+
+const OPS: Readonly<Record<string, string>> = { "×": "\\times ", "+": "+", "−": "-" };
+const AUTO = new RegExp(
+  [
+    String.raw`(?<![\p{L}\d])(?<ord>[ωψΩε](?:[\p{L}\d^()·+]*[\p{L}\d)])?)`,
+    String.raw`(?<base>[^\s$]+) ?\^(?<exp>${NUM}|\([^()]*\))`,
+    String.raw`(?<sbase>[^\s$⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ]+)(?<sup>[⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ]+)`,
+    String.raw`(?<![\p{L}\d)])(?<op>[×+−])(?<arg>${NUM}%?(?:/s)?|\([^()]*\))`,
+    String.raw`(?<![\p{L}\d.])(?<sci>\d+(?:\.\d+)?e\d+)(?![\p{L}\d])`,
+  ].join("|"),
+  "gu",
+);
+const TAIL = /^[,.;:!?]+/;
+const SUPERS = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+const depth = (s: string): number => (s.match(/\(/g)?.length ?? 0) - (s.match(/\)/g)?.length ?? 0);
+
+/** Typesets the math in plain text (multipliers, signed amounts, powers, ordinals, e-notation) and formats the rest through plain. */
+function autoMath(text: string, plain: (part: string) => string, num: (x: number) => string): string {
+  let out = "";
+  let at = 0;
+  for (const m of text.matchAll(AUTO)) {
+    const g = m.groups!;
+    let lead = "";
+    let src: string;
+    let end = m.index + m[0].length;
+    if (g["exp"] !== undefined) {
+      lead = plain(g["base"]!);
+      src = `{}^{${caretTex(g["exp"].replace(/^\((.*)\)$/, "$1"), num)}}`;
+    } else if (g["sup"] !== undefined) {
+      lead = plain(g["sbase"]!);
+      src = `{}^{${[...g["sup"]].map((c) => (c === "ⁿ" ? "n" : String(SUPERS.indexOf(c)))).join("")}}`;
+    } else if (g["op"] !== undefined) {
+      const arg = g["arg"]!.replace(/\/s$/, "");
+      src = `${OPS[g["op"]]}${caretTex(arg, num)}${g["arg"]!.endsWith("/s") ? "/\\mathrm{s}" : ""}`;
+    } else if (g["ord"] !== undefined) {
+      let ord = g["ord"];
+      while (depth(ord) < 0) {
+        ord = ord.slice(0, -1);
+        end--;
+      }
+      src = caretTex(ord, num);
+    } else src = sourceOf(num(Number(g["sci"])), true) ?? g["sci"]!;
+    const tail = TAIL.exec(text.slice(end))?.[0] ?? "";
+    out += `${plain(text.slice(at, m.index))}<span class="tx-g">${lead}${tex(src)}${tail}</span>`;
+    at = end + tail.length;
+  }
+  return out + plain(text.slice(at));
+}
+
+const INLINE = /\$([^$]+)\$([,.;:!?)]*)/g;
+
+/** Renders `$…$` spans as TeX, finds the other math in the text, and formats the rest through plain. */
+export function mathText(text: string, plain: (part: string) => string, num: (x: number) => string): string {
+  let out = "";
+  let at = 0;
+  for (const m of text.matchAll(INLINE)) {
+    out += `${autoMath(text.slice(at, m.index), plain, num)}<span class="tx-g">${tex(m[1]!)}${m[2]}</span>`;
+    at = m.index + m[0].length;
+  }
+  return out + autoMath(text.slice(at), plain, num);
+}
