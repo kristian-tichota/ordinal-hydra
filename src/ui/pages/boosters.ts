@@ -28,7 +28,7 @@ function boostRowHtml(s: State): string {
   const met = boostStages(s);
   const next = boostStageCost(s, met);
   const done = met > 0 ? ` <span class="boost-met" title="${MET_HINT}">${checkHtml(met)}</span>` : "";
-  const cost = Number.isFinite(next) ? ` <span class="faint">≥ ${texHtml(psiOpHtml(next))}</span>` : "";
+  const cost = Number.isFinite(next) ? ` <span class="faint">${texHtml(`≥ ${psiOpHtml(next)}`)}</span>` : "";
   return `<b>${fmt(s.boosts)}</b>${done}${cost}`;
 }
 

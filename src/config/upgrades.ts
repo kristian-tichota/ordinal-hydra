@@ -7,7 +7,7 @@ export const INCREMENTY_UPGRADES: readonly { cost: number; text: string; repeat?
   { cost: 1e9, text: "Incrementy multiplier ×1.2", repeat: true },
   { cost: 5e15, text: "Manifold effect ×3 · Tier 2 +5e8/s" },
   { cost: 2e22, text: "Manifold effect ×1.26" },
-  { cost: 4e23, text: "Manifold scaling 3 → 2" },
+  { cost: 4e23, text: "Manifold scaling $3 \\to 2$" },
   { cost: 1e19, text: "Dynamic Factor rises ×100" },
   { cost: 1e25, text: "Dynamic Factor cap boosts Incrementy" },
   { cost: 1e27, text: "Markup OP ×2 · Tier 2 +1e15/s" },
@@ -66,7 +66,7 @@ export const CHALLENGES: readonly { rule: string; reward: string }[] = [
   },
   { rule: "Challenges 1–6 at once · Challenge 6 completions multiply Markup OP", reward: "Factor 7" },
   {
-    rule: "Challenge 6 without its drop · Booster upgrades refunded except autobuyers · right-column upgrades can be bought · rising decrementy divides Tier 1 · no Challenge rewards · Challenge 7 completions multiply OP · ordinal ≤ ω^(ω3)",
+    rule: "Challenge 6 without its drop · Booster upgrades refunded except autobuyers · right-column upgrades can be bought · rising decrementy divides Tier 1 · no Challenge rewards · Challenge 7 completions multiply OP · ordinal $\\leq \\omega^{\\omega 3}$",
     reward: "Dynamic Factor cap",
   },
 ];

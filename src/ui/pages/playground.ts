@@ -7,7 +7,7 @@ import { texHtml } from "../tex";
 import { line, section } from "../kit";
 import { type Page, TAB, type Tabs } from "../tabs";
 
-const TAME = "Regrowth 0 or 1: count ≤ start counter + root necks";
+const TAME = "Regrowth 0 or 1: $\\text{count} \\leq \\text{start counter} + \\text{root necks}$";
 const CARD_GAP = 28;
 const CARD_W = 300;
 const EDGE = 8;
@@ -106,7 +106,9 @@ export function playgroundPage(game: Game, tabs: Tabs, viewport: () => Box): Pag
   const fast = rule(rules, "Regrowth = counter");
   const steady = rule(rules, "Constant regrowth");
   const same = rules.appendChild(h("div", "faint plaque-same"));
-  put(card, title, alias, rules, h("div", "faint plaque-tame", TAME));
+  const tame = h("div", "faint plaque-tame");
+  tame.innerHTML = prose(TAME);
+  put(card, title, alias, rules, tame);
 
   let seen = -1;
   const reachedAt = (s: State, m: MilestoneSpec): boolean => s.playground.milestones.includes(m.id);

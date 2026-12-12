@@ -111,7 +111,7 @@ function foes(game: Game, root: HTMLElement, demos: DemoDeck): (s: State, open: 
       setClass(duel, "primary", !locked);
       setClass(duel, "locked-btn", locked);
       const label = locked ? gateShort(gate) : rest > 0 ? restText(rest) : "Duel";
-      if (duel.textContent !== label) duel.textContent = label;
+      setHtml(duel, label);
       const tip = locked ? gateFull(gate) : rest > 0 ? "Cooldown" : last === spec.id ? hint("duel") : "";
       setTitle(duel, tip);
       setOff(duel, dueling || rest > 0 || !open || locked);

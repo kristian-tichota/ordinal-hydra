@@ -122,15 +122,16 @@ function caretTex(text: string, num: (x: number) => string): string {
   return seq();
 }
 
-const OPS: Readonly<Record<string, string>> = { "×": "\\times ", "+": "+", "−": "-" };
+const OPS: Readonly<Record<string, string>> = { "×": "\\times ", "÷": "\\div ", "+": "+", "−": "-" };
 const AUTO = new RegExp(
   [
     String.raw`(?<![\p{L}\d])(?<aleph>ℵ[₀-₉ω]?)`,
     String.raw`(?<![\p{L}\d])(?<ord>[ωψΩε](?:[\p{L}\d^()·+]*[\p{L}\d)])?)`,
     String.raw`(?<base>[^\s$]+) ?\^(?<exp>${NUM}|\([^()]*\))`,
     String.raw`(?<sbase>[^\s$⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ]+)(?<sup>[⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ]+)`,
-    String.raw`(?<![\p{L}\d)])(?<op>[×+−])(?<arg>${NUM}%?(?:/s)?|\([^()]*\))`,
-    String.raw`(?<![\p{L}\d.])(?<sci>\d+(?:\.\d+)?e\d+)(?![\p{L}\d])`,
+    String.raw`(?<![\p{L}\d)])(?<op>[×÷+−])(?<arg>${NUM}%?(?:/s)?|\([^()]*\))`,
+    String.raw`(?<frac>[½⅓⅔¼¾])`,
+    String.raw`(?<![\p{L}\d.])(?<sci>\d+(?:\.\d+)?e\d+)(?<per>/s)?(?![\p{L}\d])`,
     String.raw`(?<![\p{L}\d.,])(?<rate>${NUM})(?<unit>%|/s)(?![\p{L}\d])`,
   ].join("|"),
   "gu",
@@ -138,6 +139,7 @@ const AUTO = new RegExp(
 const TAIL = /^[,.;:!?]+/;
 const SUPERS = "⁰¹²³⁴⁵⁶⁷⁸⁹";
 const SUBS = "₀₁₂₃₄₅₆₇₈₉";
+const FRACS: Readonly<Record<string, string>> = { "½": "\\tfrac{1}{2}", "⅓": "\\tfrac{1}{3}", "⅔": "\\tfrac{2}{3}", "¼": "\\tfrac{1}{4}", "¾": "\\tfrac{3}{4}" };
 const depth = (s: string): number => (s.match(/\(/g)?.length ?? 0) - (s.match(/\)/g)?.length ?? 0);
 
 /** Typesets math found in plain text and formats the rest through plain. */
@@ -155,6 +157,8 @@ function autoMath(text: string, plain: (part: string) => string, num: (x: number
     } else if (g["sup"] !== undefined) {
       lead = plain(g["sbase"]!);
       src = `{}^{${[...g["sup"]].map((c) => (c === "ⁿ" ? "n" : String(SUPERS.indexOf(c)))).join("")}}`;
+    } else if (g["frac"] !== undefined) {
+      src = FRACS[g["frac"]]!;
     } else if (g["aleph"] !== undefined) {
       const sub = g["aleph"].slice(1);
       src = `\\aleph${sub ? `_{${sub === "ω" ? "\\omega" : SUBS.indexOf(sub)}}` : ""}`;
@@ -173,11 +177,11 @@ function autoMath(text: string, plain: (part: string) => string, num: (x: number
     } else {
       const shown = num(Number(g["sci"]));
       if (!shown.includes("<")) {
-        out += plain(text.slice(at, m.index)) + plain(shown);
+        out += plain(text.slice(at, m.index)) + plain(shown + (g["per"] ?? ""));
         at = end;
         continue;
       }
-      src = sourceOf(shown, true) ?? g["sci"]!;
+      src = `${sourceOf(shown, true) ?? g["sci"]!}${g["per"] ? "/\\mathrm{s}" : ""}`;
     }
     const tail = TAIL.exec(text.slice(end))?.[0] ?? "";
     out += `${plain(text.slice(at, m.index))}<span class="tx-g">${lead}${tex(src)}${tail}</span>`;
@@ -199,7 +203,7 @@ export function mathText(text: string, plain: (part: string) => string, num: (x:
   return out + autoMath(text.slice(at), plain, num);
 }
 
-const FORMULA = /[A-Za-zωΩψεΓφ↑]/;
+const FORMULA = /[A-Za-zωΩψεΓφ]/;
 
 /** Typesets HTML holding a formula as TeX; plain amounts pass through unchanged. */
 export function formulaHtml(html: string): string {
