@@ -235,6 +235,13 @@ describe("Puzzles", () => {
     s.collapse.unlocked = true;
     expect(puzzleOpen(s, PUZZLES.find((p) => p.id === "most-1")!)).toBe(true);
     expect(shown()).toContain("portal-1");
+    expect(shown()).not.toContain("tools-1");
+    expect(shown()).not.toContain("crown-1");
+    s.puzzles.push("tools-1");
+    expect(shown()).toContain("tools-1");
+    s.puzzles.pop();
+    s.playground.milestones.push("bho");
+    expect(shown()).toContain("tools-1");
     expect(shown()).toContain("crown-1");
     expect(puzzleOpen(s, PUZZLES.find((p) => p.id === "least-z")!)).toBe(false);
     expect(puzzleOpen(s, PUZZLES.find((p) => p.id === "crown-1")!)).toBe(false);

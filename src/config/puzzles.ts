@@ -42,6 +42,8 @@ export const lemmasOf = (p: PuzzleSpec): number => LEMMAS_BY_COLUMN[Math.min(LEM
 export const LOOSE_SHOWN = 6;
 
 const PSI: Gate = { psi: true };
+/** Puzzles with 2-head hats wait until the main hydra has reached the BHO. */
+const BHO: Gate = { psi: true, bho: true };
 
 /** Every puzzle, ordered by map column, then row. */
 export const PUZZLES: readonly PuzzleSpec[] = [
@@ -60,9 +62,9 @@ export const PUZZLES: readonly PuzzleSpec[] = [
   { id: "contest-b", kind: "contest", hydra: "0(10)0(1(0))", n0: 1, goal: "exact", count: 4, cuts: 5, seat: "first", gate: PSI, after: ["contest-c", "most-1"], at: [4, 2] },
   { id: "arms-f", kind: "arms", hydra: "0(10(0))", n0: 3, goal: "least", count: 9, cuts: 10, brand: 1, note: 1, gate: PSI, after: ["arms-e", "most-1"], at: [4, 3] },
   { id: "portal-1", kind: "least", hydra: "0<(0(00))0>(1)0(0)", n0: 1, goal: "least", count: 10, cuts: 10, gate: PSI, after: ["least-z"], at: [5, 0.5] },
-  { id: "tools-1", kind: "arms", hydra: "0(1(2))0(0)0(0)", n0: 1, goal: "exact", count: 8, cuts: 12, drain: 1, brand: 1, gate: PSI, after: ["least-z", "arms-f"], at: [5, 2] },
+  { id: "tools-1", kind: "arms", hydra: "0(1(2))0(0)0(0)", n0: 1, goal: "exact", count: 8, cuts: 12, drain: 1, brand: 1, gate: BHO, after: ["least-z", "arms-f"], at: [5, 2] },
   { id: "freeze-1", kind: "shape", hydra: "0(1)0(00)00", n0: 1, goal: "shape", count: 0, target: "0(0(0))0(0(0))0(00)0", cuts: 8, brand: 1, freeze: 1, gate: PSI, after: ["arms-f"], at: [5, 3] },
-  { id: "shape-1", kind: "shape", hydra: "0<(0(1)0)0(2>)0", n0: 1, goal: "shape", count: 0, target: "0(2(0)2(0)1(0))", cuts: 8, drain: 1, gate: PSI, after: ["portal-1", "tools-1"], at: [6, 0.5] },
-  { id: "dual-1", kind: "least", hydra: "0(2(0))0(0)", hydra2: "0(0)", n0: 2, goal: "least", count: 4, cuts: 10, gate: PSI, after: ["tools-1", "freeze-1"], at: [6, 2.5] },
-  { id: "crown-1", kind: "shape", hydra: "0(2>)0(0)", hydra2: "0<(20(0))0(0)", n0: 2, goal: "shape", count: 0, target: "0(2(1)1(1))", target2: "", cuts: 10, drain: 1, brand: 1, gate: PSI, after: ["shape-1", "dual-1"], at: [7, 1.5] },
+  { id: "shape-1", kind: "shape", hydra: "0<(0(1)0)0(2>)0", n0: 1, goal: "shape", count: 0, target: "0(2(0)2(0)1(0))", cuts: 8, drain: 1, gate: BHO, after: ["portal-1", "tools-1"], at: [6, 0.5] },
+  { id: "dual-1", kind: "least", hydra: "0(2(0))0(0)", hydra2: "0(0)", n0: 2, goal: "least", count: 4, cuts: 10, gate: BHO, after: ["tools-1", "freeze-1"], at: [6, 2.5] },
+  { id: "crown-1", kind: "shape", hydra: "0(2>)0(0)", hydra2: "0<(20(0))0(0)", n0: 2, goal: "shape", count: 0, target: "0(2(1)1(1))", target2: "", cuts: 10, drain: 1, brand: 1, gate: BHO, after: ["shape-1", "dual-1"], at: [7, 1.5] },
 ];

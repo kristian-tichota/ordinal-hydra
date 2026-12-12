@@ -13,6 +13,7 @@ Feature: Puzzles
     Then puzzles stand on a left-to-right map in the Puzzles tab with a dedicated tab icon
     And a puzzle shows once its main-game gate is met and its prerequisites show, and opens once its prerequisites are solved
     And plain contests stay in the pre-collapse lane, while crowned and late-game puzzles wait for the ψ scale
+    And puzzles with 2-head hats wait until the main hydra has reached the BHO, while solved puzzles stay shown
 
   Scenario: Pieces
     When a puzzle is solved for the first time
