@@ -1,6 +1,6 @@
 import "katex/dist/katex.min.css";
 import { sound } from "../audio/sound";
-import { type Aim, story, STORY_LOOK, type StoryEntry } from "../config/story";
+import { type Aim, story, STORY_LOOK, type StoryEntry, texHtml } from "../config/story";
 import type { State } from "../game/state";
 import { StoryWatch, opening, regrowthOf } from "../game/story";
 import { reducedMotion } from "../view/anim";
@@ -451,7 +451,7 @@ export class StoryPlayer {
     setShown(this.ordEl, showOrd);
     if (showOrd) {
       const html = this.stage.ordinalHtml();
-      setHtml(this.ordEl, html);
+      setHtml(this.ordEl, texHtml(html));
       if (!this.ordShown) replay(this.ordEl, "intro");
       else if (html !== this.lastOrd) replay(this.ordEl, "tick");
       this.lastOrd = html;
@@ -468,7 +468,7 @@ export class StoryPlayer {
     this.counterShown = showCounter;
     setShown(this.countEl, showCount);
     if (showCount) {
-      setHtml(this.countEl, `→ ${count}`);
+      setHtml(this.countEl, `→ ${texHtml(count)}`);
       if (!this.countShown) replay(this.countEl, "intro");
     }
     this.countShown = showCount;
