@@ -3950,6 +3950,10 @@ kbd {
   animation: story-sweep 1s linear both;
 }
 
+.tx-g {
+  white-space: nowrap;
+}
+
 .story-text .tx-d {
   display: block;
   width: fit-content;

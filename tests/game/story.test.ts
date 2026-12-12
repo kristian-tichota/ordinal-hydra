@@ -56,6 +56,12 @@ describe("story manuscript", () => {
     expect(e!.lessons).toEqual([[4, 5]]);
   });
 
+  it("keeps punctuation after inline TeX and hyphenated counts on one line", () => {
+    const [e] = parseStory("## Glue\nwhen: collapse\n\nIs $\\Omega$, a 2-head hat.\n");
+    const html = (e!.beats[0] as { html: string }).html;
+    expect(html).toMatch(/^Is <span class="tx-g"><span class="tx-m">.*<\/span>,<\/span> a <span class="tx-g">2-head<\/span> hat\.$/);
+  });
+
   it("plays each tutorial segment alone from the scene where it begins", () => {
     const intro = story().find((e) => e.id === "intro")!;
     const parts = lessons(intro);

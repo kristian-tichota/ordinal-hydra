@@ -151,6 +151,16 @@ export class HydraView {
     return true;
   }
 
+  /** Writes the drawn label mini-hydra of a slot in screen pixels as base x, y, direction, and unit; false without one. */
+  hatFrame(slot: number, out: Float64Array): boolean {
+    if (slot < 0 || !this.heads.drawnHat(slot, out)) return false;
+    const c = this.camera;
+    out[0] = c.x + out[0] * c.scale;
+    out[1] = c.y + out[1] * c.scale;
+    out[3] *= c.scale;
+    return true;
+  }
+
   /** Returns the polar angle of the root neck that holds a tree node. */
   rootAngle(index: number): number {
     const { slotOf, parent, restX, restY } = this.slots;

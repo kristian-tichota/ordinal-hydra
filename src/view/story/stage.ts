@@ -39,6 +39,8 @@ const WALK_MERGE_S = 0.3;
 const SPOT_FADE_S = 0.35;
 const SPOT_GLIDE = 14;
 const SPOT_SHRINK = 2;
+/** Copied indexed nodes whose index the copy highlight can enclose. */
+const HAT_HULLS = 24;
 /** Bisection steps that find where the walk leaves the drawn head. */
 const WALK_BISECT = 24;
 const keyOf = (id: number): number => (Math.imul(id + 7, 0x9e3779b1) ^ 0x5bd1e995) | 0;
@@ -108,6 +110,8 @@ export class HydraScene {
   private readonly hullGlow: number[] = new Array(4 * (HULL_STEPS + 1)).fill(0);
   private readonly hullRing: number[] = new Array(4 * (HULL_STEPS + 1)).fill(0);
   private readonly hullGold: number[] = new Array(4 * (HULL_STEPS + 1)).fill(0);
+  private readonly hatHulls: number[][] = Array.from({ length: 2 * HAT_HULLS }, () => new Array(4 * (HULL_STEPS + 1)).fill(0));
+  private readonly hatOut = new Float64Array(4);
   private markLeaf: number | null = null;
   private markStage: HighlightStage = "all";
   private hoverHead = -1;
@@ -164,6 +168,9 @@ export class HydraScene {
   private shrinkNow = 1;
   /** Kid ids per node in drawn order, kept after an index cut. */
   private readonly drawn = new Map<number, number[]>();
+  /** Drawn place of each node among its siblings, and the source of each node an index cut copied. */
+  private readonly drawnAt = new Map<number, number>();
+  private fresh: ReadonlyMap<number, number> = new Map();
   private stable = false;
   /** Endless nesting that a mark cut past the drawn copies leaves. */
   private readonly nest: Nest;
@@ -624,6 +631,7 @@ export class HydraScene {
       for (let k = base + 1; k < buf.count; k++) if ((marked || k !== idx) && mark[buf.parent[k]]) mark[k] = 1;
       const fig = this.highlightFig;
       view.pose(fig);
+      let hats = 0;
       for (let k = base; k < buf.count; k++) {
         if (!mark[k]) continue;
         const s = view.slotOf(k);
@@ -643,6 +651,22 @@ export class HydraScene {
           this.strokeNeck(fig, view.slotScreenX(ps), view.slotScreenY(ps), x, y, k === base ? 10 : 12, blue, alpha);
         }
         if (sparse) continue;
+        const label = buf.kind[k]!;
+        if (k !== idx && label > 0 && hats < HAT_HULLS && view.hatFrame(s, this.hatOut)) {
+          const o = this.hatOut;
+          const fan = label > 1 ? SPROUT.splay / 2 : 0;
+          const along = o[3]! * SPROUT.stem * Math.cos(fan);
+          const cx = o[0]! + Math.sin(o[2]!) * along;
+          const cy = o[1]! - Math.cos(o[2]!) * along;
+          const cr = o[3]! * (SPROUT.stem * Math.sin(fan) + HEAD_RING * SPROUT.mini) + 3;
+          const glow = this.hatHulls[2 * hats]!;
+          const edge = this.hatHulls[2 * hats + 1]!;
+          hats++;
+          hull(under, glow, x, y, ring + 5, cx, cy, cr + 5).fill({ color: blue, alpha: dark ? 0.28 : 0.18 });
+          hull(under, edge, x, y, ring, cx, cy, cr).fill({ color: blue, alpha: dark ? 0.46 : 0.34 });
+          hull(over, edge, x, y, ring, cx, cy, cr).stroke({ color: blue, alpha: 0.9, width: 2.2 });
+          continue;
+        }
         under.circle(x, y, ring + 5).fill({ color: blue, alpha: dark ? 0.28 : 0.18 });
         under.circle(x, y, ring).fill({ color: blue, alpha: dark ? 0.46 : 0.34 });
         over.circle(x, y, ring).stroke({ color: blue, alpha: 0.9, width: 2.2 });
@@ -969,21 +993,28 @@ export class HydraScene {
     return true;
   }
 
-  /** Returns a node in drawing order: drawn kids keep their order, new kids follow. */
+  /** Returns a node in drawing order: drawn kids keep their order, new kids follow in the order of their sources. */
   private ordered(h: Hy): Hy {
     if (h.kids.length === 0) return h;
     const was = this.drawn.get(h.id);
     const rank = (k: Hy): number => {
       const at = was ? was.indexOf(k.id) : -1;
-      return at < 0 ? Infinity : at;
+      if (at >= 0) return at;
+      const src = this.fresh.get(k.id);
+      const from = src === undefined ? undefined : this.drawnAt.get(src);
+      return from === undefined ? Infinity : VIEW.maxNodes + from;
     };
     const kids = h.kids.map((k) => this.ordered(k)).sort((a, b) => rank(a) - rank(b) || 0);
     this.drawn.set(h.id, kids.map((k) => k.id));
+    for (let i = 0; i < kids.length; i++) this.drawnAt.set(kids[i]!.id, i);
     return kids.every((k, i) => k === h.kids[i]) ? h : { ...h, kids };
   }
 
   protected rebuild(): void {
-    if (!this.stable) this.drawn.clear();
+    if (!this.stable) {
+      this.drawn.clear();
+      this.drawnAt.clear();
+    }
     const root = this.stable ? this.ordered(this.hydra!) : this.hydra!;
     if (!this.stable) this.ordered(root);
     buildHydra(this.buf, root);
@@ -1021,6 +1052,7 @@ export class HydraScene {
     if (!hit.cut) this.n++;
     if (stacked && c?.spots) {
       this.stable = true;
+      this.fresh = c.fresh;
       this.spotSeen = this.tagSeen = false;
       this.spotA = 0;
       this.before = root;
