@@ -505,4 +505,4 @@ Just how far can that be?
 
 How much more can the hydra grow? Is there even a conceptual ceiling?
 
-You recall that the hydra follows a simple, computable rule. You sense a ceiling that no computable rule can pass. The name of this realm echoes in your mind.
+You recall that the hydra follows a computable rule...
