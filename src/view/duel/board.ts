@@ -9,6 +9,7 @@ import { type Ord, cmp, isSucc, isZero } from "../../math/ordinal";
 import { DUEL_COUNTER as PULSE, replayAnim } from "../anim";
 import { Plan } from "./plan";
 import { DuelStage } from "./stage";
+import { formulaHtml } from "../../ui/tex";
 
 const MARK_RISE = 62;
 const MARK_BAND = 70;
@@ -113,14 +114,14 @@ export class DuelBoard extends DuelStage {
 
   private setSum(html: string): void {
     this.sum = html;
-    this.ui.duel.total.innerHTML = `Score ${html}`;
+    this.ui.duel.total.innerHTML = `Score ${formulaHtml(html)}`;
     this.totalAnim = replayAnim(this.ui.duel.total, this.totalAnim, PULSE.tick, PULSE.tickMs);
   }
 
   protected write(html: string): void {
     const el = this.ui.duel.count;
     el.style.fontSize = "";
-    el.innerHTML = html;
+    el.innerHTML = html.replace(/^(Score )?([\s\S]*)$/, (_, lead: string | undefined, rest: string) => (lead ?? "") + formulaHtml(rest));
     const width = Math.max(el.offsetWidth, el.scrollWidth);
     if (width > this.room && this.room > 0) el.style.fontSize = `${(parseFloat(getComputedStyle(el).fontSize) * this.room) / width}px`;
     if (this.solo) this.fit();

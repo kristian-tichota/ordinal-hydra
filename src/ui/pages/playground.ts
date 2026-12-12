@@ -2,7 +2,7 @@ import { MILESTONES, type MilestoneSpec, NUMERALS, TOYS, TOY_GLYPHS } from "../.
 import type { State } from "../../game/state";
 import type { Box, Game } from "../contract";
 import { button, h, put, setClass, setHtml, setShown, setText } from "../dom";
-import { glyphSvg } from "../format";
+import { glyphSvg, prose } from "../format";
 import { texHtml } from "../tex";
 import { line, section } from "../kit";
 import { type Page, TAB, type Tabs } from "../tabs";
@@ -121,8 +121,8 @@ export function playgroundPage(game: Game, tabs: Tabs, viewport: () => Box): Pag
     setHtml(ord, `<span>${texHtml(m.ord)}</span>`);
     setHtml(alias, texHtml(m.alias));
     setShown(alias, m.alias !== "");
-    setHtml(fast, m.fast);
-    setHtml(steady, m.steady);
+    setHtml(fast, prose(m.fast));
+    setHtml(steady, prose(m.steady));
     setHtml(same, m.same ? `catches up ${m.same.replace(/ (.*)$/, (_, x: string) => ` ${texHtml(x)}`)}` : "");
     setShown(same, m.same !== "");
     const tall = card.getBoundingClientRect().height;
@@ -170,7 +170,7 @@ export function playgroundPage(game: Game, tabs: Tabs, viewport: () => Box): Pag
         const room = tight ? LABEL_W : Math.min(LABEL_W, neighbourGap(i) - LABEL_GAP);
         const width = `${Math.max(0, Math.round(room))}px`;
         if (b.style.maxWidth !== width) b.style.maxWidth = width;
-        setHtml(b, on ? `<b class="pg-ord">${m.ord}</b><span class="pg-name">${m.name}</span>` : "<b>?</b>");
+        setHtml(b, on ? `<b class="pg-ord">${texHtml(m.ord)}</b><span class="pg-name">${m.name}</span>` : "<b>?</b>");
         setClass(b, "reached", on);
         setClass(b, "picked", on && i === picked);
         b.disabled = !on;

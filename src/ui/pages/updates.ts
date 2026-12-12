@@ -1,5 +1,6 @@
 import { UPDATES } from "../../config";
-import { h, put } from "../dom";
+import { h } from "../dom";
+import { prose } from "../format";
 import { type View, section } from "../kit";
 
 /** Creates the Updates view: each released version with its date and notes. */
@@ -8,7 +9,8 @@ export function updatesView(): View {
   for (const u of UPDATES) {
     const sec = section(root, u.version);
     sec.value.textContent = u.date;
-    put(sec.box, put(h("ul"), ...u.notes.map((n) => h("li", "", n))));
+    const list = sec.box.appendChild(h("ul"));
+    for (const n of u.notes) list.appendChild(h("li")).innerHTML = prose(n);
   }
   return { root, update: () => undefined };
 }
