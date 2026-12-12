@@ -466,10 +466,11 @@ Something surprising happens at this point. Even tamed, following the slow-growi
 You recall that even simple untamed hydras without hats vastly surpassed Graham's number. And this one, even tamed, far surpasses all of them.
 
 ### Tamed two-head hat
+settled: yes
 [tutorial]
 [law 3]
 [highlight 1 all]
-But you wonder how it is possible that even when tamed it grows so fast. Here, we set $c = 3$. Let's see what happens
+But you wonder how it is possible that even when tamed it grows so fast. Here, we set $c = 3$. Let's see what happens.
 [wait cut mark]
 
 The hat lost 1 head and 3 copies stacked on top. Now we have 4 hats with 1 head each.
@@ -477,6 +478,7 @@ The hat lost 1 head and 3 copies stacked on top. Now we have 4 hats with 1 head 
 Each cut removes at most 1 head from a hat, and the number of hats themselves can grow. However, every time, the corresponding ordinal type of the hydra strictly decreases.
 
 ### Hats keep returning
+settled: yes
 [tutorial off]
 [ordinal off]
 Let's see where this process would lead.
@@ -485,9 +487,11 @@ Let's see where this process would lead.
 
 Every cut removed at most 1 hat, yet the hats went from 4 to 61. And this would continue still, for a very, very long time.
 
-A cut on a head with a hat copies everything above the first knot with a smaller hat, and the copies bring their own hats. Taming fixes how many copies grow, but not how large they are.
+A cut on a head with a hat copies everything above the first knot with a smaller hat, and the copies bring their own hats, so the number of hats can grow. Taming might fix how many copies grow, but not how large they get.
 
-After 100 cuts, this hydra would be 328 levels high, with 41,447 hats on 41,611 knots, and the hats would still be multiplying. It does turn plain in the end, and only then does taming slow it down.
+The taming rule is effectively powerless here. And there is no easy way to tame it further, unless you set the regrowth constant to 1 or 0 directly.
+
+After 100 cuts, this hydra would be 328 levels high, with 41,447 hats, and the hats would still be multiplying. It does lose all of its hats eventually, though. At the end, the hydra would be astonishingly tall.
 
 ### Same growth
 settled: yes
