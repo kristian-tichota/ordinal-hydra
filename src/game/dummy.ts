@@ -1,6 +1,6 @@
 import { DUMMY_CEILINGS, DUMMY_FIRST, DUMMY_LIMITS, DUMMY_START, LAWS, MILESTONES, OPPONENTS, PUZZLES } from "../config";
 import type { Regrowth } from "../math/battle";
-import { type B, cmp, norm, writtenHtml } from "../math/buchholz";
+import { type B, cmp, norm, writtenWithin } from "../math/buchholz";
 import { type Cut, type Hy, chainTo, cut, maxLabel, node, ordOf, parse, termOf } from "../math/cut";
 import { toHtml } from "../math/ordinal";
 import { gateMet } from "./arena";
@@ -93,6 +93,8 @@ const PUZZLE_CEILING = new Map(
 const CNF_TERMS = 4;
 const CNF_SHORT = 2;
 const PSI_SHORT = 3;
+const PSI_FULL_SUMMANDS = 48;
+const PSI_SHORT_SUMMANDS = 96;
 
 /** Returns the ordinal a dummy stands for in the game's notation, full and abbreviated: Cantor normal form when plain, else the normal form of its Buchholz value. */
 export function dummyTerm(root: Hy): readonly [string, string] {
@@ -101,7 +103,8 @@ export function dummyTerm(root: Hy): readonly [string, string] {
     return [toHtml(o, CNF_TERMS), toHtml(o, CNF_SHORT, CNF_SHORT)];
   }
   const b = termOf(root);
-  return [writtenHtml(b), writtenHtml(b, PSI_SHORT)];
+  const short = writtenWithin(b, PSI_SHORT_SUMMANDS, PSI_SHORT) ?? "ψ(…)";
+  return [writtenWithin(b, PSI_FULL_SUMMANDS) ?? short, short];
 }
 
 /** Whether the save has seen a hydra cut: a puzzle solved or an Arena tier won. */

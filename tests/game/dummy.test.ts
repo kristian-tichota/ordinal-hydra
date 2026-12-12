@@ -3,7 +3,7 @@ import { DUMMY_CEILINGS, DUMMY_LIMITS, DUMMY_START, LAWS, MILESTONES } from "../
 import { type DummyActions, type DummyKit, LAW_OPTIONS, actionsAt, dummyOpen, dummyTerm, fits, grow, kitOf, prune, relabel, sizeOf, strike, valueOf } from "../../src/game/dummy";
 import { fresh } from "../../src/game/state";
 import { big, termHtml } from "../../src/math/buchholz";
-import { type Hy, chainTo, parse, spec } from "../../src/math/cut";
+import { type Hy, chainTo, heads, parse, spec } from "../../src/math/cut";
 
 const law = (label: string) => LAW_OPTIONS.find((l) => l.label === label)!.law;
 const idAt = (root: Hy, ...path: number[]): number => path.reduce((n, k) => n.kids[k]!, root).id;
@@ -111,6 +111,19 @@ describe("dummy terms", () => {
     expect(dummyTerm(parse("0(0(00)0(0))0(0)0"))).toEqual(["ω<sup>ω<sup>2</sup>+ω</sup>+ω+1", "ω<sup>ω<sup>2</sup>+ω</sup>+ω+…"]);
     expect(dummyTerm(parse("0(2(0))0(1)0"))).toEqual(["ψ(Ω<sub>2</sub>ω)+ψ(Ω)+1", "ψ(Ω<sub>2</sub>ω)+ψ(Ω)+1"]);
     expect(dummyTerm(parse("0(0(2))"))[0]).toBe("ψ(ψ(Ω<sub>2</sub>))");
+  });
+
+  it("keeps the text short after nested labelled regrowth", () => {
+    let root = parse("0(0(2(2(1(0(20)))1)1)0(0(10(2(2(2)0(20))0))0(0(0(2(0)0))))0)");
+    let at = heads(root).filter((c) => c[c.length - 1]!.label === 2)[1]!;
+    for (let i = 0; i < 2; i++) {
+      root = strike(root, 12, at[at.length - 1]!.id, law("= counter"))!.hydra;
+      at = heads(root)
+        .filter((c) => c[c.length - 1]!.label > 0)
+        .sort((a, b) => b.length - a.length)[0]!;
+    }
+    expect(sizeOf(root)).toBe(1204);
+    for (const text of dummyTerm(root)) expect(text.length).toBeLessThan(500);
   });
 });
 
