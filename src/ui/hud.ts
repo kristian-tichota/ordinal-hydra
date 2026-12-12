@@ -10,7 +10,7 @@ import { numText } from "../math/magnitude";
 import { reducedMotion } from "../view/anim";
 import { h, holdWidth, put, replay, setClass, setHtml, setHtmlOf, setShown, setText, setTitle } from "./dom";
 import { DECREMENTY_HINT, ICON, appleCost, challengeName, challengeSvg, checkHtml, decrementyRateHtml, decrementyText, duration, fmt, laurelCost, lemmaCost, omegaChallengeSvg, opCapText, shortHtml, speedHtml, times } from "./format";
-import { MET_HINT, type Shown, begun, counterHtml, eta, nextGoal, progress, slowCounter, targetHtml } from "./status";
+import { CHALLENGE_MET_HINT, MET_HINT, type Shown, begun, counterHtml, eta, nextGoal, progress, slowCounter, targetHtml } from "./status";
 import { LOOP_TAGS, type Steady } from "./steady";
 import { TAB } from "./tabs";
 
@@ -251,7 +251,6 @@ function goalMetric(): { root: HTMLElement; update(s: State): void } {
   const goalLine = h("div", "line");
   const goalName = h("span");
   const met = h("span", "boost-met");
-  met.title = MET_HINT;
   const target = h("span", "label strong");
   const until = h("span");
   const bar = h("div", "bar");
@@ -304,7 +303,10 @@ function goalMetric(): { root: HTMLElement; update(s: State): void } {
       setShown(met, !!goal?.met);
       if (goal) {
         setText(goalName, goal.name);
-        if (goal.met) setHtmlOf(met, goal.met, checkHtml);
+        if (goal.met) {
+          setHtmlOf(met, goal.met, checkHtml);
+          setTitle(met, s.challenge > 0 ? CHALLENGE_MET_HINT : MET_HINT);
+        }
         if (showTarget) updateTarget(s, goal.cost);
         if (timed || reached) setHtml(until, timed ? etaText(Math.ceil(time)) : "✓");
         if (showBar) setFill(progress(s, goal.cost, goal.start));

@@ -107,15 +107,24 @@ export function eightGoal(s: State, done: number): number {
   return (Math.pow(2, (done * (done + 1)) / 2) * CORE.challengeEightGoal) / (hasFunction(s, 63) ? s.collapse.mult[0] : 1);
 }
 
-export function challengeGoal(s: State, c = s.challenge): number {
+/** Returns Challenge c's goal after the given completions. */
+export function challengeGoal(s: State, c = s.challenge, done = s.completions[c - 1]): number {
   if (c === NINE) return Infinity;
-  const done = s.completions[c - 1];
   if (c === 8) {
     if (done >= CORE.completions && !milestone(s, 1.5)) return Infinity;
     return eightGoal(s, done);
   }
   if (done >= CORE.completions) return Infinity;
   return CORE.challengeGoals[c - 1][done];
+}
+
+/** Returns the completions OP meets in the current Challenge, 0 outside one. */
+export function challengeBulk(s: State): number {
+  if (s.challenge === 0) return 0;
+  const done = s.completions[s.challenge - 1];
+  let n = 0;
+  while (s.op >= challengeGoal(s, s.challenge, done + n)) n++;
+  return n;
 }
 
 export function cardExponent(seconds: number): number {

@@ -42,6 +42,18 @@ describe("next goal", () => {
     expect(nextGoal(b(30, Infinity))).toEqual({ name: "Factor Boost", cost: boostCost(b(30, 0)) });
   });
 
+  it("counts bulk Challenge goals met once bulk completion opens", () => {
+    const c = (op: number, least: number): State => {
+      const s = state({ challenge: 3, upgrades: [4], op });
+      s.collapse.least = least;
+      return s;
+    };
+    const [g1, g2, g3] = CORE.challengeGoals[2];
+    expect(nextGoal(c(g2, 15))).toEqual({ name: "Challenge 3", cost: g3, start: g2, met: 2 });
+    expect(nextGoal(c(g3, 15))).toEqual({ name: "Challenge 3", cost: g3, met: 3 });
+    expect(nextGoal(c(g2, 16))).toEqual({ name: "Challenge 3", cost: g1 });
+  });
+
   it("is absent when no shift is left and boosts are locked, or in Challenge 9", () => {
     expect(nextGoal(state({ shifts: 8 }))).toBeNull();
     expect(nextGoal(state({ challenge: 9 }))).toBeNull();

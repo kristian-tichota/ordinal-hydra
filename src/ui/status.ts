@@ -1,7 +1,7 @@
 import { BASELESS, CORE, INCREMENTY_UPGRADES } from "../config";
 import { canBoost, canManifold, incrementyAvailable } from "../game/actions";
 import { slowCounterOpen } from "../game/playground";
-import { base, boostBulk, boostCost, boostStageCost, canMarkup, challengeGoal, clockSpeed, hadFunction, inChal, inVerse, incrementyUnlocked, markupGain, markupMult, passiveOp, psiMode, psiStepRate, shiftAllowed, shiftCost } from "../game/rules";
+import { base, boostBulk, boostCost, boostStageCost, canMarkup, challengeBulk, challengeGoal, clockSpeed, hadFunction, inChal, inVerse, incrementyUnlocked, markupGain, markupMult, milestone, passiveOp, psiMode, psiStepRate, shiftAllowed, shiftCost } from "../game/rules";
 import Decimal from "break_eternity.js";
 import type { State } from "../game/state";
 import { hardy, slow, strengthHtml } from "../math/battle";
@@ -13,6 +13,7 @@ import { slowTerm } from "../math/slow";
 import { challengeName, duration, fmt } from "./format";
 
 export const MET_HINT = "Factor Boost marks met";
+export const CHALLENGE_MET_HINT = "Challenge goals met";
 
 export interface Goal {
   name: string;
@@ -30,16 +31,25 @@ export function begun(s: State): boolean {
 export function nextGoal(s: State): Goal | null {
   if (inVerse(s)) return null;
   if (s.challenge > 0) {
+    const name = challengeName(s.challenge);
+    const met = milestone(s, 15) ? challengeBulk(s) : 0;
+    const done = s.completions[s.challenge - 1];
+    if (met > 0) return staged(name, met, (k) => challengeGoal(s, s.challenge, done + k));
     const cost = challengeGoal(s);
-    return Number.isFinite(cost) ? { name: challengeName(s.challenge), cost } : null;
+    return Number.isFinite(cost) ? { name, cost } : null;
   }
   if (shiftAllowed(s) && Number.isFinite(shiftCost(s))) return { name: "Factor Shift", cost: shiftCost(s) };
   if (!s.boostUnlocked) return null;
   const met = boostStages(s);
   if (met === 0) return { name: "Factor Boost", cost: boostCost(s) };
-  const start = boostStageCost(s, met - 1);
-  const next = boostStageCost(s, met);
-  return Number.isFinite(next) ? { name: "Factor Boost", cost: next, start, met } : { name: "Factor Boost", cost: start, met };
+  return staged("Factor Boost", met, (k) => boostStageCost(s, k));
+}
+
+/** Returns the goal past met bulk stages: the next stage, or the last met one when none follows. */
+function staged(name: string, met: number, stage: (k: number) => number): Goal {
+  const start = stage(met - 1);
+  const next = stage(met);
+  return Number.isFinite(next) ? { name, cost: next, start, met } : { name, cost: start, met };
 }
 
 /** Returns the bulk stages a Factor Boost press meets, 0 when it cannot bulk. */
