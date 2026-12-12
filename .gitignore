@@ -3,3 +3,4 @@ node_modules/
 dist/
 .scenes/
 src/config/story.local.md
+story.txt
