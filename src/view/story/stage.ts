@@ -484,6 +484,7 @@ export class HydraScene {
 
   /** Cuts the head the standard order picks; false when none is left. */
   cutNext(): boolean {
+    if (this.cutting) this.endCut();
     return this.hydra !== null && this.cut(standardHead(this.hydra));
   }
 
