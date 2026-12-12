@@ -502,3 +502,7 @@ In fact, the growth rate of this hydra with the tamed regrowth constant is the s
 This makes you wonder whether there exists a hydra with a corresponding ordinal so vast, so unimaginably immense, that the slow-growing hierarchy $G$ would grow at the same speed as the Hardy hierarchy $H$ at the same ordinal.
 
 Just how far can that be?
+
+How much more can the hydra grow? Is there even a conceptual ceiling?
+
+You recall that the hydra follows a simple, computable rule. You sense a ceiling that no computable rule can pass. The name of this realm echoes in your mind.
