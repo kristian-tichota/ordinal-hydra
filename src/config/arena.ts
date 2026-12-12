@@ -5,7 +5,7 @@ import { OMEGA, type Ord, nat, omegaPow } from "../math/ordinal";
 export type Style = "heracles" | "orpheus" | "iolaus" | "medea" | "apollo" | "nemesis" | "hermes" | "philoctetes";
 
 /** Main progress an Arena step requires. */
-export type Gate = { shifts?: number; boosts?: number; markups?: number; psi?: boolean };
+export type Gate = { shifts?: number; boosts?: number; markups?: number; psi?: boolean; bho?: boolean };
 
 /** A duel on a small fixed hydra that shows one rule and pays nothing. */
 export interface Lesson {

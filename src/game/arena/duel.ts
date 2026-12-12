@@ -24,7 +24,7 @@ function psiOpen(s: State): boolean {
 }
 
 export function gateMet(s: State, gate: Gate): boolean {
-  return s.best.shifts >= (gate.shifts ?? 0) && s.boosts >= (gate.boosts ?? 0) && s.best.markups >= (gate.markups ?? 0) && (!gate.psi || psiOpen(s));
+  return s.best.shifts >= (gate.shifts ?? 0) && s.boosts >= (gate.boosts ?? 0) && s.best.markups >= (gate.markups ?? 0) && (!gate.psi || psiOpen(s)) && (!gate.bho || s.playground.milestones.includes("bho"));
 }
 
 export interface Loadout {
