@@ -190,8 +190,16 @@ You actually already know the Hardy hierarchy! It is exactly the counter at whic
 A hydra with the ordinal $\alpha$ dies at $H_\alpha(n)$. Heads on the body are cut first, with each cut lowering $\alpha$ by 1 and raising $n$ by 1. Otherwise, cutting the rightmost head trades a limit $\lambda$ for the smaller $\lambda[n]$:
 $$H_0(n) = n \qquad H_{\alpha+1}(n) = H_\alpha(n+1) \qquad H_\lambda(n) = H_{\lambda[n]}(n)$$
 
-For instance, $H_{\omega+1}(3) = H_{\omega}(4) = H_4(4)$. You always replace the limit ordinal with the $n$-th element of the sequence leading up to it.
+[hydra 0(0)0]
+[counter 3]
+For instance, take a neck and a head on the body, $\omega+1$, with the counter at 3. Watch the ordinal and the counter.
+[wait]
+[cut 6]
 
+$H_{\omega+1}(3) = H_{\omega}(4) = H_4(4) = H_0(8) = 8$. You always replace the limit ordinal with the $n$-th element of the sequence leading up to it.
+
+[hydra 0(0(0)0)]
+[counter 64]
 Here, $H_{\omega^{\omega+1}}(64) > G$. You might wonder how the hydra fares against simple tricks, like stacking $G$ layers instead of 64, then as many layers as that result, and then repeating:
 $$g_{G} \;\to\; g_{g_{G}} \;\to\; g_{g_{g_{G}}} \;\to\; \cdots \qquad (G \text{ steps})$$
 
@@ -215,7 +223,7 @@ You notice that the hydra head has a small hydra head growing out of it. The ord
 You do not need to understand yet why we use the symbols $\Omega$ and $\psi$. However, they will become important later on.
 
 [highlight 1 head]
-Suppose you cut the larger head with a head growing out of it. Let's call the smaller head the larger head's hat.
+Suppose you cut the larger head with a head growing out of it. Let's call the smaller head the larger head's hat. The number of heads in a hat is called its index.
 
 [highlight 1 hat]
 The cut would remove the large head's hat.
@@ -224,7 +232,7 @@ The cut would remove the large head's hat.
 Next, go one step downwards from that larger head to its parent knot.
 
 [highlight 1 all]
-Lastly, append the large head above the parent knot on top of the large head once.
+Lastly, copy everything above that knot. Here, that is just the large head. Put the copy on top of the large head, where the hat was.
 [wait cut mark 1]
 
 But this is not the end, since the counter equals 3. We still have 2 more repetitions to do. Look once again at the spot where the hat would have been, now on the newest copy of the head, and repeat the process. And then once again.
@@ -266,7 +274,7 @@ settled: yes
 [hydra 0(1(1))]
 [counter 2]
 [highlight 1 head]
-Nothing stops knots from wearing hats as well! Here, the head with a hat stands on a knot that also has a hat.
+Nothing stops knots from wearing hats as well! Here, the head with a hat stands on a knot that also has a hat. The knot's hat is the small head beside it.
 
 [highlight 1 knot]
 The hat on a knot changes how far down you need to go. Go down past every knot with a hat, until you reach a knot without one. Here, that happens to be the first knot above the body.
@@ -325,7 +333,7 @@ settled: yes
 [law 3]
 [ordinal]
 [count]
-Nonetheless, hydras can also be tamed. A tamed hydra always copies as if $n = c$, where $c$ is a nonzero natural number, no matter what the counter shows. The counter starts at 0, and it only goes up when you cut a head off the body.
+Nonetheless, hydras can also be tamed. A tamed hydra always copies as if $n = c$, where $c$ is a fixed nonzero natural number, no matter what the counter shows. Here, $c = 3$. The counter starts at 0, and it only goes up when you cut a head off the body.
 
 With the tamed rule, the Graham shape hydra dies with the counter at mere 81. You get that number by replacing each $\omega$ in its ordinal with 3:
 $$\omega^{\omega+1} \;\to\; 3^{3+1} = 81$$
@@ -364,7 +372,7 @@ Still, this tower holds only 4 threes. It is nowhere near Graham's number. Even 
 settled: yes
 [counter off]
 [ordinal off]
-Tamed hydras grow exceedingly slowly. It is called the slow-growing hierarchy for a good reason! However, you have an inkling that eventually, even with this agonizingly slow rule, the tamed hydra will reach Graham's number soon again.
+Tamed hydras grow exceedingly slowly. It is called the slow-growing hierarchy for a good reason! However, you have an inkling that eventually, even with this agonizingly slow rule, the tamed hydra will reach Graham's number again.
 
 ## Bachmann–Howard
 id: bachmann-howard
@@ -377,9 +385,9 @@ settled: yes
 [counter 2]
 [ordinal]
 [highlight 1 hat]
-It seems that hats can grow bigger too! This head wears a hat with 2 heads.
+It seems that hats can grow bigger too! This head wears a hat with 2 heads. Pink marks a 2-head hat.
 
-The ordinal writes a head with a 2-head hat as $\Omega_2$. The number of heads in the hat becomes the subscript. A 1-head hat was $\Omega$, which you can also write as $\Omega_1$.
+The ordinal writes a head with a 2-head hat as $\Omega_2$. The index, the number of heads in the hat, becomes the small number below the $\Omega$. A 1-head hat was $\Omega$, which you can also write as $\Omega_1$.
 
 [ordinal off]
 [highlight 1 knot]
@@ -413,7 +421,7 @@ This hat has only 1 head, so it comes off completely. Append the copy on top of 
 [wait cut mark 1]
 [wait grow]
 
-The hydra now repeats 3 times along one arch, hats and all. At the very top sits a head without a hat.
+Follow the arch from the body to the top head. The same pattern repeats 3 times along it, hats and all. At the very top sits a head without a hat.
 
 ### Compare hats
 settled: yes
@@ -445,11 +453,15 @@ Let's update the summary. First, remove 1 head from the hat. Then, go down to th
 settled: yes
 [tutorial off]
 [counter off]
-Proving that every hydra with hats of up to 2 heads dies needs more than the theory $\mathsf{ID}_2$. Each extra head on a hat needs a stronger theory still.
-
 [hydra 0(2)]
 [ordinal]
-Something surprising happens at this point. A single head with a 2-head hat stands for the Bachmann–Howard ordinal $\psi(\Omega_2)$ itself. Even when tamed and following the slow-growing hierarchy $G$, the final counter still grows faster (as the regrowth constant $c$ increases) than for any untamed hydra without a hat.
+A single head with a 2-head hat stands for the Bachmann–Howard ordinal $\psi(\Omega_2)$. It plays the same role as $\psi(\Omega)$, one level up.
+
+Every hydra without a hat lies below one head with a 1-head hat, and Peano Arithmetic cannot prove that they all die. Every hydra with only 1-head hats lies below this hydra, and a much stronger theory, $\mathsf{ID}_1$, cannot prove that they all die.
+
+Proving that every hydra with hats of up to 2 heads dies needs more than the theory $\mathsf{ID}_2$. Each extra head on a hat needs a stronger theory still.
+
+Something surprising happens at this point. Even tamed, following the slow-growing hierarchy $G$, this hydra's final counter grows faster as $c$ increases than that of any untamed hydra without a hat.
 
 You recall that even simple untamed hydras without hats vastly surpassed Graham's number. And this one, even tamed, far surpasses all of them.
 

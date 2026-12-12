@@ -189,14 +189,17 @@ export const TOWER_LOOK = {
 } as const;
 
 const FLAG = /^yes$/i;
-const MATH = /\$\$([\s\S]+?)\$\$|\$([^$]+)\$/g;
+const MATH = /\$\$([\s\S]+?)\$\$|\$([^$]+)\$([,.;:!?]*)|(\d+-\p{L}+)/gu;
+const glue = (html: string): string => `<span class="tx-g">${html}</span>`;
 
-/** Typesets `$$display$$` and `$inline$` TeX in a paragraph, each wrapped for the reveal. */
+/** Typesets TeX in a paragraph and keeps formula punctuation and `2-head` words unbroken. */
 export function typeset(text: string, line = 0): string {
-  return text.replace(MATH, (_, display: string | undefined, inline: string | undefined) => {
+  return text.replace(MATH, (_, display: string | undefined, inline: string | undefined, tail: string | undefined, word: string | undefined) => {
+    if (word !== undefined) return glue(word);
     try {
       const html = katex.renderToString((display ?? inline)!.trim(), { displayMode: display !== undefined, throwOnError: true });
-      return `<span class="tx-m${display !== undefined ? " tx-d" : ""}">${html}</span>`;
+      const math = `<span class="tx-m${display !== undefined ? " tx-d" : ""}">${html}</span>`;
+      return tail ? glue(math + tail) : math;
     } catch (e) {
       return fail(line, `bad formula: ${(e as Error).message}`);
     }

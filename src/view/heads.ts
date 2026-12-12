@@ -78,6 +78,12 @@ export class Heads {
   private readonly vnod = new Float32Array(SLOTS);
   private readonly tiltKey = new Int32Array(SLOTS);
   private readonly tiltAt = new Uint32Array(SLOTS);
+  /** Base point, direction, unit, and draw frame of each slot's label mini-hydra. */
+  private readonly hatX = new Float64Array(SLOTS);
+  private readonly hatY = new Float64Array(SLOTS);
+  private readonly hatDir = new Float64Array(SLOTS);
+  private readonly hatUnit = new Float64Array(SLOTS);
+  private readonly hatAt = new Uint32Array(SLOTS);
 
   constructor(private readonly tex: Textures) {
     for (let i = 0; i < SLOTS; i++) {
@@ -160,6 +166,16 @@ export class Heads {
     out[2] = core.rotation;
     out[3] = core.scale.x * HEAD.unit;
     out[4] = core.scale.y * HEAD.unit;
+    return true;
+  }
+
+  /** Writes the drawn label mini-hydra of slot s as base x, y, direction, and unit; false without one. */
+  drawnHat(s: number, out: Float64Array): boolean {
+    if (this.hatAt[s] !== this.frame) return false;
+    out[0] = this.hatX[s];
+    out[1] = this.hatY[s];
+    out[2] = this.hatDir[s];
+    out[3] = this.hatUnit[s];
     return true;
   }
 
@@ -373,6 +389,13 @@ export class Heads {
       return;
     }
     if (this.knots >= MINI_KNOTS || label < 1) return;
+    if (depth === 0) {
+      this.hatX[s] = bx;
+      this.hatY[s] = by;
+      this.hatDir[s] = dir;
+      this.hatUnit[s] = unit;
+      this.hatAt[s] = this.frame;
+    }
     const knot = this.miniKnot[this.knots++];
     knot.visible = true;
     knot.alpha = fade;
