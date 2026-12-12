@@ -59,6 +59,11 @@ Feature: Ordinal loop
     Then the goal line and the Boosters tab show the Factor Boost marks already met
     And the next mark, with the goal bar filling from the last met mark
 
+  Scenario: Bulk Challenge goals
+    Given bulk Challenge completion is unlocked and a Challenge goal is met
+    Then the goal line shows the Challenge goals already met
+    And the next goal, with the goal bar filling from the last met goal
+
   Scenario: Incrementy
     Given the Incrementy upgrade
     When the ordinal is on the psi scale
