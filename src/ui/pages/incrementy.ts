@@ -7,6 +7,7 @@ import { PSI_START, psiHtml } from "../../math/psi";
 import type { Game } from "../contract";
 import { button, h, setHtmlOf, setOff, setShown } from "../dom";
 import { ICON, fmt, gainHtml, incrementyCost as priceHtml, liveTimesHtml, timesHtml } from "../format";
+import { texHtml } from "../tex";
 import { hint } from "../keys";
 import { type View, amountRate, glyphed, grid, line, setLevel, setUpgrade, tags, upgrade } from "../kit";
 
@@ -15,7 +16,7 @@ const BASIC_UPGRADES = 3;
 const multText = (x: number): string => `Tier 2 ${liveTimesHtml(x)}`;
 const effectText = (x: number): string => `Dynamic Factor and cap ${liveTimesHtml(x)}`;
 const goalHtml = (x: number): string => `≥ Tier 2 ${timesHtml(x)}`;
-const rateHtml = (x: Decimal): string => (x.sign > 0 ? gainHtml(x) : `${gainHtml(x)} below ${psiHtml(PSI_START)}`);
+const rateHtml = (x: Decimal): string => (x.sign > 0 ? gainHtml(x) : `${gainHtml(x)} below ${texHtml(psiHtml(PSI_START))}`);
 const singHtml = (m: number): string => (m > 0 ? `−${fmt(m)} in the Singularity` : `+${fmt(-m)} from the Singularity`);
 
 /** Creates the Incrementy view: amount, its upgrades, and Manifolds. */

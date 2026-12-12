@@ -20,9 +20,18 @@ describe("prose", () => {
     expect(prose("a < b & c > d")).toBe("a &lt; b &amp; c &gt; d");
   });
 
-  it("formats e-notation and keeps other numbers", () => {
-    expect(prose("Base 5 below 1e270 OP")).toBe("Base 5 below 10<sup>270</sup> OP");
-    expect(prose("Tier 2 +5e8/s · ×1.26")).toBe("Tier 2 +5.00×10<sup>8</sup>/s\u00a0· ×1.26");
+  it("typesets multipliers, signed amounts, powers, ordinals, and e-notation as TeX", () => {
+    const tex = (html: string): string[] => [...html.matchAll(/x-tex">(.*?)<\/annotation>/g)].map((m) => m[1]!);
+    expect(tex(prose("Base 5 below 1e270 OP"))).toEqual(["10^{\\scriptstyle 270}"]);
+    expect(tex(prose("Tier 2 +5e8/s · ×1.26"))).toEqual(["+5.00\\times 10^{\\scriptstyle 8}/\\mathrm{s}", "\\times 1.26"]);
+    expect(tex(prose("Growth ×0.5 below ω^(ω3), −5%"))).toEqual(["\\times 0.5", "\\omega ^{\\scriptstyle \\omega 3}", "-5\\%"]);
+    expect(tex(prose("Multiplier ^1.05 · Factor² · $\\sqrt{B}$"))).toEqual(["{}^{1.05}", "{}^{2}", "\\sqrt{B}"]);
+    expect(prose("Base 5 below 1e270 OP")).toMatch(/^Base 5 below <span class="tx-g">.*<\/span> OP$/);
+  });
+
+  it("keeps a formula on one line with its punctuation and its base word", () => {
+    expect(prose("rises ×2, then")).toMatch(/<span class="tx-g"><span class="katex">.*<\/span>,<\/span> then$/);
+    expect(prose("Multiplier ^1.05")).toMatch(/^<span class="tx-g">Multiplier<span class="katex">/);
   });
 });
 

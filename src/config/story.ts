@@ -206,28 +206,6 @@ export function typeset(text: string, line = 0): string {
   });
 }
 
-const TEX: Readonly<Record<string, string>> = { "ω": "\\omega ", "Ω": "\\Omega ", "ψ": "\\psi ", "ε": "\\varepsilon ", "×": "\\times ", "↑": "{\\uparrow}", "≈": "\\approx ", "…": "\\dots ", "∞": "\\infty ", ",": "{,}" };
-const TEX_PART = /<(\/?)(sup|sub)>|[ωΩψε×↑≈…∞,]/g;
-const texMemo = new Map<string, string>();
-
-/** Typesets ordinal or counter HTML as bold TeX whose nested scripts stop shrinking; other HTML passes through. */
-export function texHtml(html: string): string {
-  const memo = texMemo.get(html);
-  if (memo !== undefined) return memo;
-  let out = html;
-  if (!/<(?!\/?su[bp]>)|[\\{}^_$&#%~]/.test(html)) {
-    const tex = html.replace(TEX_PART, (m, close: string | undefined, tag: string | undefined) => (tag ? (close ? "}" : tag === "sup" ? "^{\\scriptstyle " : "_{\\scriptstyle ") : TEX[m]!));
-    try {
-      out = katex.renderToString(`\\boldsymbol{${tex}}`, { throwOnError: true });
-    } catch {
-      out = html;
-    }
-  }
-  if (texMemo.size > 256) texMemo.clear();
-  texMemo.set(html, out);
-  return out;
-}
-
 function fail(line: number, text: string): never {
   throw new Error(`Story line ${line}: ${text}`);
 }

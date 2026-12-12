@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CORE, VIEW } from "../../src/config";
-import { story, STORY_LOOK, type StoryEntry, parseStory, texHtml } from "../../src/config/story";
+import { story, STORY_LOOK, type StoryEntry, parseStory } from "../../src/config/story";
 import { soloDuel } from "../../src/game/arena";
 import { stepRecords } from "../../src/game/records";
 import { psiMode } from "../../src/game/rules";
@@ -54,12 +54,6 @@ describe("story manuscript", () => {
       { kind: "count", on: false },
     ]);
     expect(e!.lessons).toEqual([[4, 5]]);
-  });
-
-  it("typesets ordinal labels as TeX and passes other HTML through", () => {
-    expect(texHtml("ω<sup>ω<sup>ω</sup></sup>")).toContain('class="katex"');
-    expect(texHtml("ψ(Ω<sub>2</sub>)")).toContain("\\boldsymbol{\\psi (\\Omega _{\\scriptstyle 2})}");
-    expect(texHtml('<span class="x">1</span>')).toBe('<span class="x">1</span>');
   });
 
   it("keeps punctuation after inline TeX and hyphenated counts on one line", () => {

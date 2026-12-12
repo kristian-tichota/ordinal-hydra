@@ -15,7 +15,7 @@ export const DARK = {
 
 export const DARK_UPGRADES: readonly { text: string }[] = [
   { text: "Decrementy potency −5%" },
-  { text: "Decrementy growth ½ below ω^(ω3), ×2 above" },
+  { text: "Decrementy growth ×0.5 below ω^(ω3), ×2 above" },
   { text: "Tier 1 and 2 ×1.2" },
 ];
 
@@ -67,12 +67,12 @@ export const FUNCTIONS: readonly FunctionSpec[] = [
   { id: 63, cost: 42, after: [51], text: "ℵ₀ divides Challenge 8 goals" },
   { id: 71, cost: 0, after: [61], text: "Each unspent function: ℵ₂ +40%", completions: 36 },
   { id: 72, cost: 16, after: [62], text: "Singularity effect ^1.4" },
-  { id: 73, cost: 0, after: [63], text: "Fourth Factor Shift cost √", fbps: 5e8 },
+  { id: 73, cost: 0, after: [63], text: "Fourth Factor Shift cost ^0.5", fbps: 5e8 },
   { id: 81, cost: 1000, after: [71, 72, 73], text: "Good luck" },
   { id: 91, cost: 1500, after: [81], text: "Incrementy Doubler autobuyer" },
   { id: 92, cost: 2500, after: [81], text: "Incrementy Multiplier autobuyer", functions: 3250 },
   { id: 93, cost: 1e6, after: [81], text: "Incrementy Power autobuyer" },
-  { id: 101, cost: 0, after: [91], text: "Each Doubler level ×⌊unspent functions/3⌋", functions: 20 },
+  { id: 101, cost: 0, after: [91], text: "Each Doubler level $\\times\\lfloor \\text{unspent functions}/3 \\rfloor$", functions: 20 },
   { id: 102, cost: 5000, after: [92], text: "Incrementy boosts the Multiplier upgrade" },
   { id: 103, cost: Infinity, big: "ee6", after: [93], text: "Incrementy autobuyers ×10" },
   { id: 111, cost: 0, after: [101], text: "Each unspent function: Doubler autobuyer +0.4%", functions: 600 },

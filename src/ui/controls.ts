@@ -8,6 +8,7 @@ import { button, h, put, setHtml, setHtmlOf, setOff, setShown, setTitle } from "
 import { fmt, opCapText, psiOpHtml } from "./format";
 import { hint } from "./keys";
 import { resetBy } from "./steady";
+import { texHtml } from "./tex";
 import { RESET } from "../game/tree";
 
 export interface Controls {
@@ -92,7 +93,7 @@ export function buildControls(game: Game): Controls {
           diagCap = cap;
           diagOp = s.op;
           diagAuto = auto;
-          setHtml(gain, diagHtml(s, cap));
+          setHtml(gain, texHtml(diagHtml(s, cap)));
         }
       } else {
         diagOrd = NaN;

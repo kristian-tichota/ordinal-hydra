@@ -13,6 +13,7 @@ import { DECREMENTY_HINT, ICON, appleCost, challengeName, challengeSvg, checkHtm
 import { CHALLENGE_MET_HINT, MET_HINT, type Shown, begun, counterHtml, eta, nextGoal, progress, slowCounter, targetHtml } from "./status";
 import { LOOP_TAGS, type Steady } from "./steady";
 import { TAB } from "./tabs";
+import { texHtml } from "./tex";
 
 const MIN_FIT = 0.4;
 const FIT_STEP = 0.002;
@@ -83,7 +84,9 @@ function hardyLine(): { root: HTMLElement; rate: HTMLElement; refit(): void; sho
       expr.innerHTML = full;
       return;
     }
-    const next = natural > room ? Math.max(MIN_FIT, (0.98 * room) / natural) : 1;
+    const tall = box.offsetHeight;
+    const wide = natural > room ? (0.98 * room) / natural : 1;
+    const next = Math.max(MIN_FIT, Math.min(wide, tall > root.clientHeight ? (0.98 * root.clientHeight) / tall : 1));
     if (Math.abs(next - fit) < FIT_STEP) return;
     fit = next;
     box.style.transform = fit === 1 ? "" : `scale(${fit.toFixed(3)})`;
@@ -106,6 +109,14 @@ function hardyLine(): { root: HTMLElement; rate: HTMLElement; refit(): void; sho
       refit();
     },
   };
+}
+
+const EQ = /^(.*?)( <span class="eq">)(.*)(<\/span>)$/s;
+
+/** Typesets a count expression and its trailing value as TeX. */
+function hardyTex(html: string): string {
+  const m = EQ.exec(html);
+  return m ? `${texHtml(m[1]!, false)}${m[2]}${texHtml(m[3]!, false)}${m[4]}` : texHtml(html, false);
 }
 
 /** Makes a chip open a tab on a click or on Enter and Space. */
@@ -140,7 +151,7 @@ function hardyText(): { root: HTMLElement; update(s: State, shown: Shown): void;
     slow = g;
     setTitle(hardy.root, COUNT_HINTS[g ? 1 : 0]!);
     const [full, short] = counterHtml(s, shown);
-    hardy.show(full, short);
+    hardy.show(hardyTex(full), hardyTex(short));
   };
 
   let shownRate = "";
@@ -282,7 +293,7 @@ function goalMetric(): { root: HTMLElement; update(s: State): void } {
     goalOp = s.op;
     goalMult = mult;
     goalBase = b;
-    setHtml(target, targetHtml(s, cost));
+    setHtml(target, texHtml(targetHtml(s, cost)));
   };
 
   return {

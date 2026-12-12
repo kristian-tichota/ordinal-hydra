@@ -11,6 +11,7 @@ import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
 import { button, h, setHtmlOf, setOff, setShown, setTextOf, setTitle, setValue } from "../dom";
 import { ICON, boldHtml, omegaCost, shortHtml } from "../format";
+import { texHtml } from "../tex";
 import { type View, glyphed, line, tags } from "../kit";
 
 const MANIFOLD_LEVER = "m";
@@ -22,7 +23,7 @@ const threshold =
     x.lte(0) ? "Free" : `≥ ${icon}${shortHtml(x)}`;
 const boostsText = (n: number): string => `Factor Boosts ×${n.toLocaleString("en-US")}`;
 const capText = (level: number): string => `Cap BHO ×${level}`;
-const verseCapHtml = (level: OmegaNum): string => `Cap ${termHtml(verseCapTerm(level))}`;
+const verseCapHtml = (level: OmegaNum): string => `Cap ${texHtml(termHtml(verseCapTerm(level)))}`;
 const lowered = (s: State): boolean => singLevel(s) >= 2;
 const VERSE_LEVEL_HINT = `Incrementyverse Manifolds plus ${VERSE.startLevels + 1}`;
 const FREE_HINT = "Manifolds outside the level. They still count as Functions.";

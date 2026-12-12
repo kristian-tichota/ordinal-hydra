@@ -73,4 +73,4 @@ export const CHALLENGES: readonly { rule: string; reward: string }[] = [
 
 export const CHALLENGE_REWARDS = "Rewards boost Tier 1 and 2";
 
-export const CHALLENGE_NINE = { rule: "Time ×10⁻¹⁵", reward: "" } as const;
+export const CHALLENGE_NINE = { rule: "Time $\\times 10^{-15}$", reward: "" } as const;
