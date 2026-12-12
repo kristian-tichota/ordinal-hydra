@@ -7,7 +7,7 @@ Feature: Story
     And Skip or Escape ends it, and it does not play again
 
   Scenario: Interlude at a gate
-    Given an entry whose gate is met during play
+    Given an entry whose gate is met during play or during the offline progress at load
     Then it plays after a short delay, outside duels and puzzles
     And a quiet entry only joins the Journal with a notice
 
