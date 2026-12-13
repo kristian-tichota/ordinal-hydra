@@ -4,6 +4,9 @@ export const UPDATES: readonly { readonly version: string; readonly date: string
     version: "0.9",
     date: "11 Dec 2026",
     notes: [
+      "Remove confirmation for Downgrade and Min in the Singularity. Each level removed frees one Manifold",
+      "Number all 32 Singularity Functions and show their effects on the cards, with formulas and live values on hover",
+      "Clarify costs, unlocks and resets across the game and keep long values visible on narrow screens",
       "Show fast Factor Boost loops as the Boosters glyph rising in the body",
       "Show fast Collapse loops as a spiral turning inward in the body",
       "Dim controls that each fast loop reset clears, and name that reset on hover",
