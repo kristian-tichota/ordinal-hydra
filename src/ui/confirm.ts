@@ -7,6 +7,10 @@ import { PROMPT } from "./toasts";
 const ARM_MS = 2500;
 const ARM_GAP_MS = 300;
 
+function resetHint(resets: string, key?: string): string {
+  return `This resets ${resets}.${key ? ` The shortcut is ${key}.` : ""}`;
+}
+
 export function runReset(s: State): string {
   return incrementyUnlocked(s) ? "the ordinal, OP, Factors, Factor Shifts, and Incrementy" : "the ordinal, OP, Factors, and Factor Shifts";
 }
@@ -41,14 +45,14 @@ export class Confirm {
   runButton(label: string, spec: Omit<GuardSpec, "resets">, prefix = ""): Guarded {
     const resets = (s: State): string => prefix + runReset(s);
     const control = this.button(label, { ...spec, resets });
-    liveTip(control.el, (s) => `${spec.hint ? `${spec.hint} · ` : ""}Resets ${resets(s)}.`);
+    liveTip(control.el, (s) => resetHint(resets(s), spec.hint));
     return control;
   }
 
   /** Creates a guarded button; a hidden button toasts its name when armed. */
   button(label: string, spec: GuardSpec): Guarded {
     const fixed = typeof spec.resets === "string" ? spec.resets : "";
-    const el = button(label, () => press(), spec.cls, fixed ? `${spec.hint ? `${spec.hint} · ` : ""}Resets ${fixed}` : spec.hint);
+    const el = button(label, () => press(), spec.cls, fixed ? resetHint(fixed, spec.hint) : spec.hint);
     const enabled = spec.enabled ?? (() => true);
     const press = (): void => {
       const s = this.state();

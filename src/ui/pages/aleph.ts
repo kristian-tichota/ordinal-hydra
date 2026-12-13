@@ -18,19 +18,17 @@ const CARDINALS_PER_S = COLLAPSE.cardinalsPerMs * 1000;
 
 const cardinalsRateHtml = (most: Decimal): string => `${ICON.cardinals}${shortHtml(most.mul(CARDINALS_PER_S))}/s`;
 const otherBoost = (count: number): string => shortText(Math.max(1, Math.sqrt(count)));
-const alephMult = (value: number): string => value < 1 ? String(value) : shortText(value);
-
 const EFFECT_HINTS: readonly ((s: State) => string)[] = [
-  (s) => `The Manifold multiplier on the Dynamic Factor also applies to Tier 2. With ${s.manifolds - s.sing.m} free Manifolds it is ×${shortText(manifoldEffect(s))}.`,
-  (s) => `Each Tier 1 autoclicker gains a factor of max(1, √(other autoclicker count)).\nSuccessor ×${otherBoost(s.limAuto)}. Maximize ×${otherBoost(s.succAuto)}.`,
-  () => "The Dark Upgrades tab opens under Markup. Challenge 8 generates the required decrementy.",
-  () => "Multiply both tiers by log₁₀(log₁₀(OP + 10¹⁰)).",
-  (s) => `Multiply Incrementy gain by the ℵ₂ Power multiplier, currently ×${alephMult(s.collapse.mult[2])}.`,
-  (s) => `Multiply the Dynamic Factor cap by the ℵ₁ Power multiplier, currently ×${alephMult(s.collapse.mult[1])}.`,
-  (s) => `Multiply the ℵ₁ bonus by (ℵω + 1)^(1/${COLLAPSE.alephOmegaRoot})${omegaOpen(s, 5) ? " before the Omega Challenge 5 reward" : ""}.`,
-  (s) => `Gain 3% of the most Cardinals earned in a single Collapse each second. The record is ${shortText(s.collapse.mostOnce)} Cardinals.`,
-  (s) => `Keep ⌊Factor Boosts × ${COLLAPSE.keepBoosts}⌋ on Collapse, currently ${shortText(Math.floor(s.boosts * COLLAPSE.keepBoosts))}.`,
-  (s) => `Challenge 9 slows time by a factor of 10¹⁵. It has no goal.${omegaUnlocked(s) ? " Entry is blocked during Omega Challenges." : ""}`,
+  (s) => `Free Manifolds give ×${shortText(manifoldEffect(s))}. Flat Tier 2 speed bonuses apply afterward.`,
+  (s) => `The current autoclicker counts give Successor ×${otherBoost(s.limAuto)} and Maximize ×${otherBoost(s.succAuto)}. Neither multiplier falls below 1.`,
+  () => "Challenge 8 produces decrementy. The upgrades appear under Markup and require no spending.",
+  () => "The bonus depends on unspent OP. It reaches ×2 at about $10^{100}$ OP.",
+  (s) => `The current multiplier is ×${shortText(s.collapse.mult[2])}. It applies after the Incrementy Doublers.`,
+  (s) => `The current multiplier is ×${shortText(s.collapse.mult[1])}. It applies before any squaring of the cap.`,
+  (s) => `Spending ℵω reduces this bonus.${omegaOpen(s, 5) ? " The Omega Challenge 5 exponent applies afterward." : ""}`,
+  (s) => `The record for one Collapse is ${shortText(s.collapse.mostOnce)}. Passive gains accumulate until they reach a whole Cardinal.`,
+  (s) => `The retained count rounds down to ${shortText(Math.floor(s.boosts * COLLAPSE.keepBoosts))}.${omegaUnlocked(s) ? " Entering or leaving an Omega Challenge removes all Factor Boosts." : ""}`,
+  (s) => `Challenge 9 slows time by a factor of $10^{15}$. It has no OP goal and requires a manual exit.${omegaUnlocked(s) ? " Entry is blocked during Omega Challenges." : ""}`,
 ];
 
 /** Returns log10 of the smallest assigned Cardinal count. */
@@ -42,12 +40,12 @@ function leastLog(s: State): number {
 /** Creates the Aleph Upgrades view: ℵω purchases and the Aleph upgrade grid. */
 export function alephView(game: Game): View {
   const root = h("div");
-  const one = button("+1", () => game.buyOmega(false), "small", "Buy 1 ℵω for 1 of each ℵ");
+  const one = button("+1", () => game.buyOmega(false), "small", "This spends one assigned Cardinal from each ℵ. Accumulated Power stays intact.");
   const half = button("Half", () => game.buyOmega(true), "small");
   liveTip(half, (s) => {
     const [a, b, c] = s.collapse.points;
     const amount = Decimal.min(Decimal.min(a, b), c).div(2).floor();
-    return `Buy ⌊min(ℵ₀, ℵ₁, ℵ₂) / 2⌋ ℵω. This spends ${shortText(amount)} of each ℵ for ${shortText(amount)} ℵω.`;
+    return `This spends $\\lfloor\\min(\\aleph_0,\\aleph_1,\\aleph_2)/2\\rfloor$ of each ℵ and yields ${shortText(amount)} ℵω.`;
   });
   const omega = glyphed(line(root, "ℵω", one, half), ICON.alephOmega);
   const cells = grid(root, 3);

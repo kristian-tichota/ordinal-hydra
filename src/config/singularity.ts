@@ -56,130 +56,130 @@ export interface FunctionSpec {
 export const FUNCTIONS: readonly FunctionSpec[] = [
   {
     id: 11, cost: 0, after: [], text: "Keep Dark Manifolds on level gain",
-    tip: "Dark Manifold levels only check the requirement. Each Collapse also grants one Refund Point, even after a refund.",
+    tip: "Each Collapse grants one Refund Point, even after a refund. Dark Manifolds committed to earlier levels count toward the cap again.",
   },
   {
     id: 21, cost: 24, after: [11], text: `ℵω cost $\\times ${SINGULARITY.omegaBase} \\to \\times ${SINGULARITY.omegaBaseReduced}$`,
-    tip: `The next ℵω level costs 10²⁰ × ${SINGULARITY.omegaBaseReduced}ⁿ. Here n counts levels bought with ℵω.`,
+    tip: "The lower cost factor applies to every level already bought with ℵω. Past purchases receive no refund.",
   },
   {
     id: 22, cost: 15, after: [11], text: "Decrementy growth × Manifold effect",
-    tip: "Multiply the growth of log₁₀(decrementy) in Challenge 8 by the Manifold effect.",
+    tip: "In Challenge 8 the multiplier applies to the rate of change of $\\log_{10}(\\text{decrementy})$.",
   },
   {
     id: 23, cost: 20, after: [11], text: `Dark Manifold cost $\\times ${SINGULARITY.darkBase} \\to \\times ${SINGULARITY.darkBaseReduced}$`,
-    tip: `The next Dark Manifold level requires 10⁶ × ${SINGULARITY.darkBaseReduced}ⁿ. Here n counts Dark Manifold levels.`,
+    tip: "The lower cost factor applies to every previous Dark Manifold level. Other level sources do not affect the requirement.",
   },
   {
     id: 31, cost: 6, after: [22], text: "Dark Manifold cap bonus ×3.78 · cost base 3 → 2",
-    tip: `The decrementy requirement changes from 3ⁿ to 2ⁿ. Use the current Dark Manifold count for n, plus one in Max mode. Their cap bonus gains a factor of ${DARK.manifoldBoost}.`,
+    tip: "With $n$ Dark Manifolds, a single purchase requires more than $2^n$ decrementy. Maximum purchases require at least $2^{n+1}$.",
   },
   {
     id: 32, cost: 10, after: [22], text: "Decrementy growth × Dynamic cap · repeat Incrementy 7 and 9",
-    tip: "The Dynamic Factor cap multiplies the growth of log₁₀(decrementy). Incrementy upgrades 7 and 9 apply their Dynamic Factor speed and Markup OP bonuses twice.",
+    tip: "The cap affects the growth of $\\log_{10}(\\text{decrementy})$. The repeated bonuses apply to Dynamic Factor speed and Markup OP. The flat Tier 2 bonus applies once.",
   },
   {
     id: 41, cost: 0, after: [31], text: "Unlock the Portal", achievements: PORTAL_ACHIEVEMENTS,
-    tip: `Unlock the Incrementyverse Portal. Entry needs ${VERSE.entryLevels} levels from Dark Manifolds and ℵω combined, plus a best Incrementy of 10⁵⁴⁰.`,
+    tip: `Entry requires ${VERSE.entryLevels} levels from Dark Manifolds and ℵω combined, plus a best Incrementy of $10^{540}$.`,
   },
   {
     id: 42, cost: 2, after: [31, 32], text: "OP and decrementy gain ×4",
-    tip: "Quadruple passive OP, Markup OP where multipliers apply, and the growth of log₁₀(decrementy).",
+    tip: "The bonus applies to passive OP, Markups that allow OP multipliers and the growth of $\\log_{10}(\\text{decrementy})$.",
   },
   {
     id: 51, cost: 0, after: [42], text: "Unlock Baseless Milestones", completions: 34,
-    tip: "Completed Challenges reopen. The highest ordinal in Challenge 4 at base 5 unlocks milestones.",
+    tip: "Completed Challenges reopen. Milestones depend on the highest ordinal reached in Challenge 4 at base 5. Both benefits persist after refunds.",
   },
   {
     id: 52, cost: 12, after: [42], text: `ℵ Power effects ×${SINGULARITY.alephBoost}`,
-    tip: `Multiply all three Aleph Power multipliers by ${SINGULARITY.alephBoost}.`,
+    tip: "All three multipliers increase together. Power production stays the same.",
   },
   {
     id: 61, cost: 17, after: [51], text: "Challenge 8 cap ω^(ω4) in base 5",
-    tip: "In base 5 only, raise the Challenge 8 ordinal cap from ω^(ω·3) to ω^(ω·4).",
+    tip: "The usual cap is $\\omega^{\\omega\\cdot3}$. The higher cap allows $10^{10}$ times as much pending OP before the ordinal stops growing.",
   },
   {
     id: 62, cost: 15, after: [51], text: "Base Manifold effect ^4",
-    tip: "For n free Manifolds, the base multiplier for the Dynamic Factor and its cap rises from √(n + 1) to (n + 1)².",
+    tip: "With $n$ free Manifolds, the base multiplier rises from $\\sqrt{n+1}$ to $(n+1)^2$. Incrementy upgrades multiply the result.",
   },
   {
     id: 63, cost: 42, after: [51], text: "ℵ₀ divides Challenge 8 goals",
-    tip: "Divide each Challenge 8 OP goal by the ℵ₀ Power multiplier.",
+    tip: "The divisor increases as Power grows, including during a Challenge.",
   },
   {
     id: 71, cost: 0, after: [61], text: `ℵ₂ +${SINGULARITY.unspentBoost * 100}% per unspent Function`, completions: 36,
-    tip: `Multiply ℵ₂ Power’s effect by 1 + ${SINGULARITY.unspentBoost} × unspent Functions.`,
+    tip: "Spending Functions reduces this bonus. Moving free Manifolds into Singularity levels leaves it unchanged.",
   },
   {
     id: 72, cost: 16, after: [62], text: `Factor Boost gain ^${SINGULARITY.boostPower}`,
-    tip: `Factor Boosts per boost = round((2 × level − 1)^${SINGULARITY.boostPower}). The OP and ordinal cap stays the same.`,
+    tip: `At level $L$, each boost grants $(2L-1)^{${SINGULARITY.boostPower}}$ Factor Boosts, rounded to the nearest integer. The OP cap stays the same.`,
   },
   {
     id: 73, cost: 0, after: [63], text: `Fourth Factor Shift cost ^${SINGULARITY.fourthShiftRoot}`, fbps: SINGULARITY.fourthShiftFbps,
-    tip: "The fourth Factor Shift costs √(usual OP cost), rounded to the nearest OP.",
+    tip: "The reduced cost rounds to the nearest OP after all discounts.",
   },
   {
     id: 81, cost: 1000, after: [71, 72, 73], text: "Unlock Incrementy autobuyer row",
-    tip: "Unlock the three Incrementy autobuyer Functions. Their effects apply in the Incrementyverse.",
+    tip: "The three autobuyers also enable manual purchases in the Incrementyverse.",
   },
   {
     id: 91, cost: 1500, after: [81], text: "Incrementy Doubler autobuyer",
-    tip: "Enable manual and automatic Doubler purchases. Each level doubles base Incrementy production.",
+    tip: `Each Doubler level multiplies base Incrementy production by ${VERSE.doubleBase}.`,
   },
   {
     id: 92, cost: 2500, after: [81], text: "Incrementy Multiplier autobuyer", functions: 3250,
-    tip: `Enable manual and automatic Multiplier purchases. Each level multiplies base Tier 2 speed by ${VERSE.multBase}.`,
+    tip: `Each Multiplier level multiplies base Tier 2 speed by ${VERSE.multBase}.`,
   },
   {
     id: 93, cost: 1e6, after: [81], text: "Incrementy Power autobuyer",
-    tip: `Enable manual and automatic Power purchases. The exponent on log₁₀(Incrementy + 10) is ${VERSE.powerStep}^level.`,
+    tip: `At Power level $L$, the exponent on $\\log_{10}(\\text{Incrementy}+10)$ is $${VERSE.powerStep}^L$.`,
   },
   {
     id: 101, cost: 0, after: [91], text: "Per Doubler level ×⌊unspent ƒ/3⌋", functions: 20,
-    tip: "Each Doubler level gains a production multiplier of max(1, ⌊unspent Functions / 3⌋).",
+    tip: "The multiplier has a minimum of 1. Spending Functions reduces the bonus on every existing Doubler level.",
   },
   {
     id: 102, cost: 5000, after: [92], text: "Incrementy boosts each Multiplier level",
-    tip: "Each Multiplier level gains an extra factor of log₁₀(max(10, Incrementy))^0.1.",
+    tip: "With $I$ Incrementy, the extra factor per level is $\\bigl(\\log_{10}\\max(10,I)\\bigr)^{0.1}$.",
   },
   {
     id: 103, cost: Infinity, big: "ee6", after: [93], text: `Incrementy autobuyers ×${VERSE.autoBoosts[103]}`,
-    tip: `Multiply the speed of all three Incrementy autobuyers by ${VERSE.autoBoosts[103]}.`,
+    tip: "The speed bonus applies to Power, Doubler and Multiplier purchases. Their costs stay the same.",
   },
   {
     id: 111, cost: 0, after: [101], text: `Doubler autobuyer +${VERSE.unspentSpeed * 100}% per unspent Function`, functions: 600,
-    tip: `Multiply Doubler autobuyer speed by 1 + ${VERSE.unspentSpeed} × unspent Functions.`,
+    tip: "Spending Functions slows the Doubler autobuyer. Power and Multiplier purchase rates stay the same.",
   },
   {
     id: 112, cost: 40000, after: [102], text: "Square the Doubler speed bonus from 111",
-    tip: "Square the speed bonus from Function 111 while it is active.",
+    tip: "Only the bonus from unspent Functions changes. Other speed multipliers apply once.",
   },
   {
     id: 113, cost: 125, after: [101, 103], text: `Incrementy autobuyers ×${VERSE.autoBoosts[113]}`,
-    tip: `Multiply all three Incrementy autobuyer speeds by ${VERSE.autoBoosts[113]}.`,
+    tip: "The bonus multiplies the shared purchase rate before any Doubler bonus.",
   },
   {
     id: 114, cost: 2e5, after: [102], text: "Autobuyers from 113 ×5 → ×25",
-    tip: "Square the bonus from Function 113 while it is active. All three autobuyers get ×25 in place of ×5.",
+    tip: "The bonus requires Function 113 to be active. It applies to all three Incrementy autobuyers.",
   },
   {
     id: 115, cost: Infinity, big: "ee8", after: [103], text: `Incrementy autobuyers ×${VERSE.autoBoosts[115]}`,
-    tip: `Multiply all three Incrementy autobuyer speeds by another ${VERSE.autoBoosts[115]}. With Function 103 the combined bonus is ×100.`,
+    tip: `Together with Function 103, the speed multiplier is ×${VERSE.autoBoosts[103] * VERSE.autoBoosts[115]}.`,
   },
   {
     id: 121, cost: 0, after: [115], text: "Unlock Fractal Functions · one purchase per row", verseUpgrade: 4,
-    tip: "Unlock Fractal Functions. A row with a purchased Function blocks further purchases in that row. Existing purchases stay active.",
+    tip: "The limit also applies to earlier rows. Existing purchases stay active, even in rows with several purchases.",
   },
   {
     id: 131, cost: Infinity, big: "10^^100", after: [121], text: `Engine charge +${VERSE.orblessBoost * 100}% per orbless Fractal Shift`,
-    tip: `Multiply all engine charge rates by 1 + ${VERSE.orblessBoost} × (Fractal Shifts − Energy Orbs).`,
+    tip: "The number of qualifying shifts is the total Fractal Shift count minus the number of Energy Orbs.",
   },
   {
     id: 132, cost: Infinity, big: "10^^^^100", after: [121], text: `Energy Orb effectiveness grows ×${VERSE.orbFunction} faster`,
-    tip: `Multiply the growth rate of Energy Orb effectiveness by ${VERSE.orbFunction}. Active target penalties still apply.`,
+    tip: "Each active target still slows growth. The maximum effectiveness stays at 100%.",
   },
   {
     id: 141, cost: 0, after: [131], text: "Fractal Shifts boost engine charge", fractalShifts: 5,
-    tip: "Multiply engine charge rates by 1.5 at five Fractal Shifts. From six shifts onward the factor is shifts / 2.",
+    tip: "At five Fractal Shifts, the multiplier is ×1.5. From the sixth shift onward, it equals half the shift count.",
   },
 ];

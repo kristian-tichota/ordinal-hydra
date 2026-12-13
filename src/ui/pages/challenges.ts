@@ -1,11 +1,11 @@
 import { CHALLENGES, CHALLENGE_NINE, CHALLENGE_REWARDS, CORE, KEY_ALEPHS, SINGULARITY } from "../../config";
 import { canComplete, canEnter } from "../../game/actions";
 import { omegaUnlocked } from "../../game/omega";
-import { EIGHT, NINE, base, challengeBulk, challengeGoal, challengeMult, challengeReward, completionSum, double, dynamicCap, eightIncrementyMult, entered, has, hasAleph, hasFunction, inChal, milestone } from "../../game/rules";
+import { EIGHT, NINE, base, challengeBulk, challengeGoal, challengeMult, challengeReward, completionSum, double, dynamicCap, eightIncrementyCurve, eightIncrementyMult, entered, has, hasAleph, hasFunction, inChal, milestone } from "../../game/rules";
 import type { State } from "../../game/state";
 import { type Confirm, type Guarded, runReset } from "../confirm";
 import type { Game } from "../contract";
-import { button, h, put, setClass, setHtmlOf, setOff, setShown, setTextOf } from "../dom";
+import { button, h, put, setClass, setHtmlOf, setOff, setShown, setTextOf, setTitle } from "../dom";
 import { challengeName, challengeSvg, liveTimesHtml, opCost, shortText, times } from "../format";
 import { type View, challengeRow, liveTip, rulesHtml } from "../kit";
 import { baselessUnlocked } from "../status";
@@ -37,17 +37,18 @@ function rewardHint(s: State, i: number): string {
   const n = s.completions[i];
   const eight = i === EIGHT - 1;
   const power = !eight && n === 0 && milestone(s, 20) ? 0.25 : CORE.challengeCurve[Math.min(n, CORE.completions)];
-  const factor = has(s, 1) ? ` × ${shortText(double(s))}` : "";
-  const source = eight ? "(Dynamic Factor cap)" : `((1 + Factor ${i + 1} level${has(s, 11) ? " + 3" : ""})${factor})`;
-  const disabled = inChal(s, EIGHT) ? "Challenge 8 disables all Challenge rewards."
-    : i === 0 && inChal(s, 2) ? "Challenge 2 disables the Challenge 1 reward."
-    : !eight && i >= s.factors.length ? `Unlock Factor ${i + 1} to activate this reward.` : "";
-  return `Tier 1 and 2 multiplier = ${source}^${power}.\nThe first three completions set the exponent to 0.5, 0.75 and 1.\n${disabled || `Current multiplier = ×${shortText(challengeReward(s, i))}.`}`;
+  const level = `(1+L${has(s, 11) ? "+3" : ""})`;
+  const source = eight ? "\\text{cap}" : has(s, 1) ? `(${level} \\times ${shortText(double(s))})` : level;
+  const variable = eight ? "" : ", where $L$ is the paid Factor level";
+  const disabled = inChal(s, EIGHT) ? "Challenge 8 disables all Challenge rewards. "
+    : i === 0 && inChal(s, 2) ? "Challenge 2 disables this reward. "
+    : !eight && i >= s.factors.length ? `Unlock Factor ${i + 1} to activate this reward. ` : "";
+  return `${disabled}The multiplier is $${source}^{${power}}$${variable}. The first three completions set the exponent to $0.5$, $0.75$ and $1$.`;
 }
 
 function eightGoalHint(s: State): string {
-  const divisor = hasFunction(s, 63) ? ` / ${s.collapse.mult[0] < 1 ? s.collapse.mult[0] : shortText(s.collapse.mult[0])}` : "";
-  return `After n completions, the next OP goal is ${shortText(CORE.challengeEightGoal)} × 2^(n(n + 1)/2)${divisor}.\nCurrent n = ${s.completions[7]}.${divisor ? " Function 63 divides the goal by the ℵ₀ Power multiplier." : ""}`;
+  const divisor = hasFunction(s, 63) ? " Function 63 divides this goal by the ℵ₀ Power multiplier." : "";
+  return `After $n$ completions, the OP goal is ${shortText(CORE.challengeEightGoal)} $\\times 2^{n(n+1)/2}$.${divisor}`;
 }
 
 /** Creates one row per Challenge, with Challenge 9 last once Aleph 10 is owned. */
@@ -74,14 +75,18 @@ function challengeRows(game: Game, confirm: Confirm): View {
     return { ...row, enter, dots, count };
   });
   const eightIncrementy = rows[EIGHT - 1].value.parentElement!.appendChild(h("span"));
-  rows[2].rules.title = "The bonus to free Factor levels does not affect Challenge rewards.";
-  liveTip(rows[EIGHT - 1].rules, () => "Function 61 raises the ordinal cap from ω^(ω·3) to ω^(ω·4) in base 5 only.", (s) => hasFunction(s, 61));
-  liveTip(eightIncrementy, (s) => `Outside Challenge 8, after n > 3 completions, multiply Incrementy gain by the Dynamic Factor cap raised to p.\np = min(n/2, (n+1)/4, (n+5)/8, (n+17)/16, (n+49)/32) − 1.\nCurrent n = ${s.completions[7]}. The cap is ${shortText(dynamicCap(s))}.`);
+  setTitle(rows[2].rules, "Challenge rewards ignore the extra free levels from this Challenge.");
+  liveTip(rows[EIGHT - 1].rules, () => "Function 61 raises the cap from ω^(ω·3) to ω^(ω·4) only in base 5.", (s) => hasFunction(s, 61));
+  liveTip(eightIncrementy, (s) => {
+    if (s.completions[7] < 4) return "The fourth completion unlocks this bonus. It applies outside Challenge 8.";
+    if (inChal(s, EIGHT)) return "The bonus resumes on exit. Further completions raise the exponent.";
+    return `The multiplier is $C^{${eightIncrementyCurve(s)}}$, where $C$ is the Dynamic Factor cap, currently ${shortText(dynamicCap(s))}. Each completion raises the exponent.`;
+  });
   liveTip(rows[EIGHT - 1].goal, eightGoalHint);
   const nineEnter = entry(NINE);
   const nine = challengeRow(list, idHtml(NINE), CHALLENGE_NINE.rule, CHALLENGE_NINE.reward, nineEnter);
   const omegaRule = nine.rules.appendChild(h("span", "", " · unavailable in Omega Challenges"));
-  nine.rules.title = "Entry refunds all paid Booster upgrades. Exit manually because this Challenge has no OP goal.";
+  setTitle(nine.rules, "Entry refunds all paid Booster upgrades. Select Exit to end the Challenge.");
   setShown(nine.goal, false);
   resetBy(list, RESET.collapse);
 
@@ -136,8 +141,12 @@ export function challengesPage(game: Game, confirm: Confirm, tabs: Tabs): Page {
     (root) => {
       const complete = button("Complete", () => game.completeChallenge(), "primary");
       liveTip(complete, (s) => {
-        if (!canComplete(s)) return "A Challenge with an unmet goal or no remaining goals cannot be completed.";
-        return `Claim ${completionsText(milestone(s, 15) ? challengeBulk(s) : 1)} and exit the Challenge. This resets ${runReset(s)}.`;
+        if (!s.challenge) return "";
+        if (!canComplete(s)) {
+          const goal = challengeGoal(s);
+          return Number.isFinite(goal) ? `Earn ${shortText(goal - s.op)} more OP to claim the reward.` : "There are no remaining goals. Select Exit to end the Challenge.";
+        }
+        return `Claim ${completionsText(milestone(s, 15) ? challengeBulk(s) : 1)} and leave the Challenge. This resets ${runReset(s)}.`;
       });
       const exit = confirm.runButton("Exit", { name: "Leaving the Challenge", act: () => game.exitChallenge(), enabled: (s) => s.challenge > 0 });
       const control = put(h("div", "row"), exit.el, complete);

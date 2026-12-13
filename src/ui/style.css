@@ -228,8 +228,15 @@ body .katex {
   }
 }
 
-.hud .chip.link {
+.hud .chip.link,
+.hud .chip.clock,
+.hud .hardy-fit .katex,
+.hud .psi-rate:not(.out),
+.hud .boost-met {
   pointer-events: auto;
+}
+
+.hud .chip.link {
   cursor: pointer;
 }
 
@@ -1233,7 +1240,7 @@ button.menu[aria-expanded="true"] {
 
 .live-tip {
   position: fixed;
-  z-index: 21;
+  z-index: 31;
   pointer-events: none;
   width: max-content;
   max-width: min(310px, 100vw - 16px);
@@ -1242,10 +1249,16 @@ button.menu[aria-expanded="true"] {
   color: var(--strong);
   box-shadow: 0 4px 16px var(--shade);
   font-size: 13px;
+  line-height: 1.45;
   white-space: pre-line;
   overflow-wrap: anywhere;
   text-wrap: pretty;
   font-variant-numeric: tabular-nums;
+}
+
+.live-tip .tx-g,
+.live-tip .katex {
+  white-space: normal;
 }
 
 .card .title {

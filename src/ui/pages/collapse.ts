@@ -24,7 +24,7 @@ import { singularityView } from "./singularity";
 
 const DISTRIBUTE = 10;
 const LONG = Math.pow(10, COLLAPSE.cardTimeLog).toLocaleString("en-US");
-const TIME_HINT = `p = 0.5 + 0.8 × (${COLLAPSE.cardTimeLog} − log₁₀ t)^1.5. Time t is limited to ${COLLAPSE.cardTimeMin.toLocaleString("en-US")}–${LONG} seconds.`;
+const TIME_HINT = `$p = 0.5 + 0.8(${COLLAPSE.cardTimeLog} - \\log_{10}t)^{1.5}$. The timer $t$ counts seconds, with a minimum of ${COLLAPSE.cardTimeMin.toLocaleString("en-US")} and a maximum of ${LONG}.`;
 
 const outside = (s: State): boolean => !inVerse(s);
 const gainHtml = (x: Decimal): string => `+${fmt(x)}`;
@@ -37,7 +37,7 @@ export interface CollapsePage extends Page {
 /** Creates the Collapse tab: Cardinals, Collapse and restart, and its sub-tabs. */
 export function collapsePage(game: Game, confirm: Confirm, tabs: Tabs): CollapsePage {
   const restart = confirm.button("Reset, no Cardinals", { name: "Reset without Cardinals", act: () => game.restartCollapse(), enabled: canRestartCollapse });
-  liveTip(restart.el, (s) => `Restart this Collapse without earning Cardinals${refundUnlocked(s) ? ", Refund Points" : ""} or Sluggish Milestones.`);
+  liveTip(restart.el, (s) => `The timer starts over. This reset grants no Sluggish Milestones${refundUnlocked(s) ? " or Refund Points" : ""}.`);
   const collapse = confirm.button("", { name: "Collapse", act: () => game.collapse(), enabled: canCollapse, cls: "gold", hint: hint("collapse"), resets: "Factor Boosts, most upgrades, Challenge completions, and the run" });
   const milestonesButton = button("Milestones", () => undefined, "small menu");
   const milestones = new Popover(milestonesButton, tabs.panel, milestonesView(), tabs.state);
@@ -53,11 +53,20 @@ export function collapsePage(game: Game, confirm: Confirm, tabs: Tabs): Collapse
     ],
     (root) => {
       const distribute = button("Distribute", () => game.distribute());
-      liveTip(distribute, (s) => `Assign ⌊Cardinals / 3⌋ to each ℵ, currently ${shortText(s.collapse.cardinals.div(3).floor())} each. The remainder stays unassigned.`);
+      liveTip(distribute, (s) => {
+        const share = s.collapse.cardinals.div(3).floor();
+        return `Each ℵ receives ${shortText(share)} Cardinal${share.eq(1) ? "" : "s"}. Any remainder stays unassigned.`;
+      });
       const cardinals = glyphed(line(root, "Cardinals", milestonesButton, distribute), ICON.cardinals);
       const run = faint(line(root, "Collapse", restart.el, collapse.el));
       run.el.classList.add("collapse-run");
-      liveTip(run.value, (s) => `Collapse pays the highest Cardinal gain reached this run.\nGain = ⌊max(1, Factor Boosts − ${COLLAPSE.cardOffset})^p × ${shortText(treeCardinalMult(s))}⌋, including the tree bonus.\n${TIME_HINT}\nCurrent p = ${cardExponent(s.collapse.seconds).toFixed(4)}. Potential gain = ${shortText(cardinalGain(s))}.`);
+      liveTip(run.value, (s) => {
+        const tree = treeCardinalMult(s);
+        const bonus = tree === 1 ? "" : ` The tree multiplies the result by ${shortText(tree)} before rounding.`;
+        const now = cardinalGain(s);
+        const gain = s.collapse.peak && s.collapse.maxCard.gt(now) ? ` At this exponent, the gain has fallen to ${shortText(now)}.` : "";
+        return `Collapse awards the highest Cardinal gain reached this run. For $B$ Factor Boosts, gain is $\\max(1, B - ${COLLAPSE.cardOffset})^p$, rounded down.${bonus}\n${TIME_HINT}\nThe current exponent is $p = ${cardExponent(s.collapse.seconds).toFixed(4)}$.${gain}`;
+      });
       const time = run.value.appendChild(h("span"));
       const next = run.value.appendChild(h("span"));
       const need = h("span", "", `Reach the BHO or ${COLLAPSE.bhoBoosts} Factor Boosts`);

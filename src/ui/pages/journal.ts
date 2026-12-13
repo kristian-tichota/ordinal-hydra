@@ -49,7 +49,7 @@ export function journalDialog(trigger: HTMLButtonElement, game: Game, state: () 
   const draftTag = h("span", "journal-draft", "Draft");
   put(titleWrap, title, draftTag);
   const actions = h("div", "journal-actions");
-  const playBtn = button("", () => replay(), "journal-play", "Replay story");
+  const playBtn = button("", () => replay(), "journal-play");
   playBtn.innerHTML = `${ICON.play}<span>Replay</span>`;
   const closeBtn = button("×", () => close(), "journal-close", "Close (Esc)");
   closeBtn.setAttribute("aria-label", "Close Journal");

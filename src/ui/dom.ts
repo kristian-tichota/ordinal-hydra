@@ -10,7 +10,6 @@ const bigKeys = new WeakMap<Element, { sign: number; layer: number; mag: number 
 const hugeKeys = new WeakMap<Element, { sign: number; array: number[] }>();
 const epochs = new WeakMap<Element, number>();
 const bound = new Map<Element, () => string>();
-const boundTitles = new Map<HTMLElement, () => string>();
 
 function stale(node: Element): boolean {
   const now = formatEpoch();
@@ -50,7 +49,7 @@ export function put<T extends HTMLElement>(parent: T, ...kids: Node[]): T {
 export function button(label: string, onClick: () => void, cls = "", hint = ""): HTMLButtonElement {
   const b = h("button", cls, label);
   b.type = "button";
-  if (hint) b.title = hint;
+  if (hint) setTitle(b, hint);
   b.addEventListener("click", onClick);
   return b;
 }
@@ -102,20 +101,12 @@ export function bindHtml(node: Element, render: () => string): void {
   setHtml(node, render());
 }
 
-/** Sets a hover title that holds formatted numbers and renders it again on a notation change. */
-export function bindTitle(node: HTMLElement, render: () => string): void {
-  boundTitles.set(node, render);
-  node.title = render();
-}
-
-/** Renders every bound html and hover title again. */
 export function refreshBound(): void {
   for (const [node, render] of bound) {
     const html = render();
     written.set(node, html);
     node.innerHTML = html;
   }
-  for (const [node, render] of boundTitles) node.title = render();
 }
 
 /** Sets an input's value unless the player is editing it. */
@@ -146,7 +137,9 @@ export function holdWidth(node: HTMLElement, on: boolean): void {
 }
 
 export function setTitle(node: HTMLElement, text: string): void {
-  if (node.title !== text) node.title = text;
+  if ((node.dataset["tip"] ?? "") === text) return;
+  if (text) node.dataset["tip"] = text;
+  else delete node.dataset["tip"];
 }
 
 export function setDescription(node: HTMLElement, text: string): void {

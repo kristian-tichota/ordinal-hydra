@@ -7,10 +7,10 @@ import type { State } from "../game/state";
 import { lemmasEarned } from "../game/lemmas";
 import { apples, lemmas } from "../game/tree";
 import type { OmegaNum } from "../math/hyper";
-import { numText } from "../math/magnitude";
+import { formatEpoch, numText } from "../math/magnitude";
 import { reducedMotion } from "../view/anim";
 import { h, holdWidth, put, replay, setClass, setHtml, setHtmlOf, setShown, setText, setTitle } from "./dom";
-import { ICON, appleCost, challengeName, challengeSvg, checkHtml, decrementyRateHtml, decrementyText, duration, fmt, laurelCost, lemmaCost, omegaChallengeSvg, opCapText, shortHtml, speedHtml, times } from "./format";
+import { ICON, appleCost, challengeName, challengeSvg, checkHtml, decrementyRateHtml, decrementyText, duration, fmt, laurelCost, lemmaCost, omegaChallengeSvg, opCapText, shortHtml, shortText, speedHtml, times } from "./format";
 import { liveTip } from "./popover";
 import { CHALLENGE_MET_HINT, MET_HINT, type Shown, begun, counterHtml, decrementyHint, eta, nextGoal, progress, slowCounter, targetHtml } from "./status";
 import { LOOP_TAGS, type Steady } from "./steady";
@@ -36,9 +36,11 @@ export interface Hud {
   update(s: State, shown: Shown, loop: Steady): void;
 }
 
-const CAP_HINT = "Ordinal at its cap: BHO × Singularity level";
-/** Hints of the count expression under Hardy H and slow-growing G. */
-const COUNT_HINTS = ["Counter at which this hydra dies, starting from the base", "Root heads cut when every cut regrows as many copies as the base"];
+const CAP_HINT = "The ordinal limit is $\\mathrm{BHO} \\times \\text{Singularity level}$.";
+const COUNT_HINTS = [
+  "The counter starts at the base. Each root head adds $1$. The result is the final counter.",
+  "The result counts root heads cut when each deeper cut regrows a fixed number of copies equal to the base.",
+];
 
 const challengeChipHtml = (c: number): string => `${challengeSvg(c)}${challengeName(c)}`;
 const opChipHtml = (op: number): string => `${ICON.op}${fmt(op)} OP${opCapped(op) ? " cap" : ""}`;
@@ -51,14 +53,13 @@ const bestHtml = (best: number): string => `best ${fmt(best)}`;
 /** Formats a loop rate with two figures below ten, so its width holds steady. */
 const loopRateHtml = (x: number): string => `${x < 10 ? x.toFixed(1) : shortHtml(Math.round(x))}/s`;
 
-/** Lists the game speed's factors other than 1, for the game speed chip's hint. */
 function clockHint(s: State): string {
-  const parts = [`start ${times(CLOCK_BASE, 2)}`];
-  if (s.tree.root > 0) parts.push(`${ROOT.name} ${times(rootClock(s), 2)}`);
+  const parts = [`Before bonuses, one real second advances the game by $${CLOCK_BASE}$ seconds.`];
+  if (s.tree.root > 0) parts.push(`${ROOT.name} ×${shortText(rootClock(s))}`);
   routeClocks(s).forEach((m, r) => {
-    if (m !== 1) parts.push(`${ROUTES[r].name} ${times(m, 2)}`);
+    if (m !== 1) parts.push(`${ROUTES[r].name} ×${shortText(m)}`);
   });
-  return `Game speed ${times(clockSpeed(s), 2)} = ${parts.join(" × ")}`;
+  return parts.join("\n");
 }
 
 /** Creates the count expression line, scaled to fit and abbreviated when very long. */
@@ -140,13 +141,15 @@ function hardyText(): { root: HTMLElement; update(s: State, shown: Shown): void;
   let ord = NaN;
   let over = NaN;
   let hardyBase = NaN;
+  let epoch = -1;
   let slow = false;
 
   /** Writes the count expression of the shown ordinal, steady through fast changes. */
   const updateHardy = (s: State, shown: Shown): void => {
     const verse = inVerse(s);
     const g = slowCounter(s);
-    if (!verse && shown.ord === ord && shown.over === over && shown.base === hardyBase && g === slow) return;
+    if (!verse && shown.ord === ord && shown.over === over && shown.base === hardyBase && g === slow && epoch === formatEpoch()) return;
+    epoch = formatEpoch();
     ord = verse ? NaN : shown.ord;
     over = shown.over;
     hardyBase = shown.base;
@@ -173,13 +176,13 @@ function hardyText(): { root: HTMLElement; update(s: State, shown: Shown): void;
       html = `${tag.name} · ${loopRateHtml(loop.rate)}`;
     } else if (capped) {
       next = "cap";
-      setTitle(hardy.rate, singularityUnlocked(s) ? CAP_HINT : "Ordinal at the BHO cap");
+      setTitle(hardy.rate, singularityUnlocked(s) ? CAP_HINT : "The ordinal limit is the Bachmann–Howard ordinal.");
       html = "cap";
     } else if (steps > 0) {
       next = "psi";
       const tier = tier2Owned(s) ? "Tier 2" : "Tier 1";
       html = `${tier} · ${speedHtml(steps)}`;
-      setTitle(hardy.rate, `Markups per second: ${tier} ×${numText(psiStepRate(s))} × game speed ×${numText(clockSpeed(s))}`);
+      setTitle(hardy.rate, `Each game second gives ${numText(psiStepRate(s))} Markups. Game speed multiplies this rate by ${numText(clockSpeed(s))}.`);
     }
     if (!html) {
       if (hardy.rate.hidden) return;
@@ -215,6 +218,7 @@ function hardyText(): { root: HTMLElement; update(s: State, shown: Shown): void;
 /** Creates the game speed chip, gold while a leaf raises it, bouncing on a rise. */
 function clockChip(): { el: HTMLElement; update(s: State): void } {
   const el = h("span", "chip clock");
+  liveTip(el, clockHint);
   let speed = -1;
   let bounced = -1;
   return {
@@ -228,7 +232,6 @@ function clockChip(): { el: HTMLElement; update(s: State): void } {
       if (bounced < 0 || centi >= bounced * BOUNCE || centi < bounced) bounced = centi;
       speed = centi;
       setHtml(el, `${ICON.clock}${times(centi / 100, 2)}`);
-      el.title = clockHint(s);
     },
   };
 }
@@ -345,13 +348,13 @@ export function buildHud(open: (tab: number) => void): Hud {
   let slow = false;
   const clock = clockChip();
   const verseChip = h("span", "chip");
-  verseChip.title = "Incrementy";
+  setTitle(verseChip, "Spend Incrementy on upgrades in the Incrementyverse.");
   const laurelChip = h("span", "chip");
-  laurelChip.title = "Shields";
+  setTitle(laurelChip, "Spend Shields on Arena abilities. Refunding an ability returns its full cost.");
   const appleChip = h("span", "chip");
-  appleChip.title = "Trophies";
+  setTitle(appleChip, "Arena goals award Trophies for the Tree.");
   const pieceChip = h("span", "chip");
-  pieceChip.title = "Pieces";
+  setTitle(pieceChip, "Each puzzle awards Pieces for the Tree on its first solution.");
   const challengeChip = h("span", "chip");
   const decrementyChip = h("span", "chip");
   liveTip(decrementyChip, decrementyHint, (s) => inChal(s, 8));

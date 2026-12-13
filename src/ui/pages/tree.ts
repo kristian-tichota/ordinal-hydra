@@ -3,11 +3,11 @@ import { omegaUnlocked } from "../../game/omega";
 import { singularityUnlocked } from "../../game/singularity";
 import { belowPeak, challengesUnlocked, hadFunction, holds, inVerse, inductionCount, leafCount, peakOf, riseShare, rootClock, routeClocks, topLayer } from "../../game/rules";
 import type { State } from "../../game/state";
-import { RESET, type Reset, apples, canPlace, canRaiseRoot, leafPrice, leafTax, lemmas, needs, pickPreview, pickReset, rootPrice, supported } from "../../game/tree";
+import { RESET, type Reset, apples, canPlace, canRaiseRoot, leafPrice, leafTax, lemmas, needs, pickPreview, pickReset, placeLeaf, rootPrice, supported } from "../../game/tree";
 import { type Confirm, type Guarded, runReset } from "../confirm";
 import type { Box, Game } from "../contract";
 import { button, h, put, setClass, setDescription, setHtml, setHtmlOf, setOff, setShown, setText, setTextOf } from "../dom";
-import { type Amount, ICON, RESET_NAME, appleCost, challengeName, duration, fmt, glyphSvg, prose, shortHtml, times } from "../format";
+import { type Amount, ICON, RESET_NAME, appleCost, challengeName, duration, fmt, glyphSvg, prose, shortHtml, shortText, times } from "../format";
 import { type View, faint, line, liveTip, section } from "../kit";
 import type { Page } from "../tabs";
 import type { Warning } from "../warning";
@@ -27,8 +27,13 @@ function resetText(s: State, reset: Reset): string {
 const SHAPE = ["tapple", "tlemma"];
 
 const clockText = (centi: number): string => times(centi / 100, 2);
+const speedFactor = (x: number): string => `×${x < 1000 ? Number(x.toPrecision(5)) : shortText(x)}`;
 const rootText = (n: number): string => `${n} / ${ROOT.apples.length}`;
-const rootTip = (s: State): string => `${ROOT.text}. The current multiplier is ×${rootClock(s)}. Root levels are permanent.`;
+const rootTip = (s: State): string => {
+  const factor = rootClock(s);
+  const next = rootPrice(s) ? ` The next level raises it to ×${factor + 1}.` : "";
+  return `${ROOT.text} The speed factor is ×${factor}.${next}`;
+};
 
 /** Renders a price in Trophies and Pieces, leaving out a zero part. */
 function priceHtml(key: number): string {
@@ -91,14 +96,14 @@ function routeState(s: State, r: number): string {
 function taxHtml(s: State, r: number, k: number): string {
   const tax = leafTax(s, r, k);
   const parts: string[] = [];
-  if (tax.apples > 1) parts.push(`${ICON.apples}×${tax.apples} for ${tax.apples} routes`);
-  if (tax.lemmas > 1) parts.push(`${ICON.lemmas}×${tax.lemmas} for ${tax.lemmas} routes`);
-  return parts.length ? ` · ${parts.join(" · ")}` : "";
+  if (tax.apples > 1) parts.push(prose(`Across ${tax.apples} routes, all Trophy leaf prices include a factor of $${tax.apples}$.`));
+  if (tax.lemmas > 1) parts.push(prose(`Across ${tax.lemmas} routes, all Piece leaf prices include a factor of $${tax.lemmas}$.`));
+  return parts.join(" ");
 }
 
 function leafEffect(s: State, r: number, k: number): string {
   const text = ROUTES[r].leaves[k].text;
-  if (r === ROUTE.dilation && (k === 1 || k === 5) && omegaUnlocked(s)) return `${text} and Omega Challenges`;
+  if (r === ROUTE.dilation && (k === 1 || k === 5)) return `${text}${omegaUnlocked(s) ? " and Omega Challenges" : ""}.`;
   if (r === ROUTE.fixed && k === 0) {
     const resets = [];
     if (!holds(s, r, 5)) resets.push("Factor Shifts");
@@ -107,7 +112,7 @@ function leafEffect(s: State, r: number, k: number): string {
     if (challengesUnlocked(s) && !holds(s, r, 3)) resets.push("Challenge completions");
     if (singularityUnlocked(s)) resets.push("Singularity level gains");
     if (s.verse.shifts) resets.push("Fractal Shifts");
-    return resets.length ? `${text} Resets on ${resets.join(", ")}.` : text;
+    return resets.length ? `${text} The rise resets on ${resets.join(", ")}.` : text;
   }
   if (r === ROUTE.induction && k === TOP) {
     const layers = [];
@@ -115,31 +120,40 @@ function leafEffect(s: State, r: number, k: number): string {
     if (topLayer(s) === 4) layers.push("Singularity level 2");
     if (omegaUnlocked(s)) layers.push("Omega Challenges");
     if (hadFunction(s, 41)) layers.push("the Portal");
-    return layers.length ? `${text} Active bonuses from ${layers.join(", ")}.` : text;
+    return layers.length ? `${text} The bonus applies to ${layers.join(", ")}.` : text;
   }
   if (r === ROUTE.dilation && k === TOP) {
     const n = leafCount(s.tree.held[r] | (1 << k));
-    return `${text} At ${n} ${n === 1 ? "leaf" : "leaves"}, $${TREE.dilation.perLeaf}^{${n}}$ gives ${times(TREE.dilation.perLeaf ** n, 3)}.`;
+    return `${text} With ${n} leaves, the speed factor is $${TREE.dilation.perLeaf}^{${n}}$, or ${speedFactor(TREE.dilation.perLeaf ** n)}.`;
   }
   if (r === ROUTE.induction && k === 3) {
     const rate = holds(s, r, 4) ? TREE.induction.high : TREE.induction.rate;
     const n = inductionCount(s);
     const factor = 1 + rate / 100;
-    return `${text} For ${n} achievements, $${factor}^{${n}}$ gives ${times(factor ** n, 3)}.`;
+    return `${text} For ${n} achievements, the factor is $${factor}^{${n}}$, or ${speedFactor(factor ** n)}.`;
   }
   return text;
 }
 
 function tipHtml(s: State, r: number, k: number): string {
-  let status: string;
-  if (holds(s, r, k)) status = `Removing: ${RESET_NAME[pickReset(s, r, k)]} reset`;
-  else {
-    const price = leafPrice(s, r, k);
-    status = priceHtml(price.apples * PRICE_KEY + price.lemmas) + taxHtml(s, r, k);
-    if (!canPlace(s, r, k)) status += " · not enough";
+  const status = [];
+  if (holds(s, r, k)) {
+    const reset = pickReset(s, r, k);
+    const cost = reset === RESET.verse ? "resets the Incrementyverse ordinal" : `triggers a ${RESET_NAME[reset]} reset without rewards`;
+    status.push(`Removal refunds this leaf and any unsupported leaves, then ${cost}.`);
+  } else {
+    const next = { ...s, tree: { ...s.tree, held: s.tree.held.slice() } };
+    if (!placeLeaf(next, r, k)) {
+      const price = leafPrice(s, r, k);
+      const missing = Math.max(0, price.apples - apples(s)) * PRICE_KEY + Math.max(0, price.lemmas - lemmas(s));
+      status.push(`This leaf needs ${priceHtml(missing)} more.`);
+    } else if (k !== 2) {
+      status.push(prose(`The route total after purchase is ${speedFactor(routeClocks(next)[r])}.`));
+    }
+    const tax = taxHtml(s, r, k);
+    if (tax) status.push(tax);
   }
-  const speed = k === 2 ? "" : `${ROUTES[r].name} ${times(routeClocks(s)[r], 4)}<br>`;
-  return `<div class="tip-effect">${prose(leafEffect(s, r, k))}</div><div class="tip-status">${speed}${status}</div>`;
+  return `<div class="tip-effect">${prose(leafEffect(s, r, k))}</div><div class="tip-status">${status.join("<br>")}</div>`;
 }
 
 const sum = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0);

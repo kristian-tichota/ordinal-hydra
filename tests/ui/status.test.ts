@@ -10,6 +10,7 @@ import { BHO, MARKS, PSI_START, PSI_UNIT, markValue, psiTerm } from "../../src/m
 import { slowTerm } from "../../src/math/slow";
 import { diagHtml } from "../../src/ui/controls";
 import { duration } from "../../src/ui/format";
+import { texHtml } from "../../src/ui/tex";
 import { awayText, begun, boostStages, counterHtml, decrementyHint, eta, holdings, incrementyReady, liveShown, nextGoal, progress, slowCounter, targetHtml } from "../../src/ui/status";
 
 function state(patch: Partial<State>): State {
@@ -208,6 +209,21 @@ describe("header counter", () => {
     setNotation(0);
     expect(sci).toContain(eq("1.00×10<sup>18</sup>"));
     expect(full(passed({ ord: 1e12 }))).toContain(eq("1,000,000,000,000"));
+  });
+
+  it("typesets Hardy results with scientific and engineering tower heights", () => {
+    const s = state({ ord: 3110 });
+    try {
+      for (const notation of [1, 2]) {
+        setNotation(notation);
+        for (const html of counterHtml(s, liveShown(s))) {
+          const result = html.match(/<span class="eq">(= H.*?)<\/span>$/)![1];
+          expect(texHtml(result, false)).toContain('class="katex"');
+        }
+      }
+    } finally {
+      setNotation(0);
+    }
   });
 
   it("starts off in older saves, opens from their milestones or achievements, and round-trips", () => {

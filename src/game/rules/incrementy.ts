@@ -105,7 +105,7 @@ export function incrementyMult(s: State): number {
   return incrementyMultAt(s, x.layer === 0 ? Math.log10(x.mag + 10) : log10Of(x));
 }
 
-function eightIncrementyCurve(s: State): number {
+export function eightIncrementyCurve(s: State): number {
   const n = s.completions[7];
   if (n <= 3 || inChal(s, 8)) return 0;
   return Math.min(0.5 * n, 0.25 + 0.25 * n, 0.625 + 0.125 * n, 1.0625 + 0.0625 * n, 1.53125 + 0.03125 * n) - 1;

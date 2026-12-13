@@ -6,9 +6,8 @@ import { clockSpeed, has, inVerse, milestone, singLevel } from "../game/rules";
 import type { State } from "../game/state";
 import { RESET } from "../game/tree";
 import { log10Of } from "../math/magnitude";
-import { setClass, setTitle } from "./dom";
+import { setClass } from "./dom";
 import { RESET_NAME } from "./format";
-import { hasLiveTip } from "./popover";
 
 /** Resets per real second from which automation counts as a fast loop. */
 const LOOP_RESETS = 2;
@@ -279,8 +278,8 @@ class Stage {
 
 /** Names of the loop rates the header shows, with what each counts. */
 export const LOOP_TAGS = {
-  collapse: { name: "Collapse", hint: "Collapses per second" },
-  boost: { name: "Factor Boost", hint: "Factor Boosts per second" },
+  collapse: { name: "Collapse", hint: `The rate uses the last ${COLLAPSE_SPAN_MS / 1000} seconds of real time.` },
+  boost: { name: "Factor Boost", hint: "The estimate includes game speed and both autoprestigers." },
 } as const;
 export type LoopTag = keyof typeof LOOP_TAGS;
 
@@ -290,8 +289,7 @@ export type LoopDepth = 0 | typeof RESET.shift | typeof RESET.boost | typeof RES
 interface ResetMark {
   depth: LoopDepth;
   when: ((s: State) => boolean) | undefined;
-  nodes: HTMLElement[];
-  titles: string[];
+  el: HTMLElement;
   shown: LoopDepth;
 }
 
@@ -300,26 +298,16 @@ const resetMarks: ResetMark[] = [];
 /** Marks a built element as reset by every fast loop of at least depth, while when holds. */
 export function resetBy(el: HTMLElement, depth: LoopDepth, when?: (s: State) => boolean): void {
   el.classList.add("resettable");
-  const nodes = [el, ...el.querySelectorAll<HTMLElement>("[title]")];
-  resetMarks.push({ depth, when, nodes, titles: nodes.map((n) => n.title), shown: 0 });
+  resetMarks.push({ depth, when, el, shown: 0 });
 }
 
-/** Dims the marked elements that a fast loop of the given depth resets and adds that reset to their titles. */
 export function markResets(depth: LoopDepth, s: State): void {
   for (const m of resetMarks) {
     const shown = depth >= m.depth && (!m.when || m.when(s)) ? depth : 0;
     if (shown === m.shown) continue;
     m.shown = shown;
-    setClass(m.nodes[0], "loop-reset", shown > 0);
-    const reason = shown === 0 ? "" : `Each ${RESET_NAME[shown]} resets this`;
-    m.nodes[0].dataset["reset"] = reason;
-    for (let i = 0; i < m.nodes.length; i++) {
-      if (hasLiveTip(m.nodes[i])) continue;
-      const base = m.titles[i];
-      const title = base && reason ? `${base} · ${reason}` : base || reason;
-      if (title) setTitle(m.nodes[i], title);
-      else m.nodes[i].removeAttribute("title");
-    }
+    setClass(m.el, "loop-reset", shown > 0);
+    m.el.dataset["reset"] = shown === 0 ? "" : `Each ${RESET_NAME[shown]} resets this.`;
   }
 }
 

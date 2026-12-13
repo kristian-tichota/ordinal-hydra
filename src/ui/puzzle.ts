@@ -11,14 +11,14 @@ import { setPicked } from "./kit";
 /** Names a tool, with the uses left when the puzzle gives more than one. */
 const toolHtml = (name: string, left: number, uses = 0): string => (uses > 1 ? `${name} <b>${left} left</b>` : name);
 export const TOOL_HINT = {
-  brand: "No regrowth removes a plain head on a root neck without making copies. The counter changes as if a root head fell.",
-  drain: "Label −1 lowers a label on a head or knot by one without regrowth.",
-  note: "Bank sets the counter to 1 and adds the difference to the final score. Banked points do not affect regrowth.",
-  freeze: "Freeze keeps the counter fixed for the rest of the attempt. Each root head cut adds 1 to the bank.",
-  contest: "Contest turns alternate. Opponent actions do not use the cut budget.",
-  portal: "While both portal ends remain, copies that would grow at the entrance grow at the exit.",
-  dual: "Both hydras share the counter. A root head adds 1 on the + side or subtracts 1 on the − side, down to 0.",
-  shape: "Match the target branches, heads and labels exactly. Root heads stay until cut.",
+  brand: "Select a plain head directly on a root neck. Only that head falls. The counter changes as for a root head.",
+  drain: "Select a labelled head or knot. The branch stays intact and produces no copies.",
+  note: "At counter $n > 1$, bank $n-1$ points and reset the counter to $1$. Banked points count toward the score without increasing regrowth.",
+  freeze: "The counter stays fixed for the rest of the attempt. Cutting a root head no longer increases regrowth.",
+  contest: "The Crab takes alternate turns. Its moves cost no actions.",
+  portal: "Copies move from the entrance to the exit while both ends remain.",
+  dual: "Both hydras share a counter. Root head cuts change it by $+1$ or $-1$ according to the side. The minimum is $0$.",
+  shape: "Match every branch, head and label in the target. Root heads stay until cut.",
 } as const;
 
 const SIL_BUF = new TreeBuf();
@@ -155,16 +155,12 @@ export function puzzleOverlay(game: Game): PuzzleOverlay {
   const first = button("First", () => game.puzzleSeat("first"), "primary");
   const second = button("Second", () => game.puzzleSeat("second"), "primary");
   const seats = put(h("div", "acts seats"), seatLabel, first, second);
-  const brand = button("", () => game.puzzleArm("brand"), "tool brand");
-  const drain = button("", () => game.puzzleArm("drain"), "tool drain");
-  const note = button("", () => game.puzzleSing(), "tool note");
-  const freeze = button("", () => game.puzzleFreeze(), "tool freeze");
+  const brand = button("", () => game.puzzleArm("brand"), "tool brand", TOOL_HINT.brand);
+  const drain = button("", () => game.puzzleArm("drain"), "tool drain", TOOL_HINT.drain);
+  const note = button("", () => game.puzzleSing(), "tool note", TOOL_HINT.note);
+  const freeze = button("", () => game.puzzleFreeze(), "tool freeze", TOOL_HINT.freeze);
   brand.setAttribute("aria-pressed", "false");
   drain.setAttribute("aria-pressed", "false");
-  brand.title = TOOL_HINT.brand;
-  drain.title = TOOL_HINT.drain;
-  note.title = TOOL_HINT.note;
-  freeze.title = TOOL_HINT.freeze;
   const next = button("Next", () => game.puzzleNext(), "small primary");
   const undo = button("Undo", () => game.puzzleUndo(), "small", hint("undo"));
   const restart = button("Restart", () => game.puzzleRestart(), "small");

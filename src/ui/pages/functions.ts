@@ -1,14 +1,14 @@
 import { BASELESS, FUNCTIONS, type FunctionSpec, OMEGA, SINGULARITY, VERSE } from "../../config";
 import { omegaOpen } from "../../game/omega";
 import { unspentAlephMult } from "../../game/collapse";
-import { baselessLevel, boostMult, completionSum, dynamicCap, functionCount, hasFunction, inVerse, manifoldEffect, shiftCostAt, singLevel } from "../../game/rules";
+import { baselessLevel, boostMult, dynamicCap, functionCount, hasFunction, inVerse, manifoldEffect, shiftCostAt, singLevel } from "../../game/rules";
 import { canBuyFunction, darkLevelCost, freeFunction, functionOpen, functionVisible, functionsUnlocked, omegaLevelCost } from "../../game/singularity";
 import type { State } from "../../game/state";
 import { autoPaused, autoSpeed, automationMult, doublerFactor, doublerSpeedFactor, isVerseFunction, multiplierFactor, orblessFactor, orbSpeed, shiftBoost, verseFunctions, verseLevel, verseSpent } from "../../game/verse";
 import { OmegaNum } from "../../math/hyper";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
-import { button, h, put, setHtmlOf, setOff, setShown } from "../dom";
+import { button, h, put, setHtmlOf, setOff, setShown, setTitle } from "../dom";
 import { ICON, boldHtml, fnCost, hugeTimesHtml, liveTimesHtml, shortHtml, shortText } from "../format";
 import { type Upgrade, type View, effectLine, glyphed, line, liveTip, lock, setUpgrade, upgrade } from "../kit";
 import { refundUnlocked } from "../status";
@@ -23,50 +23,48 @@ function balance(s: State): string {
 
 function detail(s: State, id: number): string {
   switch (id) {
-    case 11: return `Total Dark Manifolds ${shortText(s.dark.manifolds)}.`;
-    case 21: return `At n = ${s.sing.nw}, the cost is ${shortText(omegaLevelCost(s, true))} ℵω.`;
-    case 22: return `Growth multiplier ×${shortText(manifoldEffect(s))}`;
-    case 23: return `At n = ${s.sing.dm}, the requirement is ${shortText(darkLevelCost(s, true))}.`;
-    case 31: return `The next Dark Manifold needs ${s.dark.max ? "≥" : ">"} 2^${shortText(s.dark.manifolds + Number(s.dark.max))} decrementy.`;
-    case 32: return `Growth multiplier ×${shortText(dynamicCap(s))}`;
-    case 41: return `${s.records.achievements.length} achievements · ${s.sing.dm + s.sing.nw} qualifying levels`;
-    case 51: return `${completionSum(s)} Challenge completions · ${baselessLevel(s)} milestones`;
-    case 52: return `Current multipliers ${s.collapse.mult.map((n) => "×" + shortText(n)).join(" · ")}`;
-    case 62: return `With this Function, the full multiplier is ×${shortText(manifoldEffect(s, true))}.`;
-    case 63: return `Current divisor ÷${shortText(s.collapse.mult[0])}`;
-    case 71: return s.omega.active === 5 ? `Omega Challenge 5 fixes all three multipliers at ×${shortText(OMEGA.alephStuck)}.` : `${completionSum(s)} Challenge completions · ×${shortText(unspentAlephMult(s))} for ${functionCount(s)} unspent Functions`;
-    case 72: return s.omega.active ? "Omega Challenges fix the bonus at ×1." : `At level ${singLevel(s)}, each boost grants ${shortText(boostMult(s, true))} Factor Boosts.`;
-    case 73: return `Reduced cost ${shortText(shiftCostAt(s, 3, true))} OP · best ${shortText(s.collapse.bestFbps)} Factor Boosts/s`;
+    case 21: return `The next level costs $10^{20} \\times ${SINGULARITY.omegaBaseReduced}^{${s.sing.nw}}$ ℵω, or ${shortText(omegaLevelCost(s, true))} ℵω.`;
+    case 22: return `Free Manifolds give ×${shortText(manifoldEffect(s))}.`;
+    case 23: return `The next level requires $10^6 \\times ${SINGULARITY.darkBaseReduced}^{${s.sing.dm}}$, or ${shortText(darkLevelCost(s, true))} Dark Manifolds.`;
+    case 31: return `The current count is ${shortText(s.dark.manifolds)}.`;
+    case 32: return `The current cap gives ×${shortText(dynamicCap(s))}.`;
+    case 41: return `${s.sing.dm + s.sing.nw} levels qualify. The best Incrementy is ${shortText(s.bestIncrementy)}.`;
+    case 52: return `Current bonuses are ${s.collapse.mult.map((n, i) => `ℵ${"₀₁₂"[i]} ×${shortText(n)}`).join(", ")}.`;
+    case 62: return `The full multiplier with this Function is ×${shortText(manifoldEffect(s, true))}.`;
+    case 63: return `The current divisor is ${shortText(s.collapse.mult[0])}.`;
+    case 71: return `The current balance gives ×${shortText(unspentAlephMult(s))}.`;
+    case 72: return s.omega.active ? "Omega Challenges disable this bonus." : `At level ${singLevel(s)}, each boost grants ${shortText(boostMult(s, true))} Factor Boosts.`;
+    case 73: return `The reduced cost is ${shortText(shiftCostAt(s, 3, true))} OP.`;
     case 91:
     case 92:
-    case 93: return autoPaused(s) ? "Autobuyers pause at 10↑↑10 Incrementy." : `Current rate ${shortText(autoSpeed(s, VERSE.autoFunctions.indexOf(id)))} purchases/s`;
-    case 101: return `Bonus per level ×${shortText(doublerFactor(s))}`;
-    case 102: return `Bonus per level ×${shortText(multiplierFactor(s))}`;
+    case 93: {
+      if (autoPaused(s)) return "Autobuyers pause at $10\\uparrow\\uparrow10$ Incrementy.";
+      if (!hasFunction(s, id)) return "This also enables manual purchases.";
+      const i = VERSE.autoFunctions.indexOf(id);
+      return s.verse.auto[i] ? `The autobuyer attempts ${shortText(autoSpeed(s, i))} purchases per second.` : "Automatic purchases are off.";
+    }
     case 103:
     case 113:
-    case 115: return `Current shared speed multiplier ×${shortText(automationMult(s))}`;
-    case 111: return `Speed bonus ×${shortText(doublerSpeedFactor(s))}`;
-    case 112: return hasFunction(s, 111) ? `Squared bonus ×${shortText(doublerSpeedFactor(s, true))}` : "Function 111 is inactive.";
-    case 114: return hasFunction(s, 113) ? `Current shared speed multiplier ×${shortText(automationMult(s))}` : "Function 113 is inactive.";
-    case 131: return `Charge rate ×${shortText(orblessFactor(s))}`;
-    case 132: return `Current growth rate ×${shortText(orbSpeed(s))}`;
-    case 141: return `${s.verse.shifts} shifts · charge rate ×${shortText(shiftBoost(s))}`;
+    case 114:
+    case 115: return id === 114 && !hasFunction(s, 113) ? "Function 113 is inactive." : `The current shared multiplier is ×${shortText(automationMult(s))}.`;
+    case 111: return `The current balance gives ×${shortText(doublerSpeedFactor(s))}.`;
+    case 112: return hasFunction(s, 111) ? `At the current balance, the squared bonus is ×${shortText(doublerSpeedFactor(s, true))}.` : "Function 111 is inactive.";
+    case 131: return `The charge multiplier is ×${shortText(orblessFactor(s))}.`;
+    case 132: return `The current growth multiplier is ×${shortText(orbSpeed(s))}.`;
     default: return "";
   }
 }
 
 function functionTip(s: State, f: FunctionSpec): string {
-  let head = `Function ${f.id}`;
-  if (freeFunction(s, f.id)) head += " · Free";
-  else if (f.id !== VERSE.firstFunction) head += ` · Requires ${f.after.join(" or ")}`;
-  if (f.functions !== undefined) head += inVerse(s) ? ` · ${f.functions} unspent` : ` · Level ${f.functions}`;
-  if ((f.id === 52 || f.id === 71) && omegaOpen(s, 5)) head += " · Before the Omega Challenge 5 reward";
+  const prerequisite = freeFunction(s, f.id) || f.id === VERSE.firstFunction ? "" : `This purchase requires Function ${f.after.join(" or ")}.`;
+  const aleph = f.id === 52 || f.id === 71;
+  if (aleph && s.omega.active === 5) return `Omega Challenge 5 fixes all three multipliers at ×${shortText(OMEGA.alephStuck)} until exit.`;
   let effect = f.tip;
+  if (aleph && omegaOpen(s, 5)) effect += " The Omega Challenge 5 exponent applies afterward.";
   if ((f.id === 91 || f.id === 92) && hasFunction(s, f.id + 10)) effect += ` Function ${f.id + 10} increases this factor.`;
-  if (f.id === 111 && hasFunction(s, 112)) effect += " Function 112 squares this factor.";
+  if (f.id === 111 && hasFunction(s, 112)) effect += " Function 112 squares the speed bonus.";
   if (f.id === 113 && hasFunction(s, 114)) effect += ` Function 114 raises it to ×${VERSE.autoBoosts[113] * VERSE.autoBoosts[114]}.`;
-  const live = detail(s, f.id);
-  return `${head}\n${effect}${live ? "\n" + live : ""}`;
+  return [effect, detail(s, f.id), prerequisite].filter(Boolean).join("\n");
 }
 
 /** Returns why the Functions sub-tab is shut, or "" once it opens. */
@@ -109,8 +107,8 @@ export function functionsView(game: Game, confirm: Confirm): View {
   const points = glyphed(line(root, "Refund Points"), ICON.refund);
   liveTip(count.el, balance);
   liveTip(points.el, (s) => inVerse(s) ? "Gain one Refund Point per second." : `Gain one Refund Point per Collapse${baselessLevel(s) ? " and one per second" : ""}.`);
-  liveTip(respec.el, (s) => `Refund all spent Functions for ${BASELESS.respecCost} Refund Point.${!inVerse(s) && baselessLevel(s) >= 3 ? " Free Functions stay active." : ""}`);
-  buyMax.title = `Buy affordable Functions in row order. This spends ${BASELESS.buyMaxCost} Refund Points even if none are affordable.`;
+  liveTip(respec.el, (s) => `The refund returns ${shortText(inVerse(s) ? verseSpent(s) : s.sing.spent)} spent Functions.${!inVerse(s) && baselessLevel(s) >= 3 ? " Free Functions stay active." : ""}`);
+  setTitle(buyMax, "Purchases proceed in row order. The full fee applies even if no Function is affordable.");
   const control = put(h("div", "row"), respec.el, buyMax);
   root.append(control);
   const tree = h("div", "tree");

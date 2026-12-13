@@ -1,13 +1,13 @@
 import type Decimal from "break_eternity.js";
 import { OMEGA, OMEGA_CHALLENGES } from "../../config";
 import { canEnterOmega, omegaOpen, omegaUnlocked } from "../../game/omega";
-import { milestoneBoosters, omegaComp, omegaReward, omegaSum } from "../../game/rules";
+import { hasFunction, milestoneBoosters, omegaComp, omegaReward, omegaSum } from "../../game/rules";
 import { functionsUnlocked } from "../../game/singularity";
 import type { State } from "../../game/state";
 import { log10Of } from "../../math/magnitude";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
-import { button, h, setClass, setHtmlOf, setOff, setShown, setText } from "../dom";
+import { button, h, setClass, setHtmlOf, setOff, setShown, setText, setTitle } from "../dom";
 import { ICON, challengeSvg, incrementyCost, omegaChallengeSvg, shortHtml, shortText, times } from "../format";
 import { baselessUnlocked } from "../status";
 import { type View, challengeRow, faint, line, liveTip, setPicked, setToggle, toggle } from "../kit";
@@ -22,11 +22,11 @@ const totalHtml = (sum: number): string => `<b>${sum.toFixed(2)}</b>${sum > 1 ? 
 const omegaName = (n: number): string => `Omega Challenge ${n}`;
 const omegaIdHtml = (n: number): string => `${omegaChallengeSvg(n)}${n}`;
 const RESET = "everything a Collapse resets, and all Factor Boosts";
-const COMPLETIONS_HINT = "n = log(best Incrementy) / log(goal). Below the goal, n = 0.";
+const COMPLETIONS_HINT = "Below the goal, $n = 0$. At or above it, $n = \\log(\\text{best Incrementy})/\\log(\\text{goal})$. Fractional completions count.";
 
 function totalHint(s: State): string {
   const factor = Math.max(1, omegaSum(s));
-  return `OP gain and milestone Boosters multiply by max(1, total completions), now ×${factor.toFixed(DECIMALS)}.\nRound the product of this multiplier and the number of Sluggish${baselessUnlocked(s) ? " and Baseless" : ""} Milestones to get ${shortText(milestoneBoosters(s))} Boosters.`;
+  return `Passive OP and eligible Markups use the full multiplier of ×${factor.toFixed(DECIMALS)}, with a minimum of 1. Applying it to Sluggish${baselessUnlocked(s) ? " and Baseless" : ""} Milestones gives ${shortText(milestoneBoosters(s))} Boosters after rounding.`;
 }
 
 interface Picker {
@@ -72,7 +72,7 @@ export function omegaView(game: Game, confirm: Confirm): View {
   const total = line(root, "Completions");
   liveTip(total.el, totalHint);
   const collapseFirst = toggle(() => game.toggle("collapseFirst"));
-  line(root, "Collapse first", collapseFirst).el.title = "If a Collapse is available, collect its Cardinals before the Omega Challenge resets the run.";
+  setTitle(line(root, "Collapse first", collapseFirst).el, "Entry collects Cardinals if a Collapse is available. Otherwise, the Challenge starts immediately.");
   const list = root.appendChild(h("div", "chal-list omega-list"));
   const secondSet = faint(line(root, "Omega Challenges 4–6"));
   const secondSetHtml = (best: number): string => `Best ${shortHtml(best)} / ${shortHtml(OMEGA.secondSetFbps)} Factor Boosts/s`;
@@ -87,12 +87,16 @@ export function omegaView(game: Game, confirm: Confirm): View {
       enabled: (s) => s.omega.active === n || canEnterOmega(s, n, chosen),
       resets: RESET,
     });
-    liveTip(go.el, (s) => `Entry ${functionsUnlocked(s) ? "refunds all Functions and " : ""}disables the Singularity boost multiplier. The Incrementy Doubler resets on entry and returns on exit.\nResets ${RESET}.`, (s) => omegaOpen(s, n));
+    liveTip(go.el, (s) => {
+      if (s.omega.active === n) return `Exit restores the previous Incrementy Doubler level and resets ${RESET}. The best Incrementy record remains.`;
+      if (s.omega.active) return "Exit the active Omega Challenge before entering another.";
+      return `Entry resets ${RESET}.${functionsUnlocked(s) ? " It refunds all Functions." : ""} The Singularity boost multiplier is disabled. The Incrementy Doubler level resets until exit.`;
+    }, (s) => omegaOpen(s, n));
     const c = challengeRow(list, omegaIdHtml(n), spec.rule, spec.reward, go);
-    liveTip(c.value.parentElement!, (s) => `${spec.formula}\n${COMPLETIONS_HINT} Current n = ${omegaComp(s, n).toFixed(DECIMALS)}.`);
-    c.done.title = COMPLETIONS_HINT;
+    liveTip(c.value.parentElement!, (s) => `$n$ counts completions of this Challenge. ${spec.formula}${n === 4 && hasFunction(s, 73) ? " Function 73 takes the square root before rounding the fourth cost." : ""}`);
+    setTitle(c.done, COMPLETIONS_HINT);
     if (picker) {
-      picker.root.title = "Pick two Challenges. Booster upgrades remain available. Neither Challenge can be completed directly.";
+      setTitle(picker.root, "Choosing a third Challenge replaces the first selection. Booster upgrades remain available. Neither Challenge can be completed directly.");
       c.el.append(picker.root);
     }
     const target = incrementyCost(OMEGA.goals[i]);

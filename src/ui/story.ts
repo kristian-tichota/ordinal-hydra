@@ -6,7 +6,7 @@ import { StoryWatch, opening, regrowthOf } from "../game/story";
 import { reducedMotion } from "../view/anim";
 import { smooth } from "../view/num";
 import type { StoryStage } from "../view/story";
-import { button, h, put, replay, setClass, setHtml, setShown, setText } from "./dom";
+import { button, h, put, replay, setClass, setHtml, setShown, setText, setTitle } from "./dom";
 import { ICON } from "./format";
 import { debugShown } from "./pages/debug";
 
@@ -131,7 +131,7 @@ export class StoryPlayer {
     private readonly done: (e: StoryEntry) => void,
     private readonly audio: { on(): boolean; toggle(): void },
   ) {
-    const skip = button("Skip", () => this.finish(), "story-skip", "Skip (Esc)");
+    const skip = button("Skip", () => this.finish(), "story-skip", "Esc");
     this.sound = button("", () => {
       audio.toggle();
       this.showSound();
@@ -243,7 +243,7 @@ export class StoryPlayer {
     this.sound.innerHTML = on ? ICON.soundOn : ICON.soundOff;
     const label = on ? "Sound on" : "Sound off";
     this.sound.setAttribute("aria-label", label);
-    this.sound.title = label;
+    setTitle(this.sound, on ? "Mute the game." : "Enable game sounds.");
     setClass(this.sound, "on", on);
   }
 

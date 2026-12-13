@@ -1,7 +1,7 @@
 import { MILESTONES, type MilestoneSpec, NUMERALS, OPPONENTS, PUZZLES, TOYS, TOY_GLYPHS } from "../../config";
 import type { State } from "../../game/state";
 import type { Box, Game } from "../contract";
-import { button, h, put, setClass, setHtml, setShown, setText } from "../dom";
+import { button, h, put, setClass, setHtml, setShown, setText, setTitle } from "../dom";
 import { glyphSvg, prose } from "../format";
 import { texHtml } from "../tex";
 import { line, liveTip, section } from "../kit";
@@ -22,7 +22,7 @@ const NUDGE = 8;
 function rule(parent: HTMLElement, label: string, tip: string): HTMLElement {
   const value = h("span", "grow");
   const row = parent.appendChild(put(h("div", "row plaque-rule"), h("span", "name", label), value));
-  row.title = tip;
+  setTitle(row, tip);
   return value;
 }
 
@@ -38,7 +38,7 @@ function moveTo(el: HTMLElement, x: number, y: number): void {
 export function playgroundPage(game: Game, tabs: Tabs, viewport: () => Box): Page {
   const root = h("section", "page");
   const miles = line(root, "Ordinals reached");
-  miles.el.title = `${MILESTONES.filter((m) => m.at !== null).length} of ${MILESTONES.length} ordinals are currently reachable. Reached ordinals stay unlocked after resets.`;
+  setTitle(miles.el, `${MILESTONES.filter((m) => m.at !== null).length} ordinals are reachable. Resets preserve each milestone.`);
   const toySec = section(root, "Toys");
   const toys = TOYS.map((t) => {
     const row = toySec.box.appendChild(h("div", "row pg-toy-row"));
@@ -113,10 +113,10 @@ export function playgroundPage(game: Game, tabs: Tabs, viewport: () => Box): Pag
   put(title, name, ord, close);
   const alias = h("div", "faint plaque-alias");
   const rules = h("div", "plaque-rules");
-  const fast = rule(rules, "Regrowth = current counter", "The counter starts at n. Each root head adds 1. Each deeper cut regrows as many copies as the current counter.");
-  const steady = rule(rules, "Constant regrowth = c", "The counter starts at n₀. Each deeper cut regrows c copies, even as the counter increases.");
+  const fast = rule(rules, "Regrowth = current counter", "The counter starts at $n$. Each root head cut adds $1$ to the counter and one copy to subsequent regrowth.");
+  const steady = rule(rules, "Constant regrowth = c", "The counter starts at $n_0$. Cutting a root head adds $1$ to the counter and leaves $c$ unchanged.");
   const same = rules.appendChild(h("div", "faint plaque-same"));
-  same.title = "At this larger ordinal, constant regrowth gives a count comparable to counter-based regrowth here.";
+  setTitle(same, "At this larger ordinal, fixed regrowth gives a count comparable to the current ordinal with counter-based regrowth.");
   const tame = h("div", "faint plaque-tame");
   tame.innerHTML = prose(TAME);
   put(card, title, alias, rules, tame);

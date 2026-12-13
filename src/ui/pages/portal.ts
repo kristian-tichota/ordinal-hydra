@@ -20,9 +20,9 @@ export function portalView(game: Game, confirm: Confirm): View {
   const best = line(root, "Best Incrementy");
   const achievements = line(root, "Achievements");
   const levels = line(root, "Dark Manifold and ℵω levels");
-  liveTip(levels.el, (s) => `Dark Manifolds give ${s.sing.dm} levels and ℵω gives ${s.sing.nw}. Ordinary Manifolds do not count toward entry.`);
+  liveTip(levels.el, (s) => `Dark Manifolds contribute ${s.sing.dm} levels and ℵω contributes ${s.sing.nw}. Ordinary Manifolds do not count.`);
   const enter = confirm.button("Enter the Incrementyverse", { name: "Incrementyverse", act: () => game.enterVerse(), enabled: canEnterVerse, cls: "gold" });
-  liveTip(enter.el, () => `Entry permanently freezes the main game, exits all Challenges and clears purchased Functions.\nThe Incrementyverse starts with ${shortText(ENTRY)} Incrementy, an uncapped multiplier and ${VERSE.startLevels + 1} Singularity levels.`, canEnterVerse);
+  liveTip(enter.el, () => `Entry ends all active Challenges. The new run starts at Singularity level ${VERSE.startLevels + 1} with ${shortText(ENTRY)} Incrementy and no Tier 2 cap.`, canEnterVerse);
   root.append(h("p", "note", "Entry permanently freezes the main game and clears all purchased Functions."), put(h("div", "row"), enter.el));
 
   return {

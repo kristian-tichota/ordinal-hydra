@@ -19,30 +19,31 @@ const SLIDER_LEVEL = 2;
 const boostsText = (n: number): string => `Factor Boosts ×${n.toLocaleString("en-US")}`;
 const capHtml = (level: number): string => `OP and ordinal cap ${texHtml(`BHO ×${level}`)}`;
 const verseCapHtml = (level: OmegaNum): string => `Level mark ${texHtml(termHtml(verseCapTerm(level)))}`;
-const LOWER_HINT = "The run continues. OP and the ordinal fall to the new cap if they exceed it.";
+const LOWER_HINT = "Lowering the cap removes excess OP and ordinal progress. The run continues.";
 
 function levelHint(s: State): string {
-  if (inVerse(s)) return `Level = ${VERSE.startLevels + 1} + ${shortText(s.verse.multifolds)} Incrementyverse Manifolds.`;
+  if (inVerse(s)) return `The starting level is ${VERSE.startLevels + 1}. Each Incrementyverse Manifold adds one level.`;
   if (s.omega.active === 6) return "Omega Challenge 6 keeps the Singularity at level 1. Extra levels convert to free Manifolds.";
   const { dm, nw, m } = s.sing;
-  return `Level = 1 + ${dm} from Dark Manifolds + ${nw} from ℵω ${m < 0 ? "−" : "+"} ${Math.abs(m)} from Manifolds.`;
+  const normal = m < 0 ? `Downgrades returned ${-m} extra Manifold${m === -1 ? "" : "s"}.` : `${m} Manifold${m === 1 ? " is" : "s are"} committed.`;
+  return `The starting level is 1. Dark Manifolds add ${dm} and ℵω adds ${nw}. ${normal}`;
 }
 
 const LEVERS: readonly { lever: Lever; name: string; icon: string; held: (s: State) => number | Decimal; cost: (x: Decimal) => string; hint: (s: State) => string }[] = [
   {
     lever: "dm", name: "Dark Manifolds", icon: ICON.darkManifolds,
     held: (s) => Math.max(0, darkHeld(s)), cost: (x) => `+1 · ≥ ${ICON.darkManifolds}${shortHtml(x)}`,
-    hint: (s) => `One level requires 10⁶ × ${hasFunction(s, 23) ? SINGULARITY.darkBaseReduced : SINGULARITY.darkBase}^${s.sing.dm} Dark Manifolds. ${hasFunction(s, 11) ? "Function 11 keeps them." : "These Dark Manifolds stop contributing to the Dynamic Factor cap."}`,
+    hint: (s) => `After $n$ levels from Dark Manifolds, the next requires $10^6 \\times ${hasFunction(s, 23) ? SINGULARITY.darkBaseReduced : SINGULARITY.darkBase}^n$. ${hasFunction(s, 11) ? "Function 11 keeps all Dark Manifolds available." : "Spent Dark Manifolds stop contributing to the Dynamic Factor cap."}`,
   },
   {
     lever: "m", name: "Free Manifolds", icon: ICON.manifolds,
     held: (s) => s.manifolds - s.sing.m, cost: () => `+1 · ${ICON.manifolds}1`,
-    hint: (s) => `Trade one free Manifold for one level. Free Manifolds multiply the Dynamic Factor and its cap by ${shortText(manifoldEffect(s))}.${functionsUnlocked(s) ? " The Function count stays the same." : ""}`,
+    hint: (s) => `Only free Manifolds contribute to the Dynamic Factor and its cap. Their combined multiplier is ×${shortText(manifoldEffect(s))}.${functionsUnlocked(s) ? " Trading a Manifold for a level leaves the Function count unchanged." : ""}`,
   },
   {
     lever: "nw", name: "ℵω", icon: ICON.alephOmega,
     held: (s) => s.collapse.omega, cost: (x) => `+1 · ${omegaCost(x)}`,
-    hint: (s) => `Spend 10²⁰ × ${hasFunction(s, 21) ? SINGULARITY.omegaBaseReduced : SINGULARITY.omegaBase}^${s.sing.nw} ℵω to gain one level. Downgrading returns a Manifold.`,
+    hint: (s) => `After $n$ levels bought with ℵω, the next costs $10^{20} \\times ${hasFunction(s, 21) ? SINGULARITY.omegaBaseReduced : SINGULARITY.omegaBase}^n$. Downgrading returns a Manifold and leaves the ℵω cost unchanged.`,
   },
 ];
 
@@ -64,7 +65,7 @@ function levelSlider(root: HTMLElement, game: Game): Slider {
     game.setManifoldLevel(input.valueAsNumber - 1 - s.sing.dm - s.sing.nw);
   });
   row.append(input);
-  liveTip(input, () => `Trade one Manifold per level. Lowering the level frees Manifolds. ${LOWER_HINT}`);
+  liveTip(input, () => `Each level added uses one Manifold. Each level removed returns one. ${LOWER_HINT}`);
   root.append(row);
   let top = NaN;
   let level = NaN;
@@ -86,15 +87,15 @@ function levelSlider(root: HTMLElement, game: Game): Slider {
 export function singularityView(game: Game): View {
   const root = h("div", "wide-names");
   const toOne = button("Min", () => game.singularityToOne());
-  liveTip(toOne, (s) => `Return to level 1 and free one Manifold per level removed (${singLevel(s) - 1} now). ${LOWER_HINT}`);
+  liveTip(toOne, (s) => `Returning to level 1 frees ${singLevel(s) - 1} Manifold${singLevel(s) === 2 ? "" : "s"}. ${LOWER_HINT}`);
   const maximize = button("Max", () => game.maximizeSingularity(), "", "Buy all affordable Dark Manifold and ℵω levels and use all free Manifolds.");
   const level = line(root, "Level", toOne, maximize);
   liveTip(level.el, levelHint);
   const slider = levelSlider(root, game);
   const [boostsTag, capTag, functionsTag] = tags(root, 3);
   functionsTag.textContent = `Functions at level ${SINGULARITY.functionsAt}`;
-  liveTip(boostsTag, (s) => s.omega.active ? "Omega Challenges limit each boost to one Factor Boost." : `Factor Boosts per boost = ${hasFunction(s, 72) ? `round((2 × level − 1)^${SINGULARITY.boostPower})` : "2 × level − 1"}.`);
-  liveTip(capTag, (s) => inVerse(s) ? "Level mark = 3^(level − 1) × BHO / 10²⁷⁰. The Incrementyverse ordinal can grow beyond this mark." : "From the 25th Factor Boost, the OP requirement equals this cap.");
+  liveTip(boostsTag, (s) => s.omega.active ? "Omega Challenges disable the level bonus until exit." : `At level $L$, each boost grants ${hasFunction(s, 72) ? `$(2L-1)^{${SINGULARITY.boostPower}}$ Factor Boosts, rounded to the nearest integer` : "$2L-1$ Factor Boosts"}.`);
+  liveTip(capTag, (s) => inVerse(s) ? "At level $L$, the mark is $3^{L-1}\\times\\mathrm{BHO}/10^{270}$. The ordinal can grow beyond this mark." : "From the 25th Factor Boost onward, each boost requires enough OP to reach this cap.");
   const lower = button("Downgrade", () => game.lowerSingularity());
   liveTip(lower, (s) => singLevel(s) <= 1 ? "Level 1 is the minimum." : `Free one Manifold and drop to level ${singLevel(s) - 1}. ${LOWER_HINT}`);
   const levers = LEVERS.map((spec) => {

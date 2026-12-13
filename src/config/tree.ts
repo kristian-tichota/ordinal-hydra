@@ -19,7 +19,7 @@ export interface RouteSpec {
 }
 
 /** The untaxed root: game speed ×(level + 1); prices per level in each currency. */
-export const ROOT = { name: "Root", text: "Game speed ×(level + 1)", apples: [1, 1, 2, 2, 30, 30], lemmas: [0, 0, 0, 0, 8, 9] } as const;
+export const ROOT = { name: "Root", text: "Root purchases are permanent and exempt from route costs.", apples: [1, 1, 2, 2, 30, 30], lemmas: [0, 0, 0, 0, 8, 9] } as const;
 
 export const LEAVES = 7;
 export const TOP = 6;
@@ -53,13 +53,13 @@ export const ROUTES: readonly RouteSpec[] = [
     text: "A constant game speed factor",
     lemmasNeedBase: false,
     leaves: [
-      a("Speed up", "scaling", `Game speed ×${D.clock}`, 4),
-      l("Speed in Challenges", "restriction", `Game speed ×${D.challenge} in Challenges`, 1),
-      a("Tier speed", "product", `Tier 1 and Tier 2 automation speed ×${D.tiers}`, 12),
-      l("Small speed up", "linearity", `Game speed ×${D.flat}`, 2),
-      a("Speed up twice", "homothety", `Speed up ×${D.clock} → ×${r2(D.clock * D.clock)}`, 30),
-      l("Speed outside Challenges", "complement", `Game speed ×${D.outside} outside Challenges`, 4),
-      top("Speed per leaf", "lorentz", `Game speed ×${D.perLeaf} per held Constant speed leaf, including this one.`),
+      a("Speed up", "scaling", `Multiply game speed by $${D.clock}$.`, 4),
+      l("Speed in Challenges", "restriction", `Multiply game speed by $${D.challenge}$ in Challenges`, 1),
+      a("Tier speed", "product", `Multiply Tier 1 and Tier 2 automation speed by $${D.tiers}$.`, 12),
+      l("Small speed up", "linearity", `Multiply game speed by $${D.flat}$.`, 2),
+      a("Speed up twice", "homothety", `Multiply game speed by $${D.clock}$. With the first Trophy leaf, the combined factor is $${r2(D.clock * D.clock)}$.`, 30),
+      l("Speed outside Challenges", "complement", `Multiply game speed by $${D.outside}$ outside Challenges`, 4),
+      top("Speed per leaf", "lorentz", `Each leaf on this route counts once, including this one.`),
     ],
   },
   {
@@ -68,13 +68,13 @@ export const ROUTES: readonly RouteSpec[] = [
     text: "Faster while below the last run's peak",
     lemmasNeedBase: true,
     leaves: [
-      a("Catch-up", "returnMap", `Game speed ×${R.base}, with an extra ×${R.below} below the previous Factor Shift or Boost peak.`, 4),
+      a("Catch-up", "returnMap", `Multiply game speed by $${R.base}$. Below either the Factor Shift or Factor Boost peak, apply another ×${R.below}.`, 4),
       l("Catch-up fade", "hysteresis", `After both peaks, the extra multiplier falls linearly to ×1 over ${R.fadeMin} real minutes.`, 1),
-      a("Cardinal gain", "cardinality", `Cardinal gain ×${R.cardinals}`, 12),
-      l("Bigger catch-up", "amplitude", `Speed bonus below either peak ×${R.below} → ×${R.amplitude}`, 2),
+      a("Cardinal gain", "cardinality", `Multiply Cardinal gain by $${R.cardinals}$.`, 12),
+      l("Bigger catch-up", "amplitude", `Raise the extra factor below either peak from $${R.below}$ to $${R.amplitude}$.`, 2),
       a("Catch-up twice", "relation", "Square the base speed multiplier and the bonus below the peak.", 30),
-      l("Best of three", "limsup", "The peak is the best of the last three runs", 4),
-      top("Half-peak speed", "poincare", `Game speed ×${R.top} more below half the peak`),
+      l("Best of three", "limsup", "Use the highest value from the last three runs for each peak.", 4),
+      top("Half-peak speed", "poincare", `Multiply game speed by another $${R.top}$ below half of either peak.`),
     ],
   },
   {
@@ -83,13 +83,13 @@ export const ROUTES: readonly RouteSpec[] = [
     text: "Rises with time since the last reset or completion",
     lemmasNeedBase: true,
     leaves: [
-      a("Speed rise", "iteration", `Linear rise from ×1 to ×${F.low} in ${F.rampMin} real min.`, 4),
+      a("Speed rise", "iteration", `The speed factor rises linearly from ×1 to ×${F.low} in ${F.rampMin} real minutes.`, 4),
       l("Faster rise", "contraction", `Time to full speed falls from ${F.rampMin} to ${F.rampMin / 2} real minutes.`, 1),
-      a("Faster Dynamic", "flow", `Dynamic Factor grows ×${F.dynamic} as fast`, 12),
-      l("Keep on completion", "invariance", "Challenge completions keep the rise", 2),
-      a("Higher rise", "attractor", `Game speed rises to ×${F.high}`, 30),
-      l("Keep on Shift", "stability", "Factor Shifts keep the rise", 4),
-      top("Highest rise", "banach", `Game speed rises to ×${F.top}`),
+      a("Faster Dynamic", "flow", `Multiply the Dynamic Factor growth rate by $${F.dynamic}$.`, 12),
+      l("Keep on completion", "invariance", "Challenge completions preserve the speed bonus.", 2),
+      a("Higher rise", "attractor", `Raise the maximum speed factor to ×${F.high}.`, 30),
+      l("Keep on Shift", "stability", "Factor Shifts preserve the speed bonus.", 4),
+      top("Highest rise", "banach", `Raise the maximum speed factor to ×${F.top}.`),
     ],
   },
   {
@@ -98,13 +98,13 @@ export const ROUTES: readonly RouteSpec[] = [
     text: "Grows with every achievement",
     lemmasNeedBase: true,
     leaves: [
-      a("Achievement bonus", "baseCase", `Game speed ×${I.base} × (1 + ${I.rate}% × achievements)`, 4),
-      l("Wins count", "strengthening", "Solved puzzles and reached Arena goals count as achievements", 1),
-      a("Incrementy gain", "successor", `Incrementy gain ×${I.incrementy}`, 12),
+      a("Achievement bonus", "baseCase", `With $n$ achievements, the base speed factor is $${I.base}(1 + ${I.rate / 100}n)$.`, 4),
+      l("Wins count", "strengthening", "Each solved puzzle and each Arena goal reached counts as one achievement.", 1),
+      a("Incrementy gain", "successor", `Multiply Incrementy gain by $${I.incrementy}$.`, 12),
       l("Compounding", "exponentiation", "Compound the bonus once per achievement.", 2),
-      a("Stronger bonus", "inductiveStep", `Base speed ×${I.base} → ×${I.base ** 2}. The bonus per achievement rises from ${I.rate}% to ${I.high}%.`, 30),
-      l("Completions count", "wellOrdering", "Challenge completions count as achievements", 4),
-      top("Speed per layer", "transfinite", `Game speed ×${I.layer} for each unlock.`),
+      a("Stronger bonus", "inductiveStep", `Raise the base factor from ×${I.base} to ×${I.base ** 2} and the bonus per achievement from ${I.rate}% to ${I.high}%.`, 30),
+      l("Completions count", "wellOrdering", "Each Challenge completion counts as one achievement.", 4),
+      top("Speed per layer", "transfinite", `Each qualifying unlock multiplies game speed by $${I.layer}$.`),
     ],
   },
 ];

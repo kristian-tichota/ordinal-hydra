@@ -17,12 +17,13 @@ describe("duration", () => {
 });
 
 describe("prose", () => {
+  const tex = (html: string): string[] => [...html.matchAll(/x-tex">(.*?)<\/annotation>/g)].map((m) => m[1]!);
+
   it("escapes html", () => {
     expect(prose("a < b & c > d")).toBe("a &lt; b &amp; c &gt; d");
   });
 
   it("typesets multipliers, signed amounts, powers, ordinals, and e-notation as TeX", () => {
-    const tex = (html: string): string[] => [...html.matchAll(/x-tex">(.*?)<\/annotation>/g)].map((m) => m[1]!);
     expect(tex(prose("Base 5 below 1e270 OP"))).toEqual(["10^{\\scriptstyle 270}"]);
     expect(tex(prose("Tier 2 +5e8/s · ×1.26"))).toEqual(["+5.00\\times 10^{\\scriptstyle 8}/\\mathrm{s}", "\\times 1.26"]);
     expect(tex(prose("Growth ×0.5 below ω^(ω3), −5%"))).toEqual(["\\times 0.5", "\\omega ^{\\scriptstyle \\omega 3}", "-5\\%"]);
@@ -31,6 +32,17 @@ describe("prose", () => {
     expect(tex(prose("regrowth ÷2 by ⅓ · ℵ₁ and ℵω"))).toEqual(["\\div 2", "\\tfrac{1}{3}", "\\aleph_{1}", "\\aleph_{\\omega}"]);
     expect(prose("1e4 Factor Boosts at Tier 2")).toBe("10,000 Factor Boosts at Tier 2");
     expect(prose("Base 5 below 1e270 OP")).toMatch(/^Base 5 below <span class="tx-g">.*<\/span> OP$/);
+  });
+
+  it("typesets complete tooltip values, including tiny rates and nested powers", () => {
+    const text = `×${shortText(8e8)}, ${shortText(1e-10)}/s, ${shortText(new OmegaNum("ee7"))}, 10↑↑10, 10{5}11`;
+    expect(tex(prose(text))).toEqual([
+      "\\times 8.00\\times 10^{\\scriptstyle 8}",
+      "1.00\\times 10^{-10}/\\mathrm{s}",
+      "10^{\\scriptstyle 10^{\\scriptstyle 7}}",
+      "10{\\uparrow}{\\uparrow}10",
+      "10\\{5\\}11",
+    ]);
   });
 
   it("keeps a formula on one line with its punctuation and its base word", () => {

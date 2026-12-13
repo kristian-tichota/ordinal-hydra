@@ -15,8 +15,8 @@ const ALEPHS = [
   { name: "ℵ₂", target: "OP", aleph: 5, boosted: "OP · Incrementy" },
 ];
 
-const POWER_HINT = `For A ≥ 1 assigned Cardinals, Power per second = A^max(2, √log₁₀ A). Passive gain adds 1 every 3 seconds up to ${COLLAPSE.passivePowerCap.toLocaleString("en-US")} Power.`;
-const FIRST_HINT = "The first Cardinal goes to ℵ₁";
+const POWER_HINT = `With $A \\ge 1$ assigned Cardinals, the gain per second is $A^{\\max(2,\\sqrt{\\log_{10} A})}$. Below ${COLLAPSE.passivePowerCap.toLocaleString("en-US")} Power, passive gain adds 1 every 3 seconds even with no Cardinals.`;
+const FIRST_HINT = "The first assignment must go to ℵ₁.";
 const LONG_RATE = 300;
 
 const powerHtml = (x: Decimal): string => `Power ${shortHtml(x)}`;
@@ -33,19 +33,26 @@ export function cardinalsView(game: Game): View {
     const count = h("b");
     const power = h("span", "faint");
     const rate = h("span", "faint");
-    count.title = power.title = rate.title = POWER_HINT;
+    for (const el of [count, power, rate]) setTitle(el, POWER_HINT);
     const mult = h("b");
     const target = h("span");
     const effect = put(h("div", "note"), mult, target);
     liveTip(effect, (s) => {
-      if (s.omega.active === 5) return `Omega Challenge 5 fixes all ℵ multipliers at ×${OMEGA.alephStuck}.`;
-      let bonus = "";
-      if (i === 1 && hasAleph(s, 7)) bonus += ` × ${shortText(omegaRoot(s.collapse.omega))}`;
-      if (i === 2 && hasFunction(s, 71)) bonus += ` × ${shortText(unspentAlephMult(s))}`;
-      if (hasFunction(s, 52)) bonus += ` × ${SINGULARITY.alephBoost}`;
-      const formula = `log₁₀(Power + 10)${bonus}`;
-      if (!omegaOpen(s, 5)) return `${spec.name} multiplier = ${formula}.`;
-      return `${spec.name} multiplier = (${formula})^${omegaReward(s, 5).toFixed(6)}.\nThe exponent comes from Omega Challenge 5.`;
+      if (s.omega.active === 5) return "Power keeps growing during Omega Challenge 5. Its effect resumes on exit.";
+      const parts = ["The base multiplier is $\\log_{10}(\\text{Power}+10)$."];
+      if (i === 1 && hasAleph(s, 7)) parts.push(`ℵω multiplies it by ${shortText(omegaRoot(s.collapse.omega))}.`);
+      if (i === 2 && hasFunction(s, 71)) parts.push(`Unspent Functions multiply it by ${shortText(unspentAlephMult(s))}.`);
+      if (hasFunction(s, 52)) parts.push(`Function 52 multiplies it by ${SINGULARITY.alephBoost}.`);
+      if (omegaOpen(s, 5)) parts.push(`Omega Challenge 5 raises the result to $${omegaReward(s, 5).toFixed(6)}$.`);
+      return parts.join("\n");
+    });
+    for (const b of [one, all]) liveTip(b, (s) => {
+      const c = s.collapse;
+      if (!c.assigned && i !== 1) return FIRST_HINT;
+      if (c.cardinals.lt(1)) return "Assignment requires at least one whole Cardinal.";
+      const total = c.points[i].add(b === one ? 1 : c.cardinals.floor());
+      const gain = Decimal.pow10(alephPowerLog(log10Of(total)));
+      return `With ${shortText(total)} assigned, ${spec.name} gains ${shortText(gain)} Power per second before passive gain. Assignments persist across Collapses.`;
     });
     row.value.append(put(h("div"), count, power, rate), effect);
     return { spec, count, mult, target, power, rate, one, all };
@@ -63,12 +70,9 @@ export function cardinalsView(game: Game): View {
         setText(target, spec.aleph && hasAleph(s, spec.aleph) ? spec.boosted : spec.target);
         setHtmlOf(power, col.power[i], powerHtml);
         setHtmlOf(rate, p >= 0 ? alephPowerLog(p) : -Infinity, rateHtml);
-        const blocked = !col.assigned && i !== 1;
         const off = !canAssign(s, i);
         setOff(one, off);
         setOff(all, off);
-        setTitle(one, blocked ? FIRST_HINT : "Assign one Cardinal to this ℵ.");
-        setTitle(all, blocked ? FIRST_HINT : "Assign all whole unassigned Cardinals to this ℵ.");
       }
     },
   };

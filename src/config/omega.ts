@@ -12,12 +12,12 @@ export const OMEGA = {
 } as const;
 
 export const OMEGA_CHALLENGES: readonly { rule: string; reward: string; formula: string }[] = [
-  { rule: "Two Challenges at once · no Factor effects or Factor Boosts", reward: "Challenges 1–7 complete, Challenge 8 completions", formula: `At n ≥ 1, Challenges 1–7 each get 3 completions. Challenge 8 gets ⌊3n^${OMEGA.firstReward}⌋ completions, capped at max(${OMEGA.eightFloor}, best Challenge 8 count).` },
-  { rule: "Doublings ×1 · no even Challenges", reward: "Doublings", formula: "Each doubling multiplies by 2 + n, except in Omega Challenge 2, where it multiplies by 1." },
-  { rule: "No Booster upgrades", reward: "Left-column upgrade costs", formula: "The left column of Booster upgrades costs round(base cost^(0.5^n))." },
-  { rule: "Higher Factor Shift costs · Incrementy Doubler cost squared", reward: "Factor Shift costs", formula: "Factor Shift costs become base cost^(1/(1 + n)). Function 73 then takes the square root for Shift 4. Costs round to the nearest OP." },
-  { rule: "ℵ multipliers fixed at ×0.0001", reward: "ℵ multipliers", formula: "Raise each ℵ Power multiplier to max(1, 2 − e^((1 − n)/2))." },
-  { rule: "Singularity level 1 · only free Functions · no Challenges", reward: "Base Incrementy gain", formula: `Raise base Incrementy gain per ${OMEGA.halfTickMs} ms to max(1, √min(n, ${OMEGA.incrementyCap})).` },
+  { rule: "Two Challenges at once · no Factor effects or Factor Boosts", reward: "Challenges 1–7 complete, Challenge 8 completions", formula: `At $n \\ge 1$, the completions return after each Collapse. Challenge 8 gets $\\lfloor 3n^{${OMEGA.firstReward}}\\rfloor$, up to ${OMEGA.eightFloor} or the best Challenge 8 count, whichever is higher.` },
+  { rule: "Doublings ×1 · no even Challenges", reward: "Doublings", formula: "Outside this Challenge, each doubling multiplies by $2+n$. This includes Factors and Incrementy Doublers." },
+  { rule: "No Booster upgrades", reward: "Left-column upgrade costs", formula: "Each completion halves the cost exponent. A base cost of $C$ becomes $C^{(1/2)^n}$, rounded to the nearest Booster." },
+  { rule: "Higher Factor Shift costs · Incrementy Doubler cost squared", reward: "Factor Shift costs", formula: "A base cost of $C$ becomes $C^{1/(1+n)}$. The final cost rounds to the nearest OP." },
+  { rule: "ℵ multipliers fixed at ×0.0001", reward: "ℵ multipliers", formula: "The exponent $\\max(1, 2-e^{(1-n)/2})$ applies after all other ℵ Power bonuses. It approaches 2 as completions increase." },
+  { rule: "Singularity level 1 · only free Functions · no Challenges", reward: "Base Incrementy gain", formula: `The exponent $\\max(1,\\sqrt{\\min(n,${OMEGA.incrementyCap})})$ applies to each ${OMEGA.halfTickMs} ms of production before multipliers. The bonus stops growing at $n=${OMEGA.incrementyCap}$.` },
 ];
 
 export const BASELESS = {

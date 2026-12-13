@@ -12,13 +12,13 @@ import { type DemoDeck, abilities, createDemos, gateFull, gateShort } from "./ab
 
 const TOTAL_TIERS = OPPONENTS.reduce((sum, o) => sum + o.tiers.length, 0);
 const CLOSED = ' <span class="faint">(closed in Challenges)</span>';
-const REST_HINT = `The first loss starts a ${REST_MS / 1000} s cooldown. Each consecutive loss against this opponent doubles it, up to ${REST_CAP_MS / 1000} s. A win clears the streak.`;
+const REST_HINT = `A loss blocks this opponent for ${REST_MS / 1000} seconds. Consecutive losses double the wait up to ${REST_CAP_MS / 1000} seconds. A win clears the streak.`;
 
 const restText = (sec: number): string => (sec < 60 ? `${sec} s` : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`);
 const refundAllText = (spent: number): string => (spent > 0 ? `Refund ${spent}` : "Refund");
 const wonTotalText = (won: number): string => `${won} / ${TOTAL_TIERS}`;
 
-const tierHint = (ready: boolean, text: string): string => ready && text ? ` title="${escapeHtml(text)}"` : "";
+const tierHint = (ready: boolean, text: string): string => ready && text ? ` data-tip="${escapeHtml(text)}"` : "";
 
 function tierView(render: (tier: number, ready: boolean) => string): (key: number) => string {
   return (key) => render(Math.floor(key / 2), key % 2 === 1);
@@ -26,7 +26,7 @@ function tierView(render: (tier: number, ready: boolean) => string): (key: numbe
 
 function trimHtml(id: ClassId, ready: boolean): string {
   const cls = CLASSES[id];
-  return `<span class="cls"${tierHint(ready, "Hydras above this limit are trimmed to the largest size below it in this base.")}>${ICON.limit}below ${texHtml(toHtml(omegaPow(cls.bound)))}, base ${cls.base}</span>`;
+  return `<span class="cls"${tierHint(ready, "Only the duel uses this smaller hydra. The main ordinal stays unchanged.")}>${ICON.limit}below ${texHtml(toHtml(omegaPow(cls.bound)))}, base ${cls.base}</span>`;
 }
 
 function tierHtml(ladder: readonly TierSpec[], tier: number, ready: boolean): string {
@@ -59,7 +59,7 @@ function descHtml(spec: OpponentSpec, tier: number, ready: boolean): string {
 }
 
 function foes(game: Game, root: HTMLElement, demos: DemoDeck): (s: State, open: boolean) => void {
-  const foeSec = section(root, "Opponents", undefined, "Defeat an opponent to claim the next goal. Each goal pays once.");
+  const foeSec = section(root, "Opponents", undefined, "Each win pays for one goal, even if the score also meets the next goal.");
   const list = foeSec.box.appendChild(h("div", "foe-list"));
   const cards = OPPONENTS.map((spec) => {
     const el = list.appendChild(h("div", "foe-row"));
@@ -131,9 +131,9 @@ export function duelsView(game: Game): View {
   const root = h("div", "arena-build");
   const demos = createDemos(game);
   const refund = button("", () => game.refundAllArena(), "small");
-  refund.title = "Return all spent Shields and remove all purchased abilities. Perks and completed goals stay unlocked.";
+  setTitle(refund, "This removes all purchased abilities. Perks and completed goals stay unlocked.");
   const balance = glyphed(line(root, "Shields", refund), ICON.laurels);
-  balance.value.title = "Available Shields out of all Shields earned from Arena goals.";
+  setTitle(balance.value, "The first number is the unspent balance. The second includes Shields spent on abilities.");
   balance.el.classList.add("arena-head");
   const updateHead = (s: State, open: boolean): void => {
     const earned = laurelsEarned(s);

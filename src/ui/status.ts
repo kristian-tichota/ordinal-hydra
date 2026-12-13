@@ -12,15 +12,15 @@ import { PSI_START, PSI_UNIT, psiHtml, psiTerm, verseTerm } from "../math/psi";
 import { slowTerm } from "../math/slow";
 import { challengeName, duration, fmt, shortText } from "./format";
 
-export const MET_HINT = "Factor Boost marks met";
-export const CHALLENGE_MET_HINT = "Challenge goals met";
+export const MET_HINT = "The check mark counts the OP goals that one Factor Boost can claim.";
+export const CHALLENGE_MET_HINT = "The check mark counts the completions available in a single run.";
 
 export function decrementyHint(s: State): string {
   const rate = inChal(s, 8) ? decrementyRate(s, base(s)) * 1000 : 0;
   const modifiers = [22, 32, 42].filter((id) => hasFunction(s, id)).map((id) => `Function ${id}`);
   if (s.dark.ups[1]) modifiers.unshift("Dark Upgrade 2");
-  const factors = modifiers.length ? ` with ${modifiers.join(", ")}` : "";
-  return `In Challenge 8, decrementy divides Tier 1 speed. Base growth of log₁₀(decrementy) per second = ${shortText(CORE.decrementyPerMs * 1000)} × (pending OP before multipliers)^0.2.\nCurrent growth = ${shortText(rate)}/s${factors}.`;
+  const factors = modifiers.length ? ` after applying ${modifiers.join(", ")}` : "";
+  return `In Challenge 8, decrementy slows Tier 1. For $P$ pending OP before multipliers, $\\log_{10}(\\text{decrementy})$ grows by $${shortText(CORE.decrementyPerMs * 1000)} P^{0.2}$ per game second.\nThe current rate is ${shortText(rate)}/s${factors}.`;
 }
 
 export interface Goal {

@@ -1,7 +1,7 @@
 import { VERSE, VERSE_UPGRADES } from "../../config";
 import { baselessLevel, hasFunction } from "../../game/rules";
 import type { State } from "../../game/state";
-import { automationFactor, canBuyVerseIncrementy, canBuyVerseUpgrade, hasVerseUpgrade, verseIupBase, verseIupCost, verseIupEffect, verseLevel, verseMult, verseRate, verseUpgradeMult } from "../../game/verse";
+import { automationFactor, canBuyVerseIncrementy, canBuyVerseUpgrade, hasVerseUpgrade, machineMult, verseIupBase, verseIupCost, verseIupEffect, verseLevel, verseMult, verseRate, verseUpgradeMult } from "../../game/verse";
 import { OmegaNum } from "../../math/hyper";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
@@ -21,48 +21,55 @@ const BASIC_BONUSES = [
   (x: OmegaNum) => `Production ×${shortHtml(x)}`,
   (x: OmegaNum) => `Tier 2 ×${shortHtml(x)}`,
 ];
-const POWER_EFFECT = `Power sets the exponent on log₁₀(Incrementy + 10) to ${VERSE.powerStep}^level`;
 
 const multHtml = (x: OmegaNum): string => `Tier 2 ${hugeTimesHtml(x)}`;
 const multifoldsHtml = (x: OmegaNum): string => `Manifolds ${fmt(x)} · next at Tier 2 ×${shortHtml(OmegaNum.pow(MANIFOLD_BASE, x.add(1)))}`;
 
 function basicTip(s: State, i: number): string {
-  const base = i === 0 ? "" : `Each level gives ×${shortText(verseIupBase(s, i))}. `;
-  const keep = baselessLevel(s) >= 4 ? " Manual purchases keep Incrementy." : "";
-  const bonus = i === 0 ? "" : hasFunction(s, 100 + i) ? ` × Function ${100 + i} bonus` : "";
-  const formula = i === 0 ? POWER_EFFECT : `${BASIC_NAMES[i]} bonus = (${i === 1 ? VERSE.doubleBase : VERSE.multBase}${bonus})^level`;
-  return `${formula} = ${shortText(verseIupEffect(s, i))}.\n${base}The next level requires ${shortText(VERSE.iupCosts[i])}^(level + 1).\nPurchases run automatically to level ${VERSE.iupCaps[i]}. Function ${VERSE.autoFunctions[i]} unlocks manual purchases and the autobuyer.${keep}`;
+  const total = shortText(verseIupEffect(s, i));
+  const effect = i === 0 ? `The exponent on $\\log_{10}(\\text{Incrementy}+10)$ is ${total}.`
+    : `All levels together multiply ${i === 1 ? "Incrementy production" : "Tier 2 speed"} by ${total}.`;
+  const bonus = i > 0 && hasFunction(s, 100 + i) ? ` Function ${100 + i} applies to every level.` : "";
+  const keep = baselessLevel(s) >= 4 ? " Manual purchases preserve Incrementy." : "";
+  return `${effect}${bonus}\nEach level multiplies the next price by ${shortText(VERSE.iupCosts[i])}.${keep}\nAutomatic purchases continue through level ${VERSE.iupCaps[i]} even with the autobuyer off.`;
 }
 
 function upgradeTip(s: State, id: number): string {
   const n = s.verse.ups.length;
   switch (id) {
-    case 1: {
-      const owned = hasVerseUpgrade(s, 1);
-      const count = owned ? n : n + 1;
-      return `Production bonus = (${shortText(verseUpgradeMult(1))})^n. All owned Incrementyverse upgrades count, including this one.\n${owned ? "Current bonus" : "Bonus on purchase"} = ×${shortText(verseUpgradeMult(count))} for n = ${count}.`;
-    }
+    case 1:
     case 2:
-    case 8:
-      return `This purchase adds a factor of ${shortText(verseUpgradeMult(1))} to Upgrade 1.\nUpgrade 1 currently gives ×${shortText(hasVerseUpgrade(s, 1) ? verseUpgradeMult(n) : 1)} in total.`;
+    case 8: {
+      const owned = hasVerseUpgrade(s, id);
+      const count = owned ? n : n + 1;
+      const total = shortText(verseUpgradeMult(count));
+      if (id !== 1 && !hasVerseUpgrade(s, 1)) return "The bonus starts when Upgrade 1 is purchased. Purchase order does not affect the total.";
+      return `Upgrade 1 counts itself. ${owned ? "The total production bonus is" : "This purchase brings the production bonus to"} ×${total} across ${count} upgrade${count === 1 ? "" : "s"}.`;
+    }
     case 3:
-      return `Autobuyer speed multiplier = √(log₁₀(log₁₀(max(Incrementy, 10¹⁰)))) = ${shortText(automationFactor(s))}.`;
+      return "The speed factor is $\\sqrt{\\log_{10}(\\log_{10} I)}$, where $I$ is current Incrementy or $10^{10}$, whichever is greater.";
     case 4:
-      return "Unlock the Fractal Engine. Full charges set Incrementy upgrade levels from current Incrementy. Extra charges raise Incrementy.";
+      return "A full charge sets Power, Doubler and Multiplier levels from current Incrementy without spending it. Extra charges in the same tick increase Incrementy first.";
     case 5:
-      return "Unlock Fractal Shifts. Each shift resets the run, raises the engine level limit by one and lowers the engine base by one. The first shift unlocks Energy Orbs.";
+      return "Each shift resets the run, raises the engine level limit by one and lowers the base by one. The first shift unlocks Energy Orbs.";
     case 6:
-      return "Unlock four repeatable Fractal Upgrades. Their Incrementy requirements do not consume Incrementy. Only the fourth survives a Fractal Shift.";
-    default:
-      return `Each Fractal Engine charges ${VERSE.engineUpgrade} times as fast. This bonus multiplies the effects of other charge upgrades.`;
+      return "All four upgrades are repeatable and preserve Incrementy. Only the fourth retains its levels after a Fractal Shift.";
+    default: {
+      const owned = hasVerseUpgrade(s, id);
+      const factor = (level: number): string => `×${shortText(machineMult(s, level) * (owned ? 1 : VERSE.engineUpgrade))}`;
+      const odd = factor(1);
+      const even = factor(2);
+      const total = odd === even ? odd : `${odd} for odd levels and ${even} for even levels`;
+      return `The combined charge rate multiplier ${owned ? "is" : "after purchase will be"} ${total}.`;
+    }
   }
 }
 
 function incrementyView(game: Game): View {
   const root = h("div");
   const [mult, multifolds] = tags(root, 2);
-  liveTip(mult, (s) => `Tier 2 = ${VERSE.multBase} × log₁₀(Incrementy + 10)^(Power exponent) × Multiplier bonus.\nThe ordinal grows by ${VERSE.ordPerMult} × Tier 2 = ${shortText(verseMult(s).mul(VERSE.ordPerMult))} per second.`);
-  liveTip(multifolds, (s) => `Manifolds = ⌊log₃(best Tier 2 multiplier this run)⌋.\nSingularity level = ${VERSE.startLevels + 1} + Manifolds = ${shortText(verseLevel(s))}.`);
+  liveTip(mult, (s) => `Tier 2 speed is $${VERSE.multBase}\\,[\\log_{10}(\\text{Incrementy}+10)]^p$ times the Multiplier bonus. Power sets $p$.\nThe ordinal gains ${VERSE.ordPerMult} times that speed, or ${shortText(verseMult(s).mul(VERSE.ordPerMult))}/s.`);
+  liveTip(multifolds, (s) => `The best Tier 2 speed $v$ this run grants $\\lfloor\\log_{${MANIFOLD_BASE}}v\\rfloor$ Manifolds. Each adds one Singularity level to the starting ${VERSE.startLevels + 1}, for a total of ${shortText(verseLevel(s))}.`);
   const cells = grid(root, 3);
   cells.classList.add("verse-basic");
   const ups = BASIC_NAMES.map((name, i) => {
@@ -124,7 +131,10 @@ export function versePage(game: Game, confirm: Confirm, tabs: Tabs): Page {
     ],
     (root) => {
       const [total, rate] = amountRate(glyphed(line(root, "Incrementy"), ICON.incrementy));
-      liveTip(rate, (s) => `Incrementy per second = ordinal × Doubler bonus × Upgrade 1 bonus.\n${shortText(s.verse.ord)} × ${shortText(verseIupEffect(s, 1))} × ${shortText(hasVerseUpgrade(s, 1) ? verseUpgradeMult(s.verse.ups.length) : 1)} = ${shortText(verseRate(s))}.`);
+      liveTip(rate, (s) => {
+        const upgrade = hasVerseUpgrade(s, 1) ? ` Upgrade 1 adds another ×${shortText(verseUpgradeMult(s.verse.ups.length))}.` : "";
+        return `The ordinal supplies ${shortText(s.verse.ord)} Incrementy per second before bonuses. Doublers multiply this by ${shortText(verseIupEffect(s, 1))}.${upgrade}`;
+      });
       return (s) => {
         setHtmlOf(total, s.verse.incrementy, fmt);
         setHtmlOf(rate, verseRate(s), gainHtml);

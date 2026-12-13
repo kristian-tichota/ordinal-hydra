@@ -2,7 +2,7 @@ import { COLLAPSE, KEY_UPGRADES, PRESETS, PRESET_UPGRADES, SINGULARITY, UPGRADES
 import { canApplyPreset, canBoost, collapseKeeps, presetCost, presetNext, upgradeAvailable, upgradeOpen, upgradeVisible } from "../../game/actions";
 import { omegaUnlocked } from "../../game/omega";
 import { singularityUnlocked } from "../../game/singularity";
-import { base, boostBulk, boostMult, boostStageCost, boosterFactor, boosters, completionSum, double, firstCardinalGain, has, inVerse, incrementyUnlocked, milestone, milestoneBoosters, passiveOp, singLevel, spentBoosters, tier2Speed, totalBoosters, upgradeCost } from "../../game/rules";
+import { base, boostBulk, boostMult, boostStageCost, boosterFactor, boosters, double, firstCardinalGain, has, inVerse, incrementyUnlocked, milestone, milestoneBoosters, passiveOp, singLevel, spentBoosters, tier2Speed, totalBoosters, upgradeCost } from "../../game/rules";
 import type { State } from "../../game/state";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
@@ -28,7 +28,7 @@ const rateHtml = (x: number): string => `${shortHtml(x)}<wbr>/s`;
 function boostRowHtml(s: State): string {
   const met = boostStages(s);
   const next = boostStageCost(s, met);
-  const done = met > 0 ? ` <span class="boost-met" title="${MET_HINT}">${checkHtml(met)}</span>` : "";
+  const done = met > 0 ? ` <span class="boost-met" data-tip="${MET_HINT}">${checkHtml(met)}</span>` : "";
   const cost = Number.isFinite(next) ? ` <span class="faint">${texHtml(`≥ ${psiOpHtml(next)}`)}</span>` : "";
   return `<b>${fmt(s.boosts)}</b>${done}${cost}`;
 }
@@ -54,20 +54,19 @@ function boostGain(s: State): number {
 
 const factorText = (x: number): string => prose(`${UPGRADES[0].text} ×${shortText(x)}`);
 
-function unlockHint(s: State, u: number, spec: UpgradeSpec): string {
-  const need = spec.completions ? `\nChallenge completions = ${completionSum(s)} / ${spec.completions}.` : "";
+function unlockHint(s: State, u: number): string {
   if (u === KEY_UPGRADES.collapse) {
-    if (s.collapse.unlocked) return "The first Collapse unlocked Cardinals. Further Collapses use Factor Boosts and elapsed time to calculate the reward.";
-    return `The first Collapse resets the run, Factor Boosts, Challenge completions, Incrementy upgrades and Manifolds. Only right-column Booster upgrades remain.\nCardinals = ⌊√max(${COLLAPSE.firstCardMin}, Factor Boosts − ${COLLAPSE.cardOffset})⌋ = ${shortText(firstCardinalGain(s))}.\nRequires ${shortText(spec.cost)} total Boosters. None are spent.${need}`;
+    if (s.collapse.unlocked) return "Later Collapses award Cardinals based on Factor Boosts and elapsed time.";
+    return `With $B$ Factor Boosts, the reward is $\\lfloor\\sqrt{\\max(${COLLAPSE.firstCardMin}, B-${COLLAPSE.cardOffset})}\\rfloor$ Cardinals. The current reward is ${shortText(firstCardinalGain(s))}.\nFactor Boosts, Challenge completions, Incrementy upgrades and Manifolds reset. Only right-column Booster upgrades remain.`;
   }
-  const detail = u === KEY_UPGRADES.singularity ? `\nSingularity levels raise the OP and ordinal cap and multiply Factor Boosts. Level ${SINGULARITY.functionsAt} opens Functions.`
-    : u === KEY_UPGRADES.omega ? "\nOmega Challenges grant rewards based on the best Incrementy reached in each one." : "";
-  return `Total Boosters earned = ${shortText(totalBoosters(s))} / ${shortText(spec.cost)}. This unlock costs no Boosters.${need}${detail}`;
+  const detail = u === KEY_UPGRADES.singularity ? ` Each level raises the OP and ordinal cap and increases Factor Boost gains. Functions unlock at level ${SINGULARITY.functionsAt}.`
+    : u === KEY_UPGRADES.omega ? " Each reward depends on the highest Incrementy reached in that Challenge." : "";
+  return `Spent Boosters count toward the requirement. The unlock is free and survives refunds.${detail}`;
 }
 
 function boosterHint(s: State): string {
-  const formula = milestone(s, 12) ? `10 + max(B^0.9, ${COLLAPSE.boosterRoot}√B)` : "10 + B^0.9";
-  return `Both tiers multiply by ${formula}, where B is the number of unspent Boosters.\nB = ${shortText(Math.max(0, boosters(s)))}. The multiplier is ×${shortText(boosterFactor(s))}.`;
+  const formula = milestone(s, 12) ? `10 + \\max(B^{0.9}, ${COLLAPSE.boosterRoot}\\sqrt B)` : "10 + B^{0.9}";
+  return `For $B$ unspent Boosters, the multiplier is $${formula}$. The minimum is $10$, even after spending the last Booster.`;
 }
 
 function priceHtml(spec: UpgradeSpec): string {
@@ -104,12 +103,13 @@ function presetsView(game: Game, root: HTMLElement): Presets {
     game.deletePreset(editing);
     editing = Math.min(editing, count - 2);
   };
-  const edit = button("", toggleEdit, "small", "Edit preset names and buy orders");
+  const edit = button("", toggleEdit, "small", "Set a name and a purchase order for each preset.");
   const chips = PRESET_NAMES.map((_, i) => {
-    const el = button("", () => (editing >= 0 ? (editing = i) : game.applyPreset(i)), "", "Buys these upgrades in order, skips the ones it cannot buy");
+    const el = button("", () => (editing >= 0 ? (editing = i) : game.applyPreset(i)));
+    liveTip(el, () => editing >= 0 ? "Adding an upgrade also selects its prerequisites." : "Buy upgrades in order and skip unavailable ones.");
     return { el, name: el.appendChild(h("span")), cost: el.appendChild(h("small")) };
   });
-  const add = button("+", addPreset, "", "New preset");
+  const add = button("+", addPreset, "", "Create an empty preset.");
   const picks = put(h("div", "picks"), ...chips.map((c) => c.el), add);
   put(line(root, "Presets", edit).value, picks);
   resetBy(picks, RESET.collapse, () => editing < 0);
@@ -169,12 +169,17 @@ function upgradesView(game: Game, confirm: Confirm): View {
     if (!collapseKeeps(u) && !spec.locked) resetBy(cell.el, RESET.collapse, (s) => presets.editing() < 0 && open(s));
     if (spec.free) {
       cell.cost.classList.add("wrap");
-      liveTip(cell.el, (s) => unlockHint(s, u, spec), open);
+      liveTip(cell.el, (s) => unlockHint(s, u), open);
     }
-    if (u === 1) liveTip(cell.el, (s) => omegaUnlocked(s) ? `Each Factor multiplies by 2 + Omega Challenge 2 completions, or by 1 inside that Challenge. The current multiplier is ×${shortText(double(s))}.` : "Double each Factor before multiplying their bonuses together.", open);
+    if (u === 1) liveTip(cell.el, (s) => {
+      if (s.omega.active === 1) return "Omega Challenge 1 disables all Factor effects.";
+      if (s.omega.active === 2) return "Omega Challenge 2 disables doubling.";
+      const source = omegaUnlocked(s) ? " Each completion of Omega Challenge 2 adds one to the multiplier per Factor." : "";
+      return `With $n$ unlocked Factors, the combined Tier 1 bonus is $${shortText(double(s))}^n$. At $n=${s.factors.length}$, the bonus is ×${shortText(double(s) ** s.factors.length)}.${source}`;
+    }, open);
     if (u === 6) liveTip(cell.el, boosterHint, open);
-    if (u === 19) liveTip(cell.el, (s) => `At base 5 or below, multiply passive OP gain by 666,666. Current base = ${base(s)}. Passive gain = ${shortText(passiveOp(s))} OP/s.`, open);
-    if (u === 23) liveTip(cell.el, (s) => `After other base changes, replace base 6 with base 5. The current base is ${base(s)}.`, open);
+    if (u === 19) liveTip(cell.el, (s) => `At the current base of ${base(s)}, total passive income is ${shortText(passiveOp(s))} OP per game second.`, open);
+    if (u === 23) liveTip(cell.el, () => "This adjustment applies after all other base modifiers and preserves the ordinal.", open);
     const effect = EFFECTS[u];
     return { ...cell, discounted: u % 4 === 1 && !spec.locked && !spec.free, effect: effect && { ...effect, el: effectLine(cell) } };
   });
@@ -230,8 +235,8 @@ export function boostersPage(game: Game, confirm: Confirm, tabs: Tabs): Boosters
       const boostRow = line(root, "Factor Boost", boost.el);
       resetBy(count.el, RESET.collapse);
       resetBy(boostRow.el, RESET.collapse);
-      liveTip(count.value, (s) => `Total Boosters = B(B + 1)/2${s.collapse.unlocked ? " + milestone Boosters" : ""}, where B counts Factor Boosts.\n${shortText(totalBoosters(s))} earned${s.collapse.unlocked ? `, including ${shortText(milestoneBoosters(s))} from milestones` : ""}. ${shortText(spentBoosters(s))} spent.`);
-      liveTip(boostRow.value, (s) => `Each qualifying stage grants ${shortText(boostMult(s))} Factor Boosts. The button shows ${singLevel(s) > 1 ? "Factor Boosts" : "Boosters"} gained.${singularityUnlocked(s) ? " From the 25th boost, the OP requirement equals the Singularity cap." : ""}`);
+      liveTip(count.value, (s) => `Each Factor Boost grants one more Booster than the last. $B$ boosts grant $\\tfrac{B(B+1)}{2}$ Boosters.\nOf ${shortText(totalBoosters(s))} earned${s.collapse.unlocked ? `, including ${shortText(milestoneBoosters(s))} from milestones` : ""}, ${shortText(spentBoosters(s))} went to upgrades.`);
+      liveTip(boostRow.value, (s) => `Each OP goal grants ${shortText(boostMult(s))} Factor Boost${boostMult(s) === 1 ? "" : "s"}.${s.settings.bulkBoost ? " One reset claims all eligible goals." : ""}${singularityUnlocked(s) ? " From the 25th boost, the OP requirement equals the Singularity cap." : ""}`);
       return (s) => {
         setHtmlOf(count.value, boosters(s), countHtml);
         setHtmlOf(refund.el, spentBoosters(s), refundHtml);

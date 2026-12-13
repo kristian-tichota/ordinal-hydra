@@ -24,10 +24,10 @@ export function darkView(game: Game): View {
     const u = upgrade(cells, spec.text, () => game.buyDark(i));
     liveTip(u.el, (s) => {
       const n = s.dark.ups[i];
-      const effect = i === 0 ? `Tier 1 divides by decrementy raised to ${DARK.potency}^${n} = ${shortText(DARK.potency ** n)}.`
-        : i === 1 ? `Factor = ${shortText(double(s))}^${n} = ${shortText(double(s) ** n)}. Divide growth by this factor below ${shortText(CORE.challengeEightCapOp)} pending OP and multiply at or above it.`
-        : `Both tiers multiply by ${DARK.tierMult}^${n} = ${shortText(DARK.tierMult ** n)}.`;
-      return `${effect}\nThe next level requires 10^(${DARK.costBases[i]}^${n + 1}) decrementy and spends none.`;
+      const effect = i === 0 ? `For $D$ decrementy, the Tier 1 divisor is $D^p$. The exponent is $p=${DARK.potency}^{${n}}=$ ${shortText(DARK.potency ** n)}.`
+        : i === 1 ? `The combined factor is $${shortText(double(s))}^{${n}}=$ ${shortText(double(s) ** n)}. At ${shortText(CORE.challengeEightCapOp)} pending OP, growth switches from division to multiplication.`
+        : `All levels together multiply both speeds by $${DARK.tierMult}^{${n}}=$ ${shortText(DARK.tierMult ** n)}.`;
+      return `${effect}\nLevel $n$ requires $10^{${DARK.costBases[i]}^n}$ decrementy. Purchases preserve it.`;
     });
     return u;
   });
@@ -36,13 +36,14 @@ export function darkView(game: Game): View {
   const get = button("", () => game.getDarkManifolds(), "gold");
   const manifolds = glyphed(line(box, "Dark Manifolds", get), ICON.darkManifolds);
   const [effect] = tags(box, 1);
-  const max = toggle(() => game.toggle("darkMax"), "When on, one click raises Dark Manifolds to the highest available count. When off, each click gains one.");
+  const max = toggle(() => game.toggle("darkMax"));
+  liveTip(max, (s) => `With $n$ Dark Manifolds, bulk purchases start at $${darkBase(s)}^{n+1}$ decrementy. A single purchase needs any amount above $${darkBase(s)}^n$.`);
   line(box, "Gain maximum", max);
-  liveTip(effect, (s) => `Cap multiplier = (1 + ${shortText(Math.max(0, darkHeld(s)))} available Dark Manifolds)^${DARK.manifoldPower}${hasFunction(s, 31) ? " × " + DARK.manifoldBoost : ""}.`);
+  liveTip(effect, (s) => `For $n$ available Dark Manifolds, the multiplier is $(1+n)^{${DARK.manifoldPower}}${hasFunction(s, 31) ? ` \\times ${DARK.manifoldBoost}` : ""}$. ${shortText(Math.max(0, darkHeld(s)))} are available.`);
   liveTip(get, (s) => {
     const b = darkBase(s);
-    return s.dark.max ? `Raise the count to ⌊log${b === 2 ? "₂" : "₃"}(decrementy)⌋ = ${shortText(mostDarkManifolds(s))}. Keep all decrementy.`
-      : `Gain one Dark Manifold above ${b}^${shortText(s.dark.manifolds)} decrementy. Keep all decrementy.`;
+    return s.dark.max ? `For $D$ decrementy, the target is $\\lfloor\\log_{${b}} D\\rfloor$. This adds ${shortText(Math.max(0, mostDarkManifolds(s) - s.dark.manifolds))} Dark Manifolds without spending decrementy.`
+      : `With $n$ Dark Manifolds, the next requires more than $${b}^n$ decrementy. The purchase preserves decrementy.`;
   });
 
   return {

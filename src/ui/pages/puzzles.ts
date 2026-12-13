@@ -2,7 +2,7 @@ import { type EmblemId, GOAL_SIGN, PUZZLES, type PuzzleSpec, lemmasOf } from "..
 import { nextPuzzle, puzzleOpen, puzzleShown } from "../../game/puzzles";
 import type { State } from "../../game/state";
 import type { Game } from "../contract";
-import { button, h, put, replay, setClass, setHtml, setOff, setShown, setText } from "../dom";
+import { button, h, put, replay, setClass, setHtml, setOff, setShown, setText, setTitle } from "../dom";
 import { ICON, emblemSvg, roman } from "../format";
 import { texHtml } from "../tex";
 import { liveTip, section, setPicked } from "../kit";
@@ -23,7 +23,7 @@ const midY = (spec: PuzzleSpec): number => (spec.at[1] + 0.5) * UNIT;
 const usesHtml = (glyph: EmblemId, n: number): string => emblemSvg(glyph, "g").repeat(n);
 
 function previewTip(spec: PuzzleSpec): string {
-  const start = `The counter starts at ${spec.n0}. Deeper cuts regrow as many copies as the current counter. Each cut or tool use costs one of ${spec.cuts} actions.`;
+  const start = `The counter starts at $${spec.n0}$. A deeper cut makes one copy per counter point. Each cut or tool use costs one of ${spec.cuts} actions.`;
   return [start, isDual(spec) ? TOOL_HINT.dual : "", spec.goal === "shape" ? TOOL_HINT.shape : ""].filter(Boolean).join("\n");
 }
 
@@ -50,16 +50,16 @@ function pictureHtml(spec: PuzzleSpec): string {
 /** Lists a puzzle's goal, its extra rules with their uses, and its Pieces. */
 function cardTagsHtml(spec: PuzzleSpec): string {
   const tags: string[] = [];
-  const tag = (cls: string, title: string, html: string): void => void tags.push(`<span class="tag ${cls}" title="${title}">${html}</span>`);
-  if (spec.byCuts) tag("strong-tag", "Clear the hydra within the cut limit.", `≤ <b>${spec.cuts}</b> cuts`);
-  else if (spec.goal !== "shape") tag("strong-tag", "The final score is the counter plus banked points and remaining root heads on the + side.", `Score ${GOAL_SIGN[spec.goal]} <b>${spec.count}</b>`);
+  const tag = (cls: string, title: string, html: string): void => void tags.push(`<span class="tag ${cls}" data-tip="${title}">${html}</span>`);
+  if (spec.byCuts) tag("strong-tag", `Clear all root necks with a final score $${GOAL_SIGN[spec.goal]} ${spec.count}$. Each remaining root head adds $1$ to the score.`, `≤ <b>${spec.cuts}</b> cuts`);
+  else if (spec.goal !== "shape") tag("strong-tag", `The final score adds the counter, banked points and remaining root heads${isDual(spec) ? " on the $+$ side" : ""}.`, `Score ${GOAL_SIGN[spec.goal]} <b>${spec.count}</b>`);
   if (hasPortal(spec)) tag("act-tag", TOOL_HINT.portal, ICON.portal);
   if (spec.kind === "contest") tag("foe-tag", TOOL_HINT.contest, emblemSvg("contest", "g"));
   if (spec.brand) tag("foe-tag", TOOL_HINT.brand, usesHtml("rootNeck", spec.brand));
   if (spec.drain) tag("rose-tag", TOOL_HINT.drain, usesHtml("label", spec.drain));
   if (spec.note) tag("foe-tag", TOOL_HINT.note, usesHtml("drop", spec.note));
   if (spec.freeze) tag("act-tag", TOOL_HINT.freeze, usesHtml("freeze", spec.freeze));
-  tag("", "The first solution awards these Pieces for the Tree.", `${ICON.lemmas}+${lemmasOf(spec)}`);
+  tag("", "Only the first solution awards Pieces for the Tree.", `${ICON.lemmas}+${lemmasOf(spec)}`);
   return tags.join("");
 }
 
@@ -188,7 +188,7 @@ export function puzzlesPage(game: Game, tabs: Tabs): Page {
   const legend = head.box.appendChild(h("div", "puzzle-legend"));
   const legendItems = LEGEND.map(([iconHtml, label, tip]) => {
     const item = h("span", "leg-item");
-    item.title = tip;
+    setTitle(item, tip);
     item.innerHTML = `${iconHtml}<span>${label}</span>`;
     return legend.appendChild(item);
   });
@@ -234,7 +234,7 @@ export function puzzlesPage(game: Game, tabs: Tabs): Page {
     setClass(now.el, "active", isActive);
     setClass(now.el, "psi", preview.gate.psi === true);
     if (changed) {
-      pic.title = previewTip(preview);
+      setTitle(pic, previewTip(preview));
       setHtml(pic, pictureHtml(preview));
       setHtml(tags, cardTagsHtml(preview));
     }

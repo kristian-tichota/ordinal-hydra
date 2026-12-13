@@ -3,6 +3,7 @@ import type { State } from "../game/state";
 import { button, h, put, setClass, setShown } from "./dom";
 import { ICON } from "./format";
 import type { View } from "./kit";
+import { liveTip } from "./popover";
 
 export const TAB = { markup: 0, boosters: 1, challenges: 2, collapse: 3, verse: 4, arena: 5, puzzles: 6, tree: 7, playground: 8, dummy: 9, options: 10 } as const;
 export type TabId = keyof typeof TAB;
@@ -156,6 +157,12 @@ export class Tabs {
     });
     b.setAttribute("role", "tab");
     b.setAttribute("aria-selected", "false");
+    liveTip(b, () => {
+      const label = utility || !b.lastElementChild?.getClientRects().length ? name : "";
+      if (!pinnable || !this.canSplit()) return label;
+      const action = this.nav.pinned === i ? "unpin" : "pin";
+      return `${label ? label + "\n" : ""}Hold or press Shift+Enter to ${action} this tab.`;
+    });
     const pinMark = `<span class="pin-mark" aria-hidden="true">${ICON.pin}</span>`;
     if (utility) {
       b.innerHTML = `${pinMark}${icon}`;
@@ -368,8 +375,6 @@ export class Tabs {
       setClass(tab.page.root, "pinned", split && isPin);
       setClass(tab.button, "pinned", isPin);
       select(tab.button, open);
-      const hint = !tab.pinnable ? "" : isPin ? "Pinned · hold to unpin" : "Hold to pin";
-      tab.button.title = hint ? `${tab.name} · ${hint}` : tab.name;
     }
     setClass(document.body, "staged", !folded && Boolean(this.tabs[this.nav.current]?.page.stage));
     this.fit();

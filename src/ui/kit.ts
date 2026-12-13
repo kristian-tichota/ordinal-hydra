@@ -1,5 +1,5 @@
 import type { State } from "../game/state";
-import { bindHtml, button, h, put, replay, setClass, setHtmlOf, setOff, setShown, setText } from "./dom";
+import { bindHtml, button, h, put, replay, setClass, setHtmlOf, setOff, setShown, setText, setTitle } from "./dom";
 import type { Guarded } from "./confirm";
 import { type Amount, challengeProse, fmt, prose } from "./format";
 
@@ -37,7 +37,7 @@ export interface Upgrade {
 export function section(parent: HTMLElement, title: string, extra?: HTMLElement, hint = ""): Section {
   const box = h("div", "sec");
   const head = h("h3");
-  if (hint) head.title = hint;
+  if (hint) setTitle(head, hint);
   const value = h("span", "val");
   put(head, h("span", "", title), value);
   if (extra) head.append(extra);
@@ -103,7 +103,7 @@ export function challengeRow(parent: HTMLElement, idHtml: string, rule: string, 
   id.innerHTML = idHtml;
   const done = h("span", "chal-done");
   const gain = h("span", reward ? "chal-gain" : "chal-gain chal-plain");
-  if (hint) gain.title = hint;
+  if (hint) setTitle(gain, hint);
   bindHtml(gain.appendChild(h("span")), () => (reward ? `${challengeProse(reward)}&nbsp;` : rulesHtml(rule)));
   const value = gain.appendChild(h("b"));
   const goal = h("span", "chal-goal");

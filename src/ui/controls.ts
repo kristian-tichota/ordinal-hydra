@@ -1,5 +1,6 @@
-import { CORE } from "../config";
+import { CORE, VIEW } from "../config";
 import { canMaximize } from "../game/actions";
+import { hasPerk } from "../game/arena";
 import { austere, base, canMarkup, inChal, inVerse, markupGain, markupNumber, opCapped, ordCap, ordPoints, psiMode, psiStepRate } from "../game/rules";
 import type { State } from "../game/state";
 import { PSI_START, PSI_UNIT, psiHtml } from "../math/psi";
@@ -29,6 +30,10 @@ function pendingGain(s: State): number {
 
 const SHOWN_DEPTH = 1;
 const MANUAL_STEPS = 2;
+const repeatHint = (s: State): string => hasPerk(s, "holdRepeat") ? ` Hold the button to repeat at ${1000 / VIEW.holdRepeatMs}/s.` : "";
+const psiHint = (s: State): string => inChal(s, 1)
+  ? "At the $\\psi$ scale in Challenge 1, Markup keeps the higher OP amount and resets the ordinal."
+  : "At the $\\psi$ scale, Markup advances the ordinal.";
 
 /** The first ordinal at which one ψ Markup leaves the shown ordinal unchanged. */
 const STILL_FROM = ((): number => {
@@ -48,17 +53,28 @@ export function diagHtml(s: State, cap: number): string {
 export function buildControls(game: Game): Controls {
   const root = h("div", "actions");
   const clicks = h("small");
-  clicks.title = "Manual clicks left this Markup";
+  setTitle(clicks, "Markup restores the manual click limit. Autoclickers do not use these clicks.");
   const markupLabel = h("span", "", "Markup");
   const gain = h("small");
-  const successor = button("Successor", () => game.successor(), "big", `Add one to the ordinal. Shortcut ${hint("successor")}.`);
-  const maximize = button("Maximize", () => game.maximize(), "big", `Carry a full digit into the next place while keeping the Hardy number. Shortcut ${hint("maximize")}.`);
+  const successor = button("Successor", () => game.successor(), "big");
+  liveTip(successor, (s) => {
+    if (psiMode(s)) return psiHint(s);
+    const carry = hasPerk(s, "smartMax") ? " A full last digit carries automatically." : "";
+    return `Press ${hint("successor")} to add $1$ to the ordinal.${carry}${repeatHint(s)}`;
+  });
+  const maximize = button("Maximize", () => game.maximize(), "big");
+  liveTip(maximize, (s) => {
+    if (psiMode(s)) return psiHint(s);
+    const b = base(s);
+    return `Press ${hint("maximize")} to carry a full digit without changing the Hardy value. In base ${b}, the first carry is $${b} \\to \\omega$.${repeatHint(s)}`;
+  });
   const markup = button("", () => game.markup(), "big primary");
   liveTip(markup, (s) => {
     const overflow = ordPoints(s.ord, base(s), s.over) >= CORE.overflowOp;
-    const rule = overflow ? (inChal(s, 1) ? "Keep the higher OP amount and reset the ordinal." : "Raise OP to the higher amount, then raise the ordinal and both autoclicker counts to at least that amount.")
-      : `Gain OP and reset the ordinal${s.dynamicUnlocked ? " and Dynamic Factor" : ""}.${austere(s) ? " This replaces existing OP." : ""}`;
-    return `${rule} Shortcut ${hint("markup")}.`;
+    const reset = `Reset the ordinal${s.dynamicUnlocked ? " and Dynamic Factor" : ""}.`;
+    const rule = overflow ? `Keep the larger of current and pending OP. ${inChal(s, 1) ? reset : "Raise the ordinal and both autoclicker counts to at least that amount."}`
+      : `Read the ordinal in base 10 before applying OP multipliers.${austere(s) ? " The gain replaces current OP." : ""} ${reset}`;
+    return `${rule} Press ${hint("markup")} to collect OP.${psiMode(s) && !inChal(s, 1) ? repeatHint(s) : ""}`;
   }, (s) => s.markupUnlocked || canMarkup(s));
   successor.dataset["mood"] = maximize.dataset["mood"] = "grow";
   markup.dataset["mood"] = "dread";

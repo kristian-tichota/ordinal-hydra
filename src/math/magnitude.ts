@@ -76,7 +76,7 @@ export function bigText(a: Decimal, html = false): string {
     return html ? `10<sup>10<sup>${shown}</sup></sup>` : `10^10^${shown}`;
   }
   const s = a.slog(10, 100, true).toNumber();
-  const body = s < 1e3 && Math.abs(s - Math.round(s)) >= 1e-6 ? s.toFixed(2) : s < 1e15 ? numText(s) : `(${sci(s, html)})`;
+  const body = s < 1e3 && Math.abs(s - Math.round(s)) >= 1e-6 ? s.toFixed(2) : s < SCI_FROM[notation] ? numText(s, html) : `(${sci(s, html)})`;
   return `10↑↑${body}`;
 }
 

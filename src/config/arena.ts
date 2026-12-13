@@ -35,8 +35,8 @@ export const STEADY: readonly AbilityStep<Regrowth>[] = [
 ];
 
 export const LAWS: readonly AbilityStep<Regrowth>[] = [
-  { value: { kind: "lin" }, label: "= counter", cost: 4, gate: { shifts: 2 }, lesson: lesson("w*2+1", { kind: "lin" }, 2), tip: "Regrowth equals the live counter on each deeper cut" },
-  { value: { kind: "chorus" }, label: "= root necks + root heads", cost: 5, gate: { shifts: 2 }, lesson: lesson("w^2+w*2", { kind: "chorus" }, 3), tip: "Regrowth equals the count of root necks plus bare root heads on the body" },
+  { value: { kind: "lin" }, label: "= counter", cost: 4, gate: { shifts: 2 }, lesson: lesson("w*2+1", { kind: "lin" }, 2), tip: "Cutting root heads first raises the counter, so later cuts can regrow more copies." },
+  { value: { kind: "chorus" }, label: "= root necks + root heads", cost: 5, gate: { shifts: 2 }, lesson: lesson("w^2+w*2", { kind: "chorus" }, 3), tip: "Each branch attached directly to the body counts once, regardless of its size. The count updates before each cut." },
 ];
 
 export const REGROWTH: readonly AbilityStep<Regrowth>[] = [...STEADY, ...LAWS];

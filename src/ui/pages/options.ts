@@ -47,7 +47,10 @@ const HARD_RESET = (game: Game): WarnSpec => ({
   valid: () => true,
   phrase: "Erase all progress",
 });
-const HIERARCHY_HINTS = ["Each cut regrows as many copies as the counter", "Each cut regrows as many copies as the base"];
+const HIERARCHY_HINTS = [
+  "Switch to $G$ to count root heads with fixed regrowth. The game rules stay the same.",
+  "Switch to $H$ to see the final counter with counter-based regrowth. The game rules stay the same.",
+];
 
 /** Creates the Settings view: theme, notation, header count, sound, switches, saves, and keys. */
 function settingsView(game: Game, confirm: Confirm, warn: Warning): View {

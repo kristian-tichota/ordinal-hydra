@@ -50,10 +50,10 @@ export const SLUGGISH_TEXT: readonly string[] = [
 ];
 
 export const SLUGGISH_HINT: readonly string[] = [
-  "OP rises toward the pending Markup gain and stops there. At 10²⁷⁰ pending OP or above it catches up instantly.",
-  "Challenges 1–7 with no completions grant the fourth root of their Factor bonus.",
-  "Completing a Challenge grants every completion whose OP goal is met.",
-  "For B unspent Boosters, the Tier 1 and 2 multiplier becomes 10 + max(B^0.9, 9√B).",
-  "Distribute divides Cardinals equally among the three ℵ types. Tier 3 upgrades increase automation speed.",
-  "The Markup autobuyer also fires when Tier 1 is ×0.01 or less, outside Challenge 8. Challenge 8's reward also boosts Incrementy.",
+  "Inflow stops when OP reaches the pending Markup gain. At $10^{270}$ pending OP or more, the full difference arrives immediately.",
+  "Each bonus starts when its Factor unlocks. The first completion raises the exponent from $1/4$ to $1/2$.",
+  "One completion claims every goal the current OP meets. The passive OP bonus applies before multipliers.",
+  `With $B$ unspent Boosters, Booster Upgrade 6 multiplies both tiers by $10 + \\max(B^{0.9}, ${COLLAPSE.boosterRoot}\\sqrt B)$.`,
+  "Distribute splits whole Cardinals evenly among all three ℵ types. Each Tier 3 level adds one automatic reset attempt per second.",
+  `Outside Challenge 8, the Markup autobuyer also runs when the Tier 1 multiplier falls to ${COLLAPSE.idleTier1} or less. Starting with the fourth completion, Challenge 8 also boosts Incrementy.`,
 ];

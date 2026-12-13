@@ -1,9 +1,9 @@
 import type Decimal from "break_eternity.js";
 import { INCREMENTY, INCREMENTY_UPGRADES, OMEGA } from "../../config";
 import { canManifold, incrementyAvailable } from "../../game/actions";
-import { baselessLevel, double, dynamicCap, eightIncrementyMult, hasAleph, hasFunction, incrementyCost, incrementyExtended, incrementyMult, incrementyRate, manifoldEffect, manifoldGoal, milestone, omegaReward, treeIncrementyLog } from "../../game/rules";
+import { baselessLevel, double, dynamicCap, dynamicRise, eightIncrementyMult, hasAleph, hasFunction, incrementyCost, incrementyExtended, incrementyMult, incrementyRate, manifoldEffect, manifoldGoal, milestone, omegaReward, treeIncrementyLog } from "../../game/rules";
 import type { State } from "../../game/state";
-import { psiHtml } from "../../math/psi";
+import { BHO, psiHtml } from "../../math/psi";
 import type { Game } from "../contract";
 import { button, h, setHtmlOf, setOff, setShown } from "../dom";
 import { ICON, fmt, gainHtml, incrementyCost as priceHtml, liveTimesHtml, prose, shortText, timesHtml } from "../format";
@@ -26,44 +26,45 @@ const markup = (x: number): string => prose(`Markup OP ×${shortText(x)} · Tier
 function rateTip(s: State): string {
   const power = omegaReward(s, 6);
   const step = OMEGA.halfTickMs / 1000;
-  const base = power === 1 ? "B" : `(${step} × B)^${shortText(power)} / ${step}`;
-  const factors = [`${shortText(double(s))}^${s.iups[1]} from Doublers`];
-  if (s.iups[7]) factors.push(`${shortText(dynamicCap(s))} from the Dynamic Factor cap`);
-  if (hasAleph(s, 5)) factors.push(`${shortText(s.collapse.mult[2])} from ℵ₂`);
+  const base = power === 1 ? "$B$" : `$(${step} B)^{${shortText(power)}} / ${step}$`;
+  const factors: string[] = [];
+  if (s.iups[1]) factors.push(`Doublers $\\times ${shortText(double(s))}^{${s.iups[1]}}$`);
+  if (s.iups[7]) factors.push(`Dynamic Factor cap ×${shortText(dynamicCap(s))}`);
+  if (hasAleph(s, 5)) factors.push(`ℵ₂ ×${shortText(s.collapse.mult[2])}`);
   const eight = milestone(s, 1.5) ? eightIncrementyMult(s) : 1;
-  if (eight !== 1) factors.push(`${shortText(eight)} from Challenge 8`);
+  if (eight !== 1) factors.push(`Challenge 8 ×${shortText(eight)}`);
   const tree = treeIncrementyLog(s);
-  if (tree) factors.push(`${shortText(10 ** tree)} from the tree`);
-  return `B = ordinal magnitude / ${shortText(INCREMENTY.startOrd)}, or 0 below ψ(Ω). Each BHO beyond the first triples B.\nIncrementy/s = ${base} × ${factors.join(" × ")}.`;
+  if (tree) factors.push(`Tree ×${shortText(10 ** tree)}`);
+  const beyond = s.ord >= BHO ? " Each BHO beyond the first triples $B$." : "";
+  const bonuses = factors.length ? `\nActive bonuses multiply together (${factors.join(", ")}).` : "";
+  return `At ψ(Ω) and above, divide the ordinal magnitude by ${shortText(INCREMENTY.startOrd)} to get $B$.${beyond} Base production is ${base} per game second.${bonuses}`;
 }
 
 function upgradeTip(s: State, i: number): string {
   const n = s.iups[i];
-  const base = INCREMENTY_UPGRADES[i].cost;
-  const power = i === 1 && s.omega.active === 4 ? 2 * (n + 1) : n + 1;
-  const price = baselessLevel(s) >= 4 ? "Requires" : "Costs";
-  const cost = i < BASIC_UPGRADES ? `\n${price} ${shortText(base)}^${power} Incrementy.` : "";
+  const scale = i === 1 && s.omega.active === 4 ? 2 : 1;
+  const cost = i < BASIC_UPGRADES ? `\nEach level multiplies the next requirement by $10^{${scale * Math.log10(INCREMENTY_UPGRADES[i].cost)}}$.${baselessLevel(s) >= 4 ? " Purchases preserve Incrementy." : ""}` : "";
   switch (i) {
-    case 0: return `The exponent on log₁₀(Incrementy + 10) is ${INCREMENTY.powerStep}^${n} = ${shortText(INCREMENTY.powerStep ** n)}.${cost}`;
-    case 1: return `Production multiplier = ${shortText(double(s))}^${n} = ${shortText(double(s) ** n)}.${cost}`;
-    case 2: return `Tier 2 multiplier from these levels = ${INCREMENTY.multBase}^${n} = ${shortText(INCREMENTY.multBase ** n)}.${cost}`;
-    case 5: return "Each Manifold doubles the next Tier 2 requirement. The first requirement is ×2.4.";
-    case 6: return `Multiply the growth rate of the Dynamic Factor.${hasFunction(s, 32) ? " Function 32 applies this bonus twice." : ""}`;
-    case 7: return `Multiply Incrementy production by the current Dynamic Factor cap, ×${shortText(dynamicCap(s))}.`;
-    case 8: return hasFunction(s, 32) ? "Function 32 applies the Markup bonus twice. The flat Tier 2 speed increases once." : "Multiply Markup OP and add a fixed amount to Tier 2 speed.";
-    default: return `Manifolds multiply the Dynamic Factor and its cap by ${shortText(manifoldEffect(s))} in total.`;
+    case 0: return `The exponent on $\\log_{10}(\\text{Incrementy}+10)$ is $${INCREMENTY.powerStep}^{${n}}=$ ${shortText(INCREMENTY.powerStep ** n)}.${cost}`;
+    case 1: return `All levels together multiply production by $${shortText(double(s))}^{${n}}=$ ${shortText(double(s) ** n)}.${cost}`;
+    case 2: return `These levels multiply Tier 2 speed by $${INCREMENTY.multBase}^{${n}}=$ ${shortText(INCREMENTY.multBase ** n)}.${cost}`;
+    case 5: return `For $n$ Manifolds, the next Tier 2 requirement becomes $${INCREMENTY.multBase} \\times ${INCREMENTY.manifoldScaleReduced}^{n+1}$.`;
+    case 6: return `The current growth rate is ${shortText(dynamicRise(s))}/s before any drain or squaring.${hasFunction(s, 32) ? " Function 32 applies this bonus twice." : ""}`;
+    case 7: return `The cap gives ×${shortText(dynamicCap(s))} even while the Dynamic Factor is below it.`;
+    case 8: return `The flat Tier 2 bonus applies after all multipliers.${hasFunction(s, 32) ? " Function 32 applies only the OP bonus twice." : ""}`;
+    default: return `The combined Manifold bonus to the Dynamic Factor and its cap is ×${shortText(manifoldEffect(s))}.`;
   }
 }
 
 export function incrementyView(game: Game): View {
   const root = h("div");
-  const maxAll = button("Buy max", () => game.maxIncrementy(), "primary", `Buy affordable Incrementy upgrades in row order. Shortcut ${hint("incrementy")}.`);
+  const maxAll = button("Buy max", () => game.maxIncrementy(), "primary", `Press ${hint("incrementy")} to buy one level of each affordable upgrade in row order, repeating until none are affordable.`);
   const [amount, rate] = amountRate(glyphed(line(root, "Incrementy", maxAll), ICON.incrementy));
   liveTip(rate, rateTip);
   const [multTag] = tags(root, 1);
   const cells = grid(root, 3);
   cells.classList.add("incrementy-grid");
-  liveTip(multTag, (s) => `Tier 2 = ${INCREMENTY.multBase}^${s.iups[2] + 1} × log₁₀(Incrementy + 10)^(${INCREMENTY.powerStep}^${s.iups[0]}). The cap is ×${shortText(INCREMENTY.multCap)}.`);
+  liveTip(multTag, (s) => `For $I$ Incrementy, the multiplier is $${INCREMENTY.multBase}^{${s.iups[2] + 1}} \\times (\\log_{10}(I+10))^{${INCREMENTY.powerStep}^{${s.iups[0]}}}$. The cap is ×${shortText(INCREMENTY.multCap)}.`);
   const ups = INCREMENTY_UPGRADES.map((spec, i) => {
     const u = upgrade(cells, spec.text, () => game.buyIncrementy(i));
     liveTip(u.el, (s) => upgradeTip(s, i));
@@ -76,9 +77,9 @@ export function incrementyView(game: Game): View {
   const [effectTag] = tags(manifoldBox, 1);
   liveTip(manifoldButton, (s) => {
     const scale = s.iups[5] ? INCREMENTY.manifoldScaleReduced : INCREMENTY.manifoldScale;
-    return `Gain one Manifold at Tier 2 ×${INCREMENTY.multBase} × ${scale}^${s.manifolds + 1}. ${baselessLevel(s) >= 4 ? "Keep all Incrementy." : "This resets Incrementy to zero."}`;
+    return `Each Manifold multiplies the next Tier 2 requirement by $${scale}$. ${baselessLevel(s) >= 4 ? "Purchases preserve Incrementy." : "Buying one resets Incrementy to zero."}`;
   });
-  liveTip(effectTag, (s) => `Multiplier = (1 + ${s.manifolds - s.sing.m} free Manifolds)^${hasFunction(s, 62) ? 2 : INCREMENTY.manifoldPower}${s.iups[3] ? " × 3" : ""}${s.iups[4] ? " × 1.26" : ""}.`);
+  liveTip(effectTag, (s) => `For $n$ free Manifolds, the multiplier is $(1+n)^{${hasFunction(s, 62) ? 2 : INCREMENTY.manifoldPower}}${s.iups[3] ? " \\times 3" : ""}${s.iups[4] ? " \\times 1.26" : ""}$. It also scales the growth rate.`);
 
   const updateCells = (s: State): boolean => {
     const extended = incrementyExtended(s);

@@ -1,5 +1,7 @@
 import type { State } from "../game/state";
-import { h, setClass, setText } from "./dom";
+import { formatEpoch } from "../math/magnitude";
+import { h, setClass, setHtml } from "./dom";
+import { prose } from "./format";
 import type { View } from "./kit";
 
 const GAP_PX = 6;
@@ -11,12 +13,23 @@ interface Tip {
 }
 
 const tips = new WeakMap<HTMLElement, Tip>();
-
-export const hasLiveTip = (el: HTMLElement): boolean => tips.has(el);
+const CONTROL = 'button, input, [role="button"], .chip, .tag, .bar, .leg-item';
 
 export function liveTip(el: HTMLElement, render: Tip["render"], unlocked?: Tip["unlocked"]): void {
-  el.title = "";
+  el.dataset["tip"] = "";
   tips.set(el, { render, unlocked });
+}
+
+function textBox(el: Element, x: number, y: number): DOMRect | null {
+  for (const child of el.childNodes) {
+    if (child.nodeType !== Node.TEXT_NODE || !child.textContent?.trim()) continue;
+    const range = document.createRange();
+    range.selectNodeContents(child);
+    for (const box of range.getClientRects()) {
+      if (x >= box.left && x < box.right && y >= box.top && y < box.bottom) return box;
+    }
+  }
+  return null;
 }
 
 export function buildTips(): (s: State, live: State) => void {
@@ -24,27 +37,41 @@ export function buildTips(): (s: State, live: State) => void {
   tip.id = "live-tip";
   tip.setAttribute("role", "tooltip");
   tip.hidden = true;
-  let active: HTMLElement | null = null;
+  let source: HTMLElement | null = null;
+  let active: Element | null = null;
+  let pointer: PointerEvent | null = null;
+  let last = "";
+  let epoch = -1;
   const clear = (): void => {
-    if (tip.hidden) return;
+    if (!active) return;
     tip.hidden = true;
-    active?.removeAttribute("aria-describedby");
-    setText(tip, "");
+    active.removeAttribute("aria-describedby");
+    active = null;
+    last = "";
+    setHtml(tip, "");
   };
   const hide = (): void => {
     clear();
-    active = null;
+    source = null;
   };
-  const pick = (e: Event): void => {
-    let node = e.target instanceof Element ? e.target : null;
-    while (node && !(node instanceof HTMLElement && (tips.has(node) || node.title))) node = node.parentElement;
-    if (node === active) return;
-    hide();
-    if (node instanceof HTMLElement && tips.has(node)) active = node;
+  const pick = (e: PointerEvent | FocusEvent): void => {
+    if (!(e.target instanceof Element)) return hide();
+    if (e instanceof FocusEvent && !e.target.matches(":focus-visible")) return;
+    pointer = e instanceof PointerEvent ? e : null;
+    const next = e.target.closest<HTMLElement>("[data-tip], .loop-reset");
+    if (next !== source) clear();
+    source = next;
   };
   document.addEventListener("pointerover", pick, true);
+  document.addEventListener("pointermove", (e) => {
+    if (!pointer && source) pick(e);
+    else pointer = e;
+  }, true);
   document.addEventListener("focusin", pick);
-  document.addEventListener("focusout", hide);
+  document.addEventListener("focusout", () => {
+    if (!pointer) hide();
+  });
+  document.addEventListener("pointercancel", hide);
   document.addEventListener("pointerout", (e) => {
     if (!e.relatedTarget && e.pointerType !== "touch") hide();
   });
@@ -53,27 +80,39 @@ export function buildTips(): (s: State, live: State) => void {
   });
   window.addEventListener("blur", hide);
   window.addEventListener("scroll", (e) => {
-    if (!active) return;
-    if (!active.matches(":focus-visible")) return hide();
+    if (!source) return;
+    if (pointer || !active) return hide();
     const box = active.getBoundingClientRect();
     const frame = e.target instanceof Element ? e.target.getBoundingClientRect() : null;
     if (box.bottom <= (frame?.top ?? 0) || box.top >= (frame?.bottom ?? window.innerHeight)) hide();
   }, true);
 
   return (s, live) => {
-    if (!active) return;
-    if (active.closest("[hidden], [inert]")) return hide();
-    const { unlocked, render } = tips.get(active)!;
-    if (active.closest('[aria-disabled="true"], .locked, .vacant') || (unlocked && !unlocked(live))) return clear();
-    const box = active.getBoundingClientRect();
+    if (!source) return;
+    const hit = pointer ? document.elementFromPoint(pointer.clientX, pointer.clientY) : document.activeElement;
+    if (!hit || !source.contains(hit) || hit.closest("[hidden], [inert]")) return hide();
+    const control = hit.closest(CONTROL);
+    const anchor = control && source.contains(control) ? control : source;
+    const box = control || !pointer ? anchor.getBoundingClientRect()
+      : hit.closest("svg, .katex")?.getBoundingClientRect() ?? textBox(hit, pointer.clientX, pointer.clientY);
+    if (!box) return clear();
     if (!box.width || !box.height) return hide();
-    const text = render(s);
-    if (!text) return clear();
-    const reset = active.closest<HTMLElement>(".loop-reset")?.dataset["reset"];
-    setText(tip, reset ? `${text}\n${reset}` : text);
-    if (tip.hidden) {
+    const spec = tips.get(source);
+    if (hit.closest('[role="tab"][aria-disabled="true"], .locked, .vacant') || (spec?.unlocked && !spec.unlocked(live))) return clear();
+    const text = spec ? spec.render(s) : source.dataset["tip"];
+    const reset = source.closest<HTMLElement>(".loop-reset")?.dataset["reset"];
+    const message = text && reset ? `${text}\n${reset}` : text || reset;
+    if (!message) return clear();
+    if (active !== anchor) {
+      clear();
+      active = anchor;
       tip.hidden = false;
       active.setAttribute("aria-describedby", tip.id);
+    }
+    if (message !== last || epoch !== formatEpoch()) {
+      last = message;
+      epoch = formatEpoch();
+      setHtml(tip, prose(message));
     }
     const left = box.left + (box.width - tip.offsetWidth) / 2;
     const above = box.top - tip.offsetHeight - GAP_PX;

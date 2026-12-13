@@ -1,8 +1,8 @@
-import { PERKS, VERSE } from "../../config";
+import { COLLAPSE, PERKS, VERSE } from "../../config";
 import { earnedPerk } from "../../game/arena";
 import { challengesUnlocked, has, hasFunction, inVerse, milestone, tier2Speed } from "../../game/rules";
 import type { State } from "../../game/state";
-import { autoPaused, autoSpeed, automationMult, doublerSpeedFactor, hasVerseUpgrade } from "../../game/verse";
+import { autoPaused, autoSpeed, automationFactor, doublerSpeedFactor, hasVerseUpgrade, orbMult } from "../../game/verse";
 import { OmegaNum } from "../../math/hyper";
 import type { Game } from "../contract";
 import { bindHtml, h, setHtmlOf, setShown, setTitle } from "../dom";
@@ -15,13 +15,13 @@ const AUTOBUYERS = 1.5;
 const TIER_2: readonly { key: "autoMax" | "autoMarkup"; name: string; upgrade: number; milestone?: number; hint: (challenges: boolean, idle: boolean) => string }[] = [
   {
     key: "autoMax", name: "Max All", upgrade: 2, milestone: AUTOBUYERS,
-    hint: (challenges) => `Runs below the Factor Shift cost${challenges ? " and the Challenge goal" : ""}, or at ψ(Ω) and above.`,
+    hint: (challenges) => `The autobuyer buys missing autoclickers first, then Factors, then more autoclickers. Below ψ(Ω), purchases pause once OP reaches the Factor Shift cost${challenges ? " or Challenge goal" : ""}.`,
   },
   {
     key: "autoMarkup", name: "Markup", upgrade: 3,
     hint: (challenges, idle) => {
-      const high = `Runs at ψ(Ω) and above${challenges ? ", except in Challenge 1" : ""}.`;
-      return idle ? `${high} Below it, runs at Tier 1 ×0.01 or less${challenges ? ", except in Challenge 8" : ""}.` : high;
+      const high = `Automatic Markup starts at ψ(Ω)${challenges ? ", except in Challenge 1" : ""}.`;
+      return idle ? `${high} It can start earlier if the Tier 1 multiplier falls to $${COLLAPSE.idleTier1}$ or less${challenges ? ", except in Challenge 8" : ""}.` : high;
     },
   },
 ];
@@ -88,19 +88,15 @@ function verseRows(game: Game, root: HTMLElement): (s: State) => number {
     const sw = toggle(() => game.toggleVerseAuto(i));
     const row = faint(line(autos.box, name, sw));
     liveTip(row.el, (s) => {
-      const factors = ["1 purchase/s"];
+      const factors: string[] = [];
       for (const id of [103, 113, 114, 115] as const) {
-        if (hasFunction(s, id) && (id !== 114 || hasFunction(s, 113))) factors.push(`${VERSE.autoBoosts[id]} (#${id})`);
+        if (hasFunction(s, id) && (id !== 114 || hasFunction(s, 113))) factors.push(`Function ${id} ×${VERSE.autoBoosts[id]}`);
       }
-      if (s.verse.orbs[0]) factors.push("Orb bonus");
-      if (hasVerseUpgrade(s, 3)) factors.push("Upgrade 3 bonus");
-      let rate = automationMult(s);
-      if (i === 1 && hasFunction(s, 111)) {
-        const bonus = doublerSpeedFactor(s);
-        factors.push(`${shortText(bonus)} (#111)`);
-        rate = rate.mul(bonus);
-      }
-      return `Active rate = ${factors.join(" × ")}${factors.length > 1 ? ` = ${shortText(rate)}/s` : ""}.\nPurchases require enough Incrementy for the next level. Autobuyers stop spending at ${shortText(AUTO_PAY)} Incrementy and pause at ${shortText(AUTO_LIMIT)}.`;
+      if (s.verse.orbs[0]) factors.push(`Energy Orbs ×${shortText(orbMult(s))}`);
+      if (hasVerseUpgrade(s, 3)) factors.push(`Upgrade 3 ×${shortText(automationFactor(s))}`);
+      if (i === 1 && hasFunction(s, 111)) factors.push(`Function 111 ×${shortText(doublerSpeedFactor(s))}`);
+      const speed = factors.length ? `The base rate is one purchase per second (${factors.join(", ")}).\n` : "";
+      return `${speed}At ${shortText(AUTO_PAY)} Incrementy, purchases still require the full cost but preserve Incrementy. At ${shortText(AUTO_LIMIT)}, all three autobuyers pause.`;
     });
     const rate = row.value.appendChild(h("span"));
     const paused = row.value.appendChild(h("span", "", "Paused"));
