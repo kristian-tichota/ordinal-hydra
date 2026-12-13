@@ -9,7 +9,6 @@ import type { Box, Game } from "../contract";
 import { button, h, put, setClass, setDescription, setHtml, setHtmlOf, setOff, setShown, setText, setTextOf } from "../dom";
 import { type Amount, ICON, RESET_NAME, appleCost, challengeName, duration, fmt, glyphSvg, prose, shortHtml, shortText, times } from "../format";
 import { type View, faint, line, liveTip, section } from "../kit";
-import { tipReadyAt } from "../popover";
 import type { Page } from "../tabs";
 import type { Warning } from "../warning";
 
@@ -62,7 +61,7 @@ interface Edge {
 function rootRow(game: Game, parent: HTMLElement): View {
   const more = button("", () => game.raiseRoot());
   const row = line(parent, ROOT.name, more);
-  liveTip(row.el, rootTip);
+  liveTip(row.el, rootTip, undefined, 0);
   const level = row.value;
   return {
     root: row.el,
@@ -238,12 +237,12 @@ function rootButton(game: Game, stage: HTMLElement): { rootNode: HTMLButtonEleme
   const rootNode = stage.appendChild(button("", () => game.raiseRoot(), "tnode troot"));
   rootNode.innerHTML = `${glyphSvg(TAB_GLYPHS.tree, "g")}<small class="tnode-price"></small>`;
   rootNode.setAttribute("aria-label", ROOT.name);
-  liveTip(rootNode, rootTip);
+  liveTip(rootNode, rootTip, undefined, 0);
   return { rootNode, rootLevel: rootNode.querySelector("small")! };
 }
 
 /** Creates a guarded button per leaf; show and hide follow hover and focus. */
-function leafNodes(game: Game, confirm: Confirm, warn: Warning, stage: HTMLElement, show: (node: Node, pointer: PointerEvent | null) => void, hide: (node: Node) => void): Node[] {
+function leafNodes(game: Game, confirm: Confirm, warn: Warning, stage: HTMLElement, show: (node: Node) => void, hide: (node: Node) => void): Node[] {
   const nodes: Node[] = [];
   ROUTES.forEach((spec, r) => {
     for (let k = 0; k < LEAVES; k++) {
@@ -264,9 +263,9 @@ function leafNodes(game: Game, confirm: Confirm, warn: Warning, stage: HTMLEleme
       const price = guard.el.appendChild(h("small", "tnode-price"));
       const node: Node = { r, k, guard, price, x: 0, y: 0 };
       const leave = (): void => hide(node);
-      guard.el.addEventListener("pointerenter", (e) => show(node, e));
+      guard.el.addEventListener("pointerenter", () => show(node));
       guard.el.addEventListener("focus", () => {
-        if (guard.el.matches(":focus-visible")) show(node, null);
+        if (guard.el.matches(":focus-visible")) show(node);
       });
       guard.el.addEventListener("pointerleave", leave);
       guard.el.addEventListener("blur", leave);
@@ -321,7 +320,6 @@ export function treePage(game: Game, confirm: Confirm, warn: Warning, viewport: 
   const routeLines = ROUTES.map((spec) => faint(line(head.box, spec.name)));
   const { stage, svg, labels, tip } = treeShell();
   let hovered: Node | null = null;
-  let showAt = 0;
   const { rootNode, rootLevel } = rootButton(game, stage);
   const rootSpot = { x: 0, y: 0 };
   const nodes = leafNodes(
@@ -329,10 +327,8 @@ export function treePage(game: Game, confirm: Confirm, warn: Warning, viewport: 
     confirm,
     warn,
     stage,
-    (node, pointer) => {
+    (node) => {
       hovered = node;
-      showAt = tipReadyAt(pointer);
-      tip.hidden = true;
       placeTip();
     },
     (node) => {
@@ -391,7 +387,7 @@ export function treePage(game: Game, confirm: Confirm, warn: Warning, viewport: 
 
   /** Sets the hover card beside the hovered leaf, flipping at the stage edge. */
   const placeTip = (): void => {
-    if (!hovered || performance.now() < showAt) return;
+    if (!hovered) return;
     if (hovered.guard.el.classList.contains("tn-locked") || stage.hidden) {
       tip.hidden = true;
       setHtml(tip, "");

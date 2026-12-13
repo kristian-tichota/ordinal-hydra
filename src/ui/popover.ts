@@ -11,18 +11,15 @@ const HOVER_DELAY_MS = 500;
 interface Tip {
   render: (s: State, keyboard: boolean) => string;
   unlocked: ((s: State) => boolean) | undefined;
+  delayMs: number;
 }
 
 const tips = new WeakMap<HTMLElement, Tip>();
 const CONTROL = 'button, input, [role="button"], .chip, .tag, .bar, .leg-item';
 
-export function tipReadyAt(pointer: PointerEvent | null): number {
-  return pointer && pointer.pointerType !== "touch" ? performance.now() + HOVER_DELAY_MS : 0;
-}
-
-export function liveTip(el: HTMLElement, render: Tip["render"], unlocked?: Tip["unlocked"]): void {
+export function liveTip(el: HTMLElement, render: Tip["render"], unlocked?: Tip["unlocked"], delayMs = HOVER_DELAY_MS): void {
   el.dataset["tip"] = "";
-  tips.set(el, { render, unlocked });
+  tips.set(el, { render, unlocked, delayMs });
 }
 
 function textBox(el: Element, x: number, y: number): DOMRect | null {
@@ -112,7 +109,7 @@ export function buildTips(): (s: State, live: State) => void {
     if (active !== anchor) {
       clear();
       active = anchor;
-      showAt = tipReadyAt(pointer);
+      showAt = pointer && pointer.pointerType !== "touch" ? performance.now() + (spec?.delayMs ?? HOVER_DELAY_MS) : 0;
     }
     if (performance.now() < showAt) return;
     const text = spec ? spec.render(s, !pointer) : source.dataset["tip"];
