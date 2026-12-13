@@ -120,11 +120,7 @@ function mapNodes(game: Game, map: HTMLElement, enter: (spec: PuzzleSpec, b: HTM
     b.setAttribute("aria-label", name);
     b.setAttribute("aria-pressed", "false");
     b.dataset["mood"] = "fight";
-    liveTip(b, (s) => {
-      if (puzzleOpen(s, spec)) return previewTip(spec);
-      const missing = spec.after.filter((id) => !s.puzzles.includes(id)).map((id) => roman(PUZZLES.findIndex((p) => p.id === id) + 1));
-      return `Solve ${missing.join(" and ")} first.`;
-    });
+    liveTip(b, () => previewTip(spec), (s) => puzzleOpen(s, spec));
     b.addEventListener("pointerenter", () => enter(spec, b));
     b.addEventListener("pointerleave", () => leave(spec));
     b.addEventListener("focus", () => enter(spec, b));
@@ -225,6 +221,8 @@ export function puzzlesPage(game: Game, tabs: Tabs): Page {
   /** Shows the played, hovered, next, or last puzzle. */
   const updateCard = (s: State): void => {
     const run = game.puzzleRun();
+    if (hovered && !puzzleOpen(s, hovered)) hovered = null;
+    if (shownSpec && !puzzleOpen(s, shownSpec)) shownSpec = null;
     const lastSolved = PUZZLES.find((p) => p.id === s.puzzles[s.puzzles.length - 1]) ?? null;
     const preview = run?.spec ?? hovered ?? nextPuzzle(s) ?? shownSpec ?? lastSolved;
     const changed = preview !== shownSpec;

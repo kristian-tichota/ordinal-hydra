@@ -1,7 +1,7 @@
 import { BASELESS, CORE, INCREMENTY_UPGRADES } from "../config";
 import { canBoost, canManifold, incrementyAvailable } from "../game/actions";
 import { slowCounterOpen } from "../game/playground";
-import { base, boostBulk, boostCost, boostStageCost, canMarkup, challengeBulk, challengeGoal, clockSpeed, hadFunction, inChal, inVerse, incrementyUnlocked, markupGain, markupMult, milestone, passiveOp, psiMode, psiStepRate, shiftAllowed, shiftCost } from "../game/rules";
+import { base, boostBulk, boostCost, boostStageCost, canMarkup, challengeBulk, challengeGoal, clockSpeed, decrementyRate, hadFunction, hasFunction, inChal, inVerse, incrementyUnlocked, markupGain, markupMult, milestone, passiveOp, psiMode, psiStepRate, shiftAllowed, shiftCost } from "../game/rules";
 import Decimal from "break_eternity.js";
 import type { State } from "../game/state";
 import { hardy, slow, strengthHtml } from "../math/battle";
@@ -10,10 +10,18 @@ import { bigText } from "../math/magnitude";
 import { add, ceilOrd, fromInt, nat, toHtml } from "../math/ordinal";
 import { PSI_START, PSI_UNIT, psiHtml, psiTerm, verseTerm } from "../math/psi";
 import { slowTerm } from "../math/slow";
-import { challengeName, duration, fmt } from "./format";
+import { challengeName, duration, fmt, shortText } from "./format";
 
 export const MET_HINT = "Factor Boost marks met";
 export const CHALLENGE_MET_HINT = "Challenge goals met";
+
+export function decrementyHint(s: State): string {
+  const rate = inChal(s, 8) ? decrementyRate(s, base(s)) * 1000 : 0;
+  const modifiers = [22, 32, 42].filter((id) => hasFunction(s, id)).map((id) => `Function ${id}`);
+  if (s.dark.ups[1]) modifiers.unshift("Dark Upgrade 2");
+  const factors = modifiers.length ? ` with ${modifiers.join(", ")}` : "";
+  return `In Challenge 8, decrementy divides Tier 1 speed. Base growth of log₁₀(decrementy) per second = ${shortText(CORE.decrementyPerMs * 1000)} × (pending OP before multipliers)^0.2.\nCurrent growth = ${shortText(rate)}/s${factors}.`;
+}
 
 export interface Goal {
   name: string;

@@ -1,12 +1,15 @@
+import { incrementyUnlocked } from "../game/rules";
 import type { State } from "../game/state";
 import { button, setOff } from "./dom";
+import { liveTip } from "./popover";
 import { PROMPT } from "./toasts";
 
 const ARM_MS = 2500;
 const ARM_GAP_MS = 300;
 
-/** What a reset of the run clears. */
-export const RUN_RESET = "the ordinal, OP, Factors, Factor Shifts, and Incrementy";
+export function runReset(s: State): string {
+  return incrementyUnlocked(s) ? "the ordinal, OP, Factors, Factor Shifts, and Incrementy" : "the ordinal, OP, Factors, and Factor Shifts";
+}
 
 export interface Guarded {
   readonly el: HTMLButtonElement;
@@ -34,6 +37,13 @@ export class Confirm {
     private readonly state: () => State,
     private readonly stopAsking: () => void,
   ) {}
+
+  runButton(label: string, spec: Omit<GuardSpec, "resets">, prefix = ""): Guarded {
+    const resets = (s: State): string => prefix + runReset(s);
+    const control = this.button(label, { ...spec, resets });
+    liveTip(control.el, (s) => `${spec.hint ? `${spec.hint} · ` : ""}Resets ${resets(s)}.`);
+    return control;
+  }
 
   /** Creates a guarded button; a hidden button toasts its name when armed. */
   button(label: string, spec: GuardSpec): Guarded {

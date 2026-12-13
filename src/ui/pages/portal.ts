@@ -22,7 +22,7 @@ export function portalView(game: Game, confirm: Confirm): View {
   const levels = line(root, "Dark Manifold and ℵω levels");
   liveTip(levels.el, (s) => `Dark Manifolds give ${s.sing.dm} levels and ℵω gives ${s.sing.nw}. Ordinary Manifolds do not count toward entry.`);
   const enter = confirm.button("Enter the Incrementyverse", { name: "Incrementyverse", act: () => game.enterVerse(), enabled: canEnterVerse, cls: "gold" });
-  liveTip(enter.el, () => `Entry permanently freezes the main game, exits all Challenges and clears purchased Functions.\nThe Incrementyverse starts with ${shortText(ENTRY)} Incrementy, an uncapped multiplier and ${VERSE.startLevels + 1} Singularity levels.`);
+  liveTip(enter.el, () => `Entry permanently freezes the main game, exits all Challenges and clears purchased Functions.\nThe Incrementyverse starts with ${shortText(ENTRY)} Incrementy, an uncapped multiplier and ${VERSE.startLevels + 1} Singularity levels.`, canEnterVerse);
   root.append(h("p", "note", "Entry permanently freezes the main game and clears all purchased Functions."), put(h("div", "row"), enter.el));
 
   return {

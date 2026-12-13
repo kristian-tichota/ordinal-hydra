@@ -286,13 +286,19 @@ export function upgradeVisible(s: State, u: number): boolean {
   return u <= 16 || milestone(s, 1.5);
 }
 
-export function upgradeAvailable(s: State, u: number): boolean {
+export function upgradeOpen(s: State, u: number): boolean {
   const spec = UPGRADES[u - 1];
-  if (has(s, u) || spec.locked || !upgradeVisible(s, u) || s.omega.active === 3 || inVerse(s)) return false;
+  if (spec.locked || !upgradeVisible(s, u) || inVerse(s)) return false;
+  if (has(s, u)) return true;
+  if (s.omega.active === 3) return false;
   if ((s.challenge === 8 && !spec.free) || (inChal(s, 6) && !milestone(s, 1.5))) return false;
   if (spec.completions && completionSum(s) < spec.completions) return false;
   if (u > 4 && !has(s, u - 4)) return false;
-  return !((spec.free ? totalBoosters(s) : boosters(s)) < upgradeCost(s, u));
+  return !spec.free || totalBoosters(s) >= upgradeCost(s, u);
+}
+
+export function upgradeAvailable(s: State, u: number): boolean {
+  return !has(s, u) && upgradeOpen(s, u) && (!!UPGRADES[u - 1].free || boosters(s) >= upgradeCost(s, u));
 }
 
 export function buyUpgrade(s: State, u: number): boolean {

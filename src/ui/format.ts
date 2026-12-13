@@ -211,7 +211,6 @@ export const powerHtml = (exponent: number): string => `10<sup>${fmt(exponent)}<
 
 const EXACT_DECREMENTY = 6;
 
-export const DECREMENTY_HINT = `In Challenge 8, decrementy divides Tier 1 speed. Base growth of log₁₀(decrementy) per second = ${shortText(CORE.decrementyPerMs * 1000)} × (pending OP before multipliers)^0.2. Dark Upgrade 2 and Functions 22, 32 and 42 modify this rate.`;
 /** Formats decrementy from its base-10 exponent: exact below a million, else a power of ten. */
 export const decrementyText = (exponent: number): string => (exponent < EXACT_DECREMENTY ? fmt(10 ** exponent) : powerHtml(exponent));
 /** Formats decrementy's growth from its exponent's rise per second, as a factor per second. */

@@ -1,10 +1,10 @@
 import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
-import { VERSE } from "../../src/config";
+import { FUNCTIONS, VERSE } from "../../src/config";
 import { canBoost, canEnter, canManifold, collapse, enterChallenge, factorBoost, factorShift, maxAll, refund } from "../../src/game/actions";
 import { maximizeSingularity, respecFunctions, setManifoldLevel, singularityToOne } from "../../src/game/omega";
 import { ordinalLevel, stepRecords } from "../../src/game/records";
-import { buyFunction, canBuyFunction, canRaise, functionVisible, lowerSingularity, raiseSingularity } from "../../src/game/singularity";
+import { buyFunction, canBuyFunction, canRaise, functionOpen, functionVisible, lowerSingularity, raiseSingularity } from "../../src/game/singularity";
 import { type State, deserialize, fresh, serialize } from "../../src/game/state";
 import { tick } from "../../src/game/tick";
 import * as V from "../../src/game/verse";
@@ -195,10 +195,14 @@ describe("incrementyverse functions", () => {
     v.multifolds = big("ee9");
     v.ups = [4];
     for (const id of [81, 93, 103, 115, 121]) expect(buyFunction(s, id)).toBe(true);
+    const engine = FUNCTIONS.find((f) => f.id === 131)!;
+    const orb = FUNCTIONS.find((f) => f.id === 132)!;
+    expect(functionOpen(s, engine)).toBe(true);
     expect([canBuyFunction(s, 91), canBuyFunction(s, 131), V.verseSpent(s).eq("ee8")]).toEqual([false, false, true]);
     v.multifolds = big("10^^^^200");
     expect([canBuyFunction(s, 131), canBuyFunction(s, 132)]).toEqual([true, true]);
-    expect(buyFunction(s, 132) && canBuyFunction(s, 131)).toBe(false);
+    expect(buyFunction(s, 132)).toBe(true);
+    expect([functionOpen(s, orb), functionOpen(s, engine), canBuyFunction(s, 131)]).toEqual([true, false, false]);
   });
 });
 

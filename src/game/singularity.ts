@@ -2,7 +2,7 @@ import Decimal from "break_eternity.js";
 import { BASELESS, DARK, DARK_UPGRADES, FUNCTIONS, type FunctionSpec, KEY_ALEPHS, KEY_UPGRADES, SINGULARITY, VERSE } from "../config";
 import { baselessLevel, completionSum, darkSacrifice, functionCount, hadFunction, has, hasAleph, hasFunction, inVerse, singLevel } from "./rules";
 import type { State } from "./state";
-import { canBuyVerseFunction, hasVerseUpgrade, isVerseFunction } from "./verse/rules";
+import { functionPrice, hasVerseUpgrade, isVerseFunction, verseFunctionOpen, verseFunctions } from "./verse/rules";
 
 export type Lever = "dm" | "m" | "nw";
 
@@ -117,12 +117,13 @@ export function freeFunction(s: State, id: number): boolean {
   return id === FIRST_FUNCTION || (id <= BASELESS.freeFunctionMax && baselessLevel(s) >= 3);
 }
 
-export function canBuyFunction(s: State, id: number): boolean {
-  const f = functionSpec(id);
-  if (!functionsUnlocked(s) || f.locked || hasFunction(s, id)) return false;
-  if (inVerse(s)) return isVerseFunction(id) && canBuyVerseFunction(s, f);
+export function functionOpen(s: State, f: FunctionSpec): boolean {
+  const { id } = f;
+  if (!functionsUnlocked(s) || f.locked) return false;
+  if (hasFunction(s, id)) return true;
+  if (inVerse(s)) return isVerseFunction(id) && verseFunctionOpen(s, f);
   if (freeFunction(s, id)) return true;
-  if (s.omega.active === 6 || functionCount(s) < f.cost) return false;
+  if (s.omega.active === 6) return false;
   if (id !== FIRST_FUNCTION && id !== VERSE.firstFunction && !f.after.some((p) => hasFunction(s, p))) return false;
   if (f.functions !== undefined && singLevel(s) < f.functions) return false;
   if (f.verseUpgrade !== undefined && !hasVerseUpgrade(s, f.verseUpgrade)) return false;
@@ -130,6 +131,13 @@ export function canBuyFunction(s: State, id: number): boolean {
   if (f.completions !== undefined && completionSum(s) < f.completions) return false;
   if (f.achievements !== undefined && s.records.achievements.length < f.achievements) return false;
   return f.fbps === undefined || s.collapse.bestFbps >= f.fbps;
+}
+
+export function canBuyFunction(s: State, id: number): boolean {
+  const f = functionSpec(id);
+  if (hasFunction(s, id) || !functionOpen(s, f)) return false;
+  if (inVerse(s)) return verseFunctions(s).gte(functionPrice(id));
+  return freeFunction(s, id) || functionCount(s) >= f.cost;
 }
 
 export function buyFunction(s: State, id: number): boolean {

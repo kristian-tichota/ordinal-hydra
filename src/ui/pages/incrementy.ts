@@ -48,9 +48,9 @@ function upgradeTip(s: State, i: number): string {
     case 1: return `Production multiplier = ${shortText(double(s))}^${n} = ${shortText(double(s) ** n)}.${cost}`;
     case 2: return `Tier 2 multiplier from these levels = ${INCREMENTY.multBase}^${n} = ${shortText(INCREMENTY.multBase ** n)}.${cost}`;
     case 5: return "Each Manifold doubles the next Tier 2 requirement. The first requirement is ×2.4.";
-    case 6: return "Multiply the growth rate of the Dynamic Factor. Function 32 applies this bonus twice.";
+    case 6: return `Multiply the growth rate of the Dynamic Factor.${hasFunction(s, 32) ? " Function 32 applies this bonus twice." : ""}`;
     case 7: return `Multiply Incrementy production by the current Dynamic Factor cap, ×${shortText(dynamicCap(s))}.`;
-    case 8: return "Function 32 applies the Markup bonus twice. The flat Tier 2 speed increases once.";
+    case 8: return hasFunction(s, 32) ? "Function 32 applies the Markup bonus twice. The flat Tier 2 speed increases once." : "Multiply Markup OP and add a fixed amount to Tier 2 speed.";
     default: return `Manifolds multiply the Dynamic Factor and its cap by ${shortText(manifoldEffect(s))} in total.`;
   }
 }

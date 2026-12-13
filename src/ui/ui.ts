@@ -123,7 +123,7 @@ export function buildUi(game: Game): Ui {
     update: () => {
       const live = game.s;
       const s = steady.update(live, performance.now());
-      markResets(steady.depth, s);
+      markResets(steady.depth, live);
       if (formatEpoch() !== epoch) {
         epoch = formatEpoch();
         refreshBound();
@@ -145,7 +145,7 @@ export function buildUi(game: Game): Ui {
       puzzle.update(run, run !== null && nextPuzzle(live, run.spec.id) !== null);
       announcer.update(live);
       transition.update(live);
-      updateTip(s);
+      updateTip(s, live);
     },
     toast: toasts.show,
     viewport,

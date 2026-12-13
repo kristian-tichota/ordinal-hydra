@@ -1,8 +1,10 @@
 import { COLLAPSE, KEY_UPGRADES, PRESETS, PRESET_UPGRADES, SINGULARITY, UPGRADES, type UpgradeSpec } from "../../config";
-import { canApplyPreset, canBoost, collapseKeeps, presetCost, presetNext, upgradeAvailable, upgradeVisible } from "../../game/actions";
+import { canApplyPreset, canBoost, collapseKeeps, presetCost, presetNext, upgradeAvailable, upgradeOpen, upgradeVisible } from "../../game/actions";
+import { omegaUnlocked } from "../../game/omega";
+import { singularityUnlocked } from "../../game/singularity";
 import { base, boostBulk, boostMult, boostStageCost, boosterFactor, boosters, completionSum, double, firstCardinalGain, has, inVerse, incrementyUnlocked, milestone, milestoneBoosters, passiveOp, singLevel, spentBoosters, tier2Speed, totalBoosters, upgradeCost } from "../../game/rules";
 import type { State } from "../../game/state";
-import { type Confirm, RUN_RESET } from "../confirm";
+import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText, setTextOf } from "../dom";
 import { ICON, boosterCost, checkHtml, fmt, liveTimesHtml, prose, psiOpHtml, shortHtml, shortText } from "../format";
@@ -163,15 +165,16 @@ function upgradesView(game: Game, confirm: Confirm): View {
     };
     const cell = upgrade(cells, spec.text, u === KEY_UPGRADES.collapse ? guard.el : buy, () => priceHtml(spec));
     if (spec.locked) cell.el.classList.add("vacant");
-    if (!collapseKeeps(u) && !spec.locked) resetBy(cell.el, RESET.collapse, () => presets.editing() < 0);
+    const open = (s: State): boolean => upgradeOpen(s, u);
+    if (!collapseKeeps(u) && !spec.locked) resetBy(cell.el, RESET.collapse, (s) => presets.editing() < 0 && open(s));
     if (spec.free) {
       cell.cost.classList.add("wrap");
-      liveTip(cell.el, (s) => unlockHint(s, u, spec));
+      liveTip(cell.el, (s) => unlockHint(s, u, spec), open);
     }
-    if (u === 1) liveTip(cell.el, (s) => `Each Factor multiplies by 2 + Omega Challenge 2 completions, or by 1 inside that Challenge. The current multiplier is ×${shortText(double(s))}.`);
-    if (u === 6) liveTip(cell.el, boosterHint);
-    if (u === 19) liveTip(cell.el, (s) => `At base 5 or below, multiply passive OP gain by 666,666. Current base = ${base(s)}. Passive gain = ${shortText(passiveOp(s))} OP/s.`);
-    if (u === 23) liveTip(cell.el, (s) => `After other base changes, replace base 6 with base 5. The current base is ${base(s)}.`);
+    if (u === 1) liveTip(cell.el, (s) => omegaUnlocked(s) ? `Each Factor multiplies by 2 + Omega Challenge 2 completions, or by 1 inside that Challenge. The current multiplier is ×${shortText(double(s))}.` : "Double each Factor before multiplying their bonuses together.", open);
+    if (u === 6) liveTip(cell.el, boosterHint, open);
+    if (u === 19) liveTip(cell.el, (s) => `At base 5 or below, multiply passive OP gain by 666,666. Current base = ${base(s)}. Passive gain = ${shortText(passiveOp(s))} OP/s.`, open);
+    if (u === 23) liveTip(cell.el, (s) => `After other base changes, replace base 6 with base 5. The current base is ${base(s)}.`, open);
     const effect = EFFECTS[u];
     return { ...cell, discounted: u % 4 === 1 && !spec.locked && !spec.free, effect: effect && { ...effect, el: effectLine(cell) } };
   });
@@ -213,8 +216,8 @@ function upgradesView(game: Game, confirm: Confirm): View {
 
 /** Creates the Boosters tab: Factor Boost, Refund, upgrades, Tier 2, and Incrementy. */
 export function boostersPage(game: Game, confirm: Confirm, tabs: Tabs): BoostersPage {
-  const boost = confirm.button("", { name: "Factor Boost", act: () => game.boost(), enabled: canBoost, cls: "gold", hint: hint("boost"), resets: RUN_RESET });
-  const refund = confirm.button("", { name: "Refund", act: () => game.refund(), enabled: (s) => !inVerse(s), hint: hint("refund"), resets: `upgrades, ${RUN_RESET}` });
+  const boost = confirm.runButton("", { name: "Factor Boost", act: () => game.boost(), enabled: canBoost, cls: "gold", hint: hint("boost") });
+  const refund = confirm.runButton("", { name: "Refund", act: () => game.refund(), enabled: (s) => !inVerse(s), hint: hint("refund") }, "upgrades, ");
   const page = tabbedPage(
     tabs,
     TAB.boosters,
@@ -227,8 +230,8 @@ export function boostersPage(game: Game, confirm: Confirm, tabs: Tabs): Boosters
       const boostRow = line(root, "Factor Boost", boost.el);
       resetBy(count.el, RESET.collapse);
       resetBy(boostRow.el, RESET.collapse);
-      liveTip(count.value, (s) => `Total Boosters = B(B + 1)/2 + milestone Boosters, where B counts Factor Boosts.\n${shortText(totalBoosters(s))} earned, including ${shortText(milestoneBoosters(s))} from milestones. ${shortText(spentBoosters(s))} spent.`);
-      liveTip(boostRow.value, (s) => `Each qualifying stage grants ${shortText(boostMult(s))} Factor Boosts. The button shows ${singLevel(s) > 1 ? "Factor Boosts" : "Boosters"} gained. From the 25th boost, the OP requirement equals the Singularity cap.`);
+      liveTip(count.value, (s) => `Total Boosters = B(B + 1)/2${s.collapse.unlocked ? " + milestone Boosters" : ""}, where B counts Factor Boosts.\n${shortText(totalBoosters(s))} earned${s.collapse.unlocked ? `, including ${shortText(milestoneBoosters(s))} from milestones` : ""}. ${shortText(spentBoosters(s))} spent.`);
+      liveTip(boostRow.value, (s) => `Each qualifying stage grants ${shortText(boostMult(s))} Factor Boosts. The button shows ${singLevel(s) > 1 ? "Factor Boosts" : "Boosters"} gained.${singularityUnlocked(s) ? " From the 25th boost, the OP requirement equals the Singularity cap." : ""}`);
       return (s) => {
         setHtmlOf(count.value, boosters(s), countHtml);
         setHtmlOf(refund.el, spentBoosters(s), refundHtml);

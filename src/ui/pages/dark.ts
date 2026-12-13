@@ -3,7 +3,8 @@ import { base, darkManifoldEffect, decrementyRate, double, hasFunction, inChal }
 import { canBuyDark, canGetDarkManifolds, darkBase, darkCost, darkHeld, darkManifoldNeed, mostDarkManifolds } from "../../game/singularity";
 import type { Game } from "../contract";
 import { button, h, setHtmlOf, setOff, setShown } from "../dom";
-import { DECREMENTY_HINT, ICON, boldHtml, decrementyRateHtml, decrementyText, prose, shortHtml, shortText, times } from "../format";
+import { ICON, boldHtml, decrementyRateHtml, decrementyText, prose, shortHtml, shortText, times } from "../format";
+import { decrementyHint } from "../status";
 import { type View, amountRate, glyphed, grid, line, liveTip, setLevel, setToggle, tags, toggle, upgrade } from "../kit";
 
 const powerHtml = (exponent: number): string => `10<sup>${shortHtml(exponent)}</sup>`;
@@ -16,10 +17,7 @@ const growth = (x: number): string => prose(`Decrementy growth ÷${shortText(x)}
 export function darkView(game: Game): View {
   const root = h("div", "wide-names");
   const decrementy = glyphed(line(root, "Decrementy"), ICON.decrementy);
-  liveTip(decrementy.el, (s) => {
-    const rate = inChal(s, 8) ? decrementyRate(s, base(s)) * 1000 : 0;
-    return `${DECREMENTY_HINT}\nCurrent growth of log₁₀(decrementy) = ${shortText(rate)}/s.`;
-  });
+  liveTip(decrementy.el, decrementyHint);
   const [amount, rate] = amountRate(decrementy);
   const cells = grid(root, 3);
   const ups = DARK_UPGRADES.map((spec, i) => {

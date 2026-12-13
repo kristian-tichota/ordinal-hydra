@@ -1,4 +1,5 @@
 import { BASELESS, COLLAPSE } from "../../config";
+import { singularityUnlocked } from "../../game/singularity";
 import { boostRate } from "../../game/collapse";
 import { baselessLevel, milestone } from "../../game/rules";
 import type { State } from "../../game/state";
@@ -30,7 +31,7 @@ export function autoprestigersView(game: Game): View {
     return `Spend up to half of ℵω to buy ⌊ℵω / ${COLLAPSE.autoBulkCost.toLocaleString("en-US")}⌋ levels of both autoprestigers.\nEach gains ${shortText(pairs)} levels for a total of ${shortText(pairs.mul(COLLAPSE.autoBulkSpend))} ℵω.`;
   });
   const tier3 = section(root, "Tier 3", max, "Tier 3 works offline.");
-  liveTip(tier3.value, (s) => `The estimated rate includes both autoprestigers and the Singularity multiplier. Tier 3 works offline.\nBest rate = ${shortText(s.collapse.bestFbps)} Factor Boosts/s.`);
+  liveTip(tier3.value, (s) => `The estimated rate includes both autoprestigers${singularityUnlocked(s) ? " and the Singularity multiplier" : ""}. Tier 3 works offline.\nBest rate = ${shortText(s.collapse.bestFbps)} Factor Boosts/s.`);
   const prestigers = PRESTIGERS.map((spec) => {
     const buy = button("", () => game.buyAutoprestiger(spec.kind));
     buy.innerHTML = `+1 · ${omegaCost(COLLAPSE.autoCost)}`;

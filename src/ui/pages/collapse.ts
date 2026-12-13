@@ -12,6 +12,7 @@ import { ICON, boldHtml, duration, fmt, shortHtml, shortText } from "../format";
 import { hint } from "../keys";
 import { faint, glyphed, line, liveTip } from "../kit";
 import { Popover } from "../popover";
+import { refundUnlocked } from "../status";
 import { tabbedPage } from "../subtabs";
 import { type Page, TAB, type Tabs } from "../tabs";
 import { alephView } from "./aleph";
@@ -35,7 +36,8 @@ export interface CollapsePage extends Page {
 
 /** Creates the Collapse tab: Cardinals, Collapse and restart, and its sub-tabs. */
 export function collapsePage(game: Game, confirm: Confirm, tabs: Tabs): CollapsePage {
-  const restart = confirm.button("Reset, no Cardinals", { name: "Reset without Cardinals", act: () => game.restartCollapse(), enabled: canRestartCollapse, hint: "Restart this Collapse without earning Cardinals, Refund Points or Sluggish Milestones." });
+  const restart = confirm.button("Reset, no Cardinals", { name: "Reset without Cardinals", act: () => game.restartCollapse(), enabled: canRestartCollapse });
+  liveTip(restart.el, (s) => `Restart this Collapse without earning Cardinals${refundUnlocked(s) ? ", Refund Points" : ""} or Sluggish Milestones.`);
   const collapse = confirm.button("", { name: "Collapse", act: () => game.collapse(), enabled: canCollapse, cls: "gold", hint: hint("collapse"), resets: "Factor Boosts, most upgrades, Challenge completions, and the run" });
   const milestonesButton = button("Milestones", () => undefined, "small menu");
   const milestones = new Popover(milestonesButton, tabs.panel, milestonesView(), tabs.state);

@@ -1,6 +1,7 @@
 import Decimal from "break_eternity.js";
-import { ALEPH_UPGRADES, COLLAPSE } from "../../config";
+import { ALEPH_UPGRADES, COLLAPSE, KEY_ALEPHS } from "../../config";
 import { alephAvailable, alephVisible, omegaRoot } from "../../game/collapse";
+import { omegaOpen, omegaUnlocked } from "../../game/omega";
 import { hasAleph, manifoldEffect, opFactor } from "../../game/rules";
 import type { State } from "../../game/state";
 import { log10Of } from "../../math/magnitude";
@@ -26,10 +27,10 @@ const EFFECT_HINTS: readonly ((s: State) => string)[] = [
   () => "Multiply both tiers by log₁₀(log₁₀(OP + 10¹⁰)).",
   (s) => `Multiply Incrementy gain by the ℵ₂ Power multiplier, currently ×${alephMult(s.collapse.mult[2])}.`,
   (s) => `Multiply the Dynamic Factor cap by the ℵ₁ Power multiplier, currently ×${alephMult(s.collapse.mult[1])}.`,
-  () => `Multiply the ℵ₁ bonus by (ℵω + 1)^(1/${COLLAPSE.alephOmegaRoot}) before the Omega Challenge 5 reward.`,
+  (s) => `Multiply the ℵ₁ bonus by (ℵω + 1)^(1/${COLLAPSE.alephOmegaRoot})${omegaOpen(s, 5) ? " before the Omega Challenge 5 reward" : ""}.`,
   (s) => `Gain 3% of the most Cardinals earned in a single Collapse each second. The record is ${shortText(s.collapse.mostOnce)} Cardinals.`,
   (s) => `Keep ⌊Factor Boosts × ${COLLAPSE.keepBoosts}⌋ on Collapse, currently ${shortText(Math.floor(s.boosts * COLLAPSE.keepBoosts))}.`,
-  () => "Challenge 9 slows time by a factor of 10¹⁵. It has no goal and cannot be entered during an Omega Challenge.",
+  (s) => `Challenge 9 slows time by a factor of 10¹⁵. It has no goal.${omegaUnlocked(s) ? " Entry is blocked during Omega Challenges." : ""}`,
 ];
 
 /** Returns log10 of the smallest assigned Cardinal count. */
@@ -53,7 +54,8 @@ export function alephView(game: Game): View {
   const ups = ALEPH_UPGRADES.map((spec, i) => {
     const u = upgrade(cells, spec.text, () => game.buyAleph(i + 1), () => omegaCost(spec.cost));
     u.cost.classList.add("wrap");
-    liveTip(u.el, EFFECT_HINTS[i]);
+    const unlock = i + 1 === KEY_ALEPHS.dark || i + 1 === KEY_ALEPHS.nine;
+    liveTip(u.el, EFFECT_HINTS[i], (s) => alephVisible(s, i + 1) && (!unlock || hasAleph(s, i + 1) || alephAvailable(s, i + 1)));
     if (spec.locked) lock(u);
     return u;
   });

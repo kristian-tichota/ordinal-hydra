@@ -10,7 +10,7 @@ import { BHO, MARKS, PSI_START, PSI_UNIT, markValue, psiTerm } from "../../src/m
 import { slowTerm } from "../../src/math/slow";
 import { diagHtml } from "../../src/ui/controls";
 import { duration } from "../../src/ui/format";
-import { awayText, begun, boostStages, counterHtml, eta, holdings, incrementyReady, liveShown, nextGoal, progress, slowCounter, targetHtml } from "../../src/ui/status";
+import { awayText, begun, boostStages, counterHtml, decrementyHint, eta, holdings, incrementyReady, liveShown, nextGoal, progress, slowCounter, targetHtml } from "../../src/ui/status";
 
 function state(patch: Partial<State>): State {
   return Object.assign(fresh(), patch);
@@ -85,6 +85,16 @@ describe("goal metrics", () => {
 });
 
 describe("reveals", () => {
+  it("lists only active decrementy modifiers after purchases and refunds", () => {
+    const s = state({ challenge: 8 });
+    expect(decrementyHint(s)).not.toMatch(/Dark Upgrade|Function/);
+    s.dark.ups[1] = 1;
+    s.sing.bought = [11, 22];
+    expect(decrementyHint(s)).toContain("Dark Upgrade 2, Function 22");
+    s.sing.bought = [];
+    expect(decrementyHint(s)).not.toMatch(/Function/);
+  });
+
   it("starts after the first milestone", () => {
     expect(begun(fresh())).toBe(false);
     expect(begun(state({ shifts: 1 }))).toBe(true);

@@ -149,6 +149,12 @@ export function setTitle(node: HTMLElement, text: string): void {
   if (node.title !== text) node.title = text;
 }
 
+export function setDescription(node: HTMLElement, text: string): void {
+  if ((node.getAttribute("aria-description") ?? "") === text) return;
+  if (text) node.setAttribute("aria-description", text);
+  else node.removeAttribute("aria-description");
+}
+
 export function setOff(node: HTMLButtonElement, off: boolean): void {
   if (node.disabled !== off) node.disabled = off;
 }

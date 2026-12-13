@@ -92,7 +92,7 @@ export const FUNCTIONS: readonly FunctionSpec[] = [
   },
   {
     id: 52, cost: 12, after: [42], text: `ℵ Power effects ×${SINGULARITY.alephBoost}`,
-    tip: `Multiply all three Aleph Power multipliers by ${SINGULARITY.alephBoost} before the Omega Challenge 5 reward.`,
+    tip: `Multiply all three Aleph Power multipliers by ${SINGULARITY.alephBoost}.`,
   },
   {
     id: 61, cost: 17, after: [51], text: "Challenge 8 cap ω^(ω4) in base 5",
@@ -108,7 +108,7 @@ export const FUNCTIONS: readonly FunctionSpec[] = [
   },
   {
     id: 71, cost: 0, after: [61], text: `ℵ₂ +${SINGULARITY.unspentBoost * 100}% per unspent Function`, completions: 36,
-    tip: `Multiply ℵ₂ Power’s effect by 1 + ${SINGULARITY.unspentBoost} × unspent Functions before the Omega Challenge 5 reward.`,
+    tip: `Multiply ℵ₂ Power’s effect by 1 + ${SINGULARITY.unspentBoost} × unspent Functions.`,
   },
   {
     id: 72, cost: 16, after: [62], text: `Factor Boost gain ^${SINGULARITY.boostPower}`,
@@ -124,11 +124,11 @@ export const FUNCTIONS: readonly FunctionSpec[] = [
   },
   {
     id: 91, cost: 1500, after: [81], text: "Incrementy Doubler autobuyer",
-    tip: "Enable manual and automatic Doubler purchases. Each level doubles Incrementy production before Function 101.",
+    tip: "Enable manual and automatic Doubler purchases. Each level doubles base Incrementy production.",
   },
   {
     id: 92, cost: 2500, after: [81], text: "Incrementy Multiplier autobuyer", functions: 3250,
-    tip: `Enable manual and automatic Multiplier purchases. Each level multiplies Tier 2 by ${VERSE.multBase} before Function 102.`,
+    tip: `Enable manual and automatic Multiplier purchases. Each level multiplies base Tier 2 speed by ${VERSE.multBase}.`,
   },
   {
     id: 93, cost: 1e6, after: [81], text: "Incrementy Power autobuyer",
@@ -148,7 +148,7 @@ export const FUNCTIONS: readonly FunctionSpec[] = [
   },
   {
     id: 111, cost: 0, after: [101], text: `Doubler autobuyer +${VERSE.unspentSpeed * 100}% per unspent Function`, functions: 600,
-    tip: `Multiply Doubler autobuyer speed by 1 + ${VERSE.unspentSpeed} × unspent Functions. Function 112 squares this factor.`,
+    tip: `Multiply Doubler autobuyer speed by 1 + ${VERSE.unspentSpeed} × unspent Functions.`,
   },
   {
     id: 112, cost: 40000, after: [102], text: "Square the Doubler speed bonus from 111",
@@ -156,7 +156,7 @@ export const FUNCTIONS: readonly FunctionSpec[] = [
   },
   {
     id: 113, cost: 125, after: [101, 103], text: `Incrementy autobuyers ×${VERSE.autoBoosts[113]}`,
-    tip: `Multiply all three Incrementy autobuyer speeds by ${VERSE.autoBoosts[113]}, or by ${VERSE.autoBoosts[113] * VERSE.autoBoosts[114]} with Function 114.`,
+    tip: `Multiply all three Incrementy autobuyer speeds by ${VERSE.autoBoosts[113]}.`,
   },
   {
     id: 114, cost: 2e5, after: [102], text: "Autobuyers from 113 ×5 → ×25",

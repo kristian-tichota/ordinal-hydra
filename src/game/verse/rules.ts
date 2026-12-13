@@ -57,10 +57,8 @@ export function verseUpgradeCost(id: number): OmegaNum | undefined {
 
 const row = (id: number): number => Math.floor(id / 10);
 
-/** True when Function f is affordable and unlocked inside the Incrementyverse. */
-export function canBuyVerseFunction(s: State, f: FunctionSpec): boolean {
-  const unspent = verseFunctions(s);
-  if (unspent.lt(functionPrice(f.id)) || (f.functions !== undefined && unspent.lt(f.functions))) return false;
+export function verseFunctionOpen(s: State, f: FunctionSpec): boolean {
+  if (f.functions !== undefined && verseFunctions(s).lt(f.functions)) return false;
   if (f.id !== VERSE.firstFunction && !f.after.some((p) => hasFunction(s, p))) return false;
   if (f.verseUpgrade !== undefined && !hasVerseUpgrade(s, f.verseUpgrade)) return false;
   if (f.fractalShifts !== undefined && s.verse.shifts < f.fractalShifts) return false;

@@ -88,6 +88,11 @@ export function achievementsView(): View {
   const updateRows = (s: State): void => {
     const r = s.records;
     if (r === records && r.achievements.length === owned && r.rows.length === unlocked) return;
+    if (r !== records) {
+      hovered = false;
+      detailName.textContent = "";
+      setHtml(detailTip, "");
+    }
     records = r;
     owned = r.achievements.length;
     unlocked = r.rows.length;

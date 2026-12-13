@@ -21,11 +21,7 @@ const BASIC_BONUSES = [
   (x: OmegaNum) => `Production ×${shortHtml(x)}`,
   (x: OmegaNum) => `Tier 2 ×${shortHtml(x)}`,
 ];
-const BASIC_EFFECTS = [
-  `Power sets the exponent on log₁₀(Incrementy + 10) to ${VERSE.powerStep}^level`,
-  `Doubler bonus = (${VERSE.doubleBase} × Function 101 bonus)^level`,
-  `Tier 2 bonus = (${VERSE.multBase} × Function 102 bonus)^level`,
-];
+const POWER_EFFECT = `Power sets the exponent on log₁₀(Incrementy + 10) to ${VERSE.powerStep}^level`;
 
 const multHtml = (x: OmegaNum): string => `Tier 2 ${hugeTimesHtml(x)}`;
 const multifoldsHtml = (x: OmegaNum): string => `Manifolds ${fmt(x)} · next at Tier 2 ×${shortHtml(OmegaNum.pow(MANIFOLD_BASE, x.add(1)))}`;
@@ -33,7 +29,9 @@ const multifoldsHtml = (x: OmegaNum): string => `Manifolds ${fmt(x)} · next at 
 function basicTip(s: State, i: number): string {
   const base = i === 0 ? "" : `Each level gives ×${shortText(verseIupBase(s, i))}. `;
   const keep = baselessLevel(s) >= 4 ? " Manual purchases keep Incrementy." : "";
-  return `${BASIC_EFFECTS[i]} = ${shortText(verseIupEffect(s, i))}.\n${base}The next level requires ${shortText(VERSE.iupCosts[i])}^(level + 1).\nPurchases run automatically to level ${VERSE.iupCaps[i]}. Function ${VERSE.autoFunctions[i]} unlocks manual purchases and the autobuyer.${keep}`;
+  const bonus = i === 0 ? "" : hasFunction(s, 100 + i) ? ` × Function ${100 + i} bonus` : "";
+  const formula = i === 0 ? POWER_EFFECT : `${BASIC_NAMES[i]} bonus = (${i === 1 ? VERSE.doubleBase : VERSE.multBase}${bonus})^level`;
+  return `${formula} = ${shortText(verseIupEffect(s, i))}.\n${base}The next level requires ${shortText(VERSE.iupCosts[i])}^(level + 1).\nPurchases run automatically to level ${VERSE.iupCaps[i]}. Function ${VERSE.autoFunctions[i]} unlocks manual purchases and the autobuyer.${keep}`;
 }
 
 function upgradeTip(s: State, id: number): string {
@@ -69,7 +67,7 @@ function incrementyView(game: Game): View {
   cells.classList.add("verse-basic");
   const ups = BASIC_NAMES.map((name, i) => {
     const u = upgrade(cells, name, () => game.buyVerseIncrementy(i));
-    liveTip(u.el, (s) => basicTip(s, i));
+    liveTip(u.el, (s) => basicTip(s, i), (s) => hasFunction(s, VERSE.autoFunctions[i]));
     const bonus = effectLine(u);
     const need = effectLine(u);
     need.textContent = `Needs Function ${VERSE.autoFunctions[i]}`;
@@ -98,7 +96,10 @@ function upgradesView(game: Game): View {
   const cells = grid(root, 2);
   const ups = VERSE_UPGRADES.map(({ id, text, cost }) => {
     const u = upgrade(cells, text, () => game.buyVerseUpgrade(id), () => incrementyCost(new OmegaNum(cost)));
-    liveTip(u.el, (s) => `Incrementyverse Upgrade ${id}\n${upgradeTip(s, id)}`);
+    liveTip(u.el, (s) => `Incrementyverse Upgrade ${id}\n${upgradeTip(s, id)}`, (s) => {
+      if (id < ENGINE_UPGRADE || id === 8 || hasVerseUpgrade(s, id) || canBuyVerseUpgrade(s, id)) return true;
+      return id === 7 && hasVerseUpgrade(s, ENGINE_UPGRADE);
+    });
     return { id, u };
   });
   const automation = effectLine(ups.find((x) => x.id === AUTOMATION_UPGRADE)!.u);

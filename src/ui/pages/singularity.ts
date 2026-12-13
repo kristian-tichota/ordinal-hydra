@@ -1,7 +1,7 @@
 import type Decimal from "break_eternity.js";
 import { SINGULARITY, VERSE } from "../../config";
 import { baselessLevel, boostMult, hasFunction, inVerse, manifoldEffect, singLevel } from "../../game/rules";
-import { type Lever, canRaise, darkHeld, singularityCost } from "../../game/singularity";
+import { type Lever, canRaise, darkHeld, functionsUnlocked, singularityCost } from "../../game/singularity";
 import type { State } from "../../game/state";
 import { verseLevel } from "../../game/verse";
 import { termHtml } from "../../math/buchholz";
@@ -37,7 +37,7 @@ const LEVERS: readonly { lever: Lever; name: string; icon: string; held: (s: Sta
   {
     lever: "m", name: "Free Manifolds", icon: ICON.manifolds,
     held: (s) => s.manifolds - s.sing.m, cost: () => `+1 · ${ICON.manifolds}1`,
-    hint: (s) => `Trade one free Manifold for one level. Free Manifolds multiply the Dynamic Factor and its cap by ${shortText(manifoldEffect(s))}. The Function count stays the same.`,
+    hint: (s) => `Trade one free Manifold for one level. Free Manifolds multiply the Dynamic Factor and its cap by ${shortText(manifoldEffect(s))}.${functionsUnlocked(s) ? " The Function count stays the same." : ""}`,
   },
   {
     lever: "nw", name: "ℵω", icon: ICON.alephOmega,
@@ -91,7 +91,8 @@ export function singularityView(game: Game): View {
   const level = line(root, "Level", toOne, maximize);
   liveTip(level.el, levelHint);
   const slider = levelSlider(root, game);
-  const [boostsTag, capTag] = tags(root, 2);
+  const [boostsTag, capTag, functionsTag] = tags(root, 3);
+  functionsTag.textContent = `Functions at level ${SINGULARITY.functionsAt}`;
   liveTip(boostsTag, (s) => s.omega.active ? "Omega Challenges limit each boost to one Factor Boost." : `Factor Boosts per boost = ${hasFunction(s, 72) ? `round((2 × level − 1)^${SINGULARITY.boostPower})` : "2 × level − 1"}.`);
   liveTip(capTag, (s) => inVerse(s) ? "Level mark = 3^(level − 1) × BHO / 10²⁷⁰. The Incrementyverse ordinal can grow beyond this mark." : "From the 25th Factor Boost, the OP requirement equals this cap.");
   const lower = button("Downgrade", () => game.lowerSingularity());
@@ -113,6 +114,7 @@ export function singularityView(game: Game): View {
       setShown(maximize, tools);
       setShown(slider.row, tools);
       setShown(boostsTag, !verse);
+      setShown(functionsTag, !verse && !functionsUnlocked(s));
       for (const { row } of levers) setShown(row.el, !verse);
       if (verse) {
         const vl = verseLevel(s);

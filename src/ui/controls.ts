@@ -57,9 +57,9 @@ export function buildControls(game: Game): Controls {
   liveTip(markup, (s) => {
     const overflow = ordPoints(s.ord, base(s), s.over) >= CORE.overflowOp;
     const rule = overflow ? (inChal(s, 1) ? "Keep the higher OP amount and reset the ordinal." : "Raise OP to the higher amount, then raise the ordinal and both autoclicker counts to at least that amount.")
-      : `Gain OP and reset the ordinal and Dynamic Factor.${austere(s) ? " This replaces existing OP." : ""}`;
+      : `Gain OP and reset the ordinal${s.dynamicUnlocked ? " and Dynamic Factor" : ""}.${austere(s) ? " This replaces existing OP." : ""}`;
     return `${rule} Shortcut ${hint("markup")}.`;
-  });
+  }, (s) => s.markupUnlocked || canMarkup(s));
   successor.dataset["mood"] = maximize.dataset["mood"] = "grow";
   markup.dataset["mood"] = "dread";
   successor.append(clicks);

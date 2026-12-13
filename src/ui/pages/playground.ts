@@ -45,11 +45,11 @@ export function playgroundPage(game: Game, tabs: Tabs, viewport: () => Box): Pag
     row.innerHTML = `${glyphSvg(TOY_GLYPHS[t.id], "g")}<span class="name">${t.name}</span><span class="grow faint">${t.feat}</span>`;
     if (t.id === "bubbles" || t.id === "hoop") {
       const required = PUZZLES.filter((p) => p.kind === (t.id === "bubbles" ? "arms" : "contest"));
-      liveTip(row, (s) => `${required.filter((p) => s.puzzles.includes(p.id)).length} of ${required.length} ${t.id === "bubbles" ? "score puzzles with tools" : "contests"} solved.`);
+      liveTip(row, (s) => `${required.filter((p) => s.puzzles.includes(p.id)).length} of ${required.length} ${t.id === "bubbles" ? "score puzzles with tools" : "contests"} solved.`, (s) => s.playground.toys.includes(t.id));
     }
     if (t.id === "kite") {
       const goals = OPPONENTS.reduce((n, o) => n + o.tiers.length, 0);
-      liveTip(row, (s) => `${OPPONENTS.reduce((n, o) => n + s.arena.tiers[o.id], 0)} of ${goals} Arena goals reached.`);
+      liveTip(row, (s) => `${OPPONENTS.reduce((n, o) => n + s.arena.tiers[o.id], 0)} of ${goals} Arena goals reached.`, (s) => s.playground.toys.includes(t.id));
     }
     return row;
   });

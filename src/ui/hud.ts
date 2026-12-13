@@ -2,6 +2,7 @@ import { CLOCK_BASE, CORE, ROOT, ROUTES } from "../config";
 import { canComplete } from "../game/actions";
 import { applesEarned, hasPerk, laurels, laurelsEarned } from "../game/arena";
 import { base, canMarkup, clockLifted, clockSpeed, decrementyRate, inChal, inVerse, markupGain, markupMult, opCapped, ordCap, psiStepRate, rootClock, routeClocks, tier2Owned } from "../game/rules";
+import { singularityUnlocked } from "../game/singularity";
 import type { State } from "../game/state";
 import { lemmasEarned } from "../game/lemmas";
 import { apples, lemmas } from "../game/tree";
@@ -9,8 +10,9 @@ import type { OmegaNum } from "../math/hyper";
 import { numText } from "../math/magnitude";
 import { reducedMotion } from "../view/anim";
 import { h, holdWidth, put, replay, setClass, setHtml, setHtmlOf, setShown, setText, setTitle } from "./dom";
-import { DECREMENTY_HINT, ICON, appleCost, challengeName, challengeSvg, checkHtml, decrementyRateHtml, decrementyText, duration, fmt, laurelCost, lemmaCost, omegaChallengeSvg, opCapText, shortHtml, speedHtml, times } from "./format";
-import { CHALLENGE_MET_HINT, MET_HINT, type Shown, begun, counterHtml, eta, nextGoal, progress, slowCounter, targetHtml } from "./status";
+import { ICON, appleCost, challengeName, challengeSvg, checkHtml, decrementyRateHtml, decrementyText, duration, fmt, laurelCost, lemmaCost, omegaChallengeSvg, opCapText, shortHtml, speedHtml, times } from "./format";
+import { liveTip } from "./popover";
+import { CHALLENGE_MET_HINT, MET_HINT, type Shown, begun, counterHtml, decrementyHint, eta, nextGoal, progress, slowCounter, targetHtml } from "./status";
 import { LOOP_TAGS, type Steady } from "./steady";
 import { TAB } from "./tabs";
 import { texHtml } from "./tex";
@@ -171,7 +173,7 @@ function hardyText(): { root: HTMLElement; update(s: State, shown: Shown): void;
       html = `${tag.name} · ${loopRateHtml(loop.rate)}`;
     } else if (capped) {
       next = "cap";
-      setTitle(hardy.rate, CAP_HINT);
+      setTitle(hardy.rate, singularityUnlocked(s) ? CAP_HINT : "Ordinal at the BHO cap");
       html = "cap";
     } else if (steps > 0) {
       next = "psi";
@@ -352,7 +354,7 @@ export function buildHud(open: (tab: number) => void): Hud {
   pieceChip.title = "Pieces";
   const challengeChip = h("span", "chip");
   const decrementyChip = h("span", "chip");
-  decrementyChip.title = DECREMENTY_HINT;
+  liveTip(decrementyChip, decrementyHint, (s) => inChal(s, 8));
   const decrementyAmount = decrementyChip.appendChild(h("span"));
   const decrementyRise = decrementyChip.appendChild(h("span", "rate"));
   const omega = omegaChip();

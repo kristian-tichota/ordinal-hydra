@@ -54,11 +54,11 @@ export const ROUTES: readonly RouteSpec[] = [
     lemmasNeedBase: false,
     leaves: [
       a("Speed up", "scaling", `Game speed ×${D.clock}`, 4),
-      l("Speed in Challenges", "restriction", `Game speed ×${D.challenge} in Challenges and Omega Challenges`, 1),
+      l("Speed in Challenges", "restriction", `Game speed ×${D.challenge} in Challenges`, 1),
       a("Tier speed", "product", `Tier 1 and Tier 2 automation speed ×${D.tiers}`, 12),
       l("Small speed up", "linearity", `Game speed ×${D.flat}`, 2),
       a("Speed up twice", "homothety", `Speed up ×${D.clock} → ×${r2(D.clock * D.clock)}`, 30),
-      l("Speed outside Challenges", "complement", `Game speed ×${D.outside} outside Challenges and Omega Challenges`, 4),
+      l("Speed outside Challenges", "complement", `Game speed ×${D.outside} outside Challenges`, 4),
       top("Speed per leaf", "lorentz", `Game speed ×${D.perLeaf} per held Constant speed leaf, including this one.`),
     ],
   },
@@ -83,7 +83,7 @@ export const ROUTES: readonly RouteSpec[] = [
     text: "Rises with time since the last reset or completion",
     lemmasNeedBase: true,
     leaves: [
-      a("Speed rise", "iteration", `Linear rise from ×1 to ×${F.low} in ${F.rampMin} real min. Shifts, Boosts, Collapses, Challenge completions and Singularity level gains restart it.`, 4),
+      a("Speed rise", "iteration", `Linear rise from ×1 to ×${F.low} in ${F.rampMin} real min.`, 4),
       l("Faster rise", "contraction", `Time to full speed falls from ${F.rampMin} to ${F.rampMin / 2} real minutes.`, 1),
       a("Faster Dynamic", "flow", `Dynamic Factor grows ×${F.dynamic} as fast`, 12),
       l("Keep on completion", "invariance", "Challenge completions keep the rise", 2),
@@ -104,7 +104,7 @@ export const ROUTES: readonly RouteSpec[] = [
       l("Compounding", "exponentiation", "Compound the bonus once per achievement.", 2),
       a("Stronger bonus", "inductiveStep", `Base speed ×${I.base} → ×${I.base ** 2}. The bonus per achievement rises from ${I.rate}% to ${I.high}%.`, 30),
       l("Completions count", "wellOrdering", "Challenge completions count as achievements", 4),
-      top("Speed per layer", "transfinite", `Game speed ×${I.layer} for each unlock. Collapse, Singularity level 2, Omega Challenges and the Portal count.`),
+      top("Speed per layer", "transfinite", `Game speed ×${I.layer} for each unlock.`),
     ],
   },
 ];

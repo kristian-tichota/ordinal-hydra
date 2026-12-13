@@ -1,5 +1,5 @@
 import { CORE, ROUTE, ROUTES } from "../../config";
-import { autoCost, dynamicCap, dynamicDrain, dynamicPower, dynamicRise, dynamicValue, factorCost, factorLevelMult, factorMult, inChal, manifoldEffect, mutualBoost, rawDynamicCap, psiDriftRate, quadrupler, shiftAllowed, shiftCost, tier1Mult, treeTierMult } from "../../game/rules";
+import { autoCost, challengesUnlocked, dynamicCap, dynamicDrain, dynamicPower, dynamicRise, dynamicValue, factorCost, factorLevelMult, factorMult, hasAleph, inChal, incrementyExtended, manifoldEffect, mutualBoost, rawDynamicCap, psiDriftRate, quadrupler, shiftAllowed, shiftCost, tier1Mult, treeTierMult } from "../../game/rules";
 import { darkUnlocked } from "../../game/singularity";
 import type { State } from "../../game/state";
 import { numText } from "../../math/magnitude";
@@ -26,7 +26,9 @@ const perSecond = (x: number): string => `${x < 1e3 ? x.toFixed(3) : numText(x)}
 function dynamicHint(s: State): string {
   const drain = dynamicDrain(s);
   const squared = dynamicPower(s) === 2;
-  const formula = `Cap = (${shortText(rawDynamicCap(s))} base cap × ${shortText(manifoldEffect(s))} Manifold bonus)${squared ? "²" : ""}.`;
+  const bonus = incrementyExtended(s) ? ` × ${shortText(manifoldEffect(s))} Manifold bonus` : "";
+  const cap = shortText(rawDynamicCap(s)) + bonus;
+  const formula = `Cap = ${squared ? `(${cap})²` : cap}.`;
   const rate = `The factor rises by ${perSecond(dynamicRise(s))}${drain ? ` and drops by ${perSecond(drain)}` : ""}.`;
   return `${formula}\n${rate}${squared ? " These rates apply before squaring." : ""} Resetting the ordinal on Markup resets the base factor to 1.`;
 }
@@ -34,7 +36,7 @@ function dynamicHint(s: State): string {
 const tierText = (x: number): string => `${ROUTES[ROUTE.dilation].leaves[2].name} ${times(x, 2)}`;
 const driftHtml = (x: number): string => `${x.toFixed(2)}/s until Tier 2`;
 function shiftHint(s: State): string {
-  if (s.shifts === 7) return `The eighth Factor Shift grants the first Factor Boost and resets the run, Factor Shifts and Incrementy. Shortcut ${hint("shift")}.`;
+  if (s.shifts === 7) return `The eighth Factor Shift grants the first Factor Boost and resets the run and Factor Shifts. Shortcut ${hint("shift")}.`;
   if (!shiftAllowed(s)) return `Challenge 5 allows only two Factor Shifts. Shortcut ${hint("shift")}.`;
   const effect = inChal(s, 4) ? "The base stays fixed." : "The starting base falls by one before other modifiers.";
   return `Unlock Factor ${s.shifts + 1}. ${effect} This resets the ordinal, OP, Tier 1 autoclickers and Factor levels. Shortcut ${hint("shift")}.`;
@@ -56,7 +58,8 @@ function factorsView(game: Game): View {
     liveTip(row.el, (s) => {
       if (inChal(s, 1)) return `Challenge 1 allows one ${name} autoclicker at ${shortText(CORE.challengeAutoCost)} OP.`;
       if (s.op > CORE.overflowOp) return `Set the ${name} count to current OP without spending it.`;
-      return `Speed = ${s[key]} autoclickers × ${shortText(tier1Mult(s))} Tier 1 speed × ${shortText(mutualBoost(s, s[other]))} from the other autoclicker.\nThe next costs ${CORE.autoCost} × 2^${s[key]} OP.`;
+      const bonus = hasAleph(s, 2) ? ` × ${shortText(mutualBoost(s, s[other]))} from the other autoclicker` : "";
+      return `Speed = ${s[key]} autoclickers × ${shortText(tier1Mult(s))} Tier 1 speed${bonus}.\nThe next costs ${CORE.autoCost} × 2^${s[key]} OP.`;
     });
     return { key, other, buy, owned, speed };
   });
@@ -81,7 +84,7 @@ function factorsView(game: Game): View {
   const shiftButton = button("", () => game.shift(), "gold");
   const shift = line(shiftBox, "Factor Shift", shiftButton);
   liveTip(shift.el, shiftHint);
-  quadTag.title = `The Quadrupler multiplies Tier 1 speed by ${CORE.quadrupler} outside Challenges 6–8.`;
+  liveTip(quadTag, (s) => `The Quadrupler multiplies Tier 1 speed by ${CORE.quadrupler}${challengesUnlocked(s) ? " outside Challenges 6–8" : ""}.`);
   resetBy(tier1.box, RESET.shift);
   resetBy(factors.box, RESET.shift);
   resetBy(shiftBox, RESET.boost);

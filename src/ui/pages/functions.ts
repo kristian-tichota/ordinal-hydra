@@ -1,7 +1,8 @@
 import { BASELESS, FUNCTIONS, type FunctionSpec, OMEGA, SINGULARITY, VERSE } from "../../config";
+import { omegaOpen } from "../../game/omega";
 import { unspentAlephMult } from "../../game/collapse";
 import { baselessLevel, boostMult, completionSum, dynamicCap, functionCount, hasFunction, inVerse, manifoldEffect, shiftCostAt, singLevel } from "../../game/rules";
-import { canBuyFunction, darkLevelCost, freeFunction, functionVisible, functionsUnlocked, omegaLevelCost } from "../../game/singularity";
+import { canBuyFunction, darkLevelCost, freeFunction, functionOpen, functionVisible, functionsUnlocked, omegaLevelCost } from "../../game/singularity";
 import type { State } from "../../game/state";
 import { autoPaused, autoSpeed, automationMult, doublerFactor, doublerSpeedFactor, isVerseFunction, multiplierFactor, orblessFactor, orbSpeed, shiftBoost, verseFunctions, verseLevel, verseSpent } from "../../game/verse";
 import { OmegaNum } from "../../math/hyper";
@@ -21,7 +22,6 @@ function balance(s: State): string {
 }
 
 function detail(s: State, id: number): string {
-  if (isVerseFunction(id) && !inVerse(s)) return "Entry to the Incrementyverse clears these purchases.";
   switch (id) {
     case 11: return `Total Dark Manifolds ${shortText(s.dark.manifolds)}.`;
     case 21: return `At n = ${s.sing.nw}, the cost is ${shortText(omegaLevelCost(s, true))} ℵω.`;
@@ -60,9 +60,13 @@ function functionTip(s: State, f: FunctionSpec): string {
   if (freeFunction(s, f.id)) head += " · Free";
   else if (f.id !== VERSE.firstFunction) head += ` · Requires ${f.after.join(" or ")}`;
   if (f.functions !== undefined) head += inVerse(s) ? ` · ${f.functions} unspent` : ` · Level ${f.functions}`;
-  if (!inVerse(s) && s.omega.active === 6 && !freeFunction(s, f.id)) head += " · Blocked in Omega Challenge 6";
+  if ((f.id === 52 || f.id === 71) && omegaOpen(s, 5)) head += " · Before the Omega Challenge 5 reward";
+  let effect = f.tip;
+  if ((f.id === 91 || f.id === 92) && hasFunction(s, f.id + 10)) effect += ` Function ${f.id + 10} increases this factor.`;
+  if (f.id === 111 && hasFunction(s, 112)) effect += " Function 112 squares this factor.";
+  if (f.id === 113 && hasFunction(s, 114)) effect += ` Function 114 raises it to ×${VERSE.autoBoosts[113] * VERSE.autoBoosts[114]}.`;
   const live = detail(s, f.id);
-  return `${head}\n${f.tip}${live ? "\n" + live : ""}`;
+  return `${head}\n${effect}${live ? "\n" + live : ""}`;
 }
 
 /** Returns why the Functions sub-tab is shut, or "" once it opens. */
@@ -119,7 +123,7 @@ export function functionsView(game: Game, confirm: Confirm): View {
     }
     const branch = branches[branches.length - 1];
     const u = upgrade(branch.el, `#${f.id} · ${f.text}`, () => game.buyFunction(f.id));
-    liveTip(u.el, (s) => functionTip(s, f));
+    liveTip(u.el, (s) => functionTip(s, f), (s) => isVerseFunction(f.id) === inVerse(s) && functionVisible(s, f.id) && functionOpen(s, f));
     if (wraps(f)) u.cost.classList.add("wrap");
     if (f.locked) lock(u);
     const effect = EFFECTS[f.id];

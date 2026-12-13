@@ -1,7 +1,7 @@
 import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
 import { CORE, KEY_UPGRADES } from "../../src/config";
-import { applyPreset, buyIncrementy, buyUpgrade, canApplyPreset, canBoost, canEnter, canManifold, completeChallenge, enterChallenge, factorBoost, factorShift, manifold, markup, maxAll, maxAutos, maxFactors, maximize, presetCost, refund, successor, togglePresetUpgrade } from "../../src/game/actions";
+import { applyPreset, buyIncrementy, buyUpgrade, canApplyPreset, canBoost, canEnter, canManifold, completeChallenge, enterChallenge, factorBoost, factorShift, manifold, markup, maxAll, maxAutos, maxFactors, maximize, presetCost, refund, successor, togglePresetUpgrade, upgradeAvailable, upgradeOpen } from "../../src/game/actions";
 import { base, boostCost, boosters, canMarkup, challengeGoal, challengeMult, dynamicValue, factorCost, has, incrementyMult, markupMult, ordPoints, psiDriftRate, psiStepRate, smallNumber, tier2Speed } from "../../src/game/rules";
 import { type State, deserialize, fresh, serialize } from "../../src/game/state";
 import { offline, tick } from "../../src/game/tick";
@@ -196,6 +196,18 @@ describe("boosts and challenges", () => {
     expect([canEnter(s, 1), canEnter(s, 8)]).toEqual([false, true]);
     expect(enterChallenge(s, 8)).toBe(true);
     expect(challengeGoal(s)).toBe(Infinity);
+  });
+
+  it("separates Booster unlock requirements from purchase prices", () => {
+    const s = boosted(1);
+    expect([upgradeOpen(s, 6), upgradeOpen(s, 4)]).toEqual([false, false]);
+    expect(buyUpgrade(s, 2)).toBe(true);
+    expect([upgradeOpen(s, 6), upgradeAvailable(s, 6)]).toEqual([true, false]);
+    s.boosts = 5;
+    expect(upgradeOpen(s, 4) && buyUpgrade(s, 4)).toBe(true);
+    expect([upgradeOpen(s, 4), upgradeAvailable(s, 4)]).toEqual([true, false]);
+    refund(s);
+    expect(upgradeOpen(s, 6)).toBe(false);
   });
 
   it("spends and refunds boosters", () => {

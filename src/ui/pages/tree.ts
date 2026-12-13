@@ -1,10 +1,12 @@
 import { LEAVES, ROOT, ROUTE, ROUTES, TAB_GLYPHS, TOP, TREE, TREE_GLYPHS } from "../../config";
-import { belowPeak, holds, inVerse, inductionCount, leafCount, peakOf, riseShare, rootClock, routeClocks } from "../../game/rules";
+import { omegaUnlocked } from "../../game/omega";
+import { singularityUnlocked } from "../../game/singularity";
+import { belowPeak, challengesUnlocked, hadFunction, holds, inVerse, inductionCount, leafCount, peakOf, riseShare, rootClock, routeClocks, topLayer } from "../../game/rules";
 import type { State } from "../../game/state";
 import { RESET, type Reset, apples, canPlace, canRaiseRoot, leafPrice, leafTax, lemmas, needs, pickPreview, pickReset, rootPrice, supported } from "../../game/tree";
-import { type Confirm, type Guarded, RUN_RESET } from "../confirm";
+import { type Confirm, type Guarded, runReset } from "../confirm";
 import type { Box, Game } from "../contract";
-import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText, setTextOf } from "../dom";
+import { button, h, put, setClass, setDescription, setHtml, setHtmlOf, setOff, setShown, setText, setTextOf } from "../dom";
 import { type Amount, ICON, RESET_NAME, appleCost, challengeName, duration, fmt, glyphSvg, prose, shortHtml, times } from "../format";
 import { type View, faint, line, liveTip, section } from "../kit";
 import type { Page } from "../tabs";
@@ -16,7 +18,12 @@ const PRICE_KEY = 1000;
 const LABEL_ROOM = 58;
 const TIP_GAP = 14;
 const OPENS = ["Opens with a leaf in the layer below", "Opens with the leaf beside it", "Opens with both leaves below"];
-const RESET_TEXT: Record<Reset, string> = { [RESET.shift]: "the ordinal, OP, and autoclickers", [RESET.boost]: RUN_RESET, [RESET.collapse]: "everything a Collapse resets", [RESET.verse]: "the Incrementyverse ordinal" };
+function resetText(s: State, reset: Reset): string {
+  if (reset === RESET.boost) return runReset(s);
+  if (reset === RESET.collapse) return "everything a Collapse resets";
+  if (reset === RESET.verse) return "the Incrementyverse ordinal";
+  return "the ordinal, OP, and autoclickers";
+}
 const SHAPE = ["tapple", "tlemma"];
 
 const clockText = (centi: number): string => times(centi / 100, 2);
@@ -91,6 +98,25 @@ function taxHtml(s: State, r: number, k: number): string {
 
 function leafEffect(s: State, r: number, k: number): string {
   const text = ROUTES[r].leaves[k].text;
+  if (r === ROUTE.dilation && (k === 1 || k === 5) && omegaUnlocked(s)) return `${text} and Omega Challenges`;
+  if (r === ROUTE.fixed && k === 0) {
+    const resets = [];
+    if (!holds(s, r, 5)) resets.push("Factor Shifts");
+    if (s.boostUnlocked) resets.push("Factor Boosts");
+    if (s.collapse.unlocked) resets.push("Collapses");
+    if (challengesUnlocked(s) && !holds(s, r, 3)) resets.push("Challenge completions");
+    if (singularityUnlocked(s)) resets.push("Singularity level gains");
+    if (s.verse.shifts) resets.push("Fractal Shifts");
+    return resets.length ? `${text} Resets on ${resets.join(", ")}.` : text;
+  }
+  if (r === ROUTE.induction && k === TOP) {
+    const layers = [];
+    if (s.collapse.unlocked) layers.push("Collapse");
+    if (topLayer(s) === 4) layers.push("Singularity level 2");
+    if (omegaUnlocked(s)) layers.push("Omega Challenges");
+    if (hadFunction(s, 41)) layers.push("the Portal");
+    return layers.length ? `${text} Active bonuses from ${layers.join(", ")}.` : text;
+  }
   if (r === ROUTE.dilation && k === TOP) {
     const n = leafCount(s.tree.held[r] | (1 << k));
     return `${text} At ${n} ${n === 1 ? "leaf" : "leaves"}, $${TREE.dilation.perLeaf}^{${n}}$ gives ${times(TREE.dilation.perLeaf ** n, 3)}.`;
@@ -110,8 +136,7 @@ function tipHtml(s: State, r: number, k: number): string {
   else {
     const price = leafPrice(s, r, k);
     status = priceHtml(price.apples * PRICE_KEY + price.lemmas) + taxHtml(s, r, k);
-    if (!supported(r, s.tree.held[r], k)) status += `<br>${OPENS[needs(r, k).length]}`;
-    else if (!canPlace(s, r, k)) status += " · not enough";
+    if (!canPlace(s, r, k)) status += " · not enough";
   }
   const speed = k === 2 ? "" : `${ROUTES[r].name} ${times(routeClocks(s)[r], 4)}<br>`;
   return `<div class="tip-effect">${prose(leafEffect(s, r, k))}</div><div class="tip-status">${speed}${status}</div>`;
@@ -217,7 +242,7 @@ function leafNodes(game: Game, confirm: Confirm, warn: Warning, stage: HTMLEleme
         },
         enabled: (s) => holds(s, r, k) || canPlace(s, r, k),
         cls: `tnode ${k === TOP ? "ttop" : SHAPE[k % 2]}`,
-        resets: (s) => (holds(s, r, k) && !warned(s, r, k) ? RESET_TEXT[pickReset(s, r, k)] : ""),
+        resets: (s) => (holds(s, r, k) && !warned(s, r, k) ? resetText(s, pickReset(s, r, k)) : ""),
       });
       guard.el.setAttribute("aria-label", leaf.name);
       guard.el.innerHTML = glyphSvg(TREE_GLYPHS[leaf.glyph], "g");
@@ -264,6 +289,7 @@ function updateNode(s: State, n: Node): void {
   const open = held || supported(r, s.tree.held[r], k);
   setClass(b, "tn-held", held);
   setClass(b, "tn-locked", !open);
+  setDescription(b, open ? "" : OPENS[needs(r, k).length]);
   setClass(b, "tn-ready", !held && canPlace(s, r, k));
   setShown(price, !held && open);
   if (held || !open) return;
@@ -347,6 +373,11 @@ export function treePage(game: Game, confirm: Confirm, warn: Warning, viewport: 
   /** Sets the hover card beside the hovered leaf, flipping at the stage edge. */
   const placeTip = (): void => {
     if (!hovered) return;
+    if (hovered.guard.el.classList.contains("tn-locked") || stage.hidden) {
+      tip.hidden = true;
+      setHtml(tip, "");
+      return;
+    }
     setHtml(tip, tipHtml(game.s, hovered.r, hovered.k));
     tip.hidden = false;
     const box = stage.getBoundingClientRect();

@@ -2,12 +2,14 @@ import type Decimal from "break_eternity.js";
 import { OMEGA, OMEGA_CHALLENGES } from "../../config";
 import { canEnterOmega, omegaOpen, omegaUnlocked } from "../../game/omega";
 import { milestoneBoosters, omegaComp, omegaReward, omegaSum } from "../../game/rules";
+import { functionsUnlocked } from "../../game/singularity";
 import type { State } from "../../game/state";
 import { log10Of } from "../../math/magnitude";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
-import { bindHtml, button, h, setClass, setHtmlOf, setOff, setShown, setText } from "../dom";
+import { button, h, setClass, setHtmlOf, setOff, setShown, setText } from "../dom";
 import { ICON, challengeSvg, incrementyCost, omegaChallengeSvg, shortHtml, shortText, times } from "../format";
+import { baselessUnlocked } from "../status";
 import { type View, challengeRow, faint, line, liveTip, setPicked, setToggle, toggle } from "../kit";
 
 const SECOND_SET = 4;
@@ -19,12 +21,12 @@ const REWARD_HTML: readonly ((x: number) => string)[] = [(x) => `${ICON.check}${
 const totalHtml = (sum: number): string => `<b>${sum.toFixed(2)}</b>${sum > 1 ? '<span class="faint"> × OP and milestone Boosters</span>' : ""}`;
 const omegaName = (n: number): string => `Omega Challenge ${n}`;
 const omegaIdHtml = (n: number): string => `${omegaChallengeSvg(n)}${n}`;
-const ENTRY_HINT = "Entry refunds all Functions and disables the Singularity boost multiplier. The Incrementy Doubler resets on entry and returns on exit.";
+const RESET = "everything a Collapse resets, and all Factor Boosts";
 const COMPLETIONS_HINT = "n = log(best Incrementy) / log(goal). Below the goal, n = 0.";
 
 function totalHint(s: State): string {
   const factor = Math.max(1, omegaSum(s));
-  return `OP gain and milestone Boosters multiply by max(1, total completions), now ×${factor.toFixed(DECIMALS)}.\nRound the product of this multiplier and the number of Sluggish and Baseless Milestones to get ${shortText(milestoneBoosters(s))} Boosters.`;
+  return `OP gain and milestone Boosters multiply by max(1, total completions), now ×${factor.toFixed(DECIMALS)}.\nRound the product of this multiplier and the number of Sluggish${baselessUnlocked(s) ? " and Baseless" : ""} Milestones to get ${shortText(milestoneBoosters(s))} Boosters.`;
 }
 
 interface Picker {
@@ -73,8 +75,7 @@ export function omegaView(game: Game, confirm: Confirm): View {
   line(root, "Collapse first", collapseFirst).el.title = "If a Collapse is available, collect its Cardinals before the Omega Challenge resets the run.";
   const list = root.appendChild(h("div", "chal-list omega-list"));
   const secondSet = faint(line(root, "Omega Challenges 4–6"));
-  bindHtml(secondSet.value, () => `≥ ${shortHtml(OMEGA.secondSetFbps)} Factor Boosts/s`);
-  liveTip(secondSet.el, (s) => `The best rate so far is ${shortText(s.collapse.bestFbps)} Factor Boosts/s.`);
+  const secondSetHtml = (best: number): string => `Best ${shortHtml(best)} / ${shortHtml(OMEGA.secondSetFbps)} Factor Boosts/s`;
 
   const rows = OMEGA_CHALLENGES.map((spec, i) => {
     const n = i + 1;
@@ -84,9 +85,9 @@ export function omegaView(game: Game, confirm: Confirm): View {
       name: omegaName(n),
       act: () => (game.s.omega.active === n ? game.exitOmega() : game.enterOmega(n, [...chosen].sort((x, y) => x - y))),
       enabled: (s) => s.omega.active === n || canEnterOmega(s, n, chosen),
-      hint: ENTRY_HINT,
-      resets: "everything a Collapse resets, and all Factor Boosts",
+      resets: RESET,
     });
+    liveTip(go.el, (s) => `Entry ${functionsUnlocked(s) ? "refunds all Functions and " : ""}disables the Singularity boost multiplier. The Incrementy Doubler resets on entry and returns on exit.\nResets ${RESET}.`, (s) => omegaOpen(s, n));
     const c = challengeRow(list, omegaIdHtml(n), spec.rule, spec.reward, go);
     liveTip(c.value.parentElement!, (s) => `${spec.formula}\n${COMPLETIONS_HINT} Current n = ${omegaComp(s, n).toFixed(DECIMALS)}.`);
     c.done.title = COMPLETIONS_HINT;
@@ -107,6 +108,7 @@ export function omegaView(game: Game, confirm: Confirm): View {
       setHtmlOf(total.value, sum, totalHtml);
       setToggle(collapseFirst, o.collapseFirst);
       setShown(secondSet.el, omegaUnlocked(s) && !omegaOpen(s, SECOND_SET));
+      if (!secondSet.el.hidden) setHtmlOf(secondSet.value, s.collapse.bestFbps, secondSetHtml);
       for (const { n, c, picker, go, goalHtml, rewardHtml } of rows) {
         const open = omegaOpen(s, n);
         setShown(c.el, open);

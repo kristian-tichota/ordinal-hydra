@@ -1,8 +1,9 @@
 import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
+import { FUNCTIONS } from "../../src/config";
 import { factorBoost, markup } from "../../src/game/actions";
 import { boostCost, boostMult, darkManifoldEffect, functionCount, manifoldEffect, ordCap, rawDynamicCap, shiftCostAt, singLevel } from "../../src/game/rules";
-import { buyDark, buyFunction, canBuyFunction, canGetDarkManifolds, darkHeld, darkLevelCost, darkManifoldNeed, functionVisible, getDarkManifolds, lowerSingularity, omegaLevelCost, raiseSingularity, singularityCost } from "../../src/game/singularity";
+import { buyDark, buyFunction, canBuyFunction, canGetDarkManifolds, darkHeld, darkLevelCost, darkManifoldNeed, functionOpen, functionVisible, getDarkManifolds, lowerSingularity, omegaLevelCost, raiseSingularity, singularityCost } from "../../src/game/singularity";
 import { type State, fresh } from "../../src/game/state";
 import { tick } from "../../src/game/tick";
 import { BHO, addStored, realLog, storedOf } from "../../src/math/psi";
@@ -108,6 +109,16 @@ describe("singularity", () => {
     expect(buyFunction(s, 11) && !canBuyFunction(s, 21) && canBuyFunction(s, 22)).toBe(true);
     s.manifolds = 4;
     expect([functionCount(s), canBuyFunction(s, 21)]).toEqual([24, true]);
+  });
+
+  it("closes revealed Functions when a prerequisite is refunded", () => {
+    const s = late();
+    const f = FUNCTIONS.find((f) => f.id === 21)!;
+    s.sing.most = 20;
+    expect(buyFunction(s, 11)).toBe(true);
+    expect([functionOpen(s, f), canBuyFunction(s, 21)]).toEqual([true, false]);
+    s.sing.bought = [];
+    expect([functionVisible(s, 21), functionOpen(s, f)]).toEqual([true, false]);
   });
 
   it("cheapens levels with Functions 21 and 23 and counts held Dark Manifolds", () => {

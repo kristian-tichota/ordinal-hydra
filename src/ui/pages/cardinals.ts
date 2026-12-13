@@ -1,6 +1,7 @@
 import Decimal from "break_eternity.js";
 import { COLLAPSE, OMEGA, SINGULARITY } from "../../config";
 import { alephPowerLog, canAssign, omegaRoot, unspentAlephMult } from "../../game/collapse";
+import { omegaOpen } from "../../game/omega";
 import { hasAleph, hasFunction, omegaReward } from "../../game/rules";
 import { log10Of } from "../../math/magnitude";
 import type { Game } from "../contract";
@@ -42,7 +43,9 @@ export function cardinalsView(game: Game): View {
       if (i === 1 && hasAleph(s, 7)) bonus += ` × ${shortText(omegaRoot(s.collapse.omega))}`;
       if (i === 2 && hasFunction(s, 71)) bonus += ` × ${shortText(unspentAlephMult(s))}`;
       if (hasFunction(s, 52)) bonus += ` × ${SINGULARITY.alephBoost}`;
-      return `${spec.name} multiplier = (log₁₀(Power + 10)${bonus})^${omegaReward(s, 5).toFixed(6)}.\nThe exponent comes from Omega Challenge 5.`;
+      const formula = `log₁₀(Power + 10)${bonus}`;
+      if (!omegaOpen(s, 5)) return `${spec.name} multiplier = ${formula}.`;
+      return `${spec.name} multiplier = (${formula})^${omegaReward(s, 5).toFixed(6)}.\nThe exponent comes from Omega Challenge 5.`;
     });
     row.value.append(put(h("div"), count, power, rate), effect);
     return { spec, count, mult, target, power, rate, one, all };

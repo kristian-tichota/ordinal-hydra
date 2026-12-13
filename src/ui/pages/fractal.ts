@@ -1,4 +1,5 @@
 import { FRACTAL_UPGRADES, ORB_TARGETS, VERSE } from "../../config";
+import { hasFunction } from "../../game/rules";
 import type { State } from "../../game/state";
 import {
   canBuyFractalUpgrade,
@@ -81,7 +82,8 @@ function shiftTip(s: State): string {
   const next = s.verse.shifts + 1;
   const wait = shiftsToOrb(s.verse.shifts);
   const orb = wait === 1 ? "Gain one Energy Orb." : `The next Energy Orb requires ${wait} more shifts.`;
-  return `The next shift allows engine level ${next + 1} at base ${shortText(fractalBase(s) - 1)}. ${orb}\nEngine cost factor = ${next}↑↑3 = ${shortText(machineCostFactor(next))}.\nThe shift resets Incrementy, the ordinal, Manifolds, Incrementy upgrades, Functions, engines and Fractal Upgrades 1–3.`;
+  const resets = hasVerseUpgrade(s, FRACTAL_UPGRADE) ? "Functions, engines and Fractal Upgrades 1–3" : "Functions and engines";
+  return `The next shift allows engine level ${next + 1} at base ${shortText(fractalBase(s) - 1)}. ${orb}\nEngine cost factor = ${next}↑↑3 = ${shortText(machineCostFactor(next))}.\nThe shift resets Incrementy, the ordinal, Manifolds, Incrementy upgrades, ${resets}.`;
 }
 
 function chargeTip(s: State, i: number): string {
@@ -117,13 +119,13 @@ export function engineView(game: Game, confirm: Confirm): View {
   const [base, slow] = tags(root, 2);
   slow.textContent = SLOW_TEXT;
   liveTip(slow, () => SLOW_HINT);
-  liveTip(base, (s) => `Engine base = ${shortText(VERSE.fractalBase)} − ${s.verse.shifts} Fractal Shifts.\nEngine costs multiply by shifts ↑↑ 3 = ${shortText(machineCostFactor(s.verse.shifts))}.`);
+  liveTip(base, (s) => !hasVerseUpgrade(s, SHIFT_UPGRADE) ? `Engine base = ${shortText(fractalBase(s))}.` : `Engine base = ${shortText(VERSE.fractalBase)} − ${s.verse.shifts} Fractal Shifts.\nEngine costs multiply by shifts ↑↑ 3 = ${shortText(machineCostFactor(s.verse.shifts))}.`);
   const machines = Array.from({ length: VERSE.machines }, (_, i) => machineRow(root, game, i));
   const shift = { box: root.appendChild(h("div", "sec")) };
   const shiftButton = confirm.button("", { name: "Fractal Shift", act: () => game.fractalShift(), enabled: canFractalShift, cls: "gold" });
   const shifts = line(shift.box, "Fractal Shifts", shiftButton.el);
   liveTip(shiftButton.el, shiftTip);
-  liveTip(shifts.value, (s) => `The maximum engine level is ${s.verse.shifts + 1}. The current Energy Orb count is ${orbCount(s.verse.shifts)}.\nThe next shift requires 10{shifts + 2}${VERSE.shiftHeight} = ${shortText(fractalShiftCost(s))} Incrementy.`);
+  liveTip(shifts.value, (s) => `The maximum engine level is ${s.verse.shifts + 1}.${s.verse.shifts ? ` Energy Orbs: ${orbCount(s.verse.shifts)}.` : ""}\nThe next shift requires 10{shifts + 2}${VERSE.shiftHeight} = ${shortText(fractalShiftCost(s))} Incrementy.`);
   const upgrades = section(root, "Fractal Upgrades");
   const cells = grid(upgrades.box, 2);
   const ups = FRACTAL_UPGRADES.map((spec, i) => {
@@ -181,7 +183,11 @@ export function orbsView(game: Game): View {
   const [orbs, nextOrb] = amountRate(count);
   liveTip(count.el, (s) => `Energy Orbs = ⌊max(0, 2√(shifts + 0.26) − 1)⌋.\nAfter ${s.verse.shifts} Fractal Shift${s.verse.shifts === 1 ? "" : "s"}, the total is ${orbCount(s.verse.shifts)}.`);
   const [effect, mult] = tags(root, 2);
-  liveTip(effect, (s) => `Effectiveness = 1 − exp(−accumulated growth). The gain per second is (1 − effectiveness) × speed.\nSpeed = Fractal Upgrade 2 × Function 132 bonus ÷ all active penalties = ${precise(orbSpeed(s))}.`);
+  liveTip(effect, (s) => {
+    const growth = hasVerseUpgrade(s, FRACTAL_UPGRADE) ? "Fractal Upgrade 2" : "1";
+    const boost = hasFunction(s, 132) ? " × Function 132 bonus" : "";
+    return `Effectiveness = 1 − exp(−accumulated growth). The gain per second is (1 − effectiveness) × speed.\nSpeed = ${growth}${boost} ÷ all active penalties = ${precise(orbSpeed(s))}.`;
+  });
   liveTip(mult, (s) => `Each active target gains base^(orbs × effectiveness).\n${shortText(fractalUpgradeEffect(s, 2))}^(${orbCount(s.verse.shifts)} × ${precise(orbEffect(s))}) = ${precise(orbMult(s))}.`);
   const targets = ORB_TARGETS.map((spec, i) => {
     const sw = toggle(() => game.toggleOrb(i));

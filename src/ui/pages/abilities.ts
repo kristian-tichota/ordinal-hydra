@@ -2,7 +2,7 @@ import { ASPECTS, BROOD, GIFT, type Gate, LAWS, type Lesson, OPPONENTS, type Opp
 import { activeGiftMode, gateMet, laurels, ownsRung, pickedGift, pickedRung, wornMask } from "../../game/arena";
 import type { State } from "../../game/state";
 import type { Game } from "../contract";
-import { button, h, put, setClass, setHtml, setOff, setShown, setTextOf, setTitle } from "../dom";
+import { button, h, put, setClass, setDescription, setHtml, setOff, setShown, setTextOf, setTitle } from "../dom";
 import { ICON, emblemSvg, laurelCost, prizeText, prose } from "../format";
 import { texHtml } from "../tex";
 import { section, setPicked, setToggle, toggle } from "../kit";
@@ -131,7 +131,7 @@ function setPills(list: readonly Pill[], steps: readonly { cost: number; gate: G
     setClass(b, "owned", owned);
     setPicked(b, i === pick);
     setHtml(b, shut ? gated : next ? priced : plain);
-    setTitle(b, shut ? gateFull(steps[i].gate) : "");
+    setDescription(b, shut ? gateFull(steps[i].gate) : "");
     setOff(b, !open || shut || (next && have < steps[i].cost));
   }
 }

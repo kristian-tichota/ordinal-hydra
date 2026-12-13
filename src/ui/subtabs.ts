@@ -1,5 +1,5 @@
 import type { State } from "../game/state";
-import { button, h, setClass, setShown, setTitle } from "./dom";
+import { button, h, setClass, setDescription, setShown } from "./dom";
 import type { View } from "./kit";
 import { type Page, type Tabs, arrowKeys, select } from "./tabs";
 
@@ -78,12 +78,11 @@ class Subtabs {
     this.entries[this.current].view.update(s);
   }
 
-  /** Shuts or opens sub-tab i, naming its requirement in the title. */
   private lock(i: number, why: string): void {
     const b = this.buttons[i];
-    setTitle(b, why);
     if (this.shut[i] === !!why) return;
     this.shut[i] = !!why;
+    setDescription(b, why);
     if (why) b.setAttribute("aria-disabled", "true");
     else b.removeAttribute("aria-disabled");
   }

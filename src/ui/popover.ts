@@ -5,35 +5,42 @@ import type { View } from "./kit";
 const GAP_PX = 6;
 const EDGE_PX = 8;
 
-const tips = new WeakMap<HTMLElement, (s: State) => string>();
+interface Tip {
+  render: (s: State) => string;
+  unlocked: ((s: State) => boolean) | undefined;
+}
+
+const tips = new WeakMap<HTMLElement, Tip>();
 
 export const hasLiveTip = (el: HTMLElement): boolean => tips.has(el);
 
-export function liveTip(el: HTMLElement, render: (s: State) => string): void {
+export function liveTip(el: HTMLElement, render: Tip["render"], unlocked?: Tip["unlocked"]): void {
   el.title = "";
-  tips.set(el, render);
+  tips.set(el, { render, unlocked });
 }
 
-export function buildTips(): (s: State) => void {
+export function buildTips(): (s: State, live: State) => void {
   const tip = document.body.appendChild(h("div", "card live-tip"));
   tip.id = "live-tip";
   tip.setAttribute("role", "tooltip");
   tip.hidden = true;
   let active: HTMLElement | null = null;
-  const hide = (): void => {
-    active?.removeAttribute("aria-describedby");
-    active = null;
+  const clear = (): void => {
+    if (tip.hidden) return;
     tip.hidden = true;
+    active?.removeAttribute("aria-describedby");
+    setText(tip, "");
+  };
+  const hide = (): void => {
+    clear();
+    active = null;
   };
   const pick = (e: Event): void => {
     let node = e.target instanceof Element ? e.target : null;
     while (node && !(node instanceof HTMLElement && (tips.has(node) || node.title))) node = node.parentElement;
     if (node === active) return;
     hide();
-    if (node instanceof HTMLElement && tips.has(node)) {
-      active = node;
-      active.setAttribute("aria-describedby", tip.id);
-    }
+    if (node instanceof HTMLElement && tips.has(node)) active = node;
   };
   document.addEventListener("pointerover", pick, true);
   document.addEventListener("focusin", pick);
@@ -45,17 +52,29 @@ export function buildTips(): (s: State) => void {
     if (e.key === "Escape") hide();
   });
   window.addEventListener("blur", hide);
-  window.addEventListener("scroll", hide, true);
-
-  return (s) => {
+  window.addEventListener("scroll", (e) => {
     if (!active) return;
+    if (!active.matches(":focus-visible")) return hide();
+    const box = active.getBoundingClientRect();
+    const frame = e.target instanceof Element ? e.target.getBoundingClientRect() : null;
+    if (box.bottom <= (frame?.top ?? 0) || box.top >= (frame?.bottom ?? window.innerHeight)) hide();
+  }, true);
+
+  return (s, live) => {
+    if (!active) return;
+    if (active.closest("[hidden], [inert]")) return hide();
+    const { unlocked, render } = tips.get(active)!;
+    if (active.closest('[aria-disabled="true"], .locked, .vacant') || (unlocked && !unlocked(live))) return clear();
     const box = active.getBoundingClientRect();
     if (!box.width || !box.height) return hide();
-    const text = tips.get(active)!(s);
-    if (!text) return hide();
+    const text = render(s);
+    if (!text) return clear();
     const reset = active.closest<HTMLElement>(".loop-reset")?.dataset["reset"];
     setText(tip, reset ? `${text}\n${reset}` : text);
-    tip.hidden = false;
+    if (tip.hidden) {
+      tip.hidden = false;
+      active.setAttribute("aria-describedby", tip.id);
+    }
     const left = box.left + (box.width - tip.offsetWidth) / 2;
     const above = box.top - tip.offsetHeight - GAP_PX;
     const top = above >= EDGE_PX ? above : box.bottom + GAP_PX;
