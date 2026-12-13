@@ -241,13 +241,17 @@ export function alephPowerLog(p: number): number {
   return p * Math.max(2, Math.sqrt(p));
 }
 
+export function unspentAlephMult(s: State): number {
+  return 1 + functionCount(s) * SINGULARITY.unspentBoost;
+}
+
 function growAleph(s: State, ms: number): void {
   const c = s.collapse;
   const stuck = s.omega.active === 5;
   const root = hasAleph(s, 7) ? omegaRoot(c.omega) : 1;
   const alephPower = omegaReward(s, 5);
   const step = Math.log10(COLLAPSE.powerPerMs * ms);
-  const unspent = hasFunction(s, 71) ? 1 + functionCount(s) * SINGULARITY.unspentBoost : 1;
+  const unspent = hasFunction(s, 71) ? unspentAlephMult(s) : 1;
   const boost = hasFunction(s, 52) ? SINGULARITY.alephBoost : 1;
   for (let i = 0; i < 3; i++) {
     const now = c.power[i];

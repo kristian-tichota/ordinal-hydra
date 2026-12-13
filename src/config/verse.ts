@@ -20,6 +20,7 @@ export const VERSE = {
   achievementIncrementy: ["ee5", "ee10", "eee10", "10^^10"],
   levels: [154, 155, 156],
   fractalBase: 100000,
+  fractalRepeats: 9,
   machines: 4,
   ownCap: 140,
   ownPower: 0.1,
@@ -34,21 +35,21 @@ export const VERSE = {
 } as const;
 
 export const VERSE_UPGRADES: readonly { id: number; cost: string; text: string }[] = [
-  { id: 1, cost: "1e1136", text: "Incrementy ×1e120 per Incrementyverse upgrade" },
-  { id: 2, cost: "1e23500", text: "Upgrade 1 gives ×1e120 more" },
-  { id: 3, cost: "e5e7", text: "Incrementy boosts Incrementy automation" },
-  { id: 4, cost: "eee10", text: "Fractal Engine" },
-  { id: 5, cost: "10^^10000", text: "Fractal Shifts" },
-  { id: 6, cost: "10^^^1000", text: "Fractal Upgrades" },
-  { id: 7, cost: "10^^^^^100", text: "Fractal Engine ×4" },
-  { id: 8, cost: "10^^^^^^^^^^10", text: "Upgrade 1 gives ×1e120 more" },
+  { id: 1, cost: "1e1136", text: `Incrementy ×${VERSE.upgradeMult} per Incrementyverse upgrade` },
+  { id: 2, cost: "1e23500", text: `Upgrade 1 gives ×${VERSE.upgradeMult} more` },
+  { id: 3, cost: "e5e7", text: "Incrementy speeds up all three autobuyers" },
+  { id: 4, cost: "eee10", text: "Unlock the Fractal Engine" },
+  { id: 5, cost: "10^^10000", text: "Unlock Fractal Shifts" },
+  { id: 6, cost: "10^^^1000", text: "Unlock Fractal Upgrades" },
+  { id: 7, cost: "10^^^^^100", text: `Fractal Engine charge rate ×${VERSE.engineUpgrade}` },
+  { id: 8, cost: "10^^^^^^^^^^10", text: `Upgrade 1 gives ×${VERSE.upgradeMult} more` },
 ];
 
 export const FRACTAL_UPGRADES: readonly { base: number; step: number; text: string }[] = [
-  { base: 2, step: 1, text: "Fractal Engine ×2" },
-  { base: 3, step: 2, text: "Energy Orb effectiveness grows 20% faster" },
-  { base: 5, step: 3, text: "Energy Orb base +0.3" },
-  { base: 10, step: 5, text: "First three Fractal Upgrades one arrow cheaper" },
+  { base: 2, step: 1, text: "Engine charge rate ×2" },
+  { base: 3, step: 2, text: `Energy Orb effectiveness grows ${VERSE.orbGrowth * 100}% faster` },
+  { base: 5, step: 3, text: `Energy Orb multiplier base +${VERSE.orbStep}` },
+  { base: 10, step: 5, text: "Upgrades 1–3 cost one less arrow" },
 ];
 
 export const ORB_TARGETS: readonly { text: string; penalty: number }[] = [

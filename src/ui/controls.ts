@@ -7,6 +7,7 @@ import type { Game } from "./contract";
 import { button, h, put, setHtml, setHtmlOf, setOff, setShown, setTitle } from "./dom";
 import { fmt, opCapText, psiOpHtml } from "./format";
 import { hint } from "./keys";
+import { liveTip } from "./kit";
 import { resetBy } from "./steady";
 import { texHtml } from "./tex";
 import { RESET } from "../game/tree";
@@ -50,9 +51,15 @@ export function buildControls(game: Game): Controls {
   clicks.title = "Manual clicks left this Markup";
   const markupLabel = h("span", "", "Markup");
   const gain = h("small");
-  const successor = button("Successor", () => game.successor(), "big", hint("successor"));
-  const maximize = button("Maximize", () => game.maximize(), "big", hint("maximize"));
-  const markup = button("", () => game.markup(), "big primary", hint("markup"));
+  const successor = button("Successor", () => game.successor(), "big", `Add one to the ordinal. Shortcut ${hint("successor")}.`);
+  const maximize = button("Maximize", () => game.maximize(), "big", `Carry a full digit into the next place while keeping the Hardy number. Shortcut ${hint("maximize")}.`);
+  const markup = button("", () => game.markup(), "big primary");
+  liveTip(markup, (s) => {
+    const overflow = ordPoints(s.ord, base(s), s.over) >= CORE.overflowOp;
+    const rule = overflow ? (inChal(s, 1) ? "Keep the higher OP amount and reset the ordinal." : "Raise OP to the higher amount, then raise the ordinal and both autoclicker counts to at least that amount.")
+      : `Gain OP and reset the ordinal and Dynamic Factor.${austere(s) ? " This replaces existing OP." : ""}`;
+    return `${rule} Shortcut ${hint("markup")}.`;
+  });
   successor.dataset["mood"] = maximize.dataset["mood"] = "grow";
   markup.dataset["mood"] = "dread";
   successor.append(clicks);

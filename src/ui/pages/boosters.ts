@@ -1,20 +1,19 @@
-import { KEY_UPGRADES, PRESETS, PRESET_UPGRADES, UPGRADES, type UpgradeSpec } from "../../config";
+import { COLLAPSE, KEY_UPGRADES, PRESETS, PRESET_UPGRADES, SINGULARITY, UPGRADES, type UpgradeSpec } from "../../config";
 import { canApplyPreset, canBoost, collapseKeeps, presetCost, presetNext, upgradeAvailable, upgradeVisible } from "../../game/actions";
-import { boostBulk, boostMult, boostStageCost, boosterFactor, boosters, has, inVerse, incrementyUnlocked, milestoneBoosters, singLevel, spentBoosters, tier2Speed, totalBoosters, upgradeCost } from "../../game/rules";
+import { base, boostBulk, boostMult, boostStageCost, boosterFactor, boosters, completionSum, double, firstCardinalGain, has, inVerse, incrementyUnlocked, milestone, milestoneBoosters, passiveOp, singLevel, spentBoosters, tier2Speed, totalBoosters, upgradeCost } from "../../game/rules";
 import type { State } from "../../game/state";
 import { type Confirm, RUN_RESET } from "../confirm";
 import type { Game } from "../contract";
-import { bindTitle, button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText, setTextOf, setTitle } from "../dom";
-import { ICON, boosterCost, checkHtml, fmt, liveTimesHtml, psiOpHtml, shortHtml, shortText } from "../format";
+import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText, setTextOf } from "../dom";
+import { ICON, boosterCost, checkHtml, fmt, liveTimesHtml, prose, psiOpHtml, shortHtml, shortText } from "../format";
 import { texHtml } from "../tex";
 import { hint } from "../keys";
-import { type Upgrade, type View, effectLine, glyphed, grid, line, setPicked, setUpgrade, upgrade } from "../kit";
+import { type Upgrade, type View, effectLine, glyphed, grid, line, liveTip, setPicked, setUpgrade, upgrade } from "../kit";
 import { MET_HINT, boostStages, incrementyReady } from "../status";
 import { tabbedPage } from "../subtabs";
 import { resetBy } from "../steady";
 import { type Page, TAB, type Tabs } from "../tabs";
 import { incrementyView } from "./incrementy";
-import { formatEpoch } from "../../math/magnitude";
 import { RESET } from "../../game/tree";
 
 const countHtml = (n: number): string => `<b>${shortHtml(n)}</b>`;
@@ -51,11 +50,23 @@ function boostGain(s: State): number {
   return bulk > 0 ? triangle(s.boosts + bulk) - triangle(s.boosts) : s.boosts + 1;
 }
 
-/** Names what an unlock upgrade needs, for its price's hover. */
-const needText = (spec: UpgradeSpec): string => `Needs ${shortText(spec.cost)} Boosters earned, spent or not${spec.completions ? `, and ${spec.completions} Challenge completions` : ""}`;
+const factorText = (x: number): string => prose(`${UPGRADES[0].text} ×${shortText(x)}`);
 
-/** Names the Boosters earned, and those from milestones, for the Boosters count's hover. */
-const earnedText = (total: number, milestones: number): string => `${shortText(total)} earned${milestones > 0 ? `, ${shortText(milestones)} of them from milestones` : ""}`;
+function unlockHint(s: State, u: number, spec: UpgradeSpec): string {
+  const need = spec.completions ? `\nChallenge completions = ${completionSum(s)} / ${spec.completions}.` : "";
+  if (u === KEY_UPGRADES.collapse) {
+    if (s.collapse.unlocked) return "The first Collapse unlocked Cardinals. Further Collapses use Factor Boosts and elapsed time to calculate the reward.";
+    return `The first Collapse resets the run, Factor Boosts, Challenge completions, Incrementy upgrades and Manifolds. Only right-column Booster upgrades remain.\nCardinals = ⌊√max(${COLLAPSE.firstCardMin}, Factor Boosts − ${COLLAPSE.cardOffset})⌋ = ${shortText(firstCardinalGain(s))}.\nRequires ${shortText(spec.cost)} total Boosters. None are spent.${need}`;
+  }
+  const detail = u === KEY_UPGRADES.singularity ? `\nSingularity levels raise the OP and ordinal cap and multiply Factor Boosts. Level ${SINGULARITY.functionsAt} opens Functions.`
+    : u === KEY_UPGRADES.omega ? "\nOmega Challenges grant rewards based on the best Incrementy reached in each one." : "";
+  return `Total Boosters earned = ${shortText(totalBoosters(s))} / ${shortText(spec.cost)}. This unlock costs no Boosters.${need}${detail}`;
+}
+
+function boosterHint(s: State): string {
+  const formula = milestone(s, 12) ? `10 + max(B^0.9, ${COLLAPSE.boosterRoot}√B)` : "10 + B^0.9";
+  return `Both tiers multiply by ${formula}, where B is the number of unspent Boosters.\nB = ${shortText(Math.max(0, boosters(s)))}. The multiplier is ×${shortText(boosterFactor(s))}.`;
+}
 
 function priceHtml(spec: UpgradeSpec): string {
   if (!spec.free) return boosterCost(spec.cost);
@@ -141,6 +152,7 @@ function upgradesView(game: Game, confirm: Confirm): View {
   const root = h("div");
   const presets = presetsView(game, root);
   const cells = grid(root, 4);
+  cells.classList.add("booster-grid");
   const guard = confirm.button("", { name: UPGRADES[KEY_UPGRADES.collapse - 1].text, act: () => game.buyUpgrade(KEY_UPGRADES.collapse), enabled: (s) => upgradeAvailable(s, KEY_UPGRADES.collapse) });
   const ups = UPGRADES.map((spec, i): Upgrade & { discounted: boolean; effect: (Effect & { el: HTMLElement }) | undefined } => {
     const u = i + 1;
@@ -154,8 +166,12 @@ function upgradesView(game: Game, confirm: Confirm): View {
     if (!collapseKeeps(u) && !spec.locked) resetBy(cell.el, RESET.collapse, () => presets.editing() < 0);
     if (spec.free) {
       cell.cost.classList.add("wrap");
-      bindTitle(cell.cost, () => needText(spec));
+      liveTip(cell.el, (s) => unlockHint(s, u, spec));
     }
+    if (u === 1) liveTip(cell.el, (s) => `Each Factor multiplies by 2 + Omega Challenge 2 completions, or by 1 inside that Challenge. The current multiplier is ×${shortText(double(s))}.`);
+    if (u === 6) liveTip(cell.el, boosterHint);
+    if (u === 19) liveTip(cell.el, (s) => `At base 5 or below, multiply passive OP gain by 666,666. Current base = ${base(s)}. Passive gain = ${shortText(passiveOp(s))} OP/s.`);
+    if (u === 23) liveTip(cell.el, (s) => `After other base changes, replace base 6 with base 5. The current base is ${base(s)}.`);
     const effect = EFFECTS[u];
     return { ...cell, discounted: u % 4 === 1 && !spec.locked && !spec.free, effect: effect && { ...effect, el: effectLine(cell) } };
   });
@@ -165,6 +181,7 @@ function upgradesView(game: Game, confirm: Confirm): View {
     root,
     update: (s) => {
       presets.update(s);
+      setHtmlOf(ups[0].el.firstElementChild!, double(s), factorText);
       const editing = presets.editing();
       const order = editing >= 0 ? s.presets[editing].ups : null;
       for (let i = 0; i < ups.length; i++) {
@@ -210,19 +227,10 @@ export function boostersPage(game: Game, confirm: Confirm, tabs: Tabs): Boosters
       const boostRow = line(root, "Factor Boost", boost.el);
       resetBy(count.el, RESET.collapse);
       resetBy(boostRow.el, RESET.collapse);
-      let earned = NaN;
-      let fromMilestones = NaN;
-      let epoch = -1;
+      liveTip(count.value, (s) => `Total Boosters = B(B + 1)/2 + milestone Boosters, where B counts Factor Boosts.\n${shortText(totalBoosters(s))} earned, including ${shortText(milestoneBoosters(s))} from milestones. ${shortText(spentBoosters(s))} spent.`);
+      liveTip(boostRow.value, (s) => `Each qualifying stage grants ${shortText(boostMult(s))} Factor Boosts. The button shows ${singLevel(s) > 1 ? "Factor Boosts" : "Boosters"} gained. From the 25th boost, the OP requirement equals the Singularity cap.`);
       return (s) => {
         setHtmlOf(count.value, boosters(s), countHtml);
-        const total = totalBoosters(s);
-        const m = milestoneBoosters(s);
-        if (total !== earned || m !== fromMilestones || formatEpoch() !== epoch) {
-          earned = total;
-          fromMilestones = m;
-          epoch = formatEpoch();
-          setTitle(count.value, earnedText(total, m));
-        }
         setHtmlOf(refund.el, spentBoosters(s), refundHtml);
         refund.update(s);
         setHtml(boostRow.value, boostRowHtml(s));

@@ -1,10 +1,10 @@
-import { MILESTONES, type MilestoneSpec, NUMERALS, TOYS, TOY_GLYPHS } from "../../config";
+import { MILESTONES, type MilestoneSpec, NUMERALS, OPPONENTS, PUZZLES, TOYS, TOY_GLYPHS } from "../../config";
 import type { State } from "../../game/state";
 import type { Box, Game } from "../contract";
 import { button, h, put, setClass, setHtml, setShown, setText } from "../dom";
 import { glyphSvg, prose } from "../format";
 import { texHtml } from "../tex";
-import { line, section } from "../kit";
+import { line, liveTip, section } from "../kit";
 import { type Page, TAB, type Tabs } from "../tabs";
 
 const TAME = "Regrowth 0 or 1: $\\text{count} \\leq \\text{start counter} + \\text{root necks}$";
@@ -19,9 +19,10 @@ const MAX_ROWS = 3;
 const NUDGE = 8;
 
 /** Appends a card row: a rule label and its value. */
-function rule(parent: HTMLElement, label: string): HTMLElement {
+function rule(parent: HTMLElement, label: string, tip: string): HTMLElement {
   const value = h("span", "grow");
-  parent.append(put(h("div", "row plaque-rule"), h("span", "name", label), value));
+  const row = parent.appendChild(put(h("div", "row plaque-rule"), h("span", "name", label), value));
+  row.title = tip;
   return value;
 }
 
@@ -37,10 +38,19 @@ function moveTo(el: HTMLElement, x: number, y: number): void {
 export function playgroundPage(game: Game, tabs: Tabs, viewport: () => Box): Page {
   const root = h("section", "page");
   const miles = line(root, "Ordinals reached");
+  miles.el.title = `${MILESTONES.filter((m) => m.at !== null).length} of ${MILESTONES.length} ordinals are currently reachable. Reached ordinals stay unlocked after resets.`;
   const toySec = section(root, "Toys");
   const toys = TOYS.map((t) => {
     const row = toySec.box.appendChild(h("div", "row pg-toy-row"));
     row.innerHTML = `${glyphSvg(TOY_GLYPHS[t.id], "g")}<span class="name">${t.name}</span><span class="grow faint">${t.feat}</span>`;
+    if (t.id === "bubbles" || t.id === "hoop") {
+      const required = PUZZLES.filter((p) => p.kind === (t.id === "bubbles" ? "arms" : "contest"));
+      liveTip(row, (s) => `${required.filter((p) => s.puzzles.includes(p.id)).length} of ${required.length} ${t.id === "bubbles" ? "score puzzles with tools" : "contests"} solved.`);
+    }
+    if (t.id === "kite") {
+      const goals = OPPONENTS.reduce((n, o) => n + o.tiers.length, 0);
+      liveTip(row, (s) => `${OPPONENTS.reduce((n, o) => n + s.arena.tiers[o.id], 0)} of ${goals} Arena goals reached.`);
+    }
     return row;
   });
 
@@ -103,9 +113,10 @@ export function playgroundPage(game: Game, tabs: Tabs, viewport: () => Box): Pag
   put(title, name, ord, close);
   const alias = h("div", "faint plaque-alias");
   const rules = h("div", "plaque-rules");
-  const fast = rule(rules, "Regrowth = counter");
-  const steady = rule(rules, "Constant regrowth");
+  const fast = rule(rules, "Regrowth = current counter", "The counter starts at n. Each root head adds 1. Each deeper cut regrows as many copies as the current counter.");
+  const steady = rule(rules, "Constant regrowth = c", "The counter starts at n₀. Each deeper cut regrows c copies, even as the counter increases.");
   const same = rules.appendChild(h("div", "faint plaque-same"));
+  same.title = "At this larger ordinal, constant regrowth gives a count comparable to counter-based regrowth here.";
   const tame = h("div", "faint plaque-tame");
   tame.innerHTML = prose(TAME);
   put(card, title, alias, rules, tame);

@@ -830,6 +830,24 @@ button.arm::after {
   margin-top: 12px;
 }
 
+.automation .row {
+  flex-wrap: wrap;
+}
+
+.automation h3 > :not(.val) {
+  flex-shrink: 0;
+}
+
+.automation .row > .grow + button {
+  margin-left: auto;
+}
+
+@media (max-width: 439px) {
+  .automation .row:has(> button + button) > .grow {
+    flex-basis: calc(100% - 116px);
+  }
+}
+
 .row.menus {
   justify-content: flex-end;
 }
@@ -1211,6 +1229,23 @@ button.menu[aria-expanded="true"] {
 .card.active {
   border-color: var(--strong);
   box-shadow: 0 0 0 1px var(--strong);
+}
+
+.live-tip {
+  position: fixed;
+  z-index: 21;
+  pointer-events: none;
+  width: max-content;
+  max-width: min(310px, 100vw - 16px);
+  margin: 0;
+  padding: 9px 12px;
+  color: var(--strong);
+  box-shadow: 0 4px 16px var(--shade);
+  font-size: 13px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  font-variant-numeric: tabular-nums;
 }
 
 .card .title {
@@ -1759,6 +1794,35 @@ button.menu[aria-expanded="true"] {
 
 .tree .up {
   flex: 0 1 calc((100% - 2 * var(--gap)) / 3);
+  min-width: min-content;
+}
+
+.tree > div:not(:has(> :nth-child(3))) .up {
+  flex-basis: min(212px, (100% - var(--gap)) / 2);
+}
+
+.functions > .row,
+.wide-names .row {
+  flex-wrap: wrap;
+}
+
+.page .functions > .row > .grow,
+.page .wide-names .row > .grow {
+  min-width: max-content;
+}
+
+@container page (max-width: 290px) {
+  .page .stats {
+    --name: 130px;
+  }
+
+  .incrementy-grid .up b {
+    font-size: 10.5px;
+  }
+
+  .functions > .row {
+    font-size: 13px;
+  }
 }
 
 .row input.level {
@@ -2049,7 +2113,11 @@ body.staged > .badge {
 }
 
 .wide-names {
-  --name: 150px;
+  --name: 139px;
+}
+
+.functions {
+  --name: 167px;
 }
 
 .orb-rows {
@@ -2608,11 +2676,17 @@ body.staged > .badge {
   align-items: center;
   gap: 6px;
   margin: 0;
-  flex: none;
+  min-width: 0;
 }
 
+.puzzle-card .sil-pair,
+.puzzle-card .sil-svg,
 .puzzle-card .pz-pic .sil-slot {
   min-width: 0;
+}
+
+.puzzle-card .sil-slot {
+  padding-inline: 4px;
 }
 
 .puzzle-card .pz-to {
@@ -2653,7 +2727,7 @@ body.staged > .badge {
 
 .puzzle-card .tags {
   flex: 1;
-  min-width: 0;
+  min-width: 82px;
   margin: 0;
   gap: 5px;
 }
@@ -3503,7 +3577,55 @@ kbd {
   height: 100%;
 }
 
+@container page (max-width: 539px) {
+  .omega-list .chal-gain {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+
+  .omega-list .chal-rules {
+    grid-area: 3 / 1 / 4 / -1;
+  }
+
+  .omega-list .chal > .picks {
+    grid-area: 4 / 1 / 5 / -1;
+  }
+}
+
 @container page (max-width: 449px) {
+  .wide-names .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wide-names .grid .up:last-child {
+    grid-column: span 2;
+  }
+
+  .puzzle-card {
+    gap: 4px;
+    padding-inline: 5px;
+  }
+
+  .puzzle-card .tag {
+    padding-inline: 4px;
+  }
+
+  .puzzle-card .pz-side,
+  .puzzle-card .pz-pic:has(.pz-to) .sil-pair:has(.cool) {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .puzzle-card .pz-pic:has(.pz-to) .sil-pair:has(.cool) .sil-slot {
+    width: 100%;
+    height: 34px;
+    padding-block: 1px;
+  }
+
+  .puzzle-card .sil-pol {
+    left: 2px;
+    top: 0;
+  }
+
   .up {
     padding: 7px 3px;
     font-size: 11px;
@@ -3531,6 +3653,7 @@ kbd {
   }
 
   .alephs .row > .grow,
+  .collapse-run > .grow,
   .row > .hint,
   .row.stack > .grow,
   .row:not(:has(> button)) > .grow {
@@ -3576,6 +3699,14 @@ kbd {
     gap: 2px;
   }
 
+  .omega-list .chal > .chal-goal {
+    grid-area: 4 / 1 / 5 / -1;
+  }
+
+  .omega-list .chal > .picks {
+    grid-area: 5 / 1 / 6 / -1;
+  }
+
   .chal-cols {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -3601,6 +3732,39 @@ kbd {
 }
 
 @container page (max-width: 359px) {
+  .alephs .row > .grow {
+    flex-basis: calc(100% - 44px);
+  }
+
+  .alephs .row > .grow ~ button + button {
+    margin-left: 0;
+  }
+
+  .page .subtabs:has(> button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden])) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .booster-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .booster-grid .up:nth-child(4n + 3),
+  .booster-grid .up:nth-child(4n) {
+    order: 1;
+  }
+
+  .booster-grid .vacant {
+    display: none;
+  }
+
+  .verse-basic {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .verse-basic .up:last-child {
+    grid-column: span 2;
+  }
+
   .up {
     padding-inline: 2px;
   }

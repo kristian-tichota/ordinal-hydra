@@ -1,38 +1,49 @@
 import type Decimal from "break_eternity.js";
-import { VERSE } from "../../config";
-import { baselessLevel, boostMult, inVerse, singLevel } from "../../game/rules";
+import { SINGULARITY, VERSE } from "../../config";
+import { baselessLevel, boostMult, hasFunction, inVerse, manifoldEffect, singLevel } from "../../game/rules";
 import { type Lever, canRaise, darkHeld, singularityCost } from "../../game/singularity";
 import type { State } from "../../game/state";
 import { verseLevel } from "../../game/verse";
 import { termHtml } from "../../math/buchholz";
 import type { OmegaNum } from "../../math/hyper";
 import { verseCapTerm } from "../../math/psi";
-import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
-import { button, h, setHtmlOf, setOff, setShown, setTextOf, setTitle, setValue } from "../dom";
-import { ICON, boldHtml, omegaCost, shortHtml } from "../format";
+import { button, h, setHtmlOf, setOff, setShown, setTextOf, setValue } from "../dom";
+import { ICON, boldHtml, omegaCost, shortHtml, shortText } from "../format";
 import { texHtml } from "../tex";
-import { type View, glyphed, line, tags } from "../kit";
+import { type View, glyphed, line, liveTip, tags } from "../kit";
 
 const MANIFOLD_LEVER = "m";
 const SLIDER_LEVEL = 2;
 
-const threshold =
-  (icon: string) =>
-  (x: Decimal): string =>
-    x.lte(0) ? "Free" : `≥ ${icon}${shortHtml(x)}`;
 const boostsText = (n: number): string => `Factor Boosts ×${n.toLocaleString("en-US")}`;
-const capHtml = (level: number): string => `Cap ${texHtml(`BHO ×${level}`)}`;
-const verseCapHtml = (level: OmegaNum): string => `Cap ${texHtml(termHtml(verseCapTerm(level)))}`;
-const lowered = (s: State): boolean => singLevel(s) >= 2;
-const VERSE_LEVEL_HINT = `Incrementyverse Manifolds plus ${VERSE.startLevels + 1}`;
-const FREE_HINT = "Manifolds outside the level. They still count as Functions.";
-const oneManifold = (): string => `${ICON.manifolds}1`;
+const capHtml = (level: number): string => `OP and ordinal cap ${texHtml(`BHO ×${level}`)}`;
+const verseCapHtml = (level: OmegaNum): string => `Level mark ${texHtml(termHtml(verseCapTerm(level)))}`;
+const LOWER_HINT = "The run continues. OP and the ordinal fall to the new cap if they exceed it.";
 
-const LEVERS: readonly { lever: Lever; name: string; icon: string; held: (s: State) => number | Decimal; cost: (x: Decimal) => string }[] = [
-  { lever: "dm", name: "Dark Manifolds", icon: ICON.darkManifolds, held: (s) => Math.max(0, darkHeld(s)), cost: threshold(ICON.darkManifolds) },
-  { lever: "m", name: "Manifolds", icon: ICON.manifolds, held: (s) => s.manifolds - s.sing.m, cost: oneManifold },
-  { lever: "nw", name: "ℵω", icon: ICON.alephOmega, held: (s) => s.collapse.omega, cost: omegaCost },
+function levelHint(s: State): string {
+  if (inVerse(s)) return `Level = ${VERSE.startLevels + 1} + ${shortText(s.verse.multifolds)} Incrementyverse Manifolds.`;
+  if (s.omega.active === 6) return "Omega Challenge 6 keeps the Singularity at level 1. Extra levels convert to free Manifolds.";
+  const { dm, nw, m } = s.sing;
+  return `Level = 1 + ${dm} from Dark Manifolds + ${nw} from ℵω ${m < 0 ? "−" : "+"} ${Math.abs(m)} from Manifolds.`;
+}
+
+const LEVERS: readonly { lever: Lever; name: string; icon: string; held: (s: State) => number | Decimal; cost: (x: Decimal) => string; hint: (s: State) => string }[] = [
+  {
+    lever: "dm", name: "Dark Manifolds", icon: ICON.darkManifolds,
+    held: (s) => Math.max(0, darkHeld(s)), cost: (x) => `+1 · ≥ ${ICON.darkManifolds}${shortHtml(x)}`,
+    hint: (s) => `One level requires 10⁶ × ${hasFunction(s, 23) ? SINGULARITY.darkBaseReduced : SINGULARITY.darkBase}^${s.sing.dm} Dark Manifolds. ${hasFunction(s, 11) ? "Function 11 keeps them." : "These Dark Manifolds stop contributing to the Dynamic Factor cap."}`,
+  },
+  {
+    lever: "m", name: "Free Manifolds", icon: ICON.manifolds,
+    held: (s) => s.manifolds - s.sing.m, cost: () => `+1 · ${ICON.manifolds}1`,
+    hint: (s) => `Trade one free Manifold for one level. Free Manifolds multiply the Dynamic Factor and its cap by ${shortText(manifoldEffect(s))}. The Function count stays the same.`,
+  },
+  {
+    lever: "nw", name: "ℵω", icon: ICON.alephOmega,
+    held: (s) => s.collapse.omega, cost: (x) => `+1 · ${omegaCost(x)}`,
+    hint: (s) => `Spend 10²⁰ × ${hasFunction(s, 21) ? SINGULARITY.omegaBaseReduced : SINGULARITY.omegaBase}^${s.sing.nw} ℵω to gain one level. Downgrading returns a Manifold.`,
+  },
 ];
 
 interface Slider {
@@ -53,6 +64,7 @@ function levelSlider(root: HTMLElement, game: Game): Slider {
     game.setManifoldLevel(input.valueAsNumber - 1 - s.sing.dm - s.sing.nw);
   });
   row.append(input);
+  liveTip(input, () => `Trade one Manifold per level. Lowering the level frees Manifolds. ${LOWER_HINT}`);
   root.append(row);
   let top = NaN;
   let level = NaN;
@@ -71,20 +83,24 @@ function levelSlider(root: HTMLElement, game: Game): Slider {
   };
 }
 
-/** Creates the Singularity view: level, effects, and held amounts against each raise cost. */
-export function singularityView(game: Game, confirm: Confirm): View {
+export function singularityView(game: Game): View {
   const root = h("div", "wide-names");
-  const toOne = confirm.button("Min", { name: "Min", act: () => game.singularityToOne(), enabled: lowered });
-  const maximize = button("Max", () => game.maximizeSingularity());
-  const level = line(root, "Level", toOne.el, maximize);
+  const toOne = button("Min", () => game.singularityToOne());
+  liveTip(toOne, (s) => `Return to level 1 and free one Manifold per level removed (${singLevel(s) - 1} now). ${LOWER_HINT}`);
+  const maximize = button("Max", () => game.maximizeSingularity(), "", "Buy all affordable Dark Manifold and ℵω levels and use all free Manifolds.");
+  const level = line(root, "Level", toOne, maximize);
+  liveTip(level.el, levelHint);
   const slider = levelSlider(root, game);
   const [boostsTag, capTag] = tags(root, 2);
-  const lower = confirm.button("Downgrade", { name: "Downgrade", act: () => game.lowerSingularity(), enabled: lowered });
+  liveTip(boostsTag, (s) => s.omega.active ? "Omega Challenges limit each boost to one Factor Boost." : `Factor Boosts per boost = ${hasFunction(s, 72) ? `round((2 × level − 1)^${SINGULARITY.boostPower})` : "2 × level − 1"}.`);
+  liveTip(capTag, (s) => inVerse(s) ? "Level mark = 3^(level − 1) × BHO / 10²⁷⁰. The Incrementyverse ordinal can grow beyond this mark." : "From the 25th Factor Boost, the OP requirement equals this cap.");
+  const lower = button("Downgrade", () => game.lowerSingularity());
+  liveTip(lower, (s) => singLevel(s) <= 1 ? "Level 1 is the minimum." : `Free one Manifold and drop to level ${singLevel(s) - 1}. ${LOWER_HINT}`);
   const levers = LEVERS.map((spec) => {
     const raise = button("", () => game.raiseSingularity(spec.lever), "gold");
-    const actions = spec.lever === MANIFOLD_LEVER ? [lower.el, raise] : [raise];
+    const actions = spec.lever === MANIFOLD_LEVER ? [lower, raise] : [raise];
     const row = glyphed(line(root, spec.name, ...actions), spec.icon);
-    if (spec.lever === MANIFOLD_LEVER) row.label.title = FREE_HINT;
+    liveTip(row.el, spec.hint);
     return { spec, raise, row };
   });
 
@@ -93,8 +109,7 @@ export function singularityView(game: Game, confirm: Confirm): View {
     update: (s) => {
       const verse = inVerse(s);
       const tools = !verse && baselessLevel(s) >= SLIDER_LEVEL;
-      setTitle(level.el, verse ? VERSE_LEVEL_HINT : "");
-      setShown(toOne.el, tools);
+      setShown(toOne, tools);
       setShown(maximize, tools);
       setShown(slider.row, tools);
       setShown(boostsTag, !verse);
@@ -108,8 +123,8 @@ export function singularityView(game: Game, confirm: Confirm): View {
       const l = singLevel(s);
       setHtmlOf(level.value, l, boldHtml);
       if (tools) slider.update(s);
-      toOne.update(s);
-      lower.update(s);
+      setOff(toOne, l <= 1);
+      setOff(lower, l <= 1);
       setTextOf(boostsTag, boostMult(s), boostsText);
       setHtmlOf(capTag, l, capHtml);
       for (const { spec, raise, row } of levers) {

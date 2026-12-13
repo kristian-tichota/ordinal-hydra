@@ -145,7 +145,7 @@ function refundButton(act: () => void): HTMLButtonElement {
 /** Builds the Regrowth, Start counter, and Modifier sections; returns their update. */
 export function abilities(game: Game, root: HTMLElement, demos: DemoDeck): (s: State, open: boolean) => void {
   const plain = OPPONENTS[0];
-  const regrowth = section(root, "Regrowth");
+  const regrowth = section(root, "Regrowth per cut", undefined, "A deeper cut replaces the trimmed branch with this many copies before modifiers and opponent rules apply.");
   const steadyRow = regrowth.box.appendChild(h("div", "picks"));
   const steady = pills(steadyRow, STEADY, (i) => (ownsRung(game.s, i) ? game.pickRegrowth(i) : game.buySteady()));
   const steadyBack = steadyRow.appendChild(refundButton(() => game.refundAbility("steady")));
@@ -161,7 +161,7 @@ export function abilities(game: Game, root: HTMLElement, demos: DemoDeck): (s: S
     return { spec, i, idx, group, b, back, priced: `${spec.label}<small>${laurelCost(spec.cost)}</small>` };
   });
 
-  const gift = section(root, "Start counter");
+  const gift = section(root, "Start counter", undefined, "A duel starts at the current base plus the selected bonus. A size limit can change that base.");
   const giftRow = gift.box.appendChild(h("div", "picks"));
   const gifts = pills(giftRow, GIFT, (i) => (i <= game.s.arena.gift ? game.pickGift(i) : game.buyGift()));
   const giftBack = giftRow.appendChild(refundButton(() => game.refundAbility("gift")));
@@ -170,13 +170,14 @@ export function abilities(game: Game, root: HTMLElement, demos: DemoDeck): (s: S
     else game.pickGiftMode(activeGiftMode(game.s) === "brood" ? "rage" : "brood");
   });
   const broodBack = refundButton(() => game.refundAbility("brood"));
+  broodSw.title = "Each point of the selected bonus adds one root head. The starting counter stays at the duel base before other rules apply.";
   broodBack.title = refundTitle(BROOD.name, BROOD.cost);
   const broodPlay = demos.button(BROOD.name, BROOD.lesson, plain, BROOD.text);
   const broodRow = put(h("div", "row stack"), put(h("div", "grow"), put(h("div", "stack-head"), h("span", "name", BROOD.name)), noteOf(BROOD.text)), broodPlay, broodBack, broodSw);
   gift.box.append(broodRow);
   const broodPriced = laurelCost(BROOD.cost);
 
-  const aspectBox = section(root, "Modifier");
+  const aspectBox = section(root, "Modifier (one active)", undefined, "Selecting a modifier turns the previous modifier off.");
   const aspects = ASPECTS.map((spec, i) => {
     const sw = toggle(() => game.useAspect(i));
     const back = refundButton(() => game.refundAbility("aspect", i));

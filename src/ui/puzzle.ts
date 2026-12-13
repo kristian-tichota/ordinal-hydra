@@ -10,11 +10,15 @@ import { setPicked } from "./kit";
 
 /** Names a tool, with the uses left when the puzzle gives more than one. */
 const toolHtml = (name: string, left: number, uses = 0): string => (uses > 1 ? `${name} <b>${left} left</b>` : name);
-const TOOL_HINT = {
-  brand: "No regrowth: a head on a root neck falls without regrowing; counter ±1",
-  drain: "Label −1: lowers a label by one without regrowing",
-  note: "Bank: counter drops to 1; the rest is banked",
-  freeze: "Freeze: counter stays fixed for the rest of the attempt",
+export const TOOL_HINT = {
+  brand: "No regrowth removes a plain head on a root neck without making copies. The counter changes as if a root head fell.",
+  drain: "Label −1 lowers a label on a head or knot by one without regrowth.",
+  note: "Bank sets the counter to 1 and adds the difference to the final score. Banked points do not affect regrowth.",
+  freeze: "Freeze keeps the counter fixed for the rest of the attempt. Each root head cut adds 1 to the bank.",
+  contest: "Contest turns alternate. Opponent actions do not use the cut budget.",
+  portal: "While both portal ends remain, copies that would grow at the entrance grow at the exit.",
+  dual: "Both hydras share the counter. A root head adds 1 on the + side or subtracts 1 on the − side, down to 0.",
+  shape: "Match the target branches, heads and labels exactly. Root heads stay until cut.",
 } as const;
 
 const SIL_BUF = new TreeBuf();

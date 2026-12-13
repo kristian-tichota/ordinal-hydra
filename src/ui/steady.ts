@@ -8,6 +8,7 @@ import { RESET } from "../game/tree";
 import { log10Of } from "../math/magnitude";
 import { setClass, setTitle } from "./dom";
 import { RESET_NAME } from "./format";
+import { hasLiveTip } from "./popover";
 
 /** Resets per real second from which automation counts as a fast loop. */
 const LOOP_RESETS = 2;
@@ -311,7 +312,9 @@ export function markResets(depth: LoopDepth, s: State): void {
     m.shown = shown;
     setClass(m.nodes[0], "loop-reset", shown > 0);
     const reason = shown === 0 ? "" : `Each ${RESET_NAME[shown]} resets this`;
+    m.nodes[0].dataset["reset"] = reason;
     for (let i = 0; i < m.nodes.length; i++) {
+      if (hasLiveTip(m.nodes[i])) continue;
       const base = m.titles[i];
       const title = base && reason ? `${base} · ${reason}` : base || reason;
       if (title) setTitle(m.nodes[i], title);

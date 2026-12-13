@@ -28,12 +28,12 @@ export function darkManifoldEffect(s: State): number {
   return k.value;
 }
 
-function dynamicPower(s: State): number {
+export function dynamicPower(s: State): number {
   return has(s, 13) && oddChallenge(s) ? 2 : 1;
 }
 
-export function manifoldEffect(s: State): number {
-  const power = hasFunction(s, 62) ? 2 : INCREMENTY.manifoldPower;
+export function manifoldEffect(s: State, powered = hasFunction(s, 62)): number {
+  const power = powered ? 2 : INCREMENTY.manifoldPower;
   return Math.pow(Math.max(1, s.manifolds + 1 - s.sing.m), power) * (s.iups[3] ? 3 : 1) * (s.iups[4] ? 1.26 : 1);
 }
 
@@ -42,14 +42,11 @@ export function dynamicSpeed(s: State): number {
   return treeDynamicSpeed(s) * (s.iups[6] ? INCREMENTY.dynamicSpeedup * (hasFunction(s, 32) ? INCREMENTY.dynamicSpeedup : 1) : 1);
 }
 
-/** Returns the shown Dynamic Factor's rise per game second, or NaN while it is squared. */
 export function dynamicRise(s: State): number {
-  return dynamicPower(s) === 1 ? 1000 * CORE.dynamicPerMs * dynamicSpeed(s) * manifoldEffect(s) : NaN;
+  return 1000 * CORE.dynamicPerMs * dynamicSpeed(s) * manifoldEffect(s);
 }
 
-/** Returns the Dynamic Factor's drop per game second in Challenges 6 and 7, NaN while squared, else 0. */
 export function dynamicDrain(s: State): number {
-  if (dynamicPower(s) !== 1) return inChal(s, 6) ? NaN : 0;
   return inChal(s, 6) ? (1000 * CORE.dynamicDrainPerMs) / (has(s, 14) ? CORE.dynamicDrainSlow : 1) : 0;
 }
 

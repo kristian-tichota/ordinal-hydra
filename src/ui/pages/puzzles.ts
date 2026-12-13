@@ -5,8 +5,8 @@ import type { Game } from "../contract";
 import { button, h, put, replay, setClass, setHtml, setOff, setShown, setText } from "../dom";
 import { ICON, emblemSvg, roman } from "../format";
 import { texHtml } from "../tex";
-import { section, setPicked } from "../kit";
-import { hydraSvg, silhouetteHtml } from "../puzzle";
+import { liveTip, section, setPicked } from "../kit";
+import { TOOL_HINT, hydraSvg, silhouetteHtml } from "../puzzle";
 import { type Page, TAB, type Tabs } from "../tabs";
 
 const COLS = 1 + Math.max(...PUZZLES.map((p) => p.at[0]));
@@ -21,6 +21,11 @@ const midX = (spec: PuzzleSpec): number => (spec.at[0] + 0.5) * UNIT;
 const midY = (spec: PuzzleSpec): number => (spec.at[1] + 0.5) * UNIT;
 /** Draws a tool glyph once per use. */
 const usesHtml = (glyph: EmblemId, n: number): string => emblemSvg(glyph, "g").repeat(n);
+
+function previewTip(spec: PuzzleSpec): string {
+  const start = `The counter starts at ${spec.n0}. Deeper cuts regrow as many copies as the current counter. Each cut or tool use costs one of ${spec.cuts} actions.`;
+  return [start, isDual(spec) ? TOOL_HINT.dual : "", spec.goal === "shape" ? TOOL_HINT.shape : ""].filter(Boolean).join("\n");
+}
 
 function badgesHtml(spec: PuzzleSpec): string {
   const parts: string[] = [];
@@ -46,15 +51,15 @@ function pictureHtml(spec: PuzzleSpec): string {
 function cardTagsHtml(spec: PuzzleSpec): string {
   const tags: string[] = [];
   const tag = (cls: string, title: string, html: string): void => void tags.push(`<span class="tag ${cls}" title="${title}">${html}</span>`);
-  if (spec.byCuts) tag("strong-tag", "Goal", `≤ <b>${spec.cuts}</b> cuts`);
-  else if (spec.goal !== "shape") tag("strong-tag", "Goal", `${GOAL_SIGN[spec.goal]} <b>${spec.count}</b>`);
-  if (hasPortal(spec)) tag("act-tag", "Portal", ICON.portal);
-  if (spec.kind === "contest") tag("foe-tag", "Contest", emblemSvg("contest", "g"));
-  if (spec.brand) tag("foe-tag", "No regrowth", usesHtml("rootNeck", spec.brand));
-  if (spec.drain) tag("rose-tag", "Label −1", usesHtml("label", spec.drain));
-  if (spec.note) tag("foe-tag", "Bank", usesHtml("drop", spec.note));
-  if (spec.freeze) tag("act-tag", "Freeze", usesHtml("freeze", spec.freeze));
-  tag("", "Pieces", `${ICON.lemmas}+${lemmasOf(spec)}`);
+  if (spec.byCuts) tag("strong-tag", "Clear the hydra within the cut limit.", `≤ <b>${spec.cuts}</b> cuts`);
+  else if (spec.goal !== "shape") tag("strong-tag", "The final score is the counter plus banked points and remaining root heads on the + side.", `Score ${GOAL_SIGN[spec.goal]} <b>${spec.count}</b>`);
+  if (hasPortal(spec)) tag("act-tag", TOOL_HINT.portal, ICON.portal);
+  if (spec.kind === "contest") tag("foe-tag", TOOL_HINT.contest, emblemSvg("contest", "g"));
+  if (spec.brand) tag("foe-tag", TOOL_HINT.brand, usesHtml("rootNeck", spec.brand));
+  if (spec.drain) tag("rose-tag", TOOL_HINT.drain, usesHtml("label", spec.drain));
+  if (spec.note) tag("foe-tag", TOOL_HINT.note, usesHtml("drop", spec.note));
+  if (spec.freeze) tag("act-tag", TOOL_HINT.freeze, usesHtml("freeze", spec.freeze));
+  tag("", "The first solution awards these Pieces for the Tree.", `${ICON.lemmas}+${lemmasOf(spec)}`);
   return tags.join("");
 }
 
@@ -72,16 +77,16 @@ interface MapEdge {
 }
 
 /** Legend entries in the order of legendFlags: an icon and a label each. */
-const LEGEND: readonly [string, string][] = [
-  [`<i class="badge-dot">${emblemSvg("contest", "g")}</i>`, "Contest"],
-  [`<i class="badge-dot">${emblemSvg("rootNeck", "g")}</i>`, "No regrowth"],
-  [`<i class="badge-dot">${emblemSvg("drop", "g")}</i>`, "Bank"],
-  [`<i class="badge-dot rose">${emblemSvg("label", "g")}</i>`, "Label −1"],
-  [`<i class="badge-dot act">${emblemSvg("freeze", "g")}</i>`, "Freeze"],
-  [`<i class="badge-dot act">${ICON.portal}</i>`, "Portal"],
-  [`<i class="badge-dot ink">${ICON.dual}</i>`, "Two hydras"],
-  [`<i class="shape-dot">${ICON.shape}</i>`, "Target"],
-  [`<i class="psi-dot"></i>`, texHtml("ψ")],
+const LEGEND: readonly [string, string, string][] = [
+  [`<i class="badge-dot">${emblemSvg("contest", "g")}</i>`, "Contest", TOOL_HINT.contest],
+  [`<i class="badge-dot">${emblemSvg("rootNeck", "g")}</i>`, "No regrowth", TOOL_HINT.brand],
+  [`<i class="badge-dot">${emblemSvg("drop", "g")}</i>`, "Bank", TOOL_HINT.note],
+  [`<i class="badge-dot rose">${emblemSvg("label", "g")}</i>`, "Label −1", TOOL_HINT.drain],
+  [`<i class="badge-dot act">${emblemSvg("freeze", "g")}</i>`, "Freeze", TOOL_HINT.freeze],
+  [`<i class="badge-dot act">${ICON.portal}</i>`, "Portal", TOOL_HINT.portal],
+  [`<i class="badge-dot ink">${ICON.dual}</i>`, "Two hydras", TOOL_HINT.dual],
+  [`<i class="shape-dot">${ICON.shape}</i>`, "Target shape", TOOL_HINT.shape],
+  [`<i class="psi-dot"></i>`, texHtml("ψ"), "These puzzles unlock at the ψ scale or later."],
 ];
 
 /** Returns, in LEGEND order, whether any shown puzzle has each mechanic. */
@@ -115,6 +120,11 @@ function mapNodes(game: Game, map: HTMLElement, enter: (spec: PuzzleSpec, b: HTM
     b.setAttribute("aria-label", name);
     b.setAttribute("aria-pressed", "false");
     b.dataset["mood"] = "fight";
+    liveTip(b, (s) => {
+      if (puzzleOpen(s, spec)) return previewTip(spec);
+      const missing = spec.after.filter((id) => !s.puzzles.includes(id)).map((id) => roman(PUZZLES.findIndex((p) => p.id === id) + 1));
+      return `Solve ${missing.join(" and ")} first.`;
+    });
     b.addEventListener("pointerenter", () => enter(spec, b));
     b.addEventListener("pointerleave", () => leave(spec));
     b.addEventListener("focus", () => enter(spec, b));
@@ -151,7 +161,7 @@ export function puzzlesPage(game: Game, tabs: Tabs): Page {
   }, "small primary");
   put(side, statusMark, playBtn);
 
-  const head = section(root, "Puzzles");
+  const head = section(root, "Puzzles solved", undefined, "The total counts visible puzzles. Each puzzle requires all connected puzzles to its left.");
   const bar = head.box.appendChild(h("div", "bar puzzle-bar"));
   const fill = bar.appendChild(h("i"));
   const board = head.box.appendChild(h("div", "puzzle-board"));
@@ -180,8 +190,9 @@ export function puzzlesPage(game: Game, tabs: Tabs): Page {
   const byId = new Map(nodes.map((n) => [n.spec.id, n]));
   const edges = mapEdges(lines, nodes, byId);
   const legend = head.box.appendChild(h("div", "puzzle-legend"));
-  const legendItems = LEGEND.map(([iconHtml, label]) => {
+  const legendItems = LEGEND.map(([iconHtml, label, tip]) => {
     const item = h("span", "leg-item");
+    item.title = tip;
     item.innerHTML = `${iconHtml}<span>${label}</span>`;
     return legend.appendChild(item);
   });
@@ -225,6 +236,7 @@ export function puzzlesPage(game: Game, tabs: Tabs): Page {
     setClass(now.el, "active", isActive);
     setClass(now.el, "psi", preview.gate.psi === true);
     if (changed) {
+      pic.title = previewTip(preview);
       setHtml(pic, pictureHtml(preview));
       setHtml(tags, cardTagsHtml(preview));
     }

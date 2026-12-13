@@ -1,12 +1,12 @@
 import { LEAVES, ROOT, ROUTE, ROUTES, TAB_GLYPHS, TOP, TREE, TREE_GLYPHS } from "../../config";
-import { belowPeak, holds, inductionCount, peakOf, riseShare, routeClocks } from "../../game/rules";
+import { belowPeak, holds, inVerse, inductionCount, leafCount, peakOf, riseShare, rootClock, routeClocks } from "../../game/rules";
 import type { State } from "../../game/state";
 import { RESET, type Reset, apples, canPlace, canRaiseRoot, leafPrice, leafTax, lemmas, needs, pickPreview, pickReset, rootPrice, supported } from "../../game/tree";
 import { type Confirm, type Guarded, RUN_RESET } from "../confirm";
 import type { Box, Game } from "../contract";
 import { button, h, put, setClass, setHtml, setHtmlOf, setOff, setShown, setText, setTextOf } from "../dom";
 import { type Amount, ICON, RESET_NAME, appleCost, challengeName, duration, fmt, glyphSvg, prose, shortHtml, times } from "../format";
-import { type View, faint, line, section } from "../kit";
+import { type View, faint, line, liveTip, section } from "../kit";
 import type { Page } from "../tabs";
 import type { Warning } from "../warning";
 
@@ -15,13 +15,13 @@ const SVG = "http://www.w3.org/2000/svg";
 const PRICE_KEY = 1000;
 const LABEL_ROOM = 58;
 const TIP_GAP = 14;
-const TIP_W = 250;
 const OPENS = ["Opens with a leaf in the layer below", "Opens with the leaf beside it", "Opens with both leaves below"];
 const RESET_TEXT: Record<Reset, string> = { [RESET.shift]: "the ordinal, OP, and autoclickers", [RESET.boost]: RUN_RESET, [RESET.collapse]: "everything a Collapse resets", [RESET.verse]: "the Incrementyverse ordinal" };
 const SHAPE = ["tapple", "tlemma"];
 
 const clockText = (centi: number): string => times(centi / 100, 2);
 const rootText = (n: number): string => `${n} / ${ROOT.apples.length}`;
+const rootTip = (s: State): string => `${ROOT.text}. The current multiplier is ×${rootClock(s)}. Root levels are permanent.`;
 
 /** Renders a price in Trophies and Pieces, leaving out a zero part. */
 function priceHtml(key: number): string {
@@ -49,6 +49,7 @@ interface Edge {
 function rootRow(game: Game, parent: HTMLElement): View {
   const more = button("", () => game.raiseRoot());
   const row = line(parent, ROOT.name, more);
+  liveTip(row.el, rootTip);
   const level = row.value;
   return {
     root: row.el,
@@ -66,7 +67,8 @@ function rootRow(game: Game, parent: HTMLElement): View {
 function routeState(s: State, r: number): string {
   if (s.tree.held[r] === 0) return "";
   if (r === ROUTE.recurrence) {
-    if (!belowPeak(s)) return "At the peak";
+    if (inVerse(s)) return "Peaks ignored in the Incrementyverse";
+    if (!belowPeak(s)) return "At or above both peaks";
     const shifts = s.boostUnlocked && s.shifts < peakOf(s, 0);
     return shifts ? `Below the peak: ${s.shifts} / ${peakOf(s, 0)} Factor Shifts` : `Below the peak: ${shortHtml(s.boosts)} / ${shortHtml(peakOf(s, 1))} Factor Boosts`;
   }
@@ -87,7 +89,21 @@ function taxHtml(s: State, r: number, k: number): string {
   return parts.length ? ` · ${parts.join(" · ")}` : "";
 }
 
-/** Fills the hover card of leaf k of route r: effect, and price or the reset its removal causes. */
+function leafEffect(s: State, r: number, k: number): string {
+  const text = ROUTES[r].leaves[k].text;
+  if (r === ROUTE.dilation && k === TOP) {
+    const n = leafCount(s.tree.held[r] | (1 << k));
+    return `${text} At ${n} ${n === 1 ? "leaf" : "leaves"}, $${TREE.dilation.perLeaf}^{${n}}$ gives ${times(TREE.dilation.perLeaf ** n, 3)}.`;
+  }
+  if (r === ROUTE.induction && k === 3) {
+    const rate = holds(s, r, 4) ? TREE.induction.high : TREE.induction.rate;
+    const n = inductionCount(s);
+    const factor = 1 + rate / 100;
+    return `${text} For ${n} achievements, $${factor}^{${n}}$ gives ${times(factor ** n, 3)}.`;
+  }
+  return text;
+}
+
 function tipHtml(s: State, r: number, k: number): string {
   let status: string;
   if (holds(s, r, k)) status = `Removing: ${RESET_NAME[pickReset(s, r, k)]} reset`;
@@ -97,7 +113,8 @@ function tipHtml(s: State, r: number, k: number): string {
     if (!supported(r, s.tree.held[r], k)) status += `<br>${OPENS[needs(r, k).length]}`;
     else if (!canPlace(s, r, k)) status += " · not enough";
   }
-  return `<div class="tip-effect">${prose(ROUTES[r].leaves[k].text)}</div><div class="tip-status">${status}</div>`;
+  const speed = k === 2 ? "" : `${ROUTES[r].name} ${times(routeClocks(s)[r], 4)}<br>`;
+  return `<div class="tip-effect">${prose(leafEffect(s, r, k))}</div><div class="tip-status">${speed}${status}</div>`;
 }
 
 const sum = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0);
@@ -170,7 +187,8 @@ function treeShell(): { stage: HTMLElement; svg: SVGSVGElement; labels: { el: HT
     put(el, h("b", "", spec.name), factor);
     return { el, factor };
   });
-  const tip = stage.appendChild(h("div", "card tree-tip"));
+  const tip = document.body.appendChild(h("div", "card tree-tip"));
+  tip.style.margin = "0";
   tip.hidden = true;
   return { stage, svg, labels, tip };
 }
@@ -180,7 +198,7 @@ function rootButton(game: Game, stage: HTMLElement): { rootNode: HTMLButtonEleme
   const rootNode = stage.appendChild(button("", () => game.raiseRoot(), "tnode troot"));
   rootNode.innerHTML = `${glyphSvg(TAB_GLYPHS.tree, "g")}<small class="tnode-price"></small>`;
   rootNode.setAttribute("aria-label", ROOT.name);
-  rootNode.title = `${ROOT.name}: ${ROOT.text}`;
+  liveTip(rootNode, rootTip);
   return { rootNode, rootLevel: rootNode.querySelector("small")! };
 }
 
@@ -289,6 +307,7 @@ export function treePage(game: Game, confirm: Confirm, warn: Warning, viewport: 
     if (key === laid) return;
     laid = key;
     Object.assign(stage.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` });
+    tip.style.maxWidth = `${Math.max(0, box.w - 16)}px`;
     svg.setAttribute("viewBox", `0 0 ${box.w} ${box.h}`);
     const size = Math.max(32, Math.min(50, box.w / 19, box.h / 12));
     stage.style.setProperty("--node", `${size}px`);
@@ -330,13 +349,17 @@ export function treePage(game: Game, confirm: Confirm, warn: Warning, viewport: 
     if (!hovered) return;
     setHtml(tip, tipHtml(game.s, hovered.r, hovered.k));
     tip.hidden = false;
+    const box = stage.getBoundingClientRect();
     const reach = TIP_GAP + hovered.guard.el.offsetWidth / 2;
+    const width = tip.offsetWidth;
+    const height = tip.offsetHeight;
     const leftward = hovered.k !== TOP && hovered.k % 2 === 0;
-    let left = leftward ? hovered.x - reach - TIP_W : hovered.x + reach;
+    let left = leftward ? hovered.x - reach - width : hovered.x + reach;
     if (left < 8) left = hovered.x + reach;
-    if (left + TIP_W > stage.clientWidth - 8) left = hovered.x - reach - TIP_W;
-    tip.style.left = `${Math.max(8, left)}px`;
-    tip.style.top = `${Math.max(8, Math.min(stage.clientHeight - tip.offsetHeight - 8, hovered.y - 30))}px`;
+    if (left + width > box.width - 8) left = hovered.x - reach - width;
+    const top = Math.max(8, Math.min(box.height - height - 8, hovered.y - 30));
+    tip.style.left = `${box.left + Math.max(8, left)}px`;
+    tip.style.top = `${Math.max(8, Math.min(box.top + top, window.innerHeight - height - 8))}px`;
   };
 
   return {

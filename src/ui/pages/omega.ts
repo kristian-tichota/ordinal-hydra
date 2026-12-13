@@ -1,14 +1,14 @@
 import type Decimal from "break_eternity.js";
 import { OMEGA, OMEGA_CHALLENGES } from "../../config";
 import { canEnterOmega, omegaOpen, omegaUnlocked } from "../../game/omega";
-import { omegaComp, omegaReward, omegaSum } from "../../game/rules";
+import { milestoneBoosters, omegaComp, omegaReward, omegaSum } from "../../game/rules";
 import type { State } from "../../game/state";
 import { log10Of } from "../../math/magnitude";
 import type { Confirm } from "../confirm";
 import type { Game } from "../contract";
 import { bindHtml, button, h, setClass, setHtmlOf, setOff, setShown, setText } from "../dom";
-import { ICON, challengeSvg, incrementyCost, omegaChallengeSvg, shortHtml, times } from "../format";
-import { type View, challengeRow, faint, line, setPicked, setToggle, toggle } from "../kit";
+import { ICON, challengeSvg, incrementyCost, omegaChallengeSvg, shortHtml, shortText, times } from "../format";
+import { type View, challengeRow, faint, line, liveTip, setPicked, setToggle, toggle } from "../kit";
 
 const SECOND_SET = 4;
 const DECIMALS = 6;
@@ -19,6 +19,13 @@ const REWARD_HTML: readonly ((x: number) => string)[] = [(x) => `${ICON.check}${
 const totalHtml = (sum: number): string => `<b>${sum.toFixed(2)}</b>${sum > 1 ? '<span class="faint"> × OP and milestone Boosters</span>' : ""}`;
 const omegaName = (n: number): string => `Omega Challenge ${n}`;
 const omegaIdHtml = (n: number): string => `${omegaChallengeSvg(n)}${n}`;
+const ENTRY_HINT = "Entry refunds all Functions and disables the Singularity boost multiplier. The Incrementy Doubler resets on entry and returns on exit.";
+const COMPLETIONS_HINT = "n = log(best Incrementy) / log(goal). Below the goal, n = 0.";
+
+function totalHint(s: State): string {
+  const factor = Math.max(1, omegaSum(s));
+  return `OP gain and milestone Boosters multiply by max(1, total completions), now ×${factor.toFixed(DECIMALS)}.\nRound the product of this multiplier and the number of Sluggish and Baseless Milestones to get ${shortText(milestoneBoosters(s))} Boosters.`;
+}
 
 interface Picker {
   root: HTMLElement;
@@ -61,11 +68,13 @@ function pairPicker(): Picker {
 export function omegaView(game: Game, confirm: Confirm): View {
   const root = h("div");
   const total = line(root, "Completions");
+  liveTip(total.el, totalHint);
   const collapseFirst = toggle(() => game.toggle("collapseFirst"));
-  line(root, "Collapse first", collapseFirst);
-  const list = root.appendChild(h("div", "chal-list"));
+  line(root, "Collapse first", collapseFirst).el.title = "If a Collapse is available, collect its Cardinals before the Omega Challenge resets the run.";
+  const list = root.appendChild(h("div", "chal-list omega-list"));
   const secondSet = faint(line(root, "Omega Challenges 4–6"));
   bindHtml(secondSet.value, () => `≥ ${shortHtml(OMEGA.secondSetFbps)} Factor Boosts/s`);
+  liveTip(secondSet.el, (s) => `The best rate so far is ${shortText(s.collapse.bestFbps)} Factor Boosts/s.`);
 
   const rows = OMEGA_CHALLENGES.map((spec, i) => {
     const n = i + 1;
@@ -75,10 +84,16 @@ export function omegaView(game: Game, confirm: Confirm): View {
       name: omegaName(n),
       act: () => (game.s.omega.active === n ? game.exitOmega() : game.enterOmega(n, [...chosen].sort((x, y) => x - y))),
       enabled: (s) => s.omega.active === n || canEnterOmega(s, n, chosen),
+      hint: ENTRY_HINT,
       resets: "everything a Collapse resets, and all Factor Boosts",
     });
-    const c = challengeRow(list, omegaIdHtml(n), spec.rule, spec.reward, go, `${spec.formula}. n is its completions.`);
-    if (picker) c.el.append(picker.root);
+    const c = challengeRow(list, omegaIdHtml(n), spec.rule, spec.reward, go);
+    liveTip(c.value.parentElement!, (s) => `${spec.formula}\n${COMPLETIONS_HINT} Current n = ${omegaComp(s, n).toFixed(DECIMALS)}.`);
+    c.done.title = COMPLETIONS_HINT;
+    if (picker) {
+      picker.root.title = "Pick two Challenges. Booster upgrades remain available. Neither Challenge can be completed directly.";
+      c.el.append(picker.root);
+    }
     const target = incrementyCost(OMEGA.goals[i]);
     const goalHtml = (best: Decimal): string => (log10Of(best) >= 0 ? `<span class="faint">best ${ICON.incrementy}${shortHtml(best)}</span>≥ ${target}` : `≥ ${target}`);
     return { n, c, picker, go, goalHtml, rewardHtml: REWARD_HTML[i] };

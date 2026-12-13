@@ -3,6 +3,8 @@ import { bindHtml, button, h, put, replay, setClass, setHtmlOf, setOff, setShown
 import type { Guarded } from "./confirm";
 import { type Amount, challengeProse, fmt, prose } from "./format";
 
+export { liveTip } from "./popover";
+
 /** A block of interface that refreshes from the state. */
 export interface View {
   readonly root: HTMLElement;
@@ -89,9 +91,10 @@ export interface ChallengeRow {
   done: HTMLElement;
   value: HTMLElement;
   goal: HTMLElement;
+  rules: HTMLElement;
 }
 
-const rulesHtml = (rule: string): string => rule.split(" · ").map((r) => `<span>${challengeProse(r)}</span>`).join(" ");
+export const rulesHtml = (rule: string): string => rule.split(" · ").map((r) => `<span>${challengeProse(r)}</span>`).join(" ");
 
 /** Appends a Challenge row: glyph, completions, reward, goal, and entry over the rules. */
 export function challengeRow(parent: HTMLElement, idHtml: string, rule: string, reward: string, entry: Guarded, hint = ""): ChallengeRow {
@@ -106,9 +109,10 @@ export function challengeRow(parent: HTMLElement, idHtml: string, rule: string, 
   const goal = h("span", "chal-goal");
   entry.el.dataset["mood"] = "fight";
   put(el, id, done, gain, goal, entry.el);
-  if (reward) bindHtml(el.appendChild(h("div", "chal-rules")), () => rulesHtml(rule));
+  const rules = reward ? el.appendChild(h("div", "chal-rules")) : gain;
+  if (reward) bindHtml(rules, () => rulesHtml(rule));
   parent.append(el);
-  return { el, done, value, goal };
+  return { el, done, value, goal, rules };
 }
 
 /** Appends a grid of equal columns for upgrade buttons. */

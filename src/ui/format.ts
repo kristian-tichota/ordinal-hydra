@@ -90,8 +90,14 @@ export function shortHtml(x: Amount): string {
 const SUPER = "⁰¹²³⁴⁵⁶⁷⁸⁹";
 const superscript = (digits: string): string => [...digits].map((c) => (c >= "0" && c <= "9" ? SUPER[Number(c)] : c === "-" ? "⁻" : c)).join("");
 
-/** Formats a number like shortHtml as plain text for hover titles, with superscript exponents. */
-export const shortText = (x: Amount): string => shortHtml(x).replace(/<sup>([^<]*)<\/sup>/g, (_, e: string) => superscript(e)).replace(/<[^>]+>/g, "");
+export function shortText(x: Amount): string {
+  if (typeof x === "number" && x !== 0 && Math.abs(x) < 1) {
+    return Math.abs(x) < 0.01 ? x.toExponential(2) : String(Number(x.toPrecision(4)));
+  }
+  const html = shortHtml(x);
+  if (html.includes("<sup>10<sup>")) return html.replace(/<sup>/g, "^(").replace(/<\/sup>/g, ")");
+  return html.replace(/<sup>(-?\d+)<\/sup>/g, (_, e: string) => superscript(e));
+}
 
 const PSI_BASE = 3;
 const ORDINAL_TERMS = 3;
@@ -205,7 +211,7 @@ export const powerHtml = (exponent: number): string => `10<sup>${fmt(exponent)}<
 
 const EXACT_DECREMENTY = 6;
 
-export const DECREMENTY_HINT = "Gained in Challenge 8. Divides Tier 1 there. Its growth scales with pending OP^0.2, before OP multipliers.";
+export const DECREMENTY_HINT = `In Challenge 8, decrementy divides Tier 1 speed. Base growth of log₁₀(decrementy) per second = ${shortText(CORE.decrementyPerMs * 1000)} × (pending OP before multipliers)^0.2. Dark Upgrade 2 and Functions 22, 32 and 42 modify this rate.`;
 /** Formats decrementy from its base-10 exponent: exact below a million, else a power of ten. */
 export const decrementyText = (exponent: number): string => (exponent < EXACT_DECREMENTY ? fmt(10 ** exponent) : powerHtml(exponent));
 /** Formats decrementy's growth from its exponent's rise per second, as a factor per second. */

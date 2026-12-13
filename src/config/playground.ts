@@ -49,7 +49,7 @@ export interface ToySpec {
 
 export const TOYS: readonly ToySpec[] = [
   { id: "ball", name: "Ball", feat: "Solve a puzzle" },
-  { id: "bubbles", name: "Bubbles", feat: "Solve every puzzle with tools" },
+  { id: "bubbles", name: "Bubbles", feat: "Solve all score puzzles with tools" },
   { id: "hoop", name: "Hoop", feat: "Solve every contest" },
   { id: "kite", name: "Kite", feat: "Reach every Arena goal" },
   { id: "top", name: "Top", feat: "Collapse once" },

@@ -82,19 +82,28 @@ export function automationFactor(s: State): OmegaNum {
   return s.verse.incrementy.max(1e10).log10().log10().sqrt();
 }
 
-/** Returns the uncapped Incrementy multiplier, which drives the Incrementyverse ordinal. */
-export function verseMult(s: State): OmegaNum {
-  const v = s.verse;
-  const base = hasFunction(s, 102) ? multiplierFactor(s).mul(VERSE.multBase) : MULT_BASE;
-  return v.incrementy.add(10).log10().pow(POWER_STEP.pow(v.iups[0])).mul(base.pow(v.iups[2])).mul(VERSE.multBase);
+export function verseIupBase(s: State, i: number): OmegaNum {
+  if (i === 0) return POWER_STEP;
+  if (i === 1) return hasFunction(s, 101) ? doublerFactor(s).mul(VERSE.doubleBase) : DOUBLE_BASE;
+  return hasFunction(s, 102) ? multiplierFactor(s).mul(VERSE.multBase) : MULT_BASE;
 }
 
-/** Returns Incrementy gained per second. */
+export function verseIupEffect(s: State, i: number): OmegaNum {
+  return verseIupBase(s, i).pow(s.verse.iups[i]);
+}
+
+export function verseUpgradeMult(count: number): OmegaNum {
+  return UPGRADE_MULT.pow(count);
+}
+
+export function verseMult(s: State): OmegaNum {
+  return s.verse.incrementy.add(10).log10().pow(verseIupEffect(s, 0)).mul(verseIupEffect(s, 2)).mul(VERSE.multBase);
+}
+
 export function verseRate(s: State): OmegaNum {
   const v = s.verse;
-  const doubler = hasFunction(s, 101) ? doublerFactor(s).mul(VERSE.doubleBase) : DOUBLE_BASE;
-  const rate = v.ord.mul(doubler.pow(v.iups[1]));
-  return hasVerseUpgrade(s, 1) ? rate.mul(UPGRADE_MULT.pow(v.ups.length)) : rate;
+  const rate = v.ord.mul(verseIupEffect(s, 1));
+  return hasVerseUpgrade(s, 1) ? rate.mul(verseUpgradeMult(v.ups.length)) : rate;
 }
 
 export function orbCount(shifts: number): number {
@@ -105,15 +114,22 @@ export function orbEffect(s: State): number {
   return 1 - Math.exp(-s.verse.orbExp);
 }
 
-export function orbMult(s: State): number {
-  return Math.pow(VERSE.orbBase + VERSE.orbStep * s.verse.feups[2], orbCount(s.verse.shifts) * orbEffect(s));
+export function fractalUpgradeEffect(s: State, i: number): number {
+  const n = s.verse.feups[i];
+  if (i === 0) return Math.pow(2, n);
+  if (i === 1) return 1 + VERSE.orbGrowth * n;
+  if (i === 2) return VERSE.orbBase + VERSE.orbStep * n;
+  return n;
 }
 
-/** Returns how fast Energy Orb effectiveness grows, after the penalties of boosted targets. */
+export function orbMult(s: State): number {
+  return Math.pow(fractalUpgradeEffect(s, 2), orbCount(s.verse.shifts) * orbEffect(s));
+}
+
 export function orbSpeed(s: State): number {
   let penalty = 1;
   for (let i = 0; i < ORB_TARGETS.length; i++) if (s.verse.orbs[i]) penalty *= ORB_TARGETS[i].penalty;
-  return ((1 + VERSE.orbGrowth * s.verse.feups[1]) * (hasFunction(s, 132) ? VERSE.orbFunction : 1)) / penalty;
+  return (fractalUpgradeEffect(s, 1) * (hasFunction(s, 132) ? VERSE.orbFunction : 1)) / penalty;
 }
 
 /** Returns the speed of every Incrementy upgrade autobuyer before Function 111. */
@@ -125,11 +141,14 @@ export function automationMult(s: State): OmegaNum {
   return hasVerseUpgrade(s, 3) ? a.mul(automationFactor(s)) : a;
 }
 
-/** Returns the upgrades per second autobuyer i buys, or zero while locked or off. */
+export function doublerSpeedFactor(s: State, squared = hasFunction(s, 112)): OmegaNum {
+  return verseFunctions(s).mul(VERSE.unspentSpeed).add(1).pow(squared ? 2 : 1);
+}
+
 export function autoSpeed(s: State, i: number, a = automationMult(s)): OmegaNum {
   if (!hasFunction(s, VERSE.autoFunctions[i]) || !s.verse.auto[i]) return HUGE_ZERO;
   if (i !== 1 || !hasFunction(s, 111)) return a;
-  return a.mul(verseFunctions(s).mul(VERSE.unspentSpeed).add(1).pow(hasFunction(s, 112) ? 2 : 1));
+  return a.mul(doublerSpeedFactor(s));
 }
 
 export function verseIupCost(s: State, i: number): OmegaNum {

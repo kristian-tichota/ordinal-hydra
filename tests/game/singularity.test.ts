@@ -1,8 +1,8 @@
 import Decimal from "break_eternity.js";
 import { describe, expect, it } from "vitest";
 import { factorBoost, markup } from "../../src/game/actions";
-import { boostCost, boostMult, darkManifoldEffect, functionCount, manifoldEffect, ordCap, rawDynamicCap, singLevel } from "../../src/game/rules";
-import { buyDark, buyFunction, canBuyFunction, canGetDarkManifolds, darkHeld, darkManifoldNeed, functionVisible, getDarkManifolds, lowerSingularity, raiseSingularity, singularityCost } from "../../src/game/singularity";
+import { boostCost, boostMult, darkManifoldEffect, functionCount, manifoldEffect, ordCap, rawDynamicCap, shiftCostAt, singLevel } from "../../src/game/rules";
+import { buyDark, buyFunction, canBuyFunction, canGetDarkManifolds, darkHeld, darkLevelCost, darkManifoldNeed, functionVisible, getDarkManifolds, lowerSingularity, omegaLevelCost, raiseSingularity, singularityCost } from "../../src/game/singularity";
 import { type State, fresh } from "../../src/game/state";
 import { tick } from "../../src/game/tick";
 import { BHO, addStored, realLog, storedOf } from "../../src/math/psi";
@@ -75,6 +75,28 @@ describe("singularity", () => {
     expect([s.sing.m, singLevel(s), manifoldEffect(s)]).toEqual([3, 4, 1]);
     expect(lowerSingularity(s) && lowerSingularity(s)).toBe(true);
     expect(manifoldEffect(s)).toBeCloseTo(Math.sqrt(3));
+  });
+
+  it("frees Manifolds down to level one without refunding purchased levels or Functions", () => {
+    const s = late();
+    s.sing.dm = 1;
+    s.sing.nw = 1;
+    s.sing.bought = [11];
+    const balance = functionCount(s);
+    expect([lowerSingularity(s), lowerSingularity(s), lowerSingularity(s)]).toEqual([true, true, false]);
+    expect([singLevel(s), s.manifolds - s.sing.m, functionCount(s)]).toEqual([1, 2, balance]);
+    expect([s.sing.dm, s.sing.nw, s.sing.bought]).toEqual([1, 1, [11]]);
+  });
+
+  it("previews Function effects before purchase", () => {
+    const s = late();
+    s.sing.nw = 2;
+    s.sing.dm = 1;
+    s.manifolds = 2;
+    const preview = [darkLevelCost(s, true), omegaLevelCost(s, true), manifoldEffect(s, true), boostMult(s, true), shiftCostAt(s, 3, true)];
+    expect(s.sing.bought).toEqual([]);
+    s.sing.bought = [21, 23, 62, 72, 73];
+    expect(preview).toEqual([singularityCost(s, "dm"), singularityCost(s, "nw"), manifoldEffect(s), boostMult(s), shiftCostAt(s, 3)]);
   });
 
   it("unlocks Singularity Functions at level 20", () => {

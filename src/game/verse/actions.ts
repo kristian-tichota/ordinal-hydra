@@ -73,9 +73,13 @@ export function buyVerseUpgrade(s: State, id: number): boolean {
   return true;
 }
 
+export function autoPaused(s: State): boolean {
+  return s.verse.incrementy.gte(AUTO_STOP);
+}
+
 function autobuy(s: State, ms: number): void {
   const v = s.verse;
-  if (v.incrementy.gte(AUTO_STOP)) return;
+  if (autoPaused(s)) return;
   const a = automationMult(s);
   for (let i = 0; i < v.acc.length; i++) {
     const speed = autoSpeed(s, i, a);

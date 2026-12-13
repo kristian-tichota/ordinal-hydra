@@ -2,11 +2,12 @@ import { PERKS, VERSE } from "../../config";
 import { earnedPerk } from "../../game/arena";
 import { has, hasFunction, inVerse, milestone, tier2Speed } from "../../game/rules";
 import type { State } from "../../game/state";
-import { autoSpeed } from "../../game/verse";
+import { autoPaused, autoSpeed, automationMult, doublerSpeedFactor } from "../../game/verse";
+import { OmegaNum } from "../../math/hyper";
 import type { Game } from "../contract";
 import { bindHtml, h, setHtmlOf, setShown, setTitle } from "../dom";
-import { prose, speedHtml } from "../format";
-import { type View, faint, line, section, setToggle, toggle } from "../kit";
+import { prose, shortText, speedHtml } from "../format";
+import { type View, faint, line, liveTip, section, setToggle, toggle } from "../kit";
 import { autoprestigersView } from "./autoprestigers";
 
 const TIER_3 = 12;
@@ -16,6 +17,8 @@ const TIER_2: readonly { key: "autoMax" | "autoMarkup"; name: string; upgrade: n
   { key: "autoMarkup", name: "Markup", upgrade: 3, hint: "Acts past ψ(Ω), outside Challenge 1", idle: "Acts past ψ(Ω), outside Challenge 1. Below it, acts when Tier 1 is ×0.01 or less, outside Challenge 8." },
 ];
 const VERSE_AUTOS = ["Power", "Doubler", "Multiplier"];
+const AUTO_LIMIT = new OmegaNum(VERSE.autoStop);
+const AUTO_PAY = new OmegaNum(VERSE.payBelow);
 const AUTO_PERKS = ["autoMarkup", "autoShift"] as const;
 
 /** An automation view that also counts its revealed rows. */
@@ -74,16 +77,27 @@ function verseRows(game: Game, root: HTMLElement): (s: State) => number {
   const autos = section(root, "Incrementy");
   const rows = VERSE_AUTOS.map((name, i) => {
     const sw = toggle(() => game.toggleVerseAuto(i));
-    return { sw, row: faint(line(autos.box, name, sw)) };
+    const row = faint(line(autos.box, name, sw));
+    liveTip(row.el, (s) => {
+      const bonus = i === 1 && hasFunction(s, 111) ? ` × ${shortText(doublerSpeedFactor(s))} from Function 111` : "";
+      return `Rate when active = 1 purchase/s × Function, Orb and Incrementyverse bonuses = ${shortText(automationMult(s))}/s${bonus}.\nPurchases require enough Incrementy for the next level. Autobuyers stop spending at ${shortText(AUTO_PAY)} Incrementy and pause at ${shortText(AUTO_LIMIT)}.`;
+    });
+    const rate = row.value.appendChild(h("span"));
+    const paused = row.value.appendChild(h("span", "", "Paused"));
+    return { sw, row, rate, paused };
   });
   return (s) => {
     let shown = 0;
+    const paused = inVerse(s) && autoPaused(s);
     for (let i = 0; i < rows.length; i++) {
       const on = inVerse(s) && hasFunction(s, VERSE.autoFunctions[i]);
       setShown(rows[i].row.el, on);
       if (!on) continue;
       shown++;
-      setHtmlOf(rows[i].row.value, autoSpeed(s, i), speedHtml);
+      const stopped = paused && s.verse.auto[i];
+      setShown(rows[i].paused, stopped);
+      setShown(rows[i].rate, !stopped);
+      if (!stopped) setHtmlOf(rows[i].rate, autoSpeed(s, i), speedHtml);
       setToggle(rows[i].sw, s.verse.auto[i]);
     }
     setShown(autos.box, shown > 0);

@@ -28,7 +28,7 @@ export function buyDark(s: State, i: number): boolean {
   return true;
 }
 
-function darkBase(s: State): number {
+export function darkBase(s: State): number {
   return hasFunction(s, 31) ? DARK.manifoldBaseReduced : DARK.manifoldBase;
 }
 
@@ -38,7 +38,7 @@ export function darkManifoldNeed(s: State): number {
 }
 
 /** Returns the Dark Manifolds Max Mode sets from the current decrementy. */
-function mostDarkManifolds(s: State): number {
+export function mostDarkManifolds(s: State): number {
   return Math.floor(s.decrementy / Math.log10(darkBase(s)));
 }
 
@@ -58,11 +58,17 @@ export function singularityUnlocked(s: State): boolean {
   return has(s, KEY_UPGRADES.singularity);
 }
 
-/** Returns the next level's cost: Dark Manifolds or Manifolds to hold, or ℵω to spend. */
+export function darkLevelCost(s: State, reduced = hasFunction(s, 23)): Decimal {
+  return new Decimal(SINGULARITY.darkCost * Math.pow(reduced ? SINGULARITY.darkBaseReduced : SINGULARITY.darkBase, s.sing.dm));
+}
+
+export function omegaLevelCost(s: State, reduced = hasFunction(s, 21)): Decimal {
+  return Decimal.pow(reduced ? SINGULARITY.omegaBaseReduced : SINGULARITY.omegaBase, s.sing.nw).mul(SINGULARITY.omegaCost);
+}
+
 export function singularityCost(s: State, lever: Lever): Decimal {
   if (lever === "m") return new Decimal(s.sing.m + 1);
-  if (lever === "dm") return new Decimal(SINGULARITY.darkCost * Math.pow(hasFunction(s, 23) ? SINGULARITY.darkBaseReduced : SINGULARITY.darkBase, s.sing.dm));
-  return Decimal.pow(hasFunction(s, 21) ? SINGULARITY.omegaBaseReduced : SINGULARITY.omegaBase, s.sing.nw).mul(SINGULARITY.omegaCost);
+  return lever === "dm" ? darkLevelCost(s) : omegaLevelCost(s);
 }
 
 /** Returns the Dark Manifolds not yet consumed by Singularity levels. */
@@ -107,7 +113,7 @@ export function functionVisible(s: State, id: number): boolean {
   return id === FIRST_FUNCTION || (verse && id === VERSE.firstFunction) || functionSpec(id).after.some((p) => hadFunction(s, p));
 }
 
-function freeFunction(s: State, id: number): boolean {
+export function freeFunction(s: State, id: number): boolean {
   return id === FIRST_FUNCTION || (id <= BASELESS.freeFunctionMax && baselessLevel(s) >= 3);
 }
 

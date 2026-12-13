@@ -51,10 +51,10 @@ export function factorCost(i: number, level: number): number {
   return level < 32 ? FACTOR_COSTS[i][level] : Infinity;
 }
 
-export function shiftCostAt(s: State, shifts: number): number {
+export function shiftCostAt(s: State, shifts: number, reduced = hasFunction(s, 73)): number {
   let cost = (s.omega.active === 4 ? OMEGA.fourthShiftCosts : CORE.shiftCosts)[shifts];
   cost = Math.pow(cost, omegaReward(s, 4));
-  if (shifts === 3 && hasFunction(s, 73)) cost = Math.pow(cost, SINGULARITY.fourthShiftRoot);
+  if (shifts === 3 && reduced) cost = Math.pow(cost, SINGULARITY.fourthShiftRoot);
   return Math.round(cost);
 }
 
@@ -130,6 +130,10 @@ export function challengeBulk(s: State): number {
 export function cardExponent(seconds: number): number {
   const lg = Math.min(Math.log10(Math.max(COLLAPSE.cardTimeMin, seconds)), COLLAPSE.cardTimeLog);
   return 0.5 + 0.8 * Math.pow(COLLAPSE.cardTimeLog - lg, 1.5);
+}
+
+export function firstCardinalGain(s: State): number {
+  return Math.floor(Math.sqrt(Math.max(s.boosts - COLLAPSE.cardOffset, COLLAPSE.firstCardMin)));
 }
 
 /** Returns the Cardinals the current boosts and Collapse time are worth now. */

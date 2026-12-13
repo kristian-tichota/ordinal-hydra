@@ -2,7 +2,7 @@ import { FRACTAL_UPGRADES, ORB_TARGETS, VERSE } from "../../config";
 import { HUGE_ZERO, OmegaNum, arrowIncrease, topArrow, topCount } from "../../math/hyper";
 import { hasFunction } from "../rules";
 import { type State, freshMachine } from "../state";
-import { hasVerseUpgrade, orbCount, orbMult } from "./rules";
+import { fractalUpgradeEffect, hasVerseUpgrade, orbCount, orbMult } from "./rules";
 
 const DISCOUNT = 3;
 const goals: OmegaNum[] = [];
@@ -22,26 +22,30 @@ export function shiftBoost(s: State): number {
   return Math.max(2, fs - (fs <= 5.5 ? 2 : 0)) * 0.5;
 }
 
-function machineMult(s: State, level: number): number {
+export function orblessFactor(s: State): number {
+  const fs = s.verse.shifts;
+  return 1 + VERSE.orblessBoost * (fs - orbCount(fs));
+}
+
+export function machineMult(s: State, level: number): number {
   const v = s.verse;
-  const fs = v.shifts;
   return (
     (v.orbs[level % 2 === 1 ? 1 : 2] ? orbMult(s) : 1) *
-    Math.pow(2, v.feups[0]) *
-    (hasFunction(s, 131) ? 1 + VERSE.orblessBoost * (fs - orbCount(fs)) : 1) *
+    fractalUpgradeEffect(s, 0) *
+    (hasFunction(s, 131) ? orblessFactor(s) : 1) *
     (hasVerseUpgrade(s, 7) ? VERSE.engineUpgrade : 1) *
     (hasFunction(s, 141) ? shiftBoost(s) : 1)
   );
 }
 
-function effective(own: OmegaNum): OmegaNum {
+export function effectiveCopies(own: OmegaNum): OmegaNum {
   return own.gte(VERSE.ownCap) ? own.div(VERSE.ownCap).pow(VERSE.ownPower).mul(VERSE.ownCap) : own;
 }
 
 /** Returns the charge per second of Fractal Engine i, softcapped above 140 copies. */
 export function machineSpeed(s: State, i: number): OmegaNum {
   const m = s.verse.engine[i];
-  return effective(m.own).mul(machineMult(s, m.level));
+  return effectiveCopies(m.own).mul(machineMult(s, m.level));
 }
 
 function fastGrowing(a: number, b: number): OmegaNum {
@@ -56,9 +60,12 @@ function fastGrowing(a: number, b: number): OmegaNum {
   return OmegaNum.fromArray(array);
 }
 
-/** Returns the cost of Fractal Engine i: f_(ℓ+1)(base) times Fractal Shifts tetrated to 3. */
+export function machineCostFactor(shifts: number): OmegaNum {
+  return OmegaNum.tetr(shifts, 3);
+}
+
 export function machineCost(s: State, i: number): OmegaNum {
-  return fastGrowing(s.verse.engine[i].level + 1, fractalBase(s)).mul(OmegaNum.tetr(s.verse.shifts, 3));
+  return fastGrowing(s.verse.engine[i].level + 1, fractalBase(s)).mul(machineCostFactor(s.verse.shifts));
 }
 
 export function canBuyMachine(s: State, i: number): boolean {
@@ -89,7 +96,7 @@ export function stepEngine(s: State, ms: number): void {
     const m = v.engine[i];
     if (m.level < high) m.own = m.own.add(v.incrementy);
     if (m.own.eq(0)) continue;
-    m.charge = m.charge.add(effective(m.own).mul(dt * machineMult(s, m.level)));
+    m.charge = m.charge.add(effectiveCopies(m.own).mul(dt * machineMult(s, m.level)));
     const goal = machineGoal(m.level);
     if (m.charge.lt(goal)) continue;
     if (high === 0) high = m.level;
@@ -135,7 +142,7 @@ export function canBuyFractalUpgrade(s: State, i: number): boolean {
   if (!v.active || !hasVerseUpgrade(s, 6) || i < 0 || i >= FRACTAL_UPGRADES.length) return false;
   const cost = fractalUpgradeCost(s, i);
   const t = topArrow(v.incrementy);
-  return t >= cost || (t === cost - 1 && topCount(v.incrementy) >= 9);
+  return t >= cost || (t === cost - 1 && topCount(v.incrementy) >= VERSE.fractalRepeats);
 }
 
 /** Raises Fractal Upgrade i by one level; Incrementy is a threshold and is not spent. */

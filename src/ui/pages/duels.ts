@@ -1,4 +1,4 @@
-import { CLASSES, type ClassId, OPPONENTS, type OpponentSpec, PERKS, type TierSpec } from "../../config";
+import { CLASSES, type ClassId, OPPONENTS, type OpponentSpec, PERKS, REST_CAP_MS, REST_MS, type TierSpec } from "../../config";
 import { arenaOpen, gateMet, laurelsEarned, laurelsSpent, opponent, restLeft, tierOpen, weighIn } from "../../game/arena";
 import type { State } from "../../game/state";
 import { omegaPow, toHtml } from "../../math/ordinal";
@@ -12,6 +12,7 @@ import { type DemoDeck, abilities, createDemos, gateFull, gateShort } from "./ab
 
 const TOTAL_TIERS = OPPONENTS.reduce((sum, o) => sum + o.tiers.length, 0);
 const CLOSED = ' <span class="faint">(closed in Challenges)</span>';
+const REST_HINT = `The first loss starts a ${REST_MS / 1000} s cooldown. Each consecutive loss against this opponent doubles it, up to ${REST_CAP_MS / 1000} s. A win clears the streak.`;
 
 const restText = (sec: number): string => (sec < 60 ? `${sec} s` : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`);
 const refundAllText = (spent: number): string => (spent > 0 ? `Refund ${spent}` : "Refund");
@@ -25,7 +26,7 @@ function trimHtml(id: ClassId): string {
 function tierHtml(ladder: readonly TierSpec[], tier: number): string {
   const goal = ladder[tier];
   if (!goal) return ICON.check;
-  const perk = goal.perk ? `${ICON.perk}<span class="perk-name">${PERKS[goal.perk].name}</span>` : "";
+  const perk = goal.perk ? `${ICON.perk}<span class="perk-name" title="${escapeHtml(PERKS[goal.perk].text)}">${PERKS[goal.perk].name}</span>` : "";
   const prize = [goal.laurels > 0 ? laurelCost(goal.laurels) : "", goal.apples > 0 ? appleCost(goal.apples) : "", perk].filter(Boolean).join(" ");
   return `Score ≥ <span class="label strong">${formulaHtml(goalHtml(goal.goal))}</span>${prize ? ` <span class="prize">→ ${prize}</span>` : ""}`;
 }
@@ -52,7 +53,7 @@ function descHtml(spec: OpponentSpec, tier: number): string {
 }
 
 function foes(game: Game, root: HTMLElement, demos: DemoDeck): (s: State, open: boolean) => void {
-  const foeSec = section(root, "Opponents");
+  const foeSec = section(root, "Opponents", undefined, "Defeat an opponent to claim the next goal. Each goal pays once.");
   const list = foeSec.box.appendChild(h("div", "foe-list"));
   const cards = OPPONENTS.map((spec) => {
     const el = list.appendChild(h("div", "foe-row"));
@@ -112,7 +113,7 @@ function foes(game: Game, root: HTMLElement, demos: DemoDeck): (s: State, open: 
       setClass(duel, "locked-btn", locked);
       const label = locked ? gateShort(gate) : rest > 0 ? restText(rest) : "Duel";
       setHtml(duel, label);
-      const tip = locked ? gateFull(gate) : rest > 0 ? "Cooldown" : last === spec.id ? hint("duel") : "";
+      const tip = locked ? gateFull(gate) : rest > 0 ? REST_HINT : last === spec.id ? hint("duel") : "";
       setTitle(duel, tip);
       setOff(duel, dueling || rest > 0 || !open || locked);
     }
@@ -125,8 +126,9 @@ export function duelsView(game: Game): View {
   const root = h("div", "arena-build");
   const demos = createDemos(game);
   const refund = button("", () => game.refundAllArena(), "small");
-  refund.title = "Refund all abilities";
+  refund.title = "Return all spent Shields and remove all purchased abilities. Perks and completed goals stay unlocked.";
   const balance = glyphed(line(root, "Shields", refund), ICON.laurels);
+  balance.value.title = "Available Shields out of all Shields earned from Arena goals.";
   balance.el.classList.add("arena-head");
   const updateHead = (s: State, open: boolean): void => {
     const earned = laurelsEarned(s);

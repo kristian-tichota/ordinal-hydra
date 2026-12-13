@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { CHALLENGES, OMEGA_CHALLENGES } from "../../src/config";
+import { OmegaNum } from "../../src/math/hyper";
 import { BHO, PSI_START } from "../../src/math/psi";
-import { TAB_ICON, challengeSvg, duration, gainHtml, omegaChallengeSvg, ordinalHtml, prose, shortHtml, speedHtml } from "../../src/ui/format";
+import { TAB_ICON, challengeSvg, duration, gainHtml, omegaChallengeSvg, ordinalHtml, prose, shortHtml, shortText, speedHtml } from "../../src/ui/format";
 
 describe("duration", () => {
   it("uses one unit chosen by size", () => {
@@ -39,6 +40,13 @@ describe("prose", () => {
 });
 
 describe("short costs", () => {
+  it("preserves nested powers and small rates in tooltips", () => {
+    expect(shortText(new OmegaNum("ee7"))).toBe("10^(10^(7))");
+    expect(shortText(0.01332)).toBe("0.01332");
+    expect(shortText(1e-10)).toBe("1.00e-10");
+    expect(shortText(1e20)).toBe("10²⁰");
+  });
+
   it("switches to scientific notation from a million", () => {
     expect([324, 999999, 8e8, 2 ** 32, 1e11].map(shortHtml)).toEqual(["324", "999,999", "8.00×10<sup>8</sup>", "4.29×10<sup>9</sup>", "10<sup>11</sup>"]);
   });

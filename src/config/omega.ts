@@ -11,14 +11,13 @@ export const OMEGA = {
   halfTickMs: 25,
 } as const;
 
-/** Omega Challenge rules and rewards; the formula, with n its completions, shows on hover. */
 export const OMEGA_CHALLENGES: readonly { rule: string; reward: string; formula: string }[] = [
-  { rule: "Two Challenges at once · Factors are useless · no Factor Boosts", reward: "Challenges 1–7 complete, Challenge 8 completions", formula: "Challenge 8 completions ⌊3n^1.4⌋, up to max(16, most ever)" },
-  { rule: "Doublings ×1 · no even Challenges", reward: "Doublings", formula: "Doublings ×(2 + n)" },
-  { rule: "No Booster upgrades", reward: "Left-column upgrade costs", formula: "Left-column upgrade costs ^0.5ⁿ" },
-  { rule: "Factor Shifts and Incrementy production cost far more", reward: "Factor Shift costs", formula: "Factor Shift costs ^1/(1 + n)" },
-  { rule: "ℵ multipliers ×0.0001", reward: "ℵ\u00a0multipliers", formula: "ℵ multipliers ^(2 − e^(0.5 − 0.5n))" },
-  { rule: "Singularity level 1 · no Functions · no Challenges", reward: "Incrementy base", formula: "Incrementy base ^√min(n, 1.1)" },
+  { rule: "Two Challenges at once · no Factor effects or Factor Boosts", reward: "Challenges 1–7 complete, Challenge 8 completions", formula: `At n ≥ 1, Challenges 1–7 each get 3 completions. Challenge 8 gets ⌊3n^${OMEGA.firstReward}⌋ completions, capped at max(${OMEGA.eightFloor}, best Challenge 8 count).` },
+  { rule: "Doublings ×1 · no even Challenges", reward: "Doublings", formula: "Each doubling multiplies by 2 + n, except in Omega Challenge 2, where it multiplies by 1." },
+  { rule: "No Booster upgrades", reward: "Left-column upgrade costs", formula: "The left column of Booster upgrades costs round(base cost^(0.5^n))." },
+  { rule: "Higher Factor Shift costs · Incrementy Doubler cost squared", reward: "Factor Shift costs", formula: "Factor Shift costs become base cost^(1/(1 + n)). Function 73 then takes the square root for Shift 4. Costs round to the nearest OP." },
+  { rule: "ℵ multipliers fixed at ×0.0001", reward: "ℵ multipliers", formula: "Raise each ℵ Power multiplier to max(1, 2 − e^((1 − n)/2))." },
+  { rule: "Singularity level 1 · only free Functions · no Challenges", reward: "Base Incrementy gain", formula: `Raise base Incrementy gain per ${OMEGA.halfTickMs} ms to max(1, √min(n, ${OMEGA.incrementyCap})).` },
 ];
 
 export const BASELESS = {
@@ -36,7 +35,7 @@ export const BASELESS = {
 
 export const BASELESS_TEXT: readonly string[] = [
   "+1 Refund Point per second",
-  "Singularity slider, maximize, and level 1",
-  "Functions 11, 21, 22, 23 free · advanced autoshift",
+  "Singularity slider, Min and Max",
+  "Keep Functions 11, 21, 22 and 23 for free · advanced autoshift",
   "Automatic Incrementy and Dark upgrades, Dark Manifolds, and Manifolds without spending",
 ];

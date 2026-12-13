@@ -133,6 +133,20 @@ describe("incrementyverse currencies", () => {
     expect(v.acc[1].toNumber()).toBe(0);
   });
 
+  it("applies Function bonuses to each Doubler and Multiplier level", () => {
+    const s = inside();
+    const v = s.verse;
+    s.sing.bought = [81, 91, 92, 101, 102];
+    v.incrementy = big("1e1024");
+    v.multifolds = big(10049);
+    v.ord = big(3);
+    v.iups = [big(2), big(3), big(2)];
+    expect(V.verseIupBase(s, 1).toNumber()).toBeCloseTo(200);
+    expect(V.verseIupBase(s, 2).toNumber()).toBeCloseTo(2.4);
+    expect(V.verseRate(s).toNumber()).toBeCloseTo(3 * 200 ** 3);
+    expect(V.verseMult(s).toNumber()).toBeCloseTo(1.2 * 1024 ** (1.05 ** 2) * 2.4 ** 2);
+  });
+
   it("buys Incrementyverse upgrades once each and multiplies Incrementy per upgrade", () => {
     const s = inside();
     const v = s.verse;
@@ -231,6 +245,28 @@ describe("fractal engine", () => {
     expect([V.fractalUpgradeCost(s, 0), V.buyFractalUpgrade(s, 0), V.canBuyFractalUpgrade(s, 0)]).toEqual([2, true, false]);
     v.feups[3] = 1;
     expect(V.canBuyFractalUpgrade(s, 0)).toBe(true);
+  });
+
+  it("uses nine repeats of the next lower operator for Fractal Upgrades", () => {
+    const s = inside();
+    const v = s.verse;
+    v.ups = [6];
+    const eligible = (amount: OmegaNum) => {
+      v.incrementy = amount;
+      return V.canBuyFractalUpgrade(s, 0);
+    };
+    v.feups[3] = 2;
+    expect(eligible(big(0))).toBe(true);
+    v.feups[3] = 1;
+    expect([eligible(big(8)), eligible(big(9))]).toEqual([false, true]);
+    v.feups[3] = 0;
+    const below = OmegaNum.fromArray([Number.MAX_SAFE_INTEGER, 8]);
+    const threshold = OmegaNum.fromArray([Math.log10(Number.MAX_SAFE_INTEGER), 9]);
+    expect([eligible(below), eligible(threshold), hugeText(threshold)]).toEqual([false, true, "10↑↑10.08"]);
+    for (const k of [2, 3, 4, 5, 10]) {
+      v.feups[0] = k - 2;
+      expect([eligible(OmegaNum.arrow(10, k, 10)), eligible(OmegaNum.arrow(10, k, 11))]).toEqual([false, true]);
+    }
   });
 
   it("applies (10{k})^n on the operator array", () => {

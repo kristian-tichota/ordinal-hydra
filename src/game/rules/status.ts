@@ -46,9 +46,9 @@ export function singLevel(s: State): number {
 }
 
 /** Returns the Factor Boosts each boost grants at the current Singularity level. */
-export function boostMult(s: State): number {
+export function boostMult(s: State, powered = hasFunction(s, 72)): number {
   if (s.omega.active > 0) return 1;
-  return Math.round(Math.pow(2 * singLevel(s) - 1, hasFunction(s, 72) ? SINGULARITY.boostPower : 1));
+  return Math.round(Math.pow(2 * singLevel(s) - 1, powered ? SINGULARITY.boostPower : 1));
 }
 
 /** Returns the stored OP and ordinal cap, the BHO raised by the Singularity. */

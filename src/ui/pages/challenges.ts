@@ -1,12 +1,13 @@
-import { CHALLENGES, CHALLENGE_NINE, CHALLENGE_REWARDS, CORE, KEY_ALEPHS } from "../../config";
+import { CHALLENGES, CHALLENGE_NINE, CHALLENGE_REWARDS, CORE, KEY_ALEPHS, SINGULARITY } from "../../config";
 import { canComplete, canEnter } from "../../game/actions";
 import { omegaUnlocked } from "../../game/omega";
-import { EIGHT, NINE, challengeGoal, challengeMult, challengeReward, completionSum, eightIncrementyMult, entered, hasAleph, milestone } from "../../game/rules";
+import { EIGHT, NINE, base, challengeBulk, challengeGoal, challengeMult, challengeReward, completionSum, double, dynamicCap, eightIncrementyMult, entered, has, hasAleph, hasFunction, inChal, milestone } from "../../game/rules";
+import type { State } from "../../game/state";
 import { type Confirm, type Guarded, RUN_RESET } from "../confirm";
 import type { Game } from "../contract";
 import { button, h, put, setClass, setHtmlOf, setOff, setShown, setTextOf } from "../dom";
-import { challengeName, challengeSvg, liveTimesHtml, opCost, times } from "../format";
-import { type View, challengeRow } from "../kit";
+import { challengeName, challengeSvg, liveTimesHtml, opCost, shortText, times } from "../format";
+import { type View, challengeRow, liveTip, rulesHtml } from "../kit";
 import { baselessUnlocked } from "../status";
 import { resetBy } from "../steady";
 import { tabbedPage } from "../subtabs";
@@ -21,6 +22,33 @@ const idHtml = (c: number): string => `${challengeSvg(c)}${c}`;
 const completionsText = (n: number): string => `${n} completion${n === 1 ? "" : "s"}`;
 const eightIncrementyHtml = (x: number): string => `<br>Incrementy <b>${times(x, 2)}</b>`;
 const COLUMN_FROM = 6;
+const BUY_BOOSTERS = 1;
+const SLOW_DRAIN = 2;
+const threeRules = (factor: number): string => rulesHtml(`${CHALLENGES[2].rule} ×${shortText(factor)}`);
+const eightRules = (cap: number): string => rulesHtml(`${CHALLENGES[EIGHT - 1].rule} · cap $\\omega^{\\omega ${cap}}$`);
+
+function sixRules(flags: number): string {
+  const drop = CORE.dynamicDrainPerMs * 1000 / (flags & SLOW_DRAIN ? CORE.dynamicDrainSlow : 1);
+  const buying = flags & BUY_BOOSTERS ? "Booster upgrades allowed" : "no Booster purchases";
+  return rulesHtml(`Dynamic Factor drops ${String(drop).replace("e+", "e")}/s · ${buying} · ${CHALLENGES[5].rule}`);
+}
+
+function rewardHint(s: State, i: number): string {
+  const n = s.completions[i];
+  const eight = i === EIGHT - 1;
+  const power = !eight && n === 0 && milestone(s, 20) ? 0.25 : CORE.challengeCurve[Math.min(n, CORE.completions)];
+  const factor = has(s, 1) ? ` × ${shortText(double(s))}` : "";
+  const source = eight ? "(Dynamic Factor cap)" : `((1 + Factor ${i + 1} level${has(s, 11) ? " + 3" : ""})${factor})`;
+  const disabled = inChal(s, EIGHT) ? "Challenge 8 disables all Challenge rewards."
+    : i === 0 && inChal(s, 2) ? "Challenge 2 disables the Challenge 1 reward."
+    : !eight && i >= s.factors.length ? `Unlock Factor ${i + 1} to activate this reward.` : "";
+  return `Tier 1 and 2 multiplier = ${source}^${power}.\nThe first three completions set the exponent to 0.5, 0.75 and 1.\n${disabled || `Current multiplier = ×${shortText(challengeReward(s, i))}.`}`;
+}
+
+function eightGoalHint(s: State): string {
+  const divisor = hasFunction(s, 63) ? ` / ${s.collapse.mult[0] < 1 ? s.collapse.mult[0] : shortText(s.collapse.mult[0])}` : "";
+  return `After n completions, the next OP goal is ${shortText(CORE.challengeEightGoal)} × 2^(n(n + 1)/2)${divisor}.\nCurrent n = ${s.completions[7]}. Function 63 divides the goal by the ℵ₀ Power multiplier.`;
+}
 
 /** Creates one row per Challenge, with Challenge 9 last once Aleph 10 is owned. */
 function challengeRows(game: Game, confirm: Confirm): View {
@@ -37,6 +65,7 @@ function challengeRows(game: Game, confirm: Confirm): View {
     const tall = i + 1 >= COLUMN_FROM;
     if (tall && !columns.parentElement) list.append(columns);
     const row = challengeRow(tall ? columns : list, idHtml(i + 1), spec.rule, spec.reward, enter);
+    liveTip(row.value.parentElement!, (s) => rewardHint(s, i));
     if (tall) row.el.classList.add("chal-col");
     row.done.classList.add("pips");
     const dots = Array.from({ length: CORE.completions }, () => row.done.appendChild(h("i")));
@@ -45,8 +74,13 @@ function challengeRows(game: Game, confirm: Confirm): View {
     return { ...row, enter, dots, count };
   });
   const eightIncrementy = rows[EIGHT - 1].value.parentElement!.appendChild(h("span"));
+  rows[2].rules.title = "The bonus to free Factor levels does not affect Challenge rewards.";
+  rows[EIGHT - 1].rules.title = "Function 61 raises the ordinal cap from ω^(ω·3) to ω^(ω·4) in base 5 only.";
+  liveTip(eightIncrementy, (s) => `Outside Challenge 8, after n > 3 completions, multiply Incrementy gain by the Dynamic Factor cap raised to p.\np = min(n/2, (n+1)/4, (n+5)/8, (n+17)/16, (n+49)/32) − 1.\nCurrent n = ${s.completions[7]}. The cap is ${shortText(dynamicCap(s))}.`);
+  liveTip(rows[EIGHT - 1].goal, eightGoalHint);
   const nineEnter = entry(NINE);
   const nine = challengeRow(list, idHtml(NINE), CHALLENGE_NINE.rule, CHALLENGE_NINE.reward, nineEnter);
+  nine.rules.title = "Entry refunds all paid Booster upgrades. Exit manually because this Challenge has no OP goal.";
   setShown(nine.goal, false);
   resetBy(list, RESET.collapse);
 
@@ -55,6 +89,9 @@ function challengeRows(game: Game, confirm: Confirm): View {
     update: (s) => {
       setHtmlOf(mult, challengeMult(s), liveTimesHtml);
       setTextOf(sum, completionSum(s), completionsText);
+      setHtmlOf(rows[2].rules, double(s), threeRules);
+      setHtmlOf(rows[5].rules, (milestone(s, 1.5) ? BUY_BOOSTERS : 0) | (has(s, 14) ? SLOW_DRAIN : 0), sixRules);
+      setHtmlOf(rows[EIGHT - 1].rules, hasFunction(s, 61) && base(s) === SINGULARITY.cappedEight ? 4 : 3, eightRules);
       const reentry = baselessUnlocked(s);
       for (let i = 0; i < rows.length; i++) {
         const r = rows[i];
@@ -95,7 +132,11 @@ export function challengesPage(game: Game, confirm: Confirm, tabs: Tabs): Page {
       { name: "Omega Challenges", view: omegaView(game, confirm), visible: omegaUnlocked },
     ],
     (root) => {
-      const complete = button("Complete", () => game.completeChallenge(), "primary", `Resets ${RUN_RESET}`);
+      const complete = button("Complete", () => game.completeChallenge(), "primary");
+      liveTip(complete, (s) => {
+        if (!canComplete(s)) return "A Challenge with an unmet goal or no remaining goals cannot be completed.";
+        return `Claim ${completionsText(milestone(s, 15) ? challengeBulk(s) : 1)} and exit the Challenge. This resets ${RUN_RESET}.`;
+      });
       const exit = confirm.button("Exit", { name: "Leaving the Challenge", act: () => game.exitChallenge(), enabled: (s) => s.challenge > 0, resets: RUN_RESET });
       const control = put(h("div", "row"), exit.el, complete);
       root.append(control);

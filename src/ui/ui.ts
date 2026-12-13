@@ -30,7 +30,7 @@ import { puzzlesPage } from "./pages/puzzles";
 import { treePage } from "./pages/tree";
 import { versePage } from "./pages/verse";
 import { formatEpoch } from "../math/magnitude";
-import { Popover } from "./popover";
+import { Popover, buildTips } from "./popover";
 import { begun } from "./status";
 import { Steady, markResets } from "./steady";
 import { Tabs } from "./tabs";
@@ -49,6 +49,7 @@ export function buildUi(game: Game): Ui {
   const app = document.getElementById("app")!;
   const state = () => game.s;
   const steady = new Steady();
+  const updateTip = buildTips();
   /** The state the panel shows: run values hold their peaks while automation loops fast. */
   const shownState = () => steady.shown(game.s);
   const toasts = toastStack((t) => {
@@ -144,6 +145,7 @@ export function buildUi(game: Game): Ui {
       puzzle.update(run, run !== null && nextPuzzle(live, run.spec.id) !== null);
       announcer.update(live);
       transition.update(live);
+      updateTip(s);
     },
     toast: toasts.show,
     viewport,

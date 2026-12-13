@@ -1,7 +1,7 @@
 import { CURRENCY_GLYPHS, DUMMY_MENU as MENU } from "../config";
 import type { DummyAction, DummyMenu } from "../game/dummy";
 import type { Game } from "./contract";
-import { h, setClass, setShown } from "./dom";
+import { h, setClass, setShown, setTitle } from "./dom";
 import { glyphSvg } from "./format";
 import { texHtml } from "./tex";
 
@@ -14,10 +14,10 @@ const NEXT_ALPHA = 0.62;
 const BESIDE = 0.8;
 const REFIT = 4;
 
-const ACTIONS: readonly { action: DummyAction; html: string; tip: string; has(m: DummyMenu): boolean; can(m: DummyMenu): boolean }[] = [
-  { action: "grow", html: glyphSvg(CURRENCY_GLYPHS.incrementy, "g"), tip: "Add: adds a head to this node", has: (m) => m.hasGrow, can: (m) => m.canGrow },
-  { action: "label", html: "<b>Ω</b>", tip: "Label: raises this label by one, then back to plain", has: (m) => m.hasLabel, can: (m) => m.canLabel },
-  { action: "prune", html: glyphSvg(CURRENCY_GLYPHS.decrementy, "g"), tip: "Prune: removes this node and everything above it", has: (m) => m.hasPrune, can: () => true },
+const ACTIONS: readonly { action: DummyAction; html: string; name: string; tip(m: DummyMenu): string; has(m: DummyMenu): boolean; can(m: DummyMenu): boolean }[] = [
+  { action: "grow", html: glyphSvg(CURRENCY_GLYPHS.incrementy, "g"), name: "Add", tip: (m) => m.canGrow ? "Add a head to this node." : "Adding a head would exceed the node, depth or ordinal limit.", has: (m) => m.hasGrow, can: (m) => m.canGrow },
+  { action: "label", html: "<b>Ω</b>", name: "Label", tip: (m) => !m.canLabel ? "Raising the label would exceed the ordinal limit." : m.nextLabel ? `Raise the label to ${m.nextLabel}.` : "Return to a plain node at the label or ordinal limit.", has: (m) => m.hasLabel, can: (m) => m.canLabel },
+  { action: "prune", html: glyphSvg(CURRENCY_GLYPHS.decrementy, "g"), name: "Prune", tip: () => "Prune this node and everything above it without regrowth.", has: (m) => m.hasPrune, can: () => true },
 ];
 
 function tower(html: string): number {
@@ -61,14 +61,13 @@ export function dummyStage(game: Game): { root: HTMLElement; update(): void } {
   const next = label.appendChild(h("span", "dm-next"));
   const arc = root.appendChild(h("div", "dm-arc"));
   arc.hidden = true;
-  const buttons = ACTIONS.map(({ action, html, tip }) => {
+  const buttons = ACTIONS.map(({ action, html, name }) => {
     const b = h("button");
     b.type = "button";
     b.innerHTML = html;
-    b.title = tip;
     b.tabIndex = -1;
     b.style.width = b.style.height = `${MENU.size}px`;
-    b.setAttribute("aria-label", tip.slice(0, tip.indexOf(":")));
+    b.setAttribute("aria-label", name);
     b.setAttribute("aria-disabled", "false");
     b.addEventListener("pointerenter", () => game.dummyAim(action));
     b.addEventListener("pointerleave", () => game.dummyAim(null));
@@ -93,6 +92,7 @@ export function dummyStage(game: Game): { root: HTMLElement; update(): void } {
       const b = buttons[k]!;
       setShown(b, a.has(m));
       if (!a.has(m)) continue;
+      setTitle(b, a.tip(m));
       setActionState(b, a.can(m), m.aim === a.action);
       const x = Math.round(m.x[k]! - MENU.size / 2);
       const y = Math.round(m.y[k]! - MENU.size / 2);

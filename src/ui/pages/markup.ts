@@ -1,13 +1,13 @@
 import { CORE, ROUTE, ROUTES } from "../../config";
-import { autoCost, dynamicCap, dynamicDrain, dynamicRise, dynamicValue, factorCost, factorLevelMult, factorMult, inChal, mutualBoost, psiDriftRate, quadrupler, shiftAllowed, shiftCost, tier1Mult, treeTierMult } from "../../game/rules";
+import { autoCost, dynamicCap, dynamicDrain, dynamicPower, dynamicRise, dynamicValue, factorCost, factorLevelMult, factorMult, inChal, manifoldEffect, mutualBoost, rawDynamicCap, psiDriftRate, quadrupler, shiftAllowed, shiftCost, tier1Mult, treeTierMult } from "../../game/rules";
 import { darkUnlocked } from "../../game/singularity";
 import type { State } from "../../game/state";
 import { numText } from "../../math/magnitude";
 import type { Game } from "../contract";
-import { button, h, setClass, setHtml, setHtmlOf, setOff, setShown, setTextOf, setTitle } from "../dom";
-import { fmt, liveTimesHtml, opCost, speedHtml, times, timesHtml } from "../format";
+import { button, h, setClass, setHtml, setHtmlOf, setOff, setShown, setTextOf } from "../dom";
+import { fmt, liveTimesHtml, opCost, shortText, speedHtml, times, timesHtml } from "../format";
 import { hint } from "../keys";
-import { type View, amountRate, faint, line, section, tags } from "../kit";
+import { type View, amountRate, faint, line, liveTip, section, tags } from "../kit";
 import { tabbedPage } from "../subtabs";
 import { resetBy } from "../steady";
 import { type Page, TAB, type Tabs } from "../tabs";
@@ -23,40 +23,65 @@ const levelHtml = (x: number): string => `<b>${times(x)}</b>`;
 const quadText = (x: number): string => `Quadrupler ${times(x)}`;
 const dynamicText = (s: State): string => `Dynamic Factor ${times(dynamicValue(s), 3)}, cap ${times(dynamicCap(s), 3)}`;
 const perSecond = (x: number): string => `${x < 1e3 ? x.toFixed(3) : numText(x)} per second`;
-const riseText = (rise: number, drain: number): string =>
-  `${Number.isNaN(rise) ? "Rises" : `Rises ${perSecond(rise)}`} to its cap.${Number.isNaN(drain) ? " Drops." : drain > 0 ? ` Drops ${perSecond(drain)}.` : ""} Resets on Markup.`;
+function dynamicHint(s: State): string {
+  const drain = dynamicDrain(s);
+  const squared = dynamicPower(s) === 2;
+  const formula = `Cap = (${shortText(rawDynamicCap(s))} base cap × ${shortText(manifoldEffect(s))} Manifold bonus)${squared ? "²" : ""}.`;
+  const rate = `The factor rises by ${perSecond(dynamicRise(s))}${drain ? ` and drops by ${perSecond(drain)}` : ""}.`;
+  return `${formula}\n${rate}${squared ? " These rates apply before squaring." : ""} Resetting the ordinal on Markup resets the base factor to 1.`;
+}
+
 const tierText = (x: number): string => `${ROUTES[ROUTE.dilation].leaves[2].name} ${times(x, 2)}`;
 const driftHtml = (x: number): string => `${x.toFixed(2)}/s until Tier 2`;
-const SHIFT_RULE = "Each Factor Shift adds a Factor and lowers the base by 1.";
+function shiftHint(s: State): string {
+  if (s.shifts === 7) return `The eighth Factor Shift grants the first Factor Boost and resets the run, Factor Shifts and Incrementy. Shortcut ${hint("shift")}.`;
+  if (!shiftAllowed(s)) return `Challenge 5 allows only two Factor Shifts. Shortcut ${hint("shift")}.`;
+  const effect = inChal(s, 4) ? "The base stays fixed." : "The starting base falls by one before other modifiers.";
+  return `Unlock Factor ${s.shifts + 1}. ${effect} This resets the ordinal, OP, Tier 1 autoclickers and Factor levels. Shortcut ${hint("shift")}.`;
+}
 
 /** Creates the Factors view: Tier 1 autoclickers, Factors, and Factor Shift. */
 function factorsView(game: Game): View {
   const root = h("div");
   const maxAutos = button("Max All", () => game.maxAutos(), "small primary", hint("maxAll"));
-  const tier1 = section(root, "Tier 1", maxAutos);
+  const tier1 = section(root, "Tier 1 autoclickers", maxAutos);
   const autoSpecs = [
     { key: "succAuto", other: "limAuto", name: "Successor", act: () => game.buySucc() },
     { key: "limAuto", other: "succAuto", name: "Maximize", act: () => game.buyLim() },
   ] as const;
   const autos = autoSpecs.map(({ key, other, name, act }) => {
     const buy = button("", act);
-    const [owned, speed] = amountRate(line(tier1.box, name, buy));
+    const row = line(tier1.box, name, buy);
+    const [owned, speed] = amountRate(row);
+    liveTip(row.el, (s) => {
+      if (inChal(s, 1)) return `Challenge 1 allows one ${name} autoclicker at ${shortText(CORE.challengeAutoCost)} OP.`;
+      if (s.op > CORE.overflowOp) return `Set the ${name} count to current OP without spending it.`;
+      return `Speed = ${s[key]} autoclickers × ${shortText(tier1Mult(s))} Tier 1 speed × ${shortText(mutualBoost(s, s[other]))} from the other autoclicker.\nThe next costs ${CORE.autoCost} × 2^${s[key]} OP.`;
+    });
     return { key, other, buy, owned, speed };
   });
   const psiRow = faint(line(tier1.box, "Markup"));
   const maxFactors = button("Max All", () => game.maxFactors(), "small primary", hint("maxAll"));
-  const factors = section(root, "Factors", maxFactors);
+  const factors = section(root, "Factors", maxFactors, "Multiply all Factor bonuses together to get the Tier 1 speed bonus.");
   const rows = CORE.factorMax.map((_, i) => {
     const buy = button("", () => game.buyFactor(i));
+    liveTip(buy, (s) => {
+      if (inChal(s, 2)) return "Challenge 2 blocks Factor purchases.";
+      const n = s.factors[i];
+      if (!Number.isFinite(factorCost(i, n))) return `Factor ${i + 1} has reached its maximum level.`;
+      return `Factor ${i + 1} is at level ${n}. Each level adds one before multipliers.\nNext cost = 10^(${i + 1} × ${CORE.factorCostExp[i]}^${n}) OP.`;
+    });
     return { buy, row: line(factors.box, `Factor ${i + 1}`, buy) };
   });
   const [quadTag, dynamicTag, tierTag] = tags(root, 3);
+  liveTip(dynamicTag, dynamicHint);
   const extras = quadTag.parentElement!;
   const shiftBox = h("div", "sec");
   root.append(shiftBox);
-  const shiftButton = button("", () => game.shift(), "gold", hint("shift"));
+  const shiftButton = button("", () => game.shift(), "gold");
   const shift = line(shiftBox, "Factor Shift", shiftButton);
-  shift.el.title = SHIFT_RULE;
+  liveTip(shift.el, shiftHint);
+  quadTag.title = `The Quadrupler multiplies Tier 1 speed by ${CORE.quadrupler} outside Challenges 6–8.`;
   resetBy(tier1.box, RESET.shift);
   resetBy(factors.box, RESET.shift);
   resetBy(shiftBox, RESET.boost);
@@ -100,10 +125,7 @@ function factorsView(game: Game): View {
     setShown(quadTag, quad);
     setHtmlOf(quadTag, quadrupler(s), quadText);
     setShown(dynamicTag, s.dynamicUnlocked);
-    if (s.dynamicUnlocked) {
-      setHtml(dynamicTag, dynamicText(s));
-      setTitle(dynamicTag, riseText(dynamicRise(s), dynamicDrain(s)));
-    }
+    if (s.dynamicUnlocked) setHtml(dynamicTag, dynamicText(s));
     const tiers = treeTierMult(s) > 1;
     setShown(tierTag, tiers);
     setHtmlOf(tierTag, treeTierMult(s), tierText);
