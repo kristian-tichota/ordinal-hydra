@@ -10,6 +10,7 @@ export const UPDATES: readonly { readonly version: string; readonly date: string
       "Clarify costs, unlocks and resets across the game and keep long values visible on narrow screens.",
       "Hide tooltips for locked content and leave future bonuses out of early explanations.",
       "Show tooltips on controls, labels and values. Leave gaps between them inactive.",
+      "Hide hover tips on named tabs. Show the name after a short pause on icon-only tabs.",
       "Typeset tooltip formulas with LaTeX and show combined effects and conditions.",
       "Keep both sides of the Hardy equation typeset in scientific and engineering notation.",
     ],

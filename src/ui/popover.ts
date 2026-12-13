@@ -8,7 +8,7 @@ const GAP_PX = 6;
 const EDGE_PX = 8;
 
 interface Tip {
-  render: (s: State) => string;
+  render: (s: State, hoverMs: number | null) => string;
   unlocked: ((s: State) => boolean) | undefined;
 }
 
@@ -40,6 +40,7 @@ export function buildTips(): (s: State, live: State) => void {
   let source: HTMLElement | null = null;
   let active: Element | null = null;
   let pointer: PointerEvent | null = null;
+  let hoverStart = 0;
   let last = "";
   let epoch = -1;
   const clear = (): void => {
@@ -57,8 +58,9 @@ export function buildTips(): (s: State, live: State) => void {
   const pick = (e: PointerEvent | FocusEvent): void => {
     if (!(e.target instanceof Element)) return hide();
     if (e instanceof FocusEvent && !e.target.matches(":focus-visible")) return;
-    pointer = e instanceof PointerEvent ? e : null;
     const next = e.target.closest<HTMLElement>("[data-tip], .loop-reset");
+    if (!pointer || next !== source) hoverStart = e.timeStamp;
+    pointer = e instanceof PointerEvent ? e : null;
     if (next !== source) clear();
     source = next;
   };
@@ -73,7 +75,7 @@ export function buildTips(): (s: State, live: State) => void {
   });
   document.addEventListener("pointercancel", hide);
   document.addEventListener("pointerout", (e) => {
-    if (!e.relatedTarget && e.pointerType !== "touch") hide();
+    if (!e.relatedTarget) hide();
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") hide();
@@ -81,8 +83,8 @@ export function buildTips(): (s: State, live: State) => void {
   window.addEventListener("blur", hide);
   window.addEventListener("scroll", (e) => {
     if (!source) return;
-    if (pointer || !active) return hide();
-    const box = active.getBoundingClientRect();
+    if (pointer) return hide();
+    const box = (active ?? source).getBoundingClientRect();
     const frame = e.target instanceof Element ? e.target.getBoundingClientRect() : null;
     if (box.bottom <= (frame?.top ?? 0) || box.top >= (frame?.bottom ?? window.innerHeight)) hide();
   }, true);
@@ -99,7 +101,7 @@ export function buildTips(): (s: State, live: State) => void {
     if (!box.width || !box.height) return hide();
     const spec = tips.get(source);
     if (hit.closest('[role="tab"][aria-disabled="true"], .locked, .vacant') || (spec?.unlocked && !spec.unlocked(live))) return clear();
-    const text = spec ? spec.render(s) : source.dataset["tip"];
+    const text = spec ? spec.render(s, pointer ? performance.now() - hoverStart : null) : source.dataset["tip"];
     const reset = source.closest<HTMLElement>(".loop-reset")?.dataset["reset"];
     const message = text && reset ? `${text}\n${reset}` : text || reset;
     if (!message) return clear();

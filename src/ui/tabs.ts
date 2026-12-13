@@ -10,6 +10,7 @@ export type TabId = keyof typeof TAB;
 
 const DENSE_TABS = 6;
 const SPLIT_MIN_PX = 1280;
+const LABEL_DELAY_MS = 500;
 const HOLD_MS = 380;
 const HOLD_DRAG_PX = 12;
 const PIN_KEY = `${SAVE_KEY}-pin`;
@@ -156,18 +157,19 @@ export class Tabs {
       this.click(i);
     });
     b.setAttribute("role", "tab");
+    b.setAttribute("aria-label", name);
     b.setAttribute("aria-selected", "false");
-    liveTip(b, () => {
+    liveTip(b, (_, hoverMs) => {
+      if (hoverMs !== null && hoverMs < LABEL_DELAY_MS) return "";
       const label = utility || !b.lastElementChild?.getClientRects().length ? name : "";
-      if (!pinnable || !this.canSplit()) return label;
+      if (hoverMs !== null || !pinnable || !this.canSplit()) return label;
       const action = this.nav.pinned === i ? "unpin" : "pin";
-      return `${label ? label + "\n" : ""}Hold or press Shift+Enter to ${action} this tab.`;
+      return `${label ? label + "\n" : ""}Press Shift+Enter to ${action} this tab.`;
     });
     const pinMark = `<span class="pin-mark" aria-hidden="true">${ICON.pin}</span>`;
     if (utility) {
       b.innerHTML = `${pinMark}${icon}`;
       b.classList.add("gear");
-      b.setAttribute("aria-label", name);
     } else {
       b.innerHTML = `${pinMark}${icon}<span>${name}</span>`;
       b.classList.add("tab-icon");
