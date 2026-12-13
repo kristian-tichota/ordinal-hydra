@@ -6,14 +6,19 @@ import type { View } from "./kit";
 
 const GAP_PX = 6;
 const EDGE_PX = 8;
+const HOVER_DELAY_MS = 1000;
 
 interface Tip {
-  render: (s: State, hoverMs: number | null) => string;
+  render: (s: State, keyboard: boolean) => string;
   unlocked: ((s: State) => boolean) | undefined;
 }
 
 const tips = new WeakMap<HTMLElement, Tip>();
 const CONTROL = 'button, input, [role="button"], .chip, .tag, .bar, .leg-item';
+
+export function tipReadyAt(pointer: PointerEvent | null): number {
+  return pointer && pointer.pointerType !== "touch" ? performance.now() + HOVER_DELAY_MS : 0;
+}
 
 export function liveTip(el: HTMLElement, render: Tip["render"], unlocked?: Tip["unlocked"]): void {
   el.dataset["tip"] = "";
@@ -40,16 +45,18 @@ export function buildTips(): (s: State, live: State) => void {
   let source: HTMLElement | null = null;
   let active: Element | null = null;
   let pointer: PointerEvent | null = null;
-  let hoverStart = 0;
+  let showAt = 0;
   let last = "";
   let epoch = -1;
   const clear = (): void => {
     if (!active) return;
-    tip.hidden = true;
-    active.removeAttribute("aria-describedby");
+    if (!tip.hidden) {
+      tip.hidden = true;
+      active.removeAttribute("aria-describedby");
+      setHtml(tip, "");
+    }
     active = null;
     last = "";
-    setHtml(tip, "");
   };
   const hide = (): void => {
     clear();
@@ -59,9 +66,9 @@ export function buildTips(): (s: State, live: State) => void {
     if (!(e.target instanceof Element)) return hide();
     if (e instanceof FocusEvent && !e.target.matches(":focus-visible")) return;
     const next = e.target.closest<HTMLElement>("[data-tip], .loop-reset");
-    if (!pointer || next !== source) hoverStart = e.timeStamp;
-    pointer = e instanceof PointerEvent ? e : null;
-    if (next !== source) clear();
+    const nextPointer = e instanceof PointerEvent ? e : null;
+    if (next !== source || pointer?.pointerType !== nextPointer?.pointerType) clear();
+    pointer = nextPointer;
     source = next;
   };
   document.addEventListener("pointerover", pick, true);
@@ -94,20 +101,25 @@ export function buildTips(): (s: State, live: State) => void {
     const hit = pointer ? document.elementFromPoint(pointer.clientX, pointer.clientY) : document.activeElement;
     if (!hit || !source.contains(hit) || hit.closest("[hidden], [inert]")) return hide();
     const control = hit.closest(CONTROL);
-    const anchor = control && source.contains(control) ? control : source;
+    const part = control ?? hit.closest(".name, .grow, .rate");
+    const anchor = part && source.contains(part) ? part : source;
     const box = control || !pointer ? anchor.getBoundingClientRect()
       : hit.closest("svg, .katex")?.getBoundingClientRect() ?? textBox(hit, pointer.clientX, pointer.clientY);
     if (!box) return clear();
     if (!box.width || !box.height) return hide();
     const spec = tips.get(source);
     if (hit.closest('[role="tab"][aria-disabled="true"], .locked, .vacant') || (spec?.unlocked && !spec.unlocked(live))) return clear();
-    const text = spec ? spec.render(s, pointer ? performance.now() - hoverStart : null) : source.dataset["tip"];
-    const reset = source.closest<HTMLElement>(".loop-reset")?.dataset["reset"];
-    const message = text && reset ? `${text}\n${reset}` : text || reset;
-    if (!message) return clear();
     if (active !== anchor) {
       clear();
       active = anchor;
+      showAt = tipReadyAt(pointer);
+    }
+    if (performance.now() < showAt) return;
+    const text = spec ? spec.render(s, !pointer) : source.dataset["tip"];
+    const reset = source.closest<HTMLElement>(".loop-reset")?.dataset["reset"];
+    const message = text && reset ? `${text}\n${reset}` : text || reset;
+    if (!message) return clear();
+    if (tip.hidden) {
       tip.hidden = false;
       active.setAttribute("aria-describedby", tip.id);
     }
