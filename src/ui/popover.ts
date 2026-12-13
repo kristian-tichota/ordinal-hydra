@@ -6,7 +6,7 @@ import type { View } from "./kit";
 
 const GAP_PX = 6;
 const EDGE_PX = 8;
-const HOVER_DELAY_MS = 1000;
+const HOVER_DELAY_MS = 500;
 
 interface Tip {
   render: (s: State, keyboard: boolean) => string;

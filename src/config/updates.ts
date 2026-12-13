@@ -9,7 +9,7 @@ export const UPDATES: readonly { readonly version: string; readonly date: string
       "Number all 32 Singularity Functions and show their effects on the cards, with formulas and live values on hover.",
       "Clarify costs, unlocks and resets across the game and keep long values visible on narrow screens.",
       "Hide tooltips for locked content and leave future bonuses out of early explanations.",
-      "Show tooltips after one second over a control, label or value. Leave gaps inactive.",
+      "Show tooltips after half a second over a control, label or value. Leave gaps inactive.",
       "Show tab names on hover only when the tab displays just an icon.",
       "Typeset tooltip formulas with LaTeX and show combined effects and conditions.",
       "Keep both sides of the Hardy equation typeset in scientific and engineering notation.",
