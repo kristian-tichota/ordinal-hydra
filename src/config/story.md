@@ -12,7 +12,7 @@ You have heard its name before, yet you hardly recall its meaning.
 There is absolute nothingness at first.
 
 [hydra 0(0)]
-A tiny creature greets you. It is a hydra.
+A tiny creature greets you! It is a hydra.
 
 [counter 3]
 It wants to show you what it can do.
@@ -37,7 +37,7 @@ Now let's look at the exact regrowth rule. Suppose you cut the head marked in re
 First, go one step down to its parent knot. Take away the cut head. That knot, with everything still on it, is marked in blue.
 
 [highlight 2 all]
-Next, go one more step down, to the gold knot. Here, that is the body. The counter is 3, so the body gets 3 blue parts, the original and 2 copies. Try cutting either head.
+Next, go one more step down, to the gold knot. Here, that happens to be the body. The counter is 3, so the body gets 3 blue parts, the original and 2 copies. Try cutting either head.
 [wait cut]
 
 Now 3 copies stand on the body. The counter did not go up, because the cut head was not on the body.
@@ -46,7 +46,7 @@ Now 3 copies stand on the body. The counter did not go up, because the cut head 
 [hydra 0(0(00))]
 [counter 3]
 [highlight 2 all]
-This hydra is one knot taller, and the counter is still 3. This time, 2 steps down from the cut head is a knot, marked in gold. The copies go there, not on the body.
+This hydra is one knot taller, and the counter is still 3. This time, 2 steps down from the cut head is a knot, marked in gold. The copies go there now instead of the body directly.
 [wait cut]
 
 Now 3 copies stand on that knot. Everything below it stayed the same.
@@ -55,7 +55,7 @@ Now 3 copies stand on that knot. Everything below it stayed the same.
 [hydra 0(0(0(0)0)0)]
 [counter 3]
 [highlight 2 all]
-The rule stays the same on a branched hydra. Cut this head, and its parent knot is copied with everything still on it, whole branches included. The copies go onto the gold knot. Other branches stay as they are.
+The rule is identical on a branched hydra. Cut this head, and its parent knot is copied with everything still on it with whole branches included. The copies go onto the gold knot. Other branches stay as they are.
 
 Hover over the other heads to see what each cut would copy. Then cut any head you like.
 [wait cut]
@@ -67,14 +67,14 @@ Let's summarize the rule. First, take away the cut head. Then, copy its parent k
 [counter 3]
 [ordinal]
 [count]
-The counter starts at 3 again. Below the hydra, you now see its ordinal, $\omega^2$, and the counter at which it dies. You recall that an ordinal can only decrease finitely many times before it reaches 0.
+The counter starts at 3 again. Below the hydra, you now see its ordinal, $\omega^2$, and the counter at which it dies. You do know that an ordinal can only decrease finitely many times before it reaches 0.
 
 [tutorial off]
 Watch it play against itself! It keeps getting wider, but its ordinal keeps getting smaller.
 [wait]
 [cut 30]
 
-Nothing is left. However you cut it, the hydra always dies in the end.
+Nothing is left. Whichever cutting procedure you choose, the hydra always dies in the end.
 
 ### One more head
 [tutorial]
@@ -84,7 +84,7 @@ It comes back with 1 more head on the same knot, and plays again. This time, the
 [wait]
 [cut 40]
 
-It dies again, but only once the counter reaches 2,048. The hydra before, with 1 head fewer and a counter of 3, died at 24.
+It dies again, but only once the counter reaches 2,048. The hydra before, with just 1 head fewer and a counter of 3, died at 24.
 
 ### Graham battle
 [tutorial off]
@@ -149,7 +149,7 @@ The counter already passed $g_1$ at 4 arrows, but $G$ is still far ahead.
 All 64 rows from the first tall neck are gone, and the counter has 63 arrows. Now the hydra starts on the second of the 64 tall necks.
 
 [wait battle beat 75]
-Cutting its top head puts as many heads on its knot as the counter, a number with 63 arrows. They will spread out into that many rows, far too many to draw.
+Cutting its top head puts as many heads on its knot as the counter, a number with 63 arrows. Cut any of those heads on that neck, and those wide necks will spread out into that many rows.
 
 [wait battle layers 2]
 Each of those rows adds 1 more arrow. This stacks a second layer on top, like in $g_2 = 3\uparrow^{g_1} 3$. The layer below counts the arrows in the layer above. Each remaining tall neck adds 1 more layer.
