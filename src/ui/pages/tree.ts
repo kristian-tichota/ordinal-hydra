@@ -123,6 +123,7 @@ function leafEffect(s: State, r: number, k: number): string {
     return layers.length ? `${text} The bonus applies to ${layers.join(", ")}.` : text;
   }
   if (r === ROUTE.dilation && k === TOP) {
+    if (!supported(r, s.tree.held[r], k)) return `${text} For $n$ leaves, the speed factor is $${TREE.dilation.perLeaf}^n$.`;
     const n = leafCount(s.tree.held[r] | (1 << k));
     return `${text} With ${n} leaves, the speed factor is $${TREE.dilation.perLeaf}^{${n}}$, or ${speedFactor(TREE.dilation.perLeaf ** n)}.`;
   }
@@ -141,6 +142,8 @@ function tipHtml(s: State, r: number, k: number): string {
     const reset = pickReset(s, r, k);
     const cost = reset === RESET.verse ? "resets the Incrementyverse ordinal" : `triggers a ${RESET_NAME[reset]} reset without rewards`;
     status.push(`Removal refunds this leaf and any unsupported leaves, then ${cost}.`);
+  } else if (!supported(r, s.tree.held[r], k)) {
+    status.push(OPENS[needs(r, k).length]);
   } else {
     const next = { ...s, tree: { ...s.tree, held: s.tree.held.slice() } };
     if (!placeLeaf(next, r, k)) {
@@ -388,7 +391,7 @@ export function treePage(game: Game, confirm: Confirm, warn: Warning, viewport: 
   /** Sets the hover card beside the hovered leaf, flipping at the stage edge. */
   const placeTip = (): void => {
     if (!hovered) return;
-    if (hovered.guard.el.classList.contains("tn-locked") || stage.hidden) {
+    if (stage.hidden) {
       tip.hidden = true;
       setHtml(tip, "");
       return;
@@ -403,8 +406,13 @@ export function treePage(game: Game, confirm: Confirm, warn: Warning, viewport: 
     let left = leftward ? hovered.x - reach - width : hovered.x + reach;
     if (left < 8) left = hovered.x + reach;
     if (left + width > box.width - 8) left = hovered.x - reach - width;
-    const top = Math.max(8, Math.min(box.height - height - 8, hovered.y - 30));
-    tip.style.left = `${box.left + Math.max(8, left)}px`;
+    let top = Math.max(8, Math.min(box.height - height - 8, hovered.y - 30));
+    if (left < 8) {
+      left = Math.max(8, Math.min(box.width - width - 8, hovered.x - width / 2));
+      const y = box.top + hovered.y;
+      top = y + reach + height <= window.innerHeight - 8 ? hovered.y + reach : hovered.y - reach - height;
+    }
+    tip.style.left = `${box.left + left}px`;
     tip.style.top = `${Math.max(8, Math.min(box.top + top, window.innerHeight - height - 8))}px`;
   };
 

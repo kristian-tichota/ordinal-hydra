@@ -12,7 +12,9 @@ Feature: Tree
   Scenario: Skill tree
     Then the routes stand as stems from one root with an icon per leaf and the currency in the leaf's shape
     And every route and leaf name states its effect
-    And hovering a leaf shows its effect, its taxed price or what it needs, and for a held leaf its reset and the time since the last one
+    And hovering any leaf shows its effect immediately
+    And an unpurchased leaf shows its prerequisite, taxed price or shortfall
+    And a held leaf shows its reset and the time since the last one
     And the panel names Trophies and Pieces beside their icons and shows the game speed
 
   Scenario: Respec costs a reset
